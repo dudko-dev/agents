@@ -1,3 +1,8 @@
+# Unreleased
+
+### :tada: Enhancements
+- Speech and transcription on an OpenAI-compatible server: a speech / transcription spec with `providerType: 'openai-compatible'` (its `baseURL` required) is built from `@ai-sdk/openai` pointed there - `/audio/speech`, `/audio/transcriptions`, named `openai-compatible.speech` / `.transcription`, the key from `credentialRef` in `Authorization` only; without one no `Authorization` header is sent. It was refused before: `@ai-sdk/openai-compatible` has no such models
+
 # 1.8.1 / 2026-12-12
 
 ### :tada: Enhancements

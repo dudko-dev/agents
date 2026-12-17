@@ -720,6 +720,257 @@ async fn openai_speech_and_transcription_requests() {
     }
 }
 
+fn speech_and_transcription_server() -> impl Fn(usize, &Seen) -> Reply + Send + Sync + 'static {
+    |_, seen| {
+        if seen.path.ends_with("/audio/speech") || seen.path.ends_with("/tts") {
+            let mut r = Reply::json(200, json!({}));
+            r.content_type = "audio/mpeg".into();
+            r.body = "ID3\u{3}\0\0\0\0\0\0 audio".into();
+            r
+        } else {
+            Reply::json(
+                200,
+                json!({"text": "heard you", "language": "en", "duration": 2.5}),
+            )
+        }
+    }
+}
+
+async fn speak_and_hear(
+    provider: &str,
+    model: &str,
+    url: &str,
+    request: SpeechRequest,
+) -> (Vec<u8>, dudko_agent::media::Transcription, String, String) {
+    let dudko_agent::media::BuiltMediaModel::Speech(tts) = build_media_model(
+        &spec(provider, model, url),
+        MediaModelKind::Speech,
+        key_reader(),
+    )
+    .unwrap() else {
+        panic!()
+    };
+    let audio = tts
+        .generate(request, CancellationToken::new())
+        .await
+        .unwrap();
+    let dudko_agent::media::BuiltMediaModel::Transcription(stt) = build_media_model(
+        &spec(provider, model, url),
+        MediaModelKind::Transcription,
+        key_reader(),
+    )
+    .unwrap() else {
+        panic!()
+    };
+    let heard = stt
+        .transcribe(mp3(), CancellationToken::new())
+        .await
+        .unwrap();
+    (
+        audio,
+        heard,
+        tts.provider().to_string(),
+        stt.provider().to_string(),
+    )
+}
+
+#[tokio::test]
+async fn xai_speech_and_transcription_requests() {
+    let server = serve_with(speech_and_transcription_server()).await;
+    let url = format!("{}/v1", server.url);
+    let (audio, heard, tts, stt) = speak_and_hear(
+        "xai",
+        "grok-stt",
+        &url,
+        SpeechRequest {
+            text: "hello".into(),
+            voice: Some("ara".into()),
+            output_format: Some("wav".into()),
+            language: Some("en".into()),
+        },
+    )
+    .await;
+    assert!(audio.starts_with(b"ID3"));
+    assert_eq!(
+        (tts.as_str(), stt.as_str()),
+        ("xai.speech", "xai.transcription")
+    );
+    assert_eq!(heard.text, "heard you");
+    assert_eq!(heard.language.as_deref(), Some("en"));
+    assert_eq!(heard.duration_in_seconds, Some(2.5));
+    let seen = server.requests();
+    assert_eq!(seen[0].path, "/v1/tts");
+    assert_eq!(
+        seen[0].body,
+        json!({"text": "hello", "voice_id": "ara", "language": "en", "output_format": {"codec": "wav"}})
+    );
+    assert_eq!(seen[1].path, "/v1/stt");
+    let form = String::from_utf8_lossy(&seen[1].raw);
+    assert!(form.contains("name=\"model\"\r\n\r\ngrok-stt"), "{form}");
+    assert!(
+        form.contains("name=\"file\"; filename=\"audio.mp3\""),
+        "{form}"
+    );
+    for s in &seen {
+        assert_key_only_in_header(s, "authorization");
+    }
+}
+
+#[tokio::test]
+async fn xai_speech_defaults_and_an_unknown_codec() {
+    let server = serve_with(speech_and_transcription_server()).await;
+    let url = format!("{}/v1", server.url);
+    speak_and_hear(
+        "xai",
+        "",
+        &url,
+        SpeechRequest {
+            text: "hi".into(),
+            output_format: Some("opus".into()),
+            ..Default::default()
+        },
+    )
+    .await;
+    let seen = server.requests();
+    assert_eq!(
+        seen[0].body,
+        json!({"text": "hi", "voice_id": "eve", "language": "auto", "output_format": {"codec": "mp3"}})
+    );
+    let form = String::from_utf8_lossy(&seen[1].raw);
+    assert!(
+        !form.contains("name=\"model\""),
+        "no model id, no field: {form}"
+    );
+}
+
+#[tokio::test]
+async fn openai_compatible_speech_and_transcription_requests() {
+    let server = serve_with(speech_and_transcription_server()).await;
+    let url = format!("{}/v1", server.url);
+    let (audio, heard, tts, stt) = speak_and_hear(
+        "openai-compatible",
+        "kokoro",
+        &url,
+        SpeechRequest {
+            text: "hello".into(),
+            voice: Some("af_sky".into()),
+            output_format: Some("wav".into()),
+            ..Default::default()
+        },
+    )
+    .await;
+    assert!(audio.starts_with(b"ID3"));
+    assert_eq!(
+        (tts.as_str(), stt.as_str()),
+        (
+            "openai-compatible.speech",
+            "openai-compatible.transcription"
+        )
+    );
+    assert_eq!(heard.text, "heard you");
+    let seen = server.requests();
+    assert_eq!(seen[0].path, "/v1/audio/speech");
+    assert_eq!(
+        seen[0].body,
+        json!({"model": "kokoro", "input": "hello", "voice": "af_sky", "response_format": "wav"})
+    );
+    assert_eq!(seen[1].path, "/v1/audio/transcriptions");
+    let form = String::from_utf8_lossy(&seen[1].raw);
+    assert!(form.contains("name=\"model\"\r\n\r\nkokoro"), "{form}");
+    for s in &seen {
+        assert_key_only_in_header(s, "authorization");
+    }
+}
+
+#[tokio::test]
+async fn guard_an_xai_or_compatible_media_call_follows_no_redirect() {
+    let server = serve_with(|_, _| {
+        let mut r = Reply::json(302, json!({}));
+        r.headers.push(("location".into(), "/elsewhere".into()));
+        r
+    })
+    .await;
+    let url = format!("{}/v1", server.url);
+    for provider in ["xai", "openai-compatible"] {
+        let dudko_agent::media::BuiltMediaModel::Speech(tts) = build_media_model(
+            &spec(provider, "m", &url),
+            MediaModelKind::Speech,
+            key_reader(),
+        )
+        .unwrap() else {
+            panic!()
+        };
+        let err = tts
+            .generate(
+                SpeechRequest {
+                    text: "a".into(),
+                    ..Default::default()
+                },
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap_err();
+        assert!(err.to_string().contains("302"), "{err}");
+    }
+    let seen = server.requests();
+    assert_eq!(
+        seen.len(),
+        2,
+        "one request per model, the redirect never followed"
+    );
+    assert!(seen.iter().all(|s| s.path != "/elsewhere"));
+}
+
+#[tokio::test]
+async fn guard_an_xai_or_compatible_error_is_its_status_only() {
+    let server = serve_with(|_, _| {
+        Reply::json(
+            400,
+            json!({"error": format!("bad request with {KEY} echoed")}),
+        )
+    })
+    .await;
+    let url = format!("{}/v1", server.url);
+    for provider in ["xai", "openai-compatible"] {
+        let dudko_agent::media::BuiltMediaModel::Speech(tts) = build_media_model(
+            &spec(provider, "m", &url),
+            MediaModelKind::Speech,
+            key_reader(),
+        )
+        .unwrap() else {
+            panic!()
+        };
+        let err = tts
+            .generate(
+                SpeechRequest {
+                    text: "a".into(),
+                    ..Default::default()
+                },
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap_err();
+        let text = format!("{err} {err:?}");
+        assert!(text.contains("400"), "{text}");
+        assert!(!text.contains(KEY), "{text}");
+        assert!(!text.contains("echoed"), "{text}");
+        let dudko_agent::media::BuiltMediaModel::Transcription(stt) = build_media_model(
+            &spec(provider, "m", &url),
+            MediaModelKind::Transcription,
+            key_reader(),
+        )
+        .unwrap() else {
+            panic!()
+        };
+        let err = stt
+            .transcribe(mp3(), CancellationToken::new())
+            .await
+            .unwrap_err();
+        let text = format!("{err} {err:?}");
+        assert!(text.contains("400") && !text.contains(KEY), "{text}");
+    }
+}
+
 #[tokio::test]
 async fn google_image_request_and_answer() {
     let b64 = base64::engine::general_purpose::STANDARD.encode(png());
@@ -803,10 +1054,25 @@ async fn guard_a_provider_error_carries_the_status_only() {
 fn a_provider_without_such_models_is_refused() {
     for (p, k) in [
         ("anthropic", MediaModelKind::Image),
-        ("openai-compatible", MediaModelKind::Speech),
-        ("xai", MediaModelKind::Transcription),
+        ("anthropic", MediaModelKind::Speech),
+        ("anthropic", MediaModelKind::Transcription),
     ] {
         assert!(build_media_model(&spec(p, "m", "http://127.0.0.1:1"), k, key_reader()).is_err());
+    }
+    // An OpenAI-compatible server has no address of its own to fall back on.
+    for k in [MediaModelKind::Speech, MediaModelKind::Transcription] {
+        let err = build_media_model(
+            &ProviderModelSpec::new("openai-compatible", "m").api_key(KEY),
+            k,
+            key_reader(),
+        )
+        .err()
+        .unwrap()
+        .to_string();
+        assert!(
+            err.contains("provider \"openai-compatible\" requires a baseURL"),
+            "{err}"
+        );
     }
 }
 

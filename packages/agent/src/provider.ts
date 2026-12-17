@@ -215,20 +215,53 @@ const MEDIA_FACTORY: Record<MediaModelKind, string> = {
 // The same provider factory as buildModelFromStage (same package, key, baseURL, options), asked
 // for an image / speech / transcription model instead of a language model. A provider that has
 // none of that kind says so here, at createAgent, not at the first call.
+//
+// An OpenAI-compatible server's speech and transcription are OpenAI's routes (`/audio/speech`,
+// `/audio/transcriptions`) at its baseURL: `@ai-sdk/openai-compatible` has no such models, so
+// they come from `@ai-sdk/openai` pointed there (`openAICompatibleAudio`).
 export const buildMediaModelFromStage = (
   clientName: string,
   stage: IResolvedStage,
   kind: MediaModelKind,
 ): Promise<unknown> =>
-  buildFromStage(clientName, stage, (provider, modelId) => {
-    const factory = (provider as Record<string, unknown>)[MEDIA_FACTORY[kind]]
-    if (typeof factory !== 'function') {
-      throw new Error(
-        `provider "${stage.providerType}" has no ${kind} models (its package exposes no ${MEDIA_FACTORY[kind]}())`,
-      )
-    }
-    return (factory as (id: string) => unknown).call(provider, modelId)
+  stage.providerType === 'openai-compatible' && kind !== 'image'
+    ? openAICompatibleAudio(stage, kind)
+    : buildFromStage(clientName, stage, (provider, modelId) => {
+        const factory = (provider as Record<string, unknown>)[MEDIA_FACTORY[kind]]
+        if (typeof factory !== 'function') {
+          throw new Error(
+            `provider "${stage.providerType}" has no ${kind} models (its package exposes no ${MEDIA_FACTORY[kind]}())`,
+          )
+        }
+        return (factory as (id: string) => unknown).call(provider, modelId)
+      })
+
+// `@ai-sdk/openai` at the server's baseURL, named `openai-compatible`. Without a key no
+// Authorization header is sent at all (a local server; never OPENAI_API_KEY from the
+// environment); `headers` in providerOptions are sent as they are.
+const openAICompatibleAudio = async (
+  stage: IResolvedStage,
+  kind: 'speech' | 'transcription',
+): Promise<unknown> => {
+  if (!stage.baseURL) {
+    throw new Error('openai-compatible provider requires baseURL')
+  }
+  const { createOpenAI } = await loadProvider<typeof import('@ai-sdk/openai')>(
+    PROVIDER_PACKAGE.openai,
+  )
+  const extra = stage.providerOptions?.headers
+  const headers: Record<string, string | undefined> = {
+    ...(extra && typeof extra === 'object' ? (extra as Record<string, string>) : {}),
+    ...(stage.apiKey ? {} : { Authorization: undefined }),
+  }
+  const provider = createOpenAI({
+    name: 'openai-compatible',
+    baseURL: stage.baseURL,
+    apiKey: stage.apiKey ?? '',
+    headers: headers as Record<string, string>,
   })
+  return kind === 'speech' ? provider.speech(stage.model) : provider.transcription(stage.model)
+}
 
 const buildFromStage = async <T>(
   clientName: string,

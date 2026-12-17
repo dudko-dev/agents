@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Speech and transcription for xAI and an OpenAI-compatible server, as the browser core builds
+  them: xAI's `/tts` (`XaiSpeechModel`) and `/stt` (`XaiTranscriptionModel`), a compatible
+  server's OpenAI routes at its `baseURL` (`OpenAISpeechModel` / `OpenAITranscriptionModel` with
+  `provider: 'openai-compatible.speech'` / `.transcription`); the key in a header only, an error
+  by its status only. They were refused before.
 ## 0.2.1
 
 _2026-12-17_

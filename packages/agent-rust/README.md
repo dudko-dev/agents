@@ -783,7 +783,10 @@ code; a tool error only when the sandbox itself is unusable or the run was stopp
 (`MediaModelRef::Override`). Over plain HTTP: OpenAI's images (`/images/generations`, and
 `/images/edits` with reference pictures), speech (`/audio/speech`) and transcription
 (`/audio/transcriptions`); Gemini's images and speech (`:generateContent`, raw PCM wrapped as WAV)
-and transcription (the Interactions API); xAI's and an OpenAI-compatible server's images. The key
+and transcription (the Interactions API); xAI's images (`/images/generations`), speech (`/tts`:
+`voice_id` - `eve` by default -, `language` - `auto` -, the codec mp3 / wav / pcm / mulaw / alaw)
+and transcription (`/stt`, a form); an OpenAI-compatible server's images and OpenAI's speech and
+transcription routes at its `base_url` (a server without a key gets no `authorization`). The key
 goes in a header only (`authorization` / `x-goog-api-key`), never in a URL; a provider's error is
 its status only (its text can echo what was sent); no redirect is followed; an answer is capped at
 48 MiB.
@@ -1339,8 +1342,7 @@ Nothing of these is in the public API, half-made or as a stub:
   ask a person") - as in both TypeScript cores, which give the Orchestrator no person to ask; a
   pipeline's human steps are the host's (`pipeline::human`). The ui package's `handoff` (a
   document handed from one page to another through the browser's storage) is a browser feature.
-- Of the media stack: xAI's and an OpenAI-compatible server's speech and transcription (the
-  Node core has none either), and a reference picture or a generated one made to fit by the
+- Of the media stack: a reference picture or a generated one made to fit by the
   crate itself (`media.fit_reference` is the host's function, as in the Node core: without
   one a picture over the bounds is refused or not shown, saying so). Of Amazon
   Bedrock: the AWS SDK's other credential sources (profiles, SSO, instance and container roles - the Node core's provider takes them through

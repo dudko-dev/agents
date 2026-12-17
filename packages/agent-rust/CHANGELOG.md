@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Speech and transcription for xAI and an OpenAI-compatible server (`config.media`'s
+  `speech_model` / `transcription_model`): xAI's own `/tts` (`XaiSpeechModel`: `voice_id` - `eve`
+  by default -, `language` - `auto` -, the codec) and `/stt` (`XaiTranscriptionModel`, a form);
+  a compatible server's OpenAI routes at its `base_url` (`/audio/speech`,
+  `/audio/transcriptions`, named `openai-compatible.speech` / `.transcription`). The key in a
+  header only, no redirect followed, an error by its status only.
+
 - Workspace files and `run_js` bound to them, as the browser core has them (through the Dart
   port): `dudko_agent::files` - `VirtualFileSystem` (a `VfsStore`, `MemoryVfsStore`, paths that
   never leave the root, a size limit) and `create_file_tools` (`fs_list`, `fs_read`, `fs_write`,

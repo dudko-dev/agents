@@ -42,8 +42,8 @@ README. When a later stage ports what a scenario needs, add its name to that lis
 - `src/media/` — `config.media` (the Node core's `media.ts` / `media-shared.ts`): `shared`
   (the constants, the byte sniffing and accept checks, reference pictures, `view_generated`'s
   picture desk, the file names, the budget, the transcripts' fencing), `models` (the
-  `ImageModel` / `SpeechModel` / `TranscriptionModel` traits and the OpenAI / Gemini models over
-  plain HTTP, `build_media_model`), `mod` (`MediaConfig`, `create_media`, the three tools, the
+  `ImageModel` / `SpeechModel` / `TranscriptionModel` traits and the OpenAI / xAI / Gemini models
+  over plain HTTP - an OpenAI-compatible server on OpenAI's routes -, `build_media_model`), `mod` (`MediaConfig`, `create_media`, the three tools, the
   run's directory, audio attachments). The runner owns the run's directory
   (`RunShared.sandbox_dir`, removed at the end unless `keep_sandbox`); the executor opens the
   picture desk per step (`stages.rs`, `PictureDesk`) and the tool loop shows a waiting picture

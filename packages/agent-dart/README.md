@@ -426,8 +426,9 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   `transcribe_audio`, each mounted only when its model is set (`imageModel`, `speechModel`,
   `transcriptionModel`: an `ImageModel` / `SpeechModel` / `TranscriptionModel` object of yours, or a
   `ProviderModelSpec` / `StageOverride` the agent builds over plain HTTP - OpenAI's images, speech
-  and transcriptions, xAI's and an OpenAI-compatible server's images, Gemini's images, speech and
-  transcription; `buildMediaModelFromSpec`). The key is a `credentialRef` read from the
+  and transcriptions, xAI's images, speech (`/tts`) and transcription (`/stt`), an
+  OpenAI-compatible server's images, speech and transcriptions (OpenAI's routes at its baseURL),
+  Gemini's images, speech and transcription; `buildMediaModelFromSpec`). The key is a `credentialRef` read from the
   `CredentialStore` at EACH call and sent in a header only (an inline `apiKey` is refused); a
   provider's error is reported by its status, never its text; an answer is read up to 48 MiB.
   Generated files go to the `VirtualFileSystem` (`media.files`, else the mounted file tools') in
@@ -700,7 +701,8 @@ core is here, or has an analogue under "Where the Dart port differs".
 - **Media models** are this package's own over plain HTTP (the browser core uses the AI SDK's
   `generateImage` / `generateSpeech` / `transcribe` with `@ai-sdk/*`): the same requests for the
   providers it builds (`openai`: `/images/generations`, `/images/edits` with reference pictures,
-  `/audio/speech`, `/audio/transcriptions`; `xai` and `openai-compatible`: images; `google`:
+  `/audio/speech`, `/audio/transcriptions`; `xai`: images, `/tts`, `/stt`; `openai-compatible`:
+  images and OpenAI's audio routes; `google`:
   `generateContent` for images and speech - raw PCM wrapped in a WAV header - and the
   Interactions API for transcription). A model given as an object implements `ImageModel` /
   `SpeechModel` / `TranscriptionModel`; a bare model id is not taken (it would be the AI SDK's

@@ -1300,6 +1300,8 @@ const { mediaCalls, imagesGenerated, transcriptionSeconds } = result.usage // 2,
 
 **The model is the only seam.** Each of the three is an AI SDK model - `ImageModel`, `SpeechModel`, `TranscriptionModel`, called through the SDK's `generateImage`, `generateSpeech` and `transcribe` - given either as a ready object (`openai.image('gpt-image-1')`, or any provider package's image / speech / transcription model) or as a block like `planner`: `{ model, providerType?, apiKey?, baseURL?, providerOptions? }`, where omitted fields inherit the top-level provider and key and a block that switches provider must bring its own key. A provider that has no models of that kind (Anthropic has no image or speech models) is refused at `createAgent`, not at the first call. A bare string is not taken: it would mean the SDK's global gateway.
 
+**Speech and transcription on your own server.** `@ai-sdk/openai-compatible` has image models only, so a `speechModel` / `transcriptionModel` block with `providerType: 'openai-compatible'` is built from `@ai-sdk/openai` pointed at the block's `baseURL` (required): OpenAI's routes there, `/audio/speech` and `/audio/transcriptions`, the model named `openai-compatible.speech` / `.transcription`. Without an `apiKey` no `Authorization` header is sent at all (a local server; `OPENAI_API_KEY` from the environment is never read for it); `providerOptions.headers` are sent as they are. xAI's speech (`/tts`) and transcription (`/stt`) come from `@ai-sdk/xai` like its other models.
+
 | `media` field | |
 | --- | --- |
 | `imageModel` | Mounts `generate_image({ prompt, size?, aspectRatio?, images? })`: one image per call; `images` are reference pictures (below). |
