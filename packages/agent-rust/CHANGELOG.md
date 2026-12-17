@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- `run_js` (the sandbox), behind the new cargo feature `sandbox` (off by default):
+  `AgentConfig.sandbox = Some(SandboxConfig { .. })` mounts the cores' tool - JavaScript the
+  model wrote, run in a fresh QuickJS runtime (quickjs-ng through `rquickjs`, MIT) on a thread
+  of its own per call, under the cores' time, memory, stack and output limits, with no files,
+  network, process or environment; the result and error shapes, the description and the stage
+  prompts' sentences are the cores'. `dudko_agent::sandbox` also exports
+  `create_sandbox_tool`, `run_sandboxed`, `resolve_sandbox_limits`, `resolve_module_path` and
+  `sanitize_sandbox_result`.
+
 ## 0.1.0
 
 _2026-12-16_

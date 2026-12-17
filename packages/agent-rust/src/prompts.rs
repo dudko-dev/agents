@@ -32,6 +32,8 @@ pub struct PlannerPromptContext {
     pub search_mode: bool,
     pub subagents: Option<String>,
     pub ask_user: Option<String>,
+    /// While `run_js` is the sandbox's own tool: when to plan a step that runs code.
+    pub sandbox: Option<String>,
     /// A note about this message's attachments (none now, some earlier).
     pub attachments: Option<String>,
     /// The run's page context, rendered (`render_page_context`): data for the user prompt.
@@ -62,6 +64,9 @@ pub struct ExecutorPromptContext {
     pub learning_fetch: bool,
     pub subagents: Option<String>,
     pub ask_user: Option<String>,
+    /// While `run_js` is the sandbox's own tool: what it is, and never to report code as run
+    /// without it.
+    pub sandbox: Option<String>,
     pub attachments: Option<String>,
     /// The run's page context, rendered (`render_page_context`): data for the user prompt.
     pub page_context: Option<String>,
@@ -94,6 +99,9 @@ pub struct SynthesizerPromptContext {
     pub direct: bool,
     pub history: Vec<HistoryMessage>,
     pub effects: Option<String>,
+    /// While `run_js` is the sandbox's own tool: the output of code is reported only when
+    /// `run_js` returned it.
+    pub sandbox: Option<String>,
     pub attachments: Option<String>,
     /// The run's page context, rendered (`render_page_context`): data for the user prompt.
     pub page_context: Option<String>,
@@ -250,6 +258,20 @@ fn join(parts: Vec<String>) -> String {
         .join("\n\n")
 }
 
+/// The executor's sentence about `run_js` (the cores' `sandboxPromptNote`), word for word;
+/// `files`: the guest is bound to a workspace (never in this crate, which has none).
+pub fn sandbox_prompt_note(files: bool) -> String {
+    format!(
+        "{t} runs JavaScript you wrote in an isolated sandbox and returns what it printed (console.log) and the value of its last expression. It is plain JavaScript on QuickJS (ES2023, top-level await), not Node and not a browser: no network, no npm packages, no process{f}. Never say that code was run, tested or printed something unless {t} was called and returned it: quote its real output, and if it was not run, say so.",
+        t = ENGINE__RUN_JS_TOOL,
+        f = if files {
+            "; workspace files are reachable by relative path (import / require of .js, .mjs, .json) and through the async fs.readFile / fs.writeFile / fs.readdir"
+        } else {
+            ", no files"
+        }
+    )
+}
+
 fn note_line(note: &Option<String>) -> String {
     match note.as_deref().map(str::trim) {
         Some(n) if !n.is_empty() => format!("\n{n}"),
@@ -279,6 +301,9 @@ pub fn default_planner(ctx: &PlannerPromptContext) -> PromptParts {
     }
     if ctx.search_mode {
         system.push_str(PROMPTS__PLANNER_SEARCH);
+    }
+    if let Some(note) = ctx.sandbox.as_deref().filter(|n| !n.is_empty()) {
+        system.push_str(&format!("\n{note}"));
     }
     system.push_str(&section("HELPERS", &ctx.subagents));
     system.push_str(&section("ASKING THE USER", &ctx.ask_user));
@@ -319,6 +344,9 @@ pub fn default_executor(ctx: &ExecutorPromptContext) -> PromptParts {
     }
     if ctx.learning {
         system.push_str(&executor_learning(ctx.learning_fetch));
+    }
+    if let Some(note) = ctx.sandbox.as_deref().filter(|n| !n.is_empty()) {
+        system.push_str(&format!("\n- {note}"));
     }
     system.push_str(&section("HELPERS", &ctx.subagents));
     system.push_str(&section("ASKING THE USER", &ctx.ask_user));
@@ -392,6 +420,9 @@ pub fn default_synthesizer(ctx: &SynthesizerPromptContext) -> PromptParts {
     } else {
         PROMPTS__SYNTHESIZER_SYSTEM
     });
+    if let Some(note) = ctx.sandbox.as_deref().filter(|n| !n.is_empty()) {
+        system.push_str(&format!("\n- {note}"));
+    }
     system.push_str(&section("ACTIVE SKILL INSTRUCTIONS", &ctx.active_skills));
     let updates = updates_block(&ctx.updates, 0, PROMPTS__SYNTHESIZER_UPDATES_ADVICE);
     let effects = ctx.effects.clone().unwrap_or_default();

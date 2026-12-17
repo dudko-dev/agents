@@ -566,6 +566,14 @@ pub(crate) async fn build_core(mut config: AgentConfig, carry: Option<&Carry>) -
     {
         host.extend(tools);
     }
+    // What `sandbox` switches on (run_js). Off = nothing is created: no tool, no engine, no
+    // thread. Never for a helper or a graph node: they may be given the caller's run_js.
+    #[cfg(feature = "sandbox")]
+    if seed.is_none()
+        && let Some(tools) = crate::sandbox::create_sandbox_tools(config.sandbox.as_ref())
+    {
+        host.extend(tools);
+    }
     let spawn_built_in =
         host.contains_key(SPAWN_SUBAGENT_TOOL) && !config.tools.contains_key(SPAWN_SUBAGENT_TOOL);
     for (name, tool) in &config.tools {
@@ -1716,6 +1724,13 @@ impl Agent {
             notebook: core.notebook.clone(),
             subagents: core.spawn.is_some(),
             ask_user: ask_channel.is_some() && core.tools.contains_key(ASK_USER_TOOL),
+            // The prompts mention run_js only while it is the sandbox's own tool (not filtered
+            // out, not replaced by a host's tool of the same name); a helper or a graph node
+            // given the caller's run_js gets the sentences with it.
+            sandbox: core
+                .tools
+                .get(crate::texts::ENGINE__RUN_JS_TOOL)
+                .is_some_and(|t| t.sandbox),
             learning_nudge: core.learning_nudge,
             book: core.book.clone(),
             active_skills,

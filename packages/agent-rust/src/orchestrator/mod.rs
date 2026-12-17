@@ -630,6 +630,11 @@ async fn run_agent_node(
     // its own.
     config.egress = None;
     config.search = None;
+    // Nor a sandbox of its own: it runs code only through the caller's run_js.
+    #[cfg(feature = "sandbox")]
+    {
+        config.sandbox = None;
+    }
     // A node writes no checkpoint of its own.
     config.persistence = None;
     // A node runs under its run's lease, and is spent for it.
