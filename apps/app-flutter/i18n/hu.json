@@ -219,6 +219,8 @@
   "fl.dmw.unsupported": "Ez az eszköz nem tudja futtatni ezt a modellt.",
   "fl.dmw.starting": "A modell indítása",
   "fl.dmw.tooBig": "Túl nagy ehhez az eszközhöz: legalább {gb} GB memória kell neki.",
+  "fl.dmw.checking": "Ellenőrizzük, hogy a modell tud-e eszközt hívni ezen az eszközön. Ez egy-két percig tart.",
+  "fl.dmw.checkFailed": "Ezen az eszközön a modell nem hívott eszközt az ellenőrzésben: az ügynök az eszközei nélkül válaszolhat.",
   "fl.dmw.consent": "{size} letöltődik innen: {host}, és az alkalmazás saját tárhelyén marad ezen az eszközön. Semmi más nem kerül elküldésre. Mobil- vagy korlátozott kapcsolaton ez adatforgalommal jár: az alkalmazás nem ellenőrzi, milyen kapcsolaton van. A letöltést bármikor leállíthatja, és a modellt innen törölheti.",
   "fl.dmw.checked": "Használat előtt a fájlt a rögzített méret és SHA-256 alapján ellenőrzi.",
   "fl.try.notJson": "Az argumentumok nem JSON formátumúak.",

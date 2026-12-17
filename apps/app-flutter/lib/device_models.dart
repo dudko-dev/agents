@@ -5,6 +5,7 @@
 // runtime; the engine and the disk are behind [DeviceModelHost] (`engines/llama_runtime.dart`).
 
 import 'dart:async';
+import 'dart:math' show Random;
 
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
@@ -329,6 +330,7 @@ class DeviceModels extends ChangeNotifier {
     required this.host,
     List<DeviceModelSpec> models = curatedDeviceModels,
     this.memory,
+    this.check,
   }) : models = orderByFit(models, memory) {
     final runtime = host.runtime;
     final base = createOnDeviceEngine(runtime);
@@ -360,6 +362,9 @@ class DeviceModels extends ChangeNotifier {
     return m == null ? null : modelFits(spec, m);
   }
 
+  /// The self-check after an offered model's first load on this device (null: none).
+  final DeviceModelCheck? check;
+
   /// The model in memory and its load. Its `modelId` is the model the picker is on.
   late final LocalModelController<OnDeviceLanguageModel> device;
 
@@ -369,6 +374,14 @@ class DeviceModels extends ChangeNotifier {
   String? _stopped;
   String? _problem;
   bool _disposed = false;
+  Map<String, bool>? _checks;
+  String? _checking;
+
+  /// The id whose self-check runs now (one at a time, right after its load).
+  String? get checkingId => _checking;
+
+  /// What the self-check found for [spec] on this device: true, false, or null (not run yet).
+  bool? checkPassed(DeviceModelSpec spec) => _checks?[spec.id];
 
   /// What is on the disk of an offered model (after [refresh]).
   DeviceModelOnDisk onDisk(DeviceModelSpec spec) => _disk[spec.id] ?? DeviceModelOnDisk.none;
@@ -413,6 +426,14 @@ class DeviceModels extends ChangeNotifier {
 
   /// Reads the disk again.
   Future<void> refresh() async {
+    final check = this.check;
+    if (check != null && _checks == null) {
+      try {
+        _checks = Map.of(await check.store.read());
+      } catch (_) {
+        _checks = {};
+      }
+    }
     for (final spec in models) {
       try {
         _disk[spec.id] = await host.lookup(spec);
@@ -436,6 +457,38 @@ class DeviceModels extends ChangeNotifier {
     await device.load();
     _building = null;
     await refresh();
+    if (spec != null) await _selfCheck(spec);
+  }
+
+  /// The first time an offered model is loaded here: one tool call through the agent's loop, on
+  /// the device and offline ([DeviceModelCheck]). Its answer is kept per model; a failure is said
+  /// on the model's row and blocks nothing. A check the person cut short (an unload, another
+  /// load) is not kept, so it runs again next time.
+  Future<void> _selfCheck(DeviceModelSpec spec) async {
+    final check = this.check;
+    final checks = _checks;
+    final model = device.model;
+    if (check == null || checks == null || checks.containsKey(spec.id)) return;
+    if (!device.ready || device.loadedModelId != spec.id || model == null) return;
+    _checking = spec.id;
+    _changed();
+    bool passed;
+    try {
+      passed = await check.run(model);
+    } catch (_) {
+      passed = false;
+    }
+    _checking = null;
+    if (_disposed) return;
+    if (device.ready && device.loadedModelId == spec.id) {
+      checks[spec.id] = passed;
+      try {
+        await check.store.write(spec.id, passed);
+      } catch (_) {
+        // Kept for this run of the app; the next start checks again.
+      }
+    }
+    _changed();
   }
 
   /// Stops the load in flight: the download is aborted (its part stays for the next try).
@@ -501,6 +554,78 @@ class DeviceModels extends ChangeNotifier {
     device.dispose();
     super.dispose();
   }
+}
+
+/// Where the self-check's answers are kept on this device: model id → passed.
+abstract class DeviceModelCheckStore {
+  Future<Map<String, bool>> read();
+  Future<void> write(String id, bool passed);
+}
+
+/// A store that forgets when the app closes (tests, and a host with no disk).
+class MemoryDeviceModelCheckStore implements DeviceModelCheckStore {
+  final entries = <String, bool>{};
+  @override
+  Future<Map<String, bool>> read() async => Map.of(entries);
+  @override
+  Future<void> write(String id, bool passed) async => entries[id] = passed;
+}
+
+/// The self-check of an offered model on this device: [run] answers whether the model drove a
+/// tool through the agent's loop ([deviceModelToolCheck] by default); [store] keeps the answer.
+class DeviceModelCheck {
+  const DeviceModelCheck({required this.store, this.run = deviceModelToolCheck});
+  final DeviceModelCheckStore store;
+  final Future<bool> Function(LanguageModel model) run;
+}
+
+/// One prompted tool call through the agent's loop, as `flutter-on-device.yml` checks a model in
+/// CI, on the model already loaded: a question only a trivial tool can answer (a code made at
+/// random here), no other tool, nothing on the network. Passed when the model's text became a
+/// call, the call ran and came back - the mechanics, never the wording of the answer.
+Future<bool> deviceModelToolCheck(LanguageModel model) async {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  final random = Random.secure();
+  final code = 'TRK-${[for (var i = 0; i < 8; i += 1) alphabet[random.nextInt(32)]].join()}';
+  var ran = 0;
+  var ok = false;
+  final agent = await createAgent(
+    AgentConfig(
+      model: model,
+      // A short leash: a check that wanders ends as a failure, not as a phone busy for an hour.
+      maxIterations: 3,
+      maxStepsPerTask: 4,
+      maxPlanSteps: 3,
+      temperature: 0,
+      chatTimeoutMs: 300000,
+      tools: {
+        'lookup_order': defineTool(
+          description: 'Look up an order by its id: its status and its tracking code.',
+          readOnly: true,
+          inputSchema: const {
+            'type': 'object',
+            'properties': {
+              'order_id': {'type': 'string', 'description': 'The order id, e.g. "B-7"'},
+            },
+            'required': ['order_id'],
+          },
+          execute: (input, options) async {
+            ran += 1;
+            return {'status': 'shipped', 'tracking_code': code};
+          },
+        ),
+      },
+    ),
+  );
+  final result = await agent.run(
+    'What is the tracking code of order A-1042? Report it exactly.',
+    RunOptions(
+      onEvent: (event) {
+        if (event is StepToolResultEvent && event.name == 'lookup_order' && event.ok) ok = true;
+      },
+    ),
+  );
+  return !result.stopped && ran > 0 && ok;
 }
 
 /// [DeviceModels.problem] when the chosen file is not a `.gguf` (the panel words it).

@@ -219,6 +219,8 @@
   "fl.dmw.unsupported": "Ko aparato ndaikatúi omboguata ko modelo.",
   "fl.dmw.starting": "Omoñepyrũ modelo",
   "fl.dmw.tooBig": "Tuichaiterei ko mbaʼépe g̃uarã: oikotevẽ {gb} GB memoria michĩvéramo.",
+  "fl.dmw.checking": "Ojehecha pe modelo ikatúpa ohenói tembiporu ko mbaʼépe. Ohasáta peteĩ térã mokõi aravoʼi.",
+  "fl.dmw.checkFailed": "Ko mbaʼépe pe modelo ndohenóii tembiporu ojehechávo: pe agente ikatu ombohovái itembiporu ʼỹre.",
   "fl.dmw.consent": "{size} oñemboguejýta {host}-gui ha oñeñongatúta ko aplicación ñongatuha ijehegua-pe ko aparato-pe. Mba'eve ambue noñemondói. Peteĩ conexión móvil térã oñemboguatávape, oipuru dato: aplicación nohechái mba'e conexiónpa reguereko. Ikatu rejoko ñemboguejy ha rembogue modelo ko'ápe oimeraẽ jave.",
   "fl.dmw.checked": "Ojeipuru mboyve, archivo oñehechakuaa itamaño oñehaíva ha iSHA-256 ndive.",
   "fl.try.notJson": "Argumento ndaha'éi JSON.",

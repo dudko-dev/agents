@@ -219,6 +219,8 @@
   "fl.dmw.unsupported": "Dit apparaat kan dit model niet draaien.",
   "fl.dmw.starting": "Model starten",
   "fl.dmw.tooBig": "Te groot voor dit apparaat: het heeft minstens {gb} GB geheugen nodig.",
+  "fl.dmw.checking": "We controleren of het model op dit apparaat een tool kan aanroepen. Dat duurt een minuut of twee.",
+  "fl.dmw.checkFailed": "Op dit apparaat riep het model bij de controle geen tool aan: de agent antwoordt mogelijk zonder zijn tools.",
   "fl.dmw.consent": "{size} worden van {host} gedownload en in de eigen opslag van deze app op dit apparaat bewaard. Er wordt niets anders verstuurd. Op een mobiele of beperkte verbinding kost dat data: de app controleert niet waarmee je verbonden bent. Je kunt de download op elk moment stoppen en het model hier verwijderen.",
   "fl.dmw.checked": "Voor gebruik wordt het bestand gecontroleerd op zijn vastgelegde grootte en SHA-256.",
   "fl.try.notJson": "De argumenten zijn geen JSON.",

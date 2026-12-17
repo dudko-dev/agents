@@ -9,5 +9,8 @@ DeviceModelHost? nativeDeviceHost() => null;
 /// No memory to read: the web has no model of this picker.
 DeviceMemory? nativeDeviceMemory() => null;
 
+/// No self-check: the web has no model of this picker.
+DeviceModelCheck? nativeModelCheck() => null;
+
 /// Nothing to register: the web build ships no native engine.
 void registerEngineLicences() {}

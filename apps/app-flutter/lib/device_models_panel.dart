@@ -31,6 +31,10 @@ abstract final class DeviceModelWords {
   /// A model too big for this device's memory: listed, and marked (never hidden).
   static String tooBig(int gb) => tr('fl.dmw.tooBig', {'gb': '$gb'});
 
+  /// The self-check after a model's first load here, and a failed one (said, not blocking).
+  static String get checking => tr('fl.dmw.checking');
+  static String get checkFailed => tr('fl.dmw.checkFailed');
+
   /// The consent: what is fetched, from where, where it is kept, how it goes away.
   static String consent(String size, String host) =>
       tr('fl.dmw.consent', {'size': size, 'host': host});
@@ -241,16 +245,21 @@ class _DeviceModelsPanelState extends State<DeviceModelsPanel> {
       ];
     }
     final window = device.contextWindow;
+    final checking = _m.checkingId == id;
     return [
       const SizedBox(height: 4),
       Text(
         window == null ? DeviceModelWords.loaded : DeviceModelWords.loadedWindow(window),
         style: Theme.of(context).textTheme.bodySmall,
       ),
+      if (checking) Text(DeviceModelWords.checking, style: Theme.of(context).textTheme.bodySmall),
       Wrap(
         spacing: 8,
         children: [
-          FilledButton(onPressed: widget.onStart, child: Text(DeviceModelWords.start)),
+          FilledButton(
+            onPressed: checking ? null : widget.onStart,
+            child: Text(DeviceModelWords.start),
+          ),
           TextButton(onPressed: _m.unload, child: Text(DeviceModelWords.unload)),
         ],
       ),
@@ -275,6 +284,8 @@ class _DeviceModelsPanelState extends State<DeviceModelsPanel> {
           DeviceModelWords.tooBig(modelMinimumGb(spec, _m.memory!.kind)),
           style: small?.copyWith(color: theme.colorScheme.error),
         ),
+      if (_m.checkPassed(spec) == false)
+        Text(DeviceModelWords.checkFailed, style: small?.copyWith(color: theme.colorScheme.error)),
       if (disk.presence == DeviceModelPresence.ready)
         Text(labels.t('dm.onDevice'), style: small)
       else if (disk.presence == DeviceModelPresence.partial)

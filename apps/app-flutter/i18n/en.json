@@ -219,6 +219,8 @@
   "fl.dmw.unsupported": "This device cannot run this model.",
   "fl.dmw.starting": "Starting the model",
   "fl.dmw.tooBig": "Too big for this device: it needs at least {gb} GB of memory.",
+  "fl.dmw.checking": "Checking that the model can call a tool on this device. This takes a minute or two.",
+  "fl.dmw.checkFailed": "On this device this model did not call a tool in its check: the agent may answer without its tools.",
   "fl.dmw.consent": "{size} will be downloaded from {host} and kept in this app's own storage on this device. Nothing else is sent. On a mobile or metered connection it costs data: this app does not check which connection you are on. You can stop the download, and delete the model here at any time.",
   "fl.dmw.checked": "The file is checked against its recorded size and SHA-256 before it is used.",
   "fl.try.notJson": "The arguments are not JSON.",
