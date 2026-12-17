@@ -392,6 +392,13 @@ pub trait LanguageModel: Send + Sync {
     /// The provider's name, e.g. `openai.chat`.
     fn provider(&self) -> &str;
     fn model_id(&self) -> &str;
+    /// The window the model works with, in tokens, when it knows it (a model on the device, a
+    /// local server the host built it for); `None`: unknown - the host states the run's window
+    /// in `compaction`. A known window bounds the run's, and sizes the output cap of the tier
+    /// the model is (the browser core's `contextWindowOf`).
+    fn context_window_tokens(&self) -> Option<u64> {
+        None
+    }
     async fn do_stream(&self, options: CallOptions) -> Result<PartStream>;
     async fn do_generate(&self, options: CallOptions) -> Result<ModelResponse> {
         let mut stream = self.do_stream(options).await?;

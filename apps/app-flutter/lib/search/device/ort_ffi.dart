@@ -1,5 +1,6 @@
 // A thin `dart:ffi` binding over ONNX Runtime's C API (MIT, Microsoft) - only what the models on the
-// device need: an environment, a session from a model file on the CPU (its external weights read
+// device need: an environment, a session from a model file on the CPU or on an execution provider
+// Microsoft's library of the platform carries (CoreML, XNNPACK; its external weights read
 // by ORT from beside it), int64 tensors in and float tensors out (the embedding model), float /
 // int64 tensors out and float, int64, int32 and bool tensors in of any shape, held by ORT between
 // runs (the speech models' encoder output and their decoders' caches). ORT's native library is Microsoft's own build, from Microsoft's channels only
@@ -34,6 +35,8 @@ const _setSessionLogSeverityLevel = 22;
 const _setSessionGraphOptimizationLevel = 23;
 const _setIntraOpNumThreads = 24;
 const _setInterOpNumThreads = 25;
+const _addFreeDimensionOverrideByName = 124;
+const _sessionOptionsAppendExecutionProvider = 216;
 const _sessionGetInputCount = 30;
 const _sessionGetOutputCount = 31;
 const _sessionGetInputName = 36;
@@ -117,6 +120,21 @@ void disableOrtTelemetry() {
   });
 }
 
+/// An execution provider asked for before the CPU (`lib/ondevice/accelerator.dart` picks it):
+/// [name] as ONNX Runtime's generic `SessionOptionsAppendExecutionProvider` takes it (`CoreML`,
+/// `XNNPACK`), its [options], and the graph's free dimensions fixed to [dimensions] so the provider
+/// sees static shapes. Microsoft's own library of this app's platform carries it, or the session
+/// refuses it - and the caller opens the CPU's instead.
+class OrtProvider {
+  const OrtProvider(this.name, {this.options = const {}, this.dimensions = const {}});
+  final String name;
+  final Map<String, String> options;
+  final Map<String, int> dimensions;
+
+  @override
+  String toString() => 'OrtProvider($name)';
+}
+
 /// A loaded ONNX Runtime library and its API table.
 class OrtLibrary {
   OrtLibrary._(this._api);
@@ -181,8 +199,16 @@ class OrtLibrary {
     return env;
   });
 
-  /// A session of the model at [path] on the CPU, with [threads] threads.
-  Pointer<Void> createSession(Pointer<Void> env, String path, {int threads = 1}) => using((arena) {
+  /// A session of the model at [path] on the CPU, with [threads] threads - or, given a
+  /// [provider], on it first (the nodes it does not take on the CPU). A provider this library
+  /// does not carry, or that cannot take the graph, throws: the caller falls back
+  /// (`openWithFallback`).
+  Pointer<Void> createSession(
+    Pointer<Void> env,
+    String path, {
+    int threads = 1,
+    OrtProvider? provider,
+  }) => using((arena) {
     final opts = arena<Pointer<Void>>();
     check(
       _fn<_Status Function(Pointer<Pointer<Void>>)>(
@@ -215,6 +241,48 @@ class OrtLibrary {
           _loggingError,
         ),
       );
+      if (provider != null) {
+        for (final MapEntry(:key, :value) in provider.dimensions.entries) {
+          check(
+            _fn<_Status Function(Pointer<Void>, Pointer<Utf8>, Int64)>(
+              _addFreeDimensionOverrideByName,
+            ).asFunction<_Status Function(Pointer<Void>, Pointer<Utf8>, int)>()(
+              options,
+              key.toNativeUtf8(allocator: arena),
+              value,
+            ),
+          );
+        }
+        final n = provider.options.length;
+        final keys = arena<Pointer<Utf8>>(n == 0 ? 1 : n);
+        final values = arena<Pointer<Utf8>>(n == 0 ? 1 : n);
+        var i = 0;
+        for (final MapEntry(:key, :value) in provider.options.entries) {
+          keys[i] = key.toNativeUtf8(allocator: arena);
+          values[i] = value.toNativeUtf8(allocator: arena);
+          i++;
+        }
+        check(
+          _fn<
+                _Status Function(
+                  Pointer<Void>,
+                  Pointer<Utf8>,
+                  Pointer<Pointer<Utf8>>,
+                  Pointer<Pointer<Utf8>>,
+                  Size,
+                )
+              >(_sessionOptionsAppendExecutionProvider)
+              .asFunction<
+                _Status Function(
+                  Pointer<Void>,
+                  Pointer<Utf8>,
+                  Pointer<Pointer<Utf8>>,
+                  Pointer<Pointer<Utf8>>,
+                  int,
+                )
+              >()(options, provider.name.toNativeUtf8(allocator: arena), keys, values, n),
+        );
+      }
       // ORTCHAR_T: wchar_t (UTF-16) on Windows, char (UTF-8) elsewhere.
       final Pointer<Void> name = Platform.isWindows
           ? path.toNativeUtf16(allocator: arena).cast()

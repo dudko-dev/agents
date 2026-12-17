@@ -12,6 +12,14 @@
   call sent again). Without them no capability is declared, as before. The Node core has the
   same (`mcpSampling`, `roots`).
 
+- A model's own context window and a tier's, as the browser core has them:
+  `LanguageModel::context_window_tokens` (`None` by default; the wrappers pass it on) lets a model
+  that knows its window say it. The run's window is the stated one capped by the smallest window
+  of the models in play, the executor tiers' included, with every size derived from it fitted
+  (`context_window::fit_compaction_to_window`; a known window compacts by tokens), and each tier
+  writes into its own window (`context_window::tier_window`): its executor calls' default output
+  cap and the cap's notice are a share of that window.
+
 - A subagent in a worker no longer runs out of time while the calling run waits for a person: the
   calling run tells the worker when its clock stops and runs again (the cores' `tool-wait`), and
   while a host tool the child called is in flight the child's clock follows it, so the child's

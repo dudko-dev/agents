@@ -273,6 +273,53 @@ class ChatAttachmentView extends JsonView {
   int? get size => iOrNull('size');
 }
 
+/// A file a media tool made (`MediaView`): a picture (`image`) or speech (`speech`), in the
+/// workspace at [path].
+class MediaView extends JsonView {
+  const MediaView(super.json);
+
+  /// `image` | `speech`.
+  String get kind => s('kind') ?? '';
+  String get path => s('path') ?? '';
+  String get mediaType => s('mediaType') ?? '';
+
+  /// The file's size.
+  int get bytes => i('bytes');
+
+  /// The media model that made it.
+  String get model => s('model') ?? '';
+
+  /// The reference pictures of a `generate_image` call that had some: whether the image model was
+  /// given them, how many, their paths (never their bytes). Null: the call had none.
+  MediaReferencesView? get references =>
+      obj(json, 'references') == null ? null : MediaReferencesView(obj(json, 'references')!);
+
+  /// The step whose tool call made it, when the event named one.
+  String? get stepId => s('stepId');
+}
+
+/// The reference pictures of a generated image ([MediaView.references]).
+class MediaReferencesView extends JsonView {
+  const MediaReferencesView(super.json);
+  bool get used => b('used');
+  int get count => i('count');
+  List<String> get paths => [for (final x in list(json, 'paths')) '$x'];
+}
+
+/// What an audio file said (`TranscriptView`): the run transcribed it.
+class TranscriptView extends JsonView {
+  const TranscriptView(super.json);
+
+  /// `attachment` | `tool`.
+  String get source => s('source') ?? '';
+
+  /// The file's name.
+  String get name => s('name') ?? '';
+  String get text => s('text') ?? '';
+  String? get language => s('language');
+  String get model => s('model') ?? '';
+}
+
 /// One turn of the transcript (`ChatMessage`).
 class ChatMessageView extends JsonView {
   const ChatMessageView(super.json);
@@ -299,6 +346,14 @@ class ChatMessageView extends JsonView {
 
   /// The lessons the agent wrote down while it produced this answer (`learned: a, b`).
   List<String> get learned => [for (final x in list(json, 'learned')) '$x'];
+
+  /// What the run generated (`config.media`): pictures and speech, files of the workspace.
+  List<MediaView> get media => [for (final x in objs(json, 'media')) MediaView(x)];
+
+  /// The audio the run transcribed (`config.media`).
+  List<TranscriptView> get transcripts => [
+    for (final x in objs(json, 'transcripts')) TranscriptView(x),
+  ];
 
   /// The files the answer's run wrote (`file.written`, minus the ones it deleted later).
   List<Json> get writtenFiles => objs(json, 'writtenFiles');

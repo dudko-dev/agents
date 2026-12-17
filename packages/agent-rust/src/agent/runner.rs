@@ -210,6 +210,8 @@ pub(crate) struct Core {
     page_context_config: PageContextConfig,
     /// What `config.media` switched on (its tools are among `tools`).
     pub(crate) media: Option<Arc<crate::media::Media>>,
+    /// The smallest window of the models in play that know their own.
+    model_window: Option<u64>,
 }
 
 impl Core {
@@ -398,7 +400,7 @@ pub(crate) async fn build_core(mut config: AgentConfig, carry: Option<&Carry>) -
             config.mcp_instructions = Some(text);
         }
     }
-    let r = resolve_config(&config)?;
+    let mut r = resolve_config(&config)?;
     let page_context_config = resolve_page_context_config(config.page_context.as_ref())?;
     let orchestrator = resolve_orchestrator(config.orchestrator.as_ref())?;
     // Two layers with the configs that drop it: a run inside another runs under that run's lease.
@@ -452,17 +454,56 @@ pub(crate) async fn build_core(mut config: AgentConfig, carry: Option<&Carry>) -
                     TierModel {
                         prompted: select_tool_mode(&*model, config.tool_mode) == ToolMode::Prompted,
                         id: model.model_id().to_string(),
+                        // Set below, once the run's window is known.
+                        window_tokens: 0,
                         model,
                     },
                 );
             }
-            Some(Arc::new(ExecutorTiers {
-                configured: by_tier.keys().copied().collect(),
-                by_tier,
-                escalation: resolve_escalation(config.escalation.as_ref(), true),
-            }))
+            Some(by_tier)
         }
     };
+    // The window every run must fit: the configured one, capped by the smallest window of the
+    // models in play that know theirs, with the compaction sizes derived from it. Every executor
+    // tier is a model in play: a step may land on any of them, and the step log and transcript it
+    // is handed were compacted before anyone knew which - so the SMALLEST tier's window governs.
+    let model_window = [&executor_model, &planner_model, &synthesizer_model]
+        .into_iter()
+        .chain(tiers.iter().flat_map(|t| t.values().map(|m| &m.model)))
+        .filter_map(|m| crate::context_window::context_window_of(&**m))
+        .min();
+    if model_window.is_some() {
+        r.compaction = crate::context_window::fit_compaction_to_window(
+            r.compaction,
+            config.compaction.as_ref(),
+            model_window,
+        );
+        if config
+            .compaction
+            .and_then(|c| c.summary_max_tokens)
+            .is_none()
+        {
+            r.compaction_budget =
+                crate::config::compaction_share(r.compaction.context_window_tokens);
+        }
+    }
+    // Each tier's own window: the PROMPT of a step is fitted to the smallest window (above); how
+    // much the step may WRITE follows the model that writes it (`tier_window`).
+    let tiers = tiers.map(|mut by_tier| {
+        let stated = config.compaction.and_then(|c| c.context_window_tokens);
+        for m in by_tier.values_mut() {
+            m.window_tokens = crate::context_window::tier_window(
+                r.compaction.context_window_tokens,
+                crate::context_window::context_window_of(&*m.model),
+                stated,
+            );
+        }
+        Arc::new(ExecutorTiers {
+            configured: by_tier.keys().copied().collect(),
+            by_tier,
+            escalation: resolve_escalation(config.escalation.as_ref(), true),
+        })
+    });
     let mut reasoning = HashSet::new();
     let memory = carry.map_or_else(
         || Arc::new(crate::mcp::McpSkillSnapshotMemory::default()),
@@ -771,6 +812,7 @@ pub(crate) async fn build_core(mut config: AgentConfig, carry: Option<&Carry>) -
         lease,
         page_context_config,
         media,
+        model_window,
     })
 }
 
@@ -1790,6 +1832,7 @@ impl Agent {
             attachment_kinds: attachment_kinds.clone(),
             attachments_note: None,
             page_context: page_context.clone(),
+            executor_window: None,
             tiers: core.tiers.as_ref().map(|t| {
                 Arc::new(ExecutorTiers {
                     by_tier: t
@@ -1802,6 +1845,7 @@ impl Agent {
                                     model: journaled(&m.model, "executor", "executor"),
                                     prompted: m.prompted,
                                     id: m.id.clone(),
+                                    window_tokens: m.window_tokens,
                                 },
                             )
                         })
@@ -2099,7 +2143,9 @@ impl Run<'_> {
     ) -> Result<()> {
         let core = self.core;
         let r = &core.r;
-        let by_tokens = core.config.compaction.is_some();
+        // A known small window means compacting by tokens even without a configured
+        // `compaction` (the characters threshold knows nothing of the window).
+        let by_tokens = core.config.compaction.is_some() || core.model_window.is_some();
         let summary_model = self.summary_model.clone();
         let emit = self.ctx.emit.clone();
 
