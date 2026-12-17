@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Files dropped onto the chat and pasted into the composer become attachments, as the React
+  composer's do: through the same checks, bounds and notices as "+", with the drop hint
+  ("Drop files here to attach them", `.awr-dropnote`) over the drop zone - `AgentChat`'s whole
+  panel, a lone `AgentComposer` itself or its `dropZone`. Drops on macOS, Windows, Linux, the web
+  and Android (`desktop_drop`); Ctrl+V / Cmd+V of files copied in the file manager and of a
+  picture when the clipboard holds no text (`pasteboard`; `clipboardComposerFiles`,
+  `ComposerAttachmentOptions.paste`), the page's `paste` event on the web, a picture Android's
+  keyboard inserts. Text pasted stays text. `dropAndPaste: false` turns it off.
+  `PickedFile.unread` / `PickedFile.size`: a file over every bound is refused without being read.
+  `ChatDashedBorder` takes a `width`.
 - An MCP App's own "Full screen" button works on macOS: the WebView there is a native view that
   gets the mouse itself, so the `Listener` around it never heard a press and every
   `ui/request-display-mode` was refused. The WebView page's relay now sends, beside each message,

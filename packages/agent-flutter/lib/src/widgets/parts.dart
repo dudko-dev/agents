@@ -361,18 +361,21 @@ class ChatLinkButton extends StatelessWidget {
 
 /// A dashed 1 px border around a rounded box (CSS `border-style: dashed`), painted over it.
 class ChatDashedBorder extends CustomPainter {
-  const ChatDashedBorder({required this.color, required this.radius});
+  const ChatDashedBorder({required this.color, required this.radius, this.width = 1});
   final Color color;
   final double radius;
 
+  /// The line's width (`.awr-dropnote`: 2 px).
+  final double width;
+
   @override
   void paint(Canvas canvas, Size size) {
-    final rect = (Offset.zero & size).deflate(0.5);
+    final rect = (Offset.zero & size).deflate(width / 2);
     final path = Path()..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(radius)));
     final paint = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
+      ..strokeWidth = width;
     for (final metric in path.computeMetrics()) {
       var at = 0.0;
       while (at < metric.length) {
@@ -383,7 +386,8 @@ class ChatDashedBorder extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(ChatDashedBorder old) => old.color != color || old.radius != radius;
+  bool shouldRepaint(ChatDashedBorder old) =>
+      old.color != color || old.radius != radius || old.width != width;
 }
 
 /// A tool's name in its code box (`.awr-tool__name`).

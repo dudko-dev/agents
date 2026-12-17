@@ -272,7 +272,9 @@ and sources; `flutter-platforms.yml` builds them).
 ## Files
 
 The workspace, as the app has it (Settings → App and data → Tools → Files, on by default): what
-you attach is kept in the app's files, the assistant reads and saves files (`fs_*`), and the Files
+you attach (with "+", files dropped onto the chat - on a computer, the web and Android - or pasted into the box:
+files copied in the file manager, a screenshot; the same checks for all three, and the
+attachments switch turns all three off) is kept in the app's files, the assistant reads and saves files (`fs_*`), and the Files
 panel shows them. Off: none of the file tools, nor a tool on a file (`sql_load_file`,
 `search_files`; the core's own `transcribe_audio` is excluded too), no Files panel or its button,
 an attachment goes with its message only and is not kept (a long text goes whole), no reference
