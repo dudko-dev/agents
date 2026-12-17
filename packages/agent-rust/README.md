@@ -138,8 +138,26 @@ failure, the step is reported as blocked and the replanner decides what is next.
   the model is built, never put into a call's options) or `AWS_REGION`, `AWS_ACCESS_KEY_ID`,
   `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` - with every request signed by Signature
   Version 4 in the crate (`sign_v4`: HMAC-SHA256 from `ring`, held to AWS's own test vectors;
-  the secret goes into the signing key only, and `Debug` prints neither it nor a key).
-  Pictures and documents as bytes, tool results with pictures, structured output as a forced
+  the secret goes into the signing key only, and `Debug` prints neither it nor a key). Or
+  credentials the crate finds itself (`providers::aws_credentials`, our own code - no AWS SDK):
+  `profile` in the spec's `provider_options` or `AWS_PROFILE` reads that profile of
+  `~/.aws/credentials` / `~/.aws/config` (or `AWS_SHARED_CREDENTIALS_FILE` / `AWS_CONFIG_FILE`) -
+  its keys, or IAM Identity Center (SSO): the AWS CLI's cached token
+  (`~/.aws/sso/cache`, after `aws sso login`) exchanged for the role's credentials at the
+  region's portal (`AWS_ENDPOINT_URL_SSO`: https, or http to loopback only), the token in a
+  header only; `credentialProvider: "default"` is the AWS SDK's chain (the environment, the
+  profile, a container's role - `AWS_CONTAINER_CREDENTIALS_RELATIVE_URI` / `_FULL_URI`, https or
+  http to the addresses the SDK allows, its authorization token - and an EC2 instance's role
+  through IMDSv2 only, `AWS_EC2_METADATA_DISABLED` honoured); `BedrockAuth::Provider` takes a
+  host's own `AwsCredentialProvider`. Credentials that expire are fetched again five minutes
+  before they do, one fetch at a time; each endpoint is asked with no redirect followed, no
+  proxy for the metadata addresses, a size cap and a time limit, and its error is its status
+  only. A profile that names `credential_process`, `role_arn` or `web_identity_token_file` is
+  refused by name (nothing is run, no STS call), and an expired SSO token asks for
+  `aws sso login`. Pictures and documents as bytes or by S3 location (an `s3://bucket/key`
+  attachment, or a tool's file part, goes as `s3Location`; a web address is not sent to
+  Bedrock - an `s3://` attachment is refused before a token is spent unless every model that
+  sees it is Bedrock's), tool results with pictures, structured output as a forced
   `json` tool, a thinking level on Anthropic's models as Anthropic's budget
   (`additionalModelRequestFields.thinking`; `bedrock.reasoningConfig` too), and
   `bedrock.additionalModelRequestFields` / `guardrailConfig` / `performanceConfig` passed on.
@@ -1345,9 +1363,9 @@ Nothing of these is in the public API, half-made or as a stub:
 - Of the media stack: a reference picture or a generated one made to fit by the
   crate itself (`media.fit_reference` is the host's function, as in the Node core: without
   one a picture over the bounds is refused or not shown, saying so). Of Amazon
-  Bedrock: the AWS SDK's other credential sources (profiles, SSO, instance and container roles - the Node core's provider takes them through
-  the AWS SDK's chain only when a host passes a `credentialProvider`; here a host builds the
-  `BedrockModel` with credentials it got itself), and documents or pictures by S3 location. Of
+  Bedrock's credentials: a profile's `credential_process`, assuming a role through STS
+  (`role_arn`, `web_identity_token_file`) and refreshing an SSO token through SSO OIDC (run
+  `aws sso login` again) - a host that needs them passes its own `AwsCredentialProvider`. Of
   the logger: the Node core's stage messages that belong to its own behaviour (unknown
   `suggestedTools` stripped, unknown skills dropped, a thought rewritten mid-stream,
   `onStepStart`, signed thinking dropped) - this crate's planner and executor do not do those

@@ -2,6 +2,7 @@
 //! Google Gemini. `registry` turns a [`registry::ProviderModelSpec`] into a model.
 
 pub mod anthropic;
+pub mod aws_credentials;
 pub mod bedrock;
 pub mod google;
 pub mod http_util;

@@ -68,7 +68,10 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   `context_editing` (`ToolResultClearer`: a step's stale tool results as stubs, sticky; never
   under Anthropic's manual thinking).
 - `src/providers/` — `openai_compatible`, `anthropic`, `google`, `bedrock` (Converse /
-  ConverseStream, `sign_v4` - SigV4 with `ring` -, the event-stream decoder; `tests/bedrock.rs`),
+  ConverseStream, `sign_v4` - SigV4 with `ring` -, the event-stream decoder, `bedrock_auth_of`;
+  `tests/bedrock.rs`), `aws_credentials` (Bedrock's own credential sources, no AWS SDK: a shared
+  profile and IAM Identity Center's token cache, a container's endpoint, IMDSv2, the default
+  chain, `CachedCredentials`; `tests/aws_credentials.rs`),
   `registry` (`ProviderModelSpec`,
   `StageOverride`, `CredentialStore`), `http_util` (JSON POST with the retry rule, the SSE
   reader), `reasoning` and `tables` (COPIES of the AI SDK's tables as the Dart port carries them:
@@ -459,9 +462,19 @@ check again.
 Amazon Bedrock's credentials (`src/providers/bedrock.rs`, `tests/bedrock.rs`, `guard_*`): the
 secret access key goes into the SigV4 signing key only - never into a header, the URL or the
 body; the factory options (`region`, `accessKeyId`, `secretAccessKey`, `sessionToken`) are taken
-out of the spec's `provider_options` before they could reach a call; `Debug` prints neither a
-secret, a session token nor a key. `sign_v4` is held to AWS's own test vectors. A change to one
-needs its mutation check again.
+out of the spec's `provider_options` before they could reach a call (`profile` and
+`credentialProvider` too); `Debug` prints neither a secret, a session token nor a key (a
+provider prints `Provider`). `sign_v4` is held to AWS's own test vectors. The credential sources
+(`providers/aws_credentials.rs`, `tests/aws_credentials.rs`, `guard_*`): the SSO token in its
+header only, never the URL; an expired or missing SSO token sends nothing; the SSO endpoint https
+or loopback http, no credentials in it, the region a name; a container's endpoint https or http
+to the SDK's addresses only, its token without a line break; IMDSv2 only (a refused token PUT
+sends no GET) and `AWS_EC2_METADATA_DISABLED`; `credential_process` / `role_arn` /
+`web_identity_token_file` refused by name and nothing run; no redirect followed, the size cap,
+the time limit, an error by its status only; the cache asks again only near the expiry. An
+`s3://` attachment (`attachments.rs`, `tests/parity.rs`): a bucket and a key only (no port, query,
+fragment or credentials), never fetched, refused unless every model that sees it is Bedrock's.
+A change to one needs its mutation check again.
 
 MCP (`src/mcp/`, and the agent's side of MCP skills) is a security boundary: a token, a code, a
 verifier, an ID token or a client credential travels in its requests. Its guards, each with a
@@ -647,7 +660,7 @@ its mutation check again.
 
 Attachments (`src/attachments.rs`, `tests/parity.rs`, `guard_*`): the count, per-file and total
 size caps; the media-type allow-list (no type is guessed); base64 decoded strictly; a URL
-http(s) only, with a host, without credentials, bounded, passed on and NEVER fetched here (a
+http(s) only (or an `s3://` location, for Bedrock only), with a host, without credentials, bounded, passed on and NEVER fetched here (a
 loopback server that records every request); a bad attachment before any event or call; a kind
 the model does not take before a token is spent; `RunFile`'s `Debug` prints no content. Tiers
 (`src/tiers.rs`, `tools/wrap.rs`): a write that succeeded in an earlier attempt at a step is
