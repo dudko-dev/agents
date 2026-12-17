@@ -58,6 +58,18 @@
   when the file changes and when another is opened. A page too large for a window's address
   (`previewWindowMaxUrlChars`) and a device without a web view runtime keep the source, said so.
   `SandboxedFrame` takes a `title` (the file's name); `openPluginWindow` a `dataFolder`.
+- What a tool made is shown in the transcript, as the React package shows it: `GeneratedMedia`
+  (a picture inline from the workspace, opened in the viewer, with the reference pictures named
+  under it; audio through the host's `AgentChat.audioBuilder`, else a file chip) and
+  `AudioTranscript` (what a recording said, folded). `AgentChat.mediaBuilder`,
+  `TranscriptOptions.showMedia`, `MessageList.mediaBuilder`; `ChatMessageView.media` /
+  `.transcripts` (`MediaView`, `TranscriptView`).
+- `DeviceModels`: the list of models on the device, host-driven (no engine here) - each with its
+  licence, size and fit, a consent before a byte is fetched (`onDownload` only from its confirm),
+  the progress with Stop, Delete asked first, the total; dialogs at most 440 px wide; `show*`
+  flags and builders for the host's lines, buttons and consent words. Its parts
+  (`DeviceModelCard`, `DeviceModelButton`, `DeviceModelConsent`, ...) are exported. Moved from the
+  Flutter app, which now uses it.
 
 ## 0.3.1
 

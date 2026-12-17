@@ -19,6 +19,7 @@ import 'format.dart';
 import 'graph.dart';
 import 'icons.dart';
 import 'markdown_view.dart';
+import 'media.dart';
 import 'parts.dart';
 import 'steps.dart';
 
@@ -43,6 +44,7 @@ class TranscriptOptions {
     this.showReplanFailed = true,
     this.showSubagents = true,
     this.showNotes = true,
+    this.showMedia = true,
   });
 
   /// The tier a step ran on, its model and its escalations (`showTiers`).
@@ -59,6 +61,10 @@ class TranscriptOptions {
 
   /// What the person said while the run went, where it reached the agent (`showNotes`).
   final bool showNotes;
+
+  /// What the run generated, in the answer - pictures inline, audio through the host's player -
+  /// and the transcripts of the audio it heard (`showMedia`).
+  final bool showMedia;
   final bool showActivity;
   final bool showToolCalls;
   final bool showUsage;
@@ -92,6 +98,11 @@ typedef AppBuilder =
 /// Draws what an answer hands over under its text (`AgentChat` with `files`: the files it wrote and
 /// the ones it names); null: nothing.
 typedef AnswerFilesBuilder = Widget? Function(BuildContext context, ChatMessageView message);
+
+/// Draws one file a run generated, in its answer (`AgentChat` passes [GeneratedMedia] over the
+/// workspace, through the host's `mediaBuilder`).
+typedef MediaItemBuilder =
+    Widget Function(BuildContext context, MediaView media, ChatMessageView message);
 
 /// Draws an answer's TEXT inside its bubble, the bubble and the rest of the answer kept (the
 /// React package's `renderContent`): a host says a run's error in its own words, say. [fallback]
@@ -135,6 +146,7 @@ class MessageList extends StatefulWidget {
     this.toolCardBuilder,
     this.appBuilder,
     this.filesBuilder,
+    this.mediaBuilder,
     this.contentBuilder,
     this.readAloud,
   });
@@ -151,6 +163,9 @@ class MessageList extends StatefulWidget {
 
   /// An answer's files, under its text.
   final AnswerFilesBuilder? filesBuilder;
+
+  /// One generated file of an answer (default: [GeneratedMedia] without a workspace - a chip).
+  final MediaItemBuilder? mediaBuilder;
 
   /// The host's cards for an answer's tool calls (nothing is drawn without it).
   final ToolCardBuilder? toolCardBuilder;
@@ -316,6 +331,7 @@ class _MessageListState extends State<MessageList> {
                   toolCardBuilder: widget.toolCardBuilder,
                   appBuilder: widget.appBuilder,
                   filesBuilder: widget.filesBuilder,
+                  mediaBuilder: widget.mediaBuilder,
                   contentBuilder: widget.contentBuilder,
                   reader: reader,
                   readText: widget.readAloud?.textOf,
@@ -683,6 +699,7 @@ class _AssistantMessage extends StatefulWidget {
     this.toolCardBuilder,
     this.appBuilder,
     this.filesBuilder,
+    this.mediaBuilder,
     this.contentBuilder,
     this.reader,
     this.readText,
@@ -698,6 +715,7 @@ class _AssistantMessage extends StatefulWidget {
   final void Function(String id)? onStopSubagent;
   final ToolCardBuilder? toolCardBuilder;
   final AnswerFilesBuilder? filesBuilder;
+  final MediaItemBuilder? mediaBuilder;
 
   /// The MCP Apps of an answer, between its activity and its text.
   final AppBuilder? appBuilder;
@@ -949,6 +967,13 @@ class _AssistantMessageState extends State<_AssistantMessage> {
         for (final a in m.apps)
           if (widget.appBuilder!(context, a, m) case final frame?)
             SizedBox(width: double.infinity, child: frame),
+      // `.awr-msg__transcripts`: what the audio said, before the answer's text.
+      if (o.showMedia)
+        for (final x in m.transcripts)
+          SizedBox(
+            width: double.infinity,
+            child: AudioTranscript(transcript: x),
+          ),
       if (body != null)
         Container(
           padding: EdgeInsets.symmetric(horizontal: t.gap(12), vertical: t.gap(8)),
@@ -970,6 +995,17 @@ class _AssistantMessageState extends State<_AssistantMessage> {
               ? widget.readText!(m)
               : speakableText(m.content, code: l.t('readAloudCode')),
           reader: reader,
+        ),
+      // `.awr-msg__media`: what the run generated, after the Listen button, 6 px apart.
+      if (o.showMedia && m.media.isNotEmpty)
+        Wrap(
+          key: ValueKey('media-${m.id}'),
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final x in m.media)
+              widget.mediaBuilder?.call(context, x, m) ?? GeneratedMedia(media: x),
+          ],
         ),
       if (widget.filesBuilder?.call(context, m) case final files?)
         SizedBox(width: double.infinity, child: files),

@@ -415,7 +415,6 @@ void main() {
       // Interpolations whose words are `tr` / `labels.t` inside.
       'lib/app/roles_screen.dart': [r'${named ? '],
       'lib/app/search_ui.dart': [r' ${r.host}'],
-      'lib/device_models_panel.dart': [r'${labels.t('],
     };
 
     test('every literal a person reads goes through tr, or is named here', () {

@@ -157,7 +157,7 @@ class DemoDeps {
   final WebDeviceChat? webChat;
 
   /// The models on this device with their picker (llama.cpp, off the web).
-  final DeviceModels? models;
+  final DeviceModelPicker? models;
 
   /// Search by meaning's model on this device (multilingual-e5-small on ONNX Runtime,
   /// `search/device/`): null where this build runs none - no "On this device" there.

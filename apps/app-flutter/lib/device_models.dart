@@ -325,8 +325,8 @@ abstract class DeviceModelHost {
 
 /// The picker's state: the offered models, what is on the disk, the one being loaded or loaded
 /// (one at a time - the engine holds one model), and the person's own file.
-class DeviceModels extends ChangeNotifier {
-  DeviceModels({
+class DeviceModelPicker extends ChangeNotifier {
+  DeviceModelPicker({
     required this.host,
     List<DeviceModelSpec> models = curatedDeviceModels,
     this.memory,
@@ -628,7 +628,7 @@ Future<bool> deviceModelToolCheck(LanguageModel model) async {
   return !result.stopped && ran > 0 && ok;
 }
 
-/// [DeviceModels.problem] when the chosen file is not a `.gguf` (the panel words it).
+/// [DeviceModelPicker.problem] when the chosen file is not a `.gguf` (the panel words it).
 const notGgufProblem = 'not-gguf';
 
 /// The last segment of a path, whichever separator the platform writes.

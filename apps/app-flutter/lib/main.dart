@@ -155,7 +155,11 @@ Future<void> runAgentApp({
         // file. On the web: the browser's built-in model, loaded after a tap.
         models: host == null
             ? null
-            : DeviceModels(host: host, memory: nativeDeviceMemory(), check: nativeModelCheck()),
+            : DeviceModelPicker(
+                host: host,
+                memory: nativeDeviceMemory(),
+                check: nativeModelCheck(),
+              ),
         device: runtime == null
             ? null
             : LocalModelController(deviceModelId, createOnDeviceEngine(runtime)),
