@@ -105,6 +105,7 @@ class _DeviceModelsPanelState extends State<DeviceModelsPanel> {
     final agreed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        constraints: const BoxConstraints(maxWidth: deviceModelDialogWidth),
         content: Text(labels.t('dm.deleteAsk', {'model': spec.name})),
         actions: [
           TextButton(
@@ -318,6 +319,10 @@ const deviceModelConsentOk = ValueKey<String>('device-model-consent-ok');
 
 /// The consent before a model is fetched: its size, the host it comes from, where it is kept,
 /// how it goes away, and its licence. Pops true only on "Download".
+/// The widest a dialog of this panel gets: the app's own dialogs' (`confirmDialog`, `.dialog`),
+/// so that a consent's text is read in lines of a sane length on a wide window.
+const double deviceModelDialogWidth = 440;
+
 class DeviceModelConsent extends StatelessWidget {
   const DeviceModelConsent({super.key, required this.spec, this.onOpenLink});
   final DeviceModelSpec spec;
@@ -329,6 +334,7 @@ class DeviceModelConsent extends StatelessWidget {
     final size = formatModelBytes(spec.bytes);
     final open = onOpenLink;
     return AlertDialog(
+      constraints: const BoxConstraints(maxWidth: deviceModelDialogWidth),
       title: Text(labels.t('dm.consentTitle', {'model': spec.name})),
       content: SingleChildScrollView(
         child: Column(
