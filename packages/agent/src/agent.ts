@@ -442,6 +442,15 @@ export const createAgent = async (
   const mcpInstructionsFor = (mounted: ReturnType<typeof filterTools>['tools']): string =>
     config.mcpInstructions === false ? '' : renderMcpInstructions(collectMcpInstructions(mounted))
 
+  // `mcpSampling` without a model of its own answers on the executor's model, built after the
+  // first connect: a request waits for it (it can only come during a tool call, later).
+  let resolveSamplingModel: (model: LanguageModel) => void = () => {}
+  const samplingModel = {
+    promise: new Promise<LanguageModel>((resolve) => {
+      resolveSamplingModel = resolve
+    }),
+    resolve: (model: LanguageModel) => resolveSamplingModel(model),
+  }
   const connect = async () => {
     const c = await connectMcpServers(
       config.mcpServers,
@@ -455,6 +464,11 @@ export const createAgent = async (
         // Only with a callback: without one no capability is declared at all.
         ...(config.onElicitation ? { onElicitation: config.onElicitation } : {}),
         ...(config.elicitation ? { elicitation: config.elicitation } : {}),
+        // Sampling on the agent's own model (built below, after the connect): asked for only
+        // when a request is approved.
+        ...(config.mcpSampling
+          ? { sampling: { options: config.mcpSampling, model: () => samplingModel.promise } }
+          : {}),
         emit,
       },
     )
@@ -571,6 +585,7 @@ export const createAgent = async (
       buildModelFromStage(config.clientName, plannerStage),
       buildModelFromStage(config.clientName, synthesizerStage),
     ])
+    samplingModel.resolve(executorModel)
     if (tierConfig.light || tierConfig.strong) {
       const models: IExecutorTiers['models'] = { standard: executorModel }
       const ids: IExecutorTiers['ids'] = { standard: stageModelId(executorStage) }

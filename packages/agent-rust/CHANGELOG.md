@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- MCP sampling and roots: `AgentConfig.mcp_sampling` / `ConnectMcpOptions.sampling`
+  (`McpSamplingOptions`) lets a server ask the agent's model to write something during a tool
+  call (`sampling/createMessage`), every request approved by a person first (`on_request`:
+  `Approve` / `Deny`; an error, the time limit or a stop is a denial and nothing reaches the
+  model), checked before anyone is asked and rate-limited, the model given the server's messages
+  alone with no tools; a server's `roots` (`McpRoot`, local `file:///` URIs) answer
+  `roots/list`. Both revisions (a 2025 request, a 2026-07-28 `input_required` answered and the
+  call sent again). Without them no capability is declared, as before. The Node core has the
+  same (`mcpSampling`, `roots`).
+
 - A model's own context window and a tier's, as the browser core has them:
   `LanguageModel::context_window_tokens` (`None` by default; the wrappers pass it on) lets a model
   that knows its window say it. The run's window is the stated one capped by the smallest window

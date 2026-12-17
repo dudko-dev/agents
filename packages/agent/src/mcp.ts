@@ -6,6 +6,7 @@ import {
   SSEClientTransport,
   SseError,
   StreamableHTTPClientTransport,
+  ProtocolError,
   UnauthorizedError,
   type CallToolResult,
   type ClientOptions,
@@ -19,7 +20,7 @@ import { SkillsClient } from '@modelcontextprotocol/client/ext/skills'
 import { getDefaultEnvironment, StdioClientTransport } from '@modelcontextprotocol/client/stdio'
 import { AjvJsonSchemaValidator } from '@modelcontextprotocol/client/validators/ajv'
 import { CfWorkerJsonSchemaValidator } from '@modelcontextprotocol/client/validators/cf-worker'
-import { dynamicTool, jsonSchema, type ToolSet } from 'ai'
+import { dynamicTool, jsonSchema, type LanguageModel, type ToolSet } from 'ai'
 import { randomUUID } from 'node:crypto'
 import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -30,6 +31,7 @@ import { getCurrentRunSandbox, runContext } from './context.ts'
 import type { IRunState } from './internal.ts'
 import {
   createMcpElicitationSession,
+  MCP_INPUT_REQUIRED_MAX_ROUNDS,
   McpElicitationError,
   resolveMcpElicitationOptions,
   type McpElicitationCallInfo,
@@ -38,6 +40,15 @@ import {
   type McpElicitationOptions,
   type McpElicitationSession,
 } from './mcp-elicitation.ts'
+import {
+  checkMcpRoots,
+  createMcpSampler,
+  McpSamplingError,
+  mcpServerRequestMethods,
+  type IMcpSampler,
+  type IMcpSamplingOptions,
+  type IMcpServerRequestScope,
+} from './mcp-sampling.ts'
 import { createMcpListenSupervisor, type McpListenSupervisor } from './mcp-listen.ts'
 import {
   createMcpSseReconnector,
@@ -473,6 +484,10 @@ export const connectMcpServers = async (
     elicitation?: McpElicitationOptions
     // Where the elicitation events of a tool called outside a run go.
     emit?: EventHandler
+    // Sampling: a server may ask the model for a completion, with the host's consent each time
+    // (mcp-sampling.ts). `model` is asked for the model when a request is approved and the
+    // options name none. Without it nothing is declared.
+    sampling?: { options: IMcpSamplingOptions; model: () => Promise<LanguageModel> }
   } = {},
 ): Promise<IConnectedMcp> => {
   // Read first: a setting that is not a usable number is a configuration error.
@@ -480,6 +495,111 @@ export const connectMcpServers = async (
   const elicitationDeps = options.onElicitation
     ? { handler: options.onElicitation, options: elicitationOptions, log }
     : undefined
+  // Read first too: caps that are not whole numbers of at least 1 are a configuration error.
+  const sampler: IMcpSampler | undefined = options.sampling
+    ? createMcpSampler(options.sampling.options, options.sampling.model, log)
+    : undefined
+  // Per server, the `roots/list` result: checked when the server connects.
+  const rootsOf = (name: string): ReturnType<typeof checkMcpRoots> | undefined => {
+    const roots = servers[name]?.roots
+    return roots === undefined ? undefined : checkMcpRoots(name, roots)
+  }
+  // Per server, the tool calls in flight: a 2025 request names no call, so it stops the clocks
+  // of every call to that server while the host decides.
+  const inFlight = new Map<string, Set<IMcpServerRequestScope>>()
+  const scopeOf = (name: string): IMcpServerRequestScope => {
+    const calls = [...(inFlight.get(name) ?? [])]
+    return {
+      ...(calls.length === 1 && calls[0]?.tool ? { tool: calls[0].tool } : {}),
+      pauses: calls.flatMap((c) => c.pauses),
+      ...(calls.length === 1 && calls[0]?.signal ? { signal: calls[0].signal } : {}),
+    }
+  }
+  // A server's request besides elicitation: answered only when offered (`-32601` otherwise).
+  const answerServerRequest = async (
+    name: string,
+    method: string,
+    params: unknown,
+    scope: IMcpServerRequestScope,
+  ): Promise<unknown> => {
+    const roots = rootsOf(name)
+    if (method === 'roots/list' && roots) {
+      return roots
+    }
+    if (method === 'sampling/createMessage' && sampler) {
+      return sampler.answer(name, params, scope)
+    }
+    throw new McpSamplingError(-32601, 'Method not found')
+  }
+  const offeredOf = (name: string): string[] =>
+    mcpServerRequestMethods(sampler !== undefined, servers[name]?.roots !== undefined)
+  // 2026-07-28: the input requests this client offers (sampling, roots) are answered here, and
+  // the call sent again with the answers and the server's state; anything else is handed on (an
+  // elicitation to its session, which sends our answers with its own on the next leg). A
+  // refusal fails the call: nothing is sent again.
+  const withOwnAnswers = (
+    name: string,
+    toolName: string,
+    scope: IMcpServerRequestScope,
+    send: (retry: Record<string, unknown> | undefined) => Promise<CallToolResult>,
+  ): ((retry?: Record<string, unknown>) => Promise<CallToolResult>) => {
+    const offered = offeredOf(name)
+    let carried: Record<string, unknown> | undefined
+    return async (retry) => {
+      let next: Record<string, unknown> | undefined = carried
+        ? {
+            ...retry,
+            inputResponses: {
+              ...carried,
+              ...((retry?.inputResponses as Record<string, unknown> | undefined) ?? {}),
+            },
+          }
+        : retry
+      carried = undefined
+      for (let round = 0; ; round += 1) {
+        const result = await send(next)
+        const raw = result as unknown as Record<string, unknown>
+        if (raw.resultType !== 'input_required' || offered.length === 0) {
+          return result
+        }
+        const requests = (raw.inputRequests ?? {}) as Record<string, { method?: unknown }>
+        const entries = Object.entries(requests)
+        const mine = entries.filter(
+          ([, e]) => typeof e?.method === 'string' && offered.includes(e.method),
+        )
+        if (mine.length === 0) {
+          return result
+        }
+        if (round >= MCP_INPUT_REQUIRED_MAX_ROUNDS) {
+          throw new McpToolError(mcpInputRequiredMessage(toolName))
+        }
+        const responses: Record<string, unknown> = {}
+        for (const [key, entry] of mine) {
+          try {
+            responses[key] = await answerServerRequest(
+              name,
+              entry.method as string,
+              (entry as { params?: unknown }).params,
+              scope,
+            )
+          } catch (err) {
+            throw new McpToolError(
+              `MCP tool "${toolName}" did not finish: the client refused the server's ${String(entry.method)} (${(err as Error).message}). The call was not repeated.`,
+            )
+          }
+        }
+        const rest = entries.filter(([key]) => !(key in responses))
+        if (rest.length > 0) {
+          carried = responses
+          return { ...raw, inputRequests: Object.fromEntries(rest) } as unknown as CallToolResult
+        }
+        next = {
+          inputResponses: responses,
+          ...(typeof raw.requestState === 'string' ? { requestState: raw.requestState } : {}),
+        }
+      }
+    }
+  }
   // One per server, made before its client: the capability it declares is part
   // of the handshake.
   const elicitationSessions = new Map<string, McpElicitationSession>()
@@ -678,12 +798,38 @@ export const connectMcpServers = async (
               const elicitation = elicitationSessionOf(name)
               const reconnector = reconnectors.get(name)
               let drops: number | undefined
+              // While the host decides on a server's request in this call (sampling), the step's
+              // clock stands still.
+              const store0 = runContext.getStore()
+              const requestScope: IMcpServerRequestScope = {
+                tool: prefixed,
+                pauses: store0?.state?.clock ? [store0.state.clock.pause] : [],
+                ...(opts?.abortSignal ? { signal: opts.abortSignal } : {}),
+              }
+              const offered = offeredOf(name).length > 0
+              if (offered) {
+                const calls = inFlight.get(name) ?? new Set()
+                calls.add(requestScope)
+                inFlight.set(name, calls)
+              }
               try {
                 validate = outputValidatorOf()
                 // HTTP+SSE: wait while the server reconnects; a drop while this call is in
                 // flight fails it - never sent again.
                 const current = await readyClient(name, client, opts?.abortSignal)
                 drops = reconnector?.drops()
+                const modernEra = (current.getProtocolEra() ?? 'legacy') === 'modern'
+                const callTool = (
+                  retry: Record<string, unknown> | undefined,
+                  extra: { signal?: AbortSignal; timeout?: number; allowInputRequired?: boolean },
+                ) =>
+                  current.request(
+                    {
+                      method: 'tools/call',
+                      params: { name: t.name, arguments: toSend, ...retry },
+                    },
+                    extra,
+                  ) as Promise<CallToolResult>
                 // `client.request`, not `client.callTool`: the typed verb also
                 // checks the result against the tool's outputSchema and throws
                 // when it does not fit - taking with it a result that DID
@@ -728,24 +874,37 @@ export const connectMcpServers = async (
                     // While the user is asked, the step's time limit does not run.
                     ...(store?.state?.clock ? { pause: store.state.clock.pause } : {}),
                   }
-                  result = await elicitation.call(
-                    era,
-                    info,
-                    (leg) =>
-                      current.request(
-                        {
-                          method: 'tools/call',
-                          params: { name: t.name, arguments: toSend, ...leg.retry },
-                        },
-                        {
-                          ...(leg.signal ? { signal: leg.signal } : {}),
-                          ...(leg.ownTimeout ? { timeout: MAX_TIMER_MS } : {}),
-                          // Hand an `input_required` result back instead of
-                          // failing on it: the session answers it.
-                          ...(era === 'modern' ? { allowInputRequired: true } : {}),
-                        },
-                      ) as Promise<CallToolResult>,
-                  )
+                  // Sampling / roots in the same call (2026-07-28) are answered on the way, by
+                  // one driver for the whole call: its answers ride with the session's.
+                  let legExtra: Parameters<typeof callTool>[1] = {}
+                  const own =
+                    modernEra && offered
+                      ? withOwnAnswers(name, t.name, requestScope, (r) => callTool(r, legExtra))
+                      : undefined
+                  result = await elicitation.call(era, info, (leg) => {
+                    legExtra = {
+                      ...(leg.signal ? { signal: leg.signal } : {}),
+                      ...(leg.ownTimeout ? { timeout: MAX_TIMER_MS } : {}),
+                      // Hand an `input_required` result back instead of
+                      // failing on it: the session answers it.
+                      ...(era === 'modern' ? { allowInputRequired: true } : {}),
+                    }
+                    const retry = leg.retry as Record<string, unknown> | undefined
+                    return own ? own(retry) : callTool(retry, legExtra)
+                  })
+                } else if (modernEra && offered) {
+                  const extra = {
+                    ...(opts?.abortSignal ? { signal: opts.abortSignal } : {}),
+                    allowInputRequired: true,
+                  }
+                  result = await withOwnAnswers(name, t.name, requestScope, (r) =>
+                    callTool(r, extra),
+                  )()
+                  // Something this client does not offer (an elicitation without
+                  // `onElicitation`): the call is not repeated.
+                  if ((result as { resultType?: unknown }).resultType === 'input_required') {
+                    throw new McpToolError(mcpInputRequiredMessage(t.name))
+                  }
                 } else {
                   result = await current.request(
                     { method: 'tools/call', params: { name: t.name, arguments: toSend } },
@@ -773,6 +932,8 @@ export const connectMcpServers = async (
                   throw new McpToolError(err.message)
                 }
                 throw err
+              } finally {
+                inFlight.get(name)?.delete(requestScope)
               }
               // A result arrived. When it does not follow the tool's
               // outputSchema (no structuredContent, or one that does not
@@ -1132,6 +1293,10 @@ export const connectMcpServers = async (
       // Only with `onElicitation`: without a handler no capability is declared,
       // and a server cannot ask.
       const elicitation = elicitationSessionOf(name)
+      // Sampling only with `mcpSampling`, roots only with the server's `roots` (checked here,
+      // before anything is sent: a root that is not a local file URI fails the server).
+      const roots = rootsOf(name)
+      const offersSampling = sampler !== undefined
       // `skills: true` (experimental): the Skills extension is written against 2026-07-28, so
       // it is declared only where that revision may be spoken; never on a 'legacy' connection.
       const skillsSetting = mcpSkillsSettingOf(cfg.skills, name)
@@ -1143,10 +1308,10 @@ export const connectMcpServers = async (
         )
       }
       const clientOptions: ClientOptions | undefined =
-        enterprise || negotiation || elicitation || skillsWanted
+        enterprise || negotiation || elicitation || skillsWanted || offersSampling || roots
           ? {
               // An extension is opt-in: it is declared only by the client that uses it.
-              ...(enterprise || elicitation || skillsWanted
+              ...(enterprise || elicitation || skillsWanted || offersSampling || roots
                 ? {
                     capabilities: {
                       ...(enterprise || skillsWanted
@@ -1158,6 +1323,8 @@ export const connectMcpServers = async (
                           }
                         : {}),
                       ...(elicitation ? { elicitation: elicitation.capability } : {}),
+                      ...(offersSampling ? { sampling: {} } : {}),
+                      ...(roots ? { roots: {} } : {}),
                     },
                   }
                 : {}),
@@ -1182,6 +1349,27 @@ export const connectMcpServers = async (
         client.setRequestHandler('elicitation/create', (request) =>
           elicitation.onRequest(request.params),
         )
+      }
+      // 2025 revisions: sampling and roots are requests of the server's own too (on 2026-07-28
+      // `input_required` entries, answered in `execute`). A refusal is the JSON-RPC error.
+      const asProtocolError = async (answer: () => Promise<unknown>) => {
+        try {
+          return (await answer()) as never
+        } catch (err) {
+          throw err instanceof McpSamplingError
+            ? new ProtocolError(err.code, err.message)
+            : new ProtocolError(-32603, 'the client could not answer')
+        }
+      }
+      if (offersSampling) {
+        client.setRequestHandler('sampling/createMessage', (request) =>
+          asProtocolError(() =>
+            answerServerRequest(name, 'sampling/createMessage', request.params, scopeOf(name)),
+          ),
+        )
+      }
+      if (roots) {
+        client.setRequestHandler('roots/list', () => asProtocolError(async () => roots))
       }
       onClient(client)
       await client.connect(transport)

@@ -372,6 +372,21 @@
     `MCP_ELICITATION_SLOW=1` (the SDK's 60 s request timeout is out of the way while a question
     waits). The REPL's side is `cli/elicit.ts` (`AGENT_MCP_ELICITATION`; pure but for the `ask`
     it is given; `tests/cli-elicit.test.ts`).
+  - `mcp-sampling.ts` (`config.mcpSampling`, a server's `roots`): MCP sampling and roots - a
+    server asks the CLIENT's model to write something (`sampling/createMessage`) and which
+    folders it works in (`roots/list`). The rules are the browser core's MCP Apps sampling
+    (`agent-web/src/mcp/app-sampling.ts`) and the Rust crate's `mcp/sampling.rs`, same numbers
+    and codes: the request checked before anyone is asked (`checkMcpSamplingRequest`: no tools,
+    user / assistant, caps, `maxTokens` cut, images only with `images: true`), the rate limit
+    before the host, the host's `onRequest` (`'approve'` only; a failing handler, the timeout or a
+    stop = `-1` denied, nothing sent to the model), the call's and the step's clocks paused while
+    it decides (`IMcpServerRequestScope.pauses`), the model alone (no tools, nothing of the run
+    added), a model failure by its kind only; roots `file:///` / `file://localhost/` only,
+    checked at connect (`checkMcpRoots`). `mcp.ts` wires it: the capabilities only when offered,
+    2025 request handlers, and on 2026-07-28 `withOwnAnswers` around the call (the elicitation
+    session is a byte copy and does not know these methods: its answers are carried into the
+    session's next leg). A consent boundary: every guard has a test in
+    `tests/mcp-sampling.test.ts` and a mutation check.
   - The MCP client is the official 2.x SDK, `@modelcontextprotocol/client` (stdio from its
     `/stdio` subpath, the JSON Schema validator from `/validators/ajv` - or `/validators/cf-worker` where
     code generation from strings is forbidden, as in workerd: `newOutputSchemaValidator`, probed once;

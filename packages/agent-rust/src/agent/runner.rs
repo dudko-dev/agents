@@ -304,6 +304,7 @@ pub async fn create_agent(mut config: AgentConfig) -> Result<Agent> {
         connect_timeout_ms: config.mcp_connect_timeout_ms,
         on_elicitation: config.on_elicitation.clone(),
         elicitation: config.elicitation,
+        sampling: sampling_of(&config).await?,
         output_sanitizer: config.output_sanitizer.clone(),
         input_sanitizer: config.input_sanitizer.clone(),
         ..Default::default()
@@ -354,6 +355,36 @@ pub async fn create_agent(mut config: AgentConfig) -> Result<Agent> {
             Err(e)
         }
     }
+}
+
+/// `mcp_sampling` with its model: the host's, or the agent's own (`model`, as the executor's is
+/// built - outside a run, so neither the journal nor the shared limits see these calls; the
+/// sampler's caps bound them).
+async fn sampling_of(config: &AgentConfig) -> Result<Option<crate::mcp::McpSamplingOptions>> {
+    let Some(mut sampling) = config.mcp_sampling.clone() else {
+        return Ok(None);
+    };
+    if sampling.model.is_none() {
+        let r = resolve_config(config)?;
+        let warn = config.on_warning.clone();
+        let warn = move |m: &str| {
+            if let Some(w) = &warn {
+                w(m)
+            }
+        };
+        let resolved = resolve_stage(&config.model, None, "model")?;
+        sampling.model = Some(
+            build_model(
+                &resolved,
+                config.credentials.as_deref(),
+                &r.client_name,
+                &config.http,
+                &warn,
+            )
+            .await?,
+        );
+    }
+    Ok(Some(sampling))
 }
 
 /// The agent's parts over `config`. `carry`: what a rebuilt core of the same agent keeps (the

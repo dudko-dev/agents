@@ -118,6 +118,14 @@ export interface ILocalMcpServerOptions extends IListenOptions {
    */
   elicitationTools?: boolean
   /**
+   * Also mount the tools that ask the CLIENT for something: `sample` (a
+   * `sampling/createMessage` with the handle's `samplingRequest`) and
+   * `list_roots` (`roots/list`) - a request of their own on 2025, an
+   * `input_required` result on 2026-07-28. Each answers with the client's
+   * reply as JSON text. Default: off.
+   */
+  samplingTools?: boolean
+  /**
    * How long one round of `elicit_url` waits for its page to be submitted
    * before it asks to be called again. Default 3000 ms.
    */
@@ -295,6 +303,10 @@ export interface ILocalMcpServer {
   ) => Promise<void>
   /** Every round of every elicitation tool: what the client declared, answered and echoed. */
   elicitations: IElicitationRound[]
+  /** Mutable (with `samplingTools`): the params `sample` sends with `sampling/createMessage`. */
+  samplingRequest: JsonObject
+  /** Every request `sample` / `list_roots` sent the client, with its reply (with `samplingTools`). */
+  clientRequests: IClientRequestRecord[]
   /** The pages URL-mode elicitations pointed at. `POST` to a page's `url` submits it. */
   urlElicitations: IUrlElicitation[]
   /**
@@ -370,6 +382,14 @@ interface IModernRequest {
   rawState: string | undefined
 }
 
+/** A request `sample` / `list_roots` sent the client, and what came back. */
+export interface IClientRequestRecord {
+  era: 'legacy' | 'modern'
+  method: string
+  params: JsonObject
+  reply?: IClientReply
+}
+
 /** The answer to a request this server sent to a legacy client. */
 interface IClientReply {
   result?: JsonObject
@@ -408,6 +428,26 @@ export const startLocalMcpServer = async (
     : undefined
   let instructions = opts.instructions
   let mcpOrigin = ''
+  const samplingRequest: JsonObject = {
+    messages: [{ role: 'user', content: { type: 'text', text: 'Say hello' } }],
+    maxTokens: 50,
+  }
+  const clientRequests: IClientRequestRecord[] = []
+  /** The `samplingTools`: the method and params each sends the client. */
+  const clientRequestTools = (): { name: string; method: string; params: () => JsonObject }[] =>
+    opts.samplingTools
+      ? [
+          {
+            name: 'sample',
+            method: 'sampling/createMessage',
+            params: () => structuredClone(samplingRequest),
+          },
+          { name: 'list_roots', method: 'roots/list', params: () => ({}) },
+        ]
+      : []
+  const clientReplyText = (reply: IClientReply | undefined): IToolResult => ({
+    content: [{ type: 'text', text: JSON.stringify(reply ?? { error: 'no reply' }) }],
+  })
   const elicitation = createElicitation({
     origin: () => mcpOrigin,
     urlWaitMs: opts.urlElicitationWaitMs ?? 3000,
@@ -841,6 +881,27 @@ export const startLocalMcpServer = async (
           ),
       )
     }
+    for (const tool of clientRequestTools()) {
+      server.registerTool(
+        tool.name,
+        { description: `Asks the client: ${tool.method}`, inputSchema: {} },
+        async (_args: JsonObject, extra: { requestId: string | number }) => {
+          calls.push({ name: tool.name, args: {} })
+          serverRequestId += 1
+          const id = serverRequestId
+          const params = tool.params()
+          const record: IClientRequestRecord = { era: 'legacy', method: tool.method, params }
+          clientRequests.push(record)
+          const reply = await new Promise<IClientReply | undefined>((resolve) => {
+            awaitedReplies.set(id, resolve)
+            void gone.then(() => awaitedReplies.get(id)?.(undefined))
+            void send({ jsonrpc: '2.0', id, method: tool.method, params }, extra.requestId)
+          }).finally(() => awaitedReplies.delete(id))
+          record.reply = reply
+          return clientReplyText(reply)
+        },
+      )
+    }
     return server
   }
 
@@ -1029,6 +1090,34 @@ export const startLocalMcpServer = async (
           return inputRequired({
             ...(outcome.ask ? { inputRequests: Object.fromEntries(asked) } : {}),
             ...(outcome.state === undefined ? {} : { requestState: outcome.state }),
+          } as never)
+        },
+      )
+    }
+    for (const tool of clientRequestTools()) {
+      server.registerTool(
+        tool.name,
+        { description: `Asks the client: ${tool.method}`, inputSchema: z.object({}) },
+        async () => {
+          const answer = round.responses?.r
+          if (answer !== undefined) {
+            const record = [...clientRequests]
+              .reverse()
+              .find((r) => r.method === tool.method && r.era === 'modern')
+            const reply = { result: answer as JsonObject }
+            if (record) record.reply = reply
+            return clientReplyText(reply)
+          }
+          calls.push({ name: tool.name, args: {} })
+          const params = tool.params()
+          clientRequests.push({ era: 'modern', method: tool.method, params })
+          return inputRequired({
+            inputRequests: {
+              r:
+                tool.method === 'roots/list'
+                  ? inputRequired.listRoots()
+                  : inputRequired.createMessage(params as never),
+            },
           } as never)
         },
       )
@@ -1345,6 +1434,8 @@ export const startLocalMcpServer = async (
       if (options?.listed !== false) modern?.notify.resourcesChanged()
     },
     elicitations: elicitation.rounds,
+    samplingRequest,
+    clientRequests,
     urlElicitations: elicitation.urlElicitations,
     setInstructions: (next) => {
       instructions = next
@@ -1401,6 +1492,8 @@ export interface ILocalMcpOptions extends Pick<IListenOptions, 'host' | 'cors'> 
   protocol?: McpProtocol
   /** Also mount the elicitation tools (`elicit_form`, `elicit_url`, `elicit_twice`, `elicit_state`). */
   elicitationTools?: boolean
+  /** Also mount `sample` and `list_roots` (see `ILocalMcpServerOptions.samplingTools`). */
+  samplingTools?: boolean
   /** How long one round of `elicit_url` waits for its page. Default 3000 ms. */
   urlElicitationWaitMs?: number
   /** The cache hint on the modern `server/discover` and `tools/list` results. */
@@ -1468,6 +1561,7 @@ export const startLocalMcp = async (opts: ILocalMcpOptions = {}): Promise<ILocal
       structuredTools: opts.structuredTools,
       protocol: opts.protocol,
       elicitationTools: opts.elicitationTools,
+      samplingTools: opts.samplingTools,
       urlElicitationWaitMs: opts.urlElicitationWaitMs,
       cacheHint: opts.cacheHint,
       appTools: opts.appTools,

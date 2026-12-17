@@ -72,6 +72,27 @@ export {
   type McpElicitationResult,
   type McpElicitationSchema,
 } from './mcp-elicitation.ts'
+export {
+  checkMcpRoots,
+  checkMcpSamplingRequest,
+  McpSamplingError,
+  MCP_ROOTS_MAX,
+  MCP_ROOT_NAME_MAX_CHARS,
+  MCP_ROOT_URI_MAX_CHARS,
+  MCP_SAMPLING_CONSENT_TIMEOUT_MS,
+  MCP_SAMPLING_MAX_INPUT_CHARS,
+  MCP_SAMPLING_MAX_MESSAGES,
+  MCP_SAMPLING_MAX_TOKENS,
+  MCP_SAMPLING_MODEL_TIMEOUT_MS,
+  MCP_SAMPLING_PER_MINUTE,
+  MCP_SAMPLING_PER_SERVER,
+  type IMcpRoot,
+  type IMcpSamplingImage,
+  type IMcpSamplingMessage,
+  type IMcpSamplingOptions,
+  type IMcpSamplingRequest,
+  type McpSamplingDecision,
+} from './mcp-sampling.ts'
 export type {
   INodeOAuthProviderOptions,
   IOAuthRequestOptions,

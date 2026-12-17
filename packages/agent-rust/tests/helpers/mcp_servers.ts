@@ -23,6 +23,7 @@ const state = () => ({
   heldListens: mcp.heldListens(),
   initializeCapabilities: mcp.initializeCapabilities,
   elicitations: mcp.elicitations,
+  clientRequests: mcp.clientRequests,
   skillReads: mcp.skillReads,
   skillGets: mcp.skillGets,
   skillDirectoryReads: mcp.skillDirectoryReads,
