@@ -18,6 +18,8 @@ hardening.
 cargo add dudko-agent
 # with agent-protocol's HTTP + SSE gateway (axum):
 cargo add dudko-agent --features gateway
+# with the run_js tool (JavaScript in QuickJS; builds QuickJS's C sources, so a C compiler):
+cargo add dudko-agent --features sandbox
 ```
 
 The crate needs Rust 1.97 or later (edition 2024) and tokio. TLS is rustls with the system's
@@ -222,6 +224,9 @@ failure, the step is reported as blocked and the replanner decides what is next.
   fetch (`SafeFetch`, `create_safe_fetch`, `EgressPolicy`), and `web_search` (`search`, off by
   default: an engine of the host's own, or Google Search through Gemini grounding) - see
   [Web access](#web-access) below.
+- **Running code** (`sandbox`, the cargo feature `sandbox`, off by default): the `run_js` tool -
+  JavaScript the model wrote, run in QuickJS under time, memory, stack and output limits - see
+  [Running code](#running-code) below.
 - **MCP** (`dudko_agent::mcp`, see [MCP](#mcp) below): `mcp_servers` in the config (the
   agent connects and closes them), or `connect_mcp_http` / `connect_mcp_servers` for a host that
   mounts the tools itself - remote servers over Streamable HTTP in both protocol revisions and
@@ -615,6 +620,42 @@ one. `create_web_search_tool(&WebSearchOptions { .. })` builds the tool for a ho
 `create_safe_fetch(&policy)` is the same fetch for a host's own use (`fetch(url, FetchInit)` ->
 `SafeResponse`: `status`, `headers`, `url` after redirects, the body by `chunk()` / `bytes()` /
 `text()` under the same limits).
+
+## Running code
+
+Behind the cargo feature `sandbox` (QuickJS - quickjs-ng - through the `rquickjs` crate, MIT;
+QuickJS's C sources are compiled at build time, so the build needs a C compiler). Off by default:
+without the feature the crate has neither the tool nor the engine.
+
+```rust,ignore
+use dudko_agent::sandbox::SandboxConfig;
+
+config.sandbox = Some(SandboxConfig::default()); // the cores' `sandbox: true`
+```
+
+`run_js({ code })` runs a program the model wrote and returns `{ ok, stdout, result?, error?,
+truncated, durationMs }`: what it printed (`console.log` / `info` / `debug` / `trace`, `warn` and
+`error` with a `[warn]` / `[error]` prefix) and the value of its last expression (an ES module's
+default export), as JSON data. Plain JavaScript (ES2023, top-level await, `setTimeout` /
+`setInterval`): no Node or browser APIs, no network, no files, no packages, no process, no
+environment. A guest that throws, loops or runs out of memory is a RESULT (`ok: false`, the
+error's name, message and the program's own stack frames), so the model reads it and fixes its
+code; a tool error only when the sandbox itself is unusable or the run was stopped.
+
+- Each call runs in a fresh QuickJS runtime on a thread of its own: nothing is kept between
+  calls. At most four run at once; the rest wait.
+- The limits (`SandboxConfig`, the cores' names): `timeout_ms` (default 5000, 50 to 60000:
+  QuickJS's interrupt handler stops the program at it, timers included), `memory_limit_bytes`
+  (32 MiB, 16 to 256 MiB: QuickJS's own limit), `max_output_chars` (8000, 200 to 100000: stdout
+  and the result together, cut as the guest prints), `max_code_chars` (100000, 100 to 1000000).
+  The stack is 256 KiB of QuickJS's own check. `import` / `require` of anything is refused with
+  a sentence the model can act on; `Atomics.wait` cannot block.
+- It runs code: not read-only for the consent gate (`ask-writes` asks before each run), and asked
+  every time while the run acts on an MCP server's skill. The stage prompts carry the cores'
+  sentences about it while `run_js` is the sandbox's own tool. A tool of your own named `run_js`
+  wins; a helper and a graph node never mount one of their own (they may be given the caller's).
+- `create_sandbox_tool(&config)` builds the tool for a host's own use; `run_sandboxed(code,
+  limits, &cancel)` runs one program.
 
 ## Media
 
@@ -1141,11 +1182,23 @@ Nothing of these is in the public API, half-made or as a stub:
   `suggestedTools` stripped, unknown skills dropped, a thought rewritten mid-stream,
   `onStepStart`, signed thinking dropped) - this crate's planner and executor do not do those
   things - and the lifecycle's close warnings (the Node core logs them as the agent's, outside
-  a run; this crate has no agent-level event sink: they go to `on_warning` and the logger). A tool that runs
-  code (the sandbox): none. On-device models, any UI.
+  a run; this crate has no agent-level event sink: they go to `on_warning` and the logger). Of
+  the sandbox: the browser core's workspace binding (`import` / `require` of workspace files,
+  `fs`, `entry`, `file.written`) - this crate has no workspace, as the Node core's sandbox has
+  none. On-device models, any UI.
 
 ## Where the Rust port differs
 
+- **The sandbox's guest runs on a thread, not in a worker that can be terminated.** The cores'
+  hard stop is a terminated worker; a thread cannot be killed, so at `timeout_ms` + 1 s the
+  agent stops waiting (`TimeoutError`, "the run was killed after ...") and tells the guest to
+  stop, and the guest ends at QuickJS's next interrupt check - a single long native call (one
+  huge regular expression, say) runs to its end first. Its place among the four concurrent
+  runs is held until the thread is gone, so stuck guests never pile up. The memory limit is
+  QuickJS's own (`JS_SetMemoryLimit`): the Dart port's engine also counts in its allocator, the
+  browser core's is a WebAssembly module's memory; an allocation over it is reported as the Dart
+  port reports it ("out of memory: the run reached its memory limit ..."). A panic in the engine
+  is a failed result with a fixed sentence, never its message.
 - A decision model given as a spec is its own field, `decision_model_spec` (the cores take a
   model or a spec in `decisionModel`); both at once is a configuration error. Its key comes
   from `credential_ref` (the Dart port's way) or `api_key` (the Node core's); it is built when

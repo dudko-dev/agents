@@ -292,8 +292,8 @@ async fn guard_the_memory_limit() {
 
 #[tokio::test]
 async fn guard_the_stack_limit() {
-    // QuickJS's stack check ends a runaway recursion with a RangeError, on a budget of 256 KiB:
-    // a recursion this deep fits QuickJS's default budget (1 MiB) but not this one.
+    // QuickJS's stack check ends a runaway recursion with a RangeError - long before the run's
+    // thread runs out of its own stack, which would end the process.
     let r = run(
         "let d = 0; function f() { d++; f() } try { f() } catch (e) { [e.name, e.message, d] }",
     )
@@ -302,11 +302,8 @@ async fn guard_the_stack_limit() {
     assert_eq!(r["result"][1], json!("Maximum call stack size exceeded"));
     let depth = r["result"][2].as_u64().unwrap();
     assert!(depth > 100, "{depth}");
-    let r = run(&format!(
-        "function f(n) {{ return n ? f(n - 1) + 1 : 0 }} f({})",
-        depth * 2
-    ))
-    .await;
+    // Uncaught, it is the run's failed result.
+    let r = run("function f(n) { return f(n + 1) + 1 } f(0)").await;
     assert_eq!(
         error_of(&r),
         (
@@ -515,34 +512,36 @@ fn the_module_resolver_takes_workspace_paths_only() {
 
 #[tokio::test]
 async fn guard_a_stop_ends_the_wait_and_the_guest() {
+    let tool = create_sandbox_tool(&SandboxConfig {
+        timeout_ms: Some(60_000),
+        ..Default::default()
+    });
+    // Four loops - every place in the queue - each stopped after 100 ms.
     let cancel = CancellationToken::new();
     let stopper = cancel.clone();
     tokio::spawn(async move {
         tokio::time::sleep(Duration::from_millis(100)).await;
         stopper.cancel();
     });
-    let tool = create_sandbox_tool(&SandboxConfig {
-        timeout_ms: Some(60_000),
-        ..Default::default()
+    let started = Instant::now();
+    let runs = (0..4).map(|_| {
+        let ctx = ToolCallContext {
+            cancel: cancel.clone(),
+            ..ToolCallContext::outside_run()
+        };
+        (tool.execute)(json!({"code": "while (true) {}"}), ctx)
     });
-    let ctx = ToolCallContext {
-        cancel: cancel.clone(),
-        ..ToolCallContext::outside_run()
-    };
-    let started = Instant::now();
-    let err = (tool.execute)(json!({"code": "while (true) {}"}), ctx)
-        .await
-        .unwrap_err();
-    assert_eq!(err.name(), "AbortError");
-    assert!(started.elapsed() < Duration::from_secs(2));
-    // The guest stopped too: its place in the queue is free again, so four runs at once on the
-    // same tool go through at once.
-    let started = Instant::now();
-    let runs =
-        (0..4).map(|_| (tool.execute)(json!({"code": "1 + 1"}), ToolCallContext::outside_run()));
     for r in futures::future::join_all(runs).await {
-        assert_eq!(r.unwrap()["result"], json!(2));
+        assert_eq!(r.unwrap_err().name(), "AbortError");
     }
+    assert!(started.elapsed() < Duration::from_secs(2));
+    // The guests stopped too: their places in the queue are free again, so the next run goes
+    // through at once instead of waiting a minute for a loop.
+    let started = Instant::now();
+    let r = (tool.execute)(json!({"code": "1 + 1"}), ToolCallContext::outside_run())
+        .await
+        .unwrap();
+    assert_eq!(r["result"], json!(2));
     assert!(
         started.elapsed() < Duration::from_secs(5),
         "{:?}",

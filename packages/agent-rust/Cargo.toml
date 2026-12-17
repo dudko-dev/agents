@@ -30,8 +30,8 @@ exclude = [
 ]
 
 [package.metadata.docs.rs]
-# The gateway is documented too. No build script and no network at build time: docs.rs needs
-# nothing else.
+# The gateway and the sandbox are documented too. No network at build time; the sandbox's
+# rquickjs-sys compiles QuickJS's C sources with the C compiler docs.rs has: it needs nothing else.
 all-features = true
 
 [lib]

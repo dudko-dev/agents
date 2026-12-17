@@ -81,6 +81,16 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   `web-search.ts` + `web-search-shared.ts`, from the Dart port's `tools/web_search.dart`:
   `SearchConfig`, the google provider's request and answer, the cleaning, `search_egress_policy`,
   `create_search_tools`; mounted from `config.search`, never for a helper or a node).
+- `src/sandbox/` — ONLY with the cargo feature `sandbox` (rquickjs: QuickJS, quickjs-ng, MIT):
+  `config.sandbox` and the `run_js` tool, the Node core's `sandbox.ts` and the agent's side of
+  `sandbox-engine.ts` (`mod.rs`: limits, the tool, `resolve_module_path`,
+  `sanitize_sandbox_result`, the thread per run and its hard stop, the queue of four) and the
+  guest (`guest.rs`: `runGuest` ported - a fresh runtime per call, the interrupt handler, the
+  timers, settling, error reading; `bootstrap.js` is the browser core's `BOOTSTRAP` COPIED
+  character for character - `tests/sandbox.rs` compares it with `../agent-web/src/sandbox/engine.ts`:
+  when that test fails, copy the new text in). The prompt sentences are in `texts.rs` (from the
+  Dart port's `sandbox/engine.dart`) and `prompts::sandbox_prompt_note`; the stages add them
+  while the run's `run_js` is the sandbox's own tool (`AgentTool.sandbox`).
 - `src/agent/` — `context` (a run's state, a stage's call), `stages` (planner, executor,
   replanner, synthesizer, triage), `runner` (`create_agent`, `Agent::run`: the checkpoints, a
   resume, the deliveries of `RunControl` at `round` / `step` / `final`), `persistence`
@@ -187,7 +197,7 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   streams, retries, cancellation), `core.rs` (the pure parts), `guards.rs` (the guards that are
   pure functions), `agent.rs` (the whole loop, and the guards a run meets), `pipeline.rs` (the validator, the
   matcher, routing, caps, failure, cancellation), `pipeline_agent.rs` (a pipeline of agents),
-  `orchestrator.rs` (the rules and whole Orchestrator runs), `decision.rs` (the decision model's judging and whole runs), `decision_provider.rs` (the specs, their guarded post, a node's route), `agent_lifecycle.rs` (refresh between runs, `reconnect`, `close` with its options, over a stdio server), `persistence.rs` (snapshots, the
+  `orchestrator.rs` (the rules and whole Orchestrator runs), `sandbox.rs` (feature `sandbox`: `run_js`, its guards, whole runs), `decision.rs` (the decision model's judging and whole runs), `decision_provider.rs` (the specs, their guarded post, a node's route), `agent_lifecycle.rs` (refresh between runs, `reconnect`, `close` with its options, over a stdio server), `persistence.rs` (snapshots, the
   checks of a resume, whole resumed runs, `RunControl`), `journal.rs` (the call journal: replay,
   divergence, fail-closed), `gateway.rs` (feature `gateway`: the API over real sockets and its
   guards), `parity.rs` (attachments and their guards, tiers and escalation, context editing,
@@ -219,8 +229,9 @@ pnpm nx run agent-rust:rust:conformance     # agent-protocol's core scenarios, h
 pnpm nx run agent-rust:rust:server-conformance   # its gateway scenarios, `src/bin/gateway.rs`
 ```
 
-`rust:check` and `rust:test` build with `--all-features` (the gateway); `cargo check --lib`
-without it runs first, so the default build stays honest.
+`rust:check` and `rust:test` build with `--all-features` (the gateway, the sandbox); `cargo check
+--lib` without them runs first, so the default build stays honest. The `sandbox` feature compiles
+QuickJS's C sources (rquickjs-sys's build script, `cc`): a C compiler at build time.
 
 The targets are named `rust:*` ON PURPOSE: `pnpm check` and the Checks job run `typecheck`,
 `format:check`, `build` and `test` on every project, and those machines have no Rust. CI runs
@@ -262,7 +273,9 @@ Few and mainstream. Every crate in `Cargo.lock` must be under MIT, BSD, Apache-2
 Unicode terms, or MPL-2.0 as an unmodified dependency - never GPL, LGPL, AGPL, PolyForm or anything
 non-commercial. `tools/check_licenses.py` enforces it in CI; a new licence is added to its list
 on purpose, never to make a red job green. TLS is rustls with the system's roots (no OpenSSL, no
-bundled root list).
+bundled root list). The `sandbox` feature's `rquickjs` (MIT) carries QuickJS - quickjs-ng, MIT,
+compiled from its C sources by `rquickjs-sys`'s build script (without `quickjs-libc`: no `std` /
+`os`); its `.crate` also holds a vendored wasi-libc for wasm targets, never built here.
 
 ## Security guards
 
@@ -278,8 +291,27 @@ pipeline's caps and validator (`pipeline/limits.rs`, `definition.rs`, the engine
 widens the run, a node that never orchestrates: `tests/pipeline.rs`, `tests/orchestrator.rs`), the retry
 rule and a spec that never prints its key: each guard has a test (`tests/guards.rs`,
 `tests/agent.rs`, `tests/core.rs`, `tests/providers.rs`), and a change to one needs a mutation
-check (break it, see a test fail). The crate ships no tool that runs code; one added later is a
-security boundary of its own.
+check (break it, see a test fail).
+
+The sandbox (`src/sandbox/`, `tests/sandbox.rs`, `guard_*`, feature `sandbox`) runs the model's
+code: a security boundary. Its guards, each with a test and a mutation check - the time limit
+(the interrupt handler's deadline, uncatchable), the wall clock while timers wait (a guest that
+sleeps past it ends at it), the memory limit (QuickJS's `set_memory_limit`), the stack limit
+(`set_max_stack_size`, 256 KiB, inside the run's 4 MiB thread: its mutation check sets no limit,
+and the thread's overflow aborts the test process), no host
+access (no `std` / `os`, no `process` / `fetch` / `fs`; our loader on every runtime - every
+specifier judged by `resolve_module_path` and every path refused; `require`'s resolve the same),
+the output cap (two layers: the cut as the guest prints and `sanitize_sandbox_result` - a mutation
+check removes both), the result's bounds (two layers: the serializer's `max` and the sanitizer's -
+removed together), the code's length and emptiness, errors as the tool's failed result, the
+bootstrap's frames out of a stack and nothing of the host in an error (a panic's message never
+crosses), the agent's stop ends the guest (its place in the queue freed), at most four runs at
+once, off unless `sandbox`, a helper never mounts its own (two layers: `config.sandbox = None` in
+`subagent/mod.rs` / `orchestrator/mod.rs`, and the runner's seed check - a mutation check removes
+both). Without a mutation check: a fresh runtime per call (structural: nothing is kept to
+mutate), `Atomics.wait` refused (QuickJS's default for a new runtime: nothing of ours to break),
+and the hard stop at `timeout_ms` + the grace (no guest in a test ignores the interrupt handler).
+A change to one needs its mutation check again.
 
 The safe fetch and `web_fetch` (`tools/safe_fetch.rs`, `tools/web_fetch.rs`, `tests/safe_fetch.rs`,
 `guard_*`) are a security boundary, a port of the Node core's (`packages/agent/src/safe-fetch.ts`,
