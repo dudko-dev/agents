@@ -2,8 +2,9 @@
 // the agent - a new message, or, while it works, to the run itself (steering). Send / Stop, the
 // queue of what waits for the agent's next step, what was not delivered (Send now / Discard), the
 // "/" commands (the built-ins, the agent's skills, the host's - with the text they need, a hint and
-// examples), the model and thinking chips, attachments (the platform's picker, pictures downscaled,
-// text inlined, the bounds of one message), the long-text rule (a paste over the box's limit is
+// examples), the model and thinking chips, attachments (the platform's picker, files dropped onto
+// the drop zone or pasted - all through the same checks -, pictures downscaled, text inlined, the
+// bounds of one message), the long-text rule (a paste over the box's limit is
 // attached whole, never cut) and a send before the agent is ready (it waits, or says why not).
 // The decisions are the pure `composer_logic.dart`, held to the TypeScript. The mic (dictation)
 // is `voice/recognizer.dart`: shown only where there is a recognizer - the browser's on Flutter
@@ -12,14 +13,18 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:desktop_drop/desktop_drop.dart';
 import 'package:dudko_agent/dudko_agent.dart' show RunFile;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../composer/composer_logic.dart';
+import '../composer/drop_paste.dart';
 import '../composer/image_resize.dart';
+import '../composer/paste_platform.dart';
 import '../composer/pick_files.dart';
 import '../controller/controller.dart';
 import '../l10n/labels.dart';
@@ -46,6 +51,8 @@ export '../composer/composer_logic.dart'
         attachmentLabel,
         voiceMessageName;
 export '../composer/pick_files.dart' show PickedFile, pickComposerFiles, mediaTypeFromName;
+export '../composer/drop_paste.dart'
+    show clipboardComposerFiles, droppedComposerFiles, pastedFileName, imageMediaTypeOf;
 export 'model_menu.dart';
 
 /// The mic's options (`speech` of the React composer).
@@ -106,6 +113,7 @@ class ComposerAttachmentOptions {
     this.imageMaxDimension = 1568,
     this.imageMaxPixels = 1150000,
     this.pick,
+    this.paste,
   });
   final AttachmentBounds bounds;
 
@@ -115,6 +123,12 @@ class ComposerAttachmentOptions {
 
   /// The picker (default: the platform's, `pickComposerFiles`).
   final Future<List<PickedFile>> Function()? pick;
+
+  /// What a paste (Ctrl+V / Cmd+V in the box) attaches (default: the platform's clipboard,
+  /// `clipboardComposerFiles` - files copied in the file manager, else a picture when there is no
+  /// text). Empty: the paste is the box's, as text. Not used on the web, where the page's own
+  /// `paste` event carries the files.
+  final Future<List<PickedFile>> Function()? paste;
 }
 
 /// The message box's limit (`longText`): one character typed into a full box stops; any longer
@@ -283,6 +297,8 @@ class AgentComposer extends StatefulWidget {
     this.voiceMessage,
     this.placeholder,
     this.draft,
+    this.dropAndPaste = true,
+    this.dropZone,
     this.pageContext,
     this.showPageContext = true,
   });
@@ -396,6 +412,18 @@ class AgentComposer extends StatefulWidget {
   /// sent for them.
   final ({String id, String text})? draft;
 
+  /// Files dropped onto the drop zone and pasted into the box become attachments (default true),
+  /// through the same checks and notices as "+": desktop (macOS, Windows, Linux), the web and
+  /// Android take drops; a paste takes files copied in the file manager (desktop) and pictures
+  /// (desktop, the web, iOS with a keyboard, Android's keyboard). Only with the composer's own
+  /// attachments ([attachmentOptions]), never with [textOnly]. Text pasted is the box's as ever.
+  final bool dropAndPaste;
+
+  /// Where dropping files attaches them (`dropZone` of the React composer): the widget with this
+  /// key (`AgentChat` passes its own panel), or the composer itself when null. The drop hint
+  /// covers it while files are dragged over.
+  final GlobalKey? dropZone;
+
   /// What the next message shares of the page context (`AgentChat` gives the controller's): the
   /// "Sharing: …" chip over the box, opened to exactly those entries with "Don't share with this
   /// message". Null: no chip.
@@ -419,6 +447,10 @@ class AgentComposerState extends State<AgentComposer> {
   int _active = 0;
   bool _waiting = false;
   bool _adding = false;
+  bool _dragging = false;
+  final _dropNote = OverlayPortalController();
+  bool _dropListening = false;
+  void Function()? _stopPasteListener;
   SpeechToTextController? _stt;
   String? _sttDismissed;
   AudioRecorderController? _recorder;
@@ -428,6 +460,7 @@ class AgentComposerState extends State<AgentComposer> {
     super.initState();
     _openSpeech();
     _openRecorder();
+    _syncDropAndPaste();
     _takeDraft(null);
     _text.addListener(_syncCommandMenu);
   }
@@ -605,6 +638,7 @@ class AgentComposerState extends State<AgentComposer> {
     } else {
       _stt?.lang = widget.speech?.lang;
     }
+    _syncDropAndPaste();
     _takeDraft(oldWidget.draft?.id);
     if (_waiting) {
       final step = waitingSendStep(
@@ -642,6 +676,7 @@ class AgentComposerState extends State<AgentComposer> {
 
   @override
   void dispose() {
+    _stopDropAndPaste();
     _closeSpeech();
     _closeRecorder();
     _text.dispose();
@@ -926,7 +961,7 @@ class AgentComposerState extends State<AgentComposer> {
         );
         final size = transform == 'downscale' ? imageSizeOf(f.bytes) : null;
         final original = attachmentOverLimit(
-          bytes: f.bytes.length,
+          bytes: f.length,
           pixels: size == null ? null : size.width * size.height,
           stage: 'original',
           transform: transform,
@@ -940,6 +975,13 @@ class AgentComposerState extends State<AgentComposer> {
                   : l.t('tooLarge', {'name': f.name, 'mb': _mb(original.limit)}),
               tone: 'warn',
             ),
+          );
+          continue;
+        }
+        if (f.size != null) {
+          // Not read (too large to be worth it) yet within the bounds now: refused all the same.
+          _say(
+            _Notice(l.t('tooLarge', {'name': f.name, 'mb': _mb(bounds.maxBytes)}), tone: 'warn'),
           );
           continue;
         }
@@ -1096,6 +1138,151 @@ class AgentComposerState extends State<AgentComposer> {
     _say(_Notice(l.n(kind == 'pasted' ? 'pastedAsFile' : 'dictatedAsFile', text.length)));
   }
 
+  // ── drop and paste ────────────────────────────────────────────────────────────
+
+  /// Drops and pastes are the composer's own attachments' (never [AgentComposer.textOnly], never
+  /// a host's picker alone).
+  bool get _wantsDropAndPaste =>
+      widget.dropAndPaste && !widget.textOnly && widget.attachmentOptions != null;
+
+  int get _readCap {
+    final b = (widget.attachmentOptions ?? const ComposerAttachmentOptions()).bounds;
+    return readCapOf(maxBytes: b.maxBytes, maxSourceBytes: b.maxSourceBytes);
+  }
+
+  void _syncDropAndPaste() {
+    final want = _wantsDropAndPaste;
+    if (want && !_dropListening) {
+      DesktopDrop.instance.init();
+      DesktopDrop.instance.addRawDropEventListener(_onDropEvent);
+      _dropListening = true;
+      if (kIsWeb) {
+        _stopPasteListener = listenForPastedFiles(
+          wants: () => mounted && _wantsDropAndPaste && _focus.hasFocus && widget.enabled,
+          onFiles: (files) {
+            if (mounted && files.isNotEmpty) unawaited(addFiles(files));
+          },
+          readCap: _readCap,
+        );
+      }
+    } else if (!want && _dropListening) {
+      _stopDropAndPaste();
+      if (_dragging) {
+        setState(() => _dragging = false);
+        // Not from inside a build: the hint goes after this frame.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _syncDropNote();
+        });
+      }
+    }
+  }
+
+  void _stopDropAndPaste() {
+    if (_dropListening) DesktopDrop.instance.removeRawDropEventListener(_onDropEvent);
+    _dropListening = false;
+    _stopPasteListener?.call();
+    _stopPasteListener = null;
+  }
+
+  /// The drop zone's box, when it is on screen and its route on top (a page pushed over the chat
+  /// takes no drops meant for it).
+  RenderBox? get _zoneBox {
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return null;
+    final at = widget.dropZone?.currentContext ?? context;
+    final box = at.findRenderObject();
+    return box is RenderBox && box.attached && box.hasSize ? box : null;
+  }
+
+  void _onDropEvent(DropEvent event) {
+    final box = _zoneBox;
+    if (box == null) {
+      _setDragging(false);
+      return;
+    }
+    // Windows and Android report physical pixels (`desktop_drop`'s DropTarget scales the same way).
+    final scale =
+        !kIsWeb &&
+            (defaultTargetPlatform == TargetPlatform.windows ||
+                defaultTargetPlatform == TargetPlatform.android)
+        ? MediaQuery.devicePixelRatioOf(context)
+        : 1.0;
+    final inside = (Offset.zero & box.size).contains(
+      box.globalToLocal(event.location.scale(1 / scale, 1 / scale)),
+    );
+    if (event is DropDoneEvent) {
+      _setDragging(false);
+      if (!inside || !widget.enabled || event.files.isEmpty) return;
+      unawaited(_addDropped(event.files));
+    } else if (event is DropExitEvent) {
+      _setDragging(false);
+    } else {
+      _setDragging(inside);
+    }
+  }
+
+  Future<void> _addDropped(List<DropItem> items) async {
+    final files = await droppedComposerFiles(items, readCap: _readCap);
+    if (mounted && files.isNotEmpty) await addFiles(files);
+  }
+
+  void _setDragging(bool on) {
+    if (!mounted || on == _dragging) return;
+    setState(() => _dragging = on);
+    _syncDropNote();
+  }
+
+  void _syncDropNote() {
+    if (_dragging == _dropNote.isShowing) return;
+    _dragging ? _dropNote.show() : _dropNote.hide();
+  }
+
+  /// Ctrl+V (Cmd+V on Apple's systems) in the box, off the web.
+  bool _isPasteKey(LogicalKeyboardKey key) {
+    if (kIsWeb || !_wantsDropAndPaste || key != LogicalKeyboardKey.keyV) return false;
+    final k = HardwareKeyboard.instance;
+    if (k.isShiftPressed || k.isAltPressed) return false;
+    final apple =
+        defaultTargetPlatform == TargetPlatform.macOS ||
+        defaultTargetPlatform == TargetPlatform.iOS;
+    return apple ? k.isMetaPressed && !k.isControlPressed : k.isControlPressed && !k.isMetaPressed;
+  }
+
+  /// A paste: the clipboard's files (or picture) attached; nothing of the kind - the box's own
+  /// paste of the text, with its limit (`longText`) as ever.
+  Future<void> _paste() async {
+    final opts = widget.attachmentOptions;
+    var files = const <PickedFile>[];
+    if (opts != null) {
+      try {
+        files = await (opts.paste ?? () => clipboardComposerFiles(readCap: _readCap))();
+      } catch (_) {
+        files = const [];
+      }
+    }
+    if (!mounted) return;
+    if (files.isEmpty) {
+      final at = _focus.context;
+      if (at != null) {
+        Actions.maybeInvoke(at, const PasteTextIntent(SelectionChangedCause.keyboard));
+      }
+      return;
+    }
+    if (!widget.enabled) return;
+    await addFiles(files);
+  }
+
+  /// Content a phone's keyboard inserts (Android: a picture from the keyboard's clipboard, a GIF).
+  void _inserted(KeyboardInsertedContent content) {
+    final data = content.data;
+    if (!mounted || data == null || data.isEmpty || !widget.enabled) return;
+    final last = Uri.tryParse(content.uri)?.pathSegments.lastOrNull ?? '';
+    final type = content.mimeType.isNotEmpty
+        ? content.mimeType
+        : imageMediaTypeOf(data) ?? 'application/octet-stream';
+    final name = last.contains('.') ? last : pastedFileName(DateTime.now(), type);
+    unawaited(addFiles([PickedFile(name: name, mediaType: type, bytes: data)]));
+  }
+
   void _remove(ComposerAttachment a) {
     if (_own.remove(a)) {
       setState(() {});
@@ -1137,6 +1324,10 @@ class AgentComposerState extends State<AgentComposer> {
     if ((key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.numpadEnter) &&
         !HardwareKeyboard.instance.isShiftPressed) {
       _send();
+      return KeyEventResult.handled;
+    }
+    if (e is KeyDownEvent && _isPasteKey(key)) {
+      unawaited(_paste());
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
@@ -1355,6 +1546,9 @@ class AgentComposerState extends State<AgentComposer> {
         keyboardType: TextInputType.multiline,
         textInputAction: TextInputAction.newline,
         textAlignVertical: TextAlignVertical.top,
+        contentInsertionConfiguration: _wantsDropAndPaste
+            ? ContentInsertionConfiguration(onContentInserted: _inserted)
+            : null,
         // 16 px under a finger: iOS zooms into a smaller field.
         style: t.text(size: coarse ? 16 : null),
         cursorColor: t.accent,
@@ -1649,7 +1843,7 @@ class AgentComposerState extends State<AgentComposer> {
 
         // `.awr-composer2`: the bubble's corner, a 1 px border that takes the accent while the
         // box has the focus, 8 / 8 / 6 px inside, its parts 6 px apart.
-        return ChatMenuAnchor(
+        final composer = ChatMenuAnchor(
           controller: _commandMenu,
           align: ChatMenuAlign.stretch,
           takeFocus: false,
@@ -1674,30 +1868,97 @@ class AgentComposerState extends State<AgentComposer> {
           ],
           builder: (context, open, toggle) => ListenableBuilder(
             listenable: _focus,
-            builder: (context, _) => Container(
-              padding: EdgeInsets.fromLTRB(t.gap(8), t.gap(8), t.gap(8), t.gap(6)),
-              decoration: BoxDecoration(
-                color: t.composerBg,
-                borderRadius: BorderRadius.circular(t.radiusBubble),
-                border: Border.all(
-                  color: _focus.hasFocus ? Color.lerp(t.border, t.accent, 0.55)! : t.border,
+            builder: (context, _) => CustomPaint(
+              // `.awr-composer2.is-dragging`: the border dashed, in the accent.
+              foregroundPainter: _dragging
+                  ? ChatDashedBorder(color: t.accent, radius: t.radiusBubble)
+                  : null,
+              child: Container(
+                key: const ValueKey('composer-box'),
+                padding: EdgeInsets.fromLTRB(t.gap(8), t.gap(8), t.gap(8), t.gap(6)),
+                decoration: BoxDecoration(
+                  color: t.composerBg,
+                  borderRadius: BorderRadius.circular(t.radiusBubble),
+                  border: Border.all(
+                    color: _dragging
+                        ? Colors.transparent
+                        : _focus.hasFocus
+                        ? Color.lerp(t.border, t.accent, 0.55)!
+                        : t.border,
+                  ),
+                  boxShadow: t.shadow,
                 ),
-                boxShadow: t.shadow,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (var i = 0; i < parts.length; i++) ...[
-                    if (i > 0) SizedBox(height: t.gap(6)),
-                    parts[i],
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (var i = 0; i < parts.length; i++) ...[
+                      if (i > 0) SizedBox(height: t.gap(6)),
+                      parts[i],
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),
         );
+        // `.awr-dropnote`: over the whole drop zone while files are dragged over it.
+        return OverlayPortal(
+          controller: _dropNote,
+          overlayChildBuilder: (overlayContext) {
+            final zone = _zoneBox;
+            final overlay = Overlay.maybeOf(overlayContext)?.context.findRenderObject();
+            if (zone == null || overlay is! RenderBox) return const SizedBox.shrink();
+            final at = overlay.globalToLocal(zone.localToGlobal(Offset.zero));
+            return Positioned(
+              left: at.dx,
+              top: at.dy,
+              width: zone.size.width,
+              height: zone.size.height,
+              child: _DropNote(text: l.t('dropHint')),
+            );
+          },
+          child: composer,
+        );
       },
+    );
+  }
+}
+
+/// The drop hint over the drop zone (`.awr-dropnote`): a 2 px dashed accent frame on a wash of
+/// the accent, the hint in its middle; it takes no pointer.
+class _DropNote extends StatelessWidget {
+  const _DropNote({required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    return IgnorePointer(
+      child: ExcludeSemantics(
+        child: CustomPaint(
+          key: const ValueKey('composer-drop-note'),
+          foregroundPainter: ChatDashedBorder(color: t.accent, radius: t.radius, width: 2),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: t.accent.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(t.radius),
+            ),
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Text(
+                  text,
+                  textAlign: TextAlign.center,
+                  style: t
+                      .text(size: 16, color: t.accent)
+                      .copyWith(fontWeight: FontWeight.w600, decoration: TextDecoration.none),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

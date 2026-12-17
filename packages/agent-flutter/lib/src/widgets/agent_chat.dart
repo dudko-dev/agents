@@ -320,6 +320,7 @@ class AgentChat extends StatefulWidget {
     this.skillCommands = true,
     this.showCommands = true,
     this.attachmentOptions = const ComposerAttachmentOptions(),
+    this.dropAndPaste = true,
     this.convertFile,
     this.convert = 'when-needed',
     this.longText,
@@ -490,6 +491,11 @@ class AgentChat extends StatefulWidget {
   /// host's [onAttach] alone). An agent on a server takes text only.
   final ComposerAttachmentOptions? attachmentOptions;
 
+  /// Files dropped anywhere on the chat and pasted into the box become attachments, as "+" makes
+  /// them (default true; [AgentComposer.dropAndPaste]). Off with [attachmentOptions] null and for
+  /// a text-only chat.
+  final bool dropAndPaste;
+
   /// Turn a file the model cannot read into text (a PDF to Markdown, say). It may throw
   /// [ConvertRefused] with the sentence to say.
   final Future<ConvertedFile?> Function(PickedFile file)? convertFile;
@@ -588,6 +594,8 @@ class AgentChat extends StatefulWidget {
 }
 
 class _AgentChatState extends State<AgentChat> {
+  // The whole chat is the composer's drop zone (the React chat passes its root).
+  final _panelKey = GlobalKey(debugLabel: 'agent-chat-drop-zone');
   List<ChatRecord> _chats = const [];
   StreamSubscription<List<ChatRecord>>? _watch;
   // The person's own choice for the chats' panel; none yet: open beside a wide chat.
@@ -841,7 +849,7 @@ class _AgentChatState extends State<AgentChat> {
                 widget.controller.approve(id, remember: remember),
             onDeny: (id, reason) => widget.controller.deny(id, reason),
             allowRemember: widget.allowRemember ?? widget.controller is! RemoteAgentController,
-            child: _panel(context, theme, labels, s),
+            child: KeyedSubtree(key: _panelKey, child: _panel(context, theme, labels, s)),
           ),
         ),
       ),
@@ -1127,6 +1135,8 @@ class _AgentChatState extends State<AgentChat> {
       thinking: thinkingChip,
       longText: widget.longText,
       attachmentOptions: textOnly ? null : widget.attachmentOptions,
+      dropAndPaste: widget.dropAndPaste,
+      dropZone: _panelKey,
       capabilities: c.capabilities,
       convertFile: widget.convertFile,
       convert: widget.convert,

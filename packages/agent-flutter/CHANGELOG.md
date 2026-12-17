@@ -38,6 +38,16 @@
   `flex-wrap`), so nothing overflows at 320 px. The model picker is the app's `.dialog.picker`
   (`min(720, width - 24)` x `min(760, height - 24)`, full screen at 600 px and below; was
   560 x 640), the files dialog `.awr-filedialog__panel` (760; was 720).
+- Files dropped onto the chat and pasted into the composer become attachments, as the React
+  composer's do: through the same checks, bounds and notices as "+", with the drop hint
+  ("Drop files here to attach them", `.awr-dropnote`) over the drop zone - `AgentChat`'s whole
+  panel, a lone `AgentComposer` itself or its `dropZone`. Drops on macOS, Windows, Linux, the web
+  and Android (`desktop_drop`); Ctrl+V / Cmd+V of files copied in the file manager and of a
+  picture when the clipboard holds no text (`pasteboard`; `clipboardComposerFiles`,
+  `ComposerAttachmentOptions.paste`), the page's `paste` event on the web, a picture Android's
+  keyboard inserts. Text pasted stays text. `dropAndPaste: false` turns it off.
+  `PickedFile.unread` / `PickedFile.size`: a file over every bound is refused without being read.
+  `ChatDashedBorder` takes a `width`.
 - What a tool made is shown in the transcript, as the React package shows it: `GeneratedMedia`
   (a picture inline from the workspace, opened in the viewer, with the reference pictures named
   under it; audio through the host's `AgentChat.audioBuilder`, else a file chip) and
