@@ -1,9 +1,13 @@
 {
-  "_readme": "The app's identities that the site's /.well-known files vouch for (apps/site/scripts/app-links.mjs). Fill in only values you can prove: appleTeamId from the Apple developer account (Membership: Team ID, the APPLE_TEAM_ID release secret); androidSha256CertFingerprints from Play Console -> App integrity -> App signing (the app signing key's SHA-256, AND the upload key's), as AA:BB:... While a value is empty its file is not published and the site's build says so.",
+  "_readme": "The app's identities that the site's /.well-known files vouch for (apps/site/scripts/app-links.mjs). Fill in only values you can prove: appleTeamId from the Apple developer account (Membership: Team ID, the APPLE_TEAM_ID release secret); androidSha256CertFingerprints from Play Console -> App integrity -> App signing (the app signing key's SHA-256 - the classic one and, where Play shows it, the post-quantum one - AND the upload key's), as AA:BB:... While a value is empty its file is not published and the site's build says so.",
   "host": "agent.dudko.dev",
   "path": "/app-flutter/oauth-native",
   "appleTeamId": "AXPDBHC8GK",
   "appleBundleId": "dev.dudko.agent",
   "androidPackage": "dev.dudko.agent",
-  "androidSha256CertFingerprints": []
+  "androidSha256CertFingerprints": [
+    "39:A5:EE:2B:CA:92:ED:20:F2:D0:81:72:62:47:9A:5D:AE:43:9B:2D:10:E1:B7:BF:84:C7:B3:E6:75:92:C7:CA",
+    "0B:31:2B:8D:15:08:5E:69:9D:16:D8:35:AB:D5:3B:5A:73:02:B3:1C:B5:E7:2A:FE:60:6D:6B:A9:73:C0:89:7A",
+    "BF:73:26:29:BF:29:BD:A4:04:15:08:C9:FD:64:46:22:24:26:38:5A:41:E5:F5:4B:C3:1D:C4:35:0A:92:DC:16"
+  ]
 }
