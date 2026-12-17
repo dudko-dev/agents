@@ -219,6 +219,8 @@
   "fl.dmw.unsupported": "Aparèy sa a pa ka fè modèl sa a mache.",
   "fl.dmw.starting": "Ap lanse modèl la",
   "fl.dmw.tooBig": "Twò gwo pou aparèy sa a: li bezwen omwen {gb} GB memwa.",
+  "fl.dmw.checking": "N ap tcheke si modèl la ka rele yon zouti sou aparèy sa a. Sa pran youn oswa de minit.",
+  "fl.dmw.checkFailed": "Sou aparèy sa a modèl la pa t rele okenn zouti nan tchèk la: ajan an ka reponn san zouti li yo.",
   "fl.dmw.consent": "{size} pral telechaje soti nan {host} epi sere nan pwòp depo aplikasyon sa a sou aparèy sa a. Anyen lòt pa voye. Sou yon koneksyon mobil oswa limite, sa konsome done: aplikasyon an pa verifye ki koneksyon ou genyen. Ou ka kanpe telechajman an epi efase modèl la isit la nenpòt ki lè.",
   "fl.dmw.checked": "Anvan li sèvi, fichye a verifye ak gwosè ki anrejistre a ak SHA-256 li.",
   "fl.try.notJson": "Agiman yo pa JSON.",

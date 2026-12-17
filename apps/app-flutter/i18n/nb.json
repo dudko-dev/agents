@@ -219,6 +219,8 @@
   "fl.dmw.unsupported": "Denne enheten kan ikke kjøre denne modellen.",
   "fl.dmw.starting": "Starter modellen",
   "fl.dmw.tooBig": "For stor for denne enheten: den trenger minst {gb} GB minne.",
+  "fl.dmw.checking": "Vi sjekker at modellen kan kalle et verktøy på denne enheten. Det tar et minutt eller to.",
+  "fl.dmw.checkFailed": "På denne enheten kalte ikke modellen noe verktøy i sjekken: agenten kan svare uten verktøyene sine.",
   "fl.dmw.consent": "{size} lastes ned fra {host} og lagres i denne appens egen lagring på denne enheten. Ingenting annet sendes. På en mobil eller begrenset tilkobling bruker det data: appen sjekker ikke hva du er koblet til med. Du kan stoppe nedlastingen og slette modellen her når som helst.",
   "fl.dmw.checked": "Før bruk sjekkes filen mot den registrerte størrelsen og SHA-256.",
   "fl.try.notJson": "Argumentene er ikke JSON.",

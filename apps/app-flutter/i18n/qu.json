@@ -219,6 +219,8 @@
   "fl.dmw.unsupported": "Kay aparatoqa manam kay modelota purichiyta atinchu.",
   "fl.dmw.starting": "Modelota qallarichichkan",
   "fl.dmw.tooBig": "Kay antapaqqa ancha hatunmi: pisimanta {gb} GB memoriatam munan.",
+  "fl.dmw.checking": "Qhawachkaniku modelo kay antapi huk llamk'anata waqyayta atisqanta. Huk utaqmi iskay minutota unanqa.",
+  "fl.dmw.checkFailed": "Kay antapi modeloqa manam llamk'anata waqyarqanchu qhawaypi: agenteqa llamk'anankunawan mana kutichinmanchu.",
   "fl.dmw.consent": "{size} {host}manta uraykachisqa kanqa, kay aparatopi kay aplicacionpa kikin waqaychananpi waqaychasqa. Manam huk imapas apachikunchu. Móvil utaq limitasqa conexionpiqa datokunatam mikhun: aplicacionqa manam conexionniykita qhawanchu. Uraykachiyta sayachiyta, modelotapas kaypi qulluyta atinki mayqan pachapas.",
   "fl.dmw.checked": "Manaraq servichikuchkaptin, archivoqa qillqasqa sayayninwan SHA-256ninwan qhawasqa.",
   "fl.try.notJson": "Argumentokunaqa manam JSONchu.",

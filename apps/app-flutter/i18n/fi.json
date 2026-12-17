@@ -219,6 +219,8 @@
   "fl.dmw.unsupported": "Tämä laite ei voi ajaa tätä mallia.",
   "fl.dmw.starting": "Käynnistetään mallia",
   "fl.dmw.tooBig": "Liian suuri tälle laitteelle: se tarvitsee vähintään {gb} Gt muistia.",
+  "fl.dmw.checking": "Tarkistetaan, että malli osaa kutsua työkalua tällä laitteella. Tämä vie minuutin tai kaksi.",
+  "fl.dmw.checkFailed": "Tällä laitteella malli ei kutsunut työkalua tarkistuksessa: agentti voi vastata ilman työkalujaan.",
   "fl.dmw.consent": "{size} ladataan osoitteesta {host} ja tallennetaan tämän sovelluksen omaan tallennustilaan tällä laitteella. Mitään muuta ei lähetetä. Mobiili- tai rajoitetulla yhteydellä tämä kuluttaa dataa: sovellus ei tarkista, millä yhteydellä olet. Voit pysäyttää latauksen ja poistaa mallin täältä milloin tahansa.",
   "fl.dmw.checked": "Ennen käyttöä tiedosto tarkistetaan sen kirjattua kokoa ja SHA-256:ta vasten.",
   "fl.try.notJson": "Argumentit eivät ole JSONia.",

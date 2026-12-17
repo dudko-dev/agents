@@ -226,6 +226,8 @@
   "fl.dmw.unsupported": "Este dispositivo não consegue executar este modelo.",
   "fl.dmw.starting": "A iniciar o modelo",
   "fl.dmw.tooBig": "Demasiado grande para este dispositivo: precisa de pelo menos {gb} GB de memória.",
+  "fl.dmw.checking": "Estamos a verificar se o modelo consegue chamar uma ferramenta neste dispositivo. Demora um ou dois minutos.",
+  "fl.dmw.checkFailed": "Neste dispositivo o modelo não chamou nenhuma ferramenta na verificação: o agente pode responder sem as suas ferramentas.",
   "fl.dmw.consent": "Serão transferidos {size} de {host} e guardados no armazenamento próprio desta aplicação neste dispositivo. Nada mais é enviado. Numa ligação móvel ou limitada, isto gasta dados: a aplicação não verifica que ligação está a usar. Pode parar a transferência e apagar o modelo aqui a qualquer momento.",
   "fl.dmw.checked": "Antes de ser usado, o ficheiro é verificado contra o tamanho registado e o SHA-256.",
   "fl.try.notJson": "Os argumentos não são JSON.",
