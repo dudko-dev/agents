@@ -80,14 +80,17 @@ avoided goes in the README.
   the agent works or starts, attachments and their bounds, `withAttachments`, the long-text rule,
   the menus' keys), `model_search.dart` (the app's `models/model-search.ts`: the picker's rows,
   pins, recents), `image_resize.dart` (`image-resize.ts`: `imageSizeOf`, the downscaled size, the
-  downscale on `dart:ui` + `package:image`'s JPEG), `pick_files.dart` (the platform's picker).
-  Pure but the last two. `tool/gen_composer_fixtures.mjs` writes `test/generated/composer_cases.json`
+  downscale on `dart:ui` + `package:image`'s JPEG), `pick_files.dart` (the platform's picker),
+  `drop_paste.dart` (files dropped - `desktop_drop` - and pasted - `pasteboard` -, read for the
+  composer's `addFiles`; `paste_platform.dart`: the page's `paste` event on the web).
+  Pure but the last three. `tool/gen_composer_fixtures.mjs` writes `test/generated/composer_cases.json`
   from the TypeScript, `test/composer_logic_test.dart` runs the port on it and the generator's
   `--check`; every condition is mutation-checked against those cases. A change to those
   TypeScript files is made here too. Widgets: `widgets/composer.dart` (`AgentComposer`,
   `agentCommands`, `composerMessage`), `widgets/model_menu.dart` (the model chip / menu / picker,
   the thinking chip; `thinkingChipOf` makes it from the controller for `AgentChat.showThinking` -
-  off by default, a host's `thinking` chip wins, `/think` only with a chip); `test/composer_test.dart` (what a person does, 320 / 390 px, the guidelines).
+  off by default, a host's `thinking` chip wins, `/think` only with a chip); `test/composer_test.dart` (what a person does, 320 / 390 px, the guidelines); `test/drop_paste_test.dart` (drops through `desktop_drop`'s channel, pastes, refusals,
+  `dropAndPaste: false`).
 - `lib/src/files/` — `html_preview.dart` (agent-web-ui's `html-preview.ts`: the sandboxed frame's
   security core - the policy, the tokens, the policy first, the shell; `buildSandboxedHostPage`, a
   device WebView's page around the same shell, under `sandboxedHostPolicy` = the frame's policy word

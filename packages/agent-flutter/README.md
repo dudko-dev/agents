@@ -393,6 +393,22 @@ The React composer's behaviour, on agent-web-ui's `composer.ts` ported to Dart
   shrinks or converts (the pixels read from the file's header, nothing decoded), 20 pictures and
   20 MB in one message - what does not fit is said, never dropped in silence. An agent on a server
   takes text only (no "+").
+- **Dropped and pasted files.** Files dropped anywhere on the chat (`AgentChat`'s panel; a
+  composer of your own takes drops onto itself, or onto the widget whose key is `dropZone`) and
+  pasted into the box become attachments through the same checks, bounds and notices as "+";
+  "Drop files here to attach them" covers the drop zone while files are dragged over it. Drops:
+  macOS, Windows, Linux, the web and Android (`desktop_drop`, Apache-2.0); a folder is skipped.
+  Pastes: Ctrl+V / Cmd+V in the box takes files copied in the file manager (macOS, Windows,
+  Linux) and, when the clipboard holds no text, a picture (a screenshot; desktop and an iPad's
+  keyboard - `pasteboard`, Apache-2.0), named `pasted-<date-time>.<ext>`; on the web the page's
+  `paste` event carries the files (a screenshot, files copied in the file manager); on Android a
+  picture the keyboard inserts (its clipboard, a GIF). Text on the clipboard is pasted as text,
+  as ever - also when an app puts a picture of it beside it (a word processor) - and the
+  long-text rule applies to it. A file larger than every bound is refused without being read.
+  `dropAndPaste: false` (on `AgentChat` and `AgentComposer`) turns both off; neither works
+  without the composer's own attachments (`attachmentOptions`) or in a text-only chat.
+  `ComposerAttachmentOptions(paste:)` replaces the clipboard's reader (`clipboardComposerFiles`).
+  The context menu's Paste pastes text only.
 - **The long-text rule.** `longText: ComposerLongText(maxInputChars: 8000)`: one character typed
   into a full box stops there; any longer text that would take it over (a paste, a keyboard's
   chip, a draft) is attached WHOLE as `pasted-<date-time>.txt` - never cut; without attachments it
@@ -897,7 +913,7 @@ isolate): run one process's agents in one isolate.
 ## Not yet
 
 The other chat parts of the React package: generated media, the list of device models with their sizes (`DeviceModels`);
-the page context's location (`geolocation`); files dropped or pasted into the composer; the graph sheet's "Open in Studio" / "Download JSON" and the canvas's zoom buttons (the
+the page context's location (`geolocation`); the graph sheet's "Open in Studio" / "Download JSON" and the canvas's zoom buttons (the
 web sheet has none either: pinch, ctrl + wheel and the keys zoom).
 Where the composer's dictation differs from the web's: off the web there is no default recognizer
 (a browser has its own), so there the button shows only with a host's `createRecognizer`.

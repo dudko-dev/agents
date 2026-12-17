@@ -8,10 +8,22 @@ import 'package:file_picker/file_picker.dart';
 
 /// A file the person picked: its name, media type and bytes.
 class PickedFile {
-  const PickedFile({required this.name, required this.mediaType, required this.bytes});
+  const PickedFile({required this.name, required this.mediaType, required this.bytes})
+    : size = null;
+
+  /// A file too large to be worth reading (a drop or a paste over every bound): only its length,
+  /// so the composer refuses it in words without its bytes in memory.
+  PickedFile.unread({required this.name, required this.mediaType, required int this.size})
+    : bytes = Uint8List(0);
   final String name;
   final String mediaType;
   final Uint8List bytes;
+
+  /// The length of a file that was not read ([PickedFile.unread]); null: [bytes] is the file.
+  final int? size;
+
+  /// The file's length in bytes.
+  int get length => size ?? bytes.length;
 }
 
 const _types = {
