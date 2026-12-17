@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "description": "Monorepo of the @dudko.dev agent packages: the Node agent, the in-browser agent, its React bindings and the demo.",
+  "description": "Monorepo of the @dudko.dev planning agents: the Node and in-browser cores, their UI bindings, the Dart/Flutter and Rust ports, the apps and the demo.",
   "license": "MIT",
   "packageManager": "pnpm@10.28.0",
   "engines": {
