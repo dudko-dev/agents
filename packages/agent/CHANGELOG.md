@@ -1,6 +1,7 @@
 # Unreleased
 
 ### :tada: Enhancements
+- Speech and transcription on an OpenAI-compatible server: a `media.speechModel` / `transcriptionModel` block with `providerType: 'openai-compatible'` (its `baseURL` required) is built from `@ai-sdk/openai` pointed there - `/audio/speech`, `/audio/transcriptions`, named `openai-compatible.speech` / `.transcription`; without an `apiKey` no `Authorization` header is sent (and `OPENAI_API_KEY` is never read for it). It was refused before: `@ai-sdk/openai-compatible` has no such models
 - MCP sampling and roots: `mcpSampling` lets a server ask the agent's model (or one of its own) to write something during a tool call (`sampling/createMessage`), every request shown to a person first (`onRequest` answers `'approve'` / `'deny'`; no answer within 5 minutes, a failing handler or a stopped run is a denial) - checked before anyone is asked (no tools, user / assistant text only, capped counts and length, `maxTokens` cut to 1,024, images only with `images: true`), rate-limited per minute and per connection, the model given the server's messages alone with no tools; a server's `roots` offers it local `file:///` folders on `roots/list`. Both revisions (2025 requests; 2026-07-28 `input_required` answered and the call sent again). Off without them: no capability declared
 
 # 1.8.1 / 2026-12-12

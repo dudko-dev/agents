@@ -400,7 +400,7 @@ impl ImageModel for OpenAIImageModel {
 
 const SPEECH_FORMATS: [&str; 6] = ["mp3", "opus", "aac", "flac", "wav", "pcm"];
 
-/// OpenAI's `/audio/speech`.
+/// `/audio/speech` - OpenAI's, and an OpenAI-compatible server's (Speaches, LocalAI, vLLM ...).
 pub struct OpenAISpeechModel {
     model_id: String,
     http: MediaHttp,
@@ -413,10 +413,21 @@ impl OpenAISpeechModel {
         read_key: MediaKeyReader,
         headers: Vec<(String, String)>,
     ) -> Self {
+        Self::named("openai.speech", model_id, base_url, read_key, headers)
+    }
+
+    /// The same model under another provider name (`openai-compatible.speech`).
+    pub fn named(
+        provider: &str,
+        model_id: impl Into<String>,
+        base_url: impl Into<String>,
+        read_key: MediaKeyReader,
+        headers: Vec<(String, String)>,
+    ) -> Self {
         OpenAISpeechModel {
             model_id: model_id.into(),
             http: MediaHttp {
-                provider: "openai.speech".into(),
+                provider: provider.into(),
                 base_url: base_url.into(),
                 read_key,
                 key_header: "authorization",
@@ -430,7 +441,7 @@ impl OpenAISpeechModel {
 #[async_trait::async_trait]
 impl SpeechModel for OpenAISpeechModel {
     fn provider(&self) -> &str {
-        "openai.speech"
+        &self.http.provider
     }
     fn model_id(&self) -> &str {
         &self.model_id
@@ -453,7 +464,7 @@ impl SpeechModel for OpenAISpeechModel {
     }
 }
 
-/// OpenAI's `/audio/transcriptions`.
+/// `/audio/transcriptions` - OpenAI's, and an OpenAI-compatible server's.
 pub struct OpenAITranscriptionModel {
     model_id: String,
     http: MediaHttp,
@@ -466,10 +477,27 @@ impl OpenAITranscriptionModel {
         read_key: MediaKeyReader,
         headers: Vec<(String, String)>,
     ) -> Self {
+        Self::named(
+            "openai.transcription",
+            model_id,
+            base_url,
+            read_key,
+            headers,
+        )
+    }
+
+    /// The same model under another provider name (`openai-compatible.transcription`).
+    pub fn named(
+        provider: &str,
+        model_id: impl Into<String>,
+        base_url: impl Into<String>,
+        read_key: MediaKeyReader,
+        headers: Vec<(String, String)>,
+    ) -> Self {
         OpenAITranscriptionModel {
             model_id: model_id.into(),
             http: MediaHttp {
-                provider: "openai.transcription".into(),
+                provider: provider.into(),
                 base_url: base_url.into(),
                 read_key,
                 key_header: "authorization",
@@ -483,7 +511,7 @@ impl OpenAITranscriptionModel {
 #[async_trait::async_trait]
 impl TranscriptionModel for OpenAITranscriptionModel {
     fn provider(&self) -> &str {
-        "openai.transcription"
+        &self.http.provider
     }
     fn model_id(&self) -> &str {
         &self.model_id
@@ -510,20 +538,141 @@ impl TranscriptionModel for OpenAITranscriptionModel {
                 &cancel,
             )
             .await?;
-        let Some(text) = answer["text"].as_str() else {
-            return Err(failed(
-                "openai.transcription",
-                "the answer has no text".into(),
-            ));
-        };
-        Ok(Transcription {
-            text: text.to_string(),
-            language: answer["language"]
-                .as_str()
-                .filter(|l| !l.is_empty())
-                .map(str::to_string),
-            duration_in_seconds: answer["duration"].as_f64(),
-        })
+        transcription_of(&self.http.provider, &answer)
+    }
+}
+
+/// `{ text, language?, duration? }` - the answer of OpenAI's, xAI's and a compatible server's
+/// transcription.
+fn transcription_of(provider: &str, answer: &Value) -> Result<Transcription> {
+    let Some(text) = answer["text"].as_str() else {
+        return Err(failed(provider, "the answer has no text".into()));
+    };
+    Ok(Transcription {
+        text: text.to_string(),
+        language: answer["language"]
+            .as_str()
+            .filter(|l| !l.is_empty())
+            .map(str::to_string),
+        duration_in_seconds: answer["duration"].as_f64(),
+    })
+}
+
+// ── xAI ──────────────────────────────────────────────────────────────────────
+
+/// The codecs xAI's `/tts` takes (the AI SDK's `@ai-sdk/xai`).
+const XAI_SPEECH_FORMATS: [&str; 5] = ["mp3", "wav", "pcm", "mulaw", "alaw"];
+
+fn xai_http(
+    provider: &str,
+    base_url: String,
+    read_key: MediaKeyReader,
+    headers: Vec<(String, String)>,
+) -> MediaHttp {
+    MediaHttp {
+        provider: provider.to_string(),
+        base_url,
+        read_key,
+        key_header: "authorization",
+        headers,
+        client: no_redirect_client(),
+    }
+}
+
+/// xAI's `/tts` (the AI SDK's `XaiSpeechModel`): `{ text, voice_id, language, output_format:
+/// { codec } }`, the audio's bytes back. The voice defaults to `eve`, the language to `auto`, the
+/// codec to mp3.
+pub struct XaiSpeechModel {
+    model_id: String,
+    http: MediaHttp,
+}
+
+impl XaiSpeechModel {
+    pub fn new(
+        model_id: impl Into<String>,
+        base_url: impl Into<String>,
+        read_key: MediaKeyReader,
+        headers: Vec<(String, String)>,
+    ) -> Self {
+        XaiSpeechModel {
+            model_id: model_id.into(),
+            http: xai_http("xai.speech", base_url.into(), read_key, headers),
+        }
+    }
+}
+
+#[async_trait::async_trait]
+impl SpeechModel for XaiSpeechModel {
+    fn provider(&self) -> &str {
+        "xai.speech"
+    }
+    fn model_id(&self) -> &str {
+        &self.model_id
+    }
+    async fn generate(&self, request: SpeechRequest, cancel: CancellationToken) -> Result<Vec<u8>> {
+        let codec = request
+            .output_format
+            .as_deref()
+            .filter(|f| XAI_SPEECH_FORMATS.contains(f))
+            .unwrap_or("mp3");
+        let body = json!({
+            "text": request.text,
+            "voice_id": request.voice.as_deref().unwrap_or("eve"),
+            "language": request.language.as_deref().unwrap_or("auto"),
+            "output_format": {"codec": codec},
+        });
+        self.http.post_json_bytes("/tts", &body, &cancel).await
+    }
+}
+
+/// xAI's `/stt` (the AI SDK's `XaiTranscriptionModel`): the audio as a form's `file`, the model
+/// id as `model` when there is one; `{ text, language?, duration? }` back.
+pub struct XaiTranscriptionModel {
+    model_id: String,
+    http: MediaHttp,
+}
+
+impl XaiTranscriptionModel {
+    pub fn new(
+        model_id: impl Into<String>,
+        base_url: impl Into<String>,
+        read_key: MediaKeyReader,
+        headers: Vec<(String, String)>,
+    ) -> Self {
+        XaiTranscriptionModel {
+            model_id: model_id.into(),
+            http: xai_http("xai.transcription", base_url.into(), read_key, headers),
+        }
+    }
+}
+
+#[async_trait::async_trait]
+impl TranscriptionModel for XaiTranscriptionModel {
+    fn provider(&self) -> &str {
+        "xai.transcription"
+    }
+    fn model_id(&self) -> &str {
+        &self.model_id
+    }
+    async fn transcribe(&self, audio: Vec<u8>, cancel: CancellationToken) -> Result<Transcription> {
+        let mut fields: Vec<(&str, String)> = vec![];
+        if !self.model_id.is_empty() {
+            fields.push(("model", self.model_id.clone()));
+        }
+        let answer = self
+            .http
+            .post_multipart(
+                "/stt",
+                &fields,
+                &[(
+                    "file".to_string(),
+                    format!("audio.{}", ext_of(&audio, "mp3")),
+                    audio.as_slice(),
+                )],
+                &cancel,
+            )
+            .await?;
+        transcription_of("xai.transcription", &answer)
     }
 }
 
@@ -843,9 +992,6 @@ pub fn build_media_model(
             })
         }
         "xai" | "openai-compatible" => {
-            if kind != MediaModelKind::Image {
-                return Err(none());
-            }
             let base = spec
                 .base_url
                 .clone()
@@ -856,14 +1002,43 @@ pub fn build_media_model(
                         "provider \"{ty}\" requires a baseURL (point it at your server)"
                     ))
                 })?;
-            Ok(BuiltMediaModel::Image(Arc::new(OpenAIImageModel::named(
-                &format!("{ty}.image"),
-                &spec.model,
-                base,
-                read_key,
-                headers,
-                (ty == "xai").then_some(false),
-            ))))
+            Ok(match (ty, kind) {
+                (_, MediaModelKind::Image) => {
+                    BuiltMediaModel::Image(Arc::new(OpenAIImageModel::named(
+                        &format!("{ty}.image"),
+                        &spec.model,
+                        base,
+                        read_key,
+                        headers,
+                        (ty == "xai").then_some(false),
+                    )))
+                }
+                ("xai", MediaModelKind::Speech) => BuiltMediaModel::Speech(Arc::new(
+                    XaiSpeechModel::new(&spec.model, base, read_key, headers),
+                )),
+                ("xai", MediaModelKind::Transcription) => BuiltMediaModel::Transcription(Arc::new(
+                    XaiTranscriptionModel::new(&spec.model, base, read_key, headers),
+                )),
+                // An OpenAI-compatible server's speech and transcription are OpenAI's routes.
+                (_, MediaModelKind::Speech) => {
+                    BuiltMediaModel::Speech(Arc::new(OpenAISpeechModel::named(
+                        "openai-compatible.speech",
+                        &spec.model,
+                        base,
+                        read_key,
+                        headers,
+                    )))
+                }
+                (_, MediaModelKind::Transcription) => {
+                    BuiltMediaModel::Transcription(Arc::new(OpenAITranscriptionModel::named(
+                        "openai-compatible.transcription",
+                        &spec.model,
+                        base,
+                        read_key,
+                        headers,
+                    )))
+                }
+            })
         }
         "google" => {
             Ok(match kind {

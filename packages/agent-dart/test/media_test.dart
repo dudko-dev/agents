@@ -211,6 +211,176 @@ void main() {
         throwsA(isA<ArgumentError>()),
       );
     });
+
+    group("xAI's and an OpenAI-compatible server's speech and transcription", () {
+      MockClient server(List<http.Request> seen, {int status = 200, Uri? redirect}) =>
+          MockClient((request) async {
+            seen.add(request);
+            if (redirect != null) {
+              return http.Response('', 302, headers: {'location': '$redirect'});
+            }
+            if (status != 200) return http.Response('{"error":"echo: sk-x"}', status);
+            final p = request.url.path;
+            if (p.endsWith('/audio/speech') || p.endsWith('/tts')) {
+              return http.Response.bytes(mp3, 200);
+            }
+            return http.Response(
+              jsonEncode({'text': 'heard you', 'language': 'en', 'duration': 2.5}),
+              200,
+            );
+          });
+
+      Future<(Uint8List, Transcription, String, String)> speakAndHear(
+        String type,
+        String model,
+        MockClient client,
+        SpeechRequest request,
+      ) async {
+        final spec = ProviderModelSpec(
+          providerType: type,
+          model: model,
+          baseURL: 'https://media.example/v1',
+          credentialRef: 'k',
+        );
+        final store = MapCredentialStore({'k': 'sk-x'});
+        final tts =
+            buildMediaModelFromSpec(spec, 'speech', store, httpClient: client) as SpeechModel;
+        final stt =
+            buildMediaModelFromSpec(spec, 'transcription', store, httpClient: client)
+                as TranscriptionModel;
+        final audio = await tts.generate(request, AbortController().signal);
+        final heard = await stt.transcribe(mp3, AbortController().signal);
+        return (audio, heard, tts.provider, stt.provider);
+      }
+
+      test('guard: xAI - /tts and /stt, the key in the header only', () async {
+        final seen = <http.Request>[];
+        final (audio, heard, tts, stt) = await speakAndHear(
+          'xai',
+          'grok-stt',
+          server(seen),
+          const SpeechRequest(text: 'hello', voice: 'ara', outputFormat: 'wav', language: 'en'),
+        );
+        expect(audio, mp3);
+        expect((tts, stt), ('xai.speech', 'xai.transcription'));
+        expect(heard.text, 'heard you');
+        expect(heard.language, 'en');
+        expect(heard.durationInSeconds, 2.5);
+        expect(seen.map((r) => r.url.path), ['/v1/tts', '/v1/stt']);
+        expect(jsonDecode(seen[0].body), {
+          'text': 'hello',
+          'voice_id': 'ara',
+          'language': 'en',
+          'output_format': {'codec': 'wav'},
+        });
+        final form = latin1.decode(seen[1].bodyBytes);
+        expect(form, contains('name="model"\r\n\r\ngrok-stt'));
+        expect(form, contains('name="file"; filename="audio.mp3"'));
+        for (final r in seen) {
+          expect(r.headers['authorization'], 'Bearer sk-x');
+          expect(r.url.toString(), isNot(contains('sk-')));
+        }
+        expect(seen[0].body, isNot(contains('sk-')));
+      });
+
+      test("xAI's defaults, and no model field without a model id", () async {
+        final seen = <http.Request>[];
+        await speakAndHear(
+          'xai',
+          '',
+          server(seen),
+          const SpeechRequest(text: 'hi', outputFormat: 'opus'),
+        );
+        expect(jsonDecode(seen[0].body), {
+          'text': 'hi',
+          'voice_id': 'eve',
+          'language': 'auto',
+          'output_format': {'codec': 'mp3'},
+        });
+        expect(latin1.decode(seen[1].bodyBytes), isNot(contains('name="model"')));
+      });
+
+      test(
+        "guard: an OpenAI-compatible server - OpenAI's routes, the key in the header only",
+        () async {
+          final seen = <http.Request>[];
+          final (audio, heard, tts, stt) = await speakAndHear(
+            'openai-compatible',
+            'kokoro',
+            server(seen),
+            const SpeechRequest(text: 'hello', voice: 'af_sky', outputFormat: 'wav'),
+          );
+          expect(audio, mp3);
+          expect((tts, stt), ('openai-compatible.speech', 'openai-compatible.transcription'));
+          expect(heard.text, 'heard you');
+          expect(seen.map((r) => r.url.path), ['/v1/audio/speech', '/v1/audio/transcriptions']);
+          expect(jsonDecode(seen[0].body), {
+            'model': 'kokoro',
+            'input': 'hello',
+            'voice': 'af_sky',
+            'response_format': 'wav',
+          });
+          for (final r in seen) {
+            expect(r.headers['authorization'], 'Bearer sk-x');
+            expect(r.url.toString(), isNot(contains('sk-')));
+          }
+        },
+      );
+
+      test('guard: an error is its status only, and no redirect is followed', () async {
+        for (final type in ['xai', 'openai-compatible']) {
+          final spec = ProviderModelSpec(
+            providerType: type,
+            model: 'm',
+            baseURL: 'https://media.example/v1',
+            credentialRef: 'k',
+          );
+          final store = MapCredentialStore({'k': 'sk-x'});
+          final seen = <http.Request>[];
+          for (final client in [
+            server(seen, status: 400),
+            server(seen, redirect: Uri.parse('https://elsewhere.example/')),
+          ]) {
+            final tts =
+                buildMediaModelFromSpec(spec, 'speech', store, httpClient: client) as SpeechModel;
+            final stt =
+                buildMediaModelFromSpec(spec, 'transcription', store, httpClient: client)
+                    as TranscriptionModel;
+            for (final call in [
+              () => tts.generate(const SpeechRequest(text: 'a'), AbortController().signal),
+              () => stt.transcribe(mp3, AbortController().signal),
+            ]) {
+              final error = await Future.sync(
+                call,
+              ).then<Object?>((_) => null, onError: (Object e) => e);
+              expect('$error', anyOf(contains('400'), contains('302')));
+              expect('$error', isNot(contains('sk-x')));
+              expect('$error', isNot(contains('echo')));
+            }
+          }
+          for (final r in seen) {
+            expect(r.followRedirects, isFalse);
+          }
+        }
+      });
+
+      test('an OpenAI-compatible server without a baseURL is refused at creation', () {
+        for (final kind in ['speech', 'transcription']) {
+          expect(
+            () => buildMediaModelFromSpec(
+              const ProviderModelSpec(
+                providerType: 'openai-compatible',
+                model: 'm',
+                credentialRef: 'k',
+              ),
+              kind,
+              MapCredentialStore({}),
+            ),
+            throwsA(predicate((e) => '$e'.contains('requires a baseURL'))),
+          );
+        }
+      });
+    });
   });
 
   group('the tools', () {

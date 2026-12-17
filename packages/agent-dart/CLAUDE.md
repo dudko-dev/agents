@@ -135,7 +135,7 @@ Dart port differs").
   `media-shared.ts`, word for word: the caps, the byte checks, the file names, the picture shown
   once), `tools/media_fit.dart` (the reference fitter on `package:image` (MIT): in an `Isolate` on
   the VM, in the calling isolate on the web - `media_fit_runner_io.dart` / `_stub.dart`) and
-  `providers/media_models.dart` (the image, speech and transcription models over HTTP, OpenAI and
+  `providers/media_models.dart` (the image, speech and transcription models over HTTP, OpenAI, xAI and
   Google: the key read at each call from the `CredentialStore`, in a header only, a provider's
   error reduced to its status, the response capped). `lib/src/page_context.dart` (a port of
   `page-context.ts`: `RunOptions.context`, `RunControl.send(text, context:)`, the cleaning, the

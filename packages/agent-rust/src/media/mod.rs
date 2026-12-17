@@ -34,7 +34,7 @@ pub use models::{
     BuiltMediaModel, GoogleImageModel, GoogleSpeechModel, GoogleTranscriptionModel, ImageModel,
     ImageRequest, MediaKeyReader, MediaModelKind, OpenAIImageModel, OpenAISpeechModel,
     OpenAITranscriptionModel, SpeechModel, SpeechRequest, Transcription, TranscriptionModel,
-    build_media_model, pcm_to_wav,
+    XaiSpeechModel, XaiTranscriptionModel, build_media_model, pcm_to_wav,
 };
 pub use shared::*;
 
