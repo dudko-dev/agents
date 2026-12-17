@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
+
+_2026-12-17_
 
 - Page context, as the web has it: what the person is looking at, read when a message is sent and
   passed with it. `PageContextOptions` (`PageContextCollect`: `url`, `path`, `title`, `language`,
