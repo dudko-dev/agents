@@ -246,6 +246,10 @@
   "fl.caps.decisionNotHere": "etenn: modèl la pa isit la",
   "fl.dec.answeredBy": "Reponn pa",
   "fl.od.consentDecisions": "{size} soti nan Hugging Face (huggingface.co), {kept}. Li mache isit la: sa li li pa voye okenn kote pou sa. Li reponn kesyon fèmen ajan an sèlman lè li sèten, epi li kite rès la pou modèl chat la. {runtime}",
-  "fl.od.consentImagesCpu": "{size} soti nan Hugging Face (huggingface.co), {kept}. Li mache isit la, sou pwosesè a: deskripsyon imaj ou yo pa voye okenn kote, epi li gratis. Li fè yon imaj kare 512 × 512 piksèl nan kèk minit. {runtime} Imaj li fè a kontinye tankou nenpòt imaj: bay modèl chat la, si li li imaj.",
-  "fl.img.deviceNote": "Se {model} ki fè imaj yo sou aparèy sa a: deskripsyon an pa voye okenn kote, epi li gratis. Yon imaj gen 512 × 512 piksèl epi li pran kèk minit; bouton Kanpe konvèsasyon an kanpe l."
+  "fl.od.consentImagesCpu": "{size} soti nan Hugging Face (huggingface.co), {kept}. Li mache isit la, sou pwosesè a: deskripsyon imaj ou yo pa voye okenn kote, epi li gratis. Li fè yon imaj kare {side} × {side} piksèl nan kèk minit. {runtime} Imaj li fè a kontinye tankou nenpòt imaj: bay modèl chat la, si li li imaj.",
+  "fl.img.deviceNote": "Se {model} ki fè imaj yo sou aparèy sa a: deskripsyon an pa voye okenn kote, epi li gratis. Yon imaj gen {side} × {side} piksèl epi li pran kèk minit; bouton Kanpe konvèsasyon an kanpe l.",
+  "fl.pick.why.webOnly": "vèsyon entènèt la sèlman",
+  "fl.pick.why.desktopOnly": "òdinatè sèlman",
+  "fl.img.webOnly": "{model} mache sèlman nan vèsyon entènèt aplikasyon sa a, sou chip grafik navigatè a (WebGPU): vèsyon sa a pa gen anyen pou fè l mache. Chwazi yon lòt modèl.",
+  "fl.img.desktopOnly": "{model} mache sèlman sou òdinatè (macOS, Linux, Windows), sou processeur a: pandan l ap travay li bezwen anviwon {memory} memwa, plis pase sa yon telefòn bay yon sèl aplikasyon."
 }

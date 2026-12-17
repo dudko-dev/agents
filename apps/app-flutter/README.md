@@ -448,13 +448,41 @@ none or it failed for good - and, with an image model, the rule of your choice (
 chat, always generate, always draw) and the one about your own pictures. Off: no
 `generate_image`, and the assistant draws.
 
-Not here, unlike the app: OpenRouter's image models, a server's own, the app's pictures made on
-the graphics chip (Janus-Pro, FLUX.2 klein, SANA-Sprint: WebGPU only, and this app has no WebGPU
-runtime on any platform), and the router behind the app's `generate_image` (its list of every
-image model available now, and a model named in the chat). Pictures made on the processor are
-here (below).
+Not here, unlike the app: OpenRouter's image models, a server's own, and the router behind the
+app's `generate_image` (its list of every image model available now, and a model named in the
+chat). The app's pictures made on the device are here, each where it can run (below).
 
 ### Pictures on this device
+
+The app's four models, every one listed on every platform with where it runs - "Model on this
+device" under "On this device" in Images' Provider; one that does not run here is shown with why
+(`lib/pictures/picture_catalog.dart`, `pictureFit`):
+
+| Model | Web build | macOS / Linux / Windows | Android / iOS |
+| --- | --- | --- | --- |
+| Janus-Pro-1B (DeepSeek Model License), 384 px, 1.5 GB | WebGPU | web build only | web build only |
+| LCM-Dreamshaper v7 (CreativeML OpenRAIL-M), 512 px, 1.4 GB | processor (WebAssembly) | processor (ONNX Runtime) | processor (ONNX Runtime) |
+| FLUX.2 klein 4B (Apache-2.0), 512 px, 6.1 GB | WebGPU with shader-f16 | web build only | web build only |
+| SANA-Sprint 0.6B (Apache-2.0; its text encoder under Gemma's terms), 1024 px, 3 GB | WebGPU with shader-f16 | processor (ONNX Runtime), about 6 GB of memory | computers only |
+
+On the web the three graphics-chip models run on the web app's OWN code - its `flux.ts`, `sana.ts`
+and transformers.js on onnxruntime-web's WebGPU build - bundled by `tool/picture_worker.mjs` into
+`web/pictures/` (git-ignored; the build's WebAssembly is the app's pinned one, checked by SHA-256,
+6.8 MB with the worker, loaded only when such a model first runs), each stage in a worker of its
+own that ends after it (`lib/pictures/gpu_web.dart`): the worker reads only the model's pinned
+files, from the same guarded download's store, each checked by size and SHA-256 again. Each consent
+is the web app's own words for that model, its licence named and linked, what it forbids said
+first, SANA-Sprint's second licence (the Gemma Terms of Use) linked too. Off the web, SANA-Sprint is
+the app's `sana.ts` ported (`lib/pictures/sana.dart`): Gemma's tokenizer in Dart
+(`lib/pictures/gemma_tokenizer.dart`, held to transformers.js on the real `tokenizer.json` by
+`tool/gen_pictures.mjs` and `test/fixtures/sana_tokens.json`), the 4-bit embedding table read row
+by row from the file, then the encoder, the transformer's two steps and the decoder, each stage's
+runtime started and let go in turn - on a computer only, since its stages need several gigabytes.
+Janus-Pro's generation loop is transformers.js' own and FLUX.2 klein's transformer alone is 4.1 GB
+of 8-bit weights with 16-bit math for the graphics chip: neither is offered off the web. ONNX
+Runtime off the web is Microsoft's CPU build: no GPU execution provider is enabled yet. Not run on
+a real graphics chip or with SANA-Sprint's real weights from this app yet; the stages, the worker's
+protocol, the consents and the guards are tested over fakes (`test/device_picture_models_test.dart`).
 
 "On this device · LCM-Dreamshaper v7" in Images' Provider (`lib/app/images_ui.dart` over
 `lib/ondevice/device_option_picker.dart`, the app's device row): not here yet, it downloads first -

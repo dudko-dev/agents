@@ -74,9 +74,9 @@ class _NativeParts extends PartsRuntime {
     });
     final lib = ortLibraryPath();
     if (lib == null) throw const PartsError('failed');
-    String pathOf(String path) => store.pathOf(modelFileUrl(model, path));
+    // Each file at its own address (a file of another repository at its own commit).
     final files = <String, (String, String)>{
-      for (final f in model.files) f.path: (pathOf(f.path), f.sha256),
+      for (final f in model.files) f.path: (store.pathOf(fileUrl(model, f)), f.sha256),
     };
     _isolate = await Isolate.spawn(
       _partsMain,

@@ -22,6 +22,7 @@ import 'app/i18n.dart' show deviceLanguage, loadAppLanguage;
 import 'demo_app.dart';
 import 'ondevice/parts_platform.dart';
 import 'pictures/pictures.dart';
+import 'pictures/pictures_platform.dart';
 import 'search/device/catalog.dart';
 import 'search/device/licences.dart';
 import 'search/device/model.dart';
@@ -91,8 +92,12 @@ Future<void> runAgentApp({
   // The words of the language the app starts in (a link's, else the device's), read while the
   // database opens; one kept in the settings is read before the first screen (`DemoApp`).
   final words = loadAppLanguage(options['lang'] ?? _option('lang') ?? deviceLanguage());
+  // What this device offers pictures (the browser's graphics chip, or a computer), asked while
+  // the database opens - never a download.
+  final pictures = deviceRuntimeOffered() ? picturePlatform() : null;
   final db = await openAgentDatabase(name: databaseName);
   await words;
+  final picturesHere = await pictures;
   // Where the MCP sign-in comes back (oauth_client.dart): the page's auth.html on the web, the
   // app link on a phone (the loopback listener under a sheet of the app's below iOS 17.4), the
   // loopback listener on a desktop - never a custom scheme.
@@ -188,16 +193,21 @@ Future<void> runAgentApp({
                 runtimeOf: devicePartsRuntime,
               )
             : null,
-        // Pictures on this device: the app's model that runs on the processor, downloaded only on
-        // the person's yes (its licence's restrictions said first), run by the same ONNX Runtime
-        // off the UI isolate (a worker on the web).
-        pictureModel: deviceRuntimeOffered()
-            ? DevicePicturesController(
+        // Pictures on this device: the app's four models, each where it runs (`picture_catalog.dart`
+        // says where), downloaded only on the person's yes (its licence's restrictions said first),
+        // run by the same ONNX Runtime off the UI isolate - and in the web build the graphics
+        // chip's models by the web app's own code in the picture worker.
+        pictureModel: picturesHere == null
+            ? null
+            : DevicePictures.of(
+                platform: picturesHere,
                 store: openDeviceModelStore,
                 fetch: deviceModelFetch(),
                 runtimeOf: devicePartsRuntime,
-              )
-            : null,
+                gpu: deviceGpuPictures(),
+                rowsOf: deviceSanaRows(),
+                tokenize: deviceSanaTokenize(),
+              ),
       ),
     ),
   );

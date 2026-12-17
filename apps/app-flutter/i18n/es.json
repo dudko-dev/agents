@@ -253,6 +253,10 @@
   "fl.caps.decisionNotHere": "desactivado: el modelo no está aquí",
   "fl.dec.answeredBy": "Responde",
   "fl.od.consentDecisions": "{size} de Hugging Face (huggingface.co), {kept}. Funciona aquí: lo que lee no se envía a ninguna parte para ello. Responde las preguntas cerradas del agente solo cuando está seguro, y deja el resto al modelo del chat. {runtime}",
-  "fl.od.consentImagesCpu": "{size} de Hugging Face (huggingface.co), {kept}. Funciona aquí, con el procesador: las descripciones de sus imágenes no se envían a ningún sitio, y es gratis. Crea una imagen cuadrada de 512 × 512 píxeles en unos minutos. {runtime} La imagen que crea sigue como cualquier imagen: al modelo del chat, si lee imágenes.",
-  "fl.img.deviceNote": "Las imágenes las crea {model} en este dispositivo: la descripción no se envía a ningún sitio y es gratis. Una imagen mide 512 × 512 píxeles y tarda unos minutos; lo detiene el botón Detener del chat."
+  "fl.od.consentImagesCpu": "{size} de Hugging Face (huggingface.co), {kept}. Funciona aquí, con el procesador: las descripciones de sus imágenes no se envían a ningún sitio, y es gratis. Crea una imagen cuadrada de {side} × {side} píxeles en unos minutos. {runtime} La imagen que crea sigue como cualquier imagen: al modelo del chat, si lee imágenes.",
+  "fl.img.deviceNote": "Las imágenes las crea {model} en este dispositivo: la descripción no se envía a ningún sitio y es gratis. Una imagen mide {side} × {side} píxeles y tarda unos minutos; lo detiene el botón Detener del chat.",
+  "fl.pick.why.webOnly": "solo la versión web",
+  "fl.pick.why.desktopOnly": "solo ordenadores",
+  "fl.img.webOnly": "{model} solo funciona en la versión web de esta aplicación, en el chip gráfico del navegador (WebGPU): esta compilación no tiene entorno de ejecución para él. Elige otro modelo.",
+  "fl.img.desktopOnly": "{model} solo funciona en ordenadores (macOS, Linux, Windows), en el procesador: mientras trabaja necesita unos {memory} de memoria, más de lo que un teléfono da a una aplicación."
 }

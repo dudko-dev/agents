@@ -253,6 +253,10 @@
   "fl.caps.decisionNotHere": "desactivat: el model no és aquí",
   "fl.dec.answeredBy": "Respon",
   "fl.od.consentDecisions": "{size} de Hugging Face (huggingface.co), {kept}. Funciona aquí: el que llegeix no s’envia enlloc per a això. Respon les preguntes tancades de l’agent només quan n’està segur, i deixa la resta al model del xat. {runtime}",
-  "fl.od.consentImagesCpu": "{size} de Hugging Face (huggingface.co), {kept}. Funciona aquí, amb el processador: les descripcions de les vostres imatges no s’envien enlloc, i és gratuït. Fa una imatge quadrada de 512 × 512 píxels en uns minuts. {runtime} La imatge que fa segueix com qualsevol imatge: al model del xat, si llegeix imatges.",
-  "fl.img.deviceNote": "Les imatges les fa {model} en aquest dispositiu: la descripció no s’envia enlloc i és gratuït. Una imatge fa 512 × 512 píxels i triga uns minuts; l’atura el botó Atura del xat."
+  "fl.od.consentImagesCpu": "{size} de Hugging Face (huggingface.co), {kept}. Funciona aquí, amb el processador: les descripcions de les vostres imatges no s’envien enlloc, i és gratuït. Fa una imatge quadrada de {side} × {side} píxels en uns minuts. {runtime} La imatge que fa segueix com qualsevol imatge: al model del xat, si llegeix imatges.",
+  "fl.img.deviceNote": "Les imatges les fa {model} en aquest dispositiu: la descripció no s’envia enlloc i és gratuït. Una imatge fa {side} × {side} píxels i triga uns minuts; l’atura el botó Atura del xat.",
+  "fl.pick.why.webOnly": "només la versió web",
+  "fl.pick.why.desktopOnly": "només ordinadors",
+  "fl.img.webOnly": "{model} només funciona a la versió web d’aquesta aplicació, al xip gràfic del navegador (WebGPU): aquesta compilació no té entorn d’execució per a ell. Trieu un altre model.",
+  "fl.img.desktopOnly": "{model} només funciona en ordinadors (macOS, Linux, Windows), al processador: mentre treballa necessita uns {memory} de memòria, més del que un telèfon dona a una aplicació."
 }

@@ -57,3 +57,7 @@ app.*.map.json
 # The web build's on-device embedding runtime (onnxruntime-web, pinned) and its worker, written
 # by tool/ort_worker.mjs.
 /web/ort/
+
+# The web build's picture worker on WebGPU (transformers.js and onnxruntime-web's WebGPU build,
+# pinned, with the web app's flux.ts / sana.ts), written by tool/picture_worker.mjs.
+/web/pictures/

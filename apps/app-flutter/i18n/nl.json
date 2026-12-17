@@ -246,6 +246,10 @@
   "fl.caps.decisionNotHere": "uit: het model is hier niet",
   "fl.dec.answeredBy": "Beantwoord door",
   "fl.od.consentDecisions": "{size} van Hugging Face (huggingface.co), {kept}. Hij draait hier: wat hij leest, wordt daarvoor nergens heen gestuurd. Hij beantwoordt de gesloten vragen van de agent alleen als hij zeker is, en laat de rest aan het model van de chat over. {runtime}",
-  "fl.od.consentImagesCpu": "{size} van Hugging Face (huggingface.co), {kept}. Het draait hier, op de processor: de beschrijvingen van uw afbeeldingen worden nergens heen gestuurd, en het is gratis. Het maakt in een paar minuten een vierkante afbeelding van 512 × 512 pixels. {runtime} De gemaakte afbeelding gaat verder zoals elke afbeelding: naar het model van de chat, als dat afbeeldingen leest.",
-  "fl.img.deviceNote": "Afbeeldingen worden gemaakt door {model} op dit apparaat: de beschrijving wordt nergens heen gestuurd en het is gratis. Een afbeelding is 512 × 512 pixels en duurt een paar minuten; de Stop van de chat stopt het."
+  "fl.od.consentImagesCpu": "{size} van Hugging Face (huggingface.co), {kept}. Het draait hier, op de processor: de beschrijvingen van uw afbeeldingen worden nergens heen gestuurd, en het is gratis. Het maakt in een paar minuten een vierkante afbeelding van {side} × {side} pixels. {runtime} De gemaakte afbeelding gaat verder zoals elke afbeelding: naar het model van de chat, als dat afbeeldingen leest.",
+  "fl.img.deviceNote": "Afbeeldingen worden gemaakt door {model} op dit apparaat: de beschrijving wordt nergens heen gestuurd en het is gratis. Een afbeelding is {side} × {side} pixels en duurt een paar minuten; de Stop van de chat stopt het.",
+  "fl.pick.why.webOnly": "alleen de webversie",
+  "fl.pick.why.desktopOnly": "alleen computers",
+  "fl.img.webOnly": "{model} draait alleen in de webversie van deze app, op de grafische chip van de browser (WebGPU): deze build heeft er geen runtime voor. Kies een ander model.",
+  "fl.img.desktopOnly": "{model} draait alleen op computers (macOS, Linux, Windows), op de processor: tijdens het werk heeft het ongeveer {memory} geheugen nodig, meer dan een telefoon één app geeft."
 }

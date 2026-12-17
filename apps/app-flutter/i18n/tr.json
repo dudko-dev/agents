@@ -246,6 +246,10 @@
   "fl.caps.decisionNotHere": "kapalı: model burada değil",
   "fl.dec.answeredBy": "Yanıtlayan",
   "fl.od.consentDecisions": "Hugging Face'ten (huggingface.co) {size}, {kept}. Burada çalışır: okuduğu şey bunun için hiçbir yere gönderilmez. Ajanın kapalı sorularını yalnızca emin olduğunda yanıtlar ve gerisini sohbetin modeline bırakır. {runtime}",
-  "fl.od.consentImagesCpu": "Hugging Face'ten (huggingface.co) {size}, {kept}. Burada, işlemcide çalışır: görsellerinizin açıklamaları hiçbir yere gönderilmez ve ücretsizdir. Birkaç dakikada 512 × 512 piksellik kare bir görsel oluşturur. {runtime} Oluşturduğu görsel her görsel gibi devam eder: görselleri okuyorsa sohbetin modeline.",
-  "fl.img.deviceNote": "Görselleri bu cihazda {model} oluşturur: açıklama hiçbir yere gönderilmez ve ücretsizdir. Bir görsel 512 × 512 pikseldir ve birkaç dakika sürer; sohbetin Durdur düğmesi durdurur."
+  "fl.od.consentImagesCpu": "Hugging Face'ten (huggingface.co) {size}, {kept}. Burada, işlemcide çalışır: görsellerinizin açıklamaları hiçbir yere gönderilmez ve ücretsizdir. Birkaç dakikada {side} × {side} piksellik kare bir görsel oluşturur. {runtime} Oluşturduğu görsel her görsel gibi devam eder: görselleri okuyorsa sohbetin modeline.",
+  "fl.img.deviceNote": "Görselleri bu cihazda {model} oluşturur: açıklama hiçbir yere gönderilmez ve ücretsizdir. Bir görsel {side} × {side} pikseldir ve birkaç dakika sürer; sohbetin Durdur düğmesi durdurur.",
+  "fl.pick.why.webOnly": "yalnızca web sürümü",
+  "fl.pick.why.desktopOnly": "yalnızca bilgisayarlar",
+  "fl.img.webOnly": "{model} yalnızca bu uygulamanın web sürümünde, tarayıcının grafik yongasında (WebGPU) çalışır: bu derlemede onun için bir çalışma ortamı yok. Başka bir model seçin.",
+  "fl.img.desktopOnly": "{model} yalnızca bilgisayarlarda (macOS, Linux, Windows), işlemcide çalışır: çalışırken yaklaşık {memory} belleğe ihtiyaç duyar; bu, bir telefonun tek bir uygulamaya verdiğinden fazladır."
 }

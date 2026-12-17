@@ -246,6 +246,10 @@
   "fl.caps.decisionNotHere": "wañusqa: modeloqa manam kaypichu",
   "fl.dec.answeredBy": "Kutichiq",
   "fl.od.consentDecisions": "{size} Hugging Face-manta (huggingface.co), {kept}. Kaypi llamk’an: ñawinchasqanqa manam maymanpas apachikunchu. Agentepa wichqasqa tapukuyninkunata allinta yachaspalla kutichin, puchuqtataq chat modelo-man saqin. {runtime}",
-  "fl.od.consentImagesCpu": "{size} Hugging Facemanta (huggingface.co), {kept}. Kaypi llamk’an, procesadorpi: rikch’aykunaykip willakuyninkunaqa mana maymanpas kachakunchu, mana qullqiyuqchu. Wakin minutokunapi tawa k’uchuyuq 512 × 512 píxel rikch’ayta ruwan. {runtime} Ruwasqan rikch’ayqa ima rikch’aypas hinam purin: chatpa modelonman, rikch’aykunata ñawinchaptinqa.",
-  "fl.img.deviceNote": "Rikch’aykunataqa {model} kay antaypi ruwan: willakuyqa mana maymanpas kachakunchu, mana qullqiyuqchu. Huk rikch’ayqa 512 × 512 píxelniyuq, wakin minutokunatam unan; rimanakuypa Sayay botonninmi sayachin."
+  "fl.od.consentImagesCpu": "{size} Hugging Facemanta (huggingface.co), {kept}. Kaypi llamk’an, procesadorpi: rikch’aykunaykip willakuyninkunaqa mana maymanpas kachakunchu, mana qullqiyuqchu. Wakin minutokunapi tawa k’uchuyuq {side} × {side} píxel rikch’ayta ruwan. {runtime} Ruwasqan rikch’ayqa ima rikch’aypas hinam purin: chatpa modelonman, rikch’aykunata ñawinchaptinqa.",
+  "fl.img.deviceNote": "Rikch’aykunataqa {model} kay antaypi ruwan: willakuyqa mana maymanpas kachakunchu, mana qullqiyuqchu. Huk rikch’ayqa {side} × {side} píxelniyuq, wakin minutokunatam unan; rimanakuypa Sayay botonninmi sayachin.",
+  "fl.pick.why.webOnly": "web versionllapi",
+  "fl.pick.why.desktopOnly": "computadorakunallapi",
+  "fl.img.webOnly": "{model} kay aplicacionpa web versionninllapi llamkan, navegadorpa chip gráficonpi (WebGPU): kay compilacionqa mana paypaq llamkachinayuqchu. Huk modelota akllay.",
+  "fl.img.desktopOnly": "{model} computadorakunallapi llamkan (macOS, Linux, Windows), procesadorpi: llamkashaspa {memory} hina memoriata munan, teléfono huk aplicacionman qusqanmanta aswan."
 }

@@ -421,7 +421,9 @@ void main() {
       expect(allowed, {
         for (final m in deviceSpeechModels) ...m.parts.keys,
         for (final m in deviceDecisionModels) ...m.parts.keys,
-        for (final m in deviceImageModels) ...m.parts.keys,
+        // The graphics chip's models run in the picture worker on the web, never in this one.
+        for (final m in deviceImageModels)
+          if (!m.webgpu) ...m.parts.keys,
       });
       expect(worker, contains("if (!PARTS.includes(part)) throw new Dead('failed')"));
     });

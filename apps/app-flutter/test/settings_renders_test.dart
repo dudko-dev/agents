@@ -147,7 +147,7 @@ void main() {
     LocalModelController<OnDeviceLanguageModel>? device,
     DeviceSpeech? speechModels,
     DeviceDecisionController? decisionModel,
-    DevicePicturesController? pictureModel,
+    DevicePictures? pictureModel,
   }) async {
     tester.view.physicalSize = size * 2;
     tester.view.devicePixelRatio = 2;
@@ -297,7 +297,7 @@ void main() {
             key: true,
             settings: settings,
             decisionModel: decisions,
-            pictureModel: pictures,
+            pictureModel: DevicePictures.only(pictures),
           );
           await tap(tester, find.byKey(const ValueKey('open-settings')));
           await tap(tester, find.byKey(const ValueKey('tab-models')));

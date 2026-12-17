@@ -260,6 +260,10 @@
   "fl.caps.decisionNotHere": "wył.: modelu nie ma na urządzeniu",
   "fl.dec.answeredBy": "Odpowiada",
   "fl.od.consentDecisions": "{size} z Hugging Face (huggingface.co), {kept}. Działa tutaj: to, co czyta, nie jest nigdzie z tego powodu wysyłane. Odpowiada na zamknięte pytania agenta tylko wtedy, gdy jest pewny, a resztę zostawia modelowi czatu. {runtime}",
-  "fl.od.consentImagesCpu": "{size} z Hugging Face (huggingface.co), {kept}. Działa tutaj, na procesorze: opisy twoich obrazów nie są nigdzie wysyłane i to nic nie kosztuje. W kilka minut tworzy kwadratowy obraz 512 × 512 pikseli. {runtime} Utworzony obraz idzie dalej jak każdy obraz: do modelu czatu, jeśli czyta obrazy.",
-  "fl.img.deviceNote": "Obrazy tworzy {model} na tym urządzeniu: opis nie jest nigdzie wysyłany i to nic nie kosztuje. Obraz ma 512 × 512 pikseli i powstaje kilka minut; zatrzymuje go przycisk Zatrzymaj w czacie."
+  "fl.od.consentImagesCpu": "{size} z Hugging Face (huggingface.co), {kept}. Działa tutaj, na procesorze: opisy twoich obrazów nie są nigdzie wysyłane i to nic nie kosztuje. W kilka minut tworzy kwadratowy obraz {side} × {side} pikseli. {runtime} Utworzony obraz idzie dalej jak każdy obraz: do modelu czatu, jeśli czyta obrazy.",
+  "fl.img.deviceNote": "Obrazy tworzy {model} na tym urządzeniu: opis nie jest nigdzie wysyłany i to nic nie kosztuje. Obraz ma {side} × {side} pikseli i powstaje kilka minut; zatrzymuje go przycisk Zatrzymaj w czacie.",
+  "fl.pick.why.webOnly": "tylko wersja webowa",
+  "fl.pick.why.desktopOnly": "tylko komputery",
+  "fl.img.webOnly": "{model} działa tylko w wersji webowej tej aplikacji, na układzie graficznym przeglądarki (WebGPU): ta kompilacja nie ma dla niego środowiska uruchomieniowego. Wybierz inny model.",
+  "fl.img.desktopOnly": "{model} działa tylko na komputerach (macOS, Linux, Windows), na procesorze: podczas pracy potrzebuje około {memory} pamięci, więcej, niż telefon daje jednej aplikacji."
 }

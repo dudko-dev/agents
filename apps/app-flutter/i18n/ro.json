@@ -253,6 +253,10 @@
   "fl.caps.decisionNotHere": "inactiv: modelul nu este aici",
   "fl.dec.answeredBy": "Răspunde",
   "fl.od.consentDecisions": "{size} de la Hugging Face (huggingface.co), {kept}. Rulează aici: ce citește nu este trimis nicăieri pentru asta. Răspunde la întrebările închise ale agentului doar când este sigur și lasă restul modelului din chat. {runtime}",
-  "fl.od.consentImagesCpu": "{size} de la Hugging Face (huggingface.co), {kept}. Rulează aici, pe procesor: descrierile imaginilor dvs. nu sunt trimise nicăieri și este gratuit. Face o imagine pătrată de 512 × 512 pixeli în câteva minute. {runtime} Imaginea făcută merge mai departe ca orice imagine: la modelul chatului, dacă acesta citește imagini.",
-  "fl.img.deviceNote": "Imaginile le face {model} pe acest dispozitiv: descrierea nu este trimisă nicăieri și este gratuit. O imagine are 512 × 512 pixeli și durează câteva minute; îl oprește butonul Oprește din chat."
+  "fl.od.consentImagesCpu": "{size} de la Hugging Face (huggingface.co), {kept}. Rulează aici, pe procesor: descrierile imaginilor dvs. nu sunt trimise nicăieri și este gratuit. Face o imagine pătrată de {side} × {side} pixeli în câteva minute. {runtime} Imaginea făcută merge mai departe ca orice imagine: la modelul chatului, dacă acesta citește imagini.",
+  "fl.img.deviceNote": "Imaginile le face {model} pe acest dispozitiv: descrierea nu este trimisă nicăieri și este gratuit. O imagine are {side} × {side} pixeli și durează câteva minute; îl oprește butonul Oprește din chat.",
+  "fl.pick.why.webOnly": "doar versiunea web",
+  "fl.pick.why.desktopOnly": "doar calculatoare",
+  "fl.img.webOnly": "{model} rulează doar în versiunea web a acestei aplicații, pe cipul grafic al browserului (WebGPU): această versiune nu are un mediu de rulare pentru el. Alegeți alt model.",
+  "fl.img.desktopOnly": "{model} rulează doar pe calculatoare (macOS, Linux, Windows), pe procesor: cât lucrează are nevoie de circa {memory} de memorie, mai mult decât dă un telefon unei aplicații."
 }

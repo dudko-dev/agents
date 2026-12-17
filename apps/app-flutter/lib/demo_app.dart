@@ -163,9 +163,9 @@ class DemoDeps {
   /// `decisions/`): null where this build runs none - Google's decision model only.
   final DeviceDecisionController? decisionModel;
 
-  /// The model of pictures on this device (LCM-Dreamshaper v7 on ONNX Runtime, `pictures/`): null
-  /// where this build runs none - no "On this device" in Images there.
-  final DevicePicturesController? pictureModel;
+  /// The models of pictures on this device (`pictures/`: each that runs on this platform, and why
+  /// the others do not): null where this build runs none - no "On this device" in Images there.
+  final DevicePictures? pictureModel;
 
   /// Dictation through the platform's speech recognition (null: the chat's default).
   final SpeechRecognizerLike Function()? recognizer;
@@ -392,7 +392,10 @@ class DemoAppState extends State<DemoApp> {
     }
     // The Decisions role's classifier and the model of pictures on this device: their state read
     // now, and followed - each answers only while it is whole on the device.
-    for (final c in <DeviceFilesController?>[_deps.decisionModel, _deps.pictureModel]) {
+    for (final c in <DeviceFilesController?>[
+      _deps.decisionModel,
+      ...?_deps.pictureModel?.controllers.values,
+    ]) {
       c?.addListener(_changed);
       unawaited(c?.refresh());
     }
@@ -1023,7 +1026,7 @@ class DemoAppState extends State<DemoApp> {
     return device != null &&
             _settings.imageGeneration &&
             _settings.imageProvider == deviceImageProvider
-        ? device
+        ? device.of(_settings.deviceImageModel)
         : null;
   }
 
@@ -1934,7 +1937,9 @@ class DemoAppState extends State<DemoApp> {
       c.removeListener(_changed);
     }
     _deps.decisionModel?.removeListener(_changed);
-    _deps.pictureModel?.removeListener(_changed);
+    for (final c in _deps.pictureModel?.controllers.values ?? const <DevicePicturesController>[]) {
+      c.removeListener(_changed);
+    }
     _deps.models?.device.removeListener(_changed);
     _listings.removeListener(_listingsChanged);
     _listings.dispose();
@@ -3013,23 +3018,27 @@ class DemoAppState extends State<DemoApp> {
           ImagesSection(
             connected: _cloudConnected,
             provider: provider,
-            device: pictures == null
+            device: pictures == null || pictures.controllers.isEmpty
                 ? null
-                : DeviceOption(
-                    choice: DeviceChoice(
-                      controller: pictures,
+                : () {
+                    final current = pictures.of(_settings.deviceImageModel);
+                    DeviceChoice choiceOf(DevicePicturesController c) => pictureChoice(
+                      c,
+                      web: pictures.platform.web,
                       runtimeNote: deviceRuntimeNote,
                       keptWhere: deviceKeptWhere,
                       onOpenLink: _openLink,
-                      deleteAsk: odDeleteAskImages,
-                      consentWhat: odConsentImagesCpu,
-                      useRestrictions: odImageLicenceRail(pictures.model.license),
-                    ),
-                    chosen: _devicePictures != null,
-                    onPick: () =>
-                        _update({'imageGeneration': true, 'imageProvider': deviceImageProvider}),
-                    note: imagesDeviceNote(pictures.model.label),
-                  ),
+                    );
+                    return DeviceOption(
+                      choice: choiceOf(current),
+                      models: pictureRows(pictures, choiceOf: choiceOf),
+                      onModel: (id) => _update({'deviceImageModel': id}),
+                      chosen: _devicePictures != null,
+                      onPick: () =>
+                          _update({'imageGeneration': true, 'imageProvider': deviceImageProvider}),
+                      note: pictureNote(current.model),
+                    );
+                  }(),
             // The app's `setImageProvider`: a provider turns pictures on with it; Off turns them
             // off and keeps the choice. The model chosen stays: another provider's listing does
             // not have it, so there the app's pick holds.

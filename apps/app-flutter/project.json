@@ -24,7 +24,7 @@
       "inputs": ["default"]
     },
     "flutter:gen-check": {
-      "command": "node --experimental-strip-types --disable-warning=ExperimentalWarning tool/gen_providers.mjs --check && node --experimental-strip-types --disable-warning=ExperimentalWarning tool/gen_search_text.mjs --check && node tool/gen_e5.mjs --check && node --experimental-strip-types --disable-warning=ExperimentalWarning tool/gen_tts.mjs --check && node --experimental-strip-types --disable-warning=ExperimentalWarning tool/gen_web_backups.mjs --check && node --experimental-strip-types --disable-warning=ExperimentalWarning tool/gen_device_extras.mjs --check && node --experimental-strip-types --disable-warning=ExperimentalWarning tool/gen_i18n.mjs --check",
+      "command": "node --experimental-strip-types --disable-warning=ExperimentalWarning tool/gen_providers.mjs --check && node --experimental-strip-types --disable-warning=ExperimentalWarning tool/gen_search_text.mjs --check && node tool/gen_e5.mjs --check && node --experimental-strip-types --disable-warning=ExperimentalWarning tool/gen_tts.mjs --check && node --experimental-strip-types --disable-warning=ExperimentalWarning tool/gen_web_backups.mjs --check && node --experimental-strip-types --disable-warning=ExperimentalWarning tool/gen_device_extras.mjs --check && node tool/gen_pictures.mjs --check && node --experimental-strip-types --disable-warning=ExperimentalWarning tool/gen_i18n.mjs --check",
       "options": { "cwd": "apps/app-flutter" },
       "dependsOn": [{ "target": "build", "projects": ["@dudko.dev/agent-web"] }],
       "cache": false
@@ -48,7 +48,7 @@
       "cache": false
     },
     "flutter:build-web": {
-      "command": "node tool/sql_worker.mjs && node tool/sandbox_worker.mjs && node tool/ort_worker.mjs && flutter build web --wasm",
+      "command": "node tool/sql_worker.mjs && node tool/sandbox_worker.mjs && node tool/ort_worker.mjs && node tool/picture_worker.mjs && flutter build web --wasm",
       "options": { "cwd": "apps/app-flutter" },
       "dependsOn": ["flutter:get"],
       "cache": false

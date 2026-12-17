@@ -393,6 +393,7 @@ Part<Map<String, Object?>> webSettings(
   }
   if (text('sttEngine') case final v?) out['sttEngine'] = v;
   if (text('deviceSttModel') case final v?) out['deviceSttModel'] = v;
+  if (text('deviceImageModel') case final v?) out['deviceImageModel'] = v;
   if (text('readAloudEngine') case final v?) {
     if (v == 'clone') {
       out['readAloudEngine'] = 'device';

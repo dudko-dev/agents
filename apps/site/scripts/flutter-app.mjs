@@ -80,6 +80,21 @@ const main = async () => {
     }
     log(`the ONNX Runtime worker: ${seconds(at)}`)
   }
+  // Pictures on this device on the graphics chip: the web app's own picture code (flux.ts,
+  // sana.ts, transformers.js) on onnxruntime-web's WebGPU build, bundled into web/pictures/
+  // (git-ignored) with that build's pinned WebAssembly gzipped. Loaded only when such a model
+  // first runs; the models themselves are downloaded on the person's request, never here.
+  {
+    const at = Date.now()
+    const r = spawnSync(process.execPath, ['tool/picture_worker.mjs'], {
+      cwd: app,
+      stdio: 'inherit',
+    })
+    if (r.error || r.status !== 0) {
+      throw new Error(`the picture worker failed (${r.error?.message ?? `exit ${r.status}`})`)
+    }
+    log(`the picture worker: ${seconds(at)}`)
+  }
   // A build left from before is never what gets mounted.
   rmSync(OUT, { recursive: true, force: true })
   step('flutter build web', [
@@ -106,6 +121,8 @@ const main = async () => {
     'ort/tts-worker.js',
     'ort/ort.wasm.bundle.min.mjs',
     'ort/ort-wasm-simd-threaded.wasm.gz',
+    'pictures/picture-worker.js',
+    'pictures/ort-wasm-simd-threaded.asyncify.wasm.gz',
   ]) {
     if (!existsSync(resolve(OUT, file))) throw new Error(`the build has no ${file} (${OUT})`)
   }
