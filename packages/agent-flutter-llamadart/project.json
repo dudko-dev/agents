@@ -18,7 +18,7 @@
       "inputs": ["default", { "input": "default", "projects": ["agent-dart"] }]
     },
     "dart:format-check": {
-      "command": "dart format --output=none --set-exit-if-changed lib test",
+      "command": "dart format --output=none --set-exit-if-changed lib test example",
       "options": { "cwd": "packages/agent-flutter-llamadart" },
       "cache": true,
       "inputs": ["default"]

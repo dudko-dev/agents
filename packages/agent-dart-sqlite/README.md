@@ -1,6 +1,6 @@
 # dudko_agent_sqlite
 
-The SQL tools of [`dudko_agent`](../agent-dart) - `run_sql`, `sql_tables` and `sql_load_file` -
+The SQL tools of [`dudko_agent`](https://pub.dev/packages/dudko_agent) - `run_sql`, `sql_tables` and `sql_load_file` -
 as the browser app has them: SQL over an in-memory SQLite database that lasts for one task (one
 agent run), for data in rows and columns (totals, grouping, ranking, joins). On the Dart VM
 (Android, iOS, macOS, Linux, Windows and a server) the engine is
@@ -11,11 +11,8 @@ database lives in an isolate of its own, and the engine holds the guards itself.
 
 ```yaml
 dependencies:
-  dudko_agent: ^0.1.0
-  dudko_agent_sqlite:
-    git:
-      url: https://github.com/dudko-dev/agents
-      path: packages/agent-dart-sqlite
+  dudko_agent: ^0.2.0
+  dudko_agent_sqlite: ^0.1.0
 ```
 
 ```dart
@@ -31,8 +28,6 @@ sql.closeAll();
 `files` (a `VirtualFileSystem`) is optional: with it the model also gets `sql_load_file`, which
 loads a CSV, TSV, JSON or JSON Lines file of the workspace into a table. The three tools are
 read-only for the consent gate: they change nothing outside the task's own database.
-
-The package isn't on pub.dev (`publish_to: none`), so take it from git or by path.
 
 ### On the web
 
@@ -87,6 +82,6 @@ freed by a `NativeFinalizer`; `liveSqlDatabases()` counts those not freed yet.
 
 ## Licences
 
-This package is MIT ([LICENSE](LICENSE)). SQLite (3.55.0, unmodified, see
-[third_party/sqlite/VERSION.md](third_party/sqlite/VERSION.md)) is in the public domain
-([NOTICE](NOTICE)).
+This package is MIT ([LICENSE](https://github.com/dudko-dev/agents/tree/main/packages/agent-dart-sqlite/LICENSE)). SQLite (3.55.0, unmodified, see
+[third_party/sqlite/VERSION.md](https://github.com/dudko-dev/agents/tree/main/packages/agent-dart-sqlite/third_party/sqlite/VERSION.md)) is in the public domain
+([NOTICE](https://github.com/dudko-dev/agents/tree/main/packages/agent-dart-sqlite/NOTICE)).

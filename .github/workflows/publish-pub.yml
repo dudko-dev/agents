@@ -2,8 +2,13 @@ name: Publish to pub.dev
 
 # Publishes ONE Dart package to pub.dev, the one the pushed tag names:
 #
-#   dudko_agent-v<version>          packages/agent-dart     (the Dart core)
-#   dudko_agent_flutter-v<version>  packages/agent-flutter  (the Flutter package)
+#   dudko_agent-v<version>                    packages/agent-dart              (the Dart core)
+#   dudko_agent_flutter-v<version>            packages/agent-flutter           (the Flutter package)
+#   dudko_agent_quickjs-v<version>            packages/agent-dart-quickjs      (run_js on the VM)
+#   dudko_agent_sqlite-v<version>             packages/agent-dart-sqlite       (the SQL tools)
+#   dudko_agent_flutter_llamadart-v<version>  packages/agent-flutter-llamadart (llama.cpp runtime)
+#
+# The last four depend on the core FROM pub.dev, so they go after it (the last job here).
 #
 # It runs on a TAG only: a pushed tag, or a `workflow_dispatch` whose ref is such a tag (how
 # tag-pub-release.yml starts it: a tag made with the workflow token starts no workflow by itself).
@@ -11,7 +16,7 @@ name: Publish to pub.dev
 # and nothing else in this repository (a push to main, CI, release.yml) may ever publish a Dart
 # package. No token is stored: pub.dev takes this job's GitHub OIDC token. On
 # pub.dev each package's Admin tab names this repository (`dudko-dev/agents`), its tag pattern
-# (`dudko_agent-v{{version}}` / `dudko_agent_flutter-v{{version}}`) and the environment `pub.dev` -
+# (`<package>-v{{version}}`, e.g. `dudko_agent-v{{version}}`) and the environment `pub.dev` -
 # rename none of them here without changing them there.
 #
 # The first version of a package cannot be published from here (pub.dev enables automated
@@ -25,12 +30,18 @@ name: Publish to pub.dev
 on:
   push:
     tags:
-      # pub.dev's tag patterns: `dudko_agent-v{{version}}`, `dudko_agent_flutter-v{{version}}`.
+      # pub.dev's tag patterns: `<package>-v{{version}}` for each of the five packages above.
       # The second line of each pair is a pre-release (`-v1.0.0-beta.1`).
       - 'dudko_agent-v[0-9]+.[0-9]+.[0-9]+'
       - 'dudko_agent-v[0-9]+.[0-9]+.[0-9]+-*'
       - 'dudko_agent_flutter-v[0-9]+.[0-9]+.[0-9]+'
       - 'dudko_agent_flutter-v[0-9]+.[0-9]+.[0-9]+-*'
+      - 'dudko_agent_quickjs-v[0-9]+.[0-9]+.[0-9]+'
+      - 'dudko_agent_quickjs-v[0-9]+.[0-9]+.[0-9]+-*'
+      - 'dudko_agent_sqlite-v[0-9]+.[0-9]+.[0-9]+'
+      - 'dudko_agent_sqlite-v[0-9]+.[0-9]+.[0-9]+-*'
+      - 'dudko_agent_flutter_llamadart-v[0-9]+.[0-9]+.[0-9]+'
+      - 'dudko_agent_flutter_llamadart-v[0-9]+.[0-9]+.[0-9]+-*'
   # Run it on a tag ("Use workflow from" a tag; `ref` = the tag over the API). Any other ref is
   # refused by the plan job. pub.dev accepts it only with "Enable publishing from
   # workflow_dispatch events" on, in each package's Admin tab.
@@ -59,6 +70,8 @@ jobs:
     outputs:
       package: ${{ steps.plan.outputs.package }}
       directory: ${{ steps.plan.outputs.directory }}
+      project: ${{ steps.plan.outputs.project }}
+      sdk: ${{ steps.plan.outputs.sdk }}
       version: ${{ steps.plan.outputs.version }}
       publish: ${{ steps.plan.outputs.publish }}
     steps:
@@ -71,13 +84,22 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$GITHUB_REF_TYPE" != tag ]; then
-            echo "::error::Run this workflow on a tag (dudko_agent-v<version> or dudko_agent_flutter-v<version>), not on $GITHUB_REF."; exit 1
+            echo "::error::Run this workflow on a tag (<package>-v<version>, e.g. dudko_agent-v<version>), not on $GITHUB_REF."; exit 1
           fi
-          # The longer name first: `dudko_agent-v*` never matches a `dudko_agent_flutter-v…` tag,
-          # but the order keeps that true if a pattern is ever loosened.
+          # The longer names first: `dudko_agent-v*` never matches a `dudko_agent_flutter-v…` tag,
+          # nor `dudko_agent_flutter-v*` a `dudko_agent_flutter_llamadart-v…` one, but the order
+          # keeps that true if a pattern is ever loosened. SDK: which tool publishes it.
           case "$TAG" in
-            dudko_agent_flutter-v*) PACKAGE=dudko_agent_flutter; DIR=packages/agent-flutter ;;
-            dudko_agent-v*) PACKAGE=dudko_agent; DIR=packages/agent-dart ;;
+            dudko_agent_flutter_llamadart-v*)
+              PACKAGE=dudko_agent_flutter_llamadart; DIR=packages/agent-flutter-llamadart; PROJECT=agent-flutter-llamadart; SDK=dart ;;
+            dudko_agent_flutter-v*)
+              PACKAGE=dudko_agent_flutter; DIR=packages/agent-flutter; PROJECT=agent-flutter; SDK=flutter ;;
+            dudko_agent_quickjs-v*)
+              PACKAGE=dudko_agent_quickjs; DIR=packages/agent-dart-quickjs; PROJECT=agent-dart-quickjs; SDK=dart ;;
+            dudko_agent_sqlite-v*)
+              PACKAGE=dudko_agent_sqlite; DIR=packages/agent-dart-sqlite; PROJECT=agent-dart-sqlite; SDK=dart ;;
+            dudko_agent-v*)
+              PACKAGE=dudko_agent; DIR=packages/agent-dart; PROJECT=agent-dart; SDK=dart ;;
             *) echo "::error::The tag $TAG names no Dart package."; exit 1 ;;
           esac
           VERSION="${TAG#"$PACKAGE-v"}"
@@ -105,6 +127,15 @@ jobs:
             echo "::error::The tag $TAG is not on main."; exit 1
           fi
 
+          # A package pub.dev does not have yet: its first version is published by hand
+          # (pub.dev enables automated publishing only for a package that exists).
+          PACKAGE_STATUS=$(curl -sS -o /dev/null -w '%{http_code}' "https://pub.dev/api/packages/$PACKAGE")
+          case "$PACKAGE_STATUS" in
+            200) ;;
+            404) echo "::error::$PACKAGE is not on pub.dev yet: publish its first version by hand and enable automated publishing (packages/agent-dart/PUBLISHING.md)."; exit 1 ;;
+            *) echo "::error::pub.dev answered $PACKAGE_STATUS for $PACKAGE."; exit 1 ;;
+          esac
+
           # A version that is on pub.dev already (the first one, published by hand and tagged
           # afterwards) is skipped, not an error.
           STATUS=$(curl -sS -o /dev/null -w '%{http_code}' "https://pub.dev/api/packages/$PACKAGE/versions/$VERSION")
@@ -117,6 +148,8 @@ jobs:
           {
             echo "package=$PACKAGE"
             echo "directory=$DIR"
+            echo "project=$PROJECT"
+            echo "sdk=$SDK"
             echo "version=$VERSION"
             echo "publish=$PUBLISH"
           } >>"$GITHUB_OUTPUT"
@@ -138,15 +171,25 @@ jobs:
           # No cache: what is published must not install from a cache a pull request wrote.
       - run: pnpm install --frozen-lockfile
 
-      # The Dart core.
-      - if: needs.plan.outputs.package == 'dudko_agent'
+      # The Dart packages: the core and the three on it.
+      - if: needs.plan.outputs.sdk == 'dart'
         uses: dart-lang/setup-dart@v1
         with:
           sdk: ${{ env.DART_VERSION }}
-      - if: needs.plan.outputs.package == 'dudko_agent'
-        run: pnpm nx run-many -t dart:analyze dart:format-check dart:test -p agent-dart --parallel=1
+      - if: needs.plan.outputs.sdk == 'dart'
+        run: pnpm nx run-many -t dart:analyze dart:format-check dart:test -p ${{ needs.plan.outputs.project }} --parallel=1
       - if: needs.plan.outputs.package == 'dudko_agent'
         run: pnpm nx run agent-dart:dart:conformance
+      # QuickJS, SQLite and llamadart ran on the monorepo's copy of the core
+      # (pubspec_overrides.yaml); their users get the one on pub.dev, as for the Flutter package.
+      - name: Against the Dart core on pub.dev
+        if: needs.plan.outputs.sdk == 'dart' && needs.plan.outputs.package != 'dudko_agent'
+        working-directory: ${{ needs.plan.outputs.directory }}
+        run: |
+          set -euo pipefail
+          rm pubspec_overrides.yaml
+          dart pub get
+          dart analyze --fatal-infos
 
       # The Flutter package.
       - name: Install Flutter ${{ env.FLUTTER_VERSION }}
@@ -197,12 +240,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - if: needs.plan.outputs.package == 'dudko_agent'
+      - if: needs.plan.outputs.sdk == 'dart'
         uses: dart-lang/setup-dart@v1
         with:
           sdk: ${{ env.DART_VERSION }}
       - name: Install Flutter ${{ env.FLUTTER_VERSION }}
-        if: needs.plan.outputs.package == 'dudko_agent_flutter'
+        if: needs.plan.outputs.sdk == 'flutter'
         working-directory: .
         run: |
           set -euo pipefail
@@ -213,15 +256,15 @@ jobs:
           "$RUNNER_TEMP/flutter/bin/flutter" --disable-analytics
           "$RUNNER_TEMP/flutter/bin/flutter" --version
 
-      # pub's own validation of the archive. A warning fails it; the Flutter package's one hint
-      # (its dependency on the core is overridden in pubspec_overrides.yaml) does not, and the
+      # pub's own validation of the archive. A warning fails it; the one hint of a package on the
+      # core (its dependency on the core is overridden in pubspec_overrides.yaml) does not, and the
       # verify job has checked the package against the core on pub.dev.
       - name: Dry run
         env:
-          PACKAGE: ${{ needs.plan.outputs.package }}
+          SDK: ${{ needs.plan.outputs.sdk }}
         run: |
           set -euo pipefail
-          if [ "$PACKAGE" = dudko_agent_flutter ]; then
+          if [ "$SDK" = flutter ]; then
             flutter pub get
             flutter pub publish --dry-run
           else
@@ -235,7 +278,7 @@ jobs:
       # package has no setup-dart step.
       - name: Publish
         env:
-          PACKAGE: ${{ needs.plan.outputs.package }}
+          SDK: ${{ needs.plan.outputs.sdk }}
         run: |
           set -euo pipefail
           PUB_TOKEN=$(curl -sSf -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
@@ -246,16 +289,17 @@ jobs:
           echo "::add-mask::$PUB_TOKEN"
           export PUB_TOKEN
           dart pub token add https://pub.dev --env-var PUB_TOKEN
-          if [ "$PACKAGE" = dudko_agent_flutter ]; then
+          if [ "$SDK" = flutter ]; then
             flutter pub publish --force
           else
             dart pub publish --force
           fi
 
-  # After the core: the Flutter package's tag of the same commit, if tag-pub-release.yml left one
-  # waiting (the Flutter package is checked against the core ON pub.dev, so it cannot go first).
-  flutter-next:
-    name: Then the Flutter package
+  # After the core: the tags of the same commit of the packages on it (the Flutter package,
+  # QuickJS, SQLite, llamadart), if tag-pub-release.yml left them waiting - each is checked
+  # against the core ON pub.dev, so none can go first.
+  dependants-next:
+    name: Then the packages on the core
     needs: [plan, publish]
     if: needs.plan.outputs.package == 'dudko_agent'
     runs-on: ubuntu-latest
@@ -272,21 +316,34 @@ jobs:
           CORE_VERSION: ${{ needs.plan.outputs.version }}
         run: |
           set -euo pipefail
-          VERSION=$(sed -n 's/^version:[[:space:]]*//p' packages/agent-flutter/pubspec.yaml)
-          TAG="dudko_agent_flutter-v$VERSION"
-          if [ "$(git rev-parse -q --verify "refs/tags/$TAG^{commit}" || true)" != "$GITHUB_SHA" ]; then
-            echo "No tag $TAG on this commit: nothing to start."; exit 0
-          fi
-          STATUS=$(curl -sS -o /dev/null -w '%{http_code}' "https://pub.dev/api/packages/dudko_agent_flutter/versions/$VERSION")
-          if [ "$STATUS" = 200 ]; then echo "dudko_agent_flutter $VERSION is on pub.dev already."; exit 0; fi
-          # pub.dev lists a new version a little after the upload.
-          for _ in $(seq 1 30); do
-            CORE=$(curl -sS -o /dev/null -w '%{http_code}' "https://pub.dev/api/packages/dudko_agent/versions/$CORE_VERSION")
-            [ "$CORE" = 200 ] && break
-            sleep 20
+          CORE_LISTED=false
+          # package directory
+          for entry in \
+            dudko_agent_flutter:packages/agent-flutter \
+            dudko_agent_quickjs:packages/agent-dart-quickjs \
+            dudko_agent_sqlite:packages/agent-dart-sqlite \
+            dudko_agent_flutter_llamadart:packages/agent-flutter-llamadart; do
+            PACKAGE=${entry%%:*}; DIR=${entry#*:}
+            if grep -q '^publish_to:' "$DIR/pubspec.yaml"; then continue; fi
+            VERSION=$(sed -n 's/^version:[[:space:]]*//p' "$DIR/pubspec.yaml")
+            TAG="$PACKAGE-v$VERSION"
+            if [ "$(git rev-parse -q --verify "refs/tags/$TAG^{commit}" || true)" != "$GITHUB_SHA" ]; then
+              echo "No tag $TAG on this commit: nothing to start for $PACKAGE."; continue
+            fi
+            STATUS=$(curl -sS -o /dev/null -w '%{http_code}' "https://pub.dev/api/packages/$PACKAGE/versions/$VERSION")
+            if [ "$STATUS" = 200 ]; then echo "$PACKAGE $VERSION is on pub.dev already."; continue; fi
+            if [ "$CORE_LISTED" != true ]; then
+              # pub.dev lists a new version a little after the upload.
+              for _ in $(seq 1 30); do
+                CORE=$(curl -sS -o /dev/null -w '%{http_code}' "https://pub.dev/api/packages/dudko_agent/versions/$CORE_VERSION")
+                [ "$CORE" = 200 ] && break
+                sleep 20
+              done
+              if [ "$CORE" != 200 ]; then
+                echo "::error::dudko_agent $CORE_VERSION is not listed on pub.dev yet. Run this workflow on the waiting tags later."; exit 1
+              fi
+              CORE_LISTED=true
+            fi
+            gh workflow run publish-pub.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG"
+            echo "::notice::Started the publish of $PACKAGE $VERSION on the tag $TAG."
           done
-          if [ "$CORE" != 200 ]; then
-            echo "::error::dudko_agent $CORE_VERSION is not listed on pub.dev yet. Run this workflow on the tag $TAG later."; exit 1
-          fi
-          gh workflow run publish-pub.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG"
-          echo "::notice::Started the publish of dudko_agent_flutter $VERSION on the tag $TAG."

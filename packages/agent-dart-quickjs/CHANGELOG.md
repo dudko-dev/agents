@@ -2,6 +2,8 @@
 
 ## 0.1.0
 
+_2026-12-17_
+
 - The first version: QuickJS (quickjs-ng 0.18.0, MIT) as the engine of `dudko_agent`'s `run_js`
   sandbox on the Dart VM - `quickJsSandboxWorker()` for `SandboxConfig.worker` (an isolate per
   run through the core's `sandboxIsolateWorker`), `loadQuickJsEngine`, `runQuickJsGuest`.

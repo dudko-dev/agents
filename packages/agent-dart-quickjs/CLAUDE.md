@@ -1,5 +1,10 @@
 # dudko_agent_quickjs - instructions for Claude
 
+On pub.dev under the publisher `dudko.dev`, published only by `publish-pub.yml` on a
+`dudko_agent_quickjs-v<version>` tag (its first version by the owner, by hand) - `../agent-dart/PUBLISHING.md`. It
+asks for the hosted `dudko_agent`; `pubspec_overrides.yaml` (never in the archive) resolves the
+local copy here. `.pubignore` keeps `test/` out of the archive.
+
 QuickJS (quickjs-ng, MIT) as the engine of `dudko_agent`'s `run_js` on the Dart VM. It plugs into
 the core's seam, `sandboxIsolateWorker(loadEngine)`, and has no agent logic of its own. The core
 owns the limits' values, the prompt, the module resolver's rules, the worker protocol and the

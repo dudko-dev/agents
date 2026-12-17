@@ -1,7 +1,7 @@
 # dudko_agent_flutter_llamadart
 
-A model that runs **on the device** for the [`dudko_agent`](../agent-dart) Dart core and the
-[`dudko_agent_flutter`](../agent-flutter) chat: an `OnDeviceRuntime` over
+A model that runs **on the device** for the [`dudko_agent`](https://pub.dev/packages/dudko_agent) Dart core and the
+[`dudko_agent_flutter`](https://pub.dev/packages/dudko_agent_flutter) chat: an `OnDeviceRuntime` over
 [`llamadart`](https://pub.dev/packages/llamadart) (llama.cpp). A GGUF file from the disk or from an
 https address, the model's own chat template, streamed answers, a stop mid-stream, the unload - on
 Android, iOS, macOS, Linux and Windows. No key, no server, nothing leaves the device after the
@@ -23,7 +23,7 @@ It is its own package so that an app with a cloud agent pulls no native LLM runt
 ```yaml
 # pubspec.yaml of the APP (pub reads `hooks.user_defines` only from the root package)
 dependencies:
-  dudko_agent: ^0.1.0
+  dudko_agent: ^0.2.0
   dudko_agent_flutter_llamadart: ^0.1.0
 
 hooks:
@@ -86,7 +86,7 @@ final controller = LocalModelController(modelId, createOnDeviceEngine(runtime));
 
 A whole app around it - a picker of pinned models, the consent before a download, the progress
 with Stop, Delete, a file of the person's own, the platform set-up and the licence notices - is
-the Flutter app: [`apps/app-flutter`](../../apps/app-flutter) (`lib/engines/llama_runtime.dart`
+the Flutter app: [`apps/app-flutter`](https://github.com/dudko-dev/agents/tree/main/apps/app-flutter) (`lib/engines/llama_runtime.dart`
 is its download policy; its README, "A model on this device", says what each platform needs).
 
 ### What the runtime does

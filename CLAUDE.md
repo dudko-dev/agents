@@ -117,7 +117,8 @@ package, six private apps and private examples (with their shared package):
   "Flutter" job. Its own `CLAUDE.md` has the rules.
 - `packages/agent-flutter-llamadart` — `agent-flutter-llamadart` (the Dart package
   `dudko_agent_flutter_llamadart`, pure Dart on the Dart core; no `package.json`, never on npm, not
-  in `release-plan.mjs` or `publish-pub.yml`, `publish_to: none`): a model ON the device for
+  in `release-plan.mjs`; on pub.dev through `publish-pub.yml` only, on a
+  `dudko_agent_flutter_llamadart-v<version>` tag, after the core - `agent-dart/PUBLISHING.md`): a model ON the device for
   Android, iOS, macOS, Linux and Windows - an `OnDeviceRuntime` over `llamadart` (llama.cpp, GGUF),
   with a guarded download of a model's address (https only, redirects judged, host allow-list, size
   cap, checksum: a security boundary). Its own package so that neither `agent-dart` nor
@@ -126,8 +127,8 @@ package, six private apps and private examples (with their shared package):
   runner's CPU included, run in `flutter-on-device.yml` (not required), none in `ci.yml`. Its own
   `CLAUDE.md` has the rules.
 - `packages/agent-dart-quickjs` — `agent-dart-quickjs` (the Dart package `dudko_agent_quickjs`,
-  pure Dart on the Dart core; no `package.json`, never on npm, not in `release-plan.mjs` or
-  `publish-pub.yml`, `publish_to: none`): the JavaScript engine of the Dart core's `run_js` on the
+  pure Dart on the Dart core; no `package.json`, never on npm, not in `release-plan.mjs`; on pub.dev
+  through `publish-pub.yml` only, on a `dudko_agent_quickjs-v<version>` tag, after the core): the JavaScript engine of the Dart core's `run_js` on the
   VM - QuickJS (quickjs-ng, MIT, vendored as C sources in `third_party/quickjs-ng`, compiled by
   its build hook with `native_toolchain_c`; no prebuilt binary, nothing downloaded) by FFI,
   plugged into `sandboxIsolateWorker` (`quickJsSandboxWorker()`), the browser core's guest ported
@@ -139,8 +140,8 @@ package, six private apps and private examples (with their shared package):
   Its nx targets are `dart:*`; its checks run in `dart-quickjs.yml` (Linux, not required), none in
   `ci.yml`. Its own `CLAUDE.md` has the rules.
 - `packages/agent-dart-sqlite` — `agent-dart-sqlite` (the Dart package `dudko_agent_sqlite`, pure
-  Dart on the Dart core; no `package.json`, never on npm, not in `release-plan.mjs` or
-  `publish-pub.yml`, `publish_to: none`): the app's SQL tools (`run_sql`, `sql_tables`,
+  Dart on the Dart core; no `package.json`, never on npm, not in `release-plan.mjs`; on pub.dev
+  through `publish-pub.yml` only, on a `dudko_agent_sqlite-v<version>` tag, after the core): the app's SQL tools (`run_sql`, `sql_tables`,
   `sql_load_file`, `apps/app/src/tools/sql` ported - descriptions and sentences word for word, a
   test compares them with the app's sources) over a worker seam (`SqlWorkerPort`). On the VM the
   engine is SQLite (the official amalgamation, public domain, vendored UNMODIFIED in
@@ -812,11 +813,11 @@ nobody looks for an hour, hand-off, push again).
   `.github/scripts/chrome-store.mjs` decides - and the zip on a `chrome-v<version>` release);
   `package-chrome.yml` (by hand, from `main`: the same zip on that release, no store submission;
   both build it with `.github/actions/chrome-store-zip`); `tag-pub-release.yml` (a push to `main` that changes a Dart package's `pubspec.yaml`: tags a
-  version that has a changelog entry and no tag yet, and starts `publish-pub.yml` on the tag - the
-  core first, the Flutter package after it; it publishes nothing itself); `publish-pub.yml` (ONLY on a
-  `dudko_agent-v<version>` or `dudko_agent_flutter-v<version>` tag, pushed or dispatched on: the one Dart package the tag
+  version that has a changelog entry and no tag yet, of a package pub.dev already has, and starts `publish-pub.yml` on the tag - the
+  core first, the four packages on it after it; it publishes nothing itself); `publish-pub.yml` (ONLY on a
+  `dudko_agent-v<version>`, `dudko_agent_flutter-v<version>`, `dudko_agent_quickjs-v<version>`, `dudko_agent_sqlite-v<version>` or `dudko_agent_flutter_llamadart-v<version>` tag, pushed or dispatched on: the one Dart package the tag
   names to pub.dev through GitHub OIDC, no stored token - the tag's version must be the pubspec's,
-  on `main`, with a changelog entry; the package's analyze and tests, the Flutter package also
+  on `main`, with a changelog entry; the package's analyze and tests, every package on the core also
   against the Dart core on pub.dev; pub.dev's Admin tab of each package names this repository, the
   tag pattern and the `pub.dev` environment; a package's first version is published by the owner by
   hand - `packages/agent-dart/PUBLISHING.md`); `tag-crate-release.yml` (a push to `main` that

@@ -1,15 +1,20 @@
 # Publishing to pub.dev
 
-For the maintainers of `dudko_agent` (this package) and `dudko_agent_flutter`
-(`packages/agent-flutter`). Neither file ships in the archive on pub.dev (`.pubignore`).
+For the maintainers of the five Dart packages of this repository: `dudko_agent` (this package) and
+the four on it. This file ships in no archive on pub.dev (`.pubignore`).
 
-Both packages belong to the verified publisher `dudko.dev`. A release is published by
+The packages belong to the verified publisher `dudko.dev`. A release is published by
 `.github/workflows/publish-pub.yml`, started ONLY by a tag:
 
-| Package               | Directory                | Tag                             |
-| --------------------- | ------------------------ | ------------------------------- |
-| `dudko_agent`         | `packages/agent-dart`    | `dudko_agent-v<version>`         |
-| `dudko_agent_flutter` | `packages/agent-flutter` | `dudko_agent_flutter-v<version>` |
+| Package                         | Directory                          | Tag                                       |
+| ------------------------------- | ---------------------------------- | ----------------------------------------- |
+| `dudko_agent`                   | `packages/agent-dart`              | `dudko_agent-v<version>`                   |
+| `dudko_agent_flutter`           | `packages/agent-flutter`           | `dudko_agent_flutter-v<version>`           |
+| `dudko_agent_quickjs`           | `packages/agent-dart-quickjs`      | `dudko_agent_quickjs-v<version>`           |
+| `dudko_agent_sqlite`            | `packages/agent-dart-sqlite`       | `dudko_agent_sqlite-v<version>`            |
+| `dudko_agent_flutter_llamadart` | `packages/agent-flutter-llamadart` | `dudko_agent_flutter_llamadart-v<version>` |
+
+The last four depend on `dudko_agent` from pub.dev, so the core is always published first.
 
 Nothing else publishes them: not a push to `main`, not CI, not `release.yml` (npm only). No token
 is stored anywhere - pub.dev takes the workflow's GitHub OIDC token.
@@ -17,8 +22,10 @@ is stored anywhere - pub.dev takes the workflow's GitHub OIDC token.
 ## Once: the first version, by hand
 
 pub.dev enables automated publishing only for a package that already exists, so the first
-version of each package is published from a maintainer's machine. The Dart core first: the Flutter
-package depends on it from pub.dev.
+version of each package is published from a maintainer's machine. The Dart core first: the other
+four depend on it from pub.dev. `dudko_agent` and `dudko_agent_flutter` are on pub.dev already
+(steps 1-5); `dudko_agent_quickjs`, `dudko_agent_sqlite` and `dudko_agent_flutter_llamadart` are
+not yet - their first versions are step 6.
 
 Publishing is permanent: a version can be retracted, never deleted or replaced, and a package's
 name is taken for good.
@@ -58,18 +65,61 @@ name is taken for good.
 5. https://pub.dev/packages/dudko_agent_flutter/admin: the same as steps 2 and 3, with the tag
    pattern `dudko_agent_flutter-v{{version}}`.
 
-6. On GitHub, the repository's Settings → Environments → "New environment", named exactly
-   `pub.dev`. Recommended there: "Required reviewers" (a run then waits for an approval before it
-   publishes) and "Deployment branches and tags" → "Selected branches and tags" with the two tag
-   rules `dudko_agent-v*` and `dudko_agent_flutter-v*`.
-
-7. Optional: tag what was published by hand, so the history has it. The workflow sees the version
-   on pub.dev and publishes nothing ("Tag a pub.dev release", run by hand on `main`, does the same
-   for a version that has no tag):
+6. QuickJS, SQLite and llamadart (`0.1.0` each), once `dudko_agent` is on pub.dev, from the
+   repository root of a clean, up-to-date checkout of `main`. Each depends on the hosted
+   `dudko_agent` (`^0.2.0`); the monorepo's `pubspec_overrides.yaml` beside it is never in the
+   archive. Before the upload, each is checked WITHOUT the override, against the core on pub.dev -
+   what its users get. Dart 3.10 or newer (the build hooks); QuickJS and SQLite are compiled by the
+   machine's C compiler in `dart test`, llamadart's hook downloads its native libraries.
 
    ```bash
-   git tag dudko_agent-v0.1.0 <the published commit> && git push origin dudko_agent-v0.1.0
-   git tag dudko_agent_flutter-v0.1.0 <the published commit> && git push origin dudko_agent_flutter-v0.1.0
+   # Each, one at a time (stop at the first failure):
+   cd packages/agent-dart-quickjs      # then agent-dart-sqlite, then agent-flutter-llamadart
+   # Against the core on pub.dev, without the monorepo's override:
+   mv pubspec_overrides.yaml /tmp/ && dart pub get && dart analyze --fatal-infos
+   mv /tmp/pubspec_overrides.yaml . && git checkout pubspec.lock && dart pub get
+   dart test --concurrency=1    # llamadart: dart test test/download_test.dart test/runtime_test.dart
+   dart pub publish --dry-run   # 0 warnings; one hint, about pubspec_overrides.yaml (below)
+   cd ../..
+
+   (cd packages/agent-dart-quickjs && dart pub publish)
+   (cd packages/agent-dart-sqlite && dart pub publish)
+   (cd packages/agent-flutter-llamadart && dart pub publish)
+   ```
+
+   Each `dart pub publish` lists the archive and asks to confirm (`y`); the first one signs in
+   with a Google account in the browser. Then, for each of the three, the same as steps 2 and 3:
+
+   | Admin tab                                                     | Tag pattern                                  |
+   | ------------------------------------------------------------- | -------------------------------------------- |
+   | https://pub.dev/packages/dudko_agent_quickjs/admin            | `dudko_agent_quickjs-v{{version}}`           |
+   | https://pub.dev/packages/dudko_agent_sqlite/admin             | `dudko_agent_sqlite-v{{version}}`            |
+   | https://pub.dev/packages/dudko_agent_flutter_llamadart/admin  | `dudko_agent_flutter_llamadart-v{{version}}` |
+
+   - "Transfer to publisher" → `dudko.dev`;
+   - "Automated publishing" → "Enable publishing from GitHub Actions", Repository
+     `dudko-dev/agents`, the tag pattern above, "Enable publishing from `push` events" and
+     "Enable publishing from `workflow_dispatch` events" ON, "Require GitHub Actions environment"
+     `pub.dev`.
+
+7. On GitHub, the repository's Settings → Environments → "New environment", named exactly
+   `pub.dev` (it exists already for the first two packages). Recommended there: "Required
+   reviewers" (a run then waits for an approval before it publishes) and "Deployment branches and
+   tags" → "Selected branches and tags" with a tag rule per package: `dudko_agent-v*`,
+   `dudko_agent_flutter-v*`, `dudko_agent_quickjs-v*`, `dudko_agent_sqlite-v*`,
+   `dudko_agent_flutter_llamadart-v*`. Add the last three to the existing environment.
+
+8. Tag what was published by hand, so the history has it: Actions → "Tag a pub.dev release" →
+   "Run workflow" on `main`. It tags every version that has a changelog entry and no tag yet on
+   the current `main` commit; publish-pub.yml sees the version on pub.dev and publishes nothing.
+   Until a package exists on pub.dev that workflow does not tag it (a merge to `main` before the
+   first upload does nothing for it), and publish-pub.yml refuses it with a message pointing
+   here. By hand instead:
+
+   ```bash
+   git tag dudko_agent_quickjs-v0.1.0 <the published commit> && git push origin dudko_agent_quickjs-v0.1.0
+   git tag dudko_agent_sqlite-v0.1.0 <the published commit> && git push origin dudko_agent_sqlite-v0.1.0
+   git tag dudko_agent_flutter_llamadart-v0.1.0 <the published commit> && git push origin dudko_agent_flutter_llamadart-v0.1.0
    ```
 
 ## A release after that
@@ -77,16 +127,17 @@ name is taken for good.
 1. A release pull request (its own, as for the npm packages) that, for the package(s) to publish:
    - bumps `version` in `pubspec.yaml`;
    - adds a `## <version>` entry at the top of `CHANGELOG.md`;
-   - runs `flutter pub get` in `packages/agent-flutter` and `apps/app-flutter` when the core's
-     version changed (their `pubspec.lock` records it) and commits the result;
-   - when the Flutter package needs the new core, raises its `dudko_agent: ^…` constraint. Below
+   - runs `flutter pub get` in `packages/agent-flutter` and `apps/app-flutter`, and `dart pub get`
+     in the three other packages, when the core's version changed (their `pubspec.lock` records
+     it) and commits the result;
+   - when a package on the core needs the new core, raises its `dudko_agent: ^…` constraint. Below
      1.0.0 a caret stops at the next MINOR: `^0.1.0` does not accept `0.2.0`, so a core 0.2.0 needs
-     a Flutter release that asks for `^0.2.0`.
+     a release of each package on it that asks for `^0.2.0`.
 2. Merge it once CI is green.
 3. Nothing by hand: `.github/workflows/tag-pub-release.yml` sees the merged `pubspec.yaml`, tags
-   the merge commit (`dudko_agent-v0.2.0`, `dudko_agent_flutter-v0.2.0`) and starts
-   `publish-pub.yml` on the tag - the core first; the Flutter package's run starts when the
-   core's has finished (it is checked against the core on pub.dev). Each run waits in the
+   the merge commit (`dudko_agent-v0.2.0`, `dudko_agent_flutter-v0.2.0`, ...) and starts
+   `publish-pub.yml` on the tag - the core first; the runs of the packages on it start when the
+   core's has finished (each is checked against the core on pub.dev). Each run waits in the
    `pub.dev` environment for its approval, where the owner set reviewers.
 
    For this, each package's Admin tab on pub.dev needs "Enable publishing from
@@ -97,23 +148,44 @@ name is taken for good.
    passing reason, or a Flutter tag whose core was not listed yet).
 
 The workflow refuses a tag whose version is not the pubspec's, that has no changelog entry, or
-that is not on `main`; runs the package's analyze, format check and tests (the Flutter package also
-without the override, against the core on pub.dev - so a Flutter tag pushed before its core is
-published fails there, and is run again afterwards); then `pub publish --dry-run` and the publish
+that is not on `main`, or whose package is not on pub.dev yet; runs the package's analyze, format
+check and tests (every package on the core also without the override, against the core on pub.dev -
+so such a tag pushed before its core is published fails there, and is run again afterwards); then `pub publish --dry-run` and the publish
 in the `pub.dev` environment. A failed run is re-run from the Actions tab: the tag stays.
 
-## How the Flutter package finds the core
+## How the packages on the core find it
 
-`packages/agent-flutter/pubspec.yaml` asks for `dudko_agent: ^<version>` from pub.dev - a published
-package may depend only on hosted and SDK packages. `pubspec_overrides.yaml` beside it points at
-`../agent-dart`, so everything in the monorepo (nx, CI) runs on the local copy; pub never puts that
+`packages/agent-flutter/pubspec.yaml` (and the pubspecs of `agent-dart-quickjs`,
+`agent-dart-sqlite`, `agent-flutter-llamadart`) asks for `dudko_agent: ^<version>` from pub.dev - a
+published package may depend only on hosted and SDK packages. `pubspec_overrides.yaml` beside each
+points at `../agent-dart`, so everything in the monorepo (nx, CI) runs on the local copy; pub never puts that
 file in an archive, and reads it only where the package is the root of the resolution. The Flutter app
 (`apps/app-flutter`) has the same override in its own `pubspec.yaml`. `pub publish` mentions the
 override as a hint ("Non-dev dependencies are overridden in pubspec_overrides.yaml"): expected.
 
 ## What ships
 
+### `dudko_agent`
+
 `lib/`, `example/`, `README.md`, `CHANGELOG.md`, `LICENSE`, `pubspec.yaml`, `analysis_options.yaml`.
 `.pubignore` keeps out the tests and their fixtures, `tool/` (the Node generators), `bin/` (the
 conformance harness), `pubspec.lock`, the nx project and the maintainers' files - none of them can
 be used outside the monorepo. `dart pub publish --dry-run` lists the archive.
+
+### The other four
+
+Each one's `.pubignore` keeps out `test/`, `pubspec.lock`, `project.json`, `CLAUDE.md` and the build
+output; `pub publish --dry-run` lists the rest. Native code:
+
+- `dudko_agent_quickjs`: ships `hook/build.dart`, `src/dudko_quickjs.c` and the QuickJS sources
+  (`third_party/quickjs-ng`, quickjs-ng v0.18.0, MIT, unmodified, its `LICENSE` and `VERSION.md`)
+  and a `NOTICE`. The build hook compiles them with the app's C compiler (`native_toolchain_c`); no
+  binary in the archive, nothing downloaded.
+- `dudko_agent_sqlite`: ships `hook/build.dart`, `src/dudko_sqlite.c` and the SQLite amalgamation
+  (`third_party/sqlite`, 3.55.0, public domain, unmodified - `VERSION.md` has its SHA-256s) and a
+  `NOTICE`. Compiled the same way; no binary, nothing downloaded. About 2 MB compressed.
+- `dudko_agent_flutter_llamadart`: no native code of its own. `llamadart` (MIT) is a dependency;
+  ITS build hook downloads prebuilt llama.cpp (MIT) libraries from the GitHub releases of
+  `leehack/llamadart-native`, each archive checked against a SHA-256 pinned in llamadart's
+  source, when an app is built. Its README says so first.
+
