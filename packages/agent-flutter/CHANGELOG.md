@@ -16,6 +16,15 @@
   and each change pulled the view back to the end. A change of the viewport alone (nothing
   arriving) now keeps the view's distance from the end, and a move up that leaves the view more
   than 2 px above the end is the person's, however small each step of it was.
+- The composer's menus are popovers, as on the web (`.awr-menu`): on a wide window the model,
+  thinking and consent menus spanned the whole window. A left-aligned menu is now as wide as its
+  rows (at least 220 px), at the chip's left edge, moved in to keep 248 px of room
+  (`max(8, min(chip.left, width - 248))`); a right-aligned one ends at the chip's right edge; both
+  are limited to the room on their side within the 8 px gutters. A row's group note or description
+  wraps to a line of its own at the end when it does not fit beside the words (the web's
+  `flex-wrap`), so nothing overflows at 320 px. The model picker is the app's `.dialog.picker`
+  (`min(720, width - 24)` x `min(760, height - 24)`, full screen at 600 px and below; was
+  560 x 640), the files dialog `.awr-filedialog__panel` (760; was 720).
 
 ## 0.3.0
 

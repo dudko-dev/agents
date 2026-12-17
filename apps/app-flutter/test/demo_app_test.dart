@@ -10,6 +10,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_app/device_chat/built_in.dart';
@@ -475,6 +476,42 @@ void main() {
     await tap(tester, find.byKey(const ValueKey('screen-close')));
     expect(find.byKey(const ValueKey('confirm-dialog')), findsNothing);
   });
+
+  for (final size in const [Size(2000, 1100), Size(1280, 800), Size(390, 844), Size(320, 640)]) {
+    final w = size.width;
+    testWidgets('${w.toInt()} px: the model menu, a confirm and Settings keep their width', (
+      tester,
+    ) async {
+      final h = await harness(tester);
+      await pumpApp(tester, h, size: size);
+      // The composer's model menu (`.awr-menu`): as wide as its rows, at its chip - never the
+      // window's width (it was 1,984 px in a 2,000 px window).
+      final chip = tester.getRect(find.byKey(const ValueKey('model-chip')));
+      await tap(tester, find.byKey(const ValueKey('model-chip')));
+      expect(tester.takeException(), isNull, reason: 'the menu');
+      final menu = tester.getRect(find.byKey(const ValueKey('model-menu')));
+      // Its rows' width (the test's font is wider than the web's Inter), not the window's.
+      expect(menu.width, lessThanOrEqualTo(w < 600 ? w - 16 : 720));
+      expect(menu.left, greaterThanOrEqualTo(8));
+      expect(menu.right, lessThanOrEqualTo(w - 8));
+      if (w >= 600) expect(menu.left, moreOrLessEquals(chip.left, epsilon: 1));
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settle(tester);
+      // Settings: one column (`.screen`: 544, 704 on a wide one), whatever the window.
+      await openConnect(tester, 'openai');
+      expect(tester.takeException(), isNull, reason: 'Connect');
+      final field = tester.getRect(find.byType(TextField).first);
+      expect(field.width, lessThanOrEqualTo(704));
+      expect(field.right, lessThanOrEqualTo(w));
+      // The app's confirm (`.dialog`, its frame of 440 here; the web's is 560): never wider.
+      await tester.enterText(find.byType(TextField).first, 'sk-not-saved');
+      await tester.pump();
+      await tap(tester, find.byKey(const ValueKey('screen-close')));
+      final dialog = tester.getRect(find.byKey(const ValueKey('confirm-dialog')));
+      expect(dialog.width, lessThanOrEqualTo(math.min(440, w - 32)));
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('web search: off until turned on, then Google\'s own with its bound key', (
     tester,

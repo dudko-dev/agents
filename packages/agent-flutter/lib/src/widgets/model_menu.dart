@@ -367,7 +367,7 @@ class _ModelPickerState extends State<ModelPicker> {
     final rows = _rows;
     final words = queryWords(_query.text);
     final firstModel = rows.where((r) => !r.isHead).firstOrNull;
-    final narrow = MediaQuery.sizeOf(context).width < 600;
+    final narrow = MediaQuery.sizeOf(context).width <= 600;
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -513,15 +513,19 @@ class _ModelPickerState extends State<ModelPicker> {
       ],
     );
     final panel = Material(
+      key: const ValueKey('model-picker-panel'),
       color: t.composerBg,
       child: SafeArea(child: body),
     );
+    // The app's `.dialog.picker`: min(720px, 100vw - 24px) x min(760px, 100dvh - 24px); the whole
+    // screen at 600 px and under.
     return narrow
         ? Dialog.fullscreen(backgroundColor: t.composerBg, child: panel)
         : Dialog(
             backgroundColor: t.composerBg,
+            insetPadding: const EdgeInsets.all(12),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560, maxHeight: 640),
+              constraints: const BoxConstraints(maxWidth: 720, maxHeight: 760),
               child: panel,
             ),
           );
