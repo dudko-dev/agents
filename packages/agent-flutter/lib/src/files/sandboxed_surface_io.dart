@@ -25,8 +25,9 @@ class _WebViewFrame implements SandboxedFrameSurface {
   Future<void> load(String html, {bool scripts = false}) async {
     final c = WebViewController();
     _controller = c;
-    // The page itself runs nothing (its policy); scripts, when asked for, run only inside the
-    // sandboxed frames - and a WebView with JavaScript off runs none anywhere.
+    // The page itself has no script; scripts, when asked for, run only inside the sandboxed
+    // frames (`allow-scripts`, never `allow-same-origin`; the page's policy, which they inherit,
+    // is theirs) - and a WebView with JavaScript off runs none anywhere.
     await c.setJavaScriptMode(scripts ? JavaScriptMode.unrestricted : JavaScriptMode.disabled);
     // No background colour on macOS: webview_flutter throws there (UnimplementedError), and the
     // load would fail. The view keeps WebKit's own background on a Mac.
