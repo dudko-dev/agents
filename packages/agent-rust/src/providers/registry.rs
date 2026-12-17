@@ -216,6 +216,9 @@ impl LanguageModel for WithProviderOptions {
     fn model_id(&self) -> &str {
         self.inner.model_id()
     }
+    fn context_window_tokens(&self) -> Option<u64> {
+        self.inner.context_window_tokens()
+    }
     async fn do_stream(&self, options: CallOptions) -> Result<PartStream> {
         self.inner.do_stream(self.laid_under(options)).await
     }

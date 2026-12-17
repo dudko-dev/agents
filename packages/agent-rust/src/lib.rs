@@ -17,6 +17,7 @@
 pub mod agent;
 pub mod attachments;
 pub mod config;
+pub mod context_window;
 pub mod decision;
 pub mod decision_logprobs;
 pub mod decision_provider;

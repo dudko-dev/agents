@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- A model's own context window and a tier's, as the browser core has them:
+  `LanguageModel::context_window_tokens` (`None` by default; the wrappers pass it on) lets a model
+  that knows its window say it. The run's window is the stated one capped by the smallest window
+  of the models in play, the executor tiers' included, with every size derived from it fitted
+  (`context_window::fit_compaction_to_window`; a known window compacts by tokens), and each tier
+  writes into its own window (`context_window::tier_window`): its executor calls' default output
+  cap and the cap's notice are a share of that window.
+
 - The Orchestrator mode's skills, as the cores have them: a graph's node is given the run's
   skills as they are when it runs - the host's, the lessons the run holds and the MCP servers'
   (the same entries, never made again from a config) - so the ones its brief names can be
