@@ -9,7 +9,7 @@
 //! - [`agents`]: `create_pipeline` - a node run by this crate's agent -, the route call and
 //!   `node_resolver`; a run's `PipelineControl` (messages to the nodes at work, the answers to
 //!   its human steps).
-//! - [`format`]: the pipeline DOCUMENT format (`format: "agent-pipeline"`, `schemaVersion: 1`).
+//! - [`format`](mod@format): the pipeline DOCUMENT format (`format: "agent-pipeline"`, `schemaVersion: 1`).
 //! - [`human`]: the human step (`settings.human`): its spec, the answer's check, its outcome.
 
 pub mod agents;
