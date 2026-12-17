@@ -49,6 +49,8 @@ dependencies:
   # MCP Apps on Linux and Windows: a native window per app (WebKitGTK, WebView2). Apache-2.0.
   desktop_webview_window: ^0.4.3
   url_launcher: ^6.3.2
+  desktop_drop: ^0.8.4
+  pasteboard: ^0.6.2
 
 dev_dependencies:
   flutter_test:

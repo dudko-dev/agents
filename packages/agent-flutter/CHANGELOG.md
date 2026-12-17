@@ -1,8 +1,6 @@
 # Changelog
 
-## 0.3.1
-
-_2026-12-17_
+## Unreleased
 
 - Page context, as the web has it: what the person is looking at, read when a message is sent and
   passed with it. `PageContextOptions` (`PageContextCollect`: `url`, `path`, `title`, `language`,
@@ -19,7 +17,6 @@ _2026-12-17_
   The composer's "Sharing: …" chip (`AgentChat.pageContext`, `showPageContext`,
   `AgentComposer.pageContext`) opens to exactly what goes, with "Don't share with this message".
   `LocalAgentController(pageContext:)` still works: its entries go on top of the options.
-
 - A page previewed with `htmlScripts: true` runs its scripts on Android, iOS and macOS, as on the
   web: the WebView's own page (`buildSandboxedHostPage`) had a policy of its own,
   `script-src 'none'` and `img-src 'none'`, and a `srcdoc` frame inherits its parent's policy, so
@@ -32,6 +29,30 @@ _2026-12-17_
   `data:` picture loads, while `fetch`, XHR, WebSocket, pictures and frames from an address, its
   own navigation away, the top page's navigation, a popup, the parent document and storage are all
   refused; without scripts nothing runs.
+- The composer's menus are popovers, as on the web (`.awr-menu`): on a wide window the model,
+  thinking and consent menus spanned the whole window. A left-aligned menu is now as wide as its
+  rows (at least 220 px), at the chip's left edge, moved in to keep 248 px of room
+  (`max(8, min(chip.left, width - 248))`); a right-aligned one ends at the chip's right edge; both
+  are limited to the room on their side within the 8 px gutters. A row's group note or description
+  wraps to a line of its own at the end when it does not fit beside the words (the web's
+  `flex-wrap`), so nothing overflows at 320 px. The model picker is the app's `.dialog.picker`
+  (`min(720, width - 24)` x `min(760, height - 24)`, full screen at 600 px and below; was
+  560 x 640), the files dialog `.awr-filedialog__panel` (760; was 720).
+- Files dropped onto the chat and pasted into the composer become attachments, as the React
+  composer's do: through the same checks, bounds and notices as "+", with the drop hint
+  ("Drop files here to attach them", `.awr-dropnote`) over the drop zone - `AgentChat`'s whole
+  panel, a lone `AgentComposer` itself or its `dropZone`. Drops on macOS, Windows, Linux, the web
+  and Android (`desktop_drop`); Ctrl+V / Cmd+V of files copied in the file manager and of a
+  picture when the clipboard holds no text (`pasteboard`; `clipboardComposerFiles`,
+  `ComposerAttachmentOptions.paste`), the page's `paste` event on the web, a picture Android's
+  keyboard inserts. Text pasted stays text. `dropAndPaste: false` turns it off.
+  `PickedFile.unread` / `PickedFile.size`: a file over every bound is refused without being read.
+  `ChatDashedBorder` takes a `width`.
+
+## 0.3.1
+
+_2026-12-17_
+
 - An MCP App's own "Full screen" button works on macOS: the WebView there is a native view that
   gets the mouse itself, so the `Listener` around it never heard a press and every
   `ui/request-display-mode` was refused. The WebView page's relay now sends, beside each message,
@@ -46,15 +67,6 @@ _2026-12-17_
   and each change pulled the view back to the end. A change of the viewport alone (nothing
   arriving) now keeps the view's distance from the end, and a move up that leaves the view more
   than 2 px above the end is the person's, however small each step of it was.
-- The composer's menus are popovers, as on the web (`.awr-menu`): on a wide window the model,
-  thinking and consent menus spanned the whole window. A left-aligned menu is now as wide as its
-  rows (at least 220 px), at the chip's left edge, moved in to keep 248 px of room
-  (`max(8, min(chip.left, width - 248))`); a right-aligned one ends at the chip's right edge; both
-  are limited to the room on their side within the 8 px gutters. A row's group note or description
-  wraps to a line of its own at the end when it does not fit beside the words (the web's
-  `flex-wrap`), so nothing overflows at 320 px. The model picker is the app's `.dialog.picker`
-  (`min(720, width - 24)` x `min(760, height - 24)`, full screen at 600 px and below; was
-  560 x 640), the files dialog `.awr-filedialog__panel` (760; was 720).
 
 ## 0.3.0
 
