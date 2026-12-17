@@ -73,8 +73,13 @@ class DeviceChoice {
     this.detail,
     this.consentWhat = odConsentWhat,
     this.useRestrictions,
+    this.alsoUnder,
   });
   final DeviceFilesController controller;
+
+  /// Another licence part of the model comes under (SANA-Sprint's text encoder: Gemma's terms),
+  /// named and linked in the consent.
+  final ({String name, String url})? alsoUnder;
 
   /// What its licence forbids, said in the consent before the yes (OpenRAIL-M's Attachment A), if
   /// it limits use.
@@ -249,6 +254,20 @@ class _DeviceDownloadCardState extends State<DeviceDownloadCard> {
           model: d.model,
           onOpenLink: d.onOpenLink,
         ),
+        if (d.alsoUnder case final also?)
+          Wrap(
+            key: const ValueKey('device-consent-also-under'),
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 4,
+            children: [
+              Text(odLicenceLead, style: look.text(size: 13, color: look.muted)),
+              LinkLine(
+                also.name,
+                key: const ValueKey('device-also-under-link'),
+                onTap: () => d.onOpenLink(also.url),
+              ),
+            ],
+          ),
         Wrap(
           spacing: 8,
           runSpacing: 8,

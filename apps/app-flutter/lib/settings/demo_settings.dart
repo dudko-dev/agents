@@ -16,6 +16,7 @@ import '../app/i18n.dart' show deviceLanguage;
 import '../app/images.dart' show imageProviderIds, pictureChoices;
 import '../app/voice.dart' show sttProviderIds, ttsProviderIds;
 import '../distribution.dart';
+import '../pictures/picture_catalog.dart' show deviceImageModels;
 import '../speech/stt_catalog.dart' show deviceSpeechModels;
 import '../tts/tts_catalog.dart' show deviceTtsModels;
 import 'models.dart';
@@ -180,6 +181,11 @@ class DemoSettings {
   String get imageProvider => _v('imageProvider');
   String get imageModel => _v('imageModel');
   String get pictures => _v('pictures');
+
+  /// The model of pictures on this device while [imageProvider] is 'device' (the app's
+  /// `deviceImageModel`; LCM-Dreamshaper, the one that runs everywhere, by default). A model this
+  /// platform does not run is kept (a backup from another device) and LCM-Dreamshaper used here.
+  String get deviceImageModel => _v('deviceImageModel');
 
   /// Voice (Settings → Voice), as the app has it: the provider that turns speech into text and
   /// its model ('' : the app's pick); voice messages (an attached recording transcribed by that
@@ -360,6 +366,7 @@ final Map<String, Object?> baseSettings = Map.unmodifiable({
   'sttModel': '',
   'sttEngine': 'provider',
   'deviceSttModel': 'whisper-base',
+  'deviceImageModel': 'lcm-dreamshaper-v7',
   'voiceMessages': true,
   'dictationEngine': 'provider',
   'readAloud': true,
@@ -443,6 +450,7 @@ bool _valid(String key, Object? value) => switch (key) {
   'dictationEngine' => _oneOf(value, const ['provider', 'platform']),
   'sttEngine' => _oneOf(value, const ['provider', 'device']),
   'deviceSttModel' => _oneOf(value, [for (final m in deviceSpeechModels) m.id]),
+  'deviceImageModel' => _oneOf(value, [for (final m in deviceImageModels) m.id]),
   // A model id, a voice's name or a device voice's id: short, and never a credential pasted
   // into the wrong box.
   'sttModel' ||

@@ -253,6 +253,10 @@
   "fl.caps.decisionNotHere": "disattivo: il modello non è qui",
   "fl.dec.answeredBy": "Risponde",
   "fl.od.consentDecisions": "{size} da Hugging Face (huggingface.co), {kept}. Funziona qui: ciò che legge non viene inviato da nessuna parte per questo. Risponde alle domande chiuse dell’agente solo quando è sicuro, e lascia il resto al modello della chat. {runtime}",
-  "fl.od.consentImagesCpu": "{size} da Hugging Face (huggingface.co), {kept}. Funziona qui, sul processore: le descrizioni delle tue immagini non vengono inviate da nessuna parte, ed è gratis. Crea un’immagine quadrata di 512 × 512 pixel in qualche minuto. {runtime} L’immagine creata prosegue come ogni immagine: al modello della chat, se legge le immagini.",
-  "fl.img.deviceNote": "Le immagini le crea {model} su questo dispositivo: la descrizione non viene inviata da nessuna parte ed è gratis. Un’immagine è di 512 × 512 pixel e richiede qualche minuto; lo ferma il pulsante Interrompi della chat."
+  "fl.od.consentImagesCpu": "{size} da Hugging Face (huggingface.co), {kept}. Funziona qui, sul processore: le descrizioni delle tue immagini non vengono inviate da nessuna parte, ed è gratis. Crea un’immagine quadrata di {side} × {side} pixel in qualche minuto. {runtime} L’immagine creata prosegue come ogni immagine: al modello della chat, se legge le immagini.",
+  "fl.img.deviceNote": "Le immagini le crea {model} su questo dispositivo: la descrizione non viene inviata da nessuna parte ed è gratis. Un’immagine è di {side} × {side} pixel e richiede qualche minuto; lo ferma il pulsante Interrompi della chat.",
+  "fl.pick.why.webOnly": "solo la versione web",
+  "fl.pick.why.desktopOnly": "solo computer",
+  "fl.img.webOnly": "{model} funziona solo nella versione web di questa app, sul chip grafico del browser (WebGPU): questa build non ha un ambiente di esecuzione per lui. Scegli un altro modello.",
+  "fl.img.desktopOnly": "{model} funziona solo sui computer (macOS, Linux, Windows), sul processore: mentre lavora gli servono circa {memory} di memoria, più di quanto un telefono dia a una app."
 }

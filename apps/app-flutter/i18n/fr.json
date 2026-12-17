@@ -253,6 +253,10 @@
   "fl.caps.decisionNotHere": "désactivé : le modèle n’est pas ici",
   "fl.dec.answeredBy": "Répondu par",
   "fl.od.consentDecisions": "{size} depuis Hugging Face (huggingface.co), {kept}. Il fonctionne ici : ce qu’il lit n’est envoyé nulle part pour cela. Il ne répond aux questions fermées de l’agent que lorsqu’il est sûr, et laisse le reste au modèle du chat. {runtime}",
-  "fl.od.consentImagesCpu": "{size} depuis Hugging Face (huggingface.co), {kept}. Il fonctionne ici, sur le processeur : les descriptions de vos images ne sont envoyées nulle part, et c’est gratuit. Il fait une image carrée de 512 × 512 pixels en quelques minutes. {runtime} L’image faite suit son cours comme toute image : vers le modèle de la discussion, s’il lit les images.",
-  "fl.img.deviceNote": "Les images sont faites par {model} sur cet appareil : la description n’est envoyée nulle part, et c’est gratuit. Une image fait 512 × 512 pixels et prend quelques minutes ; le bouton Arrêter du chat l’interrompt."
+  "fl.od.consentImagesCpu": "{size} depuis Hugging Face (huggingface.co), {kept}. Il fonctionne ici, sur le processeur : les descriptions de vos images ne sont envoyées nulle part, et c’est gratuit. Il fait une image carrée de {side} × {side} pixels en quelques minutes. {runtime} L’image faite suit son cours comme toute image : vers le modèle de la discussion, s’il lit les images.",
+  "fl.img.deviceNote": "Les images sont faites par {model} sur cet appareil : la description n’est envoyée nulle part, et c’est gratuit. Une image fait {side} × {side} pixels et prend quelques minutes ; le bouton Arrêter du chat l’interrompt.",
+  "fl.pick.why.webOnly": "la version web seulement",
+  "fl.pick.why.desktopOnly": "les ordinateurs seulement",
+  "fl.img.webOnly": "{model} ne fonctionne que dans la version web de cette application, sur la puce graphique du navigateur (WebGPU) : cette version n’a pas d’environnement d’exécution pour lui. Choisissez un autre modèle.",
+  "fl.img.desktopOnly": "{model} ne fonctionne que sur ordinateur (macOS, Linux, Windows), sur le processeur : pendant qu’il travaille, il lui faut environ {memory} de mémoire, plus qu’un téléphone n’en donne à une application."
 }

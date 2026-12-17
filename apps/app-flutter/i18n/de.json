@@ -246,6 +246,10 @@
   "fl.caps.decisionNotHere": "aus: das Modell ist nicht hier",
   "fl.dec.answeredBy": "Beantwortet von",
   "fl.od.consentDecisions": "{size} von Hugging Face (huggingface.co), {kept}. Er läuft hier: Was er liest, wird dafür nirgendwohin gesendet. Er beantwortet die geschlossenen Fragen des Agenten nur, wenn er sicher ist, und überlässt den Rest dem Modell des Chats. {runtime}",
-  "fl.od.consentImagesCpu": "{size} von Hugging Face (huggingface.co), {kept}. Es läuft hier, auf dem Prozessor: Die Beschreibungen Ihrer Bilder werden dafür nirgendwohin gesendet, und es ist kostenlos. Es macht in ein paar Minuten ein quadratisches Bild mit 512 × 512 Pixeln. {runtime} Das Bild geht weiter wie jedes Bild: an das Modell des Chats, wenn es Bilder liest.",
-  "fl.img.deviceNote": "Bilder macht {model} auf diesem Gerät: Die Beschreibung wird nirgendwohin gesendet, und es ist kostenlos. Ein Bild hat 512 × 512 Pixel und dauert ein paar Minuten; der Stopp des Chats hält es an."
+  "fl.od.consentImagesCpu": "{size} von Hugging Face (huggingface.co), {kept}. Es läuft hier, auf dem Prozessor: Die Beschreibungen Ihrer Bilder werden dafür nirgendwohin gesendet, und es ist kostenlos. Es macht in ein paar Minuten ein quadratisches Bild mit {side} × {side} Pixeln. {runtime} Das Bild geht weiter wie jedes Bild: an das Modell des Chats, wenn es Bilder liest.",
+  "fl.img.deviceNote": "Bilder macht {model} auf diesem Gerät: Die Beschreibung wird nirgendwohin gesendet, und es ist kostenlos. Ein Bild hat {side} × {side} Pixel und dauert ein paar Minuten; der Stopp des Chats hält es an.",
+  "fl.pick.why.webOnly": "nur die Webversion",
+  "fl.pick.why.desktopOnly": "nur Computer",
+  "fl.img.webOnly": "{model} läuft nur in der Webversion dieser App, auf dem Grafikchip des Browsers (WebGPU): Dieser Build hat keine Laufzeit dafür. Wählen Sie ein anderes Modell.",
+  "fl.img.desktopOnly": "{model} läuft nur auf Computern (macOS, Linux, Windows), auf dem Prozessor: Während der Arbeit braucht es etwa {memory} Speicher - mehr, als ein Telefon einer App gibt."
 }

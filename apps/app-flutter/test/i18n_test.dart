@@ -395,7 +395,12 @@ void main() {
       // Models' own names.
       'lib/search/device/catalog.dart': ['multilingual-e5-small'],
       'lib/decisions/decision_catalog.dart': ['mDeBERTa-v3 XNLI'],
-      'lib/pictures/picture_catalog.dart': ['LCM-Dreamshaper v7'],
+      'lib/pictures/picture_catalog.dart': [
+        'Janus-Pro-1B',
+        'LCM-Dreamshaper v7',
+        'FLUX.2 klein 4B',
+        'SANA-Sprint 0.6B',
+      ],
       'lib/speech/stt_catalog.dart': [
         'Whisper base',
         'Whisper small',

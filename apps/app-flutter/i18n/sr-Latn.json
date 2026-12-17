@@ -253,6 +253,10 @@
   "fl.caps.decisionNotHere": "isklj.: modela nema ovde",
   "fl.dec.answeredBy": "Odgovara",
   "fl.od.consentDecisions": "{size} sa Hugging Face-a (huggingface.co), {kept}. Radi ovde: ono što čita nigde se ne šalje zbog toga. Na zatvorena pitanja agenta odgovara samo kada je siguran, a ostalo prepušta modelu ćaskanja. {runtime}",
-  "fl.od.consentImagesCpu": "{size} sa Hugging Face-a (huggingface.co), {kept}. Radi ovde, na procesoru: opisi vaših slika se nigde ne šalju, i besplatno je. Za nekoliko minuta pravi kvadratnu sliku od 512 × 512 piksela. {runtime} Napravljena slika ide dalje kao svaka slika: modelu ćaskanja, ako čita slike.",
-  "fl.img.deviceNote": "Slike pravi {model} na ovom uređaju: opis se nigde ne šalje i besplatno je. Slika ima 512 × 512 piksela i traje nekoliko minuta; zaustavlja ga dugme Zaustavi u ćaskanju."
+  "fl.od.consentImagesCpu": "{size} sa Hugging Face-a (huggingface.co), {kept}. Radi ovde, na procesoru: opisi vaših slika se nigde ne šalju, i besplatno je. Za nekoliko minuta pravi kvadratnu sliku od {side} × {side} piksela. {runtime} Napravljena slika ide dalje kao svaka slika: modelu ćaskanja, ako čita slike.",
+  "fl.img.deviceNote": "Slike pravi {model} na ovom uređaju: opis se nigde ne šalje i besplatno je. Slika ima {side} × {side} piksela i traje nekoliko minuta; zaustavlja ga dugme Zaustavi u ćaskanju.",
+  "fl.pick.why.webOnly": "samo veb verzija",
+  "fl.pick.why.desktopOnly": "samo računari",
+  "fl.img.webOnly": "{model} radi samo u veb verziji ove aplikacije, na grafičkom čipu pregledača (WebGPU): ova verzija nema okruženje za njegovo izvršavanje. Izaberite drugi model.",
+  "fl.img.desktopOnly": "{model} radi samo na računarima (macOS, Linux, Windows), na procesoru: dok radi potrebno mu je oko {memory} memorije, više nego što telefon daje jednoj aplikaciji."
 }

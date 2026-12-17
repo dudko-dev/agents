@@ -246,6 +246,10 @@
   "fl.caps.decisionNotHere": "av: modellen er ikke her",
   "fl.dec.answeredBy": "Besvares av",
   "fl.od.consentDecisions": "{size} fra Hugging Face (huggingface.co), {kept}. Den kjører her: det den leser, sendes ingen steder for den. Den svarer på agentens lukkede spørsmål bare når den er sikker, og overlater resten til chattens modell. {runtime}",
-  "fl.od.consentImagesCpu": "{size} fra Hugging Face (huggingface.co), {kept}. Den kjører her, på prosessoren: beskrivelsene av bildene dine sendes ingen steder, og det er gratis. Den lager et kvadratisk bilde på 512 × 512 piksler på noen minutter. {runtime} Bildet den lager, går videre som ethvert bilde: til chattens modell, hvis den leser bilder.",
-  "fl.img.deviceNote": "Bilder lages av {model} på denne enheten: beskrivelsen sendes ingen steder, og det er gratis. Et bilde er 512 × 512 piksler og tar noen minutter; chattens Stopp stopper det."
+  "fl.od.consentImagesCpu": "{size} fra Hugging Face (huggingface.co), {kept}. Den kjører her, på prosessoren: beskrivelsene av bildene dine sendes ingen steder, og det er gratis. Den lager et kvadratisk bilde på {side} × {side} piksler på noen minutter. {runtime} Bildet den lager, går videre som ethvert bilde: til chattens modell, hvis den leser bilder.",
+  "fl.img.deviceNote": "Bilder lages av {model} på denne enheten: beskrivelsen sendes ingen steder, og det er gratis. Et bilde er {side} × {side} piksler og tar noen minutter; chattens Stopp stopper det.",
+  "fl.pick.why.webOnly": "bare nettversjonen",
+  "fl.pick.why.desktopOnly": "bare datamaskiner",
+  "fl.img.webOnly": "{model} kjører bare i appens nettversjon, på nettleserens grafikkbrikke (WebGPU): denne versjonen har ingen kjøretid for den. Velg en annen modell.",
+  "fl.img.desktopOnly": "{model} kjører bare på datamaskiner (macOS, Linux, Windows), på prosessoren: mens den arbeider, trenger den omtrent {memory} minne - mer enn en telefon gir én app."
 }

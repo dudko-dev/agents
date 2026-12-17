@@ -246,6 +246,10 @@
   "fl.caps.decisionNotHere": "joaktiv: modeli nuk është këtu",
   "fl.dec.answeredBy": "Përgjigjet",
   "fl.od.consentDecisions": "{size} nga Hugging Face (huggingface.co), {kept}. Punon këtu: ajo që lexon nuk dërgohet askund për këtë. U përgjigjet pyetjeve të mbyllura të agjentit vetëm kur është i sigurt dhe pjesën tjetër ia lë modelit të bisedës. {runtime}",
-  "fl.od.consentImagesCpu": "{size} nga Hugging Face (huggingface.co), {kept}. Punon këtu, në procesor: përshkrimet e figurave tuaja nuk dërgohen askund, dhe është falas. Bën një figurë katrore 512 × 512 piksel në disa minuta. {runtime} Figura që bën vazhdon si çdo figurë: te modeli i bisedës, nëse ai lexon figura.",
-  "fl.img.deviceNote": "Figurat i bën {model} në këtë pajisje: përshkrimi nuk dërgohet askund dhe është falas. Një figurë është 512 × 512 piksel dhe zgjat disa minuta; e ndal butoni Ndalo i bisedës."
+  "fl.od.consentImagesCpu": "{size} nga Hugging Face (huggingface.co), {kept}. Punon këtu, në procesor: përshkrimet e figurave tuaja nuk dërgohen askund, dhe është falas. Bën një figurë katrore {side} × {side} piksel në disa minuta. {runtime} Figura që bën vazhdon si çdo figurë: te modeli i bisedës, nëse ai lexon figura.",
+  "fl.img.deviceNote": "Figurat i bën {model} në këtë pajisje: përshkrimi nuk dërgohet askund dhe është falas. Një figurë është {side} × {side} piksel dhe zgjat disa minuta; e ndal butoni Ndalo i bisedës.",
+  "fl.pick.why.webOnly": "vetëm versioni web",
+  "fl.pick.why.desktopOnly": "vetëm kompjuterë",
+  "fl.img.webOnly": "{model} punon vetëm në versionin web të këtij aplikacioni, në çipin grafik të shfletuesit (WebGPU): ky version nuk ka mjedis ekzekutimi për të. Zgjidhni një model tjetër.",
+  "fl.img.desktopOnly": "{model} punon vetëm në kompjuterë (macOS, Linux, Windows), në procesor: kur punon i duhen rreth {memory} memorie, më shumë se sa i jep një telefon një aplikacioni."
 }

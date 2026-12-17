@@ -260,6 +260,10 @@
   "fl.caps.decisionNotHere": "vyp.: model tu nie je",
   "fl.dec.answeredBy": "Odpovedá",
   "fl.od.consentDecisions": "{size} z Hugging Face (huggingface.co), {kept}. Beží tu: čo číta, sa kvôli tomu nikam neodosiela. Na uzavreté otázky agenta odpovedá, len keď si je istý, a zvyšok nechá modelu chatu. {runtime}",
-  "fl.od.consentImagesCpu": "{size} z Hugging Face (huggingface.co), {kept}. Beží tu, na procesore: popisy vašich obrázkov sa nikam neposielajú a je to zadarmo. Za niekoľko minút vytvorí štvorcový obrázok 512 × 512 pixelov. {runtime} Vytvorený obrázok ide ďalej ako každý obrázok: k modelu chatu, ak číta obrázky.",
-  "fl.img.deviceNote": "Obrázky vytvára {model} v tomto zariadení: popis sa nikam neposiela a je to zadarmo. Obrázok má 512 × 512 pixelov a trvá niekoľko minút; zastaví ho tlačidlo Zastaviť v chate."
+  "fl.od.consentImagesCpu": "{size} z Hugging Face (huggingface.co), {kept}. Beží tu, na procesore: popisy vašich obrázkov sa nikam neposielajú a je to zadarmo. Za niekoľko minút vytvorí štvorcový obrázok {side} × {side} pixelov. {runtime} Vytvorený obrázok ide ďalej ako každý obrázok: k modelu chatu, ak číta obrázky.",
+  "fl.img.deviceNote": "Obrázky vytvára {model} v tomto zariadení: popis sa nikam neposiela a je to zadarmo. Obrázok má {side} × {side} pixelov a trvá niekoľko minút; zastaví ho tlačidlo Zastaviť v chate.",
+  "fl.pick.why.webOnly": "len webová verzia",
+  "fl.pick.why.desktopOnly": "len počítače",
+  "fl.img.webOnly": "{model} beží len vo webovej verzii tejto aplikácie, na grafickom čipe prehliadača (WebGPU): táto zostava preň nemá behové prostredie. Zvoľte iný model.",
+  "fl.img.desktopOnly": "{model} beží len na počítačoch (macOS, Linux, Windows), na procesore: pri práci potrebuje asi {memory} pamäte, viac, než telefón dá jednej aplikácii."
 }

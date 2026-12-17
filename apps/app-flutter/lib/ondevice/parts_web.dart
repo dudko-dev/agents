@@ -28,7 +28,7 @@ class _WebParts extends PartsRuntime {
   WorkerSessions? _sessions;
 
   Future<Uint8List> _small(String path) async {
-    final url = modelFileUrl(model, path);
+    final url = fileUrl(model, model.file(path));
     final cache = await web.window.caches.open(store.name).toDart;
     final res = await cache.match(url.toJS).toDart;
     if (res == null) throw const PartsError('missing');

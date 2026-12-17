@@ -229,8 +229,17 @@ package, six private apps and private examples (with their shared package):
   THIS DEVICE (`lib/pictures/`: LCM-Dreamshaper v7, CreativeML OpenRAIL-M - its Attachment A said
   in the consent -, the app's `lcm.ts` ported to Dart), both held to the app by fixtures
   (`tool/gen_device_extras.mjs`, its `--check` in `flutter:gen-check`), their guards in
-  `test/device_decision_test.dart` / `test/device_pictures_test.dart`, mutation-checked; the
-  app's WebGPU-only picture models are not here. Its nx targets are `flutter:*`;
+  `test/device_decision_test.dart` / `test/device_pictures_test.dart`, mutation-checked. The
+  app's other three picture models are listed everywhere with where they run
+  (`lib/pictures/picture_catalog.dart`, `pictureFit`; never dropped from the picker): in the WEB
+  build Janus-Pro-1B, FLUX.2 klein 4B and SANA-Sprint 0.6B run on the browser's WebGPU by the web
+  app's OWN code (`flux.ts`, `sana.ts`, transformers.js) bundled into a picture worker
+  (`tool/picture_worker.mjs` -> git-ignored `web/pictures/`, onnxruntime-web's WebGPU WebAssembly
+  pinned by SHA-256, each stage in a worker of its own); off the web SANA-Sprint runs on ONNX
+  Runtime's CPU on computers only (`lib/pictures/sana.dart`, its Gemma tokenizer in Dart held to
+  transformers.js by `tool/gen_pictures.mjs`, its `--check` in `flutter:gen-check`), Janus-Pro and
+  FLUX.2 klein on the web build only; guards and the picker in
+  `test/device_picture_models_test.dart`. Its nx targets are `flutter:*`;
   CI's "Flutter" job runs its tests (the web engine's in Chrome too) and builds web and Linux; `flutter-platforms.yml` builds
   Android, iOS, macOS and Windows. Its web build is a page of the site, https://agent.dudko.dev/app-flutter/,
   compiled by the SITE's build (`apps/site/scripts/flutter-app.mjs`, below): `web/index.html` is

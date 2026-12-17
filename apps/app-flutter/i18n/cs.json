@@ -260,6 +260,10 @@
   "fl.caps.decisionNotHere": "vyp.: model tu není",
   "fl.dec.answeredBy": "Odpovídá",
   "fl.od.consentDecisions": "{size} z Hugging Face (huggingface.co), {kept}. Běží zde: co čte, se kvůli tomu nikam neodesílá. Na uzavřené otázky agenta odpovídá, jen když si je jistý, a zbytek nechává modelu chatu. {runtime}",
-  "fl.od.consentImagesCpu": "{size} z Hugging Face (huggingface.co), {kept}. Běží zde, na procesoru: popisy vašich obrázků se nikam neposílají a je to zdarma. Za několik minut vytvoří čtvercový obrázek 512 × 512 pixelů. {runtime} Vytvořený obrázek jde dál jako každý obrázek: k modelu chatu, pokud čte obrázky.",
-  "fl.img.deviceNote": "Obrázky vytváří {model} v tomto zařízení: popis se nikam neposílá a je to zdarma. Obrázek má 512 × 512 pixelů a trvá několik minut; zastaví ho tlačítko Zastavit v chatu."
+  "fl.od.consentImagesCpu": "{size} z Hugging Face (huggingface.co), {kept}. Běží zde, na procesoru: popisy vašich obrázků se nikam neposílají a je to zdarma. Za několik minut vytvoří čtvercový obrázek {side} × {side} pixelů. {runtime} Vytvořený obrázek jde dál jako každý obrázek: k modelu chatu, pokud čte obrázky.",
+  "fl.img.deviceNote": "Obrázky vytváří {model} v tomto zařízení: popis se nikam neposílá a je to zdarma. Obrázek má {side} × {side} pixelů a trvá několik minut; zastaví ho tlačítko Zastavit v chatu.",
+  "fl.pick.why.webOnly": "jen webová verze",
+  "fl.pick.why.desktopOnly": "jen počítače",
+  "fl.img.webOnly": "{model} běží jen ve webové verzi této aplikace, na grafickém čipu prohlížeče (WebGPU): toto sestavení pro něj nemá běhové prostředí. Zvolte jiný model.",
+  "fl.img.desktopOnly": "{model} běží jen na počítačích (macOS, Linux, Windows), na procesoru: při práci potřebuje asi {memory} paměti, víc, než telefon dá jedné aplikaci."
 }

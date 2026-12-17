@@ -95,6 +95,10 @@ test('the built page: its base, its words without the canvas, no service worker,
     'ort/tts-worker.js',
     'ort/ort.wasm.bundle.min.mjs',
     'ort/ort-wasm-simd-threaded.wasm.gz',
+    // Pictures on the graphics chip: the picture worker and onnxruntime-web's WebGPU build's
+    // WebAssembly (tool/picture_worker.mjs, its pinned copy).
+    'pictures/picture-worker.js',
+    'pictures/ort-wasm-simd-threaded.asyncify.wasm.gz',
   ])
     assert.ok(existsSync(join(here, file)), file)
 })
@@ -122,9 +126,12 @@ test('guard: what is deployed has a budget - no debug symbols, every file far un
   // when the model first runs; the model itself is never part of the build), 2.8 MB for reading
   // aloud's English phonemes (assets/g2p/: misaki-js' tagger and spaCy's tokenizer rules, gzipped;
   // the voice models themselves are downloaded on request) - 54.9 MB measured locally with it,
-  // 56.5 MB in CI's build. The budget leaves room for the next on-device stage, not for drift.
+  // 56.5 MB in CI's build -, and 6.8 MB for pictures on the graphics chip (pictures/: the picture
+  // worker and onnxruntime-web's WebGPU WebAssembly gzipped, loaded only when such a model first
+  // runs; the models themselves are downloaded on request) - about 63.4 MB. The budget leaves room
+  // for the next on-device stage, not for drift.
   // Cloudflare's limit is 25 MiB a file; the app's own code is ~5 MB of wasm.
-  assert.ok(total < 64 * 2 ** 20, `/app-flutter/ is ${(total / 2 ** 20).toFixed(1)} MB`)
+  assert.ok(total < 72 * 2 ** 20, `/app-flutter/ is ${(total / 2 ** 20).toFixed(1)} MB`)
   for (const [name, size] of sizes)
     assert.ok(size < 12 * 2 ** 20, `${name} is ${(size / 2 ** 20).toFixed(1)} MB`)
   const wasm = statSync(join(here, 'main.dart.wasm')).size

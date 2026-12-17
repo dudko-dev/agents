@@ -246,6 +246,10 @@
   "fl.caps.decisionNotHere": "mbogue: modelo ndaipóri ko'ápe",
   "fl.dec.answeredBy": "Ombohováiva",
   "fl.od.consentDecisions": "{size} Hugging Face-gui (huggingface.co), {kept}. Omba’apo ko’ápe: ha’e omoñe’ẽva ndojeguerahaukái mamove upévare. Ombohovái agente porandu mboty oikuaa porãrõ añoite, ha ohejavaerã ambue chat modelo-pe. {runtime}",
-  "fl.od.consentImagesCpu": "{size} Hugging Face-gui (huggingface.co), {kept}. Omba’apo ko’ápe, procesador-pe: ne ta’ãnga ñemombe’u noñemondói mamove, ha ndojehepymeẽi. Ojapo peteĩ ta’ãnga irundyjovái 512 × 512 píxel mbovy aravo’ípe. {runtime} Ta’ãnga ojapóva oho ambue ta’ãngaicha: chat modelo-pe, omoñe’ẽramo ta’ãnga.",
-  "fl.img.deviceNote": "Ta’ãnga ojapo {model} ko mba’e’okápe: pe ñemombe’u noñemondói mamove, ha ndojehepymeẽi. Peteĩ ta’ãnga oguereko 512 × 512 píxel ha oipyhy mbovy aravo’i; ñomongeta votõ Pyta ojoko."
+  "fl.od.consentImagesCpu": "{size} Hugging Face-gui (huggingface.co), {kept}. Omba’apo ko’ápe, procesador-pe: ne ta’ãnga ñemombe’u noñemondói mamove, ha ndojehepymeẽi. Ojapo peteĩ ta’ãnga irundyjovái {side} × {side} píxel mbovy aravo’ípe. {runtime} Ta’ãnga ojapóva oho ambue ta’ãngaicha: chat modelo-pe, omoñe’ẽramo ta’ãnga.",
+  "fl.img.deviceNote": "Ta’ãnga ojapo {model} ko mba’e’okápe: pe ñemombe’u noñemondói mamove, ha ndojehepymeẽi. Peteĩ ta’ãnga oguereko {side} × {side} píxel ha oipyhy mbovy aravo’i; ñomongeta votõ Pyta ojoko.",
+  "fl.pick.why.webOnly": "web versión añoite",
+  "fl.pick.why.desktopOnly": "computadora-pe añoite",
+  "fl.img.webOnly": "{model} omba’apo ko aplicación web versión-pe añoite, navegador chip gráfico-pe (WebGPU): ko compilación ndorekói hi’ára ojejapo hag̃ua. Eiporavo ambue modelo.",
+  "fl.img.desktopOnly": "{model} omba’apo computadora-pe añoite (macOS, Linux, Windows), procesador-pe: omba’apo aja oikotevẽ {memory} memoria rupi, hetave pe teléfono ome’ẽvagui peteĩ aplicación-pe."
 }

@@ -246,6 +246,10 @@
   "fl.caps.decisionNotHere": "off: the model is not here",
   "fl.dec.answeredBy": "Answered by",
   "fl.od.consentDecisions": "{size} from Hugging Face (huggingface.co), {kept}. It runs here: what it reads is not sent anywhere for it. It answers the agent’s closed questions only when it is sure, and leaves the rest to the chat’s model. {runtime}",
-  "fl.od.consentImagesCpu": "{size} from Hugging Face (huggingface.co), {kept}. It runs here, on the processor: the descriptions of your pictures are not sent anywhere for it, and it is free. It makes a square picture of 512 × 512 pixels in a few minutes. {runtime} The picture it makes goes on like any picture: to the chat’s model, when it reads pictures.",
-  "fl.img.deviceNote": "Pictures are made by {model} on this device: the description is not sent anywhere, and it is free. A picture is 512 × 512 pixels and takes a few minutes; the chat’s Stop stops it."
+  "fl.od.consentImagesCpu": "{size} from Hugging Face (huggingface.co), {kept}. It runs here, on the processor: the descriptions of your pictures are not sent anywhere for it, and it is free. It makes a square picture of {side} × {side} pixels in a few minutes. {runtime} The picture it makes goes on like any picture: to the chat’s model, when it reads pictures.",
+  "fl.img.deviceNote": "Pictures are made by {model} on this device: the description is not sent anywhere, and it is free. A picture is {side} × {side} pixels and takes a few minutes; the chat’s Stop stops it.",
+  "fl.pick.why.webOnly": "the web version only",
+  "fl.pick.why.desktopOnly": "computers only",
+  "fl.img.webOnly": "{model} runs only in this app’s web version, on the browser’s graphics chip (WebGPU): this build has no runtime for it. Choose another model.",
+  "fl.img.desktopOnly": "{model} runs on computers only (macOS, Linux, Windows), on the processor: it needs about {memory} of memory while it works, more than a phone gives one app."
 }

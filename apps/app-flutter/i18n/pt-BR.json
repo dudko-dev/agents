@@ -253,6 +253,10 @@
   "fl.caps.decisionNotHere": "desligado: o modelo não está aqui",
   "fl.dec.answeredBy": "Responde",
   "fl.od.consentDecisions": "{size} do Hugging Face (huggingface.co), {kept}. Funciona aqui: o que ele lê não é enviado a lugar nenhum por isso. Ele responde às perguntas fechadas do agente só quando tem certeza, e deixa o resto para o modelo do chat. {runtime}",
-  "fl.od.consentImagesCpu": "{size} do Hugging Face (huggingface.co), {kept}. Roda aqui, no processador: as descrições das suas imagens não são enviadas a lugar nenhum, e é grátis. Cria uma imagem quadrada de 512 × 512 pixels em alguns minutos. {runtime} A imagem criada segue como qualquer imagem: para o modelo do chat, se ele lê imagens.",
-  "fl.img.deviceNote": "As imagens são criadas por {model} neste dispositivo: a descrição não é enviada a lugar nenhum, e é grátis. Uma imagem tem 512 × 512 pixels e leva alguns minutos; o botão Parar do chat interrompe."
+  "fl.od.consentImagesCpu": "{size} do Hugging Face (huggingface.co), {kept}. Roda aqui, no processador: as descrições das suas imagens não são enviadas a lugar nenhum, e é grátis. Cria uma imagem quadrada de {side} × {side} pixels em alguns minutos. {runtime} A imagem criada segue como qualquer imagem: para o modelo do chat, se ele lê imagens.",
+  "fl.img.deviceNote": "As imagens são criadas por {model} neste dispositivo: a descrição não é enviada a lugar nenhum, e é grátis. Uma imagem tem {side} × {side} pixels e leva alguns minutos; o botão Parar do chat interrompe.",
+  "fl.pick.why.webOnly": "só a versão web",
+  "fl.pick.why.desktopOnly": "só computadores",
+  "fl.img.webOnly": "{model} só funciona na versão web deste app, no chip gráfico do navegador (WebGPU): esta compilação não tem ambiente de execução para ele. Escolha outro modelo.",
+  "fl.img.desktopOnly": "{model} só funciona em computadores (macOS, Linux, Windows), no processador: enquanto trabalha precisa de cerca de {memory} de memória, mais do que um celular dá a um app."
 }

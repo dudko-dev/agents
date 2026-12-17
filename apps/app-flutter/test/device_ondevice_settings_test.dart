@@ -189,7 +189,7 @@ void main() {
       runtimeOf: (_, _) => throw StateError('no picture is made here'),
     );
     addTearDown(device.dispose);
-    final app = await pumpApp(tester, h, pictureModel: device);
+    final app = await pumpApp(tester, h, pictureModel: DevicePictures.only(device));
     await openSettings(tester, 'images');
     expect(_select(tester, 'image-provider').options.map((o) => o.value), contains('device'));
     await _pick(tester, 'image-provider', 'device');
@@ -212,7 +212,7 @@ void main() {
     expect(app.settings.imageGeneration, isTrue);
     expect(app.settings.imageProvider, deviceImageProvider);
     expect(find.text(imagesLeadDevice(lcmDreamshaper.label)), findsOneWidget);
-    expect(find.text(imagesDeviceNote(lcmDreamshaper.label)), findsOneWidget);
+    expect(find.text(pictureNote(lcmDreamshaper)), findsOneWidget);
     expect(find.text(imagesPicturesNoteDevice), findsOneWidget);
     final image = h.config.media!.imageModel! as ImageModel;
     expect(image.provider, deviceImageProvider);
@@ -257,7 +257,7 @@ void main() {
     );
     addTearDown(decisions.dispose);
     addTearDown(pictures.dispose);
-    await pumpApp(tester, h, decisionModel: decisions, pictureModel: pictures);
+    await pumpApp(tester, h, decisionModel: decisions, pictureModel: DevicePictures.only(pictures));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await settle(tester);
     expect(h.config.decisionModel, isNull);

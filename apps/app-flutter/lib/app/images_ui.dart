@@ -29,10 +29,6 @@ String imagesNoModel(String provider) => tr('img.noModel', {'provider': provider
 /// The app's `img.leadDevice`.
 String imagesLeadDevice(String model) => tr('img.leadDevice', {'model': model});
 
-/// The app's `img.deviceNoteCpu`, as this app shows the picture's progress (its Stop is the
-/// chat's).
-String imagesDeviceNote(String model) => tr('fl.img.deviceNote', {'model': model});
-
 /// The app's `img.picturesNoteDevice`.
 String get imagesPicturesNoteDevice => tr('img.picturesNoteDevice');
 
