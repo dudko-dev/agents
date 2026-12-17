@@ -10,6 +10,7 @@ import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_app/device_models.dart';
 import 'package:dudko_agent_app/device_models_panel.dart';
 import 'package:dudko_agent_app/engines/model_checks.dart';
+import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -90,7 +91,7 @@ void main() {
     final host = FakeHost()..disk[phi.id] = DeviceModelOnDisk(DeviceModelPresence.ready, phi.bytes);
     final store = MemoryDeviceModelCheckStore();
     final gated = GatedCheck();
-    final models = DeviceModels(
+    final models = DeviceModelPicker(
       host: host,
       models: [phi],
       check: DeviceModelCheck(store: store, run: gated.run),
@@ -115,9 +116,9 @@ void main() {
     expect(gated.runs, [phi.id], reason: 'the check runs on the model just loaded');
     expect(models.checkingId, phi.id);
     expect(find.textContaining('Checking that the model can call a tool'), findsOneWidget);
-    final start = find.widgetWithText(FilledButton, 'Start the chat');
+    final start = find.widgetWithText(DeviceModelButton, 'Start the chat');
     expect(
-      tester.widget<FilledButton>(start).onPressed,
+      tester.widget<DeviceModelButton>(start).onPressed,
       isNull,
       reason: 'one generation at a time',
     );
@@ -146,7 +147,7 @@ void main() {
     final host = FakeHost()..disk[phi.id] = DeviceModelOnDisk(DeviceModelPresence.ready, phi.bytes);
     final store = MemoryDeviceModelCheckStore();
     final gated = GatedCheck();
-    final models = DeviceModels(
+    final models = DeviceModelPicker(
       host: host,
       models: [phi],
       check: DeviceModelCheck(store: store, run: gated.run),
@@ -169,7 +170,7 @@ void main() {
     expect(models.checkPassed(phi), isTrue);
 
     // A new start of the app reads the answer and does not check again.
-    final again = DeviceModels(
+    final again = DeviceModelPicker(
       host: host,
       models: [phi],
       check: DeviceModelCheck(store: store, run: gated.run),
@@ -185,7 +186,7 @@ void main() {
   test('a person\'s own file is not checked', () async {
     final host = FakeHost()..pick = '/models/mine.gguf';
     final gated = GatedCheck()..answer.complete(true);
-    final models = DeviceModels(
+    final models = DeviceModelPicker(
       host: host,
       models: [phi],
       check: DeviceModelCheck(store: MemoryDeviceModelCheckStore(), run: gated.run),

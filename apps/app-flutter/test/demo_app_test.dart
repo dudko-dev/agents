@@ -164,7 +164,7 @@ Future<DemoAppState> pumpApp(
   WidgetTester tester,
   Harness h, {
   Size size = const Size(390, 844),
-  DeviceModels? models,
+  DeviceModelPicker? models,
   LocalModelController<OnDeviceLanguageModel>? device,
   BuiltInProbe? builtIn,
   WebDeviceChat? webChat,
@@ -1639,7 +1639,7 @@ void main() {
       final smol = curatedDeviceModels[0];
       final host = FakeHost()
         ..disk[smol.id] = DeviceModelOnDisk(DeviceModelPresence.ready, smol.bytes);
-      final models = DeviceModels(host: host);
+      final models = DeviceModelPicker(host: host);
       addTearDown(models.dispose);
       await pumpApp(tester, h, size: const Size(320, 640), models: models);
       await openConnect(tester, 'device');
@@ -2330,7 +2330,7 @@ void main() {
         final smol = curatedDeviceModels[0];
         final host = FakeHost()
           ..disk[smol.id] = DeviceModelOnDisk(DeviceModelPresence.ready, smol.bytes);
-        final models = DeviceModels(host: host);
+        final models = DeviceModelPicker(host: host);
         addTearDown(models.dispose);
         final problems = <String>[];
         final report = FlutterError.onError;

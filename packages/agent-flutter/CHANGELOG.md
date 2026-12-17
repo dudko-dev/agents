@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- What a tool made is shown in the transcript, as the React package shows it: `GeneratedMedia`
+  (a picture inline from the workspace, opened in the viewer, with the reference pictures named
+  under it; audio through the host's `AgentChat.audioBuilder`, else a file chip) and
+  `AudioTranscript` (what a recording said, folded). `AgentChat.mediaBuilder`,
+  `TranscriptOptions.showMedia`, `MessageList.mediaBuilder`; `ChatMessageView.media` /
+  `.transcripts` (`MediaView`, `TranscriptView`).
+- `DeviceModels`: the list of models on the device, host-driven (no engine here) - each with its
+  licence, size and fit, a consent before a byte is fetched (`onDownload` only from its confirm),
+  the progress with Stop, Delete asked first, the total; dialogs at most 440 px wide; `show*`
+  flags and builders for the host's lines, buttons and consent words. Its parts
+  (`DeviceModelCard`, `DeviceModelButton`, `DeviceModelConsent`, ...) are exported. Moved from the
+  Flutter app, which now uses it.
 - An MCP App's own "Full screen" button works on macOS: the WebView there is a native view that
   gets the mouse itself, so the `Listener` around it never heard a press and every
   `ui/request-display-mode` was refused. The WebView page's relay now sends, beside each message,

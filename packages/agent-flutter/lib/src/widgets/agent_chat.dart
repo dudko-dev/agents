@@ -35,6 +35,7 @@ import 'header_row.dart';
 import 'icons.dart';
 import 'mcp.dart';
 import 'mcp_app.dart';
+import 'media.dart';
 import 'messages.dart';
 import 'parts.dart';
 import 'prompts.dart';
@@ -334,6 +335,8 @@ class AgentChat extends StatefulWidget {
     this.toolCardBuilder,
     this.mcpApps,
     this.showApps = true,
+    this.mediaBuilder,
+    this.audioBuilder,
   });
 
   final AgentController controller;
@@ -544,6 +547,20 @@ class AgentChat extends StatefulWidget {
 
   /// A tool call as a card in its answer (a fact remembered: `MemoryCard`); null for the rest.
   final ToolCardBuilder? toolCardBuilder;
+
+  /// A file the run generated, the host's way (the web's `renderMedia`); [fallback] is the
+  /// chat's own [GeneratedMedia]. Hidden with `transcript: TranscriptOptions(showMedia: false)`.
+  final Widget Function(
+    BuildContext context,
+    MediaView media,
+    ChatMessageView message,
+    Widget fallback,
+  )?
+  mediaBuilder;
+
+  /// A player for generated audio (the package plays nothing itself); without it a generated
+  /// audio file is a chip.
+  final GeneratedAudioBuilder? audioBuilder;
 
   /// MCP Apps: drawn in their answers (`McpAppFrame`), on an origin of their own through the
   /// host's sandbox page; what they ask besides a tool call as cards above the message box.
@@ -1129,6 +1146,20 @@ class _AgentChatState extends State<AgentChat> {
                     ? null
                     : (path) => _openFile(context, path)),
             onOpenGraph: (id, focus) => _openGraph(context, id, focus),
+            mediaBuilder: (context, media, m) {
+              final fallback = GeneratedMedia(
+                key: ValueKey('media-${m.id}-${media.path}'),
+                media: media,
+                files: _workspace,
+                audioBuilder: widget.audioBuilder,
+                onOpenFile:
+                    widget.onOpenFile ??
+                    (_workspace == null || !widget.showFiles
+                        ? null
+                        : (path) => _openFile(context, path)),
+              );
+              return widget.mediaBuilder?.call(context, media, m, fallback) ?? fallback;
+            },
             filesBuilder: _workspace == null || !widget.showFileChips
                 ? null
                 : (context, m) {
@@ -1156,7 +1187,12 @@ class _AgentChatState extends State<AgentChat> {
                           NamedFileChips(
                             files: _workspace!,
                             text: m.content,
-                            exclude: written,
+                            // What has a chip of its own here: the written files, and the
+                            // generated media while they are shown.
+                            exclude: [
+                              ...written,
+                              if (widget.transcript.showMedia) ...m.media.map((x) => x.path),
+                            ],
                             htmlScripts: widget.htmlScripts,
                             surfaceFactory: widget.sandboxedFrameFactory,
                           ),

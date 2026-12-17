@@ -429,6 +429,24 @@ its navigation is refused once loaded; JavaScript is off unless `htmlScripts`). 
 have no embedded web engine in Flutter: there a page is shown as its source, said so - never
 rendered another way.
 
+### What a tool made: pictures, audio, transcripts
+
+A picture, a recording or a video a tool made (the core's `media.generated`, e.g.
+`generate_image`) is shown under the answer whose run made it, as the React package shows it:
+`GeneratedMedia` reads the file from the workspace and draws a picture inline (at most 360 px,
+the platform's image codecs; a tap opens `ImageViewer`), with a line under it naming the reference
+pictures the model took - or that it takes none (`mediaReferences` / `mediaReferencesUnused`). A
+file that is gone, a chat without a workspace or a type that is not drawn inline (SVG, video) is
+a `FileChip`; audio is a chip too unless the host hands a player (`AgentChat.audioBuilder`: the
+file's bytes and type - this package plays nothing itself). What a recording said (the core's
+`media.transcribed`) is `AudioTranscript` above the answer: folded, marked as the file's
+(`transcriptOf`, `transcriptNote`), its text plain. A generated file is not named again by the
+answer's file chips. `AgentChat.mediaBuilder` gets each item and the default as `fallback` (wrap
+or replace it), `TranscriptOptions(showMedia: false)` hides both parts; `MediaView` /
+`TranscriptView` (`ChatMessageView.media` / `.transcripts`) are the typed views of the state's
+`media` / `transcripts`. The web's `TranscriptBlock` is `AudioTranscript` here: the Dart core
+exports a `TranscriptBlock` of its own.
+
 ### Labels in 33 languages
 
 Every string comes from `AgentLabels`: agent-web-ui's catalogs (`./locales`), GENERATED into
@@ -750,6 +768,45 @@ what each platform needs. Adding it is the app owner's decision: its build hook 
 native libraries at build time and it raises the app's Apple minimums (iOS 16.4, macOS 14); the Flutter
 app is built with it for every platform and was not run on a device.
 
+### The list of device models (`DeviceModels`)
+
+The React package's `DeviceModels`, host-driven: the package knows no engine, so the host hands
+the rows (`DeviceModelInfo`: id, name, size in bytes, licence, `fit` - ok / heavy / unknown /
+too big / unsupported - with its note, notes, warnings) and what it knows of each
+(`states: {id: DeviceModelRowState}`: phase - absent, partial, downloading, stopped, failed,
+ready -, bytes loaded and total or a fraction with the host's own words, an error in words,
+`inUse`), and gets the person's choices back:
+
+```dart
+DeviceModels(
+  models: [DeviceModelInfo(id: 'phi', name: 'Phi-4 mini', bytes: 2491874272,
+      licence: DeviceModelLicence(name: 'MIT', url: licenceUrl))],
+  states: {'phi': DeviceModelRowState(phase: DeviceModelRowPhase.partial, loaded: 150000000)},
+  hosts: ['huggingface.co'],
+  onDownload: (id) => picker.load(id, download: true), // only from the consent's "Download"
+  onStop: (id) => picker.stop(),
+  onDelete: (id) => picker.delete(id),                 // only after "Delete …?" is confirmed
+)
+```
+
+Each row: its name, "licence · size", the fit's note (a model too big for the device is marked,
+still offered - the person decides; an unsupported one is listed, never offered), what is on the
+device (whole, or a part with Continue), Download / Continue - which opens the CONSENT first
+(the size, where it comes from, the licence with its link; `onDownload` is called only by its
+confirm, never by Cancel or a tap outside) - the progress (`ModelLoadBar`, in bytes) with Stop,
+Delete (asked first), the error in words; one download at a time (`busy` disables the rest), and
+the total on the device. The dialogs are at most 440 px wide on a wide window
+(`dialogMaxWidth`, `deviceModelDialogWidth`). `showTitle`, `showTotals`, `showLicence`,
+`showSize`, `showFit` hide parts; `lead`, `notice`, `footer` add some; `rowExtraBuilder` /
+`rowActionsBuilder` / `consentExtraBuilder` add the host's lines and buttons (a row `inUse` shows
+only the host's: Start, Unload); `consentText` replaces the consent's words (the catalogs' say "in
+this browser"), `formatBytes` the sizes. `DeviceModelCard`, `DeviceModelButton`,
+`DeviceModelActions`, `showDeviceModelDialog`, `DeviceModelQuestion` and `DeviceModelConsent` are
+its parts, for a row of the host's own in the same look (the Flutter app's "a file on this
+device"). Where it differs from the web: `DeviceModelRowState` / `DeviceModelRowPhase` are the web's `DeviceModelStatus` /
+`DeviceModelPhase` (the Flutter app has types of those names). The Flutter app's picker
+(`apps/app-flutter/lib/device_models_panel.dart`) is the worked example.
+
 ## Skills and the agent's notebook
 
 The Dart core's skills (`AgentConfig.skills`) and notebook (`learning`) work on the device as they
@@ -810,8 +867,7 @@ isolate): run one process's agents in one isolate.
 
 ## Not yet
 
-The other chat parts of the React package: generated media, the list of device models with their sizes (`DeviceModels`),
-page context; files dropped or pasted into the composer; a page's preview on Linux and Windows (no
+The other chat parts of the React package: page context; files dropped or pasted into the composer; a page's preview on Linux and Windows (no
 embedded web engine: its source); the graph sheet's "Open in Studio" / "Download JSON" and the canvas's zoom buttons (the
 web sheet has none either: pinch, ctrl + wheel and the keys zoom).
 Where the composer's dictation differs from the web's: off the web there is no default recognizer

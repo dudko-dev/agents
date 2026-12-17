@@ -84,7 +84,7 @@ class ModelPanel extends StatefulWidget {
   final WebDeviceChat? webChat;
 
   /// The models on this device with their picker (llama.cpp, off the web).
-  final DeviceModels? deviceModels;
+  final DeviceModelPicker? deviceModels;
   final VoidCallback? onDeviceStart;
 
   final bool serverConnected;
