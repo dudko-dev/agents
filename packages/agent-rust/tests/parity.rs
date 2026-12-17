@@ -1462,3 +1462,81 @@ async fn guard_each_tier_writes_into_its_own_window_and_the_smallest_bounds_the_
     // ... the standard tier, which does not know its window, into the 64000 the host stated.
     assert_eq!(cap("executor", "test-model"), json!(600));
 }
+
+// ── attachments: an S3 location ───────────────────────────────────────────────────────────────
+
+#[test]
+fn guard_an_s3_location_is_a_bucket_and_a_key_and_nothing_else() {
+    let parts = attachment_parts(&[
+        RunFile::text("s3://my-bucket/photos/cat.png"),
+        RunFile::text("s3://my-bucket/report.pdf"),
+    ])
+    .unwrap();
+    for (part, mt) in parts.iter().zip(["image/png", "application/pdf"]) {
+        match part {
+            ContentPart::File {
+                data: None,
+                url: Some(url),
+                media_type,
+                ..
+            } => {
+                assert!(url.starts_with("s3://my-bucket/"), "{url}");
+                assert_eq!(media_type, mt);
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+    for bad in [
+        "s3://my-bucket",
+        "s3://my-bucket/",
+        "s3://my-bucket/a.png?versionId=1",
+        "s3://my-bucket/a.png#x",
+        "s3://my-bucket:9000/a.png",
+        "s3://user:pass@my-bucket/a.png",
+        "s3:///a.png",
+    ] {
+        let m = invalid(&[RunFile::text(bad).media_type("image/png")]);
+        assert!(
+            m.contains("s3://") || m.contains("credentials"),
+            "{bad}: {m}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn guard_an_s3_attachment_is_refused_unless_every_model_is_bedrock() {
+    let (server, config) = scripted(one_step(), |seen| say(seen, "done")).await;
+    let (result, events) = run_with(
+        config,
+        RunOptions {
+            images: vec![RunFile::text("s3://my-bucket/cat.png")],
+            ..Default::default()
+        },
+    )
+    .await;
+    assert_eq!(server.requests().len(), 0, "a token was spent");
+    assert!(
+        result
+            .final_text
+            .contains("an s3:// location is read by Amazon Bedrock only"),
+        "{}",
+        result.final_text
+    );
+    assert!(of_type(&events, "plan.created").is_empty());
+    // An http(s) picture is not affected by the rule.
+    let (server, config) = scripted(one_step(), |seen| say(seen, "done")).await;
+    let (result, _) = run_with(
+        config,
+        RunOptions {
+            images: vec![RunFile::text("https://example.com/cat.png")],
+            ..Default::default()
+        },
+    )
+    .await;
+    assert!(!server.requests().is_empty());
+    assert!(
+        !result.final_text.contains("s3://"),
+        "{}",
+        result.final_text
+    );
+}

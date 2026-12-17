@@ -14,11 +14,16 @@ use crate::llm::model::{
     PartStream, Role, StreamPart, ToolChoice, ToolContentPart, ToolFileData,
 };
 use crate::loop_types::Usage;
+use crate::providers::aws_credentials::{
+    AwsCredentialProvider, CachedCredentials, EnvReader, ProfileCredentials,
+    default_credential_chain,
+};
 use crate::providers::http_util::{HttpSettings, compact, post_json, read_json, u64_of};
 use futures::StreamExt;
 use ring::{digest, hmac};
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
+use std::sync::Arc;
 
 const JSON_TOOL: &str = "json";
 const SERVICE: &str = "bedrock";
@@ -53,6 +58,10 @@ pub enum BedrockAuth {
     ApiKey(String),
     /// AWS credentials: each request signed with SigV4.
     SigV4(AwsCredentials),
+    /// AWS credentials asked of a provider before each request (the AI SDK's
+    /// `credentialProvider`): a profile, SSO, a container's or an instance's role
+    /// ([`crate::providers::aws_credentials`]), or a host's own.
+    Provider(Arc<dyn AwsCredentialProvider>),
 }
 
 impl std::fmt::Debug for BedrockAuth {
@@ -60,6 +69,7 @@ impl std::fmt::Debug for BedrockAuth {
         match self {
             BedrockAuth::ApiKey(_) => f.write_str("ApiKey([redacted])"),
             BedrockAuth::SigV4(c) => write!(f, "SigV4({c:?})"),
+            BedrockAuth::Provider(_) => f.write_str("Provider"),
         }
     }
 }
@@ -413,20 +423,30 @@ impl BedrockModel {
     }
 
     /// The headers of one request: the caller's, then the authorization (a signature over the
-    /// exact body sent).
-    pub fn request_headers(
+    /// exact body sent). A provider's credentials are asked for here, once per request.
+    pub async fn request_headers(
         &self,
         url: &str,
         body: &Value,
         o: &CallOptions,
-    ) -> Vec<(String, String)> {
+    ) -> Result<Vec<(String, String)>> {
+        let provided;
+        let creds = match &self.auth {
+            BedrockAuth::ApiKey(_) => None,
+            BedrockAuth::SigV4(c) => Some(c),
+            BedrockAuth::Provider(p) => {
+                provided = p.provide().await?.credentials;
+                Some(&provided)
+            }
+        };
         let mut out: Vec<(String, String)> = self.headers.clone();
         out.extend(o.headers.iter().cloned());
-        match &self.auth {
-            BedrockAuth::ApiKey(key) => {
+        match (&self.auth, creds) {
+            (BedrockAuth::ApiKey(key), _) => {
                 out.push(("authorization".into(), format!("Bearer {key}")));
             }
-            BedrockAuth::SigV4(creds) => {
+            (_, None) => {}
+            (_, Some(creds)) => {
                 let parsed = reqwest::Url::parse(url).ok();
                 let host = parsed.as_ref().map_or(String::new(), |u| match u.port() {
                     Some(p) => format!("{}:{p}", u.host_str().unwrap_or_default()),
@@ -456,7 +476,7 @@ impl BedrockModel {
                 ));
             }
         }
-        out
+        Ok(out)
     }
 
     fn thinking_budget(&self, o: &CallOptions) -> Option<u32> {
@@ -596,17 +616,25 @@ fn document_format(media_type: &str) -> Option<&'static str> {
     })
 }
 
-fn file_block(media_type: &str, b64: &str, documents: &mut usize) -> Option<Value> {
+fn file_block(media_type: &str, source: Value, documents: &mut usize) -> Option<Value> {
     if let Some(format) = image_format(media_type) {
-        return Some(json!({"image": {"format": format, "source": {"bytes": b64}}}));
+        return Some(json!({"image": {"format": format, "source": source}}));
     }
     let format = document_format(media_type)?;
     *documents += 1;
     Some(json!({"document": {
         "format": format,
         "name": format!("document-{documents}"),
-        "source": {"bytes": b64},
+        "source": source,
     }}))
+}
+
+/// An `s3://bucket/key` location as Converse's source (`s3Location`); anything else is not one
+/// Bedrock reads (it takes no web address).
+fn s3_source(url: &str) -> Option<Value> {
+    url.get(..5)
+        .filter(|p| p.eq_ignore_ascii_case("s3://"))
+        .map(|_| json!({"s3Location": {"uri": url}}))
 }
 
 fn messages(o: &CallOptions) -> Vec<Value> {
@@ -625,7 +653,18 @@ fn messages(o: &CallOptions) -> Vec<Value> {
                         media_type,
                         ..
                     },
-                ) => file_block(media_type, data, &mut documents),
+                ) => file_block(media_type, json!({"bytes": data}), &mut documents),
+                (
+                    Role::User,
+                    ContentPart::File {
+                        data: None,
+                        url: Some(url),
+                        media_type,
+                        ..
+                    },
+                ) => {
+                    s3_source(url).and_then(|source| file_block(media_type, source, &mut documents))
+                }
                 (
                     Role::Assistant,
                     ContentPart::Reasoning {
@@ -677,7 +716,15 @@ fn messages(o: &CallOptions) -> Vec<Value> {
                                 } => image_format(media_type).map(|format| {
                                     json!({"image": {"format": format, "source": {"bytes": b64}}})
                                 }),
-                                _ => None,
+                                ToolContentPart::File {
+                                    media_type,
+                                    data: ToolFileData::Url(url),
+                                    ..
+                                } => image_format(media_type).zip(s3_source(url)).map(
+                                    |(format, source)| {
+                                        json!({"image": {"format": format, "source": source}})
+                                    },
+                                ),
                             }
                             })
                             .collect(),
@@ -759,7 +806,7 @@ impl LanguageModel for BedrockModel {
         let json = o.response_format.is_some();
         let body = self.request_body(&o);
         let url = self.url(false);
-        let headers = self.request_headers(&url, &body, &o);
+        let headers = self.request_headers(&url, &body, &o).await?;
         let res = post_json(&self.http, &url, &headers, &body, &o.cancel).await?;
         let j = read_json(res).await?;
         let mut out = ModelResponse::default();
@@ -800,7 +847,7 @@ impl LanguageModel for BedrockModel {
         let json = o.response_format.is_some();
         let body = self.request_body(&o);
         let url = self.url(true);
-        let headers = self.request_headers(&url, &body, &o);
+        let headers = self.request_headers(&url, &body, &o).await?;
         let res = post_json(&self.http, &url, &headers, &body, &o.cancel).await?;
         let stream = async_stream::try_stream! {
             // index -> (id, name, input)
@@ -900,11 +947,13 @@ impl LanguageModel for BedrockModel {
 /// The credentials and region of a spec: `provider_options` (`region`, `accessKeyId`,
 /// `secretAccessKey`, `sessionToken`) first, then the standard `AWS_*` environment variables.
 /// A Bedrock API key (the spec's key, or `AWS_BEARER_TOKEN_BEDROCK`) wins over AWS credentials,
-/// as in the AI SDK.
+/// as in the AI SDK. Without keys: a shared profile (`provider_options.profile`, else
+/// `AWS_PROFILE`: its keys or its SSO login), or - with `credentialProvider: "default"` - the AWS
+/// SDK's default chain (the environment, the profile, a container's or an instance's role).
 pub fn bedrock_auth_of(
     provider_options: &Map<String, Value>,
     api_key: Option<String>,
-    env: &dyn Fn(&str) -> Option<String>,
+    env: &EnvReader,
 ) -> Result<(String, BedrockAuth)> {
     let opt = |key: &str, var: &str| {
         provider_options
@@ -923,20 +972,47 @@ pub fn bedrock_auth_of(
     {
         return Ok((region, BedrockAuth::ApiKey(key)));
     }
-    match (
+    if let (Some(access_key_id), Some(secret_access_key)) = (
         opt("accessKeyId", "AWS_ACCESS_KEY_ID"),
         opt("secretAccessKey", "AWS_SECRET_ACCESS_KEY"),
     ) {
-        (Some(access_key_id), Some(secret_access_key)) => Ok((
+        return Ok((
             region,
             BedrockAuth::SigV4(AwsCredentials {
                 access_key_id,
                 secret_access_key,
                 session_token: opt("sessionToken", "AWS_SESSION_TOKEN"),
             }),
-        )),
-        _ => Err(Error::Config(
-            "amazon-bedrock: no credentials - set apiKey (a Bedrock API key), or accessKeyId and secretAccessKey through providerOptions or AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY".into(),
-        )),
+        ));
     }
+    let profile = provider_options
+        .get("profile")
+        .and_then(Value::as_str)
+        .filter(|p| !p.is_empty())
+        .map(str::to_string);
+    match provider_options.get("credentialProvider") {
+        None => {}
+        Some(Value::String(s)) if s == "default" => {
+            return Ok((
+                region,
+                BedrockAuth::Provider(default_credential_chain(env.clone(), profile)),
+            ));
+        }
+        Some(_) => {
+            return Err(Error::Config(
+                "amazon-bedrock: providerOptions.credentialProvider takes \"default\" (the AWS SDK's chain); a provider of your own goes in BedrockAuth::Provider".into(),
+            ));
+        }
+    }
+    if profile.is_some() || env("AWS_PROFILE").is_some_and(|p| !p.is_empty()) {
+        return Ok((
+            region,
+            BedrockAuth::Provider(Arc::new(CachedCredentials::new(Arc::new(
+                ProfileCredentials::new(env.clone(), profile),
+            )))),
+        ));
+    }
+    Err(Error::Config(
+        "amazon-bedrock: no credentials - set apiKey (a Bedrock API key), accessKeyId and secretAccessKey through providerOptions or AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY, a profile (providerOptions.profile or AWS_PROFILE), or credentialProvider: \"default\"".into(),
+    ))
 }

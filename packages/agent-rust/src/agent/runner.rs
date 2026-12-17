@@ -1388,6 +1388,10 @@ impl Agent {
         let attachments = Arc::new(attachment_parts(&files)?);
         let attachment_kinds: Arc<Vec<AttachmentKind>> =
             Arc::new(files.iter().map(attachment_kind).collect());
+        let s3_attachment = files
+            .iter()
+            .position(crate::attachments::is_s3_attachment)
+            .map(|i| attachment_kinds[i]);
         let seed = config.seed.clone();
         // A helper's run and a graph node's write no checkpoint: the run that started them does.
         let persistence = match (&seed, &leased) {
@@ -1962,6 +1966,22 @@ impl Agent {
         // here, before a token is spent, with a message a person can act on.
         let text_only = core.executor_prompted;
         let executor = &*core.executor_model;
+        // An s3:// location is read by Amazon Bedrock only: every model that sees the
+        // attachments (planner, executor and its tiers, synthesizer) must be one.
+        let not_s3 = s3_attachment.and_then(|kind| {
+            let mut models: Vec<&Arc<dyn LanguageModel>> = vec![
+                &core.planner_model,
+                &core.executor_model,
+                &core.synthesizer_model,
+            ];
+            if let Some(t) = &core.tiers {
+                models.extend(t.by_tier.values().map(|m| &m.model));
+            }
+            models
+                .into_iter()
+                .find(|m| !crate::attachments::reads_s3(m.as_ref()))
+                .map(|m| (kind, model_label(m.as_ref())))
+        });
         let refused = attachment_kinds.iter().copied().find(|kind| {
             accepts(
                 *kind,
@@ -1974,7 +1994,7 @@ impl Agent {
         // The audio the user attached, transcribed once, here (a resumed run's saved goal
         // already carries it).
         let attached = match (&core.media, audio.is_empty() || run.resumed.is_some()) {
-            (Some(media), false) if refused.is_none() => {
+            (Some(media), false) if refused.is_none() && not_s3.is_none() => {
                 let tool_run = ToolRun {
                     run_id: result.run_id.clone(),
                     step: None,
@@ -1989,6 +2009,14 @@ impl Agent {
         };
         let goal_with_audio;
         let outcome = match (refused, attached) {
+            _ if not_s3.is_some() => {
+                let (kind, label) = not_s3.unwrap_or((AttachmentKind::File, String::new()));
+                Err(unsupported_attachment(
+                    &label,
+                    kind,
+                    Some("an s3:// location is read by Amazon Bedrock only"),
+                ))
+            }
             (Some(kind), _) => Err(unsupported_attachment(
                 &model_label(executor),
                 kind,

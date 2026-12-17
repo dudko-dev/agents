@@ -11,6 +11,7 @@ use dudko_agent::llm::model::{
     OutputKind, Role, StreamPart, ToolChoice, ToolContentPart, ToolFileData, ToolResultOutput,
     ToolSpec,
 };
+use dudko_agent::providers::aws_credentials::EnvReader;
 use dudko_agent::providers::bedrock::{
     EventStreamDecoder, amz_date, bedrock_auth_of, encode_event_message, sign_v4,
 };
@@ -314,16 +315,16 @@ async fn an_api_key_goes_as_a_bearer_token_and_no_signature() {
 
 #[test]
 fn credentials_come_from_options_then_the_environment() {
-    let none = |_: &str| None;
+    let none: EnvReader = Arc::new(|_: &str| None);
     let err = bedrock_auth_of(&Map::new(), Some("k".into()), &none).unwrap_err();
     assert!(err.to_string().contains("no region"), "{err}");
 
-    let env = |v: &str| match v {
+    let env: EnvReader = Arc::new(|v: &str| match v {
         "AWS_REGION" => Some("us-west-2".to_string()),
         "AWS_ACCESS_KEY_ID" => Some("AKIDENV".to_string()),
         "AWS_SECRET_ACCESS_KEY" => Some("secret-env".to_string()),
         _ => None,
-    };
+    });
     let (region, auth) = bedrock_auth_of(&Map::new(), None, &env).unwrap();
     assert_eq!(region, "us-west-2");
     match auth {
@@ -340,14 +341,15 @@ fn credentials_come_from_options_then_the_environment() {
     assert_eq!(region, "eu-central-1");
     assert!(matches!(auth, BedrockAuth::ApiKey(k) if k == "api-key"));
 
-    let region_only = |v: &str| (v == "AWS_REGION").then(|| "us-east-1".to_string());
+    let region_only: EnvReader =
+        Arc::new(|v: &str| (v == "AWS_REGION").then(|| "us-east-1".to_string()));
     let err = bedrock_auth_of(&Map::new(), None, &region_only).unwrap_err();
     assert!(err.to_string().contains("no credentials"), "{err}");
-    let bearer = |v: &str| match v {
+    let bearer: EnvReader = Arc::new(|v: &str| match v {
         "AWS_REGION" => Some("us-east-1".to_string()),
         "AWS_BEARER_TOKEN_BEDROCK" => Some("env-bearer".to_string()),
         _ => None,
-    };
+    });
     let (_, auth) = bedrock_auth_of(&Map::new(), None, &bearer).unwrap();
     assert!(matches!(auth, BedrockAuth::ApiKey(k) if k == "env-bearer"));
 }
@@ -816,5 +818,73 @@ async fn a_streamed_json_tool_is_the_text_and_an_exception_frame_is_an_error() {
         err.to_string()
             .contains("throttlingException: Too many requests"),
         "{err}"
+    );
+}
+
+#[test]
+fn an_s3_location_goes_as_s3location_and_a_web_address_not_at_all() {
+    let model = BedrockModel::new("m", "us-east-1", BedrockAuth::ApiKey("k".into()));
+    let file = |url: &str, mt: &str| ContentPart::File {
+        data: None,
+        url: Some(url.into()),
+        media_type: mt.into(),
+        name: None,
+    };
+    let o = CallOptions {
+        messages: vec![
+            ModelMessage {
+                role: Role::User,
+                content: vec![
+                    ContentPart::Text("look".into()),
+                    file("s3://bucket/cat.png", "image/png"),
+                    file("s3://bucket/report.pdf", "application/pdf"),
+                    file("https://example.com/dog.png", "image/png"),
+                ],
+            },
+            ModelMessage {
+                role: Role::Assistant,
+                content: vec![ContentPart::ToolCall {
+                    tool_call_id: "tu-1".into(),
+                    tool_name: "shot".into(),
+                    input: json!({}),
+                    signature: None,
+                }],
+            },
+            ModelMessage {
+                role: Role::Tool,
+                content: vec![ContentPart::ToolResult {
+                    tool_call_id: "tu-1".into(),
+                    tool_name: "shot".into(),
+                    output: ToolResultOutput::content(vec![
+                        ToolContentPart::File {
+                            media_type: "image/jpeg".into(),
+                            data: ToolFileData::Url("s3://bucket/shot.jpg".into()),
+                            filename: None,
+                        },
+                        ToolContentPart::File {
+                            media_type: "image/jpeg".into(),
+                            data: ToolFileData::Url("https://example.com/shot.jpg".into()),
+                            filename: None,
+                        },
+                    ]),
+                }],
+            },
+        ],
+        ..Default::default()
+    };
+    let body = model.request_body(&o);
+    let user = &body["messages"][0]["content"];
+    assert_eq!(
+        user,
+        &json!([
+            {"text": "look"},
+            {"image": {"format": "png", "source": {"s3Location": {"uri": "s3://bucket/cat.png"}}}},
+            {"document": {"format": "pdf", "name": "document-1",
+                          "source": {"s3Location": {"uri": "s3://bucket/report.pdf"}}}},
+        ])
+    );
+    assert_eq!(
+        body["messages"][2]["content"][0]["toolResult"]["content"],
+        json!([{"image": {"format": "jpeg", "source": {"s3Location": {"uri": "s3://bucket/shot.jpg"}}}}])
     );
 }

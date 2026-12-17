@@ -122,7 +122,19 @@ impl AttachmentKind {
 
 static DATA_URL: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?s)^data:([^;,]+)?;base64,(.*)$").unwrap());
-static HTTP: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^https?://").unwrap());
+static HTTP: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^(https?|s3)://").unwrap());
+static S3: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^s3://").unwrap());
+
+/// Whether an attachment is an S3 location (`s3://bucket/key`): passed to Amazon Bedrock as it
+/// is, never fetched, and refused for a run whose models are not all Bedrock's.
+pub fn is_s3_attachment(f: &RunFile) -> bool {
+    matches!(&f.data, RunFileData::Text(t) if S3.is_match(t))
+}
+
+/// Whether a model reads an `s3://` location (Amazon Bedrock's Converse API).
+pub fn reads_s3(model: &dyn LanguageModel) -> bool {
+    model.provider() == "amazon-bedrock"
+}
 /// A media type as it may go into a request: `type/subtype` of RFC 6838's restricted names.
 static MEDIA_TYPE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^[a-z0-9][a-z0-9!#$&^_.+-]{0,62}/[a-z0-9][a-z0-9!#$&^_.+-]{0,62}$").unwrap()
@@ -228,10 +240,23 @@ fn checked_url(what: &str, text: &str) -> Result<String> {
         ));
     }
     let url = url::Url::parse(text).map_err(|_| refused(what, "its URL does not parse"))?;
-    if !matches!(url.scheme(), "http" | "https") || url.host_str().is_none_or(str::is_empty) {
+    if !matches!(url.scheme(), "http" | "https" | "s3") || url.host_str().is_none_or(str::is_empty)
+    {
         return Err(refused(
             what,
-            "only an http(s) URL with a host is passed on",
+            "only an http(s) URL or an s3:// location with a host is passed on",
+        ));
+    }
+    // An S3 location names an object: a bucket and a key, nothing else.
+    if url.scheme() == "s3"
+        && (url.path().len() <= 1
+            || url.query().is_some()
+            || url.fragment().is_some()
+            || url.port().is_some())
+    {
+        return Err(refused(
+            what,
+            "an s3:// location is s3://bucket/key, without a port, a query or a fragment",
         ));
     }
     if !url.username().is_empty() || url.password().is_some() {

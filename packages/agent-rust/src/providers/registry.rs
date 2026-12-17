@@ -144,8 +144,14 @@ pub const PROVIDER_TYPES: [&str; 7] = [
 /// The factory options of `amazon-bedrock` in a spec's `provider_options` (the Node core spreads
 /// them into `createAmazonBedrock`): read when the model is built, never laid under a call's
 /// options, so a secret key goes nowhere but into the signing key.
-const BEDROCK_FACTORY_KEYS: [&str; 4] =
-    ["region", "accessKeyId", "secretAccessKey", "sessionToken"];
+const BEDROCK_FACTORY_KEYS: [&str; 6] = [
+    "region",
+    "accessKeyId",
+    "secretAccessKey",
+    "sessionToken",
+    "profile",
+    "credentialProvider",
+];
 
 /// What a provider factory is handed besides the spec and its key.
 pub struct ProviderBuild<'a> {
@@ -394,7 +400,7 @@ fn build_of(
             Arc::new(m)
         }
         "amazon-bedrock" => {
-            let env = |var: &str| std::env::var(var).ok();
+            let env = crate::providers::aws_credentials::process_env();
             let (region, auth) = bedrock_auth_of(&spec.provider_options, key, &env)?;
             let mut m = BedrockModel::new(&spec.model, region, auth)
                 .headers(spec.headers.clone())

@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Amazon Bedrock finds its own AWS credentials (`providers::aws_credentials`, no AWS SDK): a
+  shared profile (`provider_options.profile` or `AWS_PROFILE`; its keys or IAM Identity Center
+  through the AWS CLI's SSO token cache), `credentialProvider: "default"` for the AWS SDK's chain
+  (the environment, the profile, a container's role, an EC2 instance's role through IMDSv2), and
+  `BedrockAuth::Provider` for a host's own `AwsCredentialProvider`; credentials that expire are
+  fetched again before they do (`CachedCredentials`). Each endpoint: no redirect, a size cap, a
+  time limit, its status only in an error, the SSO and container tokens in a header only. A
+  profile's `credential_process`, `role_arn` and `web_identity_token_file` are refused by name.
+  `BedrockModel::request_headers` is async now (it may ask the provider).
+- Amazon Bedrock reads documents and pictures by S3 location: an `s3://bucket/key` attachment
+  (`attachments::is_s3_attachment`; a bucket and a key, no port, query or fragment) or a tool's
+  file part goes as `s3Location`. An `s3://` attachment is refused before a token is spent
+  unless every model that sees it is Bedrock's.
+
 - Workspace files and `run_js` bound to them, as the browser core has them (through the Dart
   port): `dudko_agent::files` - `VirtualFileSystem` (a `VfsStore`, `MemoryVfsStore`, paths that
   never leave the root, a size limit) and `create_file_tools` (`fs_list`, `fs_read`, `fs_write`,
