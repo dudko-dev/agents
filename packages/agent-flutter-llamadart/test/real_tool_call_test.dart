@@ -23,7 +23,8 @@
 // disabled. They are reported next to the facts, and every raw model output is printed, so a
 // failure can be read from the log.
 
-@Timeout(Duration(minutes: 25))
+// A candidate of 12B on a 4-core CPU takes most of an hour (the workflow gives it 60 minutes).
+@Timeout(Duration(minutes: 55))
 library;
 
 import 'dart:async';
@@ -144,7 +145,9 @@ void main() {
           ? null
           : ModelDownloadPolicy(
               directory: dir,
-              maxBytes: 4 * 1024 * 1024 * 1024,
+              // Enough for the candidates the app's list is measured on (12B at 4 bits is 7.3 GB);
+              // the SHA-256 pins the exact file in any case.
+              maxBytes: 10 * 1024 * 1024 * 1024,
               // The hub and the CDN its `resolve` address redirects to.
               allowedHosts: const {'huggingface.co', '*.huggingface.co', '*.hf.co'},
             ),
@@ -246,8 +249,9 @@ void main() {
         maxStepsPerTask: 4,
         maxPlanSteps: 3,
         temperature: temperature,
-        // A CPU runner writes a few tokens a second: one call may take minutes.
-        chatTimeoutMs: 300000,
+        // A CPU runner writes a few tokens a second: one call may take minutes (a 12B model's
+        // planner call, its prompt read and its answer written, several).
+        chatTimeoutMs: 600000,
         logLevel: 'info',
         logger: (level, message) {
           logs.add('$level $message');

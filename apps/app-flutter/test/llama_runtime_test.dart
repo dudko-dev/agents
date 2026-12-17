@@ -53,6 +53,7 @@ DeviceModelSpec _spec({String? sha, int? bytes}) => DeviceModelSpec(
   file: 'tiny.gguf',
   sha256: sha ?? _sha,
   bytes: bytes ?? _bytes.length,
+  family: 'tiny',
 );
 
 /// A hub that answers the model's address with a redirect to its CDN, as the real one does.
@@ -272,6 +273,7 @@ void main() {
         file: 'f',
         sha256: '',
         bytes: 1,
+        family: 'x',
       ),
     );
     expect(await other.exists(), isTrue);
@@ -295,7 +297,7 @@ void main() {
     expect(llamaAbiSupported(Abi.androidIA32), isFalse);
   });
 
-  test('the offered models: pinned by revision, hash and size, from the hub, permissive', () {
+  test('the offered models: pinned by revision, hash and size, from the hub, licence named', () {
     expect(curatedDeviceModels, isNotEmpty);
     for (final m in curatedDeviceModels) {
       expect(m.url.scheme, 'https', reason: m.id);
@@ -308,8 +310,43 @@ void main() {
       // model did not call a tool through the agent's loop, and the demo does not offer one.
       expect(m.bytes, greaterThan(2 * 1000 * 1000 * 1000), reason: m.id);
       expect(m.file.endsWith('.gguf'), isTrue);
-      expect(const {'Apache-2.0', 'MIT'}.contains(m.licence), isTrue, reason: m.id);
-      expect(Uri.parse(m.licenceUrl).host, 'huggingface.co');
+      expect(m.file, contains('Q4_K_M'), reason: m.id);
+      // Any licence, named as the card names it, with a page to read it on (the consent links it).
+      expect(m.licence.trim(), isNotEmpty, reason: m.id);
+      expect(Uri.parse(m.licenceUrl).scheme, 'https', reason: m.id);
+      // The id is the model's folder: a plain name.
+      expect(RegExp(r'^[a-z0-9]+(-[a-z0-9]+)*$').hasMatch(m.id), isTrue, reason: m.id);
     }
+    expect(curatedDeviceModels.map((m) => m.sha256).toSet(), hasLength(curatedDeviceModels.length));
+  });
+
+  test('the offered models: each ran in CI or comes in through a smaller one of its family', () {
+    final byId = {for (final m in curatedDeviceModels) m.id: m};
+    // What flutter-on-device.yml's runner holds (14 GB of disk, 16 GB of memory): a model it ran.
+    const runnerBytes = 8 * 1000 * 1000 * 1000;
+    final families = <String>{};
+    for (final m in curatedDeviceModels) {
+      final via = m.checkedVia;
+      if (via == null) {
+        expect(m.bytes, lessThan(runnerBytes), reason: '${m.id} ran on the runner');
+        families.add(m.family);
+        continue;
+      }
+      final checked = byId[via];
+      expect(checked, isNotNull, reason: '${m.id} comes in through a model that is offered');
+      expect(checked!.checkedVia, isNull, reason: '${m.id}: through one that ran itself');
+      expect(checked.family, m.family, reason: '${m.id}: the same template and tool-call format');
+      expect(checked.bytes, lessThan(m.bytes), reason: '${m.id}: a SMALLER one of its family');
+    }
+    for (final m in curatedDeviceModels) {
+      expect(families, contains(m.family), reason: '${m.id}: its family ran in CI');
+    }
+    // The default of flutter-on-device.yml's "Real tool call" is one of them.
+    final workflow = File('../../.github/workflows/flutter-on-device.yml').readAsStringSync();
+    final pinned = RegExp(r'TOOL_MODEL_SHA256: ([0-9a-f]{64})').firstMatch(workflow)!.group(1);
+    expect(
+      curatedDeviceModels.where((m) => m.sha256 == pinned && m.checkedVia == null),
+      hasLength(1),
+    );
   });
 }

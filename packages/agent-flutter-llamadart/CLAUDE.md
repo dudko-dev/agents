@@ -36,7 +36,9 @@ native LLM runtime. Never add `llamadart` to either of them.
   plan's shape or which order was asked about. It prints every raw model output: read a failure
   there first. A red run means the model stopped driving the tool - after a change to the core's
   prompts or parser, a llamadart bump, or a new model. Do not soften the assertions and do not add
-  a retry: find which of those it was. A replacement model is measured first (several runs, and
+  a retry: find which of those it was. A candidate for the app's list is run by hand
+  (`workflow_dispatch` with `tool_model_url` / `tool_model_sha256`, optionally `temperature`),
+  which runs only this job, on that model. A replacement model is measured first (several runs, and
   with `LLAMADART_TEST_TEMPERATURE` above 0 for independent ones) and its licence read on the card.
 
 ## The build hook

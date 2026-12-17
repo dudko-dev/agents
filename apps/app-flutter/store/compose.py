@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""The App Store images of "AI Agent by dudko.dev", composed from the native screenshots.
+"""The App Store and Google Play images of "AI Agent by dudko.dev", composed from the native
+screenshots.
 
     python3 compose.py --raw RAW --fonts FONTS --captions captions.json --out FINAL
 
@@ -14,9 +15,19 @@ and Inter-Medium.ttf. Writes, per language of captions.json:
     FINAL/<lang>/assets/featured.png 3840 x 2560 (the search results / featured asset)
     FINAL/<lang>/assets/header.png   3840 x 1646 (the product page header)
 
-Each a PNG in RGB, no alpha. The look is the app's Glass skin in the dark: its canvas, its two
-tints, a frosted pane, its accent. Refuses a headline over 40 characters and any line that does
-not fit. Needs Pillow only.
+and for Google Play, from the same screenshots and words (Play refuses a phone screenshot longer
+than 2:1, and the iPhone's is 2.17:1):
+
+    FINAL/<lang>/android/01..05.png        1080 x 1920 (9:16, the iPhone's screenshot in it)
+    FINAL/<lang>/assets/play-feature.png   1024 x 500 (the feature graphic)
+    FINAL/assets/play-icon-512.png         512 x 512, RGBA (the app icon, square: Play masks it)
+
+The iPad images already meet Play's limits for 7" and 10" tablets (each side 320 to 3840 px, at
+most 2:1), so they are the tablets' screenshots too.
+
+Each image but the icon a PNG in RGB, no alpha. The look is the app's Glass skin in the dark: its
+canvas, its two tints, a frosted pane, its accent. Refuses a headline over 40 characters, any line
+that does not fit and a Play image over Play's limits. Needs Pillow only.
 """
 
 import argparse
@@ -36,7 +47,14 @@ ACCENT = (47, 159, 224)  # --awr-accent
 ACCENT_STRONG = (91, 183, 238)
 FILL = (22, 25, 34)
 
-SIZES = {'iphone': (1320, 2868), 'ipad': (2064, 2752), 'mac': (2880, 1800)}
+SIZES = {'iphone': (1320, 2868), 'ipad': (2064, 2752), 'mac': (2880, 1800),
+         'android': (1080, 1920)}
+# A device with no screenshots of its own: whose it shows.
+SOURCE = {'android': 'iphone'}
+# Google Play's limits: a screenshot's sides 320..3840 px, the long one at most twice the short one,
+# 8 MB; the feature graphic 15 MB; the icon 1 MB.
+PLAY = {'android', 'ipad'}
+PLAY_MAX_BYTES = {'screenshot': 8 << 20, 'feature': 15 << 20, 'icon': 1 << 20}
 
 # Per device: the caption's sizes and the screenshot's width on the image, its corner radius (at
 # the screenshot's own scale: the device's screen corners), the gaps.
@@ -44,6 +62,7 @@ LAYOUT = {
     'iphone': dict(head=100, sub=50, top=120, shot_w=970, radius=165, bottom=110, side=96),
     'ipad': dict(head=104, sub=52, top=130, shot_w=1600, radius=60, bottom=110, side=150),
     'mac': dict(head=92, sub=46, top=96, shot_w=2140, radius=24, bottom=80, side=200),
+    'android': dict(head=68, sub=36, top=84, shot_w=660, radius=165, bottom=72, side=72),
 }
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -187,6 +206,7 @@ def mac_window(raw_dir, scene):
 
 
 def load_shot(raw, device, scene):
+    device = SOURCE.get(device, device)
     if device == 'mac':
         return mac_window(os.path.join(raw, 'mac'), scene)[0]
     path = os.path.join(raw, device, scene + '.png')
@@ -258,6 +278,39 @@ def brand(canvas, x, y, size, fonts, line, sub, width, align='left'):
     else:
         bottom = text_block(canvas, spec, x, top, width)
     return bottom
+
+
+def play_feature(caption, fonts):
+    """1024 x 500, Google Play's feature graphic: the brand and the line, centred, well inside the
+    edges (Play may crop them and lays its own play button over the middle of a video's)."""
+    W, H = 1024, 500
+    canvas = background(W, H, seed=1)
+    size, width = 62, 820
+    spec_h = measure(canvas, [(caption['line'], font(fonts, 'InterDisplay-Bold.ttf', 38), FG, 46,
+                               14, 2), (caption['sub'], font(fonts, 'Inter-Medium.ttf', 24),
+                                        MUTED, 31, 0, 2)], width)
+    total = round(size * 1.25) + round(size * 0.45) + spec_h
+    top = (H - total) // 2
+    bottom = brand(canvas, W / 2, top, size, fonts, caption['line'], caption['sub'], width,
+                   align='center')
+    check_safe('play-feature', ((W - width) // 2, top, (W + width) // 2, bottom),
+               (60, 40, W - 120, H - 80))
+    return canvas
+
+
+def play_icon():
+    """512 x 512, 32-bit: the 1024 icon, square and opaque (Play rounds its corners itself)."""
+    return Image.open(ICON).convert('RGB').resize((512, 512), Image.LANCZOS).convert('RGBA')
+
+
+def check_play(path, kind):
+    size = os.path.getsize(path)
+    if size > PLAY_MAX_BYTES[kind]:
+        fail(f'{path} is {size} bytes, over Google Play\'s {PLAY_MAX_BYTES[kind]} for a {kind}')
+    if kind == 'screenshot':
+        w, h = Image.open(path).size
+        if min(w, h) < 320 or max(w, h) > 3840 or max(w, h) > 2 * min(w, h):
+            fail(f'{path} is {w} x {h}: Google Play takes 320..3840 px and at most 2:1')
 
 
 def check_safe(name, box, safe):
@@ -364,14 +417,26 @@ def main():
                 shot = load_shot(a.raw, device, scene)
                 img = screenshot_image(device, shot, c[scene], a.fonts, i)
                 assert img.size == SIZES[device]
-                save(img, os.path.join(a.out, lang, device, scene[:2] + '.png'))
+                path = os.path.join(a.out, lang, device, scene[:2] + '.png')
+                save(img, path)
+                if device in PLAY:
+                    check_play(path, 'screenshot')
                 print(f'{lang}/{device}/{scene[:2]}.png')
         if not only or 'assets' in only:
             save(featured(a.raw, c['assets'], a.fonts), os.path.join(a.out, lang, 'assets',
                                                                     'featured.png'))
             save(header(a.raw, c['assets'], a.fonts), os.path.join(a.out, lang, 'assets',
                                                                   'header.png'))
+            path = os.path.join(a.out, lang, 'assets', 'play-feature.png')
+            save(play_feature(c['assets'], a.fonts), path)
+            check_play(path, 'feature')
             print(f'{lang}/assets')
+    if not only or 'assets' in only:
+        path = os.path.join(a.out, 'assets', 'play-icon-512.png')
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        play_icon().save(path, 'PNG', optimize=True)
+        check_play(path, 'icon')
+        print('assets/play-icon-512.png')
 
 
 if __name__ == '__main__':

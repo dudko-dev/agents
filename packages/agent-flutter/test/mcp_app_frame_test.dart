@@ -5,6 +5,7 @@
 // of every "yes", full screen - runs here as in the app.
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show Process;
 
 import 'package:dudko_agent/dudko_agent.dart'
     show
@@ -60,6 +61,9 @@ class FakeSurface implements McpAppSurface {
       messagesCtl.add(McpAppSurfaceMessage(fromProxy: fromProxy, origin: origin, data: data));
 
   void ready() => emit({'jsonrpc': '2.0', 'method': mcpAppSandboxProxyReady});
+
+  /// What the WebView page's relay hands Dart ([raw]: its JSON string), read as the surface does.
+  void relay(String raw) => messagesCtl.add(readRelayMessage(raw)!.message!);
 
   List<Map<String, Object?>> get sent => [
     for (final p in posts)
@@ -548,6 +552,62 @@ void main() {
     expect(await ask(22, 'fullscreen'), 'inline');
   });
 
+  testWidgets('guard: full screen on the page\'s activation, no press heard (macOS)', (
+    tester,
+  ) async {
+    final w = World();
+    await pumpFrame(tester, w);
+    await handshake(tester, w);
+    await initialize(tester, w, modes: ['inline', 'fullscreen']);
+    // No tap on the view in this test: on macOS the WebView is a native view that gets the mouse,
+    // and the Listener around it never fires. Only the relay's own flag can say the person pressed.
+    String relayed(int id, {Object? u, Map<String, Object?> extra = const {}}) => jsonEncode({
+      'p': true,
+      'o': sandboxOrigin,
+      'd': jsonEncode({
+        'jsonrpc': '2.0',
+        'id': id,
+        'method': 'ui/request-display-mode',
+        'params': {'mode': 'fullscreen', ...extra},
+        ...extra,
+      }),
+      'u': ?u,
+    });
+    Future<Object?> ask(int id, {Object? u, Map<String, Object?> extra = const {}}) async {
+      w.surface.relay(relayed(id, u: u, extra: extra));
+      await tester.pump();
+      await tester.pump();
+      return (w.surface.answerTo(id)!['result']! as Map)['mode'];
+    }
+
+    // Without the flag (an older WebKit, or no activation): refused.
+    expect(await ask(30), 'inline');
+    expect(await ask(31, u: false), 'inline');
+    // The app's own field of the same name - in its message, in its params - is its data, ignored.
+    expect(await ask(32, extra: {'u': true, 'activated': true}), 'inline');
+    // Not `true` exactly: not an activation.
+    expect(await ask(33, u: 'true'), 'inline');
+    // A message that is not the app's (another window, another origin) carries no activation.
+    w.surface.relay(
+      jsonEncode({
+        'p': false,
+        'o': 'https://evil.example',
+        'd': jsonEncode({'jsonrpc': '2.0', 'method': 'ui/notifications/size-changed'}),
+        'u': true,
+      }),
+    );
+    expect(await ask(34), 'inline');
+    expect(find.text('Exit full screen'), findsNothing);
+    // The page had the person's activation as the app's request arrived: granted.
+    expect(await ask(35, u: true), 'fullscreen');
+    expect(find.text('Exit full screen'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    // That activation is a press like a tap: it too is forgotten after a while.
+    now += 10000;
+    expect(await ask(36), 'inline');
+  });
+
   testWidgets('an app that declared no full screen never gets it', (tester) async {
     final w = World();
     await pumpFrame(tester, w);
@@ -813,7 +873,68 @@ void main() {
     expect(m.fromProxy, isTrue);
     expect(m.origin, sandboxOrigin);
     expect(m.data, {'x': 1});
+    expect(m.activated, isFalse);
     expect(readRelayMessage('not json'), isNull);
     expect(readRelayMessage('{"p":true,"o":5,"d":"1"}'), isNull);
+  });
+
+  group('the WebView page\'s relay, run in Node', () {
+    /// Runs [mcpAppHostRelay] with [navigator] (a JavaScript expression), delivers [events] (a
+    /// JavaScript array of `message` events) and returns what it handed Dart, read.
+    List<McpAppSurfaceMessage> run(String navigator, String events) {
+      final code =
+          'var sent=[],listeners={};'
+          'var proxy={postMessage:function(){}};'
+          'var frame={contentWindow:{frames:[proxy]},addEventListener:function(){}};'
+          'var doc={getElementById:function(){return frame}};'
+          'var channel={postMessage:function(s){sent.push(s)}};'
+          'new Function("navigator","DudkoMcpApp","document","addEventListener","window",'
+          '${jsonEncode(mcpAppHostRelay)})($navigator,channel,doc,'
+          'function(n,f){listeners[n]=f},{});'
+          '$events.forEach(function(e){if(e.source==="proxy")e.source=proxy;listeners.message(e)});'
+          'process.stdout.write(JSON.stringify(sent));';
+      final r = Process.runSync('node', ['-e', code]);
+      expect(r.exitCode, 0, reason: '${r.stderr}');
+      return [
+        for (final s in jsonDecode(r.stdout as String) as List)
+          readRelayMessage(s as String)!.message!,
+      ];
+    }
+
+    const request =
+        '{source:"proxy",origin:"$sandboxOrigin",'
+        'data:{jsonrpc:"2.0",id:1,method:"ui/request-display-mode",params:{mode:"fullscreen"}}}';
+
+    test('guard: the page\'s own activation goes beside the message', () {
+      final got = run('{userActivation:{isActive:true}}', '[$request]');
+      expect(got.single.activated, isTrue);
+      expect(got.single.fromProxy, isTrue);
+      expect((got.single.data! as Map)['method'], 'ui/request-display-mode');
+    });
+
+    test('guard: no activation, or no navigator.userActivation (older WebKit): none claimed', () {
+      for (final nav in [
+        '{userActivation:{isActive:false}}',
+        '{userActivation:{isActive:"yes"}}',
+        '{}',
+        'undefined',
+        '{get userActivation(){throw new Error("no")}}',
+      ]) {
+        expect(run(nav, '[$request]').single.activated, isFalse, reason: nav);
+      }
+    });
+
+    test('guard: an app\'s field of the same name is its data, never the flag', () {
+      final got = run(
+        '{userActivation:{isActive:false}}',
+        '[{source:"proxy",origin:"$sandboxOrigin",data:{u:true,activated:true,'
+            'jsonrpc:"2.0",id:2,method:"ui/request-display-mode",'
+            'params:{mode:"fullscreen",u:true}}},'
+            '{source:"proxy",origin:"$sandboxOrigin",data:\'{"p":true,"u":true}\'}]',
+      );
+      expect(got.map((m) => m.activated), [false, false]);
+      expect((got[0].data! as Map)['u'], isTrue);
+      expect(got[1].data, '{"p":true,"u":true}');
+    });
   });
 }

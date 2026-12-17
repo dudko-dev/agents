@@ -22,6 +22,8 @@ class DeviceModelSpec {
     required this.file,
     required this.sha256,
     required this.bytes,
+    required this.family,
+    this.checkedVia,
   });
 
   /// The demo's own name for it: the model id of the runtime, and its folder on the disk.
@@ -41,6 +43,14 @@ class DeviceModelSpec {
   final String sha256;
   final int bytes;
 
+  /// The family: one chat template and one way of writing a tool call (e.g. `qwen3`).
+  final String family;
+
+  /// Null: `flutter-on-device.yml` ran THIS file through the agent's loop and saw it call a tool.
+  /// Otherwise the id of the smaller model of the same [family] it ran instead: a model too big
+  /// for the runner comes in through it (the README says which is which).
+  final String? checkedVia;
+
   /// The address: a revision, never a branch - what it serves cannot change.
   Uri get url => Uri.parse('https://$deviceModelHost/$repository/resolve/$revision/$file');
 }
@@ -53,9 +63,12 @@ const deviceModelHost = 'huggingface.co';
 const deviceModelHosts = <String>{deviceModelHost, '*.hf.co'};
 
 /// What this app offers: models of about 4B parameters and up, since a smaller one did not call
-/// a tool through the agent's loop when it was measured (`flutter-on-device.yml`; a model is added
-/// here after that check has seen it call one). Each licence was read on the model's card; each
-/// hash and size is the hub's own record of that file at that revision (the README has the table).
+/// a tool through the agent's loop when it was measured. `flutter-on-device.yml` ("Real tool
+/// call") ran ONE member of each family - the smallest of 4B and up its runner holds - and saw it
+/// call a tool; a bigger member of a family that passed comes in through it ([checkedVia]: the
+/// same chat template and the same tool-call format, more parameters). A family whose member did
+/// not pass is not here. Each licence was read on the model's card; each hash and size is the
+/// hub's own record of that file at that revision (the README has the table).
 const curatedDeviceModels = <DeviceModelSpec>[
   DeviceModelSpec(
     id: 'phi-4-mini-instruct-q4',
@@ -67,8 +80,209 @@ const curatedDeviceModels = <DeviceModelSpec>[
     file: 'Phi-4-mini-instruct-Q4_K_M.gguf',
     sha256: '88c00229914083cd112853aab84ed51b87bdf6b9ce42f532d8c85c7c63b1730a',
     bytes: 2491874272,
+    family: 'phi-4-mini',
+  ),
+  DeviceModelSpec(
+    id: 'qwen3-4b-instruct-2507-q4',
+    name: 'Qwen3 4B Instruct 2507',
+    licence: 'Apache-2.0',
+    licenceUrl: 'https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507/blob/main/LICENSE',
+    repository: 'unsloth/Qwen3-4B-Instruct-2507-GGUF',
+    revision: 'a06e946bb6b655725eafa393f4a9745d460374c9',
+    file: 'Qwen3-4B-Instruct-2507-Q4_K_M.gguf',
+    sha256: '3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597',
+    bytes: 2497281120,
+    family: 'qwen3-2507',
+  ),
+  DeviceModelSpec(
+    id: 'qwen3-30b-a3b-instruct-2507-q4',
+    name: 'Qwen3 30B-A3B Instruct 2507',
+    licence: 'Apache-2.0',
+    licenceUrl: 'https://huggingface.co/Qwen/Qwen3-30B-A3B-Instruct-2507/blob/main/LICENSE',
+    repository: 'unsloth/Qwen3-30B-A3B-Instruct-2507-GGUF',
+    revision: 'eea7b2be5805a5f151f8847ede8e5f9a9284bf77',
+    file: 'Qwen3-30B-A3B-Instruct-2507-Q4_K_M.gguf',
+    sha256: '6c997b8af17debdfb01d890214400ccbab00db6acc0ba8da5de1cc906c4774d0',
+    bytes: 18556686752,
+    family: 'qwen3-2507',
+    checkedVia: 'qwen3-4b-instruct-2507-q4',
+  ),
+  DeviceModelSpec(
+    id: 'gemma-3-4b-it-q4',
+    name: 'Gemma 3 4B',
+    licence: 'Gemma Terms of Use',
+    licenceUrl: 'https://ai.google.dev/gemma/terms',
+    repository: 'unsloth/gemma-3-4b-it-GGUF',
+    revision: '5a3566e716d80f709ed7b79817eaf7733d2a1fce',
+    file: 'gemma-3-4b-it-Q4_K_M.gguf',
+    sha256: '04a43a22e8d2003deda5acc262f68ec1005fa76c735a9962a8c77042a74a7d19',
+    bytes: 2489894016,
+    family: 'gemma-3',
+  ),
+  DeviceModelSpec(
+    id: 'gemma-3-12b-it-q4',
+    name: 'Gemma 3 12B',
+    licence: 'Gemma Terms of Use',
+    licenceUrl: 'https://ai.google.dev/gemma/terms',
+    repository: 'unsloth/gemma-3-12b-it-GGUF',
+    revision: 'd15e4c7dc21dc55d56bf8549db57a71ad8a2a35d',
+    file: 'gemma-3-12b-it-Q4_K_M.gguf',
+    sha256: '15b8fd9d8672cd4240c178c217ca781409291f34e353d2e913b29c7602ceb3ff',
+    bytes: 7300778336,
+    family: 'gemma-3',
+  ),
+  DeviceModelSpec(
+    id: 'gemma-3-27b-it-q4',
+    name: 'Gemma 3 27B',
+    licence: 'Gemma Terms of Use',
+    licenceUrl: 'https://ai.google.dev/gemma/terms',
+    repository: 'unsloth/gemma-3-27b-it-GGUF',
+    revision: '7cd0121f2530b00e42c4df952d4cad4418c0b3c1',
+    file: 'gemma-3-27b-it-Q4_K_M.gguf',
+    sha256: 'f1b699659942c777bd3ec0bcb527d6ebf34ae14ca76e3af103d58d0c9cbdadee',
+    bytes: 16546688736,
+    family: 'gemma-3',
+    checkedVia: 'gemma-3-12b-it-q4',
+  ),
+  DeviceModelSpec(
+    id: 'qwen2-5-7b-instruct-q4',
+    name: 'Qwen2.5 7B Instruct',
+    licence: 'Apache-2.0',
+    licenceUrl: 'https://huggingface.co/Qwen/Qwen2.5-7B-Instruct/blob/main/LICENSE',
+    repository: 'bartowski/Qwen2.5-7B-Instruct-GGUF',
+    revision: '8911e8a47f92bac19d6f5c64a2e2095bd2f7d031',
+    file: 'Qwen2.5-7B-Instruct-Q4_K_M.gguf',
+    sha256: '65b8fcd92af6b4fefa935c625d1ac27ea29dcb6ee14589c55a8f115ceaaa1423',
+    bytes: 4683074240,
+    family: 'qwen2.5',
+  ),
+  DeviceModelSpec(
+    id: 'qwen2-5-14b-instruct-q4',
+    name: 'Qwen2.5 14B Instruct',
+    licence: 'Apache-2.0',
+    licenceUrl: 'https://huggingface.co/Qwen/Qwen2.5-14B-Instruct/blob/main/LICENSE',
+    repository: 'bartowski/Qwen2.5-14B-Instruct-GGUF',
+    revision: '05244aa5d871c661c80082a15d3bce44714d068d',
+    file: 'Qwen2.5-14B-Instruct-Q4_K_M.gguf',
+    sha256: 'e47ad95dad6ff848b431053b375adb5d39321290ea2c638682577dafca87c008',
+    bytes: 8988110976,
+    family: 'qwen2.5',
+    checkedVia: 'qwen2-5-7b-instruct-q4',
+  ),
+  DeviceModelSpec(
+    id: 'qwen2-5-32b-instruct-q4',
+    name: 'Qwen2.5 32B Instruct',
+    licence: 'Apache-2.0',
+    licenceUrl: 'https://huggingface.co/Qwen/Qwen2.5-32B-Instruct/blob/main/LICENSE',
+    repository: 'bartowski/Qwen2.5-32B-Instruct-GGUF',
+    revision: '2116cbb385b8ce3a4d28cf3bf1cd2039a55821a6',
+    file: 'Qwen2.5-32B-Instruct-Q4_K_M.gguf',
+    sha256: '2e5f6daea180dbc59f65a40641e94d3973b5dbaa32b3c0acf54647fa874e519e',
+    bytes: 19851336576,
+    family: 'qwen2.5',
+    checkedVia: 'qwen2-5-7b-instruct-q4',
+  ),
+  DeviceModelSpec(
+    id: 'llama-3-1-8b-instruct-q4',
+    name: 'Llama 3.1 8B Instruct',
+    licence: 'Llama 3.1 Community License',
+    licenceUrl: 'https://www.llama.com/llama3_1/license/',
+    repository: 'bartowski/Meta-Llama-3.1-8B-Instruct-GGUF',
+    revision: 'bf5b95e96dac0462e2a09145ec66cae9a3f12067',
+    file: 'Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf',
+    sha256: '7b064f5842bf9532c91456deda288a1b672397a54fa729aa665952863033557c',
+    bytes: 4920739232,
+    family: 'llama-3.1',
+  ),
+  DeviceModelSpec(
+    id: 'mistral-7b-instruct-v0-3-q4',
+    name: 'Mistral 7B Instruct v0.3',
+    licence: 'Apache-2.0',
+    licenceUrl: 'https://www.apache.org/licenses/LICENSE-2.0',
+    repository: 'bartowski/Mistral-7B-Instruct-v0.3-GGUF',
+    revision: '61fd4167fff3ab01ee1cfe0da183fa27a944db48',
+    file: 'Mistral-7B-Instruct-v0.3-Q4_K_M.gguf',
+    sha256: '1270d22c0fbb3d092fb725d4d96c457b7b687a5f5a715abe1e818da303e562b6',
+    bytes: 4372812000,
+    family: 'mistral-v0.3',
+  ),
+  DeviceModelSpec(
+    id: 'ministral-8b-instruct-2410-q4',
+    name: 'Ministral 8B Instruct 2410',
+    licence: 'Mistral Research License',
+    licenceUrl: 'https://mistral.ai/licenses/MRL-0.1.md',
+    repository: 'bartowski/Ministral-8B-Instruct-2410-GGUF',
+    revision: 'b4e2ea74eb4eecb178aa88d482c3126b34ad0157',
+    file: 'Ministral-8B-Instruct-2410-Q4_K_M.gguf',
+    sha256: 'bbe8d91c196491b1802b20aba121d2ef38945a8e6c6c6a8710bfd2ef393fe73f',
+    bytes: 4911500096,
+    family: 'ministral',
   ),
 ];
+
+/// What kind of device the app runs on, as far as memory goes: a phone or tablet lets an app
+/// have about half of its memory before the system ends it, a computer about three quarters.
+enum DeviceKind { computer, phone }
+
+/// One gibibyte: memory is counted in powers of two ("16 GB of RAM" is 16 GiB).
+const _gib = 1024 * 1024 * 1024;
+
+/// The device's memory: its total when the system said it ([totalBytes]), else the rule's
+/// conservative guess for its kind ([assumedBytes]).
+class DeviceMemory {
+  const DeviceMemory({required this.kind, this.totalBytes});
+
+  final DeviceKind kind;
+
+  /// The total physical memory the system reports (null: it could not be read).
+  final int? totalBytes;
+
+  /// What the rule assumes when the system did not say: 4 GB for a phone or tablet, 8 GB for a
+  /// computer - low on purpose, so that an unknown device is never told a model fits that may not.
+  static const assumedPhoneBytes = 4 * _gib;
+  static const assumedComputerBytes = 8 * _gib;
+
+  int get assumedBytes =>
+      totalBytes ?? (kind == DeviceKind.phone ? assumedPhoneBytes : assumedComputerBytes);
+
+  /// The share of the memory a model may take: half on a phone or tablet, three quarters on a
+  /// computer (the system, the app and the rest of what runs keep the remainder).
+  int get usableBytes => kind == DeviceKind.phone ? assumedBytes ~/ 2 : assumedBytes * 3 ~/ 4;
+
+  /// The total in whole GB, as a person reads it on the box.
+  int get totalGb => (assumedBytes / _gib).round();
+}
+
+/// The memory a model takes once loaded: its weights (the file, about a fifth more for the
+/// engine's buffers) and 1 GiB for the context of 4096 tokens llama.cpp is given and the rest.
+int modelMemoryBytes(DeviceModelSpec spec) => spec.bytes + spec.bytes ~/ 5 + _gib;
+
+/// The least memory a device of [kind] needs for [spec], in whole GB (rounded up).
+int modelMinimumGb(DeviceModelSpec spec, DeviceKind kind) {
+  final need = modelMemoryBytes(spec);
+  final total = kind == DeviceKind.phone ? need * 2 : (need * 4 + 2) ~/ 3;
+  return (total + _gib - 1) ~/ _gib;
+}
+
+/// Whether [spec] fits [memory]: what it takes against the share a model may have.
+bool modelFits(DeviceModelSpec spec, DeviceMemory memory) =>
+    modelMemoryBytes(spec) <= memory.usableBytes;
+
+/// The offered models in the order this device should see them: those that fit first, the
+/// biggest first (more parameters, better answers), then those too big, the smallest first.
+/// None is dropped: a model too big is listed and marked. Without [memory], the order given.
+List<DeviceModelSpec> orderByFit(List<DeviceModelSpec> models, DeviceMemory? memory) {
+  if (memory == null) return List.unmodifiable(models);
+  final fit = [
+    for (final m in models)
+      if (modelFits(m, memory)) m,
+  ]..sort((a, b) => b.bytes.compareTo(a.bytes));
+  final big = [
+    for (final m in models)
+      if (!modelFits(m, memory)) m,
+  ]..sort((a, b) => a.bytes.compareTo(b.bytes));
+  return List.unmodifiable([...fit, ...big]);
+}
 
 /// A size as a person reads it: "386 MB", "1.1 GB" (decimal units, as the hub shows them).
 String formatModelBytes(int bytes) {
@@ -111,11 +325,15 @@ abstract class DeviceModelHost {
 /// The picker's state: the offered models, what is on the disk, the one being loaded or loaded
 /// (one at a time - the engine holds one model), and the person's own file.
 class DeviceModels extends ChangeNotifier {
-  DeviceModels({required this.host, this.models = curatedDeviceModels}) {
+  DeviceModels({
+    required this.host,
+    List<DeviceModelSpec> models = curatedDeviceModels,
+    this.memory,
+  }) : models = orderByFit(models, memory) {
     final runtime = host.runtime;
     final base = createOnDeviceEngine(runtime);
     device = LocalModelController<OnDeviceLanguageModel>(
-      models.isEmpty ? '' : models.first.id,
+      this.models.isEmpty ? '' : this.models.first.id,
       LocalModelEngine<OnDeviceLanguageModel>(
         // The model being built is kept, so that Stop reaches its download (below).
         create: (id, ctx) async => _building = await base.create(id, ctx),
@@ -129,7 +347,18 @@ class DeviceModels extends ChangeNotifier {
   }
 
   final DeviceModelHost host;
+
+  /// The offered models in this device's order ([orderByFit]): those that fit its memory first.
   final List<DeviceModelSpec> models;
+
+  /// This device's memory (null: not known - every model is listed in the given order, unmarked).
+  final DeviceMemory? memory;
+
+  /// Whether [spec] fits this device's memory (null: the memory is not known).
+  bool? fits(DeviceModelSpec spec) {
+    final m = memory;
+    return m == null ? null : modelFits(spec, m);
+  }
 
   /// The model in memory and its load. Its `modelId` is the model the picker is on.
   late final LocalModelController<OnDeviceLanguageModel> device;

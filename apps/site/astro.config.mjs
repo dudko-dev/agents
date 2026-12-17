@@ -4,7 +4,7 @@ import starlightLlmsTxt from 'starlight-llms-txt'
 
 const SITE = 'https://agent.dudko.dev'
 const DESCRIPTION =
-  'Planning AI agents in TypeScript for Node and the browser: plan, execute, replan and answer over MCP tools, with React bindings and a live demo.'
+  'Planning AI agents for Node, the browser, Flutter and Rust: plan, execute, replan and answer over MCP tools, with UI bindings, apps and a live demo.'
 // The docs' own card (public/og/docs.png, drawn by scripts/og-cards.mjs): a docs page's own
 // title and description are what a link preview shows next to it.
 const OG_IMAGE_ALT =

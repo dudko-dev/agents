@@ -104,7 +104,7 @@ void main() {
 
     testWidgets('render: the consent, $w px', skip: skip != null, (tester) async {
       await picker(tester);
-      await tester.tap(find.text('Download 2.5 GB'));
+      await tester.tap(find.text('Download 2.5 GB').first);
       await tester.pumpAndSettle();
       await save(tester, 'consent-$w');
       expect(tester.takeException(), isNull);
@@ -115,7 +115,7 @@ void main() {
         ..gate = Completer<void>()
         ..share = 0.36;
       await picker(tester, host: host);
-      await tester.tap(find.text('Download 2.5 GB'));
+      await tester.tap(find.text('Download 2.5 GB').first);
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(deviceModelConsentOk));
       await tester.pumpAndSettle();

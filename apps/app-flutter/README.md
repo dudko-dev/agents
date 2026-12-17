@@ -600,8 +600,8 @@ The two packages bring no engine: `dudko_agent` has the seam (`OnDeviceRuntime`)
 
 Choose **Chat on this device** on the start screen (or Settings → Providers):
 
-1. **Pick a model.** A short list, each row with the model's licence and what the download weighs,
-   and "A file on this device" for a GGUF of your own (the system's file picker; nothing is
+1. **Pick a model.** A list, the models that fit this device's memory first (below), each row with
+   the model's licence and what the download weighs, and "A file on this device" for a GGUF of your own (the system's file picker; nothing is
    downloaded for it).
 2. **Agree.** Before a byte is fetched the app asks: the size, the host it comes from
    (`huggingface.co`), that it is kept in the app's own storage on the device, that you can stop
@@ -623,24 +623,58 @@ The models are kept under `getApplicationSupportDirectory()/models/<the model's 
 
 ### The models offered
 
-Instruct models in GGUF of about 4B parameters and up - one for now -, each read on its card for the licence of the MODEL (the engine's
-licences are below), and pinned by the repository's commit, the file's SHA-256 and its exact size
-- the hub's own record of that file (`lib/device_models.dart`):
+Instruct models in GGUF (Q4_K_M) of about 4B parameters and up, each read on its card for the
+licence of the MODEL (the engine's licences are below), and pinned by the repository's commit, the
+file's SHA-256 and its exact size - the hub's own record of that file (`lib/device_models.dart`).
+"Needs" is the least memory a phone or tablet / a computer should have for it (below):
 
-| Model | File | Size | Licence (the model card) | Commit |
-| --- | --- | --- | --- | --- |
-| [Phi-4 mini Instruct](https://huggingface.co/unsloth/Phi-4-mini-instruct-GGUF) | `Phi-4-mini-instruct-Q4_K_M.gguf` | 2.5 GB | MIT | `78eb92a4` |
+| Model | File | Size | Needs (phone / computer) | Licence (the model card) | Tool call seen in CI | Commit |
+| --- | --- | --- | --- | --- | --- | --- |
+| [Phi-4 mini Instruct](https://huggingface.co/unsloth/Phi-4-mini-instruct-GGUF) | `Phi-4-mini-instruct-Q4_K_M.gguf` | 2.5 GB | 8 / 6 GB | [MIT](https://huggingface.co/microsoft/Phi-4-mini-instruct/blob/main/LICENSE) | itself (the job's default) | `78eb92a4` |
+| [Qwen3 4B Instruct 2507](https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF) | `Qwen3-4B-Instruct-2507-Q4_K_M.gguf` | 2.5 GB | 8 / 6 GB | [Apache-2.0](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507/blob/main/LICENSE) | [itself](https://github.com/dudko-dev/agents/actions/runs/50030496798) | `a06e946b` |
+| [Qwen3 30B-A3B Instruct 2507](https://huggingface.co/unsloth/Qwen3-30B-A3B-Instruct-2507-GGUF) | `Qwen3-30B-A3B-Instruct-2507-Q4_K_M.gguf` | 18.6 GB | 44 / 29 GB | [Apache-2.0](https://huggingface.co/Qwen/Qwen3-30B-A3B-Instruct-2507/blob/main/LICENSE) | through Qwen3 4B Instruct 2507 | `eea7b2be` |
+| [Gemma 3 4B](https://huggingface.co/unsloth/gemma-3-4b-it-GGUF) | `gemma-3-4b-it-Q4_K_M.gguf` | 2.5 GB | 8 / 6 GB | [Gemma Terms of Use](https://ai.google.dev/gemma/terms) | [itself](https://github.com/dudko-dev/agents/actions/runs/50030506019) | `5a3566e7` |
+| [Gemma 3 12B](https://huggingface.co/unsloth/gemma-3-12b-it-GGUF) | `gemma-3-12b-it-Q4_K_M.gguf` | 7.3 GB | 19 / 13 GB | [Gemma Terms of Use](https://ai.google.dev/gemma/terms) | [itself](https://github.com/dudko-dev/agents/actions/runs/50030567330) | `d15e4c7d` |
+| [Gemma 3 27B](https://huggingface.co/unsloth/gemma-3-27b-it-GGUF) | `gemma-3-27b-it-Q4_K_M.gguf` | 16.5 GB | 39 / 26 GB | [Gemma Terms of Use](https://ai.google.dev/gemma/terms) | through Gemma 3 12B | `7cd0121f` |
+| [Qwen2.5 7B Instruct](https://huggingface.co/bartowski/Qwen2.5-7B-Instruct-GGUF) | `Qwen2.5-7B-Instruct-Q4_K_M.gguf` | 4.7 GB | 13 / 9 GB | [Apache-2.0](https://huggingface.co/Qwen/Qwen2.5-7B-Instruct/blob/main/LICENSE) | [itself](https://github.com/dudko-dev/agents/actions/runs/50030524286) | `8911e8a4` |
+| [Qwen2.5 14B Instruct](https://huggingface.co/bartowski/Qwen2.5-14B-Instruct-GGUF) | `Qwen2.5-14B-Instruct-Q4_K_M.gguf` | 9.0 GB | 23 / 15 GB | [Apache-2.0](https://huggingface.co/Qwen/Qwen2.5-14B-Instruct/blob/main/LICENSE) | through Qwen2.5 7B Instruct | `05244aa5` |
+| [Qwen2.5 32B Instruct](https://huggingface.co/bartowski/Qwen2.5-32B-Instruct-GGUF) | `Qwen2.5-32B-Instruct-Q4_K_M.gguf` | 19.9 GB | 47 / 31 GB | [Apache-2.0](https://huggingface.co/Qwen/Qwen2.5-32B-Instruct/blob/main/LICENSE) | through Qwen2.5 7B Instruct | `2116cbb3` |
+| [Llama 3.1 8B Instruct](https://huggingface.co/bartowski/Meta-Llama-3.1-8B-Instruct-GGUF) | `Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf` | 4.9 GB | 13 / 9 GB | [Llama 3.1 Community License](https://www.llama.com/llama3_1/license/) | [itself](https://github.com/dudko-dev/agents/actions/runs/50030535763) | `bf5b95e9` |
+| [Mistral 7B Instruct v0.3](https://huggingface.co/bartowski/Mistral-7B-Instruct-v0.3-GGUF) | `Mistral-7B-Instruct-v0.3-Q4_K_M.gguf` | 4.4 GB | 12 / 8 GB | [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) | [itself](https://github.com/dudko-dev/agents/actions/runs/50030515073) | `61fd4167` |
+| [Ministral 8B Instruct 2410](https://huggingface.co/bartowski/Ministral-8B-Instruct-2410-GGUF) | `Ministral-8B-Instruct-2410-Q4_K_M.gguf` | 4.9 GB | 13 / 9 GB | [Mistral Research License](https://mistral.ai/licenses/MRL-0.1.md) | [itself](https://github.com/dudko-dev/agents/actions/runs/50030546450) | `b4e2ea74` |
 
-Phi-4 mini is Microsoft's model under MIT (the LICENSE of `microsoft/Phi-4-mini-instruct`);
-Microsoft publishes no GGUF of it, so the file is unsloth's conversion (its card: `license: mit`).
-It is the model CI has seen drive a tool through the agent's loop (`flutter-on-device.yml`,
-"Real tool call"). The list had two smaller ones, SmolLM2 360M and Qwen2.5 1.5B: they answered
-without calling the tool, and an agent's app does not offer a model that cannot drive it, so
-they are gone. A GGUF of your own, of any size, still loads through "A file on this device".
+**How a model gets on the list.** An agent drives its tools through the core's prompted mode, and
+a model under about 4B parameters often does not manage it, so none is offered. Above that the
+list is held to what was SEEN: `flutter-on-device.yml`'s job "Real tool call" runs the agent's loop
+with one tool on llama.cpp on a Linux runner's CPU and asserts the mechanics (the run finished, the
+tool ran, its arguments fit its schema, its result reached the model). A runner has about 14 GB of
+disk and 16 GB of memory, so it runs ONE member of a family - the smallest of 4B and up it holds
+(by hand: the workflow's `tool_model_url` / `tool_model_sha256` inputs, the default unchanged). The
+bigger members of a family that passed come in through it ("through ..." above, `checkedVia` in the
+data): the same chat template and the same way of writing a tool call, more parameters. A family
+whose member did not pass is not offered: Qwen3 8B - the hybrid thinking Qwen3, whose 8B, 14B and
+32B share its template - answered from its own imagination instead of calling the tool
+([run](https://github.com/dudko-dev/agents/actions/runs/50030557326)), so of Qwen3 only the
+Instruct 2507 line is here. Phi-4 mini is Microsoft's model under MIT (the LICENSE of
+`microsoft/Phi-4-mini-instruct`); Microsoft publishes no GGUF of it, so the file is unsloth's
+conversion (its card: `license: mit`); it is the job's default. A GGUF of your own, of any size,
+still loads through "A file on this device".
 
-A model added to the list gets the same: about 4B parameters or more, a real tool call seen in
-`flutter-on-device.yml` FIRST, the licence read on its card (permissive only - Apache-2.0, MIT,
-BSD), a commit in the address (never a branch), the SHA-256 and the size.
+A model added to the list gets the same: about 4B parameters or more, its family's tool call seen
+in `flutter-on-device.yml` FIRST, its licence read on its card and named with a link in the consent
+(any licence: a model is downloaded on request and is not part of the app), a commit in the address
+(never a branch), the SHA-256 and the size from the hub.
+
+**What fits this device.** The picker reads the device's total memory - `/proc/meminfo` on Linux
+and Android, `sysctlbyname("hw.memsize")` on macOS and iOS, `GlobalMemoryStatusEx` on Windows
+(`lib/engines/device_memory.dart`; no plugin, no permission) - and counts what a model takes once
+loaded as its file, a fifth more for the engine's buffers, and 1 GiB for the context of 4096 tokens
+llama.cpp is given. A model may have half of a phone's or tablet's memory (the system ends an app
+that takes more) and three quarters of a computer's. When the system does not say, the rule
+assumes 4 GB for a phone and 8 GB for a computer - low on purpose. The models that fit come first,
+the biggest first; those too big follow, the smallest first, each marked "Too big for this device"
+with the memory it needs - listed, never hidden, and still there to download. So a phone of 8 GB
+gets the 4B models, a laptop of 16 GB up to 14B, and a Mac of 48 GB every model here.
 
 ### What a download may do
 
@@ -675,7 +709,8 @@ The engine package's guarded download does the checking; this app hands it this 
 
 ### Licences
 
-The app's licence page ("Licences of the engine" under the list) has the MIT notices of llamadart,
+The app's licence page ("Open-source licences" in Settings → App and data, the one way to it; the
+model picker names only each model's own licence) has the MIT notices of llamadart,
 llamadart-native (the prebuilt libraries) and llama.cpp (`lib/engines/llama_licences.dart`,
 registered with Flutter's `LicenseRegistry`): the libraries carry no licence file of their own.
 A model's licence is the model's - the table above, and the consent names it.
@@ -1142,6 +1177,16 @@ iOS job stops with an error naming it when the profile lacks it. The site vouche
 integrity → App signing: the app signing key's SHA-256 AND the upload key's, as `AA:BB:...`)
 publishes `/.well-known/assetlinks.json`. While one is empty its file is not published (the site's
 build says so) and that platform's sign-in cannot come back to the app.
+
+**The store images** come from `.github/workflows/store-screenshots.yml` (by hand): it takes five
+scenes on the iOS / iPadOS simulators and macOS and `store/compose.py` puts each under its caption
+(`store/captions.json`, English and Russian), all in its artifact `store-screenshots`. For the App
+Store: `final/<lang>/{iphone,ipad,mac}/` and `assets/{featured,header}.png`. Google Play takes a
+phone screenshot of at most 2:1 (the iPhone's are 2.17:1), so the same shots and words make
+`final/<lang>/android/` at 1080 x 1920; the iPad images are within Play's limits (each side 320 to
+3840 px, at most 2:1) and serve as the 7" and 10" tablet screenshots; `assets/play-feature.png`
+(1024 x 500) is the feature graphic and `final/assets/play-icon-512.png` the 512 x 512 icon, from
+the 1024 one. All PNG without alpha, the icon's with it.
 
 Before a submission the store listings need what only the owner can give: the privacy answers
 (Play's Data safety, Apple's App Privacy - "no data collected" matches the manifests), the content

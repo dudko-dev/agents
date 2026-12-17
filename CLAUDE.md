@@ -196,8 +196,10 @@ package, six private apps and private examples (with their shared package):
   mutation-checked), on Android / iOS / macOS / Linux / Windows llama.cpp through
   `agent-flutter-llamadart` behind a conditional import (`engines/llama.dart`: nothing of it in the
   web build) with a picker of GGUF models pinned by commit, SHA-256 and size
-  (`lib/device_models.dart`: about 4B parameters and up, and only a model `flutter-on-device.yml`
-  has seen call a tool through the agent's loop - one today, Phi-4 mini; the web demo's local list
+  (`lib/device_models.dart`: about 4B parameters and up, and only a FAMILY `flutter-on-device.yml`
+  has seen call a tool through the agent's loop - its smallest member the runner holds run itself,
+  the bigger ones `checkedVia` it; the models that fit the device's memory first, the rest marked
+  too big, never hidden - `lib/engines/device_memory.dart` reads the total; the web demo's local list
   in `apps/demo/src/models.ts` starts at 4B for the same reason), a consent before a byte is fetched, the download's progress with
   Stop, Delete, a file of the person's own, the files under the app's support directory, and the
   engine's MIT notices in the app's licences; `lib/engines/llama_runtime.dart` is the DOWNLOAD
@@ -795,7 +797,7 @@ nobody looks for an hour, hand-off, push again).
   that version but whose source (`src`, `tsup.config.ts`) changed since that version's release tag
   (`release-source.mjs`: the dependant would pin a version without the code it was built against;
   element 0.0.1 did). So a package that others depend on gets its version bumped whenever its
-  source changes, in the release that publishes its dependants); `flutter-on-device.yml` (`packages/agent-flutter-llamadart`: analyze, format, unit tests and a real GGUF model through llama.cpp on a Linux runner's CPU, and a second job in which a bigger model - Phi-4-mini-instruct, MIT, 2.49 GB, cached on `main` only - drives a real tool call through the core's prompted mode, asserted as mechanics, on changes to it or to `packages/agent-dart`; not required - its build downloads a third party's native libraries); `dart-quickjs.yml` (`packages/agent-dart-quickjs`: analyze, format and its tests - the build hook compiles QuickJS from the vendored C sources on a Linux runner - on changes to it, to `packages/agent-dart` or to `agent-web`'s `sandbox/engine.ts`; not required); `dart-sqlite.yml` (`packages/agent-dart-sqlite`: analyze, format and its tests - the build hook compiles SQLite from the vendored amalgamation on a Linux runner - on changes to it, to `packages/agent-dart` or to the app's `src/tools/sql`; not required); `live-model.yml`
+  source changes, in the release that publishes its dependants); `flutter-on-device.yml` (`packages/agent-flutter-llamadart`: analyze, format, unit tests and a real GGUF model through llama.cpp on a Linux runner's CPU, and a second job in which a bigger model - Phi-4-mini-instruct, MIT, 2.49 GB, cached on `main` only - drives a real tool call through the core's prompted mode, asserted as mechanics, on changes to it or to `packages/agent-dart`; by hand with `tool_model_url` / `tool_model_sha256` (and `temperature`) only that job, on a candidate for the app's list, the default unchanged; not required - its build downloads a third party's native libraries); `dart-quickjs.yml` (`packages/agent-dart-quickjs`: analyze, format and its tests - the build hook compiles QuickJS from the vendored C sources on a Linux runner - on changes to it, to `packages/agent-dart` or to `agent-web`'s `sandbox/engine.ts`; not required); `dart-sqlite.yml` (`packages/agent-dart-sqlite`: analyze, format and its tests - the build hook compiles SQLite from the vendored amalgamation on a Linux runner - on changes to it, to `packages/agent-dart` or to the app's `src/tools/sql`; not required); `live-model.yml`
   (the Node agent against a real local model: gates its publish, and runs on PRs that touch its
   dependencies); `swarm.yml` (the swarm example's integration tests against a Postgres service
   and a Temporal dev server, its Docker image built without a push, and its Helm chart's lint /
