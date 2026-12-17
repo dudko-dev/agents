@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Speech and transcription for xAI and an OpenAI-compatible server (`config.media`'s
+  `speech_model` / `transcription_model`): xAI's own `/tts` (`XaiSpeechModel`: `voice_id` - `eve`
+  by default -, `language` - `auto` -, the codec) and `/stt` (`XaiTranscriptionModel`, a form);
+  a compatible server's OpenAI routes at its `base_url` (`/audio/speech`,
+  `/audio/transcriptions`, named `openai-compatible.speech` / `.transcription`). The key in a
+  header only, no redirect followed, an error by its status only.
 - MCP sampling and roots: `AgentConfig.mcp_sampling` / `ConnectMcpOptions.sampling`
   (`McpSamplingOptions`) lets a server ask the agent's model to write something during a tool
   call (`sampling/createMessage`), every request approved by a person first (`on_request`:

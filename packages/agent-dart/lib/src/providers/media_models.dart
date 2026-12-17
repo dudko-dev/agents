@@ -275,16 +275,17 @@ class OpenAIImageModel implements ImageModel {
 
 const _speechFormats = {'mp3', 'opus', 'aac', 'flac', 'wav', 'pcm'};
 
-/// OpenAI's `/audio/speech`.
+/// OpenAI's `/audio/speech` (and an OpenAI-compatible server's: [provider] names it).
 class OpenAISpeechModel implements SpeechModel {
   OpenAISpeechModel({
     required this.modelId,
     required String baseURL,
     required MediaKeyReader readKey,
+    this.provider = 'openai.speech',
     Map<String, String>? headers,
     http.Client? client,
   }) : _http = _Http(
-         provider: 'openai.speech',
+         provider: provider,
          baseURL: baseURL,
          readKey: readKey,
          keyHeader: 'authorization',
@@ -294,7 +295,7 @@ class OpenAISpeechModel implements SpeechModel {
   @override
   final String modelId;
   @override
-  String get provider => 'openai.speech';
+  final String provider;
   final _Http _http;
 
   @override
@@ -309,16 +310,17 @@ class OpenAISpeechModel implements SpeechModel {
       }, signal);
 }
 
-/// OpenAI's `/audio/transcriptions`.
+/// OpenAI's `/audio/transcriptions` (and an OpenAI-compatible server's).
 class OpenAITranscriptionModel implements TranscriptionModel {
   OpenAITranscriptionModel({
     required this.modelId,
     required String baseURL,
     required MediaKeyReader readKey,
+    this.provider = 'openai.transcription',
     Map<String, String>? headers,
     http.Client? client,
   }) : _http = _Http(
-         provider: 'openai.transcription',
+         provider: provider,
          baseURL: baseURL,
          readKey: readKey,
          keyHeader: 'authorization',
@@ -328,7 +330,7 @@ class OpenAITranscriptionModel implements TranscriptionModel {
   @override
   final String modelId;
   @override
-  String get provider => 'openai.transcription';
+  final String provider;
   final _Http _http;
 
   @override
@@ -339,16 +341,98 @@ class OpenAITranscriptionModel implements TranscriptionModel {
       () => [http.MultipartFile.fromBytes('file', audio, filename: 'audio.${_ext(audio, 'mp3')}')],
       signal,
     );
-    if (answer is! Map || answer['text'] is! String) {
-      throw StateError('$provider: the answer has no text');
-    }
-    final language = answer['language'];
-    final duration = answer['duration'];
-    return Transcription(
-      text: answer['text'] as String,
-      language: language is String && language.isNotEmpty ? language : null,
-      durationInSeconds: duration is num ? duration : null,
+    return _transcriptionOf(provider, answer);
+  }
+}
+
+/// `{ text, language?, duration? }` - the answer of OpenAI's, xAI's and a compatible server's
+/// transcription.
+Transcription _transcriptionOf(String provider, Object? answer) {
+  if (answer is! Map || answer['text'] is! String) {
+    throw StateError('$provider: the answer has no text');
+  }
+  final language = answer['language'];
+  final duration = answer['duration'];
+  return Transcription(
+    text: answer['text'] as String,
+    language: language is String && language.isNotEmpty ? language : null,
+    durationInSeconds: duration is num ? duration : null,
+  );
+}
+
+// ── xAI ──────────────────────────────────────────────────────────────────────
+
+/// The codecs xAI's `/tts` takes (the AI SDK's `@ai-sdk/xai`).
+const _xaiSpeechFormats = {'mp3', 'wav', 'pcm', 'mulaw', 'alaw'};
+
+/// xAI's `/tts` (the AI SDK's `XaiSpeechModel`): `{ text, voice_id, language, output_format:
+/// { codec } }`, the audio's bytes back. The voice defaults to `eve`, the language to `auto`, the
+/// codec to mp3.
+class XaiSpeechModel implements SpeechModel {
+  XaiSpeechModel({
+    required this.modelId,
+    required String baseURL,
+    required MediaKeyReader readKey,
+    Map<String, String>? headers,
+    http.Client? client,
+  }) : _http = _Http(
+         provider: 'xai.speech',
+         baseURL: baseURL,
+         readKey: readKey,
+         keyHeader: 'authorization',
+         headers: headers,
+         client: client,
+       );
+  @override
+  final String modelId;
+  @override
+  String get provider => 'xai.speech';
+  final _Http _http;
+
+  @override
+  Future<Uint8List> generate(SpeechRequest request, AbortSignal signal) =>
+      _http.postJsonBytes('/tts', {
+        'text': request.text,
+        'voice_id': request.voice ?? 'eve',
+        'language': request.language ?? 'auto',
+        'output_format': {
+          'codec': _xaiSpeechFormats.contains(request.outputFormat) ? request.outputFormat : 'mp3',
+        },
+      }, signal);
+}
+
+/// xAI's `/stt` (the AI SDK's `XaiTranscriptionModel`): the audio as a form's `file`, the model
+/// id as `model` when there is one; `{ text, language?, duration? }` back.
+class XaiTranscriptionModel implements TranscriptionModel {
+  XaiTranscriptionModel({
+    required this.modelId,
+    required String baseURL,
+    required MediaKeyReader readKey,
+    Map<String, String>? headers,
+    http.Client? client,
+  }) : _http = _Http(
+         provider: 'xai.transcription',
+         baseURL: baseURL,
+         readKey: readKey,
+         keyHeader: 'authorization',
+         headers: headers,
+         client: client,
+       );
+  @override
+  final String modelId;
+  @override
+  String get provider => 'xai.transcription';
+  final _Http _http;
+
+  @override
+  Future<Transcription> transcribe(Uint8List audio, AbortSignal signal) async {
+    final answer = await _http.postMultipart(
+      '/stt',
+      {if (modelId.isNotEmpty) 'model': modelId},
+      () => [http.MultipartFile.fromBytes('file', audio, filename: 'audio.${_ext(audio, 'mp3')}')],
+      signal,
     );
+    return _transcriptionOf(provider, answer);
   }
 }
 
@@ -632,20 +716,54 @@ Object buildMediaModelFromSpec(
       };
     case 'xai':
     case 'openai-compatible':
-      if (kind != 'image') throw none;
       final base = spec.baseURL ?? _openAiBases[type];
       if (base == null || base.isEmpty) {
         throw ArgumentError('provider "$type" requires a baseURL (point it at your server)');
       }
-      return OpenAIImageModel(
-        modelId: spec.model,
-        baseURL: base,
-        readKey: readKey,
-        provider: '$type.image',
-        headers: headers,
-        client: httpClient,
-        supportsFileInputs: type == 'xai' ? false : null,
-      );
+      final xai = type == 'xai';
+      return switch (kind) {
+        'image' => OpenAIImageModel(
+          modelId: spec.model,
+          baseURL: base,
+          readKey: readKey,
+          provider: '$type.image',
+          headers: headers,
+          client: httpClient,
+          supportsFileInputs: xai ? false : null,
+        ),
+        // xAI's own routes; an OpenAI-compatible server's are OpenAI's.
+        'speech' when xai => XaiSpeechModel(
+          modelId: spec.model,
+          baseURL: base,
+          readKey: readKey,
+          headers: headers,
+          client: httpClient,
+        ),
+        'transcription' when xai => XaiTranscriptionModel(
+          modelId: spec.model,
+          baseURL: base,
+          readKey: readKey,
+          headers: headers,
+          client: httpClient,
+        ),
+        'speech' => OpenAISpeechModel(
+          modelId: spec.model,
+          baseURL: base,
+          readKey: readKey,
+          provider: 'openai-compatible.speech',
+          headers: headers,
+          client: httpClient,
+        ),
+        'transcription' => OpenAITranscriptionModel(
+          modelId: spec.model,
+          baseURL: base,
+          readKey: readKey,
+          provider: 'openai-compatible.transcription',
+          headers: headers,
+          client: httpClient,
+        ),
+        _ => throw none,
+      };
     case 'google':
       return switch (kind) {
         'image' => GoogleImageModel(

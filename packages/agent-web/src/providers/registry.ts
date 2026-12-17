@@ -183,6 +183,9 @@ export const buildMediaModelFromSpec = (
   if (spec.providerType === 'web-llm') {
     return Promise.reject(new Error(`provider "web-llm" has no ${kind} models`))
   }
+  if (spec.providerType === 'openai-compatible' && kind !== 'image') {
+    return openAICompatibleAudio(spec, kind, credentials)
+  }
   return buildFromSpec(normalizeSpec(spec), credentials, clientName, (provider, modelId) => {
     const factory = (provider as Record<string, unknown>)[MEDIA_FACTORY[kind]]
     if (typeof factory !== 'function') {
@@ -192,6 +195,37 @@ export const buildMediaModelFromSpec = (
     }
     return (factory as (id: string) => unknown).call(provider, modelId)
   })
+}
+
+/**
+ * An OpenAI-compatible server's speech and transcription: OpenAI's routes (`/audio/speech`,
+ * `/audio/transcriptions`) at its baseURL. `@ai-sdk/openai-compatible` has no such models, so
+ * they come from `@ai-sdk/openai` pointed there, named `openai-compatible`. Without a key no
+ * Authorization header is sent at all (a local server). The Node sibling has the same rule.
+ */
+const openAICompatibleAudio = async (
+  spec: ProviderModelSpec,
+  kind: 'speech' | 'transcription',
+  credentials: CredentialStore | undefined,
+): Promise<unknown> => {
+  const normalized = normalizeSpec(spec)
+  const apiKey = await resolveApiKey(normalized, credentials)
+  const { createOpenAI } = await loadProvider<typeof import('@ai-sdk/openai')>(
+    PROVIDER_PACKAGE.openai,
+  )
+  const headers: Record<string, string | undefined> = {
+    ...normalized.headers,
+    ...(apiKey ? {} : { Authorization: undefined }),
+  }
+  const provider = createOpenAI({
+    name: 'openai-compatible',
+    baseURL: normalized.baseURL as string,
+    apiKey: apiKey ?? '',
+    headers: headers as Record<string, string>,
+  })
+  return kind === 'speech'
+    ? provider.speech(normalized.model)
+    : provider.transcription(normalized.model)
 }
 
 const buildFromSpec = async <T>(

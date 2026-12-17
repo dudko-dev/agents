@@ -2897,6 +2897,14 @@ inline `apiKey` is refused; the key is read from `credentials`. A provider witho
 that kind (Anthropic has no image or speech models; `web-llm` has none) is refused when the
 agent is created. A bare string is not taken: it would mean the SDK's global gateway.
 
+**Speech and transcription on your own server.** `@ai-sdk/openai-compatible` has image models
+only, so a speech / transcription spec with `providerType: 'openai-compatible'` is built from
+`@ai-sdk/openai` pointed at the spec's `baseURL` (required): OpenAI's routes there,
+`/audio/speech` and `/audio/transcriptions`, the model named `openai-compatible.speech` /
+`.transcription`, the spec's `headers` sent as they are. Without a `credentialRef` no
+`Authorization` header is sent at all (a local server). xAI's speech (`/tts`) and transcription
+(`/stt`) come from `@ai-sdk/xai` like its other models.
+
 Calling a provider's image / audio API from a page needs that API to allow cross-origin
 requests (see [providers](providers.md)); behind a gateway of yours, give the spec its `baseURL`.
 
