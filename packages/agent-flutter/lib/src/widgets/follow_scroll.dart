@@ -254,15 +254,11 @@ class _FollowScrollPosition extends ScrollPositionWithSingleContext {
     // notify): it is the person's or the host's own (`ensureVisible`), and it ends the settling
     // of what was opened.
     follow.touched();
-    // The person's own drag up that leaves the end is theirs even when a size changed in the same
-    // frame (the keyboard's inset, below): reading from then on.
-    if (activity is DragScrollActivity &&
-        now.scrollTop < before.scrollTop &&
-        endGap(now) > followLeavePx) {
-      follow._following = false;
-    } else {
-      follow._following = followsAfterScroll(follow._following, before, now);
-    }
+    follow._following = followsAfterScroll(follow._following, before, now);
+    // A move up that leaves the view more than the bounce allowance above the end is the
+    // person's, however small each step of it was: a slow drag, or the tail of a fling, moves a
+    // pixel a frame - each step under the allowance, together far from the end.
+    if (now.scrollTop < before.scrollTop && endGap(now) > followLeavePx) follow._following = false;
     follow._last = now;
     follow._captureLater(this);
   }
@@ -286,21 +282,21 @@ class _FollowScrollPosition extends ScrollPositionWithSingleContext {
     final f = follow;
     final end = newPosition.maxScrollExtent;
     if (f._following) {
-      // The person's finger is on the transcript: the view is theirs until they let go. An iOS
-      // keyboard's inset can move the viewport by a fraction of a pixel from frame to frame;
-      // pulled back to the end in every one of them, a slow drag up from the end never left it.
-      if (activity is DragScrollActivity) {
-        return super.correctForNewDimensions(oldPosition, newPosition);
-      }
-      if (f._rendered ||
-          f.live ||
-          f._settling ||
-          oldPosition.viewportDimension != newPosition.viewportDimension) {
+      final arriving = f._rendered || f.live || f._settling;
+      if (arriving || oldPosition.viewportDimension != newPosition.viewportDimension) {
+        // Only the viewport changed (the keyboard), nothing arrived: the view keeps its distance
+        // from the end. The person may be a pixel or two into a move up - an iOS keyboard's inset
+        // moves the viewport by a fraction of a pixel from frame to frame, and pulled back to the
+        // end in every frame, a slow drag or fling up from the end never left it.
+        final keep = arriving
+            ? 0.0
+            : math.max(0.0, oldPosition.maxScrollExtent - oldPosition.pixels);
+        final target = end - keep;
         // Only ever forward while the person moves: a position beyond the end is a touch
         // scroll's bounce, on its way back. Untouched, a transcript that got shorter keeps its
         // end at the bottom too.
-        if (end - pixels > 0.5 || (pixels - end > 0.5 && !(activity?.isScrolling ?? false))) {
-          correctPixels(end);
+        if (target - pixels > 0.5 || (pixels - end > 0.5 && !(activity?.isScrolling ?? false))) {
+          correctPixels(target);
           return false;
         }
         return true;

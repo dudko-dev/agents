@@ -2,10 +2,11 @@
 
 ## Unreleased
 
-- A slow drag up from the end of the transcript moves it again while the keyboard is open: the
-  keyboard's inset could change the viewport by a fraction of a pixel in every frame, and each
-  frame pulled the view back to the end. While the person's finger is on the transcript the view
-  is theirs, and their drag up from the end leaves it, whatever sizes changed.
+- A slow drag or a gentle fling up from the end of the transcript moves it with the keyboard
+  open: the keyboard's inset changes the viewport by a fraction of a pixel from frame to frame,
+  and each change pulled the view back to the end. A change of the viewport alone (nothing
+  arriving) now keeps the view's distance from the end, and a move up that leaves the view more
+  than 2 px above the end is the person's, however small each step of it was.
 
 ## 0.3.0
 

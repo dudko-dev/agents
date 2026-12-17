@@ -331,6 +331,13 @@ void main() {
       }
       await tester.pumpAndSettle();
       expect(gap(p), greaterThan(30), reason: 'pulled back to the end');
+      // They read: what arrives next leaves them where they are.
+      final at = p.pixels;
+      chat.c.status('running');
+      await tester.pump();
+      await stream(tester, chat.c, answerPieces().take(20), (i) {
+        expect(p.pixels, closeTo(at, 0.5), reason: 'piece $i moved the view');
+      });
       chat.c.dispose();
     },
   );
