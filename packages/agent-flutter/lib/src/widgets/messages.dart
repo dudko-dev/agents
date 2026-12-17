@@ -14,6 +14,7 @@ import '../state/json.dart';
 import '../state/types.dart';
 import '../theme/theme.dart';
 import '../voice/read_aloud.dart';
+import 'follow_scroll.dart';
 import 'format.dart';
 import 'graph.dart';
 import 'icons.dart';
@@ -184,8 +185,7 @@ class MessageList extends StatefulWidget {
 }
 
 class _MessageListState extends State<MessageList> {
-  final _scroll = ScrollController();
-  bool _following = true;
+  final _scroll = FollowScrollController();
   ReadAloudController? _reader;
 
   /// One reading at a time over the answers; a new engine (another voice chosen) stops it.
@@ -203,45 +203,40 @@ class _MessageListState extends State<MessageList> {
     }
   }
 
+  /// A run is under way, or an answer is still being written (the web chat's `arriving`).
+  static bool _arriving(AgentUiState s) =>
+      s.status == 'running' || s.messages.any((m) => m.pending);
+
+  static int _turns(AgentUiState s) => s.messages.where((m) => m.isUser).length;
+
   @override
   void initState() {
     super.initState();
     _follow(widget.readAloud);
-    _scroll.addListener(() {
-      if (!_scroll.hasClients) return;
-      final p = _scroll.position;
-      // A move up, however small, stops following; the end starts it again.
-      _following = p.pixels >= p.maxScrollExtent - 4;
-    });
-    // A conversation read back opens at its end, as the web's does.
-    _toEnd();
-  }
-
-  /// After this frame, the end of the transcript. A lazily built list learns its real length only
-  /// once its end is laid out, so the jump is made again while the end keeps moving.
-  void _toEnd([int tries = 3]) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_scroll.hasClients) return;
-      final end = _scroll.position.maxScrollExtent;
-      if (_scroll.position.pixels != end) _scroll.jumpTo(end);
-      if (tries > 1) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted || !_scroll.hasClients || !_following) return;
-          if (_scroll.position.maxScrollExtent != end) _toEnd(tries - 1);
-        });
-      }
-    });
+    final s = widget.state;
+    _scroll.live = _arriving(s);
+    // A conversation read back onto the screen: shown at its end, and its parts that keep
+    // arriving after the first drawing (pictures) are followed until the person touches it.
+    if (s.messages.isNotEmpty && !_scroll.live) _scroll.opened();
   }
 
   @override
   void didUpdateWidget(MessageList oldWidget) {
     super.didUpdateWidget(oldWidget);
     _follow(widget.readAloud);
-    final sent =
-        widget.state.messages.length > oldWidget.state.messages.length &&
-        (widget.state.messages.lastOrNull?.pending ?? false);
-    if (sent) _following = true;
-    if (_following) _toEnd();
+    final s = widget.state;
+    final was = oldWidget.state;
+    _scroll.live = _arriving(s);
+    if (!identical(s.json, was.json)) _scroll.rendered();
+    // A message of the person's own takes the view to the end, wherever they were reading.
+    if (_turns(s) > _turns(was)) {
+      _scroll.turn();
+    } else if (s.messages.firstOrNull?.id != was.messages.firstOrNull?.id &&
+        s.messages.isNotEmpty &&
+        !_scroll.live) {
+      // Another conversation was opened (a saved chat, a session replayed).
+      _scroll.opened();
+    }
   }
 
   @override
@@ -291,49 +286,54 @@ class _MessageListState extends State<MessageList> {
         ],
       );
     }
-    return ListView.builder(
-      controller: _scroll,
-      padding: padding,
-      itemCount: messages.length + after.length,
-      itemBuilder: (context, i) {
-        if (i >= messages.length) {
+    // The person's own touch (a press, the wheel) ends the following of what was opened.
+    return Listener(
+      onPointerDown: (_) => _scroll.touched(),
+      onPointerSignal: (_) => _scroll.touched(),
+      child: ListView.builder(
+        controller: _scroll,
+        padding: padding,
+        itemCount: messages.length + after.length,
+        itemBuilder: (context, i) {
+          if (i >= messages.length) {
+            return Padding(
+              padding: EdgeInsets.only(top: i == 0 ? 0 : t.gap(12)),
+              child: after[i - messages.length],
+            );
+          }
+          final m = messages[i];
+          final isRun = m.id == widget.state.runMessageId;
+          final fallback = m.isUser
+              ? _UserMessage(message: m, phone: phone)
+              : _AssistantMessage(
+                  message: m,
+                  phone: phone,
+                  plan: isRun ? widget.state.plan : null,
+                  planThought: isRun ? widget.state.planThought : null,
+                  replan: isRun ? widget.state.replan : null,
+                  options: widget.options,
+                  toolCallBuilder: widget.toolCallBuilder,
+                  toolCardBuilder: widget.toolCardBuilder,
+                  appBuilder: widget.appBuilder,
+                  filesBuilder: widget.filesBuilder,
+                  contentBuilder: widget.contentBuilder,
+                  reader: reader,
+                  readText: widget.readAloud?.textOf,
+                  onOpenLink: widget.onOpenLink,
+                  onOpenFile: widget.onOpenFile,
+                  onStopSubagent: widget.onStopSubagent,
+                  onOpenGraph: widget.onOpenGraph == null || !widget.options.showGraph
+                      ? null
+                      : (focus) => widget.onOpenGraph!(m.id, focus),
+                );
+          final built = widget.messageBuilder?.call(context, m, fallback) ?? fallback;
           return Padding(
-            padding: EdgeInsets.only(top: i == 0 ? 0 : t.gap(12)),
-            child: after[i - messages.length],
+            key: ValueKey(m.id),
+            padding: EdgeInsets.only(top: i == 0 ? 0 : t.gap(10)),
+            child: built,
           );
-        }
-        final m = messages[i];
-        final isRun = m.id == widget.state.runMessageId;
-        final fallback = m.isUser
-            ? _UserMessage(message: m, phone: phone)
-            : _AssistantMessage(
-                message: m,
-                phone: phone,
-                plan: isRun ? widget.state.plan : null,
-                planThought: isRun ? widget.state.planThought : null,
-                replan: isRun ? widget.state.replan : null,
-                options: widget.options,
-                toolCallBuilder: widget.toolCallBuilder,
-                toolCardBuilder: widget.toolCardBuilder,
-                appBuilder: widget.appBuilder,
-                filesBuilder: widget.filesBuilder,
-                contentBuilder: widget.contentBuilder,
-                reader: reader,
-                readText: widget.readAloud?.textOf,
-                onOpenLink: widget.onOpenLink,
-                onOpenFile: widget.onOpenFile,
-                onStopSubagent: widget.onStopSubagent,
-                onOpenGraph: widget.onOpenGraph == null || !widget.options.showGraph
-                    ? null
-                    : (focus) => widget.onOpenGraph!(m.id, focus),
-              );
-        final built = widget.messageBuilder?.call(context, m, fallback) ?? fallback;
-        return Padding(
-          key: ValueKey(m.id),
-          padding: EdgeInsets.only(top: i == 0 ? 0 : t.gap(10)),
-          child: built,
-        );
-      },
+        },
+      ),
     );
   }
 }

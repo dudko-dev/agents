@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- The transcript no longer jumps while an answer streams: `MessageList` scrolls through
+  `FollowScrollController` (exported; a port of the React package's `useFollowScroll` and
+  agent-web-ui's `followsAfterScroll` / `endGap`, with `followRejoinPx`, `followLeavePx`,
+  `followOpenedSettle`). At the end the position is corrected DURING LAYOUT, so every piece is
+  drawn at the end in its own frame - before, each piece was drawn one frame below the end and
+  then jumped there (`jumpTo` after the frame, up to three times, which also ended a drag). A
+  person who moved up more than 2 px stays where they read, also when the activity above grows or
+  folds (what is at the top of the view is kept in place); back within 80 px of the end it follows
+  again; their own message takes the view to the end; a chat opened is shown at its end and its
+  late parts are followed until it is touched (10 s at most); the keyboard keeps the last line
+  above the composer. Never animated.
 - macOS: the WebView of an MCP App and of the sandboxed preview no longer sets a background
   colour there. webview_flutter does not implement it on macOS and threw, so the frame never
   loaded; the view keeps WebKit's own background on a Mac.

@@ -48,6 +48,7 @@ export 'src/voice/recognizer.dart';
 export 'src/widgets/agent_chat.dart';
 export 'src/widgets/composer.dart';
 export 'src/widgets/files.dart';
+export 'src/widgets/follow_scroll.dart';
 export 'src/widgets/format.dart';
 export 'src/widgets/image_viewer.dart';
 export 'src/files/html_preview.dart' hide escapeAttribute, cspMetaTag;
