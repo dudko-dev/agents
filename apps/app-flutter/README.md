@@ -676,6 +676,17 @@ the biggest first; those too big follow, the smallest first, each marked "Too bi
 with the memory it needs - listed, never hidden, and still there to download. So a phone of 8 GB
 gets the 4B models, a laptop of 16 GB up to 14B, and a Mac of 48 GB every model here.
 
+**A check on the device.** CI saw a family drive a tool on a Linux CPU; a model brought in through
+a smaller sibling, or a device that runs it differently, has not been seen. So the first time an
+offered model is loaded on a device, the app runs the same check once, on the device and offline:
+the agent's loop with one trivial tool, a question only that tool can answer (a code made up at
+random), the prompted mode the chat uses (`deviceModelToolCheck` in `lib/device_models.dart`). It
+takes a minute or two, says so on the row, and the chat waits for it. Passed: nothing more is
+said. Failed: the row says "On this device this model did not call a tool in its check" - the
+model stays offered and loads as before. The answers are kept per model in
+`<the app's support directory>/models/self-check.json` (`lib/engines/model_checks.dart`); a check
+cut short (the model unloaded) is not kept, and runs again on the next load.
+
 ### What a download may do
 
 The engine package's guarded download does the checking; this app hands it this policy

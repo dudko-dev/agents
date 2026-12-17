@@ -240,6 +240,8 @@
   "fl.dmw.unsupported": "Acest dispozitiv nu poate rula acest model.",
   "fl.dmw.starting": "Se pornește modelul",
   "fl.dmw.tooBig": "Prea mare pentru acest dispozitiv: are nevoie de cel puțin {gb} GB de memorie.",
+  "fl.dmw.checking": "Verificăm dacă modelul poate apela un instrument pe acest dispozitiv. Durează un minut sau două.",
+  "fl.dmw.checkFailed": "Pe acest dispozitiv modelul nu a apelat niciun instrument la verificare: agentul poate răspunde fără instrumentele sale.",
   "fl.dmw.consent": "{size} vor fi descărcați de pe {host} și păstrați în spațiul de stocare propriu al acestei aplicații pe acest dispozitiv. Nu se trimite nimic altceva. Pe o conexiune mobilă sau limitată, aceasta consumă date: aplicația nu verifică ce conexiune folosiți. Puteți opri descărcarea și șterge modelul de aici oricând.",
   "fl.dmw.checked": "Înainte de utilizare, fișierul este verificat după dimensiunea înregistrată și SHA-256.",
   "fl.try.notJson": "Argumentele nu sunt JSON.",

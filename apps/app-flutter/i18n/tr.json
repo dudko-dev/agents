@@ -233,6 +233,8 @@
   "fl.dmw.unsupported": "Bu cihaz bu modeli çalıştıramaz.",
   "fl.dmw.starting": "Model başlatılıyor",
   "fl.dmw.tooBig": "Bu cihaz için fazla büyük: en az {gb} GB bellek gerekiyor.",
+  "fl.dmw.checking": "Modelin bu cihazda bir araç çağırabildiğini kontrol ediyoruz. Bir iki dakika sürer.",
+  "fl.dmw.checkFailed": "Bu cihazda model kontrolde hiçbir araç çağırmadı: ajan araçlarını kullanmadan yanıt verebilir.",
   "fl.dmw.consent": "{host} adresinden {size} indirilecek ve bu cihazda bu uygulamanın kendi depolamasında saklanacak. Başka hiçbir şey gönderilmez. Mobil veya ölçülü bir bağlantıda bu veri harcar: uygulama hangi bağlantıyla bağlı olduğunuzu denetlemez. İndirmeyi istediğiniz zaman durdurabilir ve modeli buradan silebilirsiniz.",
   "fl.dmw.checked": "Kullanılmadan önce dosya, kayıtlı boyutu ve SHA-256 değeriyle karşılaştırılır.",
   "fl.try.notJson": "Bağımsız değişkenler JSON değil.",

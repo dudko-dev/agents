@@ -247,6 +247,8 @@
   "fl.dmw.unsupported": "Toto zařízení nemůže tento model spustit.",
   "fl.dmw.starting": "Spouštění modelu",
   "fl.dmw.tooBig": "Na toto zařízení je příliš velký: potřebuje aspoň {gb} GB paměti.",
+  "fl.dmw.checking": "Ověřujeme, že model umí na tomto zařízení zavolat nástroj. Potrvá to minutu nebo dvě.",
+  "fl.dmw.checkFailed": "Na tomto zařízení model při kontrole nezavolal nástroj: agent může odpovídat bez svých nástrojů.",
   "fl.dmw.consent": "{size} se stáhne z {host} a uloží do vlastního úložiště této aplikace na tomto zařízení. Nic dalšího se neposílá. Na mobilním nebo měřeném připojení to spotřebuje data: aplikace nekontroluje, jaké připojení používáte. Stahování můžete zastavit a model tu kdykoli smazat.",
   "fl.dmw.checked": "Před použitím se soubor kontroluje proti zaznamenané velikosti a SHA-256.",
   "fl.try.notJson": "Argumenty nejsou JSON.",

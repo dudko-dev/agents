@@ -233,6 +233,8 @@
   "fl.dmw.unsupported": "Kjo pajisje nuk mund ta ekzekutojë këtë model.",
   "fl.dmw.starting": "Po niset modeli",
   "fl.dmw.tooBig": "Shumë i madh për këtë pajisje: i duhen të paktën {gb} GB memorie.",
+  "fl.dmw.checking": "Po kontrollojmë nëse modeli mund të thërrasë një mjet në këtë pajisje. Zgjat një a dy minuta.",
+  "fl.dmw.checkFailed": "Në këtë pajisje modeli nuk thirri asnjë mjet në kontroll: agjenti mund të përgjigjet pa mjetet e tij.",
   "fl.dmw.consent": "{size} do të shkarkohen nga {host} dhe do të ruhen në hapësirën e vetë këtij aplikacioni në këtë pajisje. Asgjë tjetër nuk dërgohet. Në lidhje celulare ose të kufizuar, kjo harxhon të dhëna: aplikacioni nuk kontrollon me çfarë jeni lidhur. Mund ta ndaloni shkarkimin dhe ta fshini modelin këtu në çdo kohë.",
   "fl.dmw.checked": "Para përdorimit, skedari kontrollohet sipas madhësisë së regjistruar dhe SHA-256.",
   "fl.try.notJson": "Argumentet nuk janë JSON.",

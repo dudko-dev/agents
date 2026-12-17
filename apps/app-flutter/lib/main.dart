@@ -137,7 +137,9 @@ Future<void> runAgentApp({
         // A model ON this device. Off the web: llama.cpp with the picker of small models (a
         // consent, then a download kept under the app's support directory) or the person's own
         // file. On the web: the browser's built-in model, loaded after a tap.
-        models: host == null ? null : DeviceModels(host: host, memory: nativeDeviceMemory()),
+        models: host == null
+            ? null
+            : DeviceModels(host: host, memory: nativeDeviceMemory(), check: nativeModelCheck()),
         device: runtime == null
             ? null
             : LocalModelController(deviceModelId, createOnDeviceEngine(runtime)),

@@ -247,6 +247,8 @@
   "fl.dmw.unsupported": "To urządzenie nie może uruchomić tego modelu.",
   "fl.dmw.starting": "Uruchamianie modelu",
   "fl.dmw.tooBig": "Za duży na to urządzenie: potrzebuje co najmniej {gb} GB pamięci.",
+  "fl.dmw.checking": "Sprawdzamy, czy model potrafi wywołać narzędzie na tym urządzeniu. To potrwa minutę lub dwie.",
+  "fl.dmw.checkFailed": "Na tym urządzeniu model nie wywołał narzędzia podczas sprawdzenia: agent może odpowiadać bez swoich narzędzi.",
   "fl.dmw.consent": "{size} zostanie pobrane z {host} i zapisane we własnej pamięci tej aplikacji na tym urządzeniu. Nic więcej nie jest wysyłane. Na połączeniu komórkowym lub taryfowym zużywa to dane: aplikacja nie sprawdza, z jakiego połączenia korzystasz. Możesz zatrzymać pobieranie i usunąć model tutaj w dowolnym momencie.",
   "fl.dmw.checked": "Przed użyciem plik jest sprawdzany pod kątem zapisanego rozmiaru i SHA-256.",
   "fl.try.notJson": "Argumenty nie są JSON-em.",

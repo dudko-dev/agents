@@ -247,6 +247,8 @@
   "fl.dmw.unsupported": "Toto zariadenie nemôže tento model spustiť.",
   "fl.dmw.starting": "Spúšťanie modelu",
   "fl.dmw.tooBig": "Na toto zariadenie je príliš veľký: potrebuje aspoň {gb} GB pamäte.",
+  "fl.dmw.checking": "Overujeme, či model dokáže na tomto zariadení zavolať nástroj. Potrvá to minútu alebo dve.",
+  "fl.dmw.checkFailed": "Na tomto zariadení model pri kontrole nezavolal nástroj: agent môže odpovedať bez svojich nástrojov.",
   "fl.dmw.consent": "{size} sa stiahne z {host} a uloží do vlastného úložiska tejto aplikácie na tomto zariadení. Nič ďalšie sa neposiela. Na mobilnom alebo meranom pripojení to spotrebuje dáta: aplikácia nekontroluje, aké pripojenie používate. Sťahovanie môžete zastaviť a model tu kedykoľvek odstrániť.",
   "fl.dmw.checked": "Pred použitím sa súbor kontroluje voči zaznamenanej veľkosti a SHA-256.",
   "fl.try.notJson": "Argumenty nie sú JSON.",

@@ -240,6 +240,8 @@
   "fl.dmw.unsupported": "Aquest dispositiu no pot executar aquest model.",
   "fl.dmw.starting": "S’està iniciant el model",
   "fl.dmw.tooBig": "Massa gran per a aquest dispositiu: necessita com a mínim {gb} GB de memòria.",
+  "fl.dmw.checking": "Comprovem que el model pot cridar una eina en aquest dispositiu. Triga un minut o dos.",
+  "fl.dmw.checkFailed": "En aquest dispositiu el model no ha cridat cap eina a la comprovació: l'agent pot respondre sense les seves eines.",
   "fl.dmw.consent": "Es baixaran {size} de {host} i es desaran a l’emmagatzematge propi d’aquesta aplicació en aquest dispositiu. No s’envia res més. Amb una connexió mòbil o limitada, això consumeix dades: l’aplicació no comprova quina connexió fas servir. Pots aturar la baixada i esborrar el model aquí en qualsevol moment.",
   "fl.dmw.checked": "Abans de fer-lo servir, el fitxer es comprova amb la mida registrada i el SHA-256.",
   "fl.try.notJson": "Els arguments no són JSON.",

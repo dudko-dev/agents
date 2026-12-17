@@ -240,6 +240,8 @@
   "fl.dmw.unsupported": "Ovaj uređaj ne može da pokrene ovaj model.",
   "fl.dmw.starting": "Pokretanje modela",
   "fl.dmw.tooBig": "Prevelik za ovaj uređaj: treba mu bar {gb} GB memorije.",
+  "fl.dmw.checking": "Proveravamo da li model može da pozove alat na ovom uređaju. To traje minut-dva.",
+  "fl.dmw.checkFailed": "Na ovom uređaju model pri proveri nije pozvao alat: agent možda odgovara bez svojih alata.",
   "fl.dmw.consent": "{size} biće preuzeto sa {host} i čuvano u sopstvenom skladištu ove aplikacije na ovom uređaju. Ništa drugo se ne šalje. Na mobilnoj ili ograničenoj vezi to troši podatke: aplikacija ne proverava kojom ste vezom povezani. Preuzimanje možete zaustaviti, a model ovde izbrisati u bilo kom trenutku.",
   "fl.dmw.checked": "Pre upotrebe datoteka se proverava prema zabeleženoj veličini i SHA-256.",
   "fl.try.notJson": "Argumenti nisu JSON.",
