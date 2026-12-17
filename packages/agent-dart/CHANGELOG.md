@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.2.1
+
+_2026-12-17_
 
 - The Orchestrator mode's skills, as the browser core has them: the graph's planner is offered
   the run's skills (its SKILLS catalogue; a node's `skills` were all dropped as unknown before),
