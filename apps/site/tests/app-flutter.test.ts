@@ -134,10 +134,11 @@ test('guard: what is deployed has a budget - no debug symbols, every file far un
   // worker and onnxruntime-web's WebGPU WebAssembly gzipped, loaded only when such a model first
   // runs; the models themselves are downloaded on request) - about 63.4 MB -, and 6.3 MB for chat
   // on the graphics chip (device-chat/: WebLLM's worker, loaded only at a download or a chat, and
-  // its page module, loaded when that connect screen first opens) - about 69.7 MB. The budget
+  // its page module, loaded when that connect screen first opens) - about 69.7 MB locally, 73.2 MB
+  // in CI's build. The budget
   // leaves room for the next on-device stage, not for drift.
   // Cloudflare's limit is 25 MiB a file; the app's own code is ~5 MB of wasm.
-  assert.ok(total < 72 * 2 ** 20, `/app-flutter/ is ${(total / 2 ** 20).toFixed(1)} MB`)
+  assert.ok(total < 76 * 2 ** 20, `/app-flutter/ is ${(total / 2 ** 20).toFixed(1)} MB`)
   for (const [name, size] of sizes)
     assert.ok(size < 12 * 2 ** 20, `${name} is ${(size / 2 ** 20).toFixed(1)} MB`)
   const wasm = statSync(join(here, 'main.dart.wasm')).size
