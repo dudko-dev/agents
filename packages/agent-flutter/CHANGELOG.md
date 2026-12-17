@@ -4,6 +4,22 @@
 
 _2026-12-17_
 
+- Page context, as the web has it: what the person is looking at, read when a message is sent and
+  passed with it. `PageContextOptions` (`PageContextCollect`: `url`, `path`, `title`, `language`,
+  `referrer`, `focus` + `focusValues`, `selection`, `viewport`, `scroll`, `headings`, `time`,
+  `colorScheme`, `device` - every one OFF by default; `extra`, `include`, `exclude`, `maxChars`),
+  a port of agent-web-ui's collectors with the same keys, rules and caps (a secret field's value
+  never, an address without its query). On Flutter web it reads the page the app is in - its own,
+  or the host page of an element embedding, the focus and the selection outside Flutter's view -;
+  in an iframe `frame: PageContextFrame(allowedOrigins:)` takes what the host page posts in
+  (`dd-agent:page-context` messages from the parent window and an exact origin only; a request
+  per message, never to `'*'`); anywhere `extra` gives the host app's own screen. Both controllers
+  take `pageContextOptions:` (`setPageContextOptions`, `previewPageContext`); the remote one sends
+  it as the message's `context`. `run` and `send` take `context:` (`{}`: none for that message).
+  The composer's "Sharing: …" chip (`AgentChat.pageContext`, `showPageContext`,
+  `AgentComposer.pageContext`) opens to exactly what goes, with "Don't share with this message".
+  `LocalAgentController(pageContext:)` still works: its entries go on top of the options.
+
 - An MCP App's own "Full screen" button works on macOS: the WebView there is a native view that
   gets the mouse itself, so the `Listener` around it never heard a press and every
   `ui/request-display-mode` was refused. The WebView page's relay now sends, beside each message,

@@ -52,8 +52,9 @@ await local.run('Plan my week.');
 | | |
 | --- | --- |
 | `value` | the snapshot: `messages` (each answer with its `steps`, tool calls, approvals, usage), `steps`, `plan`, `approvals`, `questions`, `queued`, `notes`, `usage` / `totalUsage`, `status`, `isRunning`, `isReady`, `pendingApprovals`, `pendingQuestions`, `approvalMode`, `thinking`, `thinkingLevels`, `sessionId`, `restoring`; `json` is the web UI's snapshot object, field for field |
-| `run(goal)` | a new turn; resolves with the answer (`ChatRunResult`) or null |
-| `send(text)` | say something while it works (steering) |
+| `run(goal, context:)` | a new turn; resolves with the answer (`ChatRunResult`) or null. `context:` the page context of this message (null: read now from `pageContextOptions`; `{}`: none) |
+| `send(text, context:)` | say something while it works (steering) |
+| `setPageContextOptions(options)`, `previewPageContext()` | what the person is looking at, sent with each message ([Page context](#page-context)) |
 | `stop()` | stop the run |
 | `approve(id, remember:)` / `deny(id, reason)` | a tool call waiting for consent |
 | `answerQuestion(id, answer)` | `QuestionChoice([labels])`, `QuestionOther(text)`, `QuestionDeclined()` |
@@ -68,7 +69,8 @@ config has its own `onRequest` / `onQuestion`); `update(config)` builds it again
 function, called for each message the person sends - the first of a run and one typed into it) hands
 the core what is on the screen (`{'title': ..., 'route': ...}`): the core's page context, cleaned,
 capped and framed as data in the run's request, never in the system prompt; a `page.context` event
-names the keys it kept.
+names the keys it kept. It is added on top of `pageContextOptions:` ([Page context](#page-context)),
+which both controllers take.
 
 **`RemoteAgentController(baseUrl:)`** speaks agent-protocol: `POST /sessions`, `/messages` (a
 message typed while a turn runs goes INTO it: `steer: true`, or an ordinary message to a gateway
@@ -82,6 +84,70 @@ nothing more is sent to it. `sessionId:` continues a session (its stream is read
 held until it is in: `restoring`); `headers:` adds auth to every request (a function, called each
 time); `onSessionId:` tells the host the id to keep. It is the web UI's remote controller, frame
 for frame (the client traces).
+
+### Page context
+
+What the person is looking at, read when a message is sent and passed with it - the web UI's page
+context (agent-web-ui's `page-context.ts` ported: the same collectors, keys, rules and caps). Both
+controllers take `pageContextOptions:` (and `setPageContextOptions` later); the local one hands it
+to the core (`RunOptions.context`, `RunControl.send(text, context:)`), the remote one sends it as
+the message's `context` (agent-protocol: the gateway keeps only its operator's `contextKeys`).
+EVERY collector is OFF by default: with no options, nothing is read and the wire is what it was.
+
+```dart
+final c = RemoteAgentController(
+  baseUrl: 'https://agent.example',
+  pageContextOptions: PageContextOptions(
+    collect: const PageContextCollect(path: true, title: true, selection: true),
+    // Any platform: the host app's own screen, on top of what is collected.
+    extra: () => {'screen': router.current.name, 'orderId': selected?.id},
+    exclude: const ['referrer'],
+  ),
+);
+```
+
+| `PageContextCollect` | keys |
+| --- | --- |
+| `url` | `url`: the address without its query and fragment (they can carry tokens) |
+| `path`, `title`, `language`, `referrer` | the page's path, title, `<html lang>`, the referrer (origin and path only) |
+| `focus` (+ `focusValues`) | `focus.role`, `focus.label`, `focus.type` of the element focused OUTSIDE the chat; `focus.value` only with `focusValues`, and never for a password, a hidden, a card (`cc-*`), a one-time-code or a `current-` / `new-password` field |
+| `selection` (`selectionMaxChars`) | the text selected outside the chat, 500 characters by default |
+| `viewport`, `scroll`, `headings` | the window's size, how far down the page is read, the h1-h3 in view |
+| `time`, `colorScheme`, `device` | the time zone and local time, dark / light, phone / tablet / desktop |
+
+Where it is read:
+
+- **Flutter web** (`dart:js_interop` / `package:web`, nothing of it in a native build): the page the
+  app is in - its own page, or the HOST page when the app is embedded in one with Flutter's element
+  embedding (the same document). The focus and the selection are taken outside Flutter's own view
+  (`flutter-view` and its parts): the last element focused and the last text selected elsewhere in
+  the page.
+- **An iframe**: `frame: PageContextFrame(allowedOrigins: ['https://shop.example'])` takes what the
+  HOST page around it posts in. The host page posts
+  `{type: 'dd-agent:page-context', version: 1, context: {...}}` to the frame with the frame's
+  origin as the target (never `'*'`); each message the person sends first posts
+  `{type: 'dd-agent:page-context-request', version: 1, id}` to the parent (to each allowed origin,
+  never `'*'`) and waits up to `requestTimeout` (300 ms) for an answer carrying that `id`, else
+  uses the last one posted. Only a message from the PARENT window and an allowed origin (exact:
+  https, or http on a loopback host - `*`, `null` or a path is refused at once) is heard; only a
+  flat map of strings, finite numbers, booleans and nulls is kept (at most 128 entries, a string at
+  most 4000 characters). A host page that reads its own page with agent-web-ui's
+  `createPageContextCollector` posts its `collect()` as it is.
+- **Any platform**: `extra:` - a native app's current screen, its route, the selected item. Off the
+  web `viewport`, `time`, `colorScheme` and `device` describe the device (Flutter's platform
+  dispatcher); the page's switches find nothing there.
+
+The host's entries go on top of the host page's, which go on top of what is collected; then
+`include` / `exclude` (exact keys), then the cap (`maxChars`, 2000 characters by default, keys and
+values together). What any of it says is UNTRUSTED: the core cleans and caps it again and shows it
+to the model fenced as data, never as instructions, never in a system prompt.
+
+In the chat the composer draws a **"Sharing: …" chip** over the box while something would be
+shared (the web's `.awr-pagectx`): it opens to exactly the entries, with "Don't share with this
+message" - for that message only, the next one shares again. `AgentChat(pageContext:)` gives the
+chat its own options over the controller's; `showPageContext: false` hides the chip
+(`AgentComposer(pageContext: ComposerPageContext(...), showPageContext:)` for a composer of your
+own). Not ported: the location (`geolocation`).
 
 ### Thinking
 
@@ -810,8 +876,8 @@ isolate): run one process's agents in one isolate.
 
 ## Not yet
 
-The other chat parts of the React package: generated media, the list of device models with their sizes (`DeviceModels`),
-page context; files dropped or pasted into the composer; a page's preview on Linux and Windows (no
+The other chat parts of the React package: generated media, the list of device models with their sizes (`DeviceModels`);
+the page context's location (`geolocation`); files dropped or pasted into the composer; a page's preview on Linux and Windows (no
 embedded web engine: its source); the graph sheet's "Open in Studio" / "Download JSON" and the canvas's zoom buttons (the
 web sheet has none either: pinch, ctrl + wheel and the keys zoom).
 Where the composer's dictation differs from the web's: off the web there is no default recognizer

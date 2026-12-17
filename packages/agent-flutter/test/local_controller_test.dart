@@ -116,6 +116,31 @@ void main() {
     c.dispose();
   });
 
+  test('the page context options reach the run; an empty context sends none', () async {
+    model.use({
+      'rules': <Object?>[],
+      'fallback': {'text': 'Seen.'},
+    });
+    final c = LocalAgentController(
+      config(),
+      pageContextOptions: PageContextOptions(extra: () => {'screen': 'Orders'}),
+      pageContext: () => {'item': 'A-42'},
+    );
+    await _until(() => c.value.isReady, 'the agent to be built');
+    expect(c.previewPageContext(), {'screen': 'Orders', 'item': 'A-42'});
+    final before = model.requests.length;
+    await c.run('What am I looking at?');
+    final sent = model.requests.skip(before).map((r) => '$r').join('\n');
+    expect(sent, contains('screen: Orders'));
+    expect(sent, contains('item: A-42'));
+    final next = model.requests.length;
+    await c.run('And without it?', context: const {});
+    final none = model.requests.skip(next).map((r) => '$r').join('\n');
+    expect(none, isNot(contains('screen: Orders')), reason: 'the person turned it off');
+    expect(none, isNot(contains('PAGE CONTEXT')));
+    c.dispose();
+  });
+
   test('a write asks: approve runs it, the card is decided', () async {
     model.use({
       'rules': [

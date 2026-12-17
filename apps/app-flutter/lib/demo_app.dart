@@ -54,6 +54,7 @@ import 'files/pdf.dart';
 import 'engines/sql.dart';
 import 'mcp_apps.dart';
 import 'mcp_screen.dart';
+import 'page_context_option.dart';
 import 'search/embed.dart';
 import 'search/index.dart';
 import 'search/semantic.dart';
@@ -242,6 +243,13 @@ class DemoAppState extends State<DemoApp> {
   late final _keys = ProviderCredentialStore(_deps.vault);
   late final _store = SettingsStore(_deps.db);
   late final _listings = ModelListings(_deps.db, client: _deps.listingClient);
+  // The page context of a chat embedded in a host page: off unless the start-up options turn it
+  // on (the web build only; `page_context_option.dart`).
+  late final _pageContext = appPageContextOptions(
+    web: kIsWeb,
+    names: _deps.options['context'],
+    frameOrigins: _deps.options['contextFrom'],
+  );
   bool _showAll = false;
   late final VirtualFileSystem _files = VirtualFileSystem(
     store: SembastVfsStore(_deps.db),
@@ -1535,6 +1543,7 @@ class DemoAppState extends State<DemoApp> {
         gate: _gate,
         autoStart: stage != null,
         createAgentWith: _deps.createAgentWith,
+        pageContextOptions: _pageContext,
       );
       _built = stage == null ? '' : key;
       _activeId = stage == null ? null : model.id;
@@ -1855,6 +1864,7 @@ class DemoAppState extends State<DemoApp> {
     final created = RemoteAgentController(
       baseUrl: url,
       client: _deps.remoteClient,
+      pageContextOptions: _pageContext,
       // The session last open on this server: the conversation is there after a restart.
       sessionId: _choice.sessions[url],
       onSessionId: (id) => _sessionChanged(url, id),

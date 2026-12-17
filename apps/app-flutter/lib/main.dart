@@ -9,7 +9,9 @@
 // elsewhere): `backend` (connect to that server at once), `ask` (send this first message),
 // `preset`, `theme` (`auto` | `light` | `dark`), `lang`, `mcp` (`open`: the MCP servers screen at
 // once; an https or loopback address: add it as the server `demo`), `mcpTry` (with `mcp`: call that
-// tool of the server `demo` from the screen's "Try a tool" once it is connected).
+// tool of the server `demo` from the screen's "Try a tool" once it is connected), and on the web
+// `context` / `contextFrom` (the page context of a chat embedded in a host page, off by default:
+// `page_context_option.dart`; from --dart-define only, never the address).
 
 import 'dart:async';
 
@@ -54,7 +56,9 @@ import 'backup/pick.dart';
 import 'skills/pick.dart';
 
 String? _option(String name) {
-  final fromUrl = Uri.base.queryParameters[name];
+  // The page context (`context`, `contextFrom`) is the build's, never a link's: what the chat
+  // shares and who may post into it is the deployer's choice.
+  final fromUrl = name.startsWith('context') ? null : Uri.base.queryParameters[name];
   if (fromUrl != null && fromUrl.isNotEmpty) return fromUrl;
   final defined = switch (name) {
     'backend' => const String.fromEnvironment('backend'),
@@ -64,12 +68,24 @@ String? _option(String name) {
     'lang' => const String.fromEnvironment('lang'),
     'mcp' => const String.fromEnvironment('mcp'),
     'mcpTry' => const String.fromEnvironment('mcpTry'),
+    'context' => const String.fromEnvironment('context'),
+    'contextFrom' => const String.fromEnvironment('contextFrom'),
     _ => '',
   };
   return defined.isEmpty ? null : defined;
 }
 
-const _optionNames = ['backend', 'ask', 'preset', 'theme', 'lang', 'mcp', 'mcpTry'];
+const _optionNames = [
+  'backend',
+  'ask',
+  'preset',
+  'theme',
+  'lang',
+  'mcp',
+  'mcpTry',
+  'context',
+  'contextFrom',
+];
 
 Future<void> main() => runAgentApp();
 
