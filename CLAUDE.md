@@ -241,7 +241,14 @@ package, six private apps and private examples (with their shared package):
   THIS DEVICE (`lib/pictures/`: LCM-Dreamshaper v7, CreativeML OpenRAIL-M - its Attachment A said
   in the consent -, the app's `lcm.ts` ported to Dart), both held to the app by fixtures
   (`tool/gen_device_extras.mjs`, its `--check` in `flutter:gen-check`), their guards in
-  `test/device_decision_test.dart` / `test/device_pictures_test.dart`, mutation-checked. The
+  `test/device_decision_test.dart` / `test/device_pictures_test.dart`, mutation-checked. Off the
+  web every model runs on ONNX Runtime's CPU but LCM's float32 VAE decoder, opened first on an
+  execution provider the pinned official binaries already carry - CoreML (CPU and GPU, never the
+  Neural Engine's float16) on iOS / macOS, XNNPACK on Android, never NNAPI - and on the CPU when it
+  does not load, does not take the graph or fails a run (`lib/ondevice/accelerator.dart`, automatic,
+  no setting; `test/ort_accelerator_test.dart` mutation-checked, `test/ort_accelerator_real_test.dart`
+  on macOS CI's real dylib); the int8 models (e5, mDeBERTa - its 0.7 threshold -, LCM's UNet) stay
+  on the CPU, Linux / Windows too (no DirectML: its redistributable's licence is proprietary). The
   app's other three picture models are listed everywhere with where they run
   (`lib/pictures/picture_catalog.dart`, `pictureFit`; never dropped from the picker): in the WEB
   build Janus-Pro-1B, FLUX.2 klein 4B and SANA-Sprint 0.6B run on the browser's WebGPU by the web
