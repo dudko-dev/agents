@@ -160,6 +160,7 @@ class ConsentedAgentController extends LocalAgentController {
     required this.gate,
     super.autoStart,
     super.createAgentWith,
+    super.pageContextOptions,
   });
 
   final ConsentGate gate;
@@ -170,10 +171,18 @@ class ConsentedAgentController extends LocalAgentController {
     String? label,
     List<Json>? attachments,
     List<RunFile>? files,
+    Map<String, Object?>? context,
     String? mode,
   }) async {
     if (!await gate.ensure() || disposed) return null;
-    return super.run(goal, label: label, attachments: attachments, files: files, mode: mode);
+    return super.run(
+      goal,
+      label: label,
+      attachments: attachments,
+      files: files,
+      context: context,
+      mode: mode,
+    );
   }
 
   @override

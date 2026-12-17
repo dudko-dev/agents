@@ -1043,11 +1043,17 @@ Start-up options, for a link or a screenshot - the web page's query string, or `
 the other platforms: `backend` (connect to that server at once), `ask` (send this first message),
 `preset`, `theme` (`auto` | `light` | `dark`), `lang`, `mcp` (`open` opens Settings → MCP servers;
 an address adds it as the server `demo` and opens that tab), `mcpTry` (with `mcp`: call that tool
-of `demo` once it is connected):
+of `demo` once it is connected), and in the WEB build the page context of a chat embedded in a host
+page (off by default; the composer's "Sharing: …" chip shows what goes): `context` (the collectors
+by name: `path title selection focus ...` - a field's value never) and `contextFrom` (the exact
+origins of the host page around an iframe whose posted context is taken) - both `--dart-define`
+only, never from the address: what the chat shares and who may post into it is the deployer's
+choice, and the site's own build sets neither:
 
 ```
 http://localhost:8080/?backend=http://127.0.0.1:4000&ask=Hello&preset=paper
 flutter run -d linux --dart-define=backend=http://127.0.0.1:4000 --dart-define=preset=graphite
+flutter build web --dart-define="context=path title selection" --dart-define=contextFrom=https://shop.example
 ```
 
 A server to try it on without a key: the reference backend of

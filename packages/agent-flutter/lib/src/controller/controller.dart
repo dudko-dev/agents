@@ -4,9 +4,13 @@
 // `createRemoteAgentController`, so a view draws either unchanged. A controller is a
 // `ValueListenable<AgentSnapshot>`: a widget listens, reads `value`, calls the methods.
 
+import 'dart:async';
+
 import 'package:dudko_agent/dudko_agent.dart' show RunFile, CompactResult;
 import 'package:flutter/foundation.dart';
 
+import '../page_context/page_context.dart';
+import '../page_context/page_env.dart';
 import '../state/json.dart';
 import '../state/reducer.dart';
 import '../state/types.dart';
@@ -106,8 +110,18 @@ class PendingQuestion extends QuestionView {
 
 /// What a view calls. Both controllers implement it.
 abstract class AgentController extends ChangeNotifier implements ValueListenable<AgentSnapshot> {
-  AgentController(Json initial, {ThinkingChoice? thinking, List<ThinkingChoice>? thinkingLevels})
-    : _state = initial {
+  AgentController(
+    Json initial, {
+    ThinkingChoice? thinking,
+    List<ThinkingChoice>? thinkingLevels,
+    PageContextOptions? pageContextOptions,
+    PageContextPlatform? pageContextPlatform,
+  }) : _state = initial,
+       _pageContextOptions = pageContextOptions {
+    _pageContexts = PageContextCollector(
+      () => pageContextOptionsNow,
+      platform: pageContextPlatform ?? defaultPageContextPlatform(),
+    )..start();
     // The thinking of the next run (`setThinking`): the view is told at once, even while a session
     // is read back (it is the person's own pick, not the stream's).
     _thinking = ThinkingChoiceState(notifyNow, thinking: thinking, thinkingLevels: thinkingLevels);
@@ -115,6 +129,42 @@ abstract class AgentController extends ChangeNotifier implements ValueListenable
 
   Json _state;
   late final ThinkingChoiceState _thinking;
+  late final PageContextCollector _pageContexts;
+  PageContextOptions? _pageContextOptions;
+
+  /// What the person is looking at, sent with each message: the collectors (every one OFF by
+  /// default), the host's own entries, the host page around an iframe (`page_context.dart`).
+  /// Null shares nothing. A host may change it at any time ([setPageContextOptions]).
+  PageContextOptions? get pageContextOptions => _pageContextOptions;
+
+  /// The options the collector reads now (a subclass adds its own entries).
+  @protected
+  PageContextOptions? get pageContextOptionsNow => _pageContextOptions;
+
+  /// Change what is shared from the next message on.
+  void setPageContextOptions(PageContextOptions? options) {
+    if (_disposed) return;
+    _pageContextOptions = options;
+    _pageContexts.start();
+    changed();
+  }
+
+  /// The controller's page-context collector (the composer's "Sharing" chip previews it).
+  PageContextCollector get pageContextCollector => _pageContexts;
+
+  /// What the next message would share, read now without asking anything (null: nothing).
+  Map<String, Object?>? previewPageContext() => _disposed ? null : _pageContexts.preview();
+
+  /// The context of a message: [given] as it is (an empty map: the person turned sharing off for
+  /// it), else collected now ([ask]: the host page around an iframe is asked for a fresh one).
+  /// At once (no future) when it is given or nothing is shared.
+  @protected
+  FutureOr<Map<String, Object?>?> pageContextFor(Map<String, Object?>? given, {bool ask = true}) {
+    if (given != null) return given.isEmpty ? null : given;
+    if (_disposed || pageContextOff(pageContextOptionsNow)) return null;
+    return ask ? _pageContexts.collect(ask: true) : _pageContexts.preview();
+  }
+
   AgentSnapshot? _snapshot;
   bool _disposed = false;
 
@@ -184,11 +234,15 @@ abstract class AgentController extends ChangeNotifier implements ValueListenable
   /// Run [goal]. [label] is what the transcript shows instead of it, [attachments] the chips of
   /// the message (name, media type, size), [files] what goes to the MODEL with it (pictures,
   /// PDFs, files - an agent on a server takes text only and refuses them).
+  ///
+  /// [context] is what the person is looking at for this message: null collects it now from
+  /// [pageContextOptions]; an empty map sends none (the person turned sharing off).
   Future<ChatRunResult?> run(
     String goal, {
     String? label,
     List<Json>? attachments,
     List<RunFile>? files,
+    Map<String, Object?>? context,
   });
 
   /// Summarise the conversation now (`/compact`): null when there is nothing to compact with (no
@@ -203,7 +257,8 @@ abstract class AgentController extends ChangeNotifier implements ValueListenable
   ({bool? images, bool? pdf, bool? files})? get capabilities => null;
 
   /// Say something to the agent while it works. False when nothing runs or the text is empty.
-  bool send(String text);
+  /// [context] as for [run] (null: the preview of [pageContextOptions], read without asking).
+  bool send(String text, {Map<String, Object?>? context});
 
   /// Stop the run.
   void stop();
@@ -265,6 +320,7 @@ abstract class AgentController extends ChangeNotifier implements ValueListenable
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    _pageContexts.dispose();
     super.dispose();
   }
 }
