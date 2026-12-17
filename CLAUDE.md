@@ -77,8 +77,8 @@ package, six private apps and private examples (with their shared package):
   Dart); a model on the device is a SEAM there (`OnDeviceRuntime`), never an engine or a native
   dependency; CI runs them in `ci.yml`'s "Dart core" job. Its own `CLAUDE.md` has the rules.
 - `packages/agent-rust` — `agent-rust` (the Rust crate `dudko-agent`, the library `dudko_agent`; no
-  `package.json`, never on npm, not in `release-plan.mjs`, `publish = false` until the owner sets up
-  crates.io): the 1:1 port of the core to Rust, made from the Dart port - tokio, serde, no
+  `package.json`, never on npm, not in `release-plan.mjs`; on crates.io through `publish-crate.yml`
+  only, on a `dudko-agent-v<version>` tag - its `CLAUDE.md`, "Release"): the 1:1 port of the core to Rust, made from the Dart port - tokio, serde, no
   `unsafe`; the same config fields (snake_case in Rust, the same names on the wire), event names
   and shapes, prompts (`src/texts.rs` is GENERATED from the Dart port's strings; its `--check` is
   part of `rust:format-check`) and decisions; providers over plain HTTP (OpenAI-compatible,
@@ -819,9 +819,19 @@ nobody looks for an hour, hand-off, push again).
   on `main`, with a changelog entry; the package's analyze and tests, the Flutter package also
   against the Dart core on pub.dev; pub.dev's Admin tab of each package names this repository, the
   tag pattern and the `pub.dev` environment; a package's first version is published by the owner by
-  hand - `packages/agent-dart/PUBLISHING.md`). Do not edit
+  hand - `packages/agent-dart/PUBLISHING.md`); `tag-crate-release.yml` (a push to `main` that
+  changes `packages/agent-rust/Cargo.toml`: tags `dudko-agent-v<version>` when the version has a
+  changelog entry and no tag yet, and starts `publish-crate.yml` on the tag unless crates.io has
+  the version already; it publishes nothing itself); `publish-crate.yml` (ONLY on a
+  `dudko-agent-v<version>` tag, pushed or dispatched on: the Rust crate to crates.io through its
+  Trusted Publishing - GitHub OIDC, `rust-lang/crates-io-auth-action`, no stored token - in the
+  `release` environment; the tag's version must be `Cargo.toml`'s, on `main`, with a changelog
+  entry; a version already on crates.io is skipped; the crate's `rust:*` targets, both
+  conformance targets, the docs and `cargo publish --dry-run` first; the crate's Trusted
+  Publishing names this repository, that file and `release`; its first version is published by
+  the owner by hand). Do not edit
   `release.yml` unless asked: npm's Trusted Publisher setting names that file and the `release`
-  environment; the same goes for `publish-vscode.yml`'s and `publish-chrome.yml`'s names and environment, and for `publish-pub.yml`'s tag patterns and its `pub.dev` environment.
+  environment; the same goes for `publish-vscode.yml`'s and `publish-chrome.yml`'s names and environment, and for `publish-pub.yml`'s tag patterns and its `pub.dev` environment, and `publish-crate.yml`'s name and its `release` environment.
 - The site and the demo are built and deployed by Cloudflare (Workers Builds: `pnpm nx build site`,
   then `wrangler.jsonc` publishes `apps/site/dist`), not by a workflow here. That build compiles
   the Flutter app too, on a machine with no Flutter: it downloads the pinned SDK (1.5 GB, from
