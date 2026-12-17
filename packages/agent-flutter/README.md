@@ -818,8 +818,7 @@ Where the composer's dictation differs from the web's: off the web there is no d
 (a browser has its own), so there the button shows only with a host's `createRecognizer`.
 `ModelLoadBar` has no default text (the web's falls back to an English "Loading model…": the
 catalogs have no such label).
-And in the core: a graph's skills; an on-device ENGINE (the seam is there, an engine is the
-host's).
+And in the core: an on-device ENGINE (the seam is there, an engine is the host's).
 
 ## Develop
 

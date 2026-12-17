@@ -681,6 +681,80 @@ void main() {
     });
   });
 
+  test("a node's skills: the catalogue names the run's skills, a node loads the ones it names - "
+      'the host\'s and a lesson the run holds', () async {
+    final graph = {
+      'thought': 'Write it in the house style.',
+      'entry': 'write',
+      'nodes': [
+        {
+          'id': 'write',
+          'role': 'Writes',
+          'instructions': 'Write it.',
+          'skills': ['house-style', 'deploy-notes', 'no-such-skill'],
+        },
+      ],
+      'edges': <Object?>[],
+    };
+    final base = script(graph);
+    final server = await startLocalOpenAI((req) {
+      if (callOf(req) == 'node:write' && toolResults(req).isEmpty) {
+        // The node's first call loads both skills.
+        return const ScriptedReply(
+          toolCalls: [
+            (name: 'load_skill', args: {'name': 'house-style'}),
+            (name: 'load_skill', args: {'name': 'deploy-notes'}),
+          ],
+        );
+      }
+      return base(req);
+    });
+    servers.add(server);
+    final lessons = MemorySkillStore()
+      ..save(Skill(name: 'deploy-notes', description: 'How we deploy', content: 'LESSON-BODY'));
+    final agent = await createAgent(
+      AgentConfig(
+        model: ProviderModelSpec(
+          providerType: 'openai-compatible',
+          baseURL: server.baseURL,
+          model: 'scripted',
+          apiKey: 'not-a-real-key',
+        ),
+        toolMode: 'native',
+        tools: tools(),
+        mode: 'orchestrator',
+        skills: [Skill(name: 'house-style', description: 'The house style', content: 'HOST-BODY')],
+        learning: LearningConfig(store: lessons),
+        logLevel: 'silent',
+      ),
+    );
+    final events = <Map<String, Object?>>[];
+    await agent.run('Write a note.', RunOptions(onEvent: (e) => events.add(e.toJson())));
+    final calls = [for (final r in server.requests) callOf(r)];
+    // The graph's planner is told the run's skills, the lesson among them.
+    final planner = systemOf(server.requests[calls.indexOf('orchestrator')]);
+    expect(planner, contains('- house-style: The house style'));
+    expect(planner, contains('- deploy-notes: How we deploy'));
+    // Known names kept, an unknown one dropped.
+    final drawn = events.firstWhere((e) => e['type'] == 'orchestrator.graph')['graph']! as Map;
+    expect(((drawn['nodes']! as List).single as Map)['skills'], ['house-style', 'deploy-notes']);
+    // The node is told to load them, has load_skill, and loading gives it their text.
+    final node = [
+      for (final r in server.requests)
+        if (callOf(r) == 'node:write') r,
+    ];
+    expect(
+      _users(node.first),
+      contains('Load these skills before you start (load_skill): house-style, deploy-notes.'),
+    );
+    expect(toolNames(node.first), contains('load_skill'));
+    final results = toolResults(node.last).join('\n');
+    expect(results, contains('HOST-BODY'));
+    expect(results, contains('LESSON-BODY'));
+    // The node never writes lessons of its own.
+    expect(toolNames(node.first), isNot(contains('save_skill')));
+  });
+
   test('a stored snapshot with an unreadable orchestrator part is refused', () {
     final good = {
       'runId': 'r1',
