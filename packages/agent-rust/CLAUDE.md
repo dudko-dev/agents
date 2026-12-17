@@ -120,8 +120,18 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   defers, the handlers that park -, `GatewayOptions`, the handler, the SSE stream, `bind`,
   `serve`, the ordered store writer, the `admit` / `check_context` hooks), `pipelines`
 (`GatewayPipeline`: a pipeline's checks against the worker and a node's narrowed config).
+`shared` (`SharedGatewayStore`: the seam of a store several
+  processes share - session leases with a fence, the rows read by a process that does not hold
+  the session, the commands a write becomes for the holder, the change feed, the run lease),
+  `postgres` (ONLY with the feature `gateway-postgres`: `PostgresGatewayStore`, every table
+  `agent_gateway_*`, every write fenced in its own statement, `LISTEN` / `NOTIFY`, the runs'
+  lease, the journal, the memory, `PostgresRateLimiter`; errors by operation and SQLSTATE only).
+  `mod`'s shared half: `start_shared` (renew, commands, sweep), `find` / `for_write` (a session
+  here, a replica read from the store, or its holder), `forward`, `apply_write`,
+  `store_event_stream`, `shutdown`.
 `src/bin/gateway.rs` is the conformance profile
-  (`--store <dir>` for the file store).
+  (`--store <dir>` for the file store; `GATEWAY_POSTGRES_URL` + `--lease-ttl-ms` with
+  `gateway-postgres`).
 - `src/subagent/` — the rules of `spawn_subagent` (input, narrowing, depth, budgets, the event
   tree) and the tool itself: a privilege boundary. A helper runs on the run's models, its
   executor tiers included (`ExecutorTiers::as_config`). `tool.rs` is the Node core's
@@ -205,7 +215,10 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   `orchestrator.rs` (the rules and whole Orchestrator runs), `pipeline_format.rs` (the document format held to the ui package's TypeScript SOURCE, which `tests/helpers/pipeline_format.mjs` runs with Node and asks the same questions - its fixtures, a thousand mutated documents, the converters' JSON key for key, the schema), `pipeline_human.rs` (human steps on host runners: park, answer, routes, timeouts on paused time, cancel, restore), `sandbox.rs` (feature `sandbox`: `run_js`, its guards, whole runs), `decision.rs` (the decision model's judging and whole runs), `decision_provider.rs` (the specs, their guarded post, a node's route), `agent_lifecycle.rs` (refresh between runs, `reconnect`, `close` with its options, over a stdio server), `persistence.rs` (snapshots, the
   checks of a resume, whole resumed runs, `RunControl`), `journal.rs` (the call journal: replay,
   divergence, fail-closed), `gateway.rs` (feature `gateway`: the API over real sockets and its
-  guards), `parity.rs` (attachments and their guards, tiers and escalation, context editing,
+  guards), `gateway_shared.rs` (feature `gateway-postgres`: gateways on one REAL Postgres - in
+  process and as two `gateway` processes, one killed -, the store's guards; `pg_support/` starts
+  a temporary server from the machine's `postgresql` binaries - as `postgres` under root -, or
+  takes `AGENT_RUST_PG_URL`; without either the tests skip, saying so, and fail when `CI` is set), `parity.rs` (attachments and their guards, tiers and escalation, context editing,
   prompt caching, the provider registry, provider options, the logger), `safe_fetch.rs` (the
   egress guard, case by case from the Node core's `safe-fetch.test.ts`, `web-fetch.test.ts` and
   `egress-integration.test.ts`: real sockets on loopback, a TLS server under a CA openssl makes
@@ -552,6 +565,18 @@ token only its session and a create once; the answer kinds (default none); the v
 message limit; the rate rules, their keys (/64, /48, IPv4-mapped unwrapped) and a limiter that
 fails (503); the settings Node refuses (CORS `*` with credentials among them). No route may ever read a file or fetch a
 URL; only the store names files, from ids. A change to one needs its mutation check again.
+
+The shared store (`gateway/shared.rs`, `gateway/postgres.rs`, `tests/gateway_shared.rs`,
+`guard_*`, against a real Postgres): one holder at a time (a take only of a free or run-out
+lease, a create never over another's); a process that lost a session writes nothing more (the
+holder and the fence in the same statement as the save, the append, the compaction, the
+removal) and a renew reports what it lost; the run lease held, renewed and released by its
+owner only, and running out; a turn on exactly one gateway (a write to a session another holds
+is forwarded, never run here); the owner and a bound token on every gateway (a replica's owner
+is the stored one); a command's size and the commands per session bounded, taken only by the
+holder; a session's rows only under its id (ids and stream names checked); errors with the
+operation and SQLSTATE only, a `Debug` without the connection string; the lease's bounds. A
+change to one needs its mutation check again.
 
 The decision model (`src/decision.rs`, `tests/decision.rs`, `guard_*`) is never a security
 control, but what it may decide is held: only one of the question's options (the triage's

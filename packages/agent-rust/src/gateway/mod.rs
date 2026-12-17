@@ -41,9 +41,12 @@
 //! under its allowed keys.
 
 mod pipelines;
+#[cfg(feature = "gateway-postgres")]
+pub mod postgres;
 mod rules;
 mod serving;
 mod session;
+mod shared;
 mod store;
 pub mod visitor;
 
@@ -53,6 +56,7 @@ pub use rules::{
     answer_kind_of, answer_problem, check_bind, constant_time_equal, format_cursor, is_id,
     match_route, parse_body, parse_cursor,
 };
+pub use shared::{SessionCommand, SessionRecord, SharedGatewayStore, TakenSession};
 pub use store::{FileGatewayStore, FileRunStore, GatewayStore, StoredRow, StoredSession};
 pub use visitor::{
     AnonymousVisitors, ClientIpOf, MemoryRateLimiter, Principal, RateDecision, RateLimiter,
@@ -75,7 +79,7 @@ use axum::http::{HeaderMap, HeaderName, HeaderValue, Response, StatusCode};
 use futures::FutureExt;
 use rules::{message_of, object_body, steer_of};
 use serde_json::{Map, Value, json};
-use session::{Accepted, AgentOf, Env, Session, SessionLimits, Write};
+use session::{Accepted, AgentOf, Env, LoseSession, Session, SessionLimits, Write};
 use std::collections::{HashMap, HashSet};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -355,11 +359,27 @@ struct Inner {
     admit: Option<AdmitHook>,
     check_context: Option<CheckContextHook>,
     env: Arc<Env>,
-    sessions: Mutex<indexmap::IndexMap<String, Arc<Session>>>,
+    /// What a session read from a shared store is built on: it never writes, never runs.
+    replica_env: Arc<Env>,
+    sessions: Sessions,
+    /// A store several gateway processes share: sessions this process holds run here, the
+    /// others are read from the store and written through their holder.
+    shared: Option<Arc<dyn SharedGatewayStore>>,
     streams: AtomicUsize,
     closing: CancellationToken,
     /// A write to the store failed: `/readyz` says the backend is down.
     store_failed: Arc<AtomicBool>,
+}
+
+type Sessions = Arc<Mutex<indexmap::IndexMap<String, Arc<Session>>>>;
+
+/// A session this process gives up (a shared store: its lease is another's now, or a run's lease
+/// could not be held): out of memory, what runs interrupted - nothing more of it is written.
+fn evict(sessions: &Sessions, id: &str) {
+    let session = sessions.lock().unwrap().shift_remove(id);
+    if let Some(session) = session {
+        session.close();
+    }
 }
 
 /// The gateway: cheap to clone, every clone is the same gateway.
@@ -382,12 +402,25 @@ pub struct GatewayBuilder {
     subagents: Vec<GatewaySubagent>,
     pipelines: Vec<GatewayPipeline>,
     store: Option<Arc<dyn GatewayStore>>,
+    shared: Option<Arc<dyn SharedGatewayStore>>,
     limiter: Option<Arc<dyn RateLimiter>>,
     admit: Option<AdmitHook>,
     check_context: Option<CheckContextHook>,
 }
 
 impl GatewayBuilder {
+    /// A store several gateway processes share ([`SharedGatewayStore`]; with the feature
+    /// `gateway-postgres`, [`postgres::PostgresGatewayStore`]): each session is held by one
+    /// process at a time - the one that runs it -, the others serve its state and streams from
+    /// the store and send its writes to the holder; a session whose holder is gone is taken by
+    /// the next process that needs it. The agents' runs get the store's run lease
+    /// (`config.run_lease`) unless the host set one.
+    pub fn shared_store(mut self, store: Arc<dyn SharedGatewayStore>) -> Self {
+        self.store = Some(store.clone());
+        self.shared = Some(store);
+        self
+    }
+
     /// A static subagent (see [`GatewaySubagent`]).
     pub fn subagent(mut self, subagent: GatewaySubagent) -> Self {
         self.subagents.push(subagent);
@@ -426,10 +459,16 @@ impl GatewayBuilder {
     }
 
     /// The gateway, with every session its store has: a parked turn still waits, a turn or a
-    /// child that was running goes on from its run's snapshot.
+    /// child that was running goes on from its run's snapshot. On a shared store nothing is
+    /// read whole: the process renews its leases, takes the writes sent to it and takes the
+    /// sessions nobody holds that have work to go on with.
     pub async fn open(self) -> Result<Gateway> {
         let store = self.store.clone();
         let gateway = self.build()?;
+        if gateway.0.shared.is_some() {
+            gateway.start_shared();
+            return Ok(gateway);
+        }
         let Some(store) = store else {
             return Ok(gateway);
         };
@@ -457,6 +496,7 @@ impl GatewayBuilder {
             subagents,
             pipelines,
             store,
+            shared,
             limiter,
             admit,
             check_context,
@@ -485,6 +525,11 @@ impl GatewayBuilder {
             }
             _ => None,
         };
+        // A shared store: one process at a time runs a run (unless the host brought a lease).
+        let run_lease = shared.as_ref().map(|s| s.run_lease());
+        if config.run_lease.is_none() {
+            config.run_lease = run_lease.clone();
+        }
         let runs: Arc<dyn RunPersistence> = match &store {
             Some(store) => store.runs(),
             None => Arc::new(MemoryRunStore::with_journal()),
@@ -549,6 +594,9 @@ impl GatewayBuilder {
                 .tools
                 .insert(sub.name.clone(), create_subagent_tool(tool)?);
             let mut child = sub.config;
+            if child.run_lease.is_none() {
+                child.run_lease = run_lease.clone();
+            }
             if child
                 .persistence
                 .as_ref()
@@ -599,6 +647,9 @@ impl GatewayBuilder {
                 // The visit's run on the gateway's runs: a restart resumes it from its journal.
                 let mut node_config = pipelines::pipeline_node_config(&base, node);
                 node_config.persistence = Some(runs.clone());
+                if node_config.run_lease.is_none() {
+                    node_config.run_lease = run_lease.clone();
+                }
                 nodes.insert((p.name.clone(), id), node_config);
             }
             let (name, budgets) = (p.name.clone(), budgets.clone());
@@ -631,9 +682,26 @@ impl GatewayBuilder {
             .as_ref()
             .map(|v| BearerCheck::new(&v.operator_tokens));
         let store_failed = Arc::new(AtomicBool::new(false));
-        let persist = store
-            .clone()
-            .map(|store| writer(store, store_failed.clone()));
+        let sessions: Sessions = Arc::default();
+        let persist = store.clone().map(|store| {
+            writer(
+                store,
+                shared.clone(),
+                sessions.clone(),
+                store_failed.clone(),
+            )
+        });
+        // A run's lease not held: the session goes (released after what it wrote), and the
+        // next process that needs it - or a sweep - takes it again.
+        let lose: Option<LoseSession> = shared.as_ref().map(|_| {
+            let (sessions, persist) = (sessions.clone(), persist.clone());
+            Arc::new(move |id: &str| {
+                evict(&sessions, id);
+                if let Some(tx) = &persist {
+                    let _ = tx.send(Write::Release(id.to_string()));
+                }
+            }) as LoseSession
+        });
         let agent_of = agents(config, children);
         let env = Arc::new(Env {
             agent_of,
@@ -644,6 +712,7 @@ impl GatewayBuilder {
             memories,
             pipelines: plans,
             node_agent_of: node_agents(nodes),
+            lose,
             limits: SessionLimits {
                 max_queued_messages: options.max_queued_messages,
                 history_max_chars: options.history_max_chars,
@@ -658,7 +727,12 @@ impl GatewayBuilder {
                 max_turn_attempts: options.max_turn_attempts,
             },
         });
+        let mut replica_env = (*env).clone();
+        replica_env.persist = None;
+        replica_env.lose = None;
         Ok(Gateway(Arc::new(Inner {
+            replica_env: Arc::new(replica_env),
+            shared,
             options,
             bearer,
             visitor,
@@ -667,7 +741,7 @@ impl GatewayBuilder {
             admit,
             check_context,
             env,
-            sessions: Mutex::default(),
+            sessions,
             streams: AtomicUsize::new(0),
             closing: CancellationToken::new(),
             store_failed,
@@ -675,12 +749,24 @@ impl GatewayBuilder {
     }
 }
 
-/// The store's writer: one task, the writes in the order they were made.
-fn writer(store: Arc<dyn GatewayStore>, failed: Arc<AtomicBool>) -> mpsc::UnboundedSender<Write> {
+/// The store's writer: one task, the writes in the order they were made. On a shared store a
+/// write refused because the session's lease is lost gives the session up here (it is
+/// another process's now); any other failure makes `/readyz` answer 503.
+fn writer(
+    store: Arc<dyn GatewayStore>,
+    shared: Option<Arc<dyn SharedGatewayStore>>,
+    sessions: Sessions,
+    failed: Arc<AtomicBool>,
+) -> mpsc::UnboundedSender<Write> {
     let (tx, mut rx) = mpsc::unbounded_channel::<Write>();
     tokio::spawn(async move {
         while let Some(write) = rx.recv().await {
+            let id = write.session_id().map(str::to_string);
             let done = match write {
+                Write::Release(id) => match &shared {
+                    Some(shared) => shared.release_session(&id).await,
+                    None => Ok(()),
+                },
                 Write::State(id, state) => store.save_session(&id, &state).await,
                 Write::Row(id, row) => store.append_event(&id, &row).await,
                 Write::Remove(id) => store.remove_session(&id).await,
@@ -693,7 +779,10 @@ fn writer(store: Arc<dyn GatewayStore>, failed: Arc<AtomicBool>) -> mpsc::Unboun
                 }
             };
             if done.is_err() {
-                failed.store(true, Ordering::SeqCst);
+                match (&shared, &id) {
+                    (Some(shared), Some(id)) if !shared.holds(id) => evict(&sessions, id),
+                    _ => failed.store(true, Ordering::SeqCst),
+                }
             }
         }
     });
@@ -800,6 +889,7 @@ impl Gateway {
             subagents: vec![],
             pipelines: vec![],
             store: None,
+            shared: None,
             limiter: None,
             admit: None,
             check_context: None,
@@ -837,6 +927,329 @@ impl Gateway {
         self.0.streams.load(Ordering::SeqCst)
     }
 
+    /// End every stream, interrupt what runs, wait (5 s at most) for it to stop, write what is
+    /// left - and, on a shared store, give up every session this process holds, so the next
+    /// process takes them at once instead of after their leases run out.
+    pub async fn shutdown(&self) {
+        self.close();
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+        loop {
+            let live = {
+                let sessions = self.0.sessions.lock().unwrap();
+                sessions.values().any(|s| s.is_live())
+            };
+            if !live || tokio::time::Instant::now() >= deadline {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        if let (Some(_), Some(tx)) = (&self.0.shared, &self.0.env.persist) {
+            let ids: Vec<String> = self.0.sessions.lock().unwrap().keys().cloned().collect();
+            for id in ids {
+                let _ = tx.send(Write::Release(id));
+            }
+        }
+        self.flush().await;
+    }
+
+    /// A shared store: renew the leases, take the writes sent here, take the sessions nobody
+    /// holds that have work to go on with. Each loop ends with the gateway.
+    fn start_shared(&self) {
+        let Some(shared) = self.0.shared.clone() else {
+            return;
+        };
+        let ttl = shared.lease_ttl_ms();
+        let closing = self.0.closing.clone();
+        // The leases: renewed every third of their life. A renew that fails is waited out only
+        // while the leases may still be held (two thirds of their life since the last one that
+        // worked): after that nothing shows this process holds anything, and it gives every
+        // session up - the strict reading the run lease has too.
+        {
+            let (weak, shared, closing) =
+                (Arc::downgrade(&self.0), shared.clone(), closing.clone());
+            tokio::spawn(async move {
+                let mut last_ok = tokio::time::Instant::now();
+                loop {
+                    tokio::select! {
+                        _ = closing.cancelled() => return,
+                        _ = tokio::time::sleep(Duration::from_millis(shared::renew_every_ms(ttl))) => {}
+                    }
+                    let Some(inner) = weak.upgrade() else {
+                        return;
+                    };
+                    match shared.renew_sessions().await {
+                        Ok(lost) => {
+                            last_ok = tokio::time::Instant::now();
+                            for id in lost {
+                                evict(&inner.sessions, &id);
+                            }
+                        }
+                        Err(_) if last_ok.elapsed() >= Duration::from_millis(ttl * 2 / 3) => {
+                            let ids: Vec<String> =
+                                inner.sessions.lock().unwrap().keys().cloned().collect();
+                            for id in ids {
+                                evict(&inner.sessions, &id);
+                                let _ = shared.release_session(&id).await;
+                            }
+                        }
+                        Err(_) => {}
+                    }
+                }
+            });
+        }
+        // The writes other processes sent to the sessions this one holds.
+        {
+            let (weak, shared, closing) =
+                (Arc::downgrade(&self.0), shared.clone(), closing.clone());
+            tokio::spawn(async move {
+                let mut changes = shared.changes();
+                loop {
+                    changes.borrow_and_update();
+                    let Some(inner) = weak.upgrade() else {
+                        return;
+                    };
+                    let gateway = Gateway(inner);
+                    let ids: Vec<String> = gateway
+                        .0
+                        .sessions
+                        .lock()
+                        .unwrap()
+                        .keys()
+                        .filter(|id| shared.holds(id))
+                        .cloned()
+                        .collect();
+                    if let Ok(commands) = shared.take_commands(&ids, 32).await {
+                        for command in commands {
+                            let reply = gateway.apply_command(&command);
+                            let _ = shared.answer_command(&command.id, &reply).await;
+                        }
+                    }
+                    drop(gateway);
+                    tokio::select! {
+                        _ = closing.cancelled() => return,
+                        changed = changes.changed() => if changed.is_err() { return },
+                        _ = tokio::time::sleep(Duration::from_millis(500)) => {}
+                    }
+                }
+            });
+        }
+        // The sessions nobody holds that have work (a holder that crashed, or let go).
+        {
+            let (weak, closing) = (Arc::downgrade(&self.0), closing);
+            let every = Duration::from_millis((ttl / 2).max(500));
+            tokio::spawn(async move {
+                loop {
+                    let Some(inner) = weak.upgrade() else {
+                        return;
+                    };
+                    let gateway = Gateway(inner);
+                    let room = gateway
+                        .0
+                        .options
+                        .max_sessions
+                        .saturating_sub(gateway.0.sessions.lock().unwrap().len());
+                    if room > 0
+                        && let Ok(ids) = shared.unheld_sessions(room.min(16)).await
+                    {
+                        for id in ids {
+                            if let Ok(TakenSession::Taken(stored)) = shared.take_session(&id).await
+                            {
+                                let _ = gateway.adopt(stored);
+                            }
+                        }
+                    }
+                    let _ = shared.sweep().await;
+                    drop(gateway);
+                    tokio::select! {
+                        _ = closing.cancelled() => return,
+                        _ = tokio::time::sleep(every) => {}
+                    }
+                }
+            });
+        }
+    }
+
+    /// A session this process has just taken from the shared store: it runs here from now on -
+    /// a turn or a child that was running goes on from its run's snapshot.
+    fn adopt(&self, stored: StoredSession) -> std::result::Result<Arc<Session>, HttpError> {
+        let id = stored.id.clone();
+        let session = match Session::restore(stored, self.0.env.clone()) {
+            Ok(session) => session,
+            Err(_) => {
+                if let Some(tx) = &self.0.env.persist {
+                    let _ = tx.send(Write::Release(id));
+                }
+                return Err(HttpError::internal());
+            }
+        };
+        let existing = {
+            let mut sessions = self.0.sessions.lock().unwrap();
+            match sessions.get(&id) {
+                Some(existing) => Some(existing.clone()),
+                None => {
+                    sessions.insert(id, session.clone());
+                    None
+                }
+            }
+        };
+        if let Some(existing) = existing {
+            return Ok(existing);
+        }
+        session.recover();
+        session.watch_idle();
+        Ok(session)
+    }
+
+    /// A session to read: this process's, or - on a shared store - as the store has it.
+    async fn find(&self, id: &str) -> std::result::Result<Target, HttpError> {
+        if let Ok(session) = self.session(id) {
+            return Ok(Target::Local(session));
+        }
+        let Some(shared) = &self.0.shared else {
+            return Err(HttpError::not_found(format!("no session {id}")));
+        };
+        match shared.read_session(id).await {
+            Ok(Some(record)) => self.replica(id, record.state).map(Target::Remote),
+            Ok(None) => Err(HttpError::not_found(format!("no session {id}"))),
+            Err(_) => Err(unavailable()),
+        }
+    }
+
+    fn replica(&self, id: &str, state: Value) -> std::result::Result<Arc<Session>, HttpError> {
+        Session::restore(
+            StoredSession {
+                id: id.to_string(),
+                state,
+                rows: vec![],
+            },
+            self.0.replica_env.clone(),
+        )
+        .map_err(|_| HttpError::internal())
+    }
+
+    /// A session to write: this process's; on a shared store one nobody holds is taken here,
+    /// and one another live process holds is written through it.
+    async fn for_write(&self, id: &str) -> std::result::Result<Target, HttpError> {
+        if let Ok(session) = self.session(id) {
+            return Ok(Target::Local(session));
+        }
+        let Some(shared) = &self.0.shared else {
+            return Err(HttpError::not_found(format!("no session {id}")));
+        };
+        match shared.take_session(id).await {
+            Ok(TakenSession::Taken(stored)) => self.adopt(stored).map(Target::Local),
+            Ok(TakenSession::Held) => Ok(Target::Holder),
+            Ok(TakenSession::Missing) => Err(HttpError::not_found(format!("no session {id}"))),
+            Err(_) => Err(unavailable()),
+        }
+    }
+
+    /// A write for a session: applied here, or sent to the process that holds it and its
+    /// answer awaited (10 s; then `503`, and the write expires unapplied).
+    async fn write(&self, id: &str, body: Value) -> std::result::Result<Value, HttpError> {
+        match self.for_write(id).await? {
+            Target::Local(session) => apply_write(&session, &body),
+            Target::Remote(_) | Target::Holder => self.forward(id, body).await,
+        }
+    }
+
+    async fn forward(&self, id: &str, body: Value) -> std::result::Result<Value, HttpError> {
+        let Some(shared) = &self.0.shared else {
+            return Err(HttpError::internal());
+        };
+        let mut changes = shared.changes();
+        let command = shared
+            .send_command(id, &body, FORWARD_MS)
+            .await
+            .map_err(|_| unavailable())?;
+        let deadline = tokio::time::Instant::now() + Duration::from_millis(FORWARD_MS);
+        loop {
+            changes.borrow_and_update();
+            match shared.command_reply(&command).await {
+                Ok(Some(reply)) => return reply_of(&reply),
+                Ok(None) => {}
+                Err(_) => return Err(unavailable()),
+            }
+            if tokio::time::Instant::now() >= deadline {
+                return Err(unavailable());
+            }
+            tokio::select! {
+                _ = changes.changed() => {}
+                _ = tokio::time::sleep(Duration::from_millis(250)) => {}
+                _ = tokio::time::sleep_until(deadline) => {}
+            }
+        }
+    }
+
+    /// A write another process sent to a session this one holds: applied exactly as if it had
+    /// come here. Its answer goes back through the store.
+    fn apply_command(&self, command: &SessionCommand) -> Value {
+        let result = match self.session(&command.session_id) {
+            Ok(session) => apply_write(&session, &command.body),
+            Err(_) => Err(unavailable()),
+        };
+        match result {
+            Ok(body) => json!({"ok": body}),
+            Err(err) => json!({"error": {
+                "status": err.status,
+                "code": err.code,
+                "message": err.message,
+                "headers": err.headers.iter().map(|(k, v)| json!([k, v])).collect::<Vec<_>>(),
+            }}),
+        }
+    }
+
+    async fn create_shared(
+        &self,
+        shared: &Arc<dyn SharedGatewayStore>,
+        id: Option<String>,
+        owner: Option<String>,
+    ) -> std::result::Result<Arc<Session>, HttpError> {
+        let id = id.unwrap_or_else(random_uuid);
+        {
+            let mut sessions = self.0.sessions.lock().unwrap();
+            if sessions.contains_key(&id) {
+                return Err(exists(&id));
+            }
+            if sessions.len() >= self.0.options.max_sessions {
+                // Room: a session nothing runs or waits in is given up (it stays in the store).
+                let spare = sessions
+                    .iter()
+                    .find(|(_, s)| s.is_idle_or_ended())
+                    .map(|(id, _)| id.clone());
+                let Some(spare) = spare else {
+                    return Err(unavailable());
+                };
+                if let Some(s) = sessions.shift_remove(&spare) {
+                    s.close();
+                }
+                if let Some(tx) = &self.0.env.persist {
+                    let _ = tx.send(Write::Release(spare));
+                }
+            }
+        }
+        match shared
+            .create_session(
+                &id,
+                owner.as_deref(),
+                &Session::initial_state(owner.clone()),
+            )
+            .await
+        {
+            Ok(true) => {}
+            Ok(false) => return Err(exists(&id)),
+            Err(_) => return Err(unavailable()),
+        }
+        let session = Session::new(id, self.0.env.clone(), owner);
+        session.watch_idle();
+        self.0
+            .sessions
+            .lock()
+            .unwrap()
+            .insert(session.id.clone(), session.clone());
+        Ok(session)
+    }
+
     fn session(&self, id: &str) -> std::result::Result<Arc<Session>, HttpError> {
         self.0
             .sessions
@@ -857,11 +1270,7 @@ impl Gateway {
         if let Some(id) = &id
             && sessions.contains_key(id)
         {
-            return Err(HttpError::new(
-                409,
-                "session_exists",
-                format!("session {id} exists already"),
-            ));
+            return Err(exists(id));
         }
         if sessions.len() >= self.0.options.max_sessions {
             // Room is made only by a session nothing runs or waits in; else the new one is
@@ -892,6 +1301,158 @@ impl Gateway {
         sessions.insert(session.id.clone(), session.clone());
         Ok(session)
     }
+}
+
+/// How long a write sent to a session's holder is waited for (and lives in the store).
+const FORWARD_MS: u64 = 10_000;
+
+/// Where a session is.
+enum Target {
+    /// This process holds it.
+    Local(Arc<Session>),
+    /// Another process does: its state as the store has it (never written, never run here).
+    Remote(Arc<Session>),
+    /// Another live process holds it (a write found it so).
+    Holder,
+}
+
+fn exists(id: &str) -> HttpError {
+    HttpError::new(
+        409,
+        "session_exists",
+        format!("session {id} exists already"),
+    )
+}
+
+/// A write as the session takes it (here, or in the process that holds it): its body as the
+/// client gets it, or the refusal.
+///
+/// ```text
+/// {"kind":"message","message":{"id","text","thinking"?,"context"?},"steer":bool}
+/// {"kind":"answer","requestId","value":{..},"allowed":["approval"|"tool",..]|null}
+/// {"kind":"stop","end":bool}
+/// ```
+fn apply_write(session: &Arc<Session>, body: &Value) -> std::result::Result<Value, HttpError> {
+    let bad = || HttpError::new(400, "invalid_body", "not a write of this gateway");
+    match body["kind"].as_str() {
+        Some("message") => {
+            let m = &body["message"];
+            let id = m["id"].as_str().filter(|id| is_id(id)).ok_or_else(bad)?;
+            let message = rules::Incoming {
+                id: id.to_string(),
+                text: m["text"].as_str().ok_or_else(bad)?.to_string(),
+                thinking: m["thinking"].as_str().map(str::to_string),
+                context: m["context"].as_object().cloned(),
+            };
+            let steer = body["steer"].as_bool().unwrap_or(false);
+            let mut answer = json!({"messageId": message.id});
+            let decided = session.accept_message(message, steer)?;
+            session.pump();
+            if steer {
+                answer["steer"] = json!(decided == Accepted::Steered);
+            }
+            Ok(answer)
+        }
+        Some("answer") => {
+            let request_id = body["requestId"]
+                .as_str()
+                .filter(|id| is_id(id))
+                .ok_or_else(bad)?;
+            let value = body["value"].as_object().cloned().ok_or_else(bad)?;
+            let allowed: Option<Vec<ParkedKind>> = match &body["allowed"] {
+                Value::Null => None,
+                Value::Array(kinds) => Some(
+                    kinds
+                        .iter()
+                        .filter_map(|k| match k.as_str() {
+                            Some("approval") => Some(ParkedKind::Approval),
+                            Some("tool") => Some(ParkedKind::Tool),
+                            _ => None,
+                        })
+                        .collect(),
+                ),
+                _ => return Err(bad()),
+            };
+            let accepted = session.accept_answer(request_id, value, allowed.as_deref())?;
+            let mut answer = json!({"requestId": request_id, "kind": accepted.kind.as_str()});
+            if accepted.held {
+                answer["held"] = json!(true);
+            }
+            if let Some(child) = accepted.child {
+                answer["child"] = child;
+            }
+            Ok(answer)
+        }
+        Some("stop") => {
+            let end = body["end"].as_bool().unwrap_or(false);
+            session.accept_stop(end)?;
+            let mut answer = json!({"stopping": true});
+            if end {
+                answer["ending"] = json!(true);
+            }
+            Ok(answer)
+        }
+        _ => Err(bad()),
+    }
+}
+
+/// The error codes a holder may answer with (an `HttpError`'s code is a `&'static str`).
+const CODES: &[&str] = &[
+    "already_answered",
+    "answer_not_allowed",
+    "answered_by_pipeline",
+    "answered_by_subagent",
+    "invalid_answer",
+    "invalid_body",
+    "invalid_message",
+    "message_too_long",
+    "not_found",
+    "session_ended",
+    "steer_not_allowed",
+    "unavailable",
+    "internal",
+    "queue_full",
+    "child_ended",
+    "not_parked",
+    "duplicate",
+    "rate_limited",
+    "invalid_id",
+];
+
+/// A holder's answer to a write, as this process gives it to the client.
+fn reply_of(reply: &Value) -> std::result::Result<Value, HttpError> {
+    if let Some(ok) = reply.get("ok") {
+        return Ok(ok.clone());
+    }
+    let e = &reply["error"];
+    let status = e["status"]
+        .as_u64()
+        .and_then(|s| u16::try_from(s).ok())
+        .filter(|s| (400..600).contains(s))
+        .unwrap_or(500);
+    let code = e["code"]
+        .as_str()
+        .and_then(|c| CODES.iter().find(|k| **k == c).copied())
+        .unwrap_or(if status >= 500 {
+            "internal"
+        } else {
+            "invalid_body"
+        });
+    let message: String = e["message"]
+        .as_str()
+        .unwrap_or("")
+        .chars()
+        .take(2000)
+        .collect();
+    let mut err = HttpError::new(status, code, message);
+    for pair in e["headers"].as_array().into_iter().flatten() {
+        if pair[0] == "retry-after"
+            && let Some(v) = pair[1].as_str()
+        {
+            err = err.header("retry-after", v.to_string());
+        }
+    }
+    Err(err)
 }
 
 /// A message's page context as the turn gets it, or `None` (swarm-shared's `contextOf`).
@@ -1144,9 +1705,14 @@ async fn route(
     // A visitor reaches only a session it started (and, with a session-bound token, only that
     // one): checked before anything else of the session is read; someone else's session and
     // one that does not exist answer the same 404.
-    if let Some(id) = matched.session_id() {
-        own_session(gateway, &principal, id)?;
-    }
+    let target = match matched.session_id() {
+        Some(id) => {
+            let target = gateway.find(id).await;
+            own_session(&principal, id, target.as_ref().ok())?;
+            Some(target?)
+        }
+        None => None,
+    };
     let visitor = inner.visitor.as_ref();
     if let (Route::Answer(..), Principal::Visitor { .. }, Some(v)) = (&matched, &principal, visitor)
         && v.answer_kinds.is_empty()
@@ -1225,7 +1791,10 @@ async fn route(
                 } => (session_id.clone(), Some(user_id.clone())),
                 Principal::Operator => (None, None),
             };
-            let session = gateway.create_session(id, owner)?;
+            let session = match &inner.shared {
+                Some(shared) => gateway.create_shared(shared, id, owner).await?,
+                None => gateway.create_session(id, owner)?,
+            };
             let mut answer = json!({"sessionId": session.id});
             if let Some(first) = first {
                 answer["messageId"] = json!(first.id);
@@ -1238,7 +1807,6 @@ async fn route(
         }
         Route::Message(id) => {
             let body = object_body(read_json(gateway, &parts.headers, body).await?, true)?;
-            let session = gateway.session(&id)?;
             let steer = steer_of(&body)?;
             if steer && !inner.options.steer {
                 return Err(HttpError::new(
@@ -1249,29 +1817,37 @@ async fn route(
             }
             let mut message = message_of(&body, "text", max_chars, random_uuid)?;
             message.context = context(&body, Some(&id))?;
-            let mut answer = json!({"messageId": message.id});
-            let decided = session.accept_message(message, steer)?;
-            session.pump();
-            if steer {
-                answer["steer"] = json!(decided == Accepted::Steered);
-            }
+            let write = json!({
+                "kind": "message",
+                "message": {
+                    "id": message.id,
+                    "text": message.text,
+                    "thinking": message.thinking,
+                    "context": message.context,
+                },
+                "steer": steer,
+            });
+            let answer = gateway.write(&id, write).await?;
             Ok(json_response(202, &answer, cors))
         }
         Route::Answer(id, request_id) => {
             let value = object_body(read_json(gateway, &parts.headers, body).await?, true)?;
-            let session = gateway.session(&id)?;
             let allowed = match (&principal, visitor) {
-                (Principal::Visitor { .. }, Some(v)) => Some(&v.answer_kinds[..]),
+                (Principal::Visitor { .. }, Some(v)) => Some(
+                    v.answer_kinds
+                        .iter()
+                        .map(|k| k.as_str())
+                        .collect::<Vec<_>>(),
+                ),
                 _ => None,
             };
-            let accepted = session.accept_answer(&request_id, value, allowed)?;
-            let mut answer = json!({"requestId": request_id, "kind": accepted.kind.as_str()});
-            if accepted.held {
-                answer["held"] = json!(true);
-            }
-            if let Some(child) = accepted.child {
-                answer["child"] = child;
-            }
+            let write = json!({
+                "kind": "answer",
+                "requestId": request_id,
+                "value": value,
+                "allowed": allowed,
+            });
+            let answer = gateway.write(&id, write).await?;
             Ok(json_response(202, &answer, cors))
         }
         Route::Stop(id) => {
@@ -1287,45 +1863,62 @@ async fn route(
                     ));
                 }
             };
-            gateway.session(&id)?.accept_stop(end)?;
-            let mut answer = json!({"stopping": true});
-            if end {
-                answer["ending"] = json!(true);
-            }
+            let answer = gateway
+                .write(&id, json!({"kind": "stop", "end": end}))
+                .await?;
             Ok(json_response(202, &answer, cors))
         }
-        Route::State(id) => {
-            let mut view = gateway.session(&id)?.view()?;
+        Route::State(_) => {
+            let mut view = target_session(target)?.view()?;
             view["protocolVersion"] = json!(PROTOCOL_VERSION);
             Ok(json_response(200, &view, cors))
         }
-        Route::Subagents(id) => {
-            let session = gateway.session(&id)?;
+        Route::Subagents(_) => {
+            let session = target_session(target)?;
             Ok(json_response(
                 200,
                 &json!({"subagents": session.subagents()}),
                 cors,
             ))
         }
-        Route::Pipelines(id) => {
-            let session = gateway.session(&id)?;
+        Route::Pipelines(_) => {
+            let session = target_session(target)?;
             Ok(json_response(
                 200,
                 &json!({"pipelines": session.pipelines()}),
                 cors,
             ))
         }
-        Route::PipelineEvents(id, item, visit) => events(
-            gateway,
-            &parts,
-            cors,
-            &id,
-            Some(Stream::Pipeline(item, visit)),
-        ),
-        Route::Events(id) => events(gateway, &parts, cors, &id, None),
-        Route::SubagentEvents(id, item) => {
-            events(gateway, &parts, cors, &id, Some(Stream::Child(item)))
+        Route::PipelineEvents(id, item, visit) => {
+            events(
+                gateway,
+                &parts,
+                cors,
+                &id,
+                target,
+                Some(Stream::Pipeline(item, visit)),
+            )
+            .await
         }
+        Route::Events(id) => events(gateway, &parts, cors, &id, target, None).await,
+        Route::SubagentEvents(id, item) => {
+            events(
+                gateway,
+                &parts,
+                cors,
+                &id,
+                target,
+                Some(Stream::Child(item)),
+            )
+            .await
+        }
+    }
+}
+
+fn target_session(target: Option<Target>) -> std::result::Result<Arc<Session>, HttpError> {
+    match target {
+        Some(Target::Local(session)) | Some(Target::Remote(session)) => Ok(session),
+        _ => Err(HttpError::internal()),
     }
 }
 
@@ -1336,11 +1929,12 @@ enum Stream {
 }
 
 /// An event stream: the session's own (`stream` `None`) or a child's.
-fn events(
+async fn events(
     gateway: &Gateway,
     parts: &axum::http::request::Parts,
     cors: &[(&'static str, String)],
     id: &str,
+    target: Option<Target>,
     stream: Option<Stream>,
 ) -> std::result::Result<Response<Body>, HttpError> {
     let inner = &gateway.0;
@@ -1355,7 +1949,57 @@ fn events(
         );
     }
     let no_stream = || HttpError::not_found(format!("no such stream: {id}"));
-    let session = gateway.session(id).map_err(|_| no_stream())?;
+    let (session, remote) = match target {
+        Some(Target::Local(session)) => (session, false),
+        Some(Target::Remote(session)) => (session, true),
+        _ => return Err(no_stream()),
+    };
+    if remote {
+        // Another process holds the session: the stream is read from the shared store.
+        let Some(shared) = inner.shared.clone() else {
+            return Err(no_stream());
+        };
+        let key = match stream {
+            None => None,
+            Some(Stream::Child(item)) if session.has_child(&item) => Some(item),
+            Some(Stream::Pipeline(item, None))
+                if !session::is_graph_item(&item) && session.has_pipeline_item(&item) =>
+            {
+                Some(item)
+            }
+            Some(Stream::Pipeline(item, Some((node, visit))))
+                if session::is_graph_item(&item) || session.has_pipeline_item(&item) =>
+            {
+                let key = session::visit_stream(&item, &node, visit);
+                let any = shared
+                    .read_rows(id, Some(&key), (0, 0, 0), 1)
+                    .await
+                    .map_err(|_| unavailable())?;
+                if any.is_empty() {
+                    return Err(no_stream());
+                }
+                Some(key)
+            }
+            Some(_) => return Err(no_stream()),
+        };
+        let response = Response::builder()
+            .status(StatusCode::OK)
+            .header("content-type", "text/event-stream; charset=utf-8")
+            .header("cache-control", "no-store, no-transform")
+            .header("x-content-type-options", "nosniff")
+            .header("x-accel-buffering", "no")
+            .body(Body::from_stream(store_event_stream(
+                shared,
+                id.to_string(),
+                key,
+                from,
+                slot,
+                inner.closing.clone(),
+                Duration::from_millis(inner.options.sse_keep_alive_ms.max(1)),
+            )))
+            .unwrap_or_default();
+        return Ok(with_headers(response, cors));
+    }
     // A child's stream only for an item a child of THIS session answers.
     let item = match stream {
         None => None,
@@ -1588,9 +2232,9 @@ fn own_origin(headers: &HeaderMap, origin: &str) -> bool {
 
 /// A visitor reaches only a session it started; a session-bound token only that one.
 fn own_session(
-    gateway: &Gateway,
     principal: &Principal,
     id: &str,
+    target: Option<&Target>,
 ) -> std::result::Result<(), HttpError> {
     let Principal::Visitor {
         user_id,
@@ -1603,7 +2247,10 @@ fn own_session(
     if session_id.as_deref().is_some_and(|bound| bound != id) {
         return Err(visitor::not_your_session(id));
     }
-    let owner = gateway.session(id).ok().and_then(|s| s.owner());
+    let owner = match target {
+        Some(Target::Local(s)) | Some(Target::Remote(s)) => s.owner(),
+        _ => None,
+    };
     if owner.as_deref() != Some(user_id.as_str()) {
         return Err(visitor::not_your_session(id));
     }
@@ -1692,11 +2339,7 @@ fn event_stream(
             let rows = session.rows_after(item.as_deref(), cursor, BATCH);
             let full = rows.len() == BATCH;
             for (at, json) in rows {
-                let id = format_cursor(at);
-                yield Ok(format!(
-                    "id: {id}\ndata: {{\"cursor\":\"{id}\",\"turn\":{},\"event\":{json}}}\n\n",
-                    at.0
-                ));
+                yield Ok(frame(at, &json));
                 cursor = at;
             }
             if full {
@@ -1705,6 +2348,65 @@ fn event_stream(
             tokio::select! {
                 changed = news.changed() => if changed.is_err() { break },
                 _ = tokio::time::sleep(keep_alive) => yield Ok(": keep-alive\n\n".to_string()),
+                _ = closing.cancelled() => break,
+            }
+        }
+    }
+}
+
+/// One SSE frame: the cursor as the `id:`, the event under `data:`.
+fn frame(at: Cursor, json: &str) -> String {
+    let id = format_cursor(at);
+    format!(
+        "id: {id}\ndata: {{\"cursor\":\"{id}\",\"turn\":{},\"event\":{json}}}\n\n",
+        at.0
+    )
+}
+
+/// A stream of a session another process holds, read from the shared store: woken by its
+/// notifications and read again every second besides (a notification can be missed). A store
+/// that cannot be read ends the stream - the client reconnects with its cursor.
+fn store_event_stream(
+    shared: Arc<dyn SharedGatewayStore>,
+    id: String,
+    key: Option<String>,
+    from: Cursor,
+    slot: StreamSlot,
+    closing: CancellationToken,
+    keep_alive: Duration,
+) -> impl futures::Stream<Item = std::result::Result<String, std::convert::Infallible>> {
+    async_stream::stream! {
+        let _slot = slot;
+        let mut cursor = from;
+        let mut changes = shared.changes();
+        let mut quiet_since = tokio::time::Instant::now();
+        yield Ok("retry: 2000\n\n".to_string());
+        loop {
+            changes.borrow_and_update();
+            let Ok(rows) = shared.read_rows(&id, key.as_deref(), cursor, BATCH).await else {
+                break;
+            };
+            let full = rows.len() == BATCH;
+            if !rows.is_empty() {
+                quiet_since = tokio::time::Instant::now();
+            }
+            for row in rows {
+                yield Ok(frame(row.cursor, &row.event));
+                cursor = row.cursor;
+            }
+            if full {
+                continue;
+            }
+            if quiet_since.elapsed() >= keep_alive {
+                quiet_since = tokio::time::Instant::now();
+                yield Ok(": keep-alive\n\n".to_string());
+            }
+            let wait = keep_alive
+                .saturating_sub(quiet_since.elapsed())
+                .min(Duration::from_secs(1));
+            tokio::select! {
+                changed = changes.changed() => if changed.is_err() { break },
+                _ = tokio::time::sleep(wait) => {}
                 _ = closing.cancelled() => break,
             }
         }
@@ -1755,5 +2457,8 @@ pub async fn serve(
         closing.close()
     })
     .await;
+    if gateway.0.shared.is_some() {
+        gateway.shutdown().await;
+    }
     Ok(())
 }

@@ -56,6 +56,9 @@ gateway = ["dep:axum", "dep:hyper", "dep:hyper-util", "dep:subtle"]
 # default - it compiles QuickJS's C sources (a C compiler at build time), and the default build
 # gains nothing.
 sandbox = ["dep:rquickjs"]
+# A store several gateway processes share (`dudko_agent::gateway::postgres`): Postgres, as the
+# swarm keeps its sessions, runs and rate buckets. Off by default - pulls the Postgres client in.
+gateway-postgres = ["gateway", "dep:tokio-postgres", "dep:tokio-postgres-rustls", "dep:rustls", "dep:rustls-native-certs"]
 
 [dependencies]
 async-stream = "0.3"
@@ -96,6 +99,14 @@ uuid = { version = "1", features = ["v4"] }
 
 # SIGTERM to a stdio MCP server's process before it is killed (Unix): a safe wrapper of
 # `kill(2)`, as this crate forbids `unsafe`. MIT.
+# The shared gateway store (feature `gateway-postgres`): the Postgres client (MIT OR Apache-2.0) and
+# its rustls connector (MIT) on the ring provider, the roots reqwest already trusts (rustls and
+# rustls-native-certs are in the tree through reqwest: no new crate, only direct use).
+tokio-postgres = { version = "0.7", default-features = false, features = ["runtime"], optional = true }
+tokio-postgres-rustls = { version = "0.14", default-features = false, features = ["ring"], optional = true }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"], optional = true }
+rustls-native-certs = { version = "0.8", optional = true }
+
 [target.'cfg(unix)'.dependencies]
 nix = { version = "0.30", default-features = false, features = ["signal"] }
 

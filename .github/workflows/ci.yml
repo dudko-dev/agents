@@ -419,7 +419,8 @@ jobs:
 
   # The Rust port of the core (packages/agent-rust: the crate `dudko-agent`): clippy with warnings
   # as errors, rustfmt, the licences of every crate in Cargo.lock, its unit and end-to-end tests (a
-  # scripted OpenAI-compatible endpoint on loopback, no key), and the agent-protocol's core
+  # scripted OpenAI-compatible endpoint on loopback, no key; the shared gateway store's against a
+  # Postgres its tests start from the runner's own `postgresql` binaries), and the agent-protocol's core
   # conformance scenarios it has ported, through its harness. The toolchain is pinned in
   # `rust-toolchain.toml` and installed by the runner's own rustup; its nx targets are named
   # `rust:*` so that the Checks job (no Rust there) never runs them.

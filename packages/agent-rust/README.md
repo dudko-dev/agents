@@ -1080,7 +1080,8 @@ the next run id when it had no plan on record yet (the swarm's `planTurn`). `clo
 store INTERRUPTS what runs (it goes on after the restart) instead of stopping it; a turn that
 starts again after a restart tells its conversation the message once. A stream's file holds
 every row written while the log in memory keeps the newest: once the file holds twice what is
-kept (and more than 32 rows) it is rewritten to what is kept. One process per store.
+kept (and more than 32 rows) it is rewritten to what is kept. One process per file store; for
+several, see "Several gateways on one Postgres" below.
 
 **Visitors** (`GatewayAuth::Visitor(Box::new(VisitorAuth { .. }))`, the swarm's `GATEWAY_AUTH=visitor`): the
 people of a public page reach the gateway, each only their own sessions. A visitor is named by
@@ -1149,20 +1150,63 @@ stored frame after the cursor") applied to a log that was pruned, which is what 
 does when an operator prunes its table; there is no gap marker in the protocol, so none is
 invented here.
 
+### Several gateways on one Postgres
+
+With the cargo feature `gateway-postgres` (tokio-postgres, rustls with the system's roots; the
+default build gains nothing), any number of gateway processes serve the same sessions from one
+Postgres database - the swarm's Postgres, without Temporal:
+
+```rust,ignore
+use dudko_agent::gateway::postgres::PostgresGatewayStore;
+
+let store = Arc::new(PostgresGatewayStore::connect(&std::env::var("DATABASE_URL")?).await?);
+let gateway = Gateway::builder(config, options)
+    .rate_limiter(store.rate_limiter()) // the visitors' buckets, shared too
+    .shared_store(store)                // sessions, streams, runs, journal, memory, leases
+    .open()
+    .await?;
+```
+
+It makes its tables (`agent_gateway_*`) when they are not there. A session is HELD by one process
+at a time: a lease in its row (holder, a fence that goes up with every take, an expiry on the
+database's clock, 30 s by default - `connect_with(url, lease_ttl_ms)`, 1 to 600 s), renewed every
+third of its life. The holder runs the session's turns; every write it makes (the state, an
+event, a compaction, a removal) carries the holder and the fence in the same statement, so a
+process that lost the lease writes nothing more and drops the session. Any process answers for
+any session: one that does not hold it reads the state and the streams from the database (woken
+by `LISTEN` / `NOTIFY`, and every second besides), and sends a write (a message, an answer, a
+stop) to the holder as a command and returns its answer (10 s; then `503`, and the command
+expires unapplied). A session nobody holds - its holder let it go (`Gateway::shutdown`, which
+`serve` calls on a shared store) or died and its lease ran out - is taken by the next process
+that writes to it, and one with a turn, a child or messages waiting by any process's sweep: the
+turn goes on from its run's snapshot and journal, as after a restart. The runs' lease
+(`config.run_lease`, the core's `RunLease`, half the session's life) is the same database's, so
+a run never works in two processes. A process that cannot renew for two thirds of the lease
+gives every session up. `GATEWAY_POSTGRES_URL` (and `--lease-ttl-ms`) start the conformance
+binary on it. The `SharedGatewayStore` trait is the seam for another database.
+
+Its guards (each a `guard_*` test in `tests/gateway_shared.rs` against a real Postgres, with a
+mutation check): one holder at a time (a take only of a free or expired lease, a create never
+over another's); a process that lost a session writes nothing more to it (the fence in every
+write) and a renew reports what it lost; the run lease held by one owner, renewed and released
+only by it, and running out; a turn runs on exactly one gateway, whichever one is written to; a
+session only for its owner and a bound token only its session, on every gateway; a command
+bounded in size (256 KiB) and in number per session (64), and taken only by the session's
+holder; a session's rows read only under its own id (ids and stream names checked, never a
+pattern); the store's errors name the operation and the SQLSTATE only - never the connection
+string, a password, a value or the server's message - and its `Debug` neither; the lease's life
+bounded.
+
 ### What still differs from the Node gateway
 
 The swarm (`examples/swarm`, swarm-shared) is the reference; this gateway is one process. What
 it does not do, or does otherwise:
 
-- **One process per store.** Nothing is shared between processes: no session lease, no fencing
-  of a late writer, no store or rate limiter that two gateways read and write together. What
-  Node SHIPS for that is interfaces and examples, not an implementation in the core: the core's
-  `persistence` / `runLease` / `sharedLimits` hooks (this crate has the same traits:
-  `RunPersistence`, `RunLease`, `SharedLimits`), `examples/persistence-sqlite.ts` and
-  `examples/scale-out-memory.ts` beside it, swarm-shared's `IRateLimiter` with
-  `createMemoryRateLimiter` only (this crate: `RateLimiter`, `MemoryRateLimiter`), and each
-  platform's own (Postgres + Temporal, Durable Objects, Firestore, DynamoDB). There is no
-  file-lock implementation in Node to port.
+- **Several processes share Postgres, not a workflow engine.** The swarm's Postgres deployment
+  runs its sessions as Temporal workflows; here a session's lease (above) decides which process
+  runs it, and a write reaches it as a command through the database. Cloudflare's, Google
+  Cloud's and AWS's stores (Durable Objects, Firestore, DynamoDB) are not ported:
+  `SharedGatewayStore` is the seam for them. The file store stays one process per directory.
 - **An orchestrated turn's graph runs inside the turn's run**, not as child workflows: a visit
   has a stream and a place in the journal of its own (above), but no session child or item of
   its own - it is not listed as a child, its stream is written only while the turn's run is
@@ -1194,8 +1238,8 @@ Nothing of these is in the public API, half-made or as a stub:
   ask a person") - as in both TypeScript cores, which give the Orchestrator no person to ask; a
   pipeline's human steps are the host's (`pipeline::human`). The ui package's `handoff` (a
   document handed from one page to another through the browser's storage) is a browser feature.
-- **Of the gateway**: a store several processes share, and an orchestrated turn's visits as
-  session children of their own (see "What still differs from the Node gateway").
+- **Of the gateway**: an orchestrated turn's visits as session children of their own (see
+  "What still differs from the Node gateway").
 - Of host-defined subagents in a worker: the Node core's `tool-wait` message (while a host
   tool the child called runs in the calling run, the child's clock follows the calling run's,
   so a step's time limit stands still while that run waits for a person): the child's clock
