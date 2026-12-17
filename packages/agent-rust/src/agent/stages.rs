@@ -504,7 +504,7 @@ pub(crate) async fn execute_step(
         ask_user: ctx
             .ask_user
             .then(|| ASK_USER__ASK_USER_EXECUTOR_NOTE.to_string()),
-        sandbox: ctx.sandbox.then(|| sandbox_prompt_note(false)),
+        sandbox: ctx.sandbox.then(|| sandbox_prompt_note(ctx.sandbox_files)),
         attachments: ctx.attachments_note.clone(),
         page_context: ctx.page_context_text(),
     });

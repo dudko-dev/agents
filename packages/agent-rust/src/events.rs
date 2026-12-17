@@ -187,6 +187,22 @@ pub enum AgentEvent {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         step: Option<PlanStep>,
     },
+    /// A file tool (`fs_write`) or the sandbox's guest (`fs.writeFile`) wrote a workspace file.
+    #[serde(rename = "file.written", rename_all = "camelCase")]
+    FileWritten {
+        path: String,
+        media_type: String,
+        bytes: u64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        step: Option<PlanStep>,
+    },
+    /// A file tool (`fs_delete`) deleted a file that existed.
+    #[serde(rename = "file.deleted")]
+    FileDeleted {
+        path: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        step: Option<PlanStep>,
+    },
     /// An audio file was transcribed (`source`: `attachment` | `tool`).
     #[serde(rename = "media.transcribed", rename_all = "camelCase")]
     MediaTranscribed {

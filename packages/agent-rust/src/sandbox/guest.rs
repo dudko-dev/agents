@@ -10,8 +10,12 @@
 //! Security boundary. The limits are QuickJS's own: its memory limit, its stack limit, the
 //! interrupt handler's deadline (and the agent's stop), no blocking `Atomics.wait` (QuickJS's
 //! default for a new runtime), no `std` / `os` module (`rquickjs` compiles neither), no loader
-//! but ours (every path refused), and the output cap as the guest prints.
+//! but ours (every specifier judged; only the workspace modules handed over before the run are
+//! there to load), the `fs` operations only as the agent's side serves them (counted, and the
+//! wall clock not judged while one waits: the agent may be asking the person), and the output
+//! cap as the guest prints.
 
+use super::files::SANDBOX_MAX_HOST_CALLS;
 use super::{ERROR_NAME_CHARS, ERROR_TEXT_CHARS, SandboxLimits, clip16, resolve_module_path};
 use crate::util::len16;
 use regex::Regex;
@@ -38,7 +42,60 @@ pub(crate) const THREAD_STACK_BYTES: usize = 4 * 1024 * 1024;
 pub const GUEST_STACK_BYTES: usize = 256 * 1024;
 const MAX_TIMERS: usize = 1000;
 const BOOTSTRAP_FILE: &str = "<sandbox>";
-const FILENAME: &str = "/main.js";
+/// The file a program given as `code` runs as.
+pub(crate) const FILENAME: &str = "/main.js";
+/// The longest arguments of one `fs` call, in characters (the cores' `maxCall`).
+const MAX_CALL_CHARS: usize = 1_000_000 + 2000;
+
+/// The promise side of `fs`: `host.call` returns a promise the agent's answer settles. Made
+/// before the bootstrap, with the realm's own `Promise` and `Error`; the guest never sees it.
+const HOST_CALLS: &str = r#"(function (send) {
+  var P = Promise, E = Error, waiting = Object.create(null);
+  return {
+    call: function (op, text) {
+      var id = send(op, text);
+      return new P(function (resolve, reject) { waiting[id] = [resolve, reject]; });
+    },
+    answer: function (id, ok, text) {
+      var w = waiting[id];
+      if (!w) return;
+      delete waiting[id];
+      if (ok) w[0](text); else w[1](new E(text));
+    }
+  };
+})"#;
+
+/// One program: its source, the file it runs as, the workspace modules it may load (`None`: no
+/// workspace at all) and the `fs` operations the guest gets.
+#[derive(Debug, Clone)]
+pub(crate) struct GuestProgram {
+    pub code: String,
+    pub filename: String,
+    pub modules: Option<BTreeMap<String, String>>,
+    pub ops: Vec<String>,
+}
+
+/// One `fs` call of the guest, for the agent's side.
+#[derive(Debug)]
+pub(crate) struct HostRequest {
+    pub id: u64,
+    pub op: String,
+    pub args: Vec<Json>,
+}
+
+/// The agent's answer to one call: a value (`None` = `undefined`) or the error's message.
+#[derive(Debug)]
+pub(crate) struct HostReply {
+    pub id: u64,
+    pub answer: std::result::Result<Option<Json>, String>,
+}
+
+/// The guest's line to the agent's side: requests out (the agent's async runtime), answers in
+/// (this thread).
+pub(crate) struct HostLink {
+    pub requests: tokio::sync::mpsc::UnboundedSender<HostRequest>,
+    pub replies: std::sync::mpsc::Receiver<HostReply>,
+}
 /// The longest a waiting thread sleeps before it looks at the agent's stop again.
 const POLL: Duration = Duration::from_millis(10);
 
@@ -65,6 +122,18 @@ struct Shared {
     /// Timer id -> (due, order it was set in).
     timers: RefCell<BTreeMap<u64, (Instant, u64)>>,
     seq: Cell<u64>,
+    /// Time spent inside the guest, and when the current entry began.
+    cpu: Cell<Duration>,
+    entry_at: Cell<Option<Instant>>,
+    /// Time spent waiting for the agent to serve an `fs` call, and since when it waits now.
+    wait: Cell<Duration>,
+    waiting_since: Cell<Option<Instant>>,
+    /// `fs` calls sent and not answered yet; all of them in this run.
+    pending: Cell<usize>,
+    host_calls: Cell<usize>,
+    call_seq: Cell<u64>,
+    ops: Vec<String>,
+    requests: Option<tokio::sync::mpsc::UnboundedSender<HostRequest>>,
 }
 
 impl Shared {
@@ -72,14 +141,33 @@ impl Shared {
         Duration::from_millis(self.limits.timeout_ms)
     }
 
-    /// Over its time: the program's wall clock (nothing here waits for the agent), or the
-    /// agent stopped waiting.
+    fn cpu_used(&self) -> Duration {
+        self.cpu.get()
+            + self
+                .entry_at
+                .get()
+                .map_or(Duration::ZERO, |at| at.elapsed())
+    }
+
+    /// The program's wall clock, less the time it waited for the agent to serve a file call.
+    fn wall_used(&self) -> Duration {
+        let Some(at) = self.program_at.get() else {
+            return Duration::ZERO;
+        };
+        let waited = self.wait.get()
+            + self
+                .waiting_since
+                .get()
+                .map_or(Duration::ZERO, |w| w.elapsed());
+        at.elapsed().saturating_sub(waited)
+    }
+
+    /// Over its time (the cores' `overTime`): the time inside the guest, or - while no file
+    /// call waits - the wall clock; or the agent stopped waiting.
     fn over_time(&self) -> bool {
         self.stop.load(Ordering::SeqCst)
-            || self
-                .program_at
-                .get()
-                .is_some_and(|at| at.elapsed() > self.timeout())
+            || self.cpu_used() > self.timeout()
+            || (self.pending.get() == 0 && self.wall_used() > self.timeout())
     }
 
     fn log(&self, level: &str, text: &str) {
@@ -109,12 +197,26 @@ impl Shared {
     }
 }
 
-/// The loader: every specifier is judged by `resolve_module_path`, and every path it accepts is
-/// refused - this crate binds no workspace (the Node core's guest has none either). Installed so
-/// that `import('node:fs')` fails with a sentence the model can act on.
-struct NoFiles;
+/// The loader: every specifier is judged by `resolve_module_path`, and only a path among the
+/// modules handed over before the run is there to load. Always installed, so that
+/// `import('node:fs')` fails with a sentence the model can act on.
+struct Files(Option<Arc<BTreeMap<String, String>>>);
 
-impl Resolver for NoFiles {
+impl Files {
+    fn load(&self, path: &str) -> std::result::Result<&str, String> {
+        let Some(modules) = &self.0 else {
+            return Err(no_files(path));
+        };
+        modules.get(path).map(String::as_str).ok_or_else(|| {
+            format!(
+                "Cannot load \"{}\": no such file in the workspace (a module must exist before the run and be named by a literal path)",
+                clip16(path, 200)
+            )
+        })
+    }
+}
+
+impl Resolver for Files {
     fn resolve<'js>(
         &mut self,
         ctx: &Ctx<'js>,
@@ -126,14 +228,23 @@ impl Resolver for NoFiles {
     }
 }
 
-impl Loader for NoFiles {
+impl Loader for Files {
     fn load<'js>(
         &mut self,
         ctx: &Ctx<'js>,
         name: &str,
         _attributes: Option<ImportAttributes<'js>>,
     ) -> rquickjs::Result<Module<'js, rquickjs::module::Declared>> {
-        Err(Exception::throw_message(ctx, &no_files(name)))
+        let source = Files::load(self, name).map_err(|m| Exception::throw_message(ctx, &m))?;
+        let source = if name.to_lowercase().ends_with(".json") {
+            format!(
+                "export default JSON.parse({})",
+                Json::String(source.to_string())
+            )
+        } else {
+            source.to_string()
+        };
+        Module::declare(ctx.clone(), name, source)
     }
 }
 
@@ -153,12 +264,17 @@ fn error_json(name: &str, message: String) -> Json {
 /// Never fails for anything the GUEST did: a throw, a timeout, running out of memory are results.
 /// `on_start` is called right before the program is evaluated (the clock starts there).
 pub(crate) fn run_guest(
-    code: &str,
+    program: &GuestProgram,
     limits: &SandboxLimits,
     stop: &Arc<AtomicBool>,
     on_start: &mut dyn FnMut(),
+    link: Option<HostLink>,
 ) -> Json {
     let clock = Instant::now();
+    let (requests, replies) = match link {
+        Some(l) => (Some(l.requests), Some(l.replies)),
+        None => (None, None),
+    };
     let shared = Rc::new(Shared {
         limits: *limits,
         stop: stop.clone(),
@@ -170,7 +286,21 @@ pub(crate) fn run_guest(
         truncated: Cell::new(false),
         timers: RefCell::new(BTreeMap::new()),
         seq: Cell::new(0),
+        cpu: Cell::new(Duration::ZERO),
+        entry_at: Cell::new(None),
+        wait: Cell::new(Duration::ZERO),
+        waiting_since: Cell::new(None),
+        pending: Cell::new(0),
+        host_calls: Cell::new(0),
+        call_seq: Cell::new(0),
+        ops: if requests.is_some() {
+            program.ops.clone()
+        } else {
+            vec![]
+        },
+        requests,
     });
+    let modules = program.modules.clone().map(Arc::new);
     let outcome = match Runtime::new() {
         Ok(rt) => {
             rt.set_memory_limit(limits.memory_limit_bytes as usize);
@@ -184,9 +314,11 @@ pub(crate) fn run_guest(
                     false
                 }
             })));
-            rt.set_loader(NoFiles, NoFiles);
+            rt.set_loader(Files(modules.clone()), Files(modules.clone()));
             match Context::full(&rt) {
-                Ok(context) => context.with(|ctx| Run::new(ctx, shared.clone()).go(code, on_start)),
+                Ok(context) => context.with(|ctx| {
+                    Run::new(ctx, shared.clone(), modules, replies).go(program, on_start)
+                }),
                 Err(_) => Outcome::failed("SandboxError", "the sandbox runtime failed to start"),
             }
         }
@@ -242,11 +374,14 @@ struct Internals<'js> {
     fire: Function<'js>,
     serialize: Function<'js>,
     describe: Function<'js>,
+    answer: Function<'js>,
 }
 
 struct Run<'js> {
     ctx: Ctx<'js>,
     sh: Rc<Shared>,
+    modules: Option<Arc<BTreeMap<String, String>>>,
+    replies: Option<std::sync::mpsc::Receiver<HostReply>>,
     internals: Option<Internals<'js>>,
     main: Option<Value<'js>>,
     module: Option<Module<'js, rquickjs::module::Evaluated>>,
@@ -255,10 +390,17 @@ struct Run<'js> {
 }
 
 impl<'js> Run<'js> {
-    fn new(ctx: Ctx<'js>, sh: Rc<Shared>) -> Self {
+    fn new(
+        ctx: Ctx<'js>,
+        sh: Rc<Shared>,
+        modules: Option<Arc<BTreeMap<String, String>>>,
+        replies: Option<std::sync::mpsc::Receiver<HostReply>>,
+    ) -> Self {
         Run {
             ctx,
             sh,
+            modules,
+            replies,
             internals: None,
             main: None,
             module: None,
@@ -380,7 +522,7 @@ impl<'js> Run<'js> {
     }
 
     /// The host functions and the bootstrap: the engine's own start, not on the guest's clock.
-    fn boot(&mut self) -> rquickjs::Result<()> {
+    fn boot(&mut self, filename: &str) -> rquickjs::Result<()> {
         let ctx = self.ctx.clone();
         let host = Object::new(ctx.clone())?;
         let sh = self.sh.clone();
@@ -419,18 +561,42 @@ impl<'js> Run<'js> {
                 sh.timers.borrow_mut().remove(&(id as u64));
             })?,
         )?;
-        host.set(
-            "call",
-            Function::new(
-                ctx.clone(),
-                move |ctx: Ctx<'js>, op: String, _args: Value<'js>| -> rquickjs::Result<()> {
-                    Err(Exception::throw_message(
+        let sh = self.sh.clone();
+        let send = Function::new(
+            ctx.clone(),
+            move |ctx: Ctx<'js>, op: String, text: String| -> rquickjs::Result<f64> {
+                let Some(requests) = sh.requests.as_ref().filter(|_| sh.ops.contains(&op)) else {
+                    return Err(Exception::throw_message(
                         &ctx,
                         &format!("fs.{} is not available in this sandbox", clip16(&op, 40)),
-                    ))
-                },
-            )?,
+                    ));
+                };
+                let calls = sh.host_calls.get() + 1;
+                sh.host_calls.set(calls);
+                if calls > SANDBOX_MAX_HOST_CALLS {
+                    return Err(Exception::throw_range(
+                        &ctx,
+                        &format!(
+                            "too many file operations in one run (limit {SANDBOX_MAX_HOST_CALLS})"
+                        ),
+                    ));
+                }
+                let args = serde_json::from_str::<Vec<Json>>(&text).unwrap_or_default();
+                if sh.pending.get() == 0 {
+                    sh.waiting_since.set(Some(Instant::now()));
+                }
+                sh.pending.set(sh.pending.get() + 1);
+                let id = sh.call_seq.get() + 1;
+                sh.call_seq.set(id);
+                // The agent's side gone: no answer comes, and the loop says so.
+                let _ = requests.send(HostRequest { id, op, args });
+                Ok(id as f64)
+            },
         )?;
+        let calls: Function = ctx.eval_with_options(HOST_CALLS, options(BOOTSTRAP_FILE))?;
+        let calls: Object = calls.call((send,))?;
+        host.set("call", calls.get::<_, Function>("call")?)?;
+        let answer: Function = calls.get("answer")?;
         host.set(
             "resolve",
             Function::new(
@@ -441,12 +607,25 @@ impl<'js> Run<'js> {
                 },
             )?,
         )?;
+        let files = Files(self.modules.clone());
         host.set(
             "compile",
             Function::new(
                 ctx.clone(),
-                move |ctx: Ctx<'js>, path: String| -> rquickjs::Result<()> {
-                    Err(Exception::throw_message(&ctx, &no_files(&path)))
+                move |ctx: Ctx<'js>, path: String| -> rquickjs::Result<Value<'js>> {
+                    let source = files
+                        .load(&path)
+                        .map_err(|m| Exception::throw_message(&ctx, &m))?;
+                    if path.to_lowercase().ends_with(".json") {
+                        return rquickjs::String::from_str(ctx.clone(), source)
+                            .map(|s| s.into_value());
+                    }
+                    ctx.eval_with_options(
+                        format!(
+                            "(function (module, exports, require, __filename, __dirname) {{{source}\n}})"
+                        ),
+                        options(&path),
+                    )
                 },
             )?,
         )?;
@@ -459,9 +638,9 @@ impl<'js> Run<'js> {
                     "nameMax": ERROR_NAME_CHARS,
                     "textMax": ERROR_TEXT_CHARS,
                     "maxTimers": MAX_TIMERS,
-                    "maxCall": 1_000_000 + 2000,
-                    "ops": [],
-                    "filename": FILENAME,
+                    "maxCall": MAX_CALL_CHARS,
+                    "ops": self.sh.ops,
+                    "filename": filename,
                 })
             ),
             options(BOOTSTRAP_FILE),
@@ -471,21 +650,29 @@ impl<'js> Run<'js> {
             fire: made.get("fire")?,
             serialize: made.get("serialize")?,
             describe: made.get("describe")?,
+            answer,
         });
         Ok(())
     }
 
-    fn go(mut self, code: &str, on_start: &mut dyn FnMut()) -> Outcome {
-        if self.boot().is_err() {
+    fn go(mut self, program: &GuestProgram, on_start: &mut dyn FnMut()) -> Outcome {
+        if self.boot(&program.filename).is_err() {
             let _ = self.caught();
             return Outcome::failed("SandboxError", "the sandbox runtime failed to start");
         }
         self.sh.program_at.set(Some(Instant::now()));
         on_start();
-        self.enter(|run| run.evaluate(code));
+        self.enter(|run| run.evaluate(&program.code, &program.filename));
         // Like Node, the run ends when nothing is left to run - not when the last line is
-        // reached: the thread sleeps until the next timer is due, never past the deadline.
+        // reached: the thread sleeps until the next timer is due or a file call is answered,
+        // never past the deadline.
         while !self.sh.finished.get() {
+            while let Some(reply) = self.replies.as_ref().and_then(|r| r.try_recv().ok()) {
+                self.reply(reply);
+            }
+            if self.sh.finished.get() {
+                break;
+            }
             let next = self
                 .sh
                 .timers
@@ -493,11 +680,11 @@ impl<'js> Run<'js> {
                 .iter()
                 .min_by_key(|(_, (due, seq))| (*due, *seq))
                 .map(|(id, (due, _))| (*id, *due));
-            let Some((id, due)) = next else {
+            if next.is_none() && self.sh.pending.get() == 0 {
                 // settle() finishes a run with nothing left to wait for; this is a backstop.
                 self.settle();
                 break;
-            };
+            }
             if self.sh.over_time() {
                 self.sh.interrupted.set(true);
                 let e = self.timed_out();
@@ -505,30 +692,82 @@ impl<'js> Run<'js> {
                 break;
             }
             let now = Instant::now();
-            if now < due {
-                // Woken early, a timer looks at the deadline and nothing else.
-                std::thread::sleep((due - now).min(POLL));
+            if let Some((id, due)) = next
+                && now >= due
+            {
+                self.sh.timers.borrow_mut().remove(&id);
+                self.enter(|run| {
+                    let fire = run.internals.as_ref().map(|i| i.fire.clone());
+                    if let Some(fire) = fire
+                        && fire.call::<_, ()>((id as f64,)).is_err()
+                    {
+                        // An exception nobody caught in a timer callback ends the run, as it
+                        // would a process.
+                        let e = run.caught();
+                        let d = run.describe(e);
+                        run.fail(d);
+                    }
+                });
                 continue;
             }
-            self.sh.timers.borrow_mut().remove(&id);
-            self.enter(|run| {
-                let fire = run.internals.as_ref().map(|i| i.fire.clone());
-                if let Some(fire) = fire
-                    && fire.call::<_, ()>((id as f64,)).is_err()
-                {
-                    // An exception nobody caught in a timer callback ends the run, as it would
-                    // a process.
-                    let e = run.caught();
-                    let d = run.describe(e);
-                    run.fail(d);
+            // Woken early, a timer looks at the deadline and nothing else.
+            let nap = next.map_or(POLL, |(_, due)| (due - now).min(POLL));
+            if self.sh.pending.get() == 0 {
+                std::thread::sleep(nap);
+                continue;
+            }
+            let got = match &self.replies {
+                Some(r) => r.recv_timeout(nap),
+                None => Err(std::sync::mpsc::RecvTimeoutError::Disconnected),
+            };
+            match got {
+                Ok(reply) => self.reply(reply),
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
+                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+                    self.fail(error_json(
+                        "SandboxError",
+                        "the sandbox stopped unexpectedly: a file operation was not answered"
+                            .into(),
+                    ));
+                    break;
                 }
-            });
+            }
         }
         self.outcome.take().unwrap_or_default()
     }
 
-    fn evaluate(&mut self, code: &str) {
-        let mut opts = options(FILENAME);
+    /// The agent answered a file call: the waiting time stops when none is left, and the guest's
+    /// promise is settled - an entry like any other, judged first.
+    fn reply(&mut self, reply: HostReply) {
+        let pending = self.sh.pending.get().saturating_sub(1);
+        self.sh.pending.set(pending);
+        if pending == 0
+            && let Some(since) = self.sh.waiting_since.take()
+        {
+            self.sh.wait.set(self.sh.wait.get() + since.elapsed());
+        }
+        if self.sh.finished.get() {
+            return;
+        }
+        let (ok, text) = match reply.answer {
+            Ok(None) => (true, String::new()),
+            Ok(Some(value)) => (true, value.to_string()),
+            Err(message) => (false, clip16(&message, ERROR_TEXT_CHARS)),
+        };
+        self.enter(|run| {
+            let answer = run.internals.as_ref().map(|i| i.answer.clone());
+            if let Some(answer) = answer
+                && answer.call::<_, ()>((reply.id as f64, ok, text)).is_err()
+            {
+                let e = run.caught();
+                let d = run.describe(e);
+                run.fail(d);
+            }
+        });
+    }
+
+    fn evaluate(&mut self, code: &str, filename: &str) {
+        let mut opts = options(filename);
         opts.promise = true;
         match self.ctx.eval_with_options::<Value, _>(code, opts) {
             Ok(v) => {
@@ -547,7 +786,7 @@ impl<'js> Run<'js> {
                 }
             }
         }
-        let evaluated = Module::declare(self.ctx.clone(), FILENAME, code).and_then(|m| m.eval());
+        let evaluated = Module::declare(self.ctx.clone(), filename, code).and_then(|m| m.eval());
         match evaluated {
             Ok((module, promise)) => {
                 self.main = Some(promise.into_value());
@@ -575,6 +814,14 @@ impl<'js> Run<'js> {
             self.fail(e);
             return;
         }
+        self.sh.entry_at.set(Some(Instant::now()));
+        self.entered(f);
+        if let Some(at) = self.sh.entry_at.take() {
+            self.sh.cpu.set(self.sh.cpu.get() + at.elapsed());
+        }
+    }
+
+    fn entered(&mut self, f: impl FnOnce(&mut Self)) {
         f(self);
         if !self.sh.finished.get()
             && !self.sh.interrupted.get()
@@ -613,7 +860,7 @@ impl<'js> Run<'js> {
                         return;
                     }
                     PromiseState::Pending => {
-                        if self.sh.timers.borrow().is_empty() {
+                        if self.sh.timers.borrow().is_empty() && self.sh.pending.get() == 0 {
                             self.fail(error_json(
                                 "Error",
                                 "the program awaits a promise that can never settle (nothing is left to run)"
@@ -662,7 +909,7 @@ impl<'js> Run<'js> {
                     }
                 }
             }
-            if !self.sh.timers.borrow().is_empty() {
+            if !self.sh.timers.borrow().is_empty() || self.sh.pending.get() > 0 {
                 return;
             }
             let max = (self.sh.limits.max_output_chars as usize)

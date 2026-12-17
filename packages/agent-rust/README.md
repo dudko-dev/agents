@@ -235,9 +235,11 @@ failure, the step is reported as blocked and the replanner decides what is next.
   fetch (`SafeFetch`, `create_safe_fetch`, `EgressPolicy`), and `web_search` (`search`, off by
   default: an engine of the host's own, or Google Search through Gemini grounding) - see
   [Web access](#web-access) below.
+- **Workspace files** (`dudko_agent::files`): a virtual file system and the file tools over it
+  (`fs_list`, `fs_read`, `fs_write`, `fs_delete`) - see [Workspace files](#workspace-files) below.
 - **Running code** (`sandbox`, the cargo feature `sandbox`, off by default): the `run_js` tool -
-  JavaScript the model wrote, run in QuickJS under time, memory, stack and output limits - see
-  [Running code](#running-code) below.
+  JavaScript the model wrote, run in QuickJS under time, memory, stack and output limits, bound
+  to the workspace when the agent mounts file tools - see [Running code](#running-code) below.
 - **MCP** (`dudko_agent::mcp`, see [MCP](#mcp) below): `mcp_servers` in the config (the
   agent connects and closes them), or `connect_mcp_http` / `connect_mcp_servers` for a host that
   mounts the tools itself - remote servers over Streamable HTTP in both protocol revisions and
@@ -699,6 +701,28 @@ one. `create_web_search_tool(&WebSearchOptions { .. })` builds the tool for a ho
 `SafeResponse`: `status`, `headers`, `url` after redirects, the body by `chunk()` / `bytes()` /
 `text()` under the same limits).
 
+## Workspace files
+
+The browser core's workspace (`files/`, through the Dart port): a `VirtualFileSystem` - files by
+absolute path (`/notes/a.md`), text or base64, a MIME type guessed from the name, a size limit
+(10 MiB by default, `with_max_file_bytes`), kept in a `VfsStore` (`MemoryVfsStore` by default;
+a host's own store for anything durable, `with_namespace` to share one) - and the tools over it:
+
+```rust,ignore
+use dudko_agent::files::{FileToolsOptions, VirtualFileSystem, create_file_tools};
+use std::sync::Arc;
+
+let vfs = Arc::new(VirtualFileSystem::new());
+config.tools.extend(create_file_tools(vfs.clone(), &FileToolsOptions::default()));
+```
+
+`fs_list` and `fs_read` (read-only: a part of a file by `startLine` / `endLine`, cut at
+`max_read_chars`, 50000 by default), `fs_write` (whole or `append`, writes to one path one at a
+time) and `fs_delete`; `read_only: true` mounts the first two only, `prefix` renames them. A
+path never leaves the root (`..` past it is refused). A write is the event `file.written`
+(`path`, `mediaType`, `bytes`), a delete `file.deleted`; the turn's `[done: ...]` record names
+the paths written.
+
 ## Running code
 
 Behind the cargo feature `sandbox` (QuickJS - quickjs-ng - through the `rquickjs` crate, MIT;
@@ -715,8 +739,8 @@ config.sandbox = Some(SandboxConfig::default()); // the cores' `sandbox: true`
 truncated, durationMs }`: what it printed (`console.log` / `info` / `debug` / `trace`, `warn` and
 `error` with a `[warn]` / `[error]` prefix) and the value of its last expression (an ES module's
 default export), as JSON data. Plain JavaScript (ES2023, top-level await, `setTimeout` /
-`setInterval`): no Node or browser APIs, no network, no files, no packages, no process, no
-environment. A guest that throws, loops or runs out of memory is a RESULT (`ok: false`, the
+`setInterval`): no Node or browser APIs, no network, no packages, no process, no environment -
+and no files unless the agent mounts file tools (below). A guest that throws, loops or runs out of memory is a RESULT (`ok: false`, the
 error's name, message and the program's own stack frames), so the model reads it and fixes its
 code; a tool error only when the sandbox itself is unusable or the run was stopped.
 
@@ -726,14 +750,29 @@ code; a tool error only when the sandbox itself is unusable or the run was stopp
   QuickJS's interrupt handler stops the program at it, timers included), `memory_limit_bytes`
   (32 MiB, 16 to 256 MiB: QuickJS's own limit), `max_output_chars` (8000, 200 to 100000: stdout
   and the result together, cut as the guest prints), `max_code_chars` (100000, 100 to 1000000).
-  The stack is 256 KiB of QuickJS's own check. `import` / `require` of anything is refused with
-  a sentence the model can act on; `Atomics.wait` cannot block.
+  The stack is 256 KiB of QuickJS's own check. `import` / `require` of a package or a built-in
+  is refused with a sentence the model can act on; `Atomics.wait` cannot block.
+- **Workspace files** (the browser core's binding): when the agent's tools (after
+  `available_tools` / `excluded_tools`) include file tools from `create_file_tools`, the guest
+  imports or requires workspace modules by relative path (`.js`, `.mjs`, `.json`) and gets the
+  async `fs.readFile(path)`, `fs.writeFile(path, text)` and `fs.readdir(path)`, and `run_js`
+  takes `entry` (a workspace `.js` / `.mjs` file) instead of `code`. Each operation only when
+  the file tool for it is mounted (a read-only mount gives no `fs.writeFile`), and each passes
+  the consent gate under THAT tool's name - a rule that denies `fs_write` denies the guest's
+  writes. The modules are the ones the program names by a literal path, followed through their
+  own imports and read before the run (at most 64, 2,000,000 characters together, each within
+  `max_code_chars`); a read or a write holds at most 1,000,000 characters, text only; at most
+  500 `fs` calls a run. While the agent serves a call (it may be asking the person) the guest's
+  wall clock and the hard stop wait; the time the guest computes still counts. A write the guest
+  makes is the run's `file.written`. `SandboxConfig { files: Some(false), .. }` keeps the
+  sandbox computation-only whatever is mounted.
 - It runs code: not read-only for the consent gate (`ask-writes` asks before each run), and asked
   every time while the run acts on an MCP server's skill. The stage prompts carry the cores'
   sentences about it while `run_js` is the sandbox's own tool. A tool of your own named `run_js`
   wins; a helper and a graph node never mount one of their own (they may be given the caller's).
-- `create_sandbox_tool(&config)` builds the tool for a host's own use; `run_sandboxed(code,
-  limits, &cancel)` runs one program.
+- `create_sandbox_tool(&config)` builds the tool for a host's own use (computation only;
+  `create_sandbox_tool_with(&config, &tools)` binds it to the file tools among `tools`);
+  `run_sandboxed(code, limits, &cancel)` runs one program.
 
 ## Media
 
@@ -1311,10 +1350,8 @@ Nothing of these is in the public API, half-made or as a stub:
   `suggestedTools` stripped, unknown skills dropped, a thought rewritten mid-stream,
   `onStepStart`, signed thinking dropped) - this crate's planner and executor do not do those
   things - and the lifecycle's close warnings (the Node core logs them as the agent's, outside
-  a run; this crate has no agent-level event sink: they go to `on_warning` and the logger). Of
-  the sandbox: the browser core's workspace binding (`import` / `require` of workspace files,
-  `fs`, `entry`, `file.written`) - this crate has no workspace, as the Node core's sandbox has
-  none. On-device models, any UI.
+  a run; this crate has no agent-level event sink: they go to `on_warning` and the logger).
+  On-device models, any UI.
 
 ## Where the Rust port differs
 
