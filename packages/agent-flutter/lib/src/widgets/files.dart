@@ -1031,6 +1031,7 @@ Future<void> showFilesPanel(
         child: AgentLabelsScope(
           labels: labels,
           child: Material(
+            key: const ValueKey('files-dialog-panel'),
             color: theme.bg,
             child: SafeArea(
               child: Padding(
@@ -1063,9 +1064,11 @@ Future<void> showFilesPanel(
       );
       return narrow
           ? Dialog.fullscreen(child: panel)
+          // `.awr-filedialog__panel`: min(760px, 100%) inside the dialog's 12 px.
           : Dialog(
+              insetPadding: const EdgeInsets.all(12),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 720, maxHeight: 760),
+                constraints: const BoxConstraints(maxWidth: 760, maxHeight: 760),
                 child: panel,
               ),
             );

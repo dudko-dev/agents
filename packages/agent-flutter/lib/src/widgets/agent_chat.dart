@@ -21,6 +21,8 @@ import '../l10n/labels.dart';
 import '../mcp/elicitation_form.dart';
 import '../mcp/mcp_app_host.dart';
 import '../mcp/mcp_servers.dart';
+import '../page_context/page_context.dart';
+import '../page_context/page_env.dart';
 import '../state/json.dart';
 import '../state/types.dart';
 import '../store/chat_binding.dart';
@@ -36,6 +38,7 @@ import 'icons.dart';
 import 'mcp.dart';
 import 'mcp_app.dart';
 import 'messages.dart';
+import 'page_context_chip.dart';
 import 'parts.dart';
 import 'prompts.dart';
 
@@ -257,6 +260,8 @@ class AgentChat extends StatefulWidget {
   const AgentChat({
     super.key,
     required this.controller,
+    this.pageContext,
+    this.showPageContext = true,
     this.title,
     this.history,
     this.historySource,
@@ -384,6 +389,15 @@ class AgentChat extends StatefulWidget {
   final bool showApprovals;
   final bool showQuestions;
   final bool showComposer;
+
+  /// What the person is looking at, read when a message is sent and passed with it: the chat's own
+  /// collectors over the controller's (`pageContextOptions`). Every collector OFF by default; on
+  /// the web the page this app is in (or the host page around its iframe: `frame`), anywhere the
+  /// host's `extra`. Null: the controller's.
+  final PageContextOptions? pageContext;
+
+  /// The composer's "Sharing: …" chip (default true; `AgentComposer.showPageContext`).
+  final bool showPageContext;
 
   /// A context meter above the composer against this budget (tokens); null: none.
   final int? showContext;
@@ -572,6 +586,32 @@ class _AgentChatState extends State<AgentChat> {
   ChatBinding? _binding;
   WorkspaceFiles? _workspace;
   bool _compacting = false;
+  // The chat's own page-context collector (`AgentChat.pageContext`), else the controller's.
+  PageContextCollector? _ownContext;
+  final _sharing = ValueNotifier(true);
+
+  PageContextCollector get _contexts =>
+      _ownContext ??
+      (widget.pageContext == null
+          ? widget.controller.pageContextCollector
+          : (_ownContext = PageContextCollector(
+              () => widget.pageContext,
+              platform: defaultPageContextPlatform(),
+            )..start()));
+
+  // The context of a message the person sends: none when they turned sharing off for it; the
+  // chat's own collector's (read now) when it has one; else null - the controller reads its own.
+  FutureOr<Map<String, Object?>?> _contextToSend(bool share) {
+    if (!share) return const <String, Object?>{};
+    if (widget.pageContext == null) return null;
+    return _contexts.collect(ask: true).then((got) => got ?? const <String, Object?>{});
+  }
+
+  Map<String, Object?>? _contextToSteer(bool share) {
+    if (!share) return const <String, Object?>{};
+    if (widget.pageContext == null) return null;
+    return _contexts.preview() ?? const <String, Object?>{};
+  }
 
   void _makeWorkspace() {
     _workspace?.dispose();
@@ -651,6 +691,10 @@ class _AgentChatState extends State<AgentChat> {
       widget.mcpApps?.addListener(_bound);
     }
     if (old.files != widget.files) _makeWorkspace();
+    if ((old.pageContext == null) != (widget.pageContext == null)) {
+      _ownContext?.dispose();
+      _ownContext = null;
+    }
     if (old.history != widget.history) {
       _listed = false;
       _watchHistory();
@@ -683,6 +727,8 @@ class _AgentChatState extends State<AgentChat> {
     _binding?.removeListener(_bound);
     _binding?.dispose();
     _workspace?.dispose();
+    _ownContext?.dispose();
+    _sharing.dispose();
     super.dispose();
   }
 
@@ -1019,6 +1065,8 @@ class _AgentChatState extends State<AgentChat> {
       queued: s.queued,
       undelivered: s.undelivered,
       onSend: (text, attachments) async {
+        // Whether this message shares the page context: the chip's switch as it is NOW.
+        final share = _sharing.value;
         // The host's gate first: refused, the box keeps the message (no notice: the host said why).
         final gate = widget.beforeSend;
         if (gate != null && !await gate(text)) return '';
@@ -1033,12 +1081,16 @@ class _AgentChatState extends State<AgentChat> {
           }
         }
         final message = composerMessage(text, attachments, longText: widget.longText);
+        final toSend = _contextToSend(share);
+        final pageCtx = toSend is Future ? await toSend : toSend;
+        if (!mounted) return null;
         unawaited(
           c.run(
             message.goal,
             label: attachments.isEmpty ? null : text,
             attachments: attachments.isEmpty ? null : [for (final a in attachments) a.toJson()],
             files: message.files.isEmpty ? null : message.files,
+            context: pageCtx,
           ),
         );
         return null;
@@ -1061,7 +1113,7 @@ class _AgentChatState extends State<AgentChat> {
       capabilities: c.capabilities,
       convertFile: widget.convertFile,
       convert: widget.convert,
-      onSteer: c.send,
+      onSteer: (text) => c.send(text, context: _contextToSteer(_sharing.value)),
       onStop: c.stop,
       onSendUndelivered: c.sendUndelivered,
       onDiscardUndelivered: c.discardUndelivered,
@@ -1081,6 +1133,10 @@ class _AgentChatState extends State<AgentChat> {
       graph: s.graph ?? _runMessage(s)?.graph,
       onOpenGraph: () => _openGraph(context, s.runMessageId, null),
       draft: apps?.draft,
+      pageContext: widget.showPageContext
+          ? ComposerPageContext(preview: _contexts.preview, sharing: _sharing)
+          : null,
+      showPageContext: widget.showPageContext,
     );
     final composer = widget.showComposer
         ? (widget.composerBuilder?.call(context, s, composerFallback) ?? composerFallback)

@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- The Orchestrator mode's skills, as the browser core has them: the graph's planner is offered
+  the run's skills (its SKILLS catalogue; a node's `skills` were all dropped as unknown before),
+  and a node is given the run's skills as they are when it runs - the host's, the lessons the run
+  holds and the MCP servers' (made at run time) - so the ones its brief names can be loaded, an
+  MCP server's only after the person's consent. A node also works for the MCP skills its run acts
+  on: a tool of its that runs code is always asked while one does (`OrchestratorNodeDeps.skills`,
+  `OrchestratorNodeRun.mcpSkills`).
+
 ## 0.2.0
 
 _2026-12-16_

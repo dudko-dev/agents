@@ -89,7 +89,9 @@ void main() {
         final shown = pageOf(url);
         expect(shown, buildSandboxedHostPage(page, scripts: scripts));
         expect(
-          shown.startsWith('<!doctype html><html><head>${cspMetaTag(sandboxedHostPolicy)}'),
+          shown.startsWith(
+            '<!doctype html><html><head>${cspMetaTag(sandboxedHostPolicy(scripts))}',
+          ),
           isTrue,
         );
         // The untrusted document is only ever inside the shell's frames, escaped.

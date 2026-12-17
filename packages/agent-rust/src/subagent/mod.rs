@@ -536,6 +536,9 @@ pub(crate) struct SpawnSeed {
     pub elicitations: Arc<AtomicU32>,
     /// The control of the run the host started: helpers at any depth register there.
     pub control: Option<crate::agent::RunControl>,
+    /// The caller's skills (its book, read when the helper is made): the helper is given them in
+    /// place of its config's - the lessons and the MCP servers' ones among them.
+    pub skills: Option<Arc<crate::skills::SkillBook>>,
 }
 
 /// What the agent that mounts `spawn_subagent` hands its helpers.
@@ -691,10 +694,6 @@ pub(crate) fn create_spawn_tool(default_tools: SubagentDefaultTools) -> AgentToo
             if let Some(thinking) = &scope.thinking {
                 config.thinking = Some(thinking.clone());
             }
-            if let Some(book) = &deps.book {
-                // A lesson is a plain skill to a helper: it reads it, it cannot change it.
-                config.skills = book.list();
-            }
             config.seed = Some(SpawnSeed {
                 approval: deps.approval.clone(),
                 subagent: SubagentRef {
@@ -712,6 +711,8 @@ pub(crate) fn create_spawn_tool(default_tools: SubagentDefaultTools) -> AgentToo
                 },
                 elicitations: run.shared.elicitations.clone(),
                 control: run.shared.control.clone(),
+                // A lesson is a plain skill to a helper: it reads it, it cannot change it.
+                skills: deps.book.clone(),
             });
             scope.running.lock().unwrap().push(reservation.clone());
             run.emit(AgentEvent::SubagentStart {

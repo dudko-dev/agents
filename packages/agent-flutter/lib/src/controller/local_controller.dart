@@ -8,6 +8,7 @@ import 'dart:async';
 
 import 'package:dudko_agent/dudko_agent.dart';
 
+import '../page_context/page_context.dart';
 import '../state/json.dart';
 import '../vault/vault.dart';
 import '../state/reducer.dart';
@@ -50,6 +51,8 @@ class LocalAgentController extends AgentController {
     Future<Agent> Function(AgentConfig config)? createAgentWith,
     super.thinking,
     super.thinkingLevels,
+    super.pageContextOptions,
+    super.pageContextPlatform,
   }) : _config = config,
        _thinkingLevelsOption = thinkingLevels,
        _now = now ?? (() => DateTime.now().millisecondsSinceEpoch),
@@ -81,8 +84,27 @@ class LocalAgentController extends AgentController {
   /// form's values: a flat map of strings, numbers and booleans (the core's page context,
   /// `RunOptions.context`). Read when a run starts and when a message is sent into a running one;
   /// null (or a null answer) sends none. The core cleans and caps it and shows it to the model as
-  /// data, never as instructions (`config.pageContext` narrows the keys).
+  /// data, never as instructions (`config.pageContext` narrows the keys). It is the host's own
+  /// entries on top of [pageContextOptions] (its `extra` first, then these).
   final Map<String, Object?>? Function()? pageContext;
+
+  @override
+  PageContextOptions? get pageContextOptionsNow {
+    final own = pageContext;
+    final o = pageContextOptions;
+    if (own == null) return o;
+    final extra = o?.extra;
+    return PageContextOptions(
+      collect: o?.collect ?? const PageContextCollect(),
+      frame: o?.frame,
+      include: o?.include,
+      exclude: o?.exclude,
+      // Only the host's own entries: the core's `config.pageContext` decides the cap, as before.
+      maxChars: o?.maxChars ?? (o == null ? pageContextMaxCharsLimit : null),
+      extra: () => {...?extra?.call(), ...?own()},
+    );
+  }
+
   final int? maxEvents;
   final bool autoStart;
 
@@ -199,11 +221,13 @@ class LocalAgentController extends AgentController {
     String? label,
     List<Json>? attachments,
     List<RunFile>? files,
+    Map<String, Object?>? context,
 
     /// This run in another mode than the config's ('plan' | 'orchestrator' | 'auto'): the
     /// composer's `/orchestrate` runs one message as a graph of agents.
     String? mode,
-  }) => _go(goal, label: label, attachments: attachments, files: files, mode: mode);
+  }) =>
+      _go(goal, label: label, attachments: attachments, files: files, mode: mode, context: context);
 
   @override
   List<Map<String, Object?>> get skills => _agent?.skills ?? const [];
@@ -243,7 +267,14 @@ class LocalAgentController extends AgentController {
     List<RunFile>? files,
     String? mode,
     String? resumeFromRunId,
+    Map<String, Object?>? context,
   }) async {
+    // What the person is looking at, read before the run starts (a resume has its own goal).
+    Map<String, Object?>? pageCtx;
+    if (resumeFromRunId == null && _agent != null && _abort == null && !disposed) {
+      final got = pageContextFor(context);
+      pageCtx = got is Future ? await got : got;
+    }
     final current = _agent;
     if (disposed || current == null || _abort != null) return null;
     final controller = AbortController();
@@ -270,7 +301,7 @@ class LocalAgentController extends AgentController {
           resumeFromRunId: resumeFromRunId,
           images: files == null || files.isEmpty ? null : files,
           mode: mode,
-          context: resumeFromRunId == null ? pageContext?.call() : null,
+          context: pageCtx,
           // The person's pick for this run (`setThinking`); 'auto' sends nothing.
           thinking: thinkingState.runLevel(),
           onEvent: (event) {
@@ -400,7 +431,13 @@ class LocalAgentController extends AgentController {
   }
 
   @override
-  bool send(String text) => _control?.send(text, context: pageContext?.call()) ?? false;
+  bool send(String text, {Map<String, Object?>? context}) {
+    final control = _control;
+    if (control == null) return false;
+    // A message into a running turn goes at once: the preview, never a request that waits.
+    final got = pageContextFor(context, ask: false);
+    return control.send(text, context: got is Future ? null : got);
+  }
 
   @override
   bool stopSubagent(String id) => _control?.stopSubagent(id) ?? false;

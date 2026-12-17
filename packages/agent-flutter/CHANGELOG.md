@@ -2,6 +2,42 @@
 
 ## Unreleased
 
+- Page context, as the web has it: what the person is looking at, read when a message is sent and
+  passed with it. `PageContextOptions` (`PageContextCollect`: `url`, `path`, `title`, `language`,
+  `referrer`, `focus` + `focusValues`, `selection`, `viewport`, `scroll`, `headings`, `time`,
+  `colorScheme`, `device` - every one OFF by default; `extra`, `include`, `exclude`, `maxChars`),
+  a port of agent-web-ui's collectors with the same keys, rules and caps (a secret field's value
+  never, an address without its query). On Flutter web it reads the page the app is in - its own,
+  or the host page of an element embedding, the focus and the selection outside Flutter's view -;
+  in an iframe `frame: PageContextFrame(allowedOrigins:)` takes what the host page posts in
+  (`dd-agent:page-context` messages from the parent window and an exact origin only; a request
+  per message, never to `'*'`); anywhere `extra` gives the host app's own screen. Both controllers
+  take `pageContextOptions:` (`setPageContextOptions`, `previewPageContext`); the remote one sends
+  it as the message's `context`. `run` and `send` take `context:` (`{}`: none for that message).
+  The composer's "Sharing: …" chip (`AgentChat.pageContext`, `showPageContext`,
+  `AgentComposer.pageContext`) opens to exactly what goes, with "Don't share with this message".
+  `LocalAgentController(pageContext:)` still works: its entries go on top of the options.
+- A page previewed with `htmlScripts: true` runs its scripts on Android, iOS and macOS, as on the
+  web: the WebView's own page (`buildSandboxedHostPage`) had a policy of its own,
+  `script-src 'none'` and `img-src 'none'`, and a `srcdoc` frame inherits its parent's policy, so
+  the document's scripts were refused even when allowed - and a `data:` picture was refused in
+  every preview. The page's policy is now the frame's, word for word (`sandboxedHostPolicy(scripts)`,
+  a function now, was a constant): `script-src 'unsafe-inline'` with scripts and `'none'` without,
+  no network source, `frame-src 'none'`; the page still has no code of its own, the frames keep
+  their sandbox (`allow-scripts` only with scripts, never `allow-same-origin`, no top navigation,
+  no popup). Checked in WebKitGTK 2.52: with scripts the document's scripts and handlers run and a
+  `data:` picture loads, while `fetch`, XHR, WebSocket, pictures and frames from an address, its
+  own navigation away, the top page's navigation, a popup, the parent document and storage are all
+  refused; without scripts nothing runs.
+- The composer's menus are popovers, as on the web (`.awr-menu`): on a wide window the model,
+  thinking and consent menus spanned the whole window. A left-aligned menu is now as wide as its
+  rows (at least 220 px), at the chip's left edge, moved in to keep 248 px of room
+  (`max(8, min(chip.left, width - 248))`); a right-aligned one ends at the chip's right edge; both
+  are limited to the room on their side within the 8 px gutters. A row's group note or description
+  wraps to a line of its own at the end when it does not fit beside the words (the web's
+  `flex-wrap`), so nothing overflows at 320 px. The model picker is the app's `.dialog.picker`
+  (`min(720, width - 24)` x `min(760, height - 24)`, full screen at 600 px and below; was
+  560 x 640), the files dialog `.awr-filedialog__panel` (760; was 720).
 - A page's preview renders on Linux and Windows: the preview there shows its source with a button,
   "Open <name>", that opens the same device page the WebView gets on Android / iOS / macOS
   (`buildSandboxedHostPage`: the policy first, no network, the shell and the document in sandboxed
@@ -12,6 +48,11 @@
   when the file changes and when another is opened. A page too large for a window's address
   (`previewWindowMaxUrlChars`) and a device without a web view runtime keep the source, said so.
   `SandboxedFrame` takes a `title` (the file's name); `openPluginWindow` a `dataFolder`.
+
+## 0.3.1
+
+_2026-12-17_
+
 - An MCP App's own "Full screen" button works on macOS: the WebView there is a native view that
   gets the mouse itself, so the `Listener` around it never heard a press and every
   `ui/request-display-mode` was refused. The WebView page's relay now sends, beside each message,

@@ -90,7 +90,9 @@ avoided goes in the README.
   off by default, a host's `thinking` chip wins, `/think` only with a chip); `test/composer_test.dart` (what a person does, 320 / 390 px, the guidelines).
 - `lib/src/files/` — `html_preview.dart` (agent-web-ui's `html-preview.ts`: the sandboxed frame's
   security core - the policy, the tokens, the policy first, the shell; `buildSandboxedHostPage`, a
-  device WebView's page around the same shell), `named_files.dart` (`named-files.ts` +
+  device WebView's page around the same shell, under `sandboxedHostPolicy` = the frame's policy word
+  for word: its `srcdoc` frames inherit it, so a stricter one changes what the document may do -
+  it once stopped every script `htmlScripts` allowed), `named_files.dart` (`named-files.ts` +
   `file-kinds.ts`), `sandboxed_surface*.dart` (an `<iframe>` on the web, a WebView on Android / iOS /
   macOS, a window of its own on Linux / Windows - `preview_window.dart`, pure Dart over the MCP
   Apps' `McpAppNativeWindow` seam: the device page as one `data:` address, opened on a press, the
@@ -158,6 +160,16 @@ avoided goes in the README.
   speech plugin, no permission: an engine is the host's (the Flutter app's `lib/engines/`). Tests:
   `test/local_model_test.dart`, `test/voice_test.dart` (a scripted engine and recognizer),
   `test/web/browser_recognizer_web_test.dart` (Chrome, a stand-in constructor).
+- `lib/src/page_context/` — the page context (agent-web-ui's `page-context.ts` ported: the
+  collectors, `isSecretField`, `isEditableElement`, `addressWithoutQuery`, `capPageContext`, the
+  same keys): `page_context.dart` (pure: `PageContextOptions`, `PageContextCollector` over a
+  `PageContextPlatform`), `frame_context.dart` (pure: the iframe protocol, `FramePageContextReceiver`),
+  `page_env*.dart` (conditional export: the page on the web - focus / selection outside Flutter's
+  view, the parent window's messages; the device's size / colours / time elsewhere). Both
+  controllers hold a collector (`pageContextOptions`); the composer's chip is
+  `widgets/page_context_chip.dart`. A change to that TypeScript file is made here too:
+  `test/page_context_test.dart` (its cases ported), `test/page_context_widgets_test.dart`,
+  `test/web/page_context_web_test.dart` (Chrome).
 - `lib/src/widgets/notebook.dart` — `LearnedSkills` (the notebook) and `MemoryCard` (a fact with
   Undo, drawn through `AgentChat.toolCardBuilder`); `lessonsOf` (local controller) is the notebook
   as the state keeps it. Tests: `test/notebook_test.dart` (widgets), `test/notebook_device_test.dart`
@@ -280,14 +292,20 @@ window's navigation to that address once and after it only the page's frames (`a
 page's policy, the window closed with the frame, a closed window stopping the app), the sandboxed frame's (never
 `allow-same-origin` or a navigation / popup / form / modal / download token, the policy first and
 with no network source, the shell's `frame-src 'none'`, the document escaped into its `srcdoc`, the
-device page's own policy, its navigation refused once loaded, JavaScript off without scripts, no
+device page's own policy (the frame's, exactly; no code of its own), its navigation refused once loaded, JavaScript off without scripts, no
 rendering where there is no web engine; its desktop window: the device page exactly, one `data:`
 address under the cap, that address once and after it only `about:srcdoc` / `about:blank`, nothing
 heard from or posted to the window, no start script, opened only on a press, closed with the frame,
 a new page and the surface, one at a time, WebView2's data in a folder of its own), the named files' (only paths the listing has, decoded
 before the rules, fences and code spans, the caps, the linear scan), and the notebook's
 (never a lesson's instructions in the state, only the agent's own lessons, a stored record that is
-not a skill skipped, a bad name never written, Undo once); a model on the device and dictation (nothing created or downloaded before `load()`, an
+not a skill skipped, a bad name never written, Undo once), the page context's (every collector off
+and nothing read by default, a secret field's value never, a field never named by its value, an
+address without its query, the caps, the focus and selection outside Flutter's view, the iframe's
+messages only from the parent window and an exact allowed origin - `*` / `null` / a path refused at
+once -, only flat values, requests never to `*`, "Don't share" for that message only -
+`test/page_context_test.dart`, `test/page_context_widgets_test.dart`,
+`test/web/page_context_web_test.dart`); a model on the device and dictation (nothing created or downloaded before `load()`, an
 unsupported device never reaching the engine, a superseded load and `dispose` freeing the model;
 no recognizer built and nothing asked before the microphone button is tapped, leaving the chat or
 turning the button off aborting the recognizer; a recording's microphone let go on stop, cancel,

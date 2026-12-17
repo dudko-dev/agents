@@ -111,6 +111,8 @@ class RemoteAgentController extends AgentController {
     String Function()? newMessageId,
     super.thinking,
     super.thinkingLevels,
+    super.pageContextOptions,
+    super.pageContextPlatform,
   }) : _base = baseUrl.replaceFirst(RegExp(r'(?<!/)/+$'), ''),
        _client = client ?? http.Client(),
        _ownsClient = client == null,
@@ -567,6 +569,7 @@ class RemoteAgentController extends AgentController {
     String? label,
     List<Json>? attachments,
     List<RunFile>? files,
+    Map<String, Object?>? context,
   }) async {
     if (disposed) return null;
     _restored();
@@ -581,6 +584,11 @@ class RemoteAgentController extends AgentController {
     }
     final text = goal.trim().isNotEmpty ? goal : (label ?? '');
     if (text.trim().isEmpty) return null;
+    // What the person is looking at (the message's `context`; the gateway keeps only the keys
+    // its operator allows). Read before anything is shown, as the web's controller does.
+    final got = pageContextFor(context);
+    final pageCtx = got is Future ? await got : got;
+    if (disposed || state['status'] == 'running') return null;
     final id = _newId();
     final shown = (label?.trim().isNotEmpty ?? false) ? label! : text;
     apply(const StatusAction('running'));
@@ -590,7 +598,7 @@ class RemoteAgentController extends AgentController {
     final ended = Completer<ChatRunResult?>();
     _runs[id] = ended;
     try {
-      await _sendMessage(id, text);
+      await _sendMessage(id, text, pageCtx);
     } catch (err) {
       _runs.remove(id);
       _waiting = [
@@ -612,9 +620,9 @@ class RemoteAgentController extends AgentController {
     return level == null ? const {} : {'thinking': level};
   }
 
-  Future<void> _sendMessage(String id, String text) async {
+  Future<void> _sendMessage(String id, String text, Map<String, Object?>? context) async {
     final sid = _sessionId;
-    final thinking = _thinkingField();
+    final thinking = {..._thinkingField(), 'context': ?context};
     if (sid != null) {
       try {
         await _post('/sessions/${Uri.encodeComponent(sid)}/messages', {
@@ -642,7 +650,7 @@ class RemoteAgentController extends AgentController {
   }
 
   @override
-  bool send(String text) {
+  bool send(String text, {Map<String, Object?>? context}) {
     final clean = text.trim();
     final sid = _sessionId;
     if (disposed || state['status'] != 'running' || clean.isEmpty || sid == null) return false;
@@ -652,7 +660,10 @@ class RemoteAgentController extends AgentController {
     _fold(_event({'type': 'message.queued', 'id': id, 'text': clean}));
     final path = '/sessions/${Uri.encodeComponent(sid)}/messages';
     // A turn that runs keeps its own; a message that becomes the next turn takes it.
-    final body = {'text': clean, 'id': id, ..._thinkingField()};
+    // A message into a running turn goes at once: the preview, never a request that waits.
+    final got = pageContextFor(context, ask: false);
+    final pageCtx = got is Future ? null : got;
+    final body = {'text': clean, 'id': id, ..._thinkingField(), 'context': ?pageCtx};
     // INTO the running turn (as the local controller's `send` steers its run): the gateway takes
     // it at the turn's next boundary and names it on the stream (`messageId`). A turn that ends
     // first, or a gateway that only queues, makes it the next turn's - it waits here until a turn

@@ -4,10 +4,10 @@
 // - on the web, an `<iframe sandbox="<sandboxTokens>" srcdoc=buildSandboxedDocument(html)>` in the
 //   page, exactly the web chat's frame (`SandboxedFrame` of the React package);
 // - on Android, iOS and macOS, a WebView (`webview_flutter`) whose page is
-//   `buildSandboxedHostPage(html)` - its own policy (no script, no network, no frame source), the
-//   shell in one sandboxed frame - with the page's own navigation refused after it loaded, and
-//   JavaScript off unless the preview runs the document's scripts (then still only inside the
-//   sandboxed frames: the page's policy allows none of its own).
+//   `buildSandboxedHostPage(html)` - its own policy (the frame's: no network, no frame source,
+//   inherited by its frames), no code of its own, the shell in one sandboxed frame - with the
+//   page's own navigation refused after it loaded, and JavaScript off unless the preview runs the
+//   document's scripts (then they run inside the sandboxed frames, as on the web).
 //
 // - on Linux and Windows, which have no web view Flutter can embed, the same device page in a
 //   window of its own, opened on a press (`SandboxedWindowSurface`, `preview_window.dart`: the
