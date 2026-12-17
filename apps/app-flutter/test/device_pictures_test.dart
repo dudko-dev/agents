@@ -282,7 +282,7 @@ void main() {
       );
       expect(runtime.asked, ['text', 'unet', 'unet', 'unet', 'unet', 'vae']);
       expect(png.sublist(1, 4), 'PNG'.codeUnits);
-      expect(seen, [(0, 5), (1, 5), (2, 5), (3, 5), (4, 5), (5, 5), null]);
+      expect(seen, [(0, 0), (0, 5), (1, 5), (2, 5), (3, 5), (4, 5), (5, 5), null]);
       // The memory given back once the picture is made.
       expect(runtime.closed, 1);
       expect(device.imageModel().provider, 'device');

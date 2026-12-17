@@ -285,7 +285,11 @@ class _DeviceDownloadCardState extends State<DeviceDownloadCard> {
             child: Stack(
               children: [
                 Positioned.fill(child: ColoredBox(color: look.panel2)),
+                // The share downloaded, the bar's full height (a Stack's loose height would
+                // leave it none).
                 FractionallySizedBox(
+                  alignment: AlignmentDirectional.centerStart,
+                  heightFactor: 1,
                   widthFactor: (s.loaded / total).clamp(0, 1).toDouble(),
                   child: ColoredBox(color: look.accent),
                 ),

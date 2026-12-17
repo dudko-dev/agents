@@ -65,6 +65,7 @@ import 'search/device/platform.dart';
 import 'decisions/classifier.dart';
 import 'decisions/decision_ui.dart';
 import 'ondevice/device_option_picker.dart';
+import 'pictures/device_image_line.dart';
 import 'pictures/pictures.dart';
 import 'pictures/pictures_ui.dart';
 import 'search/tools.dart';
@@ -3348,18 +3349,21 @@ class DemoAppState extends State<DemoApp> {
         // A Listen button on each answer (Settings → Voice): the device's voices, a provider's,
         // or a voice model on this device.
         readAloud: _readAloud(),
-        // A piece the model on this device could not read (another language): said above the
-        // composer until dismissed.
-        composerBuilder: _readOther == null
+        // A picture being made on this device: how far it is, with Stop (the app's
+        // `DeviceImageLine`). A piece the model on this device could not read (another
+        // language): said above the composer until dismissed.
+        composerBuilder: _readOther == null && _devicePictures == null
             ? null
             : (context, _, fallback) => Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  ReadOtherNotice(
-                    model: _readOther!,
-                    onDismiss: () => setState(() => _readOther = null),
-                  ),
+                  if (_devicePictures case final pictures?) DeviceImageLine(device: pictures),
+                  if (_readOther != null)
+                    ReadOtherNotice(
+                      model: _readOther!,
+                      onDismiss: () => setState(() => _readOther = null),
+                    ),
                   fallback,
                 ],
               ),
