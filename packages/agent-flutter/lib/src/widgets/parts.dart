@@ -7,6 +7,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -685,6 +686,9 @@ class _ChatMenuAnchorState extends State<ChatMenuAnchor> {
     super.dispose();
   }
 
+  // A menu sized by its rows: not one as wide as its anchor (`stretch`) or of a set width.
+  bool get _shrinks => widget.align != ChatMenuAlign.stretch && widget.maxWidth != widget.minWidth;
+
   // Where the anchor is in the overlay. Read while building or after a frame, never while the
   // overlay is laid out: a render object may read only its own children's sizes then.
   Rect? _rect;
@@ -715,6 +719,15 @@ class _ChatMenuAnchorState extends State<ChatMenuAnchor> {
       overlayChildBuilder: (overlayContext) {
         final rect = _rect = _measure() ?? _rect;
         _follow();
+        final rows = SingleChildScrollView(
+          primary: false,
+          padding: const EdgeInsets.all(4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: widget.menu(overlayContext, _close),
+          ),
+        );
         Widget menu = Container(
           key: widget.menuKey,
           constraints: BoxConstraints(minWidth: widget.minWidth),
@@ -727,15 +740,12 @@ class _ChatMenuAnchorState extends State<ChatMenuAnchor> {
             ],
           ),
           clipBehavior: Clip.antiAlias,
-          child: SingleChildScrollView(
-            primary: false,
-            padding: const EdgeInsets.all(4),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: widget.menu(overlayContext, _close),
-            ),
-          ),
+          child: _shrinks
+              // `.awr-menu` is `position: fixed`: the browser makes it as wide as its widest row
+              // (its max-content), within the room the placement leaves - never the window's
+              // width.
+              ? IntrinsicWidth(child: rows)
+              : rows,
         );
         menu = Semantics(
           container: true,
@@ -769,6 +779,7 @@ class _ChatMenuAnchorState extends State<ChatMenuAnchor> {
                 align: widget.align,
                 maxWidth: widget.maxWidth,
                 maxHeight: widget.maxHeight,
+                shrinks: _shrinks,
               ),
               child: menu,
             ),
@@ -781,11 +792,23 @@ class _ChatMenuAnchorState extends State<ChatMenuAnchor> {
 }
 
 class _MenuLayout extends SingleChildLayoutDelegate {
-  _MenuLayout({required this.anchor, required this.align, this.maxWidth, required this.maxHeight});
+  _MenuLayout({
+    required this.anchor,
+    required this.align,
+    this.maxWidth,
+    required this.maxHeight,
+    this.shrinks = false,
+  });
   final Rect? anchor;
   final ChatMenuAlign align;
   final double? maxWidth;
   final double maxHeight;
+
+  /// Sized by its rows: as on the web, it gets the room from its anchored edge to the window's
+  /// (less the 8 px gutter) and is never moved off its anchor to be wider.
+  final bool shrinks;
+
+  double _left(Size size, Rect r) => math.max(8, math.min(r.left, size.width - 248));
 
   // `useMenuPlacement`: above when there are 240 px there or more room than below.
   ({bool up, double room}) _side(Size size, Rect r) {
@@ -800,7 +823,16 @@ class _MenuLayout extends SingleChildLayoutDelegate {
     final size = constraints.biggest;
     final r = anchor ?? Offset.zero & size;
     final side = _side(size, r);
-    final widest = math.max(0.0, math.min(maxWidth ?? double.infinity, size.width - 16));
+    var widest = math.max(0.0, math.min(maxWidth ?? double.infinity, size.width - 16));
+    if (shrinks) {
+      // `left` set and `right: auto` (or the reverse): the shrink-to-fit width is at most what
+      // is left on that side of the window.
+      final room = switch (align) {
+        ChatMenuAlign.right => math.min(size.width - 8, r.right) - 8,
+        _ => size.width - 8 - _left(size, r),
+      };
+      widest = math.max(0.0, math.min(widest, room));
+    }
     final width = align == ChatMenuAlign.stretch ? math.min(r.width, size.width - 16) : null;
     return BoxConstraints(
       minWidth: width ?? 0,
@@ -816,7 +848,7 @@ class _MenuLayout extends SingleChildLayoutDelegate {
     final double left = switch (align) {
       ChatMenuAlign.stretch => math.max(8, r.left),
       ChatMenuAlign.right => math.min(size.width - 8, r.right) - childSize.width,
-      ChatMenuAlign.left => math.max(8, math.min(r.left, size.width - 248)),
+      ChatMenuAlign.left => _left(size, r),
     };
     final x = math.max(8.0, math.min(left, size.width - 8 - childSize.width));
     final y = side.up ? r.top - 6 - childSize.height : r.bottom + 6;
@@ -828,7 +860,8 @@ class _MenuLayout extends SingleChildLayoutDelegate {
       anchor != oldDelegate.anchor ||
       align != oldDelegate.align ||
       maxWidth != oldDelegate.maxWidth ||
-      maxHeight != oldDelegate.maxHeight;
+      maxHeight != oldDelegate.maxHeight ||
+      shrinks != oldDelegate.shrinks;
 }
 
 /// A menu's heading (`.awr-menu__head`): 11 px capitals in the muted colour.
@@ -914,10 +947,10 @@ class ChatMenuItem extends StatelessWidget {
         ),
         child: IconTheme.merge(
           data: IconThemeData(color: t.fg),
-          child: LayoutBuilder(
-            builder: (context, box) {
-              // `flex-wrap: wrap` with the description's `flex: 1 1 140px`: beside the words
-              // while 140 px are left for it, under them otherwise.
+          // No LayoutBuilder: a menu is as wide as its widest row (`.awr-menu` is shrunk to its
+          // content), which asks each row its intrinsic width.
+          child: Builder(
+            builder: (context) {
               final head = Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -925,59 +958,195 @@ class ChatMenuItem extends StatelessWidget {
                   Flexible(child: words),
                 ],
               );
-              if (desc == null && group == null) return head;
               final tail = group == null
                   ? null
                   : Text(group!, style: t.text(size: 11, color: t.muted));
-              if (desc == null) {
-                return Row(
-                  children: [
-                    Expanded(child: head),
-                    const SizedBox(width: 8),
-                    tail!,
-                  ],
-                );
-              }
-              final painter = TextPainter(
-                text: TextSpan(
-                  text: label,
-                  style: t.text(size: 13, mono: mono),
-                ),
-                textDirection: Directionality.of(context),
-                maxLines: 1,
-              )..layout();
-              final headWidth = painter.width + (leading == null ? 0 : 22);
-              painter.dispose();
-              final beside = box.maxWidth.isFinite && box.maxWidth - headWidth - 8 >= 140;
-              if (beside) {
-                return Row(
-                  children: [
-                    head,
-                    const SizedBox(width: 8),
-                    Expanded(child: desc),
-                    if (tail != null) ...[const SizedBox(width: 8), tail],
-                  ],
-                );
-              }
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(child: head),
-                      ?tail,
-                    ],
-                  ),
-                  desc,
-                ],
-              );
+              if (desc == null && tail == null) return head;
+              return _MenuRow(described: desc != null, children: [head, ?desc, ?tail]);
             },
           ),
         ),
       ),
     );
   }
+}
+
+/// A menu row with a description or a group note (`.awr-menu__item`: `flex-wrap: wrap`, the
+/// description `flex: 1 1 140px`, the note `margin-left: auto`): [the words, the description?, the
+/// note?]. With a description: all on one line while 140 px are left for it beside the words, else
+/// the words and the note on a line and the description under them. With a note alone: the note at
+/// the line's end, or on a line of its own (still at the end) when the two do not fit. A render
+/// object rather than a LayoutBuilder so that it has an intrinsic width - all on one line, as the
+/// browser's max-content - which the menu is shrunk to.
+class _MenuRow extends MultiChildRenderObjectWidget {
+  const _MenuRow({required this.described, required super.children});
+  final bool described;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderMenuRow(Directionality.of(context), described: described);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderMenuRow renderObject) => renderObject
+    ..textDirection = Directionality.of(context)
+    ..described = described;
+}
+
+class _MenuRowData extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderMenuRow extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _MenuRowData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _MenuRowData> {
+  _RenderMenuRow(this._textDirection, {required bool described}) : _described = described;
+
+  static const _gap = 8.0;
+  static const _descMin = 140.0;
+
+  TextDirection _textDirection;
+  set textDirection(TextDirection value) {
+    if (value == _textDirection) return;
+    _textDirection = value;
+    markNeedsLayout();
+  }
+
+  bool _described;
+  set described(bool value) {
+    if (value == _described) return;
+    _described = value;
+    markNeedsLayout();
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _MenuRowData) child.parentData = _MenuRowData();
+  }
+
+  List<RenderBox> get _parts => getChildrenAsList();
+
+  // The words, the description, the note (each but the words when there is one).
+  ({RenderBox head, RenderBox? desc, RenderBox? tail}) get _kids {
+    final parts = _parts;
+    final rest = parts.skip(1).toList();
+    return (
+      head: parts[0],
+      desc: _described ? rest.first : null,
+      tail: rest.length > (_described ? 1 : 0) ? rest.last : null,
+    );
+  }
+
+  @override
+  double computeMaxIntrinsicWidth(double height) {
+    final k = _kids;
+    return [
+      k.head,
+      ?k.desc,
+      ?k.tail,
+    ].map((c) => c.getMaxIntrinsicWidth(double.infinity)).reduce((a, b) => a + _gap + b);
+  }
+
+  @override
+  double computeMinIntrinsicWidth(double height) {
+    final k = _kids;
+    return [
+      k.head,
+      ?k.desc,
+      ?k.tail,
+    ].map((c) => c.getMinIntrinsicWidth(double.infinity)).reduce(math.max);
+  }
+
+  @override
+  double computeMinIntrinsicHeight(double width) => _arrange(
+    BoxConstraints(maxWidth: width),
+    (child, c) => Size(
+      math.min(child.getMaxIntrinsicWidth(double.infinity), c.maxWidth),
+      child.getMaxIntrinsicHeight(c.maxWidth),
+    ),
+  ).height;
+
+  @override
+  double computeMaxIntrinsicHeight(double width) => computeMinIntrinsicHeight(width);
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) =>
+      _arrange(constraints, (child, c) => child.getDryLayout(c));
+
+  @override
+  void performLayout() {
+    size = _arrange(constraints, (child, c) {
+      child.layout(c, parentUsesSize: true);
+      return child.size;
+    }, place: true);
+  }
+
+  Size _arrange(
+    BoxConstraints constraints,
+    Size Function(RenderBox child, BoxConstraints c) measure, {
+    bool place = false,
+  }) {
+    final k = _kids;
+    final tail = k.tail;
+    final width = constraints.maxWidth.isFinite
+        ? constraints.maxWidth
+        : computeMaxIntrinsicWidth(double.infinity);
+    final headWidth = k.head.getMaxIntrinsicWidth(double.infinity);
+    final rtl = _textDirection == TextDirection.rtl;
+    void at(RenderBox child, double x, double y, double w) {
+      if (place) (child.parentData! as _MenuRowData).offset = Offset(rtl ? width - x - w : x, y);
+    }
+
+    final tailSize = tail == null ? Size.zero : measure(tail, BoxConstraints(maxWidth: width));
+    final tailRoom = tail == null ? 0.0 : tailSize.width + _gap;
+    final descBox = k.desc;
+    if (descBox == null) {
+      // The note alone: at the end of the words' line, or on a line of its own at the end.
+      if (headWidth + tailRoom <= width) {
+        final head = measure(k.head, BoxConstraints(maxWidth: width - tailRoom));
+        final height = math.max(head.height, tailSize.height);
+        at(k.head, 0, (height - head.height) / 2, head.width);
+        at(tail!, width - tailSize.width, (height - tailSize.height) / 2, tailSize.width);
+        return constraints.constrain(Size(width, height));
+      }
+      final head = measure(k.head, BoxConstraints(maxWidth: width));
+      at(k.head, 0, 0, head.width);
+      at(tail!, width - tailSize.width, head.height, tailSize.width);
+      return constraints.constrain(Size(width, head.height + tailSize.height));
+    }
+    if (width - headWidth - _gap >= _descMin) {
+      // Beside: the words, the description filling the rest, the note at the end.
+      final head = measure(k.head, BoxConstraints(maxWidth: width));
+      final room = math.max(0.0, width - head.width - _gap - tailRoom);
+      final desc = measure(descBox, BoxConstraints.tightFor(width: room));
+      final height = math.max(head.height, math.max(desc.height, tailSize.height));
+      at(k.head, 0, (height - head.height) / 2, head.width);
+      at(descBox, head.width + _gap, (height - desc.height) / 2, desc.width);
+      if (tail != null) {
+        at(tail, width - tailSize.width, (height - tailSize.height) / 2, tailSize.width);
+      }
+      return constraints.constrain(Size(width, height));
+    }
+    // Under: the words and the note on a line, the description below them.
+    final head = measure(k.head, BoxConstraints(maxWidth: math.max(0.0, width - tailSize.width)));
+    final line = math.max(head.height, tailSize.height);
+    final desc = measure(descBox, BoxConstraints(maxWidth: width));
+    at(k.head, 0, (line - head.height) / 2, head.width);
+    if (tail != null) {
+      at(tail, width - tailSize.width, (line - tailSize.height) / 2, tailSize.width);
+    }
+    at(descBox, 0, line, desc.width);
+    return constraints.constrain(Size(width, line + desc.height));
+  }
+
+  @override
+  double? computeDistanceToActualBaseline(TextBaseline baseline) =>
+      defaultComputeDistanceToFirstActualBaseline(baseline);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
+
+  @override
+  void paint(PaintingContext context, Offset offset) => defaultPaint(context, offset);
 }
 
 /// A progress bar for a model's download / start on the device, 0..1 (`ModelLoadBar`): the
