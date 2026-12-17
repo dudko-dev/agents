@@ -52,6 +52,10 @@ required-features = ["gateway"]
 # The HTTP + SSE gateway (`dudko_agent::gateway`): pulls axum in. Off by default - the library
 # itself needs no HTTP server.
 gateway = ["dep:axum", "dep:hyper", "dep:hyper-util", "dep:subtle"]
+# The `run_js` tool (`dudko_agent::sandbox`, `config.sandbox`): JavaScript in QuickJS. Off by
+# default - it compiles QuickJS's C sources (a C compiler at build time), and the default build
+# gains nothing.
+sandbox = ["dep:rquickjs"]
 
 [dependencies]
 async-stream = "0.3"
@@ -69,6 +73,10 @@ futures = "0.3"
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 brotli-decompressor = "6"
 regex = "1"
+# QuickJS (quickjs-ng, MIT) for the sandbox: rquickjs and rquickjs-sys are MIT; the build compiles
+# QuickJS's own C sources with `cc` (no `quickjs-libc`: no std / os module). `loader` for the
+# module resolver that refuses every path.
+rquickjs = { version = "0.15", default-features = false, features = ["std", "loader"], optional = true }
 # A private key as the signer of an enterprise client assertion (`mcp/enterprise_key.rs`). In the
 # tree already through rustls: no new crate, only direct use.
 ring = "0.17"

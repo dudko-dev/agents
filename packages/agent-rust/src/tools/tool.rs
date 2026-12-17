@@ -85,6 +85,9 @@ pub struct AgentTool {
     /// Set by the run's wrapper: `to_model_output` already applies the output cap (and the
     /// journal's record), so the tool loop does not clip it again.
     pub(crate) model_output_final: bool,
+    /// Set on the sandbox's own `run_js` (`config.sandbox`, feature `sandbox`): while the run's
+    /// `run_js` is this tool, the stage prompts carry the sandbox's sentences.
+    pub(crate) sandbox: bool,
 }
 
 impl std::fmt::Debug for AgentTool {
@@ -179,6 +182,7 @@ where
         journal_rerun: false,
         to_model_output: None,
         model_output_final: false,
+        sandbox: false,
     }
 }
 

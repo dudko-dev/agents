@@ -22,12 +22,13 @@ use crate::parse::{
 };
 use crate::prompts::{
     ExecutorPromptContext, PlannerPromptContext, PromptParts, ReplannerPromptContext,
-    SynthesizerPromptContext,
+    SynthesizerPromptContext, sandbox_prompt_note,
 };
 use crate::texts::{
     ASK_USER__ASK_USER_EXECUTOR_NOTE, ASK_USER__ASK_USER_PLANNER_NOTE,
     DYNAMIC_SHARED__SPAWN_EXECUTOR_NOTE, DYNAMIC_SHARED__SPAWN_PLANNER_NOTE,
-    EXECUTOR__CUT_STEP_NOTE, TRIAGE__GRAPH_PROMPT, TRIAGE__PROMPT,
+    ENGINE__SANDBOX_PLANNER_NOTE, ENGINE__SANDBOX_SYNTHESIZER_NOTE, EXECUTOR__CUT_STEP_NOTE,
+    TRIAGE__GRAPH_PROMPT, TRIAGE__PROMPT,
 };
 use crate::thinking::Stage;
 use crate::tiers::{AttemptOutcome, EarlierAttempt, ModelTier, render_earlier_attempts};
@@ -169,6 +170,9 @@ pub(crate) async fn create_plan(ctx: &RunCtx, goal: &str) -> Result<PlanOutcome>
             ask_user: ctx
                 .ask_user
                 .then(|| ASK_USER__ASK_USER_PLANNER_NOTE.to_string()),
+            sandbox: ctx
+                .sandbox
+                .then(|| ENGINE__SANDBOX_PLANNER_NOTE.to_string()),
             attachments: ctx.attachments_note.clone(),
             page_context: ctx.page_context_text(),
             tiers: ctx.tiers.is_some(),
@@ -500,6 +504,7 @@ pub(crate) async fn execute_step(
         ask_user: ctx
             .ask_user
             .then(|| ASK_USER__ASK_USER_EXECUTOR_NOTE.to_string()),
+        sandbox: ctx.sandbox.then(|| sandbox_prompt_note(false)),
         attachments: ctx.attachments_note.clone(),
         page_context: ctx.page_context_text(),
     });
@@ -944,6 +949,9 @@ pub(crate) async fn synthesize_answer(
         direct,
         history: if direct { ctx.history.clone() } else { vec![] },
         effects: effects.map(str::to_string),
+        sandbox: ctx
+            .sandbox
+            .then(|| ENGINE__SANDBOX_SYNTHESIZER_NOTE.to_string()),
         attachments: ctx.attachments_note.clone(),
         page_context: ctx.page_context_text(),
     });

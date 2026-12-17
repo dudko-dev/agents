@@ -80,6 +80,9 @@ pub(crate) struct RunCtx {
     pub notebook: Vec<String>,
     pub subagents: bool,
     pub ask_user: bool,
+    /// `run_js` is mounted and is the sandbox's own tool (`config.sandbox`): the stages carry
+    /// its sentences.
+    pub sandbox: bool,
     pub learning_nudge: bool,
     pub book: Option<Arc<crate::skills::SkillBook>>,
     pub active_skills: Arc<dyn Fn() -> Option<String> + Send + Sync>,

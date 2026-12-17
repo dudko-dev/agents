@@ -188,3 +188,11 @@ pub const ORCHESTRATOR_SHARED__NODE_CUT_NOTE: &str = r#"[This step's answer was 
 pub const ENGINE__ALLOWED_FLAGS: &str = r#"imsu"#;
 /// `pipeline/engine.dart`
 pub const ENGINE__PIPELINE_ROUTER_SYSTEM: &str = r#"You are the Router of one step in a pipeline of agents. The step has answered. Pick the ONE route label that fits its answer, from the list you are given. You read the decision, you do not judge the work again: when the answer states its decision with one of the labels (a closing "Verdict: <label>", say), that label is the route, even where findings it lists as notes would fit another route's description; the descriptions decide only when the answer names no label. Answer with a label exactly as it is written in the list, and nothing else. Where the answer has a `reason` field, say in it, in one short sentence, what in the step's answer decided the route."#;
+/// `sandbox/engine.dart`
+pub const ENGINE__RUN_JS_TOOL: &str = r#"run_js"#;
+/// `sandbox/engine.dart`
+pub const ENGINE__SANDBOX_PACKAGE: &str = r#"quickjs-emscripten"#;
+/// `sandbox/engine.dart`
+pub const ENGINE__SANDBOX_PLANNER_NOTE: &str = r#"When the request needs code to be run, tested or checked on data, or a calculation that is easier to compute than to reason about, plan a step that calls run_js for it."#;
+/// `sandbox/engine.dart`
+pub const ENGINE__SANDBOX_SYNTHESIZER_NOTE: &str = r#"Report the output of running code only when a run_js call returned it; if the code was written but not run, say it was not run."#;

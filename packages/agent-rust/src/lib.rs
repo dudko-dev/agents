@@ -38,6 +38,8 @@ pub mod pipeline;
 pub mod prompts;
 pub mod providers;
 pub mod run_lease;
+#[cfg(feature = "sandbox")]
+pub mod sandbox;
 pub mod shared_limits;
 pub mod skills;
 pub mod subagent;

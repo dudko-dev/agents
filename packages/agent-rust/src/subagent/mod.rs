@@ -671,6 +671,11 @@ pub(crate) fn create_spawn_tool(default_tools: SubagentDefaultTools) -> AgentToo
             // name): it never mounts a web_fetch of its own.
             config.egress = None;
             config.search = None;
+            // Nor a sandbox of its own: it runs code only through the caller's run_js.
+            #[cfg(feature = "sandbox")]
+            {
+                config.sandbox = None;
+            }
             // A helper writes no checkpoint of its own: the run that started it does.
             config.persistence = None;
             // A helper runs under its caller's lease, and is spent for the run the host started.

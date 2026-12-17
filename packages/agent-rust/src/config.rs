@@ -209,6 +209,14 @@ pub struct AgentConfig {
     /// not fetch under `egress` are left out. A tool of the same name in `tools` wins; a helper
     /// or a graph node never mounts one of its own.
     pub search: Option<crate::tools::web_search::SearchConfig>,
+    /// Let the model RUN JavaScript it wrote (the `run_js` tool, `config.sandbox`; cargo feature
+    /// `sandbox`). Off (`None`) unless set; `Some(SandboxConfig::default())` is the cores'
+    /// `sandbox: true`. Each call runs in a fresh QuickJS runtime on a thread of its own, under
+    /// the time, memory, stack and output limits: no files, no network, no process, no
+    /// environment. A tool of the same name in `tools` wins; a helper or a graph node never
+    /// mounts one of its own (it may be given the caller's).
+    #[cfg(feature = "sandbox")]
+    pub sandbox: Option<crate::sandbox::SandboxConfig>,
     /// How much of a page context (`RunOptions::context`, `RunControl::send_with_context`) the
     /// agent takes, and which keys. A context is untrusted DATA in the user prompt of the
     /// stages, fenced and quoted; it never decides a policy. Default: every key, 2000
@@ -364,6 +372,8 @@ impl AgentConfig {
             learning: None,
             egress: None,
             search: None,
+            #[cfg(feature = "sandbox")]
+            sandbox: None,
             page_context: None,
             prompts: Prompts::default(),
             prompt_caching: None,
