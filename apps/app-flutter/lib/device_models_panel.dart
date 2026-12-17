@@ -28,6 +28,9 @@ abstract final class DeviceModelWords {
   static String get unsupported => tr('fl.dmw.unsupported');
   static String get starting => tr('fl.dmw.starting');
 
+  /// A model too big for this device's memory: listed, and marked (never hidden).
+  static String tooBig(int gb) => tr('fl.dmw.tooBig', {'gb': '$gb'});
+
   /// The consent: what is fetched, from where, where it is kept, how it goes away.
   static String consent(String size, String host) =>
       tr('fl.dmw.consent', {'size': size, 'host': host});
@@ -267,6 +270,11 @@ class _DeviceModelsPanelState extends State<DeviceModelsPanel> {
       Text(spec.name, style: theme.textTheme.titleSmall),
       // The model's own licence and what the download weighs, before anything is tapped.
       Text('${spec.licence} · $size', style: small),
+      if (_m.fits(spec) == false)
+        Text(
+          DeviceModelWords.tooBig(modelMinimumGb(spec, _m.memory!.kind)),
+          style: small?.copyWith(color: theme.colorScheme.error),
+        ),
       if (disk.presence == DeviceModelPresence.ready)
         Text(labels.t('dm.onDevice'), style: small)
       else if (disk.presence == DeviceModelPresence.partial)
