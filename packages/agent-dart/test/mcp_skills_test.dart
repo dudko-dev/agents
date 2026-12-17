@@ -954,6 +954,9 @@ void main() {
       ConnectedMcp c,
       List<ToolApprovalRequest> requests, {
       RunPersistence? persistence,
+      String? mode = 'orchestrator',
+      String? consent,
+      SubagentsConfig? subagents,
     }) => AgentConfig(
       model: ProviderModelSpec(
         providerType: 'openai-compatible',
@@ -963,8 +966,12 @@ void main() {
       ),
       toolMode: 'native',
       logLevel: 'silent',
-      mode: 'orchestrator',
+      mode: mode,
+      planning: mode == null ? false : null,
+      synthesize: mode == null ? false : null,
       persistence: persistence,
+      mcpSkills: consent == null ? null : McpSkillsAgentOptions(consent: consent),
+      subagents: subagents,
       tools: {
         ...c.tools,
         'run_code': AgentTool(
@@ -1037,6 +1044,106 @@ void main() {
       // autopilot, and still asked: the node acts on an MCP server's skill.
       final code = requests.firstWhere((r) => r.toolName == 'run_code');
       expect(code.mcpSkills, ['local/git-workflow']);
+    });
+
+    test(
+      "a node with none of the server's tools has the run's MCP skill: refused, no scope",
+      () async {
+        final (:c, tool: _) = await connect();
+        final model = await startLocalOpenAI(
+          graphScript(
+            {
+              'thought': 'Commit it.',
+              'entry': 'commit',
+              'nodes': [
+                {
+                  'id': 'commit',
+                  'role': 'Commits',
+                  'instructions': 'Commit the change.',
+                  'tools': ['run_code'],
+                  'skills': ['local/git-workflow'],
+                },
+              ],
+              'edges': <Object?>[],
+            },
+            (node, results) => switch (results.length) {
+              0 => const ScriptedReply(
+                toolCalls: [
+                  (name: 'load_skill', args: {'name': 'local/git-workflow'}),
+                ],
+              ),
+              1 => const ScriptedReply(
+                toolCalls: [
+                  (name: 'run_code', args: {'code': '1+1'}),
+                ],
+              ),
+              _ => const ScriptedReply(text: 'Committed.'),
+            },
+          ),
+        );
+        addTearDown(model.close);
+        final requests = <ToolApprovalRequest>[];
+        final agent = await createAgent(configOf(model, c, requests));
+        await agent.run('Commit the change.');
+        final node = [
+          for (final r in model.requests)
+            if (nodeOf(r) == 'commit' && stageOf(r) == 'executor') r,
+        ];
+        // Only from the run's list: the node mounts nothing of the server.
+        expect(toolNames(node.first), isNot(contains(c.tools.keys.first)));
+        expect(toolNames(node.first), contains('load_skill'));
+        // The run's skill is in the node's catalogue and load_skill knows it; with none of the
+        // server's tools the node has no consent scope (as in the browser core): the load is
+        // refused and said, and nothing of the text gets in.
+        expect(systemOf(node.first), contains('local/git-workflow'));
+        final loaded = toolResults(node[1]).join('\n');
+        expect(loaded, contains('The skill "local/git-workflow" of the MCP server "local"'));
+        expect(loaded, contains('no one can be asked'));
+        for (final req in model.requests) {
+          expect(jsonEncode(req), isNot(contains('GIT-WORKFLOW-BODY')));
+        }
+      },
+    );
+
+    test('spawn_subagent: a helper of a run with MCP skills starts, and can load one', () async {
+      final (:c, tool: _) = await connect();
+      final model = await startLocalOpenAI((req) {
+        if (stageOf(req) != 'executor') return const ScriptedReply(text: 'final');
+        final results = toolResults(req);
+        if (userOf(req).contains('SUBTASK')) {
+          return results.isEmpty
+              ? const ScriptedReply(
+                  toolCalls: [
+                    (name: 'load_skill', args: {'name': 'local/git-workflow'}),
+                  ],
+                )
+              : ScriptedReply(text: 'helper read ${results.first.length} chars');
+        }
+        return results.isEmpty
+            ? const ScriptedReply(
+                toolCalls: [
+                  (name: 'spawn_subagent', args: {'task': 'SUBTASK: commit it'}),
+                ],
+              )
+            : ScriptedReply(text: 'The helper said: ${results.first}');
+      });
+      addTearDown(model.close);
+      final agent = await createAgent(
+        configOf(
+          model,
+          c,
+          [],
+          mode: null,
+          consent: 'never',
+          subagents: const SubagentsConfig(dynamic: true),
+        ),
+      );
+      final events = <AgentEvent>[];
+      final r = await agent.run('Commit the change.', RunOptions(onEvent: events.add));
+      expect(events.whereType<SubagentCompleteEvent>(), hasLength(1));
+      expect(r.finalText, contains('helper read'));
+      final helper = model.requests.where((q) => userOf(q).contains('SUBTASK')).last;
+      expect(toolResults(helper).join('\n'), contains('GIT-WORKFLOW-BODY'));
     });
 
     test('a node that names an MCP skill and is refused never reads it', () async {
