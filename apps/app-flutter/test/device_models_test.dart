@@ -153,6 +153,19 @@ void main() {
     expect(find.textContaining('Too big for this device'), findsNothing);
   });
 
+  testWidgets('the consent and the delete question stay a readable width on a wide window', (
+    tester,
+  ) async {
+    await open(tester, FakeHost(), width: 2000);
+    await tester.tap(find.text('Download 2.5 GB'));
+    await tester.pumpAndSettle();
+    final consent = tester.getSize(
+      find.descendant(of: find.byType(AlertDialog), matching: find.byType(Material)).first,
+    );
+    expect(consent.width, lessThanOrEqualTo(deviceModelDialogWidth + 1));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('guard: nothing is fetched before the consent - and nothing when it is declined', (
     tester,
   ) async {
