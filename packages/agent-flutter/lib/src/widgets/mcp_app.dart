@@ -658,6 +658,11 @@ class _McpAppFrameState extends State<McpAppFrame> {
         if (input == 'ready') {
           if (mounted) setState(() => _onOrigin = true);
         } else if (input == 'app') {
+          // The page had the person's activation as the app's own message arrived (a click in
+          // the app activates its ancestors, our page among them): that is a press inside this
+          // frame, where the platform view gets the mouse and Flutter does not (macOS). Only the
+          // app's messages through the link, and only the relay's flag - never the app's data.
+          if (m.activated) _pressedAt = appPromptNow();
           bridge.receive(m.data);
         } else if (input == 'broken') {
           bridge.close();
