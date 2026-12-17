@@ -1,4 +1,4 @@
-# Unreleased
+# 1.9.0 / 2026-12-17
 
 ### :tada: Enhancements
 - Speech and transcription on an OpenAI-compatible server: a `media.speechModel` / `transcriptionModel` block with `providerType: 'openai-compatible'` (its `baseURL` required) is built from `@ai-sdk/openai` pointed there - `/audio/speech`, `/audio/transcriptions`, named `openai-compatible.speech` / `.transcription`; without an `apiKey` no `Authorization` header is sent (and `OPENAI_API_KEY` is never read for it). It was refused before: `@ai-sdk/openai-compatible` has no such models
