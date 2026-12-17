@@ -436,7 +436,26 @@ void main() {
         'run vae',
         'close vae',
       ]);
-      expect(steps, contains((4, 4)));
+      // The chat's line: loading while the encoder starts, then each stage's share.
+      expect(steps, [(0, 0), (0, 4), (1, 4), (2, 4), (3, 4), (4, 4), null]);
+    });
+
+    test('the chat line\'s Stop ends this picture only, said as stopped', () async {
+      final hold = Completer<void>();
+      final (c, log, _) = await sana(hold: hold);
+      addTearDown(c.dispose);
+      final going = c.paint('a red fox', AbortController().signal);
+      while (!log.contains('run transformer')) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      c.stopPicture();
+      expect(log.last, 'close transformer');
+      hold.complete();
+      await expectLater(
+        going,
+        throwsA(isA<DevicePictureError>().having((e) => e.why, 'why', 'stopped')),
+      );
+      expect(c.progress.value, isNull);
     });
 
     test('guard: Stop ends the stage running at once, and is a stop', () async {
@@ -523,7 +542,11 @@ void main() {
       );
       addTearDown(janus.dispose);
       await janus.refresh();
+      final steps = <(int, int)?>[];
+      janus.progress.addListener(() => steps.add(janus.progress.value));
       final png = await janus.paint('a red fox', AbortController().signal);
+      // The chat's line: loading, then the worker's own steps.
+      expect(steps, [(0, 0), (1, 1), null]);
       final ihdr = ByteData.sublistView(png, 16, 24);
       expect([ihdr.getUint32(0), ihdr.getUint32(4)], [384, 384]);
       expect(gpu.asked, ['janus-pro-1b: a red fox']);

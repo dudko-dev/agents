@@ -256,7 +256,7 @@ void main() {
     final device = _pictures(runtime);
     addTearDown(device.dispose);
     await tester.runAsync(device.refresh);
-    await pumpApp(tester, h, size: const Size(320, 700), pictureModel: device);
+    await pumpApp(tester, h, size: const Size(320, 700), pictureModel: DevicePictures.only(device));
     expect((h.config.media!.imageModel! as ImageModel).provider, 'device');
     final line = find.byKey(const ValueKey('device-image-progress'));
     expect(line, findsNothing);
