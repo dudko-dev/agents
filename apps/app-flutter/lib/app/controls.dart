@@ -879,6 +879,7 @@ Future<bool> confirmDialog(
   bool danger = false,
   String? cancel,
   ({String label, VoidCallback onPressed})? first,
+  List<Widget> Function(BuildContext dialogContext)? extra,
 }) async {
   final cancelLabel = cancel ?? tr('common.cancel');
   final look = DemoLook.read(context);
@@ -920,6 +921,8 @@ Future<bool> confirmDialog(
                       children: [
                         Text(title, style: bodyText(look, size: 18, weight: FontWeight.w600)),
                         Text(text, style: bodyText(look, size: 15, color: look.muted)),
+                        // More than a sentence (a licence and its link): under it.
+                        ...?extra?.call(dialogContext),
                         Wrap(
                           alignment: WrapAlignment.end,
                           spacing: 10,

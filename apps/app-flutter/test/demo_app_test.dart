@@ -13,6 +13,7 @@ import 'dart:io';
 
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_app/device_chat/built_in.dart';
+import 'package:dudko_agent_app/device_chat/web_chat.dart';
 import 'package:dudko_agent_app/tts/tts_model.dart' show DeviceTts;
 import 'package:dudko_agent_app/decisions/classifier.dart' show DeviceDecisionController;
 import 'package:dudko_agent_app/pictures/pictures.dart' show DevicePictures;
@@ -166,6 +167,7 @@ Future<DemoAppState> pumpApp(
   DeviceModels? models,
   LocalModelController<OnDeviceLanguageModel>? device,
   BuiltInProbe? builtIn,
+  WebDeviceChat? webChat,
   Map<String, String> options = const {},
   PickSkillFile? pickSkillFile,
   SaveBackupFile? saveBackup,
@@ -211,6 +213,7 @@ Future<DemoAppState> pumpApp(
         models: models,
         device: device,
         builtIn: builtIn,
+        webChat: webChat,
         options: options,
         pickSkillFile: pickSkillFile,
         saveBackup: saveBackup,

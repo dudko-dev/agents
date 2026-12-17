@@ -95,6 +95,22 @@ const main = async () => {
     }
     log(`the picture worker: ${seconds(at)}`)
   }
+  // "Chat on this device" from WebLLM's catalogue on the graphics chip: the web app's own
+  // device-chat worker (WebLLM, pinned) and its page module (the WebGPU probe, the models' records
+  // in Cache Storage), bundled into web/device-chat/ (git-ignored). The page module is loaded when
+  // that connect screen first opens, the worker only at a download or a chat; the models
+  // themselves are downloaded on the person's request, never here.
+  {
+    const at = Date.now()
+    const r = spawnSync(process.execPath, ['tool/device_chat_worker.mjs'], {
+      cwd: app,
+      stdio: 'inherit',
+    })
+    if (r.error || r.status !== 0) {
+      throw new Error(`the device chat worker failed (${r.error?.message ?? `exit ${r.status}`})`)
+    }
+    log(`the device chat worker: ${seconds(at)}`)
+  }
   // A build left from before is never what gets mounted.
   rmSync(OUT, { recursive: true, force: true })
   step('flutter build web', [
@@ -123,6 +139,8 @@ const main = async () => {
     'ort/ort-wasm-simd-threaded.wasm.gz',
     'pictures/picture-worker.js',
     'pictures/ort-wasm-simd-threaded.asyncify.wasm.gz',
+    'device-chat/device-chat-worker.js',
+    'device-chat/device-chat-page.js',
   ]) {
     if (!existsSync(resolve(OUT, file))) throw new Error(`the build has no ${file} (${OUT})`)
   }

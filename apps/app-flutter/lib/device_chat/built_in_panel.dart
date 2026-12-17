@@ -36,6 +36,7 @@ class BuiltInModelPanel extends StatefulWidget {
     required this.probe,
     this.onStart,
     this.loaderOwned = true,
+    this.modelId,
   });
 
   /// The load of the model (the chat's device controller).
@@ -50,6 +51,10 @@ class BuiltInModelPanel extends StatefulWidget {
   /// Whether the loader's state is this model's (false: the loader is on another model, so it
   /// is shown as not loaded).
   final bool loaderOwned;
+
+  /// The id the loader is switched to before Start (the web build's loader holds WebLLM's models
+  /// too); null keeps the loader's.
+  final String? modelId;
 
   @override
   State<BuiltInModelPanel> createState() => _BuiltInModelPanelState();
@@ -92,6 +97,11 @@ class _BuiltInModelPanelState extends State<BuiltInModelPanel> {
   }
 
   Future<void> _start() async {
+    final id = widget.modelId;
+    if (id != null) {
+      widget.loader.modelId = id;
+      widget.loader.contextWindowTokens = null;
+    }
     await widget.loader.load();
     if (widget.loader.ready) widget.onStart?.call();
   }
