@@ -466,7 +466,11 @@ download it again. In use, `generate_image`'s model is the device's (`lib/pictur
 provider `device`): nothing is sent and it costs nothing; the instruction carries the app's line
 about it (one 512 × 512 picture, a few minutes, an English prompt, no reference pictures). Each
 picture starts the runtime and lets it go after; the chat's Stop, or its own bound of 15 minutes
-(the core's media timeout is 16 for it), closes the runtime at once.
+(the core's media timeout is 16 for it), closes the runtime at once. While a picture is made, a
+line above the composer says how far it is, as the web app's (`lib/pictures/device_image_line.dart`):
+"Loading LCM-Dreamshaper v7 on this device…", then "Making the picture on this device: N%" with a
+bar - each of the model's four steps and its decoder reported as it ends - and its own Stop, which
+stops that picture only: the tool tells the model the person stopped it, and the answer goes on.
 
 **The model** (`lib/pictures/picture_catalog.dart`): the app's entry exactly -
 `davidb727/lcm-dreamshaper-v7-int8` @ `d3bc0838…`, the text encoder, the UNet (with its external

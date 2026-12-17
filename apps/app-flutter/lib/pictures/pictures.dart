@@ -6,6 +6,7 @@
 // else; the picture comes back as a provider's would (a PNG, `png.dart`).
 
 import 'dart:async';
+
 import 'package:dudko_agent/dudko_agent.dart'
     show AbortError, AbortSignal, ImageModel, ImageRequest;
 import 'package:flutter/foundation.dart';
@@ -26,6 +27,7 @@ const deviceImageTimeoutMs = 15 * 60 * 1000 + 60 * 1000;
 
 /// Why a picture on this device failed, as one word (`[device image <word>]`): the app's.
 const deviceImageFailureText = {
+  'stopped': 'the person stopped the picture while it was made (do not make it again unless asked)',
   'missing': 'the model of pictures is not on this device (it can be downloaded in Settings)',
   'timeout': 'the model of pictures on this device took too long and was stopped',
   'failed':
@@ -61,9 +63,19 @@ class DevicePicturesController extends DeviceFilesController {
 
   PartsRuntime? _runtime;
 
-  /// How far the picture being made is: `(done, total)` - the model's steps and its decoder -,
-  /// null while none is made.
+  /// How far the picture being made is (the app's `DeviceImageProgress`): `(0, 0)` while the
+  /// model is loaded, then `(done, total)` - the model's steps and its decoder -, null while none
+  /// is made.
   final progress = ValueNotifier<(int, int)?>(null);
+
+  /// Stops the picture being made (the chat's line's Stop, the app's `stopDeviceImage`); `stop`
+  /// is the download's.
+  VoidCallback? _stop;
+
+  /// Stop the picture being made, and only it: its runtime is closed at once (its memory goes with
+  /// it), the call fails as stopped - the model reads that the person stopped it - and the answer
+  /// goes on. Nothing happens while no picture is made.
+  void stopPicture() => _stop?.call();
 
   @override
   void closeEngine() {
@@ -80,6 +92,11 @@ class DevicePicturesController extends DeviceFilesController {
     if (_runtime != null) throw const DevicePictureError('failed');
     final runtime = _runtime = runtimeOf(model, await theStore());
     var timedOut = false;
+    var stopped = false;
+    _stop = () {
+      stopped = true;
+      if (identical(_runtime, runtime)) closeEngine();
+    };
     final timer = Timer(bound, () {
       timedOut = true;
       if (identical(_runtime, runtime)) closeEngine();
@@ -87,10 +104,12 @@ class DevicePicturesController extends DeviceFilesController {
     final remove = signal.addListener(() {
       if (identical(_runtime, runtime)) closeEngine();
     });
-    progress.value = (0, Lcm.steps + 1);
+    progress.value = (0, 0);
     try {
       final texts = await runtime.start();
       final tokenizer = ClipTokenizer.fromFiles(texts[lcmVocabPath]!, texts[lcmMergesPath]!);
+      if (stopped) throw const DevicePictureError('stopped');
+      progress.value = (0, Lcm.steps + 1);
       final picture = await paintLcm(
         runtime,
         tokenizer,
@@ -102,6 +121,7 @@ class DevicePicturesController extends DeviceFilesController {
       return encodePng(picture.rgb, picture.width, picture.height);
     } catch (e) {
       if (signal.aborted) throw signal.reason ?? AbortError();
+      if (stopped) throw const DevicePictureError('stopped');
       if (timedOut) throw const DevicePictureError('timeout');
       if (e is PartsError && e.kind == 'missing') {
         lost();
@@ -111,6 +131,7 @@ class DevicePicturesController extends DeviceFilesController {
     } finally {
       timer.cancel();
       remove();
+      _stop = null;
       progress.value = null;
       // Let go of the memory: the next picture starts the runtime again.
       if (identical(_runtime, runtime)) closeEngine();
