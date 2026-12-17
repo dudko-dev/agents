@@ -8,8 +8,9 @@
 
 Monorepo of the `@dudko.dev` agent packages: one planning loop (plan → execute → replan → answer)
 as an agent for Node and the same agent running fully in the browser, plus the layers that put its
-chat on a page - React, Vue, Angular, Svelte and a web component for any page - the apps and the
-site built on them, and reference deployments of the Node agent as a swarm.
+chat on a page - React, Vue, Angular, Svelte and a web component for any page -, ports of the core
+to Dart (with a Flutter chat) and Rust, the apps and the site built on them, and reference
+deployments of the Node agent as a swarm.
 
 ## Packages (published to npm)
 
@@ -27,6 +28,25 @@ site built on them, and reference deployments of the Node agent as a swarm.
 Each package keeps its own README, docs, CHANGELOG and version, and is published independently
 (npm Trusted Publishing, with provenance).
 
+## Packages for Dart and Flutter (published to pub.dev)
+
+| Path | Package | What it is |
+| --- | --- | --- |
+| [`packages/agent-dart`](packages/agent-dart) | [`dudko_agent`](https://pub.dev/packages/dudko_agent)<br>[![pub](https://img.shields.io/pub/v/dudko_agent.svg)](https://pub.dev/packages/dudko_agent) | The browser core ported to pure Dart (no Flutter): the same config, events, prompts and decisions; OpenAI-compatible, Anthropic and Gemini over plain HTTP, MCP, pipelines. |
+| [`packages/agent-flutter`](packages/agent-flutter) | [`dudko_agent_flutter`](https://pub.dev/packages/dudko_agent_flutter)<br>[![pub](https://img.shields.io/pub/v/dudko_agent_flutter.svg)](https://pub.dev/packages/dudko_agent_flutter) | The chat for Flutter (mobile, desktop, web): an agent on the device or on a server, keys in the platform's secure storage, saved chats, the person's MCP servers with OAuth, the chat's widgets in 33 languages. |
+| [`packages/agent-dart-quickjs`](packages/agent-dart-quickjs) | [`dudko_agent_quickjs`](https://pub.dev/packages/dudko_agent_quickjs)<br>[![pub](https://img.shields.io/pub/v/dudko_agent_quickjs.svg)](https://pub.dev/packages/dudko_agent_quickjs) | `run_js` for the Dart core on the VM: QuickJS compiled from source by the build hook, with time, memory and stack limits. |
+| [`packages/agent-dart-sqlite`](packages/agent-dart-sqlite) | [`dudko_agent_sqlite`](https://pub.dev/packages/dudko_agent_sqlite)<br>[![pub](https://img.shields.io/pub/v/dudko_agent_sqlite.svg)](https://pub.dev/packages/dudko_agent_sqlite) | Read-only SQL tools (`run_sql`, `sql_tables`, `sql_load_file`) for the Dart core: SQLite compiled from source, an in-memory database per run. |
+| [`packages/agent-flutter-llamadart`](packages/agent-flutter-llamadart) | [`dudko_agent_flutter_llamadart`](https://pub.dev/packages/dudko_agent_flutter_llamadart)<br>[![pub](https://img.shields.io/pub/v/dudko_agent_flutter_llamadart.svg)](https://pub.dev/packages/dudko_agent_flutter_llamadart) | A model on the device (Android, iOS, macOS, Linux, Windows) through llama.cpp (GGUF), with a guarded download. |
+
+## Crate for Rust (published to crates.io)
+
+| Path | Crate | What it is |
+| --- | --- | --- |
+| [`packages/agent-rust`](packages/agent-rust) | [`dudko-agent`](https://crates.io/crates/dudko-agent)<br>[![crates.io](https://img.shields.io/crates/v/dudko-agent.svg)](https://crates.io/crates/dudko-agent) [![docs.rs](https://img.shields.io/docsrs/dudko-agent)](https://docs.rs/dudko-agent) | The core ported to Rust (tokio, serde, no `unsafe`): the planning loop, the MCP client with OAuth, pipelines, persistence and resume, and behind cargo features the HTTP + SSE gateway (`gateway`, `gateway-postgres`) and `run_js` on QuickJS (`sandbox`). |
+
+The ports keep the same config fields, event names and wire shapes as the TypeScript cores and are
+held to them by [`packages/agent-protocol`](packages/agent-protocol)'s conformance scenarios.
+
 ## Apps, examples and tooling (private, never published)
 
 | Path | What it is |
@@ -35,6 +55,7 @@ Each package keeps its own README, docs, CHANGELOG and version, and is published
 | [`apps/app`](apps/app) | [The app](https://agent.dudko.dev/app/): an in-browser AI assistant on these packages - bring your own key, models picked for you, everything on the device. |
 | [`apps/demo`](apps/demo) | [The demo](https://agent.dudko.dev/demo/) of the React package. |
 | [`apps/chrome`](apps/chrome) | Agent by dudko.dev, the Chrome extension: the in-browser agent in the side panel with your own key, tools for the browser's tabs and windows, and for the pages you allow it on - it reads them (text and elements, pictures, DevTools), acts on them with your consent, works canvas apps (Flutter web) by pictures and real input, and can share what you look at with each message. On the [Chrome Web Store](https://chromewebstore.google.com/detail/agent-by-dudkodev/jkkejkcocnbfmijgepkmophoamgkngll). |
+| [`apps/app-flutter`](apps/app-flutter) | AI Agent by dudko.dev, the Flutter app on `dudko_agent_flutter` for Android, iOS, macOS, Linux, Windows and the web: the app's shell, providers and settings, models on the device, MCP servers, 33 languages. Built for the stores by hand (`flutter-release.yml`); its web build is a page of the site. |
 | [`apps/studio`](apps/studio) | [Pipeline Studio](https://agent.dudko.dev/studio/): the front end of the pipelines executor - draw a pipeline, save versions, run it on your executor and watch every node live, retry a failed node, cancel a run. |
 | [`apps/worker`](apps/worker) | The Cloudflare Worker of agent.dudko.dev: the public demo MCP server at `/mcp/demo`; every other path is the static site. |
 | [`apps/app-sandbox`](apps/app-sandbox) | The Cloudflare Worker that serves the MCP Apps sandbox page on its own host. |
@@ -42,11 +63,14 @@ Each package keeps its own README, docs, CHANGELOG and version, and is published
 | [`examples`](examples) | [Deploying the Node agent](https://agent.dudko.dev/docs/deploy/): one process, or a swarm of workers behind one HTTP API on [Temporal + Postgres](examples/swarm), [Cloudflare](examples/swarm-cloudflare), [Google Cloud](examples/swarm-gcp) or [AWS](examples/swarm-aws), sharing [`examples/swarm-shared`](examples/swarm-shared). |
 | [`examples/pipelines`](examples/pipelines) | [The pipelines executor](https://agent.dudko.dev/docs/deploy/pipelines/), a Cloudflare Worker (`agent-pipelines`) each person deploys with their own keys: versioned pipeline definitions, runs on a Durable Object per run and a Workflow per attempt with the core's graph engine, live events, retry of a failed node, cancel. |
 | [`examples/support-cloudflare`](examples/support-cloudflare) | The support chat of agent.dudko.dev, as a Cloudflare Worker (`agent-support`): the Cloudflare swarm's runtime behind the swarm gateway's visitor auth, an agent that answers only about these libraries, sponsoring the project and contacting its author, with Turnstile, a classifier, exact limits and text only. [Docs](https://agent.dudko.dev/docs/deploy/support/) |
+| [`packages/agent-protocol`](packages/agent-protocol) | The agent backend's HTTP + SSE API and the cores' behaviour as a language-neutral, versioned contract: OpenAPI, event schemas, conformance scenarios for gateways and cores, a reference backend. |
 | [`packages/test-servers`](packages/test-servers) | Test servers for the packages' own tests: an enterprise IdP, an MCP authorization server and an MCP server, on loopback. |
 
 ## Working in the repo
 
-Needs Node ≥ 22.6 and [pnpm](https://pnpm.io) 10 (`corepack enable`). Tasks run through
+Needs Node ≥ 22.6 and [pnpm](https://pnpm.io) 10 (`corepack enable`); the Dart, Flutter and Rust
+projects need their own toolchains and run through `dart:*`, `flutter:*` and `rust:*` targets
+(e.g. `pnpm nx run agent-rust:rust:test`), never through `pnpm check`. Tasks run through
 [Nx](https://nx.dev), which orders them by the dependency graph (a package's `dist` is built
 before what consumes it) and caches the results.
 
@@ -78,6 +102,20 @@ GitHub release. The Node agent is published only after a smoke test against a re
 package that depends on another workspace package is held until that version is on npm, and until
 its source has not changed since its release tag (bump both and the next run publishes the rest).
 `node .github/scripts/release-plan.mjs --human` shows what the next run would publish.
+
+The Dart packages and the Rust crate are released the same way - bump the version and add a
+changelog entry in a pull request of its own:
+
+- **pub.dev**: a merge that changes a package's `pubspec.yaml` lets `tag-pub-release.yml` tag
+  `<package>-v<version>`, and `publish-pub.yml` publishes that one package through GitHub OIDC
+  (the core first, the packages on it after). See
+  [`packages/agent-dart/PUBLISHING.md`](packages/agent-dart/PUBLISHING.md).
+- **crates.io**: a merge that changes `packages/agent-rust/Cargo.toml` lets `tag-crate-release.yml`
+  tag `dudko-agent-v<version>`, and `publish-crate.yml` publishes it through crates.io's Trusted
+  Publishing.
+- **Stores**: the Chrome extension (`publish-chrome.yml`), the VS Code extension
+  (`publish-vscode.yml`) and the Flutter app's store builds (`flutter-release.yml`) are run by hand
+  from `main`.
 
 ## History
 
