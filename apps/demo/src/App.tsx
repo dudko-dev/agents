@@ -721,15 +721,7 @@ export const App = () => {
 
       <footer className="app__footer">
         Keys are stored <strong>encrypted at rest</strong> (WebCrypto + IndexedDB) and never leave
-        your browser. Built with{' '}
-        <a
-          href="https://www.npmjs.com/package/@dudko.dev/agent-web"
-          target="_blank"
-          rel="noreferrer"
-        >
-          @dudko.dev/agent-web
-        </a>
-        .
+        your browser.
       </footer>
     </div>
   )
