@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The documentation builds as docs.rs builds it (`-D warnings`): two doc links fixed (0.2.0 was
+  never published: its release stopped at this step).
+
 ## 0.2.0
 
 _2026-12-17_

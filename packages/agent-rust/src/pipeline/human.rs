@@ -3,7 +3,7 @@
 //! host answers through the run's [`PipelineControl`](crate::pipeline::PipelineControl) -
 //! approve or reject with a note, or fill a short form - or until it times out to the outcome the
 //! node names. The person's note goes under what the step hands on
-//! ([`with_pipeline_note`](crate::pipeline::with_pipeline_note)).
+//! ([`with_pipeline_note`]).
 //!
 //! ```json
 //! { "id": "review", "routes": [{ "label": "approve" }, { "label": "reject" }],
