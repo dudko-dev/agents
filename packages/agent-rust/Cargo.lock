@@ -334,6 +334,7 @@ dependencies = [
  "futures",
  "hyper",
  "hyper-util",
+ "icu_normalizer",
  "indexmap",
  "nix",
  "p521",

@@ -85,10 +85,11 @@ pub use orchestrator::{
 };
 pub use page_context::{CleanPageContext, PageContext, PageContextConfig};
 pub use pipeline::{
-    Pipeline, PipelineBeforeNode, PipelineControl, PipelineError, PipelineNodeInput,
-    PipelineNodeOutput, PipelineOptions, PipelineResult, PipelineRunOptions, PipelineVisitStart,
-    create_pipeline, create_pipeline_control, node_resolver, prepare_pipeline, run_pipeline_graph,
-    validate_pipeline,
+    HumanStepView, Pipeline, PipelineBeforeNode, PipelineControl, PipelineDocument, PipelineError,
+    PipelineNodeInput, PipelineNodeOutput, PipelineOptions, PipelineResult, PipelineRunOptions,
+    PipelineVisitStart, create_pipeline, create_pipeline_control, document_to_definition,
+    node_resolver, prepare_pipeline, run_pipeline_graph, validate_pipeline,
+    validate_pipeline_document,
 };
 pub use providers::anthropic::AnthropicModel;
 pub use providers::bedrock::{AwsCredentials, BedrockAuth, BedrockModel};
