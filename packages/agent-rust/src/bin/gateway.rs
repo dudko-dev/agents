@@ -11,6 +11,11 @@
 //!
 //! A bearer token is read from the environment (`GATEWAY_TOKEN`), never from the command line.
 //! Without one the gateway listens on loopback only.
+//!
+//! With the feature `gateway-postgres`, `GATEWAY_POSTGRES_URL` (the environment again: it may
+//! carry a password) puts the sessions in a Postgres database several gateway processes share
+//! ([`PostgresGatewayStore`](dudko_agent::gateway::postgres::PostgresGatewayStore)), and
+//! `--lease-ttl-ms <n>` sets how long a session stays with a process that stopped renewing it.
 
 use dudko_agent::gateway::{FileGatewayStore, Gateway, GatewayAuth, GatewayOptions, bind, serve};
 use dudko_agent::{
@@ -124,6 +129,31 @@ async fn main() {
         eprintln!("listening on http://{addr}");
     }
     let mut builder = Gateway::builder(profile(&model), options);
+    #[cfg(feature = "gateway-postgres")]
+    if let Ok(url) = std::env::var("GATEWAY_POSTGRES_URL")
+        && !url.is_empty()
+    {
+        use dudko_agent::gateway::postgres::{DEFAULT_LEASE_TTL_MS, PostgresGatewayStore};
+        let ttl = match flag(&args, "--lease-ttl-ms") {
+            Some(n) => n.parse().unwrap_or_else(|_| {
+                eprintln!("--lease-ttl-ms must be a number of milliseconds");
+                std::process::exit(2);
+            }),
+            None => DEFAULT_LEASE_TTL_MS,
+        };
+        match PostgresGatewayStore::connect_with(&url, ttl).await {
+            Ok(store) => {
+                let store = Arc::new(store);
+                builder = builder
+                    .rate_limiter(store.rate_limiter())
+                    .shared_store(store);
+            }
+            Err(err) => {
+                eprintln!("{err}");
+                std::process::exit(1);
+            }
+        }
+    }
     if let Some(dir) = flag(&args, "--store") {
         match FileGatewayStore::new(dir) {
             Ok(store) => builder = builder.store(Arc::new(store)),

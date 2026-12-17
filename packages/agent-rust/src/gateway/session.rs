@@ -100,7 +100,7 @@ pub(crate) fn graph_item(turn: u32) -> String {
     format!("graph-{turn}")
 }
 
-fn is_graph_item(item: &str) -> bool {
+pub(crate) fn is_graph_item(item: &str) -> bool {
     item.strip_prefix("graph-").is_some_and(|n| {
         !n.is_empty() && !n.starts_with('0') && n.bytes().all(|b| b.is_ascii_digit())
     })
@@ -122,7 +122,22 @@ pub(crate) enum Write {
     Remove(String),
     /// A stream's stored copy rewritten to exactly these rows (the ones kept).
     Compact(String, Option<String>, Vec<StoredRow>),
+    /// A shared store: the session's lease given up (after everything written before it).
+    Release(String),
     Barrier(oneshot::Sender<()>),
+}
+
+impl Write {
+    pub(crate) fn session_id(&self) -> Option<&str> {
+        match self {
+            Write::State(id, _)
+            | Write::Row(id, _)
+            | Write::Remove(id)
+            | Write::Compact(id, ..)
+            | Write::Release(id) => Some(id),
+            Write::Barrier(_) => None,
+        }
+    }
 }
 
 /// What one attempt of a turn may still dispatch of one kind of child (swarm's
@@ -181,11 +196,33 @@ pub(crate) fn take_dispatch(
     Ok(())
 }
 
+/// Whether a session's stored state has work to go on with when nobody holds it (a shared
+/// store's sweep takes such a session): a turn on record as running, messages waiting, or a
+/// parked turn whose children were started.
+#[cfg_attr(not(feature = "gateway-postgres"), allow(dead_code))]
+pub(crate) fn state_is_busy(state: &Value) -> bool {
+    if state.get("ended") == Some(&Value::Bool(true)) {
+        return false;
+    }
+    let running = state.get("running").is_some_and(|r| !r.is_null());
+    let inbox = state
+        .get("inbox")
+        .and_then(Value::as_array)
+        .is_some_and(|a| !a.is_empty());
+    let children = state
+        .get("parked")
+        .and_then(|p| p.get("children"))
+        .and_then(Value::as_array)
+        .is_some_and(|a| !a.is_empty());
+    running || inbox || children
+}
+
 /// How a session gets the agent of a turn, and a subagent's.
 pub(crate) type AgentOf =
     Arc<dyn Fn(Option<String>) -> BoxFuture<'static, Result<Arc<Agent>>> + Send + Sync>;
 
 /// What every session of a gateway shares.
+#[derive(Clone)]
 pub(crate) struct Env {
     /// `None`: the session's agent; `Some(name)`: that static subagent's.
     pub agent_of: AgentOf,
@@ -204,6 +241,18 @@ pub(crate) struct Env {
     /// The pipelines, by name: their graphs (a parked call of one is a child the session starts).
     pub pipelines: HashMap<String, Arc<crate::pipeline::PipelinePlan>>,
     pub node_agent_of: NodeAgentOf,
+    /// A shared store: a run whose lease this process could not take, or lost, means the
+    /// session is (or may be) another process's - this one gives it up (`lose`), interrupted,
+    /// and writes nothing more of it.
+    pub lose: Option<LoseSession>,
+}
+
+/// What a session that lost a run's lease calls (by its id).
+pub(crate) type LoseSession = Arc<dyn Fn(&str) + Send + Sync>;
+
+/// A run's lease was not taken, or was lost: on a shared store the session is given up.
+fn lease_lost<T>(result: &Result<T>) -> bool {
+    matches!(result, Err(Error::RunLease { .. }))
 }
 
 impl Env {
@@ -613,6 +662,32 @@ impl Session {
         }
         *session.state.lock().unwrap() = state;
         Ok(session)
+    }
+
+    /// A new session's state as a store keeps it (before anything happened in it).
+    pub fn initial_state(owner: Option<String>) -> Value {
+        serde_json::to_value(State {
+            owner,
+            active_at: now_ms(),
+            ..State::default()
+        })
+        .unwrap_or_default()
+    }
+
+    /// Whether a turn or a child runs in this process now.
+    pub fn is_live(&self) -> bool {
+        let s = self.state.lock().unwrap();
+        s.running.as_ref().is_some_and(|r| r.live.is_some()) || !s.children.is_empty()
+    }
+
+    /// Whether `item` is a pipeline call of this session (a pipeline answers it).
+    pub fn has_pipeline_item(&self, item: &str) -> bool {
+        self.state
+            .lock()
+            .unwrap()
+            .items
+            .get(item)
+            .is_some_and(|row| row.by == By::Pipeline)
     }
 
     /// The visitor who started the session.
@@ -1485,6 +1560,12 @@ impl Session {
         let user_stop = stop_asked && s.stopping;
         let interrupted = stop_asked && s.closing && !s.stopping && self.env.durable();
         drop(s);
+        if lease_lost(&result)
+            && let Some(lose) = &self.env.lose
+        {
+            lose(&self.id);
+            return Outcome::Interrupted;
+        }
         match result {
             _ if interrupted => Outcome::Interrupted,
             Ok(r) if r.parked.is_some() && !user_stop => {
@@ -2254,6 +2335,11 @@ impl Session {
                         let result = session
                             .run(Some(item.clone()), 1, &start, cancel.clone(), None)
                             .await;
+                        if lease_lost(&result)
+                            && let Some(lose) = &session.env.lose
+                        {
+                            lose(&session.id);
+                        }
                         let interrupted =
                             cancel.is_cancelled() && session.state.lock().unwrap().closing;
                         match result {
@@ -3102,7 +3188,13 @@ impl crate::pipeline::PipelineNodeRunner for GatewayNodes {
                         ..Default::default()
                     },
                 )
-                .await?;
+                .await;
+            if lease_lost(&result)
+                && let Some(lose) = &session.env.lose
+            {
+                lose(&session.id);
+            }
+            let result = result?;
             if result.stopped || ctx.cancel.is_cancelled() {
                 return Err(Error::msg("the visit was stopped before it answered"));
             }
@@ -3241,6 +3333,7 @@ mod tests {
                 max_turn_attempts: 1,
             },
             pipelines: HashMap::new(),
+            lose: None,
             node_agent_of: Arc::new(|_, _| {
                 async { Err(Error::Config("no agent in these tests".into())) }.boxed()
             }),

@@ -1,0 +1,813 @@
+//! The gateway on a store several processes share (the `gateway-postgres` feature), against a
+//! REAL Postgres (`pg_support`): two gateways on one database - in this process, each with its
+//! own connection and holder, and as two `gateway` processes, one of them killed. Every
+//! `guard_*` test has a mutation check.
+#![cfg(feature = "gateway-postgres")]
+
+mod common;
+mod pg_support;
+
+use common::{Reply, Seen, openai_json, openai_text, serve_with};
+use dudko_agent::gateway::postgres::{
+    COMMAND_MAX_BYTES, COMMANDS_PER_SESSION, PostgresGatewayStore,
+};
+use dudko_agent::gateway::{
+    Gateway, GatewayAuth, GatewayOptions, GatewayStore, RateDecision, RateRule, SharedGatewayStore,
+    StoredRow, TakenSession, VisitorAuth, VisitorClaims, bind, serve, sign_visitor_token,
+};
+use dudko_agent::{
+    AgentConfig, Planning, ProviderModelSpec, RunLeaseOptions, Synthesize, ToolMode,
+};
+use futures::StreamExt;
+use serde_json::{Value, json};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::Duration;
+use tokio_util::sync::CancellationToken;
+
+fn say(seen: &Seen, text: &str) -> Reply {
+    if seen.body["stream"] == json!(true) {
+        openai_text(text)
+    } else {
+        openai_json(text)
+    }
+}
+
+/// The model: PLEASE-HOLD never answers; HOLD-ONCE never answers the first time it is asked
+/// and answers "after all" after that; anything else is "hello".
+async fn model() -> Arc<common::Server> {
+    let once = Arc::new(AtomicU32::new(0));
+    Arc::new(
+        serve_with(move |_, seen| {
+            let text = seen.body["messages"].to_string();
+            if text.contains("PLEASE-HOLD") {
+                Reply::hang()
+            } else if text.contains("HOLD-ONCE") {
+                if once.fetch_add(1, Ordering::SeqCst) == 0 {
+                    Reply::hang()
+                } else {
+                    say(seen, "after all")
+                }
+            } else {
+                say(seen, "hello")
+            }
+        })
+        .await,
+    )
+}
+
+fn config_of(model: &common::Server) -> AgentConfig {
+    let mut config = AgentConfig::new(
+        ProviderModelSpec::new("openai-compatible", "test-model")
+            .base_url(format!("{}/v1", model.url))
+            .api_key("test"),
+    );
+    config.tool_mode = ToolMode::Native;
+    config.planning = Planning::Off;
+    config.synthesize = Synthesize::Off;
+    config.replan = false;
+    config
+}
+
+struct Node {
+    url: String,
+    gateway: Gateway,
+    shutdown: CancellationToken,
+}
+
+impl Drop for Node {
+    fn drop(&mut self) {
+        self.gateway.close();
+        self.shutdown.cancel();
+    }
+}
+
+/// A gateway on the shared database `db`, with its own connection (its own holder).
+async fn node(
+    db: &str,
+    model: &common::Server,
+    ttl_ms: u64,
+    change: impl FnOnce(&mut GatewayOptions),
+) -> Node {
+    let store = Arc::new(
+        PostgresGatewayStore::connect_with(db, ttl_ms)
+            .await
+            .unwrap(),
+    );
+    let mut options = GatewayOptions::default();
+    change(&mut options);
+    let listener = bind(&options).await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let gateway = Gateway::builder(config_of(model), options)
+        .rate_limiter(store.rate_limiter())
+        .shared_store(store)
+        .open()
+        .await
+        .unwrap();
+    let shutdown = CancellationToken::new();
+    tokio::spawn(serve(gateway.clone(), listener, shutdown.clone()));
+    Node {
+        url,
+        gateway,
+        shutdown,
+    }
+}
+
+fn client() -> reqwest::Client {
+    reqwest::Client::builder()
+        .timeout(Duration::from_secs(20))
+        .build()
+        .unwrap()
+}
+
+async fn call(method: &str, url: &str, token: Option<&str>, body: Option<Value>) -> (u16, Value) {
+    let mut r = client().request(method.parse().unwrap(), url);
+    if let Some(token) = token {
+        r = r.header("authorization", format!("Bearer {token}"));
+    }
+    if let Some(body) = body {
+        r = r.json(&body);
+    }
+    let r = r.send().await.unwrap();
+    let status = r.status().as_u16();
+    (status, r.json().await.unwrap_or(Value::Null))
+}
+
+async fn post(url: &str, body: Value) -> (u16, Value) {
+    call("POST", url, None, Some(body)).await
+}
+
+async fn get(url: &str) -> (u16, Value) {
+    call("GET", url, None, None).await
+}
+
+async fn create(url: &str, message: &str) -> String {
+    let (status, body) = post(&format!("{url}/sessions"), json!({"message": message})).await;
+    assert_eq!(status, 201, "{body}");
+    body["sessionId"].as_str().unwrap().to_string()
+}
+
+async fn state_when(url: &str, id: &str, ready: impl Fn(&Value) -> bool) -> Value {
+    let mut last = Value::Null;
+    for _ in 0..600 {
+        let (_, view) = get(&format!("{url}/sessions/{id}")).await;
+        if ready(&view) {
+            return view;
+        }
+        last = view;
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    panic!("the session never got there: {last}")
+}
+
+/// A stream's events, read until `done` says so.
+async fn events_until(url: &str, done: impl Fn(&Value) -> bool) -> Vec<Value> {
+    let response = client().get(url).send().await.unwrap();
+    assert_eq!(response.status().as_u16(), 200);
+    let mut stream = response.bytes_stream();
+    let (mut text, mut events) = (String::new(), vec![]);
+    let read = async {
+        while let Some(chunk) = stream.next().await {
+            text.push_str(&String::from_utf8_lossy(&chunk.unwrap()));
+            while let Some(end) = text.find("\n\n") {
+                let frame: String = text.drain(..end + 2).collect();
+                for line in frame.lines() {
+                    if let Some(data) = line.strip_prefix("data: ") {
+                        let frame: Value = serde_json::from_str(data).unwrap();
+                        events.push(frame["event"].clone());
+                    }
+                }
+                if events.last().is_some_and(&done) {
+                    return;
+                }
+            }
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(20), read)
+        .await
+        .expect("the stream gets there");
+    events
+}
+
+fn ended(e: &Value) -> bool {
+    e["type"] == "turn.ended"
+}
+
+fn asked(model: &common::Server, marker: &str) -> usize {
+    model
+        .requests()
+        .iter()
+        .filter(|r| r.body["messages"].to_string().contains(marker))
+        .count()
+}
+
+macro_rules! database {
+    () => {
+        match pg_support::database().await {
+            Some(db) => db,
+            None => return,
+        }
+    };
+}
+
+// ── across gateways ──────────────────────────────────────────────────────
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_turn_started_on_one_gateway_is_seen_streamed_and_stopped_from_another() {
+    let db = database!();
+    let model = model().await;
+    let a = node(&db, &model, 5_000, |_| {}).await;
+    let b = node(&db, &model, 5_000, |_| {}).await;
+    let id = create(&a.url, "HOLD-ONCE").await;
+    // B holds nothing of it, and still answers for it: the state, the stream.
+    state_when(&b.url, &id, |v| v["status"] == "running").await;
+    let stream = {
+        let url = format!("{}/sessions/{id}/events", b.url);
+        tokio::spawn(async move { events_until(&url, ended).await })
+    };
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let (status, body) = post(&format!("{}/sessions/{id}/stop", b.url), json!({})).await;
+    assert_eq!(status, 202, "{body}");
+    let events = stream.await.unwrap();
+    assert_eq!(events[0]["type"], "turn.started");
+    assert_eq!(events.last().unwrap()["type"], "turn.ended");
+    let view = state_when(&a.url, &id, |v| v["status"] == "idle").await;
+    assert_eq!(view["turns"][0]["status"], "stopped");
+    // A message sent to B runs where the session is held - once.
+    let (status, body) = post(
+        &format!("{}/sessions/{id}/messages", b.url),
+        json!({"text": "SECOND-TURN"}),
+    )
+    .await;
+    assert_eq!(status, 202, "{body}");
+    assert!(body["messageId"].is_string(), "{body}");
+    let view = state_when(&b.url, &id, |v| {
+        v["status"] == "idle" && v["turns"].as_array().is_some_and(|t| t.len() == 2)
+    })
+    .await;
+    assert_eq!(view["turns"][1]["status"], "completed", "{view}");
+    assert_eq!(asked(&model, "SECOND-TURN"), 1);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn guard_a_turn_runs_on_exactly_one_gateway() {
+    let db = database!();
+    let model = model().await;
+    let a = node(&db, &model, 5_000, |_| {}).await;
+    let b = node(&db, &model, 5_000, |_| {}).await;
+    let c = node(&db, &model, 5_000, |_| {}).await;
+    let id = create(&a.url, "hi").await;
+    state_when(&a.url, &id, |v| v["status"] == "idle").await;
+    // The same session written through every gateway at once: each message one turn, each
+    // turn asked of the model once.
+    let mut sends = vec![];
+    for (i, n) in [&a, &b, &c, &b, &c, &a].iter().enumerate() {
+        let url = format!("{}/sessions/{id}/messages", n.url);
+        sends.push(tokio::spawn(async move {
+            post(&url, json!({"text": format!("ONLY-ONCE-{i}")})).await
+        }));
+    }
+    for send in sends {
+        let (status, body) = send.await.unwrap();
+        assert_eq!(status, 202, "{body}");
+    }
+    // Messages that wait while a turn runs go into the next turn together.
+    let view = state_when(&c.url, &id, |v| {
+        v["status"] == "idle"
+            && (0..6).all(|i| v["history"].to_string().contains(&format!("ONLY-ONCE-{i}")))
+    })
+    .await;
+    let turns = view["turns"].as_array().unwrap().len();
+    // Each turn asked the model once: a request per turn, each message the GOAL of one.
+    let newest: Vec<String> = model
+        .requests()
+        .iter()
+        .filter_map(|r| {
+            r.body["messages"]
+                .as_array()?
+                .iter()
+                .rev()
+                .find(|m| m["role"] == "user")
+                .and_then(|m| m["content"].as_str())
+                .map(|t| {
+                    // The GOAL only: the conversation so far follows it.
+                    let goal = t.split("CONVERSATION SO FAR").next().unwrap_or(t);
+                    goal.split("There is no separate plan")
+                        .next()
+                        .unwrap_or(goal)
+                        .to_string()
+                })
+        })
+        .collect();
+    assert_eq!(newest.len(), turns, "{newest:?}");
+    for i in 0..6 {
+        let marker = format!("ONLY-ONCE-{i}");
+        assert_eq!(
+            newest.iter().filter(|t| t.contains(&marker)).count(),
+            1,
+            "{marker}: {newest:?}"
+        );
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_session_a_gateway_let_go_of_is_taken_by_the_next_write() {
+    let db = database!();
+    let model = model().await;
+    let a = node(&db, &model, 5_000, |_| {}).await;
+    let b = node(&db, &model, 5_000, |_| {}).await;
+    let id = create(&a.url, "hi").await;
+    state_when(&a.url, &id, |v| v["status"] == "idle").await;
+    a.gateway.shutdown().await;
+    let (status, body) = post(
+        &format!("{}/sessions/{id}/messages", b.url),
+        json!({"text": "AFTER-A"}),
+    )
+    .await;
+    assert_eq!(status, 202, "{body}");
+    let view = state_when(&b.url, &id, |v| {
+        v["status"] == "idle" && v["turns"].as_array().is_some_and(|t| t.len() == 2)
+    })
+    .await;
+    assert_eq!(view["turns"][1]["status"], "completed");
+}
+
+// ── two processes, one killed ────────────────────────────────────────────
+
+struct Process(std::process::Child, String);
+
+impl Drop for Process {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+fn free_port() -> u16 {
+    std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port()
+}
+
+#[allow(clippy::zombie_processes)] // `Process`'s `Drop` waits for it.
+async fn process(db: &str, model: &common::Server, ttl_ms: u64) -> Process {
+    let port = free_port();
+    let child = std::process::Command::new(env!("CARGO_BIN_EXE_gateway"))
+        .args(["--model", &format!("{}/v1", model.url)])
+        .args(["--port", &port.to_string()])
+        .args(["--lease-ttl-ms", &ttl_ms.to_string()])
+        .env("GATEWAY_POSTGRES_URL", db)
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let url = format!("http://127.0.0.1:{port}");
+    for _ in 0..400 {
+        if let Ok(r) = client().get(format!("{url}/readyz")).send().await
+            && r.status().is_success()
+        {
+            return Process(child, url);
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    panic!("the gateway process did not start")
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_killed_gateway_s_turn_goes_on_in_another_process_once_its_leases_run_out() {
+    let db = database!();
+    let model = model().await;
+    let mut a = process(&db, &model, 2_000).await;
+    let b = process(&db, &model, 2_000).await;
+    let id = create(&a.1, "HOLD-ONCE").await;
+    state_when(&b.1, &id, |v| v["status"] == "running").await;
+    for _ in 0..400 {
+        if asked(&model, "HOLD-ONCE") > 0 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    assert_eq!(asked(&model, "HOLD-ONCE"), 1);
+    // While A lives, B does not run the turn: the model is asked once.
+    tokio::time::sleep(Duration::from_millis(3_000)).await;
+    assert_eq!(asked(&model, "HOLD-ONCE"), 1, "a turn ran twice");
+    // A dies without a word; once its leases run out B takes the session and its run.
+    a.0.kill().unwrap();
+    a.0.wait().unwrap();
+    let view = state_when(&b.1, &id, |v| v["status"] == "idle").await;
+    assert_eq!(view["turns"][0]["status"], "completed", "{view}");
+    assert_eq!(asked(&model, "HOLD-ONCE"), 2);
+    let events = events_until(&format!("{}/sessions/{id}/events", b.1), ended).await;
+    assert!(
+        events.iter().any(|e| e.to_string().contains("after all")),
+        "{events:?}"
+    );
+}
+
+// ── visitors across gateways ─────────────────────────────────────────────
+
+const SECRET: &str = "a-visitor-secret-of-at-least-32-chars!!";
+
+fn visitor_token(user: &str, session: Option<&str>) -> String {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    sign_visitor_token(
+        SECRET,
+        &VisitorClaims {
+            user_id: user.into(),
+            session_id: session.map(str::to_string),
+            expires_at: now + 600,
+        },
+    )
+    .unwrap()
+}
+
+fn visitors(options: &mut GatewayOptions) {
+    options.auth = GatewayAuth::Visitor(Box::new(VisitorAuth {
+        secret: SECRET.into(),
+        operator_tokens: vec!["the-operator-token-0123456789".into()],
+        ..VisitorAuth::default()
+    }));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn guard_a_session_is_only_its_owner_s_on_every_gateway() {
+    let db = database!();
+    let model = model().await;
+    let a = node(&db, &model, 5_000, visitors).await;
+    let b = node(&db, &model, 5_000, visitors).await;
+    let owner = visitor_token("alice", None);
+    let other = visitor_token("mallory", None);
+    let (status, body) = call(
+        "POST",
+        &format!("{}/sessions", a.url),
+        Some(&owner),
+        Some(json!({"message": "hi"})),
+    )
+    .await;
+    assert_eq!(status, 201, "{body}");
+    let id = body["sessionId"].as_str().unwrap().to_string();
+    let (status, _) = call(
+        "GET",
+        &format!("{}/sessions/{id}", b.url),
+        Some(&owner),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200);
+    for (method, path, body) in [
+        ("GET", format!("/sessions/{id}"), None),
+        ("GET", format!("/sessions/{id}/events"), None),
+        ("GET", format!("/sessions/{id}/subagents"), None),
+        ("GET", format!("/sessions/{id}/pipelines"), None),
+        (
+            "POST",
+            format!("/sessions/{id}/messages"),
+            Some(json!({"text": "MALLORY-WAS-HERE"})),
+        ),
+        ("POST", format!("/sessions/{id}/stop"), Some(json!({}))),
+    ] {
+        let (status, answer) = call(method, &format!("{}{path}", b.url), Some(&other), body).await;
+        assert_eq!(status, 404, "{method} {path}: {answer}");
+    }
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(asked(&model, "MALLORY-WAS-HERE"), 0);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn guard_a_bound_token_reaches_only_its_session_on_every_gateway() {
+    let db = database!();
+    let model = model().await;
+    let a = node(&db, &model, 5_000, visitors).await;
+    let b = node(&db, &model, 5_000, visitors).await;
+    let owner = visitor_token("alice", None);
+    let mut ids = vec![];
+    for _ in 0..2 {
+        let (status, body) = call(
+            "POST",
+            &format!("{}/sessions", a.url),
+            Some(&owner),
+            Some(json!({"message": "hi"})),
+        )
+        .await;
+        assert_eq!(status, 201, "{body}");
+        ids.push(body["sessionId"].as_str().unwrap().to_string());
+    }
+    let bound = visitor_token("alice", Some(&ids[0]));
+    let (status, _) = call(
+        "GET",
+        &format!("{}/sessions/{}", b.url, ids[0]),
+        Some(&bound),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200);
+    let (status, _) = call(
+        "GET",
+        &format!("{}/sessions/{}", b.url, ids[1]),
+        Some(&bound),
+        None,
+    )
+    .await;
+    assert_eq!(status, 404);
+}
+
+// ── the store itself ─────────────────────────────────────────────────────
+
+async fn store(db: &str, ttl_ms: u64) -> PostgresGatewayStore {
+    PostgresGatewayStore::connect_with(db, ttl_ms)
+        .await
+        .unwrap()
+}
+
+fn row(n: u32, text: &str) -> StoredRow {
+    StoredRow {
+        stream: None,
+        cursor: (1, 0, n),
+        event: json!({"type": "note", "text": text}).to_string(),
+    }
+}
+
+#[tokio::test]
+async fn guard_a_session_is_held_by_one_process_at_a_time() {
+    let db = database!();
+    let (a, b) = (store(&db, 60_000).await, store(&db, 60_000).await);
+    assert!(a.create_session("s1", None, &json!({})).await.unwrap());
+    assert!(!b.create_session("s1", None, &json!({})).await.unwrap());
+    assert!(a.holds("s1"));
+    assert!(matches!(
+        b.take_session("s1").await.unwrap(),
+        TakenSession::Held
+    ));
+    assert!(!b.holds("s1"));
+    assert!(matches!(
+        b.take_session("nobody").await.unwrap(),
+        TakenSession::Missing
+    ));
+    a.release_session("s1").await.unwrap();
+    assert!(!a.holds("s1"));
+    assert!(matches!(
+        b.take_session("s1").await.unwrap(),
+        TakenSession::Taken(_)
+    ));
+    assert!(matches!(
+        a.take_session("s1").await.unwrap(),
+        TakenSession::Held
+    ));
+}
+
+#[tokio::test]
+async fn guard_a_process_that_lost_a_session_writes_nothing_more_to_it() {
+    let db = database!();
+    let (a, b) = (store(&db, 1_000).await, store(&db, 1_000).await);
+    // Three sessions, one for each kind of write A tries after it lost them (a refused write
+    // makes A forget the session, so each is tried first on a session of its own).
+    for id in ["s1", "s2", "s3"] {
+        assert!(a.create_session(id, None, &json!({"n": 1})).await.unwrap());
+        a.append_event(id, &row(1, "first")).await.unwrap();
+    }
+    // A stops renewing; its leases run out and B takes the sessions.
+    tokio::time::sleep(Duration::from_millis(1_300)).await;
+    for id in ["s1", "s2", "s3"] {
+        assert!(matches!(
+            b.take_session(id).await.unwrap(),
+            TakenSession::Taken(_)
+        ));
+    }
+    assert!(a.save_session("s1", &json!({"n": 2})).await.is_err());
+    assert!(a.append_event("s2", &row(2, "late")).await.is_err());
+    assert!(a.remove_session("s3").await.is_err());
+    for id in ["s1", "s2", "s3"] {
+        assert!(!a.holds(id));
+        let record = b.read_session(id).await.unwrap().unwrap();
+        assert_eq!(record.state, json!({"n": 1}), "{id}");
+        let rows = b.read_rows(id, None, (0, 0, 0), 10).await.unwrap();
+        assert_eq!(rows.len(), 1, "{id}");
+    }
+    assert_eq!(a.renew_sessions().await.unwrap(), Vec::<String>::new());
+    // B's writes go through.
+    b.save_session("s1", &json!({"n": 3})).await.unwrap();
+    b.append_event("s1", &row(2, "b")).await.unwrap();
+}
+
+#[tokio::test]
+async fn guard_a_lease_a_renew_finds_taken_is_reported_lost() {
+    let db = database!();
+    let (a, b) = (store(&db, 1_000).await, store(&db, 1_000).await);
+    assert!(a.create_session("s1", None, &json!({})).await.unwrap());
+    assert!(a.create_session("s2", None, &json!({})).await.unwrap());
+    tokio::time::sleep(Duration::from_millis(1_300)).await;
+    assert!(matches!(
+        b.take_session("s1").await.unwrap(),
+        TakenSession::Taken(_)
+    ));
+    assert_eq!(a.renew_sessions().await.unwrap(), vec!["s1".to_string()]);
+    assert!(a.holds("s2"));
+    assert!(matches!(
+        b.take_session("s2").await.unwrap(),
+        TakenSession::Held
+    ));
+}
+
+#[tokio::test]
+async fn guard_a_run_lease_is_held_by_one_process_and_runs_out() {
+    let db = database!();
+    let (a, b) = (store(&db, 2_000).await, store(&db, 2_000).await);
+    let (la, lb) = (a.run_lease(), b.run_lease());
+    assert_eq!(la.ttl_ms(), Some(1_000));
+    let (oa, ob) = (
+        RunLeaseOptions {
+            owner: la.owner().unwrap(),
+            ttl_ms: la.ttl_ms().unwrap(),
+        },
+        RunLeaseOptions {
+            owner: lb.owner().unwrap(),
+            ttl_ms: lb.ttl_ms().unwrap(),
+        },
+    );
+    assert_ne!(oa.owner, ob.owner);
+    assert!(la.acquire("run-1", &oa).await.unwrap());
+    assert!(!lb.acquire("run-1", &ob).await.unwrap());
+    assert!(!lb.renew("run-1", &ob).await.unwrap());
+    assert!(la.renew("run-1", &oa).await.unwrap());
+    // A crashed holder: nobody renews, and the lease runs out.
+    tokio::time::sleep(Duration::from_millis(1_300)).await;
+    assert!(lb.acquire("run-1", &ob).await.unwrap());
+    assert!(!la.renew("run-1", &oa).await.unwrap());
+    // A release by one who does not hold it leaves the lease.
+    la.release("run-1", &oa.owner).await.unwrap();
+    assert!(!la.acquire("run-1", &oa).await.unwrap());
+}
+
+#[tokio::test]
+async fn guard_a_command_is_bounded_in_size() {
+    let db = database!();
+    let (a, b) = (store(&db, 60_000).await, store(&db, 60_000).await);
+    assert!(a.create_session("s1", None, &json!({})).await.unwrap());
+    let big = json!({"kind": "message", "text": "x".repeat(COMMAND_MAX_BYTES)});
+    assert!(b.send_command("s1", &big, 5_000).await.is_err());
+    let small = json!({"kind": "message", "text": "x"});
+    assert!(b.send_command("s1", &small, 5_000).await.is_ok());
+}
+
+#[tokio::test]
+async fn guard_the_commands_waiting_for_a_session_are_bounded() {
+    let db = database!();
+    let (a, b) = (store(&db, 60_000).await, store(&db, 60_000).await);
+    assert!(a.create_session("s1", None, &json!({})).await.unwrap());
+    let body = json!({"kind": "stop"});
+    for _ in 0..COMMANDS_PER_SESSION {
+        b.send_command("s1", &body, 60_000).await.unwrap();
+    }
+    assert!(b.send_command("s1", &body, 60_000).await.is_err());
+}
+
+#[tokio::test]
+async fn guard_a_command_is_taken_only_by_the_session_s_holder() {
+    let db = database!();
+    let (a, b) = (store(&db, 60_000).await, store(&db, 60_000).await);
+    assert!(a.create_session("s1", None, &json!({})).await.unwrap());
+    assert!(b.create_session("s2", None, &json!({})).await.unwrap());
+    let to_s1 = b
+        .send_command("s1", &json!({"kind": "stop"}), 60_000)
+        .await
+        .unwrap();
+    // B names a session it does not hold: nothing.
+    let taken = b
+        .take_commands(&["s1".into(), "s2".into()], 10)
+        .await
+        .unwrap();
+    assert!(taken.is_empty(), "{taken:?}");
+    let taken = a
+        .take_commands(&["s1".into(), "s2".into()], 10)
+        .await
+        .unwrap();
+    assert_eq!(taken.len(), 1);
+    assert_eq!(taken[0].id, to_s1);
+    assert_eq!(taken[0].session_id, "s1");
+    // Taken once.
+    assert!(
+        a.take_commands(&["s1".into()], 10)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    a.answer_command(&to_s1, &json!({"ok": true}))
+        .await
+        .unwrap();
+    assert_eq!(
+        b.command_reply(&to_s1).await.unwrap(),
+        Some(json!({"ok": true}))
+    );
+    assert_eq!(b.command_reply(&to_s1).await.unwrap(), None);
+}
+
+#[tokio::test]
+async fn guard_a_session_s_rows_are_read_only_under_its_own_id() {
+    let db = database!();
+    let a = store(&db, 60_000).await;
+    assert!(
+        a.create_session("s1", Some("alice"), &json!({}))
+            .await
+            .unwrap()
+    );
+    assert!(
+        a.create_session("s2", Some("bob"), &json!({}))
+            .await
+            .unwrap()
+    );
+    a.append_event("s1", &row(1, "alice's secret"))
+        .await
+        .unwrap();
+    a.append_event("s2", &row(1, "bob's")).await.unwrap();
+    let rows = a.read_rows("s2", None, (0, 0, 0), 100).await.unwrap();
+    assert_eq!(rows.len(), 1);
+    assert!(!rows[0].event.contains("alice"));
+    // A stream name is never a pattern, and only a stream's name: refused, or nothing.
+    for stream in ["%", "_", "s1", "../s1"] {
+        let rows = a.read_rows("s2", Some(stream), (0, 0, 0), 100).await;
+        assert!(rows.is_err() || rows.unwrap().is_empty(), "{stream}");
+    }
+    for session in ["s%", "s_", "%"] {
+        let rows = a.read_rows(session, None, (0, 0, 0), 100).await;
+        assert!(rows.is_err() || rows.unwrap().is_empty(), "{session}");
+        let record = a.read_session(session).await;
+        assert!(record.is_err() || record.unwrap().is_none(), "{session}");
+    }
+    let record = a.read_session("s2").await.unwrap().unwrap();
+    assert_eq!(record.owner.as_deref(), Some("bob"));
+}
+
+#[tokio::test]
+async fn guard_the_store_s_errors_and_debug_carry_no_secret() {
+    let db = database!();
+    // A connection string with a password and a server that refuses it, one that cannot be
+    // reached, one that is not a connection string at all.
+    let port = free_port();
+    let password = "hunter2-PASSWORD-VALUE";
+    let urls = [
+        db.replace("postgres@", &format!("nobody:{password}@"))
+            .replace("/t_", "/missing_t_"),
+        format!("postgres://user:{password}@127.0.0.1:{port}/db?connect_timeout=2"),
+        format!("not a url {password}"),
+    ];
+    for url in urls {
+        let err = PostgresGatewayStore::connect(&url).await.unwrap_err();
+        let text = format!("{err} {err:?}");
+        assert!(!text.contains(password), "{text}");
+        assert!(!text.contains("nobody"), "{text}");
+        assert!(!text.contains(&port.to_string()), "{text}");
+    }
+    let a = store(&db, 60_000).await;
+    let debug = format!("{a:?}");
+    assert!(!debug.contains("postgres://"), "{debug}");
+    assert!(!debug.contains("127.0.0.1"), "{debug}");
+    // A database error says its code, not the values it was given.
+    assert!(a.create_session("s1", None, &json!({})).await.unwrap());
+    let err = a
+        .append_event(
+            "s1",
+            &StoredRow {
+                stream: None,
+                cursor: (1, 0, 1),
+                event: "VALUE-\u{0}-WITH-A-NUL".into(),
+            },
+        )
+        .await
+        .unwrap_err()
+        .to_string();
+    assert!(!err.contains("VALUE"), "{err}");
+}
+
+#[tokio::test]
+async fn guard_the_lease_s_life_is_bounded() {
+    let db = database!();
+    for ttl in [0, 999, 600_001] {
+        assert!(
+            PostgresGatewayStore::connect_with(&db, ttl).await.is_err(),
+            "{ttl}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn the_rate_buckets_are_shared_by_every_process() {
+    let db = database!();
+    let (a, b) = (store(&db, 60_000).await, store(&db, 60_000).await);
+    let (ra, rb) = (a.rate_limiter(), b.rate_limiter());
+    let rule = RateRule {
+        capacity: 2.0,
+        refill_per_second: 0.01,
+    };
+    assert_eq!(ra.take("ip:1", rule).await.unwrap(), RateDecision::Ok);
+    assert_eq!(rb.take("ip:1", rule).await.unwrap(), RateDecision::Ok);
+    assert!(matches!(
+        ra.take("ip:1", rule).await.unwrap(),
+        RateDecision::Wait { .. }
+    ));
+    assert_eq!(rb.take("ip:2", rule).await.unwrap(), RateDecision::Ok);
+}

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Several gateway processes on one store, behind the new cargo feature `gateway-postgres`
+  (tokio-postgres, rustls): `dudko_agent::gateway::postgres::PostgresGatewayStore` and
+  `GatewayBuilder::shared_store` - sessions, streams, runs, the call journal, memory, the runs'
+  lease and the visitors' rate buckets (`PostgresRateLimiter`) in Postgres. A session is held by
+  one process at a time under a fenced lease; any process answers for any session (its state and
+  streams read from the database, a write forwarded to the holder); a session whose holder died
+  is taken over once its lease runs out. `Gateway::shutdown` gives the sessions up at once. The
+  seam is `SharedGatewayStore`. The `gateway` binary takes `GATEWAY_POSTGRES_URL` and
+  `--lease-ttl-ms`.
 - The pipeline document format (`dudko_agent::pipeline::format`, the ui package's
   `pipeline-format`): `validate_pipeline_document` (every issue with a JSON Pointer, a code and
   the TypeScript's sentence; the same bounds; a secret value refused and never echoed),
