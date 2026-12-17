@@ -2,9 +2,9 @@
 // - GUARD: nothing goes to a provider or an MCP server before the person allowed it - the consent
 //   is asked in the send path (`ConsentedAgentController`), a "no" sends nothing, a "yes" is kept
 //   per recipient and can be withdrawn in Settings;
-// - GUARD: a store build has no agent on a server (no card, the start-up option ignored), no MCP
-//   Apps on iOS / macOS, and MCP Apps and `run_js` off by default; without the flag nothing
-//   changes;
+// - GUARD: a store build has no agent on a server (no card, the start-up option ignored), and MCP
+//   Apps and `run_js` off by default (MCP Apps still there to turn on, iOS and macOS included);
+//   without the flag nothing changes;
 // - Settings → App and data → Your data: the facts and the privacy policy.
 
 import 'dart:async';
@@ -302,8 +302,7 @@ void main() {
       for (final p in [null, ...TargetPlatform.values]) {
         final d = store(p);
         expect(d.serverMode, isFalse, reason: '$p');
-        final apple = p == TargetPlatform.iOS || p == TargetPlatform.macOS;
-        expect(d.mcpApps, !apple, reason: '$p');
+        expect(d.mcpApps, isTrue, reason: '$p');
       }
       if (!storeBuild) {
         for (final p in [null, ...TargetPlatform.values]) {
@@ -382,21 +381,14 @@ void main() {
       expect(app.controller, isNot(isA<RemoteAgentController>()));
     });
 
-    testWidgets('GUARD: MCP Apps are gone on iOS: no switch, nothing drawn', (tester) async {
-      final h = await harness(tester);
-      await pumpApp(tester, h, distribution: store(TargetPlatform.iOS));
-      expect(chatOf(tester).showApps, isFalse);
-      await openSettings(tester, 'mcp');
-      expect(find.text('MCP servers'), findsWidgets);
-      expect(find.text('MCP apps'), findsNothing);
-    });
-
-    testWidgets('on Android a store build keeps the MCP apps switch', (tester) async {
-      final h = await harness(tester);
-      await pumpApp(tester, h, distribution: store(TargetPlatform.android));
-      await openSettings(tester, 'mcp');
-      expect(find.text('MCP apps'), findsOneWidget);
-    });
+    for (final p in [TargetPlatform.android, TargetPlatform.iOS, TargetPlatform.macOS]) {
+      testWidgets('a store build on ${p.name} keeps the MCP apps switch', (tester) async {
+        final h = await harness(tester);
+        await pumpApp(tester, h, distribution: store(p));
+        await openSettings(tester, 'mcp');
+        expect(find.text('MCP apps'), findsOneWidget);
+      });
+    }
   });
 
   testWidgets('Your data: no server of ours, the privacy policy, nobody allowed yet', (

@@ -113,7 +113,9 @@ class _WebViewSurface implements McpAppSurface {
     final c = WebViewController();
     _controller = c;
     await c.setJavaScriptMode(JavaScriptMode.unrestricted);
-    await c.setBackgroundColor(const Color(0x00000000));
+    // No background colour on macOS: webview_flutter throws there (UnimplementedError), and the
+    // load would fail. The view keeps WebKit's own background on a Mac.
+    if (!Platform.isMacOS) await c.setBackgroundColor(const Color(0x00000000));
     await c.addJavaScriptChannel(
       'DudkoMcpApp',
       onMessageReceived: (m) {

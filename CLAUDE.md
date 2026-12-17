@@ -254,7 +254,7 @@ package, six private apps and private examples (with their shared package):
   the redirects it lists only, and the same name and metadata for a dynamic registration elsewhere
   or with a server without CIMD; the demo's `oauth/client.json` is the demo's and Studio's only). `flutter-sdk.json` there is THE pin of the Flutter SDK (version, the archive's SHA-256).
   The STORE build (`--dart-define=STORE=true`, read only in `lib/distribution.dart`): no agent on a
-  server, MCP Apps gone on iOS / macOS and off by default on Android, `run_js` off by default. In
+  server, MCP Apps off by default (Android, iOS, macOS: there to turn on), `run_js` off by default. In
   every build a consent per provider / own server / MCP server before the first message, enforced
   in the send path (`lib/privacy/`: a security boundary, `test/privacy_test.dart`, mutation-checked).
   The platforms' icons are rendered from the site's mark by `tool/gen_icons.mjs` (iOS without

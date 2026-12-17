@@ -4,8 +4,8 @@
 //   device has an origin that page lets hand it an app - both read from the web app's and the
 //   sandbox Worker's own files, so the three cannot drift apart;
 // - GUARD: a server's apps switch is offered where the build draws them, and is OFF until the
-//   person turns it on; Linux and Windows are not store builds (on by default, as every other
-//   build), a store build turns the setting off, and iOS / macOS store builds have none at all;
+//   person turns it on; every build has them - a store build (Android, iOS, macOS) starts with
+//   the setting off, Linux and Windows are not store builds (on by default, as every other build);
 // - GUARD: an app's tool call and sampling request wait for the same consent as a message.
 import 'dart:io';
 
@@ -113,54 +113,72 @@ void main() {
       });
     }
 
-    test('servers are told of apps only where the build draws them', () {
-      for (final p in TargetPlatform.values) {
-        for (final store in [false, true]) {
-          final d = Distribution(store: store, platform: p);
-          expect(appMcpAppsSupported(d), d.mcpApps ? isNull : isFalse, reason: '${p.name} $store');
+    // Every build has them; a store build (Android, iOS, macOS) starts with the setting off.
+    final matrix = <String, ({TargetPlatform? platform, bool store, bool startsOff})>{
+      'iOS store': (platform: TargetPlatform.iOS, store: true, startsOff: true),
+      'macOS store': (platform: TargetPlatform.macOS, store: true, startsOff: true),
+      'Android store': (platform: TargetPlatform.android, store: true, startsOff: true),
+      'Linux': (platform: TargetPlatform.linux, store: false, startsOff: false),
+      'Windows': (platform: TargetPlatform.windows, store: false, startsOff: false),
+      'the web': (platform: null, store: false, startsOff: false),
+    };
+
+    test('the store-build matrix: available everywhere, off by default in a store build', () {
+      for (final MapEntry(key: name, value: b) in matrix.entries) {
+        final d = Distribution(store: b.store, platform: b.platform);
+        expect(d.mcpApps, isTrue, reason: name);
+        // Servers are told of apps wherever the build draws them (null: the platform decides).
+        expect(appMcpAppsSupported(d), isNull, reason: name);
+        if (b.store || storeBuild) {
+          expect(d.defaultsOver(baseSettings)['mcpApps'], isFalse, reason: name);
+        } else {
+          expect(b.startsOff, isFalse);
+          expect(d.defaultsOver(baseSettings)['mcpApps'], baseSettings['mcpApps'], reason: name);
         }
       }
-      expect(
-        appMcpAppsSupported(const Distribution(store: true, platform: TargetPlatform.iOS)),
-        isFalse,
-      );
-      expect(
-        appMcpAppsSupported(const Distribution(store: true, platform: TargetPlatform.macOS)),
-        isFalse,
-      );
-      expect(
-        appMcpAppsSupported(const Distribution(store: false, platform: TargetPlatform.linux)),
-        isNull,
-      );
-    });
-
-    test('a store build on Linux / Windows: the setting starts off (as on Android)', () {
-      for (final p in [TargetPlatform.linux, TargetPlatform.windows]) {
+      expect(storeOffByDefault, contains('mcpApps'));
+      // Off in a store build on every platform, Linux / Windows included (never ours, but alike).
+      for (final p in [null, ...TargetPlatform.values]) {
         final d = Distribution(store: true, platform: p);
-        expect(d.mcpApps, isTrue, reason: p.name);
-        expect(d.defaultsOver(baseSettings)['mcpApps'], isFalse, reason: p.name);
-        final open = Distribution(store: false, platform: p);
-        expect(open.defaultsOver(baseSettings)['mcpApps'], baseSettings['mcpApps']);
+        expect(d.mcpApps, isTrue, reason: '$p');
+        expect(d.defaultsOver(baseSettings)['mcpApps'], isFalse, reason: '$p');
       }
     });
 
-    testWidgets('a store build on iOS: no host at all', (tester) async {
-      final h = await harness(tester);
-      await pumpApp(
-        tester,
-        h,
-        distribution: const Distribution(store: true, platform: TargetPlatform.iOS),
-      );
-      expect(chatOf(tester).mcpApps, isNull);
-      await _openAddForm(tester);
-      await tap(tester, find.byKey(const ValueKey('mcp-advanced')));
-      expect(
-        find.byKey(const ValueKey('mcp-transport')),
-        findsOneWidget,
-        reason: 'the section is open',
-      );
-      expect(find.byKey(const ValueKey('mcp-apps')), findsNothing);
-    });
+    for (final platform in [TargetPlatform.iOS, TargetPlatform.macOS, TargetPlatform.android]) {
+      testWidgets('a store build on ${platform.name}: the switch is shown, turned on the apps are '
+          'drawn, each server\'s switch off', (tester) async {
+        final h = await harness(tester);
+        final app = await pumpApp(
+          tester,
+          h,
+          distribution: Distribution(store: true, platform: platform),
+        );
+        // The setting's default is the build's own (`defaultSettings`): start from off, as a
+        // store binary does.
+        if (app.settings.mcpApps) {
+          await openSettings(tester, 'mcp');
+          await tap(tester, find.byKey(const ValueKey('check-mcpApps')));
+        }
+        expect(app.settings.mcpApps, isFalse);
+        expect(chatOf(tester).showApps, isFalse);
+        expect(chatOf(tester).mcpApps, isNull);
+        await openSettings(tester, 'mcp');
+        expect(find.text('MCP apps'), findsOneWidget);
+        await tap(tester, find.byKey(const ValueKey('check-mcpApps')));
+        expect(app.settings.mcpApps, isTrue);
+        expect(chatOf(tester).showApps, isTrue);
+        final host = chatOf(tester).mcpApps;
+        expect(host, isNotNull);
+        expect(host!.sandboxUrl, appSandboxUrl);
+        expect(host.pageOrigin, appDevicePageOrigin);
+        await _openAddForm(tester);
+        await tap(tester, find.byKey(const ValueKey('mcp-advanced')));
+        final apps = find.byKey(const ValueKey('mcp-apps'));
+        expect(apps, findsOneWidget);
+        expect(_switchOn(tester, apps), isFalse);
+      });
+    }
   });
 
   group('GUARD: an app waits for the consent', () {

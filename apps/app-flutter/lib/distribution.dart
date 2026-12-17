@@ -6,8 +6,9 @@
 // - the mode that connects to an agent on a server (agent-protocol: the person's own gateway) is
 //   gone - no start card, no entry in the model menu, the `backend` start-up option ignored, and
 //   the controller never built;
-// - MCP Apps (a server's HTML and JavaScript drawn in a WebView) are gone on iOS and macOS (App
-//   Store Review Guidelines 2.5.2, 4.7) and off until switched on elsewhere (Android);
+// - MCP Apps (a server's HTML and JavaScript drawn in a WebView) start off: the setting is off
+//   and each server's apps switch is off until the person turns it on - the same on Android, iOS
+//   and macOS;
 // - `run_js` starts off (once the app has it: its setting is named `runJs`).
 // Without the define nothing changes.
 //
@@ -62,8 +63,6 @@ class Distribution {
   /// A store build. A binary compiled with `STORE=true` is one whatever it is handed.
   bool get store => storeBuild || _store;
 
-  bool get _apple => platform == TargetPlatform.iOS || platform == TargetPlatform.macOS;
-
   /// The name in the bar: the apps' on a device; on the web the site's, unless this is a store
   /// build for screenshots ([brandNativeBuild]).
   AppName get name => platform != null || (store && (_brandNative || brandNativeBuild))
@@ -73,10 +72,11 @@ class Distribution {
   /// An agent on a server (agent-protocol) can be connected.
   bool get serverMode => !store;
 
-  /// MCP Apps can be drawn at all (and their switch is shown). Linux and Windows are never store
-  /// builds of ours: there they are drawn (a window per app) and, as everywhere, each server's
-  /// switch is off until the person turns it on.
-  bool get mcpApps => !(store && _apple);
+  /// MCP Apps can be drawn at all (and their switch is shown): in every build, store builds on
+  /// Android, iOS and macOS included. A store build starts with the setting off
+  /// ([storeOffByDefault]); everywhere each server's apps switch is off until the person turns it
+  /// on. The one place to take them out of a build again.
+  bool get mcpApps => true;
 
   /// The defaults of the settings in this build: [base] with [storeOffByDefault] off in a store
   /// build (only the names [base] has).
