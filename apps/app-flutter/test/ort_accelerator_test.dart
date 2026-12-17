@@ -8,6 +8,7 @@ library;
 import 'dart:io';
 
 import 'package:dudko_agent_app/decisions/decision_catalog.dart';
+import 'package:dudko_agent_app/decisions/nli.dart' show deviceDecisionThresholdFp16;
 import 'package:dudko_agent_app/ondevice/accelerator.dart';
 import 'package:dudko_agent_app/pictures/lcm.dart' show Lcm;
 import 'package:dudko_agent_app/pictures/picture_catalog.dart';
@@ -45,25 +46,56 @@ void main() {
       }
     });
 
-    test(
-      'guard: the Decisions role stays on the CPU everywhere (its 0.7 threshold as measured)',
-      () {
-        for (final os in _systems) {
-          for (final m in deviceDecisionModels) {
-            expect(m.parts.values, everyElement(endsWith('_quantized.onnx')));
-            for (final part in m.parts.keys) {
-              for (final weights in ['q8', 'fp16']) {
-                expect(
-                  acceleratorFor(os: os, model: m.id, part: part, weights: weights),
-                  isNull,
-                  reason: '$os $part',
-                );
-              }
-            }
-          }
+    test('guard: the Decisions role\'s 8-bit weights stay on the CPU everywhere (their 0.7)', () {
+      for (final os in _systems) {
+        expect(mdebertaXnli.parts.values, everyElement(endsWith('_quantized.onnx')));
+        for (final part in mdebertaXnli.parts.keys) {
+          expect(
+            acceleratorFor(os: os, model: mdebertaXnli.id, part: part, weights: 'q8'),
+            isNull,
+            reason: '$os $part',
+          );
+          expect(acceleratorFor(os: os, model: mdebertaXnli.id, part: part), isNull);
         }
-      },
-    );
+      }
+    });
+
+    test('guard: the Decisions role\'s float16 weights on CoreML on iOS and macOS only', () {
+      for (final os in _systems) {
+        // What the parts runtime opens each part on: by the model's own weights.
+        for (final m in deviceDecisionModels) {
+          expect(acceleratorsOf(m, os), {
+            'model': acceleratorFor(os: os, model: m.id, part: 'model', weights: m.weights),
+          });
+        }
+        expect(
+          acceleratorsOf(mdebertaXnliFp16, os)['model']?.name,
+          os == 'ios' || os == 'macos' ? 'CoreML' : null,
+          reason: os,
+        );
+        expect(acceleratorsOf(mdebertaXnli, os)['model'], isNull, reason: os);
+        expect(
+          acceleratorsOf(lcmDreamshaper, os)['vae']?.name,
+          acceleratorFor(os: os, model: lcmDreamshaper.id, part: 'vae')?.name,
+        );
+        final m = deviceDecisionModelFor(os);
+        final p = acceleratorFor(os: os, model: m.id, part: 'model', weights: m.weights);
+        if (os == 'ios' || os == 'macos') {
+          expect((m.weights, m.threshold), ('fp16', deviceDecisionThresholdFp16));
+          expect(p!.name, 'CoreML');
+          expect(p.options, {'ModelFormat': 'MLProgram', 'MLComputeUnits': 'CPUAndGPU'});
+          expect(p.dimensions, isEmpty);
+        } else {
+          expect(m.weights, 'q8', reason: os);
+          expect(p, isNull, reason: os);
+          expect(
+            acceleratorFor(os: os, model: m.id, part: 'model', weights: 'fp16'),
+            isNull,
+            reason: os,
+          );
+        }
+      }
+    });
 
     test('guard: e5\'s float16 weights on CoreML on iOS and macOS, CPU and GPU only', () {
       for (final os in ['ios', 'macos']) {
@@ -119,6 +151,7 @@ void main() {
           for (final m in deviceImageModels)
             for (final part in [...m.parts.keys, 'vae']) (m.id, part, 'q8'),
           for (final m in deviceEmbeddingModels) (m.id, 'model', m.weights),
+          for (final m in deviceDecisionModels) (m.id, 'model', m.weights),
         ]) {
           final p = acceleratorFor(os: os, model: model, part: part, weights: weights);
           if (p == null) continue;

@@ -12,6 +12,9 @@ import 'dart:io';
 
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_app/decisions/classifier.dart';
+import 'package:dudko_agent_app/decisions/decision_catalog.dart';
+import 'package:dudko_agent_app/decisions/nli.dart' show deviceDecisionThresholdFp16;
+import 'package:dudko_agent_app/search/device/catalog.dart' show fileUrl;
 import 'package:dudko_agent_app/ondevice/parts_native.dart';
 import 'package:dudko_agent_app/search/device/store_native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -70,5 +73,49 @@ void main() {
     },
     skip: skip,
     timeout: const Timeout(Duration(minutes: 5)),
+  );
+
+  // The float16 weights (iOS / macOS: on CoreML, `acceleratorFor`; elsewhere on the CPU), held to
+  // the app's pipeline on the same weights (`decision_model_fp16.json`), and their own threshold.
+  final fp16Here =
+      root != null &&
+      File(
+        FileModelStore(
+          Directory(root),
+        ).pathOf(fileUrl(mdebertaXnliFp16, mdebertaXnliFp16.file(classifierFp16OnnxPath))),
+      ).existsSync();
+  test(
+    'the float16 weights on this machine\'s plan: the app\'s logits, their own threshold',
+    () async {
+      final fixture =
+          jsonDecode(File('test/fixtures/decision_model_fp16.json').readAsStringSync())
+              as Map<String, Object?>;
+      final store = FileModelStore(Directory(root!));
+      final device = DeviceDecisionController(
+        model: mdebertaXnliFp16,
+        store: () async => store,
+        fetch: (_, _) => throw StateError('nothing is downloaded here'),
+        runtimeOf: (m, s) => nativePartsRuntime(m, s as FileModelStore),
+      );
+      await device.refresh();
+      expect(device.status.ready, isTrue);
+      for (final c in (fixture['cases'] as List).cast<Map<String, Object?>>()) {
+        final pairs = [
+          for (final h in (c['hypotheses'] as List).cast<String>()) (c['premise'] as String, h),
+        ];
+        final watch = Stopwatch()..start();
+        final logits = await device.classify(pairs, null);
+        // ignore: avoid_print
+        print('fp16 ${c['premise']}: $logits in ${watch.elapsedMilliseconds} ms');
+        final want = (c['entailment'] as List).cast<num>();
+        for (var i = 0; i < want.length; i++) {
+          expect(logits[i], closeTo(want[i].toDouble(), 2e-2));
+        }
+      }
+      expect(device.model.threshold, deviceDecisionThresholdFp16);
+      device.dispose();
+    },
+    skip: skip ?? (fp16Here ? null : 'needs the float16 weights in DUDKO_MODEL_ROOT'),
+    timeout: const Timeout(Duration(minutes: 10)),
   );
 }

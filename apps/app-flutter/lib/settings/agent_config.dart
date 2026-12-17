@@ -99,10 +99,12 @@ AgentConfig configOf({
   bool onDevice = false,
   List<Skill> userSkills = const [],
   DecisionModel? deviceDecisionModel,
+  double? decisionThreshold,
 }) {
   final s = settings;
   // The classifier on this device (the app's `decisionConfig` for `device`): its model, the
-  // threshold the app measured for it, and the triage it answers (`planning: 'auto'`).
+  // threshold the app measured for its weights ([decisionThreshold]: the 8-bit weights' 0.7 when
+  // not given), and the triage it answers (`planning: 'auto'`).
   final deviceDecides = effect.decisionOnDevice && deviceDecisionModel != null && !onDevice;
   final skills = s.activeSkillsWith(userSkills);
   return AgentConfig(
@@ -153,7 +155,7 @@ AgentConfig configOf({
           )
         : null,
     decision: deviceDecides
-        ? const DecisionConfig(confidenceThreshold: deviceDecisionThreshold)
+        ? DecisionConfig(confidenceThreshold: decisionThreshold ?? deviceDecisionThreshold)
         : null,
   );
 }

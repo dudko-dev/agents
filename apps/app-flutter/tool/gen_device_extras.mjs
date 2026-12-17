@@ -5,7 +5,7 @@
 // - lib/search/device/nfd.g.dart: each character's canonical decomposition (Node's own NFD, the
 //   NFC that CLIP's tokenizer applies first), beside the NFKC tables of `gen_e5.mjs`;
 // - test/fixtures/decision_nli.json: the app's premise, hypotheses, distribution and answer on a
-//   set of questions, and its measured threshold;
+//   set of questions, and its measured thresholds (the 8-bit weights', the float16 ones');
 // - test/fixtures/lcm_math.json: the app's scheduler (timesteps, ᾱ), guidance embedding,
 //   scalings, steps and normal numbers on a seeded generator, and `toRgb`;
 // - with `--model <root>` (a folder holding the models as the app keeps them -
@@ -13,6 +13,7 @@
 //   test/fixtures/decision_tokens.json (the APP's tokenizer - transformers.js, from apps/app's
 //   node_modules - on pairs, with every vocabulary piece those pairs can reach),
 //   test/fixtures/decision_model.json (the app's entailment logits on a few questions),
+//   test/fixtures/decision_model_fp16.json (the same on the float16 weights, `mdebertaXnliFp16`),
 //   test/fixtures/lcm_clip.json (the app's `clipTokenizer` on texts, with the merges and pieces
 //   they can reach); and with `--lcm` too, test/fixtures/lcm_run.json: the app's whole pipeline
 //   (`loadLcm`, onnxruntime-node) on one prompt and a seeded generator, the picture as a 16 × 16
@@ -42,7 +43,9 @@ const app = (p) => import(pathToFileURL(join(APP_DIR, p)).href)
 
 const nli = await app('src/device-models/nli.ts')
 const lcm = await app('src/device-models/lcm.ts')
-const { DEVICE_DECISION_THRESHOLD } = await app('src/device-models/decision-threshold.ts')
+const { DEVICE_DECISION_THRESHOLD, DEVICE_DECISION_THRESHOLD_FP16 } = await app(
+  'src/device-models/decision-threshold.ts',
+)
 
 const esc = (s) =>
   [...s]
@@ -133,6 +136,7 @@ const LOGITS = [
 ]
 const nliJson = JSON.stringify({
   threshold: DEVICE_DECISION_THRESHOLD,
+  thresholdFp16: DEVICE_DECISION_THRESHOLD_FP16,
   limits: {
     premise: nli.NLI_PREMISE_CHARS,
     hypothesis: nli.NLI_HYPOTHESIS_CHARS,
@@ -205,6 +209,7 @@ const DEBERTA = {
     'added_tokens.json': 'fb697283833d25e2c711f1bc37730ecd8b20f4bd5f015db1d84aefe0adc9155a',
     'tokenizer.json': 'e23095eb61ba944c7be3a5d3e8ec19e37ce7ced0daa03550bde03e83c21b3f8a',
     'onnx/model_quantized.onnx': 'ccb655bf617edf1d3b0ccdc5b4576a4322e28cee5ce9ab8cd21af4b1f13e6836',
+    'onnx/model_fp16.onnx': 'a8aa1307f5119d313f4bfe1677db8d99c7eb7cad0a0cb4ef0a2725a74d7d1956',
   },
 }
 const LCM_MODEL = {
@@ -333,19 +338,27 @@ const modelFixtures = async () => {
         },
       }) + '\n',
     ])
-    const net = await tf.AutoModelForSequenceClassification.from_pretrained(DEBERTA.repo, { dtype: 'q8' })
-    const cases = []
-    for (const c of MODEL_CASES) {
-      const inputs = tok(
-        c.hypotheses.map(() => c.premise),
-        { text_pair: c.hypotheses, padding: true, truncation: true, max_length: 512 },
-      )
-      const { logits } = await net(inputs)
-      const entailment = logits.tolist().map((row) => Math.round(row[0] * 1e6) / 1e6)
-      cases.push({ ...c, entailment })
+    const logitsOf = async (dtype) => {
+      const net = await tf.AutoModelForSequenceClassification.from_pretrained(DEBERTA.repo, {
+        dtype,
+        // x86-64's ONNX Runtime has no fast float16 Gemm: MatMul + Add left unfused (same numbers).
+        session_options: { extra: { optimization: { disable_specified_optimizers: 'MatMulAddFusion' } } },
+      })
+      const cases = []
+      for (const c of MODEL_CASES) {
+        const inputs = tok(
+          c.hypotheses.map(() => c.premise),
+          { text_pair: c.hypotheses, padding: true, truncation: true, max_length: 512 },
+        )
+        const { logits } = await net(inputs)
+        const entailment = logits.tolist().map((row) => Math.round(row[0] * 1e6) / 1e6)
+        cases.push({ ...c, entailment })
+      }
+      await net.dispose()
+      return JSON.stringify({ cases }) + '\n'
     }
-    await net.dispose()
-    out.push([here('../test/fixtures/decision_model.json'), JSON.stringify({ cases }) + '\n'])
+    out.push([here('../test/fixtures/decision_model.json'), await logitsOf('q8')])
+    out.push([here('../test/fixtures/decision_model_fp16.json'), await logitsOf('fp16')])
   } finally {
     rmSync(links, { recursive: true, force: true })
   }

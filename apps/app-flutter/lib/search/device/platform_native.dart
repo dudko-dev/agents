@@ -20,6 +20,9 @@ ModelFetch deviceModelFetch() => httpModelFetch();
 E5Engine deviceEngine(DeviceEmbeddingModel model, ModelFileStore store) =>
     nativeEngine(model, store as FileModelStore);
 
+/// This system, as the catalogues pick weights by it (`Platform.operatingSystem`).
+String deviceSystem() => Platform.operatingSystem;
+
 /// Search by meaning's model on this system: its float16 weights where an accelerator computes
 /// them on the GPU, the 8-bit ones elsewhere (`deviceEmbeddingModelFor`).
 DeviceEmbeddingModel deviceEmbeddingModelHere() =>

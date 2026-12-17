@@ -242,8 +242,8 @@ package, six private apps and private examples (with their shared package):
   in the consent -, the app's `lcm.ts` ported to Dart), both held to the app by fixtures
   (`tool/gen_device_extras.mjs`, its `--check` in `flutter:gen-check`), their guards in
   `test/device_decision_test.dart` / `test/device_pictures_test.dart`, mutation-checked. Off the
-  web every model runs on ONNX Runtime's CPU but LCM's float32 VAE decoder and e5's float16
-  weights, opened first on an execution provider the pinned official binaries already carry -
+  web every model runs on ONNX Runtime's CPU but LCM's float32 VAE decoder and e5's and
+  mDeBERTa's float16 weights, opened first on an execution provider the pinned official binaries already carry -
   CoreML (CPU and GPU, never the Neural Engine) on iOS / macOS, XNNPACK on Android (the VAE only),
   never NNAPI - and on the CPU when it does not load, does not take the graph or fails a run
   (`lib/ondevice/accelerator.dart`, automatic, no setting; `test/ort_accelerator_test.dart`
@@ -251,11 +251,14 @@ package, six private apps and private examples (with their shared package):
   twice at one commit (`catalog.dart`: `e5Small` 8-bit, `e5SmallFp16`; `deviceEmbeddingModelFor`
   picks per system - float16 on iOS / macOS only, so nobody downloads the larger file to run it on
   a CPU; its own consent and size, its own vectors' key, its download deletes the 8-bit file it
-  `replaces`; held to the app's pipeline on the same weights, `e5_vectors_fp16.json`). The int8
-  models (e5's 8-bit weights, mDeBERTa - its 0.7 threshold -, LCM's UNet) stay on the CPU, Linux /
-  Windows too (no DirectML: its redistributable's licence is proprietary and has no ORT 1.31
-  build). mDeBERTa's float16 weights are NOT offered: measured, they answer as the float32 model,
-  not as the app's 8-bit one, and the 0.7 threshold does not hold for them (README). The
+  `replaces`; held to the app's pipeline on the same weights, `e5_vectors_fp16.json`). mDeBERTa
+  likewise (`decision_catalog.dart`: `mdebertaXnli`, `mdebertaXnliFp16`, `deviceDecisionModelFor`)
+  with a decision threshold PER WEIGHTS FILE, each measured by the app on its labelled set
+  (`apps/app/src/device-models/decision-threshold.ts`, `tests/decision-device.test.ts` with
+  `DEVICE_DECISION_DTYPE`): 0.7 for the 8-bit weights, 0.995 for the float16 ones (they answer as
+  the float32 model, not as the 8-bit one; `decision_model_fp16.json`). The int8 models (e5's and
+  mDeBERTa's 8-bit weights, LCM's UNet) stay on the CPU, Linux / Windows too (no DirectML: its
+  redistributable's licence is proprietary and has no ORT 1.31 build). The
   app's other three picture models are listed everywhere with where they run
   (`lib/pictures/picture_catalog.dart`, `pictureFit`; never dropped from the picker): in the WEB
   build Janus-Pro-1B, FLUX.2 klein 4B and SANA-Sprint 0.6B run on the browser's WebGPU by the web

@@ -13,7 +13,7 @@ export interface LabelledQuestion {
   label: string
 }
 
-export const loadNli = async (folder: string) => {
+export const loadNli = async (folder: string, dtype: 'q8' | 'fp16' = 'q8') => {
   const tf = await import('@huggingface/transformers')
   tf.env.allowRemoteModels = false
   tf.env.allowLocalModels = true
@@ -22,7 +22,14 @@ export const loadNli = async (folder: string) => {
   const repo = parts.pop() as string
   tf.env.localModelPath = `${parts.join('/')}/`
   const tokenizer = await tf.AutoTokenizer.from_pretrained(repo)
-  const model = await tf.AutoModelForSequenceClassification.from_pretrained(repo, { dtype: 'q8' })
+  const model = await tf.AutoModelForSequenceClassification.from_pretrained(repo, {
+    dtype,
+    // x86-64's ONNX Runtime has no fast float16 Gemm: the MatMul + Add pairs are left unfused
+    // (the same numbers, minutes faster). Nothing changes for the 8-bit weights.
+    session_options: {
+      extra: { optimization: { disable_specified_optimizers: 'MatMulAddFusion' } },
+    },
+  })
   const config = JSON.parse(readFileSync(`${folder}/config.json`, 'utf8')) as {
     label2id: Record<string, number>
   }

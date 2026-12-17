@@ -98,6 +98,10 @@ class DeviceImageModel extends DeviceModel implements OrtPartsModel {
   @override
   final Map<String, String> externalData;
 
+  /// The app's own weights (no float16 set offered for an accelerator).
+  @override
+  String get weights => 'q8';
+
   /// The small files its loop reads (a tokenizer, a vocabulary).
   @override
   final List<String> texts;

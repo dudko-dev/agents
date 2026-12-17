@@ -83,7 +83,14 @@ class _NativeParts extends PartsRuntime {
     };
     _isolate = await Isolate.spawn(
       _partsMain,
-      (from.sendPort, lib, files, model.parts, model.texts, model.id, Platform.operatingSystem),
+      (
+        from.sendPort,
+        lib,
+        files,
+        model.parts,
+        model.texts,
+        acceleratorsOf(model, Platform.operatingSystem),
+      ),
       errorsAreFatal: true,
       onExit: from.sendPort,
     );
@@ -161,12 +168,11 @@ void _partsMain(
     Map<String, (String, String)>,
     Map<String, String>,
     List<String>,
-    String,
-    String,
+    Map<String, OrtProvider?>,
   )
   args,
 ) async {
-  final (out, lib, files, parts, texts, modelId, os) = args;
+  final (out, lib, files, parts, texts, accelerators) = args;
   final NativeSttSessions sessions;
   final OrtLibrary ort;
   final Pointer<Void> env;
@@ -195,7 +201,7 @@ void _partsMain(
     final opened = <String, Pointer<Void>>{};
     for (final MapEntry(key: part, value: path) in parts.entries) {
       final got = openWithFallback(
-        acceleratorFor(os: os, model: modelId, part: part),
+        accelerators[part],
         (provider) =>
             ort.createSession(env, files[path]!.$1, threads: _threads(), provider: provider),
       );

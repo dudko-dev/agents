@@ -8,7 +8,8 @@
 // of 255 on average - stricter than the app's own picture fixture (`lcm_run.json`: under 4). With
 // DUDKO_E5_ROOT holding e5's float16 weights (checked by their pinned SHA-256), they run on this
 // machine's plan (CoreML on macOS, which must take them; the CPU on Linux) and on the CPU: the
-// same vectors.
+// same vectors. With DUDKO_NLI_FP16 (mDeBERTa's float16 graph) the same for the Decisions role's
+// classifier: the same logits.
 @TestOn('linux || mac-os')
 library;
 
@@ -18,6 +19,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:dudko_agent_app/decisions/decision_catalog.dart';
 import 'package:dudko_agent_app/ondevice/accelerator.dart';
 import 'package:dudko_agent_app/pictures/lcm.dart';
 import 'package:dudko_agent_app/pictures/picture_catalog.dart';
@@ -30,6 +32,8 @@ void main() {
   final lib = Platform.environment['DUDKO_ORT_LIBRARY'];
   final vae = Platform.environment['DUDKO_LCM_VAE'];
   final e5Root = Platform.environment['DUDKO_E5_ROOT'];
+  // mDeBERTa's float16 graph (`onnx/model_fp16.onnx`, checked by its pinned SHA-256).
+  final nli = Platform.environment['DUDKO_NLI_FP16'];
   final e5 = e5Root == null
       ? null
       : FileModelStore(Directory(e5Root)).pathOf(modelFileUrl(e5SmallFp16, e5Fp16OnnxPath));
@@ -228,5 +232,72 @@ void main() {
         ? 'needs DUDKO_ORT_LIBRARY and e5\'s float16 weights in DUDKO_E5_ROOT'
         : null,
     timeout: const Timeout(Duration(minutes: 5)),
+  );
+
+  test(
+    'mDeBERTa\'s float16 weights on this machine\'s plan give the CPU\'s logits',
+    () {
+      expect(
+        sha256.convert(File(nli!).readAsBytesSync()).toString(),
+        mdebertaXnliFp16.file(classifierFp16OnnxPath).sha256,
+      );
+      final ort = OrtLibrary.open(lib!);
+      final env = ort.createEnv();
+      // Two pairs of different lengths ([CLS] a [SEP] b [SEP]), padded with [PAD] (0).
+      final batch = padBatch([
+        [1, 6987, 1166, 1063, 3436, 2, 714, 269, 3290, 2],
+        [1, 13414, 2, 1302, 272, 7311, 2],
+      ], padId: 0);
+      Float32List logits(Pointer<Void> session) => ort
+          .run(
+            session,
+            inputs: {
+              for (final name in ort.inputNames(session))
+                name: switch (name) {
+                  'input_ids' => Int64List.fromList(batch.ids),
+                  'attention_mask' => Int64List.fromList(batch.mask),
+                  _ => Int64List(batch.ids.length),
+                },
+            },
+            rows: batch.rows,
+            columns: batch.columns,
+            output: 'logits',
+          )
+          .values;
+      final watch = Stopwatch()..start();
+      final cpu = ort.createSession(env, nli, threads: 2);
+      final want = logits(cpu);
+      ort.releaseSession(cpu);
+      final cpuMs = watch.elapsedMilliseconds;
+      final plan =
+          acceleratorFor(os: os, model: mdebertaXnliFp16.id, part: 'model', weights: 'fp16') ??
+          coreMlProvider;
+      final heard = <Object>[];
+      watch.reset();
+      final got = openWithFallback(
+        plan,
+        (p) => ort.createSession(env, nli, threads: 2, provider: p),
+        onFallback: (_, e) => heard.add(e),
+      );
+      final out = logits(got.session);
+      ort.releaseSession(got.session);
+      var max = 0.0;
+      for (var i = 0; i < want.length; i++) {
+        max = math.max(max, (out[i] - want[i]).abs());
+      }
+      // ignore: avoid_print
+      print(
+        'mDeBERTa fp16 on ${got.provider?.name ?? 'the CPU'} ($os): ${watch.elapsedMilliseconds} '
+        'ms (the CPU: $cpuMs ms), logits $out, largest difference $max ${heard.join()}',
+      );
+      if (os == 'macos') expect(got.provider?.name, 'CoreML');
+      expect(out.length, want.length);
+      expect(max, lessThan(0.05));
+      ort.releaseEnv(env);
+    },
+    skip: lib == null || nli == null
+        ? 'needs DUDKO_ORT_LIBRARY and DUDKO_NLI_FP16 (mDeBERTa\'s float16 graph)'
+        : null,
+    timeout: const Timeout(Duration(minutes: 10)),
   );
 }

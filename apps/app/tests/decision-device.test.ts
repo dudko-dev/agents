@@ -9,12 +9,17 @@ import {
   nliHypotheses,
   nliPremise,
 } from '../src/device-models/nli.ts'
-import { DEVICE_DECISION_THRESHOLD } from '../src/device-models/decision-threshold.ts'
+import {
+  DEVICE_DECISION_THRESHOLD,
+  DEVICE_DECISION_THRESHOLD_FP16,
+  deviceDecisionThresholdOf,
+} from '../src/device-models/decision-threshold.ts'
 
 // The Decisions role on this device: the zero-shot NLI classifier's premise, hypotheses and
 // distribution (pure), and - with DEVICE_DECISION_LIVE=<folder of the pinned files> - its REAL
 // weights on the labelled set (`fixtures/decision-device/questions.json`): the accuracy, and the
-// threshold the app uses held to what was measured. Never downloads anything.
+// threshold the app uses held to what was measured - for the 8-bit weights, or with
+// DEVICE_DECISION_DTYPE=fp16 the float16 ones (their own threshold). Never downloads anything.
 
 const SET = JSON.parse(
   readFileSync(new URL('./fixtures/decision-device/questions.json', import.meta.url), 'utf8'),
@@ -64,13 +69,21 @@ test('nli: the distribution is a softmax over the options; the answer its argmax
 })
 
 const live = process.env.DEVICE_DECISION_LIVE
+const dtype = process.env.DEVICE_DECISION_DTYPE === 'fp16' ? 'fp16' : 'q8'
+
+test("nli: a threshold per weights file, the 8-bit one the app's", () => {
+  assert.equal(deviceDecisionThresholdOf('q8'), DEVICE_DECISION_THRESHOLD)
+  assert.equal(DEVICE_DECISION_THRESHOLD, 0.7)
+  assert.equal(deviceDecisionThresholdOf('fp16'), DEVICE_DECISION_THRESHOLD_FP16)
+  assert.equal(DEVICE_DECISION_THRESHOLD_FP16, 0.995)
+})
 
 test(
   'nli live: the real weights on the labelled set, and the threshold the app uses',
   { skip: !live },
   async () => {
     const { loadNli } = await import('./helpers/nli-live.ts')
-    const nli = await loadNli(live as string)
+    const nli = await loadNli(live as string, dtype)
     const rows: { kind: string; right: boolean; p: number }[] = []
     for (const kind of ['triage', 'replan'] as const) {
       for (const item of SET[kind]) {
@@ -96,10 +109,11 @@ test(
       }
     }
     for (const kind of ['triage', 'replan'])
-      for (const t of [0, 0.5, 0.6, 0.7, 0.8, 0.9]) console.log(JSON.stringify(report(kind, t)))
-    // At the app's threshold the answers USED are right at least 90 % of the time.
+      for (const t of [0, 0.5, 0.6, 0.7, 0.8, 0.9, 0.94, 0.99, deviceDecisionThresholdOf(dtype)])
+        console.log(JSON.stringify({ dtype, ...report(kind, t) }))
+    // At the app's threshold for these weights the answers USED are right at least 90 % of the time.
     for (const kind of ['triage', 'replan']) {
-      const r = report(kind, DEVICE_DECISION_THRESHOLD)
+      const r = report(kind, deviceDecisionThresholdOf(dtype))
       assert.ok(r.accuracy >= 0.9, JSON.stringify(r))
     }
   },

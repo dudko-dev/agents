@@ -199,12 +199,21 @@ jobs:
           path: ~/.cache/dudko-agents/e5-fp16
           key: e5-fp16-0e0fe349c99ea21c6f3aa273af21f7fb753c1e1174ef1647032029c2be3251c3
 
+      # mDeBERTa's float16 weights (559 MB), pinned in lib/decisions/decision_catalog.dart
+      # (`mdebertaXnliFp16`): CoreML runs them below.
+      - if: matrix.platform == 'macos'
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/dudko-agents/nli-fp16
+          key: nli-fp16-a8aa1307f5119d313f4bfe1677db8d99c7eb7cad0a0cb4ef0a2725a74d7d1956
+
       # The macOS library run for real: the e5 model (its pinned files from huggingface.co, checked)
       # through the engine (test/e5_engine_test.dart), telemetry off (test/ort_telemetry_test.dart),
       # tool/ort_apple.sh's guards with the real package (test/ort_apple_test.dart), and the CoreML
       # execution provider (test/ort_accelerator_real_test.dart: a tiny graph, LCM's VAE decoder on
-      # CoreML held to the CPU's picture, and e5's float16 weights on CoreML held to the CPU's
-      # vectors - the runner has no GPU, so CoreML computes on the CPU); the engine runs e5's
+      # CoreML held to the CPU's picture, e5's float16 weights on CoreML held to the CPU's vectors
+      # and mDeBERTa's to the CPU's logits - the runner has no GPU, so CoreML computes on the CPU);
+      # the engine runs e5's
       # float16 weights on its plan (CoreML) too, held to the app's pipeline on them.
       - name: The model on the macOS library
         if: matrix.platform == 'macos'
@@ -239,8 +248,16 @@ jobs:
           fi
           echo "$fp16_sha  $fp16" | shasum -a 256 -c -
           ln -s "$fp16" "$root/$base/onnx/model_fp16.onnx"
+          nli="$HOME/.cache/dudko-agents/nli-fp16/model_fp16.onnx"
+          nli_sha=a8aa1307f5119d313f4bfe1677db8d99c7eb7cad0a0cb4ef0a2725a74d7d1956
+          if [ ! -f "$nli" ] || ! echo "$nli_sha  $nli" | shasum -a 256 -c - >/dev/null; then
+            mkdir -p "$(dirname "$nli")"
+            curl -sSfL --proto '=https' --retry 3 -o "$nli" \
+              "https://huggingface.co/Xenova/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7/resolve/0864ced79bf1ef851bfaf9dd9de0aa54d735d9d0/onnx/model_fp16.onnx"
+          fi
+          echo "$nli_sha  $nli" | shasum -a 256 -c -
           lib="$(ls -d build/macos/Build/Products/Release/*.app)/Contents/Frameworks/libonnxruntime.dylib"
-          DUDKO_ORT_LIBRARY="$lib" DUDKO_E5_ROOT="$root" DUDKO_E5_MIN_COSINE=0.995 DUDKO_LCM_VAE="$vae" \
+          DUDKO_ORT_LIBRARY="$lib" DUDKO_E5_ROOT="$root" DUDKO_E5_MIN_COSINE=0.995 DUDKO_LCM_VAE="$vae" DUDKO_NLI_FP16="$nli" \
             DUDKO_ORT_NUPKG="$HOME/.cache/dudko-agents/onnxruntime/microsoft.ml.onnxruntime.1.31.1.nupkg" \
             flutter test test/e5_engine_test.dart test/ort_telemetry_test.dart test/ort_apple_test.dart \
               test/ort_accelerator_real_test.dart

@@ -20,6 +20,15 @@ import 'dart:math' as math;
 /// hypotheses, only with a new measurement there.
 const deviceDecisionThreshold = 0.7;
 
+/// The same, for the classifier's FLOAT16 weights (`mdebertaXnliFp16`, iOS / macOS on CoreML) - the
+/// app's `DEVICE_DECISION_THRESHOLD_FP16`, MEASURED there the same way on the same labelled set
+/// (`tests/decision-device.test.ts` with DEVICE_DECISION_DTYPE=fp16, 2026-12-17): they answer as
+/// the float32 model does, surer and often wrongly so - the triage 25 of 30 right at 0.7, 16 of 17
+/// at 0.94, 5 of 5 at 0.995; the replan wrong at 0.9931, so it answers nothing above 0.9932 and
+/// falls back to the replanner, as the 8-bit weights' does at 0.7. Change it only with a new
+/// measurement there.
+const deviceDecisionThresholdFp16 = 0.995;
+
 /// What the model reads at most of the premise: mDeBERTa takes 512 tokens with the hypothesis.
 const nliPremiseChars = 1200;
 

@@ -873,6 +873,8 @@ class DemoAppState extends State<DemoApp> {
       onDevice: onDevice,
       userSkills: _skills.skills,
       deviceDecisionModel: _deps.decisionModel?.decisionModel(),
+      // The threshold measured for the weights this device runs (8-bit 0.7, float16 0.995).
+      decisionThreshold: _deps.decisionModel?.model.threshold,
     );
     // The classifier asked from now on: loaded at once, so the first question finds it ready.
     if (config.decision != null) _deps.decisionModel?.warm();

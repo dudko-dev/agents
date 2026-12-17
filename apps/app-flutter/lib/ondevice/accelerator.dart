@@ -14,17 +14,16 @@
 //   binding arbitration), and Microsoft publishes no DirectML build of ORT after 1.24.4 (the app
 //   pins 1.31.1); Linux's GPU builds (CUDA) are hundreds of megabytes.
 //
-// Per model: multilingual-e5-small has two sets of weights at the same pinned commit
-// (`../search/device/catalog.dart`, `deviceEmbeddingModelFor`): on iOS / macOS its float16 graph,
-// on CoreML (CPU and GPU; its inputs' dimensions free - the batch and the text's length vary),
-// everywhere else its 8-bit one on the CPU (XNNPACK is the CPU too: a larger file for nothing).
-// The Decisions role's mDeBERTa XNLI and LCM's UNet are dynamically quantized int8 (MatMulInteger,
-// ConvInteger, DynamicQuantizeLinear), which neither CoreML nor XNNPACK (nor NNAPI) takes -
-// accelerating them would only split the graph around the CPU's kernels - so they stay on the CPU
-// everywhere. mDeBERTa's float16 weights were measured and are NOT offered: they answer as the
-// float32 model does, not as the app's 8-bit one (21 of 56 labelled questions the same choice,
-// entailment logits up to 5.6 apart), and the Decisions role's threshold (0.7, measured for the
-// 8-bit weights) does not hold for them (the triage 25 of 30 right at 0.7, the replan 9 of 16).
+// Per model: multilingual-e5-small and the Decisions role's mDeBERTa XNLI each have two sets of
+// weights at the same pinned commit (`deviceEmbeddingModelFor`, `deviceDecisionModelFor`): on iOS /
+// macOS their float16 graphs, on CoreML (CPU and GPU; their inputs' dimensions free - the batch
+// and the text's length vary), everywhere else their 8-bit ones on the CPU (XNNPACK is the CPU
+// too: a larger file for nothing). mDeBERTa's float16 weights answer as the float32 model does,
+// not as the 8-bit ones: they carry a threshold of their own, measured by the app (0.995; the
+// 8-bit weights' 0.7). The 8-bit graphs and LCM's UNet are dynamically quantized int8
+// (MatMulInteger, ConvInteger, DynamicQuantizeLinear), which neither CoreML nor XNNPACK (nor
+// NNAPI) takes - accelerating them would only split the graph around the CPU's kernels - so they
+// stay on the CPU everywhere.
 // LCM's text encoder runs once per picture (the CPU). LCM's VAE decoder is float32 convolutions
 // (about a fifth of a picture's time on a computer's CPU): CoreML / XNNPACK, its free dimensions
 // fixed to the one shape the painter runs (a 64 × 64 latent). SANA-Sprint (computers only) stays
@@ -33,8 +32,10 @@
 
 import '../pictures/lcm.dart' show Lcm;
 import '../pictures/picture_catalog.dart' show lcmDreamshaper;
+import '../decisions/decision_catalog.dart' show mdebertaXnli;
 import '../search/device/catalog.dart' show e5Small;
 import '../search/device/ort_ffi.dart' show OrtProvider;
+import 'parts.dart' show OrtPartsModel;
 
 /// CoreML as an ML Program on the CPU and the GPU (float32; no Neural Engine).
 const coreMlProvider = OrtProvider(
@@ -54,14 +55,15 @@ const lcmVaeDimensions = {
 };
 
 /// The provider [model]'s [part] is opened on first on [os] (`Platform.operatingSystem`), or null:
-/// the CPU only. [weights]: the part's (`q8` but e5's float16 graph, `DeviceEmbeddingModel.weights`).
+/// the CPU only. [weights]: the part's (`q8` but e5's and mDeBERTa's float16 graphs - the model's
+/// `weights`).
 OrtProvider? acceleratorFor({
   required String os,
   required String model,
   required String part,
   String weights = 'q8',
 }) {
-  if (model == e5Small.id) {
+  if (model == e5Small.id || model == mdebertaXnli.id) {
     final apple = os == 'ios' || os == 'macos';
     return part == 'model' && weights == 'fp16' && apple ? coreMlProvider : null;
   }
@@ -74,6 +76,13 @@ OrtProvider? acceleratorFor({
   if (base == null) return null;
   return OrtProvider(base.name, options: base.options, dimensions: lcmVaeDimensions);
 }
+
+/// The provider each of [model]'s parts is opened on first on [os] (null: the CPU only) - by the
+/// model's own weights (`parts_native.dart` hands this to the runtime's isolate).
+Map<String, OrtProvider?> acceleratorsOf(OrtPartsModel model, String os) => {
+  for (final part in model.parts.keys)
+    part: acceleratorFor(os: os, model: model.id, part: part, weights: model.weights),
+};
 
 /// [open] on [accelerator] first and, when that throws (the library does not carry it, it
 /// cannot take the graph), on the CPU (`open(null)`); [onFallback] hears why. What the CPU throws

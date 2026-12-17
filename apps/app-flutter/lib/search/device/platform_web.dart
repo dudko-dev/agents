@@ -13,6 +13,9 @@ ModelFetch deviceModelFetch() => browserModelFetch();
 E5Engine deviceEngine(DeviceEmbeddingModel model, ModelFileStore store) =>
     webEngine(model, store as CacheModelStore);
 
+/// The web build, as the catalogues pick weights by it.
+String deviceSystem() => 'web';
+
 /// Search by meaning's model in the web build: its 8-bit weights (onnxruntime-web's CPU).
 DeviceEmbeddingModel deviceEmbeddingModelHere() => deviceEmbeddingModelFor('web');
 

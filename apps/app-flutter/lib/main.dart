@@ -21,6 +21,7 @@ import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatf
 import 'package:material_ui/material_ui.dart';
 
 import 'decisions/classifier.dart';
+import 'decisions/decision_catalog.dart';
 import 'app/i18n.dart' show deviceLanguage, loadAppLanguage;
 import 'demo_app.dart';
 import 'ondevice/parts_platform.dart';
@@ -226,6 +227,9 @@ Future<void> runAgentApp({
         // run by the same ONNX Runtime off the UI isolate (a worker on the web).
         decisionModel: deviceRuntimeOffered()
             ? DeviceDecisionController(
+                // Its float16 weights on iOS / macOS (CoreML, their own threshold), the 8-bit ones
+                // elsewhere.
+                model: deviceDecisionModelFor(deviceSystem()),
                 store: openDeviceModelStore,
                 fetch: deviceModelFetch(),
                 runtimeOf: devicePartsRuntime,

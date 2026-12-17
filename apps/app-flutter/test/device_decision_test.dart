@@ -165,6 +165,9 @@ void main() {
     test('guard: the threshold is the one the app measured, and the limits are its', () {
       expect(deviceDecisionThreshold, f['threshold']);
       expect(deviceDecisionThreshold, 0.7);
+      // The float16 weights' own, measured there the same way.
+      expect(deviceDecisionThresholdFp16, f['thresholdFp16']);
+      expect(deviceDecisionThresholdFp16, 0.995);
       final limits = f['limits'] as Map<String, Object?>;
       expect(nliPremiseChars, limits['premise']);
       expect(nliHypothesisChars, limits['hypothesis']);
@@ -249,6 +252,66 @@ void main() {
       expect(m.bytes, 338679132 + 16316151 + 1061 + 492 + 173 + 23);
       expect(m.license, 'MIT');
       expect(m.licenseTextUrl, 'https://opensource.org/license/mit');
+    });
+    test('guard: a threshold per weights file, each the one the app measured for it', () {
+      expect(mdebertaXnli.threshold, deviceDecisionThreshold);
+      expect(mdebertaXnliFp16.threshold, deviceDecisionThresholdFp16);
+      for (final m in deviceDecisionModels) {
+        expect(m.threshold, m.weights == 'fp16' ? 0.995 : 0.7, reason: m.weights);
+      }
+    });
+    test('guard: the float16 weights - the same model, files and commit, their graph pinned', () {
+      final m = mdebertaXnliFp16;
+      expect(
+        (m.id, m.repo, m.revision, m.license, m.texts),
+        (
+          mdebertaXnli.id,
+          mdebertaXnli.repo,
+          mdebertaXnli.revision,
+          mdebertaXnli.license,
+          mdebertaXnli.texts,
+        ),
+      );
+      expect(m.parts, {'model': 'onnx/model_fp16.onnx'});
+      expect(m.file('onnx/model_fp16.onnx').bytes, 558802560);
+      expect(
+        m.file('onnx/model_fp16.onnx').sha256,
+        'a8aa1307f5119d313f4bfe1677db8d99c7eb7cad0a0cb4ef0a2725a74d7d1956',
+      );
+      for (final f in mdebertaXnli.files.where((f) => f.path != classifierOnnxPath)) {
+        expect(m.file(f.path).sha256, f.sha256);
+        expect(m.file(f.path).bytes, f.bytes);
+      }
+      expect(m.files, hasLength(mdebertaXnli.files.length));
+      for (final f in m.files) {
+        expect(isModelFileUrl(m, fileUrl(m, f)), isTrue, reason: f.path);
+      }
+      expect(m.bytes, 558802560 + 16316151 + 1061 + 492 + 173 + 23);
+      expect(formatModelSize(m.bytes), '548.5 MB');
+      expect(m.replaces, [classifierOnnxPath]);
+      expect((m.weights, mdebertaXnli.weights), ('fp16', 'q8'));
+      expect(mdebertaXnli.replaces, isEmpty);
+    });
+    test('guard: the float16 weights need their own consent, at their own size', () {
+      expect(
+        consentHolds(mdebertaXnliFp16, DownloadConsent(mdebertaXnli.id, mdebertaXnli.bytes)),
+        isFalse,
+      );
+      expect(
+        consentHolds(mdebertaXnliFp16, DownloadConsent(mdebertaXnli.id, mdebertaXnliFp16.bytes)),
+        isTrue,
+      );
+      expect(
+        consentHolds(mdebertaXnli, DownloadConsent(mdebertaXnli.id, mdebertaXnliFp16.bytes)),
+        isFalse,
+      );
+    });
+    test('guard: the float16 weights only where CoreML runs them, the 8-bit ones elsewhere', () {
+      expect(deviceDecisionModelFor('ios'), same(mdebertaXnliFp16));
+      expect(deviceDecisionModelFor('macos'), same(mdebertaXnliFp16));
+      for (final os in ['android', 'linux', 'windows', 'web', 'fuchsia']) {
+        expect(deviceDecisionModelFor(os), same(mdebertaXnli), reason: os);
+      }
     });
     test('every part and every file the loop reads is a pinned file', () {
       final paths = {for (final f in mdebertaXnli.files) f.path};
@@ -440,6 +503,17 @@ void main() {
       expect(identical(config.decisionModel, model), isTrue);
       expect(config.decision!.confidenceThreshold, deviceDecisionThreshold);
       expect(config.planning, 'auto');
+      // guard: the float16 weights' own threshold when they are what the device runs.
+      final fp16 = configOf(
+        base: AgentConfig(
+          model: const ProviderModelSpec(providerType: 'openai', model: 'x'),
+        ),
+        settings: s({'decision': true, 'decisionBy': 'device'}),
+        effect: const SettingsEffect(decisionOnDevice: true),
+        deviceDecisionModel: model,
+        decisionThreshold: mdebertaXnliFp16.threshold,
+      );
+      expect(fp16.decision!.confidenceThreshold, 0.995);
       final off = configOf(
         base: AgentConfig(
           model: const ProviderModelSpec(providerType: 'openai', model: 'x'),

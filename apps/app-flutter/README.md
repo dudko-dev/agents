@@ -432,7 +432,7 @@ and the part stays there): the feature never fails for it. Telemetry stays off a
 | Model (part) | iOS / macOS | Android | Linux / Windows |
 | --- | --- | --- | --- |
 | multilingual-e5-small | CoreML, CPU and GPU (its float16 weights) | CPU (8-bit) | CPU (8-bit) |
-| mDeBERTa-v3 XNLI (Decisions) | CPU | CPU | CPU |
+| mDeBERTa-v3 XNLI (Decisions) | CoreML, CPU and GPU (its float16 weights, threshold 0.995) | CPU (8-bit, 0.7) | CPU (8-bit, 0.7) |
 | LCM-Dreamshaper v7: text encoder, UNet | CPU | CPU | CPU |
 | LCM-Dreamshaper v7: VAE decoder | CoreML, CPU and GPU | XNNPACK | CPU |
 | SANA-Sprint 0.6B (computers only) | CPU (macOS) | - | CPU |
@@ -451,14 +451,18 @@ Why so:
   fails a run. Not on Android: XNNPACK computes on the
   CPU too, where the 8-bit weights are half the size and faster (on an x86-64 CPU the float16
   graph is about three times slower than the 8-bit one).
-- **mDeBERTa's float16 weights were measured and are not offered.** Xenova publishes them
-  (`onnx/model_fp16.onnx`, 558,802,560 bytes, at the pinned commit), but they answer as the float32
-  model does, not as the app's 8-bit one: the same choice on 21 of the 56 labelled questions
-  (`apps/app/tests/fixtures/decision-device/questions.json`), entailment logits up to 5.6 apart.
-  The 0.7 threshold does not hold for them: at 0.7 the triage is right on 25 of the 30 questions it
-  answers (83 %) and the replan on 9 of 16 (56 %), under the app's 90 %; the triage reaches 90 %
-  only from 0.94 and the replan nowhere below 0.994 (8-bit weights: 9 of 9 at 0.7, the replan never
-  answering). The Decisions role would need its own threshold, measured in the app first.
+- **mDeBERTa on iOS / macOS: its float16 weights on CoreML, with a threshold of their own.**
+  Xenova's `onnx/model_fp16.onnx` (558,802,560 bytes, at the pinned commit; `mdebertaXnliFp16`)
+  answers as the float32 model does, not as the app's 8-bit weights: the same choice on 21 of the
+  56 labelled questions (`apps/app/tests/fixtures/decision-device/questions.json`), entailment
+  logits up to 5.6 apart, and far surer of itself. So the threshold is per weights file, each
+  measured by the app the same way (`apps/app/tests/decision-device.test.ts`,
+  `DEVICE_DECISION_DTYPE=fp16`; `decision-threshold.ts`): 0.7 for the 8-bit weights, **0.995** for
+  the float16 ones. Float16, on the labelled set: the triage 25 of 30 right at 0.7 (83 %), 16 of 17
+  at 0.94, 9 of 9 at 0.99, 5 of 5 at 0.995; the replan 9 of 16 at 0.7, wrong at 0.9931 - so at
+  0.995 it answers nothing and the replanner decides, as with the 8-bit weights at 0.7. At 0.995
+  the classifier answers 5 of the 40 triage questions, every one right. A thin margin (the replan's
+  0.9931): measure again before lowering it. The CPU when CoreML refuses them or fails a run.
 - **LCM's VAE decoder** is float32 convolutions - 8.8 s of a 45 s picture on this machine's CPU
   (two threads), about a fifth. On iOS / macOS it is a CoreML ML Program on the CPU and the GPU
   (`MLComputeUnits` `CPUAndGPU`): never the Neural Engine, which computes in float16, and no
@@ -612,11 +616,13 @@ WebAssembly thread will take many minutes), nor on a phone.
 
 "Use a decision model" → "Answered by": Google's small decision model (with its key, as before) or
 "On this device · mDeBERTa-v3 XNLI" (`lib/decisions/decision_ui.dart`, the same picker and consent
-as pictures: 338.6 MB, MIT, MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7). On the
+as pictures: 338.6 MB - 548.5 MB on iOS / macOS, its float16 weights for CoreML (above) -, MIT,
+MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7). On the
 device it is the app's Decisions role: the core's `decisionModel` is the classifier
 (`lib/decisions/classifier.dart`), `planning` is `auto` (the triage - does a message need a plan -
 is asked of it, as the app does) and its answer is used at a probability of **0.7** or more - the
-threshold the app measured - else the chat's model decides. The hypotheses, the premise and the
+threshold the app measured - else the chat's model decides (**0.995** for the float16 weights on
+iOS / macOS, measured for them the same way: `mdebertaXnliFp16.threshold`). The hypotheses, the premise and the
 distribution over the options are the app's `nli.ts` (`lib/decisions/nli.dart`); the DeBERTa
 Unigram tokenizer (`lib/search/device/tokenizer.dart`, beside e5's) and the batch are held to
 transformers.js by fixtures from the same generator. Never used for consent. Chosen and gone, there

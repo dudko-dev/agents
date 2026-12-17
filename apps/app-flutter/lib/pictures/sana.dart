@@ -284,6 +284,9 @@ class StageModel extends DeviceModel implements OrtPartsModel {
 
   @override
   final List<String> texts;
+
+  @override
+  String get weights => 'q8';
 }
 
 /// SANA-Sprint's stage [part] (`encoder`, `transformer`, `vae`).

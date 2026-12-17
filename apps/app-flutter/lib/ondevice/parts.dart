@@ -22,6 +22,10 @@ abstract interface class OrtPartsModel implements DeviceModel {
 
   /// The small files the loop reads (a tokenizer, a vocabulary), checked like every file.
   List<String> get texts;
+
+  /// Which of the model's weights these are: `q8` - the app's own - or `fp16`, the float16 ones
+  /// offered where an execution provider computes them (`accelerator.dart` picks by it).
+  String get weights;
 }
 
 /// Why the runtime could not run: `missing` (a file is not here, or not its pinned self - then it
