@@ -1158,6 +1158,16 @@ integrity → App signing: the app signing key's SHA-256 AND the upload key's, a
 publishes `/.well-known/assetlinks.json`. While one is empty its file is not published (the site's
 build says so) and that platform's sign-in cannot come back to the app.
 
+**The store images** come from `.github/workflows/store-screenshots.yml` (by hand): it takes five
+scenes on the iOS / iPadOS simulators and macOS and `store/compose.py` puts each under its caption
+(`store/captions.json`, English and Russian), all in its artifact `store-screenshots`. For the App
+Store: `final/<lang>/{iphone,ipad,mac}/` and `assets/{featured,header}.png`. Google Play takes a
+phone screenshot of at most 2:1 (the iPhone's are 2.17:1), so the same shots and words make
+`final/<lang>/android/` at 1080 x 1920; the iPad images are within Play's limits (each side 320 to
+3840 px, at most 2:1) and serve as the 7" and 10" tablet screenshots; `assets/play-feature.png`
+(1024 x 500) is the feature graphic and `final/assets/play-icon-512.png` the 512 x 512 icon, from
+the 1024 one. All PNG without alpha, the icon's with it.
+
 Before a submission the store listings need what only the owner can give: the privacy answers
 (Play's Data safety, Apple's App Privacy - "no data collected" matches the manifests), the content
 rating, screenshots and the support address.

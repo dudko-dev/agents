@@ -1,5 +1,5 @@
 {
-  "_about": "The App Store images' words (store/compose.py, .github/workflows/store-screenshots.yml). Edit freely: a headline of up to 40 characters, a sub-line of up to about 70; compose.py refuses a headline over 40 or a line that does not fit its image. The scenes' keys are the raw screenshots' names.",
+  "_about": "The App Store and Google Play images' words (store/compose.py, .github/workflows/store-screenshots.yml). Edit freely: a headline of up to 40 characters, a sub-line of up to about 70; compose.py refuses a headline over 40 or a line that does not fit its image. The scenes' keys are the raw screenshots' names.",
   "scenes": [
     "01-chat-plan",
     "02-files-picture",

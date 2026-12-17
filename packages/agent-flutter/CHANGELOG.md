@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- An MCP App's own "Full screen" button works on macOS: the WebView there is a native view that
+  gets the mouse itself, so the `Listener` around it never heard a press and every
+  `ui/request-display-mode` was refused. The WebView page's relay now sends, beside each message,
+  whether OUR page had the person's transient activation as it arrived
+  (`navigator.userActivation.isActive`: a click in the app's cross-origin frame activates every
+  ancestor document), and an app message that carries it counts as a press in the frame
+  (`McpAppSurfaceMessage.activated`). Only the boolean is read, only from the relay's own field
+  beside the data: a field of the same name in the app's message is its data and ignored. Without
+  `navigator.userActivation` (WebKit before Safari 16.4) the press is the pointer down, as before.
 - A slow drag up from the end of the transcript moves it again while the keyboard is open: the
   keyboard's inset could change the viewport by a fraction of a pixel in every frame, and each
   frame pulled the view back to the end. While the person's finger is on the transcript the view

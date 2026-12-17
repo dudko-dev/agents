@@ -158,6 +158,10 @@ class _WebViewSurface implements McpAppSurface {
   Widget build(BuildContext context) {
     final c = _controller;
     if (c == null) return const SizedBox.shrink();
+    // A press Flutter sees (Android, iOS: touches reach the framework). On macOS the WebView is a
+    // native view that AppKit hands the mouse directly, so this never fires there; the page's
+    // activation, which the relay reports with an app's message, stands in
+    // (`McpAppSurfaceMessage.activated`).
     return Listener(
       onPointerDown: (_) => _pressed.add(null),
       child: WebViewWidget(controller: c),
