@@ -73,6 +73,9 @@ futures = "0.3"
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 brotli-decompressor = "6"
 regex = "1"
+# NFKD for a pipeline's name made from a title (`pipeline_name_of`, the ui package's
+# `.normalize('NFKD')`). In the tree already through `url` / `idna`: no new crate, only direct use.
+icu_normalizer = { version = "2", default-features = false, features = ["compiled_data"] }
 # QuickJS (quickjs-ng, MIT) for the sandbox: rquickjs and rquickjs-sys are MIT; the build compiles
 # QuickJS's own C sources with `cc` (no `quickjs-libc`: no std / os module). `loader` for the
 # module resolver that refuses every path.

@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use futures::future::BoxFuture;
+use serde::Serialize;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
@@ -18,6 +19,10 @@ use super::engine::{
     OnAbort, PipelineError, PipelineNodeContext, PipelineNodeOutput, PipelineNodeRunner,
     PipelinePlan, PipelineResult, PipelineRunSettings, PipelineStart, prepare_pipeline,
     run_pipeline_graph,
+};
+use super::human::{
+    HUMAN_LIMITS, HumanAnswer, HumanOutcome, HumanSpec, check_human_answer, human_outcome_of,
+    human_spec_of, is_human_node,
 };
 use crate::agent::{Agent, RunControl, RunOptions, RunResult, create_agent, create_run_control};
 use crate::config::{AgentConfig, stage_output_cap};
@@ -61,6 +66,98 @@ pub type PipelineBeforeNode = Arc<
 struct PipelineControlState {
     seq: u64,
     visits: Vec<(u64, String, RunControl)>,
+    /// The human steps waiting now.
+    human: Vec<HumanSlot>,
+    /// What a host gave back of steps that waited in an earlier run (`restore`).
+    restored: Vec<HumanStepRecord>,
+}
+
+/// A human step waiting for a person, as a host shows it (the executor's `IHumanView`).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HumanStepView {
+    pub node_id: String,
+    pub visit: u32,
+    pub spec: HumanSpec,
+    /// The node's route labels (`approve` / `reject`, or none).
+    pub routes: Vec<String>,
+    /// What the person is shown of the step's input (at most `HUMAN_LIMITS.context_chars`).
+    pub context: String,
+    /// When it was asked, in milliseconds since the epoch.
+    pub asked_at: i64,
+    /// When it times out, in milliseconds since the epoch.
+    pub deadline: i64,
+}
+
+/// What a host kept of a human step that was waiting when a run ended (its `human.waiting`
+/// event: node, visit, deadline), given back to the control of a later run that goes on from
+/// there ([`PipelineControl::restore`]): the step keeps its deadline (one already past times out
+/// at once), and an `answer` that came while nothing ran is checked like a live one and used.
+#[derive(Debug, Clone, PartialEq)]
+pub struct HumanStepRecord {
+    pub node_id: String,
+    pub visit: u32,
+    pub deadline: i64,
+    /// The answer's body, as [`PipelineControl::answer`] takes it.
+    pub answer: Option<Value>,
+}
+
+/// Why [`PipelineControl::answer`] refused an answer (the executor's `not_found` / `conflict` /
+/// a failed check).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HumanAnswerError {
+    /// No such human step is waiting.
+    NotFound(String),
+    /// The step was answered already.
+    Conflict(String),
+    /// The answer does not fit the step (`check_human_answer`'s problem).
+    Invalid(String),
+}
+
+impl HumanAnswerError {
+    /// `not_found` | `conflict` | `invalid`
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::NotFound(_) => "not_found",
+            Self::Conflict(_) => "conflict",
+            Self::Invalid(_) => "invalid",
+        }
+    }
+}
+
+impl std::fmt::Display for HumanAnswerError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::NotFound(m) | Self::Conflict(m) | Self::Invalid(m) => f.write_str(m),
+        }
+    }
+}
+
+impl std::error::Error for HumanAnswerError {}
+
+struct HumanSlot {
+    id: u64,
+    view: HumanStepView,
+    answer: Option<HumanAnswer>,
+    wake: Arc<tokio::sync::Notify>,
+    emit: Arc<dyn Fn(AgentEvent) + Send + Sync>,
+}
+
+/// Ends a human step's place in its control when dropped.
+struct Asked(PipelineControl, u64);
+
+impl Drop for Asked {
+    fn drop(&mut self) {
+        let id = self.1;
+        self.0.0.lock().unwrap().human.retain(|h| h.id != id);
+    }
+}
+
+fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
 }
 
 /// Messages to the node agents of a run while they work - the pipeline's `RunControl`
@@ -116,6 +213,62 @@ impl PipelineControl {
             }
         }
         out
+    }
+
+    /// The human steps waiting for a person now (answered ones are not listed).
+    pub fn waiting(&self) -> Vec<HumanStepView> {
+        let s = self.0.lock().unwrap();
+        s.human
+            .iter()
+            .filter(|h| h.answer.is_none())
+            .map(|h| h.view.clone())
+            .collect()
+    }
+
+    /// A person's answer to a waiting human step - `{ "decision": "approve" | "reject", "note"?,
+    /// "values"? }` - checked against the step's spec (`check_human_answer`) and taken once. The
+    /// step goes on with it; a `human.answered` event says so.
+    pub fn answer(
+        &self,
+        node_id: &str,
+        visit: u32,
+        body: &Value,
+    ) -> std::result::Result<HumanAnswer, HumanAnswerError> {
+        let (answer, wake, emit) = {
+            let mut s = self.0.lock().unwrap();
+            let Some(slot) = s
+                .human
+                .iter_mut()
+                .find(|h| h.view.node_id == node_id && h.view.visit == visit)
+            else {
+                return Err(HumanAnswerError::NotFound(
+                    "no such human step waiting".into(),
+                ));
+            };
+            if slot.answer.is_some() {
+                return Err(HumanAnswerError::Conflict("the step is answered".into()));
+            }
+            let answer =
+                check_human_answer(&slot.view.spec, body).map_err(HumanAnswerError::Invalid)?;
+            slot.answer = Some(answer.clone());
+            (answer, slot.wake.clone(), slot.emit.clone())
+        };
+        wake.notify_one();
+        emit(AgentEvent::HumanAnswered {
+            node_id: node_id.to_string(),
+            visit,
+            decision: answer.decision.clone(),
+        });
+        Ok(answer)
+    }
+
+    /// Give back a human step that was waiting when an earlier run ended (a resume): see
+    /// [`HumanStepRecord`]. Taken by the step's visit in the next run on this control.
+    pub fn restore(&self, record: HumanStepRecord) {
+        let mut s = self.0.lock().unwrap();
+        s.restored
+            .retain(|r| !(r.node_id == record.node_id && r.visit == record.visit));
+        s.restored.push(record);
     }
 
     fn attach(&self, node_id: &str, control: RunControl) -> Attached {
@@ -587,6 +740,8 @@ pub struct Pipeline {
     runner: Arc<dyn PipelineNodeRunner>,
     /// The agents' runner, when the nodes are this crate's agents (not the host's `run_node`).
     agents: Option<Arc<AgentNodes>>,
+    /// Whether a node is a human step.
+    human: bool,
 }
 
 /// One visit of a run with `before_node` or a `control`: the pause before it, its note under the
@@ -627,6 +782,9 @@ impl PipelineNodeRunner for Visits {
                 input.request = with_pipeline_note(&input.request, &note);
             }
         }
+        if is_human_node(node) {
+            return self.human_visit(node, input, ctx).await;
+        }
         match (&self.agents, &self.control) {
             (Some(agents), Some(port)) => {
                 let control = create_run_control();
@@ -634,6 +792,114 @@ impl PipelineNodeRunner for Visits {
                 agents.run_with(node, input, ctx, Some(&control)).await
             }
             _ => self.runner.run_node(node, input, ctx).await,
+        }
+    }
+}
+
+impl Visits {
+    /// A human step: the visit waits for a person's answer through the run's control (or its
+    /// timeout, or the run's cancel), then hands on what the answer comes to. Never an agent, never
+    /// the host's runner.
+    async fn human_visit(
+        &self,
+        node: &Value,
+        input: PipelineNodeInput,
+        ctx: PipelineNodeContext,
+    ) -> Result<PipelineNodeOutput> {
+        let node_id = str_of(node, "id").unwrap_or_default().to_string();
+        let spec = human_spec_of(node).map_err(Error::msg)?;
+        let Some(control) = &self.control else {
+            return Err(Error::msg(format!(
+                "node \"{node_id}\" is a human step, but this run has no way to ask a person: give the run a PipelineControl (PipelineRunOptions::control)"
+            )));
+        };
+        let routes = labels_of(node);
+        let context = if input.from.is_empty() {
+            input.request.clone()
+        } else {
+            render_pipeline_node_input(&input)
+        };
+        let context = crate::util::take16(&context, HUMAN_LIMITS.context_chars).to_string();
+        let asked_at = now_ms();
+        let wake = Arc::new(tokio::sync::Notify::new());
+        let (id, deadline, restored_answer) = {
+            let mut s = control.0.lock().unwrap();
+            let restored = s
+                .restored
+                .iter()
+                .position(|r| r.node_id == node_id && r.visit == input.visit)
+                .map(|at| s.restored.remove(at));
+            let deadline = restored
+                .as_ref()
+                .map_or(asked_at + i64::from(spec.timeout_minutes) * 60_000, |r| {
+                    r.deadline
+                });
+            // An answer that came while nothing ran is checked like a live one.
+            let answer = restored
+                .and_then(|r| r.answer)
+                .and_then(|body| check_human_answer(&spec, &body).ok());
+            s.seq += 1;
+            let id = s.seq;
+            s.human.push(HumanSlot {
+                id,
+                view: HumanStepView {
+                    node_id: node_id.clone(),
+                    visit: input.visit,
+                    spec: spec.clone(),
+                    routes: routes.clone(),
+                    context: context.clone(),
+                    asked_at,
+                    deadline,
+                },
+                answer: answer.clone(),
+                wake: wake.clone(),
+                emit: ctx.emit.clone(),
+            });
+            (id, deadline, answer)
+        };
+        let _asked = Asked(control.clone(), id);
+        if restored_answer.is_none() {
+            (ctx.emit)(AgentEvent::HumanWaiting {
+                node_id: node_id.clone(),
+                visit: input.visit,
+                kind: spec.kind.clone(),
+                prompt: spec.prompt.clone(),
+                deadline,
+            });
+        }
+        let answered = |control: &PipelineControl| -> Option<HumanAnswer> {
+            let s = control.0.lock().unwrap();
+            s.human.iter().find(|h| h.id == id)?.answer.clone()
+        };
+        let answer = loop {
+            if let Some(answer) = answered(control) {
+                break Some(answer);
+            }
+            let left = deadline.saturating_sub(now_ms()).max(0) as u64;
+            tokio::select! {
+                biased;
+                _ = ctx.cancel.cancelled() => return Err(Error::aborted()),
+                _ = wake.notified() => {}
+                _ = tokio::time::sleep(std::time::Duration::from_millis(left)) => {
+                    // The deadline passed: an answer that raced it still counts.
+                    if let Some(answer) = answered(control) {
+                        break Some(answer);
+                    }
+                    (ctx.emit)(AgentEvent::HumanTimeout {
+                        node_id: node_id.clone(),
+                        visit: input.visit,
+                    });
+                    break None;
+                }
+            }
+        };
+        match human_outcome_of(&spec, &routes, &context, answer.as_ref()) {
+            HumanOutcome::Done { text, route } => Ok(PipelineNodeOutput {
+                text,
+                route,
+                ..Default::default()
+            }),
+            HumanOutcome::Fail { error } => Err(Error::msg(error)),
         }
     }
 }
@@ -666,7 +932,7 @@ impl Pipeline {
         options: PipelineRunOptions,
     ) -> std::result::Result<PipelineResult, PipelineError> {
         let runner: Arc<dyn PipelineNodeRunner> =
-            if options.before_node.is_some() || options.control.is_some() {
+            if options.before_node.is_some() || options.control.is_some() || self.human {
                 Arc::new(Visits {
                     runner: self.runner.clone(),
                     agents: self.agents.clone(),
@@ -695,6 +961,14 @@ impl Pipeline {
 /// A pipeline of agents from a definition (`createPipeline`). The definition is validated here.
 pub fn create_pipeline(definition: &Value, options: PipelineOptions) -> Result<Pipeline> {
     let plan = prepare_pipeline(definition).map_err(|e| Error::Config(e.to_string()))?;
+    // A human step's spec is checked here, before any run (and again at each visit).
+    let mut human = false;
+    for node in plan.definition["nodes"].as_array().into_iter().flatten() {
+        if is_human_node(node) {
+            human_spec_of(node).map_err(Error::Config)?;
+            human = true;
+        }
+    }
     let mut agents: Option<Arc<AgentNodes>> = None;
     let runner: Arc<dyn PipelineNodeRunner> = match (options.run_node, options.resolve_node) {
         (Some(own), _) => own,
@@ -718,6 +992,7 @@ pub fn create_pipeline(definition: &Value, options: PipelineOptions) -> Result<P
         plan: Arc::new(plan),
         runner,
         agents,
+        human,
     })
 }
 

@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- The pipeline document format (`dudko_agent::pipeline::format`, the ui package's
+  `pipeline-format`): `validate_pipeline_document` (every issue with a JSON Pointer, a code and
+  the TypeScript's sentence; the same bounds; a secret value refused and never echoed),
+  `document_to_definition` / `definition_to_document`, `canonical_pipeline_document`,
+  `pipeline_documents_equal`, `pipeline_name_of`, `pipeline_references` /
+  `unresolved_references`, a node's `settings.agent` (`node_agent_settings_of`,
+  `with_node_agent_settings`, `apply_node_agent_settings`) and the format's JSON Schema. Its
+  tests ask the TypeScript itself, run by Node, and compare every answer.
+- Human steps in pipelines (`settings.human`, `dudko_agent::pipeline::human`): the visit waits
+  for a person's answer through the run's `PipelineControl` (`waiting()`, `answer(node, visit,
+  body)`, `restore(record)`), or its timeout's outcome; the events `human.waiting`,
+  `human.answered` and `human.timeout`. `create_pipeline` refuses a step that is not valid.
 - `run_js` (the sandbox), behind the new cargo feature `sandbox` (off by default):
   `AgentConfig.sandbox = Some(SandboxConfig { .. })` mounts the cores' tool - JavaScript the
   model wrote, run in a fresh QuickJS runtime (quickjs-ng through `rquickjs`, MIT) on a thread

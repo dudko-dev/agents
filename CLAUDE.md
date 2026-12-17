@@ -89,7 +89,11 @@ package, six private apps and private examples (with their shared package):
   run persistence (snapshots, resume) and `RunControl`, stage 4 the call journal of a resume and
   agent-protocol's HTTP + SSE gateway (the cargo feature `gateway`: turns that park and
   resume, static subagent children on their own streams, the page context, visitor auth, a file store a
-  restart goes on from; held to the protocol's gateway scenarios by `rust:server-conformance`), and the cores' `run_js` behind the cargo feature `sandbox` (QuickJS through `rquickjs`, MIT: a fresh runtime on a thread of its own per call, the cores' limits - a security boundary, its guards in the crate's `CLAUDE.md`). Its README's "Not yet" has the rest. A change
+  restart goes on from; held to the protocol's gateway scenarios by `rust:server-conformance`), and the cores' `run_js` behind the cargo feature `sandbox` (QuickJS through `rquickjs`, MIT: a fresh runtime on a thread of its own per call, the cores' limits - a security boundary, its guards in the crate's `CLAUDE.md`), the
+  pipeline DOCUMENT format (the ui package's `pipeline-format`; its tests ask that TypeScript
+  source - run by Node - the same questions, so a change there makes the Rust job red until the
+  port follows) and pipelines' human steps (`settings.human`, the pipelines executor's, answered
+  through the run's `PipelineControl`). Its README's "Not yet" has the rest. A change
   to what the cores do that the port has is made there too. Its nx targets are `rust:*` (never
   `test` / `format:check`: the machines that run `pnpm check` have no Rust); CI runs them in
   `ci.yml`'s "Rust core" job. Its own `CLAUDE.md` has the rules.

@@ -7,19 +7,25 @@
 //!   no clock, no randomness, no timers; a run depends only on the definition, the input and the
 //!   runner's answers.
 //! - [`agents`]: `create_pipeline` - a node run by this crate's agent -, the route call and
-//!   `node_resolver`.
+//!   `node_resolver`; a run's `PipelineControl` (messages to the nodes at work, the answers to
+//!   its human steps).
+//! - [`format`]: the pipeline DOCUMENT format (`format: "agent-pipeline"`, `schemaVersion: 1`).
+//! - [`human`]: the human step (`settings.human`): its spec, the answer's check, its outcome.
 
 pub mod agents;
 pub mod definition;
 pub mod engine;
+pub mod format;
+pub mod human;
 pub mod limits;
 pub mod matcher;
 
 pub use agents::{
-    CheckNode, ConfigureNode, NodeResolverOptions, PIPELINE_NOTE_MAX_CHARS, Pipeline,
-    PipelineBeforeNode, PipelineCheckInput, PipelineControl, PipelineOptions, PipelineRouteResult,
-    PipelineRunOptions, PipelineVisitStart, ResolveNode, create_pipeline, create_pipeline_control,
-    node_resolver, pick_pipeline_route, with_pipeline_note,
+    CheckNode, ConfigureNode, HumanAnswerError, HumanStepRecord, HumanStepView,
+    NodeResolverOptions, PIPELINE_NOTE_MAX_CHARS, Pipeline, PipelineBeforeNode, PipelineCheckInput,
+    PipelineControl, PipelineOptions, PipelineRouteResult, PipelineRunOptions, PipelineVisitStart,
+    ResolveNode, create_pipeline, create_pipeline_control, node_resolver, pick_pipeline_route,
+    with_pipeline_note,
 };
 pub use definition::{
     ClosedRoute, NodeSource, PipelineIssue, PipelineNodeInput, PipelineValidation,
@@ -31,6 +37,14 @@ pub use engine::{
     FailedVisit, OnAbort, PendingNode, PipelineError, PipelineNodeContext, PipelineNodeOutput,
     PipelineNodeRunner, PipelinePlan, PipelineResult, PipelineReviser, PipelineRevision,
     PipelineRevisionView, PipelineRunSettings, PipelineStart, prepare_pipeline, run_pipeline_graph,
+};
+pub use format::{
+    PipelineDocument, PipelineFormatIssue, PipelineFormatIssueCode, canonical_pipeline_document,
+    definition_to_document, document_to_definition, validate_pipeline_document,
+};
+pub use human::{
+    HUMAN_LIMITS, HumanAnswer, HumanField, HumanOutcome, HumanSpec, check_human_answer,
+    human_outcome_of, human_spec_of, is_human_node,
 };
 pub use limits::PipelineLimits;
 pub use matcher::{Matcher, PatternError, compile_matcher};

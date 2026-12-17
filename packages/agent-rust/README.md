@@ -264,6 +264,39 @@ failure, the step is reported as blocked and the replanner decides what is next.
   `control` (`create_pipeline_control()`: `send(text, node_id)` reaches the node agents at work -
   all, or one node's - between their steps, as `RunControl::send` reaches a run; `active()` names
   the nodes at work).
+- **The pipeline document** (`pipeline::format`, the ui package's `pipeline-format`): the
+  versioned JSON an editor writes and an executor reads (`format: "agent-pipeline"`,
+  `schemaVersion: 1`, a stable `name`, required edge ids, a node's `tools`, `mcpServers`,
+  `skills`, `model` and `secrets` by NAME, `settings.agent`, `settings.human`).
+  `validate_pipeline_document` gives back a `PipelineDocument` or every issue at once - a JSON
+  Pointer, a stable code and the TypeScript's sentence, at most 500 - under the same bounds
+  (sizes, counts, settings nested at most 8 deep and 20 000 characters of JSON); a secret VALUE
+  anywhere in it is refused and never echoed (`secret_kind_of`: the same patterns, linear,
+  the first 100 000 characters), a secret is `{ "$secret": "NAME" }`. `document_to_definition`
+  / `definition_to_document` (an editor's save, `secrets` kept from the base),
+  `canonical_pipeline_document`, `pipeline_documents_equal`, `pipeline_name_of`,
+  `pipeline_references` / `unresolved_references` (`PipelineResolvers`: a kind not given
+  resolves nothing), `node_agent_settings_of` / `with_node_agent_settings` and
+  `apply_node_agent_settings` (a node's `settings.agent` over its config, from `configure`),
+  `pipeline_document_json_schema()`. A document runs as `create_pipeline(
+  &document_to_definition(&doc), ..)`, its names looked up by `node_resolver`. Held to the
+  TypeScript itself: `tests/pipeline_format.rs` asks the ui package's source (run by Node) the
+  same questions - its own vectors and a thousand mutated documents - and compares every answer.
+- **Human steps** (`pipeline::human`, the pipelines executor's `human.ts`): a node with
+  `settings.human` (`kind: approval | form`, `prompt`, `fields`, `timeoutMinutes` 1-43 200,
+  default a day, `onTimeout: reject | approve | fail`) is a person's step, never an agent or the
+  host's runner; its spec is checked by `create_pipeline` (the executor's sentences). The visit
+  waits: `human.waiting` (`nodeId`, `visit`, `kind`, `prompt`, `deadline`), listed by the run's
+  control (`PipelineControl::waiting()`: the spec, the routes, the context the person is shown,
+  `askedAt`, `deadline`); the host answers with `control.answer(node, visit, body)` (`{
+  "decision": "approve" | "reject", "note"?, "values"? }`, checked against the form, taken once:
+  `HumanAnswerError` `not_found` / `conflict` / `invalid`; `human.answered`), and the step hands
+  on what it was shown with the decision, the form's values and the note, along its `approve` /
+  `reject` route (a rejection with no reject route fails it). At the deadline `human.timeout`
+  and the step's `onTimeout`; the run's cancel ends the wait. A run that goes on from a step
+  that was waiting gives it back with `control.restore(HumanStepRecord { node, visit, deadline,
+  answer })`: the deadline kept (one past times out at once), an answer that came meanwhile
+  checked like a live one. Without a control the step fails, saying so.
 - **The Orchestrator mode** (`mode: AgentMode::Orchestrator | Auto`, `orchestrator`:
   `max_nodes`, `max_total_nodes`, `max_edits`, `max_node_visits`, `max_runs`, `max_concurrent`,
   `node_budget_share`, `default_tools`, `node_planning`, `revise_on`): the planner lays the
@@ -1156,13 +1189,11 @@ Nothing of these is in the public API, half-made or as a stub:
   (a held key is a JWK or an unencrypted PEM here; a key a host decrypts itself signs through
   its own `EnterpriseAssertionSigner`). MCP Apps stays out: it is a UI feature of the browser packages, and the Node
   core's headless code has no part of it.
-- **Of pipelines and the Orchestrator mode**: the pipeline DOCUMENT format (`format:
-  "agent-pipeline"`, `schemaVersion: 1`, with `settings.agent`, `mcpServers`, `skills` and
-  `settings.human` - the ui package's `pipeline-format`; the Dart port has none either: a host
-  converts a document to the engine's definition; a node's `skills` and `mcpServers` names ARE
-  looked up by `node_resolver`, and an Orchestrator graph names the run's skills and the MCP
-  servers behind its tools), human nodes (the planner is told there is no
-  person to hand a node to - as in the Node core).
+- **Of pipelines and the Orchestrator mode**: the Orchestrator never lays out a `human` node -
+  the planner's catalogue offers none and a graph with one is refused ("this agent has no way to
+  ask a person") - as in both TypeScript cores, which give the Orchestrator no person to ask; a
+  pipeline's human steps are the host's (`pipeline::human`). The ui package's `handoff` (a
+  document handed from one page to another through the browser's storage) is a browser feature.
 - **Of the gateway**: a store several processes share, and an orchestrated turn's visits as
   session children of their own (see "What still differs from the Node gateway").
 - Of host-defined subagents in a worker: the Node core's `tool-wait` message (while a host
@@ -1284,6 +1315,13 @@ Nothing of these is in the public API, half-made or as a stub:
   `PipelineResult` is a plain struct, not serializable; `node_resolver` names the registered
   models and tools in sorted order in its "unknown name" error. The engine's event callback gets
   the node tag as a second argument (`NodeTag`) where the other cores set fields on the event.
+- **A human step** runs in the engine's visit and waits on a tokio timer: the executor parks a
+  Workflow and keeps the step on its run's object, so it survives a restart by itself; here the
+  host keeps the `human.waiting` event's node, visit and deadline and gives them back
+  (`PipelineControl::restore`) to the run that goes on. An answer is a call, not an HTTP route:
+  the operator token, the run's object and Studio's "Waiting for you" are the host's. A settings
+  object's JSON size is counted on serde's text, which writes a number as Rust does (`1.0`
+  where JavaScript writes `1`).
 - **`RunOptions.thinking`** is a level; there is no "false = the provider's default" form, and
   no bare `true` / level string: a `ThinkingConfig` (`level`, `budget_tokens`,
   `include_thoughts`) is the one form. `provider-default` is a level like the others (nothing

@@ -538,6 +538,26 @@ pub enum AgentEvent {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         reason: Option<String>,
     },
+    /// A human step waits for a person (`settings.human`; the pipelines executor's event):
+    /// `kind` `approval` | `form`, `deadline` in milliseconds since the epoch.
+    #[serde(rename = "human.waiting", rename_all = "camelCase")]
+    HumanWaiting {
+        node_id: String,
+        visit: u32,
+        kind: String,
+        prompt: String,
+        deadline: i64,
+    },
+    /// A person answered a human step (`approve` | `reject`; never the note or the values).
+    #[serde(rename = "human.answered", rename_all = "camelCase")]
+    HumanAnswered {
+        node_id: String,
+        visit: u32,
+        decision: String,
+    },
+    /// A human step had no answer by its deadline: its `onTimeout` decides.
+    #[serde(rename = "human.timeout", rename_all = "camelCase")]
+    HumanTimeout { node_id: String, visit: u32 },
     #[serde(rename = "pipeline.finished", rename_all = "camelCase")]
     PipelineFinished {
         /// `maxRuns` | `maxNodeVisits` | `aborted`

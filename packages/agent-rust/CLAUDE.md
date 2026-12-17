@@ -135,7 +135,12 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   its validator), `engine` (`run_pipeline_graph`: waves, routing, caps, failures, the reviser),
   `agents` (`create_pipeline`, `node_resolver`, the route call; a run's `before_node` and
   `PipelineControl`: the `Visits` runner wraps each visit - the pause, the note, a `RunControl`
-  of its own attached to the pipeline's control while it works).
+  of its own attached to the pipeline's control while it works; a human step's visit -
+  `human_visit` - waits there on the control's answer, its deadline or the run's cancel),
+  `human` (the pipelines executor's `human.ts`: the spec, the answer's check, the outcome), and
+  `format/` (the ui package's `pipeline-format`: `validate` - the issues, codes, sentences and
+  bounds -, `secrets` - the secret scan, linear -, `agent_settings`, `references`, `convert`,
+  `schema`; `PipelineDocument` is only what the validator gave back).
 - `src/orchestrator/` — the Orchestrator mode: `shared` (the pure rules: config and its
   ceilings, a planned graph normalized, an edit checked, the failure text) and `mod` (the graph
   plan, a node as a helper, the run on the engine, the graph editor). With executor tiers the
@@ -197,7 +202,7 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   streams, retries, cancellation), `core.rs` (the pure parts), `guards.rs` (the guards that are
   pure functions), `agent.rs` (the whole loop, and the guards a run meets), `pipeline.rs` (the validator, the
   matcher, routing, caps, failure, cancellation), `pipeline_agent.rs` (a pipeline of agents),
-  `orchestrator.rs` (the rules and whole Orchestrator runs), `sandbox.rs` (feature `sandbox`: `run_js`, its guards, whole runs), `decision.rs` (the decision model's judging and whole runs), `decision_provider.rs` (the specs, their guarded post, a node's route), `agent_lifecycle.rs` (refresh between runs, `reconnect`, `close` with its options, over a stdio server), `persistence.rs` (snapshots, the
+  `orchestrator.rs` (the rules and whole Orchestrator runs), `pipeline_format.rs` (the document format held to the ui package's TypeScript SOURCE, which `tests/helpers/pipeline_format.mjs` runs with Node and asks the same questions - its fixtures, a thousand mutated documents, the converters' JSON key for key, the schema), `pipeline_human.rs` (human steps on host runners: park, answer, routes, timeouts on paused time, cancel, restore), `sandbox.rs` (feature `sandbox`: `run_js`, its guards, whole runs), `decision.rs` (the decision model's judging and whole runs), `decision_provider.rs` (the specs, their guarded post, a node's route), `agent_lifecycle.rs` (refresh between runs, `reconnect`, `close` with its options, over a stdio server), `persistence.rs` (snapshots, the
   checks of a resume, whole resumed runs, `RunControl`), `journal.rs` (the call journal: replay,
   divergence, fail-closed), `gateway.rs` (feature `gateway`: the API over real sockets and its
   guards), `parity.rs` (attachments and their guards, tiers and escalation, context editing,
@@ -381,7 +386,16 @@ request only; its error fails the node and the run's cancel ends its wait (two l
 against the run's cancel, and the visit's own select on its token, which the engine's stop
 reaches only after it - a mutation check removes both, and the engine's alone); an Orchestrator-mode
 run takes the messages at each wave's end, asks the editor on them and tells it what the person
-wrote. `node_resolver`'s registries (`tests/pipeline_agent.rs`): a node's skills and MCP servers
+wrote. A human step (`tests/pipeline_human.rs`, `guard_*`): a spec that
+is not valid refused at `create_pipeline`; never an agent or the host's runner; no control =
+the step fails; an answer checked against the form, taken once, only for the node and visit
+waiting; the run's cancel ends the wait; no timeout before the deadline; a restored record only
+for its visit, its deadline kept, its answer checked like a live one. The document format
+(`tests/pipeline_format.rs`, `guard_*`): a secret value refused wherever a string is (a settings key too -
+its path then names it, as in the TypeScript), a secret-named key with a value refused, the
+value never in a message, the scan linear, at most
+500 issues, the counts, depth and size bounds; a resolver kind not given resolves nothing.
+`node_resolver`'s registries (`tests/pipeline_agent.rs`): a node's skills and MCP servers
 only by a name the host registered; another model drops the base's tiers; `configure` has the
 last word; an Orchestrator graph names only the run's skills (`tests/orchestrator.rs`). A change
 to one needs its mutation check again.
