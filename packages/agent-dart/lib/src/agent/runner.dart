@@ -1577,6 +1577,7 @@ class Agent implements HelperAgent {
         tools: baseTools,
         catalog: catalog,
         hidden: builtinNames,
+        skills: [for (final s in _skills) (name: s.name, description: s.description)],
         tiers: tiers == null
             ? null
             : {
@@ -1880,6 +1881,7 @@ class Agent implements HelperAgent {
           control: port ?? seed?.control,
           runId: runId,
           elicitations: seed?.elicitations ?? AskedCount(0),
+          mcpSkills: mcpSkillsActing,
           askUser: askChannel,
           addUsage: (u, [phase]) => bumpUsage(u, phase ?? 'subagent'),
         );
@@ -2744,6 +2746,7 @@ Future<Agent> createAgent(AgentConfig config) async {
         tiers: tiers == null ? null : {for (final e in tiers.byTier.entries) e.key: e.value.model},
       ),
       approval: () => approval,
+      skills: () => skills,
       createAgent: createAgent,
     ),
   );

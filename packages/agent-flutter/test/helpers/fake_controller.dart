@@ -4,8 +4,13 @@
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 
 class FakeController extends AgentController {
-  FakeController({String status = 'ready', super.thinking, super.thinkingLevels})
-    : super(spread(createInitialAgentState(), {'status': status}));
+  FakeController({
+    String status = 'ready',
+    super.thinking,
+    super.thinkingLevels,
+    super.pageContextOptions,
+    super.pageContextPlatform,
+  }) : super(spread(createInitialAgentState(), {'status': status}));
 
   final List<String> calls = [];
   String mode = 'ask-writes';
@@ -43,8 +48,10 @@ class FakeController extends AgentController {
     String? label,
     List<Json>? attachments,
     List<RunFile>? files,
+    Map<String, Object?>? context,
   }) async {
     calls.add('run:$goal');
+    lastContext = context;
     if (files != null && files.isNotEmpty) {
       calls.add('files:${files.map((f) => '${f.name}|${f.mediaType}').join(',')}');
     }
@@ -53,6 +60,7 @@ class FakeController extends AgentController {
   }
 
   List<RunFile>? lastFiles;
+  Map<String, Object?>? lastContext;
   List<Map<String, Object?>> skillList = const [];
   ({bool? images, bool? pdf, bool? files})? caps;
 
@@ -69,8 +77,9 @@ class FakeController extends AgentController {
   }
 
   @override
-  bool send(String text) {
+  bool send(String text, {Map<String, Object?>? context}) {
     calls.add('send:$text');
+    lastContext = context;
     return true;
   }
 

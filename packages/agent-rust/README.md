@@ -302,7 +302,9 @@ failure, the step is reported as blocked and the replanner decides what is next.
   `node_budget_share`, `default_tools`, `node_planning`, `revise_on`): the planner lays the
   request out as a graph (`orchestrator.graph`, or `orchestrator.fallback` and the plain loop),
   the engine runs it with each node a helper (`subagent.*` events, a share of the run's budgets,
-  a subset of its tools, its consent state), a reviewer's last pass goes on, the graph is edited
+  a subset of its tools, its consent state, the run's skills as they are when it starts - the
+  host's, the lessons and the MCP servers' -, an MCP server's loaded only after the person's
+  consent, and its code asked while the run acts on an MCP skill), a reviewer's last pass goes on, the graph is edited
   between waves (`orchestrator.edit`) after a failure, a review that sent the work back or a
   message the host sent the run (`RunControl::send`: delivered at the wave's end, `at: step`,
   and given to the graph editor as "the person wrote: ..."); an edit that widens what the run

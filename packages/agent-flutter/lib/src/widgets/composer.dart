@@ -34,6 +34,7 @@ import '../voice/recognizer.dart';
 import 'icons.dart';
 import 'messages.dart' show ChatFileChip;
 import 'model_menu.dart';
+import 'page_context_chip.dart';
 import 'parts.dart';
 import 'prompts.dart' show ApprovalModeSwitch;
 import 'subagents.dart';
@@ -298,6 +299,8 @@ class AgentComposer extends StatefulWidget {
     this.draft,
     this.dropAndPaste = true,
     this.dropZone,
+    this.pageContext,
+    this.showPageContext = true,
   });
 
   final bool running;
@@ -420,6 +423,14 @@ class AgentComposer extends StatefulWidget {
   /// key (`AgentChat` passes its own panel), or the composer itself when null. The drop hint
   /// covers it while files are dragged over.
   final GlobalKey? dropZone;
+
+  /// What the next message shares of the page context (`AgentChat` gives the controller's): the
+  /// "Sharing: …" chip over the box, opened to exactly those entries with "Don't share with this
+  /// message". Null: no chip.
+  final ComposerPageContext? pageContext;
+
+  /// The "Sharing: …" chip (default true).
+  final bool showPageContext;
 
   @override
   State<AgentComposer> createState() => AgentComposerState();
@@ -789,7 +800,10 @@ class AgentComposerState extends State<AgentComposer> {
       if (intent == 'attachments') {
         _say(_Notice(l.t('noAttachmentsWhileBusy'), tone: 'warn'));
       } else if (intent == 'steer') {
-        if (widget.onSteer!(raw)) _setText('');
+        if (widget.onSteer!(raw)) {
+          _setText('');
+          _contextSent();
+        }
       }
       return;
     }
@@ -872,7 +886,16 @@ class AgentComposerState extends State<AgentComposer> {
     _clearSent();
   }
 
+  final _contextChip = GlobalKey<PageContextChipState>();
+
+  // A message went: the next one shares again, the chip's details fold.
+  void _contextSent() {
+    widget.pageContext?.reset();
+    _contextChip.currentState?.close();
+  }
+
   void _clearSent() {
+    _contextSent();
     setState(() {
       _own.clear();
       _notices.clear();
@@ -1352,6 +1375,9 @@ class AgentComposerState extends State<AgentComposer> {
     final attachments = _all;
     final showSlash = widget.showCommands && widget.commands.isNotEmpty;
     final mode = widget.approvalMode;
+    final contextRows = widget.showPageContext
+        ? composerPageContextRows(widget.pageContext)
+        : const <({String key, String value})>[];
 
     Widget notice(
       String text, {
@@ -1737,6 +1763,8 @@ class AgentComposerState extends State<AgentComposer> {
                 ),
               ),
             ),
+          if (contextRows.isNotEmpty)
+            PageContextChip(key: _contextChip, pageContext: widget.pageContext!, rows: contextRows),
           if (rec != null && recordingOn)
             _RecordingBar(
               recorder: rec,
