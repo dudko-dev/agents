@@ -152,7 +152,7 @@ has (the app's Voice is not here yet):
   registration, on every platform.
   A server's apps (MCP Apps: "Its apps" in the add form, off until turned on, where the build
   has them - `lib/mcp_apps.dart`) are drawn in the answer: on the web in a frame, on Android, iOS and
-  macOS in a web view (none in the iOS / macOS store builds), on Linux and Windows in a window of its own (the frame says so; closing
+  macOS in a web view, on Linux and Windows in a window of its own (the frame says so; closing
   the window stops the app, Reload opens it again) - always on the web app's sandbox page,
   `https://agent-demo-apps.dudko.workers.dev/sandbox/v1/<policy>`, with the device's page on
   `https://agent.dudko.dev`. An app's tool calls and sampling requests wait for the same consent
@@ -951,8 +951,8 @@ one place, `lib/distribution.dart` (`Distribution`); without it nothing changes.
 - **No agent on a server.** The "server" choice is gone from the connect screen and the model menu,
   the `backend` start-up option is ignored, and nothing connects to one: every call goes from the
   device to the provider the person connected.
-- **MCP Apps**: removed on iOS and macOS (an app is someone else's code in a web view), off by
-  default on Android (the switch stays).
+- **MCP Apps**: off by default on Android, iOS and macOS (the setting starts off, and each
+  server's apps switch is off until the person turns it on); the switches stay.
 - **`run_js`**: off by default (its setting's default; the person can turn it on).
 
 The bar names the app "AI Agent" on every device (iOS, Android, macOS, Windows, Linux), store

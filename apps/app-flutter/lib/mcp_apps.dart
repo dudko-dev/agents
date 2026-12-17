@@ -8,9 +8,9 @@
 // of the app's own window on Linux / Windows (`dudko_agent_flutter`'s `McpAppWindowSurface`).
 // `test/mcp_apps_test.dart` holds both addresses to the web app's and to the sandbox's hosts.
 //
-// Which builds have them is `distribution.dart`'s (gone in a store build on iOS / macOS, off by
-// default in a store build elsewhere); Linux and Windows are not store builds: on by default as
-// in every other build, each server's apps still off until the person turns them on.
+// Which builds have them is `distribution.dart`'s: every build. A store build (Android, iOS,
+// macOS) starts with the setting off; Linux and Windows are not store builds: on by default as in
+// every other build. Everywhere each server's apps stay off until the person turns them on.
 
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -29,9 +29,9 @@ const appDevicePageOrigin = 'https://agent.dudko.dev';
 /// How long the sandbox page may take to answer (the web app's `timeoutMs`).
 const appSandboxTimeoutMs = 8000;
 
-/// [McpServers]' `appsSupported` in build [d]: a build without MCP Apps (a store build on iOS /
-/// macOS) never declares them to a server (false); elsewhere the platform decides (null - Linux /
-/// Windows: a window per app).
+/// [McpServers]' `appsSupported` in build [d]: a build without MCP Apps ([Distribution.mcpApps]
+/// false - none today) never declares them to a server (false); otherwise the platform decides
+/// (null: a WebView on Android / iOS / macOS, a window per app on Linux / Windows).
 bool? appMcpAppsSupported(Distribution d) => d.mcpApps ? null : false;
 
 /// The chat's host of MCP Apps for [controller]: its consent gate for an app's tool calls and its
