@@ -60,7 +60,10 @@ avoided goes in the README.
   and arrowheads, pills, tones, ghosts - pan / pinch / wheel, fit on open, a Semantics button per
   node; `graphScene` is the editor's `canvasNodes` / `canvasEdges` + the canvas's routing),
   `svg_path.dart` (the web's inline icons drawn from their SVG path data), `markdown_view.dart`,
-  `format.dart`.
+  `format.dart`, `follow_scroll.dart` (`FollowScrollController`: the React package's `useFollowScroll`
+  and agent-web-ui's `follow-scroll.ts` - the transcript's position corrected during layout, never
+  `jumpTo` per piece; a change to either TypeScript file is made here too: `test/follow_scroll_test.dart`,
+  frames by `test/follow_scroll_render_test.dart` with `FOLLOW_SCROLL_RENDERS_DIR`).
 - `lib/src/canvas/` — `geometry.dart`, `labels.dart`: agent-web-ui's `src/canvas/` ported file for
   file, the same function names; `lib/src/pipeline/` — `edit.dart` (`autoLayout` only),
   `graph_layout.dart` (`graphSheetLayout`). Pure Dart. A change to those TypeScript files is made
