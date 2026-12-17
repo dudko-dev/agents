@@ -30,10 +30,32 @@ on:
       - 'packages/agent-flutter-llamadart/**'
       - 'packages/agent-dart/**'
       - '.github/workflows/flutter-on-device.yml'
+  # By hand, with no inputs: both jobs as on a push. With a model named: ONLY the job "Real tool
+  # call", on that model - how a candidate for the app's list (`apps/app-flutter/lib/device_models.dart`)
+  # is checked without changing the default. The address must be pinned to a revision of a file
+  # on huggingface.co (the package's guarded download allows the hub and its CDN only), the hash
+  # is the hub's own record of it. For example:
+  #   gh api -X POST repos/<owner>/<repo>/actions/workflows/flutter-on-device.yml/dispatches \
+  #     -f ref=<branch> -f 'inputs[tool_model_url]=https://huggingface.co/<repo>/resolve/<commit>/<file>.gguf' \
+  #     -f 'inputs[tool_model_sha256]=<sha256>'
   workflow_dispatch:
+    inputs:
+      tool_model_url:
+        description: 'A GGUF to run the tool call on instead of the default (huggingface.co, pinned to a commit)'
+        required: false
+        default: ''
+      tool_model_sha256:
+        description: 'Its SHA-256, as the hub records it'
+        required: false
+        default: ''
+      temperature:
+        description: 'The agent''s temperature (default 0); above 0 to measure independent runs'
+        required: false
+        default: ''
 
 concurrency:
-  group: '${{ github.workflow }} @ ${{ github.event.pull_request.head.ref || github.ref }}'
+  # A dispatched candidate is its own group, so several can be checked on one branch at once.
+  group: '${{ github.workflow }} @ ${{ github.event.pull_request.head.ref || github.ref }} ${{ inputs.tool_model_sha256 }} ${{ inputs.temperature }}'
   cancel-in-progress: true
 
 permissions:
@@ -58,6 +80,8 @@ env:
 jobs:
   real:
     name: Real model (${{ matrix.name }})
+    # Not when a candidate for the tool call is checked by hand: that run is about the candidate.
+    if: ${{ !inputs.tool_model_url }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
@@ -161,12 +185,39 @@ jobs:
   tool-call:
     name: Real tool call (Linux x64, CPU)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # A candidate of 7-12B writes a few tokens a second on this CPU: it gets the hour.
+    timeout-minutes: ${{ inputs.tool_model_url && 60 || 20 }}
     defaults:
       run:
         working-directory: packages/agent-flutter-llamadart
     steps:
       - uses: actions/checkout@v7
+
+      # The default model, or the candidate named by hand: its address and its hash together (the
+      # inputs are read from the environment, never pasted into the script).
+      - name: The model
+        env:
+          INPUT_URL: ${{ inputs.tool_model_url }}
+          INPUT_SHA256: ${{ inputs.tool_model_sha256 }}
+        run: |
+          set -euo pipefail
+          if [ -n "$INPUT_URL" ]; then
+            if ! [[ "$INPUT_URL" =~ ^https://huggingface\.co/[A-Za-z0-9._/-]+/resolve/[0-9a-f]{40}/[A-Za-z0-9._-]+\.gguf$ ]]; then
+              echo "::error::a candidate is a .gguf on huggingface.co pinned to a commit"
+              exit 1
+            fi
+            if ! [[ "$INPUT_SHA256" =~ ^[0-9a-f]{64}$ ]]; then
+              echo "::error::a candidate needs its SHA-256 (64 hex characters)"
+              exit 1
+            fi
+            url="$INPUT_URL"
+            sha="$INPUT_SHA256"
+          else
+            url="$TOOL_MODEL_URL"
+            sha="$TOOL_MODEL_SHA256"
+          fi
+          { echo "RUN_TOOL_MODEL_URL=$url"; echo "RUN_TOOL_MODEL_SHA256=$sha"; } >> "$GITHUB_ENV"
+          echo "Model: $url"
 
       - name: Install Flutter ${{ env.FLUTTER_VERSION }}
         working-directory: ${{ runner.temp }}
@@ -200,19 +251,21 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/models
-          key: on-device-model-${{ env.TOOL_MODEL_SHA256 }}
+          key: on-device-model-${{ env.RUN_TOOL_MODEL_SHA256 }}
 
       # The build hook downloads the native libraries here, as in the job above.
       - name: The real tool call
         env:
-          LLAMADART_TEST_MODEL_URL: ${{ env.TOOL_MODEL_URL }}
-          LLAMADART_TEST_MODEL_SHA256: ${{ env.TOOL_MODEL_SHA256 }}
+          LLAMADART_TEST_MODEL_URL: ${{ env.RUN_TOOL_MODEL_URL }}
+          LLAMADART_TEST_MODEL_SHA256: ${{ env.RUN_TOOL_MODEL_SHA256 }}
           LLAMADART_TEST_MODEL_DIR: ${{ runner.temp }}/models
           LLAMADART_TEST_REQUIRED: '1'
           LLAMADART_TEST_REPORT: ${{ runner.temp }}/tool-call.md
+          LLAMADART_TEST_TEMPERATURE: ${{ inputs.temperature }}
         run: dart test test/real_tool_call_test.dart --reporter expanded --concurrency=1
 
-      - if: github.ref == 'refs/heads/main' && steps.model-cache.outputs.cache-hit != 'true'
+      # The default model only: a candidate is never cached.
+      - if: github.ref == 'refs/heads/main' && !inputs.tool_model_url && steps.model-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: ${{ runner.temp }}/models
@@ -223,6 +276,8 @@ jobs:
         run: |
           {
             echo "## A real tool call on ${RUNNER_OS} ${RUNNER_ARCH}"
+            echo
+            echo "Model: \`${RUN_TOOL_MODEL_URL}\`"
             echo
             if [ -f "$RUNNER_TEMP/tool-call.md" ]; then cat "$RUNNER_TEMP/tool-call.md"; else echo "No report: the run did not reach the model."; fi
           } >> "$GITHUB_STEP_SUMMARY"
