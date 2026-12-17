@@ -191,11 +191,21 @@ jobs:
           path: ~/.cache/dudko-agents/lcm-vae
           key: lcm-vae-0ea3df9f76ff9de5cea29106f246bf9b71297d418b013404f91dae5a0ddba98e
 
+      # e5's float16 weights (235 MB), pinned in lib/search/device/catalog.dart (`e5SmallFp16`): the
+      # engine and CoreML run them below.
+      - if: matrix.platform == 'macos'
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/dudko-agents/e5-fp16
+          key: e5-fp16-0e0fe349c99ea21c6f3aa273af21f7fb753c1e1174ef1647032029c2be3251c3
+
       # The macOS library run for real: the e5 model (its pinned files from huggingface.co, checked)
       # through the engine (test/e5_engine_test.dart), telemetry off (test/ort_telemetry_test.dart),
       # tool/ort_apple.sh's guards with the real package (test/ort_apple_test.dart), and the CoreML
-      # execution provider (test/ort_accelerator_real_test.dart: a tiny graph, and LCM's VAE decoder
-      # on CoreML held to the CPU's picture - the runner has no GPU, so CoreML computes on the CPU).
+      # execution provider (test/ort_accelerator_real_test.dart: a tiny graph, LCM's VAE decoder on
+      # CoreML held to the CPU's picture, and e5's float16 weights on CoreML held to the CPU's
+      # vectors - the runner has no GPU, so CoreML computes on the CPU); the engine runs e5's
+      # float16 weights on its plan (CoreML) too, held to the app's pipeline on them.
       - name: The model on the macOS library
         if: matrix.platform == 'macos'
         shell: bash
@@ -221,6 +231,14 @@ jobs:
               "https://huggingface.co/davidb727/lcm-dreamshaper-v7-int8/resolve/d3bc0838ec4708d292d867b51484dfb0c351c7e7/vae_decoder/model.onnx"
           fi
           echo "$vae_sha  $vae" | shasum -a 256 -c -
+          fp16="$HOME/.cache/dudko-agents/e5-fp16/model_fp16.onnx"
+          fp16_sha=0e0fe349c99ea21c6f3aa273af21f7fb753c1e1174ef1647032029c2be3251c3
+          if [ ! -f "$fp16" ] || ! echo "$fp16_sha  $fp16" | shasum -a 256 -c - >/dev/null; then
+            mkdir -p "$(dirname "$fp16")"
+            curl -sSfL --proto '=https' --retry 3 -o "$fp16" "https://$base/onnx/model_fp16.onnx"
+          fi
+          echo "$fp16_sha  $fp16" | shasum -a 256 -c -
+          ln -s "$fp16" "$root/$base/onnx/model_fp16.onnx"
           lib="$(ls -d build/macos/Build/Products/Release/*.app)/Contents/Frameworks/libonnxruntime.dylib"
           DUDKO_ORT_LIBRARY="$lib" DUDKO_E5_ROOT="$root" DUDKO_E5_MIN_COSINE=0.995 DUDKO_LCM_VAE="$vae" \
             DUDKO_ORT_NUPKG="$HOME/.cache/dudko-agents/onnxruntime/microsoft.ml.onnxruntime.1.31.1.nupkg" \

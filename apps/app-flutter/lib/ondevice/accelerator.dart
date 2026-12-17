@@ -8,22 +8,32 @@
 // - Android: XNNPACK (in the Maven AAR), float32 kernels on the CPU's SIMD in ORT's own threads.
 //   Not NNAPI: deprecated since Android 15, ORT's NNAPI EP refuses dynamic shapes, and its
 //   accelerators drop to the slow `nnapi-reference` CPU or to float16 per vendor driver.
-// - Linux / Windows: the CPU. Windows' DirectML needs Microsoft's DirectML redistributable, under
-//   Microsoft's proprietary licence (not an open-source one) and with no ORT DirectML build of the
-//   app's ORT version; Linux's GPU builds (CUDA) are hundreds of megabytes.
+// - Linux / Windows: the CPU. Windows' DirectML is not used: its runtime (Microsoft.AI.DirectML)
+//   is under Microsoft's proprietary licence terms (use solely on Windows / Xbox, distribution
+//   only inside the app, data collection that cannot all be turned off, no reverse engineering,
+//   binding arbitration), and Microsoft publishes no DirectML build of ORT after 1.24.4 (the app
+//   pins 1.31.1); Linux's GPU builds (CUDA) are hundreds of megabytes.
 //
-// Per model: multilingual-e5-small, the Decisions role's mDeBERTa XNLI and LCM's UNet are
-// dynamically quantized int8 (MatMulInteger, ConvInteger, DynamicQuantizeLinear), which neither
-// CoreML nor XNNPACK (nor NNAPI) takes - accelerating them would only split the graph around the
-// CPU's kernels - so they stay on the CPU everywhere, their numbers and the Decisions role's
-// threshold (0.7) exactly as before. LCM's text encoder runs once per picture (the CPU). LCM's VAE
-// decoder is float32 convolutions (about a fifth of a picture's time on a computer's CPU): CoreML
-// / XNNPACK, its free dimensions fixed to the one shape the painter runs (a 64 × 64 latent).
-// SANA-Sprint (computers only) stays on the CPU: its encoder is 4-bit (MatMulNBits, which CoreML
-// does not take) and its 1.2 GB float16 transformer has not been seen to compile under CoreML.
+// Per model: multilingual-e5-small has two sets of weights at the same pinned commit
+// (`../search/device/catalog.dart`, `deviceEmbeddingModelFor`): on iOS / macOS its float16 graph,
+// on CoreML (CPU and GPU; its inputs' dimensions free - the batch and the text's length vary),
+// everywhere else its 8-bit one on the CPU (XNNPACK is the CPU too: a larger file for nothing).
+// The Decisions role's mDeBERTa XNLI and LCM's UNet are dynamically quantized int8 (MatMulInteger,
+// ConvInteger, DynamicQuantizeLinear), which neither CoreML nor XNNPACK (nor NNAPI) takes -
+// accelerating them would only split the graph around the CPU's kernels - so they stay on the CPU
+// everywhere. mDeBERTa's float16 weights were measured and are NOT offered: they answer as the
+// float32 model does, not as the app's 8-bit one (21 of 56 labelled questions the same choice,
+// entailment logits up to 5.6 apart), and the Decisions role's threshold (0.7, measured for the
+// 8-bit weights) does not hold for them (the triage 25 of 30 right at 0.7, the replan 9 of 16).
+// LCM's text encoder runs once per picture (the CPU). LCM's VAE decoder is float32 convolutions
+// (about a fifth of a picture's time on a computer's CPU): CoreML / XNNPACK, its free dimensions
+// fixed to the one shape the painter runs (a 64 × 64 latent). SANA-Sprint (computers only) stays
+// on the CPU: its encoder is 4-bit (MatMulNBits, which CoreML does not take) and its 1.2 GB
+// float16 transformer has not been seen to compile under CoreML.
 
 import '../pictures/lcm.dart' show Lcm;
 import '../pictures/picture_catalog.dart' show lcmDreamshaper;
+import '../search/device/catalog.dart' show e5Small;
 import '../search/device/ort_ffi.dart' show OrtProvider;
 
 /// CoreML as an ML Program on the CPU and the GPU (float32; no Neural Engine).
@@ -44,8 +54,17 @@ const lcmVaeDimensions = {
 };
 
 /// The provider [model]'s [part] is opened on first on [os] (`Platform.operatingSystem`), or null:
-/// the CPU only.
-OrtProvider? acceleratorFor({required String os, required String model, required String part}) {
+/// the CPU only. [weights]: the part's (`q8` but e5's float16 graph, `DeviceEmbeddingModel.weights`).
+OrtProvider? acceleratorFor({
+  required String os,
+  required String model,
+  required String part,
+  String weights = 'q8',
+}) {
+  if (model == e5Small.id) {
+    final apple = os == 'ios' || os == 'macos';
+    return part == 'model' && weights == 'fp16' && apple ? coreMlProvider : null;
+  }
   if (model != lcmDreamshaper.id || part != 'vae') return null;
   final base = switch (os) {
     'ios' || 'macos' => coreMlProvider,

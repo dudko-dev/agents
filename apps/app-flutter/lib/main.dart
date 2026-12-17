@@ -26,7 +26,6 @@ import 'demo_app.dart';
 import 'ondevice/parts_platform.dart';
 import 'pictures/pictures.dart';
 import 'pictures/pictures_platform.dart';
-import 'search/device/catalog.dart';
 import 'search/device/licences.dart';
 import 'search/device/model.dart';
 import 'search/device/platform.dart';
@@ -189,12 +188,13 @@ Future<void> runAgentApp({
         pickSkillFile: pickSkillFile,
         saveBackup: saveBackupFile,
         pickBackup: pickBackupFile,
-        // Search by meaning on this device: multilingual-e5-small, downloaded only on the
-        // person's yes (its size, its source, its licence), run by ONNX Runtime off the UI
-        // isolate (a worker on the web). None where this build has no runtime for it.
+        // Search by meaning on this device: multilingual-e5-small (its float16 weights on iOS /
+        // macOS, for CoreML; its 8-bit ones elsewhere), downloaded only on the person's yes (its
+        // size, its source, its licence), run by ONNX Runtime off the UI isolate (a worker on the
+        // web). None where this build has no runtime for it.
         embeddingModel: deviceRuntimeOffered()
             ? DeviceModelController(
-                model: e5Small,
+                model: deviceEmbeddingModelHere(),
                 store: openDeviceModelStore,
                 fetch: deviceModelFetch(),
                 engineOf: deviceEngine,

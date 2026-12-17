@@ -4,7 +4,7 @@
 // DUDKO_ORT_LIBRARY names the library (Microsoft's, from the pinned NuGet package) and
 // DUDKO_E5_ROOT a folder holding the files as the app keeps them
 // (`huggingface.co/Xenova/multilingual-e5-small/resolve/<commit>/...`): nothing is downloaded
-// here.
+// here. Its float16 weights too when that folder holds them (`onnx/model_fp16.onnx`).
 
 import 'dart:convert';
 import 'dart:io';
@@ -73,6 +73,51 @@ void main() {
       }
     },
     skip: skip,
+    timeout: const Timeout(Duration(minutes: 3)),
+  );
+
+  // The float16 weights (iOS / macOS: on CoreML, `acceleratorFor`; elsewhere on the CPU), held to
+  // the app's pipeline on the same weights (`e5_vectors_fp16.json`) and to its 8-bit vectors.
+  final fp16Here =
+      root != null &&
+      File(
+        FileModelStore(Directory(root)).pathOf(modelFileUrl(e5SmallFp16, e5Fp16OnnxPath)),
+      ).existsSync();
+  test(
+    'the float16 weights on this machine\'s plan: the app\'s vectors',
+    () async {
+      final f16 =
+          jsonDecode(File('test/fixtures/e5_vectors_fp16.json').readAsStringSync())
+              as Map<String, Object?>;
+      final q8 =
+          jsonDecode(File('test/fixtures/e5_vectors.json').readAsStringSync())
+              as Map<String, Object?>;
+      final texts = (f16['texts'] as List).cast<String>();
+      final want = (f16['vectors'] as List).cast<List<Object?>>();
+      final want8 = (q8['vectors'] as List).cast<List<Object?>>();
+      final engine = nativeEngine(e5SmallFp16, FileModelStore(Directory(root!)));
+      try {
+        final watch = Stopwatch()..start();
+        final got = await engine.embed(texts);
+        final ms = watch.elapsedMilliseconds;
+        var lowest = 1.0, lowest8 = 1.0;
+        for (var i = 0; i < texts.length; i++) {
+          expect(got[i].length, 384);
+          lowest = math.min(lowest, _cosine(got[i], want[i].cast<num>()));
+          lowest8 = math.min(lowest8, _cosine(got[i], want8[i].cast<num>()));
+        }
+        // ignore: avoid_print
+        print(
+          'e5 fp16 on ${Platform.operatingSystem}: $ms ms, the lowest cosine to the app\'s fp16 '
+          '$lowest, to its 8-bit $lowest8',
+        );
+        expect(lowest, greaterThan(floor));
+        expect(lowest8, greaterThan(0.99));
+      } finally {
+        engine.close();
+      }
+    },
+    skip: skip ?? (fp16Here ? null : 'needs the float16 weights in DUDKO_E5_ROOT'),
     timeout: const Timeout(Duration(minutes: 3)),
   );
 
