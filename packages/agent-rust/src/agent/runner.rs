@@ -480,8 +480,11 @@ pub(crate) async fn build_core(mut config: AgentConfig, carry: Option<&Carry>) -
     };
     // The skills of the MCP servers behind the mounted tools (`skills` on a server's config).
     let skill_sources = crate::mcp::shared::collect_mcp_skill_sources(&config.tools);
-    let book = if config.skills.is_empty() && config.learning.is_none() && skill_sources.is_empty()
-    {
+    // A helper (a dynamic subagent, a graph's node) is given its caller's skills as they are now,
+    // the lessons and the MCP servers' among them; a skill by URI from its own tools' servers.
+    let book = if let Some(caller) = seed.as_ref().and_then(|s| s.skills.as_ref()) {
+        caller.for_helper(&skill_sources).map(Arc::new)
+    } else if config.skills.is_empty() && config.learning.is_none() && skill_sources.is_empty() {
         None
     } else {
         Some(Arc::new(SkillBook::with_mcp(
@@ -704,6 +707,7 @@ pub(crate) async fn build_core(mut config: AgentConfig, carry: Option<&Carry>) -
             synthesizer: synthesizer_model.clone(),
             tiers: tiers.clone(),
             approval: approval.clone(),
+            book: book.clone(),
         })
     });
     let mut tools = base;

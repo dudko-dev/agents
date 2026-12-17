@@ -1197,3 +1197,124 @@ async fn guard_a_graph_names_only_the_agents_skills_and_a_node_is_told_to_load_t
     assert!(told.contains("Load these skills before you start (load_skill): house-style."));
     assert!(!told.contains("made-up"));
 }
+
+fn tool_names(seen: &Seen) -> Vec<String> {
+    seen.body["tools"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|t| t["function"]["name"].as_str().map(str::to_string))
+        .collect()
+}
+
+fn tool_results_of(seen: &Seen) -> Vec<String> {
+    seen.body["messages"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|m| m["role"] == "tool")
+        .map(|m| m["content"].to_string())
+        .collect()
+}
+
+#[tokio::test]
+async fn guard_a_node_is_given_the_runs_skills_the_hosts_and_a_lesson_it_holds() {
+    use dudko_agent::{LearningConfig, MemorySkillStore, SkillStore};
+    let graph = json!({
+        "thought": "Write it in the house style.",
+        "entry": "write",
+        "nodes": [{
+            "id": "write", "role": "Writes", "instructions": "Write it.",
+            "skills": ["house-style", "deploy-notes", "no-such-skill"],
+        }],
+        "edges": [],
+    });
+    let server = serve_with(move |_, seen| {
+        let system = system_of(seen);
+        if system.contains("You are the Orchestrator") {
+            openai_json(&graph.to_string())
+        } else if system.contains("You are the Graph Editor") {
+            openai_json(&json!({"mode": "keep", "reason": "fine"}).to_string())
+        } else if system.contains("You are the EXECUTOR")
+            && user_of(seen).contains("You are the node \\\"write\\\"")
+        {
+            // The node loads both skills, one a round, then answers.
+            match tool_results_of(seen).len() {
+                0 => common::openai_tool_call("load_skill", json!({"name": "house-style"})),
+                1 => common::openai_tool_call("load_skill", json!({"name": "deploy-notes"})),
+                _ => openai_text("written"),
+            }
+        } else {
+            say(seen, "the final answer")
+        }
+    })
+    .await;
+    let mut config = AgentConfig::new(
+        ProviderModelSpec::new("openai-compatible", "test-model")
+            .base_url(format!("{}/v1", server.url))
+            .api_key("test"),
+    );
+    config.tool_mode = ToolMode::Native;
+    config.mode = AgentMode::Orchestrator;
+    config.skills = vec![dudko_agent::skills::Skill::new(
+        "house-style",
+        "The house style",
+        "HOST-BODY",
+    )];
+    let lessons = Arc::new(MemorySkillStore::new());
+    lessons
+        .save(dudko_agent::skills::Skill::new(
+            "deploy-notes",
+            "How we deploy",
+            "LESSON-BODY",
+        ))
+        .await
+        .unwrap();
+    config.learning = Some(LearningConfig {
+        store: Some(lessons),
+        ..Default::default()
+    });
+    let (_result, events) = run_with(config, RunOptions::default()).await;
+    let requests = server.requests();
+    // The graph's planner is told the run's skills, the lesson among them.
+    let planner = requests
+        .iter()
+        .find(|r| system_of(r).contains("You are the Orchestrator"))
+        .unwrap()
+        .body["messages"]
+        .to_string();
+    assert!(
+        planner.contains("- house-style: The house style"),
+        "{planner}"
+    );
+    assert!(
+        planner.contains("- deploy-notes: How we deploy"),
+        "{planner}"
+    );
+    // Known names kept, an unknown one dropped.
+    let drawn = &of(&events, "orchestrator.graph")[0]["graph"];
+    assert_eq!(
+        drawn["nodes"][0]["skills"],
+        json!(["house-style", "deploy-notes"])
+    );
+    // The node is told to load them, has load_skill, and loading gives it their text.
+    let node: Vec<&Seen> = requests
+        .iter()
+        .filter(|r| {
+            system_of(r).contains("You are the EXECUTOR")
+                && user_of(r).contains("You are the node \\\"write\\\"")
+        })
+        .collect();
+    assert!(node.len() >= 3, "{}", node.len());
+    assert!(
+        user_of(node[0]).contains(
+            "Load these skills before you start (load_skill): house-style, deploy-notes."
+        )
+    );
+    assert!(tool_names(node[0]).contains(&"load_skill".to_string()));
+    let results = tool_results_of(node.last().unwrap()).join("\n");
+    assert!(results.contains("HOST-BODY"), "{results}");
+    assert!(results.contains("LESSON-BODY"), "{results}");
+    // The node never writes lessons of its own.
+    assert!(!tool_names(node[0]).contains(&"save_skill".to_string()));
+}

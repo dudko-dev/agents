@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- The Orchestrator mode's skills, as the cores have them: a graph's node is given the run's
+  skills as they are when it runs - the host's, the lessons the run holds and the MCP servers'
+  (the same entries, never made again from a config) - so the ones its brief names can be
+  loaded, an MCP server's only after the person's consent (a node had the host's skills only,
+  so a lesson or an MCP skill the graph named could not be loaded). A dynamic subagent
+  (`spawn_subagent`) is given them the same way: an MCP server's skill in its caller's catalog
+  no longer makes the helper fail to start. A skill by URI is loaded from the helper's own
+  tools' servers.
+
 ## 0.2.1
 
 _2026-12-17_
