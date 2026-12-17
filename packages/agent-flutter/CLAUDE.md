@@ -97,7 +97,9 @@ avoided goes in the README.
   for word: its `srcdoc` frames inherit it, so a stricter one changes what the document may do -
   it once stopped every script `htmlScripts` allowed), `named_files.dart` (`named-files.ts` +
   `file-kinds.ts`), `sandboxed_surface*.dart` (an `<iframe>` on the web, a WebView on Android / iOS /
-  macOS, none on Linux / Windows - the source then). `tool/gen_files_fixtures.mjs` writes
+  macOS, a window of its own on Linux / Windows - `preview_window.dart`, pure Dart over the MCP
+  Apps' `McpAppNativeWindow` seam: the device page as one `data:` address, opened on a press, the
+  source beside the button; `test/preview_window_test.dart`, a `guard:` test per guard). `tool/gen_files_fixtures.mjs` writes
   `test/generated/files_cases.json`, `test/files_logic_test.dart` runs the port on it, the
   generator's `--check`, and a test for each guard (mutation-checked). Widgets: `widgets/files.dart`
   (`WorkspaceFiles`, `FilesPanel`, `FileChips`, `NamedFileChips`, `FilePreview`, `SourceView`,
@@ -294,7 +296,10 @@ page's policy, the window closed with the frame, a closed window stopping the ap
 `allow-same-origin` or a navigation / popup / form / modal / download token, the policy first and
 with no network source, the shell's `frame-src 'none'`, the document escaped into its `srcdoc`, the
 device page's own policy (the frame's, exactly; no code of its own), its navigation refused once loaded, JavaScript off without scripts, no
-rendering where there is no web engine), the named files' (only paths the listing has, decoded
+rendering where there is no web engine; its desktop window: the device page exactly, one `data:`
+address under the cap, that address once and after it only `about:srcdoc` / `about:blank`, nothing
+heard from or posted to the window, no start script, opened only on a press, closed with the frame,
+a new page and the surface, one at a time, WebView2's data in a folder of its own), the named files' (only paths the listing has, decoded
 before the rules, fences and code spans, the caps, the linear scan), and the notebook's
 (never a lesson's instructions in the state, only the agent's own lessons, a stored record that is
 not a skill skipped, a bad name never written, Undo once), the page context's (every collector off
