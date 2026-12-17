@@ -140,6 +140,7 @@ pub fn assert_worker_safe_config(config: &AgentConfig, label: &str) -> Result<()
         ),
         ("logger", config.logger.is_some()),
         ("onElicitation", config.on_elicitation.is_some()),
+        ("mcpSampling", config.mcp_sampling.is_some()),
         ("outputSanitizer", config.output_sanitizer.is_some()),
         ("inputSanitizer", config.input_sanitizer.is_some()),
         ("onWarning", config.on_warning.is_some()),

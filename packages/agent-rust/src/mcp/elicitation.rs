@@ -1089,6 +1089,51 @@ pub struct McpElicitationSession {
     deps: McpElicitationDeps,
     current: Mutex<Option<Arc<McpElicitationCall>>>,
     queue: tokio::sync::Mutex<()>,
+    /// Whether `elicitation/create` is answered (false: the session is there for the other
+    /// requests only, and a server's question is refused like any request not offered).
+    elicit: bool,
+    /// The other requests this client answers (`sampling/createMessage`, `roots/list`).
+    others: Option<McpServerRequests>,
+}
+
+/// Where a server's request lands: the call in flight (if any), the clocks that stand still
+/// while it is answered, and the token that ends it.
+#[derive(Clone, Default)]
+pub struct McpServerRequestScope {
+    /// The tool as the model called it, when a call is in flight.
+    pub tool: Option<String>,
+    /// The clocks of the call in flight: the run's, and on 2025 the call's own.
+    pub clocks: Vec<Arc<WaitClock>>,
+    pub cancel: CancellationToken,
+}
+
+/// The answerer of a server's requests besides elicitation: `method`, `params`, the scope -
+/// a result, or a JSON-RPC error.
+pub type McpServerRequestAnswer = Arc<
+    dyn Fn(
+            String,
+            Option<Value>,
+            McpServerRequestScope,
+        ) -> BoxFuture<'static, std::result::Result<Value, (i64, String)>>
+        + Send
+        + Sync,
+>;
+
+/// The methods a session answers besides elicitation, and how.
+#[derive(Clone)]
+pub struct McpServerRequests {
+    pub methods: Vec<String>,
+    pub answer: McpServerRequestAnswer,
+}
+
+/// The text a call fails with when the client refused a server's request inside it
+/// (2026-07-28): nothing is sent again.
+pub fn mcp_input_request_refused_message(tool_name: &str, method: &str, why: &str) -> String {
+    format!(
+        "MCP tool \"{tool_name}\" did not finish: the client refused the server's {} ({}). The call was not repeated.",
+        clean_str(method, 60),
+        clean_str(why, 200)
+    )
 }
 
 /// Ends the 2025 call in flight when its future is dropped: no question of it is asked later.
@@ -1114,6 +1159,43 @@ impl McpElicitationSession {
             deps,
             current: Mutex::new(None),
             queue: tokio::sync::Mutex::new(()),
+            elicit: true,
+            others: None,
+        }
+    }
+
+    /// Answer `others`' methods too; `elicit: false` refuses `elicitation/create` (it is not
+    /// declared then).
+    pub fn with_server_requests(mut self, elicit: bool, others: Option<McpServerRequests>) -> Self {
+        self.elicit = elicit;
+        self.others = others;
+        self
+    }
+
+    /// Whether `elicitation/create` is answered.
+    pub fn elicits(&self) -> bool {
+        self.elicit
+    }
+
+    /// The other requests this session answers.
+    pub fn server_requests(&self) -> Option<&McpServerRequests> {
+        self.others.as_ref()
+    }
+
+    /// The scope of a request that names no call (2025 revisions): the call in flight, whose
+    /// clocks stand still while it is answered; with none, `idle` ends it.
+    pub fn current_scope(&self, idle: &CancellationToken) -> McpServerRequestScope {
+        match self.current.lock().unwrap().clone() {
+            Some(call) => McpServerRequestScope {
+                tool: Some(call.tool.clone()),
+                clocks: call.clock.iter().chain(&call.own_clock).cloned().collect(),
+                cancel: call.cancel.clone(),
+            },
+            None => McpServerRequestScope {
+                tool: None,
+                clocks: vec![],
+                cancel: idle.child_token(),
+            },
         }
     }
 
@@ -1258,11 +1340,19 @@ impl McpElicitationSession {
                     ),
                 ));
             }
-            // Only elicitation is answered: anything else among the requests fails the call
-            // before a single question is asked.
+            // Only what this client offers is answered: anything else among the requests fails
+            // the call before a single one is answered.
             for entry in requests.values() {
                 let method = entry.get("method").and_then(Value::as_str);
-                if !entry.is_object() || method != Some("elicitation/create") {
+                let offered = match method {
+                    Some("elicitation/create") => self.elicit,
+                    Some(m) => self
+                        .others
+                        .as_ref()
+                        .is_some_and(|o| o.methods.iter().any(|x| x == m)),
+                    None => false,
+                };
+                if !entry.is_object() || !offered {
                     return Err(McpError::Elicitation(
                         mcp_input_request_unsupported_message(&info.tool_name, method),
                     ));
@@ -1270,6 +1360,35 @@ impl McpElicitationSession {
             }
             let mut responses = Json::new();
             for (key, entry) in requests {
+                let method = entry.get("method").and_then(Value::as_str).unwrap_or("");
+                if method != "elicitation/create"
+                    && let Some(others) = &self.others
+                {
+                    let scope = McpServerRequestScope {
+                        tool: Some(info.tool.clone()),
+                        clocks: call.clock.iter().cloned().collect(),
+                        cancel: cancel.child_token(),
+                    };
+                    let answered =
+                        (others.answer)(method.to_string(), entry.get("params").cloned(), scope)
+                            .await;
+                    if cancel.is_cancelled() {
+                        return Err(McpError::aborted());
+                    }
+                    match answered {
+                        Ok(answer) => {
+                            responses.insert(key.clone(), answer);
+                            continue;
+                        }
+                        Err((_, why)) => {
+                            return Err(McpError::Elicitation(mcp_input_request_refused_message(
+                                &info.tool_name,
+                                method,
+                                &why,
+                            )));
+                        }
+                    }
+                }
                 let answer = answer_mcp_elicitation(&self.deps, &call, entry.get("params")).await?;
                 // After an automatic answer nothing is sent again.
                 if let Some(failure) = call.failure() {

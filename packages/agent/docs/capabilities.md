@@ -753,11 +753,40 @@ const agent = await createAgent({
 
 Stopping the run (`signal`) cancels a pending question: `reason: 'aborted'`, and `ctx.signal` aborts.
 
-**Both protocol revisions.** On the 2025 revisions the server sends an `elicitation/create` request while the tool call is open. That request does not say which call it belongs to, so with `onElicitation` the calls to one server on such a connection run **one at a time** (other servers, and connections on 2026-07-28, are not affected). On 2026-07-28 the tool call itself answers `input_required`; the connector asks the callback and sends the same call again with the answers and the server's `requestState`, byte for byte - the server's way of continuing **one** call, not a second one (the test servers count: one call, whatever it took on the wire). Only elicitation is answered: a server that asks for sampling or roots that way fails the call. A result that breaks its tool's `outputSchema` is still passed on with a note.
+**Both protocol revisions.** On the 2025 revisions the server sends an `elicitation/create` request while the tool call is open. That request does not say which call it belongs to, so with `onElicitation` the calls to one server on such a connection run **one at a time** (other servers, and connections on 2026-07-28, are not affected). On 2026-07-28 the tool call itself answers `input_required`; the connector asks the callback and sends the same call again with the answers and the server's `requestState`, byte for byte - the server's way of continuing **one** call, not a second one (the test servers count: one call, whatever it took on the wire). Sampling and roots in the same answer are answered only when offered ([MCP sampling and roots](#mcp-sampling-and-roots-a-server-asks-the-model)); anything else fails the call. A result that breaks its tool's `outputSchema` is still passed on with a note.
 
 **Events.** `mcp.elicitation-requested` (`id`, `server`, `tool`, `mode`, `message`, `requestedSchema?`, `url?`, `step?`, `subagent?`) when the callback is called, and `mcp.elicitation-answered` (`id`, `server`, `tool`, `action`, `automatic`, `reason?`, `fields?`) when the question is settled. `automatic: true` means nobody decided; `reason` is one of `unsupported-schema`, `unsupported-mode`, `insecure-url`, `invalid-request`, `subagent`, `cap-per-call`, `cap-per-run`, `handler-error`, `timeout`, `invalid-answer`, `aborted`, `step-timeout`, `after-failure`. A question refused before it could be shown has an answered event and no requested one. They sit beside `tool.approval-requested` / `tool.approval-resolved`, and a UI renders them the same way: show the request, resolve the promise your `onElicitation` returned.
 
 **Not done.** The `-32042` "URL elicitation required" error of the 2025-11-25 revision is passed on as the tool error it is (the call is not repeated after the user visits the link); `notifications/elicitation/complete` is not surfaced. A resumed run starts its `maxPerRun` count again.
+
+## MCP sampling and roots: a server asks the model
+
+A server may ask the CLIENT's model to write something during a tool call (`sampling/createMessage`) and ask which folders the client works in (`roots/list`). Both are off until you turn them on:
+
+```ts
+const agent = await createAgent({
+  // ...
+  mcpServers: {
+    files: { command: 'files-server', roots: [{ uri: 'file:///home/me/project', name: 'project' }] },
+  },
+  mcpSampling: {
+    onRequest: async (request, signal) => ((await askPerson(request, signal)) ? 'approve' : 'deny'),
+    // model: a LanguageModel of its own - by default the agent's executor model
+    // maxTokens: 1024, maxRequestsPerMinute: 5, maxRequests: 30, maxInputChars: 16000,
+    // timeoutMs: 300000, images: false
+  },
+})
+```
+
+**Sampling: a person approves every request.** `onRequest` is shown the request as it will be sent (`server`, `tool` - the call that asked -, `messages` with their text cleaned, `systemPrompt?`, `maxTokens` after the cap, `requestedMaxTokens`, `temperature?`) and answers `'approve'` or `'deny'`; its `signal` aborts when the answer is no longer wanted. Only `'approve'` reaches the model. A denial, a handler that throws, no answer within `timeoutMs` (5 minutes) or a stopped run answers the server `-1` ("User rejected sampling request") and sends nothing to the model. The time the person takes does not count against the call's or the step's limit.
+
+**What a request may be.** Checked before anyone is asked: no tools (`tools` / `toolChoice`: this client declares no `sampling.tools`), `user` / `assistant` messages only, at most 20 messages of 1 to 10 content blocks, 16,000 characters of text in all (`maxInputChars`), a system prompt of at most 4,000, `maxTokens` a whole number (cut to `maxTokens`, 1,024), `temperature` from 0 to 2, invisible characters removed. Images only with `images: true` (PNG, JPEG, GIF or WebP, 4 at most, 4 MiB each, in a user message); audio, `tool_use` and `tool_result` are refused. `modelPreferences`, `includeContext`, `stopSequences` and `metadata` are ignored: the host picks the model, and nothing of the run is ever added - the model sees the server's messages and nothing else, and has no tools. A refused request is answered `-32602`; past 5 a minute or 30 on a connection, `-32000`, before anyone is asked. A model that fails is answered `-32603` "the model could not answer", and the log says the kind of error only.
+
+The answer is `{ role: 'assistant', content: { type: 'text', text }, model, stopReason }` (`endTurn`, `maxTokens`, ...). It goes to the server that asked; the model's text is not in the run's context or events.
+
+**Roots** are per server: `roots: [{ uri, name? }]` (both config shapes). A server with `roots` is offered them and nothing else: at most 64, each a `file:///` (or `file://localhost/`) URI of an absolute path, no query, fragment or credentials, 2,048 characters at most; a name is made one line and cut to 200. A root that breaks a rule fails that server's connect before anything is sent. Without `roots` the capability is not declared.
+
+**Off means nothing changes.** Without `mcpSampling` no `sampling` capability is declared, and without `roots` no `roots`; a request for either is answered `-32601`. Both revisions: on the 2025 revisions they are requests of the server's own; on 2026-07-28 they come in the call's `input_required` answer, are answered here and the same call is sent again with the answers. A refusal there fails the call - it is not sent again. A worker subagent cannot take `mcpSampling` (a function is not cloneable). On the 2025 revisions the SDK's own 60-second request timeout of the tool call still runs while the person decides.
 
 ## MCP Apps: not in this package
 

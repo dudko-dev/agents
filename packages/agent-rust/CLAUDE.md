@@ -201,7 +201,10 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   P-521 on `p521`),
   `elicitation` (a port of the Dart `mcp/elicitation.dart`: the form, the link, the answer, the
   caps, the one function that asks - `answer_mcp_elicitation` - and the two drivers of a tool
-  call: `elicitation/create` on 2025, `input_required` on 2026-07-28), `shared`
+  call: `elicitation/create` on 2025, `input_required` on 2026-07-28; the session also answers
+  the other server requests a connection offers - `McpServerRequests`), `sampling` (sampling
+  and roots: the browser core's MCP Apps sampling rules - `check_mcp_sampling_request`, the
+  limiter, `McpSampler` (the person's approval, then the model alone), `check_mcp_roots`), `shared`
   (the tools' mark, the instructions, the protocol and transport names, the result shapes).
   `connect::connect_mcp_servers` takes both kinds of server (`McpServerConfig`);
   `AgentConfig.mcp_servers` is connected by `runner::create_agent` (taken OUT of the config the
@@ -470,7 +473,14 @@ while a person is asked), the pacing of state-only `input_required` rounds (its 
 mutation check), a server request other than `elicitation/create` answered `-32601`, the link
 never fetched (a loopback server that records every request), a helper refused, URL mode
 only when offered, names-only events and logs, a handler's error by its kind only, a decline is
-an answer, no capability without a handler; stdio (`tests/mcp_stdio.rs`, `guard_stdio_*`): the
+an answer, no capability without a handler; sampling and roots (`tests/mcp_sampling.rs`): a person approves
+every request (a denial, an error, the time limit or a stop sends nothing to the model), the
+request checked before anyone is asked (no tools, roles, counts, text, `maxTokens` cut, the
+temperature, pictures only for a model that reads them, invisible characters out), the rate
+limit before the host, the clocks still while the person decides, the model alone with no
+tools, a failure by its kind only, a root a local `file:///` URI checked at connect, the
+capabilities only when offered and any other request `-32601`, a refusal on 2026-07-28 fails
+the call without sending it again, a worker refuses `mcp_sampling`; stdio (`tests/mcp_stdio.rs`, `guard_stdio_*`): the
 command and its arguments are an argv, never a shell's line; the child's environment is the
 inherited list plus the config (`env_clear`, the list, a shell function left out); the line
 bound (two checks that back each other up - a mutation check removes both); a logged stderr

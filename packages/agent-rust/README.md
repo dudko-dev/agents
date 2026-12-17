@@ -471,6 +471,30 @@ What `McpHttpServerConfig` takes (the cores' fields):
   tool's result; an answer made automatically (a cap, the time limit, a form that cannot be
   shown, an answer that does not fit the form) fails the call, saying why. While a person is
   asked, the step's time and the call's own 60-second clock stand still.
+- Sampling and roots: `ConnectMcpOptions.sampling` (`McpSamplingOptions`; on the agent
+  `AgentConfig.mcp_sampling`, answered by the agent's own model unless `model` names one) lets a
+  server ask the model to write something during a tool call (`sampling/createMessage`), and a
+  server's `roots` (`Vec<McpRoot>`, on either kind of server) answers `roots/list`. A PERSON
+  approves every sampling request: `on_request` gets an `McpSamplingRequest` (`server`, `tool`,
+  the messages with their text cleaned, `system_prompt`, `max_tokens` after the cap,
+  `requested_max_tokens`, `temperature`) and a token cancelled when the answer is no longer
+  wanted, and returns `Approve` or `Deny`; a denial, an error, no answer within `timeout_ms`
+  (300 000) or a stop answers the server `-1` ("User rejected sampling request") and nothing
+  reaches the model. A request is checked before anyone is asked: no tools (`sampling.tools` is
+  not declared), `user` / `assistant` only, at most 20 messages of 1 to 10 blocks, 16 000
+  characters (`max_input_chars`), a system prompt of 4 000, `maxTokens` cut to `max_tokens`
+  (1 024), a temperature from 0 to 2, invisible characters out, a picture only for a model that
+  reads them (PNG / JPEG / GIF / WebP, 4 at most, 4 MiB each, in a user message) - `-32602`;
+  past 5 a minute or 30 a connection (`max_requests_per_minute`, `max_requests`) `-32000`,
+  before the host is asked. The model gets the server's messages alone - nothing of the run, no
+  tools; a failure is `-32603`, logged by its kind. The step's time and the call's own clock
+  stand still while the person decides. A root is a `file:///` (or `file://localhost/`) URI of
+  an absolute path - no query, fragment or credentials, 2 048 characters, 64 roots; a name one
+  line of at most 200 -, checked at connect (a bad one fails that server). Both revisions: a
+  request on 2025, an `input_required` result answered and the call sent again on 2026-07-28 (a
+  refusal fails the call, never sent again). Without the options no capability is declared and
+  a request is answered `-32601`. The rules are the browser core's MCP Apps sampling, the same
+  numbers and codes; a worker subagent refuses `mcp_sampling`.
 
 Tools are mounted as `server__tool` (sanitized; `_2` on a clash; a name over 64 characters is
 skipped and said), `readOnlyHint` becomes `read_only`, `tools/list` is followed through its pages
@@ -502,7 +526,11 @@ stored; elicitation: only a flat form reaches a host, a server's text is cleaned
 what the form asked goes back (checked: types, limits, options, required), the caps per call and
 per run, the time limit, a helper's call refused, URL mode only when offered and only a safe
 link, events and logs with field names only, a handler's error reported by its kind only, no
-capability without a handler; stdio (`tests/mcp_stdio.rs`): an argv and never a shell's line,
+capability without a handler; sampling and roots (`tests/mcp_sampling.rs`): a person approves
+every request and only an approval reaches the model, the request's checks before anyone is
+asked, the rate limit before the host, the time limit and a stop as a denial, the clocks still
+while the person decides, the model alone with no tools, a failure by its kind only, a root a
+local file URI checked at connect, no capability without the options; stdio (`tests/mcp_stdio.rs`): an argv and never a shell's line,
 the child's environment (the inherited list and the config, nothing else), the line bound, a
 logged stderr drained, clipped, cleaned and capped, the deadlines, the process ended on close and killed on drop, a process that exits fails its calls
 and is neither started nor sent to again; a refused agent config leaves no server process; the
@@ -1252,8 +1280,7 @@ it does not do, or does otherwise:
 
 Nothing of these is in the public API, half-made or as a stub:
 
-- **Of MCP**: an `input_required` request other than an elicitation (sampling, roots) fails
-  the call, saying so - as in the Node core, which serves neither. The Node core's `KeyObject`
+- **Of MCP**: the Node core's `KeyObject`
   (a held key is a JWK or an unencrypted PEM here; a key a host decrypts itself signs through
   its own `EnterpriseAssertionSigner`). MCP Apps stays out: it is a UI feature of the browser packages, and the Node
   core's headless code has no part of it.

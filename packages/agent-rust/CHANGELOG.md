@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- MCP sampling and roots: `AgentConfig.mcp_sampling` / `ConnectMcpOptions.sampling`
+  (`McpSamplingOptions`) lets a server ask the agent's model to write something during a tool
+  call (`sampling/createMessage`), every request approved by a person first (`on_request`:
+  `Approve` / `Deny`; an error, the time limit or a stop is a denial and nothing reaches the
+  model), checked before anyone is asked and rate-limited, the model given the server's messages
+  alone with no tools; a server's `roots` (`McpRoot`, local `file:///` URIs) answer
+  `roots/list`. Both revisions (a 2025 request, a 2026-07-28 `input_required` answered and the
+  call sent again). Without them no capability is declared, as before. The Node core has the
+  same (`mcpSampling`, `roots`).
+
 - A subagent in a worker no longer runs out of time while the calling run waits for a person: the
   calling run tells the worker when its clock stops and runs again (the cores' `tool-wait`), and
   while a host tool the child called is in flight the child's clock follows it, so the child's

@@ -276,6 +276,10 @@ pub struct AgentConfig {
     pub on_elicitation: Option<crate::mcp::McpElicitationHandler>,
     /// The caps and the time limit of those questions (`elicitation`).
     pub elicitation: Option<crate::mcp::McpElicitationOptions>,
+    /// MCP sampling for `mcp_servers` (`mcpSampling`): a server may ask the agent's model for a
+    /// completion, each time with the HOST's consent (`on_request`). Its `model` left `None` is
+    /// the agent's own (`model`). Without it no capability is declared and a server cannot ask.
+    pub mcp_sampling: Option<crate::mcp::McpSamplingOptions>,
     /// The host's redaction of tool output (`outputSanitizer`, see [`OutputSanitizer`]): an MCP
     /// tool's result (its content and its structured content, each in a call of its own, before
     /// the content is flattened) and a parked call's answer (after it is cleaned, before it is
@@ -394,6 +398,7 @@ impl AgentConfig {
             fail_on_no_tools: false,
             on_elicitation: None,
             elicitation: None,
+            mcp_sampling: None,
             output_sanitizer: None,
             input_sanitizer: None,
             http: HttpSettings::default(),

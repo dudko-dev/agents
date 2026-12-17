@@ -27,6 +27,7 @@ import type {
 import type { McpHttpTransport, McpProtocolMode } from './mcp-shared.ts'
 import type { McpSseReconnectionOptions } from './mcp-sse-reconnect.ts'
 import type { McpSkillConsent, McpSkillConsentView, McpSkillsSetting } from './mcp-skills.ts'
+import type { IMcpRoot, IMcpSamplingOptions } from './mcp-sampling.ts'
 import type { IRunLease, RunLeaseLostReason } from './run-lease.ts'
 import type { ISharedLimits, ModelCallStage } from './shared-limits.ts'
 import type { ISubagentsConfig } from './subagent-dynamic-shared.ts'
@@ -448,6 +449,10 @@ export interface IMcpHttpServerConfig {
   // each read whole into a snapshot in memory before anyone is asked, approved and used as that
   // copy only (README, "MCP skills").
   skills?: McpSkillsSetting
+  // The roots this server may see (`roots/list`): `file://` URIs of local absolute paths, each
+  // with an optional name. Checked when the server connects (a root that is not one fails the
+  // server). Without it the capability is not declared.
+  roots?: IMcpRoot[]
 }
 
 // Local MCP server spawned as a child process. The transport speaks JSON-RPC
@@ -466,6 +471,8 @@ export interface IMcpStdioServerConfig {
   protocol?: McpProtocolMode
   // See IMcpHttpServerConfig.skills.
   skills?: McpSkillsSetting
+  // See IMcpHttpServerConfig.roots.
+  roots?: IMcpRoot[]
 }
 
 // Discriminated union: callers pick HTTP or stdio per server. Existing
@@ -734,6 +741,14 @@ export interface IAgentConfig {
   // by a spawn_subagent helper ask too; default false: a helper's question is cancelled without
   // the callback being called).
   elicitation?: McpElicitationOptions
+  // MCP sampling: a server may ask the agent's model for a completion
+  // (`sampling/createMessage`), each time with the HOST's consent (`onRequest`, shown the
+  // request exactly as the model will get it). Checked first (no tools, no audio, user /
+  // assistant messages, caps on messages, text and `maxTokens`, a rate limit per server); only an
+  // approved request reaches the model - `model`, else the agent's own (its executor's) - with
+  // nothing of the agent's context and no tools; the answer goes back to that server only.
+  // Without it the capability is not declared. See docs/capabilities.md, "MCP sampling and roots".
+  mcpSampling?: IMcpSamplingOptions
   // The MCP servers' skills (`skills` on a server, experimental): `consent` - when a person is
   // asked before a skill's text enters the model's context - for every server whose own
   // `skills: { consent }` does not say: 'once-per-skill' (default: the first time per skill in

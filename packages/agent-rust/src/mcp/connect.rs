@@ -8,8 +8,8 @@
 
 use crate::mcp::elicitation::{
     MCP_ELICITATION_TIMEOUT_MAX_MS, McpElicitationCallInfo, McpElicitationDeps,
-    McpElicitationHandler, McpElicitationOptions, McpElicitationSession, McpToolCallLeg,
-    resolve_mcp_elicitation_options,
+    McpElicitationHandler, McpElicitationOptions, McpElicitationResult, McpElicitationSession,
+    McpServerRequests, McpToolCallLeg, resolve_mcp_elicitation_options,
 };
 use crate::mcp::enterprise::{McpEnterpriseOAuthProvider, McpEnterpriseTransportAuth};
 use crate::mcp::listen::{McpListenOpen, McpListenSupervisor};
@@ -17,6 +17,7 @@ use crate::mcp::oauth::{
     McpAuthOptions, McpAuthResult, McpOAuthProvider, McpOAuthTransportAuth,
     assert_secure_oauth_url, mcp_auth,
 };
+use crate::mcp::sampling::{McpRoot, McpSampler, McpSamplingOptions, check_mcp_roots};
 use crate::mcp::shared::{
     McpHttpTransport, McpProtocolMode, McpServerInstructions, McpServerProtocol,
     check_sse_protocol, clean_mcp_instructions, drop_structured_duplicates, flatten_content,
@@ -94,6 +95,9 @@ pub struct McpHttpServerConfig {
     /// server and of its OAuth / enterprise flow (a proxy, mTLS, root certificates,
     /// instrumentation). A redirect is never followed, whatever it sets.
     pub http_client: Option<McpHttpClientBuilder>,
+    /// The roots this server may see (`roots/list`): `file://` URIs of local absolute paths,
+    /// checked when it connects. Without it the capability is NOT declared.
+    pub roots: Option<Vec<McpRoot>>,
 }
 
 impl McpHttpServerConfig {
@@ -132,6 +136,8 @@ pub struct McpStdioServerConfig {
     pub protocol: McpProtocolMode,
     /// See [`McpHttpServerConfig::skills`].
     pub skills: Option<McpSkillsOptions>,
+    /// See [`McpHttpServerConfig::roots`].
+    pub roots: Option<Vec<McpRoot>>,
 }
 
 impl McpStdioServerConfig {
@@ -178,6 +184,13 @@ impl McpServerConfig {
         match self {
             McpServerConfig::Http(c) => c.skills,
             McpServerConfig::Stdio(c) => c.skills,
+        }
+    }
+
+    pub fn roots(&self) -> Option<&[McpRoot]> {
+        match self {
+            McpServerConfig::Http(c) => c.roots.as_deref(),
+            McpServerConfig::Stdio(c) => c.roots.as_deref(),
         }
     }
 
@@ -254,6 +267,10 @@ pub struct ConnectMcpOptions {
     pub on_elicitation: Option<McpElicitationHandler>,
     /// The limits of `on_elicitation` (see [`McpElicitationOptions`]).
     pub elicitation: Option<McpElicitationOptions>,
+    /// MCP sampling: a server may ask the client's model for a completion
+    /// (`sampling/createMessage`), each time with the host's consent (see
+    /// [`McpSamplingOptions`]). Without it, or without a model, the capability is NOT declared.
+    pub sampling: Option<McpSamplingOptions>,
     /// The host's redaction of a tool's result (`outputSanitizer`, see
     /// [`crate::config::OutputSanitizer`]): the raw content and the structured content, each in a
     /// call of its own, before the content is flattened. Whether the call failed is read first.
@@ -374,8 +391,13 @@ struct Shared {
     closed: AtomicBool,
     seq: AtomicU64,
     m: Mutex<Maps>,
-    /// Per server, the elicitation side of its connection. Empty without a handler.
+    /// Per server, the elicitation side of its connection (and of its other requests: sampling,
+    /// roots). Empty when none is offered.
     sessions: Mutex<HashMap<String, Arc<McpElicitationSession>>>,
+    /// `opts.sampling`, resolved (an `Err`: its options cannot work - every server fails).
+    sampler: std::result::Result<Option<Arc<McpSampler>>, String>,
+    /// Cancelled at close: a server's request outside a tool call ends with it.
+    idle: CancellationToken,
 }
 
 impl Shared {
@@ -402,23 +424,73 @@ impl Shared {
 
     /// The elicitation session of a server: `None` without `on_elicitation` - then nothing is
     /// declared and nobody is asked.
+    /// The same with sampling and roots: a session is made when any of the three is offered to
+    /// this server, and answers only what is.
     fn session_of(&self, name: &str) -> Option<Arc<McpElicitationSession>> {
-        let handler = self.opts.on_elicitation.clone()?;
+        let sampler = self.sampler.clone().ok().flatten();
+        let roots = self
+            .servers
+            .get(name)
+            .and_then(McpServerConfig::roots)
+            .and_then(|r| check_mcp_roots(name, r).ok());
+        let elicit = self.opts.on_elicitation.is_some();
+        if !elicit && sampler.is_none() && roots.is_none() {
+            return None;
+        }
+        let handler = self.opts.on_elicitation.clone().unwrap_or_else(|| {
+            // Never called: without `on_elicitation` the session refuses `elicitation/create`.
+            Arc::new(|_, _| Box::pin(async { Ok(McpElicitationResult::Cancel) }))
+        });
+        let mut methods = vec![];
+        if sampler.is_some() {
+            methods.push("sampling/createMessage".to_string());
+        }
+        if roots.is_some() {
+            methods.push("roots/list".to_string());
+        }
+        let others = (!methods.is_empty()).then(|| {
+            let server = name.to_string();
+            McpServerRequests {
+                methods,
+                answer: Arc::new(move |method, params, scope| {
+                    let (server, sampler, roots) = (server.clone(), sampler.clone(), roots.clone());
+                    Box::pin(async move {
+                        match (method.as_str(), sampler, roots) {
+                            ("sampling/createMessage", Some(sampler), _) => sampler
+                                .answer(
+                                    &server,
+                                    scope.tool.as_deref(),
+                                    params.as_ref(),
+                                    &scope.clocks,
+                                    &scope.cancel,
+                                )
+                                .await
+                                .map_err(|e| e.rpc()),
+                            ("roots/list", _, Some(roots)) => Ok(roots),
+                            _ => Err((-32601, "Method not found".to_string())),
+                        }
+                    })
+                }),
+            }
+        });
         let mut sessions = self.sessions.lock().unwrap();
         Some(
             sessions
                 .entry(name.to_string())
                 .or_insert_with(|| {
-                    Arc::new(McpElicitationSession::new(
-                        name,
-                        McpElicitationDeps {
-                            handler,
-                            options: resolve_mcp_elicitation_options(
-                                self.opts.elicitation.as_ref(),
-                            ),
-                            log: self.log.clone(),
-                        },
-                    ))
+                    Arc::new(
+                        McpElicitationSession::new(
+                            name,
+                            McpElicitationDeps {
+                                handler,
+                                options: resolve_mcp_elicitation_options(
+                                    self.opts.elicitation.as_ref(),
+                                ),
+                                log: self.log.clone(),
+                            },
+                        )
+                        .with_server_requests(elicit, others),
+                    )
                 })
                 .clone(),
         )
@@ -642,11 +714,34 @@ async fn attempt(
     if skills_wanted {
         extensions.insert(MCP_SKILLS_EXTENSION.to_string(), json!({}));
     }
-    // Elicitation is declared only with a handler: without one a server cannot ask.
+    // Sampling and roots: options that cannot work fail the server before anything is sent.
+    if let Err(e) = &shared.sampler {
+        return Err(McpError::Config(e.clone()));
+    }
+    if let Some(roots) = server.roots() {
+        check_mcp_roots(name, roots).map_err(McpError::Config)?;
+    }
+    // Elicitation is declared only with a handler, sampling only with a model and the host's
+    // consent callback, roots only with roots: what is not declared, a server cannot ask.
     let session = shared.session_of(name);
     let mut capabilities = Json::new();
     if let Some(session) = &session {
-        capabilities.insert("elicitation".into(), session.capability());
+        if session.elicits() {
+            capabilities.insert("elicitation".into(), session.capability());
+        }
+        if let Some(others) = session.server_requests() {
+            for method in &others.methods {
+                match method.as_str() {
+                    "sampling/createMessage" => {
+                        capabilities.insert("sampling".into(), json!({}));
+                    }
+                    "roots/list" => {
+                        capabilities.insert("roots".into(), json!({}));
+                    }
+                    _ => {}
+                }
+            }
+        }
     }
     if !extensions.is_empty() {
         capabilities.insert("extensions".into(), Value::Object(extensions));
@@ -666,16 +761,24 @@ async fn attempt(
     let t = McpTransport::new(tc);
     // 2025 revisions: the server's question is a request of its own.
     if let Some(session) = session {
+        let idle = shared.idle.clone();
         t.set_request_handler(Arc::new(move |method: String, params: Value| {
-            let session = session.clone();
+            let (session, idle) = (session.clone(), idle.clone());
             Box::pin(async move {
-                if method != "elicitation/create" {
-                    return Err((-32601, "Method not found".to_string()));
+                if method == "elicitation/create" && session.elicits() {
+                    return session
+                        .on_request(Some(&params))
+                        .await
+                        .map_err(|_| (-32603, "the client could not answer".to_string()));
                 }
-                session
-                    .on_request(Some(&params))
-                    .await
-                    .map_err(|_| (-32603, "the client could not answer".to_string()))
+                match session.server_requests() {
+                    Some(others) if others.methods.contains(&method) => {
+                        // It names no call: the call in flight's clocks stand still meanwhile.
+                        let scope = session.current_scope(&idle);
+                        (others.answer)(method, Some(params), scope).await
+                    }
+                    _ => Err((-32601, "Method not found".to_string())),
+                }
             })
         }));
     }
@@ -1356,6 +1459,7 @@ impl ConnectedMcp {
     /// Close every connection. The tools given out fail from here on.
     pub async fn close(&self) {
         self.shared.closed.store(true, Ordering::SeqCst);
+        self.shared.idle.cancel();
         let transports: Vec<McpTransport> = {
             let mut m = self.shared.m.lock().unwrap();
             for r in m.reconnectors.values() {
@@ -1387,6 +1491,7 @@ impl Drop for ConnectedMcp {
             return;
         }
         self.shared.closed.store(true, Ordering::SeqCst);
+        self.shared.idle.cancel();
         for t in &stdio {
             t.kill_stdio();
         }
@@ -1426,6 +1531,10 @@ pub async fn connect_mcp_servers(
             l(level, message)
         }
     });
+    let sampler = match &opts.sampling {
+        None => Ok(None),
+        Some(o) => McpSampler::new(o, log.clone()).map(|s| s.map(Arc::new)),
+    };
     let shared = Arc::new(Shared {
         servers,
         opts,
@@ -1436,6 +1545,8 @@ pub async fn connect_mcp_servers(
         seq: AtomicU64::new(0),
         m: Mutex::new(Maps::default()),
         sessions: Mutex::default(),
+        sampler,
+        idle: CancellationToken::new(),
     });
     let connects = join_all(
         shared
