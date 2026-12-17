@@ -6,5 +6,8 @@ import '../device_models.dart';
 /// The native engine's host, or null.
 DeviceModelHost? nativeDeviceHost() => null;
 
+/// No memory to read: the web has no model of this picker.
+DeviceMemory? nativeDeviceMemory() => null;
+
 /// Nothing to register: the web build ships no native engine.
 void registerEngineLicences() {}

@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../device_models.dart';
+import 'device_memory.dart' as memory;
 import 'llama_licences.dart';
 import 'llama_runtime.dart';
 
@@ -22,6 +23,9 @@ DeviceModelHost? nativeDeviceHost() => LlamaDeviceHost(
     return picked.isEmpty ? null : picked.first.path;
   },
 );
+
+/// This device's memory, for the picker's order and its "too big" marks (`device_memory.dart`).
+DeviceMemory? nativeDeviceMemory() => memory.nativeDeviceMemory();
 
 /// The engine's licences in the app's licence page (MIT asks for the notice to ship).
 void registerEngineLicences() => registerLlamaLicences();
