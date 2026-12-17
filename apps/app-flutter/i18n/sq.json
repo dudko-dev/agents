@@ -215,7 +215,7 @@
   "fl.dmw.ownFileHint": "Modeli juaj në formatin GGUF. Nuk shkarkohet asgjë.",
   "fl.dmw.chooseFile": "Zgjidhni një skedar GGUF",
   "fl.dmw.notGguf": "Ky nuk është skedar .gguf.",
-  "fl.dmw.licences": "Licencat e motorit",
+  "fl.licences": "Licencat me burim të hapur",
   "fl.dmw.unsupported": "Kjo pajisje nuk mund ta ekzekutojë këtë model.",
   "fl.dmw.starting": "Po niset modeli",
   "fl.dmw.tooBig": "Shumë i madh për këtë pajisje: i duhen të paktën {gb} GB memorie.",

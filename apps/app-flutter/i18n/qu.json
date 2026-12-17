@@ -215,7 +215,7 @@
   "fl.dmw.ownFileHint": "Kikin modeloyki GGUF formatopi. Manam imapas uraykachikunchu.",
   "fl.dmw.chooseFile": "GGUF archivota akllay",
   "fl.dmw.notGguf": "Kayqa manam .gguf archivochu.",
-  "fl.dmw.licences": "Motorpa licenciankuna",
+  "fl.licences": "Kichasqa código licenciakuna",
   "fl.dmw.unsupported": "Kay aparatoqa manam kay modelota purichiyta atinchu.",
   "fl.dmw.starting": "Modelota qallarichichkan",
   "fl.dmw.tooBig": "Kay antapaqqa ancha hatunmi: pisimanta {gb} GB memoriatam munan.",

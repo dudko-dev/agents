@@ -215,7 +215,7 @@
   "fl.dmw.ownFileHint": "Oma mallisi GGUF-muodossa. Mitään ei ladata.",
   "fl.dmw.chooseFile": "Valitse GGUF-tiedosto",
   "fl.dmw.notGguf": "Se ei ole .gguf-tiedosto.",
-  "fl.dmw.licences": "Moottorin lisenssit",
+  "fl.licences": "Avoimen lähdekoodin lisenssit",
   "fl.dmw.unsupported": "Tämä laite ei voi ajaa tätä mallia.",
   "fl.dmw.starting": "Käynnistetään mallia",
   "fl.dmw.tooBig": "Liian suuri tälle laitteelle: se tarvitsee vähintään {gb} Gt muistia.",

@@ -229,7 +229,7 @@
   "fl.dmw.ownFileHint": "Váš vlastný model vo formáte GGUF. Nič sa nesťahuje.",
   "fl.dmw.chooseFile": "Vybrať súbor GGUF",
   "fl.dmw.notGguf": "To nie je súbor .gguf.",
-  "fl.dmw.licences": "Licencie enginu",
+  "fl.licences": "Licencie open source",
   "fl.dmw.unsupported": "Toto zariadenie nemôže tento model spustiť.",
   "fl.dmw.starting": "Spúšťanie modelu",
   "fl.dmw.tooBig": "Na toto zariadenie je príliš veľký: potrebuje aspoň {gb} GB pamäte.",

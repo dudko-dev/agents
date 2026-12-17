@@ -222,7 +222,7 @@
   "fl.dmw.ownFileHint": "Vaš vlastiti model u formatu GGUF. Ništa se ne preuzima.",
   "fl.dmw.chooseFile": "Odaberite GGUF datoteku",
   "fl.dmw.notGguf": "To nije .gguf datoteka.",
-  "fl.dmw.licences": "Licence pogona",
+  "fl.licences": "Licence otvorenog koda",
   "fl.dmw.unsupported": "Ovaj uređaj ne može pokrenuti ovaj model.",
   "fl.dmw.starting": "Pokretanje modela",
   "fl.dmw.tooBig": "Prevelik za ovaj uređaj: treba barem {gb} GB memorije.",

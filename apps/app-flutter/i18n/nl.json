@@ -215,7 +215,7 @@
   "fl.dmw.ownFileHint": "Je eigen model in GGUF-formaat. Er wordt niets gedownload.",
   "fl.dmw.chooseFile": "Kies een GGUF-bestand",
   "fl.dmw.notGguf": "Dat is geen .gguf-bestand.",
-  "fl.dmw.licences": "Licenties van de engine",
+  "fl.licences": "Opensourcelicenties",
   "fl.dmw.unsupported": "Dit apparaat kan dit model niet draaien.",
   "fl.dmw.starting": "Model starten",
   "fl.dmw.tooBig": "Te groot voor dit apparaat: het heeft minstens {gb} GB geheugen nodig.",

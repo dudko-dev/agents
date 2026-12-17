@@ -222,7 +222,7 @@
   "fl.dmw.ownFileHint": "Tu propio modelo en formato GGUF. No se descarga nada.",
   "fl.dmw.chooseFile": "Elegir un archivo GGUF",
   "fl.dmw.notGguf": "No es un archivo .gguf.",
-  "fl.dmw.licences": "Licencias del motor",
+  "fl.licences": "Licencias de código abierto",
   "fl.dmw.unsupported": "Este dispositivo no puede ejecutar este modelo.",
   "fl.dmw.starting": "Iniciando el modelo",
   "fl.dmw.tooBig": "Demasiado grande para este dispositivo: necesita al menos {gb} GB de memoria.",

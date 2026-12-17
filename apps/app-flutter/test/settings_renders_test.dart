@@ -14,6 +14,8 @@ import 'package:dudko_agent_app/app/i18n.dart' show loadAppLanguage, readAppWord
 import 'package:dudko_agent_app/app/i18n/all.g.dart' show appWordsAsset;
 import 'package:dudko_agent_app/decisions/classifier.dart';
 import 'package:dudko_agent_app/demo_app.dart';
+import 'package:dudko_agent_app/device_models.dart';
+import 'package:dudko_agent_app/device_models_panel.dart';
 import 'package:dudko_agent_app/pictures/pictures.dart';
 import 'package:dudko_agent_app/search/device/download.dart';
 import 'package:dudko_agent_app/settings/controls.dart' show SelectBox;
@@ -26,6 +28,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sembast/sembast_memory.dart' hide Finder;
+
+import 'helpers/fake_device.dart';
 
 Future<void> _loadFonts() async {
   final root = Platform.environment['FLUTTER_ROOT'] ?? '/opt/flutter';
@@ -43,7 +47,16 @@ Future<void> _loadFonts() async {
   final roboto = [
     for (final face in ['Regular', 'Medium', 'Bold']) '$dir/Roboto-$face.ttf',
   ];
-  for (final name in {'Roboto', t.font.family ?? 'Roboto'}) {
+  // Material's text on Apple platforms asks for the system's face (San Francisco): Roboto here.
+  for (final name in {
+    'Roboto',
+    t.font.family ?? 'Roboto',
+    'CupertinoSystemText',
+    'CupertinoSystemDisplay',
+    '.AppleSystemUIFont',
+    '.SF UI Text',
+    '.SF UI Display',
+  }) {
     await family(name, roboto);
   }
   // A preset's own face (Paper's serif): what the browser of the web pictures draws it with.
@@ -148,6 +161,7 @@ void main() {
     DeviceSpeech? speechModels,
     DeviceDecisionController? decisionModel,
     DevicePictures? pictureModel,
+    DeviceModels? models,
   }) async {
     tester.view.physicalSize = size * 2;
     tester.view.devicePixelRatio = 2;
@@ -182,6 +196,7 @@ void main() {
             speechModels: speechModels,
             decisionModel: decisionModel,
             pictureModel: pictureModel,
+            models: models,
             openLink: (_) async {},
           ),
         ),
@@ -319,6 +334,54 @@ void main() {
           );
           await settle(tester);
           await save(tester, 'images-consent-$w$suffix');
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+  }
+
+  // "Models on this device" as a computer (macOS) and a phone (iOS) draw it: a model's row with
+  // its licence and size over the Download button, a file of your own - and Settings → App and data, where the app's open-source licences are.
+  for (final look in ['standard', 'paper']) {
+    final settings = <String, Object?>{
+      'preset': look == 'paper' ? 'paper' : 'default',
+      'theme': look == 'paper' ? 'light' : 'dark',
+    };
+    final suffix = look == 'standard' ? '' : '-paper';
+    for (final (size, platform) in const [
+      (Size(1280, 800), TargetPlatform.macOS),
+      (Size(390, 844), TargetPlatform.iOS),
+    ]) {
+      final w = size.width.toInt();
+      testWidgets(
+        'render: Models on this device, $w px $look',
+        skip: skip != null,
+        variant: TargetPlatformVariant.only(platform),
+        (tester) async {
+          final models = DeviceModels(host: FakeHost());
+          addTearDown(models.dispose);
+          await page(tester, size, key: true, settings: settings, models: models);
+          await tap(tester, find.byKey(const ValueKey('open-settings')));
+          await tap(tester, find.byKey(const ValueKey('tab-providers')));
+          await tap(tester, find.byKey(const ValueKey('connect-device')));
+          final panel = find.byType(DeviceModelsPanel);
+          await tester.ensureVisible(panel);
+          await settle(tester);
+          await save(tester, 'model-card/models-$w$suffix');
+          await save(tester, 'model-card/panel-$w$suffix', part: panel);
+          expect(tester.takeException(), isNull);
+        },
+      );
+
+      testWidgets(
+        'render: App and data, $w px $look',
+        skip: skip != null,
+        variant: TargetPlatformVariant.only(platform),
+        (tester) async {
+          await page(tester, Size(size.width, 3200), key: true, settings: settings);
+          await tap(tester, find.byKey(const ValueKey('open-settings')));
+          await tap(tester, find.byKey(const ValueKey('tab-app')));
+          await save(tester, 'model-card/app-data-$w$suffix');
           expect(tester.takeException(), isNull);
         },
       );

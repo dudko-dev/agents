@@ -215,7 +215,7 @@
   "fl.dmw.ownFileHint": "Din egen modell i GGUF-format. Inget hämtas.",
   "fl.dmw.chooseFile": "Välj en GGUF-fil",
   "fl.dmw.notGguf": "Det är inte en .gguf-fil.",
-  "fl.dmw.licences": "Motorns licenser",
+  "fl.licences": "Licenser för öppen källkod",
   "fl.dmw.unsupported": "Den här enheten kan inte köra den här modellen.",
   "fl.dmw.starting": "Startar modellen",
   "fl.dmw.tooBig": "För stor för den här enheten: den kräver minst {gb} GB minne.",

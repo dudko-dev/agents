@@ -222,7 +222,7 @@
   "fl.dmw.ownFileHint": "El teu propi model en format GGUF. No es baixa res.",
   "fl.dmw.chooseFile": "Tria un fitxer GGUF",
   "fl.dmw.notGguf": "No és un fitxer .gguf.",
-  "fl.dmw.licences": "Llicències del motor",
+  "fl.licences": "Llicències de codi obert",
   "fl.dmw.unsupported": "Aquest dispositiu no pot executar aquest model.",
   "fl.dmw.starting": "S’està iniciant el model",
   "fl.dmw.tooBig": "Massa gran per a aquest dispositiu: necessita com a mínim {gb} GB de memòria.",
