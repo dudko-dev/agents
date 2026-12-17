@@ -88,7 +88,7 @@ package, six private apps and private examples (with their shared package):
   `CLAUDE.md`), stage 2b the pipeline engine and the Orchestrator mode, stage 3 MCP elicitation,
   run persistence (snapshots, resume) and `RunControl`, stage 4 the call journal of a resume and
   agent-protocol's HTTP + SSE gateway (the cargo feature `gateway`: turns that park and
-  resume, static subagent children on their own streams, the page context, visitor auth, a file store a
+  resume, static subagent children on their own streams, an orchestrated turn's graph and its visits as children, the page context, visitor auth, a file store a
   restart goes on from, and - the feature `gateway-postgres` - one Postgres several gateway processes share: a fenced lease per session, a write forwarded to its holder, a dead holder's sessions taken over once its lease runs out, tested against a real Postgres started from the machine's `postgresql`; held to the protocol's gateway scenarios by `rust:server-conformance`), and the cores' `run_js` behind the cargo feature `sandbox` (QuickJS through `rquickjs`, MIT: a fresh runtime on a thread of its own per call, the cores' limits - a security boundary, its guards in the crate's `CLAUDE.md`), the
   pipeline DOCUMENT format (the ui package's `pipeline-format`; its tests ask that TypeScript
   source - run by Node - the same questions, so a change there makes the Rust job red until the
