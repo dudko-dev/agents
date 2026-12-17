@@ -553,7 +553,12 @@ connects what is on.
   answering the browser with a short "you can close this tab" page. The redirect registered (DCR,
   or an app's client document) is `http://127.0.0.1/callback` without a port: the authorization
   server must take any port there (section 7.3). Nothing is opened until the person taps Sign
-  in.
+  in. On a phone whose system sheet cannot come back to an https app link (iOS before 17.4) the
+  same listener works inside the app: `McpServers(loopbackSignIn: true, signInSheet: ...)` opens
+  the page in the host's `McpSignInSheet` (a sheet inside the app - an `ASWebAuthenticationSession`
+  that watches for no callback - instead of the system browser), takes the answer at the listener
+  and closes the sheet; the person closing the sheet first ends the sign-in. The sheet is the
+  host's (a few lines of Swift: the package ships no native code).
 - **A server's questions** (elicitation) wait in a queue (`pendingElicitations`,
   `answerElicitation`) for the card: `AgentChat(mcp: servers, onOpenElicitationLink: ...)` shows
   `ElicitationPrompt` above the message box - the server's words as plain text under a caption

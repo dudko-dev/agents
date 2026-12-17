@@ -45,6 +45,7 @@ import 'engines/recorder.dart';
 import 'engines/speech_plugin.dart';
 import 'app/voice_ui.dart';
 import 'oauth_client.dart';
+import 'sign_in_sheet.dart';
 import 'backup/pick.dart';
 import 'skills/pick.dart';
 
@@ -93,7 +94,8 @@ Future<void> runAgentApp({
   final db = await openAgentDatabase(name: databaseName);
   await words;
   // Where the MCP sign-in comes back (oauth_client.dart): the page's auth.html on the web, the
-  // app link on a phone, the loopback listener on a desktop - never a custom scheme.
+  // app link on a phone (the loopback listener under a sheet of the app's below iOS 17.4), the
+  // loopback listener on a desktop - never a custom scheme.
   final signIn = appMcpSignInFor(web: kIsWeb, platform: defaultTargetPlatform);
   final host = nativeDeviceHost();
   final runtime = deviceRuntime();
@@ -108,6 +110,8 @@ Future<void> runAgentApp({
           vault: mcpVault ?? defaultVault(namespace: 'dudko-agent-demo-mcp'),
           redirectUrl: signIn.redirect,
           loopbackSignIn: signIn.loopback,
+          // iOS before 17.4: the loopback answer, the page in a sheet inside the app.
+          signInSheet: signIn.sheet ? AppSignInSheet() : null,
           // Its own name to MCP servers (oauth_client.dart): its own client document on the
           // site and in the native builds; elsewhere it registers under that name.
           clientName: appClientName,

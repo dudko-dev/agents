@@ -243,7 +243,10 @@ package, six private apps and private examples (with their shared package):
   to the https APP LINK `https://agent.dudko.dev/app-flutter/oauth-native` (`flutter_web_auth_2`
   with its exact `httpsHost` / `httpsPath`; an Android App Link - `CallbackActivity`, autoVerify,
   that one path - and an iOS Universal Link - `ios/Runner/Runner.entitlements`, Associated Domains,
-  iOS 17.4+ for the https callback, refused before anything opens below it; `web/oauth-native.html`
+  iOS 17.4+ for the https callback; iOS 16.4-17.3 the LOOPBACK listener in an in-app
+  `ASWebAuthenticationSession` that watches for no callback, closed by the app once the listener has
+  the answer - `lib/sign_in_sheet.dart` + `McpSignInSheet` in `ios/Runner/AppDelegate.swift`,
+  `NSAllowsLocalNetworking` the plist's one ATS exception; `web/oauth-native.html`
   is what a browser without the app shows: no script, noindex, no referrer), Linux / Windows /
   macOS to the package's LOOPBACK listener (`http://127.0.0.1/callback` registered, any port at
   sign-in; macOS's sandbox has `network.server` for it). The site vouches for the app at that path

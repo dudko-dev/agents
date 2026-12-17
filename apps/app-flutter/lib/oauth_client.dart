@@ -22,6 +22,12 @@
 //   /.well-known/apple-app-site-association). The system sheet closes on exactly that host and
 //   path (flutter_web_auth_2's `httpsHost` / `httpsPath`); iOS needs 17.4 for it. Opened in a
 //   browser without the app, the page (web/oauth-native.html) says to go back to the app.
+// - iOS 16.4 to 17.3 (the system sheet cannot come back to an https address there): the LOOPBACK
+//   redirect, as on a desktop, in a sheet INSIDE the app - the package's listener on 127.0.0.1 and
+//   a port of its own, the authorization page in an `ASWebAuthenticationSession` that watches for
+//   no callback (`lib/sign_in_sheet.dart` and its Swift side in ios/Runner/AppDelegate.swift); the
+//   app stays in the foreground under the sheet, the listener takes the answer and the sheet is
+//   closed. A version that cannot be read takes the app link, as before.
 //
 // Anywhere else (`flutter run` on the web, a preview, another host) the redirect is in neither
 // document, so the app registers itself (DCR) - under the same name. A server without CIMD gets a
@@ -29,6 +35,8 @@
 // apps/demo/src/oauth-client.ts, with documents of the app's own (the demo's oauth/client.json is
 // the demo's and Studio's only).
 
+import 'package:dudko_agent_flutter/dudko_agent_flutter.dart'
+    show mcpHttpsCallbackProblem, mcpOperatingSystemVersion;
 import 'package:flutter/foundation.dart' show TargetPlatform;
 
 const appClientMetadataUrl = 'https://agent.dudko.dev/oauth/app-flutter.json';
@@ -67,12 +75,21 @@ String? appClientMetadataUrlFor(String redirectUrl) {
   return null;
 }
 
-/// How a build signs in to an MCP server: where the sign-in comes back, and whether through the
-/// loopback listener.
-typedef AppMcpSignIn = ({String redirect, bool loopback});
+/// How a build signs in to an MCP server: where the sign-in comes back, whether through the
+/// loopback listener, and whether its page opens in a sheet inside the app (iOS before 17.4)
+/// rather than the system browser.
+typedef AppMcpSignIn = ({String redirect, bool loopback, bool sheet});
 
 /// The sign-in of the build on [platform] ([web]: the page at [base], its `auth.html`).
-AppMcpSignIn appMcpSignInFor({required bool web, required TargetPlatform platform, Uri? base}) {
+/// [osVersion] is the running system's (`Platform.operatingSystemVersion`): an iPhone or iPad whose
+/// system sheet cannot come back to an https app link (`mcpHttpsCallbackProblem`, before iOS 17.4)
+/// signs in through the loopback listener in a sheet of the app's.
+AppMcpSignIn appMcpSignInFor({
+  required bool web,
+  required TargetPlatform platform,
+  Uri? base,
+  String Function() osVersion = mcpOperatingSystemVersion,
+}) {
   if (web) {
     final u = (base ?? Uri.base).resolve('auth.html');
     final redirect = Uri(
@@ -81,13 +98,19 @@ AppMcpSignIn appMcpSignInFor({required bool web, required TargetPlatform platfor
       port: u.hasPort ? u.port : null,
       path: u.path,
     ).toString();
-    return (redirect: redirect, loopback: false);
+    return (redirect: redirect, loopback: false, sheet: false);
   }
   return switch (platform) {
-    TargetPlatform.android || TargetPlatform.iOS => (redirect: appLinkRedirect, loopback: false),
+    TargetPlatform.iOS when mcpHttpsCallbackProblem(platform, osVersion()) != null => (
+      redirect: appLoopbackRedirect,
+      loopback: true,
+      sheet: true,
+    ),
+    TargetPlatform.android ||
+    TargetPlatform.iOS => (redirect: appLinkRedirect, loopback: false, sheet: false),
     TargetPlatform.linux ||
     TargetPlatform.windows ||
     TargetPlatform.macOS ||
-    TargetPlatform.fuchsia => (redirect: appLoopbackRedirect, loopback: true),
+    TargetPlatform.fuchsia => (redirect: appLoopbackRedirect, loopback: true, sheet: false),
   };
 }

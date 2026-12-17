@@ -1,7 +1,8 @@
 // The platform files the stores read, held to what the upload and the review need:
 // - the privacy manifests (iOS, macOS): no tracking, no data collected, the required-reason APIs
 //   of the app's code and its compiled-in SQLite - and each one IN its target's resources;
-// - the Info.plists: exempt encryption, the Mac's category, no "demo" in a name;
+// - the Info.plists: exempt encryption, the Mac's category, no "demo" in a name, iOS's one
+//   App Transport Security exception (local networking, for the MCP sign-in's loopback);
 // - Apple: the release workflow's manual signing (Signing.xcconfig, written by the workflow and
 //   git-ignored) reaches the Runner target's Release configuration only;
 // - Android: the release signed with the upload key when one is given, the debug key only
@@ -88,6 +89,14 @@ void main() {
         for (final key in ['CFBundleName', 'CFBundleDisplayName']) {
           final v = plistValue(info, key);
           if (v != null) expect(v.toLowerCase(), isNot(contains('demo')), reason: key);
+        }
+        if (platform == 'ios') {
+          // The MCP sign-in below iOS 17.4 comes back to 127.0.0.1 (oauth_client.dart): local
+          // networking is the one exception App Transport Security is given - never arbitrary
+          // loads, never a domain.
+          expect(plistValue(info, 'NSAllowsLocalNetworking'), '<true/>');
+          expect(info, isNot(contains('NSAllowsArbitraryLoads')));
+          expect(info, isNot(contains('NSExceptionDomains')));
         }
         if (platform == 'macos') {
           expect(
