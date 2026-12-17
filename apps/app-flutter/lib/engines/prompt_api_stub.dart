@@ -3,8 +3,13 @@
 
 import 'package:dudko_agent/dudko_agent.dart';
 
+import '../device_chat/built_in.dart';
+
 /// The on-device runtime this build has, or null.
 OnDeviceRuntime? deviceRuntime() => null;
 
 /// The model the runtime runs (it has one).
 const deviceModelId = '';
+
+/// No browser, no built-in model to ask about.
+BuiltInProbe? builtInProbe() => null;

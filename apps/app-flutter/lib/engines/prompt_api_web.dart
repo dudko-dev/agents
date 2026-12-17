@@ -17,12 +17,16 @@ import 'dart:js_interop_unsafe';
 import 'package:dudko_agent/dudko_agent.dart';
 
 import '../app/i18n.dart' show tr;
+import '../device_chat/built_in.dart';
 
 /// The on-device runtime this build has, or null.
 OnDeviceRuntime? deviceRuntime() => PromptApiRuntime();
 
 /// The model the runtime runs (the browser has one; the name is a label).
 const deviceModelId = 'browser-built-in';
+
+/// What the connect screen asks of the browser's model (which it is, whether it is here).
+BuiltInProbe? builtInProbe() => PromptApiRuntime();
 
 JSObject? _object(JSAny? value) => value.isA<JSObject>() ? value as JSObject : null;
 
@@ -46,7 +50,7 @@ JSObject? _jsSignal(JSObject scope, AbortSignal? signal) {
   return _object(controller['signal']);
 }
 
-class PromptApiRuntime extends OnDeviceRuntime {
+class PromptApiRuntime extends OnDeviceRuntime implements BuiltInProbe {
   /// [scope]: the global object (tests give their own).
   PromptApiRuntime([JSObject? scope]) : _scope = scope ?? globalContext;
 
@@ -64,11 +68,41 @@ class PromptApiRuntime extends OnDeviceRuntime {
   String get unsupportedMessage => tr('fl.prompt.unsupported');
 
   @override
+  BrowserModel? get browserModel {
+    final nav = _object(_scope['navigator']);
+    if (nav == null) return null;
+    final brands = <String>[];
+    final list = _object(nav['userAgentData'])?['brands'];
+    if (list.isA<JSArray>()) {
+      for (final b in (list as JSArray<JSAny?>).toDart) {
+        final name = _object(b)?['brand'];
+        if (name.isA<JSString>()) brands.add((name as JSString).toDart);
+      }
+    }
+    final ua = nav['userAgent'];
+    return browserModelOf(
+      brands: brands,
+      userAgent: ua.isA<JSString>() ? (ua as JSString).toDart : '',
+    );
+  }
+
+  @override
+  Future<BuiltInAvailability> availability() async {
+    final api = _api;
+    if (api == null) return BuiltInAvailability.none;
+    try {
+      final state = await api.callMethod<JSPromise<JSAny?>>('availability'.toJS).toDart;
+      return builtInAvailabilityOf(state.isA<JSString>() ? (state as JSString).toDart : null);
+    } catch (_) {
+      return BuiltInAvailability.unavailable;
+    }
+  }
+
+  @override
   Future<OnDeviceSession> load(String modelId, OnDeviceLoadOptions options) async {
     final api = _api;
     if (api == null) throw UnsupportedError(unsupportedMessage);
-    final state = await api.callMethod<JSPromise<JSAny?>>('availability'.toJS).toDart;
-    if (state.isA<JSString>() && (state as JSString).toDart == 'unavailable') {
+    if (await availability() == BuiltInAvailability.unavailable) {
       throw UnsupportedError(tr('fl.prompt.cannotRun'));
     }
     final report = options.onProgress;

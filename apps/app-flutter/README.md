@@ -553,12 +553,18 @@ The two packages bring no engine: `dudko_agent` has the seam (`OnDeviceRuntime`)
 `dudko_agent_flutter` the controller and the progress bar (`LocalModelController`,
 `ModelLoadBar`), and an engine is the app's - here, `lib/engines/`:
 
-- **The web: the browser's built-in model** (`prompt_api_web.dart`; Chrome's and Edge's Prompt
-  API on a desktop - Gemini Nano, Phi). No package and no download of ours: the browser downloads
-  its model once, after "Start the built-in model", and runs it on the device. A browser without the API
-  shows the entry and says in words that it has no built-in model.
-  Written against the documented API and tested in Chromium against a scripted `LanguageModel`
-  (`test/web/prompt_api_web_test.dart`); **not yet run against a real built-in model**.
+- **The web: the browser's built-in model** (`prompt_api_web.dart`; the Prompt API of Chrome and
+  Edge on a computer). It is the BROWSER's own model - Chrome's is Gemini Nano, Edge's Phi-4-mini
+  -, downloaded, kept and updated by the browser: no package and no download of ours, and what you
+  write to it is sent nowhere. The connect screen names it per browser (the browser's brands,
+  else its user agent - only to name it; whether it runs is the API's answer;
+  `lib/device_chat/built_in.dart`), says whether it is here (`availability()`: on this device /
+  not downloaded yet - the browser downloads it on Start / being downloaded / cannot run here) and,
+  where the browser has no Prompt API, what is needed in plain words (Chrome 148 or later on a
+  computer, the flags of an earlier Chrome and of Edge Canary / Dev; phones have none). Start only
+  where it can run. Written against the documented API and tested in Chromium against a scripted
+  `LanguageModel` (`test/web/prompt_api_web_test.dart`) and on the screen with a scripted answer
+  (`test/built_in_model_test.dart`); **not yet run against a real built-in model**.
 - **Android, iOS, macOS, Linux, Windows: llama.cpp**, through
   [`dudko_agent_flutter_llamadart`](../../packages/agent-flutter-llamadart) (an `OnDeviceRuntime`
   over [`llamadart`](https://pub.dev/packages/llamadart): GGUF models, streaming, the model's own

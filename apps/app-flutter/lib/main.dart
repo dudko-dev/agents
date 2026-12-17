@@ -131,6 +131,8 @@ Future<void> runAgentApp({
         device: runtime == null
             ? null
             : LocalModelController(deviceModelId, createOnDeviceEngine(runtime)),
+        // Which model the browser has, and whether it is on this device (asking downloads nothing).
+        builtIn: builtInProbe(),
         // Dictation: the platform's own speech recognition where the plugin has one; null leaves
         // the composer its default.
         recognizer: pluginRecognizerFactory(),
