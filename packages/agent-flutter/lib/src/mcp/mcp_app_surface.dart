@@ -19,12 +19,26 @@ import 'package:flutter/widgets.dart';
 import 'mcp_app.dart';
 import 'mcp_app_surface_io.dart' if (dart.library.js_interop) 'mcp_app_surface_web.dart' as impl;
 
-/// One message that reached the page: whether its source is the proxy's window, its origin, data.
+/// One message that reached the page: whether its source is the proxy's window, its origin, data,
+/// and whether the page had the person's transient activation when it arrived ([activated]).
 class McpAppSurfaceMessage {
-  const McpAppSurfaceMessage({required this.fromProxy, required this.origin, required this.data});
+  const McpAppSurfaceMessage({
+    required this.fromProxy,
+    required this.origin,
+    required this.data,
+    this.activated = false,
+  });
   final bool fromProxy;
   final String origin;
   final Object? data;
+
+  /// The WebView's page (OUR top document, not the app's) had transient user activation when the
+  /// message reached it: `navigator.userActivation.isActive`, read by the relay outside the
+  /// message's data. A click inside the app's cross-origin frame activates every ANCESTOR
+  /// document, whatever its origin (HTML: "activation notification"), so this is the person's
+  /// press where Flutter never sees one - on macOS the WebView is a native view that gets the
+  /// mouse directly, and the `Listener` around it hears nothing. Never from the app's data.
+  final bool activated;
 }
 
 /// A drawn shell.
@@ -64,14 +78,19 @@ bool mcpAppSurfaceSupported() => impl.platformSurfaceSupported();
 String? platformPageOrigin() => impl.platformPageOrigin();
 
 /// The relay of the WebView's page: every message to Dart (its source the proxy's window or not,
-/// its origin, its data as JSON), and `__ddPost(message, origin)` to the proxy at an exact origin.
+/// its origin, its data as JSON, whether this page had the person's transient activation at that
+/// moment - `navigator.userActivation.isActive`, false where the engine has no
+/// `navigator.userActivation`), and `__ddPost(message, origin)` to the proxy at an exact origin.
 /// It runs nothing it is sent and reads nothing else.
 const mcpAppHostRelay =
     '(function(){var f=document.getElementById("shell");'
     'function proxy(){try{return f.contentWindow&&f.contentWindow.frames[0]||null}catch(e){return null}}'
+    'function active(){try{var u=navigator.userActivation;return !!u&&u.isActive===true}'
+    'catch(e){return false}}'
     "addEventListener('message',function(e){var p=proxy(),d;try{d=JSON.stringify(e.data)}catch(x){return}"
     "if(d===undefined)d='null';"
-    'DudkoMcpApp.postMessage(JSON.stringify({p:!!p&&e.source===p,o:String(e.origin),d:d}))});'
+    'DudkoMcpApp.postMessage(JSON.stringify({p:!!p&&e.source===p,o:String(e.origin),d:d,'
+    'u:active()}))});'
     'f.addEventListener("load",function(){DudkoMcpApp.postMessage(JSON.stringify({loaded:true}))});'
     "window.__ddPost=function(m,o){var p=proxy();if(p&&typeof o==='string'&&o!=='*')p.postMessage(m,o)}})()";
 
@@ -101,7 +120,8 @@ String buildMcpAppHostPage(String shell, String proxyUrl) =>
     'srcdoc="${escapeAttribute(shell)}"></iframe>'
     '<script>$mcpAppHostRelay</script></body></html>';
 
-/// What the relay hands Dart, read (null: not one of its messages).
+/// What the relay hands Dart, read (null: not one of its messages). Only the relay's own fields
+/// count: `p`, `o`, `d` and `u` (the page's activation) - the app's message is the string `d`.
 ({bool loaded, McpAppSurfaceMessage? message})? readRelayMessage(String raw) {
   Object? m;
   try {
@@ -120,6 +140,13 @@ String buildMcpAppHostPage(String shell, String proxyUrl) =>
   }
   return (
     loaded: false,
-    message: McpAppSurfaceMessage(fromProxy: m['p'] == true, origin: m['o'] as String, data: data),
+    message: McpAppSurfaceMessage(
+      fromProxy: m['p'] == true,
+      origin: m['o'] as String,
+      data: data,
+      // The relay's own field, beside the data: an app's message is inside `d` (a JSON string),
+      // so nothing it sends can set this.
+      activated: m['u'] == true,
+    ),
   );
 }

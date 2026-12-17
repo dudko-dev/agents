@@ -635,8 +635,13 @@ connects what is on.
   can be used, or without a web engine on the machine, the frame says so and the app does not
   run - never in a weaker frame. Where it differs from the web: there is no opaque fallback
   (the web runs an app without a sandbox page in an opaque `srcdoc` frame); "the person just acted
-  in the frame" is a pointer down on it within 5 s (a WebView has no transient user activation to
-  read); the side panel (`variant: 'panel'`) is not ported - full screen is; the host context's
+  in the frame" is a press on it within 5 s - a pointer down that Flutter sees (Android, iOS, the
+  web's frame taking the focus), or, in the WebView's page, the page's own transient activation
+  (`navigator.userActivation.isActive`, which a click in the app's frame gives every ancestor)
+  read by its relay as the app's message arrives, beside the message and never from it: on macOS
+  the WebView is a native view that gets the mouse, and Flutter sees no press there (a WebKit
+  without `navigator.userActivation`, before Safari 16.4 / macOS 13.3, has no full screen on a
+  Mac); the side panel (`variant: 'panel'`) is not ported - full screen is; the host context's
   `timeZone` is the platform's name for it, not always an IANA id.
 - `McpServersPanel` is the screen: each server's state and protocol, its tools (the server's words
   as text, read-only / may change things) with a rule each, Sign in / Sign out, Connect again,
