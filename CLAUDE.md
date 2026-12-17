@@ -202,7 +202,7 @@ package, six private apps and private examples (with their shared package):
   too big, never hidden - `lib/engines/device_memory.dart` reads the total; the web demo's local list
   in `apps/demo/src/models.ts` starts at 4B for the same reason), a consent before a byte is fetched, the download's progress with
   Stop, Delete, a file of the person's own, the files under the app's support directory, and the
-  engine's MIT notices in the app's licences; `lib/engines/llama_runtime.dart` is the DOWNLOAD
+  engine's MIT notices shipped inside the app (never on a screen: see "Licences on screen" below); `lib/engines/llama_runtime.dart` is the DOWNLOAD
   POLICY the app hands the engine package (only an offered model, only after the consent and
   once, only `huggingface.co` / `*.hf.co`, the model's exact size, its SHA-256): a security
   boundary, a `guard:` test per line in `test/llama_runtime_test.dart`, mutation-checked. It
@@ -770,6 +770,16 @@ nobody looks for an hour, hand-off, push again).
   swarm's Temporal worker brings it (through webpack), and hoisted it would give the AI SDK's own
   `.d.ts` a real `JSONSchema7` and change what the cores typecheck against. Drop the exclusion once
   the cores' JSON schemas typecheck against it.
+
+## Licences on screen
+
+The owner's rule for every app, extension and page: a licence or a "built with" line is shown
+for two reasons only - (a) our OWN libraries advertised on the site (the demo's "Built with
+@dudko.dev/agent-web" stays), and (b) a model's licence in the consent before it is downloaded.
+Nothing else: no "Open-source licences" page or link, no third-party notices or dependency lists
+in any UI, no "built with" line in an app. The notices a licence (MIT, Apache-2.0, ...) asks to
+ship stay INSIDE the build (Flutter's `NOTICES`, `LicenseRegistry`, files in the bundle) - just
+never on a screen. `/terms/` is a legal text and names what it must.
 
 ## Conventions
 

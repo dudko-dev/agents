@@ -1031,19 +1031,6 @@ void main() {
     );
   });
 
-  testWidgets('App and data: the open-source licences, Flutter\'s licence page', (tester) async {
-    final h = await harness(tester);
-    await pumpApp(tester, h);
-    await openSettings(tester, 'app');
-    final link = find.byKey(const ValueKey('open-licences'));
-    expect(link, findsOneWidget);
-    expect(find.text('Open-source licences'), findsOneWidget);
-    await tap(tester, link);
-    // The page is built from LicenseRegistry, where the engines' notices are registered.
-    expect(find.byType(LicensePage), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
   testWidgets('delete everything offers "Back up first"', (tester) async {
     final h = await harness(tester);
     await pumpApp(tester, h, saveBackup: (_, _) async => true);

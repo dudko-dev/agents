@@ -720,8 +720,10 @@ The engine package's guarded download does the checking; this app hands it this 
 
 ### Licences
 
-The app's licence page ("Open-source licences" in Settings → App and data, the one way to it; the
-model picker names only each model's own licence) has the MIT notices of llamadart,
+The app shows no licence page or "built with" line (the owner's call): the notices ship inside
+the app - Flutter's own `NOTICES` asset, and the ones below registered with Flutter's
+`LicenseRegistry` from the app's assets and code - without a screen of their own (the model
+picker names only each model's own licence). The registry holds the MIT notices of llamadart,
 llamadart-native (the prebuilt libraries) and llama.cpp (`lib/engines/llama_licences.dart`,
 registered with Flutter's `LicenseRegistry`): the libraries carry no licence file of their own.
 A model's licence is the model's - the table above, and the consent names it.
