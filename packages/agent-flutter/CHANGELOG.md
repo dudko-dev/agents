@@ -48,6 +48,16 @@
   keyboard inserts. Text pasted stays text. `dropAndPaste: false` turns it off.
   `PickedFile.unread` / `PickedFile.size`: a file over every bound is refused without being read.
   `ChatDashedBorder` takes a `width`.
+- A page's preview renders on Linux and Windows: the preview there shows its source with a button,
+  "Open <name>", that opens the same device page the WebView gets on Android / iOS / macOS
+  (`buildSandboxedHostPage`: the policy first, no network, the shell and the document in sandboxed
+  frames) in a window of its own - `desktop_webview_window`, the plugin MCP Apps already use there
+  (`SandboxedWindowSurface`, `preview_window.dart`). The window is sent to one `data:text/html`
+  address holding the page, goes there once and after it loads only its own frames, hears nothing
+  and is sent nothing, keeps WebView2's data in a folder of its own, and closes with the preview,
+  when the file changes and when another is opened. A page too large for a window's address
+  (`previewWindowMaxUrlChars`) and a device without a web view runtime keep the source, said so.
+  `SandboxedFrame` takes a `title` (the file's name); `openPluginWindow` a `dataFolder`.
 - What a tool made is shown in the transcript, as the React package shows it: `GeneratedMedia`
   (a picture inline from the workspace, opened in the viewer, with the reference pictures named
   under it; audio through the host's `AgentChat.audioBuilder`, else a file chip) and

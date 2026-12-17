@@ -29,15 +29,19 @@ bool platformSurfaceSupported() => !kIsWeb && (_embedded || _windowed);
 
 /// The plugin's window for an app (`desktop_webview_window`): the title bar with the title only
 /// (no back, forward, reload or address), camera and microphone denied, WebView2's data under the
-/// app's support directory (never beside the executable, which may not be writable).
-Future<McpAppNativeWindow> openPluginWindow({required String title}) async {
+/// app's support directory (never beside the executable, which may not be writable), in
+/// [dataFolder] there (a page's preview has a folder of its own: never the apps' profile).
+Future<McpAppNativeWindow> openPluginWindow({
+  required String title,
+  String dataFolder = 'mcp-apps-webview2',
+}) async {
   if (!await dww.WebviewWindow.isWebviewAvailable()) {
     throw StateError('no web view runtime on this device');
   }
   var folder = 'webview_window_WebView2';
   if (Platform.isWindows) {
     final support = await getApplicationSupportDirectory();
-    folder = '${support.path}${Platform.pathSeparator}mcp-apps-webview2';
+    folder = '${support.path}${Platform.pathSeparator}$dataFolder';
     await Directory(folder).create(recursive: true);
   }
   final w = await dww.WebviewWindow.create(

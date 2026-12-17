@@ -9,8 +9,10 @@
 //   page's own navigation refused after it loaded, and JavaScript off unless the preview runs the
 //   document's scripts (then they run inside the sandboxed frames, as on the web).
 //
-// Linux and Windows have no embedded web view in Flutter: there the file is shown as its source,
-// never rendered another way.
+// - on Linux and Windows, which have no web view Flutter can embed, the same device page in a
+//   window of its own, opened on a press (`SandboxedWindowSurface`, `preview_window.dart`: the
+//   plugin window MCP Apps use there, `desktop_webview_window`) - its source shown in the chat
+//   beside the button; the source alone when no window can be opened.
 import 'package:flutter/widgets.dart';
 
 import 'sandboxed_surface_io.dart'
@@ -27,9 +29,9 @@ abstract class SandboxedFrameSurface {
   void dispose();
 }
 
-/// Makes the surface of this platform, or null where none exists (Linux, Windows).
+/// Makes the surface of this platform, or null where none exists.
 typedef SandboxedFrameSurfaceFactory = SandboxedFrameSurface? Function();
 
-/// The surface of this platform: an `<iframe>` on the web, a WebView on Android / iOS / macOS,
-/// none elsewhere.
+/// The surface of this platform: an `<iframe>` on the web, a WebView on Android / iOS / macOS, a
+/// window of its own on Linux / Windows (`SandboxedWindowSurface`), none elsewhere.
 SandboxedFrameSurface? createSandboxedFrameSurface() => impl.createSandboxedSurface();

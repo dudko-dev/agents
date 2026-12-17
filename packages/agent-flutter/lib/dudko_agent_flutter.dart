@@ -59,6 +59,7 @@ export 'src/widgets/image_viewer.dart';
 export 'src/files/html_preview.dart' hide escapeAttribute, cspMetaTag;
 export 'src/files/named_files.dart' hide workspacePathOf;
 export 'src/files/sandboxed_surface.dart';
+export 'src/files/preview_window.dart';
 export 'src/composer/save_attachments.dart';
 export 'src/widgets/graph.dart';
 export 'src/widgets/icons.dart';
