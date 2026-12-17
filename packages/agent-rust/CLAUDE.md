@@ -85,6 +85,11 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   `web-search.ts` + `web-search-shared.ts`, from the Dart port's `tools/web_search.dart`:
   `SearchConfig`, the google provider's request and answer, the cleaning, `search_egress_policy`,
   `create_search_tools`; mounted from `config.search`, never for a helper or a node).
+- `src/files/` — the workspace (the Dart port's `files/`, the browser core's): `vfs`
+  (`VirtualFileSystem`, `VfsStore`, `MemoryVfsStore`, `normalize_path`, the MIME table) and
+  `tools` (`create_file_tools`: `fs_list` / `fs_read` / `fs_write` / `fs_delete`, their
+  `file.written` / `file.deleted`; `AgentTool.file_binding` marks each with its file system and
+  operation - what binds the sandbox and names the paths in the action record).
 - `src/sandbox/` — ONLY with the cargo feature `sandbox` (rquickjs: QuickJS, quickjs-ng, MIT):
   `config.sandbox` and the `run_js` tool, the Node core's `sandbox.ts` and the agent's side of
   `sandbox-engine.ts` (`mod.rs`: limits, the tool, `resolve_module_path`,
@@ -92,7 +97,11 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   guest (`guest.rs`: `runGuest` ported - a fresh runtime per call, the interrupt handler, the
   timers, settling, error reading; `bootstrap.js` is the browser core's `BOOTSTRAP` COPIED
   character for character - `tests/sandbox.rs` compares it with `../agent-web/src/sandbox/engine.ts`:
-  when that test fails, copy the new text in). The prompt sentences are in `texts.rs` (from the
+  when that test fails, copy the new text in), and `files.rs` (the browser core's
+  `sandbox/files.ts`: the file tools among the mounted ones, `read_workspace_text`, the modules
+  collected before a run, each `fs` call served under its tool's consent gate -
+  `ToolRun::approve`). The guest asks through `host.call` (a promise its thread settles when
+  the agent's side answers; `HOST_CALLS` in `guest.rs`, never in the copied bootstrap). The prompt sentences are in `texts.rs` (from the
   Dart port's `sandbox/engine.dart`) and `prompts::sandbox_prompt_note`; the stages add them
   while the run's `run_js` is the sandbox's own tool (`AgentTool.sandbox`).
 - `src/agent/` — `context` (a run's state, a stage's call), `stages` (planner, executor,
@@ -224,7 +233,7 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   streams, retries, cancellation), `core.rs` (the pure parts), `guards.rs` (the guards that are
   pure functions), `agent.rs` (the whole loop, and the guards a run meets), `pipeline.rs` (the validator, the
   matcher, routing, caps, failure, cancellation), `pipeline_agent.rs` (a pipeline of agents),
-  `orchestrator.rs` (the rules and whole Orchestrator runs), `pipeline_format.rs` (the document format held to the ui package's TypeScript SOURCE, which `tests/helpers/pipeline_format.mjs` runs with Node and asks the same questions - its fixtures, a thousand mutated documents, the converters' JSON key for key, the schema), `pipeline_human.rs` (human steps on host runners: park, answer, routes, timeouts on paused time, cancel, restore), `sandbox.rs` (feature `sandbox`: `run_js`, its guards, whole runs), `decision.rs` (the decision model's judging and whole runs), `decision_provider.rs` (the specs, their guarded post, a node's route), `agent_lifecycle.rs` (refresh between runs, `reconnect`, `close` with its options, over a stdio server), `persistence.rs` (snapshots, the
+  `orchestrator.rs` (the rules and whole Orchestrator runs), `pipeline_format.rs` (the document format held to the ui package's TypeScript SOURCE, which `tests/helpers/pipeline_format.mjs` runs with Node and asks the same questions - its fixtures, a thousand mutated documents, the converters' JSON key for key, the schema), `pipeline_human.rs` (human steps on host runners: park, answer, routes, timeouts on paused time, cancel, restore), `sandbox.rs` (feature `sandbox`: `run_js`, its guards, whole runs), `sandbox_files.rs` (feature `sandbox`: the guest bound to the workspace, its guards, whole runs through the consent gate), `files.rs` (the virtual file system and the file tools), `decision.rs` (the decision model's judging and whole runs), `decision_provider.rs` (the specs, their guarded post, a node's route), `agent_lifecycle.rs` (refresh between runs, `reconnect`, `close` with its options, over a stdio server), `persistence.rs` (snapshots, the
   checks of a resume, whole resumed runs, `RunControl`), `journal.rs` (the call journal: replay,
   divergence, fail-closed), `gateway.rs` (feature `gateway`: the API over real sockets and its
   guards), `gateway_shared.rs` (feature `gateway-postgres`: gateways on one REAL Postgres - in
@@ -330,7 +339,8 @@ sleeps past it ends at it), the memory limit (QuickJS's `set_memory_limit`), the
 (`set_max_stack_size`, 256 KiB, inside the run's 4 MiB thread: its mutation check sets no limit,
 and the thread's overflow aborts the test process), no host
 access (no `std` / `os`, no `process` / `fetch` / `fs`; our loader on every runtime - every
-specifier judged by `resolve_module_path` and every path refused; `require`'s resolve the same),
+specifier judged by `resolve_module_path` and only a module handed over before the run loaded;
+`require`'s resolve the same),
 the output cap (two layers: the cut as the guest prints and `sanitize_sandbox_result` - a mutation
 check removes both), the result's bounds (two layers: the serializer's `max` and the sanitizer's -
 removed together), the code's length and emptiness, errors as the tool's failed result, the
@@ -338,7 +348,14 @@ bootstrap's frames out of a stack and nothing of the host in an error (a panic's
 crosses), the agent's stop ends the guest (its place in the queue freed), at most four runs at
 once, off unless `sandbox`, a helper never mounts its own (two layers: `config.sandbox = None` in
 `subagent/mod.rs` / `orchestrator/mod.rs`, and the runner's seed check - a mutation check removes
-both). Without a mutation check: a fresh runtime per call (structural: nothing is kept to
+both). The workspace binding (`sandbox/files.rs`, `tests/sandbox_files.rs`, `guard_*`), each
+with a mutation check: an `fs` operation only when its file tool is mounted, every operation
+(and every module read) through the consent gate under that tool's name, `files: Some(false)`
+and no file tools = no files, the paths (normalized, never above the root; a path argument
+required), the read and write caps and text only, the modules' count, total and per-file size,
+the 500 calls, the guest's wall clock (two layers: the wait left out of it and the clock not
+judged while a call waits - a mutation check removes both) and the hard stop paused while a call
+is served while the time inside the guest still counts, `file.written` for a write that happened. Without a mutation check: a fresh runtime per call (structural: nothing is kept to
 mutate), `Atomics.wait` refused (QuickJS's default for a new runtime: nothing of ours to break),
 and the hard stop at `timeout_ms` + the grace (no guest in a test ignores the interrupt handler).
 A change to one needs its mutation check again.

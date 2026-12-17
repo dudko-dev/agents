@@ -94,6 +94,7 @@ fn limits_are_defaulted_and_held_between_the_floors_and_the_caps() {
         memory_limit_bytes: Some(1),
         max_output_chars: Some(1),
         max_code_chars: Some(1),
+        files: None,
     });
     assert_eq!(
         (
@@ -109,6 +110,7 @@ fn limits_are_defaulted_and_held_between_the_floors_and_the_caps() {
         memory_limit_bytes: Some(u64::MAX),
         max_output_chars: Some(u64::MAX),
         max_code_chars: Some(u64::MAX),
+        files: None,
     });
     assert_eq!(high, SANDBOX_CAPS);
     assert_eq!(

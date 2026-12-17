@@ -370,6 +370,72 @@ impl ToolRun {
         }
     }
 
+    /// Run the run's consent gate for a call this tool makes on the run's behalf (the Dart
+    /// port's `ToolRunContext.approve`): `tool_name` is judged by the mode and the rules as a call
+    /// of that tool would be, and a person is asked when they say so - the run's clock stands
+    /// still meanwhile. `Err` ([`Error::ToolDenied`]) when it is refused. The sandbox asks it for
+    /// each workspace operation of its guest, under the file tool that grants it. A question here
+    /// cannot park the run: a park answer is a refusal.
+    pub async fn approve(
+        &self,
+        tool_name: &str,
+        input: &serde_json::Value,
+        read_only: bool,
+    ) -> Result<()> {
+        let shared = &self.shared;
+        if shared.approval.permission(tool_name, read_only) == ToolPermission::Allow {
+            return Ok(());
+        }
+        let emit = shared.emit.clone();
+        let emit2 = shared.emit.clone();
+        let _pause = shared.clock.pause();
+        let shown_input = shared.shown_input(tool_name, input).await;
+        gate_tool_call_in(
+            &shared.approval,
+            GatedCall {
+                tool_name,
+                input: &shown_input,
+                read_only,
+                step: self.step.clone(),
+                run_id: Some(shared.run_id.clone()),
+                subagent: shared.subagent.clone(),
+                tool_call_id: None,
+                code_execution: false,
+                mcp_skills: vec![],
+            },
+            ApprovalEvents {
+                requested: &move |req| {
+                    emit(AgentEvent::ToolApprovalRequested {
+                        id: req.id.clone(),
+                        name: req.tool_name.clone(),
+                        input: req.input.clone(),
+                        read_only: req.read_only,
+                        step: req.step.clone(),
+                        subagent: req.subagent.clone(),
+                        rule: req.rule.clone(),
+                        summary: None,
+                        skill: req.skill.clone(),
+                        mcp_skills: req.mcp_skills.clone(),
+                    })
+                },
+                resolved: &move |id, name, approved, reason, automatic| {
+                    emit2(AgentEvent::ToolApprovalResolved {
+                        id: id.to_string(),
+                        name: name.to_string(),
+                        approved,
+                        reason: reason.map(str::to_string),
+                        automatic,
+                        parked: false,
+                    })
+                },
+            },
+            &shared.cancel,
+            Err("the question is asked inside a tool call, so it cannot wait"),
+            &|_| {},
+        )
+        .await
+    }
+
     /// Cancelled when the run stops.
     pub fn cancel(&self) -> &CancellationToken {
         &self.shared.cancel

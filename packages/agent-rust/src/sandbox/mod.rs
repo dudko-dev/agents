@@ -5,8 +5,11 @@
 //! name, description, input, limits (defaults, floors, caps), prompt sentences, result shape and
 //! sentences of a failure.
 //!
-//! Like the Node core's, this sandbox computes only: the crate has no workspace to bind, so the
-//! guest gets no loader for files and no `fs` (the browser core binds its virtual file system).
+//! Like the browser core's, the guest is bound to the agent's workspace when the agent mounts
+//! file tools ([`crate::files::create_file_tools`]) and `files` is not `Some(false)`: it imports
+//! or requires workspace modules by path and calls `fs.readFile` / `fs.writeFile` /
+//! `fs.readdir` - each operation only when the file tool for it is mounted, and each under the
+//! consent gate of that tool's name ([`files`]). Without file tools it computes only.
 //!
 //! Where the guest runs: a fresh QuickJS runtime and context on a thread of its own per call
 //! (the cores' fresh worker per run; nothing is kept between calls), at most four at once. The
@@ -21,11 +24,19 @@
 //! (`{ ok: false, error }`), only an unusable sandbox or a stopped run is a tool error. Each guard
 //! has a test in `tests/sandbox.rs` and a mutation check.
 
+pub mod files;
 mod guest;
 
 use crate::error::{Error, Result};
 use crate::tools::tool::{AgentTool, ToolCallContext, ToolSet, define_tool};
 use crate::util::{len16, take16};
+use files::{
+    SandboxFiles, collect_modules, read_workspace_text, sandbox_files_of, sandbox_host_ops,
+};
+use futures::StreamExt;
+use futures::future::BoxFuture;
+use futures::stream::FuturesUnordered;
+use guest::{GuestProgram, HostLink, HostReply, HostRequest};
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 use std::sync::Arc;
@@ -52,6 +63,9 @@ pub struct SandboxConfig {
     /// The longest program accepted, in characters (default 100000, at least 100, at most
     /// 1000000).
     pub max_code_chars: Option<u64>,
+    /// `Some(false)`: never bind the guest to the workspace, even when the agent mounts file
+    /// tools (the cores' `files: false`).
+    pub files: Option<bool>,
 }
 
 /// The limits of one run, resolved (`ISandboxLimits`).
@@ -312,14 +326,29 @@ pub async fn run_sandboxed(
     limits: SandboxLimits,
     cancel: &tokio_util::sync::CancellationToken,
 ) -> Result<SandboxResult> {
-    run_on_thread(code.to_string(), limits, cancel, None).await
+    let program = GuestProgram {
+        code: code.to_string(),
+        filename: guest::FILENAME.to_string(),
+        modules: None,
+        ops: vec![],
+    };
+    run_on_thread(program, limits, cancel, None, None).await
 }
 
+/// Serves one `fs` call of the guest on the agent's side: a value (`None` = `undefined`) or the
+/// error's message.
+type HostCall = Arc<
+    dyn Fn(String, Vec<Value>) -> BoxFuture<'static, std::result::Result<Option<Value>, String>>
+        + Send
+        + Sync,
+>;
+
 async fn run_on_thread(
-    code: String,
+    program: GuestProgram,
     limits: SandboxLimits,
     cancel: &tokio_util::sync::CancellationToken,
     permit: Option<tokio::sync::OwnedSemaphorePermit>,
+    host: Option<HostCall>,
 ) -> Result<SandboxResult> {
     if cancel.is_cancelled() {
         return Err(aborted());
@@ -330,6 +359,22 @@ async fn run_on_thread(
     let (started_tx, started_rx) = oneshot::channel::<()>();
     let (done_tx, mut done_rx) = oneshot::channel::<Option<Value>>();
     let guest_stop = stop.clone();
+    // The guest's line to `host`: requests come here, answers go back to its thread.
+    let (mut requests, replies_tx, link) = match &host {
+        Some(_) => {
+            let (req_tx, req_rx) = tokio::sync::mpsc::unbounded_channel::<HostRequest>();
+            let (rep_tx, rep_rx) = std::sync::mpsc::channel::<HostReply>();
+            (
+                Some(req_rx),
+                Some(rep_tx),
+                Some(HostLink {
+                    requests: req_tx,
+                    replies: rep_rx,
+                }),
+            )
+        }
+        None => (None, None, None),
+    };
     std::thread::Builder::new()
         .name("run_js".into())
         .stack_size(guest::THREAD_STACK_BYTES)
@@ -339,11 +384,17 @@ async fn run_on_thread(
             let _permit = permit;
             let mut started = Some(started_tx);
             let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                guest::run_guest(&code, &limits, &guest_stop, &mut || {
-                    if let Some(tx) = started.take() {
-                        let _ = tx.send(());
-                    }
-                })
+                guest::run_guest(
+                    &program,
+                    &limits,
+                    &guest_stop,
+                    &mut || {
+                        if let Some(tx) = started.take() {
+                            let _ = tx.send(());
+                        }
+                    },
+                    link,
+                )
             }));
             let _ = done_tx.send(outcome.ok());
         })
@@ -390,25 +441,64 @@ async fn run_on_thread(
         }
         _ = cancel.cancelled() => return Err(aborted()),
     }
-    tokio::select! {
-        r = &mut done_rx => match r {
-            Ok(outcome) => Ok(done(outcome)),
-            Err(_) => Ok(finish(failed(
-                "SandboxError",
-                "the sandbox stopped unexpectedly: the engine failed".into(),
-            ))),
-        },
-        _ = tokio::time::sleep(Duration::from_millis(limits.timeout_ms + GRACE_MS)) => {
-            drop(stop_guard);
-            Ok(finish(failed(
-                "TimeoutError",
-                format!(
-                    "the run was killed after {} ms (timeoutMs): it did not stop by itself",
-                    limits.timeout_ms
-                ),
-            )))
+    // The hard stop: `timeout_ms` + the grace, not running while a file call is served (the
+    // agent may be asking the person), and armed afresh once none is.
+    let hard_stop = || {
+        Box::pin(tokio::time::sleep(Duration::from_millis(
+            limits.timeout_ms + GRACE_MS,
+        )))
+    };
+    let mut kill = Some(hard_stop());
+    let mut serving = FuturesUnordered::new();
+    loop {
+        let open = requests.is_some();
+        tokio::select! {
+            r = &mut done_rx => return match r {
+                Ok(outcome) => Ok(done(outcome)),
+                Err(_) => Ok(finish(failed(
+                    "SandboxError",
+                    "the sandbox stopped unexpectedly: the engine failed".into(),
+                ))),
+            },
+            request = async {
+                match requests.as_mut() {
+                    Some(r) => r.recv().await,
+                    None => std::future::pending().await,
+                }
+            }, if open => match (request, &host) {
+                (Some(HostRequest { id, op, args }), Some(host)) => {
+                    kill = None;
+                    let call = host(op, args);
+                    serving.push(async move { (id, call.await) });
+                }
+                // The guest is done asking (its thread is ending).
+                _ => requests = None,
+            },
+            Some((id, answer)) = serving.next(), if !serving.is_empty() => {
+                if let Some(tx) = &replies_tx {
+                    let _ = tx.send(HostReply { id, answer });
+                }
+                if serving.is_empty() {
+                    kill = Some(hard_stop());
+                }
+            }
+            _ = async {
+                match kill.as_mut() {
+                    Some(k) => k.await,
+                    None => std::future::pending().await,
+                }
+            }, if kill.is_some() => {
+                drop(stop_guard);
+                return Ok(finish(failed(
+                    "TimeoutError",
+                    format!(
+                        "the run was killed after {} ms (timeoutMs): it did not stop by itself",
+                        limits.timeout_ms
+                    ),
+                )));
+            }
+            _ = cancel.cancelled() => return Err(aborted()),
         }
-        _ = cancel.cancelled() => Err(aborted()),
     }
 }
 
@@ -422,13 +512,24 @@ impl Drop for StopOnDrop {
     }
 }
 
-fn describe_tool(limits: &SandboxLimits) -> String {
+fn describe_tool(limits: &SandboxLimits, files: bool) -> String {
     format!(
         "Run JavaScript in an isolated sandbox and get back what it printed (console.log) and the value of its last expression. \
 Use it to actually execute code you wrote - a function on test data, a calculation, a parser on a sample - instead of predicting its output. \
-Plain JavaScript on QuickJS (ES2023, top-level await, setTimeout): no Node or browser APIs, no network, no files, no packages. \
-Limits: {} ms, {} MiB. \
+Plain JavaScript on QuickJS (ES2023, top-level await, setTimeout): no Node or browser APIs, no network{}. \
+{}Limits: {} ms, {} MiB. \
 A failing program returns {{ ok: false, error }} with its stack: read it and fix the code.",
+        // The Node core's words without a workspace, the browser core's with one.
+        if files {
+            ", no packages"
+        } else {
+            ", no files, no packages"
+        },
+        if files {
+            "Workspace files: import or require them by relative path (.js, .mjs, .json), or use the async fs.readFile(path), fs.writeFile(path, text), fs.readdir(path). "
+        } else {
+            ""
+        },
         limits.timeout_ms,
         crate::util::js_round(limits.memory_limit_bytes as f64 / MIB as f64)
     )
@@ -438,60 +539,172 @@ A failing program returns {{ ok: false, error }} with its stack: read it and fix
 /// printed and its last value. A guest that throws, loops or runs out of memory is a RESULT
 /// (`{ ok: false, error }`), so the model reads it and fixes its code; only an unusable sandbox
 /// is a tool error. Not read-only for the approval gate (`ask-writes` asks before each run), and
-/// marked as running code (asked whenever the run acts on an MCP server's skill).
+/// marked as running code (asked whenever the run acts on an MCP server's skill). Computation
+/// only: no workspace (see [`create_sandbox_tool_with`]).
 pub fn create_sandbox_tool(config: &SandboxConfig) -> AgentTool {
+    create_sandbox_tool_with(config, &ToolSet::new())
+}
+
+fn tool_error(message: String) -> Error {
+    Error::Other(message)
+}
+
+/// `run_js` bound to the workspace of the file tools among `mounted` (the agent's tools after
+/// its allow / exclude filters), unless `config.files` is `Some(false)` (`createSandbox`): the
+/// input takes `entry` (a workspace .js / .mjs file) instead of `code` while a read tool is
+/// mounted; the modules a program names by literal path are read (and asked about) before the
+/// run, and each `fs` call is served here, under the file tool that grants it.
+pub fn create_sandbox_tool_with(config: &SandboxConfig, mounted: &ToolSet) -> AgentTool {
     let limits = resolve_sandbox_limits(config);
+    let files = if config.files == Some(false) {
+        None
+    } else {
+        sandbox_files_of(mounted)
+    };
+    let with_files = files.as_ref().is_some_and(|f| f.read.is_some());
     let queue = Arc::new(Semaphore::new(MAX_CONCURRENT_RUNS));
+    let mut properties = json!({
+        "code": {
+            "type": "string",
+            "description": "The program. Print with console.log; the value of the last expression is returned as \"result\"."
+        }
+    });
+    let mut schema = json!({"type": "object", "additionalProperties": false});
+    if with_files {
+        properties["entry"] = json!({
+            "type": "string",
+            "description": "Instead of \"code\": the path of a workspace .js / .mjs file to run, e.g. \"/main.js\"."
+        });
+    } else {
+        schema["required"] = json!(["code"]);
+    }
+    schema["properties"] = properties;
+    let bound = files.is_some();
+    let files = files.map(Arc::new);
     let mut tool = define_tool(
-        describe_tool(&limits),
-        json!({
-            "type": "object",
-            "properties": {
-                "code": {
-                    "type": "string",
-                    "description": "The program. Print with console.log; the value of the last expression is returned as \"result\"."
-                }
-            },
-            "required": ["code"],
-            "additionalProperties": false
-        }),
+        describe_tool(&limits, bound),
+        schema,
         move |input: Value, ctx: ToolCallContext| {
             let queue = queue.clone();
+            let files = files.clone();
             async move {
-                let code = match input.get("code").and_then(Value::as_str) {
-                    Some(c) if !c.trim().is_empty() => c.to_string(),
-                    _ => {
-                        return Err(Error::Other(format!(
-                            "{RUN_JS_TOOL}: \"code\" is empty"
-                        )));
+                let text = |key: &str| {
+                    input
+                        .get(key)
+                        .and_then(Value::as_str)
+                        .filter(|c| !c.trim().is_empty())
+                        .map(str::to_string)
+                };
+                let (code, entry) = (text("code"), text("entry"));
+                let readable = files.as_ref().filter(|f| f.read.is_some());
+                if entry.is_some() && readable.is_none() {
+                    return Err(tool_error(format!(
+                        "{RUN_JS_TOOL}: \"entry\" needs workspace files; pass the program as \"code\""
+                    )));
+                }
+                if code.is_some() == entry.is_some() {
+                    return Err(tool_error(match (&files, readable) {
+                        (None, _) => format!("{RUN_JS_TOOL}: \"code\" is empty"),
+                        (Some(_), Some(_)) => format!(
+                            "{RUN_JS_TOOL}: pass either \"code\" or \"entry\" (a workspace file)"
+                        ),
+                        (Some(_), None) => format!("{RUN_JS_TOOL}: pass \"code\""),
+                    }));
+                }
+                let run = ctx.run.clone();
+                let (code, filename) = match (code, entry, readable) {
+                    (_, Some(entry), Some(f)) => {
+                        let filename = crate::files::normalize_path(&entry).map_err(tool_error)?;
+                        let lower = filename.to_lowercase();
+                        if !(lower.ends_with(".js") || lower.ends_with(".mjs")) {
+                            return Err(tool_error(format!(
+                                "{RUN_JS_TOOL}: \"entry\" must be a .js or .mjs file, got \"{filename}\""
+                            )));
+                        }
+                        let code = read_workspace_text(
+                            f,
+                            &filename,
+                            run.as_ref(),
+                            limits.max_code_chars as usize,
+                        )
+                        .await?;
+                        (code, filename)
                     }
+                    (code, _, _) => (code.unwrap_or_default(), guest::FILENAME.to_string()),
                 };
                 let chars = len16(&code);
                 if chars as u64 > limits.max_code_chars {
-                    return Err(Error::Other(format!(
+                    return Err(tool_error(format!(
                         "{RUN_JS_TOOL}: the code is {chars} characters; the limit is {}",
                         limits.max_code_chars
                     )));
+                }
+                let mut program = GuestProgram {
+                    code,
+                    filename,
+                    modules: None,
+                    ops: vec![],
+                };
+                let mut host: Option<HostCall> = None;
+                if let Some(f) = &files {
+                    program.modules = Some(
+                        collect_modules(
+                            f,
+                            &program.code,
+                            &program.filename,
+                            run.as_ref(),
+                            limits.max_code_chars as usize,
+                        )
+                        .await,
+                    );
+                    program.ops = sandbox_host_ops(f);
+                    host = Some(file_host(f.clone(), run.clone()));
                 }
                 let permit = tokio::select! {
                     p = queue.acquire_owned() => p.map_err(|_| unavailable("the sandbox is closed"))?,
                     _ = ctx.cancel.cancelled() => return Err(aborted()),
                 };
-                let result = run_on_thread(code, limits, &ctx.cancel, Some(permit)).await?;
+                let result = run_on_thread(program, limits, &ctx.cancel, Some(permit), host).await?;
                 serde_json::to_value(result).map_err(|e| Error::Other(e.to_string()))
             }
         },
     )
     .code_execution(true);
     tool.sandbox = true;
+    tool.sandbox_files = bound;
     tool
+}
+
+/// The `fs` calls of one run, served against the workspace (`createFileHost`).
+fn file_host(files: Arc<SandboxFiles>, run: Option<Arc<crate::tools::wrap::ToolRun>>) -> HostCall {
+    Arc::new(move |op: String, args: Vec<Value>| {
+        let files = files.clone();
+        let run = run.clone();
+        Box::pin(async move {
+            files::serve_file_call(&files, run.as_ref(), &op, &args)
+                .await
+                .map_err(|e| e.to_string())
+        })
+    })
 }
 
 /// The tools `config.sandbox` turns on (`createSandboxTools`): none when it is off - nothing is
 /// created, no engine, no thread.
 pub fn create_sandbox_tools(config: Option<&SandboxConfig>) -> Option<ToolSet> {
+    create_sandbox_tools_with(config, &ToolSet::new())
+}
+
+/// [`create_sandbox_tools`] with the agent's mounted tools: file tools among them bind the
+/// guest to their workspace (see [`create_sandbox_tool_with`]).
+pub fn create_sandbox_tools_with(
+    config: Option<&SandboxConfig>,
+    mounted: &ToolSet,
+) -> Option<ToolSet> {
     let config = config?;
     let mut tools = ToolSet::new();
-    tools.insert(RUN_JS_TOOL.to_string(), create_sandbox_tool(config));
+    tools.insert(
+        RUN_JS_TOOL.to_string(),
+        create_sandbox_tool_with(config, mounted),
+    );
     Some(tools)
 }

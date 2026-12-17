@@ -1300,6 +1300,8 @@ fn mount(shared: &Arc<Shared>, name: &str, descriptors: &[Json]) {
             to_model_output: None,
             model_output_final: false,
             sandbox: false,
+            sandbox_files: false,
+            file_binding: None,
             description: description.clone(),
             input_schema,
             execute: Arc::new(move |input, ctx| {

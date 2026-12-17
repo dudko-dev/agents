@@ -88,6 +88,11 @@ pub struct AgentTool {
     /// Set on the sandbox's own `run_js` (`config.sandbox`, feature `sandbox`): while the run's
     /// `run_js` is this tool, the stage prompts carry the sandbox's sentences.
     pub(crate) sandbox: bool,
+    /// Set on the sandbox's own `run_js` when its guest is bound to the workspace: the stage
+    /// prompts then say the files are reachable.
+    pub(crate) sandbox_files: bool,
+    /// Set by `create_file_tools`: what the tool does and on which file system.
+    pub(crate) file_binding: Option<crate::files::FileToolBinding>,
 }
 
 impl std::fmt::Debug for AgentTool {
@@ -183,6 +188,8 @@ where
         to_model_output: None,
         model_output_final: false,
         sandbox: false,
+        sandbox_files: false,
+        file_binding: None,
     }
 }
 
