@@ -4,6 +4,7 @@
 // overflow and with the tap-target, label and contrast guidelines.
 
 import 'dart:async';
+import 'dart:math' show max;
 
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_app/chat_commands.dart';
@@ -18,10 +19,10 @@ import 'package:material_ui/material_ui.dart';
 
 import 'helpers/fake_device.dart';
 
-final phi = curatedDeviceModels.single;
+final phi = curatedDeviceModels.firstWhere((m) => m.id == 'phi-4-mini-instruct-q4');
 
-/// A second row for what needs two (one load at a time, a row of its own): this app offers one
-/// model, and this one is the tests' alone - it is never loaded.
+/// A second row for what needs two (one load at a time, a row of its own): the tests' alone - it
+/// is never loaded.
 const second = DeviceModelSpec(
   id: 'second-model-q4',
   name: 'A second model',
@@ -32,6 +33,7 @@ const second = DeviceModelSpec(
   file: 'second-q4_k_m.gguf',
   sha256: '0000000000000000000000000000000000000000000000000000000000000000',
   bytes: 1117320736,
+  family: 'second',
 );
 
 void main() {
@@ -42,12 +44,13 @@ void main() {
     FakeHost host, {
     double width = 320,
     VoidCallback? onStart,
-    List<DeviceModelSpec> offered = curatedDeviceModels,
+    List<DeviceModelSpec>? offered,
+    DeviceMemory? memory,
   }) async {
     tester.view.physicalSize = Size(width, 900) * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
-    final models = DeviceModels(host: host, models: offered);
+    final models = DeviceModels(host: host, models: offered ?? [phi], memory: memory);
     addTearDown(models.dispose);
     await tester.pumpWidget(
       MaterialApp(
@@ -87,9 +90,9 @@ void main() {
     expect(find.text('Phi-4 mini Instruct'), findsOneWidget);
     expect(find.text('MIT · 2.5 GB'), findsOneWidget);
     expect(find.text('Download 2.5 GB'), findsOneWidget);
-    // Nothing under about 4B parameters is offered: the two small models are gone.
+    // Nothing under about 4B parameters is offered: the small models are gone.
     expect(find.textContaining('SmolLM2'), findsNothing);
-    expect(find.textContaining('Qwen2.5'), findsNothing);
+    expect(find.textContaining('1.5B'), findsNothing);
     expect(find.textContaining('about 4B parameters'), findsOneWidget);
     expect(find.text('A file on this device'), findsOneWidget);
     expect(find.text('Choose a GGUF file'), findsOneWidget);
@@ -97,6 +100,57 @@ void main() {
     expect(tester.takeException(), isNull, reason: 'no overflow at 320 px');
     await guidelines(tester);
     handle.dispose();
+  });
+
+  testWidgets('every offered model is listed; those too big for this memory are marked, last', (
+    tester,
+  ) async {
+    const gib = 1024 * 1024 * 1024;
+    // A phone of 8 GB: a model may take half of it.
+    final phone = await open(
+      tester,
+      FakeHost(),
+      offered: curatedDeviceModels,
+      memory: const DeviceMemory(kind: DeviceKind.phone, totalBytes: 8 * gib),
+    );
+    expect(phone.models, hasLength(curatedDeviceModels.length), reason: 'none is dropped');
+    final fitting = [
+      for (final m in curatedDeviceModels)
+        if (phone.fits(m)!) m,
+    ];
+    expect(fitting, isNotEmpty, reason: 'a 4B model fits a phone of 8 GB');
+    expect(fitting.every((m) => m.bytes < 3 * 1000 * 1000 * 1000), isTrue);
+    expect(phone.models.take(fitting.length).toSet(), fitting.toSet(), reason: 'they come first');
+    expect(phone.currentId, phone.models.first.id, reason: 'the picker starts on one that fits');
+    final big = phone.models.last;
+    expect(phone.fits(big), isFalse);
+    await tester.scrollUntilVisible(find.text(big.name), 300);
+    expect(
+      inCard(big.name, find.textContaining('Too big for this device: it needs at least')),
+      findsOneWidget,
+    );
+    expect(
+      inCard(big.name, find.text('Download ${formatModelBytes(big.bytes)}')),
+      findsOneWidget,
+      reason: 'marked, not taken away',
+    );
+    expect(
+      find.textContaining('Too big for this device'),
+      findsNWidgets(curatedDeviceModels.length - fitting.length),
+    );
+    expect(tester.takeException(), isNull, reason: 'no overflow at 320 px');
+    await tester.pumpWidget(const SizedBox());
+
+    // A computer of 48 GB: every offered model fits, the biggest first, nothing is marked.
+    final mac = await open(
+      tester,
+      FakeHost(),
+      offered: curatedDeviceModels,
+      memory: const DeviceMemory(kind: DeviceKind.computer, totalBytes: 48 * gib),
+    );
+    expect(curatedDeviceModels.every((m) => mac.fits(m)!), isTrue);
+    expect(mac.models.first.bytes, curatedDeviceModels.map((m) => m.bytes).reduce(max));
+    expect(find.textContaining('Too big for this device'), findsNothing);
   });
 
   testWidgets('guard: nothing is fetched before the consent - and nothing when it is declined', (
