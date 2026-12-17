@@ -1,8 +1,9 @@
 // The workspace in the chat (the React package's `FilesPanel`, `FileChips`, `NamedFileChips`,
 // `WorkspaceFileLink`'s preview, `FilePreview`, `SourceView`, `SandboxedFrame`): the files the
 // person added and the agent wrote, a chip for each file an answer wrote or names, a preview by
-// kind - a page in the sandboxed frame (`html_preview.dart`'s three layers; its source as text
-// where the platform has no web engine), a picture, Markdown formatted or as source, text and code
+// kind - a page in the sandboxed frame (`html_preview.dart`'s three layers; on Linux / Windows in
+// a window of its own opened on a press, its source beside the button; its source as text where
+// no web engine can draw it), a picture, Markdown formatted or as source, text and code
 // as text - a download through the platform's save dialog, and the panel of every file.
 
 import 'dart:async';
@@ -17,6 +18,7 @@ import '../composer/composer_logic.dart' show freeAttachmentPath;
 import '../composer/pick_files.dart';
 import '../files/html_preview.dart';
 import '../files/named_files.dart';
+import '../files/preview_window.dart';
 import '../files/sandboxed_surface.dart';
 import '../l10n/labels.dart';
 import '../theme/theme.dart';
@@ -177,8 +179,9 @@ class SourceView extends StatelessWidget {
 }
 
 /// Untrusted HTML in the sandboxed frame (the web's three layers, `html_preview.dart`): no access
-/// to the app, no network, no navigation; scripts only with [scripts]. Where the platform has no
-/// web engine (Linux, Windows) it is its source, said so.
+/// to the app, no network, no navigation; scripts only with [scripts]. On Linux and Windows the
+/// same page opens in a window of its own on a press (`SandboxedWindowSurface`), its source shown
+/// here; where no web engine can draw it, its source, said so.
 class SandboxedFrame extends StatefulWidget {
   const SandboxedFrame({
     super.key,
@@ -186,10 +189,14 @@ class SandboxedFrame extends StatefulWidget {
     this.scripts = false,
     this.height = 300,
     this.surfaceFactory,
+    this.title,
   });
   final String html;
   final bool scripts;
   final double height;
+
+  /// What the page is called (a file's name): the window's title and its button's words.
+  final String? title;
 
   /// Make the drawing surface (default: the platform's, `createSandboxedFrameSurface`; tests give
   /// a fake).
@@ -211,6 +218,10 @@ class _SandboxedFrameState extends State<SandboxedFrame> {
   void _make() {
     final surface = (widget.surfaceFactory ?? createSandboxedFrameSurface)();
     _surface = surface;
+    if (surface is SandboxedWindowSurface) {
+      surface.title = widget.title ?? '';
+      surface.addListener(_changed);
+    }
     if (surface != null) {
       unawaited(
         surface.load(widget.html, scripts: widget.scripts).then((_) {
@@ -224,15 +235,73 @@ class _SandboxedFrameState extends State<SandboxedFrame> {
   void didUpdateWidget(SandboxedFrame old) {
     super.didUpdateWidget(old);
     if (old.html != widget.html || old.scripts != widget.scripts) {
-      _surface?.dispose();
+      // A window showing the old page is closed with its surface.
+      _drop();
       _make();
+    } else if (old.title != widget.title) {
+      final s = _surface;
+      if (s is SandboxedWindowSurface) s.title = widget.title ?? '';
     }
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  void _drop() {
+    final s = _surface;
+    if (s is SandboxedWindowSurface) s.removeListener(_changed);
+    s?.dispose();
   }
 
   @override
   void dispose() {
-    _surface?.dispose();
+    _drop();
     super.dispose();
+  }
+
+  Widget _source() => SourceView(text: widget.html, html: true, maxChars: filePreviewChars);
+
+  /// Linux / Windows: the button that opens the page's window, where it is, and the source.
+  Widget _window(SandboxedWindowSurface surface) {
+    final t = AgentChatTheme.of(context);
+    final l = AgentLabels.of(context);
+    final state = surface.state;
+    final note = switch (state) {
+      PreviewWindowState.open => l.t('appWindow'),
+      PreviewWindowState.tooLarge => l.t('htmlTooLarge'),
+      PreviewWindowState.failed => l.t('htmlNoFrameHere'),
+      _ => null,
+    };
+    final canOpen = state == PreviewWindowState.ready || state == PreviewWindowState.open;
+    final title = widget.title;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (canOpen || state == PreviewWindowState.opening)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: ChatButton(
+              key: const ValueKey('html-window-open'),
+              icon: AwrIcons.external,
+              label: title == null || title.isEmpty
+                  ? l.t('preview')
+                  : l.t('fileOpen', {'name': title}),
+              onPressed: canOpen ? () => unawaited(surface.open()) : null,
+            ),
+          ),
+        if (note != null)
+          Padding(
+            padding: EdgeInsets.only(top: t.gap(4)),
+            child: Text(
+              note,
+              style: t.text(size: t.fontSize * 0.84, color: t.muted),
+            ),
+          ),
+        SizedBox(height: t.gap(6)),
+        _source(),
+      ],
+    );
   }
 
   @override
@@ -240,6 +309,7 @@ class _SandboxedFrameState extends State<SandboxedFrame> {
     final t = AgentChatTheme.of(context);
     final l = AgentLabels.of(context);
     final surface = _surface;
+    if (surface is SandboxedWindowSurface) return _window(surface);
     if (surface == null) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -249,7 +319,7 @@ class _SandboxedFrameState extends State<SandboxedFrame> {
             style: t.text(size: t.fontSize * 0.84, color: t.muted),
           ),
           SizedBox(height: t.gap(6)),
-          SourceView(text: widget.html, html: true, maxChars: filePreviewChars),
+          _source(),
         ],
       );
     }
@@ -362,6 +432,7 @@ class _FilePreviewState extends State<FilePreview> {
             scripts: widget.htmlScripts,
             height: _tall ? widget.htmlHeight * 2 : widget.htmlHeight,
             surfaceFactory: widget.surfaceFactory,
+            title: name,
           ),
           if (linked.isNotEmpty)
             Padding(

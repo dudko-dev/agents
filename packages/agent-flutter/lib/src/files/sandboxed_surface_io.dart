@@ -1,5 +1,7 @@
 // The sandboxed preview on a device: a WebView (Android, iOS, macOS) whose page is
-// `buildSandboxedHostPage`. None on Linux and Windows.
+// `buildSandboxedHostPage`; on Linux and Windows the same page in a window of its own
+// (`SandboxedWindowSurface`, `preview_window.dart`: the MCP Apps' plugin window, a profile of its
+// own).
 import 'dart:async';
 import 'dart:io' show Platform;
 
@@ -7,13 +9,20 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+import '../mcp/mcp_app_surface_io.dart' show openPluginWindow;
 import 'html_preview.dart';
+import 'preview_window.dart';
 import 'sandboxed_surface.dart';
 
 SandboxedFrameSurface? createSandboxedSurface() {
   if (kIsWeb) return null;
-  if (!(Platform.isAndroid || Platform.isIOS || Platform.isMacOS)) return null;
-  return _WebViewFrame();
+  if (Platform.isAndroid || Platform.isIOS || Platform.isMacOS) return _WebViewFrame();
+  if (Platform.isLinux || Platform.isWindows) {
+    return SandboxedWindowSurface(
+      ({required title}) => openPluginWindow(title: title, dataFolder: previewWindowDataFolder),
+    );
+  }
+  return null;
 }
 
 class _WebViewFrame implements SandboxedFrameSurface {

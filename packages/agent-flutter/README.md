@@ -426,8 +426,23 @@ it), in a frame sandboxed WITHOUT `allow-same-origin` - no access to the app, it
 On the web that is the web chat's own `<iframe srcdoc>`; on Android, iOS and macOS a WebView whose
 page holds the shell in a sandboxed frame (the page's own policy runs no script and loads nothing;
 its navigation is refused once loaded; JavaScript is off unless `htmlScripts`). Linux and Windows
-have no embedded web engine in Flutter: there a page is shown as its source, said so - never
-rendered another way.
+have no web view Flutter can embed: there the preview shows the page's source with a button,
+"Open <name>", that opens THE SAME device page in a window of its own (`SandboxedWindowSurface`;
+`desktop_webview_window`, Apache-2.0 - WebKitGTK 4.1 on Linux, WebView2 on Windows -, the plugin
+MCP Apps and the desktop sign-in already use, so nothing new is linked). The window is sent to one
+`data:text/html` address that holds the page itself (an opaque origin: nothing on disk, nothing
+fetched, no script of ours in it), may go there once and after it load only its own frames
+(`about:srcdoc`, `about:blank`) - a reload, a link or a script sending it anywhere is refused -,
+has no back / forward / reload buttons, camera and microphone denied, WebView2's data in a folder of
+its own (never the MCP Apps' profile), and nothing it says reaches the app: no bridge handler, no
+start script, nothing posted to it. It closes with the preview, when the file changes and when
+another is opened from the same preview. The plugin has no switch for JavaScript, so the window's
+engine keeps it on: scripts are still stopped by the same layers as on the web (the sandbox
+without `allow-scripts` and the policy's `script-src 'none'`). With `htmlScripts` they still do not
+run there: a `srcdoc` frame inherits its parent's policy, and the device page's own is
+`script-src 'none'` (seen in WebKitGTK; the same page is the one Android / iOS / macOS load). A page whose
+address would pass WebView2's limit (`previewWindowMaxUrlChars`, 2,000,000 characters) and a device
+without a web view runtime keep the source, said so.
 
 ### Labels in 33 languages
 
@@ -811,8 +826,7 @@ isolate): run one process's agents in one isolate.
 ## Not yet
 
 The other chat parts of the React package: generated media, the list of device models with their sizes (`DeviceModels`),
-page context; files dropped or pasted into the composer; a page's preview on Linux and Windows (no
-embedded web engine: its source); the graph sheet's "Open in Studio" / "Download JSON" and the canvas's zoom buttons (the
+page context; files dropped or pasted into the composer; the graph sheet's "Open in Studio" / "Download JSON" and the canvas's zoom buttons (the
 web sheet has none either: pinch, ctrl + wheel and the keys zoom).
 Where the composer's dictation differs from the web's: off the web there is no default recognizer
 (a browser has its own), so there the button shows only with a host's `createRecognizer`.

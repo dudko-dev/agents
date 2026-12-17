@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- A page's preview renders on Linux and Windows: the preview there shows its source with a button,
+  "Open <name>", that opens the same device page the WebView gets on Android / iOS / macOS
+  (`buildSandboxedHostPage`: the policy first, no network, the shell and the document in sandboxed
+  frames) in a window of its own - `desktop_webview_window`, the plugin MCP Apps already use there
+  (`SandboxedWindowSurface`, `preview_window.dart`). The window is sent to one `data:text/html`
+  address holding the page, goes there once and after it loads only its own frames, hears nothing
+  and is sent nothing, keeps WebView2's data in a folder of its own, and closes with the preview,
+  when the file changes and when another is opened. A page too large for a window's address
+  (`previewWindowMaxUrlChars`) and a device without a web view runtime keep the source, said so.
+  `SandboxedFrame` takes a `title` (the file's name); `openPluginWindow` a `dataFolder`.
 - An MCP App's own "Full screen" button works on macOS: the WebView there is a native view that
   gets the mouse itself, so the `Listener` around it never heard a press and every
   `ui/request-display-mode` was refused. The WebView page's relay now sends, beside each message,
