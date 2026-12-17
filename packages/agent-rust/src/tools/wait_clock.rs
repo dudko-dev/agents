@@ -5,6 +5,7 @@ use crate::events::AgentEvent;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use tokio::sync::watch;
 use tokio::time::Instant;
 
 #[derive(Debug, Default)]
@@ -15,8 +16,14 @@ struct State {
 }
 
 /// Counts the time a run spent waiting for people.
-#[derive(Debug, Default)]
-pub struct WaitClock(Mutex<State>);
+#[derive(Debug)]
+pub struct WaitClock(Mutex<State>, watch::Sender<bool>);
+
+impl Default for WaitClock {
+    fn default() -> Self {
+        WaitClock(Mutex::default(), watch::Sender::new(false))
+    }
+}
 
 /// Ends a pause when dropped.
 pub struct PauseGuard<'a>(&'a WaitClock);
@@ -47,6 +54,7 @@ impl WaitClock {
         s.waiting += 1;
         if s.since.is_none() {
             s.since = Some(Instant::now());
+            self.1.send_replace(true);
         }
         PauseGuard(self)
     }
@@ -64,7 +72,18 @@ impl WaitClock {
             && let Some(since) = s.since.take()
         {
             s.paused += since.elapsed();
+            self.1.send_replace(false);
         }
+    }
+
+    /// Whether a wait is going on.
+    pub fn is_paused(&self) -> bool {
+        self.0.lock().unwrap().since.is_some()
+    }
+
+    /// Be told when the clock stops (`true`) and runs again (`false`): the clock's `watch`.
+    pub fn watch(&self) -> watch::Receiver<bool> {
+        self.1.subscribe()
     }
 
     fn paused(&self) -> (Duration, bool) {
@@ -93,6 +112,36 @@ impl WaitClock {
                 left
             };
             tokio::time::sleep(tick.max(Duration::from_millis(1))).await;
+        }
+    }
+}
+
+/// Run `work` while keeping `follower` stopped whenever `leader` is (`followClock`): a step of a
+/// subagent that waits for a call running under another run's clock does not run out of time
+/// while that run waits for a person. Once `work` is over, `follower` runs again if it was held.
+pub async fn follow_clock<F: std::future::Future>(
+    follower: &Arc<WaitClock>,
+    leader: &WaitClock,
+    work: F,
+) -> F::Output {
+    let mut told = leader.watch();
+    let mut held = told.borrow_and_update().then(|| follower.pause_owned());
+    tokio::pin!(work);
+    loop {
+        tokio::select! {
+            out = &mut work => return out,
+            changed = told.changed() => {
+                if changed.is_err() {
+                    // The leader is gone: nothing will stop it again.
+                    drop(held.take());
+                    return work.await;
+                }
+                if *told.borrow_and_update() {
+                    held.get_or_insert_with(|| follower.pause_owned());
+                } else {
+                    held = None;
+                }
+            }
         }
     }
 }
@@ -165,5 +214,45 @@ impl HumanWaits {
 impl Drop for HumanWaits {
     fn drop(&mut self) {
         self.end();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn follow_clock_holds_the_follower_while_the_leader_waits() {
+        let leader = Arc::new(WaitClock::new());
+        let follower = Arc::new(WaitClock::new());
+        let (l, f) = (leader.clone(), follower.clone());
+        let work = tokio::spawn(async move {
+            follow_clock(&f, &l, tokio::time::sleep(Duration::from_millis(500))).await;
+        });
+        tokio::task::yield_now().await;
+        assert!(!follower.is_paused());
+        let pause = leader.pause();
+        tokio::time::sleep(Duration::from_millis(10)).await;
+        assert!(follower.is_paused());
+        drop(pause);
+        tokio::time::sleep(Duration::from_millis(10)).await;
+        assert!(!follower.is_paused());
+        // Held at the start when the leader already waits, and let go when the work ends.
+        let _waiting = leader.pause();
+        tokio::time::sleep(Duration::from_millis(10)).await;
+        assert!(follower.is_paused());
+        work.await.unwrap();
+        assert!(!follower.is_paused());
+        let (l, f) = (leader.clone(), follower.clone());
+        let late = tokio::spawn(async move {
+            follow_clock(&f, &l, async {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            })
+            .await;
+        });
+        tokio::time::sleep(Duration::from_millis(1)).await;
+        assert!(follower.is_paused());
+        late.await.unwrap();
+        assert!(!follower.is_paused());
     }
 }

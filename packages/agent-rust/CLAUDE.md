@@ -396,7 +396,9 @@ tier it names, the tiers in the graph's catalogue. A worker child (`subagent/wor
 host hook (tools, a model object, a function) refused when the tool is made, and a profile's at
 the call; a host tool it calls runs in the calling run (a proxy in the child); each of its model
 calls asks the calling run's shared limits under the root run's id, and a refused call is never
-sent; its lease dropped; a stop given up on after the grace even when the child ignores it; a
+sent; its step's clock stands still while a host tool it called waits for a person in the
+calling run (two layers: the calling run's clock told to the worker, `tool-wait`, and the
+proxied call following it - a mutation check removes each); its lease dropped; a stop given up on after the grace even when the child ignores it; a
 panic fails the call; its usage charged as it is spent; its result recorded (not
 `journal_rerun`). A change to one needs its mutation check again.
 

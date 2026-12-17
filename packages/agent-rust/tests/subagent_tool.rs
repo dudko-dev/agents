@@ -1358,6 +1358,111 @@ async fn guard_a_host_tool_given_to_a_worker_child_runs_in_the_calling_run() {
 }
 
 #[tokio::test]
+async fn guard_a_worker_childs_step_stands_still_while_its_host_tool_waits_for_a_person() {
+    // The child's step has 400 ms; the host tool it calls runs in the calling run and waits
+    // 1.2 s for a person there (the calling run's clock stopped). The worker is told
+    // (`tool-wait`), and the child's step follows the calling run's clock while the call is in
+    // flight: it does not run out of time meanwhile.
+    let child = serve_with(|_, seen| {
+        let system = system_of(seen);
+        if system.contains("You are the PLANNER") {
+            say(
+                seen,
+                r#"{"thought": "", "steps": [{"description": "ask"}]}"#,
+            )
+        } else if system.contains("You are the REPLANNER") {
+            say(seen, r#"{"decision": "continue", "reason": "fine"}"#)
+        } else if system.contains("You are the EXECUTOR") {
+            match tool_results(seen).first() {
+                None => openai_tool_call("confirm", json!({})),
+                Some(r) => say(seen, &format!("confirmed {r}")),
+            }
+        } else {
+            say(seen, "CHILD FINAL")
+        }
+    })
+    .await;
+    let mut config = child_config(&child);
+    config.chat_timeout_ms = Some(400);
+    let mut options = SubagentToolOptions::worker("w", "Works.", config);
+    let mut host = dudko_agent::tools::tool::ToolSet::new();
+    host.insert(
+        "confirm".into(),
+        define_tool(
+            "Asks a person.",
+            Value::Null,
+            |_, ctx: ToolCallContext| async move {
+                let run = ctx.run.expect("the calling run");
+                let _asking = run.pause_clock();
+                tokio::time::sleep(Duration::from_millis(1_200)).await;
+                Ok(json!("PERSON-SAID-YES"))
+            },
+        )
+        .read_only(true),
+    );
+    if let dudko_agent::SubagentIsolation::Worker { tools, .. } = &mut options.isolation {
+        *tools = Some(host);
+    }
+    let tool = create_subagent_tool(options).unwrap();
+    let (out, log) = call(&tool, json!({"task": "T"}), CancellationToken::new()).await;
+    assert_eq!(out.unwrap(), json!("CHILD FINAL"));
+    // The step went on with the person's answer: no time-out on its way.
+    assert!(
+        child
+            .requests()
+            .iter()
+            .any(|r| messages(r).contains("PERSON-SAID-YES"))
+    );
+    let log = log.lock().unwrap();
+    let text = serde_json::to_string(&log.events).unwrap();
+    assert!(!text.contains("timed out"), "{text}");
+}
+
+#[tokio::test]
+async fn a_worker_childs_step_still_times_out_on_a_host_tool_that_waits_for_no_person() {
+    // The same wait with the calling run's clock running: the child's step runs out of time.
+    let child = serve_with(|_, seen| {
+        let system = system_of(seen);
+        if system.contains("You are the PLANNER") {
+            say(
+                seen,
+                r#"{"thought": "", "steps": [{"description": "ask"}]}"#,
+            )
+        } else if system.contains("You are the REPLANNER") {
+            say(seen, r#"{"decision": "continue", "reason": "fine"}"#)
+        } else if system.contains("You are the EXECUTOR") {
+            match tool_results(seen).first() {
+                None => openai_tool_call("slow", json!({})),
+                Some(r) => say(seen, &format!("got {r}")),
+            }
+        } else {
+            say(seen, "CHILD FINAL")
+        }
+    })
+    .await;
+    let mut config = child_config(&child);
+    config.chat_timeout_ms = Some(400);
+    let mut options = SubagentToolOptions::worker("w", "Works.", config);
+    let mut host = dudko_agent::tools::tool::ToolSet::new();
+    host.insert(
+        "slow".into(),
+        define_tool("Slow.", Value::Null, |_, _| async {
+            tokio::time::sleep(Duration::from_millis(1_200)).await;
+            Ok(json!("LATE"))
+        })
+        .read_only(true),
+    );
+    if let dudko_agent::SubagentIsolation::Worker { tools, .. } = &mut options.isolation {
+        *tools = Some(host);
+    }
+    let tool = create_subagent_tool(options).unwrap();
+    let (_, log) = call(&tool, json!({"task": "T"}), CancellationToken::new()).await;
+    let log = log.lock().unwrap();
+    let text = serde_json::to_string(&log.events).unwrap();
+    assert!(text.contains("timed out after 400 ms"), "{text}");
+}
+
+#[tokio::test]
 async fn guard_a_stop_ends_a_worker_childs_call_even_when_what_it_waits_on_ignores_it() {
     let child = serve_with(|_, seen| {
         let system = system_of(seen);

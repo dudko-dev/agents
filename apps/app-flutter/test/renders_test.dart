@@ -74,12 +74,12 @@ void main() {
   for (final width in [390.0, 320.0]) {
     final w = width.toInt();
 
-    Future<(DeviceModels, FakeHost)> picker(WidgetTester tester, {FakeHost? host}) async {
+    Future<(DeviceModelPicker, FakeHost)> picker(WidgetTester tester, {FakeHost? host}) async {
       tester.view.physicalSize = Size(width, 900) * 2;
       tester.view.devicePixelRatio = 2;
       addTearDown(tester.view.reset);
       final h = host ?? FakeHost();
-      final models = DeviceModels(host: h);
+      final models = DeviceModelPicker(host: h);
       addTearDown(models.dispose);
       await tester.pumpWidget(
         app(

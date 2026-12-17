@@ -10,6 +10,13 @@
   writes into its own window (`context_window::tier_window`): its executor calls' default output
   cap and the cap's notice are a share of that window.
 
+- A subagent in a worker no longer runs out of time while the calling run waits for a person: the
+  calling run tells the worker when its clock stops and runs again (the cores' `tool-wait`), and
+  while a host tool the child called is in flight the child's clock follows it, so the child's
+  step limit stands still as the cores' does (it ran on). `ToolRun::pause_clock`: a host tool that
+  asks a person itself stops the run's clock for as long as it waits; `WaitClock::watch` /
+  `is_paused` and `follow_clock` (the cores' `followClock`).
+
 - The Orchestrator mode's skills, as the cores have them: a graph's node is given the run's
   skills as they are when it runs - the host's, the lessons the run holds and the MCP servers'
   (the same entries, never made again from a config) - so the ones its brief names can be

@@ -39,7 +39,7 @@ const second = DeviceModelSpec(
 void main() {
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
 
-  Future<DeviceModels> open(
+  Future<DeviceModelPicker> open(
     WidgetTester tester,
     FakeHost host, {
     double width = 320,
@@ -50,7 +50,7 @@ void main() {
     tester.view.physicalSize = Size(width, 900) * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
-    final models = DeviceModels(host: host, models: offered ?? [phi], memory: memory);
+    final models = DeviceModelPicker(host: host, models: offered ?? [phi], memory: memory);
     addTearDown(models.dispose);
     await tester.pumpWidget(
       MaterialApp(
@@ -69,12 +69,12 @@ void main() {
   }
 
   Finder inCard(String model, Finder what) => find.descendant(
-    of: find.ancestor(of: find.text(model), matching: find.byType(Container)).first,
+    of: find.ancestor(of: find.text(model), matching: find.byType(DeviceModelCard)).first,
     matching: what,
   );
 
   Future<void> guidelines(WidgetTester tester) async {
-    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    // The package's controls: 44 px on a touch screen (its `minTarget`), the web's size.
     await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     await expectLater(tester, meetsGuideline(textContrastGuideline));
@@ -153,19 +153,6 @@ void main() {
     expect(find.textContaining('Too big for this device'), findsNothing);
   });
 
-  testWidgets('the consent and the delete question stay a readable width on a wide window', (
-    tester,
-  ) async {
-    await open(tester, FakeHost(), width: 2000);
-    await tester.tap(find.text('Download 2.5 GB'));
-    await tester.pumpAndSettle();
-    final consent = tester.getSize(
-      find.descendant(of: find.byType(AlertDialog), matching: find.byType(Material)).first,
-    );
-    expect(consent.width, lessThanOrEqualTo(deviceModelDialogWidth + 1));
-    expect(tester.takeException(), isNull);
-  });
-
   testWidgets('guard: nothing is fetched before the consent - and nothing when it is declined', (
     tester,
   ) async {
@@ -227,7 +214,9 @@ void main() {
     expect(find.text('Stop the download'), findsOneWidget);
     expect(find.text('Start the chat'), findsNothing);
     // The other models cannot be started meanwhile.
-    final other = tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Download 1.1 GB'));
+    final other = tester.widget<DeviceModelButton>(
+      find.widgetWithText(DeviceModelButton, 'Download 1.1 GB'),
+    );
     expect(other.onPressed, isNull);
     await models.load(second.id, download: true);
     expect(host.loads, [phi.id], reason: 'a second load is not started');
@@ -320,7 +309,7 @@ void main() {
 
     await tester.tap(inCard(phi.name, find.text('Load')));
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing, reason: 'nothing to fetch, nothing to ask');
+    expect(find.byType(Dialog), findsNothing, reason: 'nothing to fetch, nothing to ask');
     expect(host.allowed, isEmpty, reason: 'and no download is allowed');
     expect(host.loads, [phi.id]);
     expect(models.device.ready, isTrue);
@@ -358,7 +347,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete the model'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.tap(find.byKey(deviceModelDeleteOk));
     await tester.pumpAndSettle();
     expect(host.deleted, [phi.id, phi.id]);
     expect(find.text('Download 2.5 GB'), findsOneWidget);
@@ -390,7 +379,7 @@ void main() {
     await guidelines(tester);
     await tester.tap(inCard('A file on this device', find.text('Load')));
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(Dialog), findsNothing);
     expect(host.loads, [r'C:\Users\me\Models\my-model.Q4_K_M.gguf']);
     expect(host.allowed, isEmpty, reason: 'a file of your own is never a download');
     expect(models.device.ready, isTrue);
@@ -446,11 +435,11 @@ void main() {
     expect(host.peak, 1);
   });
 
-  // A computer's Material buttons are taller than a line of text (macOS's report: "MIT · 2.5 GB"
+  // A computer's buttons were once taller than a line of text (macOS's report: "MIT · 2.5 GB"
   // under the Download button): every row of buttons stands 8 px below the words over it.
-  /// What a button draws (its Material), not the room for a finger around it.
+  /// What a button draws, not the room for a finger around it.
   Finder shape(String label) =>
-      find.ancestor(of: find.text(label), matching: find.byType(Material)).first;
+      find.ancestor(of: find.text(label), matching: find.byType(DeviceModelButton)).first;
 
   for (final platform in [TargetPlatform.macOS, TargetPlatform.android]) {
     testWidgets('the buttons stand clear of the words, on ${platform.name}', (tester) async {

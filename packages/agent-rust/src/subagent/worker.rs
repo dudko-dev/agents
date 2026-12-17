@@ -5,7 +5,11 @@
 //! tools and its model calls' questions to the calling run's `shared_limits` come back over a
 //! channel and are answered there (the Node core's worker port: `event`, `tool-call` /
 //! `tool-result`, `model-call` / `model-call-result`, `model-call-end`, `done` / `error`); a stop
-//! is the shared cancel token, after which the child gets a moment to unwind.
+//! is the shared cancel token, after which the child gets a moment to unwind. The calling run
+//! tells the worker when its clock stops and runs again (`tool-wait`): a host tool the child
+//! called runs over there, and while one is in flight the child's clock follows the calling
+//! run's, so a step of the child waiting for that tool does not run out of time while a person
+//! is asked.
 //!
 //! What crosses is a config with no host hook in it: no tools (the host's go through the
 //! `tools` option and run in the calling run), no model object and no function
@@ -19,6 +23,7 @@ use crate::loop_types::Usage;
 use crate::providers::registry::{ModelRef, StageModel};
 use crate::shared_limits::{ModelCall, SharedLimits};
 use crate::tools::tool::{AgentTool, ToolCallContext, ToolSet};
+use crate::tools::wait_clock::{OwnedPause, WaitClock, follow_clock};
 use futures::StreamExt;
 use futures::future::BoxFuture;
 use futures::stream::FuturesUnordered;
@@ -211,16 +216,20 @@ impl SharedLimits for ProxiedLimits {
 
 /// A host tool as the child sees it: its description and schema, its call sent to the calling
 /// run and answered from there.
+/// `caller` is the calling run's clock as the worker sees it: while the call is in flight the
+/// child run's clock follows it.
 fn proxied_tool(
     name: &str,
     tool: &AgentTool,
     to_parent: mpsc::UnboundedSender<ToParent>,
+    caller: Arc<WaitClock>,
 ) -> AgentTool {
     let name = name.to_string();
     let mut proxy = tool.clone();
     proxy.execute = Arc::new(move |input: Value, ctx: ToolCallContext| {
-        let (to_parent, name) = (to_parent.clone(), name.clone());
+        let (to_parent, name, caller) = (to_parent.clone(), name.clone(), caller.clone());
         Box::pin(async move {
+            let child_clock = ctx.run.as_ref().map(|r| r.shared.clock.clone());
             let (reply, answer) = oneshot::channel();
             to_parent
                 .send(ToParent::ToolCall {
@@ -230,13 +239,19 @@ fn proxied_tool(
                     reply,
                 })
                 .map_err(|_| Error::msg("the calling run is gone"))?;
-            tokio::select! {
-                _ = ctx.cancel.cancelled() => Err(Error::aborted()),
-                r = answer => match r {
-                    Ok(Ok(v)) => Ok(v),
-                    Ok(Err(e)) => Err(Error::msg(e)),
-                    Err(_) => Err(Error::msg("the calling run is gone")),
-                },
+            let wait = async {
+                tokio::select! {
+                    _ = ctx.cancel.cancelled() => Err(Error::aborted()),
+                    r = answer => match r {
+                        Ok(Ok(v)) => Ok(v),
+                        Ok(Err(e)) => Err(Error::msg(e)),
+                        Err(_) => Err(Error::msg("the calling run is gone")),
+                    },
+                }
+            };
+            match &child_clock {
+                Some(clock) => follow_clock(clock, &caller, wait).await,
+                None => wait.await,
             }
         }) as BoxFuture<'static, Result<Value>>
     });
@@ -332,11 +347,15 @@ pub(crate) async fn run_in_worker(
         return Err(Error::aborted());
     }
     let (to_parent, mut from_child) = mpsc::unbounded_channel::<ToParent>();
+    // `tool-wait`: whether the calling run's clock stands still, told to the worker.
+    let (to_child, mut tool_wait) = mpsc::unbounded_channel::<bool>();
+    let caller = Arc::new(WaitClock::new());
     let host: ToolSet = host_tools.cloned().unwrap_or_default();
     for (n, t) in &host {
-        config
-            .tools
-            .insert(n.clone(), proxied_tool(n, t, to_parent.clone()));
+        config.tools.insert(
+            n.clone(),
+            proxied_tool(n, t, to_parent.clone(), caller.clone()),
+        );
     }
     config.run_lease = None;
     config.outer_run = None;
@@ -354,13 +373,21 @@ pub(crate) async fn run_in_worker(
                     .enable_all()
                     .build()
                     .map_err(|e| Failure::Failed(format!("subagent worker: {e}")))?;
-                rt.block_on(child_run(
-                    child_name,
-                    config,
-                    child_task,
-                    child_cancel,
-                    to_parent,
-                ))
+                rt.block_on(async move {
+                    // The calling run's clock as this thread sees it: stopped while that run
+                    // waits for a person.
+                    tokio::spawn(async move {
+                        let mut held: Option<OwnedPause> = None;
+                        while let Some(waiting) = tool_wait.recv().await {
+                            if waiting {
+                                held.get_or_insert_with(|| caller.pause_owned());
+                            } else {
+                                held = None;
+                            }
+                        }
+                    });
+                    child_run(child_name, config, child_task, child_cancel, to_parent).await
+                })
             }));
             let outcome = outcome.unwrap_or_else(|panic| {
                 Err(Failure::Failed(format!(
@@ -372,6 +399,13 @@ pub(crate) async fn run_in_worker(
         });
     if let Err(e) = spawned {
         return Err(Error::msg(format!("subagent worker could not start: {e}")));
+    }
+    // The calling run's clock, watched: each time it stops or runs again the worker is told.
+    let mut clock_watch = run.as_ref().map(|r| r.shared.clock.watch());
+    if let Some(w) = clock_watch.as_mut()
+        && *w.borrow_and_update()
+    {
+        let _ = to_child.send(true);
     }
     let mut calls = FuturesUnordered::<BoxFuture<'static, ()>>::new();
     let grace = tokio::time::sleep(Duration::from_secs(u64::MAX / 4));
@@ -439,6 +473,15 @@ pub(crate) async fn run_in_worker(
                 }
             }
             Some(()) = calls.next(), if !calls.is_empty() => {}
+            changed = async { clock_watch.as_mut().unwrap().changed().await }, if clock_watch.is_some() => {
+                match changed {
+                    Ok(()) => {
+                        let waiting = *clock_watch.as_mut().unwrap().borrow_and_update();
+                        let _ = to_child.send(waiting);
+                    }
+                    Err(_) => clock_watch = None,
+                }
+            }
             _ = cancel.cancelled(), if !aborting => {
                 // The child sees the same token; it gets a moment to unwind.
                 aborting = true;

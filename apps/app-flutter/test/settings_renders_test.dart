@@ -161,7 +161,7 @@ void main() {
     DeviceSpeech? speechModels,
     DeviceDecisionController? decisionModel,
     DevicePictures? pictureModel,
-    DeviceModels? models,
+    DeviceModelPicker? models,
   }) async {
     tester.view.physicalSize = size * 2;
     tester.view.devicePixelRatio = 2;
@@ -358,7 +358,7 @@ void main() {
         skip: skip != null,
         variant: TargetPlatformVariant.only(platform),
         (tester) async {
-          final models = DeviceModels(host: FakeHost());
+          final models = DeviceModelPicker(host: FakeHost());
           addTearDown(models.dispose);
           await page(tester, size, key: true, settings: settings, models: models);
           await tap(tester, find.byKey(const ValueKey('open-settings')));
