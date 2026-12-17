@@ -215,7 +215,7 @@
   "fl.dmw.ownFileHint": "Pwòp modèl ou nan fòma GGUF. Anyen pa telechaje.",
   "fl.dmw.chooseFile": "Chwazi yon fichye GGUF",
   "fl.dmw.notGguf": "Sa a se pa yon fichye .gguf.",
-  "fl.dmw.licences": "Lisans motè a",
+  "fl.licences": "Lisans lojisyèl lib",
   "fl.dmw.unsupported": "Aparèy sa a pa ka fè modèl sa a mache.",
   "fl.dmw.starting": "Ap lanse modèl la",
   "fl.dmw.consent": "{size} pral telechaje soti nan {host} epi sere nan pwòp depo aplikasyon sa a sou aparèy sa a. Anyen lòt pa voye. Sou yon koneksyon mobil oswa limite, sa konsome done: aplikasyon an pa verifye ki koneksyon ou genyen. Ou ka kanpe telechajman an epi efase modèl la isit la nenpòt ki lè.",

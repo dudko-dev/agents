@@ -222,7 +222,7 @@
   "fl.dmw.ownFileHint": "O seu próprio modelo em formato GGUF. Nada é transferido.",
   "fl.dmw.chooseFile": "Escolher um ficheiro GGUF",
   "fl.dmw.notGguf": "Não é um ficheiro .gguf.",
-  "fl.dmw.licences": "Licenças do motor",
+  "fl.licences": "Licenças de código aberto",
   "fl.dmw.unsupported": "Este dispositivo não consegue executar este modelo.",
   "fl.dmw.starting": "A iniciar o modelo",
   "fl.dmw.consent": "Serão transferidos {size} de {host} e guardados no armazenamento próprio desta aplicação neste dispositivo. Nada mais é enviado. Numa ligação móvel ou limitada, isto gasta dados: a aplicação não verifica que ligação está a usar. Pode parar a transferência e apagar o modelo aqui a qualquer momento.",

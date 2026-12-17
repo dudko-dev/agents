@@ -55,12 +55,7 @@ void main() {
           body: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              DeviceModelsPanel(
-                models: models,
-                onStart: onStart ?? () {},
-                onOpenLink: (_) {},
-                onLicences: () {},
-              ),
+              DeviceModelsPanel(models: models, onStart: onStart ?? () {}, onOpenLink: (_) {}),
             ],
           ),
         ),
@@ -382,6 +377,59 @@ void main() {
     await first;
     expect(host.generations, 1);
     expect(host.peak, 1);
+  });
+
+  // A computer's Material buttons are taller than a line of text (macOS's report: "MIT · 2.5 GB"
+  // under the Download button): every row of buttons stands 8 px below the words over it.
+  /// What a button draws (its Material), not the room for a finger around it.
+  Finder shape(String label) =>
+      find.ancestor(of: find.text(label), matching: find.byType(Material)).first;
+
+  for (final platform in [TargetPlatform.macOS, TargetPlatform.android]) {
+    testWidgets('the buttons stand clear of the words, on ${platform.name}', (tester) async {
+      debugDefaultTargetPlatformOverride = platform;
+      try {
+        for (final width in [320.0, 1280.0]) {
+          final host = FakeHost();
+          final models = await open(tester, host, width: width);
+          void below(String words, String button) {
+            final text = tester.getRect(find.text(words));
+            final hit = tester.getRect(shape(button));
+            expect(
+              hit.top - text.bottom,
+              greaterThanOrEqualTo(8 - 0.5),
+              reason: '"$button" under "$words" at $width px',
+            );
+          }
+
+          below('MIT · 2.5 GB', 'Download 2.5 GB');
+          below('Your own model in the GGUF format. Nothing is downloaded.', 'Choose a GGUF file');
+          // Loaded: the chat's buttons under the line that says so.
+          host.disk[phi.id] = DeviceModelOnDisk(DeviceModelPresence.ready, phi.bytes);
+          await models.refresh();
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Load'));
+          await tester.pumpAndSettle();
+          final loaded = find.textContaining('The model is loaded');
+          expect(loaded, findsOneWidget);
+          final start = tester.getRect(shape('Start the chat'));
+          expect(start.top - tester.getRect(loaded).bottom, greaterThanOrEqualTo(8 - 0.5));
+          expect(tester.takeException(), isNull, reason: 'no overflow at $width px');
+        }
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+  }
+
+  testWidgets('no list of libraries\' licences on the card: that is App and data\'s', (
+    tester,
+  ) async {
+    await open(tester, FakeHost());
+    expect(find.textContaining('Licences of'), findsNothing);
+    expect(find.textContaining('licences'), findsNothing);
+    // A model's own licence stays on its row.
+    expect(find.text('MIT · 2.5 GB'), findsOneWidget);
   });
 
   test('the engine\'s notices are in the app\'s licences', () async {

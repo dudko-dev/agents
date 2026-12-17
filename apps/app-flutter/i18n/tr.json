@@ -215,7 +215,7 @@
   "fl.dmw.ownFileHint": "GGUF biçiminde kendi modeliniz. Hiçbir şey indirilmez.",
   "fl.dmw.chooseFile": "Bir GGUF dosyası seçin",
   "fl.dmw.notGguf": "Bu bir .gguf dosyası değil.",
-  "fl.dmw.licences": "Motorun lisansları",
+  "fl.licences": "Açık kaynak lisansları",
   "fl.dmw.unsupported": "Bu cihaz bu modeli çalıştıramaz.",
   "fl.dmw.starting": "Model başlatılıyor",
   "fl.dmw.consent": "{host} adresinden {size} indirilecek ve bu cihazda bu uygulamanın kendi depolamasında saklanacak. Başka hiçbir şey gönderilmez. Mobil veya ölçülü bir bağlantıda bu veri harcar: uygulama hangi bağlantıyla bağlı olduğunuzu denetlemez. İndirmeyi istediğiniz zaman durdurabilir ve modeli buradan silebilirsiniz.",

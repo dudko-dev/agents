@@ -229,7 +229,7 @@
   "fl.dmw.ownFileHint": "Váš vlastní model ve formátu GGUF. Nic se nestahuje.",
   "fl.dmw.chooseFile": "Vybrat soubor GGUF",
   "fl.dmw.notGguf": "To není soubor .gguf.",
-  "fl.dmw.licences": "Licence enginu",
+  "fl.licences": "Licence open source",
   "fl.dmw.unsupported": "Toto zařízení nemůže tento model spustit.",
   "fl.dmw.starting": "Spouštění modelu",
   "fl.dmw.consent": "{size} se stáhne z {host} a uloží do vlastního úložiště této aplikace na tomto zařízení. Nic dalšího se neposílá. Na mobilním nebo měřeném připojení to spotřebuje data: aplikace nekontroluje, jaké připojení používáte. Stahování můžete zastavit a model tu kdykoli smazat.",

@@ -215,7 +215,7 @@
   "fl.dmw.ownFileHint": "Din egen model i GGUF-format. Intet hentes.",
   "fl.dmw.chooseFile": "Vælg en GGUF-fil",
   "fl.dmw.notGguf": "Det er ikke en .gguf-fil.",
-  "fl.dmw.licences": "Motorens licenser",
+  "fl.licences": "Open source-licenser",
   "fl.dmw.unsupported": "Denne enhed kan ikke køre denne model.",
   "fl.dmw.starting": "Starter modellen",
   "fl.dmw.consent": "{size} hentes fra {host} og gemmes i denne apps eget lager på denne enhed. Intet andet sendes. På en mobil eller begrænset forbindelse bruger det data: appen tjekker ikke, hvad du er forbundet med. Du kan stoppe downloaden og slette modellen her når som helst.",

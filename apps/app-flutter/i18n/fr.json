@@ -222,7 +222,7 @@
   "fl.dmw.ownFileHint": "Votre propre modèle au format GGUF. Rien n’est téléchargé.",
   "fl.dmw.chooseFile": "Choisir un fichier GGUF",
   "fl.dmw.notGguf": "Ce n’est pas un fichier .gguf.",
-  "fl.dmw.licences": "Licences du moteur",
+  "fl.licences": "Licences libres",
   "fl.dmw.unsupported": "Cet appareil ne peut pas exécuter ce modèle.",
   "fl.dmw.starting": "Démarrage du modèle",
   "fl.dmw.consent": "{size} seront téléchargés depuis {host} et conservés dans le stockage propre de cette application sur cet appareil. Rien d’autre n’est envoyé. Sur une connexion mobile ou limitée, cela consomme des données : l’application ne vérifie pas votre type de connexion. Vous pouvez arrêter le téléchargement et supprimer le modèle ici à tout moment.",

@@ -645,7 +645,8 @@ The engine package's guarded download does the checking; this app hands it this 
 
 ### Licences
 
-The app's licence page ("Licences of the engine" under the list) has the MIT notices of llamadart,
+The app's licence page ("Open-source licences" in Settings → App and data, the one way to it; the
+model picker names only each model's own licence) has the MIT notices of llamadart,
 llamadart-native (the prebuilt libraries) and llama.cpp (`lib/engines/llama_licences.dart`,
 registered with Flutter's `LicenseRegistry`): the libraries carry no licence file of their own.
 A model's licence is the model's - the table above, and the consent names it.

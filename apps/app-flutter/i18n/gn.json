@@ -215,7 +215,7 @@
   "fl.dmw.ownFileHint": "Ne modelo ijehegua GGUF formato-pe. Mba'eve noñemboguejýi.",
   "fl.dmw.chooseFile": "Eiporavo peteĩ archivo GGUF",
   "fl.dmw.notGguf": "Kóva ndaha'éi peteĩ archivo .gguf.",
-  "fl.dmw.licences": "Motor licencia",
+  "fl.licences": "Código abierto licencia kuéra",
   "fl.dmw.unsupported": "Ko aparato ndaikatúi omboguata ko modelo.",
   "fl.dmw.starting": "Omoñepyrũ modelo",
   "fl.dmw.consent": "{size} oñemboguejýta {host}-gui ha oñeñongatúta ko aplicación ñongatuha ijehegua-pe ko aparato-pe. Mba'eve ambue noñemondói. Peteĩ conexión móvil térã oñemboguatávape, oipuru dato: aplicación nohechái mba'e conexiónpa reguereko. Ikatu rejoko ñemboguejy ha rembogue modelo ko'ápe oimeraẽ jave.",

@@ -24,7 +24,6 @@ abstract final class DeviceModelWords {
   static String get ownFileHint => tr('fl.dmw.ownFileHint');
   static String get chooseFile => tr('fl.dmw.chooseFile');
   static String get notGguf => tr('fl.dmw.notGguf');
-  static String get licences => tr('fl.dmw.licences');
   static String get unsupported => tr('fl.dmw.unsupported');
   static String get starting => tr('fl.dmw.starting');
 
@@ -40,7 +39,6 @@ class DeviceModelsPanel extends StatefulWidget {
     required this.models,
     required this.onStart,
     this.onOpenLink,
-    this.onLicences,
   });
 
   final DeviceModels models;
@@ -50,9 +48,6 @@ class DeviceModelsPanel extends StatefulWidget {
 
   /// Opens a model's licence page (null: the licence is named, not linked).
   final ValueChanged<String>? onOpenLink;
-
-  /// Opens the app's licences (null: Flutter's licence page).
-  final VoidCallback? onLicences;
 
   @override
   State<DeviceModelsPanel> createState() => _DeviceModelsPanelState();
@@ -157,40 +152,28 @@ class _DeviceModelsPanelState extends State<DeviceModelsPanel> {
           if (ownFile != null && (_m.loadingId(ownFile) || _m.readyId(ownFile)))
             ..._active(context, ownFile, null)
           else
-            Wrap(
-              spacing: 8,
-              children: [
-                if (ownFile != null)
-                  FilledButton.tonal(
-                    onPressed: _m.device.loading ? null : () => _m.load(ownFile),
-                    child: Text(DeviceModelWords.load),
-                  ),
-                OutlinedButton(
-                  onPressed: _m.device.loading ? null : _m.chooseFile,
-                  child: Text(DeviceModelWords.chooseFile),
+            _buttons([
+              if (ownFile != null)
+                FilledButton.tonal(
+                  onPressed: _m.device.loading ? null : () => _m.load(ownFile),
+                  child: Text(DeviceModelWords.load),
                 ),
-              ],
-            ),
+              OutlinedButton(
+                onPressed: _m.device.loading ? null : _m.chooseFile,
+                child: Text(DeviceModelWords.chooseFile),
+              ),
+            ]),
           if (ownFile != null && _m.errorOf(ownFile) != null) _error(context, _m.errorOf(ownFile)!),
         ]),
         if (problem != null)
           _error(context, problem == notGgufProblem ? DeviceModelWords.notGguf : problem),
-        const SizedBox(height: 8),
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            if (total > 0)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Text(labels.t('dm.total', {'size': formatModelBytes(total)}), style: small),
-              ),
-            TextButton(
-              onPressed: widget.onLicences ?? () => showLicensePage(context: context),
-              child: Text(DeviceModelWords.licences),
-            ),
-          ],
-        ),
+        // What the models on the disk weigh together. (The engine's own notices are with the
+        // app's other open-source licences: Settings → App and data.)
+        if (total > 0)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(labels.t('dm.total', {'size': formatModelBytes(total)}), style: small),
+          ),
       ],
     );
   }
@@ -199,7 +182,7 @@ class _DeviceModelsPanelState extends State<DeviceModelsPanel> {
     final theme = Theme.of(context);
     return Container(
       margin: const EdgeInsets.only(top: 12),
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         border: Border.all(color: theme.colorScheme.outlineVariant),
         borderRadius: BorderRadius.circular(12),
@@ -207,6 +190,14 @@ class _DeviceModelsPanelState extends State<DeviceModelsPanel> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
     );
   }
+
+  /// A row of buttons under a card's words: 8 px below them, as every gap of the panel - a
+  /// computer's buttons are taller than a line of text and would touch it otherwise - and 8 px
+  /// between two rows when they wrap.
+  Widget _buttons(List<Widget> children) => Padding(
+    padding: const EdgeInsets.only(top: 8),
+    child: Wrap(spacing: 8, runSpacing: 8, children: children),
+  );
 
   Widget _error(BuildContext context, String text) => Padding(
     padding: const EdgeInsets.only(top: 8, bottom: 4),
@@ -231,6 +222,7 @@ class _DeviceModelsPanelState extends State<DeviceModelsPanel> {
       return [
         const SizedBox(height: 8),
         ModelLoadBar(progress: share, text: text),
+        const SizedBox(height: 8),
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: TextButton(onPressed: _m.stop, child: Text(labels.t('dm.stop'))),
@@ -244,13 +236,10 @@ class _DeviceModelsPanelState extends State<DeviceModelsPanel> {
         window == null ? DeviceModelWords.loaded : DeviceModelWords.loadedWindow(window),
         style: Theme.of(context).textTheme.bodySmall,
       ),
-      Wrap(
-        spacing: 8,
-        children: [
-          FilledButton(onPressed: widget.onStart, child: Text(DeviceModelWords.start)),
-          TextButton(onPressed: _m.unload, child: Text(DeviceModelWords.unload)),
-        ],
-      ),
+      _buttons([
+        FilledButton(onPressed: widget.onStart, child: Text(DeviceModelWords.start)),
+        TextButton(onPressed: _m.unload, child: Text(DeviceModelWords.unload)),
+      ]),
     ];
   }
 
@@ -274,31 +263,32 @@ class _DeviceModelsPanelState extends State<DeviceModelsPanel> {
       if (active)
         ..._active(context, spec.id, spec)
       else
-        Wrap(
-          spacing: 8,
-          children: [
-            switch (disk.presence) {
-              DeviceModelPresence.ready => FilledButton.tonal(
-                onPressed: busy ? null : () => _m.load(spec.id),
-                child: Text(DeviceModelWords.load),
-              ),
-              DeviceModelPresence.partial => FilledButton.tonal(
-                onPressed: busy ? null : () => _download(spec),
-                child: Text(labels.t('dm.resume')),
-              ),
-              DeviceModelPresence.none => FilledButton.tonal(
-                onPressed: busy ? null : () => _download(spec),
-                child: Text(labels.t('dm.size', {'size': size})),
-              ),
-            },
-            if (disk.presence != DeviceModelPresence.none)
-              TextButton(
-                onPressed: busy ? null : () => _delete(spec),
-                child: Text(labels.t('dm.delete')),
-              ),
-          ],
+        _buttons([
+          switch (disk.presence) {
+            DeviceModelPresence.ready => FilledButton.tonal(
+              onPressed: busy ? null : () => _m.load(spec.id),
+              child: Text(DeviceModelWords.load),
+            ),
+            DeviceModelPresence.partial => FilledButton.tonal(
+              onPressed: busy ? null : () => _download(spec),
+              child: Text(labels.t('dm.resume')),
+            ),
+            DeviceModelPresence.none => FilledButton.tonal(
+              onPressed: busy ? null : () => _download(spec),
+              child: Text(labels.t('dm.size', {'size': size})),
+            ),
+          },
+          if (disk.presence != DeviceModelPresence.none)
+            TextButton(
+              onPressed: busy ? null : () => _delete(spec),
+              child: Text(labels.t('dm.delete')),
+            ),
+        ]),
+      if (_m.stoppedId == spec.id && !active)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(labels.t('dm.stopped'), style: small),
         ),
-      if (_m.stoppedId == spec.id && !active) Text(labels.t('dm.stopped'), style: small),
       if (error != null) _error(context, error),
     ];
   }

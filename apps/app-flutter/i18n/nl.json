@@ -215,7 +215,7 @@
   "fl.dmw.ownFileHint": "Je eigen model in GGUF-formaat. Er wordt niets gedownload.",
   "fl.dmw.chooseFile": "Kies een GGUF-bestand",
   "fl.dmw.notGguf": "Dat is geen .gguf-bestand.",
-  "fl.dmw.licences": "Licenties van de engine",
+  "fl.licences": "Opensourcelicenties",
   "fl.dmw.unsupported": "Dit apparaat kan dit model niet draaien.",
   "fl.dmw.starting": "Model starten",
   "fl.dmw.consent": "{size} worden van {host} gedownload en in de eigen opslag van deze app op dit apparaat bewaard. Er wordt niets anders verstuurd. Op een mobiele of beperkte verbinding kost dat data: de app controleert niet waarmee je verbonden bent. Je kunt de download op elk moment stoppen en het model hier verwijderen.",

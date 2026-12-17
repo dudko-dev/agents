@@ -215,7 +215,7 @@
   "fl.dmw.ownFileHint": "Saját modellje GGUF formátumban. Semmi sem töltődik le.",
   "fl.dmw.chooseFile": "GGUF-fájl kiválasztása",
   "fl.dmw.notGguf": "Ez nem .gguf fájl.",
-  "fl.dmw.licences": "A motor licencei",
+  "fl.licences": "Nyílt forráskódú licencek",
   "fl.dmw.unsupported": "Ez az eszköz nem tudja futtatni ezt a modellt.",
   "fl.dmw.starting": "A modell indítása",
   "fl.dmw.consent": "{size} letöltődik innen: {host}, és az alkalmazás saját tárhelyén marad ezen az eszközön. Semmi más nem kerül elküldésre. Mobil- vagy korlátozott kapcsolaton ez adatforgalommal jár: az alkalmazás nem ellenőrzi, milyen kapcsolaton van. A letöltést bármikor leállíthatja, és a modellt innen törölheti.",

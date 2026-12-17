@@ -3156,6 +3156,16 @@ class DemoAppState extends State<DemoApp> {
                 ),
                 style: DemoLook.read(context).text(size: 14, color: DemoLook.read(context).muted),
               ),
+              // The notices of what the app is built on (the engines', the runtimes', the
+              // libraries' - `LicenseRegistry`): Flutter's licence page, the one way to it.
+              Builder(
+                builder: (context) => LinkLine(
+                  tr('fl.licences'),
+                  key: const ValueKey('open-licences'),
+                  size: 14,
+                  onTap: () => showLicensePage(context: context),
+                ),
+              ),
             ],
           ),
         ];

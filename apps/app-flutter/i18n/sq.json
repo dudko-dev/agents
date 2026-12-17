@@ -215,7 +215,7 @@
   "fl.dmw.ownFileHint": "Modeli juaj në formatin GGUF. Nuk shkarkohet asgjë.",
   "fl.dmw.chooseFile": "Zgjidhni një skedar GGUF",
   "fl.dmw.notGguf": "Ky nuk është skedar .gguf.",
-  "fl.dmw.licences": "Licencat e motorit",
+  "fl.licences": "Licencat me burim të hapur",
   "fl.dmw.unsupported": "Kjo pajisje nuk mund ta ekzekutojë këtë model.",
   "fl.dmw.starting": "Po niset modeli",
   "fl.dmw.consent": "{size} do të shkarkohen nga {host} dhe do të ruhen në hapësirën e vetë këtij aplikacioni në këtë pajisje. Asgjë tjetër nuk dërgohet. Në lidhje celulare ose të kufizuar, kjo harxhon të dhëna: aplikacioni nuk kontrollon me çfarë jeni lidhur. Mund ta ndaloni shkarkimin dhe ta fshini modelin këtu në çdo kohë.",

@@ -222,7 +222,7 @@
   "fl.dmw.ownFileHint": "El teu propi model en format GGUF. No es baixa res.",
   "fl.dmw.chooseFile": "Tria un fitxer GGUF",
   "fl.dmw.notGguf": "No és un fitxer .gguf.",
-  "fl.dmw.licences": "Llicències del motor",
+  "fl.licences": "Llicències de codi obert",
   "fl.dmw.unsupported": "Aquest dispositiu no pot executar aquest model.",
   "fl.dmw.starting": "S’està iniciant el model",
   "fl.dmw.consent": "Es baixaran {size} de {host} i es desaran a l’emmagatzematge propi d’aquesta aplicació en aquest dispositiu. No s’envia res més. Amb una connexió mòbil o limitada, això consumeix dades: l’aplicació no comprova quina connexió fas servir. Pots aturar la baixada i esborrar el model aquí en qualsevol moment.",

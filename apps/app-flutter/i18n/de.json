@@ -215,7 +215,7 @@
   "fl.dmw.ownFileHint": "Ihr eigenes Modell im GGUF-Format. Nichts wird heruntergeladen.",
   "fl.dmw.chooseFile": "GGUF-Datei wählen",
   "fl.dmw.notGguf": "Das ist keine .gguf-Datei.",
-  "fl.dmw.licences": "Lizenzen der Engine",
+  "fl.licences": "Open-Source-Lizenzen",
   "fl.dmw.unsupported": "Dieses Gerät kann dieses Modell nicht ausführen.",
   "fl.dmw.starting": "Modell wird gestartet",
   "fl.dmw.consent": "{size} werden von {host} heruntergeladen und im eigenen Speicher dieser App auf diesem Gerät aufbewahrt. Sonst wird nichts gesendet. Über eine mobile oder getaktete Verbindung verbraucht das Daten: Die App prüft nicht, womit Sie verbunden sind. Sie können den Download jederzeit stoppen und das Modell hier löschen.",
