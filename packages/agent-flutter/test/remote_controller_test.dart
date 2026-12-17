@@ -76,6 +76,49 @@ void main() {
     expect(remoteProtocolProblem('one'), isNotNull);
   });
 
+  test('the page context goes as the message\'s `context`; none when off or turned off', () async {
+    final gw = Gateway();
+    var screen = 'Orders';
+    final c = RemoteAgentController(
+      baseUrl: 'http://gw.invalid',
+      client: gw.client,
+      newMessageId: () => 'm${gw.posts.length}',
+      pageContextOptions: PageContextOptions(extra: () => {'screen': screen}),
+    );
+    unawaited(c.run('Go'));
+    await settle();
+    expect(gw.posts.single.path, '/sessions');
+    expect(gw.posts.single.body['context'], {'screen': 'Orders'});
+    gw.frame('1:0:0', {
+      'type': 'turn.started',
+      'turn': 1,
+      'messageIds': ['m0'],
+      'input': 'Go',
+    });
+    await settle();
+    screen = 'Invoices';
+    expect(c.send('this one'), isTrue);
+    await settle();
+    expect(gw.posts.last.body['context'], {'screen': 'Invoices'});
+    expect(c.send('not this', context: const {}), isTrue);
+    await settle();
+    expect(gw.posts.last.body.containsKey('context'), isFalse, reason: 'turned off: none');
+    c.dispose();
+    await gw.stream.close();
+
+    final off = Gateway();
+    final plain = RemoteAgentController(baseUrl: 'http://gw.invalid', client: off.client);
+    unawaited(plain.run('Go'));
+    await settle();
+    expect(
+      off.posts.single.body.containsKey('context'),
+      isFalse,
+      reason: 'nothing on: the wire as it was',
+    );
+    plain.dispose();
+    await off.stream.close();
+  });
+
   test('send steers the running turn; a gateway that does not steer gets a message', () async {
     for (final allowed in [true, false]) {
       final gw = Gateway(steerAllowed: allowed);

@@ -13,7 +13,11 @@
 //     `frame-src` stops that.
 // On a device the WebView's own page holds the shell (`buildSandboxedHostPage`): page → sandboxed
 // shell → sandboxed document, the web's chain one level down; the page's own navigation is
-// refused after it loaded.
+// refused after it loaded. A `srcdoc` frame INHERITS its parent's policy (the browser adds it to
+// the frame's own), so the device page's policy is the frame's, word for word
+// (`sandboxedHostPolicy`): stricter, it would also bind the document - `script-src 'none'` there
+// stopped the scripts `htmlScripts` asks for, `img-src 'none'` a `data:` picture - and the document
+// would see a different policy than on the web.
 
 import '../mcp/mcp_app.dart' show escapeAttribute, cspMetaTag;
 
@@ -64,18 +68,21 @@ String buildSandboxedDocument(String html, {bool scripts = false}) =>
     '<iframe sandbox="${sandboxTokens(scripts)}" referrerpolicy="no-referrer" '
     'srcdoc="${escapeAttribute(withCspFirst(html, scripts))}"></iframe></body></html>';
 
-/// The policy of a WebView's own page: no script of its own, no network, frames only from
-/// `srcdoc` (no source at all), no navigation of its frames to anywhere.
-const sandboxedHostPolicy =
-    "default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; frame-src 'none'; "
-    "child-src 'none'; connect-src 'none'; img-src 'none'; object-src 'none'; "
-    "form-action 'none'; base-uri 'none'";
+/// The policy of a WebView's own page (a device): the framed document's, [sandboxedCsp], word for
+/// word. The page's frames inherit it, so it is the most the shell and the document can be
+/// allowed - exactly what the web allows them, nothing more: no network source at all, frames
+/// only from `srcdoc` (no source), `script-src 'none'` unless [scripts]. With [scripts] it says
+/// `'unsafe-inline'` and nothing else for scripts: the page itself has no script and no event
+/// handler to run (the document is escaped into an attribute), and a hash or nonce of ours would
+/// not narrow it - present in an inherited policy, either would switch the document's
+/// `'unsafe-inline'` off.
+String sandboxedHostPolicy([bool scripts = false]) => sandboxedCsp(scripts);
 
 /// A WebView's page (a device): its policy first, then the shell as the `srcdoc` of one frame
-/// with the same sandbox tokens as the web's outer frame.
+/// with the same sandbox tokens as the web's outer frame. No code of its own in either mode.
 String buildSandboxedHostPage(String html, {bool scripts = false}) =>
     '<!doctype html><html><head>'
-    '${cspMetaTag(sandboxedHostPolicy)}'
+    '${cspMetaTag(sandboxedHostPolicy(scripts))}'
     '<meta name="viewport" content="width=device-width,initial-scale=1">'
     '<style>html,body{margin:0;height:100%;overflow:hidden;background:transparent}'
     'iframe{display:block;border:0;width:100%;height:100%}</style></head><body>'

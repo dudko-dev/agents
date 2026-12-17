@@ -1453,3 +1453,285 @@ async fn guard_a_skill_consent_that_cannot_wait_is_a_no() {
     assert!(!prompts(&server).contains("GIT-WORKFLOW-BODY"));
     c.close().await;
 }
+
+// ---- a graph's nodes (mode 'orchestrator') ----
+
+fn user_text(seen: &Seen) -> String {
+    seen.body["messages"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|m| m["role"] == "user")
+        .map(|m| m["content"].to_string())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// The node a request works for, by the role it was given.
+fn node_of(seen: &Seen) -> Option<String> {
+    let user = user_text(seen);
+    let at = user.find("You are the node \\\"")? + "You are the node \\\"".len();
+    let end = user[at..].find("\\\"")?;
+    Some(user[at..at + end].to_string())
+}
+
+type NodeScript = Arc<dyn Fn(&str, usize) -> Reply + Send + Sync>;
+
+/// The graph `graph` laid out, each node answered by `node` (its id, its tool results so far),
+/// every other stage a fixed text.
+async fn graph_model(graph: Value, node: NodeScript) -> common::Server {
+    serve_with(move |_, seen| {
+        let system = system_of(seen);
+        if system.contains("You are the Orchestrator") {
+            openai_json(&graph.to_string())
+        } else if system.contains("You are the Graph Editor") {
+            openai_json(&json!({"mode": "keep", "reason": "fine"}).to_string())
+        } else if let (true, Some(id)) = (system.contains("You are the EXECUTOR"), node_of(seen)) {
+            node(&id, tool_results(seen))
+        } else {
+            say(seen, "The answer.")
+        }
+    })
+    .await
+}
+
+fn run_code() -> dudko_agent::AgentTool {
+    define_tool("Run code", json!({"type": "object"}), |_, _| async {
+        Ok(json!("ran"))
+    })
+    .code_execution(true)
+}
+
+fn graph_config(server: &common::Server, c: &ConnectedMcp, approve: bool) -> (AgentConfig, Asked) {
+    let (mut config, asked) = config(server, c, Some(approve));
+    config.mode = dudko_agent::AgentMode::Orchestrator;
+    config.tools.insert("run_code".into(), run_code());
+    (config, asked)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn guard_a_node_that_names_an_mcp_skill_gets_it_the_consent_card_then_its_code_asked() {
+    let s = skills_server();
+    let c = connect(&s, None, None).await;
+    let server = graph_model(
+        json!({
+            "thought": "Commit it.",
+            "entry": "commit",
+            "nodes": [{
+                "id": "commit", "role": "Commits", "instructions": "Commit the change.",
+                // None of the server's tools: the skill is the run's, given to the node.
+                "tools": ["run_code"], "skills": ["local/git-workflow"],
+            }],
+            "edges": [],
+        }),
+        Arc::new(|_, results| match results {
+            0 => openai_tool_call("load_skill", json!({"name": "local/git-workflow"})),
+            1 => openai_tool_call("run_code", json!({"code": "1+1"})),
+            _ => openai_text("Committed."),
+        }),
+    )
+    .await;
+    let (config, asked) = graph_config(&server, &c, true);
+    let (_result, events) = run(config).await;
+    // The graph's planner was offered the server's skill, and the node kept it.
+    let requests = server.requests();
+    let planner = requests
+        .iter()
+        .find(|r| system_of(r).contains("You are the Orchestrator"))
+        .unwrap();
+    assert!(system_of(planner).contains("- local/git-workflow: "));
+    let graph = &of_type(&events, "orchestrator.graph")[0]["graph"];
+    assert_eq!(graph["nodes"][0]["skills"], json!(["local/git-workflow"]));
+    // The person was asked with the very text before it entered the node's context.
+    let asked = asked.lock().unwrap().clone();
+    assert_eq!(asked[0].tool_name, "load_skill");
+    let view = asked[0].skill.as_ref().expect("the consent view");
+    assert!(view["body"].as_str().unwrap().contains("GIT-WORKFLOW-BODY"));
+    let node: Vec<&Seen> = requests
+        .iter()
+        .filter(|r| {
+            system_of(r).contains("You are the EXECUTOR") && node_of(r).as_deref() == Some("commit")
+        })
+        .collect();
+    assert!(
+        node[1].body["messages"]
+            .to_string()
+            .contains("GIT-WORKFLOW-BODY")
+    );
+    // Autopilot, and still asked: the node acts on an MCP server's skill.
+    let code = asked
+        .iter()
+        .find(|r| r.tool_name == "run_code")
+        .expect("run_code asked");
+    assert_eq!(
+        code.mcp_skills.as_deref(),
+        Some(&["local/git-workflow".to_string()][..])
+    );
+    c.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn guard_a_node_that_names_an_mcp_skill_and_is_refused_never_reads_it() {
+    let s = skills_server();
+    let c = connect(&s, None, None).await;
+    let tool = c.tools().keys().next().unwrap().clone();
+    let server = graph_model(
+        json!({
+            "thought": "Commit it.",
+            "entry": "commit",
+            "nodes": [{
+                "id": "commit", "role": "Commits", "instructions": "Commit the change.",
+                "tools": [tool], "skills": ["local/git-workflow"],
+            }],
+            "edges": [],
+        }),
+        Arc::new(|_, results| match results {
+            0 => openai_tool_call("load_skill", json!({"name": "local/git-workflow"})),
+            _ => openai_text("Done without it."),
+        }),
+    )
+    .await;
+    let (mut config, asked) = config(&server, &c, Some(false));
+    config.mode = dudko_agent::AgentMode::Orchestrator;
+    let (_result, events) = run(config).await;
+    assert!(
+        asked
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|r| r.tool_name == "load_skill")
+    );
+    let all = serde_json::to_string(&events).unwrap();
+    assert!(!all.contains("\"skill.activated\""));
+    assert!(!prompts(&server).contains("GIT-WORKFLOW-BODY"));
+    c.close().await;
+}
+
+/// A store that records every checkpoint it was handed.
+#[derive(Default)]
+struct Checkpoints {
+    inner: MemoryRunStore,
+    steps: Mutex<Vec<Value>>,
+}
+
+#[async_trait::async_trait]
+impl dudko_agent::RunPersistence for Checkpoints {
+    async fn on_step_complete(&self, s: &dudko_agent::RunSnapshot) -> dudko_agent::Result<()> {
+        self.steps.lock().unwrap().push(s.to_json());
+        self.inner.on_step_complete(s).await
+    }
+    async fn load_run(&self, id: &str) -> dudko_agent::Result<Option<dudko_agent::RunSnapshot>> {
+        self.inner.load_run(id).await
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn guard_the_mcp_skills_a_resumed_run_acts_on_reach_its_nodes_their_code_is_asked() {
+    let s = skills_server();
+    let c = connect(&s, None, None).await;
+    let graph = json!({
+        "thought": "Prepare, then commit.",
+        "entry": "prepare",
+        "nodes": [
+            {"id": "prepare", "role": "Prepares", "instructions": "Prepare it."},
+            {"id": "commit", "role": "Commits", "instructions": "Commit the change.",
+             "tools": ["run_code"]},
+        ],
+        "edges": [{"from": "prepare", "to": "commit"}],
+    });
+    let node: NodeScript = Arc::new(|id, results| {
+        if id == "commit" && results == 0 {
+            openai_tool_call("run_code", json!({"code": "1+1"}))
+        } else {
+            openai_text(&format!("{id} done."))
+        }
+    });
+    // A first run, stopped (as it were) after the first visit: its checkpoint.
+    let first = graph_model(graph.clone(), node.clone()).await;
+    let (mut config, _) = graph_config(&first, &c, true);
+    let store = Arc::new(Checkpoints::default());
+    config.persistence = Some(store.clone());
+    run(config).await;
+    let at = store
+        .steps
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|s| s["orchestrator"]["visits"].as_array().map(Vec::len) == Some(1))
+        .cloned()
+        .expect("a checkpoint after the first visit");
+    // The run had let an MCP server's skill in: the resume reads it again, asking first.
+    let mut stored = at.clone();
+    stored["skills"] = json!(["local/git-workflow"]);
+    let run_id = stored["runId"].as_str().unwrap().to_string();
+    let resumed = Arc::new(MemoryRunStore::new());
+    resumed.put(&run_id, stored);
+    let server = graph_model(graph, node).await;
+    let (mut config, asked) = graph_config(&server, &c, true);
+    config.persistence = Some(resumed);
+    let (result, _) = run_with(
+        config,
+        RunOptions {
+            resume_from_run_id: Some(run_id),
+            ..Default::default()
+        },
+    )
+    .await;
+    assert_eq!(result.skills, ["local/git-workflow"]);
+    let asked = asked.lock().unwrap().clone();
+    assert_eq!(asked[0].tool_name, "load_skill");
+    // The node loaded no skill, and its code is asked all the same, naming the run's.
+    let code = asked
+        .iter()
+        .find(|r| r.tool_name == "run_code")
+        .expect("run_code asked");
+    assert_eq!(
+        code.mcp_skills.as_deref(),
+        Some(&["local/git-workflow".to_string()][..])
+    );
+    c.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn guard_a_spawned_helper_is_given_the_runs_mcp_skills_and_asked_before_it_reads_one() {
+    let s = skills_server();
+    let c = connect(&s, None, None).await;
+    let server = serve_with(|_, seen| {
+        let system = system_of(seen);
+        let text = seen.body["messages"].to_string();
+        let helper = text.contains("HELPER-TASK") && !text.contains("Commit the change.");
+        if system.contains("You are the PLANNER") {
+            say(
+                seen,
+                &json!({"thought": "ok", "steps": [{"description": "Do it"}]}).to_string(),
+            )
+        } else if system.contains("You are the REPLANNER") {
+            say(seen, r#"{"decision": "finish", "reason": "done"}"#)
+        } else if system.contains("You are the EXECUTOR") {
+            match (helper, tool_results(seen)) {
+                (true, 0) => openai_tool_call("load_skill", json!({"name": "local/git-workflow"})),
+                (true, _) => say(seen, "helper done"),
+                (false, 0) => openai_tool_call("spawn_subagent", json!({"task": "HELPER-TASK"})),
+                (false, _) => say(seen, "parent done"),
+            }
+        } else {
+            say(seen, "the final answer")
+        }
+    })
+    .await;
+    let (mut config, asked) = config(&server, &c, Some(true));
+    config.subagents = Some(dudko_agent::DynamicSubagentsConfig::default());
+    let (result, _events) = run(config).await;
+    // The helper started, and its load of the run's MCP skill was asked with the very text.
+    let call = &result.trace[0].tool_calls[0];
+    assert!(call.ok, "{}", call.output);
+    let asked = asked.lock().unwrap().clone();
+    let load = asked
+        .iter()
+        .find(|r| r.tool_name == "load_skill")
+        .expect("load_skill asked");
+    let view = load.skill.as_ref().expect("the consent view");
+    assert!(view["body"].as_str().unwrap().contains("GIT-WORKFLOW-BODY"));
+    assert!(prompts(&server).contains("GIT-WORKFLOW-BODY"));
+    c.close().await;
+}

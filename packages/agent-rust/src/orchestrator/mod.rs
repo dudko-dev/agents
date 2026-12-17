@@ -482,6 +482,10 @@ pub(crate) struct NodeDeps {
     /// The agent's executor tiers, when it has them: a helper / a node runs on them too.
     pub tiers: Option<Arc<crate::agent::context::ExecutorTiers>>,
     pub approval: Arc<ApprovalState>,
+    /// The run's skills, read live: the host's, the lessons it wrote and the MCP servers' (made
+    /// at run time, never by a config). A node is given them all; its brief names the ones to
+    /// load.
+    pub book: Option<Arc<crate::skills::SkillBook>>,
 }
 
 /// The run a graph belongs to, as its nodes need it.
@@ -675,6 +679,9 @@ async fn run_agent_node(
         mcp_skills: run.mcp_skills.clone(),
         elicitations: run.elicitations.clone(),
         control: None,
+        // The run's skills, read now (the lessons and the MCP servers' ones among them), in place
+        // of the config's: what the node's brief names is there to load.
+        skills: deps.book.clone(),
     });
     run.running.lock().unwrap().push(reservation.clone());
     let _reserved = Reserved(run, reservation.clone());

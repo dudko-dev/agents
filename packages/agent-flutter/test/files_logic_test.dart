@@ -133,9 +133,93 @@ void main() {
         expect(csp, isNot(contains('http')));
         expect(csp, contains(scripts ? "script-src 'unsafe-inline'" : "script-src 'none'"));
       }
-      expect(sandboxedHostPolicy, contains("frame-src 'none'"));
-      expect(sandboxedHostPolicy, contains("script-src 'none'"));
-      expect(sandboxedHostPolicy, contains("connect-src 'none'"));
+    });
+
+    // The device page's policy, by directive: `name -> sources`.
+    Map<String, String> directives(String policy) => {
+      for (final d in policy.split(';').map((d) => d.trim()).where((d) => d.isNotEmpty))
+        d.split(' ').first: d.split(' ').skip(1).join(' '),
+    };
+
+    test('guard: the device page\'s policy, without scripts, runs none and fetches nothing', () {
+      final host = directives(sandboxedHostPolicy());
+      expect(sandboxedHostPolicy(false), sandboxedHostPolicy());
+      expect(host['script-src'], "'none'");
+      expect(host['default-src'], "'none'");
+      for (final d in ['connect-src', 'frame-src', 'child-src', 'object-src', 'form-action']) {
+        expect(host[d], "'none'", reason: d);
+      }
+      expect(host['base-uri'], "'none'");
+      expect(sandboxedHostPolicy(), isNot(contains('unsafe-eval')));
+    });
+
+    test('guard: with scripts, inline scripts only - no eval, no source, no nonce or hash', () {
+      final host = directives(sandboxedHostPolicy(true));
+      // 'unsafe-inline' and nothing else: a nonce or a hash here, inherited by the document,
+      // would switch its 'unsafe-inline' off; any source would let it load code.
+      expect(host['script-src'], "'unsafe-inline'");
+      expect(host['default-src'], "'none'");
+      for (final d in ['connect-src', 'frame-src', 'child-src', 'object-src', 'form-action']) {
+        expect(host[d], "'none'", reason: d);
+      }
+      expect(host['base-uri'], "'none'");
+      for (final bad in [
+        'unsafe-eval',
+        'wasm',
+        'nonce-',
+        'sha256-',
+        'strict-dynamic',
+        'http',
+        '*',
+      ]) {
+        expect(sandboxedHostPolicy(true), isNot(contains(bad)), reason: bad);
+      }
+      // No directive allows a network scheme, in either mode.
+      for (final scripts in [false, true]) {
+        for (final sources in directives(sandboxedHostPolicy(scripts)).values) {
+          expect(sources, isNot(matches(RegExp(r'https?:|wss?:|\*|self'))), reason: sources);
+        }
+      }
+    });
+
+    test(
+      'guard: the frames inherit the device page\'s policy - it is the web frame\'s, exactly',
+      () {
+        for (final scripts in [false, true]) {
+          // Never stricter (the document would differ from the web's - scripts or `data:` pictures
+          // refused), never looser (the inherited policy is the bound the document cannot lift).
+          expect(sandboxedHostPolicy(scripts), sandboxedCsp(scripts));
+          final page = buildSandboxedHostPage('<p>', scripts: scripts);
+          // The device page's policy is its first element; the shell's and the document's follow,
+          // inside the frame.
+          expect(
+            page,
+            startsWith('<!doctype html><html><head>${cspMetaTag(sandboxedCsp(scripts))}'),
+          );
+          final shell = buildSandboxedDocument('<p>', scripts: scripts);
+          expect(page, contains('srcdoc="${escapeAttribute(shell)}"'));
+          expect(shell, contains(cspMetaTag(sandboxedCsp(scripts))));
+          expect(shell, contains(escapeAttribute(withCspFirst('<p>', scripts))));
+        }
+        // The two modes differ only in what runs: script-src and the frames' allow-scripts.
+        final a = directives(sandboxedHostPolicy())..remove('script-src');
+        final b = directives(sandboxedHostPolicy(true))..remove('script-src');
+        expect(a, b);
+      },
+    );
+
+    test('guard: the device page has no code of its own, in either mode', () {
+      for (final scripts in [false, true]) {
+        const hostile = '<script>x()</script><img src=x onerror="y()"><a href="javascript:z()">';
+        final page = buildSandboxedHostPage(hostile, scripts: scripts);
+        // Everything but the escaped `srcdoc` is ours.
+        final ours = page.replaceFirst(RegExp(r'srcdoc="[^"]*"'), 'srcdoc=""');
+        expect(ours, isNot(contains('<script')));
+        expect(ours, isNot(matches(RegExp(r'\son[a-z]+\s*=', caseSensitive: false))));
+        expect(ours, isNot(contains('javascript:')));
+        expect(ours.split('<iframe').length, 2, reason: 'one frame');
+        expect(ours, contains('<iframe sandbox="${sandboxTokens(scripts)}" referrerpolicy='));
+      }
     });
 
     test('our policy is the FIRST element - before the document\'s own meta, base or script', () {

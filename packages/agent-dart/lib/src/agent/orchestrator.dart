@@ -22,6 +22,7 @@ import '../json.dart';
 import '../loop_types.dart';
 import '../pipeline/engine.dart';
 import '../pipeline/pipeline.dart';
+import '../skills.dart';
 import '../subagent/dynamic.dart';
 import '../subagent/dynamic_shared.dart';
 import '../subagent/tool.dart';
@@ -193,7 +194,7 @@ OrchestratorResources orchestratorResources({
   required ToolSet tools,
   required List<ToolCatalogEntryOf> catalog,
   required Iterable<String> hidden,
-  List<({String name, String description})> skills = const [],
+  required List<({String name, String description})> skills,
   Map<String, String>? tiers,
 }) {
   final workers = <OrchestratorWorker>[];
@@ -446,6 +447,7 @@ class OrchestratorNodeDeps {
     required this.implicit,
     required this.models,
     required this.approval,
+    required this.skills,
     required this.createAgent,
   });
   final AgentConfig config;
@@ -456,6 +458,11 @@ class OrchestratorNodeDeps {
   final List<String> Function() implicit;
   final HelperModels models;
   final ApprovalState Function() approval;
+
+  /// The run's skills as they are now: the host's, the lessons it wrote and the MCP servers'
+  /// (made at run time, never by a config). A node is given them all; its brief names the ones
+  /// to load.
+  final List<Skill> Function() skills;
   final Future<Agent> Function(AgentConfig config) createAgent;
 }
 
@@ -466,6 +473,7 @@ class OrchestratorNodeRun {
     this.control,
     this.runId,
     this.elicitations,
+    this.mcpSkills,
     this.askUser,
     required this.addUsage,
   });
@@ -473,6 +481,10 @@ class OrchestratorNodeRun {
   final RunControl? control;
   final String? runId;
   final AskedCount? elicitations;
+
+  /// The MCP servers' skills the run acts on (its own callers' included): a node works for them
+  /// too, so a tool of its that runs code is always asked.
+  final List<String> Function()? mcpSkills;
   final AskUserChannel? askUser;
   final void Function(Usage usage, [UsagePhase? phase]) addUsage;
 }
@@ -539,6 +551,7 @@ Future<NodeAnswer> runAgentNode(
     budgetShare: settings.nodeBudgetShare,
     minTokens: 1,
   );
+  final skills = deps.skills();
   final tier = _tierOf(node['model']);
   final tierModel = tier == ModelTier.light || tier == ModelTier.strong
       ? (deps.models.tiers ?? const {})[tier]
@@ -550,6 +563,9 @@ Future<NodeAnswer> runAgentNode(
     // A tier the graph named runs the node; else the run's own tiers.
     executorTiers: deps.models.tiers != null && tier == null ? deps.models.tiers : const {},
     tools: tools,
+    // The run's skills, read now (the lessons and the MCP servers' ones among them), in place of
+    // the config's: what the node's brief names is there to load.
+    skills: [...skills],
     maxIterations: budget.maxIterations,
     limits: _mergeLimits(deps.config.limits, budget.limits),
     maxToolCalls: budget.maxToolCalls,
@@ -591,6 +607,7 @@ Future<NodeAnswer> runAgentNode(
       maySpawn: false,
       control: run.control,
       elicitations: run.elicitations,
+      mcpSkills: run.mcpSkills,
       askUser: run.askUser,
     ),
   );
