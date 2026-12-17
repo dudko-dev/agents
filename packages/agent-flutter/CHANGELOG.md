@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- A slow drag up from the end of the transcript moves it again while the keyboard is open: the
+  keyboard's inset could change the viewport by a fraction of a pixel in every frame, and each
+  frame pulled the view back to the end. While the person's finger is on the transcript the view
+  is theirs, and their drag up from the end leaves it, whatever sizes changed.
+
 - A loopback MCP sign-in can open its page in a sheet INSIDE the app: `McpServers(signInSheet:)`
   takes an `McpSignInSheet` (`open` / `close`) used instead of `systemBrowser`; the sheet is
   closed once the loopback listener has its one answer (or the sign-in fails or times out), and

@@ -254,7 +254,15 @@ class _FollowScrollPosition extends ScrollPositionWithSingleContext {
     // notify): it is the person's or the host's own (`ensureVisible`), and it ends the settling
     // of what was opened.
     follow.touched();
-    follow._following = followsAfterScroll(follow._following, before, now);
+    // The person's own drag up that leaves the end is theirs even when a size changed in the same
+    // frame (the keyboard's inset, below): reading from then on.
+    if (activity is DragScrollActivity &&
+        now.scrollTop < before.scrollTop &&
+        endGap(now) > followLeavePx) {
+      follow._following = false;
+    } else {
+      follow._following = followsAfterScroll(follow._following, before, now);
+    }
     follow._last = now;
     follow._captureLater(this);
   }
@@ -278,6 +286,12 @@ class _FollowScrollPosition extends ScrollPositionWithSingleContext {
     final f = follow;
     final end = newPosition.maxScrollExtent;
     if (f._following) {
+      // The person's finger is on the transcript: the view is theirs until they let go. An iOS
+      // keyboard's inset can move the viewport by a fraction of a pixel from frame to frame;
+      // pulled back to the end in every one of them, a slow drag up from the end never left it.
+      if (activity is DragScrollActivity) {
+        return super.correctForNewDimensions(oldPosition, newPosition);
+      }
       if (f._rendered ||
           f.live ||
           f._settling ||

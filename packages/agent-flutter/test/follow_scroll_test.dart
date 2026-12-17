@@ -6,6 +6,7 @@
 // follows again; their own message takes the view to the end; a chat opened is shown at its end.
 
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -290,6 +291,49 @@ void main() {
     });
     chat.c.dispose();
   });
+
+  testWidgets(
+    'the keyboard: a slow drag up from the end is the person\'s, whatever the inset does',
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    (tester) async {
+      final chat = await pumpStreamingChat(tester);
+      final p = transcript(tester);
+      await stream(tester, chat.c, answerPieces().take(200), (_) {});
+      chat.c.events([
+        {'type': 'final', 'text': answerPieces().take(200).join()},
+      ]);
+      chat.c.status('ready');
+      await tester.pumpAndSettle();
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300 * 2);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
+      expect(gap(p), lessThan(0.5));
+      final start = p.pixels;
+      // A finger moving a pixel a frame, while the keyboard's inset moves the viewport by half a
+      // pixel from frame to frame (as an iOS keyboard does): each move is smaller than the bounce
+      // allowance, each frame changes the viewport's size.
+      final finger = await tester.startGesture(
+        tester.getCenter(find.byType(MessageList)),
+        kind: PointerDeviceKind.touch,
+      );
+      for (var i = 0; i < 60; i++) {
+        await finger.moveBy(const Offset(0, 1));
+        tester.view.viewInsets = FakeViewPadding(bottom: 600.0 + i % 2);
+        await tester.pump(const Duration(milliseconds: 8));
+      }
+      await finger.up();
+      final moved = start - p.pixels;
+      expect(moved, greaterThan(30), reason: 'the drag did not move the transcript');
+      // Let go: the inset still moves, and what they moved up to stays.
+      for (var i = 0; i < 30; i++) {
+        tester.view.viewInsets = FakeViewPadding(bottom: 600.0 + i % 2);
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await tester.pumpAndSettle();
+      expect(gap(p), greaterThan(30), reason: 'pulled back to the end');
+      chat.c.dispose();
+    },
+  );
 
   testWidgets('320 px: followed in every frame, nothing overflows', (tester) async {
     final chat = await pumpStreamingChat(tester, size: const Size(320, 640));
