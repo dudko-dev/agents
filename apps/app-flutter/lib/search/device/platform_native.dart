@@ -20,6 +20,11 @@ ModelFetch deviceModelFetch() => httpModelFetch();
 E5Engine deviceEngine(DeviceEmbeddingModel model, ModelFileStore store) =>
     nativeEngine(model, store as FileModelStore);
 
+/// Search by meaning's model on this system: its float16 weights where an accelerator computes
+/// them on the GPU, the 8-bit ones elsewhere (`deviceEmbeddingModelFor`).
+DeviceEmbeddingModel deviceEmbeddingModelHere() =>
+    deviceEmbeddingModelFor(Platform.operatingSystem);
+
 /// Whether this build runs the model here: ONNX Runtime's library is offered on this platform
 /// (Android, iOS, Linux, macOS on Apple silicon, Windows) and present.
 bool deviceRuntimeOffered() => deviceRuntimeHere();

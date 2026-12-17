@@ -15,7 +15,8 @@
 //   SHA-256 (hashed as they arrive). `content-length` is not read.
 // - Nothing half-kept. A file is kept only once whole and checked: Stop or a refusal leaves only
 //   whole, checked files (downloading again goes on from there) - and what is kept of another
-//   revision is deleted first.
+//   revision is deleted first, and the same model's other weights it replaces
+//   ([DeviceModel.replaces]: only those paths of its own repository at its commit).
 
 import 'dart:async';
 import 'dart:typed_data';
@@ -163,6 +164,16 @@ Future<void> clearOtherRevisions(DeviceModel model, ModelFileStore store) async 
   }
 }
 
+/// Delete the same model's other weights these replace ([DeviceModel.replaces]): only those paths,
+/// of its own repository at its commit, and never one of its own files.
+Future<void> clearReplaced(DeviceModel model, ModelFileStore store) async {
+  final own = {for (final f in model.files) fileUrl(model, f)};
+  for (final path in model.replaces) {
+    final url = modelFileUrl(model, path);
+    if (!own.contains(url)) await store.delete(url);
+  }
+}
+
 /// Whether every file of the model is kept whole (its exact size; the runtime checks the hashes
 /// when it loads them).
 Future<bool> modelKept(DeviceModel model, ModelFileStore store) async {
@@ -211,6 +222,7 @@ Future<void> downloadDeviceModel(
   // Every address before the first request: one that is not a model file stops it all.
   if (!files.every((f) => isModelFileUrl(model, f.url))) throw const DownloadRefused('address');
   await clearOtherRevisions(model, store);
+  await clearReplaced(model, store);
   final total = model.bytes;
   var done = 0;
   final todo = <({DeviceModelFile file, String url})>[];

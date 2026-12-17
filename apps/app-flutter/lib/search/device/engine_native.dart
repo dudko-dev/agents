@@ -1,6 +1,8 @@
 // The on-device embedding model off the web: an isolate of its own (never the UI's) that checks
 // the model's files against their pinned SHA-256, reads the tokenizer (`tokenizer.dart`), opens
-// an ONNX Runtime session on the CPU (`ort_ffi.dart`) and turns batches of texts into vectors
+// an ONNX Runtime session (`ort_ffi.dart`) - on the CPU, or first on the execution provider
+// `lib/ondevice/accelerator.dart` picks for its weights, the CPU when that one does not open or
+// fails a run - and turns batches of texts into vectors
 // (padding, mean pooling over the attention mask, unit length - `catalog.dart`). A file that is
 // not its pinned self is deleted and the model reported missing.
 
@@ -14,6 +16,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
+import '../../ondevice/accelerator.dart';
 import 'catalog.dart';
 import 'engine.dart';
 import 'ort_ffi.dart';
@@ -109,10 +112,24 @@ class _NativeEngine implements E5Engine {
       for (final f in model.files) f.path: (path: store.pathOf(modelFileUrl(model, f.path)), f: f),
     };
     final tok = files[e5TokenizerPath]!;
-    final onnx = files[e5OnnxPath]!;
+    final onnx = files[model.onnxPath]!;
     _isolate = await Isolate.spawn(
       _engineMain,
-      (from.sendPort, lib, tok.path, tok.f.sha256, onnx.path, onnx.f.sha256, model.dimensions),
+      (
+        from.sendPort,
+        lib,
+        tok.path,
+        tok.f.sha256,
+        onnx.path,
+        onnx.f.sha256,
+        model.dimensions,
+        acceleratorFor(
+          os: Platform.operatingSystem,
+          model: model.id,
+          part: 'model',
+          weights: model.weights,
+        ),
+      ),
       errorsAreFatal: true,
       onExit: from.sendPort,
     );
@@ -170,13 +187,15 @@ Future<void> deleteBroken(DeviceModel model, FileModelStore store) async {
 Future<String> _sha256Of(String path) async =>
     (await sha256.bind(File(path).openRead()).first).toString();
 
-void _engineMain((SendPort, String, String, String, String, String, int) args) async {
-  final (out, lib, tokPath, tokSha, onnxPath, onnxSha, dims) = args;
+void _engineMain((SendPort, String, String, String, String, String, int, OrtProvider?) args) async {
+  final (out, lib, tokPath, tokSha, onnxPath, onnxSha, dims, accelerator) = args;
   final E5Tokenizer tokenizer;
   final OrtLibrary ort;
   final Pointer<Void> env;
-  final Pointer<Void> session;
+  Pointer<Void> session;
   final List<String> inputNames;
+  // On the accelerator: a run that fails there is made again on the CPU (`runWithFallback`).
+  final accelerated = <String>{};
   try {
     // The files as pinned, or nothing runs.
     if (!File(tokPath).existsSync() || !File(onnxPath).existsSync()) {
@@ -191,7 +210,12 @@ void _engineMain((SendPort, String, String, String, String, String, int) args) a
     tokenizer = E5Tokenizer.fromJson(jsonDecode(utf8.decode(tokBytes)) as Map<String, Object?>);
     ort = OrtLibrary.open(lib);
     env = ort.createEnv();
-    session = ort.createSession(env, onnxPath, threads: _threads());
+    final got = openWithFallback(
+      accelerator,
+      (provider) => ort.createSession(env, onnxPath, threads: _threads(), provider: provider),
+    );
+    session = got.session;
+    if (got.provider != null) accelerated.add('model');
     inputNames = ort.inputNames(session);
     if (!inputNames.contains('input_ids') ||
         !ort.outputNames(session).contains('last_hidden_state')) {
@@ -218,12 +242,20 @@ void _engineMain((SendPort, String, String, String, String, String, int) args) a
             _ => Int64List(batch.ids.length), // token_type_ids: all zero
           },
       };
-      final r = ort.run(
-        session,
-        inputs: inputs,
-        rows: batch.rows,
-        columns: batch.columns,
-        output: 'last_hidden_state',
+      final r = await runWithFallback(
+        accelerated,
+        'model',
+        () async => ort.run(
+          session,
+          inputs: inputs,
+          rows: batch.rows,
+          columns: batch.columns,
+          output: 'last_hidden_state',
+        ),
+        reopenOnCpu: () {
+          ort.releaseSession(session);
+          session = ort.createSession(env, onnxPath, threads: _threads());
+        },
       );
       if (r.shape.length != 3 || r.shape[2] != dims) throw OrtError('another size');
       final vectors = meanPool(

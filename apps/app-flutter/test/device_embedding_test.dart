@@ -33,21 +33,25 @@ final _contents = {
   'onnx/model_quantized.onnx': Uint8List.fromList(List.generate(5000, (i) => i * 7 % 256)),
 };
 
-DeviceEmbeddingModel testModel({String repo = 'Xenova/multilingual-e5-small', String rev = _rev}) =>
-    DeviceEmbeddingModel(
-      id: 'multilingual-e5-small',
-      label: 'multilingual-e5-small',
-      repo: repo,
-      revision: rev,
-      license: 'MIT',
-      licenseUrl: 'https://huggingface.co/intfloat/multilingual-e5-small',
-      licenseHolder: 'intfloat/multilingual-e5-small',
-      dimensions: 384,
-      files: [
-        for (final e in _contents.entries)
-          DeviceModelFile(e.key, e.value.length, sha256.convert(e.value).toString()),
-      ],
-    );
+DeviceEmbeddingModel testModel({
+  String repo = 'Xenova/multilingual-e5-small',
+  String rev = _rev,
+  List<String> replaces = const [],
+}) => DeviceEmbeddingModel(
+  id: 'multilingual-e5-small',
+  replaces: replaces,
+  label: 'multilingual-e5-small',
+  repo: repo,
+  revision: rev,
+  license: 'MIT',
+  licenseUrl: 'https://huggingface.co/intfloat/multilingual-e5-small',
+  licenseHolder: 'intfloat/multilingual-e5-small',
+  dimensions: 384,
+  files: [
+    for (final e in _contents.entries)
+      DeviceModelFile(e.key, e.value.length, sha256.convert(e.value).toString()),
+  ],
+);
 
 /// The test files' list (paths, sizes, SHA-256), for a test model of another kind.
 List<DeviceModelFile> testFiles() => [
@@ -373,6 +377,53 @@ void main() {
       expect(store.files.containsKey('$modelHost/other/repo/resolve/${'1' * 40}/x'), isTrue);
     });
 
+    test('guard: new weights delete only the weights they replace, at their commit', () async {
+      final m = testModel(replaces: ['onnx/model_8bit.onnx', 'config.json']);
+      final replaced = modelFileUrl(m, 'onnx/model_8bit.onnx');
+      final kept = [
+        // The same path at another commit is another revision's (deleted as one, not as this).
+        '$modelHost/other/repo/resolve/$_rev/onnx/model_8bit.onnx',
+        modelFileUrl(m, 'onnx/model_other.onnx'),
+      ];
+      store.files[replaced] = Uint8List(3);
+      for (final k in kept) {
+        store.files[k] = Uint8List(1);
+      }
+      // One of its own files, kept from before, is never deleted as "replaced".
+      store.files[modelFileUrl(m, 'config.json')] = _contents['config.json']!;
+      await run(m: m, consent: _yes(m));
+      expect(store.files.containsKey(replaced), isFalse);
+      for (final k in kept) {
+        expect(store.files.containsKey(k), isTrue, reason: k);
+      }
+      expect(hub.asked, isNot(contains(Uri.parse(modelFileUrl(m, 'config.json')))));
+      expect(await modelKept(m, store), isTrue);
+      // Without a consent nothing is deleted either.
+      store.files[replaced] = Uint8List(3);
+      expect(await _refusal(run(m: m)), 'consent');
+      expect(store.files.containsKey(replaced), isTrue);
+    });
+
+    test('guard: the float16 weights need their own consent, at their own size', () {
+      expect(
+        consentHolds(e5SmallFp16, const DownloadConsent('multilingual-e5-small', 135392016)),
+        isFalse,
+      );
+      expect(
+        consentHolds(e5SmallFp16, const DownloadConsent('multilingual-e5-small', 252420563)),
+        isTrue,
+      );
+      expect(consentHolds(e5Small, DownloadConsent(e5Small.id, e5SmallFp16.bytes)), isFalse);
+    });
+
+    test('guard: the float16 weights only where CoreML runs them, the 8-bit ones elsewhere', () {
+      expect(deviceEmbeddingModelFor('ios'), same(e5SmallFp16));
+      expect(deviceEmbeddingModelFor('macos'), same(e5SmallFp16));
+      for (final os in ['android', 'linux', 'windows', 'web', 'fuchsia']) {
+        expect(deviceEmbeddingModelFor(os), same(e5Small), reason: os);
+      }
+    });
+
     test('delete: every file of the model, whatever its revision', () async {
       await run(consent: _yes(model));
       store.files['$modelHost/${model.repo}/resolve/${'0' * 40}/x'] = Uint8List(1);
@@ -391,6 +442,37 @@ void main() {
         expect(isModelFileUrl(e5Small, modelFileUrl(e5Small, f.path)), isTrue);
         expect(f.sha256, matches(RegExp(r'^[0-9a-f]{64}$')));
       }
+      expect(e5Small.replaces, isEmpty);
+    });
+
+    test('the float16 weights: the same model, files and commit, the graph in their place', () {
+      final m = e5SmallFp16;
+      expect(
+        (m.id, m.repo, m.revision, m.license, m.dimensions),
+        (e5Small.id, e5Small.repo, e5Small.revision, e5Small.license, e5Small.dimensions),
+      );
+      expect(m.files.map((f) => f.path), [
+        'config.json',
+        'tokenizer_config.json',
+        'tokenizer.json',
+        'onnx/model_fp16.onnx',
+      ]);
+      for (var i = 0; i < 3; i++) {
+        expect(m.files[i].sha256, e5Small.files[i].sha256);
+        expect(m.files[i].bytes, e5Small.files[i].bytes);
+      }
+      expect(m.file(m.onnxPath).bytes, 235336732);
+      expect(
+        m.file(m.onnxPath).sha256,
+        '0e0fe349c99ea21c6f3aa273af21f7fb753c1e1174ef1647032029c2be3251c3',
+      );
+      expect((m.weights, e5Small.weights, e5Small.onnxPath), ('fp16', 'q8', e5OnnxPath));
+      expect(m.replaces, [e5OnnxPath]);
+      for (final f in m.files) {
+        expect(isModelFileUrl(m, modelFileUrl(m, f.path)), isTrue);
+      }
+      expect(deviceEmbeddingKey(m), isNot(deviceEmbeddingKey(e5Small)));
+      expect(semanticFloor(deviceEmbeddingKey(m)), semanticFloor(deviceEmbeddingKey(e5Small)));
     });
   });
 

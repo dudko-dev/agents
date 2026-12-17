@@ -41,6 +41,7 @@ class DeviceModel {
     required this.licenseUrl,
     required this.licenseHolder,
     required this.files,
+    this.replaces = const [],
   });
 
   /// The app's model id (part of the vectors' key).
@@ -56,6 +57,11 @@ class DeviceModel {
   /// Whose model it is (the licence's holder, as its model card says).
   final String licenseHolder;
   final List<DeviceModelFile> files;
+
+  /// Files of the model's own repository at its revision that these weights take the place of (the
+  /// same model's other weights, kept from before): deleted when these are downloaded, so the two
+  /// are never both kept.
+  final List<String> replaces;
 
   /// Every file's bytes: what the consent says and what it must hold.
   int get bytes => files.fold(0, (n, f) => n + f.bytes);
@@ -88,9 +94,18 @@ class DeviceEmbeddingModel extends DeviceModel {
     required super.licenseUrl,
     required super.licenseHolder,
     required super.files,
+    super.replaces,
     required this.dimensions,
+    this.onnxPath = e5OnnxPath,
+    this.weights = 'q8',
   });
   final int dimensions;
+
+  /// The graph the runtime opens.
+  final String onnxPath;
+
+  /// Its weights: `q8` (8-bit, the app's) or `fp16` (for an accelerator, `deviceEmbeddingModelFor`).
+  final String weights;
 }
 
 /// multilingual-e5-small (MIT, by intfloat), the app's ONNX export of it (Xenova's), its 8-bit
@@ -129,9 +144,64 @@ const e5Small = DeviceEmbeddingModel(
   ],
 );
 
-/// The models "On this device" lists for search by meaning (the app also lists EmbeddingGemma 2,
-/// which the demo does not offer yet).
-const deviceEmbeddingModels = [e5Small];
+/// The same model, the same files at the same commit, with its float16 weights (Xenova's
+/// `onnx/model_fp16.onnx`, its inputs and output float32 / int64 as the 8-bit one's) in place of
+/// the 8-bit ones - for the platforms where an execution provider computes it on the GPU
+/// ([deviceEmbeddingModelFor]: CoreML on iOS and macOS), which no provider does with the 8-bit
+/// graph (MatMulInteger). Its vectors are the app's within a cosine of 0.995 (measured against
+/// `test/fixtures/e5_vectors.json`; its own fixture `e5_vectors_fp16.json` is the app's pipeline
+/// on these weights), its key another ([deviceEmbeddingKey]): the vectors of the other weights are
+/// made again, never mixed. Downloading it deletes the 8-bit weights kept from before.
+const e5SmallFp16 = DeviceEmbeddingModel(
+  id: 'multilingual-e5-small',
+  label: 'multilingual-e5-small',
+  repo: 'Xenova/multilingual-e5-small',
+  revision: '761b726dd34fb83930e26aab4e9ac3899aa1fa78',
+  license: 'MIT',
+  licenseUrl: 'https://huggingface.co/intfloat/multilingual-e5-small',
+  licenseHolder: 'intfloat/multilingual-e5-small',
+  dimensions: 384,
+  onnxPath: e5Fp16OnnxPath,
+  weights: 'fp16',
+  replaces: [e5OnnxPath],
+  files: [
+    DeviceModelFile(
+      'config.json',
+      658,
+      'cb99455288675345e1a4f411438d5d0adbba5fbd3a67ea4fb03c015433b996c1',
+    ),
+    DeviceModelFile(
+      'tokenizer_config.json',
+      443,
+      'a1d6bc8734a6f635dc158508bef000f8e2e5a759c7d92f984b2c86e5ff53425b',
+    ),
+    DeviceModelFile(
+      'tokenizer.json',
+      17082730,
+      '0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39',
+    ),
+    DeviceModelFile(
+      e5Fp16OnnxPath,
+      235336732,
+      '0e0fe349c99ea21c6f3aa273af21f7fb753c1e1174ef1647032029c2be3251c3',
+    ),
+  ],
+);
+
+/// The systems whose execution provider computes e5's float16 weights on the GPU (CoreML,
+/// `lib/ondevice/accelerator.dart`). Everywhere else - Android (XNNPACK computes on the CPU),
+/// Linux, Windows and the web - the CPU runs the 8-bit weights, a smaller download and faster
+/// there: nobody downloads the larger file to run it on the CPU.
+const fp16WeightsOn = {'ios', 'macos'};
+
+/// The weights of search by meaning's model on the system [os] (`Platform.operatingSystem`; the
+/// web build: `web`).
+DeviceEmbeddingModel deviceEmbeddingModelFor(String os) =>
+    fp16WeightsOn.contains(os) ? e5SmallFp16 : e5Small;
+
+/// The models "On this device" lists for search by meaning, one per system's weights (the app
+/// also lists EmbeddingGemma 2, which the demo does not offer yet).
+const deviceEmbeddingModels = [e5Small, e5SmallFp16];
 
 DeviceEmbeddingModel? deviceEmbeddingModelOf(String? id) =>
     deviceEmbeddingModels.where((m) => m.id == id).firstOrNull;
@@ -139,6 +209,7 @@ DeviceEmbeddingModel? deviceEmbeddingModelOf(String? id) =>
 /// The tokenizer and the weights, as the runtime reads them.
 const e5TokenizerPath = 'tokenizer.json';
 const e5OnnxPath = 'onnx/model_quantized.onnx';
+const e5Fp16OnnxPath = 'onnx/model_fp16.onnx';
 
 /// A file's address: `https://huggingface.co/<repo>/resolve/<commit>/<path>` (the app's
 /// `modelFileUrl`) - a file of the model's own repository.
@@ -160,9 +231,11 @@ List<({String repo, String revision})> sourcesOf(DeviceModel model) {
 }
 
 /// What the vectors of a model on this device are stored under (the app's `DEVICE_EMBEDDING_KEY`):
-/// another revision is another key, so its vectors are made again.
+/// another revision is another key, so its vectors are made again - and other weights than the
+/// app's 8-bit ones too (`@<commit>+fp16`).
 String deviceEmbeddingKey(DeviceEmbeddingModel model) =>
-    'device|${model.id}@${model.revision}|${model.dimensions}';
+    'device|${model.id}@${model.revision}${model.weights == 'q8' ? '' : '+${model.weights}'}'
+    '|${model.dimensions}';
 
 /// A size as the app writes it (`formatBytes`, English): 658 bytes, 17 kB, 129.1 MB, 1.2 GB.
 String formatModelSize(int bytes) {
