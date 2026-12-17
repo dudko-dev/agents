@@ -297,6 +297,13 @@ impl ToolRun {
         self.shared.sandbox_dir.as_deref()
     }
 
+    /// Stop the run's clock while this tool waits for a person (a question of its own, say),
+    /// until the guard is dropped: a step's time limit and a subagent's do not count that time.
+    /// Waits may overlap.
+    pub fn pause_clock(&self) -> crate::tools::wait_clock::OwnedPause {
+        self.shared.clock.pause_owned()
+    }
+
     /// The run's usage so far.
     pub fn usage(&self) -> Usage {
         (self.shared.usage_now)()
