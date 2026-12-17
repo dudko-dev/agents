@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- A slow drag up from the end of the transcript moves it again while the keyboard is open: the
+  keyboard's inset could change the viewport by a fraction of a pixel in every frame, and each
+  frame pulled the view back to the end. While the person's finger is on the transcript the view
+  is theirs, and their drag up from the end leaves it, whatever sizes changed.
+
 ## 0.3.0
 
 _2026-12-17_
