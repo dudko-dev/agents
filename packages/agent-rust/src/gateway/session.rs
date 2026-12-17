@@ -100,6 +100,12 @@ pub(crate) fn graph_item(turn: u32) -> String {
     format!("graph-{turn}")
 }
 
+/// The workflow id of an orchestrated turn's graph (swarm-shared's `graphWorkflowIdOf`); a
+/// visit's is `<graph>.<node>.<visit>` (`pipelineNodeWorkflowIdOf`).
+pub(crate) fn graph_workflow_id(session: &str, turn: u32) -> String {
+    format!("graph-{session}-{turn}")
+}
+
 pub(crate) fn is_graph_item(item: &str) -> bool {
     item.strip_prefix("graph-").is_some_and(|n| {
         !n.is_empty() && !n.starts_with('0') && n.bytes().all(|b| b.is_ascii_digit())
@@ -455,8 +461,28 @@ struct RunningRec {
     steering: Vec<Message>,
     #[serde(default)]
     delivered: Vec<String>,
+    /// The turn's graph, once the Orchestrator laid one out (the swarm's `pipeline` child
+    /// `graph-<session>-<turn>`): its version and the visits at work.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    graph: Option<GraphChild>,
     #[serde(skip)]
     live: Option<Live>,
+}
+
+/// An orchestrated turn's graph as the session's child: the version its visits run on, and the
+/// visits started and not ended (each a child of the graph, its own stream).
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+struct GraphChild {
+    version: u32,
+    #[serde(default)]
+    open: Vec<OpenVisit>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+struct OpenVisit {
+    node: String,
+    visit: u32,
+    from: Vec<String>,
 }
 
 fn one() -> u32 {
@@ -1276,6 +1302,7 @@ impl Session {
                     steered_before: parked.steered,
                     steering: vec![],
                     delivered: vec![],
+                    graph: None,
                     live: None,
                 });
                 s.stopping = false;
@@ -1316,6 +1343,7 @@ impl Session {
                     steered_before: vec![],
                     steering: vec![],
                     delivered: vec![],
+                    graph: None,
                     live: None,
                 });
                 s.stopping = false;
@@ -1620,18 +1648,166 @@ impl Session {
                 _ => {}
             }
         }
-        self.append(&mut s, (turn, attempt, envelope.seq as u32), &event);
-        // A node visit of an orchestrated turn's graph: its run's events on the visit's own
-        // stream too (`/pipelines/graph-<turn>/nodes/<node>/<visit>/events`).
-        if let (Some(node), Some(visit), Some("subagent.event")) = (
-            envelope.node_id.as_deref(),
-            envelope.visit,
-            event["type"].as_str(),
-        ) && let Some(seq) = event["event"]["seq"].as_u64()
-        {
-            let stream = visit_stream(&graph_item(turn), node, visit);
-            let inner = event["event"].clone();
-            self.append_to(&mut s, Some(&stream), (turn, attempt, seq as u32), &inner);
+        let kind = event["type"].as_str().unwrap_or_default().to_string();
+        if kind == "orchestrator.graph" && running.graph.is_none() {
+            running.graph = Some(GraphChild {
+                version: event["version"].as_u64().unwrap_or(1) as u32,
+                open: vec![],
+            });
+        }
+        // The turn's graph is a child of the session (swarm's `pipeline` workflow
+        // `graph-<session>-<turn>`), each node visit a child of the graph with a stream of its
+        // own (`/pipelines/graph-<turn>/nodes/<node>/<visit>/events`): its `turn.started`, its
+        // run's events, its `turn.ended`. The visit's run is on its stream only, as the swarm's
+        // visit workflow writes it; the session's stream has the graph's own events.
+        let mut visit_writes: Vec<(String, Cursor, Value)> = vec![];
+        let mut on_session = true;
+        if let Some(graph) = running.graph.as_mut() {
+            let item = graph_item(turn);
+            let workflow = graph_workflow_id(&self.id, turn);
+            let node = event["nodeId"].as_str().unwrap_or_default().to_string();
+            let visit = event["visit"].as_u64().unwrap_or(0) as u32;
+            let started = |graph: &GraphChild, open: &OpenVisit, input: Option<&str>| {
+                let mut body = json!({
+                    "type": "turn.started",
+                    "turn": 1,
+                    "pipeline": "orchestrator",
+                    "nodeId": open.node,
+                    "visit": open.visit,
+                    "from": open.from,
+                    "parent": {"sessionId": self.id, "turn": turn},
+                    "itemId": item,
+                    "workflowId": format!("{workflow}.{}.{}", open.node, open.visit),
+                    "version": graph.version,
+                });
+                if let Some(input) = input {
+                    body["input"] = json!(crate::util::clip(input, PIPELINE_TEXT_MAX_CHARS));
+                }
+                (
+                    visit_stream(&item, &open.node, open.visit),
+                    (1, TURN_START_ATTEMPT, 0),
+                    body,
+                )
+            };
+            match kind.as_str() {
+                "pipeline.revised" => {
+                    graph.version = event["version"].as_u64().unwrap_or(1) as u32;
+                }
+                "pipeline.node.started" => {
+                    event["workflowId"] = json!(format!("{workflow}.{node}.{visit}"));
+                    event["events"] = json!(format!(
+                        "/sessions/{}/pipelines/{item}/nodes/{node}/{visit}/events",
+                        self.id
+                    ));
+                    if !graph
+                        .open
+                        .iter()
+                        .any(|o| o.node == node && o.visit == visit)
+                    {
+                        let from = event["from"]
+                            .as_array()
+                            .into_iter()
+                            .flatten()
+                            .filter_map(|f| f.as_str().map(str::to_string))
+                            .collect();
+                        graph.open.push(OpenVisit { node, visit, from });
+                    }
+                }
+                "pipeline.node.finished" | "pipeline.node.failed" => {
+                    if let Some(at) = graph
+                        .open
+                        .iter()
+                        .position(|o| o.node == node && o.visit == visit)
+                    {
+                        let open = graph.open.remove(at);
+                        // Its `turn.started` if its run wrote none (a cursor is written once).
+                        visit_writes.push(started(graph, &open, None));
+                        let failed = event["error"]
+                            .as_str()
+                            .or_else(|| event["failed"].as_str())
+                            .map(str::to_string);
+                        let mut end = json!({"type": "turn.ended", "turn": 1});
+                        match failed {
+                            Some(error) => {
+                                end["status"] = json!("failed");
+                                end["error"] = json!(error);
+                            }
+                            None => {
+                                end["status"] = json!("completed");
+                                end["text"] = event["text"].clone();
+                                for key in ["usage", "route"] {
+                                    if !event[key].is_null() {
+                                        end[key] = event[key].clone();
+                                    }
+                                }
+                            }
+                        }
+                        visit_writes.push((
+                            visit_stream(&item, &open.node, open.visit),
+                            (1, TURN_END_ATTEMPT, 0),
+                            end,
+                        ));
+                    }
+                }
+                "subagent.event" => {
+                    if let (Some(node), Some(visit), Some(seq)) = (
+                        envelope.node_id.as_deref(),
+                        envelope.visit,
+                        event["event"]["seq"].as_u64(),
+                    ) {
+                        on_session = false;
+                        let inner = event["event"].clone();
+                        if inner["type"] == "run.start"
+                            && let Some(open) = graph
+                                .open
+                                .iter()
+                                .find(|o| o.node == node && o.visit == visit)
+                        {
+                            visit_writes.push(started(graph, open, inner["goal"].as_str()));
+                        }
+                        visit_writes.push((
+                            visit_stream(&item, node, visit),
+                            (1, attempt, seq as u32),
+                            inner,
+                        ));
+                    }
+                }
+                _ => {}
+            }
+            if kind.starts_with("pipeline.") {
+                event["runId"] = json!(item);
+            }
+        }
+        if on_session {
+            self.append(&mut s, (turn, attempt, envelope.seq as u32), &event);
+        }
+        for (stream, cursor, event) in visit_writes {
+            self.append_to(&mut s, Some(&stream), cursor, &event);
+        }
+    }
+
+    /// The visits of a turn's graph still at work when the turn ended: each one's stream ends
+    /// `stopped` (the swarm's stop cancels the graph, and with it its visits).
+    fn close_graph(&self, s: &mut State, turn: u32, graph: &GraphChild) {
+        let item = graph_item(turn);
+        let workflow = graph_workflow_id(&self.id, turn);
+        for open in &graph.open {
+            let stream = visit_stream(&item, &open.node, open.visit);
+            let started = json!({
+                "type": "turn.started",
+                "turn": 1,
+                "pipeline": "orchestrator",
+                "nodeId": open.node,
+                "visit": open.visit,
+                "from": open.from,
+                "parent": {"sessionId": self.id, "turn": turn},
+                "itemId": item,
+                "workflowId": format!("{workflow}.{}.{}", open.node, open.visit),
+                "version": graph.version,
+            });
+            self.append_to(s, Some(&stream), (1, TURN_START_ATTEMPT, 0), &started);
+            let end = json!({"type": "turn.ended", "turn": 1, "status": "stopped"});
+            self.append_to(s, Some(&stream), (1, TURN_END_ATTEMPT, 0), &end);
         }
     }
 
@@ -1703,9 +1879,21 @@ impl Session {
             record[key] = value.clone();
             end[key] = value;
         };
+        if let Some(graph) = &running.graph {
+            self.close_graph(&mut s, turn, graph);
+        }
         if status != "failed" {
-            both("runId", json!(running.run_id));
-            both("attempt", json!(running.attempt));
+            // An orchestrated turn's answer is its graph's (swarm's `graphTurnOutcomeOf`).
+            match &running.graph {
+                Some(_) => {
+                    both("runId", json!(graph_workflow_id(&self.id, turn)));
+                    both("attempt", json!(1));
+                }
+                None => {
+                    both("runId", json!(running.run_id));
+                    both("attempt", json!(running.attempt));
+                }
+            }
         }
         if let Some(text) = text {
             both("text", json!(text));

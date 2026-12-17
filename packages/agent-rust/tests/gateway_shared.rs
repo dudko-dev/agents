@@ -89,6 +89,16 @@ async fn node(
     ttl_ms: u64,
     change: impl FnOnce(&mut GatewayOptions),
 ) -> Node {
+    node_on(db, config_of(model), ttl_ms, change).await
+}
+
+/// `node` with an agent of its own.
+async fn node_on(
+    db: &str,
+    config: AgentConfig,
+    ttl_ms: u64,
+    change: impl FnOnce(&mut GatewayOptions),
+) -> Node {
     let store = Arc::new(
         PostgresGatewayStore::connect_with(db, ttl_ms)
             .await
@@ -98,7 +108,7 @@ async fn node(
     change(&mut options);
     let listener = bind(&options).await.unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
-    let gateway = Gateway::builder(config_of(model), options)
+    let gateway = Gateway::builder(config, options)
         .rate_limiter(store.rate_limiter())
         .shared_store(store)
         .open()
@@ -330,6 +340,103 @@ async fn a_session_a_gateway_let_go_of_is_taken_by_the_next_write() {
     })
     .await;
     assert_eq!(view["turns"][1]["status"], "completed");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn guard_an_orchestrated_turn_s_graph_goes_on_in_the_next_holder_without_its_finished_visits()
+{
+    let db = database!();
+    let build_asked = Arc::new(AtomicU32::new(0));
+    let asked_build = build_asked.clone();
+    let model = Arc::new(
+        serve_with(move |_, seen| {
+            let user = seen.body["messages"].to_string();
+            let system = seen.body["messages"][0]["content"].to_string();
+            if system.contains("You are the Orchestrator") {
+                openai_json(
+                    &json!({
+                        "thought": "Draft, then build.",
+                        "entry": "draft",
+                        "nodes": [
+                            {"id": "draft", "role": "Drafts", "instructions": "Write a draft."},
+                            {"id": "build", "role": "Builds", "instructions": "Build the page."},
+                        ],
+                        "edges": [{"from": "draft", "to": "build"}],
+                    })
+                    .to_string(),
+                )
+            } else if user.contains("You are the node \\\"build\\\"") {
+                // The first holder's visit never answers; the next holder's does.
+                if asked_build.fetch_add(1, Ordering::SeqCst) == 0 {
+                    Reply::hang()
+                } else {
+                    say(seen, "the page is built")
+                }
+            } else {
+                say(seen, "drafted")
+            }
+        })
+        .await,
+    );
+    let orchestrated = || {
+        let mut config = config_of(&model);
+        config.mode = dudko_agent::AgentMode::Orchestrator;
+        config
+    };
+    let a = node_on(&db, orchestrated(), 2_000, |_| {}).await;
+    let b = node_on(&db, orchestrated(), 2_000, |_| {}).await;
+    let id = create(&a.url, "Write a page.").await;
+    for _ in 0..400 {
+        if build_asked.load(Ordering::SeqCst) > 0 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    assert_eq!(build_asked.load(Ordering::SeqCst), 1);
+    // A lets the session go with its graph at work; B takes it and the graph goes on.
+    a.gateway.shutdown().await;
+    let view = state_when(&b.url, &id, |v| {
+        v["status"] == "idle" && v["turns"].as_array().is_some_and(|t| !t.is_empty())
+    })
+    .await;
+    assert_eq!(view["turns"][0]["status"], "completed", "{view}");
+    let events = events_until(&format!("{}/sessions/{id}/events", b.url), ended).await;
+    let last = events.last().unwrap();
+    assert_eq!(
+        (&last["text"], &last["runId"]),
+        (&json!("the page is built"), &json!(format!("graph-{id}-1"))),
+        "{last}"
+    );
+    // The visit that had finished was answered from the record, not run again: one run on
+    // its stream, its model asked once.
+    assert_eq!(asked(&model, "You are the node \\\"draft\\\""), 1);
+    let draft = events_until(
+        &format!(
+            "{}/sessions/{id}/pipelines/graph-1/nodes/draft/1/events",
+            b.url
+        ),
+        ended,
+    )
+    .await;
+    let runs = draft.iter().filter(|e| e["type"] == "run.start").count();
+    assert_eq!(runs, 1, "{draft:?}");
+    assert_eq!(build_asked.load(Ordering::SeqCst), 2);
+    // The visit cut short is one child: one start, one end, on the next holder's stream.
+    let visit = events_until(
+        &format!(
+            "{}/sessions/{id}/pipelines/graph-1/nodes/build/1/events",
+            b.url
+        ),
+        ended,
+    )
+    .await;
+    let kinds = |k: &str| visit.iter().filter(|e| e["type"] == k).count();
+    assert_eq!(
+        (kinds("turn.started"), kinds("turn.ended")),
+        (1, 1),
+        "{visit:?}"
+    );
+    assert_eq!(visit.last().unwrap()["status"], "completed", "{visit:?}");
 }
 
 // ── two processes, one killed ────────────────────────────────────────────

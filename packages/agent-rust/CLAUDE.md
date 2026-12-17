@@ -107,7 +107,10 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   (the run ends `parked` on the core's journal and is resumed with `answers` as its next
   attempt), items, static subagent children on their own streams (a child that asks parks and
   waits for the person: `CHILD_ASK=park`), pipeline calls as children (`GatewayNodes`: the core's
-  graph engine, a node visit per stream, finished visits on record for a restart), the dispatch
+  graph engine, a node visit per stream, finished visits on record for a restart), an
+  orchestrated turn's graph as a child (`graph-<turn>`, `GraphChild` on the running turn: the
+  version and the visits at work; each visit a child with the swarm's `turn.started` /
+  `turn.ended` on its stream, written by `record` from the core's events), the dispatch
   budgets, the bounded event logs and their compaction in the store, the recovery after a
   restart; its held answers and kept items are tested in the file's own
   `tests` module, on a session without an agent), `store` (`GatewayStore`, `FileGatewayStore`:
@@ -553,8 +556,11 @@ stored copy compacted to what is kept; a restarted turn's message remembered onc
 failed turn tried again only up to `max_turn_attempts` (1 to 100), never after a refused call or
 refused credentials (`RunResult::failed_final`), and a stop while it waits ends it stopped; a
 session ends after `idle_timeout_ms` only with nothing running; a graph visit's stream
-(`graph-<turn>`) only for a visit that turn wrote, and a visit a restart cut short (a graph's or
-a pipeline call's) resumed from its own journal; the page
+(`graph-<turn>`) only for a visit that turn wrote, only for the session's owner and its bound
+token, its run on that stream only, ended `stopped` by a stop of the turn, one `turn.started` /
+`turn.ended` across a restart, and a visit a restart cut short (a graph's or a pipeline call's)
+resumed from its own journal - on a shared store by the next holder, a finished visit never run
+again (`tests/gateway_shared.rs`); the page
 context (an object, only its allowed keys); the `steer` switch; the file store (ids only for names, only what it wrote is loaded,
 `0700` / `0600`) and `/readyz` once a write failed. Visitor auth (`visitor.rs` and the
 `guard_*` tests after "Visitors" in `tests/gateway.rs`): the token's fields, signature, every

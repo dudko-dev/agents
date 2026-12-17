@@ -3363,8 +3363,55 @@ async fn a_pipeline_cut_short_by_its_limit_answers_with_its_last_step_and_says_s
 
 // ── the Orchestrator mode over the gateway ─────────────────────────────
 
+/// The scripted model of an orchestrated turn: the Orchestrator lays out draft -> build, the
+/// node "build" answers "the page is built" (or hangs while `hold` is set), any other "drafted".
+async fn graph_model(hold: Arc<AtomicBool>) -> common::Server {
+    serve_with(move |_, seen| {
+        let system = system_of(seen);
+        let user = seen.body["messages"].to_string();
+        if system.contains("You are the Orchestrator") {
+            openai_json(
+                &json!({
+                    "thought": "Draft, then build.",
+                    "entry": "draft",
+                    "nodes": [
+                        {"id": "draft", "role": "Writes the draft", "instructions": "Write a draft."},
+                        {"id": "build", "role": "Builds the page", "instructions": "Build the page."},
+                    ],
+                    "edges": [{"from": "draft", "to": "build"}],
+                })
+                .to_string(),
+            )
+        } else if user.contains("You are the node \\\"build\\\"") && hold.load(Ordering::SeqCst) {
+            Reply::hang()
+        } else if user.contains("You are the node \\\"build\\\"") {
+            say(seen, "the page is built")
+        } else {
+            say(seen, "drafted")
+        }
+    })
+    .await
+}
+
+/// A gateway in the Orchestrator mode on `model`, served on loopback.
+async fn graph_gateway(
+    model: &common::Server,
+    change: impl FnOnce(&mut GatewayOptions),
+) -> (String, CancellationToken) {
+    let mut config = config_of(model);
+    config.mode = AgentMode::Orchestrator;
+    let mut options = GatewayOptions::default();
+    change(&mut options);
+    let listener = bind(&options).await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let gateway = Gateway::new(config, options);
+    let shutdown = CancellationToken::new();
+    tokio::spawn(serve(gateway.clone(), listener, shutdown.clone()));
+    (url, shutdown)
+}
+
 #[tokio::test]
-async fn an_orchestrated_turn_runs_its_graph_inside_the_turn_on_the_session_s_stream() {
+async fn an_orchestrated_turn_runs_its_graph_as_a_child_and_each_visit_as_a_child_of_it() {
     let model = serve_with(|_, seen| {
         let system = system_of(seen);
         let user = seen.body["messages"].to_string();
@@ -3420,19 +3467,202 @@ async fn an_orchestrated_turn_runs_its_graph_inside_the_turn_on_the_session_s_st
         (&json!("completed"), &json!("the page is built")),
         "{last}"
     );
-    // The graph ran inside the turn: no pipeline call, no child.
+    // The turn's answer is its graph's (swarm's `graphTurnOutcomeOf`): the graph's workflow id.
+    assert_eq!(
+        (&last["runId"], &last["attempt"]),
+        (&json!(format!("graph-{id}-1")), &json!(1)),
+        "{last}"
+    );
+    // The graph's own events on the session's stream, under its request id; a visit started
+    // names its child and that child's stream, as `subagent.started` does.
+    for e in events.iter().filter(|e| {
+        e["type"]
+            .as_str()
+            .is_some_and(|k| k.starts_with("pipeline."))
+    }) {
+        assert_eq!(e["runId"], "graph-1", "{e}");
+    }
+    let started: Vec<&Value> = events
+        .iter()
+        .filter(|e| e["type"] == "pipeline.node.started")
+        .collect();
+    assert_eq!(started.len(), 2, "{started:?}");
+    for (e, node) in started.iter().zip(["draft", "build"]) {
+        assert_eq!(e["workflowId"], format!("graph-{id}-1.{node}.1"), "{e}");
+        assert_eq!(
+            e["events"],
+            format!("/sessions/{id}/pipelines/graph-1/nodes/{node}/1/events"),
+            "{e}"
+        );
+    }
+    // A visit's run is on its own stream only, never on the session's.
+    assert!(
+        !events
+            .iter()
+            .any(|e| e["type"] == "subagent.event" && e["nodeId"].is_string()),
+        "{events:?}"
+    );
+    // The graph is not a pipeline call: nothing listed.
     let (_, listed) = get(&format!("{url}/sessions/{id}/pipelines")).await;
     assert_eq!(listed["pipelines"], json!([]));
-    // Each visit's run on a stream of its own, under the graph's request id `graph-<turn>`.
-    for (node, said) in [("draft", "drafted"), ("build", "the page is built")] {
+    // Each visit a child of the graph, on a stream of its own under `graph-<turn>`: its
+    // turn.started (the swarm's body), its run, its turn.ended.
+    for (node, from, said) in [
+        ("draft", json!([]), "drafted"),
+        ("build", json!(["draft"]), "the page is built"),
+    ] {
         let visit = events_until(
             &format!("{url}/sessions/{id}/pipelines/graph-1/nodes/{node}/1/events"),
-            |e| e["type"] == "final",
+            |e| e["type"] == "turn.ended",
         )
         .await;
-        assert_eq!(visit.first().unwrap()["type"], "run.start", "{visit:?}");
-        assert_eq!(visit.last().unwrap()["text"], said, "{visit:?}");
+        let first = &visit[0];
+        assert_eq!(
+            (
+                &first["type"],
+                &first["turn"],
+                &first["pipeline"],
+                &first["nodeId"],
+                &first["visit"],
+                &first["from"],
+                &first["parent"],
+                &first["itemId"],
+                &first["workflowId"],
+                &first["version"],
+            ),
+            (
+                &json!("turn.started"),
+                &json!(1),
+                &json!("orchestrator"),
+                &json!(node),
+                &json!(1),
+                &from,
+                &json!({"sessionId": id, "turn": 1}),
+                &json!("graph-1"),
+                &json!(format!("graph-{id}-1.{node}.1")),
+                &json!(1),
+            ),
+            "{first}"
+        );
+        assert!(
+            first["input"]
+                .as_str()
+                .is_some_and(|i| i.contains(&format!("You are the node \"{node}\""))),
+            "{first}"
+        );
+        assert_eq!(visit[1]["type"], "run.start", "{visit:?}");
+        assert!(
+            visit
+                .iter()
+                .any(|e| e["type"] == "final" && e["text"] == said)
+        );
+        let end = visit.last().unwrap();
+        assert_eq!(
+            (&end["status"], &end["text"]),
+            (&json!("completed"), &json!(said)),
+            "{end}"
+        );
+        assert_eq!(
+            visit.iter().filter(|e| e["type"] == "turn.started").count(),
+            1
+        );
     }
+    shutdown.cancel();
+}
+
+#[tokio::test]
+async fn guard_a_stop_of_the_turn_stops_its_graph_and_the_visit_at_work() {
+    let hold = Arc::new(AtomicBool::new(true));
+    let model = graph_model(hold).await;
+    let (url, shutdown) = graph_gateway(&model, |_| {}).await;
+    let (_, body) = post(
+        &format!("{url}/sessions"),
+        json!({"message": "Write a page."}),
+    )
+    .await;
+    let id = body["sessionId"].as_str().unwrap().to_string();
+    // build is at work (its model call hangs): its stream is open.
+    let visit_url = format!("{url}/sessions/{id}/pipelines/graph-1/nodes/build/1/events");
+    for _ in 0..500 {
+        let at_work = model.requests().iter().any(|r| {
+            r.body["messages"]
+                .to_string()
+                .contains("You are the node \\\"build\\\"")
+        });
+        if at_work {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    events_until(&visit_url, |e| e["type"] == "run.start").await;
+    let (status, _) = post(&format!("{url}/sessions/{id}/stop"), json!({})).await;
+    assert_eq!(status, 202);
+    let events = events_until(&format!("{url}/sessions/{id}/events"), ended).await;
+    assert_eq!(events.last().unwrap()["status"], "stopped");
+    // The stop reached the visit: its stream ends, stopped; the finished one stays completed.
+    let visit = events_until(&visit_url, |e| e["type"] == "turn.ended").await;
+    assert_eq!(visit.last().unwrap()["status"], "stopped", "{visit:?}");
+    let draft = events_until(
+        &format!("{url}/sessions/{id}/pipelines/graph-1/nodes/draft/1/events"),
+        |e| e["type"] == "turn.ended",
+    )
+    .await;
+    assert_eq!(draft.last().unwrap()["status"], "completed", "{draft:?}");
+    shutdown.cancel();
+}
+
+#[tokio::test]
+async fn guard_a_graph_visit_s_stream_only_for_the_session_s_owner_and_its_bound_token() {
+    let model = graph_model(Arc::new(AtomicBool::new(false))).await;
+    let (url, shutdown) = graph_gateway(&model, |o| o.auth = visitor_auth(|_| {})).await;
+    let alice = visitor_token("alice", None, 600);
+    let a = call(
+        "POST",
+        &format!("{url}/sessions"),
+        &[("authorization", &bearer(&alice))],
+        Some(json!({"message": "Write a page."})),
+    )
+    .await;
+    assert_eq!(a.status, 201, "{}", a.body);
+    let id = a.body["sessionId"].as_str().unwrap().to_string();
+    let path = format!("{url}/sessions/{id}/pipelines/graph-1/nodes/draft/1/events");
+    // Wait until the visit wrote its stream (as its owner).
+    let mut seen = false;
+    for _ in 0..500 {
+        let a = call(
+            "GET",
+            &format!("{url}/sessions/{id}"),
+            &[("authorization", &bearer(&alice))],
+            None,
+        )
+        .await;
+        if a.body["status"] == "idle" && a.body["turns"].as_array().is_some_and(|t| !t.is_empty()) {
+            seen = true;
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert!(seen, "the turn did not end");
+    let open = |token: String| {
+        let path = path.clone();
+        async move {
+            let r = client()
+                .get(&path)
+                .header("authorization", bearer(&token))
+                .send()
+                .await
+                .unwrap();
+            r.status().as_u16()
+        }
+    };
+    assert_eq!(open(alice.clone()).await, 200);
+    // Another visitor, a token bound to another session, the operator's reach aside: 404.
+    assert_eq!(open(visitor_token("bob", None, 600)).await, 404);
+    assert_eq!(open(visitor_token("alice", Some("chat-9"), 600)).await, 404);
+    assert_eq!(open(visitor_token("mallory", Some(&id), 600)).await, 404);
+    // A token bound to this session (its owner's) reaches its graph's visits.
+    assert_eq!(open(visitor_token("alice", Some(&id), 600)).await, 200);
+    assert_eq!(open(OPERATOR.to_string()).await, 200);
     shutdown.cancel();
 }
 
@@ -3545,6 +3775,31 @@ async fn guard_a_graph_visit_a_restart_cut_short_resumes_from_its_own_journal() 
     assert_eq!(counted.load(Ordering::SeqCst), 1);
     assert_eq!(build_asks(&model, false), 1);
     assert_eq!(build_asks(&model, true), 2);
+    // The visit that had finished was not run again; the one cut short is one child, whose
+    // stream goes on after the restart and ends once.
+    let drafts = model
+        .requests()
+        .iter()
+        .filter(|r| {
+            r.body["messages"]
+                .to_string()
+                .contains("You are the node \\\"draft\\\"")
+        })
+        .count();
+    assert_eq!(drafts, 1);
+    let visit = events_until(
+        &format!("{url}/sessions/{id}/pipelines/graph-1/nodes/build/1/events"),
+        |e| e["type"] == "turn.ended",
+    )
+    .await;
+    let kinds = |k: &str| visit.iter().filter(|e| e["type"] == k).count();
+    assert_eq!(
+        (kinds("turn.started"), kinds("turn.ended")),
+        (1, 1),
+        "{visit:?}"
+    );
+    assert_eq!(visit.last().unwrap()["status"], "completed", "{visit:?}");
+    assert_eq!(last["runId"], format!("graph-{id}-1"));
     shutdown.cancel();
     let _ = std::fs::remove_dir_all(&dir);
 }

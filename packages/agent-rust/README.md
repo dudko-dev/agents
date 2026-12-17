@@ -1034,16 +1034,28 @@ gateway's runs under the visit's id), its recorded model replies and tool result
 the record.
 
 **An orchestrated turn** (`config.mode = AgentMode::Orchestrator`, or `Auto`): the core lays the
-turn out as a graph and runs it INSIDE the turn's run - `orchestrator.graph`, the engine's
-`pipeline.*` events and the nodes' work are on the session's stream, in that turn. Each node
-visit also has a stream of its own, as the swarm's child workflow of a visit does:
-`/sessions/{id}/pipelines/graph-<turn>/nodes/<node>/<visit>/events` (swarm-shared's
-`graphItemIdOf`) carries that visit's events - its helper run's, from `run.start` to `final` -
-and is a 404 for a turn, node or visit that wrote none. Each visit's calls go into the turn's
-call journal under a place of their own (`g/<node>#<visit>`), so a visit that a restart cut
-short is resumed from its own journal when the turn resumes: its recorded model replies and
-tool results are answered from the record, nothing is made again; a finished visit is answered
-from the turn's snapshot.
+turn out as a graph, and the graph is a child of the session, as the swarm's `pipeline` child
+workflow `graph-<session>-<turn>` is - its request id `graph-<turn>` (swarm-shared's
+`graphItemIdOf`), not listed under `/pipelines` or `/subagents`. Its own events
+(`orchestrator.graph`, the engine's `pipeline.*`, the editor's) are on the session's stream in
+that turn, the engine's with `runId` `graph-<turn>`; `pipeline.node.started` names the visit's
+child (`workflowId` `graph-<session>-<turn>.<node>.<visit>`) and its stream (`events`), the way
+`subagent.started` names a subagent's. Each node visit is a child of the graph with a stream of
+its own, `/sessions/{id}/pipelines/graph-<turn>/nodes/<node>/<visit>/events`: the swarm's
+`turn.started` (`input` - what the node was asked, clipped -, `pipeline: "orchestrator"`,
+`nodeId`, `visit`, `from`, `parent` `{sessionId, turn}`, `itemId`, `workflowId`, `version` - the
+graph's version the visit ran on), the visit's run from `run.start` to `final`, and its
+`turn.ended` (`completed` with `text`, `usage` and `route`; `failed` with `error`; `stopped`).
+The visit's run is on its stream only, never on the session's. A stop of the turn stops the
+graph and every visit at work (each one's stream ends `stopped`). The turn's `turn.ended` is the
+graph's (`runId` `graph-<session>-<turn>`, `attempt` 1). A visit's stream is a 404 for a turn,
+node or visit that wrote none, and reaches only who reaches the session: its owner, and a token
+bound to that session. Each visit's calls go into the turn's call journal under a place of their
+own (`g/<node>#<visit>`), so after a restart - or on the next holder of a session on a shared
+store - the graph goes on: a finished visit is answered from the turn's snapshot (not run
+again, nothing new on its stream), one that was cut short is resumed from its own journal (its
+recorded model replies and tool results answered from the record) and its stream goes on to its
+one `turn.ended`.
 
 **Idle sessions and failed turns** (`GatewayOptions`): `idle_timeout_ms` (the swarm's
 `SESSION_IDLE_TIMEOUT_MS`; `0`, the default, never) ends a session that has had nothing to do
@@ -1207,13 +1219,19 @@ it does not do, or does otherwise:
   runs it, and a write reaches it as a command through the database. Cloudflare's, Google
   Cloud's and AWS's stores (Durable Objects, Firestore, DynamoDB) are not ported:
   `SharedGatewayStore` is the seam for them. The file store stays one process per directory.
-- **An orchestrated turn's graph runs inside the turn's run**, not as child workflows: a visit
-  has a stream and a place in the journal of its own (above), but no session child or item of
-  its own - it is not listed as a child, its stream is written only while the turn's run is
-  live, a stop stops the turn (not one visit), and the turn's attempts are those of the turn.
-  The graph versions are not recorded per session and turn (the swarm runs a node only when it
-  is byte for byte a recorded one), and the mode is the gateway's `config.mode` (the swarm
-  fixes `SESSION_MODE` per session).
+- **An orchestrated turn's graph is scheduled by the core inside the turn's run**, not by a
+  workflow engine: the graph and its visits are the session's children with the swarm's ids,
+  streams and markers (above), but the Orchestrator's own run is the turn's - its `run.start`,
+  plan events and `final` are on the session's stream around the graph's, a visit is retried
+  only with the turn (no attempts of its own), and a resumed turn shows the graph's events again
+  under its new attempt (the visits answered from the record among them; their own streams get
+  nothing new). The graph's versions are in the turn's run snapshot (the core's graph state),
+  not a table per session and turn; a node never crosses a process boundary here, so the swarm's
+  check that a visit's node is byte for byte a recorded one has nothing to check. A node's
+  tools are the turn's (behind the turn's consent gate), not a narrowed config of the worker's
+  of its own. The mode is the gateway's `config.mode` (the swarm fixes `SESSION_MODE` per
+  session; under `Auto` the choice is the core's `triage.decided` event, not the
+  `turn.started` marker's `mode`).
 - **A node that names one tool of an MCP server next to whole servers** (`mcpServers`) is
   refused: the allowlist here is by exact name, and the servers' tools are not known before
   they connect.
@@ -1238,8 +1256,6 @@ Nothing of these is in the public API, half-made or as a stub:
   ask a person") - as in both TypeScript cores, which give the Orchestrator no person to ask; a
   pipeline's human steps are the host's (`pipeline::human`). The ui package's `handoff` (a
   document handed from one page to another through the browser's storage) is a browser feature.
-- **Of the gateway**: an orchestrated turn's visits as session children of their own (see
-  "What still differs from the Node gateway").
 - Of host-defined subagents in a worker: the Node core's `tool-wait` message (while a host
   tool the child called runs in the calling run, the child's clock follows the calling run's,
   so a step's time limit stands still while that run waits for a person): the child's clock

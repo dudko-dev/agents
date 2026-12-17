@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- The gateway: an orchestrated turn's graph is a child of the session and each node visit a
+  child of the graph, with the swarm's ids and markers - `pipeline.node.started` names the
+  visit's child (`workflowId` `graph-<session>-<turn>.<node>.<visit>`) and its stream
+  (`events`), the engine's events carry `runId` `graph-<turn>`, a visit's stream
+  (`/pipelines/graph-<turn>/nodes/<node>/<visit>/events`) opens with the swarm's
+  `turn.started` (`pipeline: "orchestrator"`, `from`, `parent`, `itemId`, `workflowId`,
+  `version`) and ends with its `turn.ended`, the visit's run is on that stream only, a stop of
+  the turn ends every visit at work `stopped`, and the turn's `turn.ended` is the graph's
+  (`runId` `graph-<session>-<turn>`). On a shared store the next holder goes on with the graph
+  without running its finished visits again.
 - Several gateway processes on one store, behind the new cargo feature `gateway-postgres`
   (tokio-postgres, rustls): `dudko_agent::gateway::postgres::PostgresGatewayStore` and
   `GatewayBuilder::shared_store` - sessions, streams, runs, the call journal, memory, the runs'
