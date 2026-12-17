@@ -645,7 +645,15 @@ pub(crate) async fn build_core(mut config: AgentConfig, carry: Option<&Carry>) -
     // thread. Never for a helper or a graph node: they may be given the caller's run_js.
     #[cfg(feature = "sandbox")]
     if seed.is_none()
-        && let Some(tools) = crate::sandbox::create_sandbox_tools(config.sandbox.as_ref())
+        && let Some(tools) = crate::sandbox::create_sandbox_tools_with(
+            config.sandbox.as_ref(),
+            // File tools the agent mounts bind the guest to their workspace.
+            &filter_tools(
+                config.tools.clone(),
+                config.available_tools.as_deref(),
+                config.excluded_tools.as_deref(),
+            ),
+        )
     {
         host.extend(tools);
     }
@@ -1525,7 +1533,24 @@ impl Agent {
         let seq = Arc::new(AtomicU64::new(0));
         // What the turn DID, read from its own events as they are emitted (and, resuming, from
         // the calls of the steps already done): memory keeps it with the answer.
-        let actions = Arc::new(Mutex::new(ActionRecorder::new(None)));
+        // The tools that write or delete a workspace file, by their binding (any prefix): the
+        // action record keeps the paths they wrote.
+        let file_ops: HashMap<String, &'static str> = core
+            .tools
+            .iter()
+            .filter_map(|(name, t)| {
+                t.file_binding
+                    .as_ref()
+                    .filter(|b| b.op == "write" || b.op == "delete")
+                    .map(|b| (name.clone(), b.op))
+            })
+            .collect();
+        let file_op: Option<crate::memory::action_record::ActionFileOp> = (!file_ops.is_empty())
+            .then(|| {
+                Arc::new(move |name: &str| file_ops.get(name).copied())
+                    as crate::memory::action_record::ActionFileOp
+            });
+        let actions = Arc::new(Mutex::new(ActionRecorder::new(file_op)));
         if let Some(r) = &resumed {
             let mut a = actions.lock().unwrap();
             for call in r.trace.iter().flat_map(|t| &t.tool_calls) {
@@ -1808,6 +1833,10 @@ impl Agent {
                 .tools
                 .get(crate::texts::ENGINE__RUN_JS_TOOL)
                 .is_some_and(|t| t.sandbox),
+            sandbox_files: core
+                .tools
+                .get(crate::texts::ENGINE__RUN_JS_TOOL)
+                .is_some_and(|t| t.sandbox && t.sandbox_files),
             learning_nudge: core.learning_nudge,
             book: core.book.clone(),
             active_skills,

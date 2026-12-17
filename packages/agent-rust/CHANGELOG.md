@@ -8,6 +8,21 @@
   a compatible server's OpenAI routes at its `base_url` (`/audio/speech`,
   `/audio/transcriptions`, named `openai-compatible.speech` / `.transcription`). The key in a
   header only, no redirect followed, an error by its status only.
+
+- Workspace files and `run_js` bound to them, as the browser core has them (through the Dart
+  port): `dudko_agent::files` - `VirtualFileSystem` (a `VfsStore`, `MemoryVfsStore`, paths that
+  never leave the root, a size limit) and `create_file_tools` (`fs_list`, `fs_read`, `fs_write`,
+  `fs_delete`; the events `file.written` / `file.deleted`; the turn's `[done: ...]` record names
+  the paths written). With file tools mounted, the sandbox's guest imports or requires
+  workspace modules by path and calls `fs.readFile` / `fs.writeFile` / `fs.readdir`, and
+  `run_js` takes `entry`: each operation only when its file tool is mounted and under that
+  tool's consent gate (`ToolRun::approve`), the cores' caps (64 modules, 2,000,000 characters
+  of them, 1,000,000 a read or a write, 500 calls a run), the guest's wall clock and the hard
+  stop paused while a call is served, the time inside the guest still counted.
+  `SandboxConfig::files` (`Some(false)`: never bound), `create_sandbox_tool_with` /
+  `create_sandbox_tools_with`, `sandbox::files`. A security boundary: a `guard_*` test per
+  guard in `tests/sandbox_files.rs`, each mutation-checked.
+
 - MCP sampling and roots: `AgentConfig.mcp_sampling` / `ConnectMcpOptions.sampling`
   (`McpSamplingOptions`) lets a server ask the agent's model to write something during a tool
   call (`sampling/createMessage`), every request approved by a person first (`on_request`:

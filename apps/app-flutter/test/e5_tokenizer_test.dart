@@ -198,5 +198,27 @@ void main() {
       expect(formatModelSize(658), '658 bytes');
       expect(formatModelSize(17082730), '16.3 MB');
     });
+    test('the float16 weights: their own key, their size, the app\'s vectors within 0.995', () {
+      expect(
+        deviceEmbeddingKey(e5SmallFp16),
+        'device|multilingual-e5-small@761b726dd34fb83930e26aab4e9ac3899aa1fa78+fp16|384',
+      );
+      expect(e5SmallFp16.bytes, 252420563);
+      expect(formatModelSize(e5SmallFp16.bytes), '240.7 MB');
+      final q8 = _fixture('e5_vectors.json');
+      final fp16 = _fixture('e5_vectors_fp16.json');
+      expect(fp16['texts'], q8['texts']);
+      final want = (q8['vectors'] as List).cast<List<Object?>>();
+      final got = (fp16['vectors'] as List).cast<List<Object?>>();
+      for (var i = 0; i < want.length; i++) {
+        final a = got[i].cast<num>(), b = want[i].cast<num>();
+        expect(a.length, e5SmallFp16.dimensions);
+        var dot = 0.0;
+        for (var d = 0; d < a.length; d++) {
+          dot += a[d] * b[d];
+        }
+        expect(dot, greaterThan(0.995), reason: '${q8['texts']}');
+      }
+    });
   });
 }

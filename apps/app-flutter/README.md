@@ -328,7 +328,8 @@ damaged files) on Linux, the search finding the kept text, and the notices on th
 ## Search by meaning on this device
 
 "On this device" in Search by meaning's provider list, drawn as the app's picker draws it: its model
-with its state (`Download · 129.1 MB`, `Downloading 42%`, `Downloaded`), the download's consent
+with its state (`Download · 129.1 MB` - `240.7 MB` on iOS / macOS -, `Downloading 42%`,
+`Downloaded`), the download's consent
 attached under the picker (the size, where from, where it is kept, the licence with a link; only
 its confirm downloads, Cancel or "Keep the current choice" fetch nothing), the progress with Stop,
 "Manage downloads" with the size on the device and Delete (asked first). The model is chosen only
@@ -341,7 +342,17 @@ of [intfloat/multilingual-e5-small](https://huggingface.co/intfloat/multilingual
 pinned to revision `761b726dd34fb83930e26aab4e9ac3899aa1fa78`, four files by size and SHA-256 -
 `config.json`, `tokenizer_config.json`, `tokenizer.json` (17,082,730 bytes) and
 `onnx/model_quantized.onnx` (118,308,185 bytes), 129.1 MB in all - from `https://huggingface.co`
-only. Never bundled.
+only. Never bundled. On iOS and macOS the same model at the same revision with its float16 weights
+in place of the 8-bit ones (`e5SmallFp16`: `onnx/model_fp16.onnx`, 235,336,732 bytes, SHA-256
+`0e0fe349…`; 240.7 MB in all, the size its consent says), which CoreML computes on the graphics
+chip - no execution provider takes the 8-bit graph; everywhere else (Android, Linux, Windows, the
+web) the 8-bit weights, smaller and faster on the CPU, so nobody downloads the larger file to run
+it on the CPU (`deviceEmbeddingModelFor`). The float16 vectors are the app's within a cosine of
+0.995 (0.9951-0.9970 on `test/fixtures/e5_vectors.json`; the same results ranked first on a set of
+queries, similarities within 0.02), and are kept under a key of their own
+(`device|multilingual-e5-small@<commit>+fp16|384`): vectors of the other weights are made again,
+never mixed. Their download asks its own consent, and deletes the 8-bit weights kept from before
+(only that file: `DeviceModel.replaces`).
 
 **The download** (`lib/search/device/download.dart`, a security boundary: a `guard:` test per line
 in `test/device_embedding_test.dart`, mutation-checked): only after the consent for this model at
@@ -350,7 +361,8 @@ its size; only the model's own address at its revision; every redirect judged (h
 status 200; the bytes counted as they arrive and refused past the file's size, the exact size at
 the end; SHA-256 hashed as they arrive; a file kept only whole (a `.part` renamed, or a Cache API
 entry put at the end). Stop keeps the files that arrived whole (the next download goes on from
-there); another revision's files are deleted. Off the web the files are under the app's support
+there); another revision's files are deleted, and the same model's other weights the downloaded
+ones replace. Off the web the files are under the app's support
 directory (`device-models/huggingface.co/…`), on the web in the Cache API
 (`dudko-agent-demo-device-models`).
 
@@ -419,7 +431,7 @@ and the part stays there): the feature never fails for it. Telemetry stays off a
 
 | Model (part) | iOS / macOS | Android | Linux / Windows |
 | --- | --- | --- | --- |
-| multilingual-e5-small | CPU | CPU | CPU |
+| multilingual-e5-small | CoreML, CPU and GPU (its float16 weights) | CPU (8-bit) | CPU (8-bit) |
 | mDeBERTa-v3 XNLI (Decisions) | CPU | CPU | CPU |
 | LCM-Dreamshaper v7: text encoder, UNet | CPU | CPU | CPU |
 | LCM-Dreamshaper v7: VAE decoder | CoreML, CPU and GPU | XNNPACK | CPU |
@@ -428,12 +440,25 @@ and the part stays there): the feature never fails for it. Telemetry stays off a
 
 Why so:
 
-- **The 8-bit models stay on the CPU.** multilingual-e5-small, mDeBERTa and LCM's UNet are
-  dynamically quantized (their work is `MatMulInteger` / `ConvInteger` after
+- **The 8-bit models stay on the CPU.** multilingual-e5-small's 8-bit weights, mDeBERTa and LCM's
+  UNet are dynamically quantized (their work is `MatMulInteger` / `ConvInteger` after
   `DynamicQuantizeLinear`), which neither CoreML, XNNPACK nor NNAPI takes: an accelerator would
   only cut the graph into pieces around the CPU's kernels. So their numbers - and the Decisions
   role's 0.7 threshold, measured on them - are exactly what they were (a `guard:` test holds every
   one of them to the CPU).
+- **multilingual-e5-small on iOS / macOS: its float16 weights on CoreML** (CPU and GPU, its
+  dimensions free - the batch and the text's length vary), the CPU when CoreML refuses them or
+  fails a run. Not on Android: XNNPACK computes on the
+  CPU too, where the 8-bit weights are half the size and faster (on an x86-64 CPU the float16
+  graph is about three times slower than the 8-bit one).
+- **mDeBERTa's float16 weights were measured and are not offered.** Xenova publishes them
+  (`onnx/model_fp16.onnx`, 558,802,560 bytes, at the pinned commit), but they answer as the float32
+  model does, not as the app's 8-bit one: the same choice on 21 of the 56 labelled questions
+  (`apps/app/tests/fixtures/decision-device/questions.json`), entailment logits up to 5.6 apart.
+  The 0.7 threshold does not hold for them: at 0.7 the triage is right on 25 of the 30 questions it
+  answers (83 %) and the replan on 9 of 16 (56 %), under the app's 90 %; the triage reaches 90 %
+  only from 0.94 and the replan nowhere below 0.994 (8-bit weights: 9 of 9 at 0.7, the replan never
+  answering). The Decisions role would need its own threshold, measured in the app first.
 - **LCM's VAE decoder** is float32 convolutions - 8.8 s of a 45 s picture on this machine's CPU
   (two threads), about a fifth. On iOS / macOS it is a CoreML ML Program on the CPU and the GPU
   (`MLComputeUnits` `CPUAndGPU`): never the Neural Engine, which computes in float16, and no
@@ -447,16 +472,27 @@ Why so:
 - **Windows stays on the CPU.** DirectML needs Microsoft's `Microsoft.AI.DirectML` redistributable
   (`DirectML.dll`), under the Microsoft Software License Terms - a proprietary licence (Windows and
   Xbox only, no reverse engineering, its own data-collection clause), not an open-source one - and
-  `Microsoft.ML.OnnxRuntime.DirectML` stops at 1.24.4, older than the app's 1.31.1. **Linux** stays
-  on the CPU: Microsoft's GPU builds are CUDA's, hundreds of megabytes.
+  `Microsoft.ML.OnnxRuntime.DirectML` stops at 1.24.4, older than the app's 1.31.1. Read again from
+  the packages themselves (`Microsoft.AI.DirectML` 1.15.4's `LICENSE.txt`): 1(a) use and
+  distribution solely on Windows and Xbox, inside applications; 2(a) the software "may collect
+  information about you and your use of the software, and send that to Microsoft" - opting out of
+  "many of these scenarios, but not all" -, and features that collect users' data oblige the app
+  to notify them; 3 no reverse engineering, no removing Microsoft's notices, no distribution beyond
+  1; 4 export restrictions; 6 updates; 7 binding arbitration. And no DirectML build of 1.31.x
+  exists (neither on NuGet nor among the GitHub release's archives): it would mean ONNX Runtime
+  1.24.4 on Windows. Both are obligations an MIT library does not bring. **Linux** stays on the
+  CPU: Microsoft's GPU builds are CUDA's, hundreds of megabytes.
 
 Checked: the choice and the fall back over fakes (`test/ort_accelerator_test.dart`, mutation-checked);
 on the real Linux library (`test/ort_accelerator_real_test.dart`, `DUDKO_ORT_LIBRARY`, and
-`DUDKO_LCM_VAE` for the decoder) CoreML and XNNPACK are refused ("not supported in this build") and
-the same graph runs on the CPU with the same output; on macOS CI's "macOS" job runs it on the app's
-own dylib: CoreML opens, and LCM's decoder on it is held to the CPU's picture (within a level of
-255 on average; the runner has no GPU, so CoreML computes on its CPU there). Built only, never run:
-CoreML on iOS, XNNPACK on Android - nobody has run them on a phone yet.
+`DUDKO_LCM_VAE` for the decoder, `DUDKO_E5_ROOT` for e5's float16 weights) CoreML and XNNPACK are
+refused ("not supported in this build") and the same graph runs on the CPU with the same output
+(e5's float16 vectors on the CPU's fall back: the app's float16 pipeline's to a cosine of 0.99999,
+`test/e5_engine_test.dart`); on macOS CI's "macOS" job runs it on the app's own dylib: CoreML
+opens, LCM's decoder on it is held to the CPU's picture (within a level of 255 on average) and e5's
+float16 weights on it to the CPU's vectors (the runner has no GPU, so CoreML computes on its CPU
+there). Built only, never run: CoreML on iOS, XNNPACK on Android - nobody has run them on a phone
+yet.
 
 ## Run JavaScript
 

@@ -23,6 +23,7 @@ pub mod decision_logprobs;
 pub mod decision_provider;
 pub mod error;
 pub mod events;
+pub mod files;
 #[cfg(feature = "gateway")]
 pub mod gateway;
 pub mod learning;

@@ -81,12 +81,12 @@ class _WebEngine implements E5Engine {
       if (!ready.isCompleted) ready.completeError(const E5EngineError('failed'));
       _fail('failed');
     }).toJS;
-    final onnx = model.file(e5OnnxPath);
+    final onnx = model.file(model.onnxPath);
     worker.postMessage(
       {
         'op': 'load',
         'cache': store.name,
-        'url': modelFileUrl(model, e5OnnxPath),
+        'url': modelFileUrl(model, model.onnxPath),
         'sha256': onnx.sha256,
       }.jsify(),
     );
@@ -102,7 +102,7 @@ class _WebEngine implements E5Engine {
     _worker = null;
     _starting = null;
     _ready = null;
-    if (kind == 'missing') unawaited(store.delete(modelFileUrl(model, e5OnnxPath)));
+    if (kind == 'missing') unawaited(store.delete(modelFileUrl(model, model.onnxPath)));
   }
 
   @override

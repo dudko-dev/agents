@@ -10,7 +10,9 @@
 //   revision, its files checked by SHA-256 first): test/fixtures/e5_tokenizer.json - the APP's
 //   tokenizer (transformers.js, which the app runs, from apps/app's node_modules) on a set of
 //   texts, with every vocabulary piece those texts can reach - and test/fixtures/e5_vectors.json,
-//   the app's pipeline's vectors (q8, mean pooling, normalized) for a few texts.
+//   the app's pipeline's vectors (q8, mean pooling, normalized) for a few texts, and
+//   test/fixtures/e5_vectors_fp16.json, the same pipeline on the float16 weights the app offers
+//   where CoreML runs them (`e5SmallFp16`).
 //
 // `--check` fails when a file is stale (CI: `nx run app-flutter:flutter:gen-check`). The tables
 // depend on the Unicode version of the Node that writes them: a Node of another Unicode version
@@ -160,6 +162,7 @@ const E5 = {
     'tokenizer_config.json': 'a1d6bc8734a6f635dc158508bef000f8e2e5a759c7d92f984b2c86e5ff53425b',
     'tokenizer.json': '0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39',
     'onnx/model_quantized.onnx': 'f80102d3f2a1229f387d3c81909990d8945513e347b0eab049f7de3c6f98c193',
+    'onnx/model_fp16.onnx': '0e0fe349c99ea21c6f3aa273af21f7fb753c1e1174ef1647032029c2be3251c3',
   },
 }
 
@@ -259,9 +262,15 @@ const modelFixtures = async () => {
     singles.push(one.tolist()[0].map((x) => Math.round(x * 1e7) / 1e7))
   }
   const vectorsJson = JSON.stringify({ texts: VECTOR_TEXTS, ids, vectors, singles })
+  // The float16 weights: the same pipeline, the same texts in one batch.
+  const pipe16 = await tf.pipeline('feature-extraction', E5.repo, { dtype: 'fp16' })
+  const out16 = await pipe16(VECTOR_TEXTS, { pooling: 'mean', normalize: true })
+  const vectors16 = out16.tolist().map((v) => v.map((x) => Math.round(x * 1e7) / 1e7))
+  const fp16Json = JSON.stringify({ texts: VECTOR_TEXTS, vectors: vectors16 })
   return [
     [here('../test/fixtures/e5_tokenizer.json'), tokenizerJson + '\n'],
     [here('../test/fixtures/e5_vectors.json'), vectorsJson + '\n'],
+    [here('../test/fixtures/e5_vectors_fp16.json'), fp16Json + '\n'],
   ]
 }
 

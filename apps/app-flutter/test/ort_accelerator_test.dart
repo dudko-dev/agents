@@ -1,8 +1,8 @@
 // Which execution provider each model's part is opened on first, off the web
 // (`lib/ondevice/accelerator.dart`), and the fall back to the CPU - over fakes. Each `guard:` is
 // mutation-checked: the int8 models (the Decisions role's threshold among them) stay on the CPU,
-// no provider the app's binaries do not carry or that computes in float16 is ever asked for, and a
-// provider that fails never fails the feature.
+// e5's float16 weights only on CoreML (iOS, macOS), no provider the app's binaries do not carry or
+// on the Neural Engine is ever asked for, and a provider that fails never fails the feature.
 library;
 
 import 'dart:io';
@@ -50,27 +50,55 @@ void main() {
       () {
         for (final os in _systems) {
           for (final m in deviceDecisionModels) {
+            expect(m.parts.values, everyElement(endsWith('_quantized.onnx')));
             for (final part in m.parts.keys) {
-              expect(
-                acceleratorFor(os: os, model: m.id, part: part),
-                isNull,
-                reason: '$os $part',
-              );
+              for (final weights in ['q8', 'fp16']) {
+                expect(
+                  acceleratorFor(os: os, model: m.id, part: part, weights: weights),
+                  isNull,
+                  reason: '$os $part',
+                );
+              }
             }
           }
         }
       },
     );
 
-    test('guard: search by meaning stays on the CPU everywhere', () {
+    test('guard: e5\'s float16 weights on CoreML on iOS and macOS, CPU and GPU only', () {
+      for (final os in ['ios', 'macos']) {
+        final m = deviceEmbeddingModelFor(os);
+        expect(m.weights, 'fp16');
+        final p = acceleratorFor(os: os, model: m.id, part: 'model', weights: m.weights)!;
+        expect(p.name, 'CoreML');
+        expect(p.options, {'ModelFormat': 'MLProgram', 'MLComputeUnits': 'CPUAndGPU'});
+        // The batch and the text's length vary: no dimension fixed.
+        expect(p.dimensions, isEmpty);
+      }
+    });
+
+    test('guard: e5\'s 8-bit weights stay on the CPU everywhere, the float16 ones off Apple', () {
       for (final os in _systems) {
-        for (final m in deviceEmbeddingModels) {
-          expect(
-            acceleratorFor(os: os, model: m.id, part: 'model'),
-            isNull,
-            reason: os,
-          );
-        }
+        expect(
+          acceleratorFor(os: os, model: e5Small.id, part: 'model', weights: e5Small.weights),
+          isNull,
+          reason: os,
+        );
+        expect(
+          acceleratorFor(os: os, model: e5Small.id, part: 'model'),
+          isNull,
+          reason: os,
+        );
+        final here = deviceEmbeddingModelFor(os);
+        final p = acceleratorFor(os: os, model: here.id, part: 'model', weights: here.weights);
+        if (os != 'ios' && os != 'macos') expect(p, isNull, reason: os);
+      }
+      for (final os in ['android', 'linux', 'windows', 'fuchsia']) {
+        expect(
+          acceleratorFor(os: os, model: e5SmallFp16.id, part: 'model', weights: 'fp16'),
+          isNull,
+          reason: os,
+        );
       }
     });
 
@@ -87,14 +115,16 @@ void main() {
 
     test('guard: no provider outside what the official binaries carry, none in float16', () {
       for (final os in _systems) {
-        for (final m in deviceImageModels) {
-          for (final part in [...m.parts.keys, 'vae']) {
-            final p = acceleratorFor(os: os, model: m.id, part: part);
-            if (p == null) continue;
-            expect(['CoreML', 'XNNPACK'], contains(p.name));
-            expect(p.options['MLComputeUnits'], isNot(anyOf('ALL', 'CPUAndNeuralEngine')));
-            expect(p.options.containsKey('AllowLowPrecisionAccumulationOnGPU'), isFalse);
-          }
+        for (final (model, part, weights) in [
+          for (final m in deviceImageModels)
+            for (final part in [...m.parts.keys, 'vae']) (m.id, part, 'q8'),
+          for (final m in deviceEmbeddingModels) (m.id, 'model', m.weights),
+        ]) {
+          final p = acceleratorFor(os: os, model: model, part: part, weights: weights);
+          if (p == null) continue;
+          expect(['CoreML', 'XNNPACK'], contains(p.name));
+          expect(p.options['MLComputeUnits'], isNot(anyOf('ALL', 'CPUAndNeuralEngine')));
+          expect(p.options.containsKey('AllowLowPrecisionAccumulationOnGPU'), isFalse);
         }
       }
     });

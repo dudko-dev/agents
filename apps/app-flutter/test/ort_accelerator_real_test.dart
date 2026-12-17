@@ -5,7 +5,10 @@
 // - and the outputs held to the CPU's. With DUDKO_LCM_VAE (LCM's `vae_decoder/model.onnx`, checked
 // by its pinned SHA-256) the decoder runs on this machine's plan (`acceleratorFor`, CoreML forced
 // where the plan has none: the fall back) and on the CPU, on one latent: the picture within a level
-// of 255 on average - stricter than the app's own picture fixture (`lcm_run.json`: under 4).
+// of 255 on average - stricter than the app's own picture fixture (`lcm_run.json`: under 4). With
+// DUDKO_E5_ROOT holding e5's float16 weights (checked by their pinned SHA-256), they run on this
+// machine's plan (CoreML on macOS, which must take them; the CPU on Linux) and on the CPU: the
+// same vectors.
 @TestOn('linux || mac-os')
 library;
 
@@ -18,12 +21,18 @@ import 'package:crypto/crypto.dart';
 import 'package:dudko_agent_app/ondevice/accelerator.dart';
 import 'package:dudko_agent_app/pictures/lcm.dart';
 import 'package:dudko_agent_app/pictures/picture_catalog.dart';
+import 'package:dudko_agent_app/search/device/catalog.dart';
 import 'package:dudko_agent_app/search/device/ort_ffi.dart';
+import 'package:dudko_agent_app/search/device/store_native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   final lib = Platform.environment['DUDKO_ORT_LIBRARY'];
   final vae = Platform.environment['DUDKO_LCM_VAE'];
+  final e5Root = Platform.environment['DUDKO_E5_ROOT'];
+  final e5 = e5Root == null
+      ? null
+      : FileModelStore(Directory(e5Root)).pathOf(modelFileUrl(e5SmallFp16, e5Fp16OnnxPath));
   final os = Platform.operatingSystem;
 
   (Float32List, List<int>) run(
@@ -144,5 +153,80 @@ void main() {
         ? 'needs DUDKO_ORT_LIBRARY and DUDKO_LCM_VAE (a real runtime and decoder)'
         : null,
     timeout: const Timeout(Duration(minutes: 10)),
+  );
+
+  test(
+    'e5\'s float16 weights on this machine\'s plan give the CPU\'s vectors',
+    () {
+      expect(
+        sha256.convert(File(e5!).readAsBytesSync()).toString(),
+        e5SmallFp16.file(e5Fp16OnnxPath).sha256,
+      );
+      final ort = OrtLibrary.open(lib!);
+      final env = ort.createEnv();
+      // Two rows of different lengths, padded as the engine pads them.
+      final batch = padBatch([
+        [0, 41, 9945, 2, 4, 15, 6, 2],
+        [0, 1000, 2000, 3000, 2],
+      ], padId: 1);
+      ({Float32List values, List<int> shape}) embed(Pointer<Void> session) => ort.run(
+        session,
+        inputs: {
+          for (final name in ort.inputNames(session))
+            name: switch (name) {
+              'input_ids' => Int64List.fromList(batch.ids),
+              'attention_mask' => Int64List.fromList(batch.mask),
+              _ => Int64List(batch.ids.length),
+            },
+        },
+        rows: batch.rows,
+        columns: batch.columns,
+        output: 'last_hidden_state',
+      );
+      List<List<double>> pooled(({Float32List values, List<int> shape}) r) => meanPool(
+        r.values,
+        batch.mask,
+        rows: batch.rows,
+        columns: batch.columns,
+        dims: e5SmallFp16.dimensions,
+      );
+      final watch = Stopwatch()..start();
+      final cpu = ort.createSession(env, e5, threads: 2);
+      final want = pooled(embed(cpu));
+      ort.releaseSession(cpu);
+      final cpuMs = watch.elapsedMilliseconds;
+      final plan =
+          acceleratorFor(os: os, model: e5SmallFp16.id, part: 'model', weights: 'fp16') ??
+          coreMlProvider;
+      final heard = <Object>[];
+      watch.reset();
+      final got = openWithFallback(
+        plan,
+        (p) => ort.createSession(env, e5, threads: 2, provider: p),
+        onFallback: (_, e) => heard.add(e),
+      );
+      final out = pooled(embed(got.session));
+      ort.releaseSession(got.session);
+      var lowest = 1.0;
+      for (var r = 0; r < want.length; r++) {
+        var dot = 0.0;
+        for (var d = 0; d < want[r].length; d++) {
+          dot += want[r][d] * out[r][d];
+        }
+        lowest = math.min(lowest, dot);
+      }
+      // ignore: avoid_print
+      print(
+        'e5 fp16 on ${got.provider?.name ?? 'the CPU'} ($os): ${watch.elapsedMilliseconds} ms '
+        '(the CPU: $cpuMs ms), the lowest cosine $lowest ${heard.join()}',
+      );
+      if (os == 'macos') expect(got.provider?.name, 'CoreML');
+      expect(lowest, greaterThan(0.999));
+      ort.releaseEnv(env);
+    },
+    skip: lib == null || e5 == null || !File(e5).existsSync()
+        ? 'needs DUDKO_ORT_LIBRARY and e5\'s float16 weights in DUDKO_E5_ROOT'
+        : null,
+    timeout: const Timeout(Duration(minutes: 5)),
   );
 }

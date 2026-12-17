@@ -85,6 +85,8 @@ pub(crate) struct RunCtx {
     /// `run_js` is mounted and is the sandbox's own tool (`config.sandbox`): the stages carry
     /// its sentences.
     pub sandbox: bool,
+    /// That `run_js` is bound to the agent's workspace (the executor's sentence says so).
+    pub sandbox_files: bool,
     pub learning_nudge: bool,
     pub book: Option<Arc<crate::skills::SkillBook>>,
     pub active_skills: Arc<dyn Fn() -> Option<String> + Send + Sync>,
