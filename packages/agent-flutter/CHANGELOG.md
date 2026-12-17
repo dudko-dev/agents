@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
+
+_2026-12-17_
 
 - A slow drag up from the end of the transcript moves it again while the keyboard is open: the
   keyboard's inset could change the viewport by a fraction of a pixel in every frame, and each
@@ -13,7 +15,6 @@
   a sheet the person closed first ends the sign-in. It is how a host signs in on iOS before 17.4,
   whose system sheet cannot come back to an https app link (an `ASWebAuthenticationSession` that
   watches for no callback). `mcpOperatingSystemVersion` is exported.
-
 - The transcript no longer jumps while an answer streams: `MessageList` scrolls through
   `FollowScrollController` (exported; a port of the React package's `useFollowScroll` and
   agent-web-ui's `followsAfterScroll` / `endGap`, with `followRejoinPx`, `followLeavePx`,
