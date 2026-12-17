@@ -424,8 +424,14 @@ at all, no frame, no form, scripts only with `htmlScripts: true`), inside a shel
 policy is `frame-src 'none'` (a frame may always navigate itself; only the embedding document stops
 it), in a frame sandboxed WITHOUT `allow-same-origin` - no access to the app, its keys or storage.
 On the web that is the web chat's own `<iframe srcdoc>`; on Android, iOS and macOS a WebView whose
-page holds the shell in a sandboxed frame (the page's own policy runs no script and loads nothing;
-its navigation is refused once loaded; JavaScript is off unless `htmlScripts`). Linux and Windows
+page holds the shell in a sandboxed frame: the page has no code of its own, its policy is the
+frame's word for word (`sandboxedHostPolicy` - a `srcdoc` frame inherits its parent's policy, so
+the page's is the most the document can be allowed, and exactly what the web allows it), its
+navigation is refused once loaded, and JavaScript is off unless `htmlScripts`. So a page behaves
+as on the web: with `htmlScripts: true` its inline scripts and handlers run in the inner frame -
+no `allow-same-origin` (no access to the app, its storage or cookies), no network (`fetch`, XHR,
+WebSocket, a picture or frame from an address are refused), no top navigation, no popup -, and
+without it nothing runs; `data:` / `blob:` pictures, fonts and media load in both. Linux and Windows
 have no embedded web engine in Flutter: there a page is shown as its source, said so - never
 rendered another way.
 

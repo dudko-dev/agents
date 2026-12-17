@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- A page previewed with `htmlScripts: true` runs its scripts on Android, iOS and macOS, as on the
+  web: the WebView's own page (`buildSandboxedHostPage`) had a policy of its own,
+  `script-src 'none'` and `img-src 'none'`, and a `srcdoc` frame inherits its parent's policy, so
+  the document's scripts were refused even when allowed - and a `data:` picture was refused in
+  every preview. The page's policy is now the frame's, word for word (`sandboxedHostPolicy(scripts)`,
+  a function now, was a constant): `script-src 'unsafe-inline'` with scripts and `'none'` without,
+  no network source, `frame-src 'none'`; the page still has no code of its own, the frames keep
+  their sandbox (`allow-scripts` only with scripts, never `allow-same-origin`, no top navigation,
+  no popup). Checked in WebKitGTK 2.52: with scripts the document's scripts and handlers run and a
+  `data:` picture loads, while `fetch`, XHR, WebSocket, pictures and frames from an address, its
+  own navigation away, the top page's navigation, a popup, the parent document and storage are all
+  refused; without scripts nothing runs.
 - An MCP App's own "Full screen" button works on macOS: the WebView there is a native view that
   gets the mouse itself, so the `Listener` around it never heard a press and every
   `ui/request-display-mode` was refused. The WebView page's relay now sends, beside each message,

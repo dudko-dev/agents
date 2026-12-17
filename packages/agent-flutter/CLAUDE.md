@@ -90,7 +90,9 @@ avoided goes in the README.
   off by default, a host's `thinking` chip wins, `/think` only with a chip); `test/composer_test.dart` (what a person does, 320 / 390 px, the guidelines).
 - `lib/src/files/` — `html_preview.dart` (agent-web-ui's `html-preview.ts`: the sandboxed frame's
   security core - the policy, the tokens, the policy first, the shell; `buildSandboxedHostPage`, a
-  device WebView's page around the same shell), `named_files.dart` (`named-files.ts` +
+  device WebView's page around the same shell, under `sandboxedHostPolicy` = the frame's policy word
+  for word: its `srcdoc` frames inherit it, so a stricter one changes what the document may do -
+  it once stopped every script `htmlScripts` allowed), `named_files.dart` (`named-files.ts` +
   `file-kinds.ts`), `sandboxed_surface*.dart` (an `<iframe>` on the web, a WebView on Android / iOS /
   macOS, none on Linux / Windows - the source then). `tool/gen_files_fixtures.mjs` writes
   `test/generated/files_cases.json`, `test/files_logic_test.dart` runs the port on it, the
@@ -278,7 +280,7 @@ window's navigation to that address once and after it only the page's frames (`a
 page's policy, the window closed with the frame, a closed window stopping the app), the sandboxed frame's (never
 `allow-same-origin` or a navigation / popup / form / modal / download token, the policy first and
 with no network source, the shell's `frame-src 'none'`, the document escaped into its `srcdoc`, the
-device page's own policy, its navigation refused once loaded, JavaScript off without scripts, no
+device page's own policy (the frame's, exactly; no code of its own), its navigation refused once loaded, JavaScript off without scripts, no
 rendering where there is no web engine), the named files' (only paths the listing has, decoded
 before the rules, fences and code spans, the caps, the linear scan), and the notebook's
 (never a lesson's instructions in the state, only the agent's own lessons, a stored record that is
