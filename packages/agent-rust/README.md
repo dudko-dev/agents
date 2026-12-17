@@ -544,7 +544,11 @@ parent.tools.insert("research".into(), create_subagent_tool(researcher)?);
   (and its tokens are charged as they are spent, as in process); its calls of the host's tools
   (`SubagentIsolation::Worker { tools }`) cross the channel and run HERE, in the calling run;
   each of its model calls asks the calling run's `shared_limits` over the channel, under the root
-  run's id (the Node core's `model-call` / `model-call-end`). A stop is the shared cancel token,
+  run's id (the Node core's `model-call` / `model-call-end`). While the calling run waits for a
+  person, its clock stands still and the worker is told (the Node core's `tool-wait`): a call of a
+  host tool in flight keeps the child's clock stopped with it, so a step of the child waiting for
+  that tool's result does not run out of time meanwhile (a host tool that asks a person itself
+  stops the run's clock with `ToolRun::pause_clock`). A stop is the shared cancel token,
   after which the child has a second to unwind before the call gives up on it; a child that
   panics fails its call, never the parent. The config must carry no host hook - no `tools`, no
   model object (`ModelRef::Model`, a stage's or a tier's, a media model), no function
@@ -1258,10 +1262,6 @@ Nothing of these is in the public API, half-made or as a stub:
   ask a person") - as in both TypeScript cores, which give the Orchestrator no person to ask; a
   pipeline's human steps are the host's (`pipeline::human`). The ui package's `handoff` (a
   document handed from one page to another through the browser's storage) is a browser feature.
-- Of host-defined subagents in a worker: the Node core's `tool-wait` message (while a host
-  tool the child called runs in the calling run, the child's clock follows the calling run's,
-  so a step's time limit stands still while that run waits for a person): the child's clock
-  here runs on.
 - Of the media stack: xAI's and an OpenAI-compatible server's speech and transcription (the
   Node core has none either), and a reference picture or a generated one made to fit by the
   crate itself (`media.fit_reference` is the host's function, as in the Node core: without
