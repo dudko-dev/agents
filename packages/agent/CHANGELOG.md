@@ -1,3 +1,8 @@
+# Unreleased
+
+### :bug: Fixes
+- MCP skills in a graph's node (mode `'orchestrator'`) and a helper the model started: tests that each is judged on the RUN's scope - a node or helper with none of a server's tools loads that server's skill (asked in its own run) and by URI from a server the run has, mounting none of the server's tools; a server the run does not have, or a skill the person refused, stays refused. This core already did so; the browser core, the Dart and the Rust ports now do the same
+
 # 1.9.0 / 2026-12-17
 
 ### :tada: Enhancements

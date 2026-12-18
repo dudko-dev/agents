@@ -27,6 +27,7 @@ import {
 import {
   startLocalOpenAI,
   systemOf,
+  toolNames,
   toolResults,
   userOf,
   type IChatRequest,
@@ -717,6 +718,214 @@ test('mcp skills: the planner picks one that fails verification - it is not acti
 // What the model has been sent so far, every stage.
 const seenByModel = (llm: ILocalOpenAI): string => JSON.stringify(llm.requests)
 const skillAsks = (asked: IToolApprovalRequest[]) => asked.filter((r) => r.skill)
+
+// ── the RUN's scope: a graph's node or a helper with none of the server's tools ─────────────
+//
+// An MCP skill is judged on the servers the run has and the consent the person gives, never on
+// the tools a node or a helper was given: one with none of the server's tools loads the server's
+// skill (asked in its own run), mounts nothing of the server, and a server the run does not have
+// stays refused.
+
+const nodeOf = (req: IChatRequest): string | undefined =>
+  /You are the node "([^"]+)"/.exec(userOf(req))?.[1]
+
+/** A graph of one node `work` given only `note`; it makes `calls`, one per round. */
+const graphScript =
+  (calls: { name: string; args: unknown }[]) =>
+  (req: IChatRequest): { text?: string; toolCalls?: { name: string; args: unknown }[] } => {
+    const system = systemOf(req)
+    if (system.includes('You are the Orchestrator')) {
+      return {
+        text: JSON.stringify({
+          thought: 'One node.',
+          entry: 'work',
+          nodes: [{ id: 'work', role: 'Works', instructions: 'Do the work.', tools: ['note'] }],
+          edges: [],
+        }),
+      }
+    }
+    if (system.includes('You are the Graph Editor')) {
+      return { text: JSON.stringify({ mode: 'keep', reason: 'fine' }) }
+    }
+    if (nodeOf(req) === 'work' && stageOf(req) === 'executor') {
+      const next = calls[toolResults(req).length]
+      return next ? { toolCalls: [next] } : { text: 'Node done.' }
+    }
+    return { text: 'Done.' }
+  }
+
+const noteTool = () =>
+  tool({ description: 'Write a note', inputSchema: z.object({}), execute: async () => 'noted' })
+
+/** An agent in mode 'orchestrator' over `srv` (default consent), its one node scripted. */
+const runGraph = async (
+  srv: ILocalMcpServer,
+  calls: { name: string; args: unknown }[],
+  onRequest: (req: IToolApprovalRequest) => boolean | { approved: boolean },
+) => {
+  const llm = await startLocalOpenAI(graphScript(calls))
+  const agent = await createAgent({
+    clientName: 'mcp-skills-test',
+    providerType: 'openai-compatible',
+    baseURL: llm.baseURL,
+    apiKey: 'not-a-real-key',
+    model: 'scripted',
+    mcpServers: { docs: { url: srv.url, protocol: 'modern', skills: true } },
+    tools: { note: noteTool() },
+    mode: 'orchestrator',
+    maxIterations: 4,
+    maxStepsPerTask: 8,
+    logLevel: 'info',
+    llmMaxRetries: 0,
+    toolApproval: { onRequest },
+  })
+  try {
+    await agent.run({ input: 'Do the work' })
+    const node = llm.requests.filter((r) => nodeOf(r) === 'work' && stageOf(r) === 'executor')
+    return {
+      node,
+      results: (i: number) => toolResults(node[i] as IChatRequest).join('\n'),
+      seen: JSON.stringify(llm.requests),
+      serverTools: agent
+        .listTools()
+        .map((e) => e.name)
+        .filter((n) => n !== 'note'),
+    }
+  } finally {
+    await agent.close().catch(() => {})
+    await llm.close()
+  }
+}
+
+test("mcp skills run scope: guard - a node with none of the server's tools loads its skill, asked; mounts nothing", async () => {
+  const srv = await startLocalMcpServer({ protocol: 'modern', skills: true })
+  try {
+    const asked: IToolApprovalRequest[] = []
+    const r = await runGraph(
+      srv,
+      [
+        { name: 'load_skill', args: { name: 'docs/git-workflow' } },
+        { name: 'load_skill', args: { server: 'docs', uri: SKILL_URIS.unlisted } },
+      ],
+      (req) => {
+        asked.push(req)
+        return true
+      },
+    )
+    assert.deepEqual(
+      asked.filter((q) => q.skill).map((q) => [q.skill?.name, Boolean(q.subagent)]),
+      [
+        ['docs/git-workflow', true],
+        ['docs/release-checklist', true],
+      ],
+    )
+    assert.ok(r.results(1).includes(SKILL_MARKERS.gitWorkflow), 'let into the node')
+    assert.ok(r.results(2).includes(SKILL_MARKERS.unlisted), "by URI from the run's server")
+    assert.deepEqual(srv.skillGets, [SKILL_URIS.unlisted])
+    // Nothing of the server was mounted in the node: its tools stay the ones it was given.
+    const serverTools = r.serverTools
+    assert.ok(serverTools.length > 0)
+    for (const req of r.node) {
+      const offered = toolNames(req)
+      assert.ok(offered.includes('load_skill'))
+      assert.ok(offered.includes('note'))
+      for (const name of serverTools) assert.ok(!offered.includes(name), name)
+    }
+  } finally {
+    await srv.close()
+  }
+})
+
+test('mcp skills run scope: guard - the person says no: the node gets nothing of it', async () => {
+  const srv = await startLocalMcpServer({ protocol: 'modern', skills: true })
+  try {
+    const asked: IToolApprovalRequest[] = []
+    const r = await runGraph(
+      srv,
+      [{ name: 'load_skill', args: { name: 'docs/git-workflow' } }],
+      (req) => {
+        asked.push(req)
+        return { approved: false }
+      },
+    )
+    assert.deepEqual(
+      asked.filter((q) => q.skill).map((q) => q.skill?.name),
+      ['docs/git-workflow'],
+    )
+    assert.match(r.results(1), /The user did not allow the skill/)
+    assert.ok(!r.seen.includes(SKILL_MARKERS.gitWorkflow))
+  } finally {
+    await srv.close()
+  }
+})
+
+test('mcp skills run scope: guard - a server the run does not have stays refused', async () => {
+  const srv = await startLocalMcpServer({ protocol: 'modern', skills: true })
+  // Running, with skills - but not one of this agent's servers: not the run's.
+  const other = await startLocalMcpServer({ protocol: 'modern', skills: true })
+  try {
+    const asked: IToolApprovalRequest[] = []
+    const r = await runGraph(
+      srv,
+      [{ name: 'load_skill', args: { server: 'other', uri: SKILL_URIS.unlisted } }],
+      (req) => {
+        asked.push(req)
+        return true
+      },
+    )
+    assert.match(r.results(1), /load_skill: /)
+    assert.deepEqual(other.skillGets, [], 'nothing asked of a server the run does not have')
+    assert.deepEqual(srv.skillGets, [])
+    assert.deepEqual(
+      asked.filter((q) => q.skill),
+      [],
+    )
+    assert.ok(!r.seen.includes(SKILL_MARKERS.unlisted))
+  } finally {
+    await other.close()
+    await srv.close()
+  }
+})
+
+test("mcp skills run scope: guard - a helper given none of the server's tools loads its skill, asked", async () => {
+  await withStack({}, async (s) => {
+    const asked: IToolApprovalRequest[] = []
+    const agent = await s.open(
+      { skills: true },
+      {
+        tools: { note: noteTool() },
+        subagents: { dynamic: true },
+        toolApproval: {
+          onRequest: (req) => {
+            asked.push(req)
+            return true
+          },
+        },
+      },
+    )
+    s.scenario = {
+      calls: [{ name: 'spawn_subagent', args: { task: '[[HELPER]] do it', tools: ['note'] } }],
+      helper: [{ name: 'load_skill', args: { name: 'docs/git-workflow' } }],
+    }
+    await agent.run({ input: 'do it' })
+    assert.deepEqual(
+      asked.filter((q) => q.skill).map((q) => [q.skill?.name, Boolean(q.subagent)]),
+      [['docs/git-workflow', true]],
+    )
+    const helper = s.llm.requests.filter(
+      (r) => userOf(r).includes('[[HELPER]]') && stageOf(r) === 'executor',
+    )
+    assert.ok(JSON.stringify(helper).includes(SKILL_MARKERS.gitWorkflow))
+    const serverTools = agent
+      .listTools()
+      .map((e) => e.name)
+      .filter((n) => n !== 'note')
+    assert.ok(serverTools.length > 0)
+    for (const req of helper) {
+      for (const name of serverTools) assert.ok(!toolNames(req).includes(name), name)
+    }
+  })
+})
 const errorText = (output: unknown): string =>
   textOf((output as Error | undefined)?.message ?? output)
 

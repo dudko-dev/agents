@@ -18,6 +18,7 @@ import type { BrowserAgentConfig } from '../config.js'
 import type { ThinkingSetting } from '../thinking.js'
 import type { AgentEvent } from '../events.js'
 import { FORGET_SKILL_TOOL, SAVE_SKILL_TOOL } from '../learning.js'
+import type { McpSkillSource } from '../mcp/skills.js'
 import type { StageInput } from '../providers/types.js'
 import type { Skill } from '../skills.js'
 import { recordWrite, replayOutput, replayedWrite, type IStepWrites } from '../tiers.js'
@@ -77,6 +78,14 @@ export interface SpawnSeed {
    * call of a tool that runs code is asked while there is one, as the caller's would be.
    */
   mcpSkills?: () => string[]
+  /**
+   * The skill sources of the MCP servers the RUN has (the root agent's, from its mounted tools):
+   * a helper's MCP skills are judged on the run's scope, not on the tools it was given - a node
+   * or a helper with none of a server's tools still loads that server's skill (the person asked
+   * in its own run, as any run is), and by URI only from these servers. It mounts nothing: the
+   * helper's tools stay the ones it was given.
+   */
+  mcpSkillSources?: readonly McpSkillSource[]
   /**
    * The caller's way to the person (`config.askUser`), when it has one: the helper's `ask_user`
    * asks through it - the same handler, one count for the tree - marked with `subagent`. Without
@@ -160,6 +169,8 @@ export interface DynamicSubagentDeps {
   approval: () => ApprovalState
   /** Its skills, the lessons it wrote included (read live). */
   skills: () => Skill[]
+  /** The skill sources of the MCP servers its run has (`SpawnSeed.mcpSkillSources`). */
+  mcpSkillSources: () => readonly McpSkillSource[]
   /** Its sandbox notes, when `run_js` is its sandbox's own tool. */
   sandboxNotes: () => SpawnSandboxNotes | undefined
   /** Whether a helper of this agent may start helpers of its own, the depth aside. */
@@ -313,6 +324,7 @@ export const createDynamicSubagentTool = (deps: DynamicSubagentDeps): AgentTool 
           ...(sandboxNotes && tools.run_js ? { sandboxNotes } : {}),
           ...(runCtx.elicitations ? { elicitations: runCtx.elicitations } : {}),
           ...(runCtx.mcpSkills ? { mcpSkills: runCtx.mcpSkills } : {}),
+          mcpSkillSources: deps.mcpSkillSources(),
           ...(runCtx.askUser ? { askUser: runCtx.askUser } : {}),
         })
 

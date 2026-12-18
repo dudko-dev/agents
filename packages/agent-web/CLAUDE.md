@@ -576,7 +576,8 @@ waiting for it. OFF
   (`onRequest`, the request's `skill`, `ApprovalState.mcpSkillGrants` shared with helpers; the
   mode and the rules play no part); `config.mcpSkills.consent` is the agent-wide default; the
   runner makes the per-run `McpSkillConsentScope`. The runner collects them from `baseTools` at `createAgent` (a helper gets its caller's
-  through `config.skills`, `isMcpSkill`), reads a planner's pick before activating it, and hands
+  through `config.skills`, `isMcpSkill`, and the RUN's sources through `SpawnSeed.mcpSkillSources`:
+  a node or helper is judged on the run's servers, never on the tools it was given, and mounts none), reads a planner's pick before activating it, and hands
   `wrapToolsForRun` `mcpSkills` (its own active MCP skills + `SpawnSeed.mcpSkills`): a tool that
   runs code (`markCodeExecution`: `run_js`) is ALWAYS asked while there is one. OFF without
   `skills: true`: no capability, no request. Security boundary: every guard has a test

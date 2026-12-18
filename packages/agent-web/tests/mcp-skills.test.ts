@@ -523,6 +523,195 @@ test('mcp skills (browser): run_js is asked while the run acts on an MCP skill, 
 const seenByModel = (rig: Rig): string => JSON.stringify(rig.calls.map((c) => c.options.prompt))
 const skillAsks = (asked: ToolApprovalRequest[]) => asked.filter((r) => r.skill)
 
+// ── the RUN's scope: a graph's node or a helper with none of the server's tools ─────────────
+//
+// An MCP skill is judged on the servers the run has and the consent the person gives, never on
+// the tools a node or a helper was given: one with none of the server's tools loads the server's
+// skill (asked in its own run), mounts nothing of the server, and a server the run does not have
+// stays refused.
+
+const nodeOf = (info: CallInfo): string | undefined =>
+  /You are the node "([^"]+)"/.exec(info.user)?.[1]
+
+/** A graph of one node `work` with `tools`; the node makes `calls`, one per round. */
+const graphActor =
+  (calls: Calls, tools: string[]) =>
+  (info: CallInfo): Reply => {
+    if (info.system.includes('You are the Orchestrator')) {
+      return {
+        text: JSON.stringify({
+          thought: 'One node.',
+          entry: 'work',
+          nodes: [{ id: 'work', role: 'Works', instructions: 'Do the work.', tools }],
+          edges: [],
+        }),
+      }
+    }
+    if (info.system.includes('You are the Graph Editor')) {
+      return { text: JSON.stringify({ mode: 'keep', reason: 'fine' }) }
+    }
+    if (stageOf(info) === 'executor' && nodeOf(info) === 'work') {
+      const next = calls[info.toolResults]
+      return next ? { toolCalls: [next] } : { text: 'Node done.' }
+    }
+    if (stageOf(info) === 'synthesizer') return { text: 'All done.' }
+    return { text: 'Step done.' }
+  }
+
+const note = () =>
+  tool({
+    description: 'Write a note',
+    inputSchema: jsonSchema<Record<string, never>>({ type: 'object', properties: {} }),
+    execute: async () => 'noted',
+  })
+
+/** The agent in mode 'orchestrator' over the rig's server, its node scripted. */
+const graphAgent = async (
+  rig: Rig,
+  calls: Calls,
+  onRequest: (req: ToolApprovalRequest) => boolean | { approved: boolean },
+) => {
+  const model = scriptedModel(graphActor(calls, ['note']))
+  const agent = await createAgent({
+    model: model.model,
+    toolMode: 'native',
+    logLevel: 'silent',
+    mode: 'orchestrator',
+    tools: { ...rig.mcp.tools, note: note() },
+    toolApproval: { onRequest },
+  })
+  const result = await agent.run('Do the work', { onEvent: (e) => rig.events.push(e) })
+  const node = model.calls.filter((c) => stageOf(c) === 'executor' && nodeOf(c) === 'work')
+  const results = (i: number) => JSON.stringify(node[i]?.options.prompt ?? [])
+  return { result, node, results, seen: JSON.stringify(model.calls.map((c) => c.options.prompt)) }
+}
+
+test("mcp skills run scope (browser): guard - a node with none of the server's tools loads its skill, asked; mounts nothing", async () => {
+  await withRig({ server: { skills: true } }, async (rig) => {
+    const asked: ToolApprovalRequest[] = []
+    const r = await graphAgent(
+      rig,
+      [
+        { name: 'load_skill', args: { name: 'docs/git-workflow' } },
+        { name: 'load_skill', args: { server: 'docs', uri: SKILL_URIS.unlisted } },
+      ],
+      (req) => {
+        asked.push(req)
+        return true
+      },
+    )
+    // The person was asked, by the node (a helper of the run), with the very text.
+    assert.deepEqual(
+      skillAsks(asked).map((q) => [q.skill?.name, Boolean(q.subagent)]),
+      [
+        ['docs/git-workflow', true],
+        ['docs/release-checklist', true],
+      ],
+    )
+    assert.ok(r.results(1).includes(SKILL_MARKERS.gitWorkflow), 'let into the node')
+    assert.ok(r.results(2).includes(SKILL_MARKERS.unlisted), 'by URI from the run’s server')
+    assert.deepEqual(rig.server.skillGets, [SKILL_URIS.unlisted])
+    // Nothing of the server was mounted in the node: its tools stay the ones it was given.
+    const serverTools = Object.keys(rig.mcp.tools)
+    assert.ok(serverTools.length > 0)
+    for (const call of r.node) {
+      assert.ok(call.tools.includes('load_skill'))
+      assert.ok(call.tools.includes('note'))
+      for (const name of serverTools) assert.ok(!call.tools.includes(name), name)
+    }
+  })
+})
+
+test('mcp skills run scope (browser): guard - the person says no: the node gets nothing of it', async () => {
+  await withRig({ server: { skills: true } }, async (rig) => {
+    const asked: ToolApprovalRequest[] = []
+    const r = await graphAgent(
+      rig,
+      [{ name: 'load_skill', args: { name: 'docs/git-workflow' } }],
+      (req) => {
+        asked.push(req)
+        return { approved: false }
+      },
+    )
+    assert.deepEqual(
+      skillAsks(asked).map((q) => q.skill?.name),
+      ['docs/git-workflow'],
+    )
+    assert.match(r.results(1), /The user did not allow the skill/)
+    assert.ok(!r.seen.includes(SKILL_MARKERS.gitWorkflow))
+  })
+})
+
+test('mcp skills run scope (browser): guard - a server the run does not have stays refused', async () => {
+  const other = await startLocalMcpServer({ protocol: 'modern', skills: true })
+  const vendor = 'skill://elsewhere/vendor-guide/SKILL.md'
+  try {
+    await other.addSkill('elsewhere/vendor-guide', 'Vendor', '# V\n\nVENDOR-BODY\n', {
+      listed: false,
+    })
+    // Connected by the host, with skills on - but not given to this agent: not the run's.
+    const elsewhere = await connectMcpHttp({
+      other: { url: other.url, protocol: 'modern', skills: { consent: 'never' } },
+    })
+    try {
+      await withRig({}, async (rig) => {
+        const asked: ToolApprovalRequest[] = []
+        const r = await graphAgent(
+          rig,
+          [{ name: 'load_skill', args: { server: 'other', uri: vendor } }],
+          (req) => {
+            asked.push(req)
+            return true
+          },
+        )
+        assert.match(r.results(1), /load_skill: /)
+        assert.deepEqual(other.skillGets, [], 'nothing asked of a server the run does not have')
+        assert.deepEqual(skillAsks(asked), [])
+        assert.ok(!r.seen.includes('VENDOR-BODY'))
+      })
+    } finally {
+      await elsewhere.close()
+    }
+  } finally {
+    await other.close()
+  }
+})
+
+test("mcp skills run scope (browser): guard - a helper given none of the server's tools loads its skill, asked", async () => {
+  await withRig({ server: { skills: true } }, async (rig) => {
+    const asked: ToolApprovalRequest[] = []
+    const agent = await rig.agent({
+      tools: { note: note() },
+      subagents: { dynamic: true },
+      toolApproval: {
+        onRequest: (req) => {
+          asked.push(req)
+          return true
+        },
+      },
+    })
+    rig.scenario = {
+      calls: [{ name: SPAWN_SUBAGENT_TOOL, args: { task: '[[HELPER]] do it', tools: ['note'] } }],
+      helper: [{ name: 'load_skill', args: { name: 'docs/git-workflow' } }],
+    }
+    await run(rig, agent)
+    assert.deepEqual(
+      skillAsks(asked).map((q) => [q.skill?.name, Boolean(q.subagent)]),
+      [['docs/git-workflow', true]],
+    )
+    const helper = rig.calls.filter((c) => c.user.includes('[[HELPER]]'))
+    assert.ok(
+      JSON.stringify(helper.map((c) => c.options.prompt)).includes(SKILL_MARKERS.gitWorkflow),
+    )
+    for (const name of Object.keys(rig.mcp.tools)) {
+      assert.ok(
+        helper.every((c) => !c.tools.includes(name)),
+        name,
+      )
+    }
+  })
+})
+
 /** Both servers on one connection: `docs` (the rig's) and `other`, each with `skills`. */
 const withTwo = async (
   rig: Rig,

@@ -383,12 +383,14 @@ impl SkillBook {
     /// A helper's book (a dynamic subagent, a graph's node): its caller's skills as they are now -
     /// the host's, the lessons and the MCP servers' (the same entries: a helper has its caller's,
     /// not a copy, and its run is asked for one as any run is) - and, for a skill given by URI,
-    /// the servers of the helper's own tools. `None` when that leaves nothing to load.
-    pub(crate) fn for_helper(&self, sources: &[Arc<McpSkillCatalog>]) -> Option<SkillBook> {
+    /// the servers of the RUN (its caller's sources, the root agent's mounted tools): a helper's
+    /// MCP skills are judged on the run's scope, never on the tools it was given, and loading one
+    /// mounts nothing. `None` when that leaves nothing to load.
+    pub(crate) fn for_helper(&self) -> Option<SkillBook> {
         let book = SkillBook {
             skills: Mutex::new(self.list()),
             mcp: Mutex::new(self.mcp.lock().unwrap().clone()),
-            sources: sources.to_vec(),
+            sources: self.sources.clone(),
             mcp_consent: self.mcp_consent,
             memory: self.memory.clone(),
         };

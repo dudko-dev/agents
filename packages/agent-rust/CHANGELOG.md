@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- MCP skills in a graph's node (Orchestrator mode) or a helper the model started: a skill by URI
+  is loaded from the RUN's servers (`SkillBook::for_helper` keeps its caller's sources), not only
+  from the servers of the tools the node or helper was given - as a skill by name already was.
+  Loading one mounts none of the server's tools; a server the run does not have, or a skill the
+  person refused, stays refused.
+
 ## 0.3.0
 
 _2026-12-17_

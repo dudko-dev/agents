@@ -2541,6 +2541,7 @@ Future<Agent> createAgent(AgentConfig config) async {
   late final ToolSet baseTools;
   late final SandboxNotes? sandboxNotes;
   late final bool spawnBuiltIn;
+  late final List<McpSkillSource> mcpSkillSources;
   // The skills: the host's (checked, no two of one name), then the notebook's lessons, which join
   // this list in place (every prompt sees a new one at once).
   // A helper's config carries its caller's skills, MCP servers' ones among them (made by
@@ -2606,6 +2607,7 @@ Future<Agent> createAgent(AgentConfig config) async {
           mayNest: () => spawnBuiltIn,
           createAgent: createAgent,
           skills: () => skills,
+          mcpSkillSources: () => mcpSkillSources,
           sandboxNotes: () => sandboxNotes,
         ),
       ),
@@ -2646,10 +2648,13 @@ Future<Agent> createAgent(AgentConfig config) async {
       config.tools?[spawnSubagentTool] == null &&
       baseTools[spawnSubagentTool] != null;
   // The skills of the MCP servers with `skills` on (experimental), read from the mounted tools:
-  // named `<server>/<skill>`, capped, loaded on demand. A helper has its caller's, not a copy.
-  final mcpSkillSources = collectMcpSkillSources([
-    for (final t in baseTools.values) mcpToolOriginOf(t)?.skills,
-  ]);
+  // named `<server>/<skill>`, capped, loaded on demand. A helper has its caller's, not a copy -
+  // and the RUN's sources with them: its MCP skills are judged on the servers the run has, not on
+  // the tools it was given (a node with none of a server's tools loads that server's skill, asked
+  // in its own run; it mounts nothing).
+  mcpSkillSources =
+      seed?.mcpSkillSources ??
+      collectMcpSkillSources([for (final t in baseTools.values) mcpToolOriginOf(t)?.skills]);
   final mcpSkillMemory = McpSkillSnapshotMemory();
   if (seed == null) {
     skills.addAll(
@@ -2748,6 +2753,7 @@ Future<Agent> createAgent(AgentConfig config) async {
       approval: () => approval,
       skills: () => skills,
       createAgent: createAgent,
+      mcpSkillSources: () => mcpSkillSources,
     ),
   );
 }
