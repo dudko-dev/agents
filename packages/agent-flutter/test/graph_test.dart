@@ -324,6 +324,38 @@ void main() {
     c.dispose();
   });
 
+  testWidgets("an app that frames the chat: the sheet takes the chat's box, not the screen", (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844) * 2;
+    tester.view.devicePixelRatio = 2;
+    tester.view.padding = const FakeViewPadding(top: 59 * 2, bottom: 34 * 2);
+    tester.view.viewPadding = const FakeViewPadding(top: 59 * 2, bottom: 34 * 2);
+    addTearDown(tester.view.reset);
+    final c = FakeController()..events(review);
+    const chat = ValueKey('framed-chat');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 40),
+              child: AgentChat(key: chat, controller: c),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('graph-open-msg-1')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final area = tester.getRect(find.byKey(chat));
+    final close = tester.getRect(find.byTooltip('Close').last);
+    expect(area.contains(close.topLeft) && area.contains(close.bottomRight), isTrue);
+    expect(close.top, lessThan(area.top + 64));
+    c.dispose();
+  });
+
   testWidgets('a failed graph: the error in full, the node that never ran says so', (tester) async {
     final c = FakeController()..events(failed);
     final handle = tester.ensureSemantics();
@@ -374,7 +406,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byKey(const ValueKey('agents-graph')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('agents-graph')));
-    await tester.pumpAndSettle();
+    // The run goes on around the sheet (it covers the chat's box only), so nothing settles: wait
+    // out the route's transition instead.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
     expect(
       find.descendant(
         of: find.byType(GraphSheet),

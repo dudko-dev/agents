@@ -858,11 +858,15 @@ class _GraphSheetState extends State<GraphSheet> {
   }
 }
 
-/// Opens a graph sheet over the chat (a full-screen route), following [listenable]: [graphOf] is
-/// read again on every change, so the sheet shows the run as it goes. The chat's theme and labels
-/// are carried over.
+/// Opens a graph sheet over the chat, following [listenable]: [graphOf] is read again on every
+/// change, so the sheet shows the run as it goes. The chat's theme and labels are carried over.
+///
+/// With [within] (the chat's own context) the sheet takes exactly the chat's box, so it is no
+/// bigger than the agent itself; without it, or before that box is laid out, the whole screen.
+/// Either way it keeps clear of the status bar, the notch and the home indicator.
 Future<void> showGraphSheet(
   BuildContext context, {
+  BuildContext? within,
   required GraphView? Function() graphOf,
   Listenable? listenable,
   GraphFocus? focus,
@@ -872,32 +876,77 @@ Future<void> showGraphSheet(
   final labels = AgentLabels.of(context);
   return Navigator.of(context).push(
     PageRouteBuilder<void>(
-      // A phone: the sheet fills the screen. Wider: a panel over a scrim, the chat behind it.
-      opaque: MediaQuery.sizeOf(context).width < 760,
-      pageBuilder: (routeContext, _, _) => AgentChatThemeScope(
-        theme: theme,
-        child: AgentLabelsScope(
-          labels: labels,
-          child: DefaultTextStyle(
-            style: theme.text(),
-            child: ListenableBuilder(
-              listenable: listenable ?? const _Never(),
-              builder: (context, _) {
-                final graph = graphOf();
-                if (graph == null) return const SizedBox.shrink();
-                return GraphSheet(
-                  graph: graph,
-                  focus: focus,
-                  onOpenLink: onOpenLink,
-                  onClose: () => Navigator.of(routeContext).pop(),
-                );
-              },
+      // A narrow box: the sheet fills it. Wider: a panel over a scrim, the chat behind it. Not
+      // opaque either way: around the chat's box the page under it still shows.
+      opaque: false,
+      pageBuilder: (routeContext, _, _) => _GraphArea(
+        within: within,
+        child: AgentChatThemeScope(
+          theme: theme,
+          child: AgentLabelsScope(
+            labels: labels,
+            child: DefaultTextStyle(
+              style: theme.text(),
+              child: ListenableBuilder(
+                listenable: listenable ?? const _Never(),
+                builder: (context, _) {
+                  final graph = graphOf();
+                  if (graph == null) return const SizedBox.shrink();
+                  return GraphSheet(
+                    graph: graph,
+                    focus: focus,
+                    onOpenLink: onOpenLink,
+                    onClose: () => Navigator.of(routeContext).pop(),
+                  );
+                },
+              ),
             ),
           ),
         ),
       ),
     ),
   );
+}
+
+/// Places the sheet over [within]'s box (the chat), with the safe-area padding that still falls
+/// inside that box: a chat already below the status bar adds none.
+class _GraphArea extends StatelessWidget {
+  const _GraphArea({required this.within, required this.child});
+
+  final BuildContext? within;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    final at = within;
+    final box = at != null && at.mounted ? at.findRenderObject() : null;
+    if (box is! RenderBox || !box.attached || !box.hasSize) return child;
+    final screen = Offset.zero & mq.size;
+    final rect = (box.localToGlobal(Offset.zero) & box.size).intersect(screen);
+    if (rect.isEmpty) return child;
+    EdgeInsets inside(EdgeInsets p) => EdgeInsets.fromLTRB(
+      math.max(0, p.left - rect.left),
+      math.max(0, p.top - rect.top),
+      math.max(0, p.right - (screen.right - rect.right)),
+      math.max(0, p.bottom - (screen.bottom - rect.bottom)),
+    );
+    return Stack(
+      children: [
+        Positioned.fromRect(
+          rect: rect,
+          child: MediaQuery(
+            data: mq.copyWith(
+              size: rect.size,
+              padding: inside(mq.padding),
+              viewPadding: inside(mq.viewPadding),
+            ),
+            child: child,
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _Never implements Listenable {
