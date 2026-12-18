@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.2.3
+
+_2026-12-18_
+
+- README: a picture of the package at work, links to the live demo, the apps and the docs pages on agent.dudko.dev.
 
 - MCP skills in a graph's node (mode `'orchestrator'`) or a helper the model started are judged
   on the RUN's scope - the servers the run has and the person's consent - not on the tools the
