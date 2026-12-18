@@ -6,19 +6,30 @@
 //! through the AWS SDK's chain when a host passes `credentialProvider`; a host here can bring its
 //! own [`AwsCredentialProvider`] too (`BedrockAuth::Provider`).
 //!
-//! A security boundary: a secret key, a session token, an SSO access token and a container's
-//! authorization token travel in these requests. None is ever in a URL, an error or `Debug`;
-//! no redirect is followed; every answer is bounded in size and time; an SSO token goes only to
-//! the SSO portal of its region (https, or loopback http for a test endpoint), a container token
-//! only to a container endpoint the SDK allows. What would run a program (`credential_process`)
-//! or needs STS (`role_arn`, `web_identity_token_file`) is refused by name, never half-done.
+//! Roles are assumed through STS (`role_arn` with `source_profile` / `credential_source`, signed
+//! with SigV4 as Bedrock's calls are; `web_identity_token_file` and `AWS_WEB_IDENTITY_TOKEN_FILE`
+//! unsigned), an `sso_session`'s token is refreshed through SSO OIDC when it is about to expire,
+//! and a profile's `credential_process` is run under the host's [`CredentialProcessPolicy`]
+//! (`crate::providers::aws_process`).
+//!
+//! A security boundary: a secret key, a session token, an SSO access token, an SSO refresh token
+//! and client secret, a web identity token and a container's authorization token travel in these
+//! requests. None is ever in a URL, an error or `Debug`; no redirect is followed; every answer is
+//! bounded in size and time and its error is its status only; an SSO token goes only to the SSO
+//! portal of its region, a refresh token only to SSO OIDC, a request to STS only to STS (https, or
+//! loopback http for a test endpoint), a container token only to a container endpoint the SDK
+//! allows.
 
 use crate::error::{Error, Result};
-use crate::providers::bedrock::AwsCredentials;
+pub use crate::providers::aws_process::CredentialProcessPolicy;
+use crate::providers::aws_process::run_credential_process;
+use crate::providers::bedrock::{AwsCredentials, amz_date, sign_v4};
 use futures::StreamExt;
 use serde_json::Value;
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::future::Future;
+use std::path::{Path, PathBuf};
+use std::pin::Pin;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -289,13 +300,70 @@ fn expand(env: &EnvReader, path: String) -> PathBuf {
     }
 }
 
+type Ini = HashMap<String, HashMap<String, String>>;
+
+/// How many `source_profile` hops a role may take, at most.
+pub const AWS_PROFILE_MAX_CHAIN: usize = 8;
+/// A web identity token file, at most.
+pub const AWS_WEB_IDENTITY_TOKEN_MAX_BYTES: u64 = 64 * 1024;
+/// `duration_seconds` of a profile's role: what STS takes.
+const ROLE_DURATION: std::ops::RangeInclusive<u32> = 900..=43_200;
+
+/// The two files of the AWS CLI, read once per [`ProfileCredentials::provide`].
+struct AwsFiles {
+    credentials: Ini,
+    config: Ini,
+}
+
+impl AwsFiles {
+    fn section(profile: &str) -> String {
+        if profile == "default" {
+            "default".to_string()
+        } else {
+            format!("profile {profile}")
+        }
+    }
+
+    fn has(&self, profile: &str) -> bool {
+        self.credentials.contains_key(profile) || self.config.contains_key(&Self::section(profile))
+    }
+
+    /// A key of a profile: the credentials file first, then the config file.
+    fn get(&self, profile: &str, key: &str) -> Option<String> {
+        self.credentials
+            .get(profile)
+            .and_then(|c| c.get(key))
+            .or_else(|| {
+                self.config
+                    .get(&Self::section(profile))
+                    .and_then(|p| p.get(key))
+            })
+            .filter(|v| !v.is_empty())
+            .cloned()
+    }
+}
+
 /// A profile of `~/.aws/credentials` and `~/.aws/config` (`AWS_SHARED_CREDENTIALS_FILE`,
-/// `AWS_CONFIG_FILE`): static keys, or IAM Identity Center (`sso_session`, or the legacy
-/// `sso_start_url`) through the AWS CLI's token cache (`aws sso login`). The SSO portal is
-/// `portal.sso.<sso_region>.amazonaws.com`, or `AWS_ENDPOINT_URL_SSO`.
+/// `AWS_CONFIG_FILE`), resolved in the AWS SDK's order: a role assumed through STS (`role_arn` with
+/// `source_profile` - chained, at most [`AWS_PROFILE_MAX_CHAIN`] hops, a cycle refused - or
+/// `credential_source`), static keys, a role assumed with a web identity token
+/// (`web_identity_token_file`), IAM Identity Center (`sso_session`, or the legacy
+/// `sso_start_url`) through the AWS CLI's token cache (`aws sso login`; an `sso_session`'s token
+/// refreshed through SSO OIDC when it is about to expire), then `credential_process` under the
+/// host's [`CredentialProcessPolicy`]. As a `source_profile`, a profile's keys win over its own
+/// role (the SDK's rule).
+///
+/// The endpoints: the SSO portal `portal.sso.<sso_region>.amazonaws.com` (`AWS_ENDPOINT_URL_SSO`),
+/// SSO OIDC `oidc.<sso_region>.amazonaws.com` (`AWS_ENDPOINT_URL_SSO_OIDC`), STS
+/// `sts.<region>.amazonaws.com` (`AWS_ENDPOINT_URL_STS`) - an override https, or http to a
+/// loopback address only. STS's region: the profile's `region`, else the caller's
+/// ([`ProfileCredentials::with_region`]: Bedrock's), else `AWS_REGION` / `AWS_DEFAULT_REGION`,
+/// else `us-east-1`.
 pub struct ProfileCredentials {
     env: EnvReader,
     profile: String,
+    credential_process: CredentialProcessPolicy,
+    region: Option<String>,
 }
 
 impl ProfileCredentials {
@@ -305,7 +373,24 @@ impl ProfileCredentials {
             .filter(|p| !p.is_empty())
             .or_else(|| env("AWS_PROFILE").filter(|p| !p.is_empty()))
             .unwrap_or_else(|| "default".into());
-        ProfileCredentials { env, profile }
+        ProfileCredentials {
+            env,
+            profile,
+            credential_process: CredentialProcessPolicy::default(),
+            region: None,
+        }
+    }
+
+    /// Whether (and which) `credential_process` programs may run. Default: any, as in the SDK.
+    pub fn with_credential_process(mut self, policy: CredentialProcessPolicy) -> Self {
+        self.credential_process = policy;
+        self
+    }
+
+    /// The caller's region: STS's when the profile names none.
+    pub fn with_region(mut self, region: Option<String>) -> Self {
+        self.region = region.filter(|r| !r.is_empty());
+        self
     }
 
     fn file(&self, var: &str, default: &str) -> Option<PathBuf> {
@@ -315,7 +400,7 @@ impl ProfileCredentials {
         }
     }
 
-    async fn read_ini(path: Option<PathBuf>) -> HashMap<String, HashMap<String, String>> {
+    async fn read_ini(path: Option<PathBuf>) -> Ini {
         match path {
             Some(p) => tokio::fs::read_to_string(p)
                 .await
@@ -327,107 +412,216 @@ impl ProfileCredentials {
 
     /// `None` when neither file has the profile.
     async fn try_provide(&self) -> Result<Option<ProvidedCredentials>> {
-        let source = format!("profile \"{}\"", self.profile);
-        let credentials = Self::read_ini(self.file("AWS_SHARED_CREDENTIALS_FILE", "credentials"))
-            .await
-            .remove(&self.profile);
-        let config = Self::read_ini(self.file("AWS_CONFIG_FILE", "config")).await;
-        let section = if self.profile == "default" {
-            "default".to_string()
-        } else {
-            format!("profile {}", self.profile)
+        let files = AwsFiles {
+            credentials: Self::read_ini(self.file("AWS_SHARED_CREDENTIALS_FILE", "credentials"))
+                .await,
+            config: Self::read_ini(self.file("AWS_CONFIG_FILE", "config")).await,
         };
-        let profile = config.get(&section);
-        if credentials.is_none() && profile.is_none() {
+        if !files.has(&self.profile) {
             return Ok(None);
         }
-        let get = |k: &str| {
-            credentials
-                .as_ref()
-                .and_then(|c| c.get(k))
-                .or_else(|| profile.and_then(|p| p.get(k)))
-                .filter(|v| !v.is_empty())
-                .cloned()
-        };
-        if let (Some(access_key_id), Some(secret_access_key)) =
-            (get("aws_access_key_id"), get("aws_secret_access_key"))
-        {
-            return Ok(Some(ProvidedCredentials {
-                credentials: AwsCredentials {
-                    access_key_id,
-                    secret_access_key,
-                    session_token: get("aws_session_token"),
-                },
-                expires_at: None,
-            }));
-        }
-        // Refused by name: these would run a program or need STS, which this crate does not do.
-        for (key, why) in [
-            (
-                "credential_process",
-                "credential_process is not run by this crate (it would start a program)",
-            ),
-            (
-                "role_arn",
-                "role_arn (assuming a role through STS) is not supported here",
-            ),
-            (
-                "web_identity_token_file",
-                "web_identity_token_file (STS) is not supported here",
-            ),
-        ] {
-            if get(key).is_some() {
+        let mut visited = Vec::new();
+        self.resolve(&files, self.profile.clone(), &mut visited)
+            .await
+            .map(Some)
+    }
+
+    fn sts_region(&self, profile_region: Option<String>) -> String {
+        profile_region
+            .or_else(|| self.region.clone())
+            .or_else(|| (self.env)("AWS_REGION").filter(|r| !r.is_empty()))
+            .or_else(|| (self.env)("AWS_DEFAULT_REGION").filter(|r| !r.is_empty()))
+            .unwrap_or_else(|| "us-east-1".into())
+    }
+
+    /// One profile; `visited` holds the source profiles followed so far (the first profile is
+    /// not in it, so a profile may name itself as the source of its own keys).
+    fn resolve<'a>(
+        &'a self,
+        files: &'a AwsFiles,
+        name: String,
+        visited: &'a mut Vec<String>,
+    ) -> Pin<Box<dyn Future<Output = Result<ProvidedCredentials>> + Send + 'a>> {
+        Box::pin(async move {
+            let source = format!("profile \"{name}\"");
+            if !files.has(&name) {
                 return Err(failed(
                     &source,
-                    format!(
-                        "{why}: give the model credentials of a profile with keys or SSO, or bring your own AwsCredentialProvider"
-                    ),
+                    "no such profile in the AWS credentials or config file",
                 ));
             }
+            let get = |k: &str| files.get(&name, k);
+            let keys = || match (get("aws_access_key_id"), get("aws_secret_access_key")) {
+                (Some(access_key_id), Some(secret_access_key)) => Some(ProvidedCredentials {
+                    credentials: AwsCredentials {
+                        access_key_id,
+                        secret_access_key,
+                        session_token: get("aws_session_token"),
+                    },
+                    expires_at: None,
+                }),
+                _ => None,
+            };
+            if !visited.is_empty()
+                && let Some(c) = keys()
+            {
+                return Ok(c);
+            }
+            let role_arn = get("role_arn");
+            if let Some(role_arn) = &role_arn {
+                let source_profile = get("source_profile");
+                let credential_source = get("credential_source");
+                if source_profile.is_some() || credential_source.is_some() {
+                    return self
+                        .assume_role(
+                            files,
+                            &name,
+                            &source,
+                            role_arn,
+                            source_profile,
+                            credential_source,
+                            visited,
+                        )
+                        .await;
+                }
+            }
+            if let Some(c) = keys() {
+                return Ok(c);
+            }
+            if let (Some(role_arn), Some(token_file)) = (&role_arn, get("web_identity_token_file"))
+            {
+                let region = self.sts_region(get("region"));
+                return web_identity(
+                    &self.env,
+                    &source,
+                    &region,
+                    role_arn,
+                    &token_file,
+                    get("role_session_name"),
+                )
+                .await;
+            }
+            if let Some(session) = get("sso_session") {
+                let s = files
+                    .config
+                    .get(&format!("sso-session {session}"))
+                    .ok_or_else(|| {
+                        failed(&source, format!("no [sso-session {session}] section"))
+                    })?;
+                let region = s
+                    .get("sso_region")
+                    .cloned()
+                    .ok_or_else(|| failed(&source, "the sso-session has no sso_region"))?;
+                return self.sso(&source, &get, &session, &region, true).await;
+            }
+            if let Some(start_url) = get("sso_start_url") {
+                let region = get("sso_region")
+                    .ok_or_else(|| failed(&source, "the profile has no sso_region"))?;
+                return self.sso(&source, &get, &start_url, &region, false).await;
+            }
+            if let Some(line) = get("credential_process") {
+                return run_credential_process(&source, &line, &self.credential_process, &self.env)
+                    .await;
+            }
+            if role_arn.is_some() {
+                return Err(failed(
+                    &source,
+                    "role_arn needs source_profile, credential_source or web_identity_token_file",
+                ));
+            }
+            Err(failed(
+                &source,
+                "it has neither keys (aws_access_key_id / aws_secret_access_key), a role, SSO settings nor credential_process",
+            ))
+        })
+    }
+
+    /// `role_arn` assumed through STS's AssumeRole, signed with the source's credentials.
+    #[allow(clippy::too_many_arguments)]
+    async fn assume_role(
+        &self,
+        files: &AwsFiles,
+        name: &str,
+        source: &str,
+        role_arn: &str,
+        source_profile: Option<String>,
+        credential_source: Option<String>,
+        visited: &mut Vec<String>,
+    ) -> Result<ProvidedCredentials> {
+        let get = |k: &str| files.get(name, k);
+        if get("mfa_serial").is_some() {
+            return Err(failed(
+                source,
+                "mfa_serial is not supported here (it needs a code a person types): bring your own AwsCredentialProvider",
+            ));
         }
-        if let Some(session) = get("sso_session") {
-            let s = config
-                .get(&format!("sso-session {session}"))
-                .ok_or_else(|| failed(&source, format!("no [sso-session {session}] section")))?;
-            let region = s
-                .get("sso_region")
-                .cloned()
-                .ok_or_else(|| failed(&source, "the sso-session has no sso_region"))?;
-            return self.sso(&source, &session, &region).await.map(Some);
+        let base = match (source_profile, credential_source) {
+            (Some(_), Some(_)) => {
+                return Err(failed(
+                    source,
+                    "it names both source_profile and credential_source",
+                ));
+            }
+            (Some(sp), None) => {
+                if visited.contains(&sp) {
+                    return Err(failed(
+                        source,
+                        format!("source_profile \"{sp}\" makes a cycle"),
+                    ));
+                }
+                if visited.len() >= AWS_PROFILE_MAX_CHAIN {
+                    return Err(failed(
+                        source,
+                        format!("more than {AWS_PROFILE_MAX_CHAIN} source_profile hops"),
+                    ));
+                }
+                visited.push(sp.clone());
+                self.resolve(files, sp, visited).await?
+            }
+            (None, Some(cs)) => credential_source_of(&self.env, source, &cs).await?,
+            (None, None) => return Err(failed(source, "role_arn has no source")),
+        };
+        let duration = match get("duration_seconds") {
+            None => None,
+            Some(d) => Some(
+                d.parse::<u32>()
+                    .ok()
+                    .filter(|d| ROLE_DURATION.contains(d))
+                    .ok_or_else(|| failed(source, "duration_seconds is 900..43200"))?,
+            ),
+        };
+        let session = session_name(source, get("role_session_name"))?;
+        let region = self.sts_region(get("region"));
+        let duration = duration.map(|d| d.to_string());
+        let external_id = get("external_id");
+        let mut form: Vec<(&str, &str)> = vec![
+            ("Action", "AssumeRole"),
+            ("Version", "2011-06-15"),
+            ("RoleArn", role_arn),
+            ("RoleSessionName", &session),
+        ];
+        if let Some(d) = &duration {
+            form.push(("DurationSeconds", d));
         }
-        if let Some(start_url) = get("sso_start_url") {
-            let region = get("sso_region")
-                .ok_or_else(|| failed(&source, "the profile has no sso_region"))?;
-            return self.sso(&source, &start_url, &region).await.map(Some);
+        if let Some(e) = &external_id {
+            form.push(("ExternalId", e));
         }
-        Err(failed(
-            &source,
-            "it has neither keys (aws_access_key_id / aws_secret_access_key) nor SSO settings",
-        ))
+        sts_call(&self.env, source, &region, &form, Some(&base.credentials)).await
     }
 
     /// IAM Identity Center: the cached token of `aws sso login`, exchanged for the role's
-    /// credentials. `cache_key` is the session's name (or the legacy start URL).
+    /// credentials. `cache_key` is the session's name (or the legacy start URL); `refresh` (an
+    /// `sso_session` only, as in the SDK) refreshes a token about to expire through SSO OIDC.
     async fn sso(
         &self,
         source: &str,
+        get: &(dyn Fn(&str) -> Option<String> + Sync),
         cache_key: &str,
         region: &str,
+        refresh: bool,
     ) -> Result<ProvidedCredentials> {
-        let config = Self::read_ini(self.file("AWS_CONFIG_FILE", "config")).await;
-        let section = if self.profile == "default" {
-            "default".to_string()
-        } else {
-            format!("profile {}", self.profile)
-        };
-        let profile = config.get(&section);
-        let field = |k: &str| {
-            profile
-                .and_then(|p| p.get(k))
-                .filter(|v| !v.is_empty())
-                .cloned()
-                .ok_or_else(|| failed(source, format!("the profile has no {k}")))
-        };
+        let field =
+            |k: &str| get(k).ok_or_else(|| failed(source, format!("the profile has no {k}")));
         let (account, role) = (field("sso_account_id")?, field("sso_role_name")?);
         let digest = ring::digest::digest(
             &ring::digest::SHA1_FOR_LEGACY_USE_ONLY,
@@ -443,22 +637,32 @@ impl ProfileCredentials {
             .await
             .map_err(|_| failed(source, format!("no cached SSO token: {login}")))?;
         let cached = json_of(source, &cached)?;
-        let token = text_of(&cached, "accessToken").ok_or_else(|| {
+        let mut token = text_of(&cached, "accessToken").ok_or_else(|| {
             failed(
                 source,
                 format!("the cached SSO token is not readable: {login}"),
             )
         })?;
-        let expired = text_of(&cached, "expiresAt")
-            .and_then(|e| parse_time(&e))
-            .is_none_or(|at| at <= SystemTime::now());
-        if expired {
+        let mut expires = text_of(&cached, "expiresAt").and_then(|e| parse_time(&e));
+        let about_to_expire = expires.is_none_or(|at| {
+            at.checked_sub(AWS_CREDENTIALS_REFRESH_BEFORE)
+                .is_none_or(|edge| SystemTime::now() >= edge)
+        });
+        if refresh
+            && about_to_expire
+            && let Some((t, at)) = refresh_sso_token(&self.env, region, &path, cached).await
+        {
+            token = t;
+            expires = Some(at);
+        }
+        if expires.is_none_or(|at| at <= SystemTime::now()) {
             return Err(failed(
                 source,
                 format!("the SSO token has expired: {login}"),
             ));
         }
-        let endpoint = sso_endpoint(&self.env, region).map_err(|why| failed(source, why))?;
+        let endpoint = service_endpoint(&self.env, region, "AWS_ENDPOINT_URL_SSO", "portal.sso")
+            .map_err(|why| failed(source, why))?;
         let url = reqwest::Url::parse_with_params(
             &format!("{endpoint}/federation/credentials"),
             &[
@@ -495,31 +699,319 @@ impl ProfileCredentials {
     }
 }
 
-/// Where an SSO token may go: the region's portal, or `AWS_ENDPOINT_URL_SSO` when it is https
-/// (or http to a loopback address, for a local stand-in).
-fn sso_endpoint(env: &EnvReader, region: &str) -> std::result::Result<String, String> {
-    if !region
-        .chars()
-        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
-        || region.is_empty()
+/// SSO OIDC's CreateToken with `grant_type` `refresh_token`, from the cache file's `clientId`,
+/// `clientSecret` and `refreshToken` (the client's registration not expired), as the AWS CLI /
+/// SDK do; the new token written back into the cache file atomically (a write that fails is
+/// ignored, as there). `None` on any failure: the caller says `aws sso login`.
+async fn refresh_sso_token(
+    env: &EnvReader,
+    region: &str,
+    path: &Path,
+    mut cached: Value,
+) -> Option<(String, SystemTime)> {
+    let client_id = text_of(&cached, "clientId")?;
+    let client_secret = text_of(&cached, "clientSecret")?;
+    let refresh_token = text_of(&cached, "refreshToken")?;
+    if let Some(reg) = text_of(&cached, "registrationExpiresAt")
+        && parse_time(&reg).is_none_or(|at| at <= SystemTime::now())
     {
-        return Err("the sso_region is not a region name".into());
+        return None;
     }
-    match env("AWS_ENDPOINT_URL_SSO").filter(|v| !v.is_empty()) {
-        None => Ok(format!("https://portal.sso.{region}.amazonaws.com")),
+    let endpoint = service_endpoint(env, region, "AWS_ENDPOINT_URL_SSO_OIDC", "oidc").ok()?;
+    let body = send(
+        "SSO OIDC",
+        client(true)
+            .post(format!("{endpoint}/token"))
+            .json(&serde_json::json!({
+                "clientId": client_id,
+                "clientSecret": client_secret,
+                "grantType": "refresh_token",
+                "refreshToken": refresh_token,
+            })),
+    )
+    .await
+    .ok()?;
+    let v: Value = serde_json::from_slice(&body).ok()?;
+    let token = text_of(&v, "accessToken")?;
+    let expires_in = v
+        .get("expiresIn")
+        .and_then(Value::as_u64)
+        .filter(|s| *s > 0)?;
+    let at = SystemTime::now() + Duration::from_secs(expires_in);
+    if let Some(o) = cached.as_object_mut() {
+        o.insert("accessToken".into(), Value::String(token.clone()));
+        o.insert("expiresAt".into(), Value::String(format_time(at)));
+        if let Some(r) = text_of(&v, "refreshToken") {
+            o.insert("refreshToken".into(), Value::String(r));
+        }
+        if let Ok(bytes) = serde_json::to_vec(&cached) {
+            let _ = write_atomically(path, &bytes).await;
+        }
+    }
+    Some((token, at))
+}
+
+/// A file replaced whole: a new file beside it (`0600` on Unix), synced, renamed over it.
+async fn write_atomically(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    use tokio::io::AsyncWriteExt;
+    let dir = path
+        .parent()
+        .ok_or_else(|| std::io::Error::other("no directory"))?;
+    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("token");
+    let tmp = dir.join(format!(".{name}.{}.tmp", uuid::Uuid::new_v4().simple()));
+    let mut options = tokio::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    options.mode(0o600);
+    let written = async {
+        let mut f = options.open(&tmp).await?;
+        f.write_all(bytes).await?;
+        f.sync_all().await?;
+        drop(f);
+        tokio::fs::rename(&tmp, path).await
+    }
+    .await;
+    if written.is_err() {
+        let _ = tokio::fs::remove_file(&tmp).await;
+    }
+    written
+}
+
+/// An ISO 8601 moment in UTC, whole seconds (`2026-12-17T21:00:00Z`): the inverse of
+/// [`parse_time`].
+pub fn format_time(at: SystemTime) -> String {
+    let secs = at
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0) as i64;
+    let d = crate::providers::bedrock::amz_date(UNIX_EPOCH + Duration::from_secs(secs as u64));
+    // `YYYYMMDDTHHMMSSZ` -> `YYYY-MM-DDTHH:MM:SSZ`.
+    format!(
+        "{}-{}-{}T{}:{}:{}Z",
+        &d[0..4],
+        &d[4..6],
+        &d[6..8],
+        &d[9..11],
+        &d[11..13],
+        &d[13..15]
+    )
+}
+
+/// `credential_source`: where a role's source credentials come from, as the SDK names them.
+async fn credential_source_of(
+    env: &EnvReader,
+    source: &str,
+    credential_source: &str,
+) -> Result<ProvidedCredentials> {
+    match credential_source {
+        "Environment" => EnvironmentCredentials::new(env.clone()).provide().await,
+        "Ec2InstanceMetadata" => {
+            InstanceMetadataCredentials::new(env.clone())
+                .provide()
+                .await
+        }
+        "EcsContainer" => ContainerCredentials::new(env.clone()).provide().await,
+        _ => Err(failed(
+            source,
+            "credential_source is Environment, Ec2InstanceMetadata or EcsContainer",
+        )),
+    }
+}
+
+/// A role session's name: the given one if STS would take it (`[\w+=,.@-]`, 2-64), else an
+/// error; none given, `dudko-agent-<ms>` (the SDK's `aws-sdk-*-<ms>`).
+fn session_name(source: &str, given: Option<String>) -> Result<String> {
+    match given {
+        None => Ok(format!(
+            "dudko-agent-{}",
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map(|d| d.as_millis())
+                .unwrap_or(0)
+        )),
+        Some(n)
+            if (2..=64).contains(&n.len())
+                && n.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || "+=,.@_-".contains(c)) =>
+        {
+            Ok(n)
+        }
+        Some(_) => Err(failed(source, "the role session name is not one STS takes")),
+    }
+}
+
+/// STS's AssumeRoleWithWebIdentity: unsigned, the token read from its file at each call and sent
+/// in the form body only.
+async fn web_identity(
+    env: &EnvReader,
+    source: &str,
+    region: &str,
+    role_arn: &str,
+    token_file: &str,
+    session: Option<String>,
+) -> Result<ProvidedCredentials> {
+    let path = expand(env, token_file.to_string());
+    let unreadable = || failed(source, "the web identity token file cannot be read");
+    let meta = tokio::fs::metadata(&path).await.map_err(|_| unreadable())?;
+    if meta.len() > AWS_WEB_IDENTITY_TOKEN_MAX_BYTES {
+        return Err(failed(
+            source,
+            format!(
+                "the web identity token file is larger than {AWS_WEB_IDENTITY_TOKEN_MAX_BYTES} bytes"
+            ),
+        ));
+    }
+    let token = tokio::fs::read_to_string(&path)
+        .await
+        .map_err(|_| unreadable())?
+        .trim()
+        .to_string();
+    if token.is_empty() {
+        return Err(failed(source, "the web identity token file is empty"));
+    }
+    let session = session_name(source, session)?;
+    sts_call(
+        env,
+        source,
+        region,
+        &[
+            ("Action", "AssumeRoleWithWebIdentity"),
+            ("Version", "2011-06-15"),
+            ("RoleArn", role_arn),
+            ("RoleSessionName", &session),
+            ("WebIdentityToken", &token),
+        ],
+        None,
+    )
+    .await
+}
+
+/// One STS call (the query protocol: a form POSTed to `/`, an XML answer), signed with SigV4
+/// when `signer` is given. Its parameters go in the body, never the URL.
+async fn sts_call(
+    env: &EnvReader,
+    source: &str,
+    region: &str,
+    form: &[(&str, &str)],
+    signer: Option<&AwsCredentials>,
+) -> Result<ProvidedCredentials> {
+    let endpoint = service_endpoint(env, region, "AWS_ENDPOINT_URL_STS", "sts")
+        .map_err(|why| failed(source, why))?;
+    let url = reqwest::Url::parse(&format!("{endpoint}/"))
+        .map_err(|_| failed(source, "the STS endpoint is not a URL"))?;
+    let body = url::form_urlencoded::Serializer::new(String::new())
+        .extend_pairs(form)
+        .finish();
+    let content_type = "application/x-www-form-urlencoded; charset=utf-8";
+    let mut request = client(true)
+        .post(url.clone())
+        .header("content-type", content_type);
+    if let Some(credentials) = signer {
+        let host = url.host_str().unwrap_or_default();
+        let host = match url.port() {
+            Some(p) => format!("{host}:{p}"),
+            None => host.to_string(),
+        };
+        for (k, v) in sign_v4(
+            "POST",
+            url.path(),
+            "",
+            &[
+                ("host".into(), host),
+                ("content-type".into(), content_type.into()),
+            ],
+            body.as_bytes(),
+            region,
+            "sts",
+            credentials,
+            &amz_date(SystemTime::now()),
+        ) {
+            request = request.header(k, v);
+        }
+    }
+    let answer = send(source, request.body(body)).await?;
+    sts_credentials(source, &answer)
+}
+
+/// The `<Credentials>` of an STS answer.
+fn sts_credentials(source: &str, body: &[u8]) -> Result<ProvidedCredentials> {
+    let none = || failed(source, "the STS answer carries no credentials");
+    let text = std::str::from_utf8(body).map_err(|_| none())?;
+    let block = xml_element(text, "Credentials").ok_or_else(none)?;
+    let field = |tag: &str| {
+        xml_element(block, tag)
+            .map(xml_unescape)
+            .filter(|v| !v.is_empty())
+    };
+    match (field("AccessKeyId"), field("SecretAccessKey")) {
+        (Some(access_key_id), Some(secret_access_key)) => Ok(ProvidedCredentials {
+            credentials: AwsCredentials {
+                access_key_id,
+                secret_access_key,
+                session_token: field("SessionToken"),
+            },
+            expires_at: field("Expiration").and_then(|e| parse_time(&e)),
+        }),
+        _ => Err(none()),
+    }
+}
+
+fn xml_element<'a>(xml: &'a str, tag: &str) -> Option<&'a str> {
+    let open = format!("<{tag}>");
+    let close = format!("</{tag}>");
+    let start = xml.find(&open)? + open.len();
+    let end = xml[start..].find(&close)? + start;
+    Some(xml[start..end].trim())
+}
+
+fn xml_unescape(s: &str) -> String {
+    s.replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&apos;", "'")
+        .replace("&amp;", "&")
+}
+
+/// Where a service's request may go: `https://<service>.<region>.amazonaws.com` (`.com.cn` in a
+/// China region), or the override in `var` when it is https (or http to a loopback address, for
+/// a local stand-in) without credentials.
+fn service_endpoint(
+    env: &EnvReader,
+    region: &str,
+    var: &str,
+    service: &str,
+) -> std::result::Result<String, String> {
+    if region.is_empty()
+        || !region
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+    {
+        return Err(format!("the region of {service} is not a region name"));
+    }
+    match env(var).filter(|v| !v.is_empty()) {
+        None => {
+            let suffix = if region.starts_with("cn-") {
+                "amazonaws.com.cn"
+            } else {
+                "amazonaws.com"
+            };
+            Ok(format!("https://{service}.{region}.{suffix}"))
+        }
         Some(e) => {
-            let url = reqwest::Url::parse(&e).map_err(|_| "AWS_ENDPOINT_URL_SSO is not a URL")?;
+            let url = reqwest::Url::parse(&e).map_err(|_| format!("{var} is not a URL"))?;
             if !url.username().is_empty() || url.password().is_some() {
-                return Err("AWS_ENDPOINT_URL_SSO carries credentials".into());
+                return Err(format!("{var} carries credentials"));
+            }
+            if url.query().is_some() || url.fragment().is_some() {
+                return Err(format!("{var} carries a query or a fragment"));
             }
             match url.scheme() {
                 "https" => {}
                 "http" if is_loopback(&url) => {}
                 _ => {
-                    return Err(
-                        "AWS_ENDPOINT_URL_SSO must be https (http only to a loopback address)"
-                            .into(),
-                    );
+                    return Err(format!(
+                        "{var} must be https (http only to a loopback address)"
+                    ));
                 }
             }
             Ok(e.trim_end_matches('/').to_string())
@@ -543,6 +1035,65 @@ impl AwsCredentialProvider for ProfileCredentials {
             failed(
                 &format!("profile \"{}\"", self.profile),
                 "no such profile in the AWS credentials or config file",
+            )
+        })
+    }
+}
+
+// ── a web identity from the environment (EKS IRSA and the like) ──────────────
+
+/// `AWS_WEB_IDENTITY_TOKEN_FILE` + `AWS_ROLE_ARN` (+ `AWS_ROLE_SESSION_NAME`): the role assumed
+/// through STS's AssumeRoleWithWebIdentity, the token read from its file at each call. STS's
+/// region: the caller's ([`WebIdentityCredentials::with_region`]), else `AWS_REGION` /
+/// `AWS_DEFAULT_REGION`, else `us-east-1`.
+pub struct WebIdentityCredentials {
+    env: EnvReader,
+    region: Option<String>,
+}
+
+impl WebIdentityCredentials {
+    pub fn new(env: EnvReader) -> Self {
+        WebIdentityCredentials { env, region: None }
+    }
+
+    pub fn with_region(mut self, region: Option<String>) -> Self {
+        self.region = region.filter(|r| !r.is_empty());
+        self
+    }
+
+    async fn try_provide(&self) -> Result<Option<ProvidedCredentials>> {
+        let get = |n: &str| (self.env)(n).filter(|v| !v.is_empty());
+        let (Some(token_file), Some(role_arn)) =
+            (get("AWS_WEB_IDENTITY_TOKEN_FILE"), get("AWS_ROLE_ARN"))
+        else {
+            return Ok(None);
+        };
+        let region = self
+            .region
+            .clone()
+            .or_else(|| get("AWS_REGION"))
+            .or_else(|| get("AWS_DEFAULT_REGION"))
+            .unwrap_or_else(|| "us-east-1".into());
+        web_identity(
+            &self.env,
+            "web identity",
+            &region,
+            &role_arn,
+            &token_file,
+            get("AWS_ROLE_SESSION_NAME"),
+        )
+        .await
+        .map(Some)
+    }
+}
+
+#[async_trait::async_trait]
+impl AwsCredentialProvider for WebIdentityCredentials {
+    async fn provide(&self) -> Result<ProvidedCredentials> {
+        self.try_provide().await?.ok_or_else(|| {
+            failed(
+                "web identity",
+                "AWS_WEB_IDENTITY_TOKEN_FILE and AWS_ROLE_ARN are not set",
             )
         })
     }
@@ -718,18 +1269,38 @@ impl AwsCredentialProvider for InstanceMetadataCredentials {
 
 // ── the chain ────────────────────────────────────────────────────────────────
 
-/// The AWS SDK's default order: the environment, the profile (`AWS_PROFILE` or `default`: keys
-/// or SSO), a container's endpoint, then the instance's metadata. A source that is set up but
-/// fails ends the chain with its error (an expired SSO token is said, not skipped). Wrapped in
-/// [`CachedCredentials`] by [`default_credential_chain`].
+/// The AWS SDK's default order: the environment, the profile (`AWS_PROFILE` or `default`: keys,
+/// a role, SSO or `credential_process`), a web identity from the environment
+/// (`AWS_WEB_IDENTITY_TOKEN_FILE` + `AWS_ROLE_ARN`), a container's endpoint, then the instance's
+/// metadata. A source that is set up but fails ends the chain with its error (an expired SSO
+/// token is said, not skipped). Wrapped in [`CachedCredentials`] by [`default_credential_chain`].
 pub struct CredentialChain {
     env: EnvReader,
     profile: Option<String>,
+    credential_process: CredentialProcessPolicy,
+    region: Option<String>,
 }
 
 impl CredentialChain {
     pub fn new(env: EnvReader, profile: Option<String>) -> Self {
-        CredentialChain { env, profile }
+        CredentialChain {
+            env,
+            profile,
+            credential_process: CredentialProcessPolicy::default(),
+            region: None,
+        }
+    }
+
+    /// Whether (and which) a profile's `credential_process` programs may run.
+    pub fn with_credential_process(mut self, policy: CredentialProcessPolicy) -> Self {
+        self.credential_process = policy;
+        self
+    }
+
+    /// The caller's region: STS's when a profile names none.
+    pub fn with_region(mut self, region: Option<String>) -> Self {
+        self.region = region.filter(|r| !r.is_empty());
+        self
     }
 }
 
@@ -740,6 +1311,15 @@ impl AwsCredentialProvider for CredentialChain {
             return Ok(c);
         }
         if let Some(c) = ProfileCredentials::new(self.env.clone(), self.profile.clone())
+            .with_credential_process(self.credential_process.clone())
+            .with_region(self.region.clone())
+            .try_provide()
+            .await?
+        {
+            return Ok(c);
+        }
+        if let Some(c) = WebIdentityCredentials::new(self.env.clone())
+            .with_region(self.region.clone())
             .try_provide()
             .await?
         {
@@ -755,20 +1335,21 @@ impl AwsCredentialProvider for CredentialChain {
         if imds.disabled() {
             return Err(failed(
                 "default chain",
-                "no credentials: none in the environment, the profile or a container, and the instance metadata is disabled",
+                "no credentials: none in the environment, the profile, a web identity or a container, and the instance metadata is disabled",
             ));
         }
         imds.provide().await.map_err(|e| {
             failed(
                 "default chain",
-                format!("no credentials in the environment, the profile or a container; {e}"),
+                format!("no credentials in the environment, the profile, a web identity or a container; {e}"),
             )
         })
     }
 }
 
 /// [`CredentialChain`] behind a cache: what `providerOptions.credentialProvider: "default"`
-/// builds.
+/// builds (with the spec's `credentialProcess` and region, through
+/// [`CredentialChain::with_credential_process`] / [`CredentialChain::with_region`]).
 pub fn default_credential_chain(
     env: EnvReader,
     profile: Option<String>,

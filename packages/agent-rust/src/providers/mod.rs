@@ -3,6 +3,7 @@
 
 pub mod anthropic;
 pub mod aws_credentials;
+pub mod aws_process;
 pub mod bedrock;
 pub mod google;
 pub mod http_util;
