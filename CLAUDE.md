@@ -408,8 +408,14 @@ package, six private apps and private examples (with their shared package):
   and `docs/*.md`, the Deploy section from `examples/README.md` and the swarm examples' READMEs,
   and the Apps section from `apps/app/README.md`, `apps/chrome/README.md`, `apps/vscode/README.md`
   and `apps/studio/README.md`; the Node agent's pages are its README, `docs/capabilities.md` and
-  `docs/cli.md` (`scripts/sync-docs.mjs`): edit the source file, never the copy. The sidebar's
-  order: Start here, Apps, Node agent, Browser agent, React, Any framework, Deploy. A page is for the people who USE what it
+  `docs/cli.md`; the Dart and Flutter pages are `packages/agent-dart/README.md` (`/docs/dart/`) and
+  `packages/agent-flutter/README.md` (`/docs/flutter/`), the Rust page `packages/agent-rust/README.md`
+  (`/docs/rust/`) (`scripts/sync-docs.mjs`): edit the source file, never the copy. The sidebar's
+  order: Start here, Apps, Node agent, Browser agent, Dart and Flutter, Rust, React, Any framework,
+  Deploy. The four cores' READMEs (`packages/agent`, `agent-web`, `agent-dart`, `agent-rust`) open
+  with a diagram, `docs/architecture.png` rendered from `docs/architecture.svg` (each package's
+  `CLAUDE.md` says how), and a "A chat UI for it" section: what connects to that core and where -
+  keep both true when what a core is or what connects to it changes. A page is for the people who USE what it
   describes: building, testing, publishing, CI, store uploads, version bumps and how the pictures
   are made go in that project's `MAINTAINERS.md` (or `CLAUDE.md`), which the site does not publish
   and neither npm (`files`) nor the `.vsix` (`.vscodeignore`) ships. Nor does a page describe OUR

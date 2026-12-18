@@ -38,7 +38,7 @@ export const librarySkill = (k: IKnowledge = KNOWLEDGE): ISkill =>
   defineSkill({
     name: 'library-usage',
     description:
-      "Using the project's agent libraries (@dudko.dev/agent, agent-web, agent-web-ui, agent-web-react, agent-web-element, the Vue / Angular / Svelte bindings) and its swarm deployment examples, and the project's apps in depth (the app at /app/, Pipeline Studio, the Chrome extension, the VS Code extension): install, configuration, API, features, examples, errors.",
+      "Using the project's agent libraries (@dudko.dev/agent, agent-web, agent-web-ui, agent-web-react, agent-web-element, the Vue / Angular / Svelte bindings; the Dart, Flutter and Rust ports dudko_agent, dudko_agent_flutter and dudko-agent) and its swarm deployment examples, and the project's apps in depth (the app at /app/, the Flutter app, Pipeline Studio, the Chrome extension, the VS Code extension): install, configuration, API, features, examples, errors.",
     content: [
       'Answer from these documentation files - never from memory alone. Each folder has an INDEX.md',
       'listing its sections: read the INDEX.md of the folder that fits (read_skill_file), then the',
@@ -50,7 +50,8 @@ export const librarySkill = (k: IKnowledge = KNOWLEDGE): ISkill =>
       'Folders:',
       ...k.docs.map((d) => `- ${d.folder}/INDEX.md - ${d.about}`),
       '',
-      'Install: npm install <package> (e.g. npm install @dudko.dev/agent). Docs on the site:',
+      'Install: npm install <package> (e.g. npm install @dudko.dev/agent); the ports: dart pub add',
+      'dudko_agent, flutter pub add dudko_agent dudko_agent_flutter, cargo add dudko-agent. Docs on the site:',
       'https://agent.dudko.dev/docs/',
     ].join('\n'),
     files: k.files,
@@ -118,6 +119,8 @@ export const siteSkill = (k: IKnowledge = KNOWLEDGE): ISkill =>
       '',
       'For whom: the app (/app/) is for anyone who wants an AI assistant in the browser on their',
       'own API key or a model on their device - no account, nothing stored but on their device;',
+      'the Flutter app (/app-flutter/, and for Android on Google Play) is the same kind of assistant',
+      'built with the Flutter package, also for an agent on a server;',
       'the demo (/demo/) is for developers trying the libraries; Pipeline Studio (/studio/) for',
       'drawing pipelines of agents and running them in the browser or on an executor of their own;',
       'the docs (/docs/...) for developers using them; /support/ for whoever wants to',

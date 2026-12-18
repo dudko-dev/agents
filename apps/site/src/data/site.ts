@@ -6,6 +6,9 @@ import agentWebReact from '../../../../packages/agent-web-react/package.json'
 import agentWebSvelte from '../../../../packages/agent-web-svelte/package.json'
 import agentWebUi from '../../../../packages/agent-web-ui/package.json'
 import agentWebVue from '../../../../packages/agent-web-vue/package.json'
+import agentDartPubspec from '../../../../packages/agent-dart/pubspec.yaml?raw'
+import agentFlutterPubspec from '../../../../packages/agent-flutter/pubspec.yaml?raw'
+import agentRustCargo from '../../../../packages/agent-rust/Cargo.toml?raw'
 
 export const SITE = 'https://agent.dudko.dev'
 export const REPO = 'https://github.com/dudko-dev/agents'
@@ -19,6 +22,12 @@ export const CHROME_STORE =
   'https://chromewebstore.google.com/detail/agent-by-dudkodev/jkkejkcocnbfmijgepkmophoamgkngll'
 export const VSCODE_MARKETPLACE =
   'https://marketplace.visualstudio.com/items?itemName=dudko-dev.dudko-agent'
+/**
+ * The Flutter app ("AI Agent by dudko.dev", apps/app-flutter) on Google Play: the landing page
+ * links it next to the app's web build (the same address as apps/app-flutter/README.md and the
+ * Dart / Flutter packages' READMEs).
+ */
+export const GOOGLE_PLAY = 'https://play.google.com/store/apps/details?id=dev.dudko.agent'
 
 /**
  * Where to donate: the same list as the repository's `.github/FUNDING.yml` and the packages'
@@ -194,5 +203,49 @@ export const PACKAGES = [
       'What the chat shows, worked out with no framework: the state, a controller, labels in 33 languages, Markdown as a tree and never as HTML. The others are built on it.',
     install: `npm install ${agentWebUi.name} ${agentWeb.name}`,
     docs: '/docs/ui/',
+  },
+] as const
+
+/** The first `version` of a pubspec.yaml or a Cargo.toml (its package's, at the top). */
+const versionOf = (text: string, file: string): string => {
+  const m = /^version\s*[:=]\s*"?([0-9][^"\s]*)"?\s*$/m.exec(text)
+  if (!m) throw new Error(`no version in ${file}`)
+  return m[1]!
+}
+
+/**
+ * The ports of the agent to other languages, with the versions in this repository: the landing
+ * page's "In Dart, Flutter and Rust" group. Each has a docs page (scripts/sync-docs.mjs PAGES).
+ */
+export const PORTS = [
+  {
+    name: 'dudko_agent',
+    version: versionOf(agentDartPubspec, 'packages/agent-dart/pubspec.yaml'),
+    where: 'Dart',
+    summary:
+      'The same loop in pure Dart, for the Dart VM and Flutter on every platform: your own key over HTTP, MCP over HTTP, files, consent and persistence.',
+    install: 'dart pub add dudko_agent',
+    docs: '/docs/dart/',
+    registry: { label: 'pub.dev', href: 'https://pub.dev/packages/dudko_agent' },
+  },
+  {
+    name: 'dudko_agent_flutter',
+    version: versionOf(agentFlutterPubspec, 'packages/agent-flutter/pubspec.yaml'),
+    where: 'Flutter',
+    summary:
+      'Its chat as Flutter widgets for Android, iOS, desktop and the web: the agent on the device, or one on a server through its gateway.',
+    install: 'flutter pub add dudko_agent dudko_agent_flutter',
+    docs: '/docs/flutter/',
+    registry: { label: 'pub.dev', href: 'https://pub.dev/packages/dudko_agent_flutter' },
+  },
+  {
+    name: 'dudko-agent',
+    version: versionOf(agentRustCargo, 'packages/agent-rust/Cargo.toml'),
+    where: 'Rust',
+    summary:
+      'The loop as a crate on tokio: providers over HTTP, MCP, persistence, and an HTTP + SSE gateway that the web and Flutter chats connect to.',
+    install: 'cargo add dudko-agent --features gateway',
+    docs: '/docs/rust/',
+    registry: { label: 'crates.io', href: 'https://crates.io/crates/dudko-agent' },
   },
 ] as const

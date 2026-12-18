@@ -15,3 +15,6 @@ src/content/docs/docs/styling
 public/docs-media
 src/content/docs/docs/app
 src/content/docs/docs/studio
+src/content/docs/docs/dart
+src/content/docs/docs/flutter
+src/content/docs/docs/rust

@@ -1,7 +1,8 @@
 # AI Agent by dudko.dev
 
 The Flutter app "AI Agent by dudko.dev" (short name "AI Agent", bundle id `dev.dudko.agent`,
-at https://agent.dudko.dev/app-flutter/ on the web): the chat of [`dudko_agent_flutter`](../../packages/agent-flutter) as an app for Android, iOS,
+at https://agent.dudko.dev/app-flutter/ on the web, and for Android
+[on Google Play](https://play.google.com/store/apps/details?id=dev.dudko.agent)): the chat of [`dudko_agent_flutter`](../../packages/agent-flutter) as an app for Android, iOS,
 macOS, Linux, Windows and the web (CanvasKit / skwasm: `flutter build web --wasm`, which falls
 back to CanvasKit in a browser without WebAssembly GC).
 

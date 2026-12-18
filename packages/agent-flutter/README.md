@@ -976,19 +976,3 @@ Where the composer's dictation differs from the web's: off the web there is no d
 `ModelLoadBar` has no default text (the web's falls back to an English "Loading model…": the
 catalogs have no such label).
 And in the core: an on-device ENGINE (the seam is there, an engine is the host's).
-
-## Develop
-
-```bash
-flutter pub get
-flutter analyze --fatal-infos
-dart format --output=none --set-exit-if-changed lib test
-flutter test                              # the reference-backend test needs Node and the builds below
-flutter test --platform chrome test/web  # the web vault, in Chrome
-# from the repo root:
-pnpm nx run agent-flutter:flutter:test    # builds what the reference backend imports first
-```
-
-Inside the monorepo `pubspec_overrides.yaml` resolves `dudko_agent` from `../agent-dart`; the
-published package depends on the one on pub.dev. Releases to pub.dev:
-[PUBLISHING.md](https://github.com/dudko-dev/agents/blob/main/packages/agent-dart/PUBLISHING.md).

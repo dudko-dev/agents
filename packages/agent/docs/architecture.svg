@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="640" viewBox="0 0 1200 640" role="img" aria-labelledby="t d">
+<title id="t">How @dudko.dev/agent works: models, the plan-execute-replan-synthesize run, tools, memory, and a UI that connects through an agent-protocol gateway</title><desc id="d">How @dudko.dev/agent works: models, the plan-execute-replan-synthesize run, tools, memory, and a UI that connects through an agent-protocol gateway. Models: OpenAI · Anthropic · Google xAI · DeepSeek · Azure OpenAI Amazon Bedrock · Google Vertex Workers AI · Vercel AI Gateway any OpenAI-compatible server Through the Vercel AI SDK; install only the providers you use.. UI: over HTTP + SSE, through a gateway that speaks agent-protocol (the swarm examples, or your own): web: &lt;dd-agent-chat backend&gt;, React useRemoteAgent Flutter: RemoteAgentController or the dd-agent CLI.</desc>
+<defs><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#2f9fe0"/></marker></defs>
+<rect width="1200" height="640" rx="20" fill="#04070e"/>
+<text x="32" y="50" font-family="'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="24" font-weight="700" fill="#e8ecf3" text-anchor="start">@dudko.dev/agent</text>
+<text x="32" y="76" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#9aa6b8" text-anchor="start">The planning agent in Node: for servers, jobs and CLIs.</text>
+<rect x="32" y="104" width="250" height="290" rx="12" fill="#0b101a" stroke="#2a3650" stroke-width="1"/>
+<text x="50" y="134" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#e8ecf3" text-anchor="start">Models</text>
+<text x="50" y="160" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#9aa6b8" text-anchor="start">OpenAI · Anthropic · Google</text>
+<text x="50" y="179" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#9aa6b8" text-anchor="start">xAI · DeepSeek · Azure OpenAI</text>
+<text x="50" y="198" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#9aa6b8" text-anchor="start">Amazon Bedrock · Google Vertex</text>
+<text x="50" y="217" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#9aa6b8" text-anchor="start">Workers AI · Vercel AI Gateway</text>
+<text x="50" y="236" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#9aa6b8" text-anchor="start">any OpenAI-compatible server</text>
+<text x="50" y="255" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#9aa6b8" text-anchor="start"></text>
+<text x="50" y="274" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#9aa6b8" text-anchor="start">Through the Vercel AI SDK;</text>
+<text x="50" y="293" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#9aa6b8" text-anchor="start">install only the providers</text>
+<text x="50" y="312" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#9aa6b8" text-anchor="start">you use.</text>
+<rect x="312" y="104" width="560" height="290" rx="12" fill="#0b101a" stroke="#2a3650" stroke-width="1"/>
+<text x="330" y="134" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#e8ecf3" text-anchor="start">One run</text>
+<text x="854" y="134" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#8693a8" text-anchor="end">a model per stage, if you want</text>
+<rect x="330" y="160" width="116" height="96" rx="12" fill="#111827" stroke="#2a3650" stroke-width="1"/>
+<text x="388" y="190" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#5bb7ee" text-anchor="middle">1  Plan</text>
+<text x="388" y="216" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#9aa6b8" text-anchor="middle">the request as</text>
+<text x="388" y="233" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#9aa6b8" text-anchor="middle">ordered steps</text>
+<line x1="449" y1="208" x2="463" y2="208" stroke="#2f9fe0" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="466" y="160" width="116" height="96" rx="12" fill="#111827" stroke="#2a3650" stroke-width="1"/>
+<text x="524" y="190" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#5bb7ee" text-anchor="middle">2  Execute</text>
+<text x="524" y="216" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#9aa6b8" text-anchor="middle">one step: a loop</text>
+<text x="524" y="233" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#9aa6b8" text-anchor="middle">of tool calls</text>
+<line x1="585" y1="208" x2="599" y2="208" stroke="#2f9fe0" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="602" y="160" width="116" height="96" rx="12" fill="#111827" stroke="#2a3650" stroke-width="1"/>
+<text x="660" y="190" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#5bb7ee" text-anchor="middle">3  Replan</text>
+<text x="660" y="216" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#9aa6b8" text-anchor="middle">continue, revise</text>
+<text x="660" y="233" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#9aa6b8" text-anchor="middle">or finish</text>
+<line x1="721" y1="208" x2="735" y2="208" stroke="#2f9fe0" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="738" y="160" width="116" height="96" rx="12" fill="#111827" stroke="#2a3650" stroke-width="1"/>
+<text x="796" y="190" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#5bb7ee" text-anchor="middle">4  Synthesize</text>
+<text x="796" y="216" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#9aa6b8" text-anchor="middle">the answer from</text>
+<text x="796" y="233" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#9aa6b8" text-anchor="middle">what steps found</text>
+<path d="M660 260 C 660 300, 524 300, 524 264" fill="none" stroke="#2f9fe0" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#head)"/>
+<text x="592" y="310" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#8693a8" text-anchor="middle">next step, or a revised plan</text>
+<text x="330" y="354" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#9aa6b8" text-anchor="start">Typed events stream out of every stage:</text>
+<text x="330" y="376" font-family="'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="11.5" font-weight="400" fill="#e8ecf3" text-anchor="start">run.start · plan.created · step.tool-call · step.tool-result · final · usage</text>
+<rect x="900" y="104" width="268" height="290" rx="12" fill="rgba(47,159,224,0.12)" stroke="#2f9fe0" stroke-width="1.5"/>
+<text x="918" y="134" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#5bb7ee" text-anchor="start">A UI connects</text>
+<text x="918" y="160" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#9aa6b8" text-anchor="start">over HTTP + SSE, through a</text>
+<text x="918" y="179" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#9aa6b8" text-anchor="start">gateway that speaks</text>
+<text x="918" y="198" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#9aa6b8" text-anchor="start">agent-protocol (the swarm</text>
+<text x="918" y="217" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#9aa6b8" text-anchor="start">examples, or your own):</text>
+<text x="918" y="236" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#9aa6b8" text-anchor="start"></text>
+<text x="918" y="255" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#9aa6b8" text-anchor="start">web: &lt;dd-agent-chat backend&gt;,</text>
+<text x="918" y="274" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#9aa6b8" text-anchor="start">React useRemoteAgent</text>
+<text x="918" y="293" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#9aa6b8" text-anchor="start">Flutter: RemoteAgentController</text>
+<text x="918" y="312" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#9aa6b8" text-anchor="start">or the dd-agent CLI</text>
+<line x1="284" y1="230" x2="310" y2="230" stroke="#2f9fe0" stroke-width="1.6" marker-end="url(#head)"/>
+<text x="297" y="216" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#9aa6b8" text-anchor="start"></text>
+<line x1="874" y1="210" x2="898" y2="210" stroke="#2f9fe0" stroke-width="1.6" marker-end="url(#head)"/>
+<line x1="898" y1="260" x2="874" y2="260" stroke="#2f9fe0" stroke-width="1.6" marker-end="url(#head)"/>
+<rect x="32" y="420" width="250" height="190" rx="12" fill="#0b101a" stroke="#2a3650" stroke-width="1"/>
+<text x="50" y="450" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#e8ecf3" text-anchor="start">Keys</text>
+<text x="50" y="476" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#9aa6b8" text-anchor="start">apiKey per provider or per</text>
+<text x="50" y="495" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#9aa6b8" text-anchor="start">stage, or the provider's own</text>
+<text x="50" y="514" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#9aa6b8" text-anchor="start">environment variable</text>
+<text x="50" y="533" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#9aa6b8" text-anchor="start">(OPENAI_API_KEY, ...).</text>
+<rect x="312" y="420" width="272" height="190" rx="12" fill="#0b101a" stroke="#2a3650" stroke-width="1"/>
+<text x="330" y="450" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#e8ecf3" text-anchor="start">Tools</text>
+<text x="330" y="476" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#9aa6b8" text-anchor="start">Your tools, with a schema</text>
+<text x="330" y="495" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#9aa6b8" text-anchor="start">MCP over stdio and HTTP</text>
+<text x="330" y="514" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#9aa6b8" text-anchor="start">(OAuth 2.1, tool search)</text>
+<text x="330" y="533" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#9aa6b8" text-anchor="start">web_fetch behind a safe fetch</text>
+<text x="330" y="552" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#9aa6b8" text-anchor="start">subagents in worker threads</text>
+<text x="330" y="571" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#9aa6b8" text-anchor="start">consent: ask before writes</text>
+<rect x="600" y="420" width="272" height="190" rx="12" fill="#0b101a" stroke="#2a3650" stroke-width="1"/>
+<text x="618" y="450" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#e8ecf3" text-anchor="start">Memory and state</text>
+<text x="618" y="476" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#9aa6b8" text-anchor="start">sessions and long memory</text>
+<text x="618" y="495" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#9aa6b8" text-anchor="start">persistence and resume</text>
+<text x="618" y="514" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#9aa6b8" text-anchor="start">the call journal, parking</text>
+<text x="618" y="533" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#9aa6b8" text-anchor="start">skills and learned lessons</text>
+<text x="618" y="552" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#9aa6b8" text-anchor="start">compaction of long contexts</text>
+<rect x="900" y="420" width="268" height="190" rx="12" fill="#0b101a" stroke="#2a3650" stroke-width="1"/>
+<text x="918" y="450" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#e8ecf3" text-anchor="start">Runs on</text>
+<text x="918" y="476" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#9aa6b8" text-anchor="start">Node 22+: a process, a job,</text>
+<text x="918" y="495" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#9aa6b8" text-anchor="start">a CLI, or a swarm of workers</text>
+<text x="918" y="514" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#9aa6b8" text-anchor="start">on Temporal, Cloudflare,</text>
+<text x="918" y="533" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#9aa6b8" text-anchor="start">Google Cloud or AWS</text>
+<text x="918" y="552" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#9aa6b8" text-anchor="start"></text>
+<text x="918" y="571" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#9aa6b8" text-anchor="start">OpenTelemetry spans</text>
+<line x1="448" y1="418" x2="448" y2="396" stroke="#2f9fe0" stroke-width="1.6" marker-end="url(#head)"/>
+<line x1="736" y1="396" x2="736" y2="418" stroke="#2f9fe0" stroke-width="1.6" marker-end="url(#head)"/>
+<line x1="157" y1="418" x2="157" y2="396" stroke="#2f9fe0" stroke-width="1.6" marker-end="url(#head)"/>
+</svg>
