@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
+
+_2026-12-17_
 
 - Amazon Bedrock finds its own AWS credentials (`providers::aws_credentials`, no AWS SDK): a
   shared profile (`provider_options.profile` or `AWS_PROFILE`; its keys or IAM Identity Center

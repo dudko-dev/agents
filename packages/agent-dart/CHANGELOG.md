@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.2.2
+
+_2026-12-17_
 
 - Speech and transcription for xAI and an OpenAI-compatible server, as the browser core builds
   them: xAI's `/tts` (`XaiSpeechModel`) and `/stt` (`XaiTranscriptionModel`), a compatible
