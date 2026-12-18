@@ -3,7 +3,7 @@ description: >-
   AI Agent by dudko.dev, the app on dudko_agent_flutter: the chat on an agent on this device (your own provider key) or
   on a server (an agent-protocol gateway), on Android, iOS, macOS, Linux, Windows and the web.
 publish_to: none
-version: 0.0.1
+version: 0.0.2
 
 environment:
   # llamadart's floor (the native engine of a model on the device).
