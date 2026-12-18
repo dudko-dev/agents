@@ -337,7 +337,7 @@ package, six private apps and private examples (with their shared package):
   `device-chat/`, its licences on `/terms/`); keys in the core's encrypted vault; three model tiers picked from the
   provider's own listing - each role any model of any connected provider, "Auto across providers"
   picking each from all of them, helpers on other providers' models (`ask_model`), every call to
-  its own provider with its own key; `run_js` and read-only SQLite (`run_sql`) for computing; a workspace of
+  its own provider with its own key; `run_js` and SQLite in memory (`run_sql`: its own database per task) for computing; a workspace of
   files in the browser (attachments, PDF → Markdown and raster → SVG in Web Workers - a scanned PDF's
   pages as pictures for a model that reads them -, CSV / JSON into SQL), images read by the chat
   model and made by an image model (`generate_image`; the picture made shown to the chat model once -

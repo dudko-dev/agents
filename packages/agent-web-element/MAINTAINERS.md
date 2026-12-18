@@ -12,3 +12,14 @@ removal and return, a move, two elements, property changes, another tag name, a 
 nothing leaking out, no sideways scroll at 390 and 320 px - every test twice: as the element ships
 (in a shadow root, where the hostile page adds class, id and `!important` rules) and with
 `light-dom`. `ELEMENT_RENDERS=<dir>` writes renders of both.
+
+## The README pictures
+
+The chat and pipeline-editor pictures of the UI packages' READMEs (`docs/media/*.png` here, in
+`agent-web-react` and `agent-web-ui`, and the root `docs/media/web-and-flutter.png`) are real
+renders against the scripted model: `README_PICTURES=<dir> pnpm exec playwright test
+e2e/readme-pictures.spec.ts --project=shadow` (after `pnpm nx build @dudko.dev/agent-web-element`)
+writes `chat-{light,dark}.png`, `presets.png` and `pipeline-{light,dark}.png`; the Flutter one is
+`packages/agent-flutter/test/readme_picture_test.dart`. Quantise them to 256 colours (under
+300 KB each) before committing; the READMEs show them by their `raw.githubusercontent.com/.../main/`
+address, and npm's `files` leaves `docs/` out.

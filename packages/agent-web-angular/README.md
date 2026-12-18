@@ -6,7 +6,14 @@
 [![last commit](https://img.shields.io/github/last-commit/dudko-dev/agents.svg?path=packages%2Fagent-web-angular)](https://github.com/dudko-dev/agents/commits/main/packages/agent-web-angular)
 [![release](https://img.shields.io/github/v/release/dudko-dev/agents.svg?filter=agent-web-angular-v*&label=release)](https://github.com/dudko-dev/agents/releases)
 
-**[agent.dudko.dev](https://agent.dudko.dev)** · [docs](https://agent.dudko.dev/docs/angular/) · [live demo](https://agent.dudko.dev/demo/) · [source](https://github.com/dudko-dev/agents/tree/main/packages/agent-web-angular)
+**[agent.dudko.dev](https://agent.dudko.dev)** · [docs](https://agent.dudko.dev/docs/angular/) · [the ready-made chat](https://agent.dudko.dev/docs/element/) · [styling](https://agent.dudko.dev/docs/styling/) · [live demo](https://agent.dudko.dev/demo/) · [source](https://github.com/dudko-dev/agents/tree/main/packages/agent-web-angular)
+
+**Try it:** [the live demo](https://agent.dudko.dev/demo/) (the chat this state draws, with your own key) · [the app](https://agent.dudko.dev/app/) - a whole assistant built on it · [Pipeline Studio](https://agent.dudko.dev/studio/) - the pipeline editor
+
+![A run as the ready-made chat draws it: a plan of two steps, a tool call that reads a file, an answer with a table](https://raw.githubusercontent.com/dudko-dev/agents/main/packages/agent-web-react/docs/media/chat-light.png)
+
+What a run looks like in the ready-made chat, `<dd-agent-chat>` - this package gives you the same
+state to draw your own way.
 
 Angular bindings for [`@dudko.dev/agent-web`](https://www.npmjs.com/package/@dudko.dev/agent-web),
 the in-browser LLM agent. One function, `injectAgent`: the agent's chat state as Angular

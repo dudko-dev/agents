@@ -1,5 +1,9 @@
 # Pipeline editor
 
+![The pipeline editor: four agents on a canvas, a node selected in the inspector](https://raw.githubusercontent.com/dudko-dev/agents/main/packages/agent-web-react/docs/media/pipeline-light.png)
+
+Try it in [Pipeline Studio](https://agent.dudko.dev/studio/), a whole app built on it.
+
 A canvas editor for the core's **pipelines** - graphs of agents with conditions and loops, described
 in plain JSON ([what a pipeline is, and how it runs](https://github.com/dudko-dev/agents/blob/main/packages/agent-web/docs/capabilities.md#pipelines-a-graph-of-agents)).
 It lives behind its own entry, so a chat host never carries it:

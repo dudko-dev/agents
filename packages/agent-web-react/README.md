@@ -6,7 +6,11 @@
 [![last commit](https://img.shields.io/github/last-commit/dudko-dev/agents.svg?path=packages%2Fagent-web-react)](https://github.com/dudko-dev/agents/commits/main/packages/agent-web-react)
 [![release](https://img.shields.io/github/v/release/dudko-dev/agents.svg?filter=agent-web-react-v*&label=release)](https://github.com/dudko-dev/agents/releases)
 
-**[agent.dudko.dev](https://agent.dudko.dev)** · [docs](https://agent.dudko.dev/docs/react/) · [live demo](https://agent.dudko.dev/demo/) · [source](https://github.com/dudko-dev/agents/tree/main/packages/agent-web-react)
+**[agent.dudko.dev](https://agent.dudko.dev)** · [docs](https://agent.dudko.dev/docs/react/) · [chat components](https://agent.dudko.dev/docs/react/chat/) · [styling](https://agent.dudko.dev/docs/styling/) · [pipeline editor](https://agent.dudko.dev/docs/react/pipeline/) · [live demo](https://agent.dudko.dev/demo/) · [source](https://github.com/dudko-dev/agents/tree/main/packages/agent-web-react)
+
+**Try it:** [the live demo](https://agent.dudko.dev/demo/) (`<AgentChat>` with your own key) · [the app](https://agent.dudko.dev/app/) - a whole assistant built on this chat · [Pipeline Studio](https://agent.dudko.dev/studio/) - the pipeline editor
+
+![<AgentChat> after a run: a plan of two steps, a tool call that reads a file of the workspace, an answer with a table](https://raw.githubusercontent.com/dudko-dev/agents/main/packages/agent-web-react/docs/media/chat-light.png)
 
 React bindings for [`@dudko.dev/agent-web`](https://www.npmjs.com/package/@dudko.dev/agent-web) —
 the headless, universal **in-browser LLM agent**. Drop the agent into any React
@@ -511,6 +515,10 @@ it. The parser itself is `@dudko.dev/agent-web-ui/markdown` (re-exported here), 
 another front end. See [docs/chat.md](docs/chat.md#markdown-answers).
 
 ## Pipelines: an editor on a canvas
+
+![The pipeline editor: four agents on a canvas, a node selected in the inspector](https://raw.githubusercontent.com/dudko-dev/agents/main/packages/agent-web-react/docs/media/pipeline-light.png)
+
+Try it in [Pipeline Studio](https://agent.dudko.dev/studio/).
 
 ```tsx
 import { PipelineEditor, usePipeline } from '@dudko.dev/agent-web-react/pipeline'
