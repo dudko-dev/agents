@@ -1,10 +1,10 @@
 ---
 title: Overview
-description: What the dudko.dev agent packages are, how they relate and which one to start with - the Node agent, the browser agent or the chat for your framework.
+description: What the dudko.dev agent packages are, how they relate and which one to start with - the Node, browser, Dart or Rust agent, or the chat for your stack.
 ---
 
-One planning loop, **plan → execute → replan → answer**, in two agents and the packages that put
-its chat on a page. The planner turns a request into ordered steps, the executor runs each step by
+One planning loop, **plan → execute → replan → answer**, in agents for Node, the browser, Dart and
+Rust, and the packages that put its chat on a page or in a Flutter app. The planner turns a request into ordered steps, the executor runs each step by
 calling tools, the replanner decides after a step whether to continue, revise the plan or stop,
 and the synthesizer writes the answer.
 
@@ -20,6 +20,9 @@ and the synthesizer writes the answer.
 | A Svelte 4 or 5 app | [`@dudko.dev/agent-web-svelte`](/docs/svelte/) | `createAgent()`: the chat as a Svelte store, SSR-safe |
 | A page on any stack, or none | [`@dudko.dev/agent-web-element`](/docs/element/) | `<dd-agent-chat>`: the whole chat as one web component, in its own Shadow DOM |
 | A chat for another framework | [`@dudko.dev/agent-web-ui`](/docs/ui/) | the chat's logic with no framework: the state, a controller, labels in 33 languages, Markdown |
+| A Flutter app: Android, iOS, desktop or the web | [`dudko_agent_flutter`](/docs/flutter/) | the chat as Flutter widgets, over an agent on the device ([`dudko_agent`](/docs/dart/), the Dart port) or on a server |
+| A Dart program, or an agent in your own Flutter UI | [`dudko_agent`](/docs/dart/) | the planning loop in pure Dart: your own key over HTTP, MCP over HTTP, files, consent, persistence |
+| A service in Rust | [`dudko-agent`](/docs/rust/) | the planning loop on tokio, MCP, persistence and the call journal, and an HTTP + SSE gateway the chat UIs connect to |
 | A pipeline editor on any page | [`<dd-pipeline-editor>`](/docs/element/#the-pipeline-editor-dd-pipeline-editor) | the canvas editor for graphs of agents as one web component; in React, [`PipelineEditor`](/docs/react/pipeline/) |
 
 Not a library, but the same agent where you work:
@@ -37,6 +40,11 @@ other. The other packages are layers over the browser agent and have no agent lo
 `agent-web-ui` holds what the chat shows, worked out with no framework, and the React, Vue,
 Angular and Svelte packages and the web component are built on it.
 
+The Dart and Rust agents are ports of the same loop: the same configuration names, events and
+prompts. An agent on a server - the Node agent behind a gateway, or the Rust crate's own - speaks
+one HTTP + SSE protocol, so the web chat (`<dd-agent-chat backend>`, React's `useRemoteAgent`) and
+the Flutter chat (`RemoteAgentController`) connect to any of them.
+
 ## Install
 
 ```bash
@@ -47,6 +55,12 @@ npm install @dudko.dev/agent-web-vue @dudko.dev/agent-web vue     # Vue
 npm install @dudko.dev/agent-web-angular @dudko.dev/agent-web     # Angular
 npm install @dudko.dev/agent-web-svelte @dudko.dev/agent-web      # Svelte
 npm install @dudko.dev/agent-web-element @dudko.dev/agent-web     # a web component
+```
+
+```bash
+flutter pub add dudko_agent dudko_agent_flutter                    # Flutter
+dart pub add dudko_agent                                           # Dart
+cargo add dudko-agent --features gateway                           # Rust, with the gateway
 ```
 
 Model providers are optional peer dependencies: install only the ones you use, for example

@@ -206,6 +206,17 @@ pnpm nx run agent-flutter:flutter:test-web    # Chrome (CHROME_EXECUTABLE)
 pnpm nx run agent-flutter:flutter:conformance # the traces + the reference scenarios only
 ```
 
+Without nx, in this folder: `flutter pub get`, `flutter analyze --fatal-infos`,
+`dart format --output=none --set-exit-if-changed lib test`, `flutter test` (the reference-backend
+test needs Node and the builds `flutter:test` runs first), `flutter test --platform chrome
+test/web` (the web vault). Inside the monorepo `pubspec_overrides.yaml` resolves `dudko_agent`
+from `../agent-dart`; the published package depends on the one on pub.dev. Releases to pub.dev:
+`packages/agent-dart/PUBLISHING.md`. The README is a page of the site (`/docs/flutter/`, generated
+by `apps/site/scripts/sync-docs.mjs`): nothing for maintainers in it - no build commands from the
+monorepo, no release steps; they belong here. The site's rule for the Flutter APP
+(`https://agent.dudko.dev/app-flutter/`): no docs page links it (`apps/site/tests/app-flutter.test.ts`
+counts the links), so the README names its web address as text and links Google Play.
+
 The targets are named `flutter:*` ON PURPOSE: the machines that run `pnpm check` have no Flutter.
 CI runs them in `ci.yml`'s "Flutter" job (Flutter pinned there, `FLUTTER_VERSION`, from the SDK's
 own archive), which also builds the Flutter app for the web and Linux; `flutter-platforms.yml` builds the Flutter

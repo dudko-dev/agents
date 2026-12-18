@@ -5,7 +5,9 @@ import AgentRun from '../components/AgentRun.astro'
 import {
   CHROME_STORE,
   DESCRIPTION,
+  GOOGLE_PLAY,
   PACKAGES,
+  PORTS,
   REPO,
   SITE,
   TITLE,
@@ -97,7 +99,7 @@ const scale = [
 const faq = [
   {
     q: 'Which package do I need?',
-    a: '<code>@dudko.dev/agent</code> runs in Node and is meant for servers and CLIs. <code>@dudko.dev/agent-web</code> runs the same plan, execute, replan, answer loop inside a browser tab. The two agents share config names, event names and behaviour, so moving between them is mostly a matter of where the code runs. To put the browser agent’s chat on a page, add the package for your framework: <code>@dudko.dev/agent-web-react</code>, <code>-vue</code>, <code>-angular</code> or <code>-svelte</code>, or <code>@dudko.dev/agent-web-element</code>, one web component for a page on any stack. All of them are built on <code>@dudko.dev/agent-web-ui</code>, the chat’s logic with no framework, which you can use to build your own.',
+    a: '<code>@dudko.dev/agent</code> runs in Node and is meant for servers and CLIs. <code>@dudko.dev/agent-web</code> runs the same plan, execute, replan, answer loop inside a browser tab. The two agents share config names, event names and behaviour, so moving between them is mostly a matter of where the code runs. To put the browser agent’s chat on a page, add the package for your framework: <code>@dudko.dev/agent-web-react</code>, <code>-vue</code>, <code>-angular</code> or <code>-svelte</code>, or <code>@dudko.dev/agent-web-element</code>, one web component for a page on any stack. All of them are built on <code>@dudko.dev/agent-web-ui</code>, the chat’s logic with no framework, which you can use to build your own. The same agent is also ported to Dart (<code>dudko_agent</code>, with its Flutter chat <code>dudko_agent_flutter</code>) and to Rust (<code>dudko-agent</code>, with a gateway the chats connect to).',
   },
   {
     q: 'Do I need a backend to use the browser agent?',
@@ -190,7 +192,7 @@ const websiteLd = {
             Qwen or Kimi. It picks the models, runs small programs and SQL when an answer must be
             exact, speaks your language and installs like an app. Your keys and chats stay on your
             device. There is also <a href="/app-flutter/" data-astro-reload>a Flutter app</a>,
-            compiled to WebAssembly.
+            compiled to WebAssembly, and for Android <a href={GOOGLE_PLAY}>on Google Play</a>.
           </p>
         </div>
         <a class="btn btn--primary" href="/app/" data-astro-reload>Open the app</a>
@@ -280,6 +282,35 @@ const websiteLd = {
               </div>
               <p class="package__meta">
                 v{p.version} · <a href={`https://www.npmjs.com/package/${p.name}`}>npm</a>
+              </p>
+            </li>
+          ))
+        }
+      </ul>
+      <h3 class="packages__group">In Dart, Flutter and Rust</h3>
+      <p class="packages__note">
+        Ports of the same loop, with the same config names, events and prompts. The Flutter chat
+        runs the Dart agent on the device; the Rust crate serves the HTTP + SSE gateway that the web
+        and Flutter chats connect to. The Flutter app is built on them: in a browser, and for
+        Android <a href={GOOGLE_PLAY}>on Google Play</a>.
+      </p>
+      <ul class="packages packages--ports" role="list">
+        {
+          PORTS.map((p) => (
+            <li class="card package reveal">
+              <p class="package__where">{p.where}</p>
+              <h4>
+                <a href={p.docs}>{p.name}</a>
+              </h4>
+              <p class="package__summary">{p.summary}</p>
+              <div class="install">
+                <code>{p.install}</code>
+                <button type="button" class="copy" data-copy={p.install} aria-label={`Copy: ${p.install}`}>
+                  Copy
+                </button>
+              </div>
+              <p class="package__meta">
+                v{p.version} · <a href={p.registry.href}>{p.registry.label}</a>
               </p>
             </li>
           ))
@@ -589,6 +620,16 @@ const websiteLd = {
     line-height: var(--leading-snug);
   }
   .packages__group + .packages {
+    margin-top: var(--space-4);
+  }
+  .packages__note {
+    max-width: var(--w-prose);
+    margin: var(--space-3) 0 0;
+    color: var(--c-text-muted);
+    font-size: var(--text-sm);
+    line-height: var(--leading-normal);
+  }
+  .packages__note + .packages {
     margin-top: var(--space-4);
   }
   @media (min-width: 48rem) {

@@ -14,7 +14,8 @@ keywords = ["agent", "llm", "mcp", "ai", "planning"]
 categories = ["asynchronous", "api-bindings", "web-programming::http-client", "web-programming::http-server"]
 # What a user of the crate needs: the library's sources, the README (its example is a doc test),
 # the licence and the changelog. Left out: the tests (they start Node helpers and
-# packages/test-servers), the repository's tools, the nx project, and both binaries - they are
+# packages/test-servers), the repository's tools, the README's diagram (docs/: shown from GitHub),
+# the nx project, and both binaries - they are
 # agent-protocol's conformance fixtures (a scripted model id, a placeholder key, toy tools), not
 # programs to `cargo install`; cargo drops a target whose file is not in the package. The gateway
 # itself ships as the library's `gateway` feature.
@@ -22,6 +23,7 @@ exclude = [
     "/src/bin/",
     "/tests/",
     "/tools/",
+    "/docs/",
     "/project.json",
     "/CLAUDE.md",
     "/rust-toolchain.toml",

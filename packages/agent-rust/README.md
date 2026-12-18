@@ -1,5 +1,7 @@
 # dudko-agent (Rust)
 
+**[agent.dudko.dev](https://agent.dudko.dev)** · [docs](https://agent.dudko.dev/docs/rust/) · [crates.io](https://crates.io/crates/dudko-agent) · [docs.rs](https://docs.rs/dudko-agent) · [source](https://github.com/dudko-dev/agents/tree/main/packages/agent-rust)
+
 A **plan → execute → replan → synthesize** LLM agent as a Rust crate (`dudko-agent`, the library
 `dudko_agent`): async on tokio, no `unsafe`. It is the port of the agents' core - the same
 configuration fields, the same event names and shapes (an event serialized with serde is exactly
@@ -11,6 +13,33 @@ names on the wire. Bring your own key: every call goes from your process straigh
 Stage 1 is the core loop, stage 2 the MCP client, the pipeline engine and the Orchestrator mode,
 stages 3 and 4 MCP's elicitation, persistence, the call journal and the gateway, stage 5 their
 hardening.
+
+![How dudko-agent works: the models on the left, over plain HTTP; one run in the middle - plan, execute, replan (back to the next step or a revised plan), synthesize - with typed events streaming out of every stage; tools, memory and keys below; on the right a UI that connects to the crate's agent-protocol gateway over HTTP + SSE](https://raw.githubusercontent.com/dudko-dev/agents/main/packages/agent-rust/docs/architecture.png)
+
+## A chat UI for it
+
+With the cargo feature `gateway` the crate serves
+[agent-protocol](https://github.com/dudko-dev/agents/tree/main/packages/agent-protocol)'s HTTP +
+SSE API ([The HTTP + SSE gateway](#the-http--sse-gateway) below): sessions, messages, tool
+consent, questions and the event stream. The project's chat UIs speak it, so any of them can sit
+in front of a Rust service, with no key in the client:
+
+- **On a web page**: [`<dd-agent-chat backend="https://your-server.example/agent">`](https://agent.dudko.dev/docs/element/#an-agent-on-a-server-backend)
+  on any stack, React's [`useRemoteAgent`](https://agent.dudko.dev/docs/react/#an-agent-on-a-server--useremoteagent),
+  or [`@dudko.dev/agent-web-ui`](https://agent.dudko.dev/docs/ui/#an-agent-on-a-server)'s
+  remote controller under the [Vue](https://agent.dudko.dev/docs/vue/),
+  [Angular](https://agent.dudko.dev/docs/angular/) or [Svelte](https://agent.dudko.dev/docs/svelte/)
+  bindings.
+- **In a Flutter app** (Android, iOS, macOS, Linux, Windows, the web):
+  [`dudko_agent_flutter`](https://agent.dudko.dev/docs/flutter/)'s `RemoteAgentController` with
+  the package's chat widgets.
+
+The same loop runs in Node ([`@dudko.dev/agent`](https://agent.dudko.dev/docs/node/)), in a browser
+tab ([`@dudko.dev/agent-web`](https://agent.dudko.dev/docs/browser/)) and in Dart and Flutter
+([`dudko_agent`](https://agent.dudko.dev/docs/dart/)) - the same configuration, events and
+prompts. To see the chat against an agent on a server, the support chat of
+[agent.dudko.dev](https://agent.dudko.dev) (the round button) is `<dd-agent-chat backend>` in
+front of the same protocol.
 
 ## Install
 
@@ -1133,8 +1162,8 @@ in memory). Sessions, messages (queued, or steered into the running turn), answe
 approval and to `ask_user`, stop / end, the state view and the event stream with cursors,
 `Last-Event-ID` / `?after=`, keep-alives and `retry:`. `src/bin/gateway.rs` is the conformance
 profile (`--model <url> [--port n] [--host ip] [--store dir]`, a bearer token only from the
-`GATEWAY_TOKEN` environment variable); `pnpm nx run agent-rust:rust:server-conformance` plays
-agent-protocol's gateway scenarios against it (all 10).
+`GATEWAY_TOKEN` environment variable); agent-protocol's gateway scenarios pass against it (all
+10).
 
 **A turn that needs a person parks**, as the swarm's do: the gateway gives the agent a
 persistence with the call journal (the host's own `persistence` when it keeps a journal, else
@@ -1584,21 +1613,6 @@ Nothing of these is in the public API, half-made or as a stub:
   refusal, `Aborted` for the caller's stop, `Transport` for the network, TLS or a body that does
   not decode. A refusal while the body is read (the size cap, the time limit) is an `Egress`
   error of `chunk()` / `bytes()`, as the Node core's body stream errors with an `EgressError`.
-
-## Develop
-
-```bash
-pnpm nx run-many -t rust:format-check rust:licenses rust:check rust:test -p agent-rust
-pnpm nx run agent-rust:rust:conformance     # agent-protocol's core scenarios, harness `rust`
-pnpm nx run agent-rust:rust:server-conformance   # its gateway scenarios against `src/bin/gateway.rs`
-```
-
-or `cargo fmt --check`, `cargo clippy --all-targets --all-features -- -D warnings`,
-`cargo test --all-features` in this folder.
-The toolchain is pinned in `rust-toolchain.toml`. The tests need no network and no key: a scripted
-endpoint on loopback plays the model, and the MCP tests start `packages/test-servers` (the MCP
-server, the authorization server and the enterprise IdP the other cores are tested against) with
-Node through `tests/helpers/*.ts`, on loopback.
 
 ## Licence
 

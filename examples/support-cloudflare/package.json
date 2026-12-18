@@ -52,6 +52,7 @@
           "{workspaceRoot}/apps/studio/README.md",
           "{workspaceRoot}/apps/chrome/README.md",
           "{workspaceRoot}/apps/vscode/README.md",
+          "{workspaceRoot}/apps/app-flutter/README.md",
           "{workspaceRoot}/apps/site/src/data/site.ts",
           "{workspaceRoot}/apps/site/src/pages/*.astro",
           "{workspaceRoot}/apps/site/src/content/docs/docs/index.md",
@@ -59,6 +60,7 @@
           "{workspaceRoot}/apps/app/index.html",
           "{workspaceRoot}/apps/demo/index.html",
           "{workspaceRoot}/apps/studio/index.html",
+          "{workspaceRoot}/apps/app-flutter/web/index.html",
           "{workspaceRoot}/.github/FUNDING.yml"
         ],
         "outputs": [

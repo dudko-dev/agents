@@ -18,7 +18,7 @@ const LLMS_DETAILS = `Free and open source (MIT), by Siarhei Dudko (https://dudk
 
 - [Agent](${SITE}/app/): a calm AI assistant in the browser on your own key - Google, Anthropic, OpenAI, OpenRouter, DeepSeek, Qwen or Kimi - or a model on the device; what you do stays on your device.
 - [Live demo](${SITE}/demo/): a planning AI agent in a browser tab that edits a sticky-notes board, calls your MCP servers and plays chess.
-- [AI Agent by dudko.dev](${SITE}/app-flutter/): the agent chat as a Flutter app compiled to WebAssembly, on your own provider key or an agent server, with your MCP servers.
+- [AI Agent by dudko.dev](${SITE}/app-flutter/): the agent chat as a Flutter app compiled to WebAssembly, on your own provider key or an agent server, with your MCP servers; for Android [on Google Play](https://play.google.com/store/apps/details?id=dev.dudko.agent).
 - [Pipeline Studio](${SITE}/studio/): draw pipelines of AI agents on a canvas, save versions and run them in the browser or on your own executor.
 
 ## Start here
@@ -27,6 +27,8 @@ const LLMS_DETAILS = `Free and open source (MIT), by Siarhei Dudko (https://dudk
 - [Node agent](${SITE}/docs/node/): @dudko.dev/agent, for servers and CLIs, over MCP servers.
 - [Browser agent](${SITE}/docs/browser/): @dudko.dev/agent-web, the same loop in a browser tab.
 - [React bindings](${SITE}/docs/react/): @dudko.dev/agent-web-react.
+- [Dart agent](${SITE}/docs/dart/) and [Flutter chat](${SITE}/docs/flutter/): dudko_agent and dudko_agent_flutter on pub.dev.
+- [Rust agent](${SITE}/docs/rust/): the dudko-agent crate, with an HTTP + SSE gateway.
 - [Deploy](${SITE}/docs/deploy/): one process, or a swarm on Temporal, Cloudflare, Google Cloud or AWS.
 - [Terms of use](${SITE}/terms/) · [Privacy policy](${SITE}/privacy/) · [License](${SITE}/license/) · [Contact](${SITE}/contact/) · [Support the project](${SITE}/support/)`
 
@@ -106,6 +108,17 @@ export default defineConfig({
             { label: 'Security', slug: 'docs/browser/security' },
             { label: 'Design', slug: 'docs/browser/design' },
           ],
+        },
+        {
+          label: 'Dart and Flutter',
+          items: [
+            { label: 'dudko_agent (Dart)', slug: 'docs/dart' },
+            { label: 'dudko_agent_flutter', slug: 'docs/flutter' },
+          ],
+        },
+        {
+          label: 'Rust',
+          items: [{ label: 'dudko-agent (Rust)', slug: 'docs/rust' }],
         },
         {
           label: 'React',

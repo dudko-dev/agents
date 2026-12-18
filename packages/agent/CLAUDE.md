@@ -721,3 +721,13 @@ This repo follows the unified `autoupdate-with-claude` baseline (same template a
 - Actions are on their Node 24 majors (`checkout@v7`, `setup-node@v7`, `pnpm/action-setup@v6`, `cache@v6`, `upload-artifact@v7`, …; 2026-11-30). They were held on the Node 20 `@v4` line while the runner image lacked `externals/node24`; GitHub now runs every action on Node 24 and warned that the Node 20 ones are deprecated. A new major is checked for `runs.using: node24` and for the inputs the workflows pass before it is taken.
 
 Do **not** "fix" any of the above by replacing dispatch calls with comment-based mentions.
+
+## The README's diagram
+
+`docs/architecture.svg` is the diagram near the top of the README (the same layout for the four
+cores: `packages/agent`, `agent-web`, `agent-dart`, `agent-rust`); `docs/architecture.png` is it
+rendered in Chromium at device scale 2 with the Inter font (`page.screenshot` of the SVG at
+1200x640). The README shows the PNG by its `raw.githubusercontent.com/.../main/` address, so npm
+shows it too (`docs/` is not in the package's `files`), and the site copies it into its
+`docs-media/`. A change to what the package is or to what connects to it changes the SVG, and the
+PNG is rendered again in the same pull request.

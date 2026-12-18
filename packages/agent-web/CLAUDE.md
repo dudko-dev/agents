@@ -636,3 +636,13 @@ package. Keep all four green before pushing.
   (stdio MCP, fs) belongs in the sibling package, not here.
 - New providers: add to the `ProviderType` union + `PROVIDER_PACKAGE` map +
   the `buildModelFromStage` switch, and declare the peer as optional.
+
+## The README's diagram
+
+`docs/architecture.svg` is the diagram near the top of the README (the same layout for the four
+cores: `packages/agent`, `agent-web`, `agent-dart`, `agent-rust`); `docs/architecture.png` is it
+rendered in Chromium at device scale 2 with the Inter font (`page.screenshot` of the SVG at
+1200x640). The README shows the PNG by its `raw.githubusercontent.com/.../main/` address, so npm
+shows it too (`docs/` is not in the package's `files`), and the site copies it into its
+`docs-media/`. A change to what the package is or to what connects to it changes the SVG, and the
+PNG is rendered again in the same pull request.

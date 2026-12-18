@@ -1,5 +1,7 @@
 # dudko_agent (Dart)
 
+**[agent.dudko.dev](https://agent.dudko.dev)** · [docs](https://agent.dudko.dev/docs/dart/) · [pub.dev](https://pub.dev/packages/dudko_agent) · [the Flutter chat](https://agent.dudko.dev/docs/flutter/) · [source](https://github.com/dudko-dev/agents/tree/main/packages/agent-dart)
+
 A **plan → execute → replan → synthesize** LLM agent in pure Dart - the Dart VM, Flutter on
 every platform (mobile, desktop) and Flutter web. It is the port of the browser core
 [`@dudko.dev/agent-web`](../agent-web): the same configuration fields, the same event names and
@@ -8,6 +10,34 @@ same decisions. Bring your own key: every call goes from the app straight to the
 
 No Flutter dependency: this package is the engine. The Flutter package (secure key storage, a
 local database, the chat UI) builds on it.
+
+![How dudko_agent works: the models on the left - your own key over HTTP, your own server, or an engine on the device - one run in the middle - plan, execute, replan (back to the next step or a revised plan), synthesize - with typed events streaming out of every stage; tools, memory and keys below; on the right the Flutter chat that runs it in the app or talks to an agent on a server](https://raw.githubusercontent.com/dudko-dev/agents/main/packages/agent-dart/docs/architecture.png)
+
+## A chat UI for it
+
+The core streams typed events and takes messages, tool consent and answers to its questions; its
+UI is the Flutter package [`dudko_agent_flutter`](https://agent.dudko.dev/docs/flutter/) (Android,
+iOS, macOS, Linux, Windows and the web):
+
+- **`LocalAgentController`** runs this core in the app, on the device: every model call goes from
+  the app straight to the provider with the person's own key, kept in the platform's secure
+  storage. The package's chat widgets show the plan, the steps, every tool call, the consent
+  prompts and the answer.
+- **`RemoteAgentController`** puts the same widgets in front of an agent on a server - any backend
+  that speaks agent-protocol over HTTP + SSE: the Node agent's
+  [swarm gateway](https://agent.dudko.dev/docs/deploy/), the
+  [Rust crate's gateway](https://agent.dudko.dev/docs/rust/), or your own.
+
+The same loop in a browser tab is [`@dudko.dev/agent-web`](https://agent.dudko.dev/docs/browser/),
+with its chat for [React](https://agent.dudko.dev/docs/react/),
+[any page](https://agent.dudko.dev/docs/element/) (`<dd-agent-chat>`),
+[Vue](https://agent.dudko.dev/docs/vue/), [Angular](https://agent.dudko.dev/docs/angular/) and
+[Svelte](https://agent.dudko.dev/docs/svelte/).
+
+See it run: the app "AI Agent by dudko.dev" is this core and the Flutter package -
+[on Google Play](https://play.google.com/store/apps/details?id=dev.dudko.agent), and in a browser
+at agent.dudko.dev/app-flutter/
+([its source](https://github.com/dudko-dev/agents/tree/main/apps/app-flutter)).
 
 ## Use
 
@@ -722,19 +752,3 @@ core is here, or has an analogue under "Where the Dart port differs".
   partial structured output, which this port's structured output does not stream (neither does the
   browser core's). `model.load` is not emitted either: the browser core declares it and never
   emits it.
-
-## Develop
-
-```bash
-dart pub get
-dart analyze --fatal-infos
-dart format --output=none --set-exit-if-changed lib bin test
-dart test
-# the agent-protocol core scenarios through the harness (bin/conformance_harness.dart):
-pnpm nx run agent-dart:dart:conformance
-# the model choice's data and golden from apps/app (needs the workspace installed):
-node tool/gen_model_data.mjs            # write them
-pnpm nx run agent-dart:dart:gen-check   # fail when they are stale
-```
-
-Releases to pub.dev: [PUBLISHING.md](https://github.com/dudko-dev/agents/blob/main/packages/agent-dart/PUBLISHING.md).

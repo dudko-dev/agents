@@ -16,6 +16,8 @@ This lightweight, opinionated planning agent automates complex workflows by orch
 > (BYOK cloud providers or local WebGPU/WebLLM models, encrypted IndexedDB
 > token vault, HTTP MCP).
 
+![How @dudko.dev/agent works: the models on the left, one run in the middle - plan, execute, replan (back to the next step or a revised plan), synthesize - with typed events streaming out of every stage; tools, memory and keys below; a UI on the right that connects over HTTP + SSE through an agent-protocol gateway](https://raw.githubusercontent.com/dudko-dev/agents/main/packages/agent/docs/architecture.png)
+
 The agent runs a plan → execute → replan → synthesize loop:
 
 1. **Plan** — the planner LLM produces a structured plan (a thought + ordered steps with optional suggested tools). A host that needs no plan can skip this stage: with [`planning: false`](docs/capabilities.md#running-without-a-planner) the run starts at once on one step that is the whole request.
@@ -71,6 +73,34 @@ on them.
 | [`@dudko.dev/agent-web-angular`](https://agent.dudko.dev/docs/angular/) | Angular: `injectAgent()`, the chat state as signals |
 | [`@dudko.dev/agent-web-svelte`](https://agent.dudko.dev/docs/svelte/) | Svelte 4 and 5: `createAgent()`, the chat state as a store |
 <!-- /family -->
+
+## A chat UI for it
+
+The agent streams typed events and takes messages, tool consent and answers to its questions, so
+a UI can sit in front of it. On a server that UI connects over HTTP + SSE through a gateway that
+speaks [agent-protocol](https://github.com/dudko-dev/agents/tree/main/packages/agent-protocol):
+the [swarm deployments](https://agent.dudko.dev/docs/deploy/) serve one on Temporal, Cloudflare,
+Google Cloud or AWS, and agent-protocol's in-memory reference backend shows how to serve one from
+your own process. Then:
+
+- **On a web page**: [`<dd-agent-chat backend="https://your-server.example/agent">`](https://agent.dudko.dev/docs/element/#an-agent-on-a-server-backend)
+  on any stack, React's [`useRemoteAgent`](https://agent.dudko.dev/docs/react/#an-agent-on-a-server--useremoteagent),
+  or [`@dudko.dev/agent-web-ui`](https://agent.dudko.dev/docs/ui/#an-agent-on-a-server)'s
+  remote controller under the [Vue](https://agent.dudko.dev/docs/vue/),
+  [Angular](https://agent.dudko.dev/docs/angular/) or [Svelte](https://agent.dudko.dev/docs/svelte/)
+  bindings - the same chat, its consent prompts and questions, with no key in the browser.
+- **In a Flutter app** (Android, iOS, macOS, Linux, Windows, the web):
+  [`dudko_agent_flutter`](https://agent.dudko.dev/docs/flutter/)'s `RemoteAgentController` with
+  the package's chat widgets.
+- **At a terminal**: the [`dd-agent` CLI](docs/cli.md) of this package.
+
+To see one: the support chat of [agent.dudko.dev](https://agent.dudko.dev) (the round button in
+the corner) is this agent on a server - the Cloudflare swarm behind `<dd-agent-chat backend>`;
+[A public chat on your site](https://agent.dudko.dev/docs/deploy/support/) is how to run your own.
+
+The same loop also runs in a browser tab ([`@dudko.dev/agent-web`](https://agent.dudko.dev/docs/browser/)),
+in Dart and Flutter ([`dudko_agent`](https://agent.dudko.dev/docs/dart/)) and in Rust
+([`dudko-agent`](https://agent.dudko.dev/docs/rust/)), with the same configuration names and events.
 
 ## Install
 

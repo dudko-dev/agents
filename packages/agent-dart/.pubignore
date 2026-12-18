@@ -13,3 +13,6 @@ PUBLISHING.md
 # Node test servers, the scenarios) and cannot run from the archive.
 bin/
 test/
+
+# The README's diagram (its source and the PNG): the README shows it from GitHub.
+docs/

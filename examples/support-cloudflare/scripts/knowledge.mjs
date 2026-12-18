@@ -31,7 +31,7 @@ export const OUT = join(ROOT, 'src', 'knowledge.generated.json')
 export const SECTION_MAX = 4000
 export const SECTION_MIN = 1200
 export const DOC_MAX = 64_000
-export const TOTAL_MAX = 900_000
+export const TOTAL_MAX = 1_100_000
 const GITHUB = 'https://github.com/dudko-dev/agents/blob/main/'
 
 // [source in the repo, folder in the skill, what it is]
@@ -94,6 +94,21 @@ export const SOURCES = [
     'agent-web-svelte',
     '@dudko.dev/agent-web-svelte: Svelte bindings',
   ],
+  [
+    'packages/agent-dart/README.md',
+    'agent-dart',
+    'dudko_agent (pub.dev): the agent in Dart, for the Dart VM and Flutter',
+  ],
+  [
+    'packages/agent-flutter/README.md',
+    'agent-flutter',
+    'dudko_agent_flutter (pub.dev): the chat for Flutter, an agent on the device or a server',
+  ],
+  [
+    'packages/agent-rust/README.md',
+    'agent-rust',
+    'dudko-agent (crates.io): the agent in Rust, with an HTTP + SSE gateway',
+  ],
   ['examples/README.md', 'examples', 'The examples: deploying the agent as a swarm'],
   ['examples/swarm/README.md', 'swarm', 'The swarm on Temporal + Postgres (Docker, Helm)'],
   ['examples/swarm-cloudflare/README.md', 'swarm-cloudflare', 'The swarm on Cloudflare'],
@@ -108,6 +123,11 @@ export const SOURCES = [
     'apps/app/README.md',
     'app',
     'The app at agent.dudko.dev/app/: the everyday AI assistant in the browser (keys, models, features)',
+  ],
+  [
+    'apps/app-flutter/README.md',
+    'app-flutter',
+    'The Flutter app "AI Agent by dudko.dev": agent.dudko.dev/app-flutter/ and Google Play',
   ],
   [
     'apps/studio/README.md',

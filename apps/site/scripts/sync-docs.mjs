@@ -78,6 +78,24 @@ export const PAGES = [
     'The architecture of the in-browser agent and the reasoning behind each decision: one model seam, two tool modes, a vault and optional peers.',
   ],
   [
+    'packages/agent-dart/README.md',
+    'dart/index',
+    'Dart agent',
+    'The planning agent in pure Dart for the Dart VM and Flutter: your own key over HTTP, MCP over HTTP, files, consent, persistence and the same events.',
+  ],
+  [
+    'packages/agent-flutter/README.md',
+    'flutter/index',
+    'Flutter chat',
+    'The agent’s chat for Flutter on Android, iOS, desktop and the web: an agent on the device or on a server, keys at rest, saved chats and MCP servers.',
+  ],
+  [
+    'packages/agent-rust/README.md',
+    'rust/index',
+    'Rust agent',
+    'The planning agent as a Rust crate on tokio: providers over HTTP, MCP, consent, persistence, the call journal and an HTTP + SSE gateway for your UI.',
+  ],
+  [
     'packages/agent-web-react/README.md',
     'react/index',
     'React bindings',

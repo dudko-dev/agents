@@ -37,6 +37,8 @@ across a session (`agent.usage`), **steering** a run while it goes (`RunControl`
 `web_fetch`), and **learning** — the agent writes its own lessons down as skills
 — see [docs/capabilities.md](docs/capabilities.md).
 
+![How @dudko.dev/agent-web works: the models on the left - your own key from the page, or a model on the device - one run in the middle - plan, execute, replan (back to the next step or a revised plan), synthesize - with typed events streaming out of every stage; tools, memory and the key vault below; on the right the chat bindings in the same page](https://raw.githubusercontent.com/dudko-dev/agents/main/packages/agent-web/docs/architecture.png)
+
 > Browser sibling of the Node package
 > [`@dudko.dev/agent`](https://www.npmjs.com/package/@dudko.dev/agent).
 
@@ -64,6 +66,35 @@ on them.
 | [`@dudko.dev/agent-web-angular`](https://agent.dudko.dev/docs/angular/) | Angular: `injectAgent()`, the chat state as signals |
 | [`@dudko.dev/agent-web-svelte`](https://agent.dudko.dev/docs/svelte/) | Svelte 4 and 5: `createAgent()`, the chat state as a store |
 <!-- /family -->
+
+## A chat UI for it
+
+The agent runs in the page, so its UI is in the same page: it renders the agent's events and
+sends it messages, tool consent and answers to its questions. Pick the binding for your stack -
+each is the same chat over this core:
+
+- **React**: [`@dudko.dev/agent-web-react`](https://agent.dudko.dev/docs/react/) - the `useAgent`
+  hook and a drop-in [`AgentChat`](https://agent.dudko.dev/docs/react/chat/) panel.
+- **Any page, any stack, or plain HTML**: [`<dd-agent-chat>`](https://agent.dudko.dev/docs/element/),
+  the whole chat as one web component ([`@dudko.dev/agent-web-element`](https://agent.dudko.dev/docs/element/)).
+- **Vue 3**, **Angular**, **Svelte**: [`useAgent()`](https://agent.dudko.dev/docs/vue/),
+  [`injectAgent()`](https://agent.dudko.dev/docs/angular/),
+  [`createAgent()`](https://agent.dudko.dev/docs/svelte/).
+- **Your own UI**: [`@dudko.dev/agent-web-ui`](https://agent.dudko.dev/docs/ui/), the chat's state
+  and controller with no framework; [Styling the chat](https://agent.dudko.dev/docs/styling/) for
+  the look.
+
+The same components also talk to an agent on a server (the Node agent behind a gateway, or the
+[Rust crate's](https://agent.dudko.dev/docs/rust/) gateway) with a `backend` address instead of
+this core, and the Flutter package [`dudko_agent_flutter`](https://agent.dudko.dev/docs/flutter/)
+is the same chat for Flutter, on [the Dart port](https://agent.dudko.dev/docs/dart/) of this core.
+
+See it run: the [live demo](https://agent.dudko.dev/demo/) (the React package with this core
+behind it: tools, consent, MCP, a local model) and the [app](https://agent.dudko.dev/app/), an
+everyday assistant built on it. Docs: [the capabilities](https://agent.dudko.dev/docs/browser/capabilities/),
+[providers](https://agent.dudko.dev/docs/browser/providers/),
+[security](https://agent.dudko.dev/docs/browser/security/) and
+[design](https://agent.dudko.dev/docs/browser/design/).
 
 ## Install
 
