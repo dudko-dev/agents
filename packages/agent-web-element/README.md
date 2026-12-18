@@ -6,7 +6,11 @@
 [![last commit](https://img.shields.io/github/last-commit/dudko-dev/agents.svg?path=packages%2Fagent-web-element)](https://github.com/dudko-dev/agents/commits/main/packages/agent-web-element)
 [![release](https://img.shields.io/github/v/release/dudko-dev/agents.svg?filter=agent-web-element-v*&label=release)](https://github.com/dudko-dev/agents/releases)
 
-**[agent.dudko.dev](https://agent.dudko.dev)** · [docs](https://agent.dudko.dev/docs/element/) · [live demo](https://agent.dudko.dev/demo/) · [source](https://github.com/dudko-dev/agents/tree/main/packages/agent-web-element)
+**[agent.dudko.dev](https://agent.dudko.dev)** · [docs](https://agent.dudko.dev/docs/element/) · [styling](https://agent.dudko.dev/docs/styling/) · [chat components](https://agent.dudko.dev/docs/react/chat/) · [live demo](https://agent.dudko.dev/demo/) · [source](https://github.com/dudko-dev/agents/tree/main/packages/agent-web-element)
+
+**Try it:** [the live demo](https://agent.dudko.dev/demo/) (the same chat, with your own key) · [the app](https://agent.dudko.dev/app/) - a whole assistant built on this chat · [Pipeline Studio](https://agent.dudko.dev/studio/) - the pipeline editor
+
+![<dd-agent-chat theme="dark"> after a run: a plan of two steps, a tool call that reads a file of the workspace, an answer with a table](https://raw.githubusercontent.com/dudko-dev/agents/main/packages/agent-web-element/docs/media/chat-dark.png)
 
 The chat of [`@dudko.dev/agent-web-react`](https://www.npmjs.com/package/@dudko.dev/agent-web-react)
 as a standard **web component**. A site on Vue, Angular, Svelte, Solid, Astro or plain HTML gets
@@ -573,6 +577,8 @@ a build of its own - React inside). Shadow root only.
 | `dd-device-consent` | `{ id }` | A consent opened (read the room the browser states, say) |
 
 ## The pipeline editor: `<dd-pipeline-editor>`
+
+![<dd-pipeline-editor theme="dark">: four agents on a canvas, a node selected in the inspector](https://raw.githubusercontent.com/dudko-dev/agents/main/packages/agent-web-element/docs/media/pipeline-dark.png)
 
 The React package's pipeline editor (its canvas, inspector and checks - the one
 [Pipeline Studio](https://agent.dudko.dev/studio/) is built on) as an element of its own, for a

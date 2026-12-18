@@ -242,6 +242,10 @@ here is proved to build on every platform there. Dart's formatter, page width 10
   (`ChatPressable`, `ChatButton`, `ChatIconButton`, `ToolbarChip`, `ChatMenuAnchor`, ...). A value
   that is a token comes from `AgentChatTheme`; a number that the stylesheet writes out (a 6 px
   gap, a 22 px badge) is written out here with the rule's name beside it.
+- The README's picture (`docs/media/flutter-chat.png`, light and dark side by side, shown from
+  raw.githubusercontent.com; `.pubignore` keeps `docs/` out of the archive) is drawn by
+  `test/readme_picture_test.dart` (only with `README_PICTURES=<dir>`; Inter and DejaVu Sans Mono,
+  the same conversation as the web pictures of `agent-web-element/e2e/readme-pictures.spec.ts`).
 - Pictures decide, not opinion - `tool/parity/`: `gen_states.mjs` writes `states.json` (the
   states both sides draw), `web/` is a Vite page of the React chat on those states with
   `shots.mjs` (Playwright: 1280 / 390 / 320, light / dark, a preset; `PARITY_RECTS=<selector>`

@@ -6,7 +6,15 @@
 [![last commit](https://img.shields.io/github/last-commit/dudko-dev/agents.svg?path=packages%2Fagent-web-ui)](https://github.com/dudko-dev/agents/commits/main/packages/agent-web-ui)
 [![release](https://img.shields.io/github/v/release/dudko-dev/agents.svg?filter=agent-web-ui-v*&label=release)](https://github.com/dudko-dev/agents/releases)
 
-**[agent.dudko.dev](https://agent.dudko.dev)** · [docs](https://agent.dudko.dev/docs/ui/) · [live demo](https://agent.dudko.dev/demo/) · [source](https://github.com/dudko-dev/agents/tree/main/packages/agent-web-ui)
+**[agent.dudko.dev](https://agent.dudko.dev)** · [docs](https://agent.dudko.dev/docs/ui/) · [styling the chat](https://agent.dudko.dev/docs/styling/) · [live demo](https://agent.dudko.dev/demo/) · [source](https://github.com/dudko-dev/agents/tree/main/packages/agent-web-ui)
+
+**Try it:** [the live demo](https://agent.dudko.dev/demo/) (`<AgentChat>` with your own key) · [the app](https://agent.dudko.dev/app/) - a whole assistant built on this chat · [Pipeline Studio](https://agent.dudko.dev/studio/) - the pipeline editor
+
+![The seven presets of styles.css on one conversation: graphite, paper, liquid, frost, terminal, contrast, orchid](https://raw.githubusercontent.com/dudko-dev/agents/main/packages/agent-web-ui/docs/media/presets.png)
+
+The chat above in its seven [presets](https://agent.dudko.dev/docs/styling/#presets) - the look of this package's
+`styles.css`, drawn by the React chat and `<dd-agent-chat>`; a front end of your own takes the same
+tokens.
 
 The UI logic of [`@dudko.dev/agent-web`](https://www.npmjs.com/package/@dudko.dev/agent-web), the
 in-browser LLM agent, **with no framework**. It is the part of

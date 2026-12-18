@@ -1,5 +1,11 @@
 # dudko_agent_flutter (Flutter)
 
+**[agent.dudko.dev](https://agent.dudko.dev)** · [docs](https://agent.dudko.dev/docs/) · [API reference](https://pub.dev/documentation/dudko_agent_flutter/latest/) · [source](https://github.com/dudko-dev/agents/tree/main/packages/agent-flutter)
+
+**Try it:** [the Flutter app on the web](https://agent.dudko.dev/app-flutter/) · [on Google Play](https://play.google.com/store/apps/details?id=dev.dudko.agent) - AI Agent by dudko.dev, an app built on this package
+
+![AgentChat on a phone, light and dark: a plan of two steps, a tool call that reads a file, an answer with a table](https://raw.githubusercontent.com/dudko-dev/agents/main/packages/agent-flutter/docs/media/flutter-chat.png)
+
 The chat of the [`dudko_agent`](../agent-dart) LLM agent for Flutter - Android, iOS, macOS, Linux,
 Windows and the web. One controller for two sources: an agent **on this device** (the Dart core,
 every model call straight from the app to the provider with the person's own key) and an agent

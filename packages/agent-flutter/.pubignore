@@ -14,3 +14,6 @@ CLAUDE.md
 # fixtures, traces and goldens: none of them can run from the archive.
 tool/
 test/
+
+# The README's pictures: the README shows them from raw.githubusercontent.com.
+docs/
