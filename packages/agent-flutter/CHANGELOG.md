@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.2
+
+_2026-12-18_
+
+- The graph sheet takes the chat's own box (`showGraphSheet(within:)`, passed by `AgentChat`), not the whole screen: an app that frames the chat keeps its bars. It stays clear of the status bar, the notch and the home indicator, so on an iPhone its close button is no longer under the status bar.
+
 ## 0.4.1
 
 _2026-12-18_
