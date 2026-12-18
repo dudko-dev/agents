@@ -808,13 +808,22 @@ class _GraphSheetState extends State<GraphSheet> {
           // every scheme.
           child: DefaultTextStyle(
             style: t.text(),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                header,
-                Expanded(child: body),
-                if (widget.showTimeline) timeline,
-              ],
+            // Full screen on a phone: keep the header (and its close button) out from under the
+            // status bar and the notch, and the timeline above the home indicator. The panel over a
+            // scrim is inset by the same padding further down.
+            child: SafeArea(
+              top: narrow,
+              bottom: narrow,
+              left: narrow,
+              right: narrow,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  header,
+                  Expanded(child: body),
+                  if (widget.showTimeline) timeline,
+                ],
+              ),
             ),
           ),
         );
@@ -823,7 +832,7 @@ class _GraphSheetState extends State<GraphSheet> {
         return ColoredBox(
           color: const Color(0x660F1115),
           child: Padding(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(24) + MediaQuery.viewPaddingOf(context),
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 1200, maxHeight: 860),

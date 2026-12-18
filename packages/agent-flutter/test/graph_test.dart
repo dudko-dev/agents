@@ -305,6 +305,25 @@ void main() {
     });
   }
 
+  testWidgets('a phone with a notch: the sheet keeps its close button out of the status bar', (
+    tester,
+  ) async {
+    final c = FakeController()..events(review);
+    await pumpChat(tester, AgentChat(controller: c), size: const Size(390, 844));
+    // An iPhone: 59 px of status bar and Dynamic Island, 34 px of home indicator.
+    tester.view.padding = const FakeViewPadding(top: 59 * 2, bottom: 34 * 2);
+    tester.view.viewPadding = const FakeViewPadding(top: 59 * 2, bottom: 34 * 2);
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('graph-open-msg-1')));
+    await tester.pumpAndSettle();
+    final close = find.byTooltip('Close').last;
+    expect(tester.getRect(close).top, greaterThanOrEqualTo(59));
+    await tester.tap(close);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('graph-node-review')), findsNothing);
+    c.dispose();
+  });
+
   testWidgets('a failed graph: the error in full, the node that never ran says so', (tester) async {
     final c = FakeController()..events(failed);
     final handle = tester.ensureSemantics();
