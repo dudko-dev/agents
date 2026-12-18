@@ -1368,6 +1368,9 @@ class _AgentChatState extends State<AgentChat> {
     unawaited(
       showGraphSheet(
         context,
+        // The sheet covers the chat, not the whole screen: an app that frames the chat (its own
+        // bars, a side panel) keeps them.
+        within: this.context,
         graphOf: graphOf,
         listenable: c,
         focus: focus,
