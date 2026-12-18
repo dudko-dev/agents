@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+- Amazon Bedrock's own credential sources do what the AWS SDK does with a profile, without the
+  AWS SDK: a role assumed through STS (`role_arn` with `source_profile` - chained, at most 8
+  hops, a cycle refused - or `credential_source`; AssumeRole signed with SigV4 by the source's
+  credentials; `role_session_name`, `duration_seconds`, `external_id`; the regional STS endpoint,
+  `AWS_ENDPOINT_URL_STS`), a web identity (`web_identity_token_file`, and
+  `AWS_WEB_IDENTITY_TOKEN_FILE` + `AWS_ROLE_ARN` in the default chain - `WebIdentityCredentials`;
+  AssumeRoleWithWebIdentity unsigned, the token read at every call), an `sso_session`'s token
+  refreshed through SSO OIDC when it is about to expire (the cache file's client and refresh
+  token; the new token written back atomically; `AWS_ENDPOINT_URL_SSO_OIDC`), and a profile's
+  `credential_process` (`providers::aws_process`: split into words and run without a shell, no
+  stdin, a time limit with its process group killed, an output cap, the SDK's JSON). A role with
+  `mfa_serial` is refused by name. Assumed credentials are cached until five minutes before they
+  expire.
+- `providerOptions.credentialProcess` (`CredentialProcessPolicy`; `with_credential_process` on
+  `ProfileCredentials` and `CredentialChain`): on by default, as in the AWS SDK; `false` refuses
+  a profile's program by name, and `{ "enabled", "allow", "deny", "timeoutMs" }` narrows it by
+  patterns on the program (its resolved path or its name) and its exact argv - deny wins, a
+  non-empty allow is exclusive.
+
 - MCP skills in a graph's node (Orchestrator mode) or a helper the model started: a skill by URI
   is loaded from the RUN's servers (`SkillBook::for_helper` keeps its caller's sources), not only
   from the servers of the tools the node or helper was given - as a skill by name already was.

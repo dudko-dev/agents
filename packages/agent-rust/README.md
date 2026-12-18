@@ -141,20 +141,75 @@ failure, the step is reported as blocked and the replanner decides what is next.
   the secret goes into the signing key only, and `Debug` prints neither it nor a key). Or
   credentials the crate finds itself (`providers::aws_credentials`, our own code - no AWS SDK):
   `profile` in the spec's `provider_options` or `AWS_PROFILE` reads that profile of
-  `~/.aws/credentials` / `~/.aws/config` (or `AWS_SHARED_CREDENTIALS_FILE` / `AWS_CONFIG_FILE`) -
-  its keys, or IAM Identity Center (SSO): the AWS CLI's cached token
-  (`~/.aws/sso/cache`, after `aws sso login`) exchanged for the role's credentials at the
-  region's portal (`AWS_ENDPOINT_URL_SSO`: https, or http to loopback only), the token in a
-  header only; `credentialProvider: "default"` is the AWS SDK's chain (the environment, the
-  profile, a container's role - `AWS_CONTAINER_CREDENTIALS_RELATIVE_URI` / `_FULL_URI`, https or
-  http to the addresses the SDK allows, its authorization token - and an EC2 instance's role
-  through IMDSv2 only, `AWS_EC2_METADATA_DISABLED` honoured); `BedrockAuth::Provider` takes a
-  host's own `AwsCredentialProvider`. Credentials that expire are fetched again five minutes
-  before they do, one fetch at a time; each endpoint is asked with no redirect followed, no
-  proxy for the metadata addresses, a size cap and a time limit, and its error is its status
-  only. A profile that names `credential_process`, `role_arn` or `web_identity_token_file` is
-  refused by name (nothing is run, no STS call), and an expired SSO token asks for
-  `aws sso login`. Pictures and documents as bytes or by S3 location (an `s3://bucket/key`
+  `~/.aws/credentials` / `~/.aws/config` (or `AWS_SHARED_CREDENTIALS_FILE` / `AWS_CONFIG_FILE`) in
+  the AWS SDK's order:
+  - **a role through STS**: `role_arn` with `source_profile` (followed through chained profiles,
+    at most 8 hops, a cycle refused; as a source, a profile's own keys win over its own role) or
+    `credential_source` (`Environment`, `Ec2InstanceMetadata`, `EcsContainer`), assumed with
+    AssumeRole signed by the source's credentials (SigV4, the same `sign_v4` as Bedrock's calls),
+    with the profile's `role_session_name` (else `dudko-agent-<ms>`), `duration_seconds`
+    (900-43200) and `external_id`; `mfa_serial` is refused (it needs a code a person types);
+  - its **keys**;
+  - **a web identity**: `role_arn` with `web_identity_token_file` (and, in the default chain,
+    `AWS_WEB_IDENTITY_TOKEN_FILE` + `AWS_ROLE_ARN` + `AWS_ROLE_SESSION_NAME`, as EKS sets them),
+    AssumeRoleWithWebIdentity unsigned, the token read from its file at every call (64 KiB at
+    most) and sent in the form body only;
+  - **IAM Identity Center (SSO)**: the AWS CLI's cached token (`~/.aws/sso/cache`, after
+    `aws sso login`) exchanged for the role's credentials at the region's portal, the token in a
+    header only. An `sso_session`'s token that has expired or expires within five minutes is
+    refreshed first through SSO OIDC (CreateToken, `grant_type` `refresh_token`, with the cache
+    file's `clientId` / `clientSecret` / `refreshToken` in the JSON body, while the client's
+    registration lasts), and the new token written back into the cache file atomically (a new
+    `0600` file renamed over it), as the AWS CLI does; a legacy `sso_start_url` profile is not
+    refreshed (as in the SDK). A refresh that fails falls back to the cached token while it is
+    still good, else asks for `aws sso login`;
+  - **`credential_process`**: the program run as the AWS SDK runs it and its JSON read
+    (`Version` 1, `AccessKeyId`, `SecretAccessKey`, `SessionToken`, `Expiration`; credentials
+    that have expired are refused). The line is split into words as botocore splits it (POSIX
+    quotes and backslashes) and run WITHOUT a shell - no `;`, `|`, `$VAR` or backquotes mean
+    anything -, the program found on `PATH` or by its path; no stdin, the time limit (60 s), its
+    process group killed at it, 64 KiB of stdout at most; its output is never in an error and
+    of its stderr only the first line, 160 characters at most. It inherits the process's
+    environment and working directory.
+
+  `providerOptions.credentialProcess` decides whether and which programs run
+  (`CredentialProcessPolicy`, `ProfileCredentials::with_credential_process`). **On by default,
+  as in the AWS SDK.** `false` switches it off: a profile with `credential_process` is then
+  refused by name and nothing is run. An object narrows it:
+
+  ```json
+  { "credentialProcess": { "enabled": true,
+                           "allow": ["aws-vault export **", "/opt/corp/bin/*"],
+                           "deny": ["** --unsafe **"],
+                           "timeoutMs": 30000 } }
+  ```
+
+  A pattern is split into words as the command line is. Its first word matches the program: its
+  resolved absolute path (looked up on `PATH`, `.` and `..` cleaned, a link not followed) when
+  the word holds a `/`, else the program's file name. The other words match the arguments one
+  for one, after the split - the exact argv the child gets, so quoting cannot hide a word from a
+  rule; a word `**` matches any number of arguments (none included) wherever it stands, and a
+  pattern of the program alone matches any arguments. Inside a word, `*` matches any run of
+  characters (`/` included), `?` exactly one, all else is literal. `deny` always wins over
+  `allow`; a non-empty `allow` refuses every program none of its patterns match; an empty one
+  restricts nothing beyond `deny`; `enabled: false` refuses every program whatever the lists say.
+  A `deny` pattern that does not split (an unclosed quote) refuses everything; an unknown key or a
+  wrong type is an error, never a default. A refusal names the profile and the rule list that
+  refused it, never the command line.
+
+  `credentialProvider: "default"` is the AWS SDK's chain (the environment, the profile, a web
+  identity from the environment, a container's role - `AWS_CONTAINER_CREDENTIALS_RELATIVE_URI` /
+  `_FULL_URI`, https or http to the addresses the SDK allows, its authorization token - and an
+  EC2 instance's role through IMDSv2 only, `AWS_EC2_METADATA_DISABLED` honoured), under the same
+  `credentialProcess`; `BedrockAuth::Provider` takes a host's own `AwsCredentialProvider`. STS is
+  `sts.<region>.amazonaws.com` (`.com.cn` in China) for the profile's `region`, else Bedrock's,
+  else `AWS_REGION` / `AWS_DEFAULT_REGION`, else `us-east-1`; SSO OIDC
+  `oidc.<sso_region>.amazonaws.com`. `AWS_ENDPOINT_URL_STS`, `AWS_ENDPOINT_URL_SSO` and
+  `AWS_ENDPOINT_URL_SSO_OIDC` move them: https, or http to a loopback address only, no
+  credentials, query or fragment. Credentials that expire (an assumed role's, SSO's, a program's)
+  are fetched again five minutes before they do, one fetch at a time; each endpoint is asked with
+  no redirect followed, no proxy for the metadata addresses, a size cap and a time limit, and its
+  error is its status only. Pictures and documents as bytes or by S3 location (an `s3://bucket/key`
   attachment, or a tool's file part, goes as `s3Location`; a web address is not sent to
   Bedrock - an `s3://` attachment is refused before a token is spent unless every model that
   sees it is Bedrock's), tool results with pictures, structured output as a forced
@@ -1363,10 +1418,8 @@ Nothing of these is in the public API, half-made or as a stub:
 - Of the media stack: a reference picture or a generated one made to fit by the
   crate itself (`media.fit_reference` is the host's function, as in the Node core: without
   one a picture over the bounds is refused or not shown, saying so). Of Amazon
-  Bedrock's credentials: a profile's `credential_process`, assuming a role through STS
-  (`role_arn`, `web_identity_token_file`) and refreshing an SSO token through SSO OIDC (run
-  `aws sso login` again) - a host that needs them passes its own `AwsCredentialProvider`. Of
-  the logger: the Node core's stage messages that belong to its own behaviour (unknown
+  Bedrock's credentials: a role whose `mfa_serial` asks a person for a code - a host that needs
+  it passes its own `AwsCredentialProvider`. Of the logger: the Node core's stage messages that belong to its own behaviour (unknown
   `suggestedTools` stripped, unknown skills dropped, a thought rewritten mid-stream,
   `onStepStart`, signed thinking dropped) - this crate's planner and executor do not do those
   things - and the lifecycle's close warnings (the Node core logs them as the agent's, outside
@@ -1404,6 +1457,12 @@ Nothing of these is in the public API, half-made or as a stub:
 - **Errors** are one enum (`Error`) whose `name()` gives the TypeScript error's name where the
   wire carries one.
 - **Schemas are JSON Schema values** (`serde_json::Value`), as in the Dart port: there is no zod.
+- **Amazon Bedrock's credential sources are the crate's own**, not the AWS SDK's: a profile's
+  `credential_process` is split into words and run without a shell (the Node core's SDK runs the
+  line through one), under `providerOptions.credentialProcess` (on by default, as in the SDK;
+  `false` or allow / deny patterns, which the Node core does not have); a role with
+  `mfa_serial` is refused (the SDK asks a host's `mfaCodeProvider`); STS answers are read as
+  the query protocol's XML.
 - **A custom provider** is the host's own `LanguageModel` given as `ModelRef::Model`, or a
   type added with `register_provider` (the browser core's `registerProvider`; the Node core has
   none). The factory gets the spec, the resolved key and the client's name and HTTP settings.

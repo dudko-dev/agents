@@ -15,8 +15,8 @@ use crate::llm::model::{
 };
 use crate::loop_types::Usage;
 use crate::providers::aws_credentials::{
-    AwsCredentialProvider, CachedCredentials, EnvReader, ProfileCredentials,
-    default_credential_chain,
+    AwsCredentialProvider, CachedCredentials, CredentialChain, CredentialProcessPolicy, EnvReader,
+    ProfileCredentials,
 };
 use crate::providers::http_util::{HttpSettings, compact, post_json, read_json, u64_of};
 use futures::StreamExt;
@@ -948,8 +948,11 @@ impl LanguageModel for BedrockModel {
 /// `secretAccessKey`, `sessionToken`) first, then the standard `AWS_*` environment variables.
 /// A Bedrock API key (the spec's key, or `AWS_BEARER_TOKEN_BEDROCK`) wins over AWS credentials,
 /// as in the AI SDK. Without keys: a shared profile (`provider_options.profile`, else
-/// `AWS_PROFILE`: its keys or its SSO login), or - with `credentialProvider: "default"` - the AWS
-/// SDK's default chain (the environment, the profile, a container's or an instance's role).
+/// `AWS_PROFILE`: its keys, a role through STS, its SSO login or its `credential_process`), or -
+/// with `credentialProvider: "default"` - the AWS SDK's default chain (the environment, the
+/// profile, a web identity, a container's or an instance's role). `credentialProcess` (`true` /
+/// `false` / `{ enabled, allow, deny, timeoutMs }`, [`CredentialProcessPolicy`]) says whether a
+/// profile's program may run; default on, as in the AWS SDK.
 pub fn bedrock_auth_of(
     provider_options: &Map<String, Value>,
     api_key: Option<String>,
@@ -990,12 +993,20 @@ pub fn bedrock_auth_of(
         .and_then(Value::as_str)
         .filter(|p| !p.is_empty())
         .map(str::to_string);
+    let credential_process = match provider_options.get("credentialProcess") {
+        None | Some(Value::Null) => CredentialProcessPolicy::default(),
+        Some(v) => CredentialProcessPolicy::from_value(v)
+            .map_err(|why| Error::Config(format!("amazon-bedrock: {why}")))?,
+    };
     match provider_options.get("credentialProvider") {
         None => {}
         Some(Value::String(s)) if s == "default" => {
+            let chain = CredentialChain::new(env.clone(), profile)
+                .with_credential_process(credential_process)
+                .with_region(Some(region.clone()));
             return Ok((
                 region,
-                BedrockAuth::Provider(default_credential_chain(env.clone(), profile)),
+                BedrockAuth::Provider(Arc::new(CachedCredentials::new(Arc::new(chain)))),
             ));
         }
         Some(_) => {
@@ -1005,11 +1016,12 @@ pub fn bedrock_auth_of(
         }
     }
     if profile.is_some() || env("AWS_PROFILE").is_some_and(|p| !p.is_empty()) {
+        let source = ProfileCredentials::new(env.clone(), profile)
+            .with_credential_process(credential_process)
+            .with_region(Some(region.clone()));
         return Ok((
             region,
-            BedrockAuth::Provider(Arc::new(CachedCredentials::new(Arc::new(
-                ProfileCredentials::new(env.clone(), profile),
-            )))),
+            BedrockAuth::Provider(Arc::new(CachedCredentials::new(Arc::new(source)))),
         ));
     }
     Err(Error::Config(

@@ -70,8 +70,11 @@ README. When a later stage ports what a scenario needs, add its name to that lis
 - `src/providers/` — `openai_compatible`, `anthropic`, `google`, `bedrock` (Converse /
   ConverseStream, `sign_v4` - SigV4 with `ring` -, the event-stream decoder, `bedrock_auth_of`;
   `tests/bedrock.rs`), `aws_credentials` (Bedrock's own credential sources, no AWS SDK: a shared
-  profile and IAM Identity Center's token cache, a container's endpoint, IMDSv2, the default
-  chain, `CachedCredentials`; `tests/aws_credentials.rs`),
+  profile - roles through STS from a source profile / `credential_source` / a web identity, IAM
+  Identity Center's token cache and its refresh through SSO OIDC -, a web identity from the
+  environment, a container's endpoint, IMDSv2, the default chain, `CachedCredentials`),
+  `aws_process` (a profile's `credential_process`: the split, `CredentialProcessPolicy` - the
+  switch and the allow / deny patterns -, the run, the JSON; both `tests/aws_credentials.rs`),
   `registry` (`ProviderModelSpec`,
   `StageOverride`, `CredentialStore`), `http_util` (JSON POST with the retry rule, the SSE
   reader), `reasoning` and `tables` (COPIES of the AI SDK's tables as the Dart port carries them:
@@ -466,13 +469,30 @@ body; the factory options (`region`, `accessKeyId`, `secretAccessKey`, `sessionT
 out of the spec's `provider_options` before they could reach a call (`profile` and
 `credentialProvider` too); `Debug` prints neither a secret, a session token nor a key (a
 provider prints `Provider`). `sign_v4` is held to AWS's own test vectors. The credential sources
-(`providers/aws_credentials.rs`, `tests/aws_credentials.rs`, `guard_*`): the SSO token in its
-header only, never the URL; an expired or missing SSO token sends nothing; the SSO endpoint https
-or loopback http, no credentials in it, the region a name; a container's endpoint https or http
-to the SDK's addresses only, its token without a line break; IMDSv2 only (a refused token PUT
-sends no GET) and `AWS_EC2_METADATA_DISABLED`; `credential_process` / `role_arn` /
-`web_identity_token_file` refused by name and nothing run; no redirect followed, the size cap,
-the time limit, an error by its status only; the cache asks again only near the expiry. An
+(`providers/aws_credentials.rs`, `providers/aws_process.rs`, `tests/aws_credentials.rs`,
+`guard_*`): the SSO token in its header only, never the URL; an expired or missing SSO token sends
+nothing to the portal; the SSO refresh (an `sso_session`'s only, only when the token has expired
+or expires within five minutes, only while the client's registration lasts; the client secret and
+the refresh token in the JSON body to SSO OIDC only; the cache file written back whole - a new
+`0600` file renamed over it -; a failed refresh says `aws sso login`, never its answer); STS
+(AssumeRole signed by the source's credentials for `sts` in the profile's region, its parameters
+in the form body; AssumeRoleWithWebIdentity unsigned, the token read from its file at every call,
+the file's size capped; `source_profile` chains at most 8 hops, a cycle refused, a source's keys
+before its own role; `credential_source` the SDK's three names; `mfa_serial`, both sources, a
+`duration_seconds` outside 900-43200 and a session name STS would not take refused before a
+request); every endpoint override https or loopback http, without credentials, query or fragment,
+the region a name; a container's endpoint https or http to the SDK's addresses only, its token
+without a line break; IMDSv2 only (a refused token PUT sends no GET) and
+`AWS_EC2_METADATA_DISABLED`; no redirect followed, the size cap, the time limit, an error by its
+status only; the cache asks again only near the expiry. `credential_process`: never a shell (the
+line split as botocore splits it, the argv exactly that), no stdin, the time limit with the
+process group killed, the stdout cap, stdout never in an error and of stderr the first line
+bounded, the SDK's JSON (`Version` 1, an expired `Expiration` refused); the switch
+(`credentialProcess: false` / `enabled: false` refuses whatever the lists say, nothing run), deny
+before allow, a non-empty allow exclusive, the patterns matched on the exact argv after the split,
+a program word with `/` on the resolved path and without on the file name, `**` any number of
+arguments, a deny pattern that does not split refuses, the wire's switch parsed strictly and
+never passed into a call's options, a refusal that never echoes the line. An
 `s3://` attachment (`attachments.rs`, `tests/parity.rs`): a bucket and a key only (no port, query,
 fragment or credentials), never fetched, refused unless every model that sees it is Bedrock's.
 A change to one needs its mutation check again.

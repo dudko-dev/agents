@@ -144,13 +144,14 @@ pub const PROVIDER_TYPES: [&str; 7] = [
 /// The factory options of `amazon-bedrock` in a spec's `provider_options` (the Node core spreads
 /// them into `createAmazonBedrock`): read when the model is built, never laid under a call's
 /// options, so a secret key goes nowhere but into the signing key.
-const BEDROCK_FACTORY_KEYS: [&str; 6] = [
+const BEDROCK_FACTORY_KEYS: [&str; 7] = [
     "region",
     "accessKeyId",
     "secretAccessKey",
     "sessionToken",
     "profile",
     "credentialProvider",
+    "credentialProcess",
 ];
 
 /// What a provider factory is handed besides the spec and its key.
