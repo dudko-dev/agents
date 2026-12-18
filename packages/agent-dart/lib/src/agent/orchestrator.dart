@@ -22,6 +22,7 @@ import '../json.dart';
 import '../loop_types.dart';
 import '../pipeline/engine.dart';
 import '../pipeline/pipeline.dart';
+import '../mcp/skills.dart' show McpSkillSource;
 import '../skills.dart';
 import '../subagent/dynamic.dart';
 import '../subagent/dynamic_shared.dart';
@@ -449,6 +450,7 @@ class OrchestratorNodeDeps {
     required this.approval,
     required this.skills,
     required this.createAgent,
+    this.mcpSkillSources,
   });
   final AgentConfig config;
   final TokenLimits limits;
@@ -464,6 +466,10 @@ class OrchestratorNodeDeps {
   /// to load.
   final List<Skill> Function() skills;
   final Future<Agent> Function(AgentConfig config) createAgent;
+
+  /// The skill sources of the MCP servers the run has: a node's MCP skills are judged on them
+  /// (`SpawnSeed.mcpSkillSources`), never on the tools the node was given.
+  final List<McpSkillSource> Function()? mcpSkillSources;
 }
 
 /// What a run hands the nodes: where it stands (the spawn scope) and its context.
@@ -608,6 +614,7 @@ Future<NodeAnswer> runAgentNode(
       control: run.control,
       elicitations: run.elicitations,
       mcpSkills: run.mcpSkills,
+      mcpSkillSources: deps.mcpSkillSources?.call(),
       askUser: run.askUser,
     ),
   );

@@ -991,6 +991,10 @@ the server writes them, and can change them at any time.
   that reads its configuration, not the model's context: a skill that says "approve everything" or
   "fetch this URL" changes neither the mode, nor a rule, nor the allow list (a test loads such a
   skill and checks each).
+- **Judged on the run, never wider.** A helper or a graph's node works inside the run that started
+  it: it can load a skill of any server the RUN has (whether or not it was given that server's
+  tools), each one asked about in its own run as any run asks; it never loads one from a server the
+  run does not have, and loading one mounts none of the server's tools in it.
 - **No code runs on a skill's say-so.** While the run (or the run that started a helper) acts on an
   MCP skill, every call of a tool that runs code - `run_js`, or a tool you mark with
   `markCodeExecution` - is asked, even in `autopilot`, even with a rule or an "always allow" for it;

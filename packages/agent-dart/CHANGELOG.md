@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- MCP skills in a graph's node (mode `'orchestrator'`) or a helper the model started are judged
+  on the RUN's scope - the servers the run has and the person's consent - not on the tools the
+  node or helper was given (`SpawnSeed.mcpSkillSources`, `OrchestratorNodeDeps.mcpSkillSources`,
+  `DynamicSubagentDeps.mcpSkillSources`): one with none of a server's tools can now load that
+  server's skill (asked in its own run) and by URI from any server the run has. Loading one mounts
+  none of the server's tools; a server the run does not have, or a skill the person refused, stays
+  refused. It was refused before (no one could be asked), as in the browser core.
+
 ## 0.2.2
 
 _2026-12-17_

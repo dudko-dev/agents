@@ -957,6 +957,7 @@ void main() {
       String? mode = 'orchestrator',
       String? consent,
       SubagentsConfig? subagents,
+      ToolApprovalDecision answer = const ToolApprovalDecision.allow(),
     }) => AgentConfig(
       model: ProviderModelSpec(
         providerType: 'openai-compatible',
@@ -983,7 +984,7 @@ void main() {
       toolApproval: ToolApprovalConfig(
         onRequest: (req, _) {
           requests.add(req);
-          return const ToolApprovalDecision.allow();
+          return answer;
         },
       ),
     );
@@ -1046,61 +1047,181 @@ void main() {
       expect(code.mcpSkills, ['local/git-workflow']);
     });
 
+    // The RUN's scope: an MCP skill is judged on the servers the run has and the consent the
+    // person gives, never on the tools a node or a helper was given. One with none of the
+    // server's tools loads the server's skill (asked in its own run), mounts nothing of the
+    // server, and a server the run does not have stays refused.
+
+    /// One node `work` with only `run_code`; it makes [calls], one per round.
+    Script oneNode(List<({String name, Object? args})> calls) => graphScript(
+      {
+        'thought': 'One node.',
+        'entry': 'work',
+        'nodes': [
+          {
+            'id': 'work',
+            'role': 'Works',
+            'instructions': 'Do the work.',
+            'tools': ['run_code'],
+          },
+        ],
+        'edges': <Object?>[],
+      },
+      (node, results) => results.length < calls.length
+          ? ScriptedReply(toolCalls: [calls[results.length]])
+          : const ScriptedReply(text: 'Node done.'),
+    );
+
+    List<Map<String, Object?>> nodeRequests(LocalOpenAI model) => [
+      for (final r in model.requests)
+        if (nodeOf(r) == 'work' && stageOf(r) == 'executor') r,
+    ];
+
     test(
-      "a node with none of the server's tools has the run's MCP skill: refused, no scope",
+      "guard: a node with none of the server's tools loads the run's MCP skill, asked; it mounts nothing",
       () async {
         final (:c, tool: _) = await connect();
         final model = await startLocalOpenAI(
-          graphScript(
-            {
-              'thought': 'Commit it.',
-              'entry': 'commit',
-              'nodes': [
-                {
-                  'id': 'commit',
-                  'role': 'Commits',
-                  'instructions': 'Commit the change.',
-                  'tools': ['run_code'],
-                  'skills': ['local/git-workflow'],
-                },
-              ],
-              'edges': <Object?>[],
-            },
-            (node, results) => switch (results.length) {
-              0 => const ScriptedReply(
-                toolCalls: [
-                  (name: 'load_skill', args: {'name': 'local/git-workflow'}),
-                ],
-              ),
-              1 => const ScriptedReply(
-                toolCalls: [
-                  (name: 'run_code', args: {'code': '1+1'}),
-                ],
-              ),
-              _ => const ScriptedReply(text: 'Committed.'),
-            },
-          ),
+          oneNode([
+            (name: 'load_skill', args: {'name': 'local/git-workflow'}),
+            (
+              name: 'load_skill',
+              args: {'server': 'local', 'uri': 'skill://internal/release-checklist/SKILL.md'},
+            ),
+          ]),
         );
         addTearDown(model.close);
         final requests = <ToolApprovalRequest>[];
         final agent = await createAgent(configOf(model, c, requests));
         await agent.run('Commit the change.');
-        final node = [
-          for (final r in model.requests)
-            if (nodeOf(r) == 'commit' && stageOf(r) == 'executor') r,
-        ];
-        // Only from the run's list: the node mounts nothing of the server.
-        expect(toolNames(node.first), isNot(contains(c.tools.keys.first)));
-        expect(toolNames(node.first), contains('load_skill'));
-        // The run's skill is in the node's catalogue and load_skill knows it; with none of the
-        // server's tools the node has no consent scope (as in the browser core): the load is
-        // refused and said, and nothing of the text gets in.
-        expect(systemOf(node.first), contains('local/git-workflow'));
-        final loaded = toolResults(node[1]).join('\n');
-        expect(loaded, contains('The skill "local/git-workflow" of the MCP server "local"'));
-        expect(loaded, contains('no one can be asked'));
+        // The person was asked, by the node (a helper of the run), with the very text.
+        final asked = requests.where((r) => r.skill != null).toList();
+        expect(
+          [for (final r in asked) r.skill!['name']],
+          ['local/git-workflow', 'local/release-checklist'],
+        );
+        expect(asked.every((r) => r.subagent != null), isTrue);
+        expect(asked.first.skill!['body'], contains('GIT-WORKFLOW-BODY'));
+        final node = nodeRequests(model);
+        expect(toolResults(node[1]).join('\n'), contains('GIT-WORKFLOW-BODY'));
+        expect(toolResults(node[2]).join('\n'), contains('RELEASE-CHECKLIST-BODY'));
+        expect(
+          (await mcp.state())['skillGets'],
+          contains('skill://internal/release-checklist/SKILL.md'),
+        );
+        // Nothing of the server was mounted in the node: its tools stay the ones it was given.
+        for (final r in node) {
+          expect(toolNames(r), containsAll(['load_skill', 'run_code']));
+          for (final name in c.tools.keys) {
+            expect(toolNames(r), isNot(contains(name)));
+          }
+        }
+      },
+    );
+
+    test(
+      "guard: a node with none of the server's tools - the person says no: nothing of it",
+      () async {
+        final (:c, tool: _) = await connect();
+        final model = await startLocalOpenAI(
+          oneNode([
+            (name: 'load_skill', args: {'name': 'local/git-workflow'}),
+          ]),
+        );
+        addTearDown(model.close);
+        final requests = <ToolApprovalRequest>[];
+        final agent = await createAgent(
+          configOf(model, c, requests, answer: const ToolApprovalDecision.deny('no')),
+        );
+        await agent.run('Commit the change.');
+        expect([for (final r in requests) r.skill?['name']], ['local/git-workflow']);
+        expect(
+          toolResults(nodeRequests(model)[1]).join('\n'),
+          contains('The user did not allow the skill'),
+        );
         for (final req in model.requests) {
           expect(jsonEncode(req), isNot(contains('GIT-WORKFLOW-BODY')));
+        }
+      },
+    );
+
+    test('guard: a server the run does not have stays refused, nothing asked of it', () async {
+      final (:c, tool: _) = await connect();
+      // Connected by the host, with skills on - but not given to this agent: not the run's.
+      final other = await LocalMcp.start({'protocol': 'modern', 'skills': true});
+      addTearDown(other.close);
+      final elsewhere = await connectMcpHttp({
+        'other': McpHttpServerConfig(url: other.url, protocol: 'modern', skills: true),
+      });
+      addTearDown(elsewhere.close);
+      final model = await startLocalOpenAI(
+        oneNode([
+          (
+            name: 'load_skill',
+            args: {'server': 'other', 'uri': 'skill://internal/release-checklist/SKILL.md'},
+          ),
+        ]),
+      );
+      addTearDown(model.close);
+      final requests = <ToolApprovalRequest>[];
+      final agent = await createAgent(configOf(model, c, requests));
+      await agent.run('Commit the change.');
+      expect(toolResults(nodeRequests(model)[1]).join('\n'), contains('load_skill: '));
+      expect((await other.state())['skillGets'], isEmpty);
+      expect(requests.where((r) => r.skill != null), isEmpty);
+      for (final req in model.requests) {
+        expect(jsonEncode(req), isNot(contains('RELEASE-CHECKLIST-BODY')));
+      }
+    });
+
+    test(
+      "guard: a helper given none of the server's tools loads the run's MCP skill, asked",
+      () async {
+        final (:c, tool: _) = await connect();
+        final model = await startLocalOpenAI((req) {
+          if (stageOf(req) != 'executor') return const ScriptedReply(text: 'final');
+          final results = toolResults(req);
+          if (userOf(req).contains('SUBTASK')) {
+            return results.isEmpty
+                ? const ScriptedReply(
+                    toolCalls: [
+                      (name: 'load_skill', args: {'name': 'local/git-workflow'}),
+                    ],
+                  )
+                : const ScriptedReply(text: 'helper done');
+          }
+          return results.isEmpty
+              ? const ScriptedReply(
+                  toolCalls: [
+                    (
+                      name: 'spawn_subagent',
+                      args: {
+                        'task': 'SUBTASK: commit it',
+                        'tools': ['run_code'],
+                      },
+                    ),
+                  ],
+                )
+              : const ScriptedReply(text: 'done');
+        });
+        addTearDown(model.close);
+        final requests = <ToolApprovalRequest>[];
+        final agent = await createAgent(
+          configOf(model, c, requests, mode: null, subagents: const SubagentsConfig(dynamic: true)),
+        );
+        await agent.run('Commit the change.');
+        final asked = requests.where((r) => r.skill != null).toList();
+        expect([for (final r in asked) r.skill!['name']], ['local/git-workflow']);
+        expect(asked.single.subagent, isNotNull);
+        final helper = [
+          for (final q in model.requests)
+            if (userOf(q).contains('SUBTASK') && stageOf(q) == 'executor') q,
+        ];
+        expect(toolResults(helper.last).join('\n'), contains('GIT-WORKFLOW-BODY'));
+        for (final q in helper) {
+          for (final name in c.tools.keys) {
+            expect(toolNames(q), isNot(contains(name)));
+          }
         }
       },
     );

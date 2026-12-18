@@ -12,6 +12,7 @@ import 'dart:async';
 
 import '../sandbox/engine.dart' show runJsTool;
 import '../sandbox/sandbox.dart' show SandboxNotes;
+import '../mcp/skills.dart' show McpSkillSource;
 import '../skills.dart';
 import '../abort.dart';
 import '../agent/control.dart';
@@ -50,6 +51,7 @@ class SpawnSeed {
     this.elicitations,
     this.askUser,
     this.mcpSkills,
+    this.mcpSkillSources,
     this.sandboxNotes,
   });
 
@@ -81,6 +83,13 @@ class SpawnSeed {
   /// The MCP servers' skills the caller acts on: the helper works for them too, so a tool of its
   /// that runs code is always asked while there is one.
   final List<String> Function()? mcpSkills;
+
+  /// The skill sources of the MCP servers the RUN has (the root agent's, from its mounted tools):
+  /// a helper's MCP skills are judged on the run's scope, not on the tools it was given - a node
+  /// or a helper with none of a server's tools still loads that server's skill (the person asked
+  /// in its own run, as any run is), and by URI only from these servers. It mounts nothing: the
+  /// helper's tools stay the ones it was given.
+  final List<McpSkillSource>? mcpSkillSources;
 
   /// The caller's sandbox sentences, when the helper was given the caller's own `run_js`.
   final SandboxNotes? sandboxNotes;
@@ -192,6 +201,7 @@ class DynamicSubagentDeps {
     required this.mayNest,
     required this.createAgent,
     this.skills,
+    this.mcpSkillSources,
     this.sandboxNotes,
   });
   final ResolvedDynamicSubagents settings;
@@ -218,6 +228,9 @@ class DynamicSubagentDeps {
 
   /// The caller's skills, its lessons included (read live): a helper is given them as they are.
   final List<Skill> Function()? skills;
+
+  /// The skill sources of the MCP servers the caller's run has (`SpawnSeed.mcpSkillSources`).
+  final List<McpSkillSource> Function()? mcpSkillSources;
 
   /// The caller's sandbox sentences while its `run_js` is the sandbox's own tool.
   final SandboxNotes? Function()? sandboxNotes;
@@ -365,6 +378,7 @@ AgentTool createDynamicSubagentTool(DynamicSubagentDeps deps) {
             elicitations: runCtx.elicitations,
             askUser: runCtx.askUser,
             mcpSkills: runCtx.mcpSkills,
+            mcpSkillSources: deps.mcpSkillSources?.call(),
             sandboxNotes: tools[runJsTool] != null ? deps.sandboxNotes?.call() : null,
           ),
         );

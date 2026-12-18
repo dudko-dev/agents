@@ -188,6 +188,7 @@ import {
   isMcpSkillName,
   mcpSkillConsentOf,
   resolveMcpSkillConsent,
+  type McpSkillSource,
 } from '../mcp/skills.js'
 import {
   AttachmentsNotSupportedError,
@@ -788,6 +789,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
     },
     approval: () => approval,
     skills: () => skills,
+    mcpSkillSources: () => mcpSkillSources,
     createAgent,
   }
   const hostTools: AgentToolSet = filterTools(
@@ -816,6 +818,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
               },
               approval: () => approval,
               skills: () => skills,
+              mcpSkillSources: () => mcpSkillSources,
               sandboxNotes: () => sandboxNotes,
               // Only if this agent's own spawn_subagent is the built-in one (not filtered out,
               // not replaced by a host tool of that name): a helper cannot have what it lacks.
@@ -870,8 +873,11 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
     config.mcpInstructions === false ? '' : renderMcpInstructions(collectMcpInstructions(baseTools))
   // The skills of the MCP servers with `skills: true` (experimental), read from the mounted tools
   // the same way and at the same time: named `<server>/<skill>`, capped, loaded on demand. A
-  // helper has its caller's (above), not a second copy.
-  const mcpSkillSources = collectMcpSkillSources(baseTools)
+  // helper has its caller's (above), not a second copy - and the RUN's sources with them: its
+  // MCP skills are judged on the servers the run has, not on the tools it was given (a node with
+  // none of a server's tools loads that server's skill, asked in its own run; it mounts nothing).
+  const mcpSkillSources: readonly McpSkillSource[] =
+    seed?.mcpSkillSources ?? collectMcpSkillSources(baseTools)
   // What this agent's snapshots of generated skills (`skills: { dynamic: true }`) hold in memory,
   // together (a helper's count against its caller's: they are the caller's skills).
   const mcpSkillMemory = createMcpSkillSnapshotMemory()

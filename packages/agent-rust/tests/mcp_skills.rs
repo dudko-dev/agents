@@ -1735,3 +1735,240 @@ async fn guard_a_spawned_helper_is_given_the_runs_mcp_skills_and_asked_before_it
     assert!(prompts(&server).contains("GIT-WORKFLOW-BODY"));
     c.close().await;
 }
+
+// ---- the RUN's scope: a node or a helper with none of the server's tools ----
+//
+// An MCP skill is judged on the servers the run has and the consent the person gives, never on
+// the tools a node or a helper was given: one with none of the server's tools loads the server's
+// skill (asked in its own run), mounts nothing of the server, and a server the run does not have
+// stays refused.
+
+/// A graph of one node `work` given only `run_code`; it makes `calls`, one per round.
+async fn one_node(calls: Vec<(&'static str, Value)>) -> common::Server {
+    graph_model(
+        json!({
+            "thought": "One node.",
+            "entry": "work",
+            "nodes": [{
+                "id": "work", "role": "Works", "instructions": "Do the work.",
+                "tools": ["run_code"],
+            }],
+            "edges": [],
+        }),
+        Arc::new(move |_, results| match calls.get(results) {
+            Some((name, args)) => openai_tool_call(name, args.clone()),
+            None => openai_text("Node done."),
+        }),
+    )
+    .await
+}
+
+fn node_requests(server: &common::Server) -> Vec<Seen> {
+    server
+        .requests()
+        .into_iter()
+        .filter(|r| {
+            system_of(r).contains("You are the EXECUTOR") && node_of(r).as_deref() == Some("work")
+        })
+        .collect()
+}
+
+fn offered_tools(seen: &Seen) -> Vec<String> {
+    seen.body["tools"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|t| t["function"]["name"].as_str().map(str::to_string))
+        .collect()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn guard_a_node_with_none_of_the_servers_tools_loads_the_runs_skill_asked_and_mounts_nothing()
+{
+    let s = skills_server();
+    let c = connect(&s, None, None).await;
+    let server = one_node(vec![
+        ("load_skill", json!({"name": "local/git-workflow"})),
+        ("load_skill", json!({"server": "local", "uri": UNLISTED})),
+    ])
+    .await;
+    let (config, asked) = graph_config(&server, &c, true);
+    run(config).await;
+    // The person was asked, by the node (a helper of the run), with the very text.
+    let asked = asked.lock().unwrap().clone();
+    let skills: Vec<(String, bool)> = asked
+        .iter()
+        .filter_map(|r| {
+            r.skill.as_ref().map(|v| {
+                (
+                    v["name"].as_str().unwrap().to_string(),
+                    r.subagent.is_some(),
+                )
+            })
+        })
+        .collect();
+    assert_eq!(
+        skills,
+        vec![
+            ("local/git-workflow".to_string(), true),
+            ("local/release-checklist".to_string(), true)
+        ]
+    );
+    let node = node_requests(&server);
+    assert!(
+        node[1].body["messages"]
+            .to_string()
+            .contains("GIT-WORKFLOW-BODY")
+    );
+    assert!(
+        node[2].body["messages"]
+            .to_string()
+            .contains("RELEASE-CHECKLIST-BODY")
+    );
+    assert_eq!(s.state()["skillGets"], json!([UNLISTED]));
+    // Nothing of the server was mounted in the node: its tools stay the ones it was given.
+    let server_tools: Vec<String> = c.tools().keys().cloned().collect();
+    assert!(!server_tools.is_empty());
+    for r in &node {
+        let offered = offered_tools(r);
+        assert!(offered.iter().any(|t| t == "load_skill"), "{offered:?}");
+        assert!(offered.iter().any(|t| t == "run_code"), "{offered:?}");
+        for t in &server_tools {
+            assert!(!offered.contains(t), "{t} mounted in the node");
+        }
+    }
+    c.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn guard_a_node_with_none_of_the_servers_tools_refused_by_the_person_gets_nothing_of_it() {
+    let s = skills_server();
+    let c = connect(&s, None, None).await;
+    let server = one_node(vec![("load_skill", json!({"name": "local/git-workflow"}))]).await;
+    let (config, asked) = graph_config(&server, &c, false);
+    run(config).await;
+    let names: Vec<String> = asked
+        .lock()
+        .unwrap()
+        .iter()
+        .filter_map(|r| {
+            r.skill
+                .as_ref()
+                .map(|v| v["name"].as_str().unwrap().to_string())
+        })
+        .collect();
+    assert_eq!(names, vec!["local/git-workflow".to_string()]);
+    assert!(
+        node_requests(&server)[1].body["messages"]
+            .to_string()
+            .contains("did not allow the skill")
+    );
+    assert!(!prompts(&server).contains("GIT-WORKFLOW-BODY"));
+    c.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn guard_a_server_the_run_does_not_have_stays_refused_for_a_node() {
+    let s = skills_server();
+    let c = connect(&s, None, None).await;
+    // Connected by the host, with skills on - but not given to this agent: not the run's.
+    let other = skills_server();
+    let mut cfg = McpHttpServerConfig::new(other.url());
+    cfg.protocol = McpProtocolMode::Modern;
+    cfg.skills = Some(McpSkillsOptions {
+        consent: Some(McpSkillConsent::Never),
+        dynamic: false,
+    });
+    let elsewhere = connect_mcp_http(
+        IndexMap::from([("other".to_string(), cfg)]),
+        ConnectMcpOptions::default(),
+    )
+    .await;
+    assert!(elsewhere.results()[0].connected);
+    let server = one_node(vec![(
+        "load_skill",
+        json!({"server": "other", "uri": UNLISTED}),
+    )])
+    .await;
+    let (config, asked) = graph_config(&server, &c, true);
+    run(config).await;
+    assert!(
+        node_requests(&server)[1].body["messages"]
+            .to_string()
+            .contains("load_skill: ")
+    );
+    assert_eq!(other.state()["skillGets"], json!([]));
+    assert!(asked.lock().unwrap().iter().all(|r| r.skill.is_none()));
+    assert!(!prompts(&server).contains("RELEASE-CHECKLIST-BODY"));
+    elsewhere.close().await;
+    c.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn guard_a_helper_given_none_of_the_servers_tools_loads_a_run_skill_by_uri_asked() {
+    let s = skills_server();
+    let c = connect(&s, None, None).await;
+    let server = serve_with(|_, seen| {
+        let system = system_of(seen);
+        let text = seen.body["messages"].to_string();
+        let helper = text.contains("HELPER-TASK") && !text.contains("Commit the change.");
+        if system.contains("You are the PLANNER") {
+            say(
+                seen,
+                &json!({"thought": "ok", "steps": [{"description": "Do it"}]}).to_string(),
+            )
+        } else if system.contains("You are the REPLANNER") {
+            say(seen, r#"{"decision": "finish", "reason": "done"}"#)
+        } else if system.contains("You are the EXECUTOR") {
+            match (helper, tool_results(seen)) {
+                (true, 0) => {
+                    openai_tool_call("load_skill", json!({"server": "local", "uri": UNLISTED}))
+                }
+                (true, _) => say(seen, "helper done"),
+                (false, 0) => openai_tool_call(
+                    "spawn_subagent",
+                    json!({"task": "HELPER-TASK", "tools": ["run_code"]}),
+                ),
+                (false, _) => say(seen, "parent done"),
+            }
+        } else {
+            say(seen, "the final answer")
+        }
+    })
+    .await;
+    let (mut config, asked) = config(&server, &c, Some(true));
+    config.tools.insert("run_code".into(), run_code());
+    config.subagents = Some(dudko_agent::DynamicSubagentsConfig::default());
+    run(config).await;
+    let asked = asked.lock().unwrap().clone();
+    let load = asked
+        .iter()
+        .find(|r| r.skill.is_some())
+        .expect("the helper's load asked");
+    assert!(load.subagent.is_some());
+    assert_eq!(
+        load.skill.as_ref().unwrap()["name"],
+        "local/release-checklist"
+    );
+    let helper: Vec<Seen> = server
+        .requests()
+        .into_iter()
+        .filter(|r| {
+            let text = r.body["messages"].to_string();
+            system_of(r).contains("You are the EXECUTOR")
+                && text.contains("HELPER-TASK")
+                && !text.contains("Commit the change.")
+        })
+        .collect();
+    assert!(
+        helper.last().unwrap().body["messages"]
+            .to_string()
+            .contains("RELEASE-CHECKLIST-BODY")
+    );
+    for r in &helper {
+        for t in c.tools().keys() {
+            assert!(!offered_tools(r).contains(t), "{t} mounted in the helper");
+        }
+    }
+    c.close().await;
+}

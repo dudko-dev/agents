@@ -29,6 +29,7 @@ import {
 } from '../pipeline/engine.js'
 import { pickPipelineRoute } from '../pipeline/index.js'
 import type { StageInput } from '../providers/types.js'
+import type { McpSkillSource } from '../mcp/skills.js'
 import type { Skill } from '../skills.js'
 import {
   adoptSubagentEvent,
@@ -366,6 +367,8 @@ export interface OrchestratorNodeDeps {
   }
   approval: () => ApprovalState
   skills: () => Skill[]
+  /** The skill sources of the MCP servers the run has: a node's MCP skills are judged on them. */
+  mcpSkillSources: () => readonly McpSkillSource[]
   createAgent: (config: BrowserAgentConfig) => Promise<{
     run: (
       goal: string,
@@ -499,6 +502,7 @@ export const runAgentNode = async (
     ...(run.control ? { control: run.control } : {}),
     ...(run.elicitations ? { elicitations: run.elicitations } : {}),
     ...(run.mcpSkills ? { mcpSkills: run.mcpSkills } : {}),
+    mcpSkillSources: deps.mcpSkillSources(),
     ...(run.askUser ? { askUser: run.askUser } : {}),
   }
   seedHelperConfig(config, seed)

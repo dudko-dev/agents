@@ -176,7 +176,8 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   catalogue lists them as workers (`tier_workers`), and the run's skills (its own, lessons,
   its servers') under SKILLS - a node (and a spawned helper) is given that book as it is when it
   starts (`SpawnSeed.skills`, `SkillBook::for_helper`: the same MCP entries, asked again in its
-  run); a node that names a worker runs on it, any other
+  run, and the RUN's servers for a skill by URI - judged on the run's scope, never on the
+  node's tools, mounting none of them); a node that names a worker runs on it, any other
   on the run's tiers; a subagent the host defined (`AgentTool::subagent_worker`, set by
   `create_subagent_tool`) is a worker too, and a node on it is that tool's call through the run's
   wrapped tools. A run's graph state (`GraphState`: graph, definition, visits, versions,
