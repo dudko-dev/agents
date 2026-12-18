@@ -1,0 +1,497 @@
+---
+// The user guide of the mobile app (AI Agent by dudko.dev, Android and iOS: apps/app-flutter, app
+// id dev.dudko.agent): its Support URL in the stores. Every statement must stay true to the app -
+// its words are the app's own labels (apps/app-flutter/i18n/en.json, apps/app/src/i18n/en.ts, the
+// chat's labels in packages/agent-web-ui/src/locales/catalogs/en.ts), its Settings tabs are
+// `settingsTabs` (apps/app-flutter/lib/app/screens.dart) in that order, its providers are
+// `appProviders` (lib/app/providers.g.dart). Change it with the app. No model names here.
+import Base from '../layouts/Base.astro'
+import { GOOGLE_PLAY } from '../data/site'
+
+// The start screen's cloud providers, in the app's order, each with the page where a key is made
+// (the app's own `keyUrl`).
+const PROVIDERS: [name: string, console: string, note?: string][] = [
+  ['Google AI', 'https://aistudio.google.com/apikey', 'Google AI Studio has a free tier.'],
+  ['Anthropic', 'https://console.anthropic.com/settings/keys'],
+  ['OpenAI', 'https://platform.openai.com/api-keys'],
+  ['OpenRouter', 'https://openrouter.ai/keys', 'One key for models from many companies.'],
+  ['DeepSeek', 'https://platform.deepseek.com/api_keys'],
+  [
+    'Qwen',
+    'https://www.alibabacloud.com/help/en/model-studio/get-api-key',
+    'Alibaba Cloud. Pick the region the key was made in.',
+  ],
+  [
+    'Kimi',
+    'https://platform.kimi.ai/console/api-keys',
+    'Moonshot AI. Pick the region the key was made in.',
+  ],
+]
+
+const SECTIONS: [id: string, title: string][] = [
+  ['what', 'What the app is'],
+  ['start', 'Get started'],
+  ['chat', 'Ask a task'],
+  ['files', 'Files and pictures'],
+  ['voice', 'Voice'],
+  ['settings', 'Settings'],
+  ['mcp', 'MCP servers'],
+  ['on-device', 'Models on your device'],
+  ['data', 'Your data'],
+  ['faq', 'Troubleshooting'],
+  ['contact', 'Contact'],
+]
+---
+
+<Base
+  title="AI Agent app help · dudko.dev agents"
+  description="How to use AI Agent by dudko.dev: connect a provider with your own key, ask a task, attach files, use voice, MCP servers and settings, and keep your data."
+  path="/help/"
+>
+  <section class="section">
+    <article class="wrap wrap--narrow help">
+      <h1>AI Agent by dudko.dev: help</h1>
+      <p class="help__lead">
+        How to use the <strong>AI Agent by dudko.dev</strong> app on Android and iPhone: from the
+        first key to the settings. For Android, get it on{' '}
+        <a href={GOOGLE_PLAY} rel="noopener">Google Play</a>.
+      </p>
+
+      <nav class="card help__toc" aria-label="On this page">
+        <h2 class="help__toc-title">On this page</h2>
+        <ol>
+          {
+            SECTIONS.map(([id, title]) => (
+              <li>
+                <a href={`#${id}`}>{title}</a>
+              </li>
+            ))
+          }
+        </ol>
+      </nav>
+
+      <h2 id="what">What the app is</h2>
+      <p>
+        A personal AI assistant that plans and carries out tasks of several steps. You write what
+        you need; the assistant makes a plan, works through it step by step with its tools - it
+        can read and write files, run a small program for exact sums and dates, work with tables,
+        search your files and past chats, and use the tools of MCP servers you add - and then
+        writes the answer.
+      </p>
+      <ul>
+        <li>
+          <strong>No account.</strong> There is nothing to sign up for, and no server of ours behind
+          the app: it runs on your device.
+        </li>
+        <li>
+          <strong>Free.</strong> The app costs nothing and has no ads.
+        </li>
+        <li>
+          <strong>Your own key.</strong> The answers come from an AI provider you connect with your
+          own API key (bring your own key). The provider bills your account with it for what you
+          use.
+        </li>
+      </ul>
+
+      <h2 id="start">Get started</h2>
+      <ol class="help__steps">
+        <li>
+          Open the app. The start screen, <strong>“Your assistant, in this app”</strong>, lists the
+          providers under <strong>Choose a provider</strong>. Tap one.
+        </li>
+        <li>
+          Get an API key on that provider's site (<strong>Where to get a key</strong> on the
+          Connect screen opens it). You need an account with the provider.
+        </li>
+        <li>
+          Paste the key into <strong>API key</strong> and tap <strong>Connect</strong>. For Qwen and
+          Kimi, choose the <strong>Region</strong> too: a key works only in the region where it was
+          made.
+        </li>
+        <li>
+          The app checks the key by asking the provider for its list of models. Then the key is
+          stored encrypted on your device - in the iOS Keychain on iPhone and iPad, and on Android
+          encrypted with a key held by the Android Keystore. It is sent only to that provider.
+        </li>
+        <li>
+          Before your first message goes to a provider, the app asks <strong
+            >“Send to &lt;provider&gt;?”</strong
+          >: it names who receives your messages, attachments and the results of the assistant's
+          tools, links that provider's privacy policy, and sends nothing until you allow it. You
+          are asked once for each provider.
+        </li>
+      </ol>
+      <p>Where to make a key:</p>
+      <ul class="help__providers">
+        {
+          PROVIDERS.map(([name, href, note]) => (
+            <li>
+              <a href={href} rel="noopener">
+                {name}
+              </a>
+              {note ? ` - ${note}` : ''}
+            </li>
+          ))
+        }
+      </ul>
+      <p>
+        The start screen also offers <strong>Your server (OpenAI-compatible)</strong> - your own
+        model server such as Ollama, LM Studio, llama.cpp or vLLM, at its address - and
+        <strong> Chat on this device</strong>, a model downloaded to the phone that needs no key
+        (see <a href="#on-device">Models on your device</a>). You can connect more providers later
+        in Settings → Providers.
+      </p>
+
+      <h2 id="chat">Ask a task</h2>
+      <p>
+        Type in the message box and send. An empty chat offers three examples to try with one tap.
+        Type <code>/</code> in the message box for commands, such as <code>/new</code>,{' '}
+        <code>/stop</code> and <code>/compact</code>.
+      </p>
+      <ul>
+        <li>
+          <strong>Plan and steps.</strong> For a task the assistant writes a <strong>Plan</strong>{' '}
+          and runs it step by step. Each step shows the tools it called and what came back. The final
+          answer comes last, with the files it wrote.
+        </li>
+        <li>
+          <strong>Stop.</strong> While the assistant works, the send button becomes
+          <strong> Stop</strong>. You can also write to it while it works: it reads what you send as it goes on.
+        </li>
+        <li>
+          <strong>Approvals.</strong> By default the assistant runs tools that only read on its own
+          and asks before anything that changes something. Such a request reads “The assistant
+          wants to run …” with <strong>Allow once</strong>, <strong>Always allow</strong> and
+          <strong> Deny</strong>. Change the mode in Settings → App and data → Tool consent.
+        </li>
+        <li>
+          <strong>Questions.</strong> When only you can decide, the assistant asks one short
+          question with buttons (“The assistant asks you”); you can pick one, type your own answer
+          under <strong>Other…</strong> or <strong>Skip</strong>. If nobody answers in time, it
+          decides by itself and says what it assumed. An MCP server may also ask you to fill in a
+          form; your answer goes to that server only.
+        </li>
+        <li>
+          <strong>New chat and history.</strong> <strong>New chat</strong> starts over. Your chats
+          are saved on the device: open <strong>Chats</strong> to go back to one, or delete it.
+        </li>
+        <li>
+          <strong>Model.</strong> The model menu in the chat picks who answers: <strong>Auto</strong>{' '}
+          (the app chooses a model for each role from your provider), one model for everything, or
+          another provider you connected.
+        </li>
+      </ul>
+
+      <h2 id="files">Files and pictures</h2>
+      <ul>
+        <li>
+          Tap <strong>Attach files</strong> in the message box to add files or pictures from your
+          device: documents, text, tables such as CSV, PDFs, photos. The app reads only the files
+          you pick.
+        </li>
+        <li>
+          The assistant reads what you attach and can save new files: reports, tables, pages. A
+          CSV file can be loaded into a table and answered with sums, groups and rankings.
+        </li>
+        <li>
+          A PDF is read as text. A scanned PDF (pages that are pictures with no text) or one
+          protected with a password cannot be read; the app says so.
+        </li>
+        <li>
+          A picture is understood only when the chosen model reads pictures; otherwise choose
+          another model.
+        </li>
+        <li>
+          <strong>The files panel</strong> (<strong>Show files</strong>) lists what you attached and
+          what the assistant wrote, kept on your device. Open, download or delete them there, or add
+          more.
+        </li>
+      </ul>
+      <p>
+        Files are a switch in Settings → App and data → Tools: off, an attachment still goes with
+        its message but is not kept, and the files already there are not deleted.
+      </p>
+
+      <h2 id="voice">Voice</h2>
+      <ul>
+        <li>
+          <strong>Dictation.</strong> Tap the microphone in the message box (<strong
+            >Dictate</strong
+          >), speak, tap again to finish, then edit the words before you send. The first time, your
+          phone asks for permission to use the microphone (and, on iPhone, speech recognition).
+        </li>
+        <li>
+          Who turns speech into text is set in Settings → Voice → <strong>Recognised by</strong>: a
+          provider you connected that does speech to text (Google or OpenAI), with your key, or your
+          device's own speech service - which may process your voice on Apple's or Google's
+          servers. You can also download a speech model and recognise speech on the device, with
+          nothing sent.
+        </li>
+        <li>
+          <strong>Voice messages.</strong> With speech to text set up, record a message instead of
+          typing; it is turned into text before the assistant reads it.
+        </li>
+        <li>
+          <strong>Read aloud.</strong> Each answer has a <strong>Listen</strong> button, with Pause,
+          Resume and Stop. By default your device's own voices read it, for free; you can choose a
+          provider's voice or a voice model downloaded to the device in Settings → Voice →
+          <strong> Read by</strong>.
+        </li>
+      </ul>
+
+      <h2 id="settings">Settings</h2>
+      <p>Open Settings with the gear in the chat. Its tabs, in order:</p>
+      <dl class="help__tabs">
+        <dt>Providers</dt>
+        <dd>
+          Each provider, connected or not: <strong>Connect</strong>, <strong>Change</strong> the
+          key, <strong>Use for the chat</strong>, or <strong>Remove the key</strong> from the device.
+        </dd>
+        <dt>Models</dt>
+        <dd>
+          The models in use, picked for you from what your providers offer - change any of them.
+          Below: what the agent can do (read the web from a list of sites, start helper agents, ask
+          you a question) and Advanced limits of a run.
+        </dd>
+        <dt>Images</dt>
+        <dd>
+          Who makes pictures (a connected provider that can, a model on the device, or Off) and
+          <strong> When I ask for a picture</strong>: Ask me, Always generate or Always draw.
+        </dd>
+        <dt>Web search</dt>
+        <dd>
+          Shown only when a connected provider can search the web. Off until you turn on
+          <strong> Search the web</strong>; a search sends only the query the assistant writes,
+          with your key, and the provider may bill it.
+        </dd>
+        <dt>Voice</dt>
+        <dd>
+          Speech to text, dictation, voice messages and read aloud: who does each, and with which
+          voice (see <a href="#voice">Voice</a>).
+        </dd>
+        <dt>Memory</dt>
+        <dd>
+          <strong>Remember between chats</strong>: the notes and lessons the assistant keeps on
+          the device, which you can correct or delete (<strong>Forget everything</strong>), and
+          <strong> Search my files and chats</strong>, with optional search by meaning.
+        </dd>
+        <dt>Skills</dt>
+        <dd>
+          Sets of instructions for kinds of tasks: the built-in ones, and your own (<strong
+            >Add a skill</strong
+          > from a Markdown file or a .zip archive).
+        </dd>
+        <dt>MCP servers</dt>
+        <dd>Your own tool servers (see <a href="#mcp">MCP servers</a>).</dd>
+        <dt>App and data</dt>
+        <dd>
+          Language, Appearance (Standard, Glass, Paper, High contrast), Tools (Run JavaScript, SQL
+          tables, Files), Tool consent, the parts of the chat, Backup, and Your data - what you
+          allowed to receive your messages, <strong>Reset the settings</strong> and
+          <strong> Delete everything on this device</strong>.
+        </dd>
+      </dl>
+
+      <h2 id="mcp">MCP servers</h2>
+      <p>
+        An MCP server (Model Context Protocol, over HTTP) gives the assistant more tools. In
+        Settings → MCP servers:
+      </p>
+      <ol class="help__steps">
+        <li>
+          Enter its <strong>Address</strong> (https) and, if you like, a <strong>Name</strong>.
+        </li>
+        <li>
+          Under <strong>Authorization</strong> choose None, a header (its value is kept encrypted
+          on the device and sent only to that server) or <strong>Sign in (OAuth)</strong>.
+        </li>
+        <li>
+          Tap <strong>Connect</strong>. For a server that signs in, tap <strong>Sign in</strong>:
+          the server's own sign-in page opens in your browser and brings you back to the app.
+        </li>
+      </ol>
+      <p>
+        Its tools then go to the assistant. What the assistant sends a tool goes to that server, so
+        add only servers you trust. To try it, add our public demo server, which needs no sign-in
+        and keeps nothing:
+      </p>
+      <p><code class="help__url">https://agent.dudko.dev/mcp/demo</code></p>
+
+      <h2 id="on-device">Models on your device</h2>
+      <p>
+        Some parts can run on the phone itself, with nothing sent: chat (<strong
+          >Chat on this device</strong
+        >), speech to text, reading aloud, search by meaning, the agent's small decisions and
+        pictures. Each model is optional and downloaded only when you ask.
+      </p>
+      <ul>
+        <li>
+          Before any download the app shows what will be fetched, its size, where from and where it
+          is kept. Nothing is downloaded until you confirm. On a mobile
+          connection it costs data.
+        </li>
+        <li>
+          The file is checked against its recorded size and SHA-256 before it is used. You can stop
+          a download and delete a model at any time (<strong>Manage downloads</strong>).
+        </li>
+        <li>
+          Models are large. A phone with little memory may not fit the bigger ones: the app marks
+          such a model as too big for the device, with the memory it needs, and lists the ones that
+          fit first. A model on the device is slower than a cloud model.
+        </li>
+      </ul>
+
+      <h2 id="data">Your data</h2>
+      <ul>
+        <li>
+          Everything the app keeps stays on your device: your keys (encrypted), settings, chats,
+          files, the assistant's notes and lessons, your skills and MCP servers. There is no server
+          of ours, and nothing goes to us.
+        </li>
+        <li>
+          What you write goes only to the providers and servers you connect, after you allow each
+          one. Settings → App and data → Your data lists them, and you can withdraw a consent there.
+        </li>
+        <li>
+          <strong>Backup.</strong> Settings → App and data → Backup → <strong>Back up</strong> saves
+          one file with your chats, settings, model choices, skills and MCP servers - and, if you
+          choose, your files and your keys (encrypted with a passphrase you set). Keep it outside
+          the app: in Files, on a cloud drive or on a computer. <strong>Restore from a backup</strong
+          > brings it back, also on a new device from its start screen.
+        </li>
+        <li>
+          <strong>Delete everything on this device</strong> (Settings → App and data) removes your
+          keys, settings, chats, files, notes, lessons and MCP servers. This cannot be undone.
+          Downloaded models are deleted in their own list. On iPhone and iPad, do this before you
+          remove the app: the Keychain can keep keys after an app is gone.
+        </li>
+      </ul>
+      <p>The details are in the <a href="/privacy/">privacy policy</a>.</p>
+
+      <h2 id="faq">Troubleshooting</h2>
+      <h3>The key is not accepted</h3>
+      <p>
+        Check that the key was copied whole, with no space, and that it is for the provider you
+        picked. For Qwen and Kimi, pick the region the key was made in. If the provider says the
+        balance is used up, top up your account with the provider. To try another key, open
+        Settings → Providers and tap <strong>Change</strong>.
+      </p>
+      <h3>The provider is not available in my country</h3>
+      <p>
+        Each provider decides where it serves; the app cannot change that. Connect another
+        provider - OpenRouter gives one key for models from many companies - or use a model on
+        your device.
+      </p>
+      <h3>A model is too big for my phone</h3>
+      <p>
+        Choose a smaller model in the list (the ones that fit come first), or use a cloud provider.
+        Delete models you no longer use to free space.
+      </p>
+      <h3>The provider refused for now</h3>
+      <p>
+        Too many requests, or the quota of your key is used up. Wait a while, or check your plan
+        with the provider.
+      </p>
+      <h3>Dictation does not start</h3>
+      <p>
+        Allow the microphone (and speech recognition on iPhone) for the app in your phone's
+        settings, or choose another speech-to-text option in Settings → Voice.
+      </p>
+
+      <h2 id="contact">Contact</h2>
+      <p>
+        A question, a problem or an idea: write to us through the <a href="/contact/"
+          >contact form</a
+        >.
+      </p>
+    </article>
+  </section>
+</Base>
+
+<style>
+  .help h1 {
+    margin: 0 0 var(--space-4);
+    font-size: var(--text-4xl);
+    line-height: var(--leading-tight);
+  }
+  .help h2 {
+    margin: var(--space-12) 0 var(--space-3);
+    scroll-margin-top: 6rem;
+    font-size: var(--text-2xl);
+    line-height: var(--leading-tight);
+  }
+  .help h3 {
+    margin: var(--space-6) 0 var(--space-2);
+    font-size: var(--text-lg);
+    line-height: var(--leading-snug);
+  }
+  .help p,
+  .help li,
+  .help dd {
+    color: var(--c-text-muted);
+    line-height: var(--leading-normal);
+  }
+  .help p {
+    margin: 0 0 var(--space-4);
+  }
+  .help ul,
+  .help ol {
+    margin: 0 0 var(--space-4);
+    padding-left: var(--space-6);
+  }
+  .help li + li {
+    margin-top: var(--space-2);
+  }
+  .help strong {
+    color: var(--c-text);
+  }
+  .help code,
+  .help a {
+    overflow-wrap: anywhere;
+  }
+  .help__lead {
+    font-size: var(--text-lg);
+  }
+  .help__toc {
+    margin: var(--space-8) 0 0;
+  }
+  .help .help__toc-title {
+    margin: 0 0 var(--space-3);
+    font-size: var(--text-base);
+    color: var(--c-text);
+  }
+  .help__toc ol {
+    margin: 0;
+    columns: 2 12rem;
+    column-gap: var(--space-8);
+  }
+  .help__toc li {
+    break-inside: avoid;
+  }
+  .help__toc li + li {
+    margin-top: var(--space-1);
+  }
+  .help__steps li::marker {
+    color: var(--c-accent-strong);
+    font-weight: 700;
+  }
+  .help__tabs {
+    margin: 0 0 var(--space-4);
+  }
+  .help__tabs dt {
+    margin-top: var(--space-4);
+    color: var(--c-text);
+    font-weight: 700;
+  }
+  .help__tabs dd {
+    margin: var(--space-1) 0 0;
+  }
+  .help__url {
+    display: inline-block;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--c-border);
+    border-radius: var(--radius-sm);
+    background: var(--c-code-bg);
+    color: var(--c-text);
+  }
+</style>
