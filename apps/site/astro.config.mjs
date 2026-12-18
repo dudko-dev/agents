@@ -30,6 +30,7 @@ const LLMS_DETAILS = `Free and open source (MIT), by Siarhei Dudko (https://dudk
 - [Dart agent](${SITE}/docs/dart/) and [Flutter chat](${SITE}/docs/flutter/): dudko_agent and dudko_agent_flutter on pub.dev.
 - [Rust agent](${SITE}/docs/rust/): the dudko-agent crate, with an HTTP + SSE gateway.
 - [Deploy](${SITE}/docs/deploy/): one process, or a swarm on Temporal, Cloudflare, Google Cloud or AWS.
+- [Help for the mobile app](${SITE}/help/): how to use AI Agent by dudko.dev on Android and iOS - connecting a provider, tasks, files, voice, settings, MCP servers, your data.
 - [Terms of use](${SITE}/terms/) · [Privacy policy](${SITE}/privacy/) · [License](${SITE}/license/) · [Contact](${SITE}/contact/) · [Support the project](${SITE}/support/)`
 
 // One site: the landing page (src/pages/index.astro), the documentation (Starlight, generated
