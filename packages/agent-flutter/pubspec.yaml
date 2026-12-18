@@ -2,7 +2,7 @@ name: dudko_agent_flutter
 description: >-
   Flutter chat UI for the dudko_agent LLM agent: one controller for an agent on the device or on
   a server, keys in secure storage, saved chats and themed, localized widgets.
-version: 0.4.0
+version: 0.4.1
 homepage: https://agent.dudko.dev
 repository: https://github.com/dudko-dev/agents/tree/main/packages/agent-flutter
 issue_tracker: https://github.com/dudko-dev/agents/issues

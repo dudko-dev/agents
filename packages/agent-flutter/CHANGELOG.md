@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1
+
+_2026-12-18_
+
+- README: a picture of the package at work, links to the live demo, the apps and the docs pages on agent.dudko.dev.
+
 ## 0.4.0
 
 _2026-12-17_

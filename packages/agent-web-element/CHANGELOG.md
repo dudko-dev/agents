@@ -1,3 +1,8 @@
+# 1.10.1 / 2026-12-18
+
+### :memo: Documentation
+- README: a picture of the package at work, links to the live demo, the apps and the docs pages on agent.dudko.dev.
+
 # 1.10.0 / 2026-12-10
 
 ### :tada: Enhancements
