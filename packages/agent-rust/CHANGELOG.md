@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.3.1
+
+_2026-12-18_
 
 - Amazon Bedrock's own credential sources do what the AWS SDK does with a profile, without the
   AWS SDK: a role assumed through STS (`role_arn` with `source_profile` - chained, at most 8
