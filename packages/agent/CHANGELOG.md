@@ -1,3 +1,8 @@
+# 1.9.2 / 2026-12-19
+
+### :tada: Enhancements
+- Updated dependencies: @modelcontextprotocol/client, ai
+
 # 1.9.1 / 2026-12-18
 
 ### :memo: Documentation
