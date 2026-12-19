@@ -1,0 +1,55 @@
+{
+  "protocolVersion": "1",
+  "name": "schema-v1",
+  "description": "A store written at schema version 1 (fixtures/schema/v1.json: every table, two owners, tombstones, an incomplete set of parts) is loaded and opened: nothing changes, everything reads as it was written, and the counters carry on from where they were. A later schema version adds its own fixture and a scenario that opens it the same way; the version 1 file is never changed.",
+  "steps": [
+    { "op": "conformance.load", "args": { "$file": "fixtures/schema/v1.json" }, "expect": {} },
+    { "op": "store.reopen", "args": {}, "expect": {} },
+    { "op": "store.info", "args": {}, "expect": { "schemaVersion": 1 } },
+    { "op": "conformance.dump", "args": {}, "expect": { "tables": { "$file": "fixtures/schema/v1.json#/tables" } } },
+    {
+      "op": "chats.list",
+      "args": {},
+      "expect": { "items": [{ "id": "c-new", "source": "https://agent.example" }, { "id": "c-old", "usage": { "inputTokens": 10, "outputTokens": 20 } }], "next": { "$absent": true } }
+    },
+    { "op": "chats.get", "args": { "id": "c-gone" }, "expect": null },
+    {
+      "op": "messages.list",
+      "args": { "chatId": "c-new" },
+      "expect": { "items": [{ "msgId": "msg-1", "ord": 1 }, { "msgId": "msg-2", "ord": 1.5 }, { "msgId": "msg-3", "ord": 2 }] }
+    },
+    { "op": "messages.list", "args": { "chatId": "c-old" }, "expect": { "items": [{ "msgId": "msg-1" }, { "msgId": "msg-2" }] } },
+    { "op": "messages.get", "args": { "chatId": "c-gone", "msgId": "msg-1" }, "expect": null },
+    { "op": "blobs.get", "args": { "sha256": "2d4566582844690f8634a8b2534ea5221560038c6c0650c99140759bad603ae2" }, "expect": { "data": "UE5HREFUQQ==", "size": 7 } },
+    { "op": "blobs.has", "args": { "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }, "expect": { "exists": false } },
+    {
+      "op": "blobs.begin",
+      "args": { "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "size": 10 },
+      "expect": { "state": "incomplete", "parts": 0 }
+    },
+    {
+      "op": "files.get",
+      "args": { "ns": "workspace", "path": "pic.png" },
+      "expect": { "sha256": "2d4566582844690f8634a8b2534ea5221560038c6c0650c99140759bad603ae2", "size": 7, "encoding": "base64", "mime": "image/png", "inline": null }
+    },
+    { "op": "files.list", "args": { "ns": "workspace" }, "expect": { "items": [{ "path": "notes.md" }, { "path": "pic.png" }] } },
+    { "op": "runs.listInterrupted", "args": {}, "expect": { "items": [{ "runId": "run-1", "sessionId": "c-new", "status": "running" }] } },
+    { "op": "runs.journalRead", "args": { "runId": "run-1" }, "expect": { "items": [{ "n": 1, "entryId": "call-1" }, { "n": 2, "entryId": "call-2" }] } },
+    { "op": "session.read", "args": { "sessionId": "c-old" }, "expect": { "items": [{ "seq": 1, "json": { "role": "user", "content": "hello" } }, { "seq": 2 }] } },
+    { "op": "skills.get", "args": { "id": "summarize" }, "expect": { "json": { "name": "summarize" } } },
+    { "op": "lessons.get", "args": { "id": "lesson-1" }, "expect": { "json": { "text": "prefer short answers" } } },
+    { "op": "memory.get", "args": { "id": "fact-1" }, "expect": { "json": { "text": "the user lives in Minsk" } } },
+    { "op": "kv.get", "args": { "ns": "settings", "key": "theme" }, "expect": { "json": "dark" } },
+    { "op": "kv.get", "args": { "ns": "models", "key": "default" }, "expect": { "json": { "provider": "openai", "model": "gpt-x" } } },
+    { "op": "search.docs", "args": {}, "expect": { "items": [{ "key": "file:workspace/notes.md", "kind": "file", "stamp": "1700000200000:8" }] } },
+    { "op": "vectors.model", "args": {}, "expect": { "model": "embed-v1" } },
+    { "op": "vectors.list", "args": {}, "expect": { "items": [{ "textHash": "th-1", "dim": 2, "vec": "mpkZP83MTD8=" }] } },
+    { "op": "importState.get", "args": { "store": "sembast:chats" }, "expect": { "lastKey": "c-new", "done": true } },
+    { "op": "chats.list", "args": { "owner": "alice" }, "expect": { "items": [{ "id": "c-alice" }] } },
+    { "op": "clock.set", "args": { "now": 1700001000000 } },
+    { "op": "kv.put", "args": { "ns": "settings", "key": "theme", "json": "light" }, "expect": { "changeSeq": 29 } },
+    { "op": "chats.put", "args": { "id": "c-gone", "title": "Back", "createdAt": 1700001000000, "contentAt": 1700001000000 }, "expect": { "changeSeq": 30 } },
+    { "op": "chats.list", "args": {}, "expect": { "items": [{ "id": "c-gone" }, { "id": "c-new" }, { "id": "c-old" }] } },
+    { "op": "kv.put", "args": { "owner": "alice", "ns": "settings", "key": "theme", "json": "dark" }, "expect": { "changeSeq": 3 } }
+  ]
+}

@@ -1,0 +1,469 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "model.schema.json",
+  "title": "The agent's storage layer: the logical model",
+  "description": "One logical data model for every core and app; the physical storage is each platform's own (IndexedDB, SQLite, Postgres). Every `$defs.*Row` is one row of one table as `conformance.dump` shows it: JSON names are camelCase (`x-column` gives the column of the SQL schemas, snake_case), JSON columns are parsed values, BLOB columns are standard base64 text, flags are booleans, nullable columns are always present (null). Time is whole milliseconds since the epoch. `x-table` names the table, `x-key` its primary key in order, `x-synced` marks the tables that carry the shared sync fields (ownerId, changeSeq, updatedAt, deletedAt).",
+  "x-storage-schema-version": 1,
+  "$defs": {
+    "Owner": {
+      "description": "Whose data it is. On a device the constant `local`; on a server the authenticated user. Every operation takes it as the optional `owner` argument (default `local`); an owner never sees another's rows, blobs or counters.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256,
+      "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+    },
+    "Id": {
+      "description": "A key part: a chat id, a message id, a session id, a run id, a skill name, a path, a setting's key. Any text without control characters. Compared and ordered by Unicode code point (the same as the bytes of its UTF-8).",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+    },
+    "Ns": {
+      "description": "A namespace (of files, of settings). Never contains a colon: the file tools of the model cannot name another namespace than the workspace's.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256,
+      "pattern": "^[^:\\u0000-\\u001f\\u007f]+$"
+    },
+    "Millis": { "type": "integer", "minimum": 0, "maximum": 8640000000000000 },
+    "Seq": { "type": "integer", "minimum": 1 },
+    "Sha256": { "description": "Lower-case hex of a SHA-256.", "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "Base64": {
+      "description": "Standard base64 with padding (RFC 4648 section 4).",
+      "type": "string",
+      "pattern": "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$"
+    },
+    "Json": { "description": "Any JSON value. Stored as it is; the port never reads inside it." },
+    "Sync": {
+      "description": "The fields every synced row carries from the first version.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "$ref": "#/$defs/Owner", "x-column": "owner_id" },
+        "changeSeq": {
+          "$ref": "#/$defs/Seq",
+          "x-column": "change_seq",
+          "description": "The owner's counter of changes: each accepted write of a synced row takes the next number (1, 2, 3...), in the same transaction. Strictly increasing per owner."
+        },
+        "updatedAt": {
+          "$ref": "#/$defs/Millis",
+          "x-column": "updated_at",
+          "description": "The clock of whoever accepted the write."
+        },
+        "deletedAt": {
+          "x-column": "deleted_at",
+          "description": "null for a live row; the time of the deletion for a tombstone. A write to the key of a tombstone makes it live again.",
+          "anyOf": [{ "$ref": "#/$defs/Millis" }, { "type": "null" }]
+        }
+      },
+      "required": ["ownerId", "changeSeq", "updatedAt", "deletedAt"]
+    },
+    "ChatRow": {
+      "x-table": "chats",
+      "x-key": ["ownerId", "id"],
+      "x-synced": true,
+      "description": "A chat's header. Its messages are rows of `messages`.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ownerId": { "$ref": "#/$defs/Owner", "x-column": "owner_id" },
+        "id": { "$ref": "#/$defs/Id", "description": "Also the agent's session id." },
+        "title": { "type": "string", "x-column": "title" },
+        "createdAt": { "$ref": "#/$defs/Millis", "x-column": "created_at" },
+        "contentAt": {
+          "$ref": "#/$defs/Millis",
+          "x-column": "content_at",
+          "description": "When the CONTENT last changed (a message written or removed). The list is ordered by it and the merge of two tabs' saves is judged by it; a rename does not move it (`updatedAt` does)."
+        },
+        "usage": {
+          "x-column": "usage_json",
+          "description": "The chat's total token usage as the app keeps it, or null.",
+          "anyOf": [{ "$ref": "#/$defs/Json" }, { "type": "null" }]
+        },
+        "source": {
+          "x-column": "source",
+          "description": "Where the chat runs (an agent server's address), or null.",
+          "anyOf": [{ "type": "string" }, { "type": "null" }]
+        },
+        "changeSeq": { "$ref": "#/$defs/Seq", "x-column": "change_seq" },
+        "updatedAt": { "$ref": "#/$defs/Millis", "x-column": "updated_at" },
+        "deletedAt": {
+          "x-column": "deleted_at",
+          "anyOf": [{ "$ref": "#/$defs/Millis" }, { "type": "null" }]
+        }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "title",
+        "createdAt",
+        "contentAt",
+        "usage",
+        "source",
+        "changeSeq",
+        "updatedAt",
+        "deletedAt"
+      ]
+    },
+    "MessageRow": {
+      "x-table": "messages",
+      "x-key": ["ownerId", "chatId", "msgId"],
+      "x-synced": true,
+      "description": "One message of a chat. Keyed by `msgId`, never by its place; the place is `ord`.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ownerId": { "$ref": "#/$defs/Owner", "x-column": "owner_id" },
+        "chatId": { "$ref": "#/$defs/Id", "x-column": "chat_id" },
+        "msgId": { "$ref": "#/$defs/Id", "x-column": "msg_id", "description": "Unique inside its chat only." },
+        "ord": {
+          "type": "number",
+          "x-column": "ord",
+          "description": "The place in the chat, a double (REAL). Messages are read in (ord, msgId) order. A message goes between two others at a value between theirs, without rewriting the rest; when the doubles run out of room the chat is renumbered 1, 2, 3... in the same transaction."
+        },
+        "json": { "$ref": "#/$defs/Json", "x-column": "json", "description": "The message as the app keeps it." },
+        "changeSeq": { "$ref": "#/$defs/Seq", "x-column": "change_seq" },
+        "updatedAt": { "$ref": "#/$defs/Millis", "x-column": "updated_at" },
+        "deletedAt": {
+          "x-column": "deleted_at",
+          "anyOf": [{ "$ref": "#/$defs/Millis" }, { "type": "null" }]
+        }
+      },
+      "required": ["ownerId", "chatId", "msgId", "ord", "json", "changeSeq", "updatedAt", "deletedAt"]
+    },
+    "SessionMessageRow": {
+      "x-table": "session_messages",
+      "x-key": ["ownerId", "sessionId", "seq"],
+      "x-synced": false,
+      "description": "The agent's own memory of a session (what the MODEL sees). Derived: deleted physically, replaced whole when the context is compacted. `seq` is 1-based and gapless.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ownerId": { "$ref": "#/$defs/Owner", "x-column": "owner_id" },
+        "sessionId": { "$ref": "#/$defs/Id", "x-column": "session_id" },
+        "seq": { "type": "integer", "minimum": 1, "x-column": "seq" },
+        "json": { "$ref": "#/$defs/Json", "x-column": "json" }
+      },
+      "required": ["ownerId", "sessionId", "seq", "json"]
+    },
+    "RunRow": {
+      "x-table": "runs",
+      "x-key": ["ownerId", "runId"],
+      "x-synced": true,
+      "description": "The latest snapshot of a run of the agent (what a resume starts from).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ownerId": { "$ref": "#/$defs/Owner", "x-column": "owner_id" },
+        "runId": { "$ref": "#/$defs/Id", "x-column": "run_id" },
+        "sessionId": {
+          "x-column": "session_id",
+          "anyOf": [{ "$ref": "#/$defs/Id" }, { "type": "null" }]
+        },
+        "status": { "type": "string", "x-column": "status" },
+        "resumable": {
+          "type": "boolean",
+          "x-column": "resumable",
+          "description": "Not finished and steps remain. The caller says so; the port does not read the snapshot."
+        },
+        "snapshot": { "$ref": "#/$defs/Json", "x-column": "snapshot_json" },
+        "changeSeq": { "$ref": "#/$defs/Seq", "x-column": "change_seq" },
+        "updatedAt": { "$ref": "#/$defs/Millis", "x-column": "updated_at" },
+        "deletedAt": {
+          "x-column": "deleted_at",
+          "anyOf": [{ "$ref": "#/$defs/Millis" }, { "type": "null" }]
+        }
+      },
+      "required": [
+        "ownerId",
+        "runId",
+        "sessionId",
+        "status",
+        "resumable",
+        "snapshot",
+        "changeSeq",
+        "updatedAt",
+        "deletedAt"
+      ]
+    },
+    "RunJournalRow": {
+      "x-table": "run_journal",
+      "x-key": ["ownerId", "runId", "entryId"],
+      "x-synced": false,
+      "description": "The core's call journal of a run. Derived: deleted physically (with its run). `n` is the order of reading: the highest plus one, 1-based; writing an `entryId` again changes nothing.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ownerId": { "$ref": "#/$defs/Owner", "x-column": "owner_id" },
+        "runId": { "$ref": "#/$defs/Id", "x-column": "run_id" },
+        "entryId": { "$ref": "#/$defs/Id", "x-column": "entry_id" },
+        "n": { "type": "integer", "minimum": 1, "x-column": "n" },
+        "json": { "$ref": "#/$defs/Json", "x-column": "json" }
+      },
+      "required": ["ownerId", "runId", "entryId", "n", "json"]
+    },
+    "FileRow": {
+      "x-table": "files",
+      "x-key": ["ownerId", "ns", "path"],
+      "x-synced": true,
+      "description": "The catalogue of files. Exactly one of `inline` (the bytes themselves, at most 65 536) and `sha256` (the bytes in the byte store) is set.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ownerId": { "$ref": "#/$defs/Owner", "x-column": "owner_id" },
+        "ns": { "$ref": "#/$defs/Ns", "x-column": "ns" },
+        "path": { "$ref": "#/$defs/Id", "x-column": "path" },
+        "size": { "type": "integer", "minimum": 0, "x-column": "size", "description": "The bytes' length." },
+        "mime": { "x-column": "mime", "anyOf": [{ "type": "string" }, { "type": "null" }] },
+        "encoding": {
+          "enum": ["utf8", "base64"],
+          "x-column": "encoding",
+          "description": "How the file's own tools read the bytes (text or binary), as the core's VirtualFile says."
+        },
+        "sha256": { "x-column": "sha256", "anyOf": [{ "$ref": "#/$defs/Sha256" }, { "type": "null" }] },
+        "inline": { "x-column": "inline", "anyOf": [{ "$ref": "#/$defs/Base64" }, { "type": "null" }] },
+        "changeSeq": { "$ref": "#/$defs/Seq", "x-column": "change_seq" },
+        "updatedAt": { "$ref": "#/$defs/Millis", "x-column": "updated_at" },
+        "deletedAt": {
+          "x-column": "deleted_at",
+          "anyOf": [{ "$ref": "#/$defs/Millis" }, { "type": "null" }]
+        }
+      },
+      "required": [
+        "ownerId",
+        "ns",
+        "path",
+        "size",
+        "mime",
+        "encoding",
+        "sha256",
+        "inline",
+        "changeSeq",
+        "updatedAt",
+        "deletedAt"
+      ]
+    },
+    "BlobRow": {
+      "x-table": "blobs",
+      "x-key": ["ownerId", "sha256"],
+      "x-synced": false,
+      "description": "Bytes of the byte store, content-addressed by SHA-256 per owner (never shared between owners). `complete` is false while the parts are being written: such a set is invisible to readers and is collected like an unreferenced blob.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ownerId": { "$ref": "#/$defs/Owner", "x-column": "owner_id" },
+        "sha256": { "$ref": "#/$defs/Sha256", "x-column": "sha256" },
+        "size": { "type": "integer", "minimum": 0, "x-column": "size" },
+        "complete": { "type": "boolean", "x-column": "complete" },
+        "createdAt": {
+          "$ref": "#/$defs/Millis",
+          "x-column": "created_at",
+          "description": "When the set was begun: the grace of the collector counts from here."
+        }
+      },
+      "required": ["ownerId", "sha256", "size", "complete", "createdAt"]
+    },
+    "BlobRefRow": {
+      "x-table": "blob_refs",
+      "x-key": ["ownerId", "sha256", "refKind", "refId"],
+      "x-synced": false,
+      "description": "Who holds a blob. Written in the same transaction as the record that holds it.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ownerId": { "$ref": "#/$defs/Owner", "x-column": "owner_id" },
+        "sha256": { "$ref": "#/$defs/Sha256", "x-column": "sha256" },
+        "refKind": { "enum": ["file", "message"], "x-column": "ref_kind" },
+        "refId": {
+          "type": "string",
+          "x-column": "ref_id",
+          "description": "The holder's whole key in ONE canonical text: the parts of the key (`ns`, `path` for a file; `chatId`, `msgId` for a message) each percent-encoded (the UTF-8 bytes; everything but A-Z a-z 0-9 - . _ ~ as %XX with upper-case hex) and joined with a slash. A `msgId` is unique inside its chat only, so it is never a ref on its own."
+        }
+      },
+      "required": ["ownerId", "sha256", "refKind", "refId"]
+    },
+    "SkillRow": {
+      "x-table": "skills",
+      "x-tables": ["skills", "lessons", "memory_facts"],
+      "x-key": ["ownerId", "id"],
+      "x-synced": true,
+      "description": "The person's skills (`skills`), the agent's lessons (`lessons`) and the memory's facts (`memory_facts`) are three tables of this one shape. A skill's own files are in the file catalogue, in a namespace of their own.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ownerId": { "$ref": "#/$defs/Owner", "x-column": "owner_id" },
+        "id": { "$ref": "#/$defs/Id", "x-column": "id" },
+        "json": { "$ref": "#/$defs/Json", "x-column": "json" },
+        "changeSeq": { "$ref": "#/$defs/Seq", "x-column": "change_seq" },
+        "updatedAt": { "$ref": "#/$defs/Millis", "x-column": "updated_at" },
+        "deletedAt": {
+          "x-column": "deleted_at",
+          "anyOf": [{ "$ref": "#/$defs/Millis" }, { "type": "null" }]
+        }
+      },
+      "required": ["ownerId", "id", "json", "changeSeq", "updatedAt", "deletedAt"]
+    },
+    "KvRow": {
+      "x-table": "kv",
+      "x-key": ["ownerId", "ns", "key"],
+      "x-synced": true,
+      "description": "Settings, consents, the lists of models, the time of the last backup: a value per namespace and key.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ownerId": { "$ref": "#/$defs/Owner", "x-column": "owner_id" },
+        "ns": { "$ref": "#/$defs/Ns", "x-column": "ns" },
+        "key": { "$ref": "#/$defs/Id", "x-column": "key" },
+        "json": { "$ref": "#/$defs/Json", "x-column": "json" },
+        "changeSeq": { "$ref": "#/$defs/Seq", "x-column": "change_seq" },
+        "updatedAt": { "$ref": "#/$defs/Millis", "x-column": "updated_at" },
+        "deletedAt": {
+          "x-column": "deleted_at",
+          "anyOf": [{ "$ref": "#/$defs/Millis" }, { "type": "null" }]
+        }
+      },
+      "required": ["ownerId", "ns", "key", "json", "changeSeq", "updatedAt", "deletedAt"]
+    },
+    "SearchDocRow": {
+      "x-table": "search_docs",
+      "x-key": ["ownerId", "key"],
+      "x-synced": false,
+      "description": "A document of the search index (a file or a chat). Derived: it can be rebuilt, and it is not in a backup.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ownerId": { "$ref": "#/$defs/Owner", "x-column": "owner_id" },
+        "key": { "$ref": "#/$defs/Id", "x-column": "key", "description": "`file:<path>` or `chat:<id>` as the index names its documents." },
+        "kind": { "enum": ["file", "chat"], "x-column": "kind" },
+        "stamp": { "type": "string", "x-column": "stamp", "description": "Says the document changed: the indexer stores what it saw and compares." }
+      },
+      "required": ["ownerId", "key", "kind", "stamp"]
+    },
+    "SearchChunkRow": {
+      "x-table": "search_chunks",
+      "x-key": ["ownerId", "doc", "n"],
+      "x-synced": false,
+      "description": "A piece of a document of the index. Derived.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ownerId": { "$ref": "#/$defs/Owner", "x-column": "owner_id" },
+        "doc": { "$ref": "#/$defs/Id", "x-column": "doc" },
+        "n": { "type": "integer", "minimum": 0, "x-column": "n", "description": "0-based place in the document: the chunk id is `<doc>#<n>`." },
+        "text": { "type": "string", "x-column": "text" },
+        "terms": {
+          "type": "string",
+          "x-column": "terms",
+          "description": "The words of the chunk for BM25F, as the shared ranking code writes them. Opaque to the port; stored as it is."
+        },
+        "textHash": { "type": "string", "x-column": "text_hash", "description": "The key of the chunk's vector." }
+      },
+      "required": ["ownerId", "doc", "n", "text", "terms", "textHash"]
+    },
+    "VectorRow": {
+      "x-table": "vectors",
+      "x-key": ["ownerId", "model", "textHash"],
+      "x-synced": false,
+      "description": "The embedding of a text under a model. Derived: it can be made again, and it is not in a backup.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ownerId": { "$ref": "#/$defs/Owner", "x-column": "owner_id" },
+        "model": { "type": "string", "minLength": 1, "x-column": "model" },
+        "textHash": { "type": "string", "minLength": 1, "x-column": "text_hash" },
+        "dim": { "type": "integer", "minimum": 1, "x-column": "dim" },
+        "vec": {
+          "$ref": "#/$defs/Base64",
+          "x-column": "vec",
+          "description": "`dim` little-endian IEEE 754 float32 numbers (4 x dim bytes), normalised."
+        }
+      },
+      "required": ["ownerId", "model", "textHash", "dim", "vec"]
+    },
+    "MetaRow": {
+      "x-table": "meta",
+      "x-key": ["key"],
+      "x-synced": false,
+      "description": "The database's own facts, not any owner's. `schema_version` is the logical version of this model; a store of a NEWER version is refused on opening.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "key": { "type": "string", "x-column": "key" },
+        "value": { "type": "string", "x-column": "value" }
+      },
+      "required": ["key", "value"]
+    },
+    "OwnerStateRow": {
+      "x-table": "owner_state",
+      "x-key": ["ownerId"],
+      "x-synced": false,
+      "description": "What the database keeps per owner: the counter that `changeSeq` is drawn from (the last number issued, 0 before the first write) and the current model of the vectors (null: none).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ownerId": { "$ref": "#/$defs/Owner", "x-column": "owner_id" },
+        "changeSeq": { "type": "integer", "minimum": 0, "x-column": "change_seq" },
+        "vectorsModel": { "x-column": "vectors_model", "anyOf": [{ "type": "string" }, { "type": "null" }] }
+      },
+      "required": ["ownerId", "changeSeq", "vectorsModel"]
+    },
+    "ImportStateRow": {
+      "x-table": "import_state",
+      "x-key": ["store"],
+      "x-synced": false,
+      "description": "Progress of a one-time move of data from an older store: the store, the last key moved, and whether it is done. A move resumes after a crash from `lastKey`.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "store": { "type": "string", "minLength": 1, "x-column": "store" },
+        "lastKey": { "x-column": "last_key", "anyOf": [{ "type": "string" }, { "type": "null" }] },
+        "done": { "type": "boolean", "x-column": "done" }
+      },
+      "required": ["store", "lastKey", "done"]
+    },
+    "Dump": {
+      "description": "`conformance.dump`: every table, every owner, tombstones and tables of derived data included, each in the order of its primary key (strings by Unicode code point, numbers by value).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tables": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "chats": { "type": "array", "items": { "$ref": "#/$defs/ChatRow" } },
+            "messages": { "type": "array", "items": { "$ref": "#/$defs/MessageRow" } },
+            "session_messages": { "type": "array", "items": { "$ref": "#/$defs/SessionMessageRow" } },
+            "runs": { "type": "array", "items": { "$ref": "#/$defs/RunRow" } },
+            "run_journal": { "type": "array", "items": { "$ref": "#/$defs/RunJournalRow" } },
+            "files": { "type": "array", "items": { "$ref": "#/$defs/FileRow" } },
+            "blobs": { "type": "array", "items": { "$ref": "#/$defs/BlobRow" } },
+            "blob_refs": { "type": "array", "items": { "$ref": "#/$defs/BlobRefRow" } },
+            "skills": { "type": "array", "items": { "$ref": "#/$defs/SkillRow" } },
+            "lessons": { "type": "array", "items": { "$ref": "#/$defs/SkillRow" } },
+            "memory_facts": { "type": "array", "items": { "$ref": "#/$defs/SkillRow" } },
+            "kv": { "type": "array", "items": { "$ref": "#/$defs/KvRow" } },
+            "search_docs": { "type": "array", "items": { "$ref": "#/$defs/SearchDocRow" } },
+            "search_chunks": { "type": "array", "items": { "$ref": "#/$defs/SearchChunkRow" } },
+            "vectors": { "type": "array", "items": { "$ref": "#/$defs/VectorRow" } },
+            "meta": { "type": "array", "items": { "$ref": "#/$defs/MetaRow" } },
+            "owner_state": { "type": "array", "items": { "$ref": "#/$defs/OwnerStateRow" } },
+            "import_state": { "type": "array", "items": { "$ref": "#/$defs/ImportStateRow" } }
+          }
+        }
+      },
+      "required": ["tables"]
+    },
+    "Notice": {
+      "description": "What a backend tells the other windows after a write COMMITTED: which kind of thing, what was done, which one - never a value. As `SyncScope`'s `StorageChange`.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "enum": ["chats", "session", "runs", "files", "skills", "lessons", "memory", "kv"] },
+        "op": { "enum": ["put", "delete", "clear"] },
+        "key": { "type": "string" },
+        "namespace": { "type": "string" }
+      },
+      "required": ["kind", "op"]
+    }
+  }
+}

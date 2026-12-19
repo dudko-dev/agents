@@ -1,0 +1,69 @@
+{
+  "protocolVersion": "1",
+  "name": "errors-atomic",
+  "description": "A refused operation changes nothing: the runner dumps the store before and after each step that fails. Here the refusals the contract names - a missing chat or bytes, a model that is not current, an argument the schema forbids - on a store with something in every table.",
+  "steps": [
+    { "op": "clock.set", "args": { "now": 1000 } },
+    { "op": "chats.put", "args": { "id": "c1", "title": "Chat", "createdAt": 1, "contentAt": 1 }, "expect": { "id": "c1", "title": "Chat", "createdAt": 1, "contentAt": 1 } },
+    { "op": "blobs.put", "args": { "data": "aW1n" }, "expect": { "sha256": "b29814cf5792e684cd75d6a7fce7a67a11887e312f87ca2ac2496d81f365ff72" } },
+    {
+      "op": "messages.put",
+      "args": { "chatId": "c1", "msgId": "m1", "ord": 1, "json": { "n": 1 }, "contentAt": 2, "blobRefs": ["b29814cf5792e684cd75d6a7fce7a67a11887e312f87ca2ac2496d81f365ff72"] },
+      "expect": {}
+    },
+    { "op": "files.put", "args": { "ns": "w", "path": "f", "sha256": "b29814cf5792e684cd75d6a7fce7a67a11887e312f87ca2ac2496d81f365ff72" }, "expect": {} },
+    { "op": "kv.put", "args": { "ns": "n", "key": "k", "json": 1 }, "expect": {} },
+    { "op": "skills.put", "args": { "id": "s", "json": 1 }, "expect": {} },
+    { "op": "runs.save", "args": { "runId": "r", "status": "running", "resumable": true, "snapshot": {} }, "expect": {} },
+    { "op": "runs.journalAppend", "args": { "runId": "r", "entryId": "e", "json": 1 }, "expect": {} },
+    { "op": "session.append", "args": { "sessionId": "s1", "items": [1, 2] }, "expect": {} },
+    { "op": "search.putDoc", "args": { "key": "chat:c1", "kind": "chat", "stamp": "1", "chunks": [{ "text": "t", "terms": "t", "textHash": "h" }] }, "expect": {} },
+    { "op": "vectors.setModel", "args": { "model": "m1" }, "expect": {} },
+    { "op": "vectors.put", "args": { "model": "m1", "items": [{ "textHash": "h", "dim": 1, "vec": "AAAAAA==" }] }, "expect": {} },
+    { "op": "blobs.begin", "args": { "sha256": "a11ae06469c63740d7b0ecf802f282a0d46e94f31a654dfcd3c0dc6dc277f904", "size": 4 }, "expect": {} },
+    { "op": "chats.rename", "args": { "id": "nothing", "title": "x" }, "error": { "code": "not_found" } },
+    { "op": "messages.put", "args": { "chatId": "nothing", "msgId": "m", "ord": 1, "json": {}, "contentAt": 1 }, "error": { "code": "not_found" } },
+    {
+      "op": "messages.put",
+      "args": { "chatId": "c1", "msgId": "m2", "ord": 2, "json": {}, "contentAt": 9, "blobRefs": ["5ad38304b535c2987dbd24657c1a11b884984ff600d9f389deb0d4e634fee792"] },
+      "error": { "code": "blob_missing" }
+    },
+    {
+      "op": "messages.put",
+      "args": { "chatId": "c1", "msgId": "m2", "ord": 2, "json": {}, "contentAt": 9, "blobRefs": ["b29814cf5792e684cd75d6a7fce7a67a11887e312f87ca2ac2496d81f365ff72", "a11ae06469c63740d7b0ecf802f282a0d46e94f31a654dfcd3c0dc6dc277f904"] },
+      "error": { "code": "blob_missing" }
+    },
+    {
+      "op": "files.put",
+      "args": { "ns": "w", "path": "g", "sha256": "a11ae06469c63740d7b0ecf802f282a0d46e94f31a654dfcd3c0dc6dc277f904" },
+      "error": { "code": "blob_missing" }
+    },
+    { "op": "files.put", "args": { "ns": "w", "path": "g", "inline": { "$bytes": { "length": 65537 } } }, "error": { "code": "inline_too_large" } },
+    { "op": "vectors.put", "args": { "model": "other", "items": [{ "textHash": "h", "dim": 1, "vec": "AAAAAA==" }] }, "error": { "code": "model_mismatch" } },
+    {
+      "op": "blobs.putPart",
+      "args": { "sha256": "6497e4b3d7bed16979a343a7db4efa6d57725529f5ac3cec45c1f08fabcbdafc", "index": 0, "data": "AA==" },
+      "error": { "code": "not_found" }
+    },
+    { "op": "blobs.commit", "args": { "sha256": "a11ae06469c63740d7b0ecf802f282a0d46e94f31a654dfcd3c0dc6dc277f904" }, "error": { "code": "blob_mismatch" } },
+    { "op": "blobs.begin", "args": { "sha256": "a11ae06469c63740d7b0ecf802f282a0d46e94f31a654dfcd3c0dc6dc277f904", "size": 5 }, "error": { "code": "invalid_argument" } },
+    { "op": "chats.put", "args": { "id": "", "title": "x", "createdAt": 1, "contentAt": 1 }, "error": { "code": "invalid_argument" }, "raw": true },
+    { "op": "chats.put", "args": { "id": "a\u0007b", "title": "x", "createdAt": 1, "contentAt": 1 }, "error": { "code": "invalid_argument" }, "raw": true },
+    { "op": "chats.put", "args": { "id": "a", "title": 5, "createdAt": 1, "contentAt": 1 }, "error": { "code": "invalid_argument" }, "raw": true },
+    { "op": "chats.put", "args": { "id": "a", "createdAt": 1, "contentAt": 1 }, "error": { "code": "invalid_argument" }, "raw": true },
+    { "op": "chats.put", "args": { "id": "a", "title": "x", "createdAt": -1, "contentAt": 1 }, "error": { "code": "invalid_argument" }, "raw": true },
+    { "op": "chats.put", "args": { "id": "a", "title": "x", "createdAt": 1.5, "contentAt": 1 }, "error": { "code": "invalid_argument" }, "raw": true },
+    { "op": "chats.put", "args": { "id": "a", "title": "x", "createdAt": 1, "contentAt": 1, "extra": true }, "error": { "code": "invalid_argument" }, "raw": true },
+    { "op": "chats.get", "args": { "id": "c1", "owner": "" }, "error": { "code": "invalid_argument" }, "raw": true },
+    { "op": "chats.get", "args": { "id": "c1", "owner": "a\nb" }, "error": { "code": "invalid_argument" }, "raw": true },
+    { "op": "blobs.has", "args": { "sha256": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" }, "error": { "code": "invalid_argument" }, "raw": true },
+    { "op": "blobs.has", "args": { "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }, "error": { "code": "invalid_argument" }, "raw": true },
+    { "op": "session.append", "args": { "sessionId": "s1", "items": [] }, "error": { "code": "invalid_argument" }, "raw": true },
+    { "op": "vectors.put", "args": { "model": "m1", "items": [] }, "error": { "code": "invalid_argument" }, "raw": true },
+    { "op": "runs.save", "args": { "runId": "r", "status": "x", "resumable": "yes", "snapshot": {} }, "error": { "code": "invalid_argument" }, "raw": true },
+    { "op": "messages.list", "args": { "chatId": "c1", "fromOrd": "first" }, "error": { "code": "invalid_argument" }, "raw": true },
+    { "op": "kv.list", "args": { "ns": "n", "cursor": "" }, "error": { "code": "invalid_argument" }, "raw": true },
+    { "op": "chats.get", "args": { "id": "c1" }, "expect": { "title": "Chat" } },
+    { "op": "messages.get", "args": { "chatId": "c1", "msgId": "m1" }, "expect": { "json": { "n": 1 } } }
+  ]
+}

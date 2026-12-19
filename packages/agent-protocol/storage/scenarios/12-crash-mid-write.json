@@ -1,0 +1,83 @@
+{
+  "protocolVersion": "1",
+  "name": "crash-mid-write",
+  "description": "What a crash leaves: a set of parts nobody committed stays invisible (and can be finished, or is collected by the same rule as any unreferenced bytes); a write that dies in the middle leaves nothing of itself, whatever the number of rows it had written; everything committed is there after the store is opened again.",
+  "steps": [
+    { "op": "clock.set", "args": { "now": 1000 } },
+    { "op": "blobs.begin", "args": { "sha256": "bef57ec7f53a6d40beb640a780a639c83bc29ac8a9816f1fc6c5c6dcd93c4721", "size": 6 }, "expect": { "state": "new" } },
+    { "op": "blobs.putPart", "args": { "sha256": "bef57ec7f53a6d40beb640a780a639c83bc29ac8a9816f1fc6c5c6dcd93c4721", "index": 0, "data": "YWJj" }, "expect": { "parts": 1 } },
+    { "op": "store.reopen", "args": {}, "expect": {} },
+    {
+      "op": "blobs.begin",
+      "args": { "sha256": "bef57ec7f53a6d40beb640a780a639c83bc29ac8a9816f1fc6c5c6dcd93c4721", "size": 6 },
+      "expect": { "state": "incomplete", "parts": 1 }
+    },
+    { "op": "blobs.has", "args": { "sha256": "bef57ec7f53a6d40beb640a780a639c83bc29ac8a9816f1fc6c5c6dcd93c4721" }, "expect": { "exists": false } },
+    { "op": "blobs.get", "args": { "sha256": "bef57ec7f53a6d40beb640a780a639c83bc29ac8a9816f1fc6c5c6dcd93c4721" }, "expect": null },
+    {
+      "op": "files.put",
+      "args": { "ns": "w", "path": "f", "sha256": "bef57ec7f53a6d40beb640a780a639c83bc29ac8a9816f1fc6c5c6dcd93c4721" },
+      "error": { "code": "blob_missing" }
+    },
+    {
+      "op": "chats.put",
+      "args": { "id": "c1", "title": "Chat", "createdAt": 1000, "contentAt": 1000 },
+      "expect": { "id": "c1", "title": "Chat", "createdAt": 1000, "contentAt": 1000 }
+    },
+    {
+      "op": "messages.put",
+      "args": { "chatId": "c1", "msgId": "m1", "ord": 1, "json": {}, "contentAt": 1001, "blobRefs": ["bef57ec7f53a6d40beb640a780a639c83bc29ac8a9816f1fc6c5c6dcd93c4721"] },
+      "error": { "code": "blob_missing" }
+    },
+    { "op": "blobs.putPart", "args": { "sha256": "bef57ec7f53a6d40beb640a780a639c83bc29ac8a9816f1fc6c5c6dcd93c4721", "index": 1, "data": "ZGVm" }, "expect": { "parts": 2 } },
+    { "op": "blobs.commit", "args": { "sha256": "bef57ec7f53a6d40beb640a780a639c83bc29ac8a9816f1fc6c5c6dcd93c4721" }, "expect": { "size": 6 } },
+    { "op": "blobs.get", "args": { "sha256": "bef57ec7f53a6d40beb640a780a639c83bc29ac8a9816f1fc6c5c6dcd93c4721" }, "expect": { "data": "YWJjZGVm" } },
+    { "op": "blobs.begin", "args": { "sha256": "76f75e6129fe30135bd44d80ab7cc46fdba81907758dc808f3e2517beef2b1e9", "size": 4 }, "expect": { "state": "new" } },
+    { "op": "blobs.putPart", "args": { "sha256": "76f75e6129fe30135bd44d80ab7cc46fdba81907758dc808f3e2517beef2b1e9", "index": 0, "data": "bG8=" }, "expect": { "parts": 1 } },
+    { "op": "store.reopen", "args": {}, "expect": {} },
+    { "op": "clock.advance", "args": { "ms": 86400001 } },
+    {
+      "op": "blobs.collect",
+      "args": {},
+      "expect": { "removed": ["76f75e6129fe30135bd44d80ab7cc46fdba81907758dc808f3e2517beef2b1e9", "bef57ec7f53a6d40beb640a780a639c83bc29ac8a9816f1fc6c5c6dcd93c4721"] }
+    },
+    { "op": "blobs.begin", "args": { "sha256": "76f75e6129fe30135bd44d80ab7cc46fdba81907758dc808f3e2517beef2b1e9", "size": 4 }, "expect": { "state": "new", "parts": 0 } },
+    { "op": "clock.advance", "args": { "ms": 86400001 } },
+    { "op": "blobs.collect", "args": {}, "expect": { "removed": ["76f75e6129fe30135bd44d80ab7cc46fdba81907758dc808f3e2517beef2b1e9"] } },
+    { "op": "clock.set", "args": { "now": 2000000000 } },
+    { "op": "blobs.put", "args": { "data": "aW1hZ2U=" }, "expect": { "sha256": "6105d6cc76af400325e94d588ce511be5bfdbb73b437dc51eca43917d7a43e3d" } },
+    { "op": "blobs.put", "args": { "data": "b3RoZXIgaW1hZ2U=" }, "expect": { "sha256": "6e39086d3f9591de3f3c253612c4a997e4d7fcd2e632c615d8c481573c627a19" } },
+    {
+      "op": "messages.put",
+      "args": { "chatId": "c1", "msgId": "m1", "ord": 1, "json": { "n": 1 }, "contentAt": 5001, "blobRefs": ["6105d6cc76af400325e94d588ce511be5bfdbb73b437dc51eca43917d7a43e3d"] },
+      "expect": {}
+    },
+    { "op": "messages.put", "args": { "chatId": "c1", "msgId": "m2", "ord": 2, "json": { "n": 2 }, "contentAt": 5002 }, "expect": {} },
+    { "op": "messages.put", "args": { "chatId": "c1", "msgId": "m3", "ord": 3, "json": { "n": 3 }, "contentAt": 5003 }, "expect": {} },
+    { "op": "session.append", "args": { "sessionId": "s1", "items": [{ "i": "a" }, { "i": "b" }, { "i": "c" }] }, "expect": { "count": 3 } },
+    { "op": "files.put", "args": { "ns": "w", "path": "f", "sha256": "6105d6cc76af400325e94d588ce511be5bfdbb73b437dc51eca43917d7a43e3d" }, "expect": {} },
+    { "op": "conformance.drainNotices", "args": {}, "expect": {} },
+    { "op": "conformance.crashAfter", "args": { "rows": 1 }, "expect": {} },
+    { "op": "chats.delete", "args": { "id": "c1" }, "error": { "code": "crashed" } },
+    { "op": "chats.get", "args": { "id": "c1" }, "expect": { "title": "Chat", "contentAt": 5003 } },
+    { "op": "messages.list", "args": { "chatId": "c1" }, "expect": { "items": [{ "msgId": "m1" }, { "msgId": "m2" }, { "msgId": "m3" }] } },
+    { "op": "conformance.drainNotices", "args": {}, "expect": { "notices": [] } },
+    { "op": "conformance.crashAfter", "args": { "rows": 2 }, "expect": {} },
+    { "op": "session.replace", "args": { "sessionId": "s1", "items": [{ "i": "summary" }] }, "error": { "code": "crashed" } },
+    { "op": "session.read", "args": { "sessionId": "s1" }, "expect": { "items": [{ "seq": 1, "json": { "i": "a" } }, { "seq": 2 }, { "seq": 3 }] } },
+    { "op": "conformance.crashAfter", "args": { "rows": 1 }, "expect": {} },
+    { "op": "files.put", "args": { "ns": "w", "path": "f", "sha256": "6e39086d3f9591de3f3c253612c4a997e4d7fcd2e632c615d8c481573c627a19" }, "error": { "code": "crashed" } },
+    { "op": "files.get", "args": { "ns": "w", "path": "f" }, "expect": { "sha256": "6105d6cc76af400325e94d588ce511be5bfdbb73b437dc51eca43917d7a43e3d" } },
+    { "op": "chats.delete", "args": { "id": "c1" }, "expect": { "deleted": true } },
+    { "op": "conformance.crashAfter", "args": { "rows": 0 }, "expect": {} },
+    { "op": "chats.get", "args": { "id": "c1" }, "expect": null },
+    { "op": "chats.delete", "args": { "id": "c1" }, "expect": { "deleted": false } },
+    { "op": "blobs.collect", "args": {}, "expect": { "removed": [] } },
+    { "op": "kv.put", "args": { "ns": "n", "key": "k", "json": 1 }, "error": { "code": "crashed" } },
+    { "op": "kv.put", "args": { "ns": "n", "key": "k", "json": 1 }, "expect": {} },
+    { "op": "conformance.dump", "args": {}, "expect": {}, "capture": { "before": "tables" } },
+    { "op": "store.reopen", "args": {}, "expect": {} },
+    { "op": "conformance.dump", "args": {}, "expect": { "tables": { "$var": "before" } } },
+    { "op": "kv.put", "args": { "ns": "n", "key": "k2", "json": 2 }, "expect": { "changeSeq": { "$gte": 1 } } }
+  ]
+}

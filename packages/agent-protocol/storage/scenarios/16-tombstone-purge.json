@@ -1,0 +1,46 @@
+{
+  "protocolVersion": "1",
+  "name": "tombstone-purge",
+  "description": "The device collector removes tombstones of every synced table that were deleted strictly before the time it names, only for its owner, and never a live row; it takes no change number.",
+  "steps": [
+    { "op": "clock.set", "args": { "now": 1000 } },
+    { "op": "chats.put", "args": { "id": "c1", "title": "C", "createdAt": 1, "contentAt": 1 }, "expect": { "id": "c1", "title": "C", "createdAt": 1, "contentAt": 1 } },
+    { "op": "messages.put", "args": { "chatId": "c1", "msgId": "m1", "ord": 1, "json": {}, "contentAt": 2 }, "expect": {} },
+    { "op": "files.put", "args": { "ns": "w", "path": "f", "inline": "eA==" }, "expect": {} },
+    { "op": "files.put", "args": { "ns": "w", "path": "keep", "inline": "eA==" }, "expect": {} },
+    { "op": "kv.put", "args": { "ns": "n", "key": "k", "json": 1 }, "expect": {} },
+    { "op": "kv.put", "args": { "ns": "n", "key": "keep", "json": 1 }, "expect": {} },
+    { "op": "skills.put", "args": { "id": "s", "json": 1 }, "expect": {} },
+    { "op": "lessons.put", "args": { "id": "l", "json": 1 }, "expect": {} },
+    { "op": "memory.put", "args": { "id": "m", "json": 1 }, "expect": {} },
+    { "op": "runs.save", "args": { "runId": "r", "status": "done", "resumable": false, "snapshot": {} }, "expect": {} },
+    { "op": "kv.put", "args": { "owner": "alice", "ns": "n", "key": "k", "json": 1 }, "expect": {} },
+    { "op": "clock.set", "args": { "now": 2000 } },
+    { "op": "chats.delete", "args": { "id": "c1" }, "expect": { "deleted": true } },
+    { "op": "files.delete", "args": { "ns": "w", "path": "f" }, "expect": {} },
+    { "op": "kv.delete", "args": { "ns": "n", "key": "k" }, "expect": {} },
+    { "op": "skills.delete", "args": { "id": "s" }, "expect": {} },
+    { "op": "kv.delete", "args": { "owner": "alice", "ns": "n", "key": "k" }, "expect": {} },
+    { "op": "clock.set", "args": { "now": 3000 } },
+    { "op": "lessons.delete", "args": { "id": "l" }, "expect": {} },
+    { "op": "memory.delete", "args": { "id": "m" }, "expect": {} },
+    { "op": "runs.delete", "args": { "runId": "r" }, "expect": {} },
+    { "op": "tombstones.purge", "args": { "before": 2000 }, "expect": { "removed": 0 } },
+    { "op": "tombstones.purge", "args": { "before": 2001 }, "expect": { "removed": 5 } },
+    {
+      "op": "conformance.dump",
+      "args": { "tables": ["chats", "messages", "files", "kv", "skills"], "owners": ["local"] },
+      "expect": { "tables": { "chats": [], "messages": [], "files": [{ "path": "keep" }], "kv": [{ "key": "keep" }], "skills": [] } }
+    },
+    {
+      "op": "conformance.dump",
+      "args": { "tables": ["lessons", "memory_facts", "runs"], "owners": ["local"] },
+      "expect": { "tables": { "lessons": [{ "id": "l", "deletedAt": 3000 }], "memory_facts": [{ "id": "m", "deletedAt": 3000 }], "runs": [{ "runId": "r", "deletedAt": 3000 }] } }
+    },
+    { "op": "conformance.dump", "args": { "tables": ["kv"], "owners": ["alice"] }, "expect": { "tables": { "kv": [{ "ownerId": "alice", "key": "k", "deletedAt": 2000 }] } } },
+    { "op": "tombstones.purge", "args": { "before": 9999 }, "expect": { "removed": 3 } },
+    { "op": "tombstones.purge", "args": { "owner": "alice", "before": 9999 }, "expect": { "removed": 1 } },
+    { "op": "tombstones.purge", "args": { "before": 9999 }, "expect": { "removed": 0 } },
+    { "op": "kv.put", "args": { "ns": "n", "key": "next", "json": 1 }, "expect": { "changeSeq": 20 } }
+  ]
+}

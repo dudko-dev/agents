@@ -1,0 +1,120 @@
+{
+  "protocolVersion": "1",
+  "name": "search-index-vectors",
+  "description": "The search index holds documents and their chunks (derived data: replaced whole, deleted for real, read in pages, no change numbers); vectors belong to the current model: a write for another model is refused, and changing the model empties them.",
+  "steps": [
+    { "op": "clock.set", "args": { "now": 1000 } },
+    {
+      "op": "search.putDoc",
+      "args": { "key": "file:w/a.md", "kind": "file", "stamp": "1:10", "chunks": [{ "text": "alpha beta", "terms": "alpha beta", "textHash": "h1" }, { "text": "gamma", "terms": "gamma", "textHash": "h2" }] },
+      "expect": { "chunks": 2 }
+    },
+    {
+      "op": "search.putDoc",
+      "args": { "key": "chat:c1", "kind": "chat", "stamp": "5", "chunks": [{ "text": "hello", "terms": "hello", "textHash": "h3" }] },
+      "expect": { "chunks": 1 }
+    },
+    {
+      "op": "search.docs",
+      "args": {},
+      "expect": { "items": [{ "key": "chat:c1", "kind": "chat", "stamp": "5" }, { "key": "file:w/a.md", "kind": "file", "stamp": "1:10" }], "next": { "$absent": true } }
+    },
+    {
+      "op": "search.chunks",
+      "args": {},
+      "expect": { "items": [{ "doc": "chat:c1", "n": 0, "text": "hello", "terms": "hello", "textHash": "h3" }, { "doc": "file:w/a.md", "n": 0, "text": "alpha beta", "terms": "alpha beta", "textHash": "h1" }, { "doc": "file:w/a.md", "n": 1, "text": "gamma", "terms": "gamma", "textHash": "h2" }] }
+    },
+    { "op": "search.chunks", "args": { "doc": "file:w/a.md" }, "expect": { "items": [{ "n": 0 }, { "n": 1 }] } },
+    {
+      "op": "search.chunks",
+      "args": { "limit": 2 },
+      "expect": { "items": [{ "doc": "chat:c1", "n": 0 }, { "doc": "file:w/a.md", "n": 0 }], "next": { "$present": true } },
+      "capture": { "more": "next" }
+    },
+    { "op": "search.chunks", "args": { "limit": 2, "cursor": { "$var": "more" } }, "expect": { "items": [{ "doc": "file:w/a.md", "n": 1 }], "next": { "$absent": true } } },
+    { "op": "search.docs", "args": { "limit": 1 }, "expect": { "items": [{ "key": "chat:c1" }], "next": { "$present": true } } },
+    {
+      "op": "search.putDoc",
+      "args": { "key": "file:w/a.md", "kind": "file", "stamp": "2:20", "chunks": [{ "text": "delta", "terms": "delta", "textHash": "h4" }] },
+      "expect": { "chunks": 1 }
+    },
+    { "op": "search.chunks", "args": { "doc": "file:w/a.md" }, "expect": { "items": [{ "n": 0, "text": "delta", "textHash": "h4" }] } },
+    { "op": "search.docs", "args": {}, "expect": { "items": [{ "key": "chat:c1" }, { "key": "file:w/a.md", "stamp": "2:20" }] } },
+    { "op": "search.putDoc", "args": { "key": "file:w/empty.md", "kind": "file", "stamp": "0:0", "chunks": [] }, "expect": { "chunks": 0 } },
+    { "op": "search.chunks", "args": { "doc": "file:w/empty.md" }, "expect": { "items": [] } },
+    { "op": "search.deleteDoc", "args": { "key": "file:w/empty.md" }, "expect": { "deleted": true } },
+    { "op": "search.deleteDoc", "args": { "key": "file:w/empty.md" }, "expect": { "deleted": false } },
+    { "op": "search.deleteDoc", "args": { "key": "file:w/a.md" }, "expect": { "deleted": true } },
+    { "op": "search.chunks", "args": {}, "expect": { "items": [{ "doc": "chat:c1", "n": 0 }] } },
+    {
+      "op": "search.putDoc",
+      "args": { "owner": "alice", "key": "chat:c1", "kind": "chat", "stamp": "9", "chunks": [{ "text": "hers", "terms": "hers", "textHash": "hx" }] },
+      "expect": {}
+    },
+    { "op": "search.docs", "args": {}, "expect": { "items": [{ "key": "chat:c1", "stamp": "5" }] } },
+    { "op": "search.docs", "args": { "owner": "alice" }, "expect": { "items": [{ "key": "chat:c1", "stamp": "9" }] } },
+    { "op": "vectors.model", "args": {}, "expect": { "model": null } },
+    {
+      "op": "vectors.put",
+      "args": { "model": "m1", "items": [{ "textHash": "h1", "dim": 2, "vec": { "$bytes": { "fill": 1, "length": 8 } } }] },
+      "error": { "code": "model_mismatch" }
+    },
+    { "op": "vectors.list", "args": {}, "expect": { "items": [] } },
+    { "op": "vectors.setModel", "args": { "model": "m1" }, "expect": { "model": "m1", "cleared": 0 } },
+    { "op": "vectors.model", "args": {}, "expect": { "model": "m1" } },
+    {
+      "op": "vectors.put",
+      "args": { "model": "m1", "items": [{ "textHash": "h2", "dim": 2, "vec": { "$bytes": { "fill": 2, "length": 8 } } }, { "textHash": "h1", "dim": 2, "vec": { "$bytes": { "fill": 1, "length": 8 } } }] },
+      "expect": { "count": 2 }
+    },
+    {
+      "op": "vectors.list",
+      "args": {},
+      "expect": { "items": [{ "textHash": "h1", "dim": 2, "vec": { "$bytes": { "fill": 1, "length": 8 } } }, { "textHash": "h2", "dim": 2, "vec": { "$bytes": { "fill": 2, "length": 8 } } }], "next": { "$absent": true } }
+    },
+    { "op": "vectors.list", "args": { "limit": 1 }, "expect": { "items": [{ "textHash": "h1" }], "next": { "$present": true } } },
+    { "op": "vectors.put", "args": { "model": "m1", "items": [{ "textHash": "h1", "dim": 3, "vec": { "$bytes": { "fill": 3, "length": 12 } } }] }, "expect": { "count": 1 } },
+    {
+      "op": "vectors.list",
+      "args": {},
+      "expect": { "items": [{ "textHash": "h1", "dim": 3, "vec": { "$bytes": { "fill": 3, "length": 12 } } }, { "textHash": "h2", "dim": 2 }] }
+    },
+    {
+      "op": "vectors.put",
+      "args": { "model": "m1", "items": [{ "textHash": "h9", "dim": 2, "vec": { "$bytes": { "fill": 1, "length": 7 } } }] },
+      "error": { "code": "invalid_argument" }
+    },
+    {
+      "op": "vectors.put",
+      "args": { "model": "m1", "items": [{ "textHash": "h8", "dim": 2, "vec": { "$bytes": { "fill": 1, "length": 8 } } }, { "textHash": "h9", "dim": 2, "vec": { "$bytes": { "fill": 1, "length": 12 } } }] },
+      "error": { "code": "invalid_argument" }
+    },
+    {
+      "op": "vectors.put",
+      "args": { "model": "m2", "items": [{ "textHash": "h1", "dim": 2, "vec": { "$bytes": { "fill": 1, "length": 8 } } }] },
+      "error": { "code": "model_mismatch" }
+    },
+    { "op": "vectors.setModel", "args": { "model": "m1" }, "expect": { "model": "m1", "cleared": 0 } },
+    { "op": "vectors.list", "args": {}, "expect": { "items": [{ "textHash": "h1" }, { "textHash": "h2" }] } },
+    { "op": "vectors.setModel", "args": { "model": "m2" }, "expect": { "model": "m2", "cleared": 2 } },
+    { "op": "vectors.list", "args": {}, "expect": { "items": [] } },
+    { "op": "conformance.dump", "args": { "tables": ["vectors"] }, "expect": { "tables": { "vectors": [] } } },
+    {
+      "op": "vectors.put",
+      "args": { "model": "m2", "items": [{ "textHash": "h1", "dim": 2, "vec": { "$bytes": { "fill": 1, "length": 8 } } }, { "textHash": "h2", "dim": 2, "vec": { "$bytes": { "fill": 2, "length": 8 } } }, { "textHash": "h3", "dim": 2, "vec": { "$bytes": { "fill": 3, "length": 8 } } }] },
+      "expect": { "count": 3 }
+    },
+    { "op": "vectors.keep", "args": { "hashes": ["h1", "h3", "unknown"] }, "expect": { "removed": 1 } },
+    { "op": "vectors.list", "args": {}, "expect": { "items": [{ "textHash": "h1" }, { "textHash": "h3" }] } },
+    { "op": "vectors.clear", "args": {}, "expect": { "removed": 2 } },
+    { "op": "vectors.model", "args": {}, "expect": { "model": "m2" } },
+    { "op": "vectors.model", "args": { "owner": "alice" }, "expect": { "model": null } },
+    { "op": "vectors.setModel", "args": { "owner": "alice", "model": "m9" }, "expect": { "cleared": 0 } },
+    { "op": "kv.put", "args": { "ns": "n", "key": "k", "json": 1 }, "expect": { "changeSeq": 1 } },
+    {
+      "op": "conformance.dump",
+      "args": { "tables": ["owner_state"] },
+      "expect": { "tables": { "owner_state": [{ "ownerId": "alice", "changeSeq": 0, "vectorsModel": "m9" }, { "ownerId": "local", "changeSeq": 1, "vectorsModel": "m2" }] } }
+    }
+  ]
+}

@@ -24,6 +24,12 @@ keep it out until the owner decides to publish. Not synced to the site's docs.
   node:http adapter. `reference/` - swarm-shared's handler on an in-memory platform with the Node
   core (the conformance profile in `agent-profile.ts`), `serve.ts` on a loopback port.
 
+- `storage/` - a second, independent contract in the same package: the agent's STORAGE layer (one
+  logical model, `spec/model.schema.json`; the ports' operations, `spec/ports.json`; scenarios,
+  `storage/scenarios/*.json`; a runner for any backend, in process or over stdio; a reference
+  backend in memory; frozen schema fixtures). Its own `storage/README.md` is the guide. Nothing in
+  the apps or the cores calls it yet (stage 0 of the new storage layer).
+
 ## Rules
 
 - **Describe what is.** Never change product behaviour (swarm-shared, the ui package, the cores) to
@@ -42,6 +48,12 @@ keep it out until the owner decides to publish. Not synced to the site's docs.
   (`tests/client-traces.test.ts` runs the `--check`). Never hand-edit a trace.
 - Scenarios are data: matchers only (`src/matchers.ts`), no wording or ids compared; the model is
   scripted by the request's shape (stage, tool results, JSON mode), never by call count.
+- **Storage** (`storage/`): a rule of the contract comes with a scenario AND a mutant of the
+  reference (`faults` in `storage/reference/memory.ts`, listed in `storage/tests/mutants.test.ts`)
+  that the scenario fails; a new operation is in `spec/ports.json` and used by a scenario
+  (`storage/tests/spec.test.ts` fails on one nothing calls); `storage/fixtures/schema/vN.json` is
+  FROZEN (its hash is in `storage/tests/fixtures.test.ts`) - a schema change adds `vN+1.json`, never
+  edits one. `storage/scenarios/*.json` and `spec/ports.json` are the sources: edit the JSON.
 - Imports with `.ts` extensions; Node's type stripping, no build. pnpm does not hoist: declare what
   you import.
 
@@ -53,6 +65,11 @@ answer and frame validated, two mutation checks), `conformance` (the runner over
 the reference; a forgetful and a careless gateway fail), `client-traces` (up to date),
 `core-conformance` (both cores' harnesses pass; a broken harness fails), `reducer-traces` (up to
 date: `pnpm --filter @dudko.dev/agent-protocol traces:reducer`; never hand-edit one).
+`storage/tests/*.test.ts` (run by the same `test`): `spec` (the model and the ports are consistent;
+every operation and error code has a scenario), `scenarios` (well formed; the reference passes all
+of them in process and over the stdio harness), `mutants` (every deliberately wrong reference fails
+its scenario), `fixtures` (the frozen v1 store), `units` (the string order, the reference key, the
+macros, the invariant checker).
 
 ```bash
 pnpm nx run-many -t typecheck format:check test -p @dudko.dev/agent-protocol

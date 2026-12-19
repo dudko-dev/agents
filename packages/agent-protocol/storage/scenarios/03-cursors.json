@@ -1,0 +1,62 @@
+{
+  "protocolVersion": "1",
+  "name": "cursors",
+  "description": "A cursor is a place in the order, not a count: between two pages a chat written before it is not repeated, one written after it is not skipped, and the cursor of a chat that was deleted still works. A cursor of another operation, or none at all, is `invalid_cursor`; limits are 1..500.",
+  "steps": [
+    { "op": "clock.set", "args": { "now": 1000 } },
+    {
+      "op": "chats.put",
+      "args": { "id": "c1", "title": "One", "createdAt": 500, "contentAt": 500 },
+      "expect": { "id": "c1", "title": "One", "createdAt": 500, "contentAt": 500 }
+    },
+    {
+      "op": "chats.put",
+      "args": { "id": "c2", "title": "Two", "createdAt": 400, "contentAt": 400 },
+      "expect": { "id": "c2", "title": "Two", "createdAt": 400, "contentAt": 400 }
+    },
+    {
+      "op": "chats.put",
+      "args": { "id": "c3", "title": "Three", "createdAt": 300, "contentAt": 300 },
+      "expect": { "id": "c3", "title": "Three", "createdAt": 300, "contentAt": 300 }
+    },
+    {
+      "op": "chats.put",
+      "args": { "id": "c4", "title": "Four", "createdAt": 200, "contentAt": 200 },
+      "expect": { "id": "c4", "title": "Four", "createdAt": 200, "contentAt": 200 }
+    },
+    {
+      "op": "chats.put",
+      "args": { "id": "c5", "title": "Five", "createdAt": 100, "contentAt": 100 },
+      "expect": { "id": "c5", "title": "Five", "createdAt": 100, "contentAt": 100 }
+    },
+    { "op": "chats.list", "args": { "limit": 2 }, "expect": { "items": [{ "id": "c1" }, { "id": "c2" }], "next": { "$present": true } }, "capture": { "p1": "next" } },
+    {
+      "op": "chats.put",
+      "args": { "id": "c0", "title": "Zero", "createdAt": 600, "contentAt": 600 },
+      "expect": { "id": "c0", "title": "Zero", "createdAt": 600, "contentAt": 600 }
+    },
+    {
+      "op": "chats.put",
+      "args": { "id": "c25", "title": "Between", "createdAt": 250, "contentAt": 250 },
+      "expect": { "id": "c25", "title": "Between", "createdAt": 250, "contentAt": 250 }
+    },
+    {
+      "op": "chats.list",
+      "args": { "limit": 2, "cursor": { "$var": "p1" } },
+      "expect": { "items": [{ "id": "c3" }, { "id": "c25" }], "next": { "$present": true } },
+      "capture": { "p2": "next" }
+    },
+    { "op": "chats.list", "args": { "limit": 2, "cursor": { "$var": "p2" } }, "expect": { "items": [{ "id": "c4" }, { "id": "c5" }], "next": { "$absent": true } } },
+    { "op": "chats.delete", "args": { "id": "c25" }, "expect": { "deleted": true } },
+    { "op": "chats.list", "args": { "limit": 5, "cursor": { "$var": "p2" } }, "expect": { "items": [{ "id": "c4" }, { "id": "c5" }], "next": { "$absent": true } } },
+    { "op": "chats.list", "args": { "cursor": "!!not a cursor!!" }, "error": { "code": "invalid_cursor" } },
+    { "op": "kv.put", "args": { "ns": "n", "key": "a", "json": 1 }, "expect": {} },
+    { "op": "kv.put", "args": { "ns": "n", "key": "b", "json": 2 }, "expect": {} },
+    { "op": "kv.list", "args": { "ns": "n", "limit": 1 }, "expect": { "items": [{ "key": "a" }], "next": { "$present": true } }, "capture": { "kvCursor": "next" } },
+    { "op": "chats.list", "args": { "cursor": { "$var": "kvCursor" } }, "error": { "code": "invalid_cursor" } },
+    { "op": "chats.list", "args": { "limit": 500 }, "expect": { "next": { "$absent": true } } },
+    { "op": "chats.list", "args": { "limit": 0 }, "error": { "code": "invalid_argument" }, "raw": true },
+    { "op": "chats.list", "args": { "limit": 501 }, "error": { "code": "invalid_argument" }, "raw": true },
+    { "op": "chats.list", "args": { "limit": 1.5 }, "error": { "code": "invalid_argument" }, "raw": true }
+  ]
+}

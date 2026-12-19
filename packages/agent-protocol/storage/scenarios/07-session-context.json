@@ -1,0 +1,52 @@
+{
+  "protocolVersion": "1",
+  "name": "session-context",
+  "description": "The agent's own memory of a session is a numbered sequence (1..n, no gaps) that grows at the end and is replaced whole when the context is compacted; it is derived data, so it is deleted for real and takes no change number.",
+  "steps": [
+    { "op": "clock.set", "args": { "now": 1000 } },
+    { "op": "session.append", "args": { "sessionId": "s1", "items": [{ "i": "a" }, { "i": "b" }, { "i": "c" }] }, "expect": { "count": 3 } },
+    { "op": "session.append", "args": { "sessionId": "s1", "items": [{ "i": "d" }] }, "expect": { "count": 4 } },
+    {
+      "op": "session.read",
+      "args": { "sessionId": "s1" },
+      "expect": { "items": [{ "seq": 1, "json": { "i": "a" } }, { "seq": 2, "json": { "i": "b" } }, { "seq": 3, "json": { "i": "c" } }, { "seq": 4, "json": { "i": "d" } }], "next": { "$absent": true } }
+    },
+    { "op": "session.read", "args": { "sessionId": "s1", "fromSeq": 3 }, "expect": { "items": [{ "seq": 3 }, { "seq": 4 }] } },
+    {
+      "op": "session.read",
+      "args": { "sessionId": "s1", "limit": 3 },
+      "expect": { "items": [{ "seq": 1 }, { "seq": 2 }, { "seq": 3 }], "next": { "$present": true } },
+      "capture": { "more": "next" }
+    },
+    {
+      "op": "session.read",
+      "args": { "sessionId": "s1", "limit": 3, "cursor": { "$var": "more" } },
+      "expect": { "items": [{ "seq": 4, "json": { "i": "d" } }], "next": { "$absent": true } }
+    },
+    { "op": "session.replace", "args": { "sessionId": "s1", "items": [{ "i": "summary" }, { "i": "d" }] }, "expect": { "count": 2 } },
+    { "op": "session.read", "args": { "sessionId": "s1" }, "expect": { "items": [{ "seq": 1, "json": { "i": "summary" } }, { "seq": 2, "json": { "i": "d" } }] } },
+    {
+      "op": "conformance.dump",
+      "args": { "tables": ["session_messages"] },
+      "expect": { "tables": { "session_messages": [{ "sessionId": "s1", "seq": 1 }, { "sessionId": "s1", "seq": 2 }] } }
+    },
+    { "op": "session.append", "args": { "sessionId": "s1", "items": [{ "i": "e" }] }, "expect": { "count": 3 } },
+    {
+      "op": "session.append",
+      "args": { "sessionId": "s2", "items": [{ "role": "user", "content": [{ "type": "text", "text": "héllo 😀" }], "n": 1.5, "nul": null, "ok": true }] },
+      "expect": { "count": 1 }
+    },
+    {
+      "op": "session.read",
+      "args": { "sessionId": "s2" },
+      "expect": { "items": [{ "seq": 1, "json": { "role": "user", "content": [{ "type": "text", "text": "héllo 😀" }], "n": 1.5, "nul": null, "ok": true } }] }
+    },
+    { "op": "session.replace", "args": { "sessionId": "s2", "items": [] }, "expect": { "count": 0 } },
+    { "op": "session.read", "args": { "sessionId": "s2" }, "expect": { "items": [] } },
+    { "op": "session.delete", "args": { "sessionId": "s1" }, "expect": { "deleted": 3 } },
+    { "op": "session.delete", "args": { "sessionId": "s1" }, "expect": { "deleted": 0 } },
+    { "op": "session.read", "args": { "sessionId": "s1" }, "expect": { "items": [] } },
+    { "op": "conformance.dump", "args": { "tables": ["session_messages"] }, "expect": { "tables": { "session_messages": [] } } },
+    { "op": "kv.put", "args": { "ns": "n", "key": "k", "json": 1 }, "expect": { "changeSeq": 1 } }
+  ]
+}

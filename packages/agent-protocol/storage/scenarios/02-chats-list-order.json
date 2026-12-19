@@ -1,0 +1,29 @@
+{
+  "protocolVersion": "1",
+  "name": "chats-list-order",
+  "description": "The list is ordered by when the CONTENT changed, newest first, then by creation time (newest first), then by id; a rename moves `updatedAt` but never lifts a chat; writing or deleting a message sets the content time the caller gives.",
+  "steps": [
+    { "op": "clock.set", "args": { "now": 1000 } },
+    { "op": "chats.put", "args": { "id": "a", "title": "A", "createdAt": 100, "contentAt": 500 }, "expect": { "id": "a", "title": "A", "createdAt": 100, "contentAt": 500 } },
+    { "op": "chats.put", "args": { "id": "b", "title": "B", "createdAt": 200, "contentAt": 500 }, "expect": { "id": "b", "title": "B", "createdAt": 200, "contentAt": 500 } },
+    { "op": "chats.put", "args": { "id": "c", "title": "C", "createdAt": 200, "contentAt": 500 }, "expect": { "id": "c", "title": "C", "createdAt": 200, "contentAt": 500 } },
+    { "op": "chats.put", "args": { "id": "d", "title": "D", "createdAt": 50, "contentAt": 900 }, "expect": { "id": "d", "title": "D", "createdAt": 50, "contentAt": 900 } },
+    { "op": "chats.put", "args": { "id": "e", "title": "E", "createdAt": 10, "contentAt": 100 }, "expect": { "id": "e", "title": "E", "createdAt": 10, "contentAt": 100 } },
+    { "op": "chats.list", "args": {}, "expect": { "items": [{ "id": "d" }, { "id": "b" }, { "id": "c" }, { "id": "a" }, { "id": "e" }] } },
+    { "op": "clock.set", "args": { "now": 2000 } },
+    { "op": "chats.rename", "args": { "id": "a", "title": "A renamed" }, "expect": { "id": "a", "title": "A renamed", "contentAt": 500, "updatedAt": 2000 } },
+    { "op": "chats.list", "args": {}, "expect": { "items": [{ "id": "d" }, { "id": "b" }, { "id": "c" }, { "id": "a", "title": "A renamed" }, { "id": "e" }] } },
+    { "op": "messages.put", "args": { "chatId": "e", "msgId": "m1", "ord": 1, "json": { "text": "hi" }, "contentAt": 950 }, "expect": {} },
+    { "op": "chats.list", "args": {}, "expect": { "items": [{ "id": "e" }, { "id": "d" }, { "id": "b" }, { "id": "c" }, { "id": "a" }] } },
+    { "op": "chats.get", "args": { "id": "e" }, "expect": { "contentAt": 950, "createdAt": 10, "updatedAt": 2000 } },
+    { "op": "messages.delete", "args": { "chatId": "e", "msgId": "m1", "contentAt": 400 }, "expect": { "deleted": true } },
+    { "op": "chats.list", "args": {}, "expect": { "items": [{ "id": "d" }, { "id": "b" }, { "id": "c" }, { "id": "a" }, { "id": "e" }] } },
+    {
+      "op": "chats.put",
+      "args": { "id": "f", "title": "F", "createdAt": 5, "contentAt": 50, "usage": { "inputTokens": 5, "outputTokens": 7 }, "source": "https://agent.example" },
+      "expect": { "usage": { "inputTokens": 5, "outputTokens": 7 }, "source": "https://agent.example" }
+    },
+    { "op": "chats.get", "args": { "id": "f" }, "expect": { "id": "f", "usage": { "inputTokens": 5, "outputTokens": 7 }, "source": "https://agent.example" } },
+    { "op": "chats.get", "args": { "id": "nothing" }, "expect": null }
+  ]
+}

@@ -1,0 +1,1175 @@
+// The reference implementation of the storage ports: everything in memory, a transaction a copy of
+// the state that replaces it on commit. Not a product - the definition the shared scenarios are
+// written against, and the thing a real backend's adapter is compared with. It keeps the model's
+// rows in the shape `conformance.dump` shows them, so a dump is a read of the state.
+//
+// `faults` makes a deliberately WRONG variant (a mutant): each flag breaks one rule of the
+// contract, and tests/mutants.test.ts requires some scenario to catch every one. A scenario that
+// no mutant can fail checks nothing.
+import { createHash } from 'node:crypto'
+import {
+  BLOB_GRACE_MS,
+  DEFAULT_OWNER,
+  INLINE_MAX_BYTES,
+  PAGE_DEFAULT,
+  PAGE_MAX,
+  SCHEMA_VERSION,
+  StorageError,
+  compareCodePoints,
+  refId,
+  type IStorageBackend,
+  type INotice,
+} from '../src/contract.ts'
+import { createStorageContract, type IStorageContract } from '../src/validate.ts'
+
+// A row exactly as the dump shows it.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Row = Record<string, any>
+type Args = Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
+
+export type MemoryFault =
+  | 'noRevive'
+  | 'ignoreGrace'
+  | 'graceInclusive'
+  | 'refreshGraceOnBegin'
+  | 'refreshGraceOnPut'
+  | 'renameBumpsContent'
+  | 'offsetCursor'
+  | 'nonAtomic'
+  | 'keepRefOnReplace'
+  | 'vectorsIgnoreModel'
+  | 'utf16Order'
+  | 'globalSeq'
+  | 'collectKeepsIncomplete'
+  | 'commitSkipsHash'
+  | 'deleteKeepsRefs'
+  | 'seqOnNoop'
+
+export interface IMemoryOptions {
+  faults?: MemoryFault[]
+}
+
+const TABLES = [
+  'chats',
+  'messages',
+  'session_messages',
+  'runs',
+  'run_journal',
+  'files',
+  'blobs',
+  'blob_refs',
+  'skills',
+  'lessons',
+  'memory_facts',
+  'kv',
+  'search_docs',
+  'search_chunks',
+  'vectors',
+  'owner_state',
+  'import_state',
+] as const
+type Table = (typeof TABLES)[number]
+
+interface IState {
+  tables: Record<Table, Map<string, Row>>
+  meta: Map<string, string>
+  // The bytes of blobs: owner NUL sha256 -> part index -> bytes.
+  parts: Map<string, Map<number, Uint8Array>>
+}
+
+const emptyState = (): IState => ({
+  tables: Object.fromEntries(TABLES.map((t) => [t, new Map()])) as unknown as IState['tables'],
+  meta: new Map([['schema_version', String(SCHEMA_VERSION)]]),
+  parts: new Map(),
+})
+
+const SEP = '\u0000'
+const k = (...parts: (string | number)[]): string => parts.join(SEP)
+
+// The primary key of each table, in order (what a dump sorts by).
+const PK: Record<Table, string[]> = {
+  chats: ['ownerId', 'id'],
+  messages: ['ownerId', 'chatId', 'msgId'],
+  session_messages: ['ownerId', 'sessionId', 'seq'],
+  runs: ['ownerId', 'runId'],
+  run_journal: ['ownerId', 'runId', 'entryId'],
+  files: ['ownerId', 'ns', 'path'],
+  blobs: ['ownerId', 'sha256'],
+  blob_refs: ['ownerId', 'sha256', 'refKind', 'refId'],
+  skills: ['ownerId', 'id'],
+  lessons: ['ownerId', 'id'],
+  memory_facts: ['ownerId', 'id'],
+  kv: ['ownerId', 'ns', 'key'],
+  search_docs: ['ownerId', 'key'],
+  search_chunks: ['ownerId', 'doc', 'n'],
+  vectors: ['ownerId', 'model', 'textHash'],
+  owner_state: ['ownerId'],
+  import_state: ['store'],
+}
+
+// The tables whose rows carry the shared sync fields (deletedAt).
+const SYNCED: Table[] = [
+  'chats',
+  'messages',
+  'runs',
+  'files',
+  'skills',
+  'lessons',
+  'memory_facts',
+  'kv',
+]
+
+const sha256Hex = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex')
+const b64 = (bytes: Uint8Array): string => Buffer.from(bytes).toString('base64')
+const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/
+const unb64 = (s: string, what: string): Uint8Array => {
+  if (!BASE64.test(s)) throw new StorageError('invalid_argument', `${what} is not base64`)
+  return new Uint8Array(Buffer.from(s, 'base64'))
+}
+const concat = (chunks: Uint8Array[]): Uint8Array => {
+  const out = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0))
+  let at = 0
+  for (const c of chunks) {
+    out.set(c, at)
+    at += c.length
+  }
+  return out
+}
+
+type Dir = 1 | -1
+
+export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => {
+  const faults = new Set<MemoryFault>(o.faults ?? [])
+  const contract: IStorageContract = createStorageContract()
+  const cmpStr = (a: string, b: string): number =>
+    faults.has('utf16Order') ? (a < b ? -1 : a > b ? 1 : 0) : compareCodePoints(a, b)
+  const cmpKey = (a: (string | number)[], b: (string | number)[], dirs: Dir[]): number => {
+    for (let i = 0; i < a.length; i += 1) {
+      const x = a[i]!
+      const y = b[i]!
+      const c =
+        typeof x === 'number' && typeof y === 'number' ? x - y : cmpStr(String(x), String(y))
+      if (c !== 0) return c * (dirs[i] ?? 1)
+    }
+    return 0
+  }
+
+  let state = emptyState()
+  let clock = 0
+  let crashArm: number | undefined
+  let globalSeq = 0
+  const notices: INotice[] = []
+
+  // ---- transactions
+
+  class Tx {
+    s: IState
+    writes = 0
+    fired = false
+    pending: INotice[] = []
+    crashAt: number | undefined
+    constructor(s: IState, crashAt: number | undefined) {
+      this.s = s
+      this.crashAt = crashAt
+    }
+    // A row is about to be written: the armed crash fires here.
+    tick(): void {
+      if (this.crashAt !== undefined && this.writes === this.crashAt) {
+        this.fired = true
+        throw new StorageError('crashed', `simulated crash before row ${this.writes + 1}`)
+      }
+      this.writes += 1
+    }
+    put(table: Table, key: string, row: Row): void {
+      this.tick()
+      this.s.tables[table].set(key, row)
+    }
+    del(table: Table, key: string): void {
+      this.tick()
+      this.s.tables[table].delete(key)
+    }
+    notice(n: INotice): void {
+      this.pending.push(n)
+    }
+  }
+
+  const ownerOf = (a: Args): string => (typeof a.owner === 'string' ? a.owner : DEFAULT_OWNER)
+
+  // The owner's next change_seq.
+  const nextSeq = (tx: Tx, owner: string): number => {
+    const row = tx.s.tables.owner_state.get(owner) ?? {
+      ownerId: owner,
+      changeSeq: 0,
+      vectorsModel: null,
+    }
+    if (faults.has('globalSeq')) {
+      globalSeq += 1
+      row.changeSeq = globalSeq
+    } else {
+      row.changeSeq += 1
+    }
+    tx.s.tables.owner_state.set(owner, row)
+    return row.changeSeq
+  }
+
+  const stamp = (tx: Tx, owner: string): { changeSeq: number; updatedAt: number } => ({
+    changeSeq: nextSeq(tx, owner),
+    updatedAt: clock,
+  })
+
+  const rowsOf = (
+    s: IState,
+    table: Table,
+    owner: string,
+    pred: (r: Row) => boolean = () => true,
+  ): Row[] => [...s.tables[table].values()].filter((r) => r.ownerId === owner && pred(r))
+
+  const live = (r: Row | undefined): r is Row => r !== undefined && r.deletedAt === null
+
+  // ---- paging
+
+  const encodeCursor = (op: string, key: (string | number)[]): string =>
+    Buffer.from(JSON.stringify([op, ...key])).toString('base64url')
+
+  const decodeCursor = (op: string, types: string, cursor: string): (string | number)[] => {
+    let v: unknown
+    try {
+      v = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'))
+    } catch {
+      throw new StorageError('invalid_cursor', 'the cursor is not one this operation gave')
+    }
+    const ok =
+      Array.isArray(v) &&
+      v[0] === op &&
+      v.length === types.length + 1 &&
+      types
+        .split('')
+        .every((t, i) =>
+          t === 'n'
+            ? typeof v[i + 1] === 'number' && Number.isFinite(v[i + 1])
+            : typeof v[i + 1] === 'string',
+        )
+    if (!ok) throw new StorageError('invalid_cursor', 'the cursor is not one this operation gave')
+    return (v as unknown[]).slice(1) as (string | number)[]
+  }
+
+  const page = <T>(
+    op: string,
+    items: T[],
+    spec: { types: string; dirs?: Dir[]; key: (t: T) => (string | number)[] },
+    a: Args,
+  ): { items: T[]; next?: string } => {
+    const dirs = spec.dirs ?? spec.types.split('').map((): Dir => 1)
+    const limit = a.limit ?? PAGE_DEFAULT
+    if (!Number.isInteger(limit) || limit < 1 || limit > PAGE_MAX) {
+      throw new StorageError('invalid_argument', `limit must be 1..${PAGE_MAX}`)
+    }
+    let sorted = items
+      .map((t) => ({ t, key: spec.key(t) }))
+      .sort((x, y) => cmpKey(x.key, y.key, dirs))
+    if (faults.has('offsetCursor')) {
+      let from = 0
+      if (typeof a.cursor === 'string') from = decodeCursor(op, 'n', a.cursor)[0] as number
+      const rest = sorted.slice(from)
+      const out = rest.slice(0, limit)
+      return {
+        items: out.map((x) => x.t),
+        ...(rest.length > limit ? { next: encodeCursor(op, [from + limit]) } : {}),
+      }
+    }
+    if (typeof a.cursor === 'string') {
+      const after = decodeCursor(op, spec.types, a.cursor)
+      sorted = sorted.filter((x) => cmpKey(x.key, after, dirs) > 0)
+    }
+    const out = sorted.slice(0, limit)
+    return {
+      items: out.map((x) => x.t),
+      ...(sorted.length > limit ? { next: encodeCursor(op, out[out.length - 1]!.key) } : {}),
+    }
+  }
+
+  // ---- the shapes operations answer with
+
+  const chatHeader = (r: Row): Row => ({
+    id: r.id,
+    title: r.title,
+    createdAt: r.createdAt,
+    contentAt: r.contentAt,
+    usage: r.usage,
+    source: r.source,
+    changeSeq: r.changeSeq,
+    updatedAt: r.updatedAt,
+  })
+  const fileHeader = (r: Row): Row => ({
+    ns: r.ns,
+    path: r.path,
+    size: r.size,
+    mime: r.mime,
+    encoding: r.encoding,
+    sha256: r.sha256,
+    changeSeq: r.changeSeq,
+    updatedAt: r.updatedAt,
+  })
+  const clone = <T>(v: T): T => structuredClone(v)
+
+  // ---- references to bytes
+
+  const completeBlob = (s: IState, owner: string, sha: string): Row | undefined => {
+    const b = s.tables.blobs.get(k(owner, sha))
+    return b && b.complete === true ? b : undefined
+  }
+
+  // Make `holder`'s references exactly `want` (sha256 names); each must be a complete blob.
+  const setRefs = (
+    tx: Tx,
+    owner: string,
+    kind: 'file' | 'message',
+    holder: string,
+    want: string[],
+  ): void => {
+    for (const sha of want) {
+      if (!completeBlob(tx.s, owner, sha))
+        throw new StorageError('blob_missing', `no complete blob ${sha}`)
+    }
+    const have = rowsOf(tx.s, 'blob_refs', owner, (r) => r.refKind === kind && r.refId === holder)
+    for (const r of have) {
+      if (!want.includes(r.sha256) && !faults.has('keepRefOnReplace')) {
+        tx.del('blob_refs', k(owner, r.sha256, kind, holder))
+      }
+    }
+    for (const sha of want) {
+      if (!have.some((r) => r.sha256 === sha)) {
+        tx.put('blob_refs', k(owner, sha, kind, holder), {
+          ownerId: owner,
+          sha256: sha,
+          refKind: kind,
+          refId: holder,
+        })
+      }
+    }
+  }
+
+  const dropRefs = (tx: Tx, owner: string, kind: 'file' | 'message', holder: string): void => {
+    if (faults.has('deleteKeepsRefs')) return
+    for (const r of rowsOf(
+      tx.s,
+      'blob_refs',
+      owner,
+      (x) => x.refKind === kind && x.refId === holder,
+    )) {
+      tx.del('blob_refs', k(owner, r.sha256, kind, holder))
+    }
+  }
+
+  const tombstone = (tx: Tx, table: Table, key: string, row: Row, owner: string): void => {
+    tx.put(table, key, { ...row, ...stamp(tx, owner), deletedAt: clock })
+  }
+
+  // A chat's header after its content changed.
+  const touchChat = (tx: Tx, owner: string, chat: Row, contentAt: number): void => {
+    tx.put('chats', k(owner, chat.id), {
+      ...chat,
+      contentAt,
+      ...stamp(tx, owner),
+    })
+  }
+
+  // ---- the operations. A handler gets the transaction, its arguments and the owner.
+
+  type Handler = (tx: Tx, a: Args, owner: string) => unknown
+  const reads: Record<string, Handler> = {}
+  const writes: Record<string, Handler> = {}
+
+  // chats
+  writes['chats.put'] = (tx, a, owner) => {
+    const key = k(owner, a.id)
+    const prev = tx.s.tables.chats.get(key)
+    const row: Row = {
+      ownerId: owner,
+      id: a.id,
+      title: a.title,
+      createdAt: a.createdAt,
+      contentAt: a.contentAt,
+      usage: a.usage ?? null,
+      source: a.source ?? null,
+      ...stamp(tx, owner),
+      deletedAt:
+        faults.has('noRevive') && prev !== undefined && prev.deletedAt !== null
+          ? prev.deletedAt
+          : null,
+    }
+    tx.put('chats', key, row)
+    tx.notice({ kind: 'chats', op: 'put', key: a.id })
+    return chatHeader(row)
+  }
+  reads['chats.get'] = (tx, a, owner) => {
+    const r = tx.s.tables.chats.get(k(owner, a.id))
+    return live(r) ? chatHeader(r) : null
+  }
+  reads['chats.list'] = (tx, a, owner) =>
+    page(
+      'chats.list',
+      rowsOf(tx.s, 'chats', owner, live).map(chatHeader),
+      { types: 'nns', dirs: [-1, -1, 1], key: (h) => [h.contentAt, h.createdAt, h.id] },
+      a,
+    )
+  writes['chats.rename'] = (tx, a, owner) => {
+    const key = k(owner, a.id)
+    const prev = tx.s.tables.chats.get(key)
+    if (!live(prev)) throw new StorageError('not_found', `no chat ${a.id}`)
+    const row = {
+      ...prev,
+      title: a.title,
+      ...(faults.has('renameBumpsContent') ? { contentAt: clock } : {}),
+      ...stamp(tx, owner),
+    }
+    tx.put('chats', key, row)
+    tx.notice({ kind: 'chats', op: 'put', key: a.id })
+    return chatHeader(row)
+  }
+  writes['chats.delete'] = (tx, a, owner) => {
+    const key = k(owner, a.id)
+    const prev = tx.s.tables.chats.get(key)
+    if (!live(prev)) {
+      if (faults.has('seqOnNoop')) nextSeq(tx, owner)
+      return { deleted: false }
+    }
+    const msgs = rowsOf(tx.s, 'messages', owner, (r) => r.chatId === a.id && live(r)).sort((x, y) =>
+      cmpStr(x.msgId, y.msgId),
+    )
+    for (const m of msgs) {
+      tombstone(tx, 'messages', k(owner, a.id, m.msgId), m, owner)
+      dropRefs(tx, owner, 'message', refId(a.id, m.msgId))
+    }
+    tombstone(tx, 'chats', key, prev, owner)
+    tx.notice({ kind: 'chats', op: 'delete', key: a.id })
+    return { deleted: true }
+  }
+
+  // messages
+  writes['messages.put'] = (tx, a, owner) => {
+    const chat = tx.s.tables.chats.get(k(owner, a.chatId))
+    if (!live(chat)) throw new StorageError('not_found', `no chat ${a.chatId}`)
+    const want: string[] = a.blobRefs ?? []
+    for (const sha of want) {
+      if (!completeBlob(tx.s, owner, sha))
+        throw new StorageError('blob_missing', `no complete blob ${sha}`)
+    }
+    const key = k(owner, a.chatId, a.msgId)
+    const row: Row = {
+      ownerId: owner,
+      chatId: a.chatId,
+      msgId: a.msgId,
+      ord: a.ord,
+      json: clone(a.json),
+      ...stamp(tx, owner),
+      deletedAt: null,
+    }
+    tx.put('messages', key, row)
+    setRefs(tx, owner, 'message', refId(a.chatId, a.msgId), want)
+    touchChat(tx, owner, chat, a.contentAt)
+    tx.notice({ kind: 'chats', op: 'put', key: a.chatId })
+    return { changeSeq: row.changeSeq, updatedAt: row.updatedAt }
+  }
+  const messageOut = (r: Row): Row => ({
+    msgId: r.msgId,
+    ord: r.ord,
+    json: clone(r.json),
+    changeSeq: r.changeSeq,
+    updatedAt: r.updatedAt,
+  })
+  reads['messages.get'] = (tx, a, owner) => {
+    const r = tx.s.tables.messages.get(k(owner, a.chatId, a.msgId))
+    return live(r) ? messageOut(r) : null
+  }
+  reads['messages.list'] = (tx, a, owner) =>
+    page(
+      'messages.list',
+      rowsOf(
+        tx.s,
+        'messages',
+        owner,
+        (r) => r.chatId === a.chatId && live(r) && (a.fromOrd === undefined || r.ord >= a.fromOrd),
+      ).map(messageOut),
+      { types: 'ns', key: (m) => [m.ord, m.msgId] },
+      a,
+    )
+  writes['messages.delete'] = (tx, a, owner) => {
+    const key = k(owner, a.chatId, a.msgId)
+    const prev = tx.s.tables.messages.get(key)
+    if (!live(prev)) return { deleted: false }
+    tombstone(tx, 'messages', key, prev, owner)
+    dropRefs(tx, owner, 'message', refId(a.chatId, a.msgId))
+    const chat = tx.s.tables.chats.get(k(owner, a.chatId))
+    if (live(chat)) touchChat(tx, owner, chat, a.contentAt)
+    tx.notice({ kind: 'chats', op: 'put', key: a.chatId })
+    return { deleted: true }
+  }
+
+  // session context
+  const sessionRows = (s: IState, owner: string, id: string): Row[] =>
+    rowsOf(s, 'session_messages', owner, (r) => r.sessionId === id).sort((x, y) => x.seq - y.seq)
+  writes['session.append'] = (tx, a, owner) => {
+    const have = sessionRows(tx.s, owner, a.sessionId)
+    let seq = have.length === 0 ? 0 : have[have.length - 1]!.seq
+    for (const json of a.items) {
+      seq += 1
+      tx.put('session_messages', k(owner, a.sessionId, seq), {
+        ownerId: owner,
+        sessionId: a.sessionId,
+        seq,
+        json: clone(json),
+      })
+    }
+    tx.notice({ kind: 'session', op: 'put', key: a.sessionId })
+    return { count: seq }
+  }
+  reads['session.read'] = (tx, a, owner) =>
+    page(
+      'session.read',
+      sessionRows(tx.s, owner, a.sessionId)
+        .filter((r) => r.seq >= (a.fromSeq ?? 1))
+        .map((r) => ({ seq: r.seq, json: clone(r.json) })),
+      { types: 'n', key: (r) => [r.seq] },
+      a,
+    )
+  writes['session.replace'] = (tx, a, owner) => {
+    for (const r of sessionRows(tx.s, owner, a.sessionId)) {
+      tx.del('session_messages', k(owner, a.sessionId, r.seq))
+    }
+    let seq = 0
+    for (const json of a.items) {
+      seq += 1
+      tx.put('session_messages', k(owner, a.sessionId, seq), {
+        ownerId: owner,
+        sessionId: a.sessionId,
+        seq,
+        json: clone(json),
+      })
+    }
+    tx.notice({ kind: 'session', op: 'put', key: a.sessionId })
+    return { count: seq }
+  }
+  writes['session.delete'] = (tx, a, owner) => {
+    const have = sessionRows(tx.s, owner, a.sessionId)
+    for (const r of have) tx.del('session_messages', k(owner, a.sessionId, r.seq))
+    tx.notice({ kind: 'session', op: 'delete', key: a.sessionId })
+    return { deleted: have.length }
+  }
+
+  // runs
+  const runOut = (r: Row): Row => ({
+    runId: r.runId,
+    sessionId: r.sessionId,
+    status: r.status,
+    resumable: r.resumable,
+    snapshot: clone(r.snapshot),
+    changeSeq: r.changeSeq,
+    updatedAt: r.updatedAt,
+  })
+  writes['runs.save'] = (tx, a, owner) => {
+    const row: Row = {
+      ownerId: owner,
+      runId: a.runId,
+      sessionId: a.sessionId ?? null,
+      status: a.status,
+      resumable: a.resumable,
+      snapshot: clone(a.snapshot),
+      ...stamp(tx, owner),
+      deletedAt: null,
+    }
+    tx.put('runs', k(owner, a.runId), row)
+    tx.notice({ kind: 'runs', op: 'put', key: a.runId })
+    return { changeSeq: row.changeSeq, updatedAt: row.updatedAt }
+  }
+  reads['runs.get'] = (tx, a, owner) => {
+    const r = tx.s.tables.runs.get(k(owner, a.runId))
+    return live(r) ? runOut(r) : null
+  }
+  reads['runs.listInterrupted'] = (tx, a, owner) =>
+    page(
+      'runs.listInterrupted',
+      rowsOf(tx.s, 'runs', owner, (r) => live(r) && r.resumable === true).map((r) => ({
+        runId: r.runId,
+        sessionId: r.sessionId,
+        status: r.status,
+        updatedAt: r.updatedAt,
+        changeSeq: r.changeSeq,
+      })),
+      { types: 'ns', dirs: [-1, 1], key: (r) => [r.updatedAt, r.runId] },
+      a,
+    )
+  writes['runs.delete'] = (tx, a, owner) => {
+    const key = k(owner, a.runId)
+    const prev = tx.s.tables.runs.get(key)
+    const journal = rowsOf(tx.s, 'run_journal', owner, (r) => r.runId === a.runId)
+    for (const r of journal) tx.del('run_journal', k(owner, a.runId, r.entryId))
+    if (!live(prev)) {
+      if (journal.length > 0) tx.notice({ kind: 'runs', op: 'delete', key: a.runId })
+      return { deleted: false }
+    }
+    tombstone(tx, 'runs', key, prev, owner)
+    tx.notice({ kind: 'runs', op: 'delete', key: a.runId })
+    return { deleted: true }
+  }
+  writes['runs.journalAppend'] = (tx, a, owner) => {
+    const have = rowsOf(tx.s, 'run_journal', owner, (r) => r.runId === a.runId)
+    const same = have.find((r) => r.entryId === a.entryId)
+    if (same) return { n: same.n, added: false }
+    const n = have.reduce((m, r) => Math.max(m, r.n), 0) + 1
+    tx.put('run_journal', k(owner, a.runId, a.entryId), {
+      ownerId: owner,
+      runId: a.runId,
+      entryId: a.entryId,
+      n,
+      json: clone(a.json),
+    })
+    return { n, added: true }
+  }
+  reads['runs.journalRead'] = (tx, a, owner) =>
+    page(
+      'runs.journalRead',
+      rowsOf(tx.s, 'run_journal', owner, (r) => r.runId === a.runId && r.n >= (a.fromN ?? 1)).map(
+        (r) => ({
+          n: r.n,
+          entryId: r.entryId,
+          json: clone(r.json),
+        }),
+      ),
+      { types: 'n', key: (r) => [r.n] },
+      a,
+    )
+
+  // the file catalogue
+  writes['files.put'] = (tx, a, owner) => {
+    const hasSha = a.sha256 !== undefined
+    const hasInline = a.inline !== undefined
+    if (hasSha === hasInline) {
+      throw new StorageError('invalid_argument', 'exactly one of sha256 and inline is needed')
+    }
+    let size: number
+    if (hasInline) {
+      const bytes = unb64(a.inline, 'inline')
+      if (bytes.length > INLINE_MAX_BYTES) {
+        throw new StorageError(
+          'inline_too_large',
+          `${bytes.length} bytes inline, at most ${INLINE_MAX_BYTES}`,
+        )
+      }
+      size = bytes.length
+    } else {
+      const blob = completeBlob(tx.s, owner, a.sha256)
+      if (!blob) throw new StorageError('blob_missing', `no complete blob ${a.sha256}`)
+      size = blob.size
+    }
+    const row: Row = {
+      ownerId: owner,
+      ns: a.ns,
+      path: a.path,
+      size,
+      mime: a.mime ?? null,
+      encoding: a.encoding ?? 'utf8',
+      sha256: hasSha ? a.sha256 : null,
+      inline: hasInline ? a.inline : null,
+      ...stamp(tx, owner),
+      deletedAt: null,
+    }
+    tx.put('files', k(owner, a.ns, a.path), row)
+    setRefs(tx, owner, 'file', refId(a.ns, a.path), hasSha ? [a.sha256] : [])
+    tx.notice({ kind: 'files', op: 'put', key: a.path, namespace: a.ns })
+    return fileHeader(row)
+  }
+  reads['files.get'] = (tx, a, owner) => {
+    const r = tx.s.tables.files.get(k(owner, a.ns, a.path))
+    return live(r) ? { ...fileHeader(r), inline: r.inline } : null
+  }
+  reads['files.list'] = (tx, a, owner) =>
+    page(
+      'files.list',
+      rowsOf(
+        tx.s,
+        'files',
+        owner,
+        (r) => r.ns === a.ns && live(r) && r.path.startsWith(a.prefix ?? ''),
+      ).map(fileHeader),
+      { types: 's', key: (h) => [h.path] },
+      a,
+    )
+  writes['files.delete'] = (tx, a, owner) => {
+    const key = k(owner, a.ns, a.path)
+    const prev = tx.s.tables.files.get(key)
+    if (!live(prev)) return { deleted: false }
+    tombstone(tx, 'files', key, prev, owner)
+    dropRefs(tx, owner, 'file', refId(a.ns, a.path))
+    tx.notice({ kind: 'files', op: 'delete', key: a.path, namespace: a.ns })
+    return { deleted: true }
+  }
+
+  // bytes
+  const partsOf = (s: IState, owner: string, sha: string): Map<number, Uint8Array> => {
+    let p = s.parts.get(k(owner, sha))
+    if (!p) {
+      p = new Map()
+      s.parts.set(k(owner, sha), p)
+    }
+    return p
+  }
+  const bytesOf = (s: IState, owner: string, sha: string): Uint8Array => {
+    const p = partsOf(s, owner, sha)
+    return concat([...p.keys()].sort((x, y) => x - y).map((i) => p.get(i)!))
+  }
+  writes['blobs.begin'] = (tx, a, owner) => {
+    const key = k(owner, a.sha256)
+    const have = tx.s.tables.blobs.get(key)
+    if (have) {
+      if (have.size !== a.size) {
+        throw new StorageError('invalid_argument', `${a.sha256} was begun with size ${have.size}`)
+      }
+      if (faults.has('refreshGraceOnBegin') && have.complete !== true) {
+        tx.put('blobs', key, { ...have, createdAt: clock })
+      }
+      return {
+        state: have.complete ? 'complete' : 'incomplete',
+        parts: partsOf(tx.s, owner, a.sha256).size,
+      }
+    }
+    tx.put('blobs', key, {
+      ownerId: owner,
+      sha256: a.sha256,
+      size: a.size,
+      complete: false,
+      createdAt: clock,
+    })
+    return { state: 'new', parts: 0 }
+  }
+  writes['blobs.putPart'] = (tx, a, owner) => {
+    const have = tx.s.tables.blobs.get(k(owner, a.sha256))
+    if (!have) throw new StorageError('not_found', `blob ${a.sha256} was not begun`)
+    if (have.complete) throw new StorageError('invalid_argument', `blob ${a.sha256} is complete`)
+    const p = partsOf(tx.s, owner, a.sha256)
+    p.set(a.index, unb64(a.data, 'data'))
+    return { parts: p.size }
+  }
+  writes['blobs.commit'] = (tx, a, owner) => {
+    const key = k(owner, a.sha256)
+    const have = tx.s.tables.blobs.get(key)
+    if (!have) throw new StorageError('not_found', `blob ${a.sha256} was not begun`)
+    if (have.complete) return { size: have.size }
+    const p = partsOf(tx.s, owner, a.sha256)
+    const indexes = [...p.keys()].sort((x, y) => x - y)
+    if (indexes.some((v, i) => v !== i)) {
+      throw new StorageError('blob_mismatch', `the parts of ${a.sha256} have a gap`)
+    }
+    const bytes = bytesOf(tx.s, owner, a.sha256)
+    if (bytes.length !== have.size) {
+      throw new StorageError(
+        'blob_mismatch',
+        `${a.sha256}: ${bytes.length} bytes, declared ${have.size}`,
+      )
+    }
+    if (!faults.has('commitSkipsHash') && sha256Hex(bytes) !== a.sha256) {
+      throw new StorageError('blob_mismatch', `the parts do not hash to ${a.sha256}`)
+    }
+    tx.put('blobs', key, { ...have, complete: true })
+    return { size: have.size }
+  }
+  writes['blobs.put'] = (tx, a, owner) => {
+    const bytes = unb64(a.data, 'data')
+    const sha = sha256Hex(bytes)
+    const key = k(owner, sha)
+    const have = tx.s.tables.blobs.get(key)
+    if (have?.complete) {
+      if (faults.has('refreshGraceOnPut')) tx.put('blobs', key, { ...have, createdAt: clock })
+      return { sha256: sha, size: bytes.length }
+    }
+    tx.put('blobs', key, {
+      ownerId: owner,
+      sha256: sha,
+      size: bytes.length,
+      complete: true,
+      createdAt: have ? have.createdAt : clock,
+    })
+    tx.s.parts.set(key, new Map([[0, bytes]]))
+    return { sha256: sha, size: bytes.length }
+  }
+  reads['blobs.get'] = (tx, a, owner) => {
+    const have = completeBlob(tx.s, owner, a.sha256)
+    if (!have) return null
+    const all = bytesOf(tx.s, owner, a.sha256)
+    const from = Math.min(a.offset ?? 0, all.length)
+    const to = a.length === undefined ? all.length : Math.min(from + a.length, all.length)
+    return { data: b64(all.subarray(from, to)), size: have.size }
+  }
+  reads['blobs.has'] = (tx, a, owner) => ({
+    exists: completeBlob(tx.s, owner, a.sha256) !== undefined,
+  })
+  writes['blobs.collect'] = (tx, _a, owner) => {
+    const held = new Set(rowsOf(tx.s, 'blob_refs', owner).map((r) => r.sha256))
+    const removed: string[] = []
+    for (const b of rowsOf(tx.s, 'blobs', owner)) {
+      if (held.has(b.sha256)) continue
+      if (faults.has('collectKeepsIncomplete') && b.complete !== true) continue
+      const age = clock - b.createdAt
+      const old = faults.has('ignoreGrace')
+        ? true
+        : faults.has('graceInclusive')
+          ? age >= BLOB_GRACE_MS
+          : age > BLOB_GRACE_MS
+      if (!old) continue
+      tx.del('blobs', k(owner, b.sha256))
+      tx.s.parts.delete(k(owner, b.sha256))
+      removed.push(b.sha256)
+    }
+    return { removed: removed.sort(cmpStr) }
+  }
+
+  // skills, lessons, memory facts
+  const recordOps = (group: string, table: Table, kind: INotice['kind']): void => {
+    const out = (r: Row): Row => ({
+      id: r.id,
+      json: clone(r.json),
+      changeSeq: r.changeSeq,
+      updatedAt: r.updatedAt,
+    })
+    writes[`${group}.put`] = (tx, a, owner) => {
+      const row: Row = {
+        ownerId: owner,
+        id: a.id,
+        json: clone(a.json),
+        ...stamp(tx, owner),
+        deletedAt: null,
+      }
+      tx.put(table, k(owner, a.id), row)
+      tx.notice({ kind, op: 'put', key: a.id })
+      return { changeSeq: row.changeSeq, updatedAt: row.updatedAt }
+    }
+    reads[`${group}.get`] = (tx, a, owner) => {
+      const r = tx.s.tables[table].get(k(owner, a.id))
+      return live(r) ? out(r) : null
+    }
+    reads[`${group}.list`] = (tx, a, owner) =>
+      page(
+        `${group}.list`,
+        rowsOf(tx.s, table, owner, live).map(out),
+        { types: 's', key: (r) => [r.id] },
+        a,
+      )
+    writes[`${group}.delete`] = (tx, a, owner) => {
+      const key = k(owner, a.id)
+      const prev = tx.s.tables[table].get(key)
+      if (!live(prev)) return { deleted: false }
+      tombstone(tx, table, key, prev, owner)
+      tx.notice({ kind, op: 'delete', key: a.id })
+      return { deleted: true }
+    }
+  }
+  recordOps('skills', 'skills', 'skills')
+  recordOps('lessons', 'lessons', 'lessons')
+  recordOps('memory', 'memory_facts', 'memory')
+
+  // settings
+  const kvOut = (r: Row): Row => ({
+    key: r.key,
+    json: clone(r.json),
+    changeSeq: r.changeSeq,
+    updatedAt: r.updatedAt,
+  })
+  writes['kv.put'] = (tx, a, owner) => {
+    const row: Row = {
+      ownerId: owner,
+      ns: a.ns,
+      key: a.key,
+      json: clone(a.json),
+      ...stamp(tx, owner),
+      deletedAt: null,
+    }
+    tx.put('kv', k(owner, a.ns, a.key), row)
+    tx.notice({ kind: 'kv', op: 'put', key: a.key, namespace: a.ns })
+    return { changeSeq: row.changeSeq, updatedAt: row.updatedAt }
+  }
+  reads['kv.get'] = (tx, a, owner) => {
+    const r = tx.s.tables.kv.get(k(owner, a.ns, a.key))
+    return live(r) ? kvOut(r) : null
+  }
+  reads['kv.list'] = (tx, a, owner) =>
+    page(
+      'kv.list',
+      rowsOf(
+        tx.s,
+        'kv',
+        owner,
+        (r) => r.ns === a.ns && live(r) && r.key.startsWith(a.prefix ?? ''),
+      ).map(kvOut),
+      { types: 's', key: (r) => [r.key] },
+      a,
+    )
+  writes['kv.delete'] = (tx, a, owner) => {
+    const key = k(owner, a.ns, a.key)
+    const prev = tx.s.tables.kv.get(key)
+    if (!live(prev)) return { deleted: false }
+    tombstone(tx, 'kv', key, prev, owner)
+    tx.notice({ kind: 'kv', op: 'delete', key: a.key, namespace: a.ns })
+    return { deleted: true }
+  }
+
+  // search index
+  const dropDoc = (tx: Tx, owner: string, key: string): boolean => {
+    const had = tx.s.tables.search_docs.has(k(owner, key))
+    for (const c of rowsOf(tx.s, 'search_chunks', owner, (r) => r.doc === key)) {
+      tx.del('search_chunks', k(owner, key, c.n))
+    }
+    if (had) tx.del('search_docs', k(owner, key))
+    return had
+  }
+  writes['search.putDoc'] = (tx, a, owner) => {
+    dropDoc(tx, owner, a.key)
+    tx.put('search_docs', k(owner, a.key), {
+      ownerId: owner,
+      key: a.key,
+      kind: a.kind,
+      stamp: a.stamp,
+    })
+    a.chunks.forEach((c: Row, n: number) => {
+      tx.put('search_chunks', k(owner, a.key, n), {
+        ownerId: owner,
+        doc: a.key,
+        n,
+        text: c.text,
+        terms: c.terms,
+        textHash: c.textHash,
+      })
+    })
+    return { chunks: a.chunks.length }
+  }
+  writes['search.deleteDoc'] = (tx, a, owner) => ({ deleted: dropDoc(tx, owner, a.key) })
+  reads['search.docs'] = (tx, a, owner) =>
+    page(
+      'search.docs',
+      rowsOf(tx.s, 'search_docs', owner).map((r) => ({ key: r.key, kind: r.kind, stamp: r.stamp })),
+      { types: 's', key: (r) => [r.key] },
+      a,
+    )
+  reads['search.chunks'] = (tx, a, owner) =>
+    page(
+      'search.chunks',
+      rowsOf(tx.s, 'search_chunks', owner, (r) => a.doc === undefined || r.doc === a.doc).map(
+        (r) => ({
+          doc: r.doc,
+          n: r.n,
+          text: r.text,
+          terms: r.terms,
+          textHash: r.textHash,
+        }),
+      ),
+      { types: 'sn', key: (r) => [r.doc, r.n] },
+      a,
+    )
+
+  // vectors
+  const currentModel = (s: IState, owner: string): string | null =>
+    s.tables.owner_state.get(owner)?.vectorsModel ?? null
+  const setVectorsModel = (tx: Tx, owner: string, model: string | null): void => {
+    const row = tx.s.tables.owner_state.get(owner) ?? {
+      ownerId: owner,
+      changeSeq: 0,
+      vectorsModel: null,
+    }
+    tx.s.tables.owner_state.set(owner, { ...row, vectorsModel: model })
+  }
+  writes['vectors.setModel'] = (tx, a, owner) => {
+    if (currentModel(tx.s, owner) === a.model) return { model: a.model, cleared: 0 }
+    const had = rowsOf(tx.s, 'vectors', owner)
+    for (const v of had) tx.del('vectors', k(owner, v.model, v.textHash))
+    setVectorsModel(tx, owner, a.model)
+    return { model: a.model, cleared: had.length }
+  }
+  reads['vectors.model'] = (tx, _a, owner) => ({ model: currentModel(tx.s, owner) })
+  writes['vectors.put'] = (tx, a, owner) => {
+    if (!faults.has('vectorsIgnoreModel') && currentModel(tx.s, owner) !== a.model) {
+      throw new StorageError(
+        'model_mismatch',
+        `the current model is ${currentModel(tx.s, owner)}, not ${a.model}`,
+      )
+    }
+    for (const it of a.items) {
+      if (unb64(it.vec, 'vec').length !== it.dim * 4) {
+        throw new StorageError(
+          'invalid_argument',
+          `vec of ${it.textHash} is not ${it.dim} float32 numbers`,
+        )
+      }
+    }
+    for (const it of a.items) {
+      tx.put('vectors', k(owner, a.model, it.textHash), {
+        ownerId: owner,
+        model: a.model,
+        textHash: it.textHash,
+        dim: it.dim,
+        vec: it.vec,
+      })
+    }
+    return { count: a.items.length }
+  }
+  reads['vectors.list'] = (tx, a, owner) =>
+    page(
+      'vectors.list',
+      rowsOf(tx.s, 'vectors', owner, (r) => r.model === currentModel(tx.s, owner)).map((r) => ({
+        textHash: r.textHash,
+        dim: r.dim,
+        vec: r.vec,
+      })),
+      { types: 's', key: (r) => [r.textHash] },
+      a,
+    )
+  writes['vectors.keep'] = (tx, a, owner) => {
+    const keep = new Set<string>(a.hashes)
+    const drop = rowsOf(tx.s, 'vectors', owner, (r) => !keep.has(r.textHash))
+    for (const v of drop) tx.del('vectors', k(owner, v.model, v.textHash))
+    return { removed: drop.length }
+  }
+  writes['vectors.clear'] = (tx, _a, owner) => {
+    const all = rowsOf(tx.s, 'vectors', owner)
+    for (const v of all) tx.del('vectors', k(owner, v.model, v.textHash))
+    return { removed: all.length }
+  }
+
+  // housekeeping
+  reads['importState.get'] = (tx, a) => {
+    const r = tx.s.tables.import_state.get(a.store)
+    return r ? { store: r.store, lastKey: r.lastKey, done: r.done } : null
+  }
+  writes['importState.set'] = (tx, a) => {
+    const row = { store: a.store, lastKey: a.lastKey, done: a.done }
+    tx.put('import_state', a.store, row)
+    return { ...row }
+  }
+  writes['tombstones.purge'] = (tx, a, owner) => {
+    let removed = 0
+    for (const table of SYNCED) {
+      for (const [key, r] of [...tx.s.tables[table].entries()]) {
+        if (r.ownerId === owner && r.deletedAt !== null && r.deletedAt < a.before) {
+          tx.del(table, key)
+          removed += 1
+        }
+      }
+    }
+    return { removed }
+  }
+
+  // ---- the store and the test hooks
+
+  const dump = (a: Args): { tables: Record<string, Row[]> } => {
+    const want = new Set<string>(a.tables ?? [...TABLES, 'meta'])
+    const owners: Set<string> | undefined = a.owners ? new Set(a.owners) : undefined
+    const out: Record<string, Row[]> = {}
+    for (const t of TABLES) {
+      if (!want.has(t)) continue
+      const list = [...state.tables[t].values()].filter(
+        (r) => t === 'import_state' || owners === undefined || owners.has(r.ownerId),
+      )
+      const fields = PK[t]
+      list.sort((x, y) =>
+        cmpKey(
+          fields.map((f) => x[f]),
+          fields.map((f) => y[f]),
+          [],
+        ),
+      )
+      out[t] = clone(list)
+    }
+    if (want.has('meta')) {
+      out.meta = [...state.meta.entries()]
+        .map(([key, value]) => ({ key, value }))
+        .sort((x, y) => cmpStr(x.key, y.key))
+    }
+    return { tables: out }
+  }
+
+  const load = (a: Args): void => {
+    const next = emptyState()
+    next.meta = new Map()
+    const tables = a.tables as Record<string, Row[]>
+    for (const t of TABLES) {
+      for (const r of tables[t] ?? []) {
+        next.tables[t].set(k(...PK[t].map((f) => r[f])), clone(r))
+      }
+    }
+    for (const r of tables.meta ?? []) next.meta.set(r.key, r.value)
+    for (const data of (a.bytes ?? []) as string[]) {
+      const bytes = unb64(data, 'bytes')
+      const sha = sha256Hex(bytes)
+      const owners = [...next.tables.blobs.values()].filter(
+        (b) => b.sha256 === sha && b.complete === true,
+      )
+      if (owners.length !== 1) {
+        throw new StorageError(
+          'invalid_argument',
+          `bytes ${sha} match ${owners.length} complete blob rows, not one`,
+        )
+      }
+      next.parts.set(k(owners[0]!.ownerId, sha), new Map([[0, bytes]]))
+    }
+    state = next
+  }
+
+  const open = (): void => {
+    const v = state.meta.get('schema_version')
+    if (v === undefined) state.meta.set('schema_version', String(SCHEMA_VERSION))
+    else if (Number(v) > SCHEMA_VERSION) {
+      throw new StorageError('schema_too_new', `schema ${v} is newer than ${SCHEMA_VERSION}`)
+    }
+  }
+
+  const call = async (op: string, args: Record<string, unknown>): Promise<unknown> => {
+    if (!contract.hasOp(op)) throw new StorageError('invalid_argument', `no such operation: ${op}`)
+    const bad = contract.args(op, args)
+    if (bad.length > 0) throw new StorageError('invalid_argument', bad.join('; '))
+    const a = args as Args
+    switch (op) {
+      case 'store.info':
+        return { schemaVersion: Number(state.meta.get('schema_version') ?? SCHEMA_VERSION) }
+      case 'store.reopen':
+        crashArm = undefined
+        open()
+        return {}
+      case 'clock.set':
+        clock = a.now
+        return { now: clock }
+      case 'clock.advance':
+        clock += a.ms
+        return { now: clock }
+      case 'conformance.dump':
+        return dump(a)
+      case 'conformance.load':
+        load(a)
+        return {}
+      case 'conformance.crashAfter':
+        crashArm = a.rows
+        return {}
+      case 'conformance.drainNotices':
+        return { notices: notices.splice(0, notices.length) }
+    }
+    const owner = ownerOf(a)
+    const read = reads[op]
+    if (read) {
+      const tx = new Tx(state, undefined)
+      return clone(read(tx, a, owner))
+    }
+    const write = writes[op]
+    if (!write) throw new StorageError('invalid_argument', `not implemented: ${op}`)
+    const direct = faults.has('nonAtomic')
+    const tx = new Tx(direct ? state : clone(state), crashArm)
+    let result: unknown
+    try {
+      result = write(tx, a, owner)
+    } finally {
+      // The armed crash is used up by the first operation that writes (died or not).
+      if (crashArm !== undefined && (tx.writes > 0 || tx.fired)) crashArm = undefined
+    }
+    if (!direct) state = tx.s
+    if (tx.writes > 0) notices.push(...tx.pending)
+    return clone(result)
+  }
+
+  return { name: faults.size > 0 ? `memory+${[...faults].join(',')}` : 'memory', call }
+}

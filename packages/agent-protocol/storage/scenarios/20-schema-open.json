@@ -1,0 +1,14 @@
+{
+  "protocolVersion": "1",
+  "name": "schema-open",
+  "description": "Opening a store: an empty one is initialised at the current schema version; one written by a NEWER schema than this code knows is refused (`schema_too_new`) and left as it is.",
+  "steps": [
+    { "op": "conformance.load", "args": { "tables": {} }, "expect": {} },
+    { "op": "store.reopen", "args": {}, "expect": {} },
+    { "op": "store.info", "args": {}, "expect": { "schemaVersion": 1 } },
+    { "op": "conformance.dump", "args": { "tables": ["meta"] }, "expect": { "tables": { "meta": [{ "key": "schema_version", "value": "1" }] } } },
+    { "op": "conformance.load", "args": { "tables": { "meta": [{ "key": "schema_version", "value": "2" }] } }, "expect": {} },
+    { "op": "store.reopen", "args": {}, "error": { "code": "schema_too_new" } },
+    { "op": "conformance.dump", "args": { "tables": ["meta"] }, "expect": { "tables": { "meta": [{ "key": "schema_version", "value": "2" }] } } }
+  ]
+}
