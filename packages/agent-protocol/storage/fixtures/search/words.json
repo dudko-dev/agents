@@ -1,0 +1,338 @@
+{
+  "protocolVersion": "1",
+  "description": "Text to words: the text is cut into words first (runs of letters, marks and digits; runs of a script without spaces give pairs of characters) and each word is folded (case, accents, compatibility forms) after that; `folded` is the fold of the whole text, for reading only. A query's words are the distinct words of its first `query.maxChars` UTF-16 units, at most `query.maxTerms`. `prefix` says which query words also match the words they begin. Written by storage/scripts/search-fixtures.ts from the app's own code (apps/app/src/knowledge) with the browser's word segmentation removed - the base rule of splitting words; `rules` are that code's constants.",
+  "rules": {
+    "tokenizer": "t1-basic",
+    "maxTokenChars": 48,
+    "chunk": {"targetChars":1200,"maxChars":2000},
+    "query": {"maxChars":500,"maxCharsUnit":"UTF-16 code units","maxTerms":32},
+    "prefix": {"minLetters":4,"maxTerms":24,"weight":0.5},
+    "bm25": {"k1":1.2,"bodyB":0.75,"titleB":0.5,"bodyWeight":1,"titleWeight":2.5},
+    "hits": {"max":20,"perSource":3},
+    "meaning": {
+      "candidates": 60,
+      "relativeCut": 0.8,
+      "fusionK": 60,
+      "floors": {"openai|text-embedding-3-small|native":0.35,"openai|text-embedding-ada-002|native":0.8}
+    }
+  },
+  "words": [
+    {
+      "text": "Hello, world! 42 times",
+      "folded": "hello, world! 42 times",
+      "tokens": ["hello","world","42","times"]
+    },
+    {
+      "name": "Latin accents are removed: \"Café\" is \"cafe\"",
+      "text": "Café au lait, NAÏVE façade",
+      "folded": "cafe au lait, naive facade",
+      "tokens": ["cafe","au","lait","naive","facade"]
+    },
+    {
+      "name": "Cyrillic: Ё is Е; \"и\" is one letter and dropped",
+      "text": "Ёлка и мой дом; Мои планы",
+      "folded": "елка и мои дом; мои планы",
+      "tokens": ["елка","мои","дом","мои","планы"]
+    },
+    {
+      "name": "Greek tonos removed",
+      "text": "Ελλάδα και Αθήνα",
+      "folded": "ελλαδα και αθηνα",
+      "tokens": ["ελλαδα","και","αθηνα"]
+    },
+    {
+      "name": "Final sigma: lower case gives ς, which is folded to σ; polytonic marks removed",
+      "text": "ΟΔΟΣ Σοφία ὀδός",
+      "folded": "οδοσ σοφια οδοσ",
+      "tokens": ["οδοσ","σοφια","οδοσ"]
+    },
+    {
+      "name": "Arabic: no marks left",
+      "text": "أحمد في المدرسة",
+      "folded": "احمد في المدرسة",
+      "tokens": ["احمد","في","المدرسة"]
+    },
+    {
+      "name": "Arabic tashkeel and tatweel are removed",
+      "text": "مُحَمَّدٌ ـــ كتاب",
+      "folded": "محمد  كتاب",
+      "tokens": ["محمد","كتاب"]
+    },
+    {
+      "name": "Hebrew points removed",
+      "text": "שָׁלוֹם עולם",
+      "folded": "שלום עולם",
+      "tokens": ["שלום","עולם"]
+    },
+    {
+      "name": "Letters that do not decompose",
+      "text": "Straße, Æsir, œuvre, Øresund, Łódź, ıstanbul, þorn, ħ, ς",
+      "folded": "strasse, aesir, oeuvre, oresund, lodz, istanbul, thorn, h, σ",
+      "tokens": ["strasse","aesir","oeuvre","oresund","lodz","istanbul","thorn"]
+    },
+    {
+      "name": "Dotted capital I lower-cases to i + a combining dot, which is removed",
+      "text": "İstanbul İZMİR",
+      "folded": "istanbul izmir",
+      "tokens": ["istanbul","izmir"]
+    },
+    {
+      "name": "Vietnamese stacked marks; NFKC splits digraphs",
+      "text": "Việt Nam, Ǆ ǈ",
+      "folded": "viet nam, dz lj",
+      "tokens": ["viet","nam","dz","lj"]
+    },
+    {
+      "name": "Apostrophes (all kinds) split words; one-letter parts are dropped",
+      "text": "l'école d’été, don't, rock'n'roll, ʼokina ‘q’ `x´",
+      "folded": "l'ecole d’ete, don't, rock'n'roll, ʼokina ‘q’ `x ",
+      "tokens": ["ecole","ete","don","rock","roll","okina"]
+    },
+    {
+      "name": "NFKC: full width, ligatures, circled digits",
+      "text": "Ｆｕｌｌ ｗｉｄｔｈ ﬁne ﬂow ①②",
+      "folded": "full width fine flow 12",
+      "tokens": ["full","width","fine","flow","12"]
+    },
+    {
+      "name": "NFKC: super / subscripts, compatibility characters",
+      "text": "x² H₂O ㎏ ½",
+      "folded": "x2 h2o kg 1⁄2",
+      "tokens": ["x2","h2o","1⁄2"]
+    },
+    {
+      "name": "Japanese: overlapping bigrams of the whole run",
+      "text": "東京都に行きます。タワーは高い",
+      "folded": "東京都に行きます。タワーは高い",
+      "tokens": ["東京","京都","都に","に行","行き","きま","ます","す。","。タ","タワ","ワー","ーは","は高","高い"]
+    },
+    {
+      "name": "One character of a script without spaces is itself",
+      "text": "京",
+      "folded": "京",
+      "tokens": ["京"]
+    },
+    {
+      "name": "A lone character may fold to several: one token of that script (it is never a prefix, below)",
+      "text": "㌀ x",
+      "folded": "アパート x",
+      "tokens": ["アパート"]
+    },
+    {"name":"Hangul","text":"한국어 문장 서울","folded":"한국어 문장 서울","tokens":["한국","국어","문장","서울"]},
+    {
+      "name": "Thai, with its marks",
+      "text": "ภาษาไทย ง่าย",
+      "folded": "ภาษาไทย ง่าย",
+      "tokens": ["ภา","าษ","ษา","าไ","ไท","ทย","ง่","่า","าย"]
+    },
+    {"name":"Lao","text":"ພາສາລາວ","folded":"ພາສາລາວ","tokens":["ພາ","າສ","ສາ","າລ","ລາ","າວ"]},
+    {
+      "name": "Khmer",
+      "text": "ភាសាខ្មែរ",
+      "folded": "ភាសាខ្មែរ",
+      "tokens": ["ភា","ាស","សា","ាខ","ខ្","្ម","មែ","ែរ"]
+    },
+    {
+      "name": "Myanmar",
+      "text": "မြန်မာစာ",
+      "folded": "မြန်မာစာ",
+      "tokens": ["မြ","ြန","န်","်မ","မာ","ာစ","စာ"]
+    },
+    {
+      "name": "Runs of a script without spaces inside a Latin text",
+      "text": "mixed 漢字abc日本 text",
+      "folded": "mixed 漢字abc日本 text",
+      "tokens": ["mixed","漢字","abc","日本","text"]
+    },
+    {
+      "name": "The prolonged sound mark belongs to the run",
+      "text": "カタカナ ーー ひらがな",
+      "folded": "カタカナ ーー ひらがな",
+      "tokens": ["カタ","タカ","カナ","ーー","ひら","らが","がな"]
+    },
+    {
+      "name": "One letter dropped, one digit kept; \"3.14\" is two words",
+      "text": "Invoice 4417, total 3.14 EUR; x a I 7",
+      "folded": "invoice 4417, total 3.14 eur; x a i 7",
+      "tokens": ["invoice","4417","total","3","14","eur","7"]
+    },
+    {
+      "name": "Letters and digits make one word; _ and - split",
+      "text": "abc123 4a5b a_b snake_case kebab-case",
+      "folded": "abc123 4a5b a_b snake_case kebab-case",
+      "tokens": ["abc123","4a5b","snake","case","kebab","case"]
+    },
+    {
+      "name": "Punctuation splits",
+      "text": "user@example.com https://example.org/a/b?c=d",
+      "folded": "user@example.com https://example.org/a/b?c=d",
+      "tokens": ["user","example","com","https","example","org"]
+    },
+    {
+      "name": "Words are cut from the ORIGINAL text, and a format character is not a letter: it splits (`folded` removes it, but the words are not taken from `folded`)",
+      "text": "zero​width soft­hyphen rtl‏mark join‍zwj",
+      "folded": "zerowidth softhyphen rtlmark joinzwj",
+      "tokens": ["zero","width","soft","hyphen","rtl","mark","join","zwj"]
+    },
+    {
+      "name": "Each word is folded after the cut and the result is not cut again: \"½\" is \"1⁄2\" with U+2044 inside, one word",
+      "text": "½ ⅓ 1/2 ٣٤ ①②",
+      "folded": "1⁄2 1⁄3 1/2 ٣٤ 12",
+      "tokens": ["1⁄2","1⁄3","1","2","٣٤","12"]
+    },
+    {
+      "name": "A token of 48 characters is kept",
+      "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "folded": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "tokens": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]
+    },
+    {
+      "name": "A token of 49 or more is cut to 48 characters",
+      "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa tail",
+      "folded": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa tail",
+      "tokens": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","tail"]
+    },
+    {
+      "name": "The cut counts characters (code points), not UTF-16 units: an astral letter is not split",
+      "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx𐐨𐐨",
+      "folded": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx𐐨𐐨",
+      "tokens": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx𐐨"]
+    },
+    {
+      "name": "Lower case of astral letters (Deseret)",
+      "text": "𐐀𐐁𐐂 𐐨",
+      "folded": "𐐨𐐩𐐪 𐐨",
+      "tokens": ["𐐨𐐩𐐪"]
+    },
+    {
+      "name": "Cut by characters, not bytes",
+      "text": "яяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяя хвост",
+      "folded": "яяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяя хвост",
+      "tokens": ["яяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяя","хвост"]
+    },
+    {
+      "name": "Astral characters: math bold folds to ascii; an astral Han run gives bigrams",
+      "text": "𝐀𝐁𝐂 𝟏𝟐𝟑 𠮷野家",
+      "folded": "abc 123 𠮷野家",
+      "tokens": ["abc","123","𠮷野","野家"]
+    },
+    {
+      "name": "A lone character of a script without spaces is a token (one letter of another script is not)",
+      "text": "a 京 b 漢字",
+      "folded": "a 京 b 漢字",
+      "tokens": ["京","漢字"]
+    },
+    {
+      "name": "Marks outside the removed ranges stay, and are part of a word",
+      "text": "दिल्ली मराठी",
+      "folded": "दिल्ली मराठी",
+      "tokens": ["दिल्ली","मराठी"]
+    },
+    {"name":"Nothing","text":"","folded":"","tokens":[]},
+    {"name":"Only white space","text":"   \n\t ","folded":"   \n\t ","tokens":[]},
+    {"name":"Only punctuation","text":"!!! ??? ...","folded":"!!! ??? ...","tokens":[]},
+    {
+      "name": "Symbols are not words",
+      "text": "😀 🎉 emoji 👍",
+      "folded": "😀 🎉 emoji 👍",
+      "tokens": ["emoji"]
+    },
+    {
+      "name": "Combining marks after a base letter are removed; a letter that is one only with its mark is dropped",
+      "text": "Áb école Ώμ ö",
+      "folded": "ab ecole ωμ o",
+      "tokens": ["ab","ecole","ωμ"]
+    },
+    {
+      "name": "Digraph letters",
+      "text": "ǅ ǆ ǈ ǋ",
+      "folded": "dz dz lj nj",
+      "tokens": ["dz","dz","lj","nj"]
+    },
+    {"name":"Ligatures","text":"ﬃ ﬆ ĳ","folded":"ffi st ij","tokens":["ffi","st","ij"]}
+  ],
+  "queries": [
+    {"query":"tomatoes","terms":["tomatoes"]},
+    {"name":"Distinct words, in order","query":"Tomatoes tomatoes TOMATOES","terms":["tomatoes"]},
+    {"query":"the quick brown fox","terms":["the","quick","brown","fox"]},
+    {"name":"One-letter words are dropped","query":"a b c","terms":[]},
+    {"name":"Apostrophe","query":"l’école","terms":["ecole"]},
+    {"name":"Bigrams of a run","query":"東京都","terms":["東京","京都"]},
+    {"name":"Folded","query":"Café Ёлка","terms":["cafe","елка"]},
+    {"name":"Nothing","query":"","terms":[]},
+    {"name":"Only white space","query":"  ","terms":[]},
+    {
+      "name": "At most 32 distinct words",
+      "query": "word0 word1 word2 word3 word4 word5 word6 word7 word8 word9 word10 word11 word12 word13 word14 word15 word16 word17 word18 word19 word20 word21 word22 word23 word24 word25 word26 word27 word28 word29 word30 word31 word32 word33 word34 word35 word36 word37 word38 word39",
+      "terms": [
+        "word0",
+        "word1",
+        "word2",
+        "word3",
+        "word4",
+        "word5",
+        "word6",
+        "word7",
+        "word8",
+        "word9",
+        "word10",
+        "word11",
+        "word12",
+        "word13",
+        "word14",
+        "word15",
+        "word16",
+        "word17",
+        "word18",
+        "word19",
+        "word20",
+        "word21",
+        "word22",
+        "word23",
+        "word24",
+        "word25",
+        "word26",
+        "word27",
+        "word28",
+        "word29",
+        "word30",
+        "word31"
+      ]
+    },
+    {
+      "name": "The first 500 characters only: \"tail\" is not seen",
+      "query": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx tail",
+      "terms": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"]
+    },
+    {
+      "name": "A cut inside a word: \"ta\" (the 500th character is the \"a\")",
+      "query": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx tail",
+      "terms": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","ta"]
+    },
+    {
+      "name": "The 500 characters are UTF-16 units (as in JavaScript): the cut falls after \"kabc\", not after 500 code points",
+      "query": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx k𝐚𝐛𝐜𝐝𝐞𝐟𝐠",
+      "terms": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","kabc"]
+    }
+  ],
+  "prefix": [
+    {"term":"garden","expands":true},
+    {"term":"gard","expands":true},
+    {"term":"gar","expands":false},
+    {"term":"сад","expands":false},
+    {"term":"договор","expands":true},
+    {"term":"de","expands":false},
+    {"term":"東京","expands":false},
+    {"term":"日本語","expands":false},
+    {"term":"abcd","expands":true},
+    {"term":"ab12","expands":true},
+    {"term":"12345","expands":true},
+    {"term":"1234","expands":true},
+    {"term":"абвг","expands":true},
+    {"term":"ab","expands":false},
+    {"term":"𐐨𐐨𐐨𐐨","expands":true},
+    {"term":"ｇａｒｄｅｎ","expands":true},
+    {"term":"𐐨𐐨","expands":false},
+    {"term":"アパート","expands":false}
+  ]
+}

@@ -30,7 +30,9 @@ keep it out until the owner decides to publish. Not synced to the site's docs.
   backend in memory; frozen schema fixtures; the ids of legacy keys; the rules of saving a chat that
   another window may have saved - `storage/reference/merge.ts`, with `storage/fixtures/merge/*.json`
   written from the web app's own `mergeChatRecord` / `chatTitle` by
-  `storage/scripts/merge-fixtures.ts`). Its own `storage/README.md` is the guide. Nothing in the
+  `storage/scripts/merge-fixtures.ts`; the search fixtures `storage/fixtures/search/*.json` - words,
+  pieces, order of results - written from the app's own `apps/app/src/knowledge` by
+  `storage/scripts/search-fixtures.ts`). Its own `storage/README.md` is the guide. Nothing in the
   apps or the cores calls it yet (stage 0 of the new storage layer).
 
 ## Rules
@@ -63,6 +65,12 @@ keep it out until the owner decides to publish. Not synced to the site's docs.
   to `mergeChatRecord` / `chatTitle` there regenerates it in the same pull request, and a case
   marked `origin: "contract"` is one where the contract deliberately differs (say why in its note);
   `storage/fixtures/merge/ord.json` (positions) has no original and is written by hand.
+  `storage/fixtures/search/*.json` is GENERATED the same way from `apps/app/src/knowledge` with
+  `Intl.Segmenter` removed (`storage:search`; `storage:search:check` and the test fail when the app
+  code changed): change the tokenizer, chunker, ranking or limits there and regenerate in the same
+  pull request. The `test` target lists that folder as an nx input, so the cache cannot hide it.
+  `storage/reference/search-words.ts` is the words rules written from the README; each of its
+  `faults` must be caught by a fixture case.
 - Imports with `.ts` extensions; Node's type stripping, no build. pnpm does not hoist: declare what
   you import.
 

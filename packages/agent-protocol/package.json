@@ -12,6 +12,8 @@
     "serve:reference": "node --experimental-strip-types --disable-warning=ExperimentalWarning reference/serve.ts",
     "storage:merge": "node --experimental-strip-types --disable-warning=ExperimentalWarning storage/scripts/merge-fixtures.ts",
     "storage:merge:check": "node --experimental-strip-types --disable-warning=ExperimentalWarning storage/scripts/merge-fixtures.ts --check",
+    "storage:search": "node --experimental-strip-types --disable-warning=ExperimentalWarning storage/scripts/search-fixtures.ts",
+    "storage:search:check": "node --experimental-strip-types --disable-warning=ExperimentalWarning storage/scripts/search-fixtures.ts --check",
     "storage:conformance": "node --experimental-strip-types --disable-warning=ExperimentalWarning storage/src/cli.ts",
     "traces": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/client-traces.ts",
     "traces:check": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/client-traces.ts --check",
@@ -24,6 +26,11 @@
       "test": {
         "dependsOn": [
           "^build"
+        ],
+        "inputs": [
+          "default",
+          "^production",
+          "{workspaceRoot}/apps/app/src/knowledge/**/*"
         ]
       }
     }

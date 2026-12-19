@@ -14,6 +14,7 @@ import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { chatTitle, mergeChatRecord } from '@dudko.dev/agent-web-ui'
 import { FIXTURES_DIR } from '../src/paths.ts'
+import { pretty } from './pretty.ts'
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json }
 type Msg = { [key: string]: Json }
@@ -746,19 +747,6 @@ export const buildFixture = (): string => {
     titles: titleCases(),
   }
   return `${pretty(doc)}\n`
-}
-
-// JSON with every object or array that fits a line kept on one.
-const pretty = (v: unknown, indent = ''): string => {
-  const flat = JSON.stringify(v)
-  if (flat.length + indent.length <= 100 || typeof v !== 'object' || v === null) return flat
-  const inner = `${indent}  `
-  if (Array.isArray(v)) {
-    return `[\n${v.map((x) => `${inner}${pretty(x, inner)}`).join(',\n')}\n${indent}]`
-  }
-  return `{\n${Object.entries(v)
-    .map(([k, x]) => `${inner}${JSON.stringify(k)}: ${pretty(x, inner)}`)
-    .join(',\n')}\n${indent}}`
 }
 
 // Whether the file on disk is what the real functions answer today.

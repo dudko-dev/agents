@@ -19,6 +19,8 @@ calls the ports. A backend is done when every scenario below passes on it.
 | The ids of keys of an older store that break the rules of an id | [`fixtures/legacy/ids.json`](fixtures/legacy/ids.json) |
 | The rules of saving a chat that another window may have saved (pure functions) | [`reference/merge.ts`](reference/merge.ts) |
 | Their fixtures: merge and title cases (from the web app's own functions), positions | [`fixtures/merge/cases.json`](fixtures/merge/cases.json), [`fixtures/merge/ord.json`](fixtures/merge/ord.json), [`scripts/merge-fixtures.ts`](scripts/merge-fixtures.ts) |
+| Search: text to words, a file or a chat to pieces, documents and a query to the order of the results (from the app's own code) | [`fixtures/search/*.json`](fixtures/search), [`scripts/search-fixtures.ts`](scripts/search-fixtures.ts) |
+| The words of a text, written from the rules below (what a port is held to) | [`reference/search-words.ts`](reference/search-words.ts) |
 
 ```bash
 pnpm --filter @dudko.dev/agent-protocol storage:conformance                        # the reference, in process
@@ -26,6 +28,8 @@ pnpm --filter @dudko.dev/agent-protocol storage:conformance -- <your harness...>
 pnpm --filter @dudko.dev/agent-protocol storage:conformance --scenario cursors -- <your harness...>
 pnpm --filter @dudko.dev/agent-protocol storage:merge          # write fixtures/merge/cases.json
 pnpm --filter @dudko.dev/agent-protocol storage:merge:check    # fail when it is stale
+pnpm --filter @dudko.dev/agent-protocol storage:search         # write fixtures/search/*.json
+pnpm --filter @dudko.dev/agent-protocol storage:search:check   # fail when it is stale
 ```
 
 ## The model
@@ -198,6 +202,69 @@ differs from the web function on purpose, the case says `origin: "contract"`:
   them from the times it was written with). A scenario cannot name a counter value, so it holds the
   chat's own (`$var`) or 0, older than any chat.
 
+## Search
+
+The app searches the agent's files and its past chats (`apps/app/src/knowledge`: a tokenizer, a
+chunker, a BM25F ranking, and an optional merge with a ranking by embedding vectors). A port - the
+Rust server, the Flutter app, a Postgres function, Go later - must give the same **words** and the
+same **order of results**, or an index and a query made on two platforms disagree. The contract is
+three files, **written from the app's real code** (`scripts/search-fixtures.ts` runs it;
+`--check` fails when the code changed, and the test runs it):
+
+| File | Holds |
+| --- | --- |
+| `fixtures/search/words.json` | text to words: each text, its fold, its words; a query's words; which words also match as prefixes |
+| `fixtures/search/chunks.json` | a file's text (Markdown, CSV, HTML, text, JSON) or a chat's messages to the pieces the index ranks: lines, heading, text |
+| `fixtures/search/search.json` | documents + a query to the **order** of the results (words alone, and with a vector) |
+
+Each file carries `rules`: the code's constants (tokenizer id, 48-character words, 500-unit queries,
+chunk sizes, BM25 weights, 3 results per document, 20 in all, the fusion constant, a floor of
+similarity per model). A piece's id is `<document key>#<its number>`.
+
+**Words** (the BASE rule, tokenizer id `t1-basic`; `reference/search-words.ts` is written from this):
+
+1. Cut first, fold after. The text is cut into words of **letters, marks and digits**
+   (`\p{L}\p{M}\p{N}`); a run of a script written without spaces (Han, Hiragana, Katakana, Hangul by
+   Script_Extensions; Thai, Lao, Khmer, Myanmar by Script) gives its **overlapping pairs of
+   characters** instead, a lone character being itself. So a format character (zero-width space,
+   soft hyphen) splits a word, and what folding makes of a word is never cut again (`½` is the one
+   word `1⁄2`).
+2. A word is split at apostrophes (`'` `’` `ʼ` `‘` `` ` `` `´`), each part is folded, dropped when no
+   letter or digit is left, **dropped when it is one character and not a digit** (not a pair or
+   a lone character of the scripts above), and **cut to 48 characters** (code points, not UTF-16
+   units).
+3. **The fold**: format characters (`\p{Cf}`) removed, NFKC, lower case, `ß` `æ` `œ` `ø` `đ` `ð` `ł`
+   `ı` `þ` `ħ` `ς` replaced (`ss ae oe o d d l i th h σ`), NFD, the marks U+0300-036F,
+   U+0610-061A, U+064B-065F, U+0670, U+0640, U+0591-05BD, U+05BF, U+05C1-05C2, U+05C4-05C5, U+05C7
+   removed, NFC.
+4. **A query**: its first 500 **UTF-16 units**, its distinct words in order, at most 32.
+5. **A prefix**: a query word of 4 characters or more that is not of a script written without
+   spaces also matches the words it begins, at half weight - the **first 24** of the whole index
+   in text order (UTF-16 units), whichever documents they are in. No stemming.
+
+**The order** is BM25F over the body and the title (the path, or a chat's title, with the heading
+above the piece), then at most 3 results per document and 20 in all, `limit` at least 1 (the
+formula is in `rank.ts`; the fixtures hold what it gives). A piece's score is a sum over the query's
+words in order, each followed by its prefix words in text order: exact ties depend on that order of
+the additions. **Equal scores go by the piece's id as
+text compared in UTF-16 units** (`…#1` before `…#10` before `…#2`; an astral character before
+U+FF5E), which is what the app does - the storage lists elsewhere in this contract are ordered by
+code points, so this is an open question (below). With a query vector of the stored vectors' model
+the words' ranking is merged with the cosine ranking by reciprocal rank fusion (`1 / (60 + rank)`):
+pieces under the model's floor or under 0.8 of the best similarity are not candidates; a result
+that only meaning found says `match: "meaning"`; a vector of another model, another length, or of
+zeros is ignored. Scores are rounded as the app rounds them (2 places for words, 4 with meaning):
+**compare the order exactly and the scores to within one unit of the last place.**
+
+**What is not here:** the browser's `Intl.Segmenter` (an index made with it has the tokenizer id
+`t1-seg` and its words depend on the browser's version; a port makes `t1-basic` only, and an index
+of the other id is built again); the snippet of a result and the places of its words (`cleanLine`,
+`snippetOf`); the embedding side (which pieces wait for a vector, their hashes and the token
+estimate); the size limits of one document. `reference/search-words.ts` answers `words.json` and has
+a fault for each plausible mistake of a port (`tests/search.test.ts` requires a case to catch every
+one); there is no reference of the chunker or the ranking yet - the fixtures are the specification
+of those two.
+
 ## Scenarios
 
 `scenarios/NN-name.json`: `{ protocolVersion, name, description, steps }`; a step is
@@ -314,6 +381,11 @@ The specification left these open or ambiguous; the contract fixes them (the own
 - **A `remote` message, a title cut, a `msg-<digits>` and white space** are specified where the web
   function is accidental (see "Saving a chat"); `startedAt: NaN` / `Infinity` cannot be JSON and
   means "no time" like any other non-number.
+- **Search ties go by the id as UTF-16 text** (see "Search"): that is the app's behaviour and it is
+  what the fixtures hold; by code points an astral character would sort after U+FF5E. Which one the
+  contract wants is the owner's call (change the app's `a.id < b.id` and regenerate).
+- **The word segmenter is out of the contract**: only the base word rule `t1-basic` is, and it
+  is the only one a stored index may say it was made with (see "Questions ... answered" below).
 - **Stage 0 comes in four parts** (four stacked pull requests, each green on its own): 1. this
   contract (ports, model, scenarios, the reference, the runner, the mutants, the schema fixture);
   2. the chat merge (`messages.saveChat`) and its fixtures; 3. the search fixtures; 4. the backup
