@@ -971,7 +971,7 @@
     },
     "messages.saveChat": {
       "port": "records.messages",
-      "summary": "Save a chat as one window sees it, merged with what another window may have saved, in one transaction - the rules of `mergeChatRecord` (README, \"Saving a chat\"). `messages` is the window's view in reading order; a message with `json.remote: true` is a turn followed from another window and is never saved. Stored = the chat's header and live messages (none when the chat is absent or deleted). Nothing stored, or `base` says nothing was saved since (`stored.contentAt <= base.contentAt`): the view is saved as it is - header from the arguments, messages = the local ones; stored messages not in it are deleted (tombstoned, their blob references released). Otherwise (no `base`, or something saved since) the stored chat is the truth: the view's own messages - those whose index is not in `base.known` - are renumbered `msg-<n>` past the highest stored `msg-<n>` and placed by `startedAt`; the header takes the stored `createdAt`, a title made from the merged messages, and the usage summed (stored + own assistant messages' `usage`). `contentAt`, `source` come from the arguments in both. Each message is keyed by its `json.id` (unique among the local ones); a stored row whose json has another id is read with `id` set to its `msgId`. Positions (`ord`): stored messages that stay keep theirs while they are in order, new ones get between-values (README); only rows that are new, changed (json, `ord`, references) or removed are written, then the header (when it differs or any row was written); nothing differs: nothing is written, no notice. `blobRefs` replace the references of a message taken from the view (each a complete blob, else `blob_missing` and nothing is written); a stored message keeps its references, and a row it rewrites keeps its `legacyKey` (the header too).",
+      "summary": "Save a chat as one window sees it, merged with what another window may have saved, in one transaction - the rules of `mergeChatRecord` (README, \"Saving a chat\"). `messages` is the window's view in reading order; a message with `json.remote: true` is a turn followed from another window and is never saved. Stored = the chat's header and live messages (none when the chat is absent or deleted). Nothing stored, or `base` says nothing was saved since (`stored.changeSeq <= base.changeSeq` - the store's own counter, never a clock): the view is saved as it is - header from the arguments, messages = the local ones; stored messages not in it are deleted (tombstoned, their blob references released). Otherwise (no `base`, or something saved since) the stored chat is the truth: the view's own messages - those whose index is not in `base.known` - are renumbered `msg-<n>` past the highest stored `msg-<n>` and placed by `startedAt`; the header takes the stored `createdAt`, a title made from the merged messages, and the usage summed (stored + own assistant messages' `usage`). `source` comes from the arguments in both; `contentAt` is the greater of the stored one and the argument's in both (a window with a slow clock never moves it back). Each message is keyed by its `json.id` (unique among the local ones); a stored row whose json has another id is read with `id` set to its `msgId`. Positions (`ord`): stored messages that stay keep theirs while they are in order, new ones get between-values (README); only rows that are new, changed (json, `ord`, references) or removed are written, then the header (when it differs or any row was written); nothing differs: nothing is written, no notice. `blobRefs` replace the references of a message taken from the view (each a complete blob, else `blob_missing` and nothing is written); a stored message keeps its references, and a row it rewrites keeps its `legacyKey` (the header too).",
       "params": {
         "properties": {
           "id": {
@@ -1008,10 +1008,14 @@
           "base": {
             "type": "object",
             "additionalProperties": false,
-            "description": "What this window last read or wrote: the chat's `contentAt` it saw, and the indexes (into `messages`) of the messages it already knew.",
+            "description": "What this window last read or wrote: the chat header's `changeSeq` (the number the store gave it - from the answer of this window's last save, or its last read of the chat; 0 when it read nothing) and `contentAt` it saw, and the indexes (into `messages`) of the messages it already knew. Whether the chat was saved since is told by `changeSeq` alone; `contentAt` is kept for a window's own comparisons.",
             "properties": {
               "contentAt": {
                 "$ref": "model.schema.json#/$defs/Millis"
+              },
+              "changeSeq": {
+                "type": "integer",
+                "minimum": 0
               },
               "known": {
                 "type": "array",
@@ -1024,6 +1028,7 @@
             },
             "required": [
               "contentAt",
+              "changeSeq",
               "known"
             ]
           },

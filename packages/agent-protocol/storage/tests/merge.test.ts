@@ -27,7 +27,7 @@ test("the fixtures are well formed, and most of them are the web app's own answe
     assert.equal(new Set(names).size, names.length, 'names are unique')
     assert.ok(list.length >= 25)
     const own = list.filter((c) => c.origin === 'agent-web-ui').length
-    assert.ok(own >= list.length - 3, 'only a few cases are where the contract differs')
+    assert.ok(own >= list.length - 5, 'only a few cases are where the contract differs')
     assert.ok(list.some((c) => c.origin === 'contract'))
   }
   const ord = ordFile()

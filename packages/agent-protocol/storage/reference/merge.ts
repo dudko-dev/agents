@@ -14,7 +14,12 @@
 //   - a title's cut never splits a surrogate pair (the TypeScript one can leave half of one, which
 //     a UTF-8 store cannot hold);
 //   - a value that is not of the type the rules read (a `startedAt` that is a string, a `content`
-//     that is a number) counts as absent, where the TypeScript one would throw or concatenate.
+//     that is a number) counts as absent, where the TypeScript one would throw or concatenate;
+//   - "saved since" is told by the store's own counter (`changeSeq`), never by a clock: the
+//     TypeScript one compares the times the windows wrote (`updatedAt`), and a window whose clock
+//     is behind, or two saves in one millisecond, make it overwrite what the other window saved
+//     - a message lost. The record's `contentAt` is the greater of the stored one and the view's,
+//     so a slow clock never moves it back either.
 //
 // `faults` makes a deliberately wrong variant (see memory.ts): each breaks one rule below, and
 // some fixture or scenario must catch it.
@@ -35,6 +40,8 @@ export const MERGE_FAULTS = [
   'mergeViewTitle',
   'mergeViewCreatedAt',
   'mergeEqualIsNewer',
+  'mergeSavedByTime',
+  'mergeContentAtMovesBack',
   'mergeKeepsRemote',
   'titleAsciiSpace',
   'titleCodePointLength',
@@ -57,18 +64,26 @@ export interface IChatRecord {
   messages: Json[]
 }
 
-// What a window last read or wrote of the chat: the header's `contentAt` it saw and which of the
-// view's messages it already knew - by position in `view.messages` (the TypeScript function
-// compares the objects themselves; an edited copy of a known message is a new object, so it is
-// not listed).
+// The chat as the store holds it: the record and the header's `changeSeq`, the number the store
+// gave it when it last wrote it (no clock has a say in it).
+export interface IStoredChat extends IChatRecord {
+  changeSeq: number
+}
+
+// What a window last read or wrote of the chat: the header's `changeSeq` and `contentAt` it saw,
+// and which of the view's messages it already knew - by position in `view.messages` (the
+// TypeScript function compares the objects themselves; an edited copy of a known message is a new
+// object, so it is not listed). Only `changeSeq` decides whether the chat was saved since; a
+// window takes it from the answer of its own last save, or from the last read of the chat.
 export interface IMergeBase {
   contentAt: number
+  changeSeq: number
   known: number[]
 }
 
 export interface IMergeInput {
   view: IChatRecord
-  stored: IChatRecord | null
+  stored: IStoredChat | null
   base: IMergeBase | null
   texts: { voiceMessage?: string } | null
 }
@@ -244,11 +259,13 @@ const placeByTurn = <T>(
 const isRemote = (m: Json): boolean => field(m, 'remote') === true
 
 // The record to save. A turn this window only followed from another (`remote`) is never saved from
-// here. When another window saved the chat after this one last read or wrote it (or saved a chat
-// this one never read) THAT record is the truth for everything that is not this window's own: the
-// own new messages - those not in `base.known` - go after it, renumbered past its ids, each before a
-// stored turn that began after its own. Otherwise (nobody saved since, or there is nothing
-// stored) the view is saved as it is, minus the remote messages.
+// here. When another window saved the chat after this one last read or wrote it (the stored
+// `changeSeq` is greater than the base's) or saved a chat this one never read (no base) THAT record
+// is the truth for everything that is not this window's own: the own new messages - those not in
+// `base.known` - go after it, renumbered past its ids, each before a stored turn that began after
+// its own. Otherwise (nobody saved since, or there is nothing stored) the view is saved as it is,
+// minus the remote messages. Either way the `contentAt` of the result is the greater of the stored
+// one and the view's: a window with a slow clock does not move it back.
 export const mergeChat = (input: IMergeInput, faults: Faults = NONE): IMergeOutput => {
   const { view, stored, base, texts } = input
   const viewIdx = view.messages
@@ -257,13 +274,19 @@ export const mergeChat = (input: IMergeInput, faults: Faults = NONE): IMergeOutp
   const savedSince =
     stored !== null &&
     (base === null ||
-      (faults.has('mergeEqualIsNewer')
-        ? stored.contentAt >= base.contentAt
-        : stored.contentAt > base.contentAt))
+      (faults.has('mergeSavedByTime')
+        ? stored.contentAt > base.contentAt
+        : faults.has('mergeEqualIsNewer')
+          ? stored.changeSeq >= base.changeSeq
+          : stored.changeSeq > base.changeSeq))
+  const contentAt =
+    stored === null || faults.has('mergeContentAtMovesBack')
+      ? view.contentAt
+      : Math.max(stored.contentAt, view.contentAt)
   if (stored === null || !savedSince) {
     return {
       merged: false,
-      record: { ...view, messages: viewIdx.map((i) => view.messages[i]!) },
+      record: { ...view, contentAt, messages: viewIdx.map((i) => view.messages[i]!) },
       placed: viewIdx.map((index) => ({ source: 'view', index })),
     }
   }
@@ -295,6 +318,7 @@ export const mergeChat = (input: IMergeInput, faults: Faults = NONE): IMergeOutp
     merged: true,
     record: {
       ...view,
+      contentAt,
       createdAt: faults.has('mergeViewCreatedAt') ? view.createdAt : stored.createdAt,
       title: faults.has('mergeViewTitle') ? view.title : chatTitle(messages, texts, faults),
       messages,
