@@ -195,9 +195,24 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b
 
       # integration_test builds the app for the simulator, installs it and runs the check inside.
+      # A launch that never answers (the build is done, nothing more is printed: seen once in three
+      # runs, for 50 minutes) is stopped after 25 minutes and tried once more; a test that FAILS
+      # is not tried again.
       - name: Both libraries load, the store runs
         working-directory: packages/agent-store-sqlite-dart/tool/native_check
-        run: flutter test integration_test/native_check_test.dart -d ${{ steps.sim.outputs.udid }}
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+        run: |
+          set -uo pipefail
+          for attempt in 1 2; do
+            rc=0
+            perl -e 'alarm shift; exec @ARGV' 1500 flutter test integration_test/native_check_test.dart -d "$UDID" || rc=$?
+            if [ "$rc" = 0 ]; then exit 0; fi
+            # 142 = 128 + SIGALRM: the alarm ended it.
+            if [ "$rc" != 142 ]; then exit "$rc"; fi
+            echo "::warning::Attempt $attempt did not finish in 25 minutes (the simulator's launch hung)."
+          done
+          exit 1
 
       # Side by side: both libraries are frameworks of the app, under their own names.
       - name: Both libraries are in the app
