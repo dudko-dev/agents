@@ -107,7 +107,7 @@ avoided goes in the README.
   (`WorkspaceFiles`, `FilesPanel`, `FileChips`, `NamedFileChips`, `FilePreview`, `SourceView`,
   `SandboxedFrame`), `widgets/image_viewer.dart` (`ImageViewer`, `showImageViewer`;
   `test/viewer_test.dart` with the context meter and the saved chats' list);
-  `composer/save_attachments.dart`; `SembastVfsStore` in `store/chat_store.dart`.
+  `composer/save_attachments.dart`; `PortVfsStore` (and the deprecated `SembastVfsStore`) in `store/`.
   `test/files_test.dart` (the chat with a workspace, a fake surface, 320 / 390 px).
 - `lib/src/sync/` — the platforms of the core's session lock, relay and notices: `sync.dart`
   (`openSyncScope`), `sync_platform.dart` (conditional export), `sync_web.dart` (Web Locks +
@@ -179,9 +179,24 @@ avoided goes in the README.
   Undo, drawn through `AgentChat.toolCardBuilder`); `lessonsOf` (local controller) is the notebook
   as the state keeps it. Tests: `test/notebook_test.dart` (widgets), `test/notebook_device_test.dart`
   (the store and the controller over the core - no widget binding: it answers HTTP with 400).
-- `lib/src/store/` — `chat_store.dart` (sembast: `ChatStore`, `SembastContextStore`, `SembastSkillStore`,
-  `SembastRunStore` - the core's run checkpoints, `LocalAgentController.resume`),
-  `database_io.dart` / `database_web.dart`.
+- `lib/src/store/` — the device's storage. **On the storage ports** (`package:dudko_agent_store_sqlite/ports.dart`
+  ONLY - pure Dart, so the web build compiles; never the package's main library, which is
+  `dart:ffi` / `dart:isolate`, a host opens `SqliteStorage` and hands the `StorageBackend` in):
+  `chat_history.dart` (`ChatRecord`, `chatTitle`, `newChatId`, and `ChatHistory`, the interface
+  `AgentChat.history` takes), `port_chat_store.dart` (`PortChatStore`: a chat is saved with
+  `messages.saveChat` and the base of its last read or save: the header's `changeSeq`, never a
+  clock; saves of a chat queue one after another; a listing is headers only (`ChatRecord.loaded`);
+  a `merged` answer is what another window saved too), `port_stores.dart` (`PortContextStore` →
+  `session`, `PortSkillStore` → `lessons`, `PortRunStore` → `runs`, `PortVfsStore` → `files` +
+  `blobs`), `port_util.dart`. Tests: `store_ports_test.dart` and `chat_ports_test.dart`, over the
+  REAL SQLite backend (`test/helpers/sqlite_backend.dart`: the sync store behind a
+  `StorageBackend`, with a clock the test sets; `flutter test` builds its native library from the
+  repository's amalgamation, `hooks:` in `pubspec.yaml`). **Deprecated, removed three releases
+  after the one that deprecates them, with sembast:** `chat_store.dart` (`ChatStore`,
+  `SembastContextStore`, `SembastSkillStore`, `SembastRunStore`, `SembastVfsStore`; they work as
+  they did - `store_test.dart`, `chat_binding_test.dart` - and `openAgentDatabase` stays until
+  they go), `database_io.dart` / `database_web.dart`. Their uses in this package, the app and the
+  tests that keep them covered carry `ignore_for_file: deprecated_member_use`.
 - `test/` — `traces_test.dart` (agent-protocol's client traces, frame by frame),
   `reducer_traces_test.dart` (its reducer traces: the browser core's Orchestrator events folded
   here, the state compared at every checkpoint), `graph_test.dart` (the graph in the chat at 320 /

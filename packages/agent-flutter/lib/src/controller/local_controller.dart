@@ -255,7 +255,7 @@ class LocalAgentController extends AgentController {
 
   /// Continue a run that was checkpointed and did not finish (`persistence`: an app that was
   /// killed, a stop, a failure) - its goal, plan and finished steps come from the checkpoint
-  /// (`SembastRunStore.interrupted` lists them), only what is left runs. Resolves null when it
+  /// (`PortRunStore.interrupted` lists them), only what is left runs. Resolves null when it
   /// could not start (a run is going, no agent yet); a checkpoint that cannot be resumed is an
   /// `error` event, as a failed run is.
   Future<ChatRunResult?> resume(String runId) => _go('', resumeFromRunId: runId);

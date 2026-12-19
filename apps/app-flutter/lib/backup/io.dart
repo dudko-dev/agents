@@ -1,5 +1,10 @@
 // The demo's stores as a backup's source and a restore's target (the app's `backup/app-io.ts`).
 
+// The app keeps its chats, memory, notebook and workspace in the sembast stores of
+// dudko_agent_flutter (deprecated: the storage ports replace them, and the app moves to them in
+// a later change).
+// ignore_for_file: deprecated_member_use
+
 import 'dart:convert';
 import 'dart:typed_data';
 

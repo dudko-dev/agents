@@ -42,8 +42,16 @@ export 'src/local_model/local_model.dart';
 export 'src/page_context/frame_context.dart';
 export 'src/page_context/page_context.dart';
 export 'src/page_context/page_env.dart' show defaultPageContextPlatform;
+// The storage ports a host passes the stores below (a `SqliteStorage` of
+// `package:dudko_agent_store_sqlite/dudko_agent_store_sqlite.dart` on a device): the pure-Dart
+// library only, so the web build keeps compiling.
+export 'package:dudko_agent_store_sqlite/ports.dart'
+    show StorageBackend, StorageError, StorageErrorCode, StorageNotice;
 export 'src/store/chat_binding.dart';
+export 'src/store/chat_history.dart';
 export 'src/store/chat_store.dart';
+export 'src/store/port_chat_store.dart';
+export 'src/store/port_stores.dart';
 export 'src/sync/sync.dart';
 export 'src/vault/vault.dart';
 export 'src/theme/theme.dart';

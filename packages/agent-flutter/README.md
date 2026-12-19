@@ -24,8 +24,9 @@ import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 final keys = ProviderCredentialStore(defaultVault());
 await keys.saveKey(ref: 'anthropic', providerType: 'anthropic', apiKey: typedKey);
 
-// Saved chats and the agent's memory on the device.
-final db = await openAgentDatabase();
+// Saved chats and the agent's memory on the device: the storage ports over one SQLite file
+// (package:dudko_agent_store_sqlite; its database runs in an isolate of its own).
+final storage = await SqliteStorage.open('$supportDir/agent.db');   // path_provider's directory
 
 // An agent on this device...
 final local = LocalAgentController(AgentConfig(
@@ -35,7 +36,7 @@ final local = LocalAgentController(AgentConfig(
     credentialRef: 'anthropic',
   ),
   credentials: keys,
-  memory: SembastContextStore(db),
+  memory: PortContextStore(storage),
   toolApproval: const ToolApprovalConfig(mode: ToolApprovalMode.askWrites),
   askUser: true,
 ));
@@ -247,7 +248,7 @@ the model and thinking chip, the consent mode, Send / Stop).
 AgentChat(
   controller: local,             // or remote
   title: 'Assistant',
-  history: ChatStore(db),        // the saved chats in a sidebar (over the chat when narrow)
+  history: PortChatStore(storage),   // the saved chats in a sidebar (over the chat when narrow)
   preset: 'paper',               // graphite, paper, liquid, frost, terminal, contrast, orchid
   theme: 'auto',                 // or 'light' / 'dark' - over a preset's
   locale: 'de',                  // or labels: AgentLabels.forLocale('de').withOverrides({...})
@@ -476,7 +477,7 @@ The React composer's behaviour, on agent-web-ui's `composer.ts` ported to Dart
 
 ### Files: the workspace
 
-`AgentChat(files: VirtualFileSystem(store: SembastVfsStore(db)))` - the Dart core's workspace (a
+`AgentChat(files: VirtualFileSystem(store: PortVfsStore(storage)))` - the Dart core's workspace (a
 port of the browser core's `VirtualFileSystem`, its files in the app's database) - and the agent's
 file tools over it (`createFileTools(vfs)`: `fs_list`, `fs_read` with a line range, `fs_write`
 with append, `fs_delete`; the reads pass `ask-writes`, a write is asked):
@@ -592,12 +593,54 @@ end of the chat, nothing to trust beyond it.
 
 ## Saved chats
 
+The device's storage is the **storage contract's ports** (`packages/agent-protocol/storage`): one
+operation per thing the app keeps - chats and their messages, the agent's session memory, runs,
+files, lessons, settings - that every platform's store answers the same way. On a device the store
+is [`dudko_agent_store_sqlite`](https://pub.dev/packages/dudko_agent_store_sqlite): one SQLite file
+in WAL mode (two windows of a desktop app share it), the bytes of big files beside it.
+`SqliteStorage.open(path)` runs the database in an isolate of its own (a write that waits for
+another process never blocks the UI) and is the `StorageBackend` every store below takes:
+
+| Store | What it keeps | The contract's |
+| --- | --- | --- |
+| `PortChatStore(storage)` | the chats the sidebar lists and reopens (`ChatRecord`: id, title, createdAt, updatedAt, messages, totalUsage, source) | `chats`, `messages` |
+| `PortContextStore(storage)` | the core's `ContextStore`: the agent's own transcript per session, so a reopened chat continues | `session` |
+| `PortSkillStore(storage)` | the agent's notebook (`LearningConfig.store`) | `lessons` |
+| `PortRunStore(storage)` | the core's run checkpoints | `runs` |
+| `PortVfsStore(storage)` | the workspace (`VirtualFileSystem(store: ...)`); a file past 64 KiB is a blob | `files`, `blobs` |
+
+`AgentChat(history: ...)` takes a `ChatHistory`: `PortChatStore`, or your own.
+
+**A chat is saved as the contract says** (`messages.saveChat`): the view as it is, and a base - the
+`changeSeq` of the chat's header as this app last read or wrote it (the store's own counter, never
+a clock) and which messages it knew. The store writes the rows that changed - a message that is new,
+edited or gone - and nothing else, so a run that saves after every model call and every message
+(it does: see `AgentChat`) costs what changed, not the whole chat again. Saves of a chat run one
+after another, each on the base the one before left. When another window of the app saved the chat
+since (`ChatRecord.merged` on the answer), the stored chat is the truth and this window's own
+messages go among it, never over it; `AgentChat` then shows the merged chat (not while a run goes).
+A turn followed from another window (`remote`) is never saved from here. A listing
+(`ChatHistory.list`, the sidebar) reads headers only - `ChatRecord.loaded` is false, there is no
+message count - and `get` reads one chat's messages.
+
+`StorageBackend` is the contract's one seam (`call(operation, arguments)` and `notices`); it is
+exported here from `package:dudko_agent_store_sqlite/ports.dart`, which is pure Dart, so a web
+build that only types its stores against it compiles. A host opens the SQLite backend itself
+(`package:dudko_agent_store_sqlite/dudko_agent_store_sqlite.dart`: `dart:io`, `dart:ffi`).
+The package's own build is native for everyone who depends on it: `sqlite3`'s build hook compiles
+SQLite (or downloads it) for Android, iOS, macOS, Linux and Windows - an app sets
+`hooks: user_defines: sqlite3:` in its `pubspec.yaml` to say which (see the storage package's
+README, "The SQLite library"). The web has no SQLite backend here yet: a web build keeps the
+sembast stores below.
+
+### The sembast stores (deprecated)
+
 `openAgentDatabase()` opens one [sembast](https://pub.dev/packages/sembast) database - a file in
-the app's support directory, IndexedDB on the web. `ChatStore` keeps conversations (`ChatRecord`:
-id, title, createdAt, updatedAt, messages, totalUsage, source) for the history list;
-`SembastContextStore` is the core's `ContextStore` (the agent's own transcript per session, so a
-reopened chat continues). Why sembast: pure Dart, the same API and data on every platform
-including the web, no native library to ship, BSD-2.
+the app's support directory, IndexedDB on the web - and `ChatStore`, `SembastContextStore`,
+`SembastSkillStore`, `SembastRunStore` and `SembastVfsStore` keep the same things in it. They are
+**deprecated** and work as they always did; they are removed, with sembast, three releases after
+the one that deprecates them. Data they wrote is not touched when an app moves to the ports (the
+move reads it; the old data stays for those three releases).
 
 ### A chat in your app's routes
 
@@ -608,7 +651,7 @@ tells you which saved chat is shown and why:
 ```dart
 AgentChat(
   controller: controller,
-  history: ChatStore(db),
+  history: PortChatStore(storage),
   chatId: state.pathParameters['chat'],          // go_router, or your own routing
   onChatChange: (id, cause) {
     final to = id == null ? '/chat' : '/chat/$id';
@@ -633,8 +676,8 @@ agent-protocol's known gaps). `ChatBinding` is the same logic without the widget
 
 ### Resuming a run on the device
 
-`SembastRunStore(db)` keeps the core's run checkpoints in the same database (a store `runs`):
-pass `runs.persistence` as `AgentConfig.persistence`, list what an app that was killed (or a stop,
+`PortRunStore(storage)` keeps the core's run checkpoints in the same database (the contract's
+`runs`): pass `runs.persistence` as `AgentConfig.persistence`, list what an app that was killed (or a stop,
 or a failure) left unfinished with `runs.interrupted(sessionId: ...)`, and continue one with
 `LocalAgentController.resume(runId)` - the plan and the finished steps come from the checkpoint,
 only what is left runs. agent-web-ui's controller has no resume (a page's run is not checkpointed
@@ -918,8 +961,8 @@ device"). Where it differs from the web: `DeviceModelRowState` / `DeviceModelRow
 ## Skills and the agent's notebook
 
 The Dart core's skills (`AgentConfig.skills`) and notebook (`learning`) work on the device as they
-do in the browser: `SembastSkillStore(db)` keeps the agent's lessons in the app's database (a store
-`skills`) - pass it as `LearningConfig(store: ...)`. The local controller's snapshot has the
+do in the browser: `PortSkillStore(storage)` keeps the agent's lessons in the app's database (the
+contract's `lessons`) - pass it as `LearningConfig(store: ...)`. The local controller's snapshot has the
 notebook (`learned`: each lesson's name, when it applies, its revision and sources - never its
 instructions), filled from the store when the agent is built and from the run's `skill.learned` /
 `skill.forgotten`; `forgetSkill(name)` drops one of the agent's own (never a host's skill),
@@ -943,14 +986,15 @@ to the stores as `sync:` and the memory becomes shared:
 
 ```dart
 final sync = await openSyncScope();
-final memory = SembastContextStore(db, sync: sync);       // runs of one session take turns
-final chats = ChatStore(db, sync: sync);                   // saves / renames / deletes are told
+final memory = PortContextStore(storage, sync: sync);     // runs of one session take turns
+final chats = PortChatStore(storage, sync: sync);          // saves / renames / deletes are told
 final keys = ProviderCredentialStore(vault, sync: sync);   // "credentials changed", never which
 final off = onStorageChange(sync, (c) { if (c.kind == 'chats') reloadList(); });
 final watch = watchSession(sync, sessionId: 's1', onEvent: show);   // the other window's run
 ```
 
-`SembastSkillStore`, `SembastRunStore` and `SembastVfsStore` take `sync:` too. A notice names a
+`PortSkillStore`, `PortRunStore` and `PortVfsStore` take `sync:` too (so do the deprecated sembast
+stores). A notice names a
 kind, an operation, a key and a namespace - never the data, and no key for credentials or OAuth.
 
 What holds the lock, per platform:
@@ -968,8 +1012,10 @@ What holds the lock, per platform:
 - **Android / iOS**: one instance of an app runs at a time, so the lock is always given at once
   (`singleInstanceSyncTab`) and there is nobody to tell - the same API.
 
-Limits: sembast keeps the database in memory once it is open, so on a desktop another window's
-writes are seen when the database is opened again - the notices say when to. Isolates in ONE
+Limits: on the storage ports two windows read and write one SQLite file, so another window's
+writes are there to read at once - the notices say when to; the deprecated sembast stores keep the
+database in memory once it is open, so there another window's writes are seen only when the
+database is opened again. Isolates in ONE
 process are not kept apart (the OS lock belongs to the process, the package's own table to an
 isolate): run one process's agents in one isolate.
 

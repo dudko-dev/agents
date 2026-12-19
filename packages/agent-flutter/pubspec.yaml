@@ -34,6 +34,12 @@ dependencies:
   dudko_agent: ^0.2.0
   http: ^1.6.0
   flutter_secure_storage: ^11.2.0
+  # The storage ports (`ports.dart` only: pure Dart, no dart:io, no dart:ffi, so the web build
+  # keeps compiling) and the SQLite backend a host opens. The monorepo resolves the local copy:
+  # pubspec_overrides.yaml (never in the published archive).
+  dudko_agent_store_sqlite: ^0.1.0
+  # The device's database of saved chats before the storage ports (`ChatStore`, `Sembast*Store`,
+  # deprecated: removed three releases after this one, with these two).
   sembast: ^3.10.1
   sembast_web: ^2.4.7
   path_provider: ^2.1.6
@@ -56,3 +62,12 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   lints: ^6.1.0
+
+# What the SQLite backend's build hook compiles: the repository's own SQLite amalgamation (the one
+# `dudko_agent_sqlite` ships), not a download - for this package's tests. Only the ROOT package's
+# `hooks` are read, so an app that depends on this package sets its own.
+hooks:
+  user_defines:
+    sqlite3:
+      source: source
+      path: ../agent-dart-sqlite/third_party/sqlite/sqlite3.c

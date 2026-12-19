@@ -90,17 +90,25 @@ dev_dependencies:
   lints: ^6.1.0
   speech_to_text_platform_interface: ^2.5.0
 
-# dudko_agent_flutter asks for the hosted dudko_agent (what its users on pub.dev get); the app is
-# built on the local copy of both.
+# dudko_agent_flutter asks for the hosted dudko_agent and dudko_agent_store_sqlite (what its users
+# on pub.dev get); the app is built on the local copy of all three.
 dependency_overrides:
   dudko_agent:
     path: ../../packages/agent-dart
+  dudko_agent_store_sqlite:
+    path: ../../packages/agent-store-sqlite-dart
 
 # What llamadart's build hook downloads (pub reads these keys from the ROOT package only): the
 # llama.cpp runtime alone (no LiteRT-LM), and its CPU module alone on the platforms that have a
 # choice. Apple platforms get llama.cpp with Metal from the companion package above.
 hooks:
   user_defines:
+    # The storage package's SQLite (dudko_agent_flutter -> dudko_agent_store_sqlite -> sqlite3):
+    # the repository's own amalgamation compiled by the build hook, not a download - the library
+    # run_sql ships (dudko_agent_sqlite).
+    sqlite3:
+      source: source
+      path: ../../packages/agent-dart-sqlite/third_party/sqlite/sqlite3.c
     llamadart:
       llamadart_native_runtimes: [llama_cpp]
       llamadart_native_backends:

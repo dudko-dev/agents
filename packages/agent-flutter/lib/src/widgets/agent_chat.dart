@@ -26,7 +26,7 @@ import '../page_context/page_env.dart';
 import '../state/json.dart';
 import '../state/types.dart';
 import '../store/chat_binding.dart';
-import '../store/chat_store.dart';
+import '../store/chat_history.dart';
 import '../theme/theme.dart';
 import '../composer/save_attachments.dart';
 import 'composer.dart';
@@ -147,7 +147,10 @@ class ChatHistoryList extends StatelessWidget {
                 key: ValueKey('history-${c.id}'),
                 chat: c,
                 active: active,
-                meta: '${time(c.updatedAt)} · ${l.n('messagesCount', c.messages.length)}',
+                // A listing that did not read the messages (`ChatRecord.loaded`) has no count.
+                meta: c.loaded
+                    ? '${time(c.updatedAt)} · ${l.n('messagesCount', c.messages.length)}'
+                    : time(c.updatedAt),
                 onOpen: disabled || active ? null : () => onSelect(c),
                 onDelete: onDelete == null || disabled ? null : () => onDelete!(c),
                 showDelete: onDelete != null,
@@ -348,8 +351,10 @@ class AgentChat extends StatefulWidget {
   final AgentController controller;
   final String? title;
 
-  /// Saved chats on the device: listed in the sidebar, each run's conversation saved there.
-  final ChatStore? history;
+  /// Saved chats on the device: listed in the sidebar, each run's conversation saved there. A
+  /// `PortChatStore` over the storage ports (`dudko_agent_store_sqlite`), or the deprecated
+  /// sembast `ChatStore`.
+  final ChatHistory? history;
 
   /// What a saved chat records as where it runs (a gateway's URL; null: this device).
   final String? historySource;
@@ -510,7 +515,7 @@ class AgentChat extends StatefulWidget {
   /// attachments, and nothing is sent or saved. Null: every message goes.
   final Future<bool> Function(String text)? beforeSend;
 
-  /// The workspace (the core's `VirtualFileSystem`, on the device: `SembastVfsStore`): a Files
+  /// The workspace (the core's `VirtualFileSystem`, on the device: `PortVfsStore`): a Files
   /// button in the header (`FilesPanel`), the files an answer wrote and names as chips under it
   /// (`FileChips`, `NamedFileChips`), a workspace link in an answer opens its preview, and the
   /// composer's attachments are saved there first (under `/attachments/`, named to the model).
@@ -700,7 +705,32 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     _ownSession();
     if (_named || widget.controller is RemoteAgentController || _begun) return;
     final latest = chats.firstOrNull;
-    if (latest != null && latest.messages.isNotEmpty) _open(latest);
+    if (latest == null) return;
+    if (latest.loaded) {
+      if (latest.messages.isNotEmpty) _open(latest);
+    } else {
+      unawaited(_openRead(latest, whenEmpty: false));
+    }
+  }
+
+  /// Show a chat from a listing that did not read its messages (`ChatRecord.loaded`): read them
+  /// first. A chat that is gone by then, or - with [whenEmpty] false - has none, is not shown;
+  /// neither is one when the person began another conversation while it was read.
+  Future<void> _openRead(ChatRecord header, {bool whenEmpty = true}) async {
+    final store = widget.history;
+    if (store == null) return;
+    final ChatRecord? full;
+    try {
+      full = await store.get(header.id);
+    } catch (e, st) {
+      _reportHistoryError(e, st, 'reading a saved chat');
+      return;
+    }
+    if (full == null || !mounted || widget.history != store) return;
+    // The first listing opens the latest chat unless it has no messages, or a message was sent
+    // while it was read: that conversation is the open one.
+    if (!whenEmpty && (full.messages.isEmpty || _begun)) return;
+    _open(full);
   }
 
   /// The saved chat bound to the app (`chatId` / `onChatChange`): a port of the web's binding.
@@ -758,7 +788,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
       _ownContext?.dispose();
       _ownContext = null;
     }
-    // Compared by value: a new `ChatStore` over the same database is the same history.
+    // Compared by value: a new store over the same database is the same history.
     if (old.history != widget.history) {
       _listed = false;
       _started = false;
@@ -782,7 +812,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
         _listed = true;
       });
       _tellBinding();
-    });
+    }, onError: (Object e, StackTrace st) => _reportHistoryError(e, st, 'listing the saved chats'));
   }
 
   @override
@@ -891,11 +921,41 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
   Future<void> _save(AgentSnapshot s) async {
     final store = widget.history;
     if (store == null || s.sessionId.isEmpty || s.messages.isEmpty) return;
-    await store.save(
-      s.sessionId,
-      [for (final m in s.messages) m.json],
-      totalUsage: s.totalUsage.json,
-      source: widget.historySource,
+    final sent = s.json['messages'];
+    try {
+      final saved = await store.save(
+        s.sessionId,
+        [for (final m in s.messages) m.json],
+        totalUsage: s.totalUsage.json,
+        source: widget.historySource,
+      );
+      if (saved.merged) _showMerged(saved, sent);
+    } catch (e, st) {
+      // A save is best effort: a store that is full or gone must not end the run it follows.
+      _reportHistoryError(e, st, 'saving the chat');
+    }
+  }
+
+  /// Another window saved this chat since this one read it, and the save put this view's own
+  /// messages among that window's: show the chat as it is saved now - else the next save, which
+  /// holds only what this view shows, would drop that window's turns. Only an idle chat whose
+  /// messages are still the very list that was saved (so still the chat that was saved, and
+  /// unchanged since): a run in progress is never replaced.
+  void _showMerged(ChatRecord saved, Object? sent) {
+    if (!mounted) return;
+    final v = widget.controller.value;
+    if (v.isRunning || !identical(v.json['messages'], sent)) return;
+    _open(saved);
+  }
+
+  void _reportHistoryError(Object error, StackTrace stack, String doing) {
+    FlutterError.reportError(
+      FlutterErrorDetails(
+        exception: error,
+        stack: stack,
+        library: 'dudko_agent_flutter',
+        context: ErrorDescription('while $doing'),
+      ),
     );
   }
 
@@ -921,7 +981,11 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
 
   void _select(ChatRecord c) {
     if (c.id != widget.controller.value.sessionId) _binding?.intend(ChatChangeCause.pick, c.id);
-    _open(c);
+    if (c.loaded) {
+      _open(c);
+    } else {
+      unawaited(_openRead(c));
+    }
     if (_narrow) setState(() => _historyChoice = false);
   }
 

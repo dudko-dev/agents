@@ -6,6 +6,11 @@
 // (between runs, the conversation kept); the consent mode and the thinking level are applied
 // live.
 
+// The app keeps its chats, memory, notebook and workspace in the sembast stores of
+// dudko_agent_flutter (deprecated: the storage ports replace them, and the app moves to them in
+// a later change).
+// ignore_for_file: deprecated_member_use
+
 import 'dart:async';
 import 'dart:convert';
 

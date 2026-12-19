@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+- The device's storage is the storage contract's ports (`packages/agent-protocol/storage`) over
+  `dudko_agent_store_sqlite`: `PortChatStore`, `PortContextStore`, `PortSkillStore`, `PortRunStore`
+  and `PortVfsStore` take a `StorageBackend` (`SqliteStorage` on a device) and do what the sembast
+  stores did. A chat is saved with `messages.saveChat` and the base of its last read or save (the
+  header's `changeSeq`): only the messages that changed are written, saves of a chat run one after
+  another, and what another window of the app saved since is kept, not overwritten
+  (`ChatRecord.merged`; `AgentChat` shows the merged chat when no run goes). A turn followed from
+  another window is never saved from here. The package now depends on `dudko_agent_store_sqlite`,
+  and through it on `sqlite3`: its build hook makes the build native for every app that depends on
+  this package (an app can build SQLite from source with `hooks: user_defines: sqlite3:`). Only
+  `package:dudko_agent_store_sqlite/ports.dart` is imported here, so the web build is unchanged.
+- `AgentChat.history` takes a `ChatHistory` (a new interface; `ChatStore` and `PortChatStore`
+  implement it): source compatible for a host that passes a `ChatStore`. `ChatRecord` gains
+  `loaded` and `merged`, and `ChatRecord.header` (a listing's record: no messages read, no count in
+  the sidebar). `AgentChat` reports a failed save to `FlutterError.reportError` instead of throwing
+  it into the zone.
+- Deprecated, and removed three releases after the one that deprecates them (with the `sembast`
+  and `sembast_web` dependencies): `ChatStore`, `SembastContextStore`, `SembastSkillStore`,
+  `SembastRunStore`, `SembastVfsStore`. They work as they did.
+
 ## 0.4.3
 
 _2026-12-19_
