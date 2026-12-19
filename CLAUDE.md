@@ -65,9 +65,9 @@ package, six private apps and private examples (with their shared package):
   Orchestrator events and the web reducer's state after them), core conformance scenarios with
   a runner for any core's harness (harnesses for both cores), and a reference backend
   (swarm-shared's handler on an in-memory platform), and the STORAGE contract (`storage/`: one
-  logical data model, the ports' operations, shared scenarios with a runner for any backend, a
-  reference implementation in memory; stage 0 of the new storage layer - no app or core uses it
-  yet). TypeScript run directly by Node, no build. A new gateway route, error code or event is
+  logical data model, the ports' operations, shared scenarios with a runner for any backend, the
+  chat-merge rules with fixtures from the web app's own function, a reference implementation in
+  memory; stage 0 of the new storage layer - no app or core uses it yet). TypeScript run directly by Node, no build. A new gateway route, error code or event is
   documented there in the same pull request. Its own `CLAUDE.md` has the rules.
 - `packages/agent-dart` — `agent-dart` (the Dart package `dudko_agent`, pure Dart, no Flutter; no
   `package.json`, never on npm, not in `release-plan.mjs`; on pub.dev through `publish-pub.yml`

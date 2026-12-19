@@ -7,6 +7,7 @@
 // contract, and tests/mutants.test.ts requires some scenario to catch every one. A scenario that
 // no mutant can fail checks nothing.
 import { createHash } from 'node:crypto'
+import { isDeepStrictEqual } from 'node:util'
 import {
   BLOB_GRACE_MS,
   DEFAULT_OWNER,
@@ -22,6 +23,7 @@ import {
   type INotice,
 } from '../src/contract.ts'
 import { createStorageContract, type IStorageContract } from '../src/validate.ts'
+import { mergeChat, placeOrds, type IChatRecord, type MergeFault } from './merge.ts'
 
 // A row exactly as the dump shows it.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -56,6 +58,14 @@ export type MemoryFault =
   | 'failedCommitDropsParts'
   | 'deleteKeepsRefs'
   | 'seqOnNoop'
+  // The rules of saving a chat (merge.ts) and what `messages.saveChat` writes.
+  | MergeFault
+  | 'saveRewritesUnchanged'
+  | 'saveKeepsDropped'
+  | 'saveKeepsRefsOfDropped'
+  | 'saveHeaderAlways'
+  | 'saveSkipsBlobCheck'
+  | 'saveDropsLegacyKey'
   | 'contentAtOverwrites'
   | 'refusedStillWorks'
   | 'putDropsLegacyKey'
@@ -389,8 +399,9 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
     kind: 'file' | 'message',
     holder: string,
     want: string[],
+    check = true,
   ): void => {
-    for (const sha of want) {
+    for (const sha of check ? want : []) {
       if (!completeBlob(tx.s, owner, sha))
         throw new StorageError('blob_missing', `no complete blob ${sha}`)
     }
@@ -582,6 +593,171 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
     if (live(chat)) touchChat(tx, owner, chat, a.contentAt)
     tx.notice({ kind: 'chats', op: 'put', key: a.chatId })
     return { deleted: true }
+  }
+
+  // The rules of saving a chat that another window may have saved (merge.ts), as rows.
+  writes['messages.saveChat'] = (tx, a, owner) => {
+    const given: { json: Row; blobRefs?: string[] }[] = a.messages
+    const isRemote = (m: Row): boolean => m.remote === true
+    const seen = new Set<string>()
+    for (const m of given) {
+      if (isRemote(m.json)) continue
+      if (seen.has(m.json.id)) {
+        throw new StorageError('invalid_argument', `two messages have the id ${m.json.id}`)
+      }
+      seen.add(m.json.id)
+    }
+    for (const at of a.base?.known ?? []) {
+      if (at >= given.length) {
+        throw new StorageError('invalid_argument', `base.known: no message at index ${at}`)
+      }
+    }
+    const isObj = (v: unknown): v is Row => typeof v === 'object' && v !== null && !Array.isArray(v)
+    const chatKey = k(owner, a.id)
+    const chatRow = tx.s.tables.chats.get(chatKey)
+    const storedChat = live(chatRow) ? chatRow : undefined
+    const byOrd = (x: Row, y: Row): number =>
+      x.ord < y.ord ? -1 : x.ord > y.ord ? 1 : cmpStr(x.msgId, y.msgId)
+    const storedRows = storedChat
+      ? rowsOf(tx.s, 'messages', owner, (r) => r.chatId === a.id && live(r)).sort(byOrd)
+      : []
+    // A stored message is known by its row's `msgId`.
+    const asMessage = (r: Row): Row =>
+      isObj(r.json)
+        ? r.json.id === r.msgId
+          ? r.json
+          : { ...r.json, id: r.msgId }
+        : { id: r.msgId }
+    const view: IChatRecord = {
+      id: a.id,
+      title: a.title,
+      createdAt: a.createdAt,
+      contentAt: a.contentAt,
+      usage: a.usage ?? null,
+      source: a.source ?? null,
+      messages: given.map((m) => m.json),
+    }
+    const stored: IChatRecord | null = storedChat
+      ? {
+          id: a.id,
+          title: storedChat.title,
+          createdAt: storedChat.createdAt,
+          contentAt: storedChat.contentAt,
+          usage: storedChat.usage,
+          source: storedChat.source,
+          messages: storedRows.map(asMessage),
+        }
+      : null
+    const out = mergeChat({ view, stored, base: a.base ?? null, texts: a.texts ?? null }, faults)
+
+    const final = out.record.messages.map((json, i) => {
+      const placed = out.placed[i]!
+      return {
+        json: json as Row,
+        msgId: (json as Row).id as string,
+        // The references the window gives: only for a message taken from the view.
+        refs: placed.source === 'view' ? (given[placed.index]!.blobRefs ?? []) : undefined,
+      }
+    })
+    if (!faults.has('saveSkipsBlobCheck')) {
+      for (const f of final) {
+        for (const sha of f.refs ?? []) {
+          if (!completeBlob(tx.s, owner, sha))
+            throw new StorageError('blob_missing', `no complete blob ${sha}`)
+        }
+      }
+    }
+
+    const liveIds = new Map(storedRows.map((r) => [r.msgId as string, r]))
+    const { ords } = placeOrds(
+      final.map((f) => liveIds.get(f.msgId)?.ord ?? null),
+      faults,
+    )
+
+    // Removed (stored, not in the result) first, by id; then the rows that are new or changed, in
+    // reading order; the header last.
+    const keep = new Set(final.map((f) => f.msgId))
+    let wrote = false
+    if (!faults.has('saveKeepsDropped')) {
+      for (const r of [...storedRows]
+        .filter((x) => !keep.has(x.msgId))
+        .sort((x, y) => cmpStr(x.msgId, y.msgId))) {
+        tombstone(tx, 'messages', k(owner, a.id, r.msgId), r, owner)
+        if (!faults.has('saveKeepsRefsOfDropped'))
+          dropRefs(tx, owner, 'message', refId(a.id, r.msgId))
+        wrote = true
+      }
+    }
+    final.forEach((f, i) => {
+      const key = k(owner, a.id, f.msgId)
+      const prev = liveIds.get(f.msgId)
+      const have = rowsOf(
+        tx.s,
+        'blob_refs',
+        owner,
+        (r) => r.refKind === 'message' && r.refId === refId(a.id, f.msgId),
+      ).map((r) => r.sha256 as string)
+      const sameRefs =
+        f.refs === undefined ||
+        (f.refs.length === have.length && f.refs.every((sha) => have.includes(sha)))
+      if (
+        prev !== undefined &&
+        isDeepStrictEqual(prev.json, f.json) &&
+        prev.ord === ords[i] &&
+        sameRefs &&
+        !faults.has('saveRewritesUnchanged')
+      ) {
+        return
+      }
+      tx.put('messages', key, {
+        ownerId: owner,
+        chatId: a.id,
+        msgId: f.msgId,
+        ord: ords[i],
+        json: clone(f.json),
+        // What the old store called it is not the merge's to change.
+        legacyKey: faults.has('saveDropsLegacyKey')
+          ? null
+          : (tx.s.tables.messages.get(key)?.legacyKey ?? null),
+        ...stamp(tx, owner),
+        deletedAt: null,
+      })
+      if (f.refs !== undefined) {
+        setRefs(
+          tx,
+          owner,
+          'message',
+          refId(a.id, f.msgId),
+          f.refs,
+          !faults.has('saveSkipsBlobCheck'),
+        )
+      }
+      wrote = true
+    })
+    const header: Row = {
+      ownerId: owner,
+      id: a.id,
+      title: out.record.title,
+      createdAt: out.record.createdAt,
+      contentAt: out.record.contentAt,
+      usage: out.record.usage ?? null,
+      source: out.record.source ?? null,
+      legacyKey: faults.has('saveDropsLegacyKey') ? null : (chatRow?.legacyKey ?? null),
+    }
+    const unchanged =
+      storedChat !== undefined &&
+      (['title', 'createdAt', 'contentAt', 'usage', 'source'] as const).every((f) =>
+        isDeepStrictEqual(storedChat[f], header[f]),
+      )
+    if (!unchanged || wrote || faults.has('saveHeaderAlways')) {
+      tx.put('chats', chatKey, { ...header, ...stamp(tx, owner), deletedAt: null })
+    }
+    if (tx.writes > 0) tx.notice({ kind: 'chats', op: 'put', key: a.id })
+    return {
+      merged: out.merged,
+      chat: chatHeader(tx.s.tables.chats.get(chatKey)!),
+      messages: final.map((f) => messageOut(tx.s.tables.messages.get(k(owner, a.id, f.msgId))!)),
+    }
   }
 
   // session context

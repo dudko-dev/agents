@@ -17,11 +17,15 @@ calls the ports. A backend is done when every scenario below passes on it.
 | The reference backend (everything in memory) and its stdio harness | [`reference/memory.ts`](reference/memory.ts), [`reference/harness.ts`](reference/harness.ts) |
 | A store written by schema version 1, frozen | [`fixtures/schema/v1.json`](fixtures/schema/v1.json) |
 | The ids of keys of an older store that break the rules of an id | [`fixtures/legacy/ids.json`](fixtures/legacy/ids.json) |
+| The rules of saving a chat that another window may have saved (pure functions) | [`reference/merge.ts`](reference/merge.ts) |
+| Their fixtures: merge and title cases (from the web app's own functions), positions | [`fixtures/merge/cases.json`](fixtures/merge/cases.json), [`fixtures/merge/ord.json`](fixtures/merge/ord.json), [`scripts/merge-fixtures.ts`](scripts/merge-fixtures.ts) |
 
 ```bash
 pnpm --filter @dudko.dev/agent-protocol storage:conformance                        # the reference, in process
 pnpm --filter @dudko.dev/agent-protocol storage:conformance -- <your harness...>   # yours
 pnpm --filter @dudko.dev/agent-protocol storage:conformance --scenario cursors -- <your harness...>
+pnpm --filter @dudko.dev/agent-protocol storage:merge          # write fixtures/merge/cases.json
+pnpm --filter @dudko.dev/agent-protocol storage:merge:check    # fail when it is stale
 ```
 
 ## The model
@@ -120,6 +124,60 @@ they differ: `usage` -> `usage_json`).
   `{ kind, op, key?, namespace? }` - one per call, in order, never a value. Derived data, reads,
   no-ops, failures and crashes send none.
 
+## Saving a chat
+
+On the web a chat may be open in two windows. `messages.saveChat` saves one as the window sees it,
+**merged with what the other window may have saved, in one transaction** - the rules of
+`mergeChatRecord` in `@dudko.dev/agent-web-ui` (`packages/agent-web-ui/src/chat-history.ts`), now
+part of the contract. A device has one window and writes the messages that changed with
+`messages.put` instead.
+
+The window gives its **view** (`messages`: ChatMessage JSON in reading order) and a **base**: the
+chat's `contentAt` it last read or wrote, and which of the view's messages it already knew (by
+index; the web app compares the objects). `merged` in the answer says which way it went:
+
+- **Nothing stored** (no chat, or a deleted one), **or nothing saved since** (`stored.contentAt <=
+  base.contentAt`): the view is saved as it is - header from the arguments, messages the local ones,
+  stored messages that are not in it deleted (tombstoned, their references released).
+- **Otherwise the stored chat is the truth** (no base at all counts as "saved since"): the window's
+  **own** messages - the local ones not in `base.known` - are added to it, never replacing a stored
+  one:
+  - renumbered `msg-<n>`, past the highest `msg-<n>` among the stored ids (at most 15 digits; none:
+    start at `msg-0`), so no id collides;
+  - each placed **by its turn** (`startedAt`, a finite number): after every stored message, except
+    a stored turn that began later - another window's, run once this one's had given the session
+    back - which it goes before. Only what the times tell: a stored message without a time is never
+    passed (a chat from before turns had times merges as it always did: the own after it), nor is
+    one of the same time; an own message without a time goes after all that is stored;
+  - the header takes the stored `createdAt`, a **title made again** from the merged messages
+    (`chatTitle`: the first user message on one line, `New chat` when empty, the transcript or the
+    names of attachments when it is attachments only, cut to 59 units and `…` past 60), and the
+    **usage summed** (stored + the own assistant messages', every one of the six keys present).
+    `contentAt` and `source` are the arguments'.
+- **A turn followed from another window** (`remote: true`) is never saved from here.
+
+**Positions** (`ord`) are numbers that take a value between two neighbours, so a turn inserted
+among stored ones writes no stored row: messages that stay keep theirs while they are in strictly
+increasing order; a run of k new ones goes after the last kept one (+1..+k), before the first
+(-k..-1), evenly between two (`p + ((q - p) * j) / (k + 1)`), or 1..k when nothing is kept. If the
+result is not strictly increasing - a kept order that disagrees with the new one, or a value that
+has no precision left - **every message is numbered 1..n** in that transaction. Only rows that are
+new, removed or changed (json, position, references) are written, then the header; nothing
+different, nothing written and no notice. `fixtures/merge/ord.json` has the cases.
+
+**Fixtures.** `fixtures/merge/cases.json` holds the inputs of the pure `mergeChat` and the title
+function and what the **real** web functions answer (`scripts/merge-fixtures.ts` runs them; `--check`
+fails when they changed). The same cases run as scenarios against `messages.saveChat`
+(`src/merge-cases.ts`), so a backend is held to the file, not to this text. Where the contract
+differs from the web function on purpose, the case says `origin: "contract"`:
+
+- ids `msg-<digits>` with more than 15 digits are not numbered (the function reads them with
+  `Number`, losing digits - and a 64-bit language would disagree);
+- a title's cut never splits a surrogate pair (the function can leave half of one, which UTF-8
+  cannot hold);
+- white space is spelled out (ECMAScript's `\s`: Rust's and Go's take U+0085 and leave U+FEFF out);
+  a value of another type than the rule reads counts as absent where the function would throw.
+
 ## Scenarios
 
 `scenarios/NN-name.json`: `{ protocolVersion, name, description, steps }`; a step is
@@ -147,6 +205,9 @@ file has its reference...).
 | `files-catalogue` | literal prefixes, code-point order, the 65 536 limit, tombstones |
 | `blobs-lifecycle`, `blobs-gc-grace` | parts, each commit check, references, the 24 h grace from the last touch (a long upload, an undo) |
 | `crash-mid-write` | unfinished parts, a write that dies in the middle (a part, a commit, a small blob too), everything committed survives a reopen |
+| `chat-merge` | two windows, one chat: no turn lost, ordered by when it ran, numbers renumbered, usage summed, no stored row written |
+| `chat-save-rows`, `chat-save-errors` | what a save writes (rows, tombstones, references, the header, nothing when nothing differs), renumbering, a refused or crashed save |
+| `merge-case-*` (generated) | every case of `fixtures/merge/cases.json`, run through `messages.saveChat` |
 | `legacy-keys` | the encoded id and the original key beside it |
 | `settings-and-records`, `search-index-vectors`, `import-state` | the rest of the ports |
 | `notices`, `errors-atomic` | the notices; every refusal leaves the store as it was |
@@ -157,8 +218,10 @@ file has its reference...).
 A scenario nothing can fail checks nothing. `createMemoryBackend({ faults: [...] })` builds a
 deliberately wrong reference (no revival of tombstones, a grace that is not renewed, an offset cursor,
 a cursor that ignores its arguments, a commit that skips the size or the gap check, UTF-16 order, a
-counter shared by owners, a non-atomic write...); [`tests/mutants.test.ts`](tests/mutants.test.ts)
-requires each to fail the scenario that guards the rule. A new rule comes with a mutant.
+counter shared by owners, a non-atomic write, a merge that appends where it should place by
+turn...); [`tests/mutants.test.ts`](tests/mutants.test.ts) requires each to fail the scenario that
+guards the rule (the rules of the merge are also held by `tests/merge.test.ts`). A new rule comes
+with a mutant.
 
 ## Writing a backend
 
@@ -219,6 +282,16 @@ The specification left these open or ambiguous; the contract fixes them (the own
   the test hooks.
 - **Floats**: `ord` is a double; the scenarios compare it exactly (JSON round trip of a double that
   has a shortest form).
+- **The merge compares `contentAt`, not a counter**, as `mergeChatRecord` does with `updatedAt`: two
+  saves in the same millisecond look "not newer". (`changeSeq` would be exact, but a rename also
+  moves it and a merge recomputes the title.) The merge also recomputes the title from the first
+  user message, so a title the user typed is kept only when nobody saved in between - as today.
+- **`known` is a list of indexes** (the web app compares objects); a window that keeps its view in
+  memory computes it. A stored row's id is its `msgId` (a row written without `id` in its json is
+  read, and written back by a merge, with it).
+- **A `remote` message, a title cut, a `msg-<digits>` and white space** are specified where the web
+  function is accidental (see "Saving a chat"); `startedAt: NaN` / `Infinity` cannot be JSON and
+  means "no time" like any other non-number.
 - **Stage 0 comes in four parts** (four stacked pull requests, each green on its own): 1. this
   contract (ports, model, scenarios, the reference, the runner, the mutants, the schema fixture);
   2. the chat merge (`messages.saveChat`) and its fixtures; 3. the search fixtures; 4. the backup
