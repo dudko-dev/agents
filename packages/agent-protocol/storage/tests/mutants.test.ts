@@ -48,6 +48,8 @@ const CAUGHT_BY: Record<MemoryFault, string> = {
   mergeViewTitle: 'merge-case-title-follows-the-merged-chat',
   mergeViewCreatedAt: 'merge-case-created-at-source-and-content-at',
   mergeEqualIsNewer: 'merge-case-nobody-saved-since',
+  mergeSavedByTime: 'chat-merge-clocks',
+  mergeContentAtMovesBack: 'chat-merge-clocks',
   mergeKeepsRemote: 'merge-case-first-save',
   titleAsciiSpace: 'merge-case-title-white-space',
   titleCodePointLength: 'merge-case-title-cut',

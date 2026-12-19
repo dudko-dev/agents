@@ -19,6 +19,10 @@ export interface IRecordCase {
   messages: { [key: string]: Json }[]
 }
 
+export interface IStoredCase extends IRecordCase {
+  changeSeq: number
+}
+
 export interface IMergeCaseFile {
   protocolVersion: string
   merge: {
@@ -27,8 +31,8 @@ export interface IMergeCaseFile {
     origin: 'agent-web-ui' | 'contract'
     input: {
       view: IRecordCase
-      stored: IRecordCase | null
-      base: { contentAt: number; known: number[] } | null
+      stored: IStoredCase | null
+      base: { contentAt: number; changeSeq: number; known: number[] } | null
       texts: { voiceMessage?: string } | null
     }
     output: { merged: boolean; record: IRecordCase }
@@ -77,6 +81,22 @@ export const mergeCaseScenarios = (file = loadMergeCases()): IStorageScenario[] 
         })
       })
     }
+    // The counter is the store's, so a case cannot name its value: a window that read the chat as
+    // it is takes it from the chat (`$var`), one that read it before the other saved holds 0 - older
+    // than any chat a store has written.
+    let heldSeq: unknown = base?.changeSeq
+    if (stored && base) {
+      if (base.changeSeq > stored.changeSeq) {
+        throw new Error(`${c.name}: the base is ahead of the stored chat; no store can be there`)
+      }
+      steps.push({
+        op: 'chats.get',
+        args: { id: stored.id },
+        expect: { id: stored.id },
+        capture: { seq: 'changeSeq' },
+      })
+      heldSeq = base.changeSeq === stored.changeSeq ? { $var: 'seq' } : 0
+    }
     const out = c.output.record
     steps.push({
       op: 'messages.saveChat',
@@ -88,7 +108,7 @@ export const mergeCaseScenarios = (file = loadMergeCases()): IStorageScenario[] 
         usage: view.usage,
         source: view.source,
         messages: view.messages.map((json) => ({ json })),
-        ...(base ? { base } : {}),
+        ...(base ? { base: { ...base, changeSeq: heldSeq } } : {}),
         ...(texts ? { texts } : {}),
       },
       expect: {
