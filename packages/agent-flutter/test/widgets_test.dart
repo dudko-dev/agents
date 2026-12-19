@@ -539,8 +539,10 @@ void main() {
     expect(saved!.single.title, 'Where is my order 42? Please check the warehouse too.');
     expect(find.text('Where is my order 42? Please check the warehouse too.'), findsNWidgets(2));
     // The chat in view is marked and not opened again (the web's row is disabled while active).
+    // (The fake's session 'chat-1' is no chat id: the chat gave it one of its own at mount.)
+    final loads = c.calls.where((x) => x.startsWith('load:')).toList();
     await tester.tap(find.text('Where is my order 42? Please check the warehouse too.').first);
-    expect(c.calls.where((x) => x.startsWith('load:')), isEmpty);
+    expect(c.calls.where((x) => x.startsWith('load:')), loads);
     expect(find.textContaining('2 messages'), findsOneWidget);
     expect(tester.takeException(), isNull);
     c.dispose();

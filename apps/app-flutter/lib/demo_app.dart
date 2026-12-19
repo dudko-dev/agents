@@ -243,6 +243,10 @@ class DemoAppState extends State<DemoApp> {
   DemoDeps get _deps => widget.deps;
   late final _keys = ProviderCredentialStore(_deps.vault);
   late final _store = SettingsStore(_deps.db);
+  // The saved chats: ONE store for the app's life. A new one in each build would be a new history
+  // to the chat each frame (its list read and its chat bound again on every change while a run
+  // streams).
+  late final _chats = ChatStore(_deps.db);
   late final _listings = ModelListings(_deps.db, client: _deps.listingClient);
   // The page context of a chat embedded in a host page: off unless the start-up options turn it
   // on (the web build only; `page_context_option.dart`).
@@ -270,9 +274,9 @@ class DemoAppState extends State<DemoApp> {
             ? null
             : (size: f.size, updatedAt: f.updatedAt, content: f.content, encoding: f.encoding);
       },
-      listChats: () async => [for (final c in await ChatStore(_deps.db).list()) _searchChat(c)],
+      listChats: () async => [for (final c in await _chats.list()) _searchChat(c)],
       chat: (id) async {
-        final c = await ChatStore(_deps.db).get(id);
+        final c = await _chats.get(id);
         return c == null ? null : _searchChat(c);
       },
     ),
@@ -3416,7 +3420,7 @@ class DemoAppState extends State<DemoApp> {
         showApps: s.mcp && s.mcpApps && _deps.distribution.mcpApps,
         mcpApps: _source == null && s.mcp && s.mcpApps ? _appsFor(c) : null,
         onOpenElicitationLink: openElicitationLink,
-        history: s.history ? ChatStore(_deps.db) : null,
+        history: s.history ? _chats : null,
         historySource: _source,
         transcript: TranscriptOptions(
           showThoughts: s.showThoughts,

@@ -593,7 +593,7 @@ class AgentChat extends StatefulWidget {
   State<AgentChat> createState() => _AgentChatState();
 }
 
-class _AgentChatState extends State<AgentChat> {
+class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
   // The whole chat is the composer's drop zone (the React chat passes its root).
   final _panelKey = GlobalKey(debugLabel: 'agent-chat-drop-zone');
   List<ChatRecord> _chats = const [];
@@ -608,6 +608,13 @@ class _AgentChatState extends State<AgentChat> {
   bool _loading = false;
   // The list was read at least once (the binding decides nothing before).
   bool _listed = false;
+  // The first listing of this history was handled (the latest chat opened, or not).
+  bool _started = false;
+  // A chat named by the host at mount opens instead of the latest one (the web's `resumeLatest`).
+  late final bool _named = widget.chatId != null;
+  // The run under way, as of its last save: what marks a finished model call or a message added
+  // ([_marksOf]). A run is saved when that changes - never on a streamed word alone.
+  String? _runMarks;
   ChatBinding? _binding;
   WorkspaceFiles? _workspace;
   bool _compacting = false;
@@ -660,10 +667,40 @@ class _AgentChatState extends State<AgentChat> {
   void initState() {
     super.initState();
     _makeWorkspace();
+    WidgetsBinding.instance.addObserver(this);
     widget.controller.addListener(_onChange);
     widget.mcpApps?.addListener(_bound);
     _watchHistory();
     _bind();
+    // After this frame: a controller told during a build would tell its host during it too.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _ownSession());
+  }
+
+  bool get _begun {
+    final s = widget.controller.value;
+    return s.isRunning || s.messages.isNotEmpty;
+  }
+
+  /// A conversation that has not begun gets an id of its own ([newChatId]) before anything is
+  /// saved: never the agent's default session ('default'), which an earlier chat may hold - its
+  /// first save would write over that chat, and its run would continue that chat's memory (the
+  /// web's `useChatHistory`). An agent on a server names its own sessions.
+  void _ownSession() {
+    final c = widget.controller;
+    if (!mounted || widget.history == null || c is RemoteAgentController) return;
+    if (_begun || isChatId(c.value.sessionId)) return;
+    c.loadChat(newChatId(), messages: const []);
+  }
+
+  /// The first listing: the latest saved chat opened, unless something begun is shown or the host
+  /// named a chat (the web's `resumeLatest`).
+  void _start(List<ChatRecord> chats) {
+    if (_started) return;
+    _started = true;
+    _ownSession();
+    if (_named || widget.controller is RemoteAgentController || _begun) return;
+    final latest = chats.firstOrNull;
+    if (latest != null && latest.messages.isNotEmpty) _open(latest);
   }
 
   /// The saved chat bound to the app (`chatId` / `onChatChange`): a port of the web's binding.
@@ -710,6 +747,7 @@ class _AgentChatState extends State<AgentChat> {
     if (old.controller != widget.controller) {
       old.controller.removeListener(_onChange);
       widget.controller.addListener(_onChange);
+      WidgetsBinding.instance.addPostFrameCallback((_) => _ownSession());
     }
     if (old.mcpApps != widget.mcpApps) {
       old.mcpApps?.removeListener(_bound);
@@ -720,8 +758,10 @@ class _AgentChatState extends State<AgentChat> {
       _ownContext?.dispose();
       _ownContext = null;
     }
+    // Compared by value: a new `ChatStore` over the same database is the same history.
     if (old.history != widget.history) {
       _listed = false;
+      _started = false;
       _watchHistory();
       _bind();
     } else {
@@ -736,6 +776,7 @@ class _AgentChatState extends State<AgentChat> {
     if (store == null) return;
     _watch = store.watch().listen((chats) {
       if (!mounted) return;
+      _start(chats);
       setState(() {
         _chats = chats;
         _listed = true;
@@ -746,6 +787,9 @@ class _AgentChatState extends State<AgentChat> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    // The chat closed mid-run: what the run did so far is saved.
+    if (widget.controller.value.isRunning) _flush();
     widget.controller.removeListener(_onChange);
     widget.mcpApps?.removeListener(_bound);
     unawaited(_watch?.cancel());
@@ -757,20 +801,91 @@ class _AgentChatState extends State<AgentChat> {
     super.dispose();
   }
 
+  /// What changes when a model call of the run finishes or a message joins the transcript - and
+  /// never with a streamed word or a tool's result alone:
+  /// - the run's usage (each finished call of the planner, executor, replanner, synthesizer, a
+  ///   subagent, a decision, is counted as it ends);
+  /// - the tool calls the model asked for (a tool-loop round's answer);
+  /// - the steps and graph nodes finished (done, failed, skipped);
+  /// - the messages (the person's, sent), those delivered into the running loop (a steering
+  ///   message, a queued one), and the consents and questions answered.
+  static String _marksOf(AgentSnapshot s, List<Object?> messages) {
+    final json = s.json;
+    final answer = messages.isEmpty ? null : asJsonObject(messages.last);
+    num tokens(Object? usage) {
+      final u = asJsonObject(usage);
+      return (numOf(u, 'inputTokens') ?? 0) +
+          (numOf(u, 'outputTokens') ?? 0) +
+          (numOf(u, 'totalTokens') ?? 0);
+    }
+
+    bool over(Object? status) => status != null && status != 'running' && status != 'pending';
+    var calls = 0;
+    var finished = 0;
+    for (final step in objs(answer, 'steps')) {
+      calls += objs(step, 'toolCalls').length;
+      if (over(step['status'])) finished++;
+    }
+    for (final visit in objs(obj(obj(answer, 'graph'), 'run'), 'visits')) {
+      if (over(visit['status'])) finished++;
+    }
+    final answered = [
+      for (final k in const ['approvals', 'questions'])
+        objs(json, k).where((x) => over(x['status'])).length,
+    ];
+    return [
+      messages.length,
+      tokens(json['usage']),
+      tokens(json['totalUsage']),
+      calls,
+      finished,
+      objs(answer, 'notes').length,
+      ...answered,
+      answer?['id'],
+    ].join('|');
+  }
+
   void _onChange() {
     _tellBinding();
     final s = widget.controller.value;
-    // The conversation is saved as the view has it whenever its transcript changed and nothing
-    // runs (a run that ended - however fast -, a chat read back from a server).
+    // The conversation is saved as the view has it whenever its transcript changed: at once when
+    // nothing runs (a run that ended - however fast -, a chat read back from a server); while a
+    // run goes, after each model call that finishes and each message added ([_marksOf]) - not on
+    // every streamed word: a save writes the whole chat again. With the save when the app leaves
+    // the screen, an app killed mid-run reopens with what it had (a reopened chat shows the
+    // messages finished: the reducer's `load`).
     final messages = s.json['messages'];
     if (_loading) {
       // A saved chat opened: nothing new to save.
       _savedMessages = messages;
       return;
     }
-    if (s.isRunning || s.restoring || identical(messages, _savedMessages)) return;
+    if (s.restoring || identical(messages, _savedMessages)) return;
+    if (s.isRunning) {
+      final marks = _marksOf(s, messages is List ? messages : const []);
+      if (marks != _runMarks) {
+        _runMarks = marks;
+        _flush();
+      }
+      return;
+    }
+    _flush();
+  }
+
+  /// Save the transcript now, when it changed since it was last saved or read.
+  void _flush() {
+    final s = widget.controller.value;
+    final messages = s.json['messages'];
+    if (_loading || s.restoring || identical(messages, _savedMessages)) return;
     _savedMessages = messages;
     unawaited(_save(s));
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Leaving the screen (the app switcher, the home screen, a call): the system may end the app
+    // without another word - what the run did so far is saved now.
+    if (state != AppLifecycleState.resumed) _flush();
   }
 
   Future<void> _save(AgentSnapshot s) async {

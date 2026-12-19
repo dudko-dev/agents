@@ -5,6 +5,7 @@
 // `chatId` / `onChatChange` on a real store.
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -255,6 +256,149 @@ void main() {
     await tester.tap(find.byTooltip('Dismiss'));
     await tester.pump();
     expect(find.textContaining('This chat is not on this device'), findsNothing);
+    c.dispose();
+    await tester.runAsync(db.close);
+  });
+
+  testWidgets('AgentChat: a host that hands a NEW ChatStore of the same database each build '
+      'keeps the person\'s pick (the chat is not bound again)', (tester) async {
+    final (_, db) = await storeWith(tester);
+    final c = _SessionController();
+    // The app's way: `history: ChatStore(db)` written in its build, so a new instance each frame.
+    Widget chat() => AgentChat(controller: c, history: ChatStore(db), chatId: a);
+    await pump(tester, chat());
+    await settle(tester);
+    expect(c.session, a);
+    await tester.tap(find.text('newer topic'));
+    await settle(tester);
+    expect(c.session, b, reason: 'the row picked is open');
+    // The app builds again (it does on every change of its controller): the same chat stays.
+    for (var i = 0; i < 3; i++) {
+      await pump(tester, chat());
+      await settle(tester);
+    }
+    expect(c.session, b, reason: 'a rebuild of the host never opens another chat');
+    expect(c.calls.where((x) => x.startsWith('load:')).toList(), ['load:$a', 'load:$b']);
+    expect(ChatStore(db), ChatStore(db), reason: 'the same database and store: the same history');
+    expect(ChatStore(db) == ChatStore(db, storeName: 'other'), isFalse);
+    c.dispose();
+    await tester.runAsync(db.close);
+  });
+
+  testWidgets('AgentChat opens on the latest saved chat, in a session of its own: never the '
+      'agent\'s default session an earlier chat holds', (tester) async {
+    final (store, db) = await storeWith(tester);
+    // The core's controller starts in the session 'default'; a chat once saved under it.
+    await tester.runAsync(
+      () => store.save('default', [
+        {'id': 'd-0', 'role': 'user', 'content': 'default topic'},
+      ], now: () => 1),
+    );
+    final c = _SessionController()..session = 'default';
+    await pump(tester, AgentChat(controller: c, history: store));
+    await settle(tester);
+    expect(c.session, b, reason: 'the latest chat opened');
+    expect(find.text('newer topic'), findsNWidgets(2), reason: 'the list and the transcript');
+    final list = tester.widget<ChatHistoryList>(find.byType(ChatHistoryList));
+    expect(list.activeId, b);
+    expect(c.value.messages, hasLength(2));
+    c.dispose();
+    // Nothing saved yet: a new chat of its own id, not 'default'.
+    final empty = await tester.runAsync(() => databaseFactoryMemory.openDatabase(newChatId()));
+    final d = _SessionController()..session = 'default';
+    await pump(tester, AgentChat(key: UniqueKey(), controller: d, history: ChatStore(empty!)));
+    await settle(tester);
+    expect(isChatId(d.session), isTrue, reason: d.session);
+    expect(d.value.messages, isEmpty);
+    d.dispose();
+    await tester.runAsync(db.close);
+    await tester.runAsync(empty.close);
+  });
+
+  testWidgets('AgentChat saves a run while it goes - after each model call that finishes and '
+      'each message added, never per streamed word - and when the app leaves the screen', (
+    tester,
+  ) async {
+    final db = await tester.runAsync(() => databaseFactoryMemory.openDatabase(newChatId()));
+    final store = ChatStore(db!);
+    final c = _SessionController();
+    await pump(tester, AgentChat(controller: c, history: store));
+    await settle(tester);
+    Future<String> saved() async =>
+        jsonEncode((await tester.runAsync<ChatRecord?>(() => store.get(fresh)))?.messages);
+    Json step(String id, String text) => {'id': id, 'description': text};
+    final s1 = step('s1', 'Find the laptops');
+    // The person's message, sent: written at once.
+    c.status('running');
+    c.events([
+      {'type': 'run.start', 'goal': 'Compare three laptops'},
+    ]);
+    await settle(tester);
+    expect(await saved(), contains('Compare three laptops'), reason: 'the message sent');
+    // A step streams: a save writes the whole chat again, so words alone write nothing.
+    c.events([
+      {'type': 'step.start', 'index': 0, 'total': 2, 'step': s1},
+      for (final w in ['Three ', 'models ', 'found.'])
+        {'type': 'step.text-delta', 'step': s1, 'delta': w},
+    ]);
+    await settle(tester);
+    await tester.pump(const Duration(seconds: 10));
+    await settle(tester);
+    expect(await saved(), isNot(contains('models found.')), reason: 'streamed words write nothing');
+    // The model's answer of a tool-loop round (a tool asked for): written.
+    c.events([
+      {
+        'type': 'step.tool-call',
+        'step': s1,
+        'name': 'web_search',
+        'input': {'q': 'laptops'},
+      },
+    ]);
+    await settle(tester);
+    expect(await saved(), contains('web_search'), reason: 'a round\'s model answer');
+    // The tool's result alone: not.
+    c.events([
+      {'type': 'step.tool-result', 'step': s1, 'name': 'web_search', 'output': 'RESULT-42'},
+    ]);
+    await settle(tester);
+    expect(await saved(), isNot(contains('RESULT-42')), reason: 'a tool result alone');
+    // A model call that ends (its usage counted), mid-step: written.
+    c.events([
+      {
+        'type': 'usage',
+        'phase': 'execute',
+        'usage': {'inputTokens': 120, 'outputTokens': 30, 'totalTokens': 150},
+      },
+    ]);
+    await settle(tester);
+    expect(await saved(), contains('RESULT-42'), reason: 'a model call finished');
+    // A message sent into the running loop, delivered: written at once.
+    c.events([
+      {'type': 'message.queued', 'id': 'q1', 'text': 'Under 1000 dollars'},
+      {'type': 'message.delivered', 'id': 'q1', 'text': 'Under 1000 dollars', 'at': 'round'},
+    ]);
+    await settle(tester);
+    expect(await saved(), contains('Under 1000 dollars'), reason: 'a steering message');
+    // The next words stream: not written until the app goes to the background - then at once.
+    c.events([
+      {'type': 'step.text-delta', 'step': s1, 'delta': ' Cheapest first.'},
+    ]);
+    await settle(tester);
+    expect(await saved(), isNot(contains('Cheapest first.')));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    expect(await saved(), contains('Cheapest first.'), reason: 'the app left the screen');
+    for (final back in [
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(back);
+    }
+    c.status('ready');
+    await settle(tester);
     c.dispose();
     await tester.runAsync(db.close);
   });
