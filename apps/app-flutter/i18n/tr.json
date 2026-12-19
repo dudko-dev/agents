@@ -12,6 +12,7 @@
   "fl.modelWaits": "{model} bekliyor: Sağlayıcılar'da {provider} bağlayın.",
   "fl.stillOn": "O zamana kadar sohbet {model} ile devam eder.",
   "fl.resetSettings": "Ayarları sıfırla",
+  "fl.appVersion": "Sürüm {version}",
   "fl.serverEmpty": "agent-protocol sunucunuzu Ayarlar → Sağlayıcılar'da bağlayın: burada onun ajanı yanıt verecek.",
   "fl.prov.deviceBlurb": "Bu cihazda çalışan bir model. Anahtar yok; istediğinizde bir kez indirilir.",
   "fl.prov.backendName": "Bir sunucu (ajan arka ucu)",

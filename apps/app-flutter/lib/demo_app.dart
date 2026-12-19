@@ -37,6 +37,7 @@ import 'app/tune_screen.dart';
 import 'app/tuning.dart';
 import 'app/unavailable.dart';
 import 'app/unsaved.dart';
+import 'app/version_line.dart';
 import 'app/voice.dart';
 import 'app/voice_ui.dart';
 import 'app/words.dart';
@@ -3165,6 +3166,7 @@ class DemoAppState extends State<DemoApp> {
                   ),
                 ],
               ),
+              const AppVersionLine(key: ValueKey('app-version')),
             ],
           ),
         ];

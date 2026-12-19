@@ -12,6 +12,7 @@
   "fl.modelWaits": "{model} чека: повежите {provider} у Добављачима.",
   "fl.stillOn": "До тада разговор остаје на {model}.",
   "fl.resetSettings": "Врати подешавања",
+  "fl.appVersion": "Верзија {version}",
   "fl.serverEmpty": "Повежите свој agent-protocol сервер у Подешавања → Добављачи: овде ће одговарати његов агент.",
   "fl.prov.deviceBlurb": "Модел који ради на овом уређају. Без кључа; преузима се једном, када то затражите.",
   "fl.prov.backendName": "Сервер (позадина агента)",

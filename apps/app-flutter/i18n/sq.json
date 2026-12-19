@@ -12,6 +12,7 @@
   "fl.modelWaits": "{model} pret: lidhni {provider} te Ofruesit.",
   "fl.stillOn": "Deri atëherë biseda mbetet te {model}.",
   "fl.resetSettings": "Rivendos cilësimet",
+  "fl.appVersion": "Versioni {version}",
   "fl.serverEmpty": "Lidhni serverin tuaj agent-protocol te Cilësimet → Ofruesit: këtu do të përgjigjet agjenti i tij.",
   "fl.prov.deviceBlurb": "Një model që punon në këtë pajisje. Pa çelës; shkarkohet një herë, kur e kërkoni.",
   "fl.prov.backendName": "Një server (backend agjenti)",

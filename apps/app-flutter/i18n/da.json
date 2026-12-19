@@ -12,6 +12,7 @@
   "fl.modelWaits": "{model} venter: forbind {provider} under Udbydere.",
   "fl.stillOn": "Indtil da bliver chatten på {model}.",
   "fl.resetSettings": "Nulstil indstillinger",
+  "fl.appVersion": "Version {version}",
   "fl.serverEmpty": "Forbind din agent-protocol-server under Indstillinger → Udbydere: dens agent svarer så her.",
   "fl.prov.deviceBlurb": "En model, der kører på denne enhed. Ingen nøgle; hentes én gang, når du beder om det.",
   "fl.prov.backendName": "En server (agent-backend)",

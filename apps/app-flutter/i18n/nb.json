@@ -12,6 +12,7 @@
   "fl.modelWaits": "{model} venter: koble til {provider} under Leverandører.",
   "fl.stillOn": "Inntil da blir chatten på {model}.",
   "fl.resetSettings": "Tilbakestill innstillingene",
+  "fl.appVersion": "Versjon {version}",
   "fl.serverEmpty": "Koble til agent-protocol-serveren din under Innstillinger → Leverandører: agenten dens svarer da her.",
   "fl.prov.deviceBlurb": "En modell som kjører på denne enheten. Ingen nøkkel; lastes ned én gang, når du ber om det.",
   "fl.prov.backendName": "En server (agent-backend)",

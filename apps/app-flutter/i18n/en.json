@@ -12,6 +12,7 @@
   "fl.modelWaits": "{model} waits: connect {provider} in Providers.",
   "fl.stillOn": "Until then the chat stays on {model}.",
   "fl.resetSettings": "Reset the settings",
+  "fl.appVersion": "Version {version}",
   "fl.serverEmpty": "Connect your agent-protocol server in Settings → Providers: its agent answers here.",
   "fl.prov.deviceBlurb": "A model that runs on this device. No key; it is downloaded once, when you ask.",
   "fl.prov.backendName": "A server (agent backend)",

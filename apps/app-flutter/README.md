@@ -173,7 +173,9 @@ has (the app's Voice is not here yet):
   dictation, slash commands, `/orchestrate`, the context meter: off takes the feature away),
   Backup (below), Reset the settings, and Delete everything on this device (the keys, the
   settings, the chats, the files, the notes and lessons, the MCP servers; its question offers
-  "Back up first").
+  "Back up first"), and last a muted line naming the build: "Version 0.0.2", the version from
+  `pubspec.yaml` (no build number), read by `package_info_plus` (`lib/app/version_line.dart`;
+  on the web from the build's `version.json`).
 - **Backup**, as the app's: one `.zip` with the chats, the settings, the model choice, your
   skills, the MCP servers, the notes, the lessons and - unless "Include files" is unticked - the
   files. The keys (and the MCP servers' header values) go in ONLY under a passphrase of at least

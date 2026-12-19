@@ -73,6 +73,9 @@ dependencies:
   crypto: ^3.0.6
   ffi: ^2.1.4
   web: ^1.1.1
+  # The app's version in Settings -> App and data (BSD-3-Clause): the
+  # platform's own record off the web, the build's version.json on the web.
+  package_info_plus: ^10.2.2
 
 dev_dependencies:
   flutter_secure_storage: ^11.2.0

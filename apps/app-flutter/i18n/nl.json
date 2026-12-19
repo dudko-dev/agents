@@ -12,6 +12,7 @@
   "fl.modelWaits": "{model} wacht: koppel {provider} bij Aanbieders.",
   "fl.stillOn": "Tot die tijd blijft de chat op {model}.",
   "fl.resetSettings": "Instellingen herstellen",
+  "fl.appVersion": "Versie {version}",
   "fl.serverEmpty": "Koppel je agent-protocol-server bij Instellingen → Aanbieders: hier antwoordt dan zijn agent.",
   "fl.prov.deviceBlurb": "Een model dat op dit apparaat draait. Geen sleutel; één keer gedownload, wanneer je erom vraagt.",
   "fl.prov.backendName": "Een server (agent-backend)",

@@ -12,6 +12,7 @@
   "fl.modelWaits": "{model} așteaptă: conectați {provider} în Furnizori.",
   "fl.stillOn": "Până atunci conversația rămâne pe {model}.",
   "fl.resetSettings": "Resetați setările",
+  "fl.appVersion": "Versiunea {version}",
   "fl.serverEmpty": "Conectați serverul dumneavoastră agent-protocol în Setări → Furnizori: agentul său va răspunde aici.",
   "fl.prov.deviceBlurb": "Un model care rulează pe acest dispozitiv. Fără cheie; se descarcă o singură dată, când cereți.",
   "fl.prov.backendName": "Un server (backend de agent)",
