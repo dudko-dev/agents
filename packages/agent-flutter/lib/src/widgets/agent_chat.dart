@@ -612,8 +612,10 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
   bool _started = false;
   // A chat named by the host at mount opens instead of the latest one (the web's `resumeLatest`).
   late final bool _named = widget.chatId != null;
-  // A save of the run under way, due (at most one every [_runSaveEvery]).
-  Timer? _runSave;
+  // The run under way: its answer's id and how many of its steps / graph nodes had finished at
+  // the last save (a run is saved per finished step, not on every streamed word).
+  String? _runAnswer;
+  int _runFinished = 0;
   ChatBinding? _binding;
   WorkspaceFiles? _workspace;
   bool _compacting = false;
@@ -746,8 +748,6 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     if (old.controller != widget.controller) {
       old.controller.removeListener(_onChange);
       widget.controller.addListener(_onChange);
-      _runSave?.cancel();
-      _runSave = null;
       WidgetsBinding.instance.addPostFrameCallback((_) => _ownSession());
     }
     if (old.mcpApps != widget.mcpApps) {
@@ -789,9 +789,8 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    // A run's save that was due: made now (the chat may be closed mid-run).
-    if (_runSave != null) _flush();
-    _runSave?.cancel();
+    // The chat closed mid-run: what the run did so far is saved.
+    if (widget.controller.value.isRunning) _flush();
     widget.controller.removeListener(_onChange);
     widget.mcpApps?.removeListener(_bound);
     unawaited(_watch?.cancel());
@@ -803,16 +802,30 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  /// A run under way is saved at most this often (and when the app leaves the screen).
-  static const _runSaveEvery = Duration(seconds: 2);
+  /// How many steps (a plan's) and graph nodes (an orchestrated run's visits) of [answer] have
+  /// finished - done, failed, skipped.
+  static int _finishedIn(Json? answer) {
+    if (answer == null) return 0;
+    bool over(Object? status) => status != null && status != 'running' && status != 'pending';
+    var n = 0;
+    for (final step in objs(answer, 'steps')) {
+      if (over(step['status'])) n++;
+    }
+    for (final visit in objs(obj(obj(answer, 'graph'), 'run'), 'visits')) {
+      if (over(visit['status'])) n++;
+    }
+    return n;
+  }
 
   void _onChange() {
     _tellBinding();
     final s = widget.controller.value;
     // The conversation is saved as the view has it whenever its transcript changed: at once when
     // nothing runs (a run that ended - however fast -, a chat read back from a server); while a
-    // run goes, at most every [_runSaveEvery] - an app killed mid-run reopens with what it had
-    // (a reopened chat shows the messages finished: the reducer's `load`).
+    // run goes, each time one of its steps (or graph nodes) finishes - not on every streamed word:
+    // a save writes the whole chat again. With the save when the app leaves the screen, an app
+    // killed mid-run reopens with what it had (a reopened chat shows the messages finished: the
+    // reducer's `load`).
     final messages = s.json['messages'];
     if (_loading) {
       // A saved chat opened: nothing new to save.
@@ -821,10 +834,17 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     }
     if (s.restoring || identical(messages, _savedMessages)) return;
     if (s.isRunning) {
-      _runSave ??= Timer(_runSaveEvery, () {
-        _runSave = null;
-        if (mounted) _flush();
-      });
+      final answer = messages is List && messages.isNotEmpty ? asJsonObject(messages.last) : null;
+      final id = '${answer?['id']}';
+      final finished = _finishedIn(answer);
+      if (id != _runAnswer) {
+        _runAnswer = id;
+        _runFinished = 0;
+      }
+      if (finished > _runFinished) {
+        _runFinished = finished;
+        _flush();
+      }
       return;
     }
     _flush();
@@ -832,8 +852,6 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
 
   /// Save the transcript now, when it changed since it was last saved or read.
   void _flush() {
-    _runSave?.cancel();
-    _runSave = null;
     final s = widget.controller.value;
     final messages = s.json['messages'];
     if (_loading || s.restoring || identical(messages, _savedMessages)) return;
@@ -861,8 +879,6 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
 
   /// Show a saved chat.
   void _open(ChatRecord c) {
-    _runSave?.cancel();
-    _runSave = null;
     _loading = true;
     try {
       widget.controller.loadChat(c.id, messages: c.messages, totalUsage: c.totalUsage);
