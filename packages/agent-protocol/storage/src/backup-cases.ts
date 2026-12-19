@@ -5,7 +5,7 @@
 // whole (`error`) or a part that is left out while every other part is read (`left`); `guard` is
 // the `BackupFault` that switches the guard off, which makes the archive read as a good one.
 import {
-  writeBackup,
+  writeBackupFixedForTests,
   type BackupErrorCode,
   type BackupFault,
   type PartName,
@@ -13,7 +13,13 @@ import {
 import { readZip, writeZip, type IZipLimits } from '../reference/zip.ts'
 import { BACKUP_LIMITS, type IBackupLimits } from './backup-spec.ts'
 import { craftZip } from './zip-craft.ts'
-import { SAMPLE_APP_VERSION, SAMPLE_CREATED, SAMPLE_ID, sampleContent } from './backup-sample.ts'
+import {
+  SAMPLE_APP_VERSION,
+  SAMPLE_CREATED,
+  SAMPLE_ID,
+  SAMPLE_SEAL,
+  sampleContent,
+} from './backup-sample.ts'
 
 export type BackupExpect =
   { error: BackupErrorCode; guard: BackupFault } | { left: PartName; guard: BackupFault }
@@ -37,11 +43,11 @@ const zipLimits = (limits: Partial<IBackupLimits> = {}): IZipLimits => {
 }
 
 export const baseArchive = (withKeys = true): Uint8Array =>
-  writeBackup(sampleContent('web', withKeys), {
-    app: { name: 'web', version: SAMPLE_APP_VERSION },
-    id: SAMPLE_ID,
-    created: SAMPLE_CREATED,
-  })
+  writeBackupFixedForTests(
+    sampleContent('web', withKeys),
+    { app: { name: 'web', version: SAMPLE_APP_VERSION }, id: SAMPLE_ID, created: SAMPLE_CREATED },
+    SAMPLE_SEAL,
+  )
 
 const entriesOf = (zip: Uint8Array): Entries =>
   new Map(readZip(zip, { limits: zipLimits() }).map((f) => [f.name, f.bytes]))
@@ -324,17 +330,6 @@ export const BACKUP_CASES: IBackupCase[] = [
       }),
   ),
   partCase(
-    'message-id-used-twice',
-    'two messages of one chat with one id (a store holds one message per id)',
-    'chats',
-    'partUnique',
-    (e) =>
-      change(e, 'chats/1.json', (c) => {
-        c.messages[1].id = c.messages[0].id
-        return c
-      }),
-  ),
-  partCase(
     'legacy-key-of-no-message',
     'an original key for an id the chat has no message of',
     'chats',
@@ -364,6 +359,18 @@ export const BACKUP_CASES: IBackupCase[] = [
     (e) =>
       change(e, 'chats/1.json', (c) => {
         c.legacyKeys = { m1: 'a\tb' }
+        return c
+      }),
+  ),
+  partCase(
+    'legacy-key-of-another-id-made-different',
+    'an original key given for an id with a made-different suffix that is not its encoding',
+    'chats',
+    'partShape',
+    (e) =>
+      change(e, 'chats/1.json', (c) => {
+        c.messages[0].id = 'm1~2'
+        c.legacyKeys = { 'm1~2': 'a\tb' }
         return c
       }),
   ),
@@ -411,6 +418,42 @@ export const BACKUP_CASES: IBackupCase[] = [
       delete l[0].content
       return l
     }),
+  ),
+  ...(
+    [
+      ['skill-name-with-capitals', 'a name with a capital letter', 'Travel-Plan'],
+      ['skill-name-with-two-hyphens', 'a name with two hyphens in a row', 'travel--plan'],
+      ['skill-name-ending-with-a-hyphen', 'a name that ends with a hyphen', 'travel-'],
+      ['skill-name-with-a-space', 'a name with a space', 'travel plan'],
+      ['skill-name-too-long', 'a name of 65 characters', 'a'.repeat(65)],
+    ] as const
+  ).map(([name, note, bad]) =>
+    partCase(name, note, 'skills', 'partShape', (e) =>
+      change(e, 'skills.json', (l) => {
+        l[0].name = bad
+        return l
+      }),
+    ),
+  ),
+  ...(
+    [
+      ['skill-file-path-climbs', 'a path that climbs out of the skill', '../outside.md'],
+      ['skill-file-path-is-absolute', 'a path with a slash first', '/etc/hosts'],
+      ['skill-file-path-with-a-dot-segment', 'a "." segment', 'notes/./a.md'],
+      ['skill-file-path-with-a-dot-dot-segment', 'a ".." segment in the middle', 'notes/../a.md'],
+      ['skill-file-path-with-an-empty-segment', 'two slashes in a row', 'notes//a.md'],
+      ['skill-file-path-ends-with-a-slash', 'a slash last', 'notes/'],
+      ['skill-file-path-with-a-backslash', 'a backslash', 'notes\\a.md'],
+      ['skill-file-path-with-a-control-character', 'a tab in a path', 'notes/a\tb.md'],
+      ['skill-file-path-with-a-delete-character', 'U+007F in a path', 'notes/a\u007fb.md'],
+    ] as const
+  ).map(([name, note, bad]) =>
+    partCase(name, note, 'skills', 'partShape', (e) =>
+      change(e, 'skills.json', (l) => {
+        l[0].files[0].path = bad
+        return l
+      }),
+    ),
   ),
   partCase('skill-name-used-twice', 'two skills of one name', 'skills', 'partUnique', (e) =>
     change(e, 'skills.json', (l) => {

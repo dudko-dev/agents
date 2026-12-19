@@ -1,8 +1,10 @@
-// Reading an old backup loses nothing the old app's own reader took (README "Backup"): a message
+// Reading a backup loses nothing the old app's own reader took (README "Backup"): a message
 // without an id, a message id with a tab in it, a rule named by the tool, a name that is not in
-// normal form. Each leniency has its archive (fixtures/backup/legacy), its test, and a mutant of
-// the reader without it (`LegacyFault`) that the test catches. The shared format stays strict
-// about all of it: its own damaged archives are in backup.test.ts.
+// normal form - and, in any format, a message id a chat has twice. Each leniency has its archive
+// (fixtures/backup/legacy), its test, and a mutant of the reader without it (`LegacyFault`) that
+// the test catches. The shared format stays strict about the rest of it (a control character in an
+// id, a rule by the tool, a name not in normal form): its own damaged archives are in
+// backup.test.ts.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
@@ -15,6 +17,7 @@ import {
   breaksIdRules,
   generatedMessageId,
   readBackup,
+  uniqueMessageIds,
   writeBackup,
   type IBackupChat,
   type Part,
@@ -29,7 +32,7 @@ import {
 } from '../src/backup-sample.ts'
 import { BACKUP_LIMITS } from '../src/backup-spec.ts'
 import { legacyId } from '../src/contract.ts'
-import { LEGACY_CASES } from '../src/legacy-cases.ts'
+import { LEGACY_CASES, LONG_ID } from '../src/legacy-cases.ts'
 import { FIXTURES_DIR } from '../src/paths.ts'
 import type { IIndexFile } from '../scripts/backup-fixtures.ts'
 
@@ -126,19 +129,96 @@ test('the made id is a function of the chat and the place, and is an id', () => 
   )
 })
 
-test('a message id a chat has twice is kept once and the others are made', () => {
+test('a message id a chat has twice: every message is kept, the later ones take <id>~<k>', () => {
   const zip = fixture('flutter-message-id-used-twice')
   const chat = chatOf(zip, 'flutter', 'chat-fl-0002')
-  assert.deepEqual(ids(chat), [
-    'm1',
-    'legacy-wag24x7vd6ywwui2t4th33l75s2sddbz2mtu7xdtp2klwcvt7xia',
-    'legacy-hrzwcmj2nbvxx4vs4cbyla7rgeu7uhvsad4f7ymyjy65fqkzhl4q',
-  ])
+  assert.deepEqual(ids(chat), ['m1', 'm1~2', 'm1~3'])
   assert.deepEqual(
     chat.messages.map((m) => m.content),
     ['One.', 'Two.', 'Three.'],
   )
-  assert.deepEqual(readBackup(zip, { app: 'flutter' }).notes, ['message_id_generated:chat-fl-0002'])
+  assert.deepEqual(readBackup(zip, { app: 'flutter' }).notes, ['message_id_repeated:chat-fl-0002'])
+})
+
+test('the ids of a chat are made different the same way every time, and only where they repeat', () => {
+  const same = (ids: string[], want: string[]): void =>
+    assert.deepEqual(uniqueMessageIds(ids), want, ids.join(' '))
+  same([], [])
+  same(['a', 'b', 'c'], ['a', 'b', 'c'])
+  same(['a', 'a'], ['a', 'a~2'])
+  same(['a', 'a', 'a'], ['a', 'a~2', 'a~3'])
+  // A name another message has as its own is not taken (the later `a` finds the first one free).
+  same(['a', 'a', 'a~2', 'a'], ['a', 'a~3', 'a~2', 'a~4'])
+  same(['a~2', 'a', 'a'], ['a~2', 'a', 'a~3'])
+  // The same for an id that is itself a made-looking name: `a~2` has `a~2~2` as its own, so its
+  // repeat is `a~2~3`.
+  same(['a', 'a', 'a~2~2', 'a~2', 'a~2'], ['a', 'a~3', 'a~2~2', 'a~2', 'a~2~3'])
+  // The first one of an id keeps it, wherever it is; the ids as written are not changed otherwise.
+  same(['b', 'a', 'b', 'a'], ['b', 'a', 'b~2', 'a~2'])
+  // 1024 characters is the longest an id is: the id is cut to make room for the suffix, by
+  // characters (the first one of this id is two UTF-16 units).
+  const out = uniqueMessageIds([LONG_ID, LONG_ID, LONG_ID])
+  assert.equal(out[0], LONG_ID)
+  assert.equal(out[1], `\u{1f600}${'b'.repeat(1021)}~2`)
+  assert.equal(out[2], `\u{1f600}${'b'.repeat(1021)}~3`)
+  assert.equal([...out[1]!].length, 1024)
+  assert.equal(new Set(out).size, 3)
+  // The length is counted in characters, not in UTF-16 units: 1022 of two units each plus `~2` is
+  // 1024 characters, so nothing is cut; one more, and the id loses its last character.
+  const wide = '\u{1f600}'.repeat(1022)
+  same([wide, wide, wide], [wide, `${wide}~2`, `${wide}~3`])
+  assert.equal([...`${wide}~2`].length, 1024)
+  const wider = '\u{1f600}'.repeat(1023)
+  same([wider, wider], [wider, `${'\u{1f600}'.repeat(1022)}~2`])
+})
+
+test('a chat of the shared format that has an id twice is read whole, as an old one is', () => {
+  const zip = fixture('shared-message-ids-repeated')
+  const r = readBackup(zip, { app: 'web' })
+  const first = chatOf(zip, 'web', 'chat-sh-0001')
+  assert.deepEqual(ids(first), ['a', 'a~3', 'a~2', 'a~4'])
+  assert.deepEqual(
+    first.messages.map((m) => m.content),
+    [
+      'Message 1 of chat-sh-0001.',
+      'Message 2 of chat-sh-0001.',
+      'Message 3 of chat-sh-0001.',
+      'Message 4 of chat-sh-0001.',
+    ],
+  )
+  const second = chatOf(zip, 'web', 'chat-sh-0002')
+  assert.deepEqual(ids(second), [LONG_ID, `\u{1f600}${'b'.repeat(1021)}~2`])
+  assert.deepEqual(r.notes, [
+    'message_id_repeated:chat-sh-0001',
+    'message_id_repeated:chat-sh-0002',
+  ])
+  assert.equal(first.legacyKeys, undefined)
+  // The made ids are plain ids: what is read is written and read again as it is.
+  const again = writeBackup(
+    { chats: value(r.chats) },
+    { app: { name: 'web', version: SAMPLE_APP_VERSION }, id: SAMPLE_ID, created: SAMPLE_CREATED },
+  )
+  const back = readBackup(again, { app: 'web' })
+  assert.deepEqual(back.notes, [])
+  assert.deepEqual(value(back.chats), value(r.chats))
+})
+
+test('the writer does not take an id twice in a chat (the exporter makes them different first)', () => {
+  const chat = value(readBackup(fixture('shared-message-ids-repeated'), { app: 'web' }).chats)[0]!
+  const twice = JSON.parse(JSON.stringify(chat)) as IBackupChat
+  twice.messages[1]!.id = String(twice.messages[0]!.id)
+  assert.throws(
+    () =>
+      writeBackup(
+        { chats: [twice] },
+        {
+          app: { name: 'web', version: SAMPLE_APP_VERSION },
+          id: SAMPLE_ID,
+          created: SAMPLE_CREATED,
+        },
+      ),
+    (err: unknown) => err instanceof BackupError && err.code === 'invalid',
+  )
 })
 
 // ---- a message id with a control character, or nothing (both formats)
@@ -163,21 +243,24 @@ test('a message id the old formats took is kept: its id is the encoding and the 
   assert.equal('p%q' in chat.legacyKeys!, false)
   assert.equal(chat.messages[0]!.content, 'Tab.')
   assert.ok(r.notes.includes('message_id_mapped:chat-web-0001'))
-  assert.equal(r.notes.includes('message_id_mapped:chat-web-0002'), false)
+  assert.equal(r.notes.includes('message_id_repeated:chat-web-0001'), false)
 })
 
-test('an id that meets another once mapped is made, not lost', () => {
+test('an id that meets another once mapped is made different, and its original is kept', () => {
   const zip = fixture('web-message-ids-with-control-characters')
   const chat = chatOf(zip, 'web', 'chat-web-0002')
-  // "a%09b" is a good id as it is, and it is what "a<tab>b" would be: the second message gets one.
-  assert.deepEqual(ids(chat), [
-    'a%09b',
-    'legacy-pvefke7wh32uy6sze25qpqk2hh7kgc6spyspgtvmdmhifdkujera',
-  ])
-  assert.equal(chat.legacyKeys, undefined)
+  // "a%09b" is a good id as it is, and it is what "a<tab>b" would be: the second message is
+  // `a%09b~2`, and the original key stays with it.
+  assert.deepEqual(ids(chat), ['a%09b', 'a%09b~2'])
+  assert.deepEqual(chat.legacyKeys, { 'a%09b~2': 'a\tb' })
+  assert.deepEqual(
+    chat.messages.map((m) => m.content),
+    ['Plain.', 'Tab.'],
+  )
   assert.deepEqual(readBackup(zip, { app: 'web' }).notes, [
     'message_id_mapped:chat-web-0001',
-    'message_id_generated:chat-web-0002',
+    'message_id_mapped:chat-web-0002',
+    'message_id_repeated:chat-web-0002',
   ])
 })
 

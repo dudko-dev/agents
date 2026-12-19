@@ -6,6 +6,11 @@ import type { IBackupContent, IBackupFile, IKeysPlain, JsonObject } from '../ref
 export const SAMPLE_ID = '5b0b6f1e-4f0e-4a4c-9a31-2f3c8e1d7a10'
 export const SAMPLE_CREATED = '2026-12-01T10:00:00.000Z'
 export const SAMPLE_PASSPHRASE = 'fake passphrase for tests only'
+// The salt and the IV of the fixtures (a person's backup draws its own: `sealKeys` never takes them).
+export const SAMPLE_SEAL = {
+  salt: Uint8Array.from({ length: 16 }, (_, i) => i + 1),
+  iv: Uint8Array.from({ length: 12 }, (_, i) => 101 + i),
+}
 export const SAMPLE_APP_VERSION = 'fixture'
 
 const bytes = (s: string): Uint8Array => new TextEncoder().encode(s)
@@ -155,8 +160,6 @@ export const sampleContent = (app: 'web' | 'flutter', withKeys = false): IBackup
         keys: {
           plain: SAMPLE_KEYS,
           passphrase: SAMPLE_PASSPHRASE,
-          salt: Uint8Array.from({ length: 16 }, (_, i) => i + 1),
-          iv: Uint8Array.from({ length: 12 }, (_, i) => 101 + i),
         },
       }
     : {}),

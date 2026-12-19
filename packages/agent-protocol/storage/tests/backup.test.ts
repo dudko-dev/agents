@@ -14,7 +14,9 @@ import {
   openKeys,
   readBackup,
   sealKeys,
+  sealKeysFixedForTests,
   writeBackup,
+  writeBackupFixedForTests,
   type IBackupContent,
   type Part,
 } from '../reference/backup.ts'
@@ -27,6 +29,7 @@ import {
   SAMPLE_ID,
   SAMPLE_KEYS,
   SAMPLE_PASSPHRASE,
+  SAMPLE_SEAL,
   sampleContent,
   sampleFiles,
 } from '../src/backup-sample.ts'
@@ -402,6 +405,55 @@ test('the keys open with the passphrase, only with it, and only in the backup th
   }
   assert.deepEqual(openKeys(slipped, SAMPLE_PASSPHRASE, ['keysAad']), SAMPLE_KEYS)
   assert.throws(() => openKeys(slipped, SAMPLE_PASSPHRASE), { code: 'passphrase' })
+})
+
+test('the salt and the IV are drawn at random every time: a caller cannot give them, only the fixtures fix them', () => {
+  const o = { backupFormat: BACKUP_FORMAT, backupId: SAMPLE_ID }
+  const a = sealKeys(SAMPLE_KEYS, SAMPLE_PASSPHRASE, o)
+  const b = sealKeys(SAMPLE_KEYS, SAMPLE_PASSPHRASE, o)
+  assert.notEqual(a.kdf.salt, b.kdf.salt)
+  assert.notEqual(a.cipher.iv, b.cipher.iv)
+  assert.equal(Buffer.from(a.kdf.salt, 'base64').length, 16)
+  assert.equal(Buffer.from(a.cipher.iv, 'base64').length, 12)
+  // Values given anyway (past the types) are not used.
+  const given = {
+    ...o,
+    salt: SAMPLE_SEAL.salt,
+    iv: SAMPLE_SEAL.iv,
+  } as unknown as typeof o
+  const c = sealKeys(SAMPLE_KEYS, SAMPLE_PASSPHRASE, given)
+  assert.notEqual(c.kdf.salt, Buffer.from(SAMPLE_SEAL.salt).toString('base64'))
+  assert.notEqual(c.cipher.iv, Buffer.from(SAMPLE_SEAL.iv).toString('base64'))
+  // The same for a whole backup: written twice, the keys entry differs (and opens).
+  const content = sampleContent('web', true)
+  const meta = {
+    app: { name: 'web', version: SAMPLE_APP_VERSION },
+    id: SAMPLE_ID,
+    created: SAMPLE_CREATED,
+  }
+  const one = writeBackup(content, meta)
+  const two = writeBackup(content, meta)
+  assert.notDeepEqual(one, two)
+  assert.deepEqual(openKeys(readBackup(two), SAMPLE_PASSPHRASE), SAMPLE_KEYS)
+  // A seal given in the options (past the types) is not used either.
+  const slipped = writeBackup(content, {
+    ...meta,
+    fixed: SAMPLE_SEAL,
+    salt: SAMPLE_SEAL.salt,
+    iv: SAMPLE_SEAL.iv,
+  } as unknown as typeof meta)
+  assert.notDeepEqual(slipped, writeBackupFixedForTests(content, meta, SAMPLE_SEAL))
+  const sealed = readBackup(slipped).keys
+  assert.ok(sealed?.ok)
+  assert.notEqual(sealed.value.kdf.salt, Buffer.from(SAMPLE_SEAL.salt).toString('base64'))
+  // The test-only seam fixes them: same archive, byte for byte, with the values that were given.
+  assert.deepEqual(
+    writeBackupFixedForTests(content, meta, SAMPLE_SEAL),
+    writeBackupFixedForTests(content, meta, SAMPLE_SEAL),
+  )
+  const fixed = sealKeysFixedForTests(SAMPLE_KEYS, SAMPLE_PASSPHRASE, o, SAMPLE_SEAL)
+  assert.equal(fixed.kdf.salt, Buffer.from(SAMPLE_SEAL.salt).toString('base64'))
+  assert.equal(fixed.cipher.iv, Buffer.from(SAMPLE_SEAL.iv).toString('base64'))
 })
 
 test('the passphrase has at least 12 characters (of text, not of bytes)', () => {

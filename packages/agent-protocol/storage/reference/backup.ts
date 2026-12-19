@@ -66,11 +66,14 @@ export type BackupFault =
 
 // What a reader does for an OLD backup so that nothing the old app's own reader took is lost
 // (README "Backup"): each is a leniency, and its fault turns it OFF - a mutant of the reader that
-// loses what the old reader took. Not guards: they are not in `BACKUP_ONLY_FAULTS`.
-export type LegacyFault = 'messageIdGenerate' | 'messageIdMap' | 'nameNormalise' | 'mcpKeys'
+// loses what the old reader took (or, for a repeated id, what any reader was given). Not guards:
+// they are not in `BACKUP_ONLY_FAULTS`.
+export type LegacyFault =
+  'messageIdGenerate' | 'messageIdMap' | 'messageIdRepeat' | 'nameNormalise' | 'mcpKeys'
 export const LEGACY_FAULTS: LegacyFault[] = [
   'messageIdGenerate',
   'messageIdMap',
+  'messageIdRepeat',
   'nameNormalise',
   'mcpKeys',
 ]
@@ -340,40 +343,84 @@ export const base32 = (bytes: Uint8Array): string => {
 export const generatedMessageId = (chatId: string, index: number): string =>
   `legacy-${base32(createHash('sha256').update(`${chatId}\n${index}`, 'utf8').digest())}`
 
-// The messages of an OLD chat as the shared chat holds them: an id that breaks the rules of an id
-// is its `legacyId` and the original is kept (`legacyKeys`); a message with no id, or with one the
-// chat already has, gets a made one. Nothing the old reader took is left out.
+// `<id>~<k>`, of at most `MESSAGE_ID_MAX` characters (code points, as the schema counts them): an id
+// that would be longer is cut first.
+export const MESSAGE_ID_MAX = 1024
+const withSuffix = (id: string, k: number): string => {
+  const suffix = `~${k}`
+  return `${[...id].slice(0, MESSAGE_ID_MAX - suffix.length).join('')}${suffix}`
+}
+
+// The ids of one chat's messages made different, nothing dropped: the first message of an id keeps
+// it; each later one takes `<id>~<k>` for the smallest k >= 2 that no message of the chat has as
+// its id (the ids as given count, and the ones taken so far). The same chat gives the same ids.
+export const uniqueMessageIds = (ids: readonly string[]): string[] => {
+  const given = new Set(ids)
+  const taken = new Set<string>()
+  return ids.map((id) => {
+    let own = id
+    for (let k = 2; taken.has(own); k += 1) {
+      own = withSuffix(id, k)
+      if (given.has(own)) own = id
+    }
+    taken.add(own)
+    return own
+  })
+}
+
+// The messages of a chat as the shared chat holds them, nothing of what the reader was given left
+// out: in an OLD chat an id that breaks the rules of an id is its `legacyId` and the original is
+// kept (`legacyKeys`), a message with no id gets a made one; in any chat a message whose id an
+// earlier one has takes `<id>~<k>` (`uniqueMessageIds`).
 const fixMessageIds = (
   chatId: string,
   messages: JsonObject[],
+  given: Record<string, string> | undefined,
+  old: boolean,
   faults: readonly BackupFault[],
 ): {
   messages: JsonObject[]
-  legacyKeys: Record<string, string>
+  legacyKeys: Record<string, string> | undefined
   mapped: boolean
   generated: boolean
+  repeated: boolean
 } => {
-  const used = new Set<string>()
-  const legacyKeys: Record<string, string> = {}
+  let mapped = false
   let generated = false
-  const out = messages.map((m, index) => {
+  const originals: (string | undefined)[] = []
+  const ids = messages.map((m, index) => {
     let id = typeof m.id === 'string' ? m.id : undefined
     let original: string | undefined
-    if (id !== undefined && breaksIdRules(id) && !has(faults, 'messageIdMap')) {
+    if (old && id !== undefined && breaksIdRules(id) && !has(faults, 'messageIdMap')) {
       original = id
       id = legacyId(id)
+      mapped = true
     }
-    if ((id === undefined || used.has(id)) && !has(faults, 'messageIdGenerate')) {
+    if (old && id === undefined && !has(faults, 'messageIdGenerate')) {
       id = generatedMessageId(chatId, index)
-      original = undefined
       generated = true
     }
-    if (id === undefined) return m
-    used.add(id)
-    if (original !== undefined) legacyKeys[id] = original
-    return id === m.id ? m : { ...m, id }
+    originals.push(original)
+    return id
   })
-  return { messages: out, legacyKeys, mapped: Object.keys(legacyKeys).length > 0, generated }
+  const unique =
+    !has(faults, 'messageIdRepeat') && ids.every((id) => id !== undefined)
+      ? uniqueMessageIds(ids as string[])
+      : ids
+  const repeated = unique.some((id, i) => id !== ids[i])
+  const legacyKeys: Record<string, string> = { ...given }
+  originals.forEach((original, i) => {
+    if (original !== undefined) legacyKeys[unique[i]!] = original
+  })
+  return {
+    messages: messages.map((m, i) =>
+      unique[i] === undefined || unique[i] === m.id ? m : { ...m, id: unique[i] },
+    ),
+    legacyKeys: Object.keys(legacyKeys).length > 0 ? legacyKeys : undefined,
+    mapped,
+    generated,
+    repeated,
+  }
 }
 
 // The web app's old backups name a tool's rule by the tool (`show`); the shared format, as the
@@ -461,7 +508,19 @@ const checkList = (
   return { ok: true, value: list as JsonObject[] }
 }
 
-// The ids of a chat's messages: each once, and the original keys it names are of ids it has.
+// Whether `id` is what an original key that breaks the rules of an id comes to in a backup: its
+// `legacyId`, or that made different from another message's (`<legacyId>~<k>`, the start of it when
+// it was cut to make room).
+const idOfKey = (id: string, original: string): boolean => {
+  if (!breaksIdRules(original)) return false
+  const encoded = legacyId(original)
+  if (id === encoded) return true
+  const base = id.replace(/~[0-9]+$/, '')
+  return base !== id && encoded.startsWith(base)
+}
+
+// The ids of a chat's messages: each once (a reader has made them so), and the original keys it names
+// are of ids it has.
 const messageKeysProblem = (
   chat: IBackupChat,
   faults: readonly BackupFault[],
@@ -475,16 +534,19 @@ const messageKeysProblem = (
   }
   if (has(faults, 'partShape')) return undefined
   for (const [id, original] of Object.entries(chat.legacyKeys ?? {}))
-    if (!ids.has(id) || !breaksIdRules(original) || legacyId(original) !== id)
+    if (!ids.has(id) || !idOfKey(id, original))
       return fail('partShape', `${chat.id}: ${id} is not the id of the original key given`)
   return undefined
 }
 
+// `reading`: a reader makes what it was given whole (a repeated message id, an old chat's); the
+// writer refuses it.
 const checkChatList = (
   values: unknown[],
   def: 'ChatRecord' | 'OldChatRecord',
   faults: readonly BackupFault[],
   notes: string[],
+  reading = false,
 ): Part<IBackupChat[]> => {
   const out: IBackupChat[] = []
   const ids = new Set<string>()
@@ -515,12 +577,13 @@ const checkChatList = (
     const old = def === 'OldChatRecord'
     let messages = v.messages as JsonObject[]
     let legacyKeys = v.legacyKeys as Record<string, string> | undefined
-    if (old) {
-      const fixed = fixMessageIds(v.id as string, messages, faults)
+    if (reading) {
+      const fixed = fixMessageIds(v.id as string, messages, legacyKeys, old, faults)
       messages = fixed.messages
-      legacyKeys = fixed.mapped ? fixed.legacyKeys : undefined
+      legacyKeys = fixed.legacyKeys
       if (fixed.mapped) notes.push(`message_id_mapped:${String(v.id)}`)
       if (fixed.generated) notes.push(`message_id_generated:${String(v.id)}`)
+      if (fixed.repeated) notes.push(`message_id_repeated:${String(v.id)}`)
     }
     const chat: IBackupChat = {
       id: v.id as string,
@@ -853,6 +916,7 @@ export const readBackup = (archive: Uint8Array, o: IReadOptions = {}): IBackupRe
           head.kind === 'shared' ? 'ChatRecord' : 'OldChatRecord',
           faults,
           out.notes,
+          true,
         )
       : unreadable
   }
@@ -948,24 +1012,24 @@ const aad = (format: string, id: string, faults: readonly BackupFault[]): Buffer
 const deriveKey = (passphrase: string, salt: Buffer, iterations: number): Buffer =>
   pbkdf2Sync(Buffer.from(passphrase.normalize('NFC'), 'utf8'), salt, iterations, 32, 'sha256')
 
-// The keys under a passphrase, bound to the backup (its format and its id). `salt` / `iv` are
-// random unless given (the fixtures give them, so a fixture does not change when it is written
-// again).
-export const sealKeys = (
+// The random values an envelope draws. Only the fixtures and the tests fix them (so an archive
+// made again is the same bytes), through the `...FixedForTests` functions below; the public
+// functions always draw fresh ones.
+export interface IFixedSeal {
+  salt: Uint8Array
+  iv: Uint8Array
+}
+
+const sealWith = (
   plain: IKeysPlain,
   passphrase: string,
-  o: {
-    backupFormat: string
-    backupId: string
-    salt?: Uint8Array
-    iv?: Uint8Array
-    iterations?: number
-  },
+  o: { backupFormat: string; backupId: string; iterations?: number },
+  fixed?: IFixedSeal,
 ): IKeysEnvelope => {
   if ([...passphrase].length < KEYS.passphraseMinChars)
     throw new BackupError('passphrase', 'the passphrase is too short')
-  const salt = Buffer.from(o.salt ?? randomBytes(SALT_BYTES))
-  const iv = Buffer.from(o.iv ?? randomBytes(IV_BYTES))
+  const salt = Buffer.from(fixed?.salt ?? randomBytes(SALT_BYTES))
+  const iv = Buffer.from(fixed?.iv ?? randomBytes(IV_BYTES))
   const iterations = o.iterations ?? KEYS.iterations
   const cipher = createCipheriv('aes-256-gcm', deriveKey(passphrase, salt, iterations), iv)
   cipher.setAAD(aad(o.backupFormat, o.backupId, []))
@@ -982,6 +1046,24 @@ export const sealKeys = (
     data: data.toString('base64'),
   }
 }
+
+// The keys under a passphrase, bound to the backup (its format and its id). The salt and the IV
+// are drawn at random every time: a caller cannot choose them (a repeated IV under one key breaks
+// AES-GCM).
+export const sealKeys = (
+  plain: IKeysPlain,
+  passphrase: string,
+  o: { backupFormat: string; backupId: string; iterations?: number },
+): IKeysEnvelope => sealWith(plain, passphrase, o)
+
+// TEST-ONLY: the same with the salt and the IV given - for the fixtures and for tests that must
+// know them. Never for a backup a person keeps.
+export const sealKeysFixedForTests = (
+  plain: IKeysPlain,
+  passphrase: string,
+  o: { backupFormat: string; backupId: string; iterations?: number },
+  fixed: IFixedSeal,
+): IKeysEnvelope => sealWith(plain, passphrase, o, fixed)
 
 // The keys back. A wrong passphrase, a changed byte and keys of another backup are ONE refusal
 // (`passphrase`): AES-GCM's tag cannot tell them apart and nothing is opened either way.
@@ -1024,7 +1106,7 @@ export interface IBackupContent {
   lessons?: JsonObject[]
   files?: Omit<IBackupFile, 'n' | 'size'>[]
   // Under a passphrase only: without one, no key material is written at all.
-  keys?: { plain: IKeysPlain; passphrase: string; salt?: Uint8Array; iv?: Uint8Array }
+  keys?: { plain: IKeysPlain; passphrase: string }
 }
 
 export interface IWriteOptions {
@@ -1038,7 +1120,18 @@ const bytesOfJson = (v: unknown): Uint8Array => new TextEncoder().encode(JSON.st
 
 // A backup in the shared format. The content is held to the checks a reader makes (a part a reader
 // would leave out is refused here, `invalid`): a file the app made is one the app can read.
-export const writeBackup = (content: IBackupContent, o: IWriteOptions): Uint8Array => {
+export const writeBackup = (content: IBackupContent, o: IWriteOptions): Uint8Array =>
+  writeWith(content, o)
+
+// TEST-ONLY: the same with the keys' salt and IV given (the fixtures are the same bytes every time
+// they are written).
+export const writeBackupFixedForTests = (
+  content: IBackupContent,
+  o: IWriteOptions,
+  fixed: IFixedSeal,
+): Uint8Array => writeWith(content, o, fixed)
+
+const writeWith = (content: IBackupContent, o: IWriteOptions, fixed?: IFixedSeal): Uint8Array => {
   const limits = limitsOf(o.limits)
   const invalid = (what: string, why: string): BackupError =>
     new BackupError('invalid', `${what}: ${why}`)
@@ -1115,12 +1208,12 @@ export const writeBackup = (content: IBackupContent, o: IWriteOptions): Uint8Arr
     files.forEach((f, i) => entries.push({ name: fileEntry(i + 1), bytes: f.bytes }))
   }
   if (content.keys) {
-    const envelope = sealKeys(content.keys.plain, content.keys.passphrase, {
-      backupFormat: BACKUP_FORMAT,
-      backupId: o.id,
-      ...(content.keys.salt ? { salt: content.keys.salt } : {}),
-      ...(content.keys.iv ? { iv: content.keys.iv } : {}),
-    })
+    const envelope = sealWith(
+      content.keys.plain,
+      content.keys.passphrase,
+      { backupFormat: BACKUP_FORMAT, backupId: o.id },
+      fixed,
+    )
     entries.push({ name: FIXED.keys, bytes: bytesOfJson(envelope) })
   }
   try {

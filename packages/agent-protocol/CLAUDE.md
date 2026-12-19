@@ -88,7 +88,21 @@ keep it out until the owner decides to publish. Not synced to the site's docs.
   storage:backup` and `storage:backup:check` compares what a reader MAKES of it (its refusal or its
   read), not the bytes (zlib differs between versions). The apps' fixture folders are `test` inputs
   in `package.json` (`nx`). The semantic guards of a record (`checkSkill`, a workspace path, an MCP
-  address) stay in the apps, not here.
+  address) stay in the apps, not here - but a skill's name and its files' paths follow the apps'
+  rules in the schema (`tests/backup-skills.test.ts` holds them to the apps' own while they have
+  them and to a mutant of each clause).
+  The reader's rule: it never loses what an old app's own reader accepted, and drops nothing for a
+  repeated message id. Each such leniency is a `LegacyFault` (a fault turns it OFF; they are not
+  guards), has an archive in `fixtures/backup/legacy` (`src/legacy-cases.ts`) and a test in
+  `tests/backup-legacy.test.ts` that a mutant without it fails; a new one comes with all three, and
+  is said in the read's `notes`. `importBackup` never stops halfway (an item it fails on goes to
+  `skipped`, with its reason, and the rest goes on) and sends bytes as `blobs.begin` answers. The
+  salt and the IV of the keys are drawn at random by `sealKeys` / `writeBackup`; only the fixtures
+  fix them, through the `...FixedForTests` functions - never add a parameter for them to the public
+  ones. A zip guard that counts what unpacks needs an archive that goes over by exactly one byte
+  (`src/zip-cases.ts`).
+  **Chat merge**: "saved since" is the store's `changeSeq` in the base, never a clock; a case where
+  the contract differs from the web function is marked `origin: "contract"` in `merge-fixtures.ts`.
 - Imports with `.ts` extensions; Node's type stripping, no build. pnpm does not hoist: declare what
   you import.
 

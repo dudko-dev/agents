@@ -21,7 +21,7 @@ import {
   SAMPLE_ID,
   sampleContent,
 } from '../src/backup-sample.ts'
-import { INLINE_MAX_BYTES, legacyId, type IStorageBackend } from '../src/contract.ts'
+import { INLINE_MAX_BYTES, StorageError, legacyId, type IStorageBackend } from '../src/contract.ts'
 import { FIXTURES_DIR } from '../src/paths.ts'
 
 const fixture = (file: string): Uint8Array =>
@@ -251,11 +251,11 @@ test('a file larger than the catalogue holds inline goes through the byte store,
 })
 
 test('a key of an older store is put back as it was: stored as its encoding, written as itself', async () => {
-  const skill = {
+  const lesson = {
     name: 'tab\there',
     description: 'A name with a tab.',
     content: 'Text.',
-    files: [],
+    origin: { kind: 'learned', at: 1, revision: 1 },
   }
   const fact = {
     id: 'f\n1',
@@ -271,7 +271,7 @@ test('a key of an older store is put back as it was: stored as its encoding, wri
     bytes: new TextEncoder().encode('Per cent.'),
   }
   const store = createMemoryBackend()
-  await importBackup(store, readOf({ skills: [skill], facts: [fact], files: [file] }))
+  await importBackup(store, readOf({ lessons: [lesson], facts: [fact], files: [file] }))
   // A `%` is part of the encoding, so a key that has one is stored as its encoding too.
   const fileRow = (await store.call('files.get', {
     ns: 'workspace',
@@ -279,7 +279,7 @@ test('a key of an older store is put back as it was: stored as its encoding, wri
   })) as { legacyKey: string | null } | null
   assert.equal(fileRow?.legacyKey, '/notes/100%.md')
   // The id is the encoding, and the row says what it was.
-  const row = (await store.call('skills.get', { id: legacyId(skill.name) })) as {
+  const row = (await store.call('lessons.get', { id: legacyId(lesson.name) })) as {
     id: string
     legacyKey: string | null
   }
@@ -292,7 +292,7 @@ test('a key of an older store is put back as it was: stored as its encoding, wri
   // The backup holds the original key: what it names is what the app has always called it.
   const out = await exportBackup(store)
   assert.deepEqual(out.skipped, [])
-  assert.deepEqual(out.content.skills, [skill])
+  assert.deepEqual(out.content.lessons, [lesson])
   assert.deepEqual(out.content.facts, [fact])
   assert.deepEqual(
     out.content.files!.map((f) => f.path),
@@ -300,8 +300,8 @@ test('a key of an older store is put back as it was: stored as its encoding, wri
   )
   // And a second restore finds the ones that are there (no second copy under the encoding of
   // its encoding).
-  const report = await importBackup(store, readOf({ skills: [skill], files: [file] }))
-  assert.deepEqual(report.skills, { added: 0, replaced: 0, kept: 1 })
+  const report = await importBackup(store, readOf({ lessons: [lesson], files: [file] }))
+  assert.deepEqual(report.lessons, { added: 0, kept: 1 })
   assert.deepEqual(report.files, { added: 0, renamed: 0, same: 1 })
 })
 
@@ -429,6 +429,15 @@ test('an old backup with ids of its own kind goes into a store, keeps the origin
   const store = createMemoryBackend()
   const report = await importBackup(store, read)
   assert.deepEqual(report.chats, { added: 2, updated: 0, kept: 0 })
+  // The one message whose id was made different (it met `a%09b`) keeps no original on its row: the
+  // row's key is what its id is the encoding of. It is said.
+  assert.deepEqual(report.skipped, [
+    {
+      part: 'chats',
+      key: 'chat-web-0002',
+      why: "the original key of the message a%09b~2 is not kept on its row: its id was made different from another message's",
+    },
+  ])
   // The rows: the encoding is the id, the key the old store had is the row's `legacyKey`.
   const rows = (await store.call('messages.list', { chatId: 'chat-web-0001' })) as {
     items: { msgId: string; legacyKey: string | null; json: { id: string; content: string } }[]
@@ -456,9 +465,10 @@ test('an old backup with ids of its own kind goes into a store, keeps the origin
   // Out again: the same chats, nothing skipped, and the shared format takes them.
   const out = await exportBackup(store)
   assert.deepEqual(out.skipped, [])
+  const [first, second] = read.chats.value
   assert.deepEqual(
     byKey(out.content.chats, (c) => c.id),
-    read.chats.value,
+    [first, { ...second!, legacyKeys: undefined }].map((c) => JSON.parse(JSON.stringify(c))),
   )
   const zip = writeBackup(out.content, {
     app: { name: 'web', version: SAMPLE_APP_VERSION },
@@ -475,8 +485,8 @@ test('an old backup with ids of its own kind goes into a store, keeps the origin
     ['a\tb', '', 'line\nfeed', 'cr\rid', null],
   )
   // A second restore of the same backup finds everything there.
-  const second = await importBackup(store, read)
-  assert.deepEqual(second.chats, { added: 0, updated: 0, kept: 2 })
+  const again2 = await importBackup(store, read)
+  assert.deepEqual(again2.chats, { added: 0, updated: 0, kept: 2 })
   // A newer one replaces the chat and the originals stay on the rows that stay.
   const newer = structuredClone(read.chats.value)
   newer[0]!.contentAt += 1000
@@ -528,4 +538,274 @@ test('a backup of the shared format with a rule named by the tool only is not wr
       ),
     (err: unknown) => (err as { code?: string }).code === 'invalid',
   )
+})
+
+// ---- the byte store: what `blobs.begin` answers is what is done
+
+// A backend that records its calls and, where told, refuses some.
+const spy = (
+  store: IStorageBackend,
+  refuse: (op: string, args: Record<string, unknown>) => Error | undefined = () => undefined,
+): { backend: IStorageBackend; calls: { op: string; args: Record<string, unknown> }[] } => {
+  const calls: { op: string; args: Record<string, unknown> }[] = []
+  return {
+    calls,
+    backend: {
+      name: store.name,
+      call: async (op, args) => {
+        calls.push({ op, args })
+        const why = refuse(op, args)
+        if (why) throw why
+        return store.call(op, args)
+      },
+    },
+  }
+}
+const PART = 512 * 1024
+// Three parts of the upload: two full ones and a short one.
+const BIG = Uint8Array.from({ length: PART * 2 + 100 }, (_, i) => (i * 13 + (i >> 9)) & 0xff)
+const bigFile = (path: string, bytes = BIG): NonNullable<IBackupContent['files']>[number] => ({
+  path,
+  mimeType: 'application/octet-stream',
+  text: false,
+  updatedAt: 1,
+  bytes,
+})
+const of = (calls: { op: string; args: Record<string, unknown> }[], op: string): unknown[] =>
+  calls.filter((c) => c.op === op).map((c) => c.args.index ?? c.args.sha256 ?? c.args.path)
+const fileBytes = async (store: IStorageBackend, path: string): Promise<Uint8Array | undefined> =>
+  (await exportBackup(store)).content.files?.find((f) => f.path === path)?.bytes
+
+test('two paths with the same large bytes: the second finds the blob complete and only names it', async () => {
+  const store = createMemoryBackend()
+  const { backend, calls } = spy(store)
+  const report = await importBackup(
+    backend,
+    readOf({ files: [bigFile('/a/one.bin'), bigFile('/b/two.bin')] }),
+  )
+  assert.deepEqual(report.files, { added: 2, renamed: 0, same: 0 })
+  assert.deepEqual(report.skipped, [])
+  // Sent once: three parts and one commit; the second path went straight to `files.put`.
+  assert.deepEqual(of(calls, 'blobs.putPart'), [0, 1, 2])
+  assert.equal(of(calls, 'blobs.commit').length, 1)
+  assert.equal(of(calls, 'blobs.begin').length, 2)
+  assert.equal(of(calls, 'files.put').length, 2)
+  assert.deepEqual(await fileBytes(store, '/a/one.bin'), BIG)
+  assert.deepEqual(await fileBytes(store, '/b/two.bin'), BIG)
+})
+
+test('a store that already holds the bytes (from another file) is sent nothing', async () => {
+  const store = createMemoryBackend()
+  await importBackup(store, readOf({ files: [bigFile('/seed/first.bin')] }))
+  const { backend, calls } = spy(store)
+  const report = await importBackup(backend, readOf({ files: [bigFile('/new/second.bin')] }))
+  assert.deepEqual(report.files, { added: 1, renamed: 0, same: 0 })
+  assert.deepEqual(report.skipped, [])
+  assert.deepEqual(of(calls, 'blobs.putPart'), [])
+  assert.deepEqual(of(calls, 'blobs.commit'), [])
+  assert.deepEqual(await fileBytes(store, '/new/second.bin'), BIG)
+  // The same path and the same bytes is "the same", as before.
+  const again = await importBackup(store, readOf({ files: [bigFile('/new/second.bin')] }))
+  assert.deepEqual(again.files, { added: 0, renamed: 0, same: 1 })
+})
+
+test('an upload that stopped goes on from the parts the store has', async () => {
+  const store = createMemoryBackend()
+  const hash = sha(BIG)
+  await store.call('blobs.begin', { sha256: hash, size: BIG.length })
+  await store.call('blobs.putPart', {
+    sha256: hash,
+    index: 0,
+    data: Buffer.from(BIG.subarray(0, PART)).toString('base64'),
+  })
+  const { backend, calls } = spy(store)
+  const report = await importBackup(backend, readOf({ files: [bigFile('/media/resumed.bin')] }))
+  assert.deepEqual(report.skipped, [])
+  assert.deepEqual(report.files, { added: 1, renamed: 0, same: 0 })
+  assert.deepEqual(of(calls, 'blobs.putPart'), [1, 2], 'part 0 is not sent again')
+  assert.deepEqual(await fileBytes(store, '/media/resumed.bin'), BIG)
+})
+
+test('parts another uploader left that do not fit are replaced: the set is sent whole', async () => {
+  const store = createMemoryBackend()
+  const hash = sha(BIG)
+  await store.call('blobs.begin', { sha256: hash, size: BIG.length })
+  // Part 0 of another size: the commit finds out, the parts are written again from 0.
+  await store.call('blobs.putPart', {
+    sha256: hash,
+    index: 0,
+    data: Buffer.from(new Uint8Array(10)).toString('base64'),
+  })
+  const { backend, calls } = spy(store)
+  const report = await importBackup(backend, readOf({ files: [bigFile('/media/mended.bin')] }))
+  assert.deepEqual(report.skipped, [])
+  assert.deepEqual(of(calls, 'blobs.putPart'), [1, 2, 0, 1, 2])
+  assert.equal(of(calls, 'blobs.commit').length, 2)
+  assert.deepEqual(await fileBytes(store, '/media/mended.bin'), BIG)
+})
+
+test('a resumed upload that fails for another reason than a mismatch is not sent again from 0', async () => {
+  const store = createMemoryBackend()
+  const hash = sha(BIG)
+  await store.call('blobs.begin', { sha256: hash, size: BIG.length })
+  await store.call('blobs.putPart', {
+    sha256: hash,
+    index: 0,
+    data: Buffer.from(BIG.subarray(0, PART)).toString('base64'),
+  })
+  const { backend, calls } = spy(store, (op, a) =>
+    op === 'blobs.putPart' && a.index === 2
+      ? new StorageError('crashed', 'the store crashed')
+      : undefined,
+  )
+  const report = await importBackup(backend, readOf({ files: [bigFile('/media/failing.bin')] }))
+  // Parts 1 and 2 were tried once each; nothing started again from 0, nothing was committed, and
+  // the file is said not to be restored.
+  assert.deepEqual(of(calls, 'blobs.putPart'), [1, 2])
+  assert.deepEqual(of(calls, 'blobs.commit'), [])
+  assert.deepEqual(report.files, { added: 0, renamed: 0, same: 0 })
+  assert.deepEqual(
+    report.skipped.map((s) => ('why' in s ? [s.part, s.key, s.why.split(':')[0]] : [])),
+    [['files', '/media/failing.bin', 'crashed']],
+  )
+})
+
+// ---- a restore never stops halfway
+
+test('what the store refuses is said, and the rest of the part and the other parts go on', async () => {
+  const content = sampleContent('web')
+  const store = createMemoryBackend()
+  const failing = (op: string, a: Record<string, unknown>): Error | undefined => {
+    if (op === 'messages.saveChat' && a.id === 'chat-0001')
+      return new StorageError('invalid_argument', 'no such chat for you')
+    if (op === 'skills.put' && a.id === 'trip-planner') return new Error('the disk is full')
+    if (op === 'lessons.put') return new StorageError('crashed', 'the store crashed')
+    if (op === 'memory.put' && a.id === 'f0001') return new StorageError('invalid_argument', 'no')
+    if (op === 'files.put' && a.path === '/notes/lisbon.md')
+      return new StorageError('invalid_argument', 'not that one')
+    return undefined
+  }
+  const { backend } = spy(store, failing)
+  const report = await importBackup(backend, readOf(content))
+  assert.deepEqual(report.skipped, [
+    { part: 'chats', key: 'chat-0001', why: 'invalid_argument: no such chat for you' },
+    { part: 'skills', key: 'trip-planner', why: 'the disk is full' },
+    { part: 'lessons', key: 'csv-dates', why: 'crashed: the store crashed' },
+    { part: 'facts', key: 'f0001', why: 'invalid_argument: no' },
+    { part: 'files', key: '/notes/lisbon.md', why: 'invalid_argument: not that one' },
+  ])
+  // Everything else was restored, the sections handed on as they are.
+  assert.deepEqual(report.chats, { added: 1, updated: 0, kept: 0 })
+  assert.deepEqual(report.skills, { added: 1, replaced: 0, kept: 0 })
+  assert.deepEqual(report.lessons, { added: 0, kept: 0 })
+  assert.deepEqual(report.facts, { added: 1, kept: 0 })
+  assert.deepEqual(report.files, { added: 2, renamed: 0, same: 0 })
+  assert.ok(report.sections.settings && report.sections.models && report.sections.mcp)
+  assert.deepEqual(
+    (await exportBackup(store)).content.chats!.map((c) => c.id),
+    ['chat-0002'],
+  )
+  assert.deepEqual((await exportBackup(store)).content.files!.map((f) => f.path).sort(), [
+    '/media/dot.png',
+    '/notes/café.md',
+  ])
+})
+
+test('a message key that cannot be written on its row says so, and the chat stays restored', async () => {
+  const read = readBackup(fixture('legacy/web-message-ids-with-control-characters.zip'), {
+    app: 'web',
+  })
+  const store = createMemoryBackend()
+  const { backend } = spy(store, (op) =>
+    op === 'messages.put' ? new StorageError('crashed', 'gone') : undefined,
+  )
+  const report = await importBackup(backend, read)
+  assert.deepEqual(report.chats, { added: 2, updated: 0, kept: 0 })
+  assert.ok(
+    report.skipped.some(
+      (s) =>
+        'why' in s &&
+        s.key === 'chat-web-0001' &&
+        s.why === 'restored, but the original key of a message could not be written: crashed: gone',
+    ),
+  )
+  assert.equal((await messages(store, 'chat-web-0001')).length, 5)
+})
+
+// ---- one message id twice, on the way out
+
+test('two messages that come to one id are both exported: the later one is <id>~2, and it is said', async () => {
+  const store = createMemoryBackend()
+  await store.call('chats.put', { id: 'c', title: 't', createdAt: 1, contentAt: 2 })
+  // An id the app made (`50%`), and a message of an older store whose key was `50%`.
+  await store.call('messages.put', {
+    chatId: 'c',
+    msgId: '50%',
+    ord: 1,
+    json: { id: '50%', role: 'user', content: 'first' },
+    contentAt: 2,
+  })
+  await store.call('messages.put', {
+    chatId: 'c',
+    msgId: legacyId('50%'),
+    ord: 2,
+    json: { id: legacyId('50%'), role: 'assistant', content: 'second' },
+    contentAt: 2,
+    legacyKey: '50%',
+  })
+  const out = await exportBackup(store)
+  assert.deepEqual(out.skipped, [])
+  assert.deepEqual(out.notes, ['message_id_repeated:c'])
+  const chat = out.content.chats![0]!
+  assert.deepEqual(
+    chat.messages.map((m) => [m.id, m.content]),
+    [
+      ['50%', 'first'],
+      ['50%~2', 'second'],
+    ],
+  )
+  // It is a backup the writer takes, and it comes back whole.
+  const read = readOf(out.content)
+  assert.deepEqual(read.notes, [])
+  const again = createMemoryBackend()
+  await importBackup(again, read)
+  assert.deepEqual(
+    (await messages(again, 'c')).map((m) => m.msgId),
+    ['50%', '50%~2'],
+  )
+})
+
+test("a message that came to another message's id and has an original key keeps it under the id it was given", async () => {
+  const store = createMemoryBackend()
+  await store.call('chats.put', { id: 'c', title: 't', createdAt: 1, contentAt: 2 })
+  // A message of an older store whose key was the text `a%09b` (a row under its encoding), and a
+  // message of an older store whose key had a tab: the encoding of that key is the first one's key.
+  await store.call('messages.put', {
+    chatId: 'c',
+    msgId: legacyId('a%09b'),
+    ord: 1,
+    json: { id: legacyId('a%09b'), role: 'user', content: 'first' },
+    contentAt: 2,
+    legacyKey: 'a%09b',
+  })
+  await store.call('messages.put', {
+    chatId: 'c',
+    msgId: legacyId('a\tb'),
+    ord: 2,
+    json: { id: legacyId('a\tb'), role: 'assistant', content: 'second' },
+    contentAt: 2,
+    legacyKey: 'a\tb',
+  })
+  const out = await exportBackup(store)
+  assert.deepEqual(out.skipped, [])
+  const chat = out.content.chats![0]!
+  assert.deepEqual(
+    chat.messages.map((m) => m.id),
+    ['a%09b', 'a%09b~2'],
+  )
+  assert.deepEqual(chat.legacyKeys, { 'a%09b~2': 'a\tb' })
+  // The writer takes it (the pairing of the key and the id is checked there) and it reads back whole.
+  const read = readOf(out.content)
+  assert.ok(read.chats?.ok)
+  assert.deepEqual(read.chats.value[0]!.legacyKeys, { 'a%09b~2': 'a\tb' })
 })

@@ -3,8 +3,9 @@
 //   old/       the two formats the apps wrote before the shared one, FROZEN copies of the apps' own
 //              fixtures (made by their real writers); never regenerated, only checked by hash
 //   new/       archives of the shared format made by the reference writer
-//   legacy/    archives of the OLD formats that the apps' own writers do not make but their readers
-//              take (src/legacy-cases.ts): what a reader must not lose of an old backup
+//   legacy/    archives that the apps' own writers do not make but their readers take - the OLD
+//              formats', and a chat of any format with an id twice (src/legacy-cases.ts): what a
+//              reader must not lose
 //   hostile/   one archive per guard of the container (src/zip-cases.ts): a refusal each
 //   damaged/   one archive per guard above it (src/backup-cases.ts): a refusal, or a part left out
 //   index.json every archive with its SHA-256 and what a reader must answer
@@ -25,7 +26,7 @@ import {
   describeBackup,
   openKeys,
   readBackup,
-  writeBackup,
+  writeBackupFixedForTests,
   BackupError,
   type IBackupContent,
 } from '../reference/backup.ts'
@@ -36,6 +37,7 @@ import {
   SAMPLE_CREATED,
   SAMPLE_ID,
   SAMPLE_PASSPHRASE,
+  SAMPLE_SEAL,
   sampleContent,
 } from '../src/backup-sample.ts'
 import { BACKUP_LIMITS, type IBackupLimits } from '../src/backup-spec.ts'
@@ -92,31 +94,43 @@ const NEW: { file: string; note: string; make: () => Uint8Array }[] = [
     file: 'new/full-web.zip',
     note: 'made by the web app: every part, the keys under the passphrase',
     make: () =>
-      writeBackup(sampleContent('web', true), {
-        app: { name: 'web', version: SAMPLE_APP_VERSION },
-        id: SAMPLE_ID,
-        created: SAMPLE_CREATED,
-      }),
+      writeBackupFixedForTests(
+        sampleContent('web', true),
+        {
+          app: { name: 'web', version: SAMPLE_APP_VERSION },
+          id: SAMPLE_ID,
+          created: SAMPLE_CREATED,
+        },
+        SAMPLE_SEAL,
+      ),
   },
   {
     file: 'new/full-flutter.zip',
     note: 'made by the Flutter app: its settings and model choice are its own',
     make: () =>
-      writeBackup(sampleContent('flutter'), {
-        app: { name: 'flutter', version: SAMPLE_APP_VERSION },
-        id: SAMPLE_ID,
-        created: SAMPLE_CREATED,
-      }),
+      writeBackupFixedForTests(
+        sampleContent('flutter'),
+        {
+          app: { name: 'flutter', version: SAMPLE_APP_VERSION },
+          id: SAMPLE_ID,
+          created: SAMPLE_CREATED,
+        },
+        SAMPLE_SEAL,
+      ),
   },
   {
     file: 'new/empty.zip',
     note: 'nothing but the manifest',
     make: () =>
-      writeBackup(emptyContent(), {
-        app: { name: 'web', version: SAMPLE_APP_VERSION },
-        id: SAMPLE_ID,
-        created: SAMPLE_CREATED,
-      }),
+      writeBackupFixedForTests(
+        emptyContent(),
+        {
+          app: { name: 'web', version: SAMPLE_APP_VERSION },
+          id: SAMPLE_ID,
+          created: SAMPLE_CREATED,
+        },
+        SAMPLE_SEAL,
+      ),
   },
 ]
 

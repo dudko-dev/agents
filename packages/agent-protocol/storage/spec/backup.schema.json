@@ -46,7 +46,8 @@
   "x-notes": {
     "description": "What a reader says it did to an old backup to read it (`IBackupRead.notes`), one line each; the chat's id is its key. A new-format backup is never changed: it is read as it is, or a part of it is left out.",
     "chat_field_dropped:<chat>:<field>": "a field of an old chat that the shared chat has no place for",
-    "message_id_generated:<chat>": "a message of an old chat had no id (the Flutter format allowed it) or its id was one the chat already had: it got `legacy-` + the base32 (RFC 4648, lower case, no padding) of SHA-256 over `<chat id>`, a line feed and the message's index in the chat (decimal, from 0); said once for the chat",
+    "message_id_generated:<chat>": "a message of an old chat had no id (the Flutter format allowed it): it got `legacy-` + the base32 (RFC 4648, lower case, no padding) of SHA-256 over `<chat id>`, a line feed and the message's index in the chat (decimal, from 0); said once for the chat",
+    "message_id_repeated:<chat>": "two messages of a chat (of any format) had one id: the first keeps it, each later one took `<id>~<k>` for the smallest k >= 2 that no message of the chat has as its id (the ids as given and the ones already taken count; an id that would pass 1024 characters - code points - is cut first); said once for the chat",
     "message_id_mapped:<chat>": "a message of an old chat had an id that breaks the rules of an id (empty, or a tab, line feed or carriage return in it): its id is `legacyId` of it, the original in `legacyKeys`; said once for the chat"
   },
   "$defs": {
@@ -188,7 +189,7 @@
       }
     },
     "Message": {
-      "description": "A message as the app keeps it: only what every app reads is checked, every other field is carried as it is. `id` is required and is a key of the store (no control character at all: the two old formats allowed a tab or a line feed in it, this one does not; an old chat that has one is read with the id mapped, see `OldMessage` and `legacyKeys`).",
+      "description": "A message as the app keeps it: only what every app reads is checked, every other field is carried as it is. `id` is required and is a key of the store (no control character at all: the two old formats allowed a tab or a line feed in it, this one does not; an old chat that has one is read with the id mapped, see `OldMessage` and `legacyKeys`). A writer gives every message of a chat its own id; a reader that is given two with one makes them different and says so (`message_id_repeated`, in `x-notes`).",
       "type": "object",
       "required": ["id", "role", "content"],
       "properties": {
@@ -257,12 +258,12 @@
       }
     },
     "SkillRecord": {
-      "description": "`skills.json` is a list of these (at most 1000, each name once, each file path once in a skill).",
+      "description": "`skills.json` is a list of these (at most 1000, each name once, each file path once in a skill). A name is the apps' rule (`SKILL_NAME` of the web app, `skillNameRule` of the Flutter app): lower-case letters and digits in groups joined by single hyphens, at most 64. A file's path is relative to the skill: no leading slash, no empty, `.` or `..` segment, no backslash, no control character.",
       "type": "object",
       "additionalProperties": false,
       "required": ["name", "description", "content", "files"],
       "properties": {
-        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
         "description": { "type": "string", "maxLength": 10000 },
         "content": { "type": "string" },
         "files": {
@@ -272,7 +273,13 @@
             "additionalProperties": false,
             "required": ["path", "content"],
             "properties": {
-              "path": { "type": "string", "minLength": 1, "maxLength": 240 },
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 240,
+                "pattern": "^[^\\\\/\\u0000-\\u001f\\u007f]+(/[^\\\\/\\u0000-\\u001f\\u007f]+)*$",
+                "not": { "pattern": "(^|/)\\.\\.?(/|$)" }
+              },
               "content": { "type": "string" }
             }
           }

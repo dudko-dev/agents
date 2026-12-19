@@ -291,6 +291,37 @@ export const ZIP_CASES: IZipCase[] = [
     },
   },
   {
+    name: 'unpacks-to-one-byte-over-the-file-cap',
+    note: 'the header says 5 bytes, the packed bytes unpack to 101 and the file cap is 100: one over, which the unpacking itself lets through (the check on its result stops it)',
+    guard: 'inflateFileCap',
+    code: 'too_large',
+    limits: { maxFileBytes: 100 },
+    slips: false,
+    zip: () => craftZip([{ name: 'a.txt', data: text('x'.repeat(101)), method: 8, size: 5 }]),
+  },
+  {
+    name: 'stored-bytes-over-the-file-cap-behind-a-small-header',
+    note: 'a stored file of 101 bytes whose header says 5, the file cap 100',
+    guard: 'inflateFileCap',
+    code: 'too_large',
+    limits: { maxFileBytes: 100 },
+    slips: false,
+    zip: () => craftZip([{ name: 'a.txt', data: text('x'.repeat(101)), size: 5 }]),
+  },
+  {
+    name: 'unpacks-to-one-byte-over-all-may-hold',
+    note: 'a file of 60 bytes, then one that says 10 and unpacks to 41, where all may hold 100',
+    guard: 'inflateTotalCap',
+    code: 'too_large',
+    limits: { maxFileBytes: 100, maxTotalBytes: 100 },
+    slips: false,
+    zip: () =>
+      craftZip([
+        { name: 'a.txt', data: text('y'.repeat(60)) },
+        { name: 'b.txt', data: text('y'.repeat(41)), method: 8, size: 10 },
+      ]),
+  },
+  {
     name: 'files-unpack-to-more-than-all-may-hold',
     note: 'two files of 80 bytes (the second one says 10) where all may hold 100',
     guard: 'inflateTotalCap',

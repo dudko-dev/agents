@@ -3514,24 +3514,14 @@
             "contentAt": 1796115600000,
             "messages": [
               {"id":"m1","role":"user","content":"One.","pending":false},
-              {
-                "id": "legacy-wag24x7vd6ywwui2t4th33l75s2sddbz2mtu7xdtp2klwcvt7xia",
-                "role": "assistant",
-                "content": "Two.",
-                "pending": false
-              },
-              {
-                "id": "legacy-hrzwcmj2nbvxx4vs4cbyla7rgeu7uhvsad4f7ymyjy65fqkzhl4q",
-                "role": "user",
-                "content": "Three.",
-                "pending": false
-              }
+              {"id":"m1~2","role":"assistant","content":"Two.","pending":false},
+              {"id":"m1~3","role":"user","content":"Three.","pending":false}
             ]
           }
         ]
       },
       "skipped": [],
-      "notes": ["message_id_generated:chat-fl-0002"]
+      "notes": ["message_id_repeated:chat-fl-0002"]
     },
     "flutter": {
       "manifest": {
@@ -3562,24 +3552,14 @@
             "contentAt": 1796115600000,
             "messages": [
               {"id":"m1","role":"user","content":"One.","pending":false},
-              {
-                "id": "legacy-wag24x7vd6ywwui2t4th33l75s2sddbz2mtu7xdtp2klwcvt7xia",
-                "role": "assistant",
-                "content": "Two.",
-                "pending": false
-              },
-              {
-                "id": "legacy-hrzwcmj2nbvxx4vs4cbyla7rgeu7uhvsad4f7ymyjy65fqkzhl4q",
-                "role": "user",
-                "content": "Three.",
-                "pending": false
-              }
+              {"id":"m1~2","role":"assistant","content":"Two.","pending":false},
+              {"id":"m1~3","role":"user","content":"Three.","pending":false}
             ]
           }
         ]
       },
       "skipped": [],
-      "notes": ["message_id_generated:chat-fl-0002"]
+      "notes": ["message_id_repeated:chat-fl-0002"]
     }
   },
   "legacy/web-message-ids-with-control-characters.zip": {
@@ -3631,18 +3611,18 @@
             "contentAt": 1796115600000,
             "messages": [
               {"id":"a%09b","role":"user","content":"Plain.","pending":false},
-              {
-                "id": "legacy-pvefke7wh32uy6sze25qpqk2hh7kgc6spyspgtvmdmhifdkujera",
-                "role": "assistant",
-                "content": "Tab.",
-                "pending": false
-              }
-            ]
+              {"id":"a%09b~2","role":"assistant","content":"Tab.","pending":false}
+            ],
+            "legacyKeys": {"a%09b~2":"a\tb"}
           }
         ]
       },
       "skipped": [],
-      "notes": ["message_id_mapped:chat-web-0001","message_id_generated:chat-web-0002"]
+      "notes": [
+        "message_id_mapped:chat-web-0001",
+        "message_id_mapped:chat-web-0002",
+        "message_id_repeated:chat-web-0002"
+      ]
     },
     "flutter": {
       "manifest": {
@@ -3692,18 +3672,134 @@
             "contentAt": 1796115600000,
             "messages": [
               {"id":"a%09b","role":"user","content":"Plain.","pending":false},
+              {"id":"a%09b~2","role":"assistant","content":"Tab.","pending":false}
+            ],
+            "legacyKeys": {"a%09b~2":"a\tb"}
+          }
+        ]
+      },
+      "skipped": [],
+      "notes": [
+        "message_id_mapped:chat-web-0001",
+        "message_id_mapped:chat-web-0002",
+        "message_id_repeated:chat-web-0002"
+      ]
+    }
+  },
+  "legacy/shared-message-ids-repeated.zip": {
+    "web": {
+      "manifest": {
+        "format": "agent.dudko.dev/backup",
+        "version": 1,
+        "id": "5b0b6f1e-4f0e-4a4c-9a31-2f3c8e1d7a10",
+        "created": "2026-12-01T10:00:00.000Z",
+        "app": {"name":"web","version":"fixture"},
+        "contents": {
+          "chats": 2,
+          "skills": 0,
+          "mcp": 0,
+          "facts": 0,
+          "lessons": 0,
+          "files": 0,
+          "models": false,
+          "settings": false,
+          "keys": false
+        }
+      },
+      "chats": {
+        "ok": true,
+        "value": [
+          {
+            "id": "chat-sh-0001",
+            "title": "Chat chat-sh-0001",
+            "createdAt": 1796032800000,
+            "contentAt": 1796115600000,
+            "messages": [
+              {"id":"a","role":"user","content":"Message 1 of chat-sh-0001."},
+              {"id":"a~3","role":"assistant","content":"Message 2 of chat-sh-0001."},
+              {"id":"a~2","role":"user","content":"Message 3 of chat-sh-0001."},
+              {"id":"a~4","role":"assistant","content":"Message 4 of chat-sh-0001."}
+            ]
+          },
+          {
+            "id": "chat-sh-0002",
+            "title": "Chat chat-sh-0002",
+            "createdAt": 1796032800000,
+            "contentAt": 1796115600000,
+            "messages": [
               {
-                "id": "legacy-pvefke7wh32uy6sze25qpqk2hh7kgc6spyspgtvmdmhifdkujera",
+                "id": "😀bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "role": "user",
+                "content": "Message 1 of chat-sh-0002."
+              },
+              {
+                "id": "😀bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb~2",
                 "role": "assistant",
-                "content": "Tab.",
-                "pending": false
+                "content": "Message 2 of chat-sh-0002."
               }
             ]
           }
         ]
       },
       "skipped": [],
-      "notes": ["message_id_mapped:chat-web-0001","message_id_generated:chat-web-0002"]
+      "notes": ["message_id_repeated:chat-sh-0001","message_id_repeated:chat-sh-0002"]
+    },
+    "flutter": {
+      "manifest": {
+        "format": "agent.dudko.dev/backup",
+        "version": 1,
+        "id": "5b0b6f1e-4f0e-4a4c-9a31-2f3c8e1d7a10",
+        "created": "2026-12-01T10:00:00.000Z",
+        "app": {"name":"web","version":"fixture"},
+        "contents": {
+          "chats": 2,
+          "skills": 0,
+          "mcp": 0,
+          "facts": 0,
+          "lessons": 0,
+          "files": 0,
+          "models": false,
+          "settings": false,
+          "keys": false
+        }
+      },
+      "chats": {
+        "ok": true,
+        "value": [
+          {
+            "id": "chat-sh-0001",
+            "title": "Chat chat-sh-0001",
+            "createdAt": 1796032800000,
+            "contentAt": 1796115600000,
+            "messages": [
+              {"id":"a","role":"user","content":"Message 1 of chat-sh-0001."},
+              {"id":"a~3","role":"assistant","content":"Message 2 of chat-sh-0001."},
+              {"id":"a~2","role":"user","content":"Message 3 of chat-sh-0001."},
+              {"id":"a~4","role":"assistant","content":"Message 4 of chat-sh-0001."}
+            ]
+          },
+          {
+            "id": "chat-sh-0002",
+            "title": "Chat chat-sh-0002",
+            "createdAt": 1796032800000,
+            "contentAt": 1796115600000,
+            "messages": [
+              {
+                "id": "😀bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "role": "user",
+                "content": "Message 1 of chat-sh-0002."
+              },
+              {
+                "id": "😀bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb~2",
+                "role": "assistant",
+                "content": "Message 2 of chat-sh-0002."
+              }
+            ]
+          }
+        ]
+      },
+      "skipped": [],
+      "notes": ["message_id_repeated:chat-sh-0001","message_id_repeated:chat-sh-0002"]
     }
   },
   "legacy/web-tool-rules-by-tool-name.zip": {

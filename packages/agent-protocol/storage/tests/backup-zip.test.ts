@@ -161,3 +161,35 @@ test('what the headers claim is not what is trusted: a file is counted as it unp
     (e: unknown) => e instanceof ZipError && e.code === 'too_large' && e.guard === 'inflateFileCap',
   )
 })
+
+test('a file of exactly the cap is read, in both methods, and one byte over is not', () => {
+  const limits = limitsFor({ maxFileBytes: 100, maxTotalBytes: 100 })
+  const at = new TextEncoder().encode('z'.repeat(100))
+  for (const method of [0, 8]) {
+    const zip = craftZip([{ name: 'a.txt', data: at, method }])
+    assert.deepEqual(readZip(zip, { limits })[0]!.bytes, at, `method ${method}`)
+  }
+  // All the files together may be exactly the total as well.
+  const half = new TextEncoder().encode('z'.repeat(50))
+  assert.equal(
+    readZip(
+      craftZip([
+        { name: 'a.txt', data: half, method: 8 },
+        { name: 'b.txt', data: half, method: 8 },
+      ]),
+      { limits },
+    ).length,
+    2,
+  )
+  // One byte over, behind a header that says less: refused by what really unpacks.
+  for (const method of [0, 8]) {
+    const over = craftZip([
+      { name: 'a.txt', data: new TextEncoder().encode('z'.repeat(101)), method, size: 5 },
+    ])
+    assert.throws(
+      () => readZip(over, { limits }),
+      (e: unknown) => e instanceof ZipError && e.guard === 'inflateFileCap',
+      `method ${method}`,
+    )
+  }
+})

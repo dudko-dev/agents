@@ -112,6 +112,13 @@
       "expect": "read"
     },
     {
+      "file": "legacy/shared-message-ids-repeated.zip",
+      "group": "legacy",
+      "note": "a chat of the shared format with the id a, a, a~2, a (the first free names are taken), and one with two ids of 1024 characters (the first is outside the BMP)",
+      "sha256": "85def52e52e1d51fd2d0155e729178bc49a148fe3ee6e1e55d602672383dfc2c",
+      "expect": "read"
+    },
+    {
       "file": "legacy/web-tool-rules-by-tool-name.zip",
       "group": "legacy",
       "note": "a web server whose rules are named by the tool (one has a double underscore in it)",
@@ -348,6 +355,30 @@
       "sha256": "1bef534bd931176a77826683cc82e7653eb3e91f25e95409c7d75e31907bfdb6",
       "limits": {"maxFileBytes":100},
       "expect": {"error":"too_large","guard":"inflateFileCap"}
+    },
+    {
+      "file": "hostile/unpacks-to-one-byte-over-the-file-cap.zip",
+      "group": "hostile",
+      "note": "the header says 5 bytes, the packed bytes unpack to 101 and the file cap is 100: one over, which the unpacking itself lets through (the check on its result stops it)",
+      "sha256": "2ed843795f9a77c1b39edd6bb19db92f13c93e278d56207358f33587c8543b4b",
+      "limits": {"maxFileBytes":100},
+      "expect": {"error":"too_large","guard":"inflateFileCap"}
+    },
+    {
+      "file": "hostile/stored-bytes-over-the-file-cap-behind-a-small-header.zip",
+      "group": "hostile",
+      "note": "a stored file of 101 bytes whose header says 5, the file cap 100",
+      "sha256": "8b7fd3d7230dd2d61622c9f3464ac842e9ddaa52d50939ce3c044292ef625014",
+      "limits": {"maxFileBytes":100},
+      "expect": {"error":"too_large","guard":"inflateFileCap"}
+    },
+    {
+      "file": "hostile/unpacks-to-one-byte-over-all-may-hold.zip",
+      "group": "hostile",
+      "note": "a file of 60 bytes, then one that says 10 and unpacks to 41, where all may hold 100",
+      "sha256": "1c2b19bdecbc78539133f22c2af2374a8a1ee5d880260f5e7d5998fe902d5ce8",
+      "limits": {"maxFileBytes":100,"maxTotalBytes":100},
+      "expect": {"error":"too_large","guard":"inflateTotalCap"}
     },
     {
       "file": "hostile/files-unpack-to-more-than-all-may-hold.zip",
@@ -603,13 +634,6 @@
       "expect": {"left":"chats","guard":"partShape"}
     },
     {
-      "file": "damaged/message-id-used-twice.zip",
-      "group": "damaged",
-      "note": "two messages of one chat with one id (a store holds one message per id)",
-      "sha256": "cd913fb6dfc2e9d37e25c22c529149de0d61ddcf76c6233c89c8e75831455068",
-      "expect": {"left":"chats","guard":"partUnique"}
-    },
-    {
       "file": "damaged/legacy-key-of-no-message.zip",
       "group": "damaged",
       "note": "an original key for an id the chat has no message of",
@@ -628,6 +652,13 @@
       "group": "damaged",
       "note": "an original key whose encoding is not the id it is given for",
       "sha256": "91c8ca29e72688658e1dae7114a1ab70a3ae08ff2d735e5d24e18e3721e8e84f",
+      "expect": {"left":"chats","guard":"partShape"}
+    },
+    {
+      "file": "damaged/legacy-key-of-another-id-made-different.zip",
+      "group": "damaged",
+      "note": "an original key given for an id with a made-different suffix that is not its encoding",
+      "sha256": "a7f4041465831775182c3f4ee909cb1f6075ecddc3ed63b2dedf0ca4f5ae38b3",
       "expect": {"left":"chats","guard":"partShape"}
     },
     {
@@ -677,6 +708,104 @@
       "group": "damaged",
       "note": "a skill without its text",
       "sha256": "4cf4eaaa46833c9324f97e445d177d7d07ca21523e4ee3ef61f5c2c3031cae57",
+      "expect": {"left":"skills","guard":"partShape"}
+    },
+    {
+      "file": "damaged/skill-name-with-capitals.zip",
+      "group": "damaged",
+      "note": "a name with a capital letter",
+      "sha256": "aa44faa9b55b456d2f2df6f50352158ff5bf5d14796cd4f7f4e41c3ddc9e71f9",
+      "expect": {"left":"skills","guard":"partShape"}
+    },
+    {
+      "file": "damaged/skill-name-with-two-hyphens.zip",
+      "group": "damaged",
+      "note": "a name with two hyphens in a row",
+      "sha256": "ad7441447c621e2f22e54d4d0224fdc96c2357ead78baed85f256851ffc400f4",
+      "expect": {"left":"skills","guard":"partShape"}
+    },
+    {
+      "file": "damaged/skill-name-ending-with-a-hyphen.zip",
+      "group": "damaged",
+      "note": "a name that ends with a hyphen",
+      "sha256": "cb06078b65631d0cc4be523bc0d957ba84f928a84f4fa58ded9aee52c5c9733e",
+      "expect": {"left":"skills","guard":"partShape"}
+    },
+    {
+      "file": "damaged/skill-name-with-a-space.zip",
+      "group": "damaged",
+      "note": "a name with a space",
+      "sha256": "53524f0ffe1422a49eac3247f46b0730c34e8cebe38942b4afa375f6970e549f",
+      "expect": {"left":"skills","guard":"partShape"}
+    },
+    {
+      "file": "damaged/skill-name-too-long.zip",
+      "group": "damaged",
+      "note": "a name of 65 characters",
+      "sha256": "e0be2db516f29f41cc0d4edf6b9dbc64b868a223c130d4e9aa9a4f00cf0abf80",
+      "expect": {"left":"skills","guard":"partShape"}
+    },
+    {
+      "file": "damaged/skill-file-path-climbs.zip",
+      "group": "damaged",
+      "note": "a path that climbs out of the skill",
+      "sha256": "80769dfdf42ed10843a939eb1aae8340fb963d09cd7b4b0d3f6e08c457b43710",
+      "expect": {"left":"skills","guard":"partShape"}
+    },
+    {
+      "file": "damaged/skill-file-path-is-absolute.zip",
+      "group": "damaged",
+      "note": "a path with a slash first",
+      "sha256": "de8ee63c13b68536291729b93fc7f6879037976c1c9b20ea7a00559806c3da9b",
+      "expect": {"left":"skills","guard":"partShape"}
+    },
+    {
+      "file": "damaged/skill-file-path-with-a-dot-segment.zip",
+      "group": "damaged",
+      "note": "a \".\" segment",
+      "sha256": "029e37e554a78b0838a3fb6b4cf89ad3f1dbce19b7f6721f64fbfa58e9accc9b",
+      "expect": {"left":"skills","guard":"partShape"}
+    },
+    {
+      "file": "damaged/skill-file-path-with-a-dot-dot-segment.zip",
+      "group": "damaged",
+      "note": "a \"..\" segment in the middle",
+      "sha256": "4fe732275dc12b146078afb74cc523f29e9d14de318c6328298b8927504558ef",
+      "expect": {"left":"skills","guard":"partShape"}
+    },
+    {
+      "file": "damaged/skill-file-path-with-an-empty-segment.zip",
+      "group": "damaged",
+      "note": "two slashes in a row",
+      "sha256": "4c2705e5e9777842253e8da5771e94ba2a8d24771ff458633e5990d95381d90e",
+      "expect": {"left":"skills","guard":"partShape"}
+    },
+    {
+      "file": "damaged/skill-file-path-ends-with-a-slash.zip",
+      "group": "damaged",
+      "note": "a slash last",
+      "sha256": "4ff3e88e7c95fa91cd1b0cc4e2a170d01437a9527d9df75f1f4d1f4a8956fef7",
+      "expect": {"left":"skills","guard":"partShape"}
+    },
+    {
+      "file": "damaged/skill-file-path-with-a-backslash.zip",
+      "group": "damaged",
+      "note": "a backslash",
+      "sha256": "4ffa80685bf52c7c018f4ed28c205cc643e6c6e22ac85d466ed940b0ff7268e1",
+      "expect": {"left":"skills","guard":"partShape"}
+    },
+    {
+      "file": "damaged/skill-file-path-with-a-control-character.zip",
+      "group": "damaged",
+      "note": "a tab in a path",
+      "sha256": "c829f5ee359bdf6a24e4d7678186692d013be572976ec5197e9e7a91a38ddb47",
+      "expect": {"left":"skills","guard":"partShape"}
+    },
+    {
+      "file": "damaged/skill-file-path-with-a-delete-character.zip",
+      "group": "damaged",
+      "note": "U+007F in a path",
+      "sha256": "4e332329b0ff99501a567891a973a2a2eb2008ad8628b710ec971afadc3d3675",
       "expect": {"left":"skills","guard":"partShape"}
     },
     {

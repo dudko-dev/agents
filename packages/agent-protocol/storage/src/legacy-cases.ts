@@ -1,15 +1,18 @@
-// Old-format backups that the apps' own readers take and that a reader must not lose anything of
-// (README "Backup", "Reading an old backup"): a Flutter chat whose messages have no id, a web
-// chat whose message ids have a tab, a line feed or nothing in them, a web server's rules named by
-// the tool, a name that is not in normal form. The apps' own writers do not make these, so they
-// are made here (fixtures/backup/legacy), by the container's raw writer, in the old formats.
+// Backups that a reader must not lose anything of (README "Backup", "Reading an old backup"): the
+// old formats' - a Flutter chat whose messages have no id, a web chat whose message ids have a tab,
+// a line feed or nothing in them, a web server's rules named by the tool, a name that is not in
+// normal form - and a chat of any format that has one message id twice. The apps' own writers do
+// not make these, so they are made here (fixtures/backup/legacy), by the container's raw writer,
+// in the old formats (the shared one's by the writer and an edit of the chat's entry).
 //
 // Each case names the leniency of the reader that reads it (`fault`: the `LegacyFault` that turns
 // it off) and what a reader answers; tests/backup-legacy.test.ts holds both, and that the mutant
 // that is without the leniency answers otherwise.
 import type { BackupErrorCode, LegacyFault } from '../reference/backup.ts'
+import { writeBackup } from '../reference/backup.ts'
+import { readZip } from '../reference/zip.ts'
 import { craftZip, type ICraftEntry } from './zip-craft.ts'
-import { FLUTTER_FORMAT, WEB_FORMAT } from './backup-spec.ts'
+import { BACKUP_LIMITS, FLUTTER_FORMAT, WEB_FORMAT } from './backup-spec.ts'
 import { SAMPLE_APP_VERSION, SAMPLE_CREATED, SAMPLE_ID } from './backup-sample.ts'
 
 export type LegacyExpect = 'read' | { error: BackupErrorCode; guard: string }
@@ -91,6 +94,50 @@ const server = (name: string, toolPermissions: object): unknown => ({
   toolPermissions,
 })
 
+// The ids of the shared-format case: chat 1 finds its free names (`a~2` is a message's own id, so
+// the second `a` is `a~3`, the third `a~4`); chat 2's ids are as long as an id may be (1024
+// characters, the first of them two UTF-16 units), so the second is cut to make room.
+export const LONG_ID = `\u{1f600}${'b'.repeat(1023)}`
+const SHARED_IDS = {
+  'chat-sh-0001': ['a', 'a', 'a~2', 'a'],
+  'chat-sh-0002': [LONG_ID, LONG_ID],
+} as const
+
+// A backup of the shared format whose chats have ids twice. The writer refuses that, so it is
+// written with ids that differ and the chats' entries are put back as they would have been.
+const sharedWithRepeatedIds = (): Uint8Array => {
+  const chats = Object.entries(SHARED_IDS).map(([id, list]) => ({
+    id,
+    title: `Chat ${id}`,
+    createdAt: 1796032800000,
+    contentAt: 1796115600000,
+    messages: list.map((_, i) => ({
+      id: `m${i}`,
+      role: i % 2 === 0 ? 'user' : 'assistant',
+      content: `Message ${i + 1} of ${id}.`,
+    })),
+  }))
+  const unique = writeBackup(
+    { chats },
+    { app: { name: 'web', version: SAMPLE_APP_VERSION }, id: SAMPLE_ID, created: SAMPLE_CREATED },
+  )
+  const files = readZip(unique, {
+    limits: { ...BACKUP_LIMITS, maxFileBytes: BACKUP_LIMITS.maxEntryBytes },
+  })
+  return craftZip(
+    files.map((f) => {
+      const at = /^chats\/(\d+)\.json$/.exec(f.name)
+      if (!at) return { name: f.name, data: f.bytes }
+      const chat = JSON.parse(new TextDecoder().decode(f.bytes)) as {
+        id: keyof typeof SHARED_IDS
+        messages: { id: string }[]
+      }
+      chat.messages.forEach((m, i) => (m.id = SHARED_IDS[chat.id][i]!))
+      return { name: f.name, data: enc(chat) }
+    }),
+  )
+}
+
 export const LEGACY_CASES: ILegacyCase[] = [
   {
     name: 'flutter-messages-without-ids',
@@ -114,7 +161,7 @@ export const LEGACY_CASES: ILegacyCase[] = [
   {
     name: 'flutter-message-id-used-twice',
     note: 'a Flutter chat whose three messages have one id (neither old reader checks it)',
-    fault: 'messageIdGenerate',
+    fault: 'messageIdRepeat',
     app: 'flutter',
     expect: 'read',
     build: () =>
@@ -154,6 +201,14 @@ export const LEGACY_CASES: ILegacyCase[] = [
           chat('chat-web-0002', [say('user', 'Plain.', 'a%09b'), say('assistant', 'Tab.', 'a\tb')]),
         ),
       ]),
+  },
+  {
+    name: 'shared-message-ids-repeated',
+    note: 'a chat of the shared format with the id a, a, a~2, a (the first free names are taken), and one with two ids of 1024 characters (the first is outside the BMP)',
+    fault: 'messageIdRepeat',
+    app: 'web',
+    expect: 'read',
+    build: () => sharedWithRepeatedIds(),
   },
   {
     name: 'web-tool-rules-by-tool-name',
