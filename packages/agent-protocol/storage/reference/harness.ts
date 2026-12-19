@@ -3,12 +3,12 @@
 // language ships its own; this one is the model of how small it is, and what the tests use to
 // prove the protocol itself.
 import { createInterface } from 'node:readline'
-import { StorageError } from '../src/contract.ts'
+import { StorageError, jsonLine } from '../src/contract.ts'
 import { createMemoryBackend } from './memory.ts'
 
 const backend = createMemoryBackend()
 const send = (value: unknown): void => {
-  process.stdout.write(`${JSON.stringify(value)}\n`)
+  process.stdout.write(jsonLine(value))
 }
 
 send({ harness: { backend: 'memory-reference', version: '1' } })
