@@ -192,8 +192,9 @@ void main() {
         'INSERT INTO blobs (owner_id, sha256, size, complete, created_at, last_touched) '
         "VALUES ('local', '$sha', 8, 1, 1000, 1000)",
       );
-      // It waits for the lock and gives up; deciding without it would delete the file.
-      expect(() => quick.sweepOrphans('local'), throwsA(isA<SqliteException>()));
+      // It waits for the lock and gives up (a sweep never throws: what it could not judge is left
+      // for the next one); deciding without the lock would delete the file.
+      quick.sweepOrphans('local');
       expect(core.blobs.blobsOf('local'), [sha]);
       writer.execute('COMMIT');
       quick.sweepOrphans('local');

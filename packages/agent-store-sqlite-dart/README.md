@@ -40,7 +40,9 @@ A call takes the operation's name from [`spec/ports.json`](https://github.com/du
 and its arguments as plain JSON; the answer is plain JSON. A refused call throws a `StorageError`
 with one of the contract's codes (`invalid_argument`, `invalid_cursor`, `not_found`,
 `blob_missing`, `blob_mismatch`, `inline_too_large`, `schema_too_new`). Every call's arguments are
-checked against the contract's schema, whatever the caller is.
+checked against the contract's schema, whatever the caller is. Opening can also fail with
+`store_unusable` (not a contract code: no operation answers it): the file cannot be put in WAL
+mode, or it is a `meta` table with data and no schema version.
 
 `package:dudko_agent_store_sqlite/ports.dart` is pure Dart (no `dart:io`, no `dart:ffi`): the
 constants, `StorageError`, `StorageNotice`, the `StorageBackend` interface, and the contract's
@@ -55,14 +57,28 @@ that alone.
   at the start, not half way through (where SQLite would answer `SQLITE_BUSY` at once).
 - **Schema version 1.** STRICT tables (`TEXT`, `INTEGER`, `REAL`, `BLOB` only; JSON as text), one
   change counter per owner (`owner_state`), `legacy_key` columns for ids an older store had.
-  `meta.schema_version` is the logical version; a database of a NEWER version than this code knows
-  is refused on opening (`schema_too_new`) and left as it is. Older versions are brought forward by
-  the migrator, each step in its own transaction.
+  `meta.schema_version` is the logical version, and the migrator stamps the same number in the
+  file header (`PRAGMA user_version`). A database of a NEWER version than this code knows is
+  refused on opening (`schema_too_new`) and left as it is: the version is read from the header
+  before SQLite opens the file, then from `meta` before WAL is set, so a refused open writes
+  nothing (no byte, no `-wal`). Every write re-reads the header version under its lock, so a
+  process that another release migrated meanwhile answers `schema_too_new` and writes nothing.
+  Older versions are brought forward by the migrator, each step in its own transaction.
 - **Blobs as files.** Bytes are not rows: they are files, `<db>-blobs/o-<owner hash>/<sha[0:2]>/<sha>/<n>.part`,
-  written (temp file, flush, rename) inside the write's lock before it commits. `blobs` and
-  `blob_refs` rows say what they are and who holds them. A blob nobody holds is kept for 24 hours
-  from the last time it was used (`lastTouched`), then collected by `blobs.collect`; files with no
-  row (a crash between the file and the commit) are swept the same way.
+  written (temp file, flush, rename, then a flush of the directory that holds the new name, and of
+  the parent of every directory the write created) inside the write's lock before it commits. A
+  directory flush that fails fails the write. `blobs` and `blob_refs` rows say what they are and
+  who holds them. A blob nobody holds is kept for 24 hours from the last time it was used
+  (`lastTouched`), then collected by `blobs.collect`; files with no row (a crash between the file
+  and the commit) are swept the same way, and so are the temporary files a crash left.
+- **Bytes that are not what the row says are never read as if they were.** A complete blob must
+  have parts numbered 0..n-1 with no gap, together exactly `size` bytes. If a file is gone or cut
+  short (a power loss that kept the rows, another process's collection finishing between a
+  reader's snapshot and its file reads), `blobs.get` answers `blob_missing`, `blobs.has` says no, a
+  file cannot be attached to it, and a new `blobs.put` of the same bytes (or `blobs.begin` and an
+  upload) heals it.
+- **A step that happens after the commit never makes a committed call fail.** A collection that
+  could not remove a file leaves it for the next one.
 - **Chats by message.** A chat is a header and separate message rows, read in `ord` order;
   `messages.saveChat` merges what another window saved meanwhile by the contract's rules
   (a port of `reference/merge.ts`, held to the same fixtures).
@@ -97,9 +113,10 @@ Android, iOS, macOS, Windows and Linux.
 
 ## Known limits
 
-- A new file's directory entry is not fsynced: after a power loss (not a crash of the app) a blob
-  written in the last moments can be missing while its row says it is there. `blobs.get` then
-  answers `blob_missing`, as for any absent part.
+- The directory flush goes through `dart:ffi` (`open`, `fsync`, `close` from the C library that is
+  already in the process) on Linux, Android, macOS and iOS. On Windows there is none to do (a
+  rename is journaled by NTFS). A file system that refuses `fsync` on a directory makes writes of
+  blobs fail rather than be less durable than they claim.
 - A string with a lone surrogate cannot be stored (UTF-8 has no code for it).
 - The test hooks (`clock.*`, `conformance.*`) are not in the production store: they are refused.
   They live in `package:dudko_agent_store_sqlite/conformance.dart` for tests.

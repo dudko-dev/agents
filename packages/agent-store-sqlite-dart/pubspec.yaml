@@ -32,6 +32,9 @@ dependencies:
   sqlite3: ^3.9.3
   # SHA-256 of the bytes and of a cursor's arguments.
   crypto: ^3.0.6
+  # Native strings for the directory flush (`lib/src/dir_sync.dart`); the sqlite3 package already
+  # depends on it.
+  ffi: ^2.1.0
 
 dev_dependencies:
   lints: ^6.1.0

@@ -167,8 +167,12 @@ package, six private apps and private examples (with their shared package):
   `dudko_agent_store_sqlite-v<version>` tag - it depends on no other package here, so no core before it): the
   SQLite backend of the storage contract (`packages/agent-protocol/storage`) - the 68 ports over a
   WAL database (busy timeout, `BEGIN IMMEDIATE` for every write, so several processes share a file),
-  schema v1 and its migrator, chats by message (`messages.saveChat` merge ported), blobs as files
-  beside the database with `blobs` / `blob_refs` rows and the 24 h grace from `lastTouched`.
+  schema v1 and its migrator (the version in the file header too: a newer store is refused before
+  the file is opened, and every write re-checks it under its lock), chats by message
+  (`messages.saveChat` merge ported), blobs as files beside the database with `blobs` / `blob_refs`
+  rows and the 24 h grace from `lastTouched` (files and their directories flushed before the
+  commit - directories through dart:ffi; a blob whose files are gone or cut is `blob_missing`,
+  never empty bytes, and a new upload heals it).
   `sqlite3` (the hosted package) is the engine; inside the monorepo its build hook compiles the
   amalgamation `agent-dart-sqlite` vendors (`hooks.user_defines` in the package's own pubspec),
   an app sets its own. The contract's scenarios run against it through a stdio harness

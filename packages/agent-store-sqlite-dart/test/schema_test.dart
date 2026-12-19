@@ -1,8 +1,10 @@
 // The physical schema against the model (spec/model.schema.json) and the rules the spec fixes for
 // it: STRICT tables, only the four column types, the schema version in `meta`, the migrator.
 import 'dart:io';
+import 'dart:typed_data';
 
-import 'package:dudko_agent_store_sqlite/ports.dart';
+import 'package:dudko_agent_store_sqlite/conformance.dart';
+import 'package:dudko_agent_store_sqlite/dudko_agent_store_sqlite.dart';
 import 'package:dudko_agent_store_sqlite/src/core.dart';
 import 'package:dudko_agent_store_sqlite/src/schema.dart';
 import 'package:dudko_agent_store_sqlite/src/table_defs.dart';
@@ -33,6 +35,8 @@ const _rowDef = {
   'import_state': 'ImportStateRow',
   'meta': 'MetaRow',
 };
+
+int userVersion(Database db) => db.select('PRAGMA user_version').single.columnAt(0) as int;
 
 void main() {
   late Directory dir;
@@ -140,6 +144,51 @@ void main() {
       db.select("SELECT value FROM meta WHERE key = 'schema_version'").single['value'] as String,
     );
 
+    test('stamps the version in the file header (user_version), equal to the one in meta', () {
+      Migrator().run(db);
+      expect(userVersion(db), 1);
+    });
+
+    test('a store that has the version in meta only gets the header stamped', () {
+      Migrator().run(db);
+      db.execute('PRAGMA user_version = 0');
+      Migrator().run(db);
+      expect(userVersion(db), 1);
+      expect(version(), 1);
+    });
+
+    test('a header newer than meta says is refused too, and nothing is stamped over it', () {
+      Migrator().run(db);
+      db.execute('PRAGMA user_version = 7');
+      expect(
+        () => Migrator().run(db),
+        throwsA(isA<StorageError>().having((e) => e.code, 'code', 'schema_too_new')),
+      );
+      expect(userVersion(db), 7);
+    });
+
+    test('a meta table with data and no schema_version row is a corrupt store, not version 1', () {
+      Migrator().run(db);
+      db.execute("DELETE FROM meta WHERE key = 'schema_version'");
+      db.execute(
+        "INSERT INTO kv (owner_id, ns, key, json, change_seq, updated_at) VALUES ('o','n','k','1',1,1)",
+      );
+      expect(
+        () => Migrator().run(db),
+        throwsA(isA<StorageError>().having((e) => e.code, 'code', StorageErrorCode.storeUnusable)),
+      );
+      expect(db.select('SELECT * FROM meta'), isEmpty, reason: 'no version was made up');
+      expect(db.autocommit, isTrue);
+    });
+
+    test('and one that holds nothing at all (an emptied store) is made version 1', () {
+      Migrator().run(db);
+      db.execute("DELETE FROM meta WHERE key = 'schema_version'");
+      Migrator().run(db);
+      expect(version(), 1);
+      expect(userVersion(db), 1);
+    });
+
     test('creates version 1 on an empty database, and a second run changes nothing', () {
       Migrator().run(db);
       expect(version(), 1);
@@ -161,6 +210,7 @@ void main() {
       );
       m.run(db);
       expect(version(), 3);
+      expect(userVersion(db), 3, reason: 'the header version follows every step');
       expect(
         db
             .select("SELECT name FROM sqlite_master WHERE name LIKE 'step%' ORDER BY name")
@@ -221,5 +271,220 @@ void main() {
     final raw = sqlite3.open(path);
     expect(raw.select("SELECT value FROM meta WHERE key = 'schema_version'").single['value'], '9');
     raw.close();
+  });
+
+  group('a store of a newer version', () {
+    /// The bytes of the database file, its modification time and what is in its directory.
+    ({Uint8List bytes, DateTime modified, List<String> files}) look(String path) {
+      final f = File(path);
+      return (
+        bytes: f.readAsBytesSync(),
+        modified: f.statSync().modified,
+        files: [for (final e in f.parent.listSync()) e.uri.pathSegments.last]..sort(),
+      );
+    }
+
+    void expectUntouched(String path, void Function() open) {
+      final before = look(path);
+      expect(
+        open,
+        throwsA(isA<StorageError>().having((e) => e.code, 'code', StorageErrorCode.schemaTooNew)),
+      );
+      final after = look(path);
+      expect(after.bytes, before.bytes, reason: 'not one byte of the file changed');
+      expect(after.modified, before.modified);
+      expect(after.files, before.files, reason: 'no -wal, no -shm, no journal was made');
+    }
+
+    test('whose header says so is refused before the file is opened at all', () {
+      final path = '${dir.path}/future.db';
+      StoreCore.open(path).close();
+      final raw = sqlite3.open(path);
+      raw.execute("UPDATE meta SET value = '2' WHERE key = 'schema_version'");
+      raw.execute('PRAGMA user_version = 2');
+      raw.close();
+      expectUntouched(path, () => StoreCore.open(path));
+      expectUntouched(path, () => SqliteStore.open(path));
+    });
+
+    test('whose WAL a crash left is not recovered (and so not checkpointed) by a refused open', () {
+      final path = '${dir.path}/crashed.db';
+      StoreCore.open(path).close();
+      final raw = sqlite3.open(path);
+      addTearDown(raw.close);
+      raw.execute('PRAGMA journal_mode = WAL');
+      raw.execute('PRAGMA wal_autocheckpoint = 0');
+      raw.execute("UPDATE meta SET value = '2' WHERE key = 'schema_version'");
+      raw.execute('PRAGMA user_version = 2');
+      raw.execute('PRAGMA wal_checkpoint(TRUNCATE)');
+      // One more committed write, left in the WAL; and the files as a crash would leave them.
+      raw.execute(
+        "INSERT INTO kv (owner_id, ns, key, json, change_seq, updated_at) VALUES ('o','n','k','1',1,1)",
+      );
+      final crashed = '${dir.path}/after-crash/s.db';
+      Directory('${dir.path}/after-crash').createSync();
+      File(path).copySync(crashed);
+      File('$path-wal').copySync('$crashed-wal');
+      expect(File('$crashed-wal').lengthSync(), greaterThan(0), reason: 'a WAL is waiting');
+      final walBefore = File('$crashed-wal').readAsBytesSync();
+      expectUntouched(crashed, () => StoreCore.open(crashed));
+      expect(File('$crashed-wal').readAsBytesSync(), walBefore);
+    });
+
+    test('whose header carries no version but whose meta does is refused before WAL is set', () {
+      final path = '${dir.path}/rollback.db';
+      // A database in the rollback journal mode (WAL would be a write to the header) written by a
+      // release that did not stamp the header.
+      final raw = sqlite3.open(path);
+      Migrator().run(raw);
+      raw.execute("UPDATE meta SET value = '9' WHERE key = 'schema_version'");
+      raw.execute('PRAGMA user_version = 0');
+      expect(raw.select('PRAGMA journal_mode').single.columnAt(0), 'delete');
+      raw.close();
+      expectUntouched(path, () => StoreCore.open(path));
+    });
+
+    test('is found by a write too: another process migrated after this one opened', () {
+      final path = '${dir.path}/moved.db';
+      final store = StoreCore.open(path, StoreOptions(clock: () => 1000));
+      addTearDown(store.close);
+      expect(store.call('kv.put', {'ns': 'n', 'key': 'before', 'json': 1}), isNotNull);
+      // A newer release's migrator, in another process.
+      final other = sqlite3.open(path);
+      addTearDown(other.close);
+      other.execute('BEGIN IMMEDIATE');
+      other.execute("UPDATE meta SET value = '2' WHERE key = 'schema_version'");
+      other.execute('PRAGMA user_version = 2');
+      other.execute('COMMIT');
+
+      expect(
+        () => store.call('kv.put', {'ns': 'n', 'key': 'after', 'json': 2}),
+        throwsA(isA<StorageError>().having((e) => e.code, 'code', StorageErrorCode.schemaTooNew)),
+      );
+      expect(other.select('SELECT key FROM kv ORDER BY key').map((r) => r['key']), [
+        'before',
+      ], reason: 'the refused call wrote nothing');
+      expect(store.db.autocommit, isTrue, reason: 'and left no transaction open');
+      // The store knows now: it is not one this code can use until it is opened again.
+      expect(
+        () => store.call('kv.get', {'ns': 'n', 'key': 'before'}),
+        throwsA(isA<StorageError>().having((e) => e.code, 'code', StorageErrorCode.schemaTooNew)),
+      );
+    });
+
+    test('a file sweep does not run under a layout this code does not know', () {
+      final path = '${dir.path}/sweep.db';
+      final store = StoreCore.open(path);
+      addTearDown(store.close);
+      final orphan = 'ab' * 32;
+      store.blobs.writePart('local', orphan, 0, Uint8List.fromList([1, 2, 3]));
+      final other = sqlite3.open(path);
+      addTearDown(other.close);
+      other.execute('PRAGMA user_version = 2');
+      store.sweepOrphans('local');
+      expect(store.blobs.blobsOf('local'), [orphan], reason: 'nothing was deleted');
+    });
+
+    test('the harness loads one (it is how a test makes one) and the header follows meta', () {
+      final path = '${dir.path}/harness.db';
+      final h = ConformanceStore.open(path);
+      addTearDown(h.close);
+      h.call('conformance.load', {
+        'tables': {
+          'meta': [
+            {'key': 'schema_version', 'value': '2'},
+          ],
+        },
+      });
+      expect(userVersion(h.core.db), 2);
+      h.call('conformance.load', {'tables': <String, Object?>{}});
+      expect(userVersion(h.core.db), 0, reason: 'no version loaded, none stamped');
+    });
+  });
+
+  group('opening', () {
+    test('a database that cannot be put in WAL is refused with a clear error', () {
+      // An in-memory database has no WAL: SQLite answers "memory" and carries on.
+      expect(
+        () => StoreCore.open(':memory:'),
+        throwsA(
+          isA<StorageError>()
+              .having((e) => e.code, 'code', StorageErrorCode.storeUnusable)
+              .having((e) => e.message, 'message', allOf(contains('WAL'), contains('memory'))),
+        ),
+      );
+    });
+
+    test('a meta table with data and no schema_version is refused, and not stamped', () {
+      final path = '${dir.path}/corrupt.db';
+      StoreCore.open(path).close();
+      final raw = sqlite3.open(path);
+      raw.execute("DELETE FROM meta WHERE key = 'schema_version'");
+      raw.execute('PRAGMA user_version = 0');
+      raw.execute(
+        "INSERT INTO kv (owner_id, ns, key, json, change_seq, updated_at) VALUES ('o','n','k','1',1,1)",
+      );
+      raw.close();
+      expect(
+        () => StoreCore.open(path),
+        throwsA(isA<StorageError>().having((e) => e.code, 'code', StorageErrorCode.storeUnusable)),
+      );
+      final check = sqlite3.open(path);
+      addTearDown(check.close);
+      expect(check.select('SELECT * FROM meta'), isEmpty);
+    });
+
+    test('an empty file is a new database; one shorter than a header is SQLite\'s to refuse', () {
+      final empty = '${dir.path}/empty.db';
+      File(empty).writeAsBytesSync(Uint8List(0));
+      final store = StoreCore.open(empty);
+      expect(store.call('store.info', {}), {'schemaVersion': schemaVersion});
+      store.close();
+      for (final bytes in [10, 99]) {
+        final path = '${dir.path}/short$bytes.db';
+        File(path).writeAsBytesSync(Uint8List(bytes));
+        expect(() => StoreCore.open(path), throwsA(isA<SqliteException>()));
+      }
+    });
+
+    test('a file that is not a database at all is SQLite\'s to refuse, not a newer store', () {
+      final path = '${dir.path}/not-sqlite.db';
+      // 200 bytes of 0x7F: where a version would be, a huge positive number.
+      File(path).writeAsBytesSync(Uint8List(200)..fillRange(0, 200, 0x7F));
+      expect(() => StoreCore.open(path), throwsA(isA<SqliteException>()));
+    });
+
+    test('a store whose reopening fails answers with that failure until it is opened again', () {
+      final path = '${dir.path}/reopen.db';
+      final store = StoreCore.open(path);
+      addTearDown(store.close);
+      final raw = sqlite3.open(path);
+      addTearDown(raw.close);
+      raw.execute("DELETE FROM meta WHERE key = 'schema_version'");
+      raw.execute('PRAGMA user_version = 0');
+      raw.execute(
+        "INSERT INTO kv (owner_id, ns, key, json, change_seq, updated_at) VALUES ('o','n','k','1',1,1)",
+      );
+      expect(
+        () => store.call('store.reopen', {}),
+        throwsA(isA<StorageError>().having((e) => e.code, 'code', StorageErrorCode.storeUnusable)),
+      );
+      expect(
+        () => store.call('kv.get', {'ns': 'n', 'key': 'k'}),
+        throwsA(isA<StorageError>().having((e) => e.code, 'code', StorageErrorCode.storeUnusable)),
+      );
+    });
+
+    test('through the isolate the refusal keeps its code', () async {
+      final path = '${dir.path}/isolate.db';
+      StoreCore.open(path).close();
+      final raw = sqlite3.open(path);
+      raw.execute('PRAGMA user_version = 5');
+      raw.close();
+      await expectLater(
+        SqliteStorage.open(path),
+        throwsA(isA<StorageError>().having((e) => e.code, 'code', StorageErrorCode.schemaTooNew)),
+      );
+    });
   });
 }

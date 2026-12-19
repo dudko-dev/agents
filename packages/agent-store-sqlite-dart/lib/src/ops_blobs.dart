@@ -5,7 +5,13 @@
 // is written after its rows, inside the lock of the writing transaction and before its commit, so
 // nobody sees a row whose bytes are not there. The collector removes rows first and files after,
 // and a file no row names is an orphan it removes too.
+//
+// The files can still be lost behind the rows' back (a power loss, another process's collection
+// finishing between a reader's snapshot and its file reads). A complete blob whose files are not
+// what its row says is never read as if it were whole: `get` answers `blob_missing`, `has` says
+// no, and a new `put` (or `begin`) of the same bytes heals it.
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
@@ -56,6 +62,18 @@ final class BlobOps extends OpGroup {
           StorageErrorCode.invalidArgument,
           '$sha was begun with size ${have.size}',
         );
+      }
+      if (have.complete && !c.blobs.intact(owner, sha, have.size)) {
+        // Complete on paper, and the files are gone or cut: the set starts again, from nothing
+        // (what is left of it is not a part of the new upload).
+        tx.tick(c.blobs.partIndexes(owner, sha).length + 1);
+        c.x(
+          'UPDATE blobs SET complete = 0, last_touched = MAX(last_touched, ?) '
+          'WHERE owner_id = ? AND sha256 = ?',
+          [c.now(), owner, sha],
+        );
+        tx.afterRowsDo(() => c.blobs.deleteBlob(owner, sha));
+        return {'state': 'new', 'parts': 0};
       }
       c.touchBlob(tx, owner, sha);
       return {
@@ -137,11 +155,12 @@ final class BlobOps extends OpGroup {
     final bytes = _bytes(a['data']! as String, 'data');
     final sha = sha256.convert(bytes).toString();
     final have = _row(owner, sha);
-    if (have != null && have.complete) {
+    if (have != null && have.complete && c.blobs.intact(owner, sha, have.size)) {
       c.touchBlob(tx, owner, sha);
       return {'sha256': sha, 'size': bytes.length};
     }
-    // A set that is not complete is made whole from these bytes: its parts are replaced by one.
+    // A set that is not complete, or whose files are not there, is made whole from these bytes:
+    // its parts are replaced by one.
     tx.tick(c.blobs.partIndexes(owner, sha).length);
     tx.tick();
     final at = c.now();
@@ -167,17 +186,44 @@ final class BlobOps extends OpGroup {
     final from = offset < have.size ? offset : have.size;
     final length = (a['length'] as num?)?.toInt();
     final to = length == null ? have.size : (from + length < have.size ? from + length : have.size);
+    final Uint8List bytes;
+    try {
+      bytes = _read(owner, sha, have.size, from, to);
+    } on FileSystemException {
+      // A file went between the listing and the read (another process's collection).
+      throw _gone(sha);
+    }
+    return {'data': base64Encode(bytes), 'size': have.size};
+  }
+
+  StorageError _gone(String sha) => StorageError(
+    StorageErrorCode.blobMissing,
+    'the bytes of blob $sha are not all there: its files are gone or cut short',
+  );
+
+  /// `[from, to)` of a complete blob, after checking its files are what the row says: parts 0..n-1
+  /// with no gap, together [size] bytes, and exactly the bytes asked for read back.
+  Uint8List _read(String owner, String sha, int size, int from, int to) {
+    final parts = c.blobs.partIndexes(owner, sha);
+    final lens = [for (final i in parts) c.blobs.partLength(owner, sha, i)];
+    var total = 0;
+    for (var i = 0; i < parts.length; i++) {
+      if (parts[i] != i) throw _gone(sha);
+      total += lens[i];
+    }
+    if (total != size) throw _gone(sha);
     final out = BytesBuilder(copy: false);
     var at = 0;
-    for (final i in c.blobs.partIndexes(owner, sha)) {
-      final len = c.blobs.partLength(owner, sha, i);
+    for (var i = 0; i < parts.length; i++) {
       final lo = from > at ? from : at;
-      final hi = to < at + len ? to : at + len;
-      if (lo < hi) out.add(c.blobs.readRange(owner, sha, i, lo - at, hi - at));
-      at += len;
+      final hi = to < at + lens[i] ? to : at + lens[i];
+      if (lo < hi) out.add(c.blobs.readRange(owner, sha, parts[i], lo - at, hi - at));
+      at += lens[i];
       if (at >= to) break;
     }
-    return {'data': base64Encode(out.takeBytes()), 'size': have.size};
+    final bytes = out.takeBytes();
+    if (bytes.length != to - from) throw _gone(sha);
+    return bytes;
   }
 
   Object? _has(Map<String, Object?> a, String owner) => {

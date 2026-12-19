@@ -29,7 +29,8 @@ changed THERE first, with its scenario; this package follows. `.pubignore` keeps
   contract's JSON Schema in production. `args_schema.g.dart` is GENERATED:
   `dart run tool/generate_schema.dart` (and `--check`, which a test and CI run). Change
   `ports.json` / `model.schema.json`, regenerate, commit both.
-- `lib/src/blob_files.dart` - bytes on disk. `cursor.dart` - keyset cursors bound to the call.
+- `lib/src/blob_files.dart` - bytes on disk; `dir_sync.dart` - the directory flush (dart:ffi).
+  `cursor.dart` - keyset cursors bound to the call.
 - `bin/storage_harness.dart` - the stdio harness the contract's runner drives.
 - `tool/native_check/` - a Flutter app, built in CI only, that proves the SQLite library builds
   and loads on every platform (see below).
@@ -43,13 +44,33 @@ changed THERE first, with its scenario; this package follows. `.pubignore` keeps
   every operation that uses a blob (begin, putPart, commit, put) and the RELEASE of a reference
   to it touches it, and `lastTouched` never goes back.
 - **The collector deletes rows first, then sweeps files** (a directory without a `blobs` row,
-  re-checked under the write lock); another owner's directories are never looked at.
+  re-checked under the write lock); another owner's directories are never looked at. The sweep and
+  every step after a COMMIT (`afterCommit`) catch EVERYTHING per item and carry on: a committed
+  `collect` is never reported as failed. The sweep also removes `*.tmp-*` leftovers (in a live
+  blob's directory, and `writePart` does it for the blob it writes).
+- **A complete blob is judged by its files, not only by its row** (`BlobFiles.intact`: parts
+  0..n-1, no gap, lengths add up to `size`). `get` answers `blob_missing` (also for a file that
+  vanishes mid-read), `has` / `requireBlob` say no, `put` rewrites, `begin` starts the set again.
+  Never read the files of a blob without that check: a missing file reads as empty bytes.
+- **A write is durable before its COMMIT**: the part's directory is flushed after the rename and so
+  is the parent of every directory the write created (`dir_sync.dart`, dart:ffi: `open` with
+  `O_DIRECTORY`, `fsync`, `close`; the flag differs per OS and ABI; nothing on Windows). A flush
+  that fails fails the write. Tests replace `BlobFiles.syncDir`; one pins the flag by flushing a
+  regular file (it must fail).
 - **Prefix lists are ranges** (`>= p AND < upper(p)`), never `LIKE`; strings sort by code point.
 - **A cursor is bound** to its operation (checked as it is) and to a hash of its owner and
   arguments (`bindingOf`): reusing it elsewhere is `invalid_cursor`.
 - **The counter is per owner** (`owner_state`); a refused or empty call takes none.
 - **A notice goes out only after COMMIT**, once per call, and never for a failed call.
-- **A schema newer than the code is refused** (`schema_too_new`) and the file is not touched.
+- **A schema newer than the code is refused** (`schema_too_new`) and the file is not touched: the
+  version is `PRAGMA user_version` (stamped by the migrator together with `meta.schema_version`),
+  read from the file header with `dart:io` before SQLite opens it, then from `meta` before
+  `journal_mode = WAL` or any lock. Every `_write` / `inWriteTx` re-reads it right after
+  `BEGIN IMMEDIATE` (another process may have migrated); the harness's `load` is the only
+  exception and keeps the header in step with the `meta` it loads.
+- **Opening asserts what it needs**: `journal_mode = WAL` must answer `wal`, and a `meta` table
+  with data and no `schema_version` row is a corrupt store (`store_unusable`), never stamped as 1
+  (an EMPTY one - what the harness's `load {}` leaves - is made version 1).
 - Add a column or table: `schema.dart` (a NEW version and a migration step - the version-1 DDL
   and `fixtures/schema/v1.json` are frozen), `table_defs.dart`, the model, and a scenario.
 

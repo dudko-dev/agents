@@ -42,6 +42,11 @@ abstract final class StorageErrorCode {
   static const String modelMismatch = 'model_mismatch';
   static const String schemaTooNew = 'schema_too_new';
   static const String crashed = 'crashed';
+
+  /// Not one of the contract's codes (no operation answers it): the store could not be opened at
+  /// all, because the database is not one this code can use (not WAL-capable, a `meta` table with
+  /// no version). Only an opening raises it.
+  static const String storeUnusable = 'store_unusable';
 }
 
 /// The error a failed operation raises: one of the contract's codes and a sentence.

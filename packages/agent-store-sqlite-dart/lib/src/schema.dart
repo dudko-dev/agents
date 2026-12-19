@@ -212,24 +212,54 @@ final class Migrator {
   /// The steps from version n to n + 1.
   final List<Migration> steps;
 
+  /// The refusal of a store of a newer schema than [known].
+  static StorageError tooNew(int found, int known) => StorageError(
+    StorageErrorCode.schemaTooNew,
+    'the store is at schema version $found; this code knows up to $known',
+  );
+
+  /// Refuses (`schema_too_new`) a store whose `meta` says a newer release wrote it, with nothing
+  /// but reads: no transaction, no lock, nothing written. The opener calls it before it sets WAL,
+  /// so a store it is going to refuse is left exactly as it was. (The header's version is read
+  /// before the database is even opened, and [run] checks both again under its lock.)
+  void refuseNewer(Database db) {
+    final have = _version(db) ?? 0;
+    if (have > target) throw tooNew(have, target);
+  }
+
   /// Opens the store's schema: creates it on an empty database, migrates an older one, refuses
   /// (`schema_too_new`) one written by a newer release. Safe to run from several processes at
   /// once: each decision is taken inside `BEGIN IMMEDIATE`.
+  ///
+  /// The version is kept twice, and the two are written together: `meta.schema_version` and
+  /// SQLite's own `user_version` in the file header. The header one is what can be read without
+  /// opening the database (an opener that must refuse a newer store reads it first) and what every
+  /// write re-checks under its lock.
   void run(Database db) {
     _inTx(db, () {
       final have = _version(db);
+      final stamped = _userVersion(db);
+      final seen = stamped > (have ?? 0) ? stamped : (have ?? 0);
+      if (seen > target) throw tooNew(seen, target);
       if (have == null) {
         if (!_hasTable(db, 'meta')) {
           for (final sql in create) {
             db.execute(sql);
           }
+        } else if (!_holdsNothing(db)) {
+          // A store with data and no version says nothing about which schema the data is in.
+          // Stamping it as version 1 would be a guess; an emptied store (a test's load) has nothing
+          // to guess about.
+          throw StorageError(
+            StorageErrorCode.storeUnusable,
+            'the database has a meta table with no schema_version row and holds data: it is '
+            'corrupt, or not a store this code made',
+          );
         }
         _setVersion(db, 1);
-      } else if (have > target) {
-        throw StorageError(
-          StorageErrorCode.schemaTooNew,
-          'the store is at schema version $have; this code knows up to $target',
-        );
+      } else if (stamped != have) {
+        // Written before the header carried the version: the two are made to agree.
+        _setUserVersion(db, have);
       }
     });
     // Each step is its own transaction: one that fails leaves the store at the version before.
@@ -261,14 +291,34 @@ final class Migrator {
     return int.parse(rows.first['value'] as String);
   }
 
+  int _userVersion(Database db) => db.select('PRAGMA user_version').single.columnAt(0) as int;
+
+  /// No table has a row.
+  bool _holdsNothing(Database db) {
+    final tables = db.select(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
+    );
+    for (final t in tables) {
+      final name = (t['name'] as String).replaceAll('"', '""');
+      if (db.select('SELECT 1 FROM "$name" LIMIT 1').isNotEmpty) return false;
+    }
+    return true;
+  }
+
   bool _hasTable(Database db, String name) =>
       db.select("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", [name]).isNotEmpty;
 
-  void _setVersion(Database db, int v) => db.execute(
-    "INSERT INTO meta (key, value) VALUES ('schema_version', ?) "
-    'ON CONFLICT (key) DO UPDATE SET value = excluded.value',
-    ['$v'],
-  );
+  void _setVersion(Database db, int v) {
+    db.execute(
+      "INSERT INTO meta (key, value) VALUES ('schema_version', ?) "
+      'ON CONFLICT (key) DO UPDATE SET value = excluded.value',
+      ['$v'],
+    );
+    _setUserVersion(db, v);
+  }
+
+  // A pragma takes no parameter; [v] is an int.
+  void _setUserVersion(Database db, int v) => db.execute('PRAGMA user_version = $v');
 
   void _inTx(Database db, void Function() body) {
     db.execute('BEGIN IMMEDIATE');

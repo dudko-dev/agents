@@ -135,7 +135,8 @@ final class ConformanceStore {
   // ---- load
 
   void _load(Map<String, Object?> tables) {
-    _core.inWriteTx((tx) {
+    // Loading is not opening: it writes whatever version the test loads, newer ones included.
+    _core.inWriteTx(checkSchema: false, (tx) {
       for (final t in tableDefs.where((t) => t.physical)) {
         _core.x('DELETE FROM ${t.name}');
       }
@@ -160,6 +161,11 @@ final class ConformanceStore {
           );
         }
       }
+      // The version in the file header follows the one in `meta` (none loaded: none stamped), as
+      // the migrator keeps the two.
+      final v = _core.one("SELECT value FROM meta WHERE key = 'schema_version'");
+      final stamped = v == null ? 0 : int.tryParse(v['value']! as String) ?? 0;
+      _core.db.execute('PRAGMA user_version = $stamped');
     });
   }
 
