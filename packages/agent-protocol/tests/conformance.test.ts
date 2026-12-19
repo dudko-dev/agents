@@ -11,13 +11,15 @@ import { conformanceAgentConfig } from '../reference/agent-profile.ts'
 import { createReferenceGateway } from '../reference/memory-backend.ts'
 import { runConformance } from '../conformance/server-runner.ts'
 
-const freePort = (): Promise<number> =>
+// A loopback port for the scripted model, held until the gateway is listening: released earlier, the
+// OS may hand the same port to the gateway's own listen(0), and the model then cannot bind it.
+const reservePort = (): Promise<{ port: number; release: () => Promise<void> }> =>
   new Promise((resolve, reject) => {
     const s = createServer()
     s.once('error', reject)
     s.listen(0, '127.0.0.1', () => {
       const port = (s.address() as { port: number }).port
-      s.close(() => resolve(port))
+      resolve({ port, release: () => new Promise((done) => s.close(() => done())) })
     })
   })
 
@@ -25,9 +27,11 @@ const withServedGateway = async (
   wrap: (fetchFn: (r: Request) => Promise<Response>) => (r: Request) => Promise<Response>,
   body: (urls: { gateway: string; model: string }) => Promise<void>,
 ): Promise<void> => {
-  const model = `http://127.0.0.1:${await freePort()}/v1`
+  const reserved = await reservePort()
+  const model = `http://127.0.0.1:${reserved.port}/v1`
   const gateway = await createReferenceGateway({ agentConfig: conformanceAgentConfig(model) })
   const served = await serveFetch(wrap(gateway.handler.fetch))
+  await reserved.release()
   try {
     await body({ gateway: served.url, model })
   } finally {
