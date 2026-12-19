@@ -1,0 +1,72 @@
+{
+  "protocolVersion": "1",
+  "name": "chat-merge-clocks",
+  "description": "Whether another window saved the chat since this one read it is told by the store's own counter (`changeSeq` of the chat header), never by a clock. Window B saves a turn at 500; window A, which read the chat before, has a slow clock (300) and merges - the header stays at 500, not moved back to 300; B then saves again with the base it holds, and A's turn is still there. By clocks alone (stored 300 against B's base 500) it would be 'nobody saved since' and B's view would delete A's turn. The same with equal clocks: both save in the millisecond 500.",
+  "steps": [
+    { "op": "clock.set", "args": { "now": 1000 } },
+    {
+      "op": "messages.saveChat",
+      "args": {"id": "c", "title": "hello", "createdAt": 100, "contentAt": 100, "messages": [{"json": {"id": "msg-0", "role": "user", "content": "hello"}}, {"json": {"id": "msg-1", "role": "assistant", "content": "Hi."}}]},
+      "expect": {"merged": false, "chat": {"contentAt": 100}},
+      "capture": {"read": "chat.changeSeq"},
+      "note": "both windows read the chat here"
+    },
+    {
+      "op": "messages.saveChat",
+      "args": {"id": "c", "title": "hello", "createdAt": 100, "contentAt": 500, "messages": [{"json": {"id": "msg-0", "role": "user", "content": "hello"}}, {"json": {"id": "msg-1", "role": "assistant", "content": "Hi."}}, {"json": {"id": "msg-2", "role": "user", "content": "from B", "startedAt": 400}}, {"json": {"id": "msg-3", "role": "assistant", "content": "B done", "startedAt": 400}}], "base": {"contentAt": 100, "changeSeq": {"$var": "read"}, "known": [0, 1]}},
+      "expect": {"merged": false, "chat": {"contentAt": 500}, "messages": [{"msgId": "msg-0"}, {"msgId": "msg-1"}, {"msgId": "msg-2"}, {"msgId": "msg-3"}]},
+      "capture": {"afterB": "chat.changeSeq"},
+      "note": "window B saves a turn; its clock says 500"
+    },
+    {
+      "op": "messages.saveChat",
+      "args": {"id": "c", "title": "hello", "createdAt": 100, "contentAt": 300, "messages": [{"json": {"id": "msg-0", "role": "user", "content": "hello"}}, {"json": {"id": "msg-1", "role": "assistant", "content": "Hi."}}, {"json": {"id": "msg-2", "role": "user", "content": "from A", "startedAt": 300}}, {"json": {"id": "msg-3", "role": "assistant", "content": "A done", "startedAt": 300}}], "base": {"contentAt": 100, "changeSeq": {"$var": "read"}, "known": [0, 1]}},
+      "expect": {"merged": true, "chat": {"contentAt": 500}, "messages": [{"msgId": "msg-0"}, {"msgId": "msg-1"}, {"msgId": "msg-4", "json": {"content": "from A"}}, {"msgId": "msg-5", "json": {"content": "A done"}}, {"msgId": "msg-2", "json": {"content": "from B"}}, {"msgId": "msg-3", "json": {"content": "B done"}}]},
+      "capture": {"afterA": "chat.changeSeq"},
+      "note": "window A read the chat before B saved, and its clock is behind (300): it merges, and the header stays at 500 - it is not moved back to 300"
+    },
+    {
+      "op": "messages.saveChat",
+      "args": {"id": "c", "title": "hello", "createdAt": 100, "contentAt": 600, "messages": [{"json": {"id": "msg-0", "role": "user", "content": "hello"}}, {"json": {"id": "msg-1", "role": "assistant", "content": "Hi."}}, {"json": {"id": "msg-2", "role": "user", "content": "from B", "startedAt": 400}}, {"json": {"id": "msg-3", "role": "assistant", "content": "B done", "startedAt": 400}}, {"json": {"id": "msg-4", "role": "user", "content": "B again", "startedAt": 600}}, {"json": {"id": "msg-5", "role": "assistant", "content": "B again done", "startedAt": 600}}], "base": {"contentAt": 500, "changeSeq": {"$var": "afterB"}, "known": [0, 1, 2, 3]}},
+      "expect": {"merged": true, "chat": {"contentAt": 600}, "messages": [{"msgId": "msg-0"}, {"msgId": "msg-1"}, {"msgId": "msg-4", "json": {"content": "from A"}}, {"msgId": "msg-5", "json": {"content": "A done"}}, {"msgId": "msg-2", "json": {"content": "from B"}}, {"msgId": "msg-3", "json": {"content": "B done"}}, {"msgId": "msg-6", "json": {"content": "B again"}}, {"msgId": "msg-7", "json": {"content": "B again done"}}]},
+      "note": "window B saves again holding what it saw after its own save: A saved since (the counter says so, whatever the clocks say), so A's turn stays"
+    },
+    {
+      "op": "messages.list",
+      "args": { "chatId": "c" },
+      "expect": { "items": [{"msgId": "msg-0"}, {"msgId": "msg-1"}, {"msgId": "msg-4", "json": {"content": "from A"}}, {"msgId": "msg-5"}, {"msgId": "msg-2"}, {"msgId": "msg-3"}, {"msgId": "msg-6"}, {"msgId": "msg-7"}] }
+    },
+    { "op": "clock.advance", "args": { "ms": 1000 } },
+    {
+      "op": "messages.saveChat",
+      "args": {"id": "d", "title": "hello", "createdAt": 100, "contentAt": 100, "messages": [{"json": {"id": "msg-0", "role": "user", "content": "hello"}}, {"json": {"id": "msg-1", "role": "assistant", "content": "Hi."}}]},
+      "expect": {"merged": false, "chat": {"contentAt": 100}},
+      "capture": {"readD": "chat.changeSeq"},
+      "note": "the same, with the clocks equal: both windows save at 500"
+    },
+    {
+      "op": "messages.saveChat",
+      "args": {"id": "d", "title": "hello", "createdAt": 100, "contentAt": 500, "messages": [{"json": {"id": "msg-0", "role": "user", "content": "hello"}}, {"json": {"id": "msg-1", "role": "assistant", "content": "Hi."}}, {"json": {"id": "msg-2", "role": "user", "content": "from B", "startedAt": 400}}, {"json": {"id": "msg-3", "role": "assistant", "content": "B done", "startedAt": 400}}], "base": {"contentAt": 100, "changeSeq": {"$var": "readD"}, "known": [0, 1]}},
+      "expect": {"merged": false, "chat": {"contentAt": 500}},
+      "capture": {"afterBD": "chat.changeSeq"}
+    },
+    {
+      "op": "messages.saveChat",
+      "args": {"id": "d", "title": "hello", "createdAt": 100, "contentAt": 500, "messages": [{"json": {"id": "msg-0", "role": "user", "content": "hello"}}, {"json": {"id": "msg-1", "role": "assistant", "content": "Hi."}}, {"json": {"id": "msg-2", "role": "user", "content": "from A", "startedAt": 300}}, {"json": {"id": "msg-3", "role": "assistant", "content": "A done", "startedAt": 300}}], "base": {"contentAt": 100, "changeSeq": {"$var": "readD"}, "known": [0, 1]}},
+      "expect": {"merged": true, "chat": {"contentAt": 500}},
+      "capture": {"afterAD": "chat.changeSeq"},
+      "note": "A saves in the same millisecond as B"
+    },
+    {
+      "op": "messages.saveChat",
+      "args": {"id": "d", "title": "hello", "createdAt": 100, "contentAt": 500, "messages": [{"json": {"id": "msg-0", "role": "user", "content": "hello"}}, {"json": {"id": "msg-1", "role": "assistant", "content": "Hi."}}, {"json": {"id": "msg-2", "role": "user", "content": "from B", "startedAt": 400}}, {"json": {"id": "msg-3", "role": "assistant", "content": "B done", "startedAt": 400}}, {"json": {"id": "msg-4", "role": "user", "content": "B again", "startedAt": 600}}, {"json": {"id": "msg-5", "role": "assistant", "content": "B again done", "startedAt": 600}}], "base": {"contentAt": 500, "changeSeq": {"$var": "afterBD"}, "known": [0, 1, 2, 3]}},
+      "expect": {"merged": true, "chat": {"contentAt": 500}, "messages": [{"msgId": "msg-0"}, {"msgId": "msg-1"}, {"msgId": "msg-4", "json": {"content": "from A"}}, {"msgId": "msg-5", "json": {"content": "A done"}}, {"msgId": "msg-2", "json": {"content": "from B"}}, {"msgId": "msg-3", "json": {"content": "B done"}}, {"msgId": "msg-6", "json": {"content": "B again"}}, {"msgId": "msg-7", "json": {"content": "B again done"}}]},
+      "note": "B saves again at 500: its base says 500 and the stored header says 500 - equal times - but A saved after B, and the counter knows"
+    },
+    {
+      "op": "messages.list",
+      "args": { "chatId": "d" },
+      "expect": { "items": [{"msgId": "msg-0"}, {"msgId": "msg-1"}, {"msgId": "msg-4", "json": {"content": "from A"}}, {"msgId": "msg-5"}, {"msgId": "msg-2"}, {"msgId": "msg-3"}, {"msgId": "msg-6"}, {"msgId": "msg-7"}] }
+    }
+  ]
+}

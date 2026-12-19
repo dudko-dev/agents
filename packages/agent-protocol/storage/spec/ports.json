@@ -553,6 +553,99 @@
         "done"
       ]
     },
+    "ChatMessage": {
+      "type": "object",
+      "description": "A message of a chat as the merge reads it (any other field is kept as it is). A value of another type than the one named here counts as absent. `startedAt`: when the message's turn began (a finite number; anything else is \"no time\"); `remote`: a turn this window only followed from another (never saved from here); `usage`: tokens (assistant messages); `attachments`: `mediaType` decides \"audio\"; `transcripts`: what was heard of the attachments.",
+      "properties": {
+        "id": {
+          "$ref": "model.schema.json#/$defs/Id"
+        },
+        "role": {
+          "type": "string"
+        },
+        "content": {
+          "type": "string"
+        },
+        "remote": {
+          "type": "boolean"
+        },
+        "startedAt": {},
+        "usage": {
+          "type": "object",
+          "properties": {
+            "inputTokens": {
+              "type": "number"
+            },
+            "outputTokens": {
+              "type": "number"
+            },
+            "totalTokens": {
+              "type": "number"
+            },
+            "reasoningTokens": {
+              "type": "number"
+            },
+            "cachedInputTokens": {
+              "type": "number"
+            },
+            "cacheWriteTokens": {
+              "type": "number"
+            }
+          }
+        },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "mediaType": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "transcripts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "required": [
+        "id",
+        "role"
+      ]
+    },
+    "SaveChatMessage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "json": {
+          "$ref": "#/$defs/ChatMessage"
+        },
+        "blobRefs": {
+          "type": "array",
+          "items": {
+            "$ref": "model.schema.json#/$defs/Sha256"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "json"
+      ]
+    },
     "LegacyKeyArg": {
       "type": "string",
       "description": "The key the record had in an older store, when it breaks the rules of an id and the key given is its encoding (`legacyId`, see the README \"Legacy keys\"): kept in the row as `legacyKey`, returned by reads and written back by a backup. Left as it is when absent. A key that is not the `legacyId` of this one is `invalid_argument`."
@@ -874,6 +967,122 @@
         "kind": "chats",
         "op": "put",
         "key": "chatId"
+      }
+    },
+    "messages.saveChat": {
+      "port": "records.messages",
+      "summary": "Save a chat as one window sees it, merged with what another window may have saved, in one transaction - the rules of `mergeChatRecord` (README, \"Saving a chat\"). `messages` is the window's view in reading order; a message with `json.remote: true` is a turn followed from another window and is never saved. Stored = the chat's header and live messages (none when the chat is absent or deleted). Nothing stored, or `base` says nothing was saved since (`stored.changeSeq <= base.changeSeq` - the store's own counter, never a clock): the view is saved as it is - header from the arguments, messages = the local ones; stored messages not in it are deleted (tombstoned, their blob references released). Otherwise (no `base`, or something saved since) the stored chat is the truth: the view's own messages - those whose index is not in `base.known` - are renumbered `msg-<n>` past the highest stored `msg-<n>` and placed by `startedAt`; the header takes the stored `createdAt`, a title made from the merged messages, and the usage summed (stored + own assistant messages' `usage`). `source` comes from the arguments in both; `contentAt` is the greater of the stored one and the argument's in both (a window with a slow clock never moves it back). Each message is keyed by its `json.id` (unique among the local ones); a stored row whose json has another id is read with `id` set to its `msgId`. Positions (`ord`): stored messages that stay keep theirs while they are in order, new ones get between-values (README); only rows that are new, changed (json, `ord`, references) or removed are written, then the header (when it differs or any row was written); nothing differs: nothing is written, no notice. `blobRefs` replace the references of a message taken from the view (each a complete blob, else `blob_missing` and nothing is written); a stored message keeps its references, and a row it rewrites keeps its `legacyKey` (the header too).",
+      "params": {
+        "properties": {
+          "id": {
+            "$ref": "model.schema.json#/$defs/Id"
+          },
+          "title": {
+            "type": "string"
+          },
+          "createdAt": {
+            "$ref": "model.schema.json#/$defs/Millis"
+          },
+          "contentAt": {
+            "$ref": "model.schema.json#/$defs/Millis"
+          },
+          "usage": {
+            "$ref": "model.schema.json#/$defs/Json"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/SaveChatMessage"
+            }
+          },
+          "base": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "What this window last read or wrote: the chat header's `changeSeq` (the number the store gave it - from the answer of this window's last save, or its last read of the chat; 0 when it read nothing) and `contentAt` it saw, and the indexes (into `messages`) of the messages it already knew. Whether the chat was saved since is told by `changeSeq` alone; `contentAt` is kept for a window's own comparisons.",
+            "properties": {
+              "contentAt": {
+                "$ref": "model.schema.json#/$defs/Millis"
+              },
+              "changeSeq": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "known": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "contentAt",
+              "changeSeq",
+              "known"
+            ]
+          },
+          "texts": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "The words of a title of attachments only.",
+            "properties": {
+              "voiceMessage": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "createdAt",
+          "contentAt",
+          "messages"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "`merged`: the stored chat was the truth (something had been saved since). `chat` and `messages` are what the chat is now.",
+        "properties": {
+          "merged": {
+            "type": "boolean"
+          },
+          "chat": {
+            "$ref": "#/$defs/ChatHeader"
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Message"
+            }
+          }
+        },
+        "required": [
+          "merged",
+          "chat",
+          "messages"
+        ]
+      },
+      "errors": [
+        "invalid_argument",
+        "blob_missing"
+      ],
+      "notice": {
+        "kind": "chats",
+        "op": "put",
+        "key": "id"
       }
     },
     "session.append": {

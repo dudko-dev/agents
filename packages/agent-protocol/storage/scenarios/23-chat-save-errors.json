@@ -1,0 +1,81 @@
+{
+  "protocolVersion": "1",
+  "name": "chat-save-errors",
+  "description": "A save that is refused or that crashes changes nothing - not a row of the chat, not its header, not a number or a notice: the arguments the schema cannot say (two local messages of one id, a known index with no message) are `invalid_argument`; a turn followed from another window may have the id of a local one; after a crash in the middle of the rows the same save, sent again, makes the same chat.",
+  "steps": [
+    { "op": "clock.set", "args": { "now": 1000 } },
+    {
+      "op": "messages.saveChat",
+      "args": { "id": "c", "title": "one", "createdAt": 1000, "contentAt": 1000, "messages": [{ "json": { "id": "m0", "role": "user", "content": "one" } }, { "json": { "id": "m1", "role": "assistant", "content": "two" } }] },
+      "expect": { "merged": false, "messages": [{ "msgId": "m0" }, { "msgId": "m1" }] },
+      "capture": { "s1": "chat.changeSeq" }
+    },
+    { "op": "conformance.drainNotices", "args": {}, "expect": { "notices": [{ "kind": "chats", "op": "put", "key": "c" }] } },
+    {
+      "op": "messages.saveChat",
+      "args": { "id": "c", "title": "one", "createdAt": 1000, "contentAt": 1100, "messages": [{ "json": { "id": "m0", "role": "user", "content": "one" } }, { "json": { "id": "m1", "role": "assistant", "content": "two" } }, { "json": { "id": "m1", "role": "user", "content": "again" } }] },
+      "error": { "code": "invalid_argument" }
+    },
+    {
+      "op": "messages.saveChat",
+      "args": { "id": "c", "title": "one", "createdAt": 1000, "contentAt": 1100, "messages": [{ "json": { "id": "m0", "role": "user", "content": "one" } }], "base": { "contentAt": 1000, "changeSeq": { "$var": "s1" }, "known": [1] } },
+      "error": { "code": "invalid_argument" }
+    },
+    {
+      "op": "messages.saveChat",
+      "args": { "id": "c", "title": "one", "createdAt": 1000, "contentAt": 1100, "messages": [{ "json": { "role": "user", "content": "no id" } }] },
+      "error": { "code": "invalid_argument" },
+      "raw": true
+    },
+    {
+      "op": "messages.saveChat",
+      "args": { "id": "c", "title": "one", "createdAt": 1000, "contentAt": 1100, "messages": [{ "json": { "id": "m0", "role": "user", "content": "one" } }], "base": { "contentAt": 1000, "changeSeq": { "$var": "s1" }, "known": [0, 0] } },
+      "error": { "code": "invalid_argument" },
+      "raw": true
+    },
+    {
+      "op": "messages.saveChat",
+      "args": { "id": "c", "title": "one", "createdAt": 1000, "contentAt": 1100, "messages": [{ "json": { "id": "m0", "role": "user", "content": "one" } }], "base": { "contentAt": 1000, "changeSeq": { "$var": "s1" }, "known": [-1] } },
+      "error": { "code": "invalid_argument" },
+      "raw": true
+    },
+    {
+      "op": "messages.saveChat",
+      "args": { "id": "c", "title": "one", "createdAt": 1000, "contentAt": 1100, "messages": [{ "json": { "id": "m0", "role": "user", "content": "one" }, "blobRefs": ["2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881", "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"] }] },
+      "error": { "code": "invalid_argument" },
+      "raw": true
+    },
+    {
+      "op": "messages.saveChat",
+      "args": { "id": "c", "title": "one", "createdAt": 1000, "contentAt": 1100, "messages": [{ "json": { "id": "m0", "role": "user", "content": "one" } }], "texts": { "voiceMessage": 5 } },
+      "error": { "code": "invalid_argument" },
+      "raw": true
+    },
+    { "op": "messages.saveChat", "args": { "id": "c", "title": "one", "createdAt": 1000, "contentAt": 1100 }, "error": { "code": "invalid_argument" }, "raw": true },
+    { "op": "conformance.drainNotices", "args": {}, "expect": { "notices": [] } },
+    {
+      "op": "messages.saveChat",
+      "args": { "id": "c", "title": "one", "createdAt": 1000, "contentAt": 1100, "messages": [{ "json": { "id": "m0", "role": "user", "content": "one" } }, { "json": { "id": "m1", "role": "assistant", "content": "two" } }, { "json": { "id": "m1", "role": "user", "content": "relayed", "remote": true } }, { "json": { "id": "m2", "role": "user", "content": "mine" } }], "base": { "contentAt": 1000, "changeSeq": { "$var": "s1" }, "known": [0, 1, 2] } },
+      "expect": { "merged": false, "messages": [{ "msgId": "m0" }, { "msgId": "m1", "json": { "id": "m1", "role": "assistant", "content": "two" } }, { "msgId": "m2" }] },
+      "capture": { "s12": "chat.changeSeq" }
+    },
+    { "op": "conformance.drainNotices", "args": {} },
+    { "op": "clock.advance", "args": { "ms": 100 } },
+    { "op": "conformance.crashAfter", "args": { "rows": 2 }, "expect": {} },
+    {
+      "op": "messages.saveChat",
+      "args": { "id": "c", "title": "one", "createdAt": 1000, "contentAt": 1500, "messages": [{ "json": { "id": "m0", "role": "user", "content": "one" } }, { "json": { "id": "m1", "role": "assistant", "content": "two" } }, { "json": { "id": "m3", "role": "user", "content": "a" } }, { "json": { "id": "m4", "role": "assistant", "content": "b" } }, { "json": { "id": "m5", "role": "user", "content": "c" } }], "base": { "contentAt": 1100, "changeSeq": { "$var": "s12" }, "known": [0, 1, 2] } },
+      "error": { "code": "crashed" }
+    },
+    { "op": "store.reopen", "args": {}, "expect": {} },
+    { "op": "conformance.drainNotices", "args": {}, "expect": { "notices": [] } },
+    { "op": "chats.get", "args": { "id": "c" }, "expect": { "contentAt": 1100 } },
+    { "op": "messages.list", "args": { "chatId": "c" }, "expect": { "items": [{ "msgId": "m0" }, { "msgId": "m1" }, { "msgId": "m2" }] } },
+    {
+      "op": "messages.saveChat",
+      "args": { "id": "c", "title": "one", "createdAt": 1000, "contentAt": 1500, "messages": [{ "json": { "id": "m0", "role": "user", "content": "one" } }, { "json": { "id": "m1", "role": "assistant", "content": "two" } }, { "json": { "id": "m3", "role": "user", "content": "a" } }, { "json": { "id": "m4", "role": "assistant", "content": "b" } }, { "json": { "id": "m5", "role": "user", "content": "c" } }], "base": { "contentAt": 1100, "changeSeq": { "$var": "s12" }, "known": [0, 1, 2] } },
+      "expect": { "merged": false, "chat": { "contentAt": 1500 }, "messages": [{ "msgId": "m0" }, { "msgId": "m1" }, { "msgId": "m3" }, { "msgId": "m4" }, { "msgId": "m5" }] }
+    },
+    { "op": "conformance.drainNotices", "args": {}, "expect": { "notices": [{ "kind": "chats", "op": "put", "key": "c" }] } }
+  ]
+}

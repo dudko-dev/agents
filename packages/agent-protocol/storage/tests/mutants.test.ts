@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createMemoryBackend, type MemoryFault } from '../reference/memory.ts'
+import { mergeCaseScenarios } from '../src/merge-cases.ts'
 import { loadStorageScenarios } from '../src/paths.ts'
 import { runStorageScenarios } from '../src/runner.ts'
 
@@ -36,6 +37,30 @@ const CAUGHT_BY: Record<MemoryFault, string> = {
   failedCommitDropsParts: 'blobs-lifecycle',
   deleteKeepsRefs: 'blobs-gc-grace',
   seqOnNoop: 'owners-and-sequence',
+  // The chat merge: by the two windows' scenario, the rows a save writes, or a fixture run as one.
+  mergeNoRenumber: 'chat-merge',
+  renumberFromCount: 'merge-case-renumber-past-the-highest',
+  mergeAppendOnly: 'chat-merge',
+  mergeUntimedPassed: 'merge-case-older-than-what-is-before-an-untimed',
+  mergeEqualTimePassed: 'merge-case-equal-time-stored-first',
+  mergeKnownByCount: 'merge-case-edited-copy-is-own',
+  mergeNoUsageSum: 'chat-merge',
+  mergeViewTitle: 'merge-case-title-follows-the-merged-chat',
+  mergeViewCreatedAt: 'merge-case-created-at-source-and-content-at',
+  mergeEqualIsNewer: 'merge-case-nobody-saved-since',
+  mergeSavedByTime: 'chat-merge-clocks',
+  mergeContentAtMovesBack: 'chat-merge-clocks',
+  mergeKeepsRemote: 'merge-case-first-save',
+  titleAsciiSpace: 'merge-case-title-white-space',
+  titleCodePointLength: 'merge-case-title-cut',
+  ordRewriteAll: 'chat-merge',
+  ordNoGuard: 'chat-save-rows',
+  saveRewritesUnchanged: 'chat-save-rows',
+  saveKeepsDropped: 'chat-save-rows',
+  saveKeepsRefsOfDropped: 'chat-save-rows',
+  saveHeaderAlways: 'chat-save-rows',
+  saveSkipsBlobCheck: 'chat-save-rows',
+  saveDropsLegacyKey: 'chat-save-rows',
   contentAtOverwrites: 'messages-order',
   refusedStillWorks: 'schema-open',
   putDropsLegacyKey: 'legacy-keys',
@@ -44,7 +69,7 @@ const CAUGHT_BY: Record<MemoryFault, string> = {
 }
 
 test('every deliberately wrong variant of the reference is caught by the scenario that guards the rule', async () => {
-  const scenarios = loadStorageScenarios()
+  const scenarios = [...loadStorageScenarios(), ...mergeCaseScenarios()]
   for (const [fault, scenario] of Object.entries(CAUGHT_BY) as [MemoryFault, string][]) {
     const reports = await runStorageScenarios(
       () => createMemoryBackend({ faults: [fault] }),
