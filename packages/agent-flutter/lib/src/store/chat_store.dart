@@ -124,6 +124,20 @@ class ChatStore {
   void _notice(String op, [String? key]) =>
       postStorageChange(sync, StorageChange(kind: 'chats', op: op, key: key));
 
+  /// Two stores over the same database, store and sync scope are the same history: a host that
+  /// writes `history: ChatStore(db)` in its build hands a new instance each frame, and the chat
+  /// must not read its list and bind its chat again for that.
+  @override
+  bool operator ==(Object other) =>
+      other is ChatStore &&
+      other.runtimeType == runtimeType &&
+      identical(other.db, db) &&
+      other._store.name == _store.name &&
+      identical(other.sync, sync);
+
+  @override
+  int get hashCode => Object.hash(identityHashCode(db), _store.name, identityHashCode(sync));
+
   /// Every chat, the most recently updated first.
   Future<List<ChatRecord>> list() async {
     final rows = await _store.find(db, finder: _byRecency);

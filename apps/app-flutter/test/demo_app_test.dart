@@ -1848,6 +1848,64 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('the saved chats: the latest open at launch, a row opens that chat on the first '
+      'tap, a rebuild of the app keeps it; never the agent\'s default session', (tester) async {
+    final h = await harness(tester);
+    const picked = '0b7c1f62-3f0e-4c8a-9d4e-1a2b3c4d5e6f';
+    final chats = ChatStore(h.db);
+    await tester.runAsync(() async {
+      // A chat once saved under the core's default session (what earlier builds did at launch).
+      await chats.save('default', [
+        {'id': 'msg-0', 'role': 'user', 'content': 'an older chat'},
+        {'id': 'msg-1', 'role': 'assistant', 'content': 'Older answer.'},
+      ], now: () => 1000);
+      await chats.save(picked, [
+        {'id': 'msg-0', 'role': 'user', 'content': 'the latest chat'},
+        {'id': 'msg-1', 'role': 'assistant', 'content': 'Latest answer.'},
+      ], now: () => 2000);
+    });
+    await pumpApp(tester, h);
+    final c = chatOf(tester).controller;
+    // At launch: the latest chat, not an empty one while a row says it is open.
+    expect(c.value.sessionId, picked);
+    expect(find.text('Latest answer.'), findsOneWidget);
+    expect(find.text('How can I help?'), findsNothing);
+    final history = chatOf(tester).history;
+    // The app builds again (it does on every change of the controller while a run streams): the
+    // chat is handed the same history, and the chat open stays open.
+    for (var i = 0; i < 3; i++) {
+      tester.element(find.byType(DemoApp)).markNeedsBuild();
+      await settle(tester);
+    }
+    expect(
+      identical(chatOf(tester).history, history),
+      isTrue,
+      reason: 'one store, not one a build',
+    );
+    await tap(tester, find.byKey(const ValueKey('history-toggle')));
+    ChatHistoryList list() => tester.widget<ChatHistoryList>(find.byType(ChatHistoryList));
+    expect(list().activeId, picked);
+    expect([for (final r in list().chats) r.id], [picked, 'default']);
+    await tap(tester, find.text('an older chat'));
+    expect(c.value.sessionId, 'default');
+    expect(find.text('Older answer.'), findsOneWidget, reason: 'the row picked, on the first tap');
+    tester.element(find.byType(DemoApp)).markNeedsBuild();
+    await settle(tester);
+    await tap(tester, find.byKey(const ValueKey('history-toggle')));
+    await tap(tester, find.text('the latest chat'));
+    expect(c.value.sessionId, picked);
+    expect(find.text('Latest answer.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    // A device with no chat saved: a chat of its own id, never 'default'.
+    await tester.pumpWidget(const SizedBox());
+    final fresh = await harness(tester);
+    await pumpApp(tester, fresh);
+    final id = chatOf(tester).controller.value.sessionId;
+    expect(isChatId(id), isTrue, reason: id);
+    expect(find.text('How can I help?'), findsOneWidget);
+    await tester.pump(const Duration(minutes: 3));
+  });
+
   testWidgets('the settings and the model are kept across a restart', (tester) async {
     final h = await harness(tester);
     await h.keys.saveKey(ref: 'anthropic', providerType: 'anthropic', apiKey: 'test-anthropic');
