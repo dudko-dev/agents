@@ -7,6 +7,12 @@ import { createHash } from 'node:crypto'
 export const STORAGE_PROTOCOL_VERSION = '1'
 // The logical schema version of the model (`meta.schema_version`).
 export const SCHEMA_VERSION = 1
+
+// One message of the stdio protocol as one line. JSON leaves U+2028 and U+2029 unescaped, and some
+// line readers (Node's readline among them) end a line there, so both are written as escapes: a
+// line then holds one JSON value whatever reads it.
+export const jsonLine = (value: unknown): string =>
+  `${JSON.stringify(value).replace(/[\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16)}`)}\n`
 export const DEFAULT_OWNER = 'local'
 
 // Inline bytes of a catalogue entry: at most this many (decoded).
