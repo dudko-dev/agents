@@ -68,7 +68,7 @@ export interface IStorageContract {
   mayRaise: (op: string, code: string) => boolean
 }
 
-const EVERY_OP_MAY_RAISE = new Set(['invalid_argument', 'crashed'])
+const EVERY_OP_MAY_RAISE = new Set(['invalid_argument', 'crashed', 'schema_too_new'])
 
 export const createStorageContract = (
   o: { ports?: IPorts; model?: Record<string, unknown> } = {},

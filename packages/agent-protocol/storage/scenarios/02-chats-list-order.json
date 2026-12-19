@@ -1,7 +1,7 @@
 {
   "protocolVersion": "1",
   "name": "chats-list-order",
-  "description": "The list is ordered by when the CONTENT changed, newest first, then by creation time (newest first), then by id; a rename moves `updatedAt` but never lifts a chat; writing or deleting a message sets the content time the caller gives.",
+  "description": "The list is ordered by when the CONTENT changed, newest first, then by creation time (newest first), then by id; a rename moves `updatedAt` but never lifts a chat; writing or deleting a message lifts the content time to the one the caller gives, and never lowers it (a late write of an old message does not move the chat back).",
   "steps": [
     { "op": "clock.set", "args": { "now": 1000 } },
     { "op": "chats.put", "args": { "id": "a", "title": "A", "createdAt": 100, "contentAt": 500 }, "expect": { "id": "a", "title": "A", "createdAt": 100, "contentAt": 500 } },
@@ -17,7 +17,10 @@
     { "op": "chats.list", "args": {}, "expect": { "items": [{ "id": "e" }, { "id": "d" }, { "id": "b" }, { "id": "c" }, { "id": "a" }] } },
     { "op": "chats.get", "args": { "id": "e" }, "expect": { "contentAt": 950, "createdAt": 10, "updatedAt": 2000 } },
     { "op": "messages.delete", "args": { "chatId": "e", "msgId": "m1", "contentAt": 400 }, "expect": { "deleted": true } },
-    { "op": "chats.list", "args": {}, "expect": { "items": [{ "id": "d" }, { "id": "b" }, { "id": "c" }, { "id": "a" }, { "id": "e" }] } },
+    { "op": "chats.get", "args": { "id": "e" }, "expect": { "contentAt": 950 }, "note": "a delete told 400 does not move the chat back" },
+    { "op": "chats.list", "args": {}, "expect": { "items": [{ "id": "e" }, { "id": "d" }, { "id": "b" }, { "id": "c" }, { "id": "a" }] } },
+    { "op": "messages.put", "args": { "chatId": "e", "msgId": "m2", "ord": 2, "json": { "text": "later" }, "contentAt": 1500 }, "expect": {} },
+    { "op": "chats.get", "args": { "id": "e" }, "expect": { "contentAt": 1500 } },
     {
       "op": "chats.put",
       "args": { "id": "f", "title": "F", "createdAt": 5, "contentAt": 50, "usage": { "inputTokens": 5, "outputTokens": 7 }, "source": "https://agent.example" },

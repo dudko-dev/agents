@@ -16,6 +16,7 @@ import {
   SCHEMA_VERSION,
   StorageError,
   compareCodePoints,
+  legacyId,
   refId,
   type IStorageBackend,
   type INotice,
@@ -31,10 +32,18 @@ export type MemoryFault =
   | 'noRevive'
   | 'ignoreGrace'
   | 'graceInclusive'
-  | 'refreshGraceOnBegin'
-  | 'refreshGraceOnPut'
+  | 'graceFromCreated'
+  | 'noTouchOnBegin'
+  | 'noTouchOnPutPart'
+  | 'noTouchOnCommit'
+  | 'noTouchOnPut'
+  | 'noTouchOnRelease'
   | 'renameBumpsContent'
+  | 'renameTombstone'
   | 'offsetCursor'
+  | 'cursorIgnoresArgs'
+  | 'cursorIgnoresOwner'
+  | 'cursorIgnoresOp'
   | 'nonAtomic'
   | 'keepRefOnReplace'
   | 'vectorsIgnoreModel'
@@ -42,8 +51,16 @@ export type MemoryFault =
   | 'globalSeq'
   | 'collectKeepsIncomplete'
   | 'commitSkipsHash'
+  | 'commitSkipsSize'
+  | 'commitSkipsGap'
+  | 'failedCommitDropsParts'
   | 'deleteKeepsRefs'
   | 'seqOnNoop'
+  | 'contentAtOverwrites'
+  | 'refusedStillWorks'
+  | 'putDropsLegacyKey'
+  | 'listIgnoresSession'
+  | 'toOrdInclusive'
 
 export interface IMemoryOptions {
   faults?: MemoryFault[]
@@ -57,6 +74,7 @@ const TABLES = [
   'run_journal',
   'files',
   'blobs',
+  'blob_parts',
   'blob_refs',
   'skills',
   'lessons',
@@ -73,14 +91,11 @@ type Table = (typeof TABLES)[number]
 interface IState {
   tables: Record<Table, Map<string, Row>>
   meta: Map<string, string>
-  // The bytes of blobs: owner NUL sha256 -> part index -> bytes.
-  parts: Map<string, Map<number, Uint8Array>>
 }
 
 const emptyState = (): IState => ({
   tables: Object.fromEntries(TABLES.map((t) => [t, new Map()])) as unknown as IState['tables'],
   meta: new Map([['schema_version', String(SCHEMA_VERSION)]]),
-  parts: new Map(),
 })
 
 const SEP = '\u0000'
@@ -95,6 +110,7 @@ const PK: Record<Table, string[]> = {
   run_journal: ['ownerId', 'runId', 'entryId'],
   files: ['ownerId', 'ns', 'path'],
   blobs: ['ownerId', 'sha256'],
+  blob_parts: ['ownerId', 'sha256', 'idx'],
   blob_refs: ['ownerId', 'sha256', 'refKind', 'refId'],
   skills: ['ownerId', 'id'],
   lessons: ['ownerId', 'id'],
@@ -228,10 +244,31 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
 
   // ---- paging
 
-  const encodeCursor = (op: string, key: (string | number)[]): string =>
-    Buffer.from(JSON.stringify([op, ...key])).toString('base64url')
+  // What a cursor is bound to: the operation, the owner and every argument but the page's own
+  // (`limit`, `cursor`) - the chat, the namespace, the prefix, `fromOrd`... A cursor used with
+  // other arguments is not the place it names.
+  const bindingOf = (op: string, a: Args): string => {
+    const rest: Record<string, unknown> = {}
+    for (const key of Object.keys(a).sort()) {
+      if (key !== 'limit' && key !== 'cursor' && key !== 'owner') rest[key] = a[key]
+    }
+    const bound = [
+      faults.has('cursorIgnoresOp') ? '' : op,
+      faults.has('cursorIgnoresOwner') ? '' : ownerOf(a),
+      faults.has('cursorIgnoresArgs') ? {} : rest,
+    ]
+    return createHash('sha256').update(JSON.stringify(bound)).digest('hex').slice(0, 16)
+  }
 
-  const decodeCursor = (op: string, types: string, cursor: string): (string | number)[] => {
+  const encodeCursor = (op: string, bind: string, key: (string | number)[]): string =>
+    Buffer.from(JSON.stringify([op, bind, ...key])).toString('base64url')
+
+  const decodeCursor = (
+    op: string,
+    bind: string,
+    types: string,
+    cursor: string,
+  ): (string | number)[] => {
     let v: unknown
     try {
       v = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'))
@@ -240,17 +277,18 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
     }
     const ok =
       Array.isArray(v) &&
-      v[0] === op &&
-      v.length === types.length + 1 &&
+      (faults.has('cursorIgnoresOp') || v[0] === op) &&
+      v[1] === bind &&
+      v.length === types.length + 2 &&
       types
         .split('')
         .every((t, i) =>
           t === 'n'
-            ? typeof v[i + 1] === 'number' && Number.isFinite(v[i + 1])
-            : typeof v[i + 1] === 'string',
+            ? typeof v[i + 2] === 'number' && Number.isFinite(v[i + 2])
+            : typeof v[i + 2] === 'string',
         )
-    if (!ok) throw new StorageError('invalid_cursor', 'the cursor is not one this operation gave')
-    return (v as unknown[]).slice(1) as (string | number)[]
+    if (!ok) throw new StorageError('invalid_cursor', 'the cursor is not one these arguments gave')
+    return (v as unknown[]).slice(2) as (string | number)[]
   }
 
   const page = <T>(
@@ -264,27 +302,28 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
     if (!Number.isInteger(limit) || limit < 1 || limit > PAGE_MAX) {
       throw new StorageError('invalid_argument', `limit must be 1..${PAGE_MAX}`)
     }
+    const bind = bindingOf(op, a)
     let sorted = items
       .map((t) => ({ t, key: spec.key(t) }))
       .sort((x, y) => cmpKey(x.key, y.key, dirs))
     if (faults.has('offsetCursor')) {
       let from = 0
-      if (typeof a.cursor === 'string') from = decodeCursor(op, 'n', a.cursor)[0] as number
+      if (typeof a.cursor === 'string') from = decodeCursor(op, bind, 'n', a.cursor)[0] as number
       const rest = sorted.slice(from)
       const out = rest.slice(0, limit)
       return {
         items: out.map((x) => x.t),
-        ...(rest.length > limit ? { next: encodeCursor(op, [from + limit]) } : {}),
+        ...(rest.length > limit ? { next: encodeCursor(op, bind, [from + limit]) } : {}),
       }
     }
     if (typeof a.cursor === 'string') {
-      const after = decodeCursor(op, spec.types, a.cursor)
+      const after = decodeCursor(op, bind, spec.types, a.cursor)
       sorted = sorted.filter((x) => cmpKey(x.key, after, dirs) > 0)
     }
     const out = sorted.slice(0, limit)
     return {
       items: out.map((x) => x.t),
-      ...(sorted.length > limit ? { next: encodeCursor(op, out[out.length - 1]!.key) } : {}),
+      ...(sorted.length > limit ? { next: encodeCursor(op, bind, out[out.length - 1]!.key) } : {}),
     }
   }
 
@@ -297,6 +336,7 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
     contentAt: r.contentAt,
     usage: r.usage,
     source: r.source,
+    legacyKey: r.legacyKey,
     changeSeq: r.changeSeq,
     updatedAt: r.updatedAt,
   })
@@ -307,9 +347,26 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
     mime: r.mime,
     encoding: r.encoding,
     sha256: r.sha256,
+    legacyKey: r.legacyKey,
     changeSeq: r.changeSeq,
     updatedAt: r.updatedAt,
   })
+
+  // A write that names the key the old store had (spec: "Legacy keys") sets it; one that does not
+  // leaves what the row has, so a later ordinary write cannot lose the original key.
+  const legacyOf = (prev: Row | undefined, a: Args, key: string): string | null => {
+    if (typeof a.legacyKey === 'string') {
+      // The key given is the encoding of the one kept: anything else is a mistake of the caller.
+      if (legacyId(a.legacyKey) !== key) {
+        throw new StorageError('invalid_argument', `${key} is not the id of the legacy key given`)
+      }
+      return a.legacyKey
+    }
+    return faults.has('putDropsLegacyKey')
+      ? null
+      : ((prev?.legacyKey as string | null | undefined) ?? null)
+  }
+
   const clone = <T>(v: T): T => structuredClone(v)
 
   // ---- references to bytes
@@ -317,6 +374,12 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
   const completeBlob = (s: IState, owner: string, sha: string): Row | undefined => {
     const b = s.tables.blobs.get(k(owner, sha))
     return b && b.complete === true ? b : undefined
+  }
+
+  // The bytes were used now: the collector's grace counts from the last time.
+  const touchBlob = (tx: Tx, owner: string, sha: string): void => {
+    const b = tx.s.tables.blobs.get(k(owner, sha))
+    if (b) tx.put('blobs', k(owner, sha), { ...b, lastTouched: Math.max(b.lastTouched, clock) })
   }
 
   // Make `holder`'s references exactly `want` (sha256 names); each must be a complete blob.
@@ -335,6 +398,7 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
     for (const r of have) {
       if (!want.includes(r.sha256) && !faults.has('keepRefOnReplace')) {
         tx.del('blob_refs', k(owner, r.sha256, kind, holder))
+        if (!faults.has('noTouchOnRelease')) touchBlob(tx, owner, r.sha256)
       }
     }
     for (const sha of want) {
@@ -358,6 +422,7 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
       (x) => x.refKind === kind && x.refId === holder,
     )) {
       tx.del('blob_refs', k(owner, r.sha256, kind, holder))
+      if (!faults.has('noTouchOnRelease')) touchBlob(tx, owner, r.sha256)
     }
   }
 
@@ -366,10 +431,13 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
   }
 
   // A chat's header after its content changed.
+  // `contentAt` only moves forward: a window whose clock is behind cannot put a chat back.
   const touchChat = (tx: Tx, owner: string, chat: Row, contentAt: number): void => {
     tx.put('chats', k(owner, chat.id), {
       ...chat,
-      contentAt,
+      contentAt: faults.has('contentAtOverwrites')
+        ? contentAt
+        : Math.max(chat.contentAt, contentAt),
       ...stamp(tx, owner),
     })
   }
@@ -392,6 +460,7 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
       contentAt: a.contentAt,
       usage: a.usage ?? null,
       source: a.source ?? null,
+      legacyKey: legacyOf(prev, a, a.id),
       ...stamp(tx, owner),
       deletedAt:
         faults.has('noRevive') && prev !== undefined && prev.deletedAt !== null
@@ -416,7 +485,9 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
   writes['chats.rename'] = (tx, a, owner) => {
     const key = k(owner, a.id)
     const prev = tx.s.tables.chats.get(key)
-    if (!live(prev)) throw new StorageError('not_found', `no chat ${a.id}`)
+    if (faults.has('renameTombstone') ? prev === undefined : !live(prev)) {
+      throw new StorageError('not_found', `no chat ${a.id}`)
+    }
     const row = {
       ...prev,
       title: a.title,
@@ -462,6 +533,7 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
       msgId: a.msgId,
       ord: a.ord,
       json: clone(a.json),
+      legacyKey: legacyOf(tx.s.tables.messages.get(key), a, a.msgId),
       ...stamp(tx, owner),
       deletedAt: null,
     }
@@ -475,6 +547,7 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
     msgId: r.msgId,
     ord: r.ord,
     json: clone(r.json),
+    legacyKey: r.legacyKey,
     changeSeq: r.changeSeq,
     updatedAt: r.updatedAt,
   })
@@ -489,7 +562,12 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
         tx.s,
         'messages',
         owner,
-        (r) => r.chatId === a.chatId && live(r) && (a.fromOrd === undefined || r.ord >= a.fromOrd),
+        (r) =>
+          r.chatId === a.chatId &&
+          live(r) &&
+          (a.fromOrd === undefined || r.ord >= a.fromOrd) &&
+          (a.toOrd === undefined ||
+            (faults.has('toOrdInclusive') ? r.ord <= a.toOrd : r.ord < a.toOrd)),
       ).map(messageOut),
       { types: 'ns', key: (m) => [m.ord, m.msgId] },
       a,
@@ -564,6 +642,7 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
     status: r.status,
     resumable: r.resumable,
     snapshot: clone(r.snapshot),
+    legacyKey: r.legacyKey,
     changeSeq: r.changeSeq,
     updatedAt: r.updatedAt,
   })
@@ -575,6 +654,7 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
       status: a.status,
       resumable: a.resumable,
       snapshot: clone(a.snapshot),
+      legacyKey: legacyOf(tx.s.tables.runs.get(k(owner, a.runId)), a, a.runId),
       ...stamp(tx, owner),
       deletedAt: null,
     }
@@ -589,7 +669,17 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
   reads['runs.listInterrupted'] = (tx, a, owner) =>
     page(
       'runs.listInterrupted',
-      rowsOf(tx.s, 'runs', owner, (r) => live(r) && r.resumable === true).map((r) => ({
+      rowsOf(
+        tx.s,
+        'runs',
+        owner,
+        (r) =>
+          live(r) &&
+          r.resumable === true &&
+          (a.sessionId === undefined ||
+            faults.has('listIgnoresSession') ||
+            r.sessionId === a.sessionId),
+      ).map((r) => ({
         runId: r.runId,
         sessionId: r.sessionId,
         status: r.status,
@@ -671,6 +761,7 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
       encoding: a.encoding ?? 'utf8',
       sha256: hasSha ? a.sha256 : null,
       inline: hasInline ? a.inline : null,
+      legacyKey: legacyOf(tx.s.tables.files.get(k(owner, a.ns, a.path)), a, a.path),
       ...stamp(tx, owner),
       deletedAt: null,
     }
@@ -705,19 +796,11 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
     return { deleted: true }
   }
 
-  // bytes
-  const partsOf = (s: IState, owner: string, sha: string): Map<number, Uint8Array> => {
-    let p = s.parts.get(k(owner, sha))
-    if (!p) {
-      p = new Map()
-      s.parts.set(k(owner, sha), p)
-    }
-    return p
-  }
-  const bytesOf = (s: IState, owner: string, sha: string): Uint8Array => {
-    const p = partsOf(s, owner, sha)
-    return concat([...p.keys()].sort((x, y) => x - y).map((i) => p.get(i)!))
-  }
+  // bytes: a blob's parts are rows of `blob_parts`; the bytes are the parts in order of `idx`.
+  const partRows = (s: IState, owner: string, sha: string): Row[] =>
+    rowsOf(s, 'blob_parts', owner, (r) => r.sha256 === sha).sort((x, y) => x.idx - y.idx)
+  const bytesOf = (s: IState, owner: string, sha: string): Uint8Array =>
+    concat(partRows(s, owner, sha).map((r) => unb64(r.data, 'data')))
   writes['blobs.begin'] = (tx, a, owner) => {
     const key = k(owner, a.sha256)
     const have = tx.s.tables.blobs.get(key)
@@ -725,12 +808,10 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
       if (have.size !== a.size) {
         throw new StorageError('invalid_argument', `${a.sha256} was begun with size ${have.size}`)
       }
-      if (faults.has('refreshGraceOnBegin') && have.complete !== true) {
-        tx.put('blobs', key, { ...have, createdAt: clock })
-      }
+      if (!faults.has('noTouchOnBegin')) touchBlob(tx, owner, a.sha256)
       return {
         state: have.complete ? 'complete' : 'incomplete',
-        parts: partsOf(tx.s, owner, a.sha256).size,
+        parts: partRows(tx.s, owner, a.sha256).length,
       }
     }
     tx.put('blobs', key, {
@@ -739,6 +820,7 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
       size: a.size,
       complete: false,
       createdAt: clock,
+      lastTouched: clock,
     })
     return { state: 'new', parts: 0 }
   }
@@ -746,31 +828,46 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
     const have = tx.s.tables.blobs.get(k(owner, a.sha256))
     if (!have) throw new StorageError('not_found', `blob ${a.sha256} was not begun`)
     if (have.complete) throw new StorageError('invalid_argument', `blob ${a.sha256} is complete`)
-    const p = partsOf(tx.s, owner, a.sha256)
-    p.set(a.index, unb64(a.data, 'data'))
-    return { parts: p.size }
+    unb64(a.data, 'data')
+    tx.put('blob_parts', k(owner, a.sha256, a.index), {
+      ownerId: owner,
+      sha256: a.sha256,
+      idx: a.index,
+      data: a.data,
+    })
+    if (!faults.has('noTouchOnPutPart')) touchBlob(tx, owner, a.sha256)
+    return { parts: partRows(tx.s, owner, a.sha256).length }
   }
   writes['blobs.commit'] = (tx, a, owner) => {
     const key = k(owner, a.sha256)
     const have = tx.s.tables.blobs.get(key)
     if (!have) throw new StorageError('not_found', `blob ${a.sha256} was not begun`)
     if (have.complete) return { size: have.size }
-    const p = partsOf(tx.s, owner, a.sha256)
-    const indexes = [...p.keys()].sort((x, y) => x - y)
-    if (indexes.some((v, i) => v !== i)) {
-      throw new StorageError('blob_mismatch', `the parts of ${a.sha256} have a gap`)
+    // A refused commit leaves the parts where they were (the set can be finished or rewritten).
+    const refuse = (why: string): never => {
+      if (faults.has('failedCommitDropsParts')) {
+        for (const r of partRows(state, owner, a.sha256)) {
+          state.tables.blob_parts.delete(k(owner, a.sha256, r.idx))
+        }
+      }
+      throw new StorageError('blob_mismatch', why)
     }
-    const bytes = bytesOf(tx.s, owner, a.sha256)
-    if (bytes.length !== have.size) {
-      throw new StorageError(
-        'blob_mismatch',
-        `${a.sha256}: ${bytes.length} bytes, declared ${have.size}`,
-      )
+    const parts = partRows(tx.s, owner, a.sha256)
+    if (!faults.has('commitSkipsGap') && parts.some((r, i) => r.idx !== i)) {
+      refuse(`the parts of ${a.sha256} have a gap`)
+    }
+    const bytes = concat(parts.map((r) => unb64(r.data, 'data')))
+    if (!faults.has('commitSkipsSize') && bytes.length !== have.size) {
+      refuse(`${a.sha256}: ${bytes.length} bytes, declared ${have.size}`)
     }
     if (!faults.has('commitSkipsHash') && sha256Hex(bytes) !== a.sha256) {
-      throw new StorageError('blob_mismatch', `the parts do not hash to ${a.sha256}`)
+      refuse(`the parts do not hash to ${a.sha256}`)
     }
-    tx.put('blobs', key, { ...have, complete: true })
+    tx.put('blobs', key, {
+      ...have,
+      complete: true,
+      lastTouched: faults.has('noTouchOnCommit') ? have.lastTouched : clock,
+    })
     return { size: have.size }
   }
   writes['blobs.put'] = (tx, a, owner) => {
@@ -779,17 +876,20 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
     const key = k(owner, sha)
     const have = tx.s.tables.blobs.get(key)
     if (have?.complete) {
-      if (faults.has('refreshGraceOnPut')) tx.put('blobs', key, { ...have, createdAt: clock })
+      if (!faults.has('noTouchOnPut')) touchBlob(tx, owner, sha)
       return { sha256: sha, size: bytes.length }
     }
+    // A set that is not complete is made whole from these bytes: its parts are replaced by one.
+    for (const r of partRows(tx.s, owner, sha)) tx.del('blob_parts', k(owner, sha, r.idx))
     tx.put('blobs', key, {
       ownerId: owner,
       sha256: sha,
       size: bytes.length,
       complete: true,
       createdAt: have ? have.createdAt : clock,
+      lastTouched: clock,
     })
-    tx.s.parts.set(key, new Map([[0, bytes]]))
+    tx.put('blob_parts', k(owner, sha, 0), { ownerId: owner, sha256: sha, idx: 0, data: a.data })
     return { sha256: sha, size: bytes.length }
   }
   reads['blobs.get'] = (tx, a, owner) => {
@@ -809,15 +909,18 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
     for (const b of rowsOf(tx.s, 'blobs', owner)) {
       if (held.has(b.sha256)) continue
       if (faults.has('collectKeepsIncomplete') && b.complete !== true) continue
-      const age = clock - b.createdAt
+      // The grace counts from the last time the bytes were used (a part written, a commit, a
+      // reference released), so a long upload or an undo is not collected under its own feet.
+      const age = clock - (faults.has('graceFromCreated') ? b.createdAt : b.lastTouched)
       const old = faults.has('ignoreGrace')
         ? true
         : faults.has('graceInclusive')
           ? age >= BLOB_GRACE_MS
           : age > BLOB_GRACE_MS
       if (!old) continue
+      for (const r of partRows(tx.s, owner, b.sha256))
+        tx.del('blob_parts', k(owner, b.sha256, r.idx))
       tx.del('blobs', k(owner, b.sha256))
-      tx.s.parts.delete(k(owner, b.sha256))
       removed.push(b.sha256)
     }
     return { removed: removed.sort(cmpStr) }
@@ -828,6 +931,7 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
     const out = (r: Row): Row => ({
       id: r.id,
       json: clone(r.json),
+      legacyKey: r.legacyKey,
       changeSeq: r.changeSeq,
       updatedAt: r.updatedAt,
     })
@@ -836,6 +940,7 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
         ownerId: owner,
         id: a.id,
         json: clone(a.json),
+        legacyKey: legacyOf(tx.s.tables[table].get(k(owner, a.id)), a, a.id),
         ...stamp(tx, owner),
         deletedAt: null,
       }
@@ -871,6 +976,7 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
   const kvOut = (r: Row): Row => ({
     key: r.key,
     json: clone(r.json),
+    legacyKey: r.legacyKey,
     changeSeq: r.changeSeq,
     updatedAt: r.updatedAt,
   })
@@ -880,6 +986,7 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
       ns: a.ns,
       key: a.key,
       json: clone(a.json),
+      legacyKey: legacyOf(tx.s.tables.kv.get(k(owner, a.ns, a.key)), a, a.key),
       ...stamp(tx, owner),
       deletedAt: null,
     }
@@ -1095,29 +1202,19 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
       }
     }
     for (const r of tables.meta ?? []) next.meta.set(r.key, r.value)
-    for (const data of (a.bytes ?? []) as string[]) {
-      const bytes = unb64(data, 'bytes')
-      const sha = sha256Hex(bytes)
-      const owners = [...next.tables.blobs.values()].filter(
-        (b) => b.sha256 === sha && b.complete === true,
-      )
-      if (owners.length !== 1) {
-        throw new StorageError(
-          'invalid_argument',
-          `bytes ${sha} match ${owners.length} complete blob rows, not one`,
-        )
-      }
-      next.parts.set(k(owners[0]!.ownerId, sha), new Map([[0, bytes]]))
-    }
     state = next
   }
 
+  // After an opening was refused every operation is, until a store this code knows is opened.
+  let refused: string | undefined
   const open = (): void => {
     const v = state.meta.get('schema_version')
     if (v === undefined) state.meta.set('schema_version', String(SCHEMA_VERSION))
     else if (Number(v) > SCHEMA_VERSION) {
-      throw new StorageError('schema_too_new', `schema ${v} is newer than ${SCHEMA_VERSION}`)
+      refused = `schema ${v} is newer than ${SCHEMA_VERSION}`
+      throw new StorageError('schema_too_new', refused)
     }
+    refused = undefined
   }
 
   const call = async (op: string, args: Record<string, unknown>): Promise<unknown> => {
@@ -1125,6 +1222,15 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
     const bad = contract.args(op, args)
     if (bad.length > 0) throw new StorageError('invalid_argument', bad.join('; '))
     const a = args as Args
+    // The store and its owners' operations are refused after a refused opening; the opening
+    // itself and the test hooks are not.
+    if (
+      refused !== undefined &&
+      !faults.has('refusedStillWorks') &&
+      !/^(store\.reopen|clock\.|conformance\.)/.test(op)
+    ) {
+      throw new StorageError('schema_too_new', refused)
+    }
     switch (op) {
       case 'store.info':
         return { schemaVersion: Number(state.meta.get('schema_version') ?? SCHEMA_VERSION) }

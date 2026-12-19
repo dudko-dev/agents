@@ -1,7 +1,7 @@
 {
   "protocolVersion": "1",
   "name": "runs-journal",
-  "description": "A run keeps its latest snapshot; the interrupted ones (saved as resumable) are listed most recently saved first, ties by id; a run's call journal is numbered in arrival order, idempotent by entry id, and goes with the run.",
+  "description": "A run keeps its latest snapshot; the interrupted ones (saved as resumable) are listed most recently saved first, ties by id (optionally only those of one session); a run's call journal is numbered in arrival order, idempotent by entry id, and goes with the run.",
   "steps": [
     { "op": "clock.set", "args": { "now": 1000 } },
     {
@@ -84,6 +84,28 @@
     { "op": "clock.set", "args": { "now": 7000 } },
     { "op": "runs.save", "args": { "runId": "r1", "status": "running", "resumable": true, "snapshot": {} }, "expect": {} },
     { "op": "runs.journalRead", "args": { "runId": "r1" }, "expect": { "items": [] } },
-    { "op": "runs.listInterrupted", "args": { "limit": 1 }, "expect": { "items": [{ "runId": "r1", "updatedAt": 7000 }] } }
+    { "op": "runs.listInterrupted", "args": { "limit": 1 }, "expect": { "items": [{ "runId": "r1", "updatedAt": 7000 }] } },
+    { "op": "clock.set", "args": { "now": 8000 } },
+    { "op": "runs.save", "args": { "runId": "r7", "sessionId": "c1", "status": "running", "resumable": true, "snapshot": {} }, "expect": {} },
+    { "op": "clock.set", "args": { "now": 9000 } },
+    { "op": "runs.save", "args": { "runId": "r8", "sessionId": "c1", "status": "running", "resumable": true, "snapshot": {} }, "expect": {} },
+    { "op": "runs.save", "args": { "runId": "r9", "sessionId": "c2", "status": "running", "resumable": true, "snapshot": {} }, "expect": {} },
+    { "op": "runs.save", "args": { "runId": "r10", "sessionId": "c1", "status": "finished", "resumable": false, "snapshot": {} }, "expect": {} },
+    {
+      "op": "runs.listInterrupted",
+      "args": { "sessionId": "c1" },
+      "expect": { "items": [{ "runId": "r8", "sessionId": "c1" }, { "runId": "r7", "sessionId": "c1" }, { "runId": "r2", "sessionId": "c1" }], "next": { "$absent": true } }
+    },
+    { "op": "runs.listInterrupted", "args": { "sessionId": "c2" }, "expect": { "items": [{ "runId": "r9", "sessionId": "c2" }] } },
+    { "op": "runs.listInterrupted", "args": { "sessionId": "nobody" }, "expect": { "items": [] } },
+    {
+      "op": "runs.listInterrupted",
+      "args": { "sessionId": "c1", "limit": 2 },
+      "expect": { "items": [{ "runId": "r8" }, { "runId": "r7" }], "next": { "$present": true } },
+      "capture": { "sc": "next" }
+    },
+    { "op": "runs.listInterrupted", "args": { "sessionId": "c1", "limit": 2, "cursor": { "$var": "sc" } }, "expect": { "items": [{ "runId": "r2" }], "next": { "$absent": true } } },
+    { "op": "runs.listInterrupted", "args": { "sessionId": "c2", "limit": 2, "cursor": { "$var": "sc" } }, "error": { "code": "invalid_cursor" } },
+    { "op": "runs.listInterrupted", "args": { "limit": 2, "cursor": { "$var": "sc" } }, "error": { "code": "invalid_cursor" } }
   ]
 }

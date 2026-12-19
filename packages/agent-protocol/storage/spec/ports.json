@@ -27,7 +27,7 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 4096,
-      "description": "Opaque. Only a cursor an earlier answer of the SAME operation (and the same other arguments) gave is valid; anything else is `invalid_cursor`. Strictly-after semantics on the sort key: items written between two pages are neither repeated nor skipped."
+      "description": "Opaque. A cursor is valid only for the operation that gave it AND the arguments it was given with: the owner, and every argument but `limit` (the chat, the namespace, the prefix, `fromOrd`, `toOrd`, `sessionId`...) - used with others it is `invalid_cursor`, as is one of another operation or none this backend gave. Strictly after the last item on the sort key. \"Neither repeated nor skipped\" holds for the rows whose sort key does not change between two pages: a row that is written meanwhile and keeps its key is read exactly once, while one whose key MOVES (a chat's `contentAt`) may be missed in that pass - a client restarts from the first page when a `chats` change notice arrives."
     },
     "Stamp": {
       "type": "object",
@@ -86,6 +86,9 @@
             }
           ]
         },
+        "legacyKey": {
+          "$ref": "model.schema.json#/$defs/LegacyKey"
+        },
         "changeSeq": {
           "$ref": "model.schema.json#/$defs/Seq"
         },
@@ -100,6 +103,7 @@
         "contentAt",
         "usage",
         "source",
+        "legacyKey",
         "changeSeq",
         "updatedAt"
       ]
@@ -117,6 +121,9 @@
         "json": {
           "$ref": "model.schema.json#/$defs/Json"
         },
+        "legacyKey": {
+          "$ref": "model.schema.json#/$defs/LegacyKey"
+        },
         "changeSeq": {
           "$ref": "model.schema.json#/$defs/Seq"
         },
@@ -128,6 +135,7 @@
         "msgId",
         "ord",
         "json",
+        "legacyKey",
         "changeSeq",
         "updatedAt"
       ]
@@ -175,6 +183,9 @@
         "snapshot": {
           "$ref": "model.schema.json#/$defs/Json"
         },
+        "legacyKey": {
+          "$ref": "model.schema.json#/$defs/LegacyKey"
+        },
         "changeSeq": {
           "$ref": "model.schema.json#/$defs/Seq"
         },
@@ -188,6 +199,7 @@
         "status",
         "resumable",
         "snapshot",
+        "legacyKey",
         "changeSeq",
         "updatedAt"
       ]
@@ -288,6 +300,9 @@
             }
           ]
         },
+        "legacyKey": {
+          "$ref": "model.schema.json#/$defs/LegacyKey"
+        },
         "changeSeq": {
           "$ref": "model.schema.json#/$defs/Seq"
         },
@@ -302,6 +317,7 @@
         "mime",
         "encoding",
         "sha256",
+        "legacyKey",
         "changeSeq",
         "updatedAt"
       ]
@@ -356,6 +372,9 @@
             }
           ]
         },
+        "legacyKey": {
+          "$ref": "model.schema.json#/$defs/LegacyKey"
+        },
         "changeSeq": {
           "$ref": "model.schema.json#/$defs/Seq"
         },
@@ -371,6 +390,7 @@
         "encoding",
         "sha256",
         "inline",
+        "legacyKey",
         "changeSeq",
         "updatedAt"
       ]
@@ -385,6 +405,9 @@
         "json": {
           "$ref": "model.schema.json#/$defs/Json"
         },
+        "legacyKey": {
+          "$ref": "model.schema.json#/$defs/LegacyKey"
+        },
         "changeSeq": {
           "$ref": "model.schema.json#/$defs/Seq"
         },
@@ -395,6 +418,7 @@
       "required": [
         "id",
         "json",
+        "legacyKey",
         "changeSeq",
         "updatedAt"
       ]
@@ -409,6 +433,9 @@
         "json": {
           "$ref": "model.schema.json#/$defs/Json"
         },
+        "legacyKey": {
+          "$ref": "model.schema.json#/$defs/LegacyKey"
+        },
         "changeSeq": {
           "$ref": "model.schema.json#/$defs/Seq"
         },
@@ -419,6 +446,7 @@
       "required": [
         "key",
         "json",
+        "legacyKey",
         "changeSeq",
         "updatedAt"
       ]
@@ -524,6 +552,10 @@
         "lastKey",
         "done"
       ]
+    },
+    "LegacyKeyArg": {
+      "type": "string",
+      "description": "The key the record had in an older store, when it breaks the rules of an id and the key given is its encoding (`legacyId`, see the README \"Legacy keys\"): kept in the row as `legacyKey`, returned by reads and written back by a backup. Left as it is when absent. A key that is not the `legacyId` of this one is `invalid_argument`."
     }
   },
   "ops": {
@@ -556,6 +588,9 @@
                 "type": "null"
               }
             ]
+          },
+          "legacyKey": {
+            "$ref": "#/$defs/LegacyKeyArg"
           }
         },
         "required": [
@@ -635,7 +670,7 @@
     },
     "chats.rename": {
       "port": "records.chats",
-      "summary": "Change the title. Moves `updatedAt` and `changeSeq`, never `contentAt`: a rename does not lift the chat in the list.",
+      "summary": "Change the title. Moves `updatedAt` and `changeSeq`, never `contentAt`: a rename does not lift the chat in the list. A chat that is absent or deleted (a tombstone) is `not_found`: a rename does not bring it back.",
       "params": {
         "properties": {
           "id": {
@@ -686,7 +721,7 @@
     },
     "messages.put": {
       "port": "records.messages",
-      "summary": "Write one message by id at a position. Writing a tombstone brings it back. `blobRefs` replaces the message's references to bytes (each must be a complete blob). The chat's `contentAt` becomes the given one and the header takes a fresh `changeSeq` (after the message), in the same transaction.",
+      "summary": "Write one message by id at a position. Writing a tombstone brings it back. `blobRefs` replaces the message's references to bytes (each must be a complete blob). The chat's `contentAt` becomes the larger of its own and the given one (a window whose clock is behind cannot move a chat back) and the header takes a fresh `changeSeq` (after the message), in the same transaction.",
       "params": {
         "properties": {
           "chatId": {
@@ -710,6 +745,9 @@
               "$ref": "model.schema.json#/$defs/Sha256"
             },
             "uniqueItems": true
+          },
+          "legacyKey": {
+            "$ref": "#/$defs/LegacyKeyArg"
           }
         },
         "required": [
@@ -763,13 +801,16 @@
     },
     "messages.list": {
       "port": "records.messages",
-      "summary": "The live messages of a chat in reading order: `ord` ascending, then `msgId` ascending (by code point). `fromOrd` is inclusive. A chat that is absent has no messages (an empty page).",
+      "summary": "The live messages of a chat in reading order: `ord` ascending, then `msgId` ascending (by code point). `fromOrd` is inclusive, `toOrd` exclusive (both optional: the messages of a stretch of the chat). A chat that is absent has no messages (an empty page).",
       "params": {
         "properties": {
           "chatId": {
             "$ref": "model.schema.json#/$defs/Id"
           },
           "fromOrd": {
+            "type": "number"
+          },
+          "toOrd": {
             "type": "number"
           },
           "limit": {
@@ -807,7 +848,7 @@
     },
     "messages.delete": {
       "port": "records.messages",
-      "summary": "Delete one message as a tombstone and release its blob references; the chat's `contentAt` becomes the given one. `deleted: false` (nothing written) when it is absent or deleted.",
+      "summary": "Delete one message as a tombstone and release its blob references; the chat's `contentAt` becomes the larger of its own and the given one. `deleted: false` (nothing written) when it is absent or deleted.",
       "params": {
         "properties": {
           "chatId": {
@@ -1017,6 +1058,9 @@
           },
           "snapshot": {
             "$ref": "model.schema.json#/$defs/Json"
+          },
+          "legacyKey": {
+            "$ref": "#/$defs/LegacyKeyArg"
           }
         },
         "required": [
@@ -1061,9 +1105,12 @@
     },
     "runs.listInterrupted": {
       "port": "records.runs",
-      "summary": "Live runs saved as `resumable`, most recently saved first: `updatedAt` descending, then `runId` ascending (by code point). Without their snapshots.",
+      "summary": "Live runs saved as `resumable`, most recently saved first: `updatedAt` descending, then `runId` ascending (by code point). Without their snapshots. With `sessionId`, only the runs of that session.",
       "params": {
         "properties": {
+          "sessionId": {
+            "$ref": "model.schema.json#/$defs/Id"
+          },
           "limit": {
             "$ref": "#/$defs/Limit"
           },
@@ -1232,6 +1279,9 @@
           },
           "inline": {
             "$ref": "model.schema.json#/$defs/Base64"
+          },
+          "legacyKey": {
+            "$ref": "#/$defs/LegacyKeyArg"
           }
         },
         "required": [
@@ -1354,7 +1404,7 @@
     },
     "blobs.begin": {
       "port": "bytes",
-      "summary": "Start (or find) the part set of a blob: `new` (created, incomplete, `createdAt` = now), `incomplete` (there already; the parts written so far are counted), `complete`. The declared `size` of an existing blob must agree. The grace of the collector counts from the FIRST begin and is never refreshed.",
+      "summary": "Start (or find) the part set of a blob: `new` (created, incomplete), `incomplete` (there already; the parts written so far are counted - a resumed upload), `complete`. The declared `size` of an existing blob must agree. Every begin renews the blob's `lastTouched`, which the collector's grace counts from.",
       "params": {
         "properties": {
           "sha256": {
@@ -1397,7 +1447,7 @@
     },
     "blobs.putPart": {
       "port": "bytes",
-      "summary": "Write part `index` (0-based) of an incomplete set; writing an index again replaces it. A set that was not begun is `not_found`; a complete one is refused (`invalid_argument`).",
+      "summary": "Write part `index` (0-based) of an incomplete set (one row of `blob_parts`); writing an index again replaces it, and renews `lastTouched`. A set that was not begun is `not_found`; a complete one is refused (`invalid_argument`).",
       "params": {
         "properties": {
           "sha256": {
@@ -1437,7 +1487,7 @@
     },
     "blobs.commit": {
       "port": "bytes",
-      "summary": "Make the set complete (readable) when its parts are 0..k-1 with no gap, their lengths add up to the declared size and the SHA-256 of their concatenation is the name; otherwise `blob_mismatch` and the set stays as it was. Committing a complete blob is a no-op.",
+      "summary": "Make the set complete (readable) when its parts are 0..k-1 with no gap, their lengths add up to the declared size and the SHA-256 of their concatenation is the name; otherwise `blob_mismatch` and the set stays exactly as it was (its parts too: it can be finished or rewritten). A commit that completes renews `lastTouched`; committing a complete blob is a no-op.",
       "params": {
         "properties": {
           "sha256": {
@@ -1468,7 +1518,7 @@
     },
     "blobs.put": {
       "port": "bytes",
-      "summary": "The whole of a small blob in one call (begin + one part + commit): the backend computes the SHA-256. A blob that is complete already is left as it is.",
+      "summary": "The whole of a small blob in one call (begin + one part + commit): the backend computes the SHA-256. A blob that is complete already is left as it is, but its `lastTouched` is renewed (the same bytes stored again are in use).",
       "params": {
         "properties": {
           "data": {
@@ -1571,7 +1621,7 @@
     },
     "blobs.collect": {
       "port": "bytes",
-      "summary": "The collector: remove (rows, parts and bytes) every blob of the owner - complete or not - that no reference holds and whose `createdAt` is MORE than 86 400 000 ms before now (exactly 24 h is kept). Answers the removed names, sorted.",
+      "summary": "The collector: remove (rows and parts) every blob of the owner - complete or not - that no reference holds and whose `lastTouched` is MORE than 86 400 000 ms before now (exactly 24 h is kept). `lastTouched` moves when a set is begun again, a part is written, it is committed, the same bytes are stored again, and when a reference to the bytes is released (a file or message deleted, or changed to other bytes) - so an upload that takes days, or a deletion undone within the grace, loses nothing. Answers the removed names, sorted.",
       "params": {
         "properties": {}
       },
@@ -1601,6 +1651,9 @@
           },
           "json": {
             "$ref": "model.schema.json#/$defs/Json"
+          },
+          "legacyKey": {
+            "$ref": "#/$defs/LegacyKeyArg"
           }
         },
         "required": [
@@ -1708,6 +1761,9 @@
           },
           "json": {
             "$ref": "model.schema.json#/$defs/Json"
+          },
+          "legacyKey": {
+            "$ref": "#/$defs/LegacyKeyArg"
           }
         },
         "required": [
@@ -1815,6 +1871,9 @@
           },
           "json": {
             "$ref": "model.schema.json#/$defs/Json"
+          },
+          "legacyKey": {
+            "$ref": "#/$defs/LegacyKeyArg"
           }
         },
         "required": [
@@ -1925,6 +1984,9 @@
           },
           "json": {
             "$ref": "model.schema.json#/$defs/Json"
+          },
+          "legacyKey": {
+            "$ref": "#/$defs/LegacyKeyArg"
           }
         },
         "required": [
@@ -2467,7 +2529,7 @@
     "store.info": {
       "global": true,
       "port": "store",
-      "summary": "The logical schema version this store is at (the `schema_version` of `meta`).",
+      "summary": "The logical schema version this store is at (the `schema_version` of `meta`). Refused like every operation after a refused opening.",
       "params": {
         "properties": {}
       },
@@ -2488,7 +2550,7 @@
     "store.reopen": {
       "global": true,
       "port": "store",
-      "summary": "Close the store and open it again over the same files (what a restart, or the recovery after a crash, does): everything COMMITTED is there, nothing else. A store of a NEWER schema version than this implementation knows is refused (`schema_too_new`); an empty one is initialised at the current version.",
+      "summary": "Close the store and open it again over the same files (what a restart, or the recovery after a crash, does): everything COMMITTED is there, nothing else. A store of a NEWER schema version than this implementation knows is refused (`schema_too_new`) and every operation after it - reads, writes, `store.info` - answers `schema_too_new` too, until a store this code knows is opened (`conformance.load`, then a `store.reopen` that succeeds); nothing is written to the refused store. The test hooks (`conformance.*`, `clock.*`) are not refused. An empty store is initialised at the current version.",
       "params": {
         "properties": {}
       },
@@ -2574,6 +2636,7 @@
                 "run_journal",
                 "files",
                 "blobs",
+                "blob_parts",
                 "blob_refs",
                 "skills",
                 "lessons",
@@ -2603,17 +2666,11 @@
     "conformance.load": {
       "global": true,
       "port": "conformance",
-      "summary": "Replace the whole content of the store with these rows (a fixture of a store written earlier). A table that is not named is emptied. `bytes` are the contents of the complete blobs among the rows (each is named by its SHA-256 and must match a complete blob row, of the owner it belongs to as the only one that holds that name, else `invalid_argument`). `store.reopen` follows, as a start would.",
+      "summary": "Replace the whole content of the store with these rows (a fixture of a store written earlier), the parts of the blobs among them (`blob_parts`). A table that is not named is emptied. `store.reopen` follows, as a start would.",
       "params": {
         "properties": {
           "tables": {
             "$ref": "model.schema.json#/$defs/Dump/properties/tables"
-          },
-          "bytes": {
-            "type": "array",
-            "items": {
-              "$ref": "model.schema.json#/$defs/Base64"
-            }
           }
         },
         "required": [

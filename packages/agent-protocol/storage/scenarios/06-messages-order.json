@@ -1,7 +1,7 @@
 {
   "protocolVersion": "1",
   "name": "messages-order",
-  "description": "Messages are keyed by id inside their chat and read in the order of `ord` (a number that takes a value between two neighbours), then of the id by code point; writing an id again replaces and moves it; a page break may fall between messages of one `ord`.",
+  "description": "Messages are keyed by id inside their chat and read in the order of `ord` (a number that takes a value between two neighbours), then of the id by code point; writing an id again replaces and moves it; a page break may fall between messages of one `ord`; `fromOrd` is inclusive and `toOrd` exclusive. A write or delete of a message lifts the chat's `contentAt` to its own time, never lowers it (a late write of an old message does not move the chat back).",
   "steps": [
     { "op": "clock.set", "args": { "now": 1000 } },
     { "op": "chats.put", "args": { "id": "c", "title": "Chat", "createdAt": 1, "contentAt": 1 }, "expect": { "id": "c", "title": "Chat", "createdAt": 1, "contentAt": 1 } },
@@ -58,6 +58,16 @@
     { "op": "messages.put", "args": { "chatId": "c", "msgId": "m-b", "ord": 0, "json": { "text": "moved" }, "contentAt": 21 }, "expect": {} },
     { "op": "messages.get", "args": { "chatId": "c", "msgId": "m-b" }, "expect": { "msgId": "m-b", "ord": 0, "json": { "text": "moved" } } },
     { "op": "messages.list", "args": { "chatId": "c", "limit": 3 }, "expect": { "items": [{ "msgId": "m-neg" }, { "msgId": "m-b" }, { "msgId": "m-p" }] } },
+    { "op": "messages.list", "args": { "chatId": "c", "toOrd": 1 }, "expect": { "items": [{ "msgId": "m-neg" }, { "msgId": "m-b" }, { "msgId": "m-p" }] } },
+    {
+      "op": "messages.list",
+      "args": { "chatId": "c", "fromOrd": 0, "toOrd": 1.25 },
+      "expect": { "items": [{ "msgId": "m-b" }, { "msgId": "m-p" }, { "msgId": "m-a" }, { "msgId": "m-d" }] }
+    },
+    { "op": "messages.list", "args": { "chatId": "c", "fromOrd": 1, "toOrd": 1 }, "expect": { "items": [] } },
+    { "op": "messages.list", "args": { "chatId": "c", "fromOrd": 1.5, "toOrd": 1 }, "expect": { "items": [] } },
+    { "op": "messages.list", "args": { "chatId": "c", "toOrd": 1, "limit": 2 }, "expect": { "items": [{ "msgId": "m-neg" }, { "msgId": "m-b" }], "next": { "$present": true } }, "capture": { "toNext": "next" } },
+    { "op": "messages.list", "args": { "chatId": "c", "toOrd": 1, "limit": 2, "cursor": { "$var": "toNext" } }, "expect": { "items": [{ "msgId": "m-p" }], "next": { "$absent": true } } },
     { "op": "messages.put", "args": { "chatId": "c", "msgId": "😀", "ord": 5, "json": 1, "contentAt": 22 }, "expect": {} },
     { "op": "messages.put", "args": { "chatId": "c", "msgId": "～", "ord": 5, "json": 2, "contentAt": 23 }, "expect": {} },
     { "op": "messages.list", "args": { "chatId": "c", "fromOrd": 5 }, "expect": { "items": [{ "msgId": "～" }, { "msgId": "😀" }] } },
@@ -67,6 +77,14 @@
     { "op": "messages.delete", "args": { "chatId": "c", "msgId": "m-d", "contentAt": 41 }, "expect": { "deleted": false } },
     { "op": "messages.get", "args": { "chatId": "c", "msgId": "m-d" }, "expect": null },
     { "op": "chats.get", "args": { "id": "c" }, "expect": { "contentAt": 40 } },
+    { "op": "messages.put", "args": { "chatId": "c", "msgId": "stale", "ord": 10, "json": 0, "contentAt": 30 }, "expect": {} },
+    { "op": "chats.get", "args": { "id": "c" }, "expect": { "contentAt": 40 } },
+    { "op": "messages.delete", "args": { "chatId": "c", "msgId": "stale", "contentAt": 35 }, "expect": { "deleted": true } },
+    { "op": "chats.get", "args": { "id": "c" }, "expect": { "contentAt": 40 } },
+    { "op": "messages.put", "args": { "chatId": "c", "msgId": "later", "ord": 10, "json": 0, "contentAt": 45 }, "expect": {} },
+    { "op": "chats.get", "args": { "id": "c" }, "expect": { "contentAt": 45 } },
+    { "op": "messages.delete", "args": { "chatId": "c", "msgId": "later", "contentAt": 47 }, "expect": { "deleted": true } },
+    { "op": "chats.get", "args": { "id": "c" }, "expect": { "contentAt": 47 } },
     {
       "op": "messages.put",
       "args": { "chatId": "c", "msgId": "rich", "ord": 9, "json": { "nested": { "list": [1, 2, { "a": null }], "s": "é😀", "f": 0.5, "t": true }, "empty": {} }, "contentAt": 50 },

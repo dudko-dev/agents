@@ -27,8 +27,8 @@ keep it out until the owner decides to publish. Not synced to the site's docs.
 - `storage/` - a second, independent contract in the same package: the agent's STORAGE layer (one
   logical model, `spec/model.schema.json`; the ports' operations, `spec/ports.json`; scenarios,
   `storage/scenarios/*.json`; a runner for any backend, in process or over stdio; a reference
-  backend in memory; frozen schema fixtures). Its own `storage/README.md` is the guide. Nothing in
-  the apps or the cores calls it yet (stage 0 of the new storage layer).
+  backend in memory; frozen schema fixtures; the ids of legacy keys). Its own `storage/README.md`
+  is the guide. Nothing in the apps or the cores calls it yet (stage 0 of the new storage layer).
 
 ## Rules
 
@@ -53,7 +53,8 @@ keep it out until the owner decides to publish. Not synced to the site's docs.
   that the scenario fails; a new operation is in `spec/ports.json` and used by a scenario
   (`storage/tests/spec.test.ts` fails on one nothing calls); `storage/fixtures/schema/vN.json` is
   FROZEN (its hash is in `storage/tests/fixtures.test.ts`) - a schema change adds `vN+1.json`, never
-  edits one. `storage/scenarios/*.json` and `spec/ports.json` are the sources: edit the JSON.
+  edits one (`fixtures/legacy/ids.json` is made apart from the reference: a port must give the same
+  ids). `storage/scenarios/*.json` and `spec/ports.json` are the sources: edit the JSON.
 - Imports with `.ts` extensions; Node's type stripping, no build. pnpm does not hoist: declare what
   you import.
 
@@ -68,8 +69,8 @@ date: `pnpm --filter @dudko.dev/agent-protocol traces:reducer`; never hand-edit 
 `storage/tests/*.test.ts` (run by the same `test`): `spec` (the model and the ports are consistent;
 every operation and error code has a scenario), `scenarios` (well formed; the reference passes all
 of them in process and over the stdio harness), `mutants` (every deliberately wrong reference fails
-its scenario), `fixtures` (the frozen v1 store), `units` (the string order, the reference key, the
-macros, the invariant checker).
+its scenario), `fixtures` (the frozen v1 store), `legacy` (the ids of legacy keys), `units` (the
+string order, the reference key, the macros, the invariant checker).
 
 ```bash
 pnpm nx run-many -t typecheck format:check test -p @dudko.dev/agent-protocol

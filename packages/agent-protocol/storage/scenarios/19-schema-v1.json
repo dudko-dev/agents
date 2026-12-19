@@ -25,7 +25,7 @@
     {
       "op": "blobs.begin",
       "args": { "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "size": 10 },
-      "expect": { "state": "incomplete", "parts": 0 }
+      "expect": { "state": "incomplete", "parts": 1 }
     },
     {
       "op": "files.get",
@@ -40,6 +40,13 @@
     { "op": "lessons.get", "args": { "id": "lesson-1" }, "expect": { "json": { "text": "prefer short answers" } } },
     { "op": "memory.get", "args": { "id": "fact-1" }, "expect": { "json": { "text": "the user lives in Minsk" } } },
     { "op": "kv.get", "args": { "ns": "settings", "key": "theme" }, "expect": { "json": "dark" } },
+    {
+      "op": "kv.get",
+      "args": { "ns": "legacy", "key": "a%0Ab%25c" },
+      "expect": { "key": "a%0Ab%25c", "legacyKey": "a\nb%c", "json": "a key with a line break and a percent sign" }
+    },
+    { "op": "kv.get", "args": { "ns": "settings", "key": "theme" }, "expect": { "legacyKey": null } },
+    { "op": "files.get", "args": { "ns": "legacy", "path": "dir/%0A" }, "expect": { "path": "dir/%0A", "legacyKey": "dir/\n" } },
     { "op": "kv.get", "args": { "ns": "models", "key": "default" }, "expect": { "json": { "provider": "openai", "model": "gpt-x" } } },
     { "op": "search.docs", "args": {}, "expect": { "items": [{ "key": "file:workspace/notes.md", "kind": "file", "stamp": "1700000200000:8" }] } },
     { "op": "vectors.model", "args": {}, "expect": { "model": "embed-v1" } },
@@ -47,8 +54,8 @@
     { "op": "importState.get", "args": { "store": "sembast:chats" }, "expect": { "lastKey": "c-new", "done": true } },
     { "op": "chats.list", "args": { "owner": "alice" }, "expect": { "items": [{ "id": "c-alice" }] } },
     { "op": "clock.set", "args": { "now": 1700001000000 } },
-    { "op": "kv.put", "args": { "ns": "settings", "key": "theme", "json": "light" }, "expect": { "changeSeq": 29 } },
-    { "op": "chats.put", "args": { "id": "c-gone", "title": "Back", "createdAt": 1700001000000, "contentAt": 1700001000000 }, "expect": { "changeSeq": 30 } },
+    { "op": "kv.put", "args": { "ns": "settings", "key": "theme", "json": "light" }, "expect": { "changeSeq": 31 } },
+    { "op": "chats.put", "args": { "id": "c-gone", "title": "Back", "createdAt": 1700001000000, "contentAt": 1700001000000 }, "expect": { "changeSeq": 32 } },
     { "op": "chats.list", "args": {}, "expect": { "items": [{ "id": "c-gone" }, { "id": "c-new" }, { "id": "c-old" }] } },
     { "op": "kv.put", "args": { "owner": "alice", "ns": "settings", "key": "theme", "json": "dark" }, "expect": { "changeSeq": 3 } }
   ]
