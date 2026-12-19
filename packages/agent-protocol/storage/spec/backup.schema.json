@@ -1,0 +1,423 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "backup.schema.json",
+  "title": "The backup file of every app",
+  "description": "One ZIP archive, the same for the web app, the Flutter app and any backend that exports or imports one. `x-format` / `x-version` are what a writer writes (and the newest a reader takes); `x-readable` is every format a reader takes, forever. The entries are fixed names (`x-entries`), each a JSON document of one `$defs` shape; a part that does not fit is left out WHOLE (the rest is read), never repaired. Limits are data (`x-limits`); a reader counts the BYTES it really unpacks against them, never the sizes a header claims. What the contract checks is the shape every app shares; what a setting, a skill or an MCP address MEANS stays in the apps.",
+  "x-format": "agent.dudko.dev/backup",
+  "x-version": 1,
+  "x-readable": [
+    { "format": "agent.dudko.dev/backup", "versions": [1], "kind": "shared" },
+    { "format": "agent.dudko.dev/app-backup", "versions": [1, 2, 3], "kind": "web", "app": "web" },
+    { "format": "agent.dudko.dev/flutter-demo-backup", "versions": [1], "kind": "flutter", "app": "flutter" }
+  ],
+  "x-entries": {
+    "manifest": "manifest.json",
+    "settings": "settings.json",
+    "models": "models.json",
+    "skills": "skills.json",
+    "mcp": "mcp.json",
+    "facts": "memory.json",
+    "lessons": "lessons.json",
+    "files": "files.json",
+    "keys": "keys.enc.json",
+    "chat": "chats/<n>.json, n = 1..count, no leading zero (^chats/([1-9][0-9]{0,5})\\.json$)",
+    "file": "files/<n>, n = 1..count, no leading zero (^files/([1-9][0-9]{0,5})$)"
+  },
+  "x-limits": {
+    "description": "What a reader takes; the writer makes nothing larger. maxArchiveBytes = maxTotalBytes + maxEntries * (30 + 46 + 2 * maxNameBytes) + 22 (every entry stored, with its headers).",
+    "maxArchiveBytes": 546045834,
+    "maxEntries": 65535,
+    "maxNameBytes": 32,
+    "maxPathChars": 240,
+    "maxSegmentChars": 80,
+    "maxEntryBytes": 67108864,
+    "maxFileBytes": 10485760,
+    "maxTotalBytes": 536870912,
+    "maxRatio": 100,
+    "ratioFloorBytes": 262144
+  },
+  "x-keys": {
+    "description": "The keys section, the only encrypted part of a backup, and only when the person gave a passphrase.",
+    "kdf": "PBKDF2-HMAC-SHA-256 over the UTF-8 bytes of the NFC-normalised passphrase; iterations 600000 written, 600000..6000000 taken; salt 16 bytes",
+    "cipher": "AES-256-GCM, 12-byte IV, 128-bit tag appended to the data",
+    "additionalData": "UTF-8 of `<keys format>/1/<manifest id>` where `<keys format>` is `<backup format>/keys`",
+    "passphraseMinChars": 12
+  },
+  "x-notes": {
+    "description": "What a reader says it did to an old backup to read it (`IBackupRead.notes`), one line each; the chat's id is its key. A new-format backup is never changed: it is read as it is, or a part of it is left out.",
+    "chat_field_dropped:<chat>:<field>": "a field of an old chat that the shared chat has no place for",
+    "message_id_generated:<chat>": "a message of an old chat had no id (the Flutter format allowed it): it got `legacy-` + the base32 (RFC 4648, lower case, no padding) of SHA-256 over `<chat id>`, a line feed and the message's index in the chat (decimal, from 0); said once for the chat",
+    "message_id_repeated:<chat>": "two messages of a chat (of any format) had one id: the first keeps it, each later one took `<id>~<k>` for the smallest k >= 2 that no message of the chat has as its id (the ids as given and the ones already taken count; an id that would pass 1024 characters - code points - is cut first); said once for the chat",
+    "message_id_mapped:<chat>": "a message of an old chat had an id that breaks the rules of an id (empty, or a tab, line feed or carriage return in it): its id is `legacyId` of it, the original in `legacyKeys`; said once for the chat"
+  },
+  "$defs": {
+    "Millis": { "type": "integer", "minimum": 0, "maximum": 8640000000000000 },
+    "Line": {
+      "description": "Text without control characters (a tab, a line feed and a carriage return are not counted as such). `maxLength` counts code points.",
+      "type": "string",
+      "pattern": "^[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+    },
+    "Count": { "type": "integer", "minimum": 0, "maximum": 65535 },
+    "Uuid": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+    "Created": {
+      "description": "When the backup was made: an ISO 8601 UTC time.",
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$"
+    },
+    "Manifest": {
+      "description": "`manifest.json` of the shared format. `app` names the app that MADE the backup (the settings and the model choice are its own: a reader of another app skips them and says so). Counts must be what the archive has, both ways: a part is in the archive exactly when its count is above 0 (a flag is true).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "version", "id", "created", "app", "contents"],
+      "properties": {
+        "format": { "const": "agent.dudko.dev/backup" },
+        "version": { "type": "integer", "minimum": 1 },
+        "id": { "$ref": "#/$defs/Uuid", "description": "Random; the keys are bound to it." },
+        "created": { "$ref": "#/$defs/Created" },
+        "app": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "version"],
+          "properties": {
+            "name": { "$ref": "#/$defs/AppName" },
+            "version": { "$ref": "#/$defs/Line", "maxLength": 64 }
+          }
+        },
+        "contents": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["chats", "settings", "models", "skills", "mcp", "facts", "lessons", "files", "keys"],
+          "properties": {
+            "chats": { "$ref": "#/$defs/Count" },
+            "settings": { "type": "boolean" },
+            "models": { "type": "boolean" },
+            "skills": { "$ref": "#/$defs/Count" },
+            "mcp": { "$ref": "#/$defs/Count" },
+            "facts": { "$ref": "#/$defs/Count" },
+            "lessons": { "$ref": "#/$defs/Count" },
+            "files": { "$ref": "#/$defs/Count" },
+            "keys": { "type": "boolean" }
+          }
+        }
+      }
+    },
+    "WebManifest": {
+      "description": "`manifest.json` of `agent.dudko.dev/app-backup` (the web app, versions 1-3). Read only. `facts` is from version 2, `lessons` from version 3 (absent before: none, and their entries are not allowed).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "version", "id", "created", "app", "contents"],
+      "properties": {
+        "format": { "const": "agent.dudko.dev/app-backup" },
+        "version": { "enum": [1, 2, 3] },
+        "id": { "$ref": "#/$defs/Uuid" },
+        "created": { "$ref": "#/$defs/Created" },
+        "app": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["version", "settings"],
+          "properties": {
+            "version": { "$ref": "#/$defs/Line", "maxLength": 64 },
+            "settings": { "type": "integer", "minimum": 0, "maximum": 1000 }
+          }
+        },
+        "contents": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["chats", "settings", "models", "skills", "mcp", "files", "keys"],
+          "properties": {
+            "chats": { "$ref": "#/$defs/Count" },
+            "settings": { "type": "boolean" },
+            "models": { "$ref": "#/$defs/Count" },
+            "skills": { "$ref": "#/$defs/Count" },
+            "mcp": { "$ref": "#/$defs/Count" },
+            "facts": { "$ref": "#/$defs/Count" },
+            "lessons": { "$ref": "#/$defs/Count" },
+            "files": { "$ref": "#/$defs/Count" },
+            "keys": { "type": "boolean" }
+          }
+        }
+      }
+    },
+    "FlutterManifest": {
+      "description": "`manifest.json` of `agent.dudko.dev/flutter-demo-backup` (the Flutter app, version 1). Read only. `created` is any time the Dart `DateTime` parses, at most 40 characters; `models` is at most 1.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "version", "id", "created", "contents"],
+      "properties": {
+        "format": { "const": "agent.dudko.dev/flutter-demo-backup" },
+        "version": { "const": 1 },
+        "id": { "$ref": "#/$defs/Uuid" },
+        "created": { "type": "string", "maxLength": 40 },
+        "contents": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["chats", "settings", "models", "skills", "mcp", "facts", "lessons", "files", "keys"],
+          "properties": {
+            "chats": { "$ref": "#/$defs/Count" },
+            "settings": { "type": "boolean" },
+            "models": { "type": "integer", "minimum": 0, "maximum": 1 },
+            "skills": { "$ref": "#/$defs/Count" },
+            "mcp": { "$ref": "#/$defs/Count" },
+            "facts": { "$ref": "#/$defs/Count" },
+            "lessons": { "$ref": "#/$defs/Count" },
+            "files": { "$ref": "#/$defs/Count" },
+            "keys": { "type": "boolean" }
+          }
+        }
+      }
+    },
+    "AppName": {
+      "description": "The app that made a section: `web`, `flutter`, ...",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,31}$"
+    },
+    "AppSection": {
+      "description": "`settings.json` and `models.json` of the shared format: the app's OWN document, marked by the app. Only the app named reads `data`; a reader of another app skips the section and says so. What an app writes for itself is not the contract's to check, only that it is JSON of at most the entry cap.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["app", "data"],
+      "properties": { "app": { "$ref": "#/$defs/AppName" }, "data": {} }
+    },
+    "ChatId": { "type": "string", "pattern": "^[A-Za-z0-9._:-]{1,128}$" },
+    "Attachment": {
+      "type": "object",
+      "required": ["name", "mediaType"],
+      "properties": {
+        "name": { "type": "string", "maxLength": 1000 },
+        "mediaType": { "$ref": "#/$defs/Line", "maxLength": 200 },
+        "dataUrl": { "type": "string", "pattern": "^data:image/[a-zA-Z0-9.+-]{1,40};base64,[A-Za-z0-9+/]*={0,2}$" }
+      }
+    },
+    "Message": {
+      "description": "A message as the app keeps it: only what every app reads is checked, every other field is carried as it is. `id` is required and is a key of the store (no control character at all: the two old formats allowed a tab or a line feed in it, this one does not; an old chat that has one is read with the id mapped, see `OldMessage` and `legacyKeys`). A writer gives every message of a chat its own id; a reader that is given two with one makes them different and says so (`message_id_repeated`, in `x-notes`).",
+      "type": "object",
+      "required": ["id", "role", "content"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 1024, "pattern": "^[^\\u0000-\\u001f\\u007f]+$" },
+        "role": { "enum": ["user", "assistant"] },
+        "content": { "type": "string" },
+        "attachments": { "type": "array", "items": { "$ref": "#/$defs/Attachment" } },
+        "steps": { "type": "array" },
+        "approvals": { "type": "array" },
+        "subagents": { "type": "array" },
+        "notes": { "type": "array" },
+        "media": { "type": "array" }
+      }
+    },
+    "OldMessage": {
+      "description": "A message of either old format. Both let the id be empty or have a tab, a line feed or a carriage return in it (any other control character is refused, as there); the Flutter format let it be absent. None of that is lost: a reader maps the id (`legacyId`, the original kept in `legacyKeys` of the chat) or makes one (`x-notes`), so that the shared `Message` holds.",
+      "type": "object",
+      "required": ["role", "content"],
+      "properties": {
+        "id": { "type": "string", "maxLength": 200, "pattern": "^[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$" },
+        "role": { "enum": ["user", "assistant"] },
+        "content": { "type": "string" },
+        "attachments": { "type": "array", "items": { "$ref": "#/$defs/Attachment" } },
+        "steps": { "type": "array" },
+        "approvals": { "type": "array" },
+        "subagents": { "type": "array" },
+        "notes": { "type": "array" },
+        "media": { "type": "array" }
+      }
+    },
+    "ChatRecord": {
+      "description": "`chats/<n>.json`: one chat, as the store's `chats` + `messages` rows say it (`contentAt` is the chat's, `usage` its total). The ids of a chat and of its messages are the ORIGINAL keys, never an encoding - except a message whose key in the store is one of an older store that breaks the rules of an id (a control character, empty): its `id` here is the store's id (the encoding, which holds the rules of `Message`) and `legacyKeys` says the original, so that nothing is lost and the id stays strict. Each message id is used once. In the two old formats `contentAt` is called `updatedAt` and `usage` `totalUsage`.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "createdAt", "contentAt", "messages"],
+      "properties": {
+        "id": { "$ref": "#/$defs/ChatId" },
+        "title": { "$ref": "#/$defs/Line", "maxLength": 1000 },
+        "createdAt": { "$ref": "#/$defs/Millis" },
+        "contentAt": { "$ref": "#/$defs/Millis" },
+        "usage": { "type": "object" },
+        "source": { "$ref": "#/$defs/Line", "maxLength": 2000 },
+        "messages": { "type": "array", "items": { "$ref": "#/$defs/Message" } },
+        "legacyKeys": {
+          "description": "The original key of a message whose id is the encoding of one (`legacyId`: the id of a key that is empty or has a control character). Each key is a message's id of this chat; the reader checks that `legacyId(value)` is the key and that the value is such a key.",
+          "type": "object",
+          "maxProperties": 100000,
+          "propertyNames": { "minLength": 1, "maxLength": 1024, "pattern": "^[^\\u0000-\\u001f\\u007f]+$" },
+          "additionalProperties": { "type": "string", "maxLength": 200 }
+        }
+      }
+    },
+    "OldChatRecord": {
+      "description": "A chat of either old format (`updatedAt`, `totalUsage`; `source` only in the Flutter one).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "createdAt", "updatedAt", "messages"],
+      "properties": {
+        "id": { "$ref": "#/$defs/ChatId" },
+        "title": { "$ref": "#/$defs/Line", "maxLength": 1000 },
+        "createdAt": { "$ref": "#/$defs/Millis" },
+        "updatedAt": { "$ref": "#/$defs/Millis" },
+        "totalUsage": { "type": "object" },
+        "source": { "$ref": "#/$defs/Line", "maxLength": 2000 },
+        "messages": { "type": "array", "items": { "$ref": "#/$defs/OldMessage" } }
+      }
+    },
+    "SkillRecord": {
+      "description": "`skills.json` is a list of these (at most 1000, each name once, each file path once in a skill). A name is the apps' rule (`SKILL_NAME` of the web app, `skillNameRule` of the Flutter app): lower-case letters and digits in groups joined by single hyphens, at most 64. A file's path is relative to the skill: no leading slash, no empty, `.` or `..` segment, no backslash, no control character.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "description", "content", "files"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+        "description": { "type": "string", "maxLength": 10000 },
+        "content": { "type": "string" },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "content"],
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 240,
+                "pattern": "^[^\\\\/\\u0000-\\u001f\\u007f]+(/[^\\\\/\\u0000-\\u001f\\u007f]+)*$",
+                "not": { "pattern": "(^|/)\\.\\.?(/|$)" }
+              },
+              "content": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "McpRecord": {
+      "description": "`mcp.json` is a list of these (at most 50, each name once): the NAMES of a server's headers, never a value (the values are in the keys section). Both apps' records are this one shape (a backup from before `skills`, `apps` or `toolPermissions` existed lacks them: none); what an address or a tool name must be stays in the apps. A tool's rule is under `<server name>__<tool name>` (the Flutter app's key; the web app's old backups have the bare tool name, which a reader of that format turns into this one); the reader of the shared format checks the server's name is the start of each key and a tool follows.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "url", "auth", "enabled", "headerNames"],
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "url": { "type": "string", "minLength": 1, "maxLength": 4096 },
+        "protocol": { "type": "string", "maxLength": 32 },
+        "transport": { "enum": ["sse", "streamable-http"] },
+        "auth": { "enum": ["none", "headers", "oauth"] },
+        "enabled": { "type": "boolean" },
+        "skills": { "type": "boolean" },
+        "skillsDynamic": { "type": "boolean" },
+        "apps": { "type": "boolean" },
+        "headerNames": {
+          "type": "array",
+          "maxItems": 20,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,64}$" }
+        },
+        "toolPermissions": {
+          "type": "object",
+          "maxProperties": 1024,
+          "propertyNames": { "minLength": 4, "maxLength": 400 },
+          "additionalProperties": { "enum": ["allow", "ask", "deny"] }
+        }
+      }
+    },
+    "FactRecord": {
+      "description": "`memory.json` is a list of these (at most 1000, each id once).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "text", "at", "by"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "text": { "type": "string", "maxLength": 2000 },
+        "at": { "$ref": "#/$defs/Millis" },
+        "edited": { "$ref": "#/$defs/Millis" },
+        "by": { "enum": ["assistant", "person"] }
+      }
+    },
+    "LessonRecord": {
+      "description": "`lessons.json` is a list of these (at most 1000, each name once).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "description", "content", "origin"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "content": { "type": "string", "maxLength": 20000 },
+        "origin": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "at", "revision"],
+          "properties": {
+            "kind": { "const": "learned" },
+            "at": { "$ref": "#/$defs/Millis" },
+            "revision": { "type": "integer", "minimum": 1, "maximum": 1000000 },
+            "runId": { "type": "string", "maxLength": 128 },
+            "sources": { "type": "array", "maxItems": 5, "items": { "type": "string", "maxLength": 300 } },
+            "fetched": { "type": "array", "maxItems": 10, "items": { "type": "string", "maxLength": 300 } }
+          }
+        }
+      }
+    },
+    "FileEntry": {
+      "description": "`files.json` is a list of these: the workspace's files, each as `files/<n>` in the archive (so no name of the workspace is ever a name in the archive). Every `n` once, every path once; the sizes add up to at most `maxTotalBytes`. A path is absolute (`/notes/a.md`), at most 240 characters, no segment empty, `.` or `..`, none over 80 characters, no backslash, no control or text-direction character (`pathProblem` in reference/backup.ts says it in code). `text`: the bytes are UTF-8 text.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["n", "path", "mimeType", "text", "size", "updatedAt"],
+      "properties": {
+        "n": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "path": { "type": "string", "minLength": 2, "maxLength": 240, "pattern": "^/" },
+        "mimeType": { "type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9!#$&^_.+-]{0,63}/[a-zA-Z0-9!#$&^_.+-]{1,63}$" },
+        "text": { "type": "boolean" },
+        "size": { "type": "integer", "minimum": 0, "maximum": 10485760 },
+        "updatedAt": { "$ref": "#/$defs/Millis" }
+      }
+    },
+    "KeysEnvelope": {
+      "description": "`keys.enc.json`: the keys under the passphrase (`x-keys`). `format` is `<backup format>/keys` of the backup it is in.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "version", "kdf", "cipher", "data"],
+      "properties": {
+        "format": { "type": "string", "maxLength": 80 },
+        "version": { "const": 1 },
+        "kdf": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "hash", "iterations", "salt"],
+          "properties": {
+            "name": { "const": "PBKDF2" },
+            "hash": { "const": "SHA-256" },
+            "iterations": { "type": "integer", "minimum": 600000, "maximum": 6000000 },
+            "salt": { "$ref": "#/$defs/B64" }
+          }
+        },
+        "cipher": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "length", "iv"],
+          "properties": {
+            "name": { "const": "AES-GCM" },
+            "length": { "const": 256 },
+            "iv": { "$ref": "#/$defs/B64" }
+          }
+        },
+        "data": { "$ref": "#/$defs/B64" }
+      }
+    },
+    "B64": { "type": "string", "maxLength": 16777216, "pattern": "^[A-Za-z0-9+/]*={0,2}$" },
+    "KeysPlain": {
+      "description": "What is under the passphrase: each connected provider's fields, each MCP server's header values.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["providers", "mcpHeaders"],
+      "properties": {
+        "providers": { "$ref": "#/$defs/Secrets" },
+        "mcpHeaders": { "$ref": "#/$defs/Secrets" }
+      }
+    },
+    "Secrets": {
+      "type": "object",
+      "propertyNames": { "maxLength": 64 },
+      "additionalProperties": {
+        "type": "object",
+        "propertyNames": { "maxLength": 64 },
+        "additionalProperties": { "type": "string", "maxLength": 8192 }
+      }
+    }
+  }
+}

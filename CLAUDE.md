@@ -67,9 +67,12 @@ package, six private apps and private examples (with their shared package):
   (swarm-shared's handler on an in-memory platform), and the STORAGE contract (`storage/`: one
   logical data model, the ports' operations, shared scenarios with a runner for any backend, the
   chat-merge rules with fixtures from the web app's own function, search fixtures (words, pieces,
-  order of results) from the app's own `apps/app/src/knowledge`, a reference implementation in
-  memory; stage 0 of the new storage layer - no app or core uses it yet). TypeScript run directly by Node, no build. A new gateway route, error code or event is
-  documented there in the same pull request. Its own `CLAUDE.md` has the rules.
+  order of results) from the app's own `apps/app/src/knowledge`, the backup format - one ZIP for
+  every app, a reader of the two old formats, export and import over the ports, archives that
+  break each guard of the reader - and a reference implementation in memory; stage 0 of the new
+  storage layer - no app or core uses it yet). TypeScript run directly by Node, no build. A new
+  gateway route, error code or event is documented there in the same pull request. Its own
+  `CLAUDE.md` has the rules.
 - `packages/agent-dart` — `agent-dart` (the Dart package `dudko_agent`, pure Dart, no Flutter; no
   `package.json`, never on npm, not in `release-plan.mjs`; on pub.dev through `publish-pub.yml`
   only, on a `dudko_agent-v<version>` tag - its `PUBLISHING.md`): the 1:1 port of the browser core `@dudko.dev/agent-web` to Dart - the same config

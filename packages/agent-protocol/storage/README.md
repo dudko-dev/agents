@@ -21,6 +21,8 @@ calls the ports. A backend is done when every scenario below passes on it.
 | Their fixtures: merge and title cases (from the web app's own functions), positions | [`fixtures/merge/cases.json`](fixtures/merge/cases.json), [`fixtures/merge/ord.json`](fixtures/merge/ord.json), [`scripts/merge-fixtures.ts`](scripts/merge-fixtures.ts) |
 | Search: text to words, a file or a chat to pieces, documents and a query to the order of the results (from the app's own code) | [`fixtures/search/*.json`](fixtures/search), [`scripts/search-fixtures.ts`](scripts/search-fixtures.ts) |
 | The words of a text, written from the rules below (what a port is held to) | [`reference/search-words.ts`](reference/search-words.ts) |
+| The backup: its schema and limits, the reader and writer, the archives (the two old formats, the new one, every refusal) | [`spec/backup.schema.json`](spec/backup.schema.json), [`reference/backup.ts`](reference/backup.ts), [`reference/zip.ts`](reference/zip.ts), [`fixtures/backup`](fixtures/backup) |
+| Export and import over the ports | [`reference/backup-ports.ts`](reference/backup-ports.ts) |
 
 ```bash
 pnpm --filter @dudko.dev/agent-protocol storage:conformance                        # the reference, in process
@@ -30,6 +32,8 @@ pnpm --filter @dudko.dev/agent-protocol storage:merge          # write fixtures/
 pnpm --filter @dudko.dev/agent-protocol storage:merge:check    # fail when it is stale
 pnpm --filter @dudko.dev/agent-protocol storage:search         # write fixtures/search/*.json
 pnpm --filter @dudko.dev/agent-protocol storage:search:check   # fail when it is stale
+pnpm --filter @dudko.dev/agent-protocol storage:backup         # write fixtures/backup (the old copies only once)
+pnpm --filter @dudko.dev/agent-protocol storage:backup:check   # fail when it is stale
 ```
 
 ## The model
@@ -104,7 +108,9 @@ they differ: `usage` -> `usage_json`).
 - **A refused opening blocks everything.** After `store.reopen` answered `schema_too_new`, every
   operation - reads and writes, `store.info` too - answers `schema_too_new` until a store this code
   knows is loaded and opened (only `clock.*`, `conformance.*` and `store.reopen` work). A newer
-  store is never read as if it were ours, and never written to.
+  store is never read as if it were ours, and never written to. `store.info` is refused **on
+  purpose**: the newer version is in the text of the error (`schema 7 is newer than 1`), which is
+  how an app learns it, and an answer from `store.info` would read like a store that can be used.
 - **A message write or delete lifts the chat's `contentAt`** to the time it was told, and never
   lowers it: a late write of an old message does not move the chat back in the list.
 - **Legacy keys.** A key of an older store that breaks the rules of an id (a control character,
@@ -185,7 +191,9 @@ different, nothing written and no notice. `fixtures/merge/ord.json` has the case
 
 **Fixtures.** `fixtures/merge/cases.json` holds the inputs of the pure `mergeChat` and the title
 function and what the **real** web functions answer (`scripts/merge-fixtures.ts` runs them; `--check`
-fails when they changed). The same cases run as scenarios against `messages.saveChat`
+fails when they changed - it compares with the BUILT `dist` of `@dudko.dev/agent-web-ui`, which is
+what the package resolves to, so that package is built first (nx does it) and a source change
+shows only after a build). The same cases run as scenarios against `messages.saveChat`
 (`src/merge-cases.ts`), so a backend is held to the file, not to this text. Where the contract
 differs from the web function on purpose, the case says `origin: "contract"`:
 
@@ -264,6 +272,146 @@ estimate); the size limits of one document. `reference/search-words.ts` answers 
 a fault for each plausible mistake of a port (`tests/search.test.ts` requires a case to catch every
 one); there is no reference of the chunker or the ranking yet - the fixtures are the specification
 of those two.
+
+## Backup
+
+One archive format for every app (the web app, the Flutter app, a server's export), a reader that
+takes the two formats the apps wrote before, and export and import that go through the ports. Part 4
+of stage 0. The schema is [`spec/backup.schema.json`](spec/backup.schema.json) (JSON Schema 2020-12;
+`x-limits`, `x-entries`, `x-readable` and `x-keys` hold what a schema cannot say), the reference reader
+and writer [`reference/backup.ts`](reference/backup.ts) over the container code
+[`reference/zip.ts`](reference/zip.ts), and what moves between a backup and a store
+[`reference/backup-ports.ts`](reference/backup-ports.ts).
+
+**The format.** One ZIP, format `agent.dudko.dev/backup`, version `1`. The entries have the names the
+two old formats had: `manifest.json` (first), `chats/<n>.json` (`n` from 1, no leading zero),
+`settings.json`, `models.json`, `skills.json`, `mcp.json`, `memory.json` (the facts), `lessons.json`,
+`files.json` with `files/<n>` (the bytes; no name of the workspace is ever a name in the archive) and
+`keys.enc.json`. The manifest is `{ format, version, id, created, app: { name, version }, contents }`,
+nothing else: `contents` has the count of chats, skills, mcp, facts, lessons and files and a flag for
+settings, models and keys, and **the entries and the counts must agree both ways**. A chat is
+`{ id, title, createdAt, contentAt, usage?, source?, messages }` (the names of the ports; the old
+formats' `updatedAt` and `totalUsage` are read as `contentAt` and `usage`). A message has an `id`
+(required, no control character at all, at most 1024 characters) and the fields every app reads are
+checked; the rest is carried as it is. A chat may carry `legacyKeys` (message id -> the original id
+of an older store, see "Reading a backup whole"). `settings.json` and `models.json` are `{ app, data }`: the app's own document,
+marked by it. A reader of another app skips such a section and **says so** (`skipped`).
+
+**What a reader does, in order** (`readBackup`; each step has a refusal with a named guard in the
+error's `guard`, and a case that fails it in [`fixtures/backup`](fixtures/backup)):
+
+1. The archive is at most `maxArchiveBytes`, and is a ZIP (`not_backup`, `too_large`).
+2. The container's guards (below) hold for every entry (`damaged`, or `too_large`).
+3. There is a `manifest.json`; its `format` is one the reader knows and its `version` is not newer
+   (`newer`: refused and left as it is, never read as if it were ours).
+4. Every entry is one a backup has (`foreignEntry`), and the manifest and the entries agree.
+5. Each part is checked **whole**: a part that fails any of its guards is left out whole, and the
+   rest is read (`{ ok: false, reason, detail }`; a person is told which). What is checked in a part
+   is its shape, that every id, name and path is used once, how many it holds (1000 skills, facts or
+   lessons; 50 MCP servers), a file's path, its size against the index and the cap, that a text file
+   is UTF-8, and that the files add up to at most `maxTotalBytes`. (A message id a chat has twice
+   is not a part to leave out: it is made whole, see below.)
+6. What an old backup or a repeated id needs to be read whole is done and **said** in `notes`.
+
+The container's guards, each with an archive that breaks it, and a mutant of the reader that does not
+have it (`tests/backup-zip.test.ts`): archive size, ZIP64, several disks, the number of entries, the
+directory's place, a name that is empty, has a control character, a backslash, is absolute, has a
+drive, a `.` or `..` segment or an empty segment, is too long, is not UTF-8 or not NFC, an encrypted
+entry (in the directory and in the local header), a link, anything but a regular file, a directory
+with content, a method other than stored or deflate (in either header), a ZIP64 field in an entry, the
+same name twice, an entry inside another's bytes, an entry that overlaps another or runs past the
+directory, a declared size over the cap (one file, or all of them), more bytes than declared or than
+the cap while inflating (the count is made while inflating: the header is not believed), a
+compression ratio over `maxRatio` above `ratioFloorBytes`, a size that is not the declared one, and
+a CRC that does not match. The limits are in `x-limits`: 64 MiB an entry, 10 MiB a workspace file,
+512 MiB in all, 65 535 entries.
+
+**The two old formats.** The reader takes `agent.dudko.dev/app-backup` v1, v2 and v3 (the web app: no
+facts before v2, no lessons before v3, the counts one way) and `agent.dudko.dev/flutter-demo-backup`
+v1 (counts both ways, one model at most). The writer writes the shared format only. Archives made by
+the apps' own writers are in [`fixtures/backup/old`](fixtures/backup/old): **frozen copies**, never
+regenerated (the generator copies the app's file once, and the hash is checked; the test also checks
+that the app's file is still the same while the app has it). What each app makes of each readable
+archive is in `fixtures/backup/reads.json`.
+
+**Skills follow the apps' rules.** A skill's `name` is what both apps' import checks (`SKILL_NAME` of
+the web app, `skillNameRule` of the Flutter app): lower-case letters and digits in groups joined by
+one hyphen, at most 64 characters (`^[a-z0-9]+(-[a-z0-9]+)*$`); a file's `path` is relative to the
+skill - no leading slash, no empty, `.` or `..` segment, no backslash, no control character - and at
+most 240 characters. A skill that breaks either leaves `skills` out whole, as any shape failure
+does. `tests/backup-skills.test.ts` holds the schema to the apps' own rule while the apps have it
+and to a mutant of each clause; the damaged archives are `skill-name-*` and `skill-file-path-*`.
+
+**Reading a backup whole.** The rule of the reader: *it never loses what the old app's own reader
+accepted* (and nothing it was given in any format is dropped for a collision). The shared format stays
+strict about what its writer never makes (a control character in an id, a rule named by the tool, a
+name not in normal form); what an old format or a repeat needs is done, and each is **said**
+(`notes`; the chat's id is its key). Each has an archive in [`fixtures/backup/legacy`](fixtures/backup/legacy)
+(`src/legacy-cases.ts`), a test (`tests/backup-legacy.test.ts`), and a mutant of the reader without it
+(`LegacyFault`) that the test catches - they are leniencies, not guards:
+
+| Case | What the reader makes of it | Note |
+| --- | --- | --- |
+| A Flutter message **without an id** (that format allows it) | the message is kept; its id is `legacy-` + the lower-case base32 (RFC 4648, no padding) of SHA-256 over `<chat id>`, a line feed and its index in the chat (decimal from 0): the same chat gives the same ids, every restore | `message_id_generated:<chat>` |
+| An id **with a tab, a line feed, a carriage return, or empty** (both old formats allow it) | the id is `legacyId` of it (README "Legacy keys"); the original is in the chat's `legacyKeys` (id -> original); `importBackup` writes it on the message's row as its `legacyKey`, and `exportBackup` brings it back | `message_id_mapped:<chat>` |
+| An id **a chat has twice** (any format; a store holds one message per id, but nothing stops a file from having two) | every message is kept: the first has the id, each later one `<id>~<k>` for the smallest k >= 2 that no message of the chat has as its id (the ids as given and those already made count; an id that would pass 1024 characters - code points - is cut first). `exportBackup` does the same where two keys of a store come to one id; the writer refuses it. A message made different from another's keeps no original on its row (the row's key is the one its id is the encoding of) and `importBackup` says so | `message_id_repeated:<chat>` |
+| A web server's rule **named by the tool** (`show`) | the key is `<server name>__<tool name>` (`maps__show`): the web format only; the Flutter app's own keys are as that app wrote them | - |
+| An old chat's **field the shared chat has no place for** | dropped | `chat_field_dropped:<chat>:<field>` |
+| An entry **name not in NFC** in an old format | read as its normal form, as the web reader does - which changes nothing of what is read: no name a backup has is outside ASCII, so such an archive is refused as a foreign entry (`not_backup`), as the web app's reader does; only the guard that says so differs. The shared format refuses the name itself (`damaged`, `nameNotNfc`) | - |
+
+**The MCP key is `<server name>__<tool name>`** (decided; it was open): the Flutter app's own key, which
+carries the server so two servers' tools of one name are not one rule. The shared format's reader
+checks that each key starts with the server's name and a tool follows; the web format's old backups
+are converted on read (the frozen archives `old/web-v1..v3` read as `maps__show`, `maps__delete_all`).
+
+**Attachments are inline only.** A message carries its attachments inside its JSON (a data URL) and a
+backup carries them the same way: `exportBackup` reads messages, not `blobRefs`. If attachments ever
+move to the byte store, export must read and carry those blobs (and the format a part for them) -
+until then a message's `blobRefs` in a store are not in a backup.
+
+**Keys.** `keys.enc.json` is the only encrypted part, and only when the person gave a passphrase
+(there are no keys without one): PBKDF2-HMAC-SHA-256 over the NFC passphrase (at least 12
+characters; 600 000 rounds written, 600 000 to 6 000 000 taken; a 16-byte salt), AES-256-GCM with a
+12-byte IV and the tag appended, and the format and the backup's `id` as additional data
+(`agent.dudko.dev/backup/keys/1/<id>`), so keys cannot be moved into another backup. A wrong
+passphrase, a changed byte and keys of another backup are one refusal (`passphrase`). Both old
+formats' keys open with the same scheme (a test opens them). **The salt and the IV are always drawn
+at random**: `sealKeys` and `writeBackup` take neither (an IV given by a caller, and used twice under
+one key, breaks AES-GCM); only the fixtures and the tests fix them, through `sealKeysFixedForTests`
+and `writeBackupFixedForTests`.
+
+**Export and import over the ports.** `exportBackup(backend)` reads chats (`chats.list`,
+`messages.list`), skills, lessons, facts and the workspace's files (`files.list`, `files.get`,
+`blobs.get`) and returns a content the writer takes; what it cannot put in a backup (an invalid record,
+a path the format forbids, a file that is larger than a backup takes, bytes that are not in the store,
+text that is not text) goes to `skipped` with the reason, never silently, and what it made whole
+(`message_id_repeated:<chat>`) to `notes`. `importBackup(backend, read)` writes them back, **one item
+at a time and never stops halfway**: an item the store refuses or fails on (a chat, a skill, a
+lesson, a fact, a file) is put in `skipped` with its part, its key and the reason, and the rest of
+its part and every other part and section go on:
+
+- **A chat** goes through `messages.saveChat`. Of two with one id the one with the newer `contentAt`
+  stays (the stored one on a tie); a stored chat the backup's replaces is replaced whole (`base` is
+  what `chats.get` says of it now, `changeSeq` included, so nothing counts as saved since), never merged
+  message by message: a restore is not another window.
+- **A skill** the person has under that name is kept (unless `replaceSkills`); **a lesson or a fact**
+  that is there is kept.
+- **A file** never replaces another: the same bytes are not written twice, a path taken by other
+  bytes gives the new file a free name beside it (`report.md` becomes `report-2.md`). Up to 65 536
+  bytes it is inline; larger goes through `blobs.begin` / `putPart` / `commit` and then `files.put`,
+  **as `blobs.begin` answers**: `complete` (two paths with the same bytes, a file restored before) -
+  nothing is sent, the file is named at once; `incomplete` - the upload goes on from `parts` (if the
+  parts there do not fit, the commit says `blob_mismatch` and the set is sent whole: a part written
+  again replaces it); `new` - all of it.
+- **Keys** (original keys, README "Legacy keys"): export writes `legacyKey ?? key`, import writes
+  `legacyId(key)` and `legacyKey` where they differ. A message whose key breaks the rules of an id
+  (a message id in a backup has no control character) goes out under the store's id, with the
+  original in the chat's `legacyKeys`, and comes back onto its row from there.
+- **What the ports do not hold** - settings, the model choice, MCP servers, keys - is the app's: it
+  gives them to `exportBackup` (`extras`) and takes them from the result of `importBackup`
+  (`sections`). Parts left out by the reader are not imported, and are named in `leftOut`.
+- The guards of what a record MEANS (`checkSkill`, `checkFact`, `checkLesson`, a workspace path, an
+  MCP address, the migration of settings) stay in the apps; a backup holds only what every app reads.
 
 ## Scenarios
 
@@ -386,6 +534,31 @@ The specification left these open or ambiguous; the contract fixes them (the own
   contract wants is the owner's call (change the app's `a.id < b.id` and regenerate).
 - **The word segmenter is out of the contract**: only the base word rule `t1-basic` is, and it
   is the only one a stored index may say it was made with (see "Questions ... answered" below).
+- **The backup format** (part 4; the owner may reverse any of these):
+  - The shared format is `agent.dudko.dev/backup` v1 with the entry names the two old formats
+    already had (the apps change least). The apps still write their own formats until they adopt it.
+  - `settings.json` and `models.json` are `{ app, data }` (the app's own document, marked): the
+    contract does not decide what an app keeps in them, and an app skips another app's.
+  - The MCP record is one shape for both apps. A tool's rule is `<server name>__<tool name>` (the
+    Flutter app's key); the web app's old backups, which name it by the tool, are converted on read.
+  - **Stricter than the old formats, in the shared format only:** a message's `id` is required and
+    has no control character, and a name that is not NFC is refused. An OLD backup is read the way
+    its app's own reader read it: nothing it accepted is lost (a message without an id gets a made
+    one, an id with a control character is encoded and its original kept, a repeated id is made
+    different), and each is said - "Backup", "Reading a backup whole".
+  - A skill's name and its files' paths follow the apps' own rules (see "Backup").
+  - `created` is a UTC time (`...Z`) in the new format; a Flutter v1 manifest's is read leniently
+    (at most 40 characters and a date `Date.parse` takes).
+  - A skill's files stay inside the skill; the skills and the workspace are two namespaces of the
+    catalogue (`WORKSPACE_NS = 'workspace'` is the default and a parameter); an app that keeps
+    a skill's files in the catalogue folds them in and out.
+  - The limits count code points, not UTF-16 units (a path of 240 characters); the zip cap per entry
+    is the larger of `maxEntryBytes` and `maxFileBytes`.
+  - **Not done here:** the web app's undo of one part when it fails half way (all or nothing per part).
+    `importBackup` writes what it can, item by item, and reports every item it could not
+    (`skipped`); a store with a transaction around a part makes it atomic (stage 1). A chat's
+    message keys that a row keeps are a second write after the chat's save (not one transaction):
+    if it fails the chat stays restored and the report says so.
 - **Stage 0 comes in four parts** (four stacked pull requests, each green on its own): 1. this
   contract (ports, model, scenarios, the reference, the runner, the mutants, the schema fixture);
   2. the chat merge (`messages.saveChat`) and its fixtures; 3. the search fixtures; 4. the backup
