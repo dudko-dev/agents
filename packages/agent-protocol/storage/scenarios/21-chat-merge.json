@@ -1,0 +1,54 @@
+{
+  "protocolVersion": "1",
+  "name": "chat-merge",
+  "description": "Two windows save one chat: nothing is saved over what the other saved. A window that saves after the other took the stored chat as the truth and adds its own messages - renumbered past the stored ids, each before a stored turn that began after its own, positions between the neighbours so that no stored row is written - and the title and usage are made again; one that nobody saved after saves its view as it is. Rows nobody changed are not written.",
+  "steps": [
+    { "op": "clock.set", "args": { "now": 1000 } },
+    {
+      "op": "messages.saveChat",
+      "args": { "id": "c", "title": "hello", "createdAt": 1000, "contentAt": 1000, "usage": { "inputTokens": 10, "outputTokens": 5, "totalTokens": 15 }, "messages": [{ "json": { "id": "msg-0", "role": "user", "content": "hello" } }, { "json": { "id": "msg-1", "role": "assistant", "content": "Hi.", "usage": { "inputTokens": 10, "outputTokens": 5, "totalTokens": 15 } } }] },
+      "expect": { "merged": false, "chat": { "id": "c", "title": "hello", "createdAt": 1000, "contentAt": 1000, "usage": { "totalTokens": 15 } }, "messages": [{ "msgId": "msg-0", "ord": 1, "changeSeq": 1 }, { "msgId": "msg-1", "ord": 2, "changeSeq": 2 }] }
+    },
+    { "op": "chats.get", "args": { "id": "c" }, "expect": { "contentAt": 1000 } },
+    {
+      "op": "messages.list",
+      "args": { "chatId": "c" },
+      "expect": { "items": [{ "msgId": "msg-0", "json": { "id": "msg-0", "role": "user", "content": "hello" } }, { "msgId": "msg-1", "json": { "id": "msg-1", "role": "assistant", "content": "Hi.", "usage": { "inputTokens": 10, "outputTokens": 5, "totalTokens": 15 } } }] }
+    },
+    { "op": "clock.advance", "args": { "ms": 1000 } },
+    {
+      "op": "messages.saveChat",
+      "args": { "id": "c", "title": "hello", "createdAt": 1000, "contentAt": 2000, "usage": { "inputTokens": 50, "outputTokens": 20, "totalTokens": 70 }, "messages": [{ "json": { "id": "msg-0", "role": "user", "content": "hello" } }, { "json": { "id": "msg-1", "role": "assistant", "content": "Hi.", "usage": { "inputTokens": 10, "outputTokens": 5, "totalTokens": 15 } } }, { "json": { "id": "msg-2", "role": "user", "content": "second job", "startedAt": 1900 } }, { "json": { "id": "msg-3", "role": "assistant", "content": "Second.", "startedAt": 1900, "usage": { "inputTokens": 40, "outputTokens": 15, "totalTokens": 55 } } }], "base": { "contentAt": 1000, "known": [0, 1] } },
+      "expect": { "merged": false, "chat": { "contentAt": 2000, "usage": { "totalTokens": 70 } }, "messages": [{ "msgId": "msg-0", "ord": 1, "changeSeq": 1 }, { "msgId": "msg-1", "ord": 2, "changeSeq": 2 }, { "msgId": "msg-2", "ord": 3, "changeSeq": 4 }, { "msgId": "msg-3", "ord": 4, "changeSeq": 5 }] },
+      "capture": { "b2": "messages.2.changeSeq", "b3": "messages.3.changeSeq" }
+    },
+    { "op": "clock.advance", "args": { "ms": 1000 } },
+    {
+      "op": "messages.saveChat",
+      "args": { "id": "c", "title": "hello", "createdAt": 1000, "contentAt": 3000, "usage": { "inputTokens": 30, "outputTokens": 12, "totalTokens": 42 }, "messages": [{ "json": { "id": "msg-0", "role": "user", "content": "hello" } }, { "json": { "id": "msg-1", "role": "assistant", "content": "Hi.", "usage": { "inputTokens": 10, "outputTokens": 5, "totalTokens": 15 } } }, { "json": { "id": "msg-2", "role": "user", "content": "first job", "startedAt": 1500 } }, { "json": { "id": "msg-3", "role": "assistant", "content": "First.", "startedAt": 1500, "usage": { "inputTokens": 20, "outputTokens": 7, "totalTokens": 27 } } }], "base": { "contentAt": 1000, "known": [0, 1] } },
+      "expect": { "merged": true, "chat": { "id": "c", "title": "hello", "createdAt": 1000, "contentAt": 3000, "usage": { "inputTokens": 70, "outputTokens": 27, "totalTokens": 97, "reasoningTokens": 0, "cachedInputTokens": 0, "cacheWriteTokens": 0 } }, "messages": [{ "msgId": "msg-0", "ord": 1, "json": { "id": "msg-0", "role": "user", "content": "hello" } }, { "msgId": "msg-1", "ord": 2, "json": { "id": "msg-1", "role": "assistant", "content": "Hi.", "usage": { "inputTokens": 10, "outputTokens": 5, "totalTokens": 15 } } }, { "msgId": "msg-4", "ord": 2.3333333333333335, "json": { "id": "msg-4", "role": "user", "content": "first job", "startedAt": 1500 } }, { "msgId": "msg-5", "ord": 2.6666666666666665, "json": { "id": "msg-5", "role": "assistant", "content": "First.", "startedAt": 1500, "usage": { "inputTokens": 20, "outputTokens": 7, "totalTokens": 27 } } }, { "msgId": "msg-2", "ord": 3, "json": { "id": "msg-2", "role": "user", "content": "second job", "startedAt": 1900 }, "changeSeq": { "$var": "b2" } }, { "msgId": "msg-3", "ord": 4, "json": { "id": "msg-3", "role": "assistant", "content": "Second.", "startedAt": 1900, "usage": { "inputTokens": 40, "outputTokens": 15, "totalTokens": 55 } }, "changeSeq": { "$var": "b3" } }] }
+    },
+    { "op": "clock.advance", "args": { "ms": 1000 } },
+    {
+      "op": "messages.saveChat",
+      "args": { "id": "c", "title": "hello", "createdAt": 1000, "contentAt": 4000, "usage": { "inputTokens": 53, "outputTokens": 22, "totalTokens": 75 }, "messages": [{ "json": { "id": "msg-0", "role": "user", "content": "hello" } }, { "json": { "id": "msg-1", "role": "assistant", "content": "Hi.", "usage": { "inputTokens": 10, "outputTokens": 5, "totalTokens": 15 } } }, { "json": { "id": "msg-2", "role": "user", "content": "second job", "startedAt": 1900 } }, { "json": { "id": "msg-3", "role": "assistant", "content": "Second.", "startedAt": 1900, "usage": { "inputTokens": 40, "outputTokens": 15, "totalTokens": 55 } } }, { "json": { "id": "msg-4", "role": "user", "content": "third job", "startedAt": 2500 } }, { "json": { "id": "msg-5", "role": "assistant", "content": "Third.", "startedAt": 2500, "usage": { "inputTokens": 3, "outputTokens": 2, "totalTokens": 5 } } }], "base": { "contentAt": 2000, "known": [0, 1, 2, 3] } },
+      "expect": { "merged": true, "chat": { "contentAt": 4000, "usage": { "inputTokens": 73, "outputTokens": 29, "totalTokens": 102 } }, "messages": [{ "msgId": "msg-0" }, { "msgId": "msg-1" }, { "msgId": "msg-4" }, { "msgId": "msg-5" }, { "msgId": "msg-2" }, { "msgId": "msg-3" }, { "msgId": "msg-6", "ord": 5, "json": { "id": "msg-6", "role": "user", "content": "third job", "startedAt": 2500 } }, { "msgId": "msg-7", "ord": 6, "json": { "id": "msg-7", "role": "assistant", "content": "Third.", "startedAt": 2500, "usage": { "inputTokens": 3, "outputTokens": 2, "totalTokens": 5 } } }] }
+    },
+    {
+      "op": "messages.list",
+      "args": { "chatId": "c" },
+      "expect": { "items": [{ "msgId": "msg-0", "json": { "content": "hello" } }, { "msgId": "msg-1", "json": { "content": "Hi." } }, { "msgId": "msg-4", "json": { "content": "first job" } }, { "msgId": "msg-5", "json": { "content": "First." } }, { "msgId": "msg-2", "json": { "content": "second job" } }, { "msgId": "msg-3", "json": { "content": "Second." } }, { "msgId": "msg-6", "json": { "content": "third job" } }, { "msgId": "msg-7", "json": { "content": "Third." } }] }
+    },
+    { "op": "chats.list", "args": {}, "expect": { "items": [{ "id": "c", "contentAt": 4000 }] } },
+    {
+      "op": "messages.saveChat",
+      "args": { "owner": "alice", "id": "c", "title": "mine", "createdAt": 5, "contentAt": 5000, "messages": [{ "json": { "id": "msg-0", "role": "user", "content": "x" } }], "base": { "contentAt": 1, "known": [] } },
+      "expect": { "merged": false, "chat": { "title": "mine" }, "messages": [{ "msgId": "msg-0" }] }
+    },
+    {
+      "op": "conformance.drainNotices",
+      "args": {},
+      "expect": { "notices": [{ "kind": "chats", "op": "put", "key": "c" }, { "kind": "chats", "op": "put", "key": "c" }, { "kind": "chats", "op": "put", "key": "c" }, { "kind": "chats", "op": "put", "key": "c" }, { "kind": "chats", "op": "put", "key": "c" }] }
+    }
+  ]
+}

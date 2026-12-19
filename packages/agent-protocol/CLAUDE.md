@@ -27,8 +27,11 @@ keep it out until the owner decides to publish. Not synced to the site's docs.
 - `storage/` - a second, independent contract in the same package: the agent's STORAGE layer (one
   logical model, `spec/model.schema.json`; the ports' operations, `spec/ports.json`; scenarios,
   `storage/scenarios/*.json`; a runner for any backend, in process or over stdio; a reference
-  backend in memory; frozen schema fixtures). Its own `storage/README.md` is the guide. Nothing in
-  the apps or the cores calls it yet (stage 0 of the new storage layer).
+  backend in memory; frozen schema fixtures; the rules of saving a chat that another window may have
+  saved - `storage/reference/merge.ts`, with `storage/fixtures/merge/*.json` written from the web
+  app's own `mergeChatRecord` / `chatTitle` by `storage/scripts/merge-fixtures.ts`). Its own
+  `storage/README.md` is the guide. Nothing in the apps or the cores calls it yet (stage 0 of the
+  new storage layer).
 
 ## Rules
 
@@ -54,6 +57,11 @@ keep it out until the owner decides to publish. Not synced to the site's docs.
   (`storage/tests/spec.test.ts` fails on one nothing calls); `storage/fixtures/schema/vN.json` is
   FROZEN (its hash is in `storage/tests/fixtures.test.ts`) - a schema change adds `vN+1.json`, never
   edits one. `storage/scenarios/*.json` and `spec/ports.json` are the sources: edit the JSON.
+  `storage/fixtures/merge/cases.json` is GENERATED from the real functions of agent-web-ui
+  (`pnpm --filter @dudko.dev/agent-protocol storage:merge`; the test runs the `--check`): a change
+  to `mergeChatRecord` / `chatTitle` there regenerates it in the same pull request, and a case
+  marked `origin: "contract"` is one where the contract deliberately differs (say why in its note);
+  `storage/fixtures/merge/ord.json` (positions) has no original and is written by hand.
 - Imports with `.ts` extensions; Node's type stripping, no build. pnpm does not hoist: declare what
   you import.
 
@@ -68,8 +76,9 @@ date: `pnpm --filter @dudko.dev/agent-protocol traces:reducer`; never hand-edit 
 `storage/tests/*.test.ts` (run by the same `test`): `spec` (the model and the ports are consistent;
 every operation and error code has a scenario), `scenarios` (well formed; the reference passes all
 of them in process and over the stdio harness), `mutants` (every deliberately wrong reference fails
-its scenario), `fixtures` (the frozen v1 store), `units` (the string order, the reference key, the
-macros, the invariant checker).
+its scenario), `fixtures` (the frozen v1 store), `merge` (the chat-merge rules against `fixtures/merge`, up to
+date with the web app's functions, every wrong variant caught), `units` (the string order, the
+reference key, the macros, the invariant checker).
 
 ```bash
 pnpm nx run-many -t typecheck format:check test -p @dudko.dev/agent-protocol

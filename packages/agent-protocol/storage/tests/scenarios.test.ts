@@ -6,11 +6,14 @@ import { test } from 'node:test'
 import { createMemoryBackend } from '../reference/memory.ts'
 import { STORAGE_PROTOCOL_VERSION } from '../src/contract.ts'
 import { SCENARIOS_DIR, STORAGE_ROOT, loadStorageScenarios } from '../src/paths.ts'
+import { mergeCaseScenarios } from '../src/merge-cases.ts'
 import { createProcessBackend } from '../src/process-backend.ts'
 import { runStorageScenarios } from '../src/runner.ts'
 import { createStorageContract } from '../src/validate.ts'
 
 const scenarios = loadStorageScenarios()
+// The chat-merge fixtures run as scenarios as well (src/merge-cases.ts).
+const withFixtures = [...scenarios, ...mergeCaseScenarios()]
 const contract = createStorageContract()
 
 test('scenario files are named NN-name, versioned, described, and every step is an operation', () => {
@@ -42,8 +45,8 @@ test('scenario files are named NN-name, versioned, described, and every step is 
 })
 
 test('the reference implementation passes every scenario', async () => {
-  const reports = await runStorageScenarios(() => createMemoryBackend(), scenarios)
-  assert.equal(reports.length, scenarios.length)
+  const reports = await runStorageScenarios(() => createMemoryBackend(), withFixtures)
+  assert.equal(reports.length, withFixtures.length)
   for (const r of reports) assert.deepEqual(r.failures, [], r.scenario)
 })
 
@@ -56,7 +59,7 @@ test('the reference passes every scenario over the stdio harness too', async () 
         '--disable-warning=ExperimentalWarning',
         harness,
       ]),
-    scenarios,
+    withFixtures,
   )
   for (const r of reports) assert.deepEqual(r.failures, [], r.scenario)
 })

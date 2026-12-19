@@ -1,0 +1,2224 @@
+{
+  "protocolVersion": "1",
+  "description": "The rules of saving a chat that another window may have saved: `merge` cases are the inputs of `mergeChat` and its answer, `titles` the title of a chat. Written by storage/scripts/merge-fixtures.ts from @dudko.dev/agent-web-ui; an `origin: \"contract\"` case is where the contract differs from it. A message is a ChatMessage object; `known` lists the indexes of `view.messages` the window already knew.",
+  "merge": [
+    {
+      "name": "first-save",
+      "note": "Nothing stored: the view as it is, minus a turn followed from another window.",
+      "origin": "agent-web-ui",
+      "input": {
+        "stored": null,
+        "base": null,
+        "texts": null,
+        "view": {
+          "id": "c",
+          "title": "hello",
+          "createdAt": 1,
+          "contentAt": 20,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"hello","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Hi.","pending":false},
+            {"id":"msg-2","role":"user","content":"followed","pending":false,"remote":true},
+            {"id":"msg-3","role":"assistant","content":"Yes.","pending":false}
+          ]
+        }
+      },
+      "output": {
+        "merged": false,
+        "record": {
+          "id": "c",
+          "title": "hello",
+          "createdAt": 1,
+          "contentAt": 20,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"hello","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Hi.","pending":false},
+            {"id":"msg-3","role":"assistant","content":"Yes.","pending":false}
+          ]
+        }
+      }
+    },
+    {
+      "name": "nobody-saved-since",
+      "note": "Stored is no newer than what the window read (equal): its view wins - an edit, a trim, its title and usage.",
+      "origin": "agent-web-ui",
+      "input": {
+        "stored": {
+          "id": "c",
+          "title": "hello",
+          "createdAt": 1,
+          "contentAt": 50,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"hello","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Hi.","pending":false},
+            {"id":"msg-2","role":"assistant","content":"Gone.","pending":false}
+          ]
+        },
+        "base": {"contentAt":50,"known":[0]},
+        "texts": null,
+        "view": {
+          "id": "c",
+          "title": "my own title",
+          "createdAt": 1,
+          "contentAt": 60,
+          "usage": {"totalTokens":9},
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"hello","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Hi, edited.","pending":false},
+            {"id":"msg-2","role":"assistant","content":"More.","pending":false,"remote":true}
+          ]
+        }
+      },
+      "output": {
+        "merged": false,
+        "record": {
+          "id": "c",
+          "title": "my own title",
+          "createdAt": 1,
+          "contentAt": 60,
+          "usage": {"totalTokens":9},
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"hello","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Hi, edited.","pending":false}
+          ]
+        }
+      }
+    },
+    {
+      "name": "stored-older-than-base",
+      "origin": "agent-web-ui",
+      "input": {
+        "stored": {
+          "id": "c",
+          "title": "title",
+          "createdAt": 1,
+          "contentAt": 40,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"hello","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Hi.","pending":false}
+          ]
+        },
+        "base": {"contentAt":50,"known":[]},
+        "texts": null,
+        "view": {
+          "id": "c",
+          "title": "title",
+          "createdAt": 1,
+          "contentAt": 60,
+          "usage": null,
+          "source": null,
+          "messages": [{"id":"msg-0","role":"user","content":"only mine","pending":false}]
+        }
+      },
+      "output": {
+        "merged": false,
+        "record": {
+          "id": "c",
+          "title": "title",
+          "createdAt": 1,
+          "contentAt": 60,
+          "usage": null,
+          "source": null,
+          "messages": [{"id":"msg-0","role":"user","content":"only mine","pending":false}]
+        }
+      }
+    },
+    {
+      "name": "other-window-saved-since",
+      "note": "Both windows numbered their new messages msg-2, msg-3: the own ones are renumbered past the stored ones, the usage is summed.",
+      "origin": "agent-web-ui",
+      "input": {
+        "stored": {
+          "id": "c",
+          "title": "hello",
+          "createdAt": 1,
+          "contentAt": 20,
+          "usage": {"inputTokens":60,"outputTokens":40,"totalTokens":100},
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"hello","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Hi.","pending":false},
+            {"id":"msg-2","role":"user","content":"B job","pending":false,"startedAt":200},
+            {"id":"msg-3","role":"assistant","content":"B.","pending":false,"startedAt":200}
+          ]
+        },
+        "base": {"contentAt":10,"known":[0,1]},
+        "texts": null,
+        "view": {
+          "id": "c",
+          "title": "title",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": {"totalTokens":10},
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"hello","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Hi.","pending":false},
+            {"id":"msg-2","role":"user","content":"A job","pending":false},
+            {
+              "id": "msg-3",
+              "role": "assistant",
+              "content": "A.",
+              "pending": false,
+              "usage": {"inputTokens":4,"outputTokens":3,"totalTokens":7}
+            }
+          ]
+        }
+      },
+      "output": {
+        "merged": true,
+        "record": {
+          "id": "c",
+          "title": "hello",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": {
+            "inputTokens": 64,
+            "outputTokens": 43,
+            "totalTokens": 107,
+            "reasoningTokens": 0,
+            "cachedInputTokens": 0,
+            "cacheWriteTokens": 0
+          },
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"hello","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Hi.","pending":false},
+            {"id":"msg-2","role":"user","content":"B job","pending":false,"startedAt":200},
+            {"id":"msg-3","role":"assistant","content":"B.","pending":false,"startedAt":200},
+            {"id":"msg-4","role":"user","content":"A job","pending":false},
+            {
+              "id": "msg-5",
+              "role": "assistant",
+              "content": "A.",
+              "pending": false,
+              "usage": {"inputTokens":4,"outputTokens":3,"totalTokens":7}
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "chat-the-window-never-read",
+      "note": "No base: everything of the view is its own.",
+      "origin": "agent-web-ui",
+      "input": {
+        "stored": {
+          "id": "c",
+          "title": "hello",
+          "createdAt": 1,
+          "contentAt": 20,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"hello","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Hi.","pending":false}
+          ]
+        },
+        "base": null,
+        "texts": null,
+        "view": {
+          "id": "c",
+          "title": "mine",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"mine","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Mine.","pending":false}
+          ]
+        }
+      },
+      "output": {
+        "merged": true,
+        "record": {
+          "id": "c",
+          "title": "hello",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": {
+            "inputTokens": 0,
+            "outputTokens": 0,
+            "totalTokens": 0,
+            "reasoningTokens": 0,
+            "cachedInputTokens": 0,
+            "cacheWriteTokens": 0
+          },
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"hello","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Hi.","pending":false},
+            {"id":"msg-2","role":"user","content":"mine","pending":false},
+            {"id":"msg-3","role":"assistant","content":"Mine.","pending":false}
+          ]
+        }
+      }
+    },
+    {
+      "name": "edited-copy-is-own",
+      "note": "Known by position, not by id: an edited copy of a message is the window's own and is added after the stored one.",
+      "origin": "agent-web-ui",
+      "input": {
+        "stored": {
+          "id": "c",
+          "title": "title",
+          "createdAt": 1,
+          "contentAt": 20,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"hello","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Hi.","pending":false}
+          ]
+        },
+        "base": {"contentAt":10,"known":[1]},
+        "texts": null,
+        "view": {
+          "id": "c",
+          "title": "title",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"hello, edited","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Hi.","pending":false}
+          ]
+        }
+      },
+      "output": {
+        "merged": true,
+        "record": {
+          "id": "c",
+          "title": "hello",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": {
+            "inputTokens": 0,
+            "outputTokens": 0,
+            "totalTokens": 0,
+            "reasoningTokens": 0,
+            "cachedInputTokens": 0,
+            "cacheWriteTokens": 0
+          },
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"hello","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Hi.","pending":false},
+            {"id":"msg-2","role":"user","content":"hello, edited","pending":false}
+          ]
+        }
+      }
+    },
+    {
+      "name": "dropped-stays-dropped",
+      "note": "The window reset or trimmed its view: nothing of its own, and what it dropped is not brought back or taken from the stored chat.",
+      "origin": "agent-web-ui",
+      "input": {
+        "stored": {
+          "id": "c",
+          "title": "title",
+          "createdAt": 1,
+          "contentAt": 20,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"hello","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Hi.","pending":false},
+            {"id":"msg-2","role":"user","content":"from B","pending":false,"startedAt":90}
+          ]
+        },
+        "base": {"contentAt":10,"known":[0]},
+        "texts": null,
+        "view": {
+          "id": "c",
+          "title": "x",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": null,
+          "source": null,
+          "messages": [{"id":"msg-0","role":"user","content":"hello","pending":false}]
+        }
+      },
+      "output": {
+        "merged": true,
+        "record": {
+          "id": "c",
+          "title": "hello",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": {
+            "inputTokens": 0,
+            "outputTokens": 0,
+            "totalTokens": 0,
+            "reasoningTokens": 0,
+            "cachedInputTokens": 0,
+            "cacheWriteTokens": 0
+          },
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"hello","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Hi.","pending":false},
+            {"id":"msg-2","role":"user","content":"from B","pending":false,"startedAt":90}
+          ]
+        }
+      }
+    },
+    {
+      "name": "remote-turn-never-saved",
+      "note": "A turn followed from another window is not the window's own, known or not.",
+      "origin": "agent-web-ui",
+      "input": {
+        "stored": {
+          "id": "c",
+          "title": "title",
+          "createdAt": 1,
+          "contentAt": 20,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"hello","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Hi.","pending":false}
+          ]
+        },
+        "base": {"contentAt":10,"known":[0,1]},
+        "texts": null,
+        "view": {
+          "id": "c",
+          "title": "title",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"hello","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Hi.","pending":false},
+            {
+              "id": "msg-2",
+              "role": "user",
+              "content": "relayed",
+              "pending": false,
+              "remote": true,
+              "startedAt": 100
+            },
+            {
+              "id": "msg-3",
+              "role": "assistant",
+              "content": "Relayed.",
+              "pending": false,
+              "remote": true,
+              "startedAt": 100
+            },
+            {"id":"msg-4","role":"user","content":"mine","pending":false,"startedAt":120},
+            {"id":"msg-5","role":"assistant","content":"Mine.","pending":false,"startedAt":120}
+          ]
+        }
+      },
+      "output": {
+        "merged": true,
+        "record": {
+          "id": "c",
+          "title": "hello",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": {
+            "inputTokens": 0,
+            "outputTokens": 0,
+            "totalTokens": 0,
+            "reasoningTokens": 0,
+            "cachedInputTokens": 0,
+            "cacheWriteTokens": 0
+          },
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"hello","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Hi.","pending":false},
+            {"id":"msg-2","role":"user","content":"mine","pending":false,"startedAt":120},
+            {"id":"msg-3","role":"assistant","content":"Mine.","pending":false,"startedAt":120}
+          ]
+        }
+      }
+    },
+    {
+      "name": "late-turn-keeps-its-place",
+      "note": "This window was frozen: its turn began before the stored one, so it goes before it.",
+      "origin": "agent-web-ui",
+      "input": {
+        "stored": {
+          "id": "c",
+          "title": "title",
+          "createdAt": 1,
+          "contentAt": 20,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"hello","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Hi.","pending":false},
+            {"id":"msg-2","role":"user","content":"second job","pending":false,"startedAt":200},
+            {"id":"msg-3","role":"assistant","content":"Second.","pending":false,"startedAt":200}
+          ]
+        },
+        "base": {"contentAt":10,"known":[]},
+        "texts": null,
+        "view": {
+          "id": "c",
+          "title": "title",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"msg-2","role":"user","content":"first job","pending":false,"startedAt":100},
+            {"id":"msg-3","role":"assistant","content":"First.","pending":false,"startedAt":100}
+          ]
+        }
+      },
+      "output": {
+        "merged": true,
+        "record": {
+          "id": "c",
+          "title": "hello",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": {
+            "inputTokens": 0,
+            "outputTokens": 0,
+            "totalTokens": 0,
+            "reasoningTokens": 0,
+            "cachedInputTokens": 0,
+            "cacheWriteTokens": 0
+          },
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"hello","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Hi.","pending":false},
+            {"id":"msg-4","role":"user","content":"first job","pending":false,"startedAt":100},
+            {"id":"msg-5","role":"assistant","content":"First.","pending":false,"startedAt":100},
+            {"id":"msg-2","role":"user","content":"second job","pending":false,"startedAt":200},
+            {"id":"msg-3","role":"assistant","content":"Second.","pending":false,"startedAt":200}
+          ]
+        }
+      }
+    },
+    {
+      "name": "own-turns-around-a-stored-one",
+      "note": "One own turn before the stored turn, one after.",
+      "origin": "agent-web-ui",
+      "input": {
+        "stored": {
+          "id": "c",
+          "title": "title",
+          "createdAt": 1,
+          "contentAt": 20,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"hello","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Hi.","pending":false},
+            {"id":"msg-2","role":"user","content":"second job","pending":false,"startedAt":200},
+            {"id":"msg-3","role":"assistant","content":"Second.","pending":false,"startedAt":200}
+          ]
+        },
+        "base": {"contentAt":10,"known":[]},
+        "texts": null,
+        "view": {
+          "id": "c",
+          "title": "title",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"x-1","role":"user","content":"first job","pending":false,"startedAt":100},
+            {"id":"x-2","role":"assistant","content":"First.","pending":false,"startedAt":100},
+            {"id":"x-3","role":"user","content":"third job","pending":false,"startedAt":300},
+            {"id":"x-4","role":"assistant","content":"Third.","pending":false,"startedAt":300}
+          ]
+        }
+      },
+      "output": {
+        "merged": true,
+        "record": {
+          "id": "c",
+          "title": "hello",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": {
+            "inputTokens": 0,
+            "outputTokens": 0,
+            "totalTokens": 0,
+            "reasoningTokens": 0,
+            "cachedInputTokens": 0,
+            "cacheWriteTokens": 0
+          },
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"hello","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Hi.","pending":false},
+            {"id":"msg-4","role":"user","content":"first job","pending":false,"startedAt":100},
+            {"id":"msg-5","role":"assistant","content":"First.","pending":false,"startedAt":100},
+            {"id":"msg-2","role":"user","content":"second job","pending":false,"startedAt":200},
+            {"id":"msg-3","role":"assistant","content":"Second.","pending":false,"startedAt":200},
+            {"id":"msg-6","role":"user","content":"third job","pending":false,"startedAt":300},
+            {"id":"msg-7","role":"assistant","content":"Third.","pending":false,"startedAt":300}
+          ]
+        }
+      }
+    },
+    {
+      "name": "untimed-stored-never-passed",
+      "note": "A chat saved before turns had times: the own after the old ones, still before a later timed turn.",
+      "origin": "agent-web-ui",
+      "input": {
+        "stored": {
+          "id": "c",
+          "title": "title",
+          "createdAt": 1,
+          "contentAt": 20,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"old","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Old.","pending":false},
+            {"id":"msg-2","role":"user","content":"later","pending":false,"startedAt":200},
+            {"id":"msg-3","role":"assistant","content":"Later.","pending":false,"startedAt":200}
+          ]
+        },
+        "base": {"contentAt":10,"known":[]},
+        "texts": null,
+        "view": {
+          "id": "c",
+          "title": "title",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"m-1","role":"user","content":"mine","pending":false,"startedAt":100},
+            {"id":"m-2","role":"assistant","content":"Mine.","pending":false,"startedAt":100}
+          ]
+        }
+      },
+      "output": {
+        "merged": true,
+        "record": {
+          "id": "c",
+          "title": "old",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": {
+            "inputTokens": 0,
+            "outputTokens": 0,
+            "totalTokens": 0,
+            "reasoningTokens": 0,
+            "cachedInputTokens": 0,
+            "cacheWriteTokens": 0
+          },
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"old","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Old.","pending":false},
+            {"id":"msg-4","role":"user","content":"mine","pending":false,"startedAt":100},
+            {"id":"msg-5","role":"assistant","content":"Mine.","pending":false,"startedAt":100},
+            {"id":"msg-2","role":"user","content":"later","pending":false,"startedAt":200},
+            {"id":"msg-3","role":"assistant","content":"Later.","pending":false,"startedAt":200}
+          ]
+        }
+      }
+    },
+    {
+      "name": "untimed-in-the-middle",
+      "note": "A stored message without a time is never passed, even with a later turn after it.",
+      "origin": "agent-web-ui",
+      "input": {
+        "stored": {
+          "id": "c",
+          "title": "title",
+          "createdAt": 1,
+          "contentAt": 20,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"early","pending":false,"startedAt":50},
+            {"id":"msg-1","role":"assistant","content":"refused","pending":false},
+            {"id":"msg-2","role":"user","content":"later","pending":false,"startedAt":200},
+            {"id":"msg-3","role":"assistant","content":"Later.","pending":false,"startedAt":200}
+          ]
+        },
+        "base": {"contentAt":10,"known":[]},
+        "texts": null,
+        "view": {
+          "id": "c",
+          "title": "title",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"m-1","role":"user","content":"mine","pending":false,"startedAt":100},
+            {"id":"m-2","role":"assistant","content":"Mine.","pending":false,"startedAt":100}
+          ]
+        }
+      },
+      "output": {
+        "merged": true,
+        "record": {
+          "id": "c",
+          "title": "early",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": {
+            "inputTokens": 0,
+            "outputTokens": 0,
+            "totalTokens": 0,
+            "reasoningTokens": 0,
+            "cachedInputTokens": 0,
+            "cacheWriteTokens": 0
+          },
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"early","pending":false,"startedAt":50},
+            {"id":"msg-1","role":"assistant","content":"refused","pending":false},
+            {"id":"msg-4","role":"user","content":"mine","pending":false,"startedAt":100},
+            {"id":"msg-5","role":"assistant","content":"Mine.","pending":false,"startedAt":100},
+            {"id":"msg-2","role":"user","content":"later","pending":false,"startedAt":200},
+            {"id":"msg-3","role":"assistant","content":"Later.","pending":false,"startedAt":200}
+          ]
+        }
+      }
+    },
+    {
+      "name": "older-than-what-is-before-an-untimed",
+      "note": "The own turn began before a stored one, but an untimed stored message lies between: it goes after the untimed one, never before it.",
+      "origin": "agent-web-ui",
+      "input": {
+        "stored": {
+          "id": "c",
+          "title": "title",
+          "createdAt": 1,
+          "contentAt": 20,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"early","pending":false,"startedAt":50},
+            {"id":"msg-1","role":"assistant","content":"refused","pending":false},
+            {"id":"msg-2","role":"user","content":"later","pending":false,"startedAt":200},
+            {"id":"msg-3","role":"assistant","content":"Later.","pending":false,"startedAt":200}
+          ]
+        },
+        "base": {"contentAt":10,"known":[]},
+        "texts": null,
+        "view": {
+          "id": "c",
+          "title": "title",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"m-1","role":"user","content":"older","pending":false,"startedAt":30},
+            {"id":"m-2","role":"assistant","content":"Older.","pending":false,"startedAt":30}
+          ]
+        }
+      },
+      "output": {
+        "merged": true,
+        "record": {
+          "id": "c",
+          "title": "early",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": {
+            "inputTokens": 0,
+            "outputTokens": 0,
+            "totalTokens": 0,
+            "reasoningTokens": 0,
+            "cachedInputTokens": 0,
+            "cacheWriteTokens": 0
+          },
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"early","pending":false,"startedAt":50},
+            {"id":"msg-1","role":"assistant","content":"refused","pending":false},
+            {"id":"msg-4","role":"user","content":"older","pending":false,"startedAt":30},
+            {"id":"msg-5","role":"assistant","content":"Older.","pending":false,"startedAt":30},
+            {"id":"msg-2","role":"user","content":"later","pending":false,"startedAt":200},
+            {"id":"msg-3","role":"assistant","content":"Later.","pending":false,"startedAt":200}
+          ]
+        }
+      }
+    },
+    {
+      "name": "equal-time-stored-first",
+      "origin": "agent-web-ui",
+      "input": {
+        "stored": {
+          "id": "c",
+          "title": "title",
+          "createdAt": 1,
+          "contentAt": 20,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"later","pending":false,"startedAt":100},
+            {"id":"msg-1","role":"assistant","content":"Later.","pending":false,"startedAt":100}
+          ]
+        },
+        "base": {"contentAt":10,"known":[]},
+        "texts": null,
+        "view": {
+          "id": "c",
+          "title": "title",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"m-1","role":"user","content":"mine","pending":false,"startedAt":100},
+            {"id":"m-2","role":"assistant","content":"Mine.","pending":false,"startedAt":100}
+          ]
+        }
+      },
+      "output": {
+        "merged": true,
+        "record": {
+          "id": "c",
+          "title": "later",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": {
+            "inputTokens": 0,
+            "outputTokens": 0,
+            "totalTokens": 0,
+            "reasoningTokens": 0,
+            "cachedInputTokens": 0,
+            "cacheWriteTokens": 0
+          },
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"later","pending":false,"startedAt":100},
+            {"id":"msg-1","role":"assistant","content":"Later.","pending":false,"startedAt":100},
+            {"id":"msg-2","role":"user","content":"mine","pending":false,"startedAt":100},
+            {"id":"msg-3","role":"assistant","content":"Mine.","pending":false,"startedAt":100}
+          ]
+        }
+      }
+    },
+    {
+      "name": "own-untimed-after-everything",
+      "note": "An own message without a time goes after all that is stored, and so does every own one after it.",
+      "origin": "agent-web-ui",
+      "input": {
+        "stored": {
+          "id": "c",
+          "title": "title",
+          "createdAt": 1,
+          "contentAt": 20,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"later","pending":false,"startedAt":200},
+            {"id":"msg-1","role":"assistant","content":"Later.","pending":false,"startedAt":200}
+          ]
+        },
+        "base": {"contentAt":10,"known":[]},
+        "texts": null,
+        "view": {
+          "id": "c",
+          "title": "title",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"m-1","role":"user","content":"mine","pending":false,"startedAt":100},
+            {"id":"m-3","role":"assistant","content":"no time","pending":false},
+            {"id":"m-2","role":"assistant","content":"Mine.","pending":false,"startedAt":100}
+          ]
+        }
+      },
+      "output": {
+        "merged": true,
+        "record": {
+          "id": "c",
+          "title": "mine",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": {
+            "inputTokens": 0,
+            "outputTokens": 0,
+            "totalTokens": 0,
+            "reasoningTokens": 0,
+            "cachedInputTokens": 0,
+            "cacheWriteTokens": 0
+          },
+          "source": null,
+          "messages": [
+            {"id":"msg-2","role":"user","content":"mine","pending":false,"startedAt":100},
+            {"id":"msg-0","role":"user","content":"later","pending":false,"startedAt":200},
+            {"id":"msg-1","role":"assistant","content":"Later.","pending":false,"startedAt":200},
+            {"id":"msg-3","role":"assistant","content":"no time","pending":false},
+            {"id":"msg-4","role":"assistant","content":"Mine.","pending":false,"startedAt":100}
+          ]
+        }
+      }
+    },
+    {
+      "name": "no-times-at-all",
+      "origin": "agent-web-ui",
+      "input": {
+        "stored": {
+          "id": "c",
+          "title": "title",
+          "createdAt": 1,
+          "contentAt": 20,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"old","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Old.","pending":false}
+          ]
+        },
+        "base": {"contentAt":10,"known":[]},
+        "texts": null,
+        "view": {
+          "id": "c",
+          "title": "title",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"m-1","role":"user","content":"mine","pending":false},
+            {"id":"m-2","role":"assistant","content":"Mine.","pending":false}
+          ]
+        }
+      },
+      "output": {
+        "merged": true,
+        "record": {
+          "id": "c",
+          "title": "old",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": {
+            "inputTokens": 0,
+            "outputTokens": 0,
+            "totalTokens": 0,
+            "reasoningTokens": 0,
+            "cachedInputTokens": 0,
+            "cacheWriteTokens": 0
+          },
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"old","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Old.","pending":false},
+            {"id":"msg-2","role":"user","content":"mine","pending":false},
+            {"id":"msg-3","role":"assistant","content":"Mine.","pending":false}
+          ]
+        }
+      }
+    },
+    {
+      "name": "stored-time-is-a-string",
+      "note": "What is not a number is no time: never passed.",
+      "origin": "agent-web-ui",
+      "input": {
+        "stored": {
+          "id": "c",
+          "title": "title",
+          "createdAt": 1,
+          "contentAt": 20,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"later","pending":false,"startedAt":"300"},
+            {"id":"msg-1","role":"assistant","content":"Later.","pending":false,"startedAt":"300"}
+          ]
+        },
+        "base": {"contentAt":10,"known":[]},
+        "texts": null,
+        "view": {
+          "id": "c",
+          "title": "title",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"m-1","role":"user","content":"mine","pending":false,"startedAt":100},
+            {"id":"m-2","role":"assistant","content":"Mine.","pending":false,"startedAt":100}
+          ]
+        }
+      },
+      "output": {
+        "merged": true,
+        "record": {
+          "id": "c",
+          "title": "later",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": {
+            "inputTokens": 0,
+            "outputTokens": 0,
+            "totalTokens": 0,
+            "reasoningTokens": 0,
+            "cachedInputTokens": 0,
+            "cacheWriteTokens": 0
+          },
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"later","pending":false,"startedAt":"300"},
+            {"id":"msg-1","role":"assistant","content":"Later.","pending":false,"startedAt":"300"},
+            {"id":"msg-2","role":"user","content":"mine","pending":false,"startedAt":100},
+            {"id":"msg-3","role":"assistant","content":"Mine.","pending":false,"startedAt":100}
+          ]
+        }
+      }
+    },
+    {
+      "name": "stored-time-is-null",
+      "note": "What is not a number is no time: never passed.",
+      "origin": "agent-web-ui",
+      "input": {
+        "stored": {
+          "id": "c",
+          "title": "title",
+          "createdAt": 1,
+          "contentAt": 20,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"later","pending":false,"startedAt":null},
+            {"id":"msg-1","role":"assistant","content":"Later.","pending":false,"startedAt":null}
+          ]
+        },
+        "base": {"contentAt":10,"known":[]},
+        "texts": null,
+        "view": {
+          "id": "c",
+          "title": "title",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"m-1","role":"user","content":"mine","pending":false,"startedAt":100},
+            {"id":"m-2","role":"assistant","content":"Mine.","pending":false,"startedAt":100}
+          ]
+        }
+      },
+      "output": {
+        "merged": true,
+        "record": {
+          "id": "c",
+          "title": "later",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": {
+            "inputTokens": 0,
+            "outputTokens": 0,
+            "totalTokens": 0,
+            "reasoningTokens": 0,
+            "cachedInputTokens": 0,
+            "cacheWriteTokens": 0
+          },
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"later","pending":false,"startedAt":null},
+            {"id":"msg-1","role":"assistant","content":"Later.","pending":false,"startedAt":null},
+            {"id":"msg-2","role":"user","content":"mine","pending":false,"startedAt":100},
+            {"id":"msg-3","role":"assistant","content":"Mine.","pending":false,"startedAt":100}
+          ]
+        }
+      }
+    },
+    {
+      "name": "stored-time-is-an-object",
+      "note": "What is not a number is no time: never passed.",
+      "origin": "agent-web-ui",
+      "input": {
+        "stored": {
+          "id": "c",
+          "title": "title",
+          "createdAt": 1,
+          "contentAt": 20,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"later","pending":false,"startedAt":{"at":300}},
+            {
+              "id": "msg-1",
+              "role": "assistant",
+              "content": "Later.",
+              "pending": false,
+              "startedAt": {"at":300}
+            }
+          ]
+        },
+        "base": {"contentAt":10,"known":[]},
+        "texts": null,
+        "view": {
+          "id": "c",
+          "title": "title",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"m-1","role":"user","content":"mine","pending":false,"startedAt":100},
+            {"id":"m-2","role":"assistant","content":"Mine.","pending":false,"startedAt":100}
+          ]
+        }
+      },
+      "output": {
+        "merged": true,
+        "record": {
+          "id": "c",
+          "title": "later",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": {
+            "inputTokens": 0,
+            "outputTokens": 0,
+            "totalTokens": 0,
+            "reasoningTokens": 0,
+            "cachedInputTokens": 0,
+            "cacheWriteTokens": 0
+          },
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"later","pending":false,"startedAt":{"at":300}},
+            {
+              "id": "msg-1",
+              "role": "assistant",
+              "content": "Later.",
+              "pending": false,
+              "startedAt": {"at":300}
+            },
+            {"id":"msg-2","role":"user","content":"mine","pending":false,"startedAt":100},
+            {"id":"msg-3","role":"assistant","content":"Mine.","pending":false,"startedAt":100}
+          ]
+        }
+      }
+    },
+    {
+      "name": "renumber-past-the-highest",
+      "note": "Only `msg-<digits>` counts (msg-007 is 7); the next is past the highest.",
+      "origin": "agent-web-ui",
+      "input": {
+        "stored": {
+          "id": "c",
+          "title": "title",
+          "createdAt": 1,
+          "contentAt": 20,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"msg-3","role":"user","content":"a","pending":false},
+            {"id":"abc","role":"assistant","content":"b","pending":false},
+            {"id":"msg-10","role":"user","content":"c","pending":false},
+            {"id":"msg-007","role":"assistant","content":"d","pending":false},
+            {"id":"x-msg-99","role":"user","content":"e","pending":false},
+            {"id":"msg-1a","role":"assistant","content":"f","pending":false},
+            {"id":"msg-","role":"user","content":"g","pending":false}
+          ]
+        },
+        "base": {"contentAt":10,"known":[]},
+        "texts": null,
+        "view": {
+          "id": "c",
+          "title": "title",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"m-1","role":"user","content":"one","pending":false},
+            {"id":"m-2","role":"assistant","content":"two","pending":false},
+            {"id":"m-3","role":"user","content":"three","pending":false}
+          ]
+        }
+      },
+      "output": {
+        "merged": true,
+        "record": {
+          "id": "c",
+          "title": "a",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": {
+            "inputTokens": 0,
+            "outputTokens": 0,
+            "totalTokens": 0,
+            "reasoningTokens": 0,
+            "cachedInputTokens": 0,
+            "cacheWriteTokens": 0
+          },
+          "source": null,
+          "messages": [
+            {"id":"msg-3","role":"user","content":"a","pending":false},
+            {"id":"abc","role":"assistant","content":"b","pending":false},
+            {"id":"msg-10","role":"user","content":"c","pending":false},
+            {"id":"msg-007","role":"assistant","content":"d","pending":false},
+            {"id":"x-msg-99","role":"user","content":"e","pending":false},
+            {"id":"msg-1a","role":"assistant","content":"f","pending":false},
+            {"id":"msg-","role":"user","content":"g","pending":false},
+            {"id":"msg-11","role":"user","content":"one","pending":false},
+            {"id":"msg-12","role":"assistant","content":"two","pending":false},
+            {"id":"msg-13","role":"user","content":"three","pending":false}
+          ]
+        }
+      }
+    },
+    {
+      "name": "renumber-without-numbered-ids",
+      "note": "No `msg-<n>` among the stored ones: start at msg-0.",
+      "origin": "agent-web-ui",
+      "input": {
+        "stored": {
+          "id": "c",
+          "title": "title",
+          "createdAt": 1,
+          "contentAt": 20,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {
+              "id": "9f1c0d1e-0000-4000-8000-000000000001",
+              "role": "user",
+              "content": "uuid",
+              "pending": false
+            },
+            {
+              "id": "9f1c0d1e-0000-4000-8000-000000000002",
+              "role": "assistant",
+              "content": "ids",
+              "pending": false
+            }
+          ]
+        },
+        "base": {"contentAt":10,"known":[]},
+        "texts": null,
+        "view": {
+          "id": "c",
+          "title": "title",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"m-1","role":"user","content":"one","pending":false},
+            {"id":"m-2","role":"assistant","content":"two","pending":false}
+          ]
+        }
+      },
+      "output": {
+        "merged": true,
+        "record": {
+          "id": "c",
+          "title": "uuid",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": {
+            "inputTokens": 0,
+            "outputTokens": 0,
+            "totalTokens": 0,
+            "reasoningTokens": 0,
+            "cachedInputTokens": 0,
+            "cacheWriteTokens": 0
+          },
+          "source": null,
+          "messages": [
+            {
+              "id": "9f1c0d1e-0000-4000-8000-000000000001",
+              "role": "user",
+              "content": "uuid",
+              "pending": false
+            },
+            {
+              "id": "9f1c0d1e-0000-4000-8000-000000000002",
+              "role": "assistant",
+              "content": "ids",
+              "pending": false
+            },
+            {"id":"msg-0","role":"user","content":"one","pending":false},
+            {"id":"msg-1","role":"assistant","content":"two","pending":false}
+          ]
+        }
+      }
+    },
+    {
+      "name": "stored-without-messages",
+      "origin": "agent-web-ui",
+      "input": {
+        "stored": {
+          "id": "c",
+          "title": "New chat",
+          "createdAt": 1,
+          "contentAt": 20,
+          "usage": null,
+          "source": null,
+          "messages": []
+        },
+        "base": {"contentAt":10,"known":[]},
+        "texts": null,
+        "view": {
+          "id": "c",
+          "title": "mine",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": null,
+          "source": null,
+          "messages": [{"id":"msg-0","role":"user","content":"mine","pending":false}]
+        }
+      },
+      "output": {
+        "merged": true,
+        "record": {
+          "id": "c",
+          "title": "mine",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": {
+            "inputTokens": 0,
+            "outputTokens": 0,
+            "totalTokens": 0,
+            "reasoningTokens": 0,
+            "cachedInputTokens": 0,
+            "cacheWriteTokens": 0
+          },
+          "source": null,
+          "messages": [{"id":"msg-0","role":"user","content":"mine","pending":false}]
+        }
+      }
+    },
+    {
+      "name": "nothing-new-nothing-own",
+      "note": "A merge with nothing to add: the stored messages, their title and usage (every key present).",
+      "origin": "agent-web-ui",
+      "input": {
+        "stored": {
+          "id": "c",
+          "title": "whatever",
+          "createdAt": 1,
+          "contentAt": 20,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"hello","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Hi.","pending":false}
+          ]
+        },
+        "base": null,
+        "texts": null,
+        "view": {
+          "id": "c",
+          "title": "title",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": null,
+          "source": null,
+          "messages": []
+        }
+      },
+      "output": {
+        "merged": true,
+        "record": {
+          "id": "c",
+          "title": "hello",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": {
+            "inputTokens": 0,
+            "outputTokens": 0,
+            "totalTokens": 0,
+            "reasoningTokens": 0,
+            "cachedInputTokens": 0,
+            "cacheWriteTokens": 0
+          },
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"hello","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Hi.","pending":false}
+          ]
+        }
+      }
+    },
+    {
+      "name": "usage-summed",
+      "note": "Only the own ASSISTANT messages add their usage; keys the stored total has besides the six are kept.",
+      "origin": "agent-web-ui",
+      "input": {
+        "stored": {
+          "id": "c",
+          "title": "title",
+          "createdAt": 1,
+          "contentAt": 20,
+          "usage": {"inputTokens":3,"totalTokens":100,"models":2},
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"hello","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Hi.","pending":false}
+          ]
+        },
+        "base": {"contentAt":10,"known":[]},
+        "texts": null,
+        "view": {
+          "id": "c",
+          "title": "title",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": {"totalTokens":1},
+          "source": null,
+          "messages": [
+            {"id":"m-1","role":"user","content":"q","pending":false,"usage":{"totalTokens":1000}},
+            {
+              "id": "m-2",
+              "role": "assistant",
+              "content": "a",
+              "pending": false,
+              "usage": {
+                "inputTokens": 5,
+                "outputTokens": 2,
+                "totalTokens": 7,
+                "reasoningTokens": 3,
+                "cachedInputTokens": 1
+              }
+            },
+            {"id":"m-3","role":"assistant","content":"b","pending":false},
+            {
+              "id": "m-4",
+              "role": "assistant",
+              "content": "c",
+              "pending": false,
+              "usage": {"totalTokens":10,"cacheWriteTokens":4}
+            }
+          ]
+        }
+      },
+      "output": {
+        "merged": true,
+        "record": {
+          "id": "c",
+          "title": "hello",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": {
+            "inputTokens": 8,
+            "totalTokens": 117,
+            "models": 2,
+            "outputTokens": 2,
+            "reasoningTokens": 3,
+            "cachedInputTokens": 1,
+            "cacheWriteTokens": 4
+          },
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"hello","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Hi.","pending":false},
+            {"id":"msg-2","role":"user","content":"q","pending":false,"usage":{"totalTokens":1000}},
+            {
+              "id": "msg-3",
+              "role": "assistant",
+              "content": "a",
+              "pending": false,
+              "usage": {
+                "inputTokens": 5,
+                "outputTokens": 2,
+                "totalTokens": 7,
+                "reasoningTokens": 3,
+                "cachedInputTokens": 1
+              }
+            },
+            {"id":"msg-4","role":"assistant","content":"b","pending":false},
+            {
+              "id": "msg-5",
+              "role": "assistant",
+              "content": "c",
+              "pending": false,
+              "usage": {"totalTokens":10,"cacheWriteTokens":4}
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "usage-of-nothing",
+      "note": "No usage anywhere: all six keys are 0.",
+      "origin": "agent-web-ui",
+      "input": {
+        "stored": {
+          "id": "c",
+          "title": "title",
+          "createdAt": 1,
+          "contentAt": 20,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"hello","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Hi.","pending":false}
+          ]
+        },
+        "base": null,
+        "texts": null,
+        "view": {
+          "id": "c",
+          "title": "title",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"m-1","role":"user","content":"q","pending":false},
+            {"id":"m-2","role":"assistant","content":"a","pending":false}
+          ]
+        }
+      },
+      "output": {
+        "merged": true,
+        "record": {
+          "id": "c",
+          "title": "hello",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": {
+            "inputTokens": 0,
+            "outputTokens": 0,
+            "totalTokens": 0,
+            "reasoningTokens": 0,
+            "cachedInputTokens": 0,
+            "cacheWriteTokens": 0
+          },
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"hello","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Hi.","pending":false},
+            {"id":"msg-2","role":"user","content":"q","pending":false},
+            {"id":"msg-3","role":"assistant","content":"a","pending":false}
+          ]
+        }
+      }
+    },
+    {
+      "name": "title-follows-the-merged-chat",
+      "note": "The title is made again from the merged messages (here the first one is a recording).",
+      "origin": "agent-web-ui",
+      "input": {
+        "stored": {
+          "id": "c",
+          "title": "stale",
+          "createdAt": 1,
+          "contentAt": 20,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {
+              "id": "msg-0",
+              "role": "user",
+              "content": "",
+              "pending": false,
+              "attachments": [{"name":"a.m4a","mediaType":"audio/mp4"}]
+            },
+            {
+              "id": "msg-1",
+              "role": "assistant",
+              "content": "It is noon.",
+              "pending": false,
+              "transcripts": [{"source":"attachment","text":" what is  the\ntime "}]
+            }
+          ]
+        },
+        "base": {"contentAt":10,"known":[]},
+        "texts": null,
+        "view": {
+          "id": "c",
+          "title": "view title",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": null,
+          "source": null,
+          "messages": [{"id":"m-1","role":"user","content":"later question","pending":false}]
+        }
+      },
+      "output": {
+        "merged": true,
+        "record": {
+          "id": "c",
+          "title": "what is the time",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": {
+            "inputTokens": 0,
+            "outputTokens": 0,
+            "totalTokens": 0,
+            "reasoningTokens": 0,
+            "cachedInputTokens": 0,
+            "cacheWriteTokens": 0
+          },
+          "source": null,
+          "messages": [
+            {
+              "id": "msg-0",
+              "role": "user",
+              "content": "",
+              "pending": false,
+              "attachments": [{"name":"a.m4a","mediaType":"audio/mp4"}]
+            },
+            {
+              "id": "msg-1",
+              "role": "assistant",
+              "content": "It is noon.",
+              "pending": false,
+              "transcripts": [{"source":"attachment","text":" what is  the\ntime "}]
+            },
+            {"id":"msg-2","role":"user","content":"later question","pending":false}
+          ]
+        }
+      }
+    },
+    {
+      "name": "created-at-source-and-content-at",
+      "note": "The stored `createdAt` wins; `source` and `contentAt` are the view's.",
+      "origin": "agent-web-ui",
+      "input": {
+        "stored": {
+          "id": "c",
+          "title": "title",
+          "createdAt": 1,
+          "contentAt": 20,
+          "usage": null,
+          "source": "web",
+          "messages": [
+            {"id":"msg-0","role":"user","content":"hello","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Hi.","pending":false}
+          ]
+        },
+        "base": {"contentAt":10,"known":[]},
+        "texts": null,
+        "view": {
+          "id": "c",
+          "title": "title",
+          "createdAt": 5,
+          "contentAt": 99,
+          "usage": null,
+          "source": "device",
+          "messages": [{"id":"m-1","role":"user","content":"q","pending":false}]
+        }
+      },
+      "output": {
+        "merged": true,
+        "record": {
+          "id": "c",
+          "title": "hello",
+          "createdAt": 1,
+          "contentAt": 99,
+          "usage": {
+            "inputTokens": 0,
+            "outputTokens": 0,
+            "totalTokens": 0,
+            "reasoningTokens": 0,
+            "cachedInputTokens": 0,
+            "cacheWriteTokens": 0
+          },
+          "source": "device",
+          "messages": [
+            {"id":"msg-0","role":"user","content":"hello","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Hi.","pending":false},
+            {"id":"msg-2","role":"user","content":"q","pending":false}
+          ]
+        }
+      }
+    },
+    {
+      "name": "title-white-space",
+      "note": "The merged title is the first user message on one line.",
+      "origin": "agent-web-ui",
+      "input": {
+        "stored": {
+          "id": "c",
+          "title": "stale",
+          "createdAt": 1,
+          "contentAt": 20,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {
+              "id": "msg-0",
+              "role": "user",
+              "content": "   Plan　the ﻿trip\n\n for  May   ",
+              "pending": false
+            },
+            {"id":"msg-1","role":"assistant","content":"ok","pending":false}
+          ]
+        },
+        "base": {"contentAt":10,"known":[]},
+        "texts": null,
+        "view": {
+          "id": "c",
+          "title": "view",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": null,
+          "source": null,
+          "messages": [{"id":"m-1","role":"user","content":"later","pending":false}]
+        }
+      },
+      "output": {
+        "merged": true,
+        "record": {
+          "id": "c",
+          "title": "Plan the trip for May",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": {
+            "inputTokens": 0,
+            "outputTokens": 0,
+            "totalTokens": 0,
+            "reasoningTokens": 0,
+            "cachedInputTokens": 0,
+            "cacheWriteTokens": 0
+          },
+          "source": null,
+          "messages": [
+            {
+              "id": "msg-0",
+              "role": "user",
+              "content": "   Plan　the ﻿trip\n\n for  May   ",
+              "pending": false
+            },
+            {"id":"msg-1","role":"assistant","content":"ok","pending":false},
+            {"id":"msg-2","role":"user","content":"later","pending":false}
+          ]
+        }
+      }
+    },
+    {
+      "name": "title-cut",
+      "note": "Longer than 60 UTF-16 units: the first 59 and an ellipsis (counted in units, not in characters).",
+      "origin": "agent-web-ui",
+      "input": {
+        "stored": {
+          "id": "c",
+          "title": "stale",
+          "createdAt": 1,
+          "contentAt": 20,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {
+              "id": "msg-0",
+              "role": "user",
+              "content": "a😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+              "pending": false
+            },
+            {"id":"msg-1","role":"assistant","content":"ok","pending":false}
+          ]
+        },
+        "base": {"contentAt":10,"known":[]},
+        "texts": null,
+        "view": {
+          "id": "c",
+          "title": "view",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": null,
+          "source": null,
+          "messages": [{"id":"m-1","role":"user","content":"later","pending":false}]
+        }
+      },
+      "output": {
+        "merged": true,
+        "record": {
+          "id": "c",
+          "title": "a😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀…",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": {
+            "inputTokens": 0,
+            "outputTokens": 0,
+            "totalTokens": 0,
+            "reasoningTokens": 0,
+            "cachedInputTokens": 0,
+            "cacheWriteTokens": 0
+          },
+          "source": null,
+          "messages": [
+            {
+              "id": "msg-0",
+              "role": "user",
+              "content": "a😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+              "pending": false
+            },
+            {"id":"msg-1","role":"assistant","content":"ok","pending":false},
+            {"id":"msg-2","role":"user","content":"later","pending":false}
+          ]
+        }
+      }
+    },
+    {
+      "name": "ids-with-too-many-digits-are-not-numbered",
+      "note": "The function reads `msg-<digits>` with Number and loses digits past 2^53; the contract numbers at most 15 digits.",
+      "origin": "contract",
+      "input": {
+        "view": {
+          "id": "c",
+          "title": "v",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": null,
+          "source": null,
+          "messages": [{"id":"m-1","role":"user","content":"one","pending":false}]
+        },
+        "stored": {
+          "id": "c",
+          "title": "title",
+          "createdAt": 1,
+          "contentAt": 20,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"msg-1234567890123456","role":"user","content":"long","pending":false},
+            {"id":"msg-4","role":"assistant","content":"four","pending":false}
+          ]
+        },
+        "base": {"contentAt":10,"known":[]},
+        "texts": null
+      },
+      "output": {
+        "merged": true,
+        "record": {
+          "id": "c",
+          "title": "long",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": {
+            "inputTokens": 0,
+            "outputTokens": 0,
+            "totalTokens": 0,
+            "reasoningTokens": 0,
+            "cachedInputTokens": 0,
+            "cacheWriteTokens": 0
+          },
+          "source": null,
+          "messages": [
+            {"id":"msg-1234567890123456","role":"user","content":"long","pending":false},
+            {"id":"msg-4","role":"assistant","content":"four","pending":false},
+            {"id":"msg-5","role":"user","content":"one","pending":false}
+          ]
+        }
+      }
+    }
+  ],
+  "titles": [
+    {
+      "name": "plain",
+      "origin": "agent-web-ui",
+      "messages": [{"id":"m","role":"user","content":"hello","pending":false}],
+      "texts": null,
+      "title": "hello"
+    },
+    {
+      "name": "white-space-collapsed",
+      "origin": "agent-web-ui",
+      "messages": [{"id":"m","role":"user","content":"  a \t b\n\n c  ","pending":false}],
+      "texts": null,
+      "title": "a b c"
+    },
+    {
+      "name": "unicode-white-space",
+      "note": "No-break, ideographic, em, line separator, narrow no-break, thin spaces and U+FEFF are white space.",
+      "origin": "agent-web-ui",
+      "messages": [{"id":"m","role":"user","content":" 　x  y﻿ z ","pending":false}],
+      "texts": null,
+      "title": "x y z"
+    },
+    {
+      "name": "not-white-space",
+      "note": "U+0085, U+200B and U+180E are not.",
+      "origin": "agent-web-ui",
+      "messages": [{"id":"m","role":"user","content":"ab​c᠎d","pending":false}],
+      "texts": null,
+      "title": "ab​c᠎d"
+    },
+    {
+      "name": "exactly-sixty",
+      "origin": "agent-web-ui",
+      "messages": [
+        {
+          "id": "m",
+          "role": "user",
+          "content": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "pending": false
+        }
+      ],
+      "texts": null,
+      "title": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+      "name": "sixty-one",
+      "origin": "agent-web-ui",
+      "messages": [
+        {
+          "id": "m",
+          "role": "user",
+          "content": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "pending": false
+        }
+      ],
+      "texts": null,
+      "title": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…"
+    },
+    {
+      "name": "long-words-collapsed-before-the-cut",
+      "origin": "agent-web-ui",
+      "messages": [
+        {
+          "id": "m",
+          "role": "user",
+          "content": "ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ",
+          "pending": false
+        }
+      ],
+      "texts": null,
+      "title": "ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab…"
+    },
+    {
+      "name": "astral-before-the-cut",
+      "note": "Length in UTF-16 units: 61, so cut; the cut falls between two pairs.",
+      "origin": "agent-web-ui",
+      "messages": [
+        {
+          "id": "m",
+          "role": "user",
+          "content": "a😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+          "pending": false
+        }
+      ],
+      "texts": null,
+      "title": "a😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀…"
+    },
+    {
+      "name": "astral-within-sixty-units",
+      "note": "60 units: not cut.",
+      "origin": "agent-web-ui",
+      "messages": [
+        {
+          "id": "m",
+          "role": "user",
+          "content": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+          "pending": false
+        }
+      ],
+      "texts": null,
+      "title": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+    },
+    {
+      "name": "nothing-said",
+      "origin": "agent-web-ui",
+      "messages": [{"id":"m","role":"user","content":"","pending":false}],
+      "texts": null,
+      "title": "New chat"
+    },
+    {
+      "name": "only-white-space",
+      "origin": "agent-web-ui",
+      "messages": [{"id":"m","role":"user","content":" \n\t ","pending":false}],
+      "texts": null,
+      "title": "New chat"
+    },
+    {"name":"no-messages","origin":"agent-web-ui","messages":[],"texts":null,"title":"New chat"},
+    {
+      "name": "no-user-message",
+      "origin": "agent-web-ui",
+      "messages": [{"id":"m","role":"assistant","content":"an answer","pending":false}],
+      "texts": null,
+      "title": "New chat"
+    },
+    {
+      "name": "first-user-message-only",
+      "origin": "agent-web-ui",
+      "messages": [
+        {"id":"m1","role":"user","content":"","pending":false},
+        {"id":"m2","role":"user","content":"second","pending":false}
+      ],
+      "texts": null,
+      "title": "New chat"
+    },
+    {
+      "name": "content-wins-over-attachments",
+      "origin": "agent-web-ui",
+      "messages": [
+        {
+          "id": "m",
+          "role": "user",
+          "content": "say it",
+          "pending": false,
+          "attachments": [{"name":"voice.m4a","mediaType":"audio/mp4"}]
+        }
+      ],
+      "texts": null,
+      "title": "say it"
+    },
+    {
+      "name": "voice-message",
+      "origin": "agent-web-ui",
+      "messages": [
+        {
+          "id": "m",
+          "role": "user",
+          "content": "",
+          "pending": false,
+          "attachments": [{"name":"voice.m4a","mediaType":"audio/mp4"}]
+        }
+      ],
+      "texts": null,
+      "title": "Voice message"
+    },
+    {
+      "name": "voice-message-words",
+      "origin": "agent-web-ui",
+      "messages": [
+        {
+          "id": "m",
+          "role": "user",
+          "content": "",
+          "pending": false,
+          "attachments": [{"name":"voice.m4a","mediaType":"audio/mp4"}]
+        }
+      ],
+      "texts": {"voiceMessage":"Голосовое сообщение"},
+      "title": "Голосовое сообщение"
+    },
+    {
+      "name": "voice-message-words-empty",
+      "origin": "agent-web-ui",
+      "messages": [
+        {
+          "id": "m",
+          "role": "user",
+          "content": "",
+          "pending": false,
+          "attachments": [{"name":"voice.m4a","mediaType":"audio/mp4"}]
+        }
+      ],
+      "texts": {"voiceMessage":""},
+      "title": "New chat"
+    },
+    {
+      "name": "audio-in-any-case",
+      "origin": "agent-web-ui",
+      "messages": [
+        {
+          "id": "m",
+          "role": "user",
+          "content": "",
+          "pending": false,
+          "attachments": [{"name":"x","mediaType":"Audio/MPEG"}]
+        }
+      ],
+      "texts": null,
+      "title": "Voice message"
+    },
+    {
+      "name": "files-by-name",
+      "origin": "agent-web-ui",
+      "messages": [
+        {
+          "id": "m",
+          "role": "user",
+          "content": "",
+          "pending": false,
+          "attachments": [
+            {"name":"photo.png","mediaType":"image/png"},
+            {"name":"notes.txt","mediaType":"text/plain"}
+          ]
+        }
+      ],
+      "texts": null,
+      "title": "photo.png, notes.txt"
+    },
+    {
+      "name": "audio-and-image-by-name",
+      "origin": "agent-web-ui",
+      "messages": [
+        {
+          "id": "m",
+          "role": "user",
+          "content": "",
+          "pending": false,
+          "attachments": [
+            {"name":"voice.m4a","mediaType":"audio/mp4"},
+            {"name":"photo.png","mediaType":"image/png"}
+          ]
+        }
+      ],
+      "texts": null,
+      "title": "voice.m4a, photo.png"
+    },
+    {
+      "name": "what-was-heard",
+      "origin": "agent-web-ui",
+      "messages": [
+        {
+          "id": "m",
+          "role": "user",
+          "content": "",
+          "pending": false,
+          "attachments": [{"name":"voice.m4a","mediaType":"audio/mp4"}]
+        },
+        {
+          "id": "a",
+          "role": "assistant",
+          "content": "ok",
+          "pending": false,
+          "transcripts": [{"source":"attachment","text":"  what\nis the  time "}]
+        }
+      ],
+      "texts": null,
+      "title": "what is the time"
+    },
+    {
+      "name": "heard-only-from-the-first-answer",
+      "origin": "agent-web-ui",
+      "messages": [
+        {
+          "id": "m",
+          "role": "user",
+          "content": "",
+          "pending": false,
+          "attachments": [{"name":"voice.m4a","mediaType":"audio/mp4"}]
+        },
+        {"id":"a","role":"assistant","content":"ok","pending":false},
+        {
+          "id": "b",
+          "role": "assistant",
+          "content": "ok",
+          "pending": false,
+          "transcripts": [{"source":"attachment","text":"late"}]
+        }
+      ],
+      "texts": null,
+      "title": "Voice message"
+    },
+    {
+      "name": "heard-by-another-source-is-not-it",
+      "origin": "agent-web-ui",
+      "messages": [
+        {
+          "id": "m",
+          "role": "user",
+          "content": "",
+          "pending": false,
+          "attachments": [{"name":"photo.png","mediaType":"image/png"}]
+        },
+        {
+          "id": "a",
+          "role": "assistant",
+          "content": "ok",
+          "pending": false,
+          "transcripts": [{"source":"image","text":"a cat"}]
+        }
+      ],
+      "texts": null,
+      "title": "photo.png"
+    },
+    {
+      "name": "heard-nothing",
+      "origin": "agent-web-ui",
+      "messages": [
+        {
+          "id": "m",
+          "role": "user",
+          "content": "",
+          "pending": false,
+          "attachments": [{"name":"voice.m4a","mediaType":"audio/mp4"}]
+        },
+        {
+          "id": "a",
+          "role": "assistant",
+          "content": "ok",
+          "pending": false,
+          "transcripts": [{"source":"attachment","text":" \n "}]
+        }
+      ],
+      "texts": null,
+      "title": "Voice message"
+    },
+    {
+      "name": "answer-before-the-question-is-not-it",
+      "origin": "agent-web-ui",
+      "messages": [
+        {
+          "id": "a",
+          "role": "assistant",
+          "content": "hm",
+          "pending": false,
+          "transcripts": [{"source":"attachment","text":"early"}]
+        },
+        {
+          "id": "m",
+          "role": "user",
+          "content": "",
+          "pending": false,
+          "attachments": [{"name":"voice.m4a","mediaType":"audio/mp4"}]
+        }
+      ],
+      "texts": null,
+      "title": "Voice message"
+    },
+    {
+      "name": "heard-and-long",
+      "origin": "agent-web-ui",
+      "messages": [
+        {
+          "id": "m",
+          "role": "user",
+          "content": "",
+          "pending": false,
+          "attachments": [{"name":"voice.m4a","mediaType":"audio/mp4"}]
+        },
+        {
+          "id": "a",
+          "role": "assistant",
+          "content": "ok",
+          "pending": false,
+          "transcripts": [
+            {
+              "source": "attachment",
+              "text": "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww"
+            }
+          ]
+        }
+      ],
+      "texts": null,
+      "title": "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww…"
+    },
+    {
+      "name": "cut-never-splits-a-pair",
+      "note": "The function leaves half of the pair; the contract cuts before it.",
+      "origin": "contract",
+      "messages": [
+        {
+          "id": "m",
+          "role": "user",
+          "content": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx😀yyyyyyyyyy",
+          "pending": false
+        }
+      ],
+      "texts": null,
+      "title": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…"
+    }
+  ]
+}

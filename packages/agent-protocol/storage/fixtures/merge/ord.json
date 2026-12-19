@@ -1,0 +1,27 @@
+{
+  "protocolVersion": "1",
+  "description": "Positions (`ord`) of the messages of a saved chat: `have` is the position each message has now (null: a new one), in the order of the result; `ords` the positions it gets and `renumbered` whether every message was numbered 1..n again. Values are IEEE-754 doubles, computed exactly as `placeOrds` (reference/merge.ts) says.",
+  "cases": [
+    {"name":"nothing","have":[],"ords":[],"renumbered":false},
+    {"name":"one-new","have":[null],"ords":[1],"renumbered":false},
+    {"name":"all-new","have":[null,null,null],"ords":[1,2,3],"renumbered":false},
+    {"name":"all-kept","have":[1,2,3],"ords":[1,2,3],"renumbered":false},
+    {"name":"append","have":[5,null,null],"ords":[5,6,7],"renumbered":false},
+    {"name":"prepend","have":[null,null,5],"ords":[3,4,5],"renumbered":false},
+    {"name":"prepend-below-zero","have":[null,null,1],"ords":[-1,0,1],"renumbered":false},
+    {"name":"between-one","have":[1,null,2],"ords":[1,1.5,2],"renumbered":false},
+    {"name":"between-two","note":"p + ((q - p) * j) / (k + 1) for j = 1, 2","have":[1,null,null,2],"ords":[1,1.3333333333333333,1.6666666666666665,2],"renumbered":false},
+    {"name":"between-fractions","have":[0.5,null,0.75],"ords":[0.5,0.625,0.75],"renumbered":false},
+    {"name":"between-negatives","have":[-3,null,-2],"ords":[-3,-2.5,-2],"renumbered":false},
+    {"name":"runs-on-both-sides","have":[null,2,null,4,null],"ords":[1,2,3,4,5],"renumbered":false},
+    {"name":"several-runs","have":[1,null,2,null,null,10],"ords":[1,1.5,2,4.666666666666666,7.333333333333333,10],"renumbered":false},
+    {"name":"between-then-append","have":[1,null,3,null],"ords":[1,2,3,4],"renumbered":false},
+    {"name":"kept-out-of-order","note":"Kept positions not strictly increasing in the new order: all renumbered.","have":[3,1,2],"ords":[1,2,3],"renumbered":true},
+    {"name":"kept-equal","have":[2,2],"ords":[1,2],"renumbered":true},
+    {"name":"kept-out-of-order-around-a-new-one","have":[3,null,1],"ords":[1,2,3],"renumbered":true},
+    {"name":"no-precision-between","note":"The middle of two neighbours one ulp apart is one of them.","have":[1,null,1.0000000000000002],"ords":[1,2,3],"renumbered":true},
+    {"name":"no-room-for-two","note":"Both values round to the same double: renumbered, though one of them would fit.","have":[1,null,null,1.0000000000000004],"ords":[1,2,3,4],"renumbered":true},
+    {"name":"append-past-precision","note":"2^53 + 1 is not a number.","have":[9007199254740992,null],"ords":[1,2],"renumbered":true},
+    {"name":"prepend-past-precision","have":[null,-9007199254740992],"ords":[1,2],"renumbered":true}
+  ]
+}
