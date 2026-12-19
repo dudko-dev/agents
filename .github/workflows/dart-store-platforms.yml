@@ -118,12 +118,16 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: '24'
+      # bash on every system: Windows' default shell reads `@dudko.dev/...` as a splatting operator.
       - if: matrix.own_tests
+        shell: bash
         run: pnpm install --filter @dudko.dev/agent-protocol... --frozen-lockfile --ignore-scripts
       - name: The package's tests (the amalgamation is compiled by the hook)
         if: matrix.own_tests
+        shell: bash
         working-directory: packages/agent-store-sqlite-dart
         run: |
+          set -euo pipefail
           dart pub get
           dart test --concurrency=1
 
@@ -137,6 +141,7 @@ jobs:
           rm -f test/widget_test.dart
           flutter pub get
       - name: Both libraries load, the store runs
+        shell: bash
         working-directory: packages/agent-store-sqlite-dart/tool/native_check
         run: flutter test test/native_check_test.dart
 
@@ -206,12 +211,17 @@ jobs:
             test -f "$bin"
             file "$bin"
           done
-          # The amalgamation's own version string is in the sqlite3 library.
-          strings "$app/Frameworks/sqlite3.framework/sqlite3" | grep -x '3\.55\.0'
-          # The shim's library exports its dsq_* functions; the two export no common symbol.
-          nm -gU "$app/Frameworks/dudko_agent_sqlite.framework/dudko_agent_sqlite" | grep ' _dsq_' | head -3
-          nm -gU "$app/Frameworks/sqlite3.framework/sqlite3" | grep ' _sqlite3_open_v2$'
-          if nm -gU "$app/Frameworks/dudko_agent_sqlite.framework/dudko_agent_sqlite" | grep ' _sqlite3_'; then
+          # The amalgamation's version string is in the sqlite3 library (the linker may merge it
+          # into a longer string, so: contains, not equals).
+          strings "$app/Frameworks/sqlite3.framework/sqlite3" | grep -F '3.55.0' >/dev/null
+          # The shim's library exports its dsq_* functions and no sqlite3_* one; the other library
+          # exports sqlite3_* ones: the two share no symbol.
+          shim="$app/Frameworks/dudko_agent_sqlite.framework/dudko_agent_sqlite"
+          engine="$app/Frameworks/sqlite3.framework/sqlite3"
+          dsq=$(nm -gU "$shim" | grep -c ' _dsq_')
+          test "$dsq" -gt 0
+          nm -gU "$engine" | grep -F ' _sqlite3_open_v2' >/dev/null
+          if nm -gU "$shim" | grep -F ' _sqlite3_' >/dev/null; then
             echo "::error::dudko_agent_sqlite exports sqlite3_* symbols"; exit 1
           fi
 
