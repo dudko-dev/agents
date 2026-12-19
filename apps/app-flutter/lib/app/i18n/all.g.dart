@@ -595,6 +595,7 @@ const appWordKeys = <String>[
   'fl.a11y.edit',
   'fl.a11y.hide',
   'fl.a11y.view',
+  'fl.appVersion',
   'fl.bi.available',
   'fl.bi.downloadable',
   'fl.bi.downloading',

@@ -12,6 +12,7 @@
   "fl.modelWaits": "{model} ap tann: konekte {provider} nan Founisè yo.",
   "fl.stillOn": "Jiska lè sa a, konvèsasyon an rete sou {model}.",
   "fl.resetSettings": "Remete paramèt yo",
+  "fl.appVersion": "Vèsyon {version}",
   "fl.serverEmpty": "Konekte sèvè agent-protocol ou nan Paramèt → Founisè yo: ajan li a ap reponn isit la.",
   "fl.prov.deviceBlurb": "Yon modèl ki mache sou aparèy sa a. Pa gen kle; li telechaje yon sèl fwa, lè ou mande l.",
   "fl.prov.backendName": "Yon sèvè (backend ajan)",

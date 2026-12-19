@@ -12,6 +12,7 @@
   "fl.modelWaits": "{model} suyachkan: {provider}ta Quqkunapi tinkiy.",
   "fl.stillOn": "Chaykamaqa rimanakuyqa {model}pi qhepakun.",
   "fl.resetSettings": "Kamachinakunata kutichiy",
+  "fl.appVersion": "Versión {version}",
   "fl.serverEmpty": "Agent-protocol servidorniykita Kamachinakuna → Quqkunapi tinkiy: agentenmi kaypi kutichinqa.",
   "fl.prov.deviceBlurb": "Huk modelo kay aparatopi purichkan. Mana llavechu; huk kutillam uraykachikun, mañakuptiyki.",
   "fl.prov.backendName": "Huk servidor (agentepa backend)",

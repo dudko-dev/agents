@@ -12,6 +12,7 @@
   "fl.modelWaits": "{model} oha'arõ: embojoaju {provider} Me’ẽhárakuéra-pe.",
   "fl.stillOn": "Upe peve, ñomongeta opyta {model}-pe.",
   "fl.resetSettings": "Mbojevy ñemboheko",
+  "fl.appVersion": "Versión {version}",
   "fl.serverEmpty": "Embojoaju ne servidor agent-protocol Ñemboheko → Me’ẽhárakuéra-pe: iagente ombohováita ko'ápe.",
   "fl.prov.deviceBlurb": "Peteĩ modelo oikóva ko aparato-pe. Ndaiporiri mba'e'okenda; oñemboguejy peteĩ jey, rejerure vove.",
   "fl.prov.backendName": "Peteĩ servidor (agente backend)",

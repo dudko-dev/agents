@@ -12,6 +12,7 @@
   "fl.modelWaits": "{model} czeka: połącz {provider} w Dostawcach.",
   "fl.stillOn": "Do tego czasu czat zostaje na {model}.",
   "fl.resetSettings": "Przywróć ustawienia",
+  "fl.appVersion": "Wersja {version}",
   "fl.serverEmpty": "Połącz swój serwer agent-protocol w Ustawienia → Dostawcy: tutaj będzie odpowiadał jego agent.",
   "fl.prov.deviceBlurb": "Model działający na tym urządzeniu. Bez klucza; pobierany raz, gdy o to poprosisz.",
   "fl.prov.backendName": "Serwer (backend agenta)",

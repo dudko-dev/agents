@@ -513,6 +513,7 @@ const appWordsEn =
     'Edit: {what}\u0001'
     'Hide: {what}\u0001'
     'View: {what}\u0001'
+    'Version {version}\u0001'
     'It is on this device: ready to start.\u0001'
     'Not on this device yet: the browser downloads it when you start it — several gigabytes, so it needs free disk space.\u0001'
     'The browser is downloading it now.\u0001'

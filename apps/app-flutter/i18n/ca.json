@@ -12,6 +12,7 @@
   "fl.modelWaits": "{model} espera: connecta {provider} a Proveïdors.",
   "fl.stillOn": "Fins aleshores el xat continua amb {model}.",
   "fl.resetSettings": "Restableix la configuració",
+  "fl.appVersion": "Versió {version}",
   "fl.serverEmpty": "Connecta el teu servidor agent-protocol a Configuració → Proveïdors: aquí hi respondrà el seu agent.",
   "fl.prov.deviceBlurb": "Un model que funciona en aquest dispositiu. Sense clau; es baixa una vegada, quan ho demanis.",
   "fl.prov.backendName": "Un servidor (backend d’agent)",

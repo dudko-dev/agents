@@ -49,6 +49,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:sembast/sembast_memory.dart' hide Finder;
 
 import 'helpers/fake_device.dart';
@@ -1379,6 +1380,22 @@ void main() {
     expect(chat.skin, 'default');
     expect(chat.theme, 'light');
     expect(h.built, hasLength(built), reason: 'the chat\'s look builds no agent');
+  });
+
+  testWidgets('App and data: the app\'s version, without the build number', (tester) async {
+    PackageInfo.setMockInitialValues(
+      appName: 'AI Agent by dudko.dev',
+      packageName: 'dev.dudko.agent',
+      version: '0.0.2',
+      buildNumber: '16', // not shown
+      buildSignature: '',
+    );
+    final h = await harness(tester);
+    await pumpApp(tester, h);
+    await openSettings(tester, 'app');
+    final line = find.byKey(const ValueKey('app-version'));
+    await tester.ensureVisible(line);
+    expect(find.descendant(of: line, matching: find.text('Version 0.0.2')), findsOneWidget);
   });
 
   testWidgets('Glass is drawn solid while the system asks for more contrast; Glass stays chosen', (

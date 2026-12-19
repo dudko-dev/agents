@@ -12,6 +12,7 @@
   "fl.modelWaits": "{model} odottaa: yhdistä {provider} kohdassa Tarjoajat.",
   "fl.stillOn": "Siihen asti keskustelu jatkuu mallilla {model}.",
   "fl.resetSettings": "Palauta asetukset",
+  "fl.appVersion": "Versio {version}",
   "fl.serverEmpty": "Yhdistä agent-protocol-palvelimesi kohdassa Asetukset → Tarjoajat: sen agentti vastaa sitten täällä.",
   "fl.prov.deviceBlurb": "Malli, joka toimii tällä laitteella. Ei avainta; ladataan kerran, kun pyydät.",
   "fl.prov.backendName": "Palvelin (agentin taustajärjestelmä)",

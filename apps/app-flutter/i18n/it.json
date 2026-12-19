@@ -12,6 +12,7 @@
   "fl.modelWaits": "{model} è in attesa: collega {provider} in Fornitori.",
   "fl.stillOn": "Fino ad allora la chat resta su {model}.",
   "fl.resetSettings": "Ripristina le impostazioni",
+  "fl.appVersion": "Versione {version}",
   "fl.serverEmpty": "Collega il tuo server agent-protocol in Impostazioni → Fornitori: qui risponderà il suo agente.",
   "fl.prov.deviceBlurb": "Un modello che gira su questo dispositivo. Nessuna chiave; si scarica una volta, quando lo chiedi.",
   "fl.prov.backendName": "Un server (backend di agente)",

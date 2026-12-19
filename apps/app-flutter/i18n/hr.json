@@ -12,6 +12,7 @@
   "fl.modelWaits": "{model} čeka: povežite {provider} u Pružateljima.",
   "fl.stillOn": "Do tada razgovor ostaje na {model}.",
   "fl.resetSettings": "Vrati postavke",
+  "fl.appVersion": "Verzija {version}",
   "fl.serverEmpty": "Povežite svoj agent-protocol poslužitelj u Postavke → Pružatelji: ovdje će odgovarati njegov agent.",
   "fl.prov.deviceBlurb": "Model koji radi na ovom uređaju. Bez ključa; preuzima se jednom, kad to zatražite.",
   "fl.prov.backendName": "Poslužitelj (pozadina agenta)",

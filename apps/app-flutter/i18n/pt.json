@@ -12,6 +12,7 @@
   "fl.modelWaits": "{model} aguarda: ligue {provider} em Fornecedores.",
   "fl.stillOn": "Até lá, a conversa continua em {model}.",
   "fl.resetSettings": "Repor as definições",
+  "fl.appVersion": "Versão {version}",
   "fl.serverEmpty": "Ligue o seu servidor agent-protocol em Definições → Fornecedores: o agente dele responderá aqui.",
   "fl.prov.deviceBlurb": "Um modelo que funciona neste dispositivo. Sem chave; transferido uma vez, quando pedir.",
   "fl.prov.backendName": "Um servidor (backend de agente)",

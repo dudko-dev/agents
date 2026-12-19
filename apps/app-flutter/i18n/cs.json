@@ -12,6 +12,7 @@
   "fl.modelWaits": "{model} čeká: připojte {provider} v Poskytovatelích.",
   "fl.stillOn": "Do té doby zůstává chat na {model}.",
   "fl.resetSettings": "Obnovit nastavení",
+  "fl.appVersion": "Verze {version}",
   "fl.serverEmpty": "Připojte svůj server agent-protocol v Nastavení → Poskytovatelé: odpovídat tu bude jeho agent.",
   "fl.prov.deviceBlurb": "Model, který běží na tomto zařízení. Bez klíče; stáhne se jednou, když o to požádáte.",
   "fl.prov.backendName": "Server (backend agenta)",

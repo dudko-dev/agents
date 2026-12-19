@@ -12,6 +12,7 @@
   "fl.modelWaits": "{model} várakozik: csatlakoztassa a(z) {provider} szolgáltatót a Szolgáltatók között.",
   "fl.stillOn": "Addig a csevegés a(z) {model} modellen marad.",
   "fl.resetSettings": "Beállítások visszaállítása",
+  "fl.appVersion": "Verzió: {version}",
   "fl.serverEmpty": "Csatlakoztassa agent-protocol szerverét a Beállítások → Szolgáltatók menüben: itt az ügynöke fog válaszolni.",
   "fl.prov.deviceBlurb": "Egy modell, amely ezen az eszközön fut. Kulcs nélkül; egyszer töltődik le, amikor kéri.",
   "fl.prov.backendName": "Szerver (ügynök-háttérrendszer)",
