@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.3
+
+_2026-12-19_
+
+- `AgentChat` with `history` opens the latest saved chat at mount (unless `chatId` names one), and a conversation that has not begun gets a chat id of its own: never the agent's default session, which an earlier chat may hold.
+- A running chat is saved as it goes: after every model call that finishes, every message added, every step that ends, and when the app leaves the screen or the chat closes - an app killed mid-run reopens with its progress. Streamed words alone write nothing.
+- `ChatStore` compares by value (same database, store and sync scope): a host that builds a new one each frame no longer makes the chat re-read its list and bind its chat again.
+
 ## 0.4.2
 
 _2026-12-18_
