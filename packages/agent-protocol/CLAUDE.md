@@ -32,7 +32,12 @@ keep it out until the owner decides to publish. Not synced to the site's docs.
   written from the web app's own `mergeChatRecord` / `chatTitle` by
   `storage/scripts/merge-fixtures.ts`; the search fixtures `storage/fixtures/search/*.json` - words,
   pieces, order of results - written from the app's own `apps/app/src/knowledge` by
-  `storage/scripts/search-fixtures.ts`). Its own `storage/README.md` is the guide. Nothing in the
+  `storage/scripts/search-fixtures.ts`; the backup - `storage/spec/backup.schema.json`, the reader
+  and writer `storage/reference/backup.ts` over the container code `storage/reference/zip.ts`,
+  export / import over the ports `storage/reference/backup-ports.ts`, the archives
+  `storage/fixtures/backup/**` written by `storage/scripts/backup-fixtures.ts` from the cases in
+  `storage/src/zip-cases.ts` and `storage/src/backup-cases.ts`). Its own `storage/README.md` is the
+  guide. Nothing in the
   apps or the cores calls it yet (stage 0 of the new storage layer).
 
 ## Rules
@@ -71,6 +76,19 @@ keep it out until the owner decides to publish. Not synced to the site's docs.
   pull request. The `test` target lists that folder as an nx input, so the cache cannot hide it.
   `storage/reference/search-words.ts` is the words rules written from the README; each of its
   `faults` must be caught by a fixture case.
+  **Backup** (`storage/fixtures/backup`): a SECURITY BOUNDARY (an archive is untrusted input), so
+  every guard of the container (`ZipFault` in `reference/zip.ts`) and of a backup (`BackupFault` in
+  `reference/backup.ts`) has an archive that breaks it (`src/zip-cases.ts`, `src/backup-cases.ts`)
+  AND a mutant of the reader without the guard that the archive tells apart
+  (`tests/backup-zip.test.ts`, `tests/backup.test.ts` fail on a guard with no case); a new guard
+  comes with both, and a zip case's `slips` names what else it breaks so a mutant is not caught by
+  accident. `fixtures/backup/old/*.zip` are FROZEN copies of the two apps' own fixtures (written once
+  by `storage:backup`, hash in `index.json`; never regenerate them - a format that changed is a new
+  copy, the old one stays); the rest is rewritten by `pnpm --filter @dudko.dev/agent-protocol
+  storage:backup` and `storage:backup:check` compares what a reader MAKES of it (its refusal or its
+  read), not the bytes (zlib differs between versions). The apps' fixture folders are `test` inputs
+  in `package.json` (`nx`). The semantic guards of a record (`checkSkill`, a workspace path, an MCP
+  address) stay in the apps, not here.
 - Imports with `.ts` extensions; Node's type stripping, no build. pnpm does not hoist: declare what
   you import.
 
