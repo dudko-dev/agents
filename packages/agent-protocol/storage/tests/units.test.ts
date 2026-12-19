@@ -76,6 +76,9 @@ test('the scenario macros', () => {
   assert.deepEqual(v1, [{ key: 'schema_version', value: '1' }])
 })
 
+// The SHA-256 of nothing: the name of the empty blob the sound store below holds.
+const EMPTY = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+
 const good = (): Tables => ({
   owner_state: [{ ownerId: 'local', changeSeq: 3, vectorsModel: null }],
   chats: [
@@ -92,8 +95,11 @@ const good = (): Tables => ({
     { ownerId: 'local', runId: 'r', entryId: 'b', n: 1 },
   ],
   files: [],
-  blobs: [{ ownerId: 'local', sha256: 'h', size: 1, complete: true, createdAt: 0 }],
-  blob_refs: [{ ownerId: 'local', sha256: 'h', refKind: 'message', refId: 'c/m' }],
+  blobs: [
+    { ownerId: 'local', sha256: EMPTY, size: 0, complete: true, createdAt: 0, lastTouched: 0 },
+  ],
+  blob_parts: [{ ownerId: 'local', sha256: EMPTY, idx: 0, data: '' }],
+  blob_refs: [{ ownerId: 'local', sha256: EMPTY, refKind: 'message', refId: 'c/m' }],
 })
 
 test('the invariant checker accepts a sound store and names each way one is not', () => {
@@ -112,6 +118,42 @@ test('the invariant checker accepts a sound store and names each way one is not'
   assert.match(broken((t) => (t.blobs![0]!.complete = false))[0]!, /incomplete blob/)
   assert.match(broken((t) => (t.blob_refs![0]!.refId = 'c/other'))[0]!, /held by no live record/)
   assert.match(broken((t) => (t.chats![0]!.deletedAt = 7))[0]!, /live in a chat that is not/)
+  // Bytes: parts that are the blob, a grace that does not start before it, a legacy key that
+  // encodes to the key.
+  assert.match(broken((t) => (t.blobs![0]!.size = 1))[0]!, /parts are 0 bytes, not 1/)
+  assert.match(broken((t) => (t.blob_parts![0]!.idx = 1))[0]!, /not 0\.\.k-1/)
+  assert.match(broken((t) => (t.blob_parts![0]!.data = 'AA=='))[0]!, /parts are 1 bytes, not 0/)
+  assert.match(
+    broken((t) => {
+      t.blobs![0]!.size = 1
+      t.blob_parts![0]!.data = 'AA=='
+    })[0]!,
+    /do not hash to its name/,
+  )
+  assert.deepEqual(
+    broken((t) => (t.blob_parts = [])),
+    [],
+    'an empty blob needs no part',
+  )
+  assert.match(
+    broken((t) => (t.blobs![0]!.lastTouched = -1))[0]!,
+    /lastTouched is before createdAt/,
+  )
+  assert.match(broken((t) => (t.blobs = []))[0]!, /a part of a blob that is not there/)
+  assert.match(
+    broken((t) => {
+      t.messages![0]!.legacyKey = 'a\nb'
+    })[0]!,
+    /legacyKey is not what this key encodes/,
+  )
+  assert.deepEqual(
+    broken((t) => {
+      t.messages![0]!.msgId = 'm%0A'
+      t.messages![0]!.legacyKey = 'm\n'
+      t.blob_refs![0]!.refId = 'c/m%250A'
+    }).filter((x) => /legacyKey/.test(x)),
+    [],
+  )
   assert.match(
     broken((t) => {
       t.files = [
@@ -120,7 +162,7 @@ test('the invariant checker accepts a sound store and names each way one is not'
           ns: 'w',
           path: 'p',
           size: 1,
-          sha256: 'h',
+          sha256: EMPTY,
           inline: null,
           changeSeq: 3,
           deletedAt: null,

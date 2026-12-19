@@ -16,6 +16,7 @@ calls the ports. A backend is done when every scenario below passes on it.
 | The runner (in process, or over stdio) | [`src/runner.ts`](src/runner.ts), [`src/process-backend.ts`](src/process-backend.ts), [`src/cli.ts`](src/cli.ts) |
 | The reference backend (everything in memory) and its stdio harness | [`reference/memory.ts`](reference/memory.ts), [`reference/harness.ts`](reference/harness.ts) |
 | A store written by schema version 1, frozen | [`fixtures/schema/v1.json`](fixtures/schema/v1.json) |
+| The ids of keys of an older store that break the rules of an id | [`fixtures/legacy/ids.json`](fixtures/legacy/ids.json) |
 | The rules of saving a chat that another window may have saved (pure functions) | [`reference/merge.ts`](reference/merge.ts) |
 | Their fixtures: merge and title cases (from the web app's own functions), positions | [`fixtures/merge/cases.json`](fixtures/merge/cases.json), [`fixtures/merge/ord.json`](fixtures/merge/ord.json), [`scripts/merge-fixtures.ts`](scripts/merge-fixtures.ts) |
 | Search: text to words, a file or a chat to pieces, documents and a query to the order of the results (from the app's own code) | [`fixtures/search/*.json`](fixtures/search), [`scripts/search-fixtures.ts`](scripts/search-fixtures.ts) |
@@ -44,7 +45,7 @@ backend's.
 | `session_messages` | The agent's own memory of a session (`seq` 1..n); replaced whole on compaction | no |
 | `runs`, `run_journal` | The latest snapshot of a run; its call journal (`n` 1..n, idempotent by entry id) | runs |
 | `files` | The catalogue: `(ns, path)`, inline bytes (at most 65 536) or a SHA-256 | yes |
-| `blobs`, `blob_refs` | The byte store (content-addressed per owner, in parts) and who holds each blob | no |
+| `blobs`, `blob_parts`, `blob_refs` | The byte store (content-addressed per owner; the bytes are rows of parts) and who holds each blob | no |
 | `skills`, `lessons`, `memory_facts` | Three tables of one shape | yes |
 | `kv` | Settings: `(ns, key)` -> JSON | yes |
 | `search_docs`, `search_chunks`, `vectors` | The search index and the embeddings: derived, rebuildable, not in a backup | no |
@@ -71,10 +72,14 @@ they differ: `usage` -> `usage_json`).
 - **Order is by Unicode code point** (the order of the UTF-8 bytes) for every id, path and key.
   IndexedDB's native order is UTF-16, which puts a character above U+FFFF *below* U+E000..U+FFFF;
   a backend on IndexedDB compares itself (`compareCodePoints` in [`src/contract.ts`](src/contract.ts)).
-- **Cursors are places, not counts**: opaque, "strictly after" on the sort key, valid for the same
-  operation only (`invalid_cursor` otherwise). Rows written between two pages are neither repeated
-  nor skipped; the cursor of a row that was deleted still works. `limit`: 1..500, default 50.
-  `next` is present only when there is more.
+- **Cursors are places, not counts**: opaque, "strictly after" on the sort key, and bound to the
+  operation AND to every argument that selects the rows (the owner, a chat or session id, a
+  namespace, a prefix, `fromOrd`, `toOrd`): used with others it is `invalid_cursor` (only `limit`
+  may change between pages). The cursor of a row that was deleted still works. A row that is
+  written between two pages is neither repeated nor skipped **if its sort key does not change**; a
+  row whose key moves (a chat's `contentAt` when a message is written) may be missed, or seen
+  twice - so a client that sees a `chats` notice starts the list again from the top. `limit`:
+  1..500, default 50. `next` is present only when there is more.
 - **Prefixes are literal.** `files.list` / `kv.list` `prefix` is text: `%`, `_`, `\` and case mean
   what they say (a SQL backend escapes them).
 - **A failed operation changes nothing.** The runner dumps the store before and after every step
@@ -82,12 +87,43 @@ they differ: `usage` -> `usage_json`).
 - **A reference to bytes is written with the record that holds it**, in the same transaction
   (`blob_refs`; the holder's key is its parts percent-encoded as UTF-8 and joined by `/`), and each
   must name a COMPLETE blob (`blob_missing` otherwise).
-- **Bytes in parts**: `blobs.begin` -> `blobs.putPart` x n -> `blobs.commit` (parts 0..k-1, the
-  declared size, the SHA-256; else `blob_mismatch` and the set stays as it was). Incomplete sets are
-  invisible to readers. The collector (`blobs.collect`) removes bytes nothing holds - complete or
-  not - once they are **more than 24 hours** old (exactly 24 h is kept); the age counts from the
-  first `begin` / `put` and is never renewed (not by storing the same bytes again, not by resuming
-  a set, not by a reference being released).
+- **Bytes in parts**: `blobs.begin` -> `blobs.putPart` x n -> `blobs.commit`. A commit checks, each
+  on its own, that the parts are exactly 0..k-1 (no gap), that their lengths add up to the declared
+  size and that the SHA-256 of their concatenation is the name; else `blob_mismatch`, and the parts
+  stay where they were (the set can be finished or rewritten). Incomplete sets are invisible to
+  readers. The parts are rows of `blob_parts` (so a crash can stop inside a part write, and a
+  physical backend keeps them in its own way).
+- **The collector's grace counts from the last touch.** `blobs.collect` removes bytes nothing
+  holds - complete or not - once they have not been **touched for more than 24 hours** (exactly
+  24 h is kept). A blob's `lastTouched` is renewed by: `begin` (a new set, or a resume), `putPart`,
+  `commit`, the same bytes stored again (`blobs.put`), and the **release of a reference** (a file
+  deleted or replaced by other bytes, a message or chat deleted or changed). So an upload that
+  takes days, the time between a commit and the file that holds the bytes, and a deletion that is
+  undone within the day, never lose data. It only moves forward (a clock that went back does not
+  make it earlier).
+- **A refused opening blocks everything.** After `store.reopen` answered `schema_too_new`, every
+  operation - reads and writes, `store.info` too - answers `schema_too_new` until a store this code
+  knows is loaded and opened (only `clock.*`, `conformance.*` and `store.reopen` work). A newer
+  store is never read as if it were ours, and never written to.
+- **A message write or delete lifts the chat's `contentAt`** to the time it was told, and never
+  lowers it: a late write of an old message does not move the chat back in the list.
+- **Legacy keys.** A key of an older store that breaks the rules of an id (a control character,
+  empty, over 1024 characters) is stored under a deterministic encoding of it, and the original is
+  kept in the row's `legacyKey` (chats, messages, runs, files, skills / lessons / facts, settings).
+  The encoding `legacyId(key)` ([`src/contract.ts`](src/contract.ts)): every control character
+  (U+0000..U+001F, U+007F) and every `%` becomes `%XX` per UTF-8 byte, upper-case hex; the empty key
+  is `%`; a result over 1024 characters is cut to its first 988 characters (never in the middle of
+  a `%XX`), followed by `%~` and the first 32 hex digits of the SHA-256 of the key. Everything else
+  stays, so a key without `%` and without such characters is its own id, and no two keys of one
+  migration share an id (`%` itself is always `%25`, and the empty key and the cut are `%` and
+  `%~`, which no other key makes). The migration applies it to every key it moves and says
+  `legacyKey` for each row where the id differs (ids the new code makes itself are not encoded:
+  it must not make an id that looks like an encoding of a control character); a write that names
+  `legacyKey` sets it (and it must be the key the id was made from, else `invalid_argument`), one
+  that does not leaves it; every read returns it (`null` for ordinary rows); a **backup writes the
+  key back, not the id**. The expected ids are [`fixtures/legacy/ids.json`](fixtures/legacy/ids.json),
+  made by separate code, and any port must give them. A key that is not well-formed Unicode (a lone
+  surrogate) cannot be held by every backend: the migration reports it, it is not encoded.
 - **Notices** (`conformance.drainNotices`): a committed write tells the other windows
   `{ kind, op, key?, namespace? }` - one per call, in order, never a value. Derived data, reads,
   no-ops, failures and crashes send none.
@@ -229,28 +265,30 @@ file has its reference...).
 | Scenario | What it pins |
 | --- | --- |
 | `owners-and-sequence` | one counter per owner shared by the tables; refused and empty operations use none; owners are invisible to each other |
-| `chats-list-order`, `cursors`, `page-size` | list order, a rename does not lift, keyset cursors, limits, the default page of 50 |
-| `chats-tombstone`, `tombstone-purge` | tombstones, revival, the device collector |
-| `messages-order` | `ord`, ties by id, page breaks inside a tie, code-point order |
-| `session-context`, `runs-journal` | the derived sequences, idempotent journal |
+| `chats-list-order`, `cursors`, `page-size` | list order, a rename does not lift, keyset cursors bound to their arguments, limits, the default page of 50 |
+| `chats-tombstone`, `tombstone-purge` | tombstones, revival (a rename does not revive), the device collector |
+| `messages-order` | `ord`, `fromOrd` / `toOrd`, ties by id, page breaks inside a tie, code-point order, `contentAt` never lowered |
+| `session-context`, `runs-journal` | the derived sequences, idempotent journal, the interrupted runs of one session |
 | `files-catalogue` | literal prefixes, code-point order, the 65 536 limit, tombstones |
-| `blobs-lifecycle`, `blobs-gc-grace` | parts, commit checks, references, the 24 h grace |
-| `crash-mid-write` | unfinished parts, a write that dies in the middle, everything committed survives a reopen |
+| `blobs-lifecycle`, `blobs-gc-grace` | parts, each commit check, references, the 24 h grace from the last touch (a long upload, an undo) |
+| `crash-mid-write` | unfinished parts, a write that dies in the middle (a part, a commit, a small blob too), everything committed survives a reopen |
 | `chat-merge` | two windows, one chat: no turn lost, ordered by when it ran, numbers renumbered, usage summed, no stored row written |
 | `chat-save-rows`, `chat-save-errors` | what a save writes (rows, tombstones, references, the header, nothing when nothing differs), renumbering, a refused or crashed save |
 | `merge-case-*` (generated) | every case of `fixtures/merge/cases.json`, run through `messages.saveChat` |
+| `legacy-keys` | the encoded id and the original key beside it |
 | `settings-and-records`, `search-index-vectors`, `import-state` | the rest of the ports |
 | `notices`, `errors-atomic` | the notices; every refusal leaves the store as it was |
-| `schema-v1`, `schema-open` | a frozen v1 store opens unchanged and carries on; empty / too-new stores |
+| `schema-v1`, `schema-open` | a frozen v1 store opens unchanged and carries on; empty / too-new stores, and a refused one blocks every operation |
 
 ### Mutation checks
 
 A scenario nothing can fail checks nothing. `createMemoryBackend({ faults: [...] })` builds a
-deliberately wrong reference (no revival of tombstones, a grace that is refreshed, an offset cursor,
-UTF-16 order, a counter shared by owners, a non-atomic write, a merge that appends where it should
-place by turn...); [`tests/mutants.test.ts`](tests/mutants.test.ts) requires each to fail the
-scenario that guards the rule (the rules of the merge are also held by `tests/merge.test.ts`).
-A new rule comes with a mutant.
+deliberately wrong reference (no revival of tombstones, a grace that is not renewed, an offset cursor,
+a cursor that ignores its arguments, a commit that skips the size or the gap check, UTF-16 order, a
+counter shared by owners, a non-atomic write, a merge that appends where it should place by
+turn...); [`tests/mutants.test.ts`](tests/mutants.test.ts) requires each to fail the scenario that
+guards the rule (the rules of the merge are also held by `tests/merge.test.ts`). A new rule comes
+with a mutant.
 
 ## Writing a backend
 
@@ -283,12 +321,13 @@ a restart does: everything committed is there and nothing else). A `dump` row is
 ## Schema versions
 
 `meta.schema_version` is the logical version. A store of a NEWER version than the code knows is
-refused on opening (`schema_too_new`), and left as it is. Version 1 is the first: its fixture
-([`fixtures/schema/v1.json`](fixtures/schema/v1.json): `{ tables, bytes }`, loadable with
-`conformance.load`) is **frozen** - [`tests/fixtures.test.ts`](tests/fixtures.test.ts) holds its hash.
-A schema change adds `v2.json` and a scenario that loads the old file, opens it, and expects the new
-shape; it never edits the old one. (The parts of an incomplete set are not part of a dump or a
-fixture: a loaded incomplete row has none.)
+refused on opening (`schema_too_new`), and left as it is (and every operation is refused until a
+store this code knows is opened). Version 1 is the first: its fixture
+([`fixtures/schema/v1.json`](fixtures/schema/v1.json): `{ tables }`, parts of blobs included,
+loadable with `conformance.load`) is **frozen** - [`tests/fixtures.test.ts`](tests/fixtures.test.ts)
+holds its hash. A schema change adds `v2.json` and a scenario that loads the old file, opens it, and
+expects the new shape; it never edits the old one. (Version 1 was rebuilt once, during review, when
+it had never been released: it gained `blob_parts`, `lastTouched` and `legacyKey`.)
 
 ## Decisions this contract makes (and what is open)
 
@@ -299,8 +338,8 @@ The specification left these open or ambiguous; the contract fixes them (the own
   server must not share a counter. `meta` keeps the global `schema_version` only.
 - **`ref_id`** is the holder's whole key, percent-encoded parts joined by `/`: a `msgId` is unique
   inside its chat only, so it is never a reference on its own.
-- **The grace counts from `created_at`** and is not refreshed (see above); `blob_missing` is the
-  error for a reference to bytes that are absent or incomplete.
+- **The grace counts from `last_touched`** (see above), not from `created_at`; `blob_missing` is
+  the error for a reference to bytes that are absent or incomplete.
 - **Inline limit** 65 536 bytes (`inline_too_large`); `ns` is non-empty without `:`; ids are 1..1024
   characters without control characters.
 - **`runs.listInterrupted`** is ordered by `updatedAt` descending (the specification's index), where
@@ -323,8 +362,29 @@ The specification left these open or ambiguous; the contract fixes them (the own
 - **Search ties go by the id as UTF-16 text** (see "Search"): that is the app's behaviour and it is
   what the fixtures hold; by code points an astral character would sort after U+FF5E. Which one the
   contract wants is the owner's call (change the app's `a.id < b.id` and regenerate).
-- **The word segmenter is out of the contract**: only the base word rule is. Whether a platform may
-  use its own (`t1-seg`) is open; a stored index says which tokenizer made it.
-- **Not in this contract** (later stages): the backup format, real fault injection against the
-  physical store, the orphan-file sweep of an on-disk blob store, Postgres row-level security,
-  the move from sembast, sync.
+- **The word segmenter is out of the contract**: only the base word rule `t1-basic` is, and it
+  is the only one a stored index may say it was made with (see "Questions ... answered" below).
+- **Stage 0 comes in four parts** (four stacked pull requests, each green on its own): 1. this
+  contract (ports, model, scenarios, the reference, the runner, the mutants, the schema fixture);
+  2. the chat merge (`messages.saveChat`) and its fixtures; 3. the search fixtures; 4. the backup
+  format. Parts 2-4 are not "later stages": the stage is done when all four are.
+- **Not in stage 0** (later stages): real fault injection against the physical store, the
+  orphan-file sweep of an on-disk blob store, Postgres row-level security, the move from sembast,
+  sync, and the apps and cores calling these ports.
+
+### Questions the specification left open, answered
+
+- **`Intl.Segmenter` or an own tokenizer for search?** The deterministic own one: a rule every
+  language reproduces from the text of the contract alone (base rule `t1-basic`; part 3). A
+  platform's segmenter differs between versions and engines, so it cannot be a contract; the
+  browser app moves to `t1-basic` when it moves to these ports. (A platform may still use a
+  segmenter for ranking it keeps to itself, but no fixture or stored index depends on it.)
+- **What is the `sembast_web` database called?** Read from the code today: the Flutter app opens
+  IndexedDB `dudko-agent-demo.db` (`runAgentApp(databaseName: ...)` in `apps/app-flutter/lib/main.dart`;
+  the package's own default is `dudko-agent.db`, `openAgentDatabase` in
+  `packages/agent-flutter/lib/src/store/chat_store.dart`), through `databaseFactoryWeb.openDatabase`
+  (`database_web.dart`). The new store gets a database of its own, `dudko-agent-store`, which
+  collides with none of the names in use (`agent-app*`, `dudko-agent-vault`, ...); the one-time move
+  reads the sembast database, writes the new one, and leaves the old until a check passes.
+- **`mergeChatRecord` in Dart?** It is specified by the scenarios of part 2 and by the fixtures
+  made from the real TypeScript code; the Dart port is stage 1 and is done when it passes them.

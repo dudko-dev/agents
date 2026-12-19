@@ -110,6 +110,34 @@
       "op": "messages.saveChat",
       "args": { "id": "p", "title": "x", "createdAt": 9, "contentAt": 4, "messages": [{ "json": { "id": "x", "role": "user", "content": "x", "startedAt": 200 } }] },
       "expect": { "merged": true, "messages": [{ "msgId": "a", "ord": 1, "changeSeq": { "$var": "pa" } }, { "msgId": "msg-0", "ord": 2, "json": { "id": "msg-0", "content": "x" } }, { "msgId": "b", "ord": 3 }] }
-    }
+    },
+    { "op": "chats.put", "args": { "id": "l%0A", "title": "old", "createdAt": 1, "contentAt": 1, "legacyKey": "l\n" }, "expect": {} },
+    {
+      "op": "messages.put",
+      "args": { "chatId": "l%0A", "msgId": "x%09", "ord": 1, "json": { "id": "x%09", "role": "user", "content": "kept", "startedAt": 10 }, "contentAt": 2, "legacyKey": "x\t" },
+      "expect": {}
+    },
+    {
+      "op": "messages.saveChat",
+      "args": {
+        "id": "l%0A",
+        "title": "x",
+        "createdAt": 1,
+        "contentAt": 9,
+        "messages": [
+          { "json": { "id": "x%09", "role": "user", "content": "kept", "startedAt": 10 }, "blobRefs": ["94caee2d6a72b4c18ef8bd2d5d2723f2b1be8c4f25fc2f6dbcc98dbcc9187888"] },
+          { "json": { "id": "z", "role": "assistant", "content": "after", "startedAt": 20 } }
+        ],
+        "base": { "contentAt": 2, "known": [0] }
+      },
+      "expect": {
+        "merged": false,
+        "chat": { "id": "l%0A", "title": "x", "contentAt": 9, "legacyKey": "l\n" },
+        "messages": [{ "msgId": "x%09", "legacyKey": "x\t" }, { "msgId": "z", "legacyKey": null }]
+      },
+      "note": "a save rewrites the header and a message row, and the key the old store had stays with them"
+    },
+    { "op": "chats.get", "args": { "id": "l%0A" }, "expect": { "legacyKey": "l\n" } },
+    { "op": "messages.get", "args": { "chatId": "l%0A", "msgId": "x%09" }, "expect": { "legacyKey": "x\t" } }
   ]
 }

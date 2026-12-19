@@ -1,7 +1,8 @@
 // What must hold of a store whatever was done to it: checked by the runner on a full dump at the
 // end of every scenario. These are the rules of the model (spec/model.schema.json) that no single
 // row can show - between rows, between tables, between owners.
-import { compareCodePoints, refId } from './contract.ts'
+import { createHash } from 'node:crypto'
+import { compareCodePoints, legacyId, refId } from './contract.ts'
 
 type Row = Record<string, unknown>
 export type Tables = Record<string, Row[]>
@@ -120,6 +121,57 @@ export const checkInvariants = (t: Tables): string[] => {
       out.push(`${at}: needs exactly one of inline and sha256`)
     if (inline !== null && Buffer.from(inline, 'base64').length !== Number(r.size)) {
       out.push(`${at}: size is not the inline bytes' length`)
+    }
+  }
+
+  // A key an older store had is kept beside the encoding the row is keyed by.
+  const keyOf: Record<string, string> = {
+    chats: 'id',
+    messages: 'msgId',
+    runs: 'runId',
+    files: 'path',
+    skills: 'id',
+    lessons: 'id',
+    memory_facts: 'id',
+    kv: 'key',
+  }
+  for (const [table, column] of Object.entries(keyOf)) {
+    for (const r of rows(t, table)) {
+      if (typeof r.legacyKey === 'string' && legacyId(r.legacyKey) !== r[column]) {
+        out.push(`${table} ${JSON.stringify(r[column])}: legacyKey is not what this key encodes`)
+      }
+    }
+  }
+
+  // Bytes: a blob is its parts. A complete one has parts 0..k-1, as long as it says, that hash to
+  // its name; a part belongs to a blob; the grace never starts before the blob did.
+  const blobKeys = new Set(
+    rows(t, 'blobs').map((r) => `${str(r, 'ownerId')}\u0000${str(r, 'sha256')}`),
+  )
+  const parts = new Map<string, Row[]>()
+  for (const r of rows(t, 'blob_parts')) {
+    const key = `${str(r, 'ownerId')}\u0000${str(r, 'sha256')}`
+    if (!blobKeys.has(key))
+      out.push(`blob_parts ${str(r, 'sha256')}: a part of a blob that is not there`)
+    parts.set(key, [...(parts.get(key) ?? []), r])
+  }
+  for (const b of rows(t, 'blobs')) {
+    const at = `blobs ${str(b, 'sha256')}`
+    if (Number(b.lastTouched) < Number(b.createdAt))
+      out.push(`${at}: lastTouched is before createdAt`)
+    if (b.complete !== true) continue
+    const list = [...(parts.get(`${str(b, 'ownerId')}\u0000${str(b, 'sha256')}`) ?? [])].sort(
+      (x, y) => Number(x.idx) - Number(y.idx),
+    )
+    if (list.some((r, i) => Number(r.idx) !== i)) {
+      out.push(`${at}: complete, but its parts are not 0..k-1`)
+      continue
+    }
+    const bytes = Buffer.concat(list.map((r) => Buffer.from(str(r, 'data'), 'base64')))
+    if (bytes.length !== Number(b.size))
+      out.push(`${at}: complete, but its parts are ${bytes.length} bytes, not ${b.size}`)
+    else if (createHash('sha256').update(bytes).digest('hex') !== b.sha256) {
+      out.push(`${at}: complete, but its parts do not hash to its name`)
     }
   }
 
