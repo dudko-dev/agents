@@ -417,6 +417,31 @@ jobs:
       - run: pnpm nx run-many -t dart:analyze dart:format-check dart:gen-check dart:test -p agent-dart --parallel=1
       - run: pnpm nx run agent-dart:dart:conformance
 
+  # The SQLite backend of the storage contract (packages/agent-store-sqlite-dart: pure Dart on
+  # `package:sqlite3`, SQLite compiled by its build hook from the repository's amalgamation):
+  # analyze, format, the generated argument schema, and its tests - the 25 scenarios of
+  # agent-protocol/storage through its stdio harness (the contract's Node runner), the guards (WAL,
+  # the busy timeout, BEGIN IMMEDIATE, the blobs' grace) and three processes on one database. The
+  # same package is built and run on macOS, Windows, iOS and Android by dart-store-platforms.yml.
+  dart-store:
+    name: Dart SQLite store
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: pnpm
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: 3.14.3
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm nx run-many -t dart:analyze dart:format-check dart:schema-check dart:test -p agent-store-sqlite-dart --parallel=1
+
   # The Rust port of the core (packages/agent-rust: the crate `dudko-agent`): clippy with warnings
   # as errors, rustfmt, the licences of every crate in Cargo.lock, its unit and end-to-end tests (a
   # scripted OpenAI-compatible endpoint on loopback, no key; the shared gateway store's against a

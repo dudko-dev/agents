@@ -1,0 +1,18 @@
+dudko_agent_store_sqlite
+Copyright (c) 2026 Siarhei Dudko - MIT (LICENSE).
+
+This package ships no third-party source or binary. It depends on, and an app that uses it carries:
+
+  - sqlite3 (https://pub.dev/packages/sqlite3), the Dart binding of SQLite, MIT. Its build hook
+    compiles SQLite from source, or downloads the binary its maintainers publish: see the README
+    ("The SQLite library").
+  - SQLite itself (https://sqlite.org), in the public domain
+    (https://sqlite.org/copyright.html):
+
+      The author disclaims copyright to this source code. In place of a legal notice, here is a
+      blessing: May you do good and not evil. May you find forgiveness for yourself and forgive
+      others. May you share freely, never taking more than you give.
+
+  - crypto (https://pub.dev/packages/crypto), BSD-3-Clause: the SHA-256 of a blob.
+
+Public domain needs no notice in copies; an app may still name SQLite among its licences.

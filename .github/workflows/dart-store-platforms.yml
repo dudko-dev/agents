@@ -1,0 +1,258 @@
+name: Dart SQLite store on every platform
+
+# packages/agent-store-sqlite-dart (`dudko_agent_store_sqlite`) on the platforms ci.yml's Linux
+# job does not cover. Two questions, answered by a build and a run, not by reading:
+#
+#   1. Does `package:sqlite3` BUILD from the repository's SQLite amalgamation
+#      (packages/agent-dart-sqlite/third_party/sqlite, 3.55.0) on Android, iOS, macOS, Windows and
+#      Linux - `hooks.user_defines.sqlite3: {source: source, path: ...}` in an app's pubspec - and
+#      does the library LOAD next to `dudko_agent_sqlite`'s own (`libdudko_agent_sqlite`, the
+#      `dsq_*` shim)? tool/native_check is a Flutter app (its platform folders made here by
+#      `flutter create`) that depends on both packages and asserts that each library reports the
+#      amalgamation's version and that the store stores and reads back a chat and a blob.
+#      Desktop: `flutter test` on the runner. iOS: `integration_test` on a simulator; the built
+#      app is inspected for BOTH frameworks. Android: the debug apk is built and inspected (no
+#      emulator: a third-party action would be needed).
+#   2. On macOS and Windows, the package's own tests: the contract's scenarios through the Dart
+#      harness, and three processes on one database (Linux runs them in ci.yml).
+#
+# Nothing is signed, uploaded or deployed; no secrets. Not a required check: a runner image that
+# moved (Xcode, the Android SDK, Visual Studio) can turn it red with no change of ours. If a
+# platform ever fails to build the amalgamation, that platform falls back to the `sqlite3`
+# package's own library (the default of the hook), and packages/agent-store-sqlite-dart/README.md
+# and CLAUDE.md say why.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'packages/agent-store-sqlite-dart/**'
+      - 'packages/agent-dart-sqlite/**'
+      - 'packages/agent-protocol/storage/**'
+      - '.github/workflows/dart-store-platforms.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'packages/agent-store-sqlite-dart/**'
+      - 'packages/agent-dart-sqlite/**'
+      - 'packages/agent-protocol/storage/**'
+      - '.github/workflows/dart-store-platforms.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: '${{ github.workflow }} @ ${{ github.event.pull_request.head.ref || github.ref }}'
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # The pin is apps/app-flutter/flutter-sdk.json: bump it with the others (the site's test
+  # apps/site/tests/app-flutter.test.ts fails while they differ).
+  FLUTTER_VERSION: 3.50.2
+
+jobs:
+  desktop:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux (library, tests)
+            os: ubuntu-latest
+            own_tests: false
+          - name: macOS (library, tests)
+            os: macos-latest
+            own_tests: true
+          - name: Windows (library, tests)
+            os: windows-latest
+            own_tests: true
+    steps:
+      - uses: actions/checkout@v7
+
+      # Flutter from the SDK's own archive (no third-party action), the archive of this runner's
+      # system and processor. Its `dart` is the one the package's tests use.
+      - name: Install Flutter ${{ env.FLUTTER_VERSION }}
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          base="https://storage.googleapis.com/flutter_infra_release/releases/stable"
+          case "$RUNNER_OS" in
+            Linux)
+              curl -sSfL --retry 3 -o flutter.tar.xz "$base/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz"
+              tar -xf flutter.tar.xz
+              rm flutter.tar.xz
+              ;;
+            macOS)
+              arch=""
+              if [ "$RUNNER_ARCH" = "ARM64" ]; then arch="arm64_"; fi
+              curl -sSfL --retry 3 -o flutter.zip "$base/macos/flutter_macos_${arch}${FLUTTER_VERSION}-stable.zip"
+              unzip -q flutter.zip
+              rm flutter.zip
+              ;;
+            Windows)
+              curl -sSfL --retry 3 -o flutter.zip "$base/windows/flutter_windows_${FLUTTER_VERSION}-stable.zip"
+              7z x flutter.zip -bso0 -bsp0
+              rm flutter.zip
+              # The archive's checkout belongs to another user than the runner's.
+              git config --global --add safe.directory '*'
+              git config --global core.longpaths true
+              ;;
+          esac
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            echo "$(cygpath -w "$PWD/flutter/bin")" >> "$GITHUB_PATH"
+            echo "PUB_CACHE=$(cygpath -w "$PWD/pub-cache")" >> "$GITHUB_ENV"
+          else
+            echo "$PWD/flutter/bin" >> "$GITHUB_PATH"
+            echo "PUB_CACHE=$PWD/pub-cache" >> "$GITHUB_ENV"
+          fi
+      - run: flutter --disable-analytics
+      - run: flutter --version
+
+      # The package's own tests: the contract's runner is TypeScript (Node, pnpm).
+      - if: matrix.own_tests
+        uses: pnpm/action-setup@v6
+      - if: matrix.own_tests
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - if: matrix.own_tests
+        run: pnpm install --filter @dudko.dev/agent-protocol... --frozen-lockfile --ignore-scripts
+      - name: The package's tests (the amalgamation is compiled by the hook)
+        if: matrix.own_tests
+        working-directory: packages/agent-store-sqlite-dart
+        run: |
+          dart pub get
+          dart test --concurrency=1
+
+      # The native check: an app made here, on both packages.
+      - name: Make the app
+        shell: bash
+        working-directory: packages/agent-store-sqlite-dart/tool/native_check
+        run: |
+          set -euo pipefail
+          flutter create --platforms=${{ runner.os == 'Linux' && 'linux' || runner.os == 'macOS' && 'macos' || 'windows' }} --project-name native_check --org dev.dudko.nativecheck .
+          rm -f test/widget_test.dart
+          flutter pub get
+      - name: Both libraries load, the store runs
+        working-directory: packages/agent-store-sqlite-dart/tool/native_check
+        run: flutter test test/native_check_test.dart
+
+  ios:
+    name: iOS (simulator)
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Flutter ${{ env.FLUTTER_VERSION }}
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          base="https://storage.googleapis.com/flutter_infra_release/releases/stable"
+          arch=""
+          if [ "$RUNNER_ARCH" = "ARM64" ]; then arch="arm64_"; fi
+          curl -sSfL --retry 3 -o flutter.zip "$base/macos/flutter_macos_${arch}${FLUTTER_VERSION}-stable.zip"
+          unzip -q flutter.zip
+          rm flutter.zip
+          echo "$PWD/flutter/bin" >> "$GITHUB_PATH"
+          echo "PUB_CACHE=$PWD/pub-cache" >> "$GITHUB_ENV"
+      - run: flutter --disable-analytics
+      - run: flutter --version
+      - name: Make the app
+        working-directory: packages/agent-store-sqlite-dart/tool/native_check
+        run: |
+          set -euo pipefail
+          flutter create --platforms=ios --project-name native_check --org dev.dudko.nativecheck .
+          rm -f test/widget_test.dart
+          flutter pub get
+
+      # A simulator: the first iPhone this runner's Xcode knows, booted.
+      - name: Boot a simulator
+        id: sim
+        run: |
+          set -euo pipefail
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)["devices"]
+          for runtime in sorted(data, reverse=True):
+              if "iOS" not in runtime:
+                  continue
+              for d in data[runtime]:
+                  if d["name"].startswith("iPhone") and d["isAvailable"]:
+                      print(d["udid"]); sys.exit(0)
+          sys.exit("no iPhone simulator")
+          ')
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+
+      # integration_test builds the app for the simulator, installs it and runs the check inside.
+      - name: Both libraries load, the store runs
+        working-directory: packages/agent-store-sqlite-dart/tool/native_check
+        run: flutter test integration_test/native_check_test.dart -d ${{ steps.sim.outputs.udid }}
+
+      # Side by side: both libraries are frameworks of the app, under their own names.
+      - name: Both libraries are in the app
+        working-directory: packages/agent-store-sqlite-dart/tool/native_check
+        run: |
+          set -euo pipefail
+          app=$(ls -d build/ios/iphonesimulator/*.app | head -1)
+          ls -l "$app/Frameworks"
+          for lib in sqlite3 dudko_agent_sqlite; do
+            bin="$app/Frameworks/$lib.framework/$lib"
+            test -f "$bin"
+            file "$bin"
+          done
+          # The amalgamation's own version string is in the sqlite3 library.
+          strings "$app/Frameworks/sqlite3.framework/sqlite3" | grep -x '3\.55\.0'
+          # The shim's library exports its dsq_* functions; the two export no common symbol.
+          nm -gU "$app/Frameworks/dudko_agent_sqlite.framework/dudko_agent_sqlite" | grep ' _dsq_' | head -3
+          nm -gU "$app/Frameworks/sqlite3.framework/sqlite3" | grep ' _sqlite3_open_v2$'
+          if nm -gU "$app/Frameworks/dudko_agent_sqlite.framework/dudko_agent_sqlite" | grep ' _sqlite3_'; then
+            echo "::error::dudko_agent_sqlite exports sqlite3_* symbols"; exit 1
+          fi
+
+  android:
+    name: Android (apk, debug)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Flutter ${{ env.FLUTTER_VERSION }}
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          curl -sSfL --retry 3 -o flutter.tar.xz "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz"
+          tar -xf flutter.tar.xz
+          rm flutter.tar.xz
+          echo "$PWD/flutter/bin" >> "$GITHUB_PATH"
+          echo "PUB_CACHE=$PWD/pub-cache" >> "$GITHUB_ENV"
+      - run: flutter --disable-analytics
+      - run: flutter --version
+      - name: Make the app
+        working-directory: packages/agent-store-sqlite-dart/tool/native_check
+        run: |
+          set -euo pipefail
+          flutter create --platforms=android --project-name native_check --org dev.dudko.nativecheck .
+          rm -f test/widget_test.dart
+          flutter pub get
+      - name: Build
+        working-directory: packages/agent-store-sqlite-dart/tool/native_check
+        run: flutter build apk --debug --target-platform android-arm64,android-x64
+      # Built from the amalgamation, for each ABI, next to the shim's library.
+      - name: Both libraries are in the apk
+        working-directory: packages/agent-store-sqlite-dart/tool/native_check
+        run: |
+          set -euo pipefail
+          apk=build/app/outputs/flutter-apk/app-debug.apk
+          unzip -l "$apk" | grep -E 'lib/(arm64-v8a|x86_64)/lib(sqlite3|dudko_agent_sqlite)\.so'
+          mkdir -p "$RUNNER_TEMP/apk"
+          unzip -q -o "$apk" 'lib/*' -d "$RUNNER_TEMP/apk"
+          for abi in arm64-v8a x86_64; do
+            strings "$RUNNER_TEMP/apk/lib/$abi/libsqlite3.so" | grep -x '3\.55\.0'
+            test -f "$RUNNER_TEMP/apk/lib/$abi/libdudko_agent_sqlite.so"
+          done

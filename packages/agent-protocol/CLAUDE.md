@@ -37,8 +37,11 @@ keep it out until the owner decides to publish. Not synced to the site's docs.
   export / import over the ports `storage/reference/backup-ports.ts`, the archives
   `storage/fixtures/backup/**` written by `storage/scripts/backup-fixtures.ts` from the cases in
   `storage/src/zip-cases.ts` and `storage/src/backup-cases.ts`). Its own `storage/README.md` is the
-  guide. Nothing in the
-  apps or the cores calls it yet (stage 0 of the new storage layer).
+  guide. The first backend
+  other than the reference is `packages/agent-store-sqlite-dart` (Dart on SQLite: its test runs the
+  runner over its stdio harness; it ports `reference/merge.ts` and generates its argument schema
+  from `spec/*.json`, so a change to those files regenerates and re-tests it). Nothing in the
+  apps or the cores calls it yet.
 
 ## Rules
 

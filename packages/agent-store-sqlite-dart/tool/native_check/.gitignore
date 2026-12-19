@@ -1,0 +1,15 @@
+# Everything `flutter create` and the build make: the CI workflow creates the platform folders.
+/android/
+/ios/
+/linux/
+/macos/
+/windows/
+/web/
+/build/
+.dart_tool/
+.idea/
+.metadata
+.flutter-plugins-dependencies
+native_check.iml
+/README.md
+pubspec.lock

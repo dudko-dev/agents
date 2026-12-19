@@ -15,6 +15,7 @@ calls the ports. A backend is done when every scenario below passes on it.
 | Scenarios: operations and what they must answer | [`scenarios/*.json`](scenarios) |
 | The runner (in process, or over stdio) | [`src/runner.ts`](src/runner.ts), [`src/process-backend.ts`](src/process-backend.ts), [`src/cli.ts`](src/cli.ts) |
 | The reference backend (everything in memory) and its stdio harness | [`reference/memory.ts`](reference/memory.ts), [`reference/harness.ts`](reference/harness.ts) |
+| Backends other than the reference: Dart on SQLite (a stdio harness; the contract's own tests of it run in CI) | [`packages/agent-store-sqlite-dart`](../../agent-store-sqlite-dart) |
 | A store written by schema version 1, frozen | [`fixtures/schema/v1.json`](fixtures/schema/v1.json) |
 | The ids of keys of an older store that break the rules of an id | [`fixtures/legacy/ids.json`](fixtures/legacy/ids.json) |
 | The rules of saving a chat that another window may have saved (pure functions) | [`reference/merge.ts`](reference/merge.ts) |

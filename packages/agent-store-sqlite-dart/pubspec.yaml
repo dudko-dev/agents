@@ -1,0 +1,48 @@
+name: dudko_agent_store_sqlite
+description: >-
+  The agent's storage ports (chats, messages, runs, files, bytes, settings, search index) over
+  SQLite: WAL and a busy timeout for several processes, a versioned schema and its migrator,
+  blobs as files beside the database.
+version: 0.1.0
+homepage: https://agent.dudko.dev
+repository: https://github.com/dudko-dev/agents/tree/main/packages/agent-store-sqlite-dart
+issue_tracker: https://github.com/dudko-dev/agents/issues
+topics:
+  - ai
+  - llm
+  - agent
+  - sqlite
+  - storage
+# Declared, not detected: the Dart VM's platforms (dart:ffi and the sqlite3 package's build hook).
+# `ports.dart` alone has no dart:io and no dart:ffi.
+platforms:
+  android:
+  ios:
+  linux:
+  macos:
+  windows:
+
+environment:
+  # Build hooks (native assets) are stable from 3.10.
+  sdk: ^3.10.0
+
+dependencies:
+  # The SQLite binding. Its build hook compiles the library, or downloads a prebuilt one: see the
+  # README ("The SQLite library").
+  sqlite3: ^3.9.3
+  # SHA-256 of the bytes and of a cursor's arguments.
+  crypto: ^3.0.6
+
+dev_dependencies:
+  lints: ^6.1.0
+  test: ^1.34.0
+
+# Inside the monorepo the package is built against the repository's own SQLite amalgamation (the
+# one `dudko_agent_sqlite` ships), not a download: the same library in tests and in the apps. Only
+# the ROOT package's `hooks` are read, so an app that depends on this package ignores the section
+# and sets its own.
+hooks:
+  user_defines:
+    sqlite3:
+      source: source
+      path: ../agent-dart-sqlite/third_party/sqlite/sqlite3.c
