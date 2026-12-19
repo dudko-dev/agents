@@ -612,10 +612,9 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
   bool _started = false;
   // A chat named by the host at mount opens instead of the latest one (the web's `resumeLatest`).
   late final bool _named = widget.chatId != null;
-  // The run under way: its answer's id and how many of its steps / graph nodes had finished at
-  // the last save (a run is saved per finished step, not on every streamed word).
-  String? _runAnswer;
-  int _runFinished = 0;
+  // The run under way, as of its last save: what marks a finished model call or a message added
+  // ([_marksOf]). A run is saved when that changes - never on a streamed word alone.
+  String? _runMarks;
   ChatBinding? _binding;
   WorkspaceFiles? _workspace;
   bool _compacting = false;
@@ -802,19 +801,48 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  /// How many steps (a plan's) and graph nodes (an orchestrated run's visits) of [answer] have
-  /// finished - done, failed, skipped.
-  static int _finishedIn(Json? answer) {
-    if (answer == null) return 0;
+  /// What changes when a model call of the run finishes or a message joins the transcript - and
+  /// never with a streamed word or a tool's result alone:
+  /// - the run's usage (each finished call of the planner, executor, replanner, synthesizer, a
+  ///   subagent, a decision, is counted as it ends);
+  /// - the tool calls the model asked for (a tool-loop round's answer);
+  /// - the steps and graph nodes finished (done, failed, skipped);
+  /// - the messages (the person's, sent), those delivered into the running loop (a steering
+  ///   message, a queued one), and the consents and questions answered.
+  static String _marksOf(AgentSnapshot s, List<Object?> messages) {
+    final json = s.json;
+    final answer = messages.isEmpty ? null : asJsonObject(messages.last);
+    num tokens(Object? usage) {
+      final u = asJsonObject(usage);
+      return (numOf(u, 'inputTokens') ?? 0) +
+          (numOf(u, 'outputTokens') ?? 0) +
+          (numOf(u, 'totalTokens') ?? 0);
+    }
+
     bool over(Object? status) => status != null && status != 'running' && status != 'pending';
-    var n = 0;
+    var calls = 0;
+    var finished = 0;
     for (final step in objs(answer, 'steps')) {
-      if (over(step['status'])) n++;
+      calls += objs(step, 'toolCalls').length;
+      if (over(step['status'])) finished++;
     }
     for (final visit in objs(obj(obj(answer, 'graph'), 'run'), 'visits')) {
-      if (over(visit['status'])) n++;
+      if (over(visit['status'])) finished++;
     }
-    return n;
+    final answered = [
+      for (final k in const ['approvals', 'questions'])
+        objs(json, k).where((x) => over(x['status'])).length,
+    ];
+    return [
+      messages.length,
+      tokens(json['usage']),
+      tokens(json['totalUsage']),
+      calls,
+      finished,
+      objs(answer, 'notes').length,
+      ...answered,
+      answer?['id'],
+    ].join('|');
   }
 
   void _onChange() {
@@ -822,10 +850,10 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     final s = widget.controller.value;
     // The conversation is saved as the view has it whenever its transcript changed: at once when
     // nothing runs (a run that ended - however fast -, a chat read back from a server); while a
-    // run goes, each time one of its steps (or graph nodes) finishes - not on every streamed word:
-    // a save writes the whole chat again. With the save when the app leaves the screen, an app
-    // killed mid-run reopens with what it had (a reopened chat shows the messages finished: the
-    // reducer's `load`).
+    // run goes, after each model call that finishes and each message added ([_marksOf]) - not on
+    // every streamed word: a save writes the whole chat again. With the save when the app leaves
+    // the screen, an app killed mid-run reopens with what it had (a reopened chat shows the
+    // messages finished: the reducer's `load`).
     final messages = s.json['messages'];
     if (_loading) {
       // A saved chat opened: nothing new to save.
@@ -834,15 +862,9 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     }
     if (s.restoring || identical(messages, _savedMessages)) return;
     if (s.isRunning) {
-      final answer = messages is List && messages.isNotEmpty ? asJsonObject(messages.last) : null;
-      final id = '${answer?['id']}';
-      final finished = _finishedIn(answer);
-      if (id != _runAnswer) {
-        _runAnswer = id;
-        _runFinished = 0;
-      }
-      if (finished > _runFinished) {
-        _runFinished = finished;
+      final marks = _marksOf(s, messages is List ? messages : const []);
+      if (marks != _runMarks) {
+        _runMarks = marks;
         _flush();
       }
       return;

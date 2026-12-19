@@ -315,67 +315,93 @@ void main() {
     await tester.runAsync(empty.close);
   });
 
-  testWidgets(
-    'AgentChat saves a run while it goes - per finished step, not per streamed word - '
-    'and when the app leaves the screen: an app killed mid-run reopens with the progress so far',
-    (tester) async {
-      final db = await tester.runAsync(() => databaseFactoryMemory.openDatabase(newChatId()));
-      final store = ChatStore(db!);
-      final c = _SessionController();
-      await pump(tester, AgentChat(controller: c, history: store));
-      await settle(tester);
-      Future<ChatRecord?> saved() async => tester.runAsync<ChatRecord?>(() => store.get(fresh));
-      Json step(String id, String text) => {'id': id, 'description': text};
-      c.status('running');
-      c.events([
-        {'type': 'run.start', 'goal': 'Compare three laptops'},
-        {'type': 'step.start', 'index': 0, 'total': 2, 'step': step('s1', 'Find the laptops')},
-        for (final w in ['Three ', 'models ', 'found.'])
-          {'type': 'step.text-delta', 'step': step('s1', 'Find the laptops'), 'delta': w},
-      ]);
-      await settle(tester);
-      // However long it streams: a save writes the whole chat again, so words alone write nothing.
-      await tester.pump(const Duration(seconds: 10));
-      await settle(tester);
-      expect(await saved(), isNull, reason: 'no step finished yet: nothing written');
-      c.events([
-        {
-          'type': 'step.complete',
-          'step': step('s1', 'Find the laptops'),
-          'result': {'summary': 'Three laptops found'},
-        },
-      ]);
-      await settle(tester);
-      final first = (await saved())!;
-      expect(c.value.isRunning, isTrue);
-      expect(first.messages.first['content'], 'Compare three laptops');
-      expect(jsonEncode(first.messages), contains('Three laptops found'), reason: 'the step done');
-      // The next step streams: no write until it finishes...
-      c.events([
-        {'type': 'step.start', 'index': 1, 'total': 2, 'step': step('s2', 'Compare the prices')},
-        {'type': 'step.text-delta', 'step': step('s2', 'Compare the prices'), 'delta': 'The '},
-      ]);
-      await settle(tester);
-      expect(jsonEncode((await saved())!.messages), isNot(contains('Compare the prices')));
-      // ...or until the app goes to the background: saved at once.
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
-      expect(jsonEncode((await saved())!.messages), contains('Compare the prices'));
-      for (final back in [
-        AppLifecycleState.hidden,
-        AppLifecycleState.inactive,
-        AppLifecycleState.resumed,
-      ]) {
-        tester.binding.handleAppLifecycleStateChanged(back);
-      }
-      c.status('ready');
-      await settle(tester);
-      c.dispose();
-      await tester.runAsync(db.close);
-    },
-  );
+  testWidgets('AgentChat saves a run while it goes - after each model call that finishes and '
+      'each message added, never per streamed word - and when the app leaves the screen', (
+    tester,
+  ) async {
+    final db = await tester.runAsync(() => databaseFactoryMemory.openDatabase(newChatId()));
+    final store = ChatStore(db!);
+    final c = _SessionController();
+    await pump(tester, AgentChat(controller: c, history: store));
+    await settle(tester);
+    Future<String> saved() async =>
+        jsonEncode((await tester.runAsync<ChatRecord?>(() => store.get(fresh)))?.messages);
+    Json step(String id, String text) => {'id': id, 'description': text};
+    final s1 = step('s1', 'Find the laptops');
+    // The person's message, sent: written at once.
+    c.status('running');
+    c.events([
+      {'type': 'run.start', 'goal': 'Compare three laptops'},
+    ]);
+    await settle(tester);
+    expect(await saved(), contains('Compare three laptops'), reason: 'the message sent');
+    // A step streams: a save writes the whole chat again, so words alone write nothing.
+    c.events([
+      {'type': 'step.start', 'index': 0, 'total': 2, 'step': s1},
+      for (final w in ['Three ', 'models ', 'found.'])
+        {'type': 'step.text-delta', 'step': s1, 'delta': w},
+    ]);
+    await settle(tester);
+    await tester.pump(const Duration(seconds: 10));
+    await settle(tester);
+    expect(await saved(), isNot(contains('models found.')), reason: 'streamed words write nothing');
+    // The model's answer of a tool-loop round (a tool asked for): written.
+    c.events([
+      {
+        'type': 'step.tool-call',
+        'step': s1,
+        'name': 'web_search',
+        'input': {'q': 'laptops'},
+      },
+    ]);
+    await settle(tester);
+    expect(await saved(), contains('web_search'), reason: 'a round\'s model answer');
+    // The tool's result alone: not.
+    c.events([
+      {'type': 'step.tool-result', 'step': s1, 'name': 'web_search', 'output': 'RESULT-42'},
+    ]);
+    await settle(tester);
+    expect(await saved(), isNot(contains('RESULT-42')), reason: 'a tool result alone');
+    // A model call that ends (its usage counted), mid-step: written.
+    c.events([
+      {
+        'type': 'usage',
+        'phase': 'execute',
+        'usage': {'inputTokens': 120, 'outputTokens': 30, 'totalTokens': 150},
+      },
+    ]);
+    await settle(tester);
+    expect(await saved(), contains('RESULT-42'), reason: 'a model call finished');
+    // A message sent into the running loop, delivered: written at once.
+    c.events([
+      {'type': 'message.queued', 'id': 'q1', 'text': 'Under 1000 dollars'},
+      {'type': 'message.delivered', 'id': 'q1', 'text': 'Under 1000 dollars', 'at': 'round'},
+    ]);
+    await settle(tester);
+    expect(await saved(), contains('Under 1000 dollars'), reason: 'a steering message');
+    // The next words stream: not written until the app goes to the background - then at once.
+    c.events([
+      {'type': 'step.text-delta', 'step': s1, 'delta': ' Cheapest first.'},
+    ]);
+    await settle(tester);
+    expect(await saved(), isNot(contains('Cheapest first.')));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    expect(await saved(), contains('Cheapest first.'), reason: 'the app left the screen');
+    for (final back in [
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(back);
+    }
+    c.status('ready');
+    await settle(tester);
+    c.dispose();
+    await tester.runAsync(db.close);
+  });
 
   testWidgets('AgentChat: a hostile chat id is never read', (tester) async {
     final (store, db) = await storeWith(tester);
