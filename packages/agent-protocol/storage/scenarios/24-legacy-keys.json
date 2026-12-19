@@ -1,0 +1,67 @@
+{
+  "protocolVersion": "1",
+  "name": "legacy-keys",
+  "description": "A key of an older store that breaks the rules of an id (a control character, empty, over 1024 characters) is stored under its encoding (README, Legacy keys: control characters and `%` as `%XX`, `%` for the empty key) and the original is kept beside it as `legacyKey`: every read returns it, a later write that does not name it leaves it, and a key that is not the one the id was made from is refused. The ids themselves are fixtures/legacy/ids.json.",
+  "steps": [
+    { "op": "clock.set", "args": { "now": 1000 } },
+    {
+      "op": "chats.put",
+      "args": { "id": "c%0A1", "title": "Legacy", "createdAt": 1, "contentAt": 1, "legacyKey": "c\n1" },
+      "expect": { "id": "c%0A1", "legacyKey": "c\n1" }
+    },
+    { "op": "chats.put", "args": { "id": "plain", "title": "Plain", "createdAt": 1, "contentAt": 2 }, "expect": { "id": "plain", "legacyKey": null } },
+    { "op": "chats.get", "args": { "id": "c%0A1" }, "expect": { "id": "c%0A1", "legacyKey": "c\n1" } },
+    { "op": "chats.list", "args": {}, "expect": { "items": [{ "id": "plain", "legacyKey": null }, { "id": "c%0A1", "legacyKey": "c\n1" }] } },
+    { "op": "chats.rename", "args": { "id": "c%0A1", "title": "Renamed" }, "expect": { "id": "c%0A1", "title": "Renamed", "legacyKey": "c\n1" } },
+    { "op": "chats.put", "args": { "id": "c%0A1", "title": "Again", "createdAt": 1, "contentAt": 1 }, "expect": { "title": "Again", "legacyKey": "c\n1" } },
+    {
+      "op": "chats.put",
+      "args": { "id": "c%0A1", "title": "Not this", "createdAt": 1, "contentAt": 1, "legacyKey": "c\n2" },
+      "error": { "code": "invalid_argument" },
+      "note": "the id is not the encoding of this key"
+    },
+    {
+      "op": "chats.put",
+      "args": { "id": "100%", "title": "Not encoded", "createdAt": 1, "contentAt": 1, "legacyKey": "100%" },
+      "error": { "code": "invalid_argument" },
+      "note": "`%` is encoded too: the id of 100% is 100%25"
+    },
+    { "op": "chats.put", "args": { "id": "100%25", "title": "Percent", "createdAt": 1, "contentAt": 1, "legacyKey": "100%" }, "expect": { "id": "100%25", "legacyKey": "100%" } },
+    {
+      "op": "messages.put",
+      "args": { "chatId": "c%0A1", "msgId": "m%09", "ord": 1, "json": { "text": "tab" }, "contentAt": 5, "legacyKey": "m\t" },
+      "expect": {}
+    },
+    { "op": "messages.get", "args": { "chatId": "c%0A1", "msgId": "m%09" }, "expect": { "msgId": "m%09", "legacyKey": "m\t", "json": { "text": "tab" } } },
+    { "op": "messages.put", "args": { "chatId": "c%0A1", "msgId": "m%09", "ord": 1, "json": { "text": "edited" }, "contentAt": 6 }, "expect": {} },
+    { "op": "messages.list", "args": { "chatId": "c%0A1" }, "expect": { "items": [{ "msgId": "m%09", "legacyKey": "m\t", "json": { "text": "edited" } }] } },
+    {
+      "op": "files.put",
+      "args": { "ns": "workspace", "path": "dir/%00.txt", "inline": "eA==", "legacyKey": "dir/\u0000.txt" },
+      "expect": { "path": "dir/%00.txt", "legacyKey": "dir/\u0000.txt" }
+    },
+    { "op": "files.get", "args": { "ns": "workspace", "path": "dir/%00.txt" }, "expect": { "legacyKey": "dir/\u0000.txt", "inline": "eA==" } },
+    { "op": "files.list", "args": { "ns": "workspace", "prefix": "dir/" }, "expect": { "items": [{ "path": "dir/%00.txt", "legacyKey": "dir/\u0000.txt" }] } },
+    { "op": "files.put", "args": { "ns": "workspace", "path": "dir/%00.txt", "inline": "eQ==" }, "expect": { "legacyKey": "dir/\u0000.txt" } },
+    { "op": "kv.put", "args": { "ns": "settings", "key": "%", "json": "empty", "legacyKey": "" }, "expect": {} },
+    { "op": "kv.get", "args": { "ns": "settings", "key": "%" }, "expect": { "key": "%", "legacyKey": "", "json": "empty" } },
+    { "op": "kv.put", "args": { "ns": "settings", "key": "theme", "json": "dark" }, "expect": {} },
+    { "op": "kv.list", "args": { "ns": "settings" }, "expect": { "items": [{ "key": "%", "legacyKey": "" }, { "key": "theme", "legacyKey": null }] } },
+    { "op": "skills.put", "args": { "id": "s%0A", "json": { "name": "s" }, "legacyKey": "s\n" }, "expect": {} },
+    { "op": "skills.get", "args": { "id": "s%0A" }, "expect": { "id": "s%0A", "legacyKey": "s\n", "json": { "name": "s" } } },
+    { "op": "skills.put", "args": { "id": "s%0A", "json": { "name": "s2" } }, "expect": {} },
+    { "op": "skills.list", "args": {}, "expect": { "items": [{ "id": "s%0A", "legacyKey": "s\n" }] } },
+    { "op": "runs.save", "args": { "runId": "r%0D", "status": "running", "resumable": true, "snapshot": {}, "legacyKey": "r\r" }, "expect": {} },
+    { "op": "runs.save", "args": { "runId": "r%0D", "status": "running", "resumable": true, "snapshot": { "step": 2 } }, "expect": {} },
+    { "op": "runs.get", "args": { "runId": "r%0D" }, "expect": { "runId": "r%0D", "legacyKey": "r\r", "snapshot": { "step": 2 } } },
+    { "op": "runs.listInterrupted", "args": {}, "expect": { "items": [{ "runId": "r%0D" }] } },
+    {
+      "op": "conformance.dump",
+      "args": { "tables": ["kv"] },
+      "expect": { "tables": { "kv": [{ "ns": "settings", "key": "%", "legacyKey": "" }, { "ns": "settings", "key": "theme", "legacyKey": null }] } }
+    },
+    { "op": "store.reopen", "args": {}, "expect": {} },
+    { "op": "chats.get", "args": { "id": "c%0A1" }, "expect": { "legacyKey": "c\n1" } },
+    { "op": "kv.get", "args": { "ns": "settings", "key": "%" }, "expect": { "legacyKey": "" } }
+  ]
+}

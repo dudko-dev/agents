@@ -9,6 +9,7 @@
         "contentAt": 1699000000000,
         "usage": null,
         "source": null,
+        "legacyKey": null,
         "changeSeq": 1,
         "updatedAt": 1700000300000,
         "deletedAt": null
@@ -21,6 +22,7 @@
         "contentAt": 1698000100000,
         "usage": null,
         "source": null,
+        "legacyKey": null,
         "changeSeq": 17,
         "updatedAt": 1700000100000,
         "deletedAt": 1700000100000
@@ -33,6 +35,7 @@
         "contentAt": 1699900000000,
         "usage": null,
         "source": "https://agent.example",
+        "legacyKey": null,
         "changeSeq": 12,
         "updatedAt": 1700000000000,
         "deletedAt": null
@@ -48,6 +51,7 @@
           "outputTokens": 20
         },
         "source": null,
+        "legacyKey": null,
         "changeSeq": 5,
         "updatedAt": 1700000000000,
         "deletedAt": null
@@ -63,6 +67,7 @@
           "role": "user",
           "text": "bye"
         },
+        "legacyKey": null,
         "changeSeq": 16,
         "updatedAt": 1700000100000,
         "deletedAt": 1700000100000
@@ -76,6 +81,7 @@
           "role": "user",
           "text": "first"
         },
+        "legacyKey": null,
         "changeSeq": 7,
         "updatedAt": 1700000000000,
         "deletedAt": null
@@ -89,6 +95,7 @@
           "role": "user",
           "text": "second"
         },
+        "legacyKey": null,
         "changeSeq": 11,
         "updatedAt": 1700000000000,
         "deletedAt": null
@@ -102,6 +109,7 @@
           "role": "assistant",
           "text": "third"
         },
+        "legacyKey": null,
         "changeSeq": 9,
         "updatedAt": 1700000000000,
         "deletedAt": null
@@ -115,6 +123,7 @@
           "role": "user",
           "text": "hello"
         },
+        "legacyKey": null,
         "changeSeq": 2,
         "updatedAt": 1700000000000,
         "deletedAt": null
@@ -133,6 +142,7 @@
             }
           ]
         },
+        "legacyKey": null,
         "changeSeq": 4,
         "updatedAt": 1700000000000,
         "deletedAt": null
@@ -172,6 +182,7 @@
             "b"
           ]
         },
+        "legacyKey": null,
         "changeSeq": 18,
         "updatedAt": 1700000200000,
         "deletedAt": null
@@ -185,6 +196,7 @@
         "snapshot": {
           "done": true
         },
+        "legacyKey": null,
         "changeSeq": 19,
         "updatedAt": 1700000200000,
         "deletedAt": null
@@ -219,6 +231,20 @@
     "files": [
       {
         "ownerId": "local",
+        "ns": "legacy",
+        "path": "dir/%0A",
+        "size": 1,
+        "mime": null,
+        "encoding": "utf8",
+        "sha256": null,
+        "inline": "eA==",
+        "legacyKey": "dir/\n",
+        "changeSeq": 30,
+        "updatedAt": 1700000300000,
+        "deletedAt": null
+      },
+      {
+        "ownerId": "local",
         "ns": "workspace",
         "path": "notes.md",
         "size": 8,
@@ -226,6 +252,7 @@
         "encoding": "utf8",
         "sha256": null,
         "inline": "IyBOb3Rlcwo=",
+        "legacyKey": null,
         "changeSeq": 20,
         "updatedAt": 1700000200000,
         "deletedAt": null
@@ -239,6 +266,7 @@
         "encoding": "utf8",
         "sha256": null,
         "inline": "b2xk",
+        "legacyKey": null,
         "changeSeq": 23,
         "updatedAt": 1700000300000,
         "deletedAt": 1700000300000
@@ -252,6 +280,7 @@
         "encoding": "base64",
         "sha256": "2d4566582844690f8634a8b2534ea5221560038c6c0650c99140759bad603ae2",
         "inline": null,
+        "legacyKey": null,
         "changeSeq": 21,
         "updatedAt": 1700000200000,
         "deletedAt": null
@@ -263,14 +292,30 @@
         "sha256": "2d4566582844690f8634a8b2534ea5221560038c6c0650c99140759bad603ae2",
         "size": 7,
         "complete": true,
-        "createdAt": 1700000000000
+        "createdAt": 1700000000000,
+        "lastTouched": 1700000000000
       },
       {
         "ownerId": "local",
         "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
         "size": 10,
         "complete": false,
-        "createdAt": 1700000300000
+        "createdAt": 1700000300000,
+        "lastTouched": 1700000300000
+      }
+    ],
+    "blob_parts": [
+      {
+        "ownerId": "local",
+        "sha256": "2d4566582844690f8634a8b2534ea5221560038c6c0650c99140759bad603ae2",
+        "idx": 0,
+        "data": "UE5HREFUQQ=="
+      },
+      {
+        "ownerId": "local",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "idx": 0,
+        "data": "YWJj"
       }
     ],
     "blob_refs": [
@@ -295,6 +340,7 @@
           "name": "summarize",
           "description": "Summarise text"
         },
+        "legacyKey": null,
         "changeSeq": 24,
         "updatedAt": 1700000300000,
         "deletedAt": null
@@ -307,6 +353,7 @@
         "json": {
           "text": "prefer short answers"
         },
+        "legacyKey": null,
         "changeSeq": 25,
         "updatedAt": 1700000300000,
         "deletedAt": null
@@ -319,6 +366,7 @@
         "json": {
           "text": "the user lives in Minsk"
         },
+        "legacyKey": null,
         "changeSeq": 26,
         "updatedAt": 1700000300000,
         "deletedAt": null
@@ -330,7 +378,18 @@
         "ns": "settings",
         "key": "theme",
         "json": "light",
+        "legacyKey": null,
         "changeSeq": 2,
+        "updatedAt": 1700000300000,
+        "deletedAt": null
+      },
+      {
+        "ownerId": "local",
+        "ns": "legacy",
+        "key": "a%0Ab%25c",
+        "json": "a key with a line break and a percent sign",
+        "legacyKey": "a\nb%c",
+        "changeSeq": 29,
         "updatedAt": 1700000300000,
         "deletedAt": null
       },
@@ -342,6 +401,7 @@
           "provider": "openai",
           "model": "gpt-x"
         },
+        "legacyKey": null,
         "changeSeq": 28,
         "updatedAt": 1700000300000,
         "deletedAt": null
@@ -351,6 +411,7 @@
         "ns": "settings",
         "key": "theme",
         "json": "dark",
+        "legacyKey": null,
         "changeSeq": 27,
         "updatedAt": 1700000300000,
         "deletedAt": null
@@ -391,7 +452,7 @@
       },
       {
         "ownerId": "local",
-        "changeSeq": 28,
+        "changeSeq": 30,
         "vectorsModel": "embed-v1"
       }
     ],
@@ -408,8 +469,5 @@
         "value": "1"
       }
     ]
-  },
-  "bytes": [
-    "UE5HREFUQQ=="
-  ]
+  }
 }

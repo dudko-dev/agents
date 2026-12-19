@@ -1,0 +1,110 @@
+{
+  "description": "Expected ids of keys of an older store (README, Legacy keys), made by code written apart from the reference, one rule at a time. `key` / `id` are the text; `keyParts` / `idParts` are [text, repeat] pieces, for the long ones.",
+  "cases": [
+    {
+      "note": "a key that breaks no rule is its own id",
+      "key": "plain",
+      "id": "plain"
+    },
+    {
+      "note": "a path",
+      "key": "dir/sub/file.txt",
+      "id": "dir/sub/file.txt"
+    },
+    {
+      "note": "the empty key",
+      "key": "",
+      "id": "%"
+    },
+    {
+      "note": "a line break",
+      "key": "a\nb",
+      "id": "a%0Ab"
+    },
+    {
+      "note": "a tab and a carriage return",
+      "key": "t\tx\r",
+      "id": "t%09x%0D"
+    },
+    {
+      "note": "NUL",
+      "key": "a\u0000b",
+      "id": "a%00b"
+    },
+    {
+      "note": "DEL",
+      "key": "\u007f",
+      "id": "%7F"
+    },
+    {
+      "note": "a percent sign is encoded too (an id of this kind is never made otherwise)",
+      "key": "100%",
+      "id": "100%25"
+    },
+    {
+      "note": "a key that already looks like an encoding",
+      "key": "%0A",
+      "id": "%250A"
+    },
+    {
+      "note": "and the one it looks like",
+      "key": "\n",
+      "id": "%0A"
+    },
+    {
+      "note": "a percent and a tilde",
+      "key": "%~",
+      "id": "%25~"
+    },
+    {
+      "note": "C1 controls are allowed in an id and stay",
+      "key": "\u0085\u009f",
+      "id": "\u0085\u009f"
+    },
+    {
+      "note": "letters of other scripts and an astral character stay",
+      "key": "é日本語😀",
+      "id": "é日本語😀"
+    },
+    {
+      "note": "a path with a line break",
+      "key": "dir/\n",
+      "id": "dir/%0A"
+    },
+    {
+      "note": "upper-case hex digits",
+      "key": "\u001f\u0010",
+      "id": "%1F%10"
+    },
+    {
+      "note": "1024 characters: not too long",
+      "keyParts": [["y", 1024]],
+      "idParts": [["y", 1024]]
+    },
+    {
+      "note": "1025 characters: cut, then `%~` and the hash",
+      "keyParts": [["y", 1025]],
+      "idParts": [["y", 988], ["%~", 1], ["d27894a78480c4baf28429e24bf019b9", 1]]
+    },
+    {
+      "note": "the cut never splits an encoded character (987 letters, then a line break that would not fit)",
+      "keyParts": [["a", 987], ["\n", 1], ["b", 200]],
+      "idParts": [["a", 987], ["%~", 1], ["3026b8454aaee3410c3d02c1e6fb8f32", 1]]
+    },
+    {
+      "note": "astral characters count as one",
+      "keyParts": [["😀", 1100]],
+      "idParts": [["😀", 988], ["%~", 1], ["6548656606050de64eb6bd8379681451", 1]]
+    },
+    {
+      "note": "1024 astral characters are not too long",
+      "keyParts": [["😀", 1024]],
+      "idParts": [["😀", 1024]]
+    },
+    {
+      "note": "control characters grow the key: 400 line breaks are 1200 characters",
+      "keyParts": [["\n", 400]],
+      "idParts": [["%0A", 329], ["%~", 1], ["3f813151a9e160de072723ab606b7b7c", 1]]
+    }
+  ]
+}

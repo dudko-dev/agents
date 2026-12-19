@@ -1,14 +1,45 @@
 {
   "protocolVersion": "1",
   "name": "schema-open",
-  "description": "Opening a store: an empty one is initialised at the current schema version; one written by a NEWER schema than this code knows is refused (`schema_too_new`) and left as it is.",
+  "description": "Opening a store: an empty one is initialised at the current schema version; one written by a NEWER schema than this code knows is refused (`schema_too_new`) and left as it is. After a refusal every operation but the harness's own (`clock.*`, `conformance.*`, `store.reopen`) answers `schema_too_new` - writes included - until a store this code knows is loaded and opened.",
   "steps": [
     { "op": "conformance.load", "args": { "tables": {} }, "expect": {} },
     { "op": "store.reopen", "args": {}, "expect": {} },
     { "op": "store.info", "args": {}, "expect": { "schemaVersion": 1 } },
     { "op": "conformance.dump", "args": { "tables": ["meta"] }, "expect": { "tables": { "meta": [{ "key": "schema_version", "value": "1" }] } } },
-    { "op": "conformance.load", "args": { "tables": { "meta": [{ "key": "schema_version", "value": "2" }] } }, "expect": {} },
+    {
+      "op": "conformance.load",
+      "args": {
+        "tables": {
+          "meta": [{ "key": "schema_version", "value": "2" }],
+          "owner_state": [{ "ownerId": "local", "changeSeq": 1, "vectorsModel": null }],
+          "chats": [
+            { "ownerId": "local", "id": "c-future", "title": "Future", "createdAt": 1, "contentAt": 1, "usage": null, "source": null, "legacyKey": null, "changeSeq": 1, "updatedAt": 1, "deletedAt": null }
+          ]
+        }
+      },
+      "expect": {}
+    },
     { "op": "store.reopen", "args": {}, "error": { "code": "schema_too_new" } },
-    { "op": "conformance.dump", "args": { "tables": ["meta"] }, "expect": { "tables": { "meta": [{ "key": "schema_version", "value": "2" }] } } }
+    { "op": "conformance.dump", "args": {}, "expect": {}, "capture": { "refusedDump": "tables" } },
+    { "op": "conformance.dump", "args": { "tables": ["meta"] }, "expect": { "tables": { "meta": [{ "key": "schema_version", "value": "2" }] } } },
+    { "op": "chats.put", "args": { "id": "c-new", "title": "New", "createdAt": 2, "contentAt": 2 }, "error": { "code": "schema_too_new" }, "note": "a refused opening is not a store to write to" },
+    { "op": "chats.rename", "args": { "id": "c-future", "title": "Mine now" }, "error": { "code": "schema_too_new" } },
+    { "op": "chats.delete", "args": { "id": "c-future" }, "error": { "code": "schema_too_new" } },
+    { "op": "kv.put", "args": { "ns": "n", "key": "k", "json": 1 }, "error": { "code": "schema_too_new" } },
+    { "op": "blobs.put", "args": { "data": "eA==" }, "error": { "code": "schema_too_new" } },
+    { "op": "blobs.collect", "args": {}, "error": { "code": "schema_too_new" } },
+    { "op": "tombstones.purge", "args": { "before": 100 }, "error": { "code": "schema_too_new" } },
+    { "op": "chats.get", "args": { "id": "c-future" }, "error": { "code": "schema_too_new" }, "note": "reads are refused too: what a newer schema wrote is not for this code to read" },
+    { "op": "chats.list", "args": {}, "error": { "code": "schema_too_new" } },
+    { "op": "store.info", "args": {}, "error": { "code": "schema_too_new" } },
+    { "op": "chats.put", "args": { "owner": "alice", "id": "c-new", "title": "New", "createdAt": 2, "contentAt": 2 }, "error": { "code": "schema_too_new" } },
+    { "op": "conformance.dump", "args": {}, "expect": { "tables": { "$var": "refusedDump" } }, "note": "nothing changed" },
+    { "op": "conformance.load", "args": { "tables": {} }, "expect": {} },
+    { "op": "chats.list", "args": {}, "error": { "code": "schema_too_new" }, "note": "loading is not opening: the refusal stays until the store is opened again" },
+    { "op": "store.reopen", "args": {}, "expect": {} },
+    { "op": "store.info", "args": {}, "expect": { "schemaVersion": 1 } },
+    { "op": "chats.put", "args": { "id": "c-new", "title": "New", "createdAt": 2, "contentAt": 2 }, "expect": { "id": "c-new", "changeSeq": 1 } },
+    { "op": "chats.list", "args": {}, "expect": { "items": [{ "id": "c-new" }] } }
   ]
 }

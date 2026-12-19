@@ -2,6 +2,7 @@
 // raises, and the one interface a backend implements for the shared scenarios. The model is
 // spec/model.schema.json, the operations are spec/ports.json; these are the numbers and the shapes
 // those documents refer to.
+import { createHash } from 'node:crypto'
 
 export const STORAGE_PROTOCOL_VERSION = '1'
 // The logical schema version of the model (`meta.schema_version`).
@@ -10,8 +11,9 @@ export const DEFAULT_OWNER = 'local'
 
 // Inline bytes of a catalogue entry: at most this many (decoded).
 export const INLINE_MAX_BYTES = 65_536
-// The collector keeps a blob nothing references for this long, counted from `createdAt`; only a
-// blob MORE than this old goes.
+// The collector keeps a blob nothing references for this long, counted from the last time the
+// bytes were used (`lastTouched`: begun again, a part written, committed, a reference released);
+// only a blob MORE than this old goes.
 export const BLOB_GRACE_MS = 86_400_000
 export const PAGE_DEFAULT = 50
 export const PAGE_MAX = 500
@@ -84,3 +86,49 @@ export const encodeRefPart = (part: string): string => {
 }
 
 export const refId = (...parts: string[]): string => parts.map(encodeRefPart).join('/')
+
+// ---- legacy keys
+
+// The longest id (in characters, code points), and what is left of it for the kept part of a key
+// that is too long: 988 + "%~" + 32 hex digits = 1022.
+export const ID_MAX_CHARS = 1024
+const LEGACY_KEPT_CHARS = 988
+
+// The id a key of an older store gets in this model, where the key breaks the rules of an id (no
+// control characters, 1..1024 characters). Deterministic, so a migration run twice, or on two
+// devices, gives one id; the original key is kept beside it (`legacyKey`) and is what a backup
+// writes back.
+//
+//   - a control character (U+0000..U+001F, U+007F) and `%` itself become `%XX` per UTF-8 byte,
+//     upper-case hex; every other character stays - so a key that breaks no rule only changes
+//     where it has a `%`, and two keys never share an id;
+//   - the empty key is `%` (never made otherwise: a `%` of a key is always `%25`);
+//   - a result longer than 1024 characters is its first 988 characters (never half of a `%XX`),
+//     then `%~` and the first 32 hex digits of the SHA-256 of the key's UTF-8 bytes (`%~` is not
+//     made otherwise either).
+//
+// The key must be well-formed Unicode: no backend can hold a lone surrogate, so such a key is
+// reported by the migration, not guessed at.
+export const legacyId = (key: string): string => {
+  if (key === '') return '%'
+  const units: string[] = []
+  for (const ch of key) {
+    const c = ch.codePointAt(0)!
+    units.push(
+      c < 0x20 || c === 0x7f || ch === '%'
+        ? `%${c.toString(16).toUpperCase().padStart(2, '0')}`
+        : ch,
+    )
+  }
+  const whole = units.join('')
+  if ([...whole].length <= ID_MAX_CHARS) return whole
+  let kept = ''
+  let n = 0
+  for (const u of units) {
+    const len = [...u].length
+    if (n + len > LEGACY_KEPT_CHARS) break
+    kept += u
+    n += len
+  }
+  return `${kept}%~${createHash('sha256').update(key, 'utf8').digest('hex').slice(0, 32)}`
+}
