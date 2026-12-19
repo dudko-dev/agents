@@ -12,6 +12,7 @@ import {
 } from '../reference/backup.ts'
 import { readZip, writeZip, type IZipLimits } from '../reference/zip.ts'
 import { BACKUP_LIMITS, type IBackupLimits } from './backup-spec.ts'
+import { craftZip } from './zip-craft.ts'
 import { SAMPLE_APP_VERSION, SAMPLE_CREATED, SAMPLE_ID, sampleContent } from './backup-sample.ts'
 
 export type BackupExpect =
@@ -113,6 +114,16 @@ export const BACKUP_CASES: IBackupCase[] = [
     'headFormat',
     (e) => e.set('manifest.json', new TextEncoder().encode('{"format": ')),
   ),
+  {
+    name: 'name-not-nfc-in-the-shared-format',
+    note: 'an entry named with a letter and a combining accent: the shared format is strict about it',
+    expect: { error: 'damaged', guard: 'nameNotNfc' },
+    build: () =>
+      craftZip([
+        ...[...entriesOf(baseArchive())].map(([name, data]) => ({ name, data })),
+        { name: 'e\u0301.txt', data: new TextEncoder().encode('x') },
+      ]),
+  },
   errorCase('another-format', 'a manifest of some other format', 'not_backup', 'headFormat', (e) =>
     manifest(e, (m) => {
       m.format = 'example.test/other-backup'
@@ -312,6 +323,50 @@ export const BACKUP_CASES: IBackupCase[] = [
         return c
       }),
   ),
+  partCase(
+    'message-id-used-twice',
+    'two messages of one chat with one id (a store holds one message per id)',
+    'chats',
+    'partUnique',
+    (e) =>
+      change(e, 'chats/1.json', (c) => {
+        c.messages[1].id = c.messages[0].id
+        return c
+      }),
+  ),
+  partCase(
+    'legacy-key-of-no-message',
+    'an original key for an id the chat has no message of',
+    'chats',
+    'partShape',
+    (e) =>
+      change(e, 'chats/1.json', (c) => {
+        c.legacyKeys = { 'm%099': 'm\t9' }
+        return c
+      }),
+  ),
+  partCase(
+    'legacy-key-that-is-an-id',
+    'an original key that is a good id (nothing to keep)',
+    'chats',
+    'partShape',
+    (e) =>
+      change(e, 'chats/1.json', (c) => {
+        c.legacyKeys = { m1: 'm1' }
+        return c
+      }),
+  ),
+  partCase(
+    'legacy-key-of-another-id',
+    'an original key whose encoding is not the id it is given for',
+    'chats',
+    'partShape',
+    (e) =>
+      change(e, 'chats/1.json', (c) => {
+        c.legacyKeys = { m1: 'a\tb' }
+        return c
+      }),
+  ),
   partCase('picture-that-is-not-a-picture', 'a data URL of a script', 'chats', 'partShape', (e) =>
     change(e, 'chats/2.json', (c) => {
       c.messages[0].attachments[0].dataUrl = 'data:text/html;base64,PHNjcmlwdD4='
@@ -400,6 +455,28 @@ export const BACKUP_CASES: IBackupCase[] = [
     (e) =>
       change(e, 'mcp.json', (l) => {
         l[0].headers = { 'X-Api-Key': 'FAKE' }
+        return l
+      }),
+  ),
+  partCase(
+    'mcp-rule-by-the-tool-name',
+    "a rule named by the tool only (the web app's old way): the shared format names the server too",
+    'mcp',
+    'partShape',
+    (e) =>
+      change(e, 'mcp.json', (l) => {
+        l[0].toolPermissions = { show: 'allow' }
+        return l
+      }),
+  ),
+  partCase(
+    'mcp-rule-with-no-tool',
+    "a rule that is the server's name and two underscores and nothing more",
+    'mcp',
+    'partShape',
+    (e) =>
+      change(e, 'mcp.json', (l) => {
+        l[0].toolPermissions = { maps__: 'allow' }
         return l
       }),
   ),

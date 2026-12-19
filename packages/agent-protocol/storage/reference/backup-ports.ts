@@ -6,11 +6,14 @@
 //
 // Keys: a backup holds the ORIGINAL key of everything (a chat id, a file path, a skill name), never
 // an encoding. Export writes `legacyKey ?? key`; import stores `legacyId(key)` and names the key
-// as `legacyKey` where the id differs (README "Legacy keys").
+// as `legacyKey` where the id differs (README "Legacy keys"). The one exception is the id of a
+// message whose original key has a control character or is empty: the id of a message in a backup
+// has none, so the backup holds the store's id and the original in the chat's `legacyKeys`.
 import { createHash } from 'node:crypto'
 import { INLINE_MAX_BYTES, legacyId, type IStorageBackend } from '../src/contract.ts'
 import { BACKUP_LIMITS, createBackupValidators, type BackupDef } from '../src/backup-spec.ts'
 import {
+  breaksIdRules,
   pathProblem,
   type IAppSection,
   type IBackupChat,
@@ -133,8 +136,12 @@ export const exportBackup = async (
   const chats: IBackupChat[] = []
   for await (const h of pages<IChatHeader>(backend, 'chats.list', args(o, {}))) {
     const messages: JsonObject[] = []
+    const legacyKeys: Record<string, string> = {}
     for await (const m of pages<IMessage>(backend, 'messages.list', args(o, { chatId: h.id }))) {
-      messages.push({ ...m.json, id: m.legacyKey ?? m.msgId })
+      if (m.legacyKey !== null && breaksIdRules(m.legacyKey)) {
+        messages.push({ ...m.json, id: m.msgId })
+        legacyKeys[m.msgId] = m.legacyKey
+      } else messages.push({ ...m.json, id: m.legacyKey ?? m.msgId })
     }
     const chat: IBackupChat = {
       id: h.legacyKey ?? h.id,
@@ -144,6 +151,7 @@ export const exportBackup = async (
       ...(h.usage && typeof h.usage === 'object' ? { usage: h.usage } : {}),
       ...(h.source !== null ? { source: h.source } : {}),
       messages,
+      ...(Object.keys(legacyKeys).length > 0 ? { legacyKeys } : {}),
     }
     const bad = validators.check('ChatRecord', chat)[0]
     if (bad) skipped.push({ part: 'chats', key: chat.id, why: bad })
@@ -314,6 +322,33 @@ export const importBackup = async (
           ...(stored ? { base: { contentAt: stored.contentAt, known: [] } } : {}),
         }),
       )
+      // A message of an older store whose key breaks the rules of an id: the save has it under its
+      // id; the key it had is written on its row, as the migration writes it.
+      const keys = Object.entries(chat.legacyKeys ?? {})
+      if (keys.length > 0) {
+        const rows = new Map<string, IMessage & { ord: number }>()
+        for await (const m of pages<IMessage & { ord: number }>(
+          backend,
+          'messages.list',
+          args(o, { chatId: id }),
+        ))
+          rows.set(m.msgId, m)
+        for (const [msgId, original] of keys) {
+          const row = rows.get(msgId)
+          if (!row || row.legacyKey === original) continue
+          await backend.call(
+            'messages.put',
+            args(o, {
+              chatId: id,
+              msgId,
+              ord: row.ord,
+              json: row.json,
+              contentAt: chat.contentAt,
+              legacyKey: original,
+            }),
+          )
+        }
+      }
       if (stored) counts.updated += 1
       else counts.added += 1
     }

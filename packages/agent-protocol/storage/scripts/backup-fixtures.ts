@@ -3,6 +3,8 @@
 //   old/       the two formats the apps wrote before the shared one, FROZEN copies of the apps' own
 //              fixtures (made by their real writers); never regenerated, only checked by hash
 //   new/       archives of the shared format made by the reference writer
+//   legacy/    archives of the OLD formats that the apps' own writers do not make but their readers
+//              take (src/legacy-cases.ts): what a reader must not lose of an old backup
 //   hostile/   one archive per guard of the container (src/zip-cases.ts): a refusal each
 //   damaged/   one archive per guard above it (src/backup-cases.ts): a refusal, or a part left out
 //   index.json every archive with its SHA-256 and what a reader must answer
@@ -38,6 +40,7 @@ import {
 } from '../src/backup-sample.ts'
 import { BACKUP_LIMITS, type IBackupLimits } from '../src/backup-spec.ts'
 import { FIXTURES_DIR, STORAGE_ROOT } from '../src/paths.ts'
+import { LEGACY_CASES, type LegacyExpect } from '../src/legacy-cases.ts'
 import { ZIP_CASES } from '../src/zip-cases.ts'
 import type { IZipLimits } from '../reference/zip.ts'
 import { pretty } from './pretty.ts'
@@ -119,7 +122,7 @@ const NEW: { file: string; note: string; make: () => Uint8Array }[] = [
 
 export interface IIndexEntry {
   file: string
-  group: 'old' | 'new' | 'hostile' | 'damaged'
+  group: 'old' | 'new' | 'legacy' | 'hostile' | 'damaged'
   note: string
   sha256: string
   // old: where the app keeps it
@@ -127,7 +130,7 @@ export interface IIndexEntry {
   // Limits smaller than a real backup's, where the case needs them (a reader takes them as given).
   limits?: Partial<IBackupLimits | IZipLimits>
   // hostile: what the CONTAINER reader answers; damaged: what the backup reader answers.
-  expect?: { error: string; guard: string | null } | BackupExpect
+  expect?: { error: string; guard: string | null } | BackupExpect | LegacyExpect
 }
 
 export interface IIndexFile {
@@ -158,6 +161,19 @@ export const buildAll = (): IBuilt[] => {
     out.push({
       bytes,
       entry: { file: n.file, group: 'new', note: n.note, sha256: sha256(bytes) },
+    })
+  }
+  for (const c of LEGACY_CASES) {
+    const bytes = c.build()
+    out.push({
+      bytes,
+      entry: {
+        file: `legacy/${c.name}.zip`,
+        group: 'legacy',
+        note: c.note,
+        sha256: sha256(bytes),
+        expect: c.expect,
+      },
     })
   }
   for (const c of ZIP_CASES) {
@@ -220,7 +236,7 @@ export const readsOf = (bytes: Uint8Array): Record<string, unknown> => {
 export const reads = (built: IBuilt[]): Record<string, unknown> =>
   Object.fromEntries(
     built
-      .filter((b) => b.entry.group === 'old' || b.entry.group === 'new')
+      .filter((b) => ['old', 'new', 'legacy'].includes(b.entry.group))
       .map((b) => [b.entry.file, readsOf(b.bytes)]),
   )
 
@@ -232,7 +248,7 @@ const indexOf = (built: IBuilt[]): IIndexFile => ({
 
 const write = (built: IBuilt[]): void => {
   // The old copies are frozen: written only when absent (their hashes are in the index).
-  for (const group of ['new', 'hostile', 'damaged'])
+  for (const group of ['new', 'legacy', 'hostile', 'damaged'])
     rmSync(join(BACKUP_FIXTURES, group), { force: true, recursive: true })
   for (const b of built) {
     const path = join(BACKUP_FIXTURES, b.entry.file)
@@ -269,7 +285,7 @@ export const staleBackup = (): string[] => {
       problems.push(`${b.entry.file}: its expected answer changed`)
     if (JSON.stringify(e.limits) !== JSON.stringify(b.entry.limits))
       problems.push(`${b.entry.file}: its limits changed`)
-    if (b.entry.group === 'new') {
+    if (b.entry.group === 'new' || b.entry.group === 'legacy') {
       if (JSON.stringify(readsOf(b.bytes)) !== JSON.stringify(readsOf(committed)))
         problems.push(`${b.entry.file}: regenerated, it is read otherwise`)
     } else if (b.entry.group === 'hostile') {

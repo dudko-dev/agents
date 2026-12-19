@@ -120,7 +120,7 @@ export const sampleContent = (app: 'web' | 'flutter', withKeys = false): IBackup
       enabled: true,
       skills: true,
       apps: true,
-      toolPermissions: { show: 'allow', delete_all: 'deny' },
+      toolPermissions: { maps__show: 'allow', maps__delete_all: 'deny' },
     },
     {
       name: 'docs',

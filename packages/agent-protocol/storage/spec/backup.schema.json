@@ -43,6 +43,12 @@
     "additionalData": "UTF-8 of `<keys format>/1/<manifest id>` where `<keys format>` is `<backup format>/keys`",
     "passphraseMinChars": 12
   },
+  "x-notes": {
+    "description": "What a reader says it did to an old backup to read it (`IBackupRead.notes`), one line each; the chat's id is its key. A new-format backup is never changed: it is read as it is, or a part of it is left out.",
+    "chat_field_dropped:<chat>:<field>": "a field of an old chat that the shared chat has no place for",
+    "message_id_generated:<chat>": "a message of an old chat had no id (the Flutter format allowed it) or its id was one the chat already had: it got `legacy-` + the base32 (RFC 4648, lower case, no padding) of SHA-256 over `<chat id>`, a line feed and the message's index in the chat (decimal, from 0); said once for the chat",
+    "message_id_mapped:<chat>": "a message of an old chat had an id that breaks the rules of an id (empty, or a tab, line feed or carriage return in it): its id is `legacyId` of it, the original in `legacyKeys`; said once for the chat"
+  },
   "$defs": {
     "Millis": { "type": "integer", "minimum": 0, "maximum": 8640000000000000 },
     "Line": {
@@ -182,11 +188,27 @@
       }
     },
     "Message": {
-      "description": "A message as the app keeps it: only what every app reads is checked, every other field is carried as it is. `id` is required and is a key of the store (no control character at all: the two old formats allowed a tab or a line feed in it, this one does not, and a chat that has one is left out).",
+      "description": "A message as the app keeps it: only what every app reads is checked, every other field is carried as it is. `id` is required and is a key of the store (no control character at all: the two old formats allowed a tab or a line feed in it, this one does not; an old chat that has one is read with the id mapped, see `OldMessage` and `legacyKeys`).",
       "type": "object",
       "required": ["id", "role", "content"],
       "properties": {
-        "id": { "type": "string", "minLength": 1, "maxLength": 200, "pattern": "^[^\\u0000-\\u001f\\u007f]+$" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 1024, "pattern": "^[^\\u0000-\\u001f\\u007f]+$" },
+        "role": { "enum": ["user", "assistant"] },
+        "content": { "type": "string" },
+        "attachments": { "type": "array", "items": { "$ref": "#/$defs/Attachment" } },
+        "steps": { "type": "array" },
+        "approvals": { "type": "array" },
+        "subagents": { "type": "array" },
+        "notes": { "type": "array" },
+        "media": { "type": "array" }
+      }
+    },
+    "OldMessage": {
+      "description": "A message of either old format. Both let the id be empty or have a tab, a line feed or a carriage return in it (any other control character is refused, as there); the Flutter format let it be absent. None of that is lost: a reader maps the id (`legacyId`, the original kept in `legacyKeys` of the chat) or makes one (`x-notes`), so that the shared `Message` holds.",
+      "type": "object",
+      "required": ["role", "content"],
+      "properties": {
+        "id": { "type": "string", "maxLength": 200, "pattern": "^[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$" },
         "role": { "enum": ["user", "assistant"] },
         "content": { "type": "string" },
         "attachments": { "type": "array", "items": { "$ref": "#/$defs/Attachment" } },
@@ -198,7 +220,7 @@
       }
     },
     "ChatRecord": {
-      "description": "`chats/<n>.json`: one chat, as the store's `chats` + `messages` rows say it (`contentAt` is the chat's, `usage` its total). The ids of a chat and of its messages are the ORIGINAL keys (a `legacyKey` when the store has one), never an encoding. In the two old formats `contentAt` is called `updatedAt` and `usage` `totalUsage`.",
+      "description": "`chats/<n>.json`: one chat, as the store's `chats` + `messages` rows say it (`contentAt` is the chat's, `usage` its total). The ids of a chat and of its messages are the ORIGINAL keys, never an encoding - except a message whose key in the store is one of an older store that breaks the rules of an id (a control character, empty): its `id` here is the store's id (the encoding, which holds the rules of `Message`) and `legacyKeys` says the original, so that nothing is lost and the id stays strict. Each message id is used once. In the two old formats `contentAt` is called `updatedAt` and `usage` `totalUsage`.",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "title", "createdAt", "contentAt", "messages"],
@@ -209,7 +231,14 @@
         "contentAt": { "$ref": "#/$defs/Millis" },
         "usage": { "type": "object" },
         "source": { "$ref": "#/$defs/Line", "maxLength": 2000 },
-        "messages": { "type": "array", "items": { "$ref": "#/$defs/Message" } }
+        "messages": { "type": "array", "items": { "$ref": "#/$defs/Message" } },
+        "legacyKeys": {
+          "description": "The original key of a message whose id is the encoding of one (`legacyId`: the id of a key that is empty or has a control character). Each key is a message's id of this chat; the reader checks that `legacyId(value)` is the key and that the value is such a key.",
+          "type": "object",
+          "maxProperties": 100000,
+          "propertyNames": { "minLength": 1, "maxLength": 1024, "pattern": "^[^\\u0000-\\u001f\\u007f]+$" },
+          "additionalProperties": { "type": "string", "maxLength": 200 }
+        }
       }
     },
     "OldChatRecord": {
@@ -224,7 +253,7 @@
         "updatedAt": { "$ref": "#/$defs/Millis" },
         "totalUsage": { "type": "object" },
         "source": { "$ref": "#/$defs/Line", "maxLength": 2000 },
-        "messages": { "type": "array", "items": { "$ref": "#/$defs/Message" } }
+        "messages": { "type": "array", "items": { "$ref": "#/$defs/OldMessage" } }
       }
     },
     "SkillRecord": {
@@ -251,7 +280,7 @@
       }
     },
     "McpRecord": {
-      "description": "`mcp.json` is a list of these (at most 50, each name once): the NAMES of a server's headers, never a value (the values are in the keys section). Both apps' records are this one shape (a backup from before `skills`, `apps` or `toolPermissions` existed lacks them: none); what an address or a tool name must be stays in the apps.",
+      "description": "`mcp.json` is a list of these (at most 50, each name once): the NAMES of a server's headers, never a value (the values are in the keys section). Both apps' records are this one shape (a backup from before `skills`, `apps` or `toolPermissions` existed lacks them: none); what an address or a tool name must be stays in the apps. A tool's rule is under `<server name>__<tool name>` (the Flutter app's key; the web app's old backups have the bare tool name, which a reader of that format turns into this one); the reader of the shared format checks the server's name is the start of each key and a tool follows.",
       "type": "object",
       "additionalProperties": false,
       "required": ["name", "url", "auth", "enabled", "headerNames"],
@@ -274,8 +303,8 @@
         },
         "toolPermissions": {
           "type": "object",
-          "maxProperties": 1000,
-          "propertyNames": { "minLength": 1, "maxLength": 200 },
+          "maxProperties": 1024,
+          "propertyNames": { "minLength": 4, "maxLength": 400 },
           "additionalProperties": { "enum": ["allow", "ask", "deny"] }
         }
       }

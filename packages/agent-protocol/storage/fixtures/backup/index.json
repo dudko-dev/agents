@@ -76,19 +76,54 @@
       "file": "new/full-web.zip",
       "group": "new",
       "note": "made by the web app: every part, the keys under the passphrase",
-      "sha256": "6a4471bb1112ae85bca09c1d618998088a580135a72923f2edaebdc74e56b8f3"
+      "sha256": "ba062de211111a45a8057cc693e6c320bc600f7e575d1cb1916b7c66962a8662"
     },
     {
       "file": "new/full-flutter.zip",
       "group": "new",
       "note": "made by the Flutter app: its settings and model choice are its own",
-      "sha256": "e555f147beacb86e1759f2e39faf67590a4390b0a0caeae243eb0c4d1260a3a8"
+      "sha256": "4e47d45960e8c0bb9f5be35c4b41b5dbeaa8efecffb92e9e3d543ccf6cd5c062"
     },
     {
       "file": "new/empty.zip",
       "group": "new",
       "note": "nothing but the manifest",
       "sha256": "87024696dd683b13068ba2933984857783334339e2bc407071d7d9b7c46a065d"
+    },
+    {
+      "file": "legacy/flutter-messages-without-ids.zip",
+      "group": "legacy",
+      "note": "a Flutter chat whose messages 0 and 2 have no id (the Flutter reader takes that)",
+      "sha256": "4705c04184170c835eaf06b0f393a72dbaa8cd84656dee908064d43bdf5d6177",
+      "expect": "read"
+    },
+    {
+      "file": "legacy/flutter-message-id-used-twice.zip",
+      "group": "legacy",
+      "note": "a Flutter chat whose three messages have one id (neither old reader checks it)",
+      "sha256": "005256c1292709f9d677e60a55c84521aaea40b85713ba5542a4b690963345aa",
+      "expect": "read"
+    },
+    {
+      "file": "legacy/web-message-ids-with-control-characters.zip",
+      "group": "legacy",
+      "note": "a web chat whose message ids have a tab, nothing, a line feed, a carriage return; and one that meets an id another has",
+      "sha256": "9b6beb7a0f8c2239e1b1450269cd76bdc19a1e03c8477c689ae9d89f3dd82dce",
+      "expect": "read"
+    },
+    {
+      "file": "legacy/web-tool-rules-by-tool-name.zip",
+      "group": "legacy",
+      "note": "a web server whose rules are named by the tool (one has a double underscore in it)",
+      "sha256": "854af85c62db555f629867cd2c873c8062892068c78b9cfdffdb73f3ca0f6063",
+      "expect": "read"
+    },
+    {
+      "file": "legacy/web-entry-name-not-nfc.zip",
+      "group": "legacy",
+      "note": "a web backup with a name that is not in normal form: read as its normal form (the web reader does), so it is a name no backup has",
+      "sha256": "2ed7421a9edee8c5e23491f0240ade349d3806fa1e3911d0ca53cae86696cb2f",
+      "expect": {"error":"not_backup","guard":"foreignEntry"}
     },
     {
       "file": "hostile/not-a-zip.zip",
@@ -375,273 +410,322 @@
       "file": "damaged/no-manifest.zip",
       "group": "damaged",
       "note": "an archive without manifest.json",
-      "sha256": "15d8c1abf26935919f6c85561e963e8c3a790a9bb6812c492b4b1ea7704b744c",
+      "sha256": "a8d2c13b46676d7eaa49160e4ad405456ac656f7462fe8974f8dee1023c1532f",
       "expect": {"error":"not_backup","guard":"noManifest"}
     },
     {
       "file": "damaged/manifest-is-not-json.zip",
       "group": "damaged",
       "note": "a manifest that is not JSON",
-      "sha256": "b10a10a632b00cb2be907267609a41ca5e859535702ee7420a9321a6362ab41a",
+      "sha256": "f34782f16b68bab3dc3c8f1240412bfa33f0c14dceb0bfd9244c2824ae2313ca",
       "expect": {"error":"not_backup","guard":"headFormat"}
+    },
+    {
+      "file": "damaged/name-not-nfc-in-the-shared-format.zip",
+      "group": "damaged",
+      "note": "an entry named with a letter and a combining accent: the shared format is strict about it",
+      "sha256": "7941d14d0cd0a623f826c3ad99956828f51c4cf3c741bbc48c1b0e8126c199d6",
+      "expect": {"error":"damaged","guard":"nameNotNfc"}
     },
     {
       "file": "damaged/another-format.zip",
       "group": "damaged",
       "note": "a manifest of some other format",
-      "sha256": "785f2fa7c2b544d742c2079a70b5aabfb6b3ff36f4eb1e421cd18cd7f1625084",
+      "sha256": "41f4d8909e5ca0b56616d7d035e43e3660f536d176595af25d2ebbb23178ce9d",
       "expect": {"error":"not_backup","guard":"headFormat"}
     },
     {
       "file": "damaged/version-is-not-a-number.zip",
       "group": "damaged",
       "note": "a version that is not a whole number",
-      "sha256": "88138029254509a42176abbfa3b2a9c4fcc0e2edfad77a31f0990617789b841b",
+      "sha256": "7b0a10ca38c4cb7b9ab560bdbf7839b1f64e5e5b3c67052593dec07ab38c2a4f",
       "expect": {"error":"not_backup","guard":"headFormat"}
     },
     {
       "file": "damaged/version-zero.zip",
       "group": "damaged",
       "note": "version 0",
-      "sha256": "74c0998553018f97ebcb8a0cef615bd6723843634335ff18e02465086ecd679c",
+      "sha256": "e970c9f87b34fe59499f795543f2bbf9bf5420b32cc79cfa4bb2bb5be0bf5ad0",
       "expect": {"error":"not_backup","guard":"headFormat"}
     },
     {
       "file": "damaged/newer-version.zip",
       "group": "damaged",
       "note": "a version this reader does not have",
-      "sha256": "c0b4a29e156cb3f18fac309d63b40a09cf9f9035744df11877aaee9b47c463a7",
+      "sha256": "82064bb4dffc3ceed1e37a4734beab459896a478219e7770c83be37639b5730e",
       "expect": {"error":"newer","guard":"newer"}
     },
     {
       "file": "damaged/entry-of-no-backup.zip",
       "group": "damaged",
       "note": "an entry a backup never has",
-      "sha256": "4131791e6740b29f237e853e9fabbd67584969827d7fc4d7baaeaeeffc7699ca",
+      "sha256": "9090f02f8e20f23f233ba3e678ab659047fe76ca54774b107220dd33b851801d",
       "expect": {"error":"not_backup","guard":"foreignEntry"}
     },
     {
       "file": "damaged/chat-entry-with-a-zero.zip",
       "group": "damaged",
       "note": "chats/0.json: a chat is numbered from 1",
-      "sha256": "0a2c64bf3f35e71e642d6950912acca74f922301439678736f7083f21870921b",
+      "sha256": "50321cb7c85c56da593e0124d5576dc0dfc5562b02e744f805a3e8947e4c1f5d",
       "expect": {"error":"not_backup","guard":"foreignEntry"}
     },
     {
       "file": "damaged/manifest-has-another-field.zip",
       "group": "damaged",
       "note": "a manifest with a field of its own",
-      "sha256": "133694ed78a3481e91ccb4616b65f7036f90c63b64c46fa5224c089071837055",
+      "sha256": "cfbb02888c2466ab8acbd5377a16e2c38f5e2c0bdfaa9c60ac79c44ea53507ba",
       "expect": {"error":"damaged","guard":"manifestShape"}
     },
     {
       "file": "damaged/manifest-id-is-not-a-uuid.zip",
       "group": "damaged",
       "note": "an id that is not a UUID",
-      "sha256": "a0ccddaa586863a5e59920e22a856a95fd3750113fb9ea065cccee8c7f893bd9",
+      "sha256": "5b3c2a538e9c496814119458c44d09f074f498a8e58f71d75cae59cd2bb854f5",
       "expect": {"error":"damaged","guard":"manifestShape"}
     },
     {
       "file": "damaged/manifest-time-is-not-a-time.zip",
       "group": "damaged",
       "note": "a time that is not one",
-      "sha256": "70df9f400fe95657eddfdd21359f34a8c1b7cd0b4f61a76b24a037bfb6c5bd32",
+      "sha256": "22eca8f725a0ff4358ad0be688240602499c62b5233b0b0f1f3ceb8d0dbab41d",
       "expect": {"error":"damaged","guard":"manifestShape"}
     },
     {
       "file": "damaged/manifest-count-is-negative.zip",
       "group": "damaged",
       "note": "a count below 0",
-      "sha256": "8e9e29a27e75f2613735d5c3ded0c95e4944fab2758ce04a7a29233653caf968",
+      "sha256": "aba669a73e623bdbe9d5eaf7b8eaf30afeab86297f8ea37b32cac619d4dc27b6",
       "expect": {"error":"damaged","guard":"manifestShape"}
     },
     {
       "file": "damaged/manifest-counts-more-chats.zip",
       "group": "damaged",
       "note": "three chats where the archive has two",
-      "sha256": "c2da2fcc9618fcc0319701f169f9cf97e4821e7c9ecaacadeace1f91a78a98dd",
+      "sha256": "f92c3ca70ef088dcdf9825f057d8b00df8393291ef8e537779a525d940cee99d",
       "expect": {"error":"damaged","guard":"entryCounts"}
     },
     {
       "file": "damaged/archive-has-more-chats.zip",
       "group": "damaged",
       "note": "a third chat that the manifest does not count",
-      "sha256": "19275e5f38f6e95e8499031158a584c5fbfefc6535d4bdea8e2da37a2712fd27",
+      "sha256": "233ffb19e9286f3fbaf0646b5374566e3f089b016254ec2128234985dc76e177",
       "expect": {"error":"damaged","guard":"entryCounts"}
     },
     {
       "file": "damaged/chats-are-not-numbered-from-1.zip",
       "group": "damaged",
       "note": "chats/1 and chats/3 where two are counted",
-      "sha256": "0134c69180fbf8f5b55cdad8237ac9c861e64d2ce86d57c3d79e1ed01323e383",
+      "sha256": "a2fa22f5a32b7f13017aa2eeefcde1319ad0d084b231af13ab739fc89c81774a",
       "expect": {"error":"damaged","guard":"entryCounts"}
     },
     {
       "file": "damaged/manifest-counts-more-files.zip",
       "group": "damaged",
       "note": "four files counted where the archive has three",
-      "sha256": "bbb75bc6c5c184aa60035e7f53f7e094b0f4650591d7f6fd25245f6e52d160db",
+      "sha256": "18a349456821861d8e9d39af3a5658124f48f2cdb30ad0babc0d2953b7f78eb5",
       "expect": {"error":"damaged","guard":"entryCounts"}
     },
     {
       "file": "damaged/file-entry-the-index-lacks.zip",
       "group": "damaged",
       "note": "files/9 that no index and no count has",
-      "sha256": "65c1c86518cbc6de4ef3a8f796cc5a5afbfbe7d6f6f2b1c6f0cf43d552911dec",
+      "sha256": "5a81d53df95a589406d601a530d594a61d640fca82f3642ec6effd6b1b5d0ca0",
       "expect": {"error":"damaged","guard":"entryCounts"}
     },
     {
       "file": "damaged/settings-flag-without-entry.zip",
       "group": "damaged",
       "note": "settings counted, settings.json gone",
-      "sha256": "9505180473dd7546789a9c63656f6a82a0920e35acb300417e30806c0741f4f3",
+      "sha256": "5166b5fe7a13045746acdf176470f3567a352e8f77db5bf76b0dce9ca49e07d4",
       "expect": {"error":"damaged","guard":"entryCounts"}
     },
     {
       "file": "damaged/settings-entry-without-flag.zip",
       "group": "damaged",
       "note": "settings.json that is not counted",
-      "sha256": "39daee9f2997a981e0eb070bafb0c5a5d39402260241610d302463a50f6416ea",
+      "sha256": "fa0139c17a0eabc8e201e709cf8dbc73475ffbfbf450bbe2a23677851799e777",
       "expect": {"error":"damaged","guard":"entryCounts"}
     },
     {
       "file": "damaged/models-flag-without-entry.zip",
       "group": "damaged",
       "note": "models counted, models.json gone",
-      "sha256": "9917bd5bf34cc70c4c183c17bd6e540c6e3ea7d20abb972f87f1f8e2ad3e9592",
+      "sha256": "768fc2997adf41269abf0eeea04d893c92878b7b3957000a1b7e49c66aeb12f3",
       "expect": {"error":"damaged","guard":"entryCounts"}
     },
     {
       "file": "damaged/skills-counted-but-gone.zip",
       "group": "damaged",
       "note": "skills counted, skills.json gone",
-      "sha256": "a006d16b9b426206dfe1b529803851f753e07c5e8b2e3b0a13b544f104225512",
+      "sha256": "704f4639f7d6207b61b260e406ad164476dfb3979ccaf28fa86c5272701bf0ec",
       "expect": {"error":"damaged","guard":"entryCounts"}
     },
     {
       "file": "damaged/skills-entry-not-counted.zip",
       "group": "damaged",
       "note": "skills.json where no skill is counted",
-      "sha256": "5ae3013d1c2e02655844222f07984bddd754ead4543db0c43fcf2d45eedeae27",
+      "sha256": "6ffc87374e7b78284764e95d477e6e7d7f5657df1a5d91dbbd67014a448f53b1",
       "expect": {"error":"damaged","guard":"entryCounts"}
     },
     {
       "file": "damaged/keys-counted-but-gone.zip",
       "group": "damaged",
       "note": "keys counted, keys.enc.json gone",
-      "sha256": "3765da5b3ba754fad6338fa44c744fd3b4d6250c034992df909166ac50b25d0c",
+      "sha256": "6301f3e88e3a5027473179a3c5a492170dfb5252278a469602366df260308a2d",
       "expect": {"error":"damaged","guard":"entryCounts"}
     },
     {
       "file": "damaged/chat-unreadable.zip",
       "group": "damaged",
       "note": "chats/1.json is not JSON",
-      "sha256": "33ff1b46ff89bc9cb1ac471e87c0a5a50117819b5fc21bb1a36d46cfe2a3636d",
+      "sha256": "bc6e7027cca6eae30671c7706f01f80daa3c104bd5acfa5e199c29aad82ec273",
       "expect": {"left":"chats","guard":"partReadable"}
     },
     {
       "file": "damaged/chat-with-a-role-of-its-own.zip",
       "group": "damaged",
       "note": "a message of the role \"tool\"",
-      "sha256": "3ceb09d063b7a4f564d2daaac25d0b6709ad57fb18eedc4bb19a3c66826fe784",
+      "sha256": "b78c40edf7fea491169abeede168a88281b511de662c275da201d350bdbd89e1",
       "expect": {"left":"chats","guard":"partShape"}
     },
     {
       "file": "damaged/message-without-an-id.zip",
       "group": "damaged",
       "note": "a message without an id",
-      "sha256": "7d14e87e6d073987276adbfcf7ad3e3969c7c718f185ed3645818cbf6347a433",
+      "sha256": "d940ab39026c33764795b5597c2cf2f33d135a43ebabe0a590268eea104ff0ac",
       "expect": {"left":"chats","guard":"partShape"}
     },
     {
       "file": "damaged/message-id-with-a-tab.zip",
       "group": "damaged",
       "note": "a message id that has a tab in it",
-      "sha256": "0a20e313bf4109a0a5584fb7af1ef2fd3e657cc22bcc58f1d7a4a7f37ffc6eb3",
+      "sha256": "bad48589a9a2fa0b1305b9fce7058e498b511197dcc358aaaff4d84aa01675ac",
+      "expect": {"left":"chats","guard":"partShape"}
+    },
+    {
+      "file": "damaged/message-id-used-twice.zip",
+      "group": "damaged",
+      "note": "two messages of one chat with one id (a store holds one message per id)",
+      "sha256": "cd913fb6dfc2e9d37e25c22c529149de0d61ddcf76c6233c89c8e75831455068",
+      "expect": {"left":"chats","guard":"partUnique"}
+    },
+    {
+      "file": "damaged/legacy-key-of-no-message.zip",
+      "group": "damaged",
+      "note": "an original key for an id the chat has no message of",
+      "sha256": "a406ab83f87c668bd8d5623ab9d8c8a03ea98ea30cbbae77b42dbc5b6de3518d",
+      "expect": {"left":"chats","guard":"partShape"}
+    },
+    {
+      "file": "damaged/legacy-key-that-is-an-id.zip",
+      "group": "damaged",
+      "note": "an original key that is a good id (nothing to keep)",
+      "sha256": "35d5ce3ccadc03f6916a98485753e53bf56ba71462052ca3d7620f403f720849",
+      "expect": {"left":"chats","guard":"partShape"}
+    },
+    {
+      "file": "damaged/legacy-key-of-another-id.zip",
+      "group": "damaged",
+      "note": "an original key whose encoding is not the id it is given for",
+      "sha256": "91c8ca29e72688658e1dae7114a1ab70a3ae08ff2d735e5d24e18e3721e8e84f",
       "expect": {"left":"chats","guard":"partShape"}
     },
     {
       "file": "damaged/picture-that-is-not-a-picture.zip",
       "group": "damaged",
       "note": "a data URL of a script",
-      "sha256": "76f74702413436f94f1ae2f750d6074940dbc6e4a20362dfe7538bb758a84a5e",
+      "sha256": "141a3ed9eefe3fa7049798b3d42a5caa605349cb374b869469ab8e478c850d40",
       "expect": {"left":"chats","guard":"partShape"}
     },
     {
       "file": "damaged/chat-with-a-field-of-its-own.zip",
       "group": "damaged",
       "note": "a chat record with a field the format does not have",
-      "sha256": "cba432726a4b9a99e1abbda051b246f8cf22eb01bb7ac6a820d17087673b6f27",
+      "sha256": "b1303d7f95d5c190070181ec636e456f428a5899ea551648824826ce516c31e4",
       "expect": {"left":"chats","guard":"partShape"}
     },
     {
       "file": "damaged/chat-id-used-twice.zip",
       "group": "damaged",
       "note": "two chats of one id",
-      "sha256": "7eb8c970bd22cd45ba5bb7ebc0d25b873fe15253e71634f4a189d2e61ac221b7",
+      "sha256": "4139991df702d0bc2f1355bc71087b04252a443a58aa8cb015bead1f5671ab80",
       "expect": {"left":"chats","guard":"partUnique"}
     },
     {
       "file": "damaged/chat-id-that-is-not-an-id.zip",
       "group": "damaged",
       "note": "a chat id with a slash",
-      "sha256": "bc772033f951617cbb1d962400430d5046ba37ce9d7c0bab6dedd9a592d01c7d",
+      "sha256": "6820c6941a56d1932f2756bddd3f616589befb678c0af226972557b1dea40ea7",
       "expect": {"left":"chats","guard":"partShape"}
     },
     {
       "file": "damaged/settings-without-an-app.zip",
       "group": "damaged",
       "note": "a settings section no app marked",
-      "sha256": "3fedb3702ba78c7b212869f966758ee347488309d057d9f8683f2934822a7c46",
+      "sha256": "2afce3c8b5cef704da7557f367078711009f43273c9099acffbc85eda89d4e34",
       "expect": {"left":"settings","guard":"partShape"}
     },
     {
       "file": "damaged/models-not-readable.zip",
       "group": "damaged",
       "note": "models.json that is not JSON",
-      "sha256": "d8d2f8d7ee2b4e028c1236000fdc30d8a0c1e09bca283a6ea89d318f670c1ae5",
+      "sha256": "1d487d2c719fc094d4df48a7a461bef3349a97e7913a0d850abdfd295d0133a6",
       "expect": {"left":"models","guard":"partReadable"}
     },
     {
       "file": "damaged/skill-without-content.zip",
       "group": "damaged",
       "note": "a skill without its text",
-      "sha256": "3318226ab7f05c69eb918270720105c42bc10ae74e4b818906983fdd72918e21",
+      "sha256": "4cf4eaaa46833c9324f97e445d177d7d07ca21523e4ee3ef61f5c2c3031cae57",
       "expect": {"left":"skills","guard":"partShape"}
     },
     {
       "file": "damaged/skill-name-used-twice.zip",
       "group": "damaged",
       "note": "two skills of one name",
-      "sha256": "f18c1361ef1e7d5ff1af10cc3843006f153d8d858926a630e27e5d7ef85d03f6",
+      "sha256": "f9cb48c350e95badbcf970a61d350ea8bb144e47dccca96f32105ef36eb56dd3",
       "expect": {"left":"skills","guard":"partUnique"}
     },
     {
       "file": "damaged/skill-file-used-twice.zip",
       "group": "damaged",
       "note": "two files of one path in a skill",
-      "sha256": "e93c31ccf7bec94628382f248c9ecb51049ed35dfdc67253992fcb0750afff00",
+      "sha256": "4fbe8d4bc318e35c2d1f434e5bfc32a4086563932a02090c781a94c518fe1be2",
       "expect": {"left":"skills","guard":"skillFilePaths"}
     },
     {
       "file": "damaged/skills-fewer-than-counted.zip",
       "group": "damaged",
       "note": "one skill where the manifest counts two",
-      "sha256": "1ef60c82cb7e9e0fde4f54d37c7ca042de15d415c55fbb87d7b9592587332d6c",
+      "sha256": "fb5957df8cc6fcc3eb797d487c7f3dbb6a3d847f55616f0ae016f47c71a18b75",
       "expect": {"left":"skills","guard":"partCount"}
     },
     {
       "file": "damaged/mcp-header-that-is-not-a-header.zip",
       "group": "damaged",
       "note": "a header name with a space",
-      "sha256": "e1b154fba12106dcf01290ac9e016231b9a991df2f05efb9cec0a1de2eeb9e30",
+      "sha256": "a4826672b663504e46fe261be9467c7d31f04b38018134571baf8315dc523d27",
       "expect": {"left":"mcp","guard":"partShape"}
     },
     {
       "file": "damaged/mcp-with-a-value-field.zip",
       "group": "damaged",
       "note": "a record with a field the format does not have (a header value)",
-      "sha256": "8ec1d6d285cc8111400ed4b156cde2f4c110cd232f1e49c2b03bfae25912a523",
+      "sha256": "3a8ebf42b332e2496ebe7c31a212537a4b04fa857702f2f5fcbcf29f817a86cf",
+      "expect": {"left":"mcp","guard":"partShape"}
+    },
+    {
+      "file": "damaged/mcp-rule-by-the-tool-name.zip",
+      "group": "damaged",
+      "note": "a rule named by the tool only (the web app's old way): the shared format names the server too",
+      "sha256": "3245fe793b4a3290bc3270331ade3d65f58cfe2da817e2eb8b4bd75a12bcbff5",
+      "expect": {"left":"mcp","guard":"partShape"}
+    },
+    {
+      "file": "damaged/mcp-rule-with-no-tool.zip",
+      "group": "damaged",
+      "note": "a rule that is the server's name and two underscores and nothing more",
+      "sha256": "d030403711bf1982303796bb84d9a829d2f6775ea78bb58fbebd54d21abfdf87",
       "expect": {"left":"mcp","guard":"partShape"}
     },
     {
@@ -655,98 +739,98 @@
       "file": "damaged/fact-by-nobody.zip",
       "group": "damaged",
       "note": "a fact by someone who is neither the assistant nor the person",
-      "sha256": "92f127408cfb43ad3874775d4e0fd75ce27a16f6628e45767468879298877da2",
+      "sha256": "9523e8fc16cd05f11aeed0fd1d6c4f50068ce6fcaa93a9ef8b37069a7342c8dc",
       "expect": {"left":"facts","guard":"partShape"}
     },
     {
       "file": "damaged/fact-id-used-twice.zip",
       "group": "damaged",
       "note": "two facts of one id",
-      "sha256": "8b567f060b328d911548eb7f767b7503fe682320e351856d0ade1eab9a9a9afd",
+      "sha256": "dc876e0b3c94522ceef0ed72fca4ac11b3956c036fdf6a6da1b015d379811a17",
       "expect": {"left":"facts","guard":"partUnique"}
     },
     {
       "file": "damaged/lesson-name-used-twice.zip",
       "group": "damaged",
       "note": "two lessons of one name",
-      "sha256": "ca2d544d9f38126528044ebe8f46707a41f3a396a17162bd86174a1e20a720d3",
+      "sha256": "bb6735313223e26101de7fffca3c2694dca83d9060a88a12fbcec30594e66643",
       "expect": {"left":"lessons","guard":"partUnique"}
     },
     {
       "file": "damaged/files-index-is-not-a-list.zip",
       "group": "damaged",
       "note": "files.json that is an object",
-      "sha256": "13a433c27ba3fc4d31e46bf5dd096d5436dc77909ed791aa7dc74cde5a611998",
+      "sha256": "053ea6c108fee803b3810fd982948931c0c0b76052b8c7fdb8e944693c519542",
       "expect": {"left":"files","guard":"partShape"}
     },
     {
       "file": "damaged/file-path-climbs.zip",
       "group": "damaged",
       "note": "a path with ..",
-      "sha256": "d30be3e4bd08422430f2a39af27589336e0bd68fc571602bc0d33b44401b7899",
+      "sha256": "b3b963e5f32fddf734b939a26b51141779581ad396617ac2e3546cd3a6b6eafa",
       "expect": {"left":"files","guard":"filePath"}
     },
     {
       "file": "damaged/file-path-with-a-backslash.zip",
       "group": "damaged",
       "note": "a path with a backslash",
-      "sha256": "251f3693bc76259ea1dbbbf5de398a695e0504d51bf2accd338d0a007c19f9f0",
+      "sha256": "c2d1083c481ba9d30d713911daca25c08a41887cc6127198f800c1b88d4626ef",
       "expect": {"left":"files","guard":"filePath"}
     },
     {
       "file": "damaged/file-path-with-an-empty-segment.zip",
       "group": "damaged",
       "note": "a path with // in it",
-      "sha256": "f68426fe847258012487860e700cd715c6b36c3238bacb5359db58d0cc6da7e5",
+      "sha256": "f2e9f504e7f9aef0fa0c883e40d962ec0a6de4f01208ac61ecdc87b4e805a48e",
       "expect": {"left":"files","guard":"filePath"}
     },
     {
       "file": "damaged/file-path-with-a-control-character.zip",
       "group": "damaged",
       "note": "a path with a line feed in it",
-      "sha256": "b51257d7dfcd71607b3b1e605ae395b28b7695e3d38d1a1ff2ac36baab51a106",
+      "sha256": "8fcdc5dacf2cf46cdf51ff4120ed4e36688ede8703e218ec37be12f060708fb6",
       "expect": {"left":"files","guard":"filePath"}
     },
     {
       "file": "damaged/file-path-is-not-absolute.zip",
       "group": "damaged",
       "note": "a path that does not start at the root",
-      "sha256": "76765d2dc592d3a1eccce203facaa904b72ade62d1dd83589bbac9f2c13d9663",
+      "sha256": "6cb846cc6ae3b3d0bc38304846743bc5bfaef30c402c40402fbebde2261f2a8a",
       "expect": {"left":"files","guard":"partShape"}
     },
     {
       "file": "damaged/file-path-used-twice.zip",
       "group": "damaged",
       "note": "two files of one path",
-      "sha256": "ce6ff957686d931eb14358a79c48cdc67a92c248ee6f4277d40dca410081ed06",
+      "sha256": "67dc59e23db491396dffb1b0d4c5d89bfeb8a797632995a54b81db10beb40433",
       "expect": {"left":"files","guard":"fileIndex"}
     },
     {
       "file": "damaged/file-number-used-twice.zip",
       "group": "damaged",
       "note": "two files under one number",
-      "sha256": "6567809f5df6d7baf9447d58b88de8e7d9922752c224dd756af73e417d110fdf",
+      "sha256": "417cd9c6b6ee4d560c199e111e45d4f8db15dc9453dc40aed060ea9a746277b3",
       "expect": {"left":"files","guard":"fileIndex"}
     },
     {
       "file": "damaged/file-number-without-an-entry.zip",
       "group": "damaged",
       "note": "a file under a number no entry has",
-      "sha256": "2e78e8705fdd3888e8b4e0850c1cda4fa313537e406af3df81e49b9ce081ed69",
+      "sha256": "e113e8eb23c130beb3e38680a2e5d6f41fa2275ea21065a9b20d5aad6693961b",
       "expect": {"left":"files","guard":"fileIndex"}
     },
     {
       "file": "damaged/file-size-is-not-the-index-size.zip",
       "group": "damaged",
       "note": "a file one byte longer than its index says",
-      "sha256": "5562ff9a23658407cb60656d475e05a03662f821a79079fb0a3109a8414921fd",
+      "sha256": "fbd63f833466bd6350cb7195a6049c1517d6e0fadf397461e666219887df247c",
       "expect": {"left":"files","guard":"fileSize"}
     },
     {
       "file": "damaged/file-over-the-cap.zip",
       "group": "damaged",
       "note": "a file larger than a workspace file may be",
-      "sha256": "6a4471bb1112ae85bca09c1d618998088a580135a72923f2edaebdc74e56b8f3",
+      "sha256": "ba062de211111a45a8057cc693e6c320bc600f7e575d1cb1916b7c66962a8662",
       "limits": {"maxFileBytes":20,"maxEntryBytes":1000000},
       "expect": {"left":"files","guard":"fileCap"}
     },
@@ -754,14 +838,14 @@
       "file": "damaged/text-that-is-not-text.zip",
       "group": "damaged",
       "note": "a file called text whose bytes are not UTF-8",
-      "sha256": "418a7f85ef11e717f486c7c1ad74904b147285818b9446529d923c4aa0a58e17",
+      "sha256": "6c6bc414747ac5014395b14b57b8369d83da8de69910d997da6a3f4a00fa7463",
       "expect": {"left":"files","guard":"fileText"}
     },
     {
       "file": "damaged/files-add-up-to-more-than-all-may-hold.zip",
       "group": "damaged",
       "note": "sizes in the index above the total cap",
-      "sha256": "6dbc15c89713c6bdac1647fb37746225e7d86194b9334d2bba6e81139086b2d6",
+      "sha256": "7b014c69eb3f5273a9de6f8d0744c5b95256dd375d3217f086beae3bd9019200",
       "limits": {"maxTotalBytes":20000000},
       "expect": {"left":"files","guard":"filesTotal"}
     },
@@ -769,35 +853,35 @@
       "file": "damaged/keys-of-another-format.zip",
       "group": "damaged",
       "note": "keys that say they belong to the Flutter backup",
-      "sha256": "9f5a1d98db58f8e7793f0a90714102722aa388fc84a342bd0f4e466e9ac8806d",
+      "sha256": "5ca9fa93d67efece111a690be360a9c2374ee016983d9b3835ffdd8259bac3c1",
       "expect": {"left":"keys","guard":"keysShape"}
     },
     {
       "file": "damaged/keys-with-too-few-rounds.zip",
       "group": "damaged",
       "note": "a key derivation of 599999 rounds",
-      "sha256": "b370e79499a43a5fc794d0227b97c67b612983e03abcf8cd0f49ebe26644e05d",
+      "sha256": "21724cc7688534acab239e1a0a77df314bcdb18e96141511ee7967c41c15dc68",
       "expect": {"left":"keys","guard":"keysIterations"}
     },
     {
       "file": "damaged/keys-with-too-many-rounds.zip",
       "group": "damaged",
       "note": "a key derivation of 6000001 rounds (it would hang the reader)",
-      "sha256": "f0bd60d199edcc22cc930b1af6f018eaef19d9543cde795eef2ad83b2a798a0f",
+      "sha256": "2fd88e315090f7249f1e60c74134071e6818b76606f41ee22a531ce8f4e7d06e",
       "expect": {"left":"keys","guard":"keysIterations"}
     },
     {
       "file": "damaged/keys-with-a-short-salt.zip",
       "group": "damaged",
       "note": "a salt of 8 bytes",
-      "sha256": "fe1c702ec2dc15930149d0863966fa3199c949e9a8d81c274af932a6d2ddc065",
+      "sha256": "ebb14df0a258b321a93848d02365e898ed5b880675b13954157929818ad25a99",
       "expect": {"left":"keys","guard":"keysSizes"}
     },
     {
       "file": "damaged/keys-not-readable.zip",
       "group": "damaged",
       "note": "keys.enc.json that is not JSON",
-      "sha256": "8d5d3bd3d901adb4f7ccd06ad49427622eca9e9c12c7375a1b9fa381fabe1c61",
+      "sha256": "5ba0562dd66d83758cd1e380e4c876009fd3f2570baf9d088d28c21b0d268aa7",
       "expect": {"left":"keys","guard":"partReadable"}
     }
   ]

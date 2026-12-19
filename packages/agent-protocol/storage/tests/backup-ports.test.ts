@@ -325,7 +325,8 @@ test('what a backup cannot hold is told, never dropped silently', async () => {
     contentAt: 3,
   })
   // A chat whose message has such a key: the id of a message in a backup has no control
-  // character, so the chat cannot be written (it is not written with the encoding in place of it).
+  // character, so the backup holds the store's id and the original beside it - the chat is not
+  // left out, and the original is not lost.
   await store.call('chats.put', { id: 'old-message', title: 'Old', createdAt: 1, contentAt: 4 })
   await store.call('messages.put', {
     chatId: 'old-message',
@@ -365,11 +366,12 @@ test('what a backup cannot hold is told, never dropped silently', async () => {
   const out = await exportBackup(store)
   assert.deepEqual(
     out.content.chats!.map((c) => c.id),
-    ['ok'],
+    ['old-message', 'ok'],
   )
+  assert.deepEqual(out.content.chats![0]!.legacyKeys, { [legacyId('m\t1')]: 'm\t1' })
+  assert.equal(out.content.chats![0]!.messages[0]!.id, legacyId('m\t1'))
   assert.deepEqual(out.skipped.map((s) => [s.part, s.key]).sort(), [
     ['chats', 'odd'],
-    ['chats', 'old-message'],
     ['chats', 'with\tab'],
     ['files', '/bad/utf8'],
     ['files', '/with\nline'],
@@ -417,4 +419,113 @@ test('a part that was left out is not written, and the report says so; owners do
   assert.equal(((await store.call('chats.list', {})) as { items: unknown[] }).items.length, 0)
   assert.equal((await exportBackup(store)).content.chats, undefined)
   assert.equal((await exportBackup(store, { owner: 'alice' })).content.chats!.length, 2)
+})
+
+test('an old backup with ids of its own kind goes into a store, keeps the originals on the rows, and comes out whole', async () => {
+  const read = readBackup(fixture('legacy/web-message-ids-with-control-characters.zip'), {
+    app: 'web',
+  })
+  assert.ok(read.chats?.ok)
+  const store = createMemoryBackend()
+  const report = await importBackup(store, read)
+  assert.deepEqual(report.chats, { added: 2, updated: 0, kept: 0 })
+  // The rows: the encoding is the id, the key the old store had is the row's `legacyKey`.
+  const rows = (await store.call('messages.list', { chatId: 'chat-web-0001' })) as {
+    items: { msgId: string; legacyKey: string | null; json: { id: string; content: string } }[]
+  }
+  assert.deepEqual(
+    rows.items.map((m) => [m.msgId, m.legacyKey, m.json.id]),
+    [
+      ['a%09b', 'a\tb', 'a%09b'],
+      ['%', '', '%'],
+      ['line%0Afeed', 'line\nfeed', 'line%0Afeed'],
+      ['cr%0Did', 'cr\rid', 'cr%0Did'],
+      ['p%q', null, 'p%q'],
+    ],
+  )
+  assert.deepEqual(
+    rows.items.map((m) => m.json.content),
+    [
+      'Tab.',
+      'Nothing.',
+      'Line feed.',
+      'Carriage return.',
+      'A percent sign is not a control character.',
+    ],
+  )
+  // Out again: the same chats, nothing skipped, and the shared format takes them.
+  const out = await exportBackup(store)
+  assert.deepEqual(out.skipped, [])
+  assert.deepEqual(
+    byKey(out.content.chats, (c) => c.id),
+    read.chats.value,
+  )
+  const zip = writeBackup(out.content, {
+    app: { name: 'web', version: SAMPLE_APP_VERSION },
+    id: SAMPLE_ID,
+    created: SAMPLE_CREATED,
+  })
+  const again = createMemoryBackend()
+  await importBackup(again, readBackup(zip, { app: 'web' }))
+  const keys = (await again.call('messages.list', { chatId: 'chat-web-0001' })) as {
+    items: { legacyKey: string | null }[]
+  }
+  assert.deepEqual(
+    keys.items.map((m) => m.legacyKey),
+    ['a\tb', '', 'line\nfeed', 'cr\rid', null],
+  )
+  // A second restore of the same backup finds everything there.
+  const second = await importBackup(store, read)
+  assert.deepEqual(second.chats, { added: 0, updated: 0, kept: 2 })
+  // A newer one replaces the chat and the originals stay on the rows that stay.
+  const newer = structuredClone(read.chats.value)
+  newer[0]!.contentAt += 1000
+  newer[0]!.messages.pop()
+  const third = await importBackup(store, { ...read, chats: { ok: true, value: newer } })
+  assert.deepEqual(third.chats, { added: 0, updated: 1, kept: 1 })
+  const after = (await store.call('messages.list', { chatId: 'chat-web-0001' })) as {
+    items: { legacyKey: string | null }[]
+  }
+  assert.deepEqual(
+    after.items.map((m) => m.legacyKey),
+    ['a\tb', '', 'line\nfeed', 'cr\rid'],
+  )
+})
+
+test('the ids made for the messages of a Flutter chat are the ones the store keeps, restore after restore', async () => {
+  const read = readBackup(fixture('legacy/flutter-messages-without-ids.zip'), { app: 'flutter' })
+  const store = createMemoryBackend()
+  assert.deepEqual((await importBackup(store, read)).chats, { added: 1, updated: 0, kept: 0 })
+  assert.deepEqual(
+    (await messages(store, 'chat-fl-0001')).map((m) => m.msgId),
+    [
+      'legacy-e3ypxbksrvjky7gruhihvme7vque6i5dc7u5lc4lqxisl43wdifa',
+      'm2',
+      'legacy-fyfzzh6ctm6pxtdtfn2n4udcqwz66ekaobr4dyxeeri5ds4kedqa',
+    ],
+  )
+  // The same archive read again makes the same ids: a newer copy of it replaces without a duplicate.
+  const again = readBackup(fixture('legacy/flutter-messages-without-ids.zip'), { app: 'flutter' })
+  assert.ok(again.chats?.ok)
+  again.chats.value[0]!.contentAt += 1
+  assert.deepEqual((await importBackup(store, again)).chats, { added: 0, updated: 1, kept: 0 })
+  assert.equal((await messages(store, 'chat-fl-0001')).length, 3)
+})
+
+test('a backup of the shared format with a rule named by the tool only is not written', () => {
+  const content = sampleContent('web')
+  const bad = structuredClone(content.mcp!)
+  bad[0]!.toolPermissions = { show: 'allow' }
+  assert.throws(
+    () =>
+      writeBackup(
+        { mcp: bad },
+        {
+          app: { name: 'web', version: SAMPLE_APP_VERSION },
+          id: SAMPLE_ID,
+          created: SAMPLE_CREATED,
+        },
+      ),
+    (err: unknown) => (err as { code?: string }).code === 'invalid',
+  )
 })

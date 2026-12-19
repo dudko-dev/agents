@@ -11,6 +11,7 @@
 // Every guard has a name (`BackupFault`) that switches it off in a mutant of the reader, and a
 // damaged archive in fixtures/backup that only that guard refuses (tests/backup.test.ts).
 import { createCipheriv, createDecipheriv, createHash, pbkdf2Sync, randomBytes } from 'node:crypto'
+import { legacyId } from '../src/contract.ts'
 import {
   BACKUP_FORMAT,
   BACKUP_LIMITS,
@@ -61,6 +62,18 @@ export type BackupFault =
   | 'keysIterations'
   | 'keysSizes'
   | 'keysAad'
+  | LegacyFault
+
+// What a reader does for an OLD backup so that nothing the old app's own reader took is lost
+// (README "Backup"): each is a leniency, and its fault turns it OFF - a mutant of the reader that
+// loses what the old reader took. Not guards: they are not in `BACKUP_ONLY_FAULTS`.
+export type LegacyFault = 'messageIdGenerate' | 'messageIdMap' | 'nameNormalise' | 'mcpKeys'
+export const LEGACY_FAULTS: LegacyFault[] = [
+  'messageIdGenerate',
+  'messageIdMap',
+  'nameNormalise',
+  'mcpKeys',
+]
 
 export const BACKUP_ONLY_FAULTS: BackupFault[] = [
   'noManifest',
@@ -113,6 +126,8 @@ export interface IBackupChat {
   usage?: JsonObject
   source?: string
   messages: JsonObject[]
+  // The original key of a message whose id is the encoding of one (`legacyId`), by that id.
+  legacyKeys?: Record<string, string>
 }
 
 // An app's own document (the settings, the model choice): only that app reads `data`.
@@ -295,6 +310,86 @@ export const pathProblem = (
   return null
 }
 
+// ---- what an old backup needs to be read whole
+
+// A key that breaks the rules of an id (spec "Legacy keys"): empty, or with a control character.
+// The old formats took such a message id (a tab, a line feed, a carriage return, or nothing).
+const BREAKS_ID = /[\u0000-\u001f\u007f]/
+export const breaksIdRules = (key: string): boolean => key === '' || BREAKS_ID.test(key)
+
+const BASE32 = 'abcdefghijklmnopqrstuvwxyz234567'
+// RFC 4648 base32, lower case, no padding.
+export const base32 = (bytes: Uint8Array): string => {
+  let out = ''
+  let bits = 0
+  let value = 0
+  for (const byte of bytes) {
+    value = (value << 8) | byte
+    bits += 8
+    while (bits >= 5) {
+      out += BASE32[(value >>> (bits - 5)) & 31]
+      bits -= 5
+    }
+    value &= (1 << bits) - 1
+  }
+  if (bits > 0) out += BASE32[(value << (5 - bits)) & 31]
+  return out
+}
+
+// The id of a message of an old chat that has none: the same chat and place give the same id.
+export const generatedMessageId = (chatId: string, index: number): string =>
+  `legacy-${base32(createHash('sha256').update(`${chatId}\n${index}`, 'utf8').digest())}`
+
+// The messages of an OLD chat as the shared chat holds them: an id that breaks the rules of an id
+// is its `legacyId` and the original is kept (`legacyKeys`); a message with no id, or with one the
+// chat already has, gets a made one. Nothing the old reader took is left out.
+const fixMessageIds = (
+  chatId: string,
+  messages: JsonObject[],
+  faults: readonly BackupFault[],
+): {
+  messages: JsonObject[]
+  legacyKeys: Record<string, string>
+  mapped: boolean
+  generated: boolean
+} => {
+  const used = new Set<string>()
+  const legacyKeys: Record<string, string> = {}
+  let generated = false
+  const out = messages.map((m, index) => {
+    let id = typeof m.id === 'string' ? m.id : undefined
+    let original: string | undefined
+    if (id !== undefined && breaksIdRules(id) && !has(faults, 'messageIdMap')) {
+      original = id
+      id = legacyId(id)
+    }
+    if ((id === undefined || used.has(id)) && !has(faults, 'messageIdGenerate')) {
+      id = generatedMessageId(chatId, index)
+      original = undefined
+      generated = true
+    }
+    if (id === undefined) return m
+    used.add(id)
+    if (original !== undefined) legacyKeys[id] = original
+    return id === m.id ? m : { ...m, id }
+  })
+  return { messages: out, legacyKeys, mapped: Object.keys(legacyKeys).length > 0, generated }
+}
+
+// The web app's old backups name a tool's rule by the tool (`show`); the shared format, as the
+// Flutter app, by the server and the tool (`maps__show`).
+const mcpKeysOfWeb = (value: unknown, faults: readonly BackupFault[]): unknown => {
+  if (has(faults, 'mcpKeys') || !Array.isArray(value)) return value
+  return value.map((item: unknown) => {
+    if (!isObject(item) || typeof item.name !== 'string' || !isObject(item.toolPermissions))
+      return item
+    const rules: Record<string, unknown> = {}
+    for (const [tool, permission] of Object.entries(item.toolPermissions))
+      rules[`${item.name}__${tool}`] = permission
+    return { ...item, toolPermissions: rules }
+  })
+}
+
 // ---- the checks of the parts (the reader's and the writer's)
 
 const fail = (
@@ -324,6 +419,7 @@ const checkList = (
   value: unknown,
   expected: number,
   faults: readonly BackupFault[],
+  kind: IHead['kind'] = 'shared',
 ): Part<JsonObject[]> => {
   const def: BackupDef = {
     skills: 'SkillRecord',
@@ -344,6 +440,14 @@ const checkList = (
     const id = String((item as Record<string, unknown>)[key])
     if (seen.has(id) && !has(faults, 'partUnique')) return fail('partUnique', `${id} twice`)
     seen.add(id)
+    // A tool's rule is under `<server>__<tool>` (the Flutter app's own old backups are as that app
+    // wrote them: it does not check the key).
+    if (name === 'mcp' && kind !== 'flutter' && !has(faults, 'partShape')) {
+      const prefix = `${id}__`
+      for (const rule of Object.keys((item as { toolPermissions?: object }).toolPermissions ?? {}))
+        if (!rule.startsWith(prefix) || rule.length === prefix.length)
+          return fail('partShape', `${id}: the rule "${rule}" is not under <server>__<tool>`)
+    }
     if (name === 'skills' && !has(faults, 'skillFilePaths')) {
       const paths = new Set<string>()
       for (const f of (item as { files: { path: string }[] }).files) {
@@ -355,6 +459,25 @@ const checkList = (
   if (list.length !== expected && !has(faults, 'partCount'))
     return fail('partCount', `${list.length} where the manifest says ${expected}`)
   return { ok: true, value: list as JsonObject[] }
+}
+
+// The ids of a chat's messages: each once, and the original keys it names are of ids it has.
+const messageKeysProblem = (
+  chat: IBackupChat,
+  faults: readonly BackupFault[],
+): { ok: false; reason: BackupFault; detail: string } | undefined => {
+  const ids = new Set<string>()
+  for (const m of chat.messages) {
+    const id = String(m.id)
+    if (ids.has(id) && !has(faults, 'partUnique'))
+      return fail('partUnique', `${chat.id}: the message ${id} twice`)
+    ids.add(id)
+  }
+  if (has(faults, 'partShape')) return undefined
+  for (const [id, original] of Object.entries(chat.legacyKeys ?? {}))
+    if (!ids.has(id) || !breaksIdRules(original) || legacyId(original) !== id)
+      return fail('partShape', `${chat.id}: ${id} is not the id of the original key given`)
+  return undefined
 }
 
 const checkChatList = (
@@ -389,12 +512,22 @@ const checkChatList = (
     const bad = shape(faults, def, value)
     if (bad) return fail('partShape', bad)
     const v = value as Record<string, unknown>
+    const old = def === 'OldChatRecord'
+    let messages = v.messages as JsonObject[]
+    let legacyKeys = v.legacyKeys as Record<string, string> | undefined
+    if (old) {
+      const fixed = fixMessageIds(v.id as string, messages, faults)
+      messages = fixed.messages
+      legacyKeys = fixed.mapped ? fixed.legacyKeys : undefined
+      if (fixed.mapped) notes.push(`message_id_mapped:${String(v.id)}`)
+      if (fixed.generated) notes.push(`message_id_generated:${String(v.id)}`)
+    }
     const chat: IBackupChat = {
       id: v.id as string,
       title: v.title as string,
       createdAt: v.createdAt as number,
-      contentAt: (def === 'OldChatRecord' ? v.updatedAt : v.contentAt) as number,
-      ...(def === 'OldChatRecord'
+      contentAt: (old ? v.updatedAt : v.contentAt) as number,
+      ...(old
         ? v.totalUsage !== undefined
           ? { usage: v.totalUsage as JsonObject }
           : {}
@@ -402,8 +535,16 @@ const checkChatList = (
           ? { usage: v.usage as JsonObject }
           : {}),
       ...(v.source !== undefined ? { source: v.source as string } : {}),
-      messages: v.messages as JsonObject[],
+      messages,
+      ...(legacyKeys ? { legacyKeys } : {}),
     }
+    // An old chat is now a shared one: held to the shared chat's rules, all of them.
+    if (old) {
+      const again = shape(faults, 'ChatRecord', chat)
+      if (again) return fail('partShape', again)
+    }
+    const problem = messageKeysProblem(chat, faults)
+    if (problem) return problem
     if (ids.has(chat.id) && !has(faults, 'partUnique'))
       return fail('partUnique', `${chat.id} twice`)
     ids.add(chat.id)
@@ -604,7 +745,12 @@ export const readBackup = (archive: Uint8Array, o: IReadOptions = {}): IBackupRe
   const unzip = (accept: (name: string) => boolean): Map<string, Uint8Array> => {
     const out = new Map<string, Uint8Array>()
     try {
-      for (const f of unzipEach(archive, { limits: zipLimits, faults: zipFaults, accept }))
+      for (const f of unzipEach(archive, {
+        limits: zipLimits,
+        faults: zipFaults,
+        accept,
+        normalise: true,
+      }))
         out.set(f.name, f.bytes)
     } catch (err) {
       throw zipProblem(err)
@@ -612,11 +758,14 @@ export const readBackup = (archive: Uint8Array, o: IReadOptions = {}): IBackupRe
     return out
   }
 
+  // A name that is not in normal form is read as its normal form for now: whether that is allowed
+  // depends on the format, and the manifest says which it is.
   let names: Set<string>
+  let renamed: string[]
   try {
-    names = new Set(
-      listZip(archive, zipLimits, zipFaults).map((e) => (e.directory ? `${e.name}/` : e.name)),
-    )
+    const listing = listZip(archive, zipLimits, zipFaults, { normalise: true })
+    names = new Set(listing.map((e) => (e.directory ? `${e.name}/` : e.name)))
+    renamed = listing.filter((e) => e.normalized).map((e) => e.name)
   } catch (err) {
     throw zipProblem(err)
   }
@@ -645,6 +794,21 @@ export const readBackup = (archive: Uint8Array, o: IReadOptions = {}): IBackupRe
   }
   if (head.version > Math.max(...known!.versions) && !has(faults, 'newer'))
     throw new BackupError('newer', `version ${head.version}`, 'newer')
+  // The shared format is strict about it (as the writer is); the old ones are read as the web app
+  // reads them, the name as its normal form. That changes nothing of what is read: every name a
+  // backup has is ASCII, so the normal form of a name that was not is not one either, and such an
+  // archive is refused as a foreign entry below (the web app's reader does the same) - it only
+  // decides which guard says so.
+  if (
+    renamed.length > 0 &&
+    (head.kind === 'shared' || has(faults, 'nameNormalise')) &&
+    !has(faults, 'nameNotNfc')
+  )
+    throw new BackupError(
+      'damaged',
+      'a name in the archive is not in normal form (NFC)',
+      'nameNotNfc',
+    )
   const kinds = [...names].map(entryKind)
   if (kinds.some((k) => !k) && !has(faults, 'foreignEntry'))
     throw new BackupError('not_backup', 'not a backup of ours', 'foreignEntry')
@@ -723,7 +887,15 @@ export const readBackup = (archive: Uint8Array, o: IReadOptions = {}): IBackupRe
   for (const name of ['skills', 'mcp', 'facts', 'lessons'] as const) {
     if (!names.has(FIXED[name])) continue
     const r = read(FIXED[name])
-    out[name] = r.ok ? checkList(name, r.value, counts[name], faults) : unreadable
+    out[name] = r.ok
+      ? checkList(
+          name,
+          name === 'mcp' && head.kind === 'web' ? mcpKeysOfWeb(r.value, faults) : r.value,
+          counts[name],
+          faults,
+          head.kind,
+        )
+      : unreadable
   }
   if (names.has(FIXED.files)) {
     const r = read(FIXED.files)

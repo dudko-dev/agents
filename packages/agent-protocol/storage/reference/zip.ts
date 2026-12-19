@@ -140,6 +140,9 @@ export interface IZipDirEntry {
   size: number
   // Where its local header starts.
   offset: number
+  // True when the name in the archive was not in normal form (NFC) and `name` is its normal form
+  // (only when the reader was told to normalise; else such a name is refused).
+  normalized?: boolean
 }
 
 export interface IZipFile {
@@ -210,7 +213,11 @@ export const checkEntryName = (
   return raw
 }
 
-const decodeName = (bytes: Uint8Array, faults: readonly ZipFault[]): string => {
+const decodeName = (
+  bytes: Uint8Array,
+  faults: readonly ZipFault[],
+  normalise: boolean,
+): { text: string; normalized: boolean } => {
   let text: string
   try {
     text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
@@ -224,14 +231,20 @@ const decodeName = (bytes: Uint8Array, faults: readonly ZipFault[]): string => {
       )
     text = new TextDecoder('utf-8').decode(bytes)
   }
-  if (text.normalize('NFC') !== text && !has(faults, 'nameNotNfc'))
-    throw new ZipError(
-      'bad_name',
-      'a name in the archive is not in normal form (NFC)',
-      undefined,
-      'nameNotNfc',
-    )
-  return text
+  const nfc = text.normalize('NFC')
+  if (nfc !== text) {
+    // The web app's reader takes a name as its normal form; a reader that is told to do so does too
+    // (and says it did), else it refuses the name.
+    if (normalise) return { text: nfc, normalized: true }
+    if (!has(faults, 'nameNotNfc'))
+      throw new ZipError(
+        'bad_name',
+        'a name in the archive is not in normal form (NFC)',
+        undefined,
+        'nameNotNfc',
+      )
+  }
+  return { text, normalized: false }
 }
 
 // The archive's central directory, every entry checked. Nothing is unpacked here.
@@ -239,6 +252,7 @@ export const listZip = (
   archive: Uint8Array,
   limits: IZipLimits,
   faults: readonly ZipFault[] = [],
+  o: { normalise?: boolean } = {},
 ): IZipDirEntry[] => {
   if (archive.length > limits.maxArchiveBytes && !has(faults, 'archiveSize'))
     throw new ZipError(
@@ -314,7 +328,12 @@ export const listZip = (
     const offset = view.getUint32(at + 42, true)
     const next = at + 46 + nameLength + extraLength + commentLength
     if (next > end) throw new ZipError('corrupt', 'the directory is damaged')
-    const rawName = decodeName(archive.subarray(at + 46, at + 46 + nameLength), faults)
+    const decoded = decodeName(
+      archive.subarray(at + 46, at + 46 + nameLength),
+      faults,
+      o.normalise === true,
+    )
+    const rawName = decoded.text
     at = next
 
     const directory = rawName.endsWith('/')
@@ -385,7 +404,16 @@ export const listZip = (
         undefined,
         'declaredTotal',
       )
-    entries.push({ name, directory, method: method as 0 | 8, crc, packedSize, size, offset })
+    entries.push({
+      name,
+      directory,
+      method: method as 0 | 8,
+      crc,
+      packedSize,
+      size,
+      offset,
+      ...(decoded.normalized ? { normalized: true } : {}),
+    })
   }
   // A file used as a directory by another entry.
   if (!has(faults, 'insideFile')) {
@@ -441,6 +469,8 @@ export interface IReadZipOptions {
   faults?: readonly ZipFault[]
   // Which files to unpack (default: all). The others are not read at all.
   accept?: (name: string) => boolean
+  // Read a name that is not in normal form (NFC) as its normal form, instead of refusing it.
+  normalise?: boolean
 }
 
 // The files of an archive, unpacked ONE AT A TIME (a generator: what is held is the archive and
@@ -449,7 +479,9 @@ export interface IReadZipOptions {
 export function* unzipEach(archive: Uint8Array, o: IReadZipOptions): Generator<IZipFile> {
   const { limits } = o
   const faults = o.faults ?? []
-  const entries = listZip(archive, limits, faults).filter((e) => !e.directory)
+  const entries = listZip(archive, limits, faults, { normalise: o.normalise === true }).filter(
+    (e) => !e.directory,
+  )
   // No two entries over the same packed bytes (one small deflate stream read as many files).
   const ranges = entries
     .map((e) => ({ name: e.name, ...dataRange(archive, e, faults), from: e.offset }))
