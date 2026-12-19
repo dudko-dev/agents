@@ -9,7 +9,7 @@
 //   Anything else on stdout is a failure; stderr is free. The harness exits when stdin closes.
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
-import { StorageError, type IStorageBackend } from './contract.ts'
+import { StorageError, jsonLine, type IStorageBackend } from './contract.ts'
 
 interface IPending {
   resolve: (v: unknown) => void
@@ -89,7 +89,7 @@ export const createProcessBackend = (
             reject(e)
           },
         })
-        child.stdin.write(`${JSON.stringify({ id, op, args: callArgs })}\n`)
+        child.stdin.write(jsonLine({ id, op, args: callArgs }))
       }),
     close: () =>
       new Promise((resolve) => {

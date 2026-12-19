@@ -476,7 +476,8 @@ Two ways in; the scenarios are the same.
                      or   {"id": 1, "error": {"code": "not_found", "message": "..."}}
   ```
 
-  Anything else on stdout is a failure; stderr is free; exit when stdin closes.
+  Anything else on stdout is a failure; stderr is free; exit when stdin closes. A line ends at `\n`
+  only; write U+2028 and U+2029 as `\u2028` / `\u2029` (some line readers end a line there).
   [`reference/harness.ts`](reference/harness.ts) is 30 lines.
 
 Besides the ports, a backend gives the **test hooks** (`spec/ports.json`, the `conformance.*`,
