@@ -1,0 +1,416 @@
+// A backup made from, and put back into, a store through its PORTS only (`IStorageBackend`): the
+// chats and their messages, the person's skills, the assistant's lessons and facts, the workspace's
+// files. What the ports do not hold - the settings, the model choice, the MCP servers, the keys -
+// is the app's: it hands those to `exportBackup` (`extras`) and takes them back from the result of
+// `importBackup` (`sections`), and the guards of what they MEAN stay with it.
+//
+// Keys: a backup holds the ORIGINAL key of everything (a chat id, a file path, a skill name), never
+// an encoding. Export writes `legacyKey ?? key`; import stores `legacyId(key)` and names the key
+// as `legacyKey` where the id differs (README "Legacy keys").
+import { createHash } from 'node:crypto'
+import { INLINE_MAX_BYTES, legacyId, type IStorageBackend } from '../src/contract.ts'
+import { BACKUP_LIMITS, createBackupValidators, type BackupDef } from '../src/backup-spec.ts'
+import {
+  pathProblem,
+  type IAppSection,
+  type IBackupChat,
+  type IBackupContent,
+  type IBackupRead,
+  type IKeysPlain,
+  type Json,
+  type JsonObject,
+} from './backup.ts'
+
+const validators = createBackupValidators()
+const PAGE = 500
+const PART_BYTES = 512 * 1024
+
+// The namespace of the workspace's files in the catalogue (the app may name another).
+export const WORKSPACE_NS = 'workspace'
+
+export interface IPortOptions {
+  owner?: string
+  workspaceNs?: string
+}
+
+export interface IExportOptions extends IPortOptions {
+  // What the ports do not hold, from the app.
+  extras?: {
+    settings?: IAppSection
+    models?: IAppSection
+    mcp?: JsonObject[]
+    keys?: { plain: IKeysPlain; passphrase: string }
+  }
+}
+
+// What did not go into the backup, said (a person is told; nothing is dropped silently).
+export interface ISkipped {
+  part: 'chats' | 'skills' | 'lessons' | 'facts' | 'files'
+  key: string
+  why: string
+}
+
+export interface IExported {
+  content: IBackupContent
+  skipped: ISkipped[]
+}
+
+const args = (o: IPortOptions, a: Record<string, unknown>): Record<string, unknown> =>
+  o.owner === undefined ? a : { ...a, owner: o.owner }
+
+const b64 = (bytes: Uint8Array): string => Buffer.from(bytes).toString('base64')
+const unb64 = (text: string): Uint8Array => new Uint8Array(Buffer.from(text, 'base64'))
+
+interface IPage<T> {
+  items: T[]
+  next?: string
+}
+
+async function* pages<T>(
+  backend: IStorageBackend,
+  op: string,
+  base: Record<string, unknown>,
+): AsyncGenerator<T> {
+  let cursor: string | undefined
+  for (;;) {
+    const page = (await backend.call(op, {
+      ...base,
+      limit: PAGE,
+      ...(cursor ? { cursor } : {}),
+    })) as IPage<T>
+    yield* page.items
+    if (!page.next) return
+    cursor = page.next
+  }
+}
+
+interface IChatHeader {
+  id: string
+  title: string
+  createdAt: number
+  contentAt: number
+  usage: JsonObject | null
+  source: string | null
+  legacyKey: string | null
+}
+interface IMessage {
+  msgId: string
+  json: JsonObject
+  legacyKey: string | null
+}
+interface IRecord {
+  id: string
+  json: JsonObject
+  legacyKey: string | null
+}
+interface IFileHeader {
+  path: string
+  size: number
+  mime: string | null
+  encoding: 'utf8' | 'base64'
+  sha256: string | null
+  updatedAt: number
+  legacyKey: string | null
+}
+
+const text = (bytes: Uint8Array): string | undefined => {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } catch {
+    return undefined
+  }
+}
+
+// The content of a store as a backup holds it.
+export const exportBackup = async (
+  backend: IStorageBackend,
+  o: IExportOptions = {},
+): Promise<IExported> => {
+  const skipped: ISkipped[] = []
+  const ns = o.workspaceNs ?? WORKSPACE_NS
+  const content: IBackupContent = {}
+
+  const chats: IBackupChat[] = []
+  for await (const h of pages<IChatHeader>(backend, 'chats.list', args(o, {}))) {
+    const messages: JsonObject[] = []
+    for await (const m of pages<IMessage>(backend, 'messages.list', args(o, { chatId: h.id }))) {
+      messages.push({ ...m.json, id: m.legacyKey ?? m.msgId })
+    }
+    const chat: IBackupChat = {
+      id: h.legacyKey ?? h.id,
+      title: h.title,
+      createdAt: h.createdAt,
+      contentAt: h.contentAt,
+      ...(h.usage && typeof h.usage === 'object' ? { usage: h.usage } : {}),
+      ...(h.source !== null ? { source: h.source } : {}),
+      messages,
+    }
+    const bad = validators.check('ChatRecord', chat)[0]
+    if (bad) skipped.push({ part: 'chats', key: chat.id, why: bad })
+    else chats.push(chat)
+  }
+  if (chats.length > 0) content.chats = chats
+
+  const lists = [
+    ['skills', 'skills', 'SkillRecord', 'name'],
+    ['lessons', 'lessons', 'LessonRecord', 'name'],
+    ['facts', 'memory', 'FactRecord', 'id'],
+  ] as const
+  for (const [part, port, def, key] of lists) {
+    const out: JsonObject[] = []
+    for await (const r of pages<IRecord>(backend, `${port}.list`, args(o, {}))) {
+      const bad = validators.check(def as BackupDef, r.json)[0]
+      const own = String(r.json[key])
+      if (bad) skipped.push({ part, key: r.legacyKey ?? r.id, why: bad })
+      else if (own !== (r.legacyKey ?? r.id))
+        skipped.push({ part, key: r.legacyKey ?? r.id, why: 'its key is not the name in it' })
+      else out.push(r.json)
+    }
+    if (out.length > 0) content[part] = out
+  }
+
+  const files: NonNullable<IBackupContent['files']> = []
+  for await (const h of pages<IFileHeader>(backend, 'files.list', args(o, { ns }))) {
+    const path = h.legacyKey ?? h.path
+    const why = pathProblem(path)
+    if (why) {
+      skipped.push({ part: 'files', key: path, why })
+      continue
+    }
+    if (h.size > BACKUP_LIMITS.maxFileBytes) {
+      skipped.push({ part: 'files', key: path, why: 'it is larger than a backup takes' })
+      continue
+    }
+    let bytes: Uint8Array
+    if (h.sha256) {
+      const blob = (await backend.call('blobs.get', args(o, { sha256: h.sha256 }))) as {
+        data: string
+      } | null
+      if (!blob) {
+        skipped.push({ part: 'files', key: path, why: 'its bytes are not in the store' })
+        continue
+      }
+      bytes = unb64(blob.data)
+    } else {
+      const f = (await backend.call('files.get', args(o, { ns, path: h.path }))) as {
+        inline: string | null
+      } | null
+      bytes = unb64(f?.inline ?? '')
+    }
+    const isText = h.encoding === 'utf8'
+    if (isText && text(bytes) === undefined) {
+      skipped.push({ part: 'files', key: path, why: 'it is kept as text but is not' })
+      continue
+    }
+    files.push({
+      path,
+      mimeType: h.mime ?? 'application/octet-stream',
+      text: isText,
+      updatedAt: h.updatedAt,
+      bytes,
+    })
+  }
+  if (files.length > 0) content.files = files
+
+  const { extras } = o
+  if (extras?.settings) content.settings = extras.settings
+  if (extras?.models) content.models = extras.models
+  if (extras?.mcp && extras.mcp.length > 0) content.mcp = extras.mcp
+  if (extras?.keys) content.keys = extras.keys
+  return { content, skipped }
+}
+
+export interface IImportOptions extends IPortOptions {
+  // A skill the person has under that name is replaced (else theirs is kept).
+  replaceSkills?: boolean
+}
+
+export interface IImported {
+  chats?: { added: number; updated: number; kept: number }
+  skills?: { added: number; replaced: number; kept: number }
+  lessons?: { added: number; kept: number }
+  facts?: { added: number; kept: number }
+  files?: { added: number; renamed: number; same: number }
+  // The sections the app applies itself (they are only handed on: what they mean is its).
+  sections: {
+    settings?: IAppSection
+    models?: IAppSection
+    mcp?: JsonObject[]
+    keys?: IBackupRead['keys']
+  }
+  // Parts of the backup that were left out (they failed their checks) or another app's.
+  leftOut: string[]
+  skipped: IBackupRead['skipped']
+}
+
+// The key a store keeps for an original key, and the `legacyKey` that says so.
+const keyed = (key: string): { id: string; legacyKey?: string } => {
+  const id = legacyId(key)
+  return id === key ? { id } : { id, legacyKey: key }
+}
+
+// A path beside the ones taken: `/a/report.md` -> `/a/report-2.md`.
+const freeName = async (
+  path: string,
+  taken: (candidate: string) => Promise<boolean>,
+): Promise<string> => {
+  const slash = path.lastIndexOf('/')
+  const name = path.slice(slash + 1)
+  const dot = name.lastIndexOf('.')
+  const ext = dot > 0 && name.length - dot <= 12 ? name.slice(dot) : ''
+  const stem = ext ? name.slice(0, dot) : name
+  for (let n = 2; n < 10_000; n += 1) {
+    const candidate = `${path.slice(0, slash + 1)}${stem}-${n}${ext}`
+    if (!(await taken(candidate))) return candidate
+  }
+  throw new Error(`no free name beside ${path}`)
+}
+
+export const importBackup = async (
+  backend: IStorageBackend,
+  read: IBackupRead,
+  o: IImportOptions = {},
+): Promise<IImported> => {
+  const out: IImported = { sections: {}, leftOut: [], skipped: read.skipped }
+  const parts = [
+    'chats',
+    'skills',
+    'lessons',
+    'facts',
+    'files',
+    'mcp',
+    'settings',
+    'models',
+    'keys',
+  ] as const
+  for (const part of parts) {
+    const p = read[part]
+    if (p && !p.ok) out.leftOut.push(part)
+  }
+
+  // Chats: of two with one id, the one whose content is newer stays (the stored one on a tie).
+  // A chat the store does not have is saved as it is; one it has is REPLACED (the backup's view
+  // saved over what is stored: `base` says nothing was saved since), never merged message by
+  // message - a restore is not the second window of a conversation.
+  if (read.chats?.ok) {
+    const counts = { added: 0, updated: 0, kept: 0 }
+    for (const chat of read.chats.value) {
+      const { id } = keyed(chat.id)
+      const stored = (await backend.call('chats.get', args(o, { id }))) as IChatHeader | null
+      if (stored && stored.contentAt >= chat.contentAt) {
+        counts.kept += 1
+        continue
+      }
+      await backend.call(
+        'messages.saveChat',
+        args(o, {
+          id,
+          title: chat.title,
+          createdAt: chat.createdAt,
+          contentAt: chat.contentAt,
+          ...(chat.usage ? { usage: chat.usage } : {}),
+          ...(chat.source !== undefined ? { source: chat.source } : {}),
+          messages: chat.messages.map((m) => ({ json: m })),
+          ...(stored ? { base: { contentAt: stored.contentAt, known: [] } } : {}),
+        }),
+      )
+      if (stored) counts.updated += 1
+      else counts.added += 1
+    }
+    out.chats = counts
+  }
+
+  if (read.skills?.ok) {
+    const counts = { added: 0, replaced: 0, kept: 0 }
+    for (const skill of read.skills.value) {
+      const k = keyed(String(skill.name))
+      const own = (await backend.call('skills.get', args(o, { id: k.id }))) !== null
+      if (own && !o.replaceSkills) {
+        counts.kept += 1
+        continue
+      }
+      await backend.call('skills.put', args(o, { id: k.id, json: skill, legacyKey: k.legacyKey }))
+      if (own) counts.replaced += 1
+      else counts.added += 1
+    }
+    out.skills = counts
+  }
+  // A lesson, a fact the store has stays as it is there (it may be newer).
+  for (const [part, port, key] of [
+    ['lessons', 'lessons', 'name'],
+    ['facts', 'memory', 'id'],
+  ] as const) {
+    const p = read[part]
+    if (!p?.ok) continue
+    const counts = { added: 0, kept: 0 }
+    for (const item of p.value) {
+      const k = keyed(String(item[key]))
+      if ((await backend.call(`${port}.get`, args(o, { id: k.id }))) !== null) {
+        counts.kept += 1
+        continue
+      }
+      await backend.call(`${port}.put`, args(o, { id: k.id, json: item, legacyKey: k.legacyKey }))
+      counts.added += 1
+    }
+    out[part] = counts
+  }
+
+  // Files: one never replaces another. The same bytes are not written twice; a path that is
+  // taken by other bytes gives its file a free name beside it.
+  if (read.files?.ok) {
+    const counts = { added: 0, renamed: 0, same: 0 }
+    const wsNs = o.workspaceNs ?? WORKSPACE_NS
+    const lookup = async (path: string): Promise<IFileHeader | null> =>
+      (await backend.call(
+        'files.get',
+        args(o, { ns: wsNs, path: keyed(path).id }),
+      )) as IFileHeader | null
+    for (const f of read.files.value) {
+      const sha = createHash('sha256').update(f.bytes).digest('hex')
+      const sameBytes = (h: IFileHeader & { inline?: string | null }): boolean =>
+        h.sha256 !== null
+          ? h.sha256 === sha
+          : Buffer.from(h.inline ?? '', 'base64').equals(Buffer.from(f.bytes))
+      let path = f.path
+      const have = await lookup(path)
+      if (have) {
+        if (sameBytes(have as IFileHeader & { inline?: string | null })) {
+          counts.same += 1
+          continue
+        }
+        path = await freeName(path, async (c) => (await lookup(c)) !== null)
+        counts.renamed += 1
+      }
+      const k = keyed(path)
+      const base = {
+        ns: wsNs,
+        path: k.id,
+        mime: f.mimeType,
+        encoding: f.text ? 'utf8' : 'base64',
+        ...(k.legacyKey !== undefined ? { legacyKey: k.legacyKey } : {}),
+      }
+      if (f.bytes.length <= INLINE_MAX_BYTES) {
+        await backend.call('files.put', args(o, { ...base, inline: b64(f.bytes) }))
+      } else {
+        await backend.call('blobs.begin', args(o, { sha256: sha, size: f.bytes.length }))
+        for (let i = 0, at = 0; at < f.bytes.length; i += 1, at += PART_BYTES)
+          await backend.call(
+            'blobs.putPart',
+            args(o, { sha256: sha, index: i, data: b64(f.bytes.subarray(at, at + PART_BYTES)) }),
+          )
+        await backend.call('blobs.commit', args(o, { sha256: sha }))
+        await backend.call('files.put', args(o, { ...base, sha256: sha }))
+      }
+      counts.added += 1
+    }
+    out.files = counts
+  }
+
+  if (read.settings?.ok) out.sections.settings = read.settings.value
+  if (read.models?.ok) out.sections.models = read.models.value
+  if (read.mcp?.ok) out.sections.mcp = read.mcp.value
+  if (read.keys) out.sections.keys = read.keys
+  return out
+}
+
+export type { Json }

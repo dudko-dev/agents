@@ -21,6 +21,8 @@ calls the ports. A backend is done when every scenario below passes on it.
 | Their fixtures: merge and title cases (from the web app's own functions), positions | [`fixtures/merge/cases.json`](fixtures/merge/cases.json), [`fixtures/merge/ord.json`](fixtures/merge/ord.json), [`scripts/merge-fixtures.ts`](scripts/merge-fixtures.ts) |
 | Search: text to words, a file or a chat to pieces, documents and a query to the order of the results (from the app's own code) | [`fixtures/search/*.json`](fixtures/search), [`scripts/search-fixtures.ts`](scripts/search-fixtures.ts) |
 | The words of a text, written from the rules below (what a port is held to) | [`reference/search-words.ts`](reference/search-words.ts) |
+| The backup: its schema and limits, the reader and writer, the archives (the two old formats, the new one, every refusal) | [`spec/backup.schema.json`](spec/backup.schema.json), [`reference/backup.ts`](reference/backup.ts), [`reference/zip.ts`](reference/zip.ts), [`fixtures/backup`](fixtures/backup) |
+| Export and import over the ports | [`reference/backup-ports.ts`](reference/backup-ports.ts) |
 
 ```bash
 pnpm --filter @dudko.dev/agent-protocol storage:conformance                        # the reference, in process
@@ -30,6 +32,8 @@ pnpm --filter @dudko.dev/agent-protocol storage:merge          # write fixtures/
 pnpm --filter @dudko.dev/agent-protocol storage:merge:check    # fail when it is stale
 pnpm --filter @dudko.dev/agent-protocol storage:search         # write fixtures/search/*.json
 pnpm --filter @dudko.dev/agent-protocol storage:search:check   # fail when it is stale
+pnpm --filter @dudko.dev/agent-protocol storage:backup         # write fixtures/backup (the old copies only once)
+pnpm --filter @dudko.dev/agent-protocol storage:backup:check   # fail when it is stale
 ```
 
 ## The model
@@ -245,6 +249,97 @@ a fault for each plausible mistake of a port (`tests/search.test.ts` requires a 
 one); there is no reference of the chunker or the ranking yet - the fixtures are the specification
 of those two.
 
+## Backup
+
+One archive format for every app (the web app, the Flutter app, a server's export), a reader that
+takes the two formats the apps wrote before, and export and import that go through the ports. Part 4
+of stage 0. The schema is [`spec/backup.schema.json`](spec/backup.schema.json) (JSON Schema 2020-12;
+`x-limits`, `x-entries`, `x-readable` and `x-keys` hold what a schema cannot say), the reference reader
+and writer [`reference/backup.ts`](reference/backup.ts) over the container code
+[`reference/zip.ts`](reference/zip.ts), and what moves between a backup and a store
+[`reference/backup-ports.ts`](reference/backup-ports.ts).
+
+**The format.** One ZIP, format `agent.dudko.dev/backup`, version `1`. The entries have the names the
+two old formats had: `manifest.json` (first), `chats/<n>.json` (`n` from 1, no leading zero),
+`settings.json`, `models.json`, `skills.json`, `mcp.json`, `memory.json` (the facts), `lessons.json`,
+`files.json` with `files/<n>` (the bytes; no name of the workspace is ever a name in the archive) and
+`keys.enc.json`. The manifest is `{ format, version, id, created, app: { name, version }, contents }`,
+nothing else: `contents` has the count of chats, skills, mcp, facts, lessons and files and a flag for
+settings, models and keys, and **the entries and the counts must agree both ways**. A chat is
+`{ id, title, createdAt, contentAt, usage?, source?, messages }` (the names of the ports; the old
+formats' `updatedAt` and `totalUsage` are read as `contentAt` and `usage`). A message has an `id`
+(required, no control character at all) and the fields every app reads are checked; the rest is
+carried as it is. `settings.json` and `models.json` are `{ app, data }`: the app's own document,
+marked by it. A reader of another app skips such a section and **says so** (`skipped`).
+
+**What a reader does, in order** (`readBackup`; each step has a refusal with a named guard in the
+error's `guard`, and a case that fails it in [`fixtures/backup`](fixtures/backup)):
+
+1. The archive is at most `maxArchiveBytes`, and is a ZIP (`not_backup`, `too_large`).
+2. The container's guards (below) hold for every entry (`damaged`, or `too_large`).
+3. There is a `manifest.json`; its `format` is one the reader knows and its `version` is not newer
+   (`newer`: refused and left as it is, never read as if it were ours).
+4. Every entry is one a backup has (`foreignEntry`), and the manifest and the entries agree.
+5. Each part is checked **whole**: a part that fails any of its guards is left out whole, and the
+   rest is read (`{ ok: false, reason, detail }`; a person is told which). What is checked in a part
+   is its shape, that every id, name and path is used once, how many it holds (1000 skills, facts or
+   lessons; 50 MCP servers), a file's path, its size against the index and the cap, that a text file
+   is UTF-8, and that the files add up to at most `maxTotalBytes`.
+
+The container's guards, each with an archive that breaks it, and a mutant of the reader that does not
+have it (`tests/backup-zip.test.ts`): archive size, ZIP64, several disks, the number of entries, the
+directory's place, a name that is empty, has a control character, a backslash, is absolute, has a
+drive, a `.` or `..` segment or an empty segment, is too long, is not UTF-8 or not NFC, an encrypted
+entry (in the directory and in the local header), a link, anything but a regular file, a directory
+with content, a method other than stored or deflate (in either header), a ZIP64 field in an entry, the
+same name twice, an entry inside another's bytes, an entry that overlaps another or runs past the
+directory, a declared size over the cap (one file, or all of them), more bytes than declared or than
+the cap while inflating (the count is made while inflating: the header is not believed), a
+compression ratio over `maxRatio` above `ratioFloorBytes`, a size that is not the declared one, and
+a CRC that does not match. The limits are in `x-limits`: 64 MiB an entry, 10 MiB a workspace file,
+512 MiB in all, 65 535 entries.
+
+**The two old formats.** The reader takes `agent.dudko.dev/app-backup` v1, v2 and v3 (the web app: no
+facts before v2, no lessons before v3, the counts one way) and `agent.dudko.dev/flutter-demo-backup`
+v1 (counts both ways, one model at most). The writer writes the shared format only. Archives made by
+the apps' own writers are in [`fixtures/backup/old`](fixtures/backup/old): **frozen copies**, never
+regenerated (the generator copies the app's file once, and the hash is checked; the test also checks
+that the app's file is still the same while the app has it). What each app makes of each readable
+archive is in `fixtures/backup/reads.json`.
+
+**Keys.** `keys.enc.json` is the only encrypted part, and only when the person gave a passphrase
+(there are no keys without one): PBKDF2-HMAC-SHA-256 over the NFC passphrase (at least 12
+characters; 600 000 rounds written, 600 000 to 6 000 000 taken; a 16-byte salt), AES-256-GCM with a
+12-byte IV and the tag appended, and the format and the backup's `id` as additional data
+(`agent.dudko.dev/backup/keys/1/<id>`), so keys cannot be moved into another backup. A wrong
+passphrase, a changed byte and keys of another backup are one refusal (`passphrase`). Both old
+formats' keys open with the same scheme (a test opens them).
+
+**Export and import over the ports.** `exportBackup(backend)` reads chats (`chats.list`,
+`messages.list`), skills, lessons, facts and the workspace's files (`files.list`, `files.get`,
+`blobs.get`) and returns a content the writer takes; what it cannot put in a backup (an invalid record,
+a path the format forbids, a file that is larger than a backup takes, bytes that are not in the store,
+text that is not text) goes to `skipped` with the reason, never silently. `importBackup(backend, read)`
+writes them back:
+
+- **A chat** goes through `messages.saveChat`. Of two with one id the one with the newer `contentAt`
+  stays (the stored one on a tie); a stored chat the backup's replaces is replaced whole (`base` says
+  nothing was saved since), never merged message by message: a restore is not another window.
+- **A skill** the person has under that name is kept (unless `replaceSkills`); **a lesson or a fact**
+  that is there is kept.
+- **A file** never replaces another: the same bytes are not written twice, a path taken by other
+  bytes gives the new file a free name beside it (`report.md` becomes `report-2.md`). Up to 65 536
+  bytes it is inline; larger goes through `blobs.begin` / `putPart` / `commit` and then `files.put`.
+- **Keys** (original keys, README "Legacy keys"): export writes `legacyKey ?? key`, import writes
+  `legacyId(key)` and `legacyKey` where they differ. A chat whose message has a key of an older store
+  that breaks the rules of an id is skipped by export (a message id in a backup has no control
+  character), not written with the encoding in its place.
+- **What the ports do not hold** - settings, the model choice, MCP servers, keys - is the app's: it
+  gives them to `exportBackup` (`extras`) and takes them from the result of `importBackup`
+  (`sections`). Parts left out by the reader are not imported, and are named in `leftOut`.
+- The guards of what a record MEANS (`checkSkill`, `checkFact`, `checkLesson`, a workspace path, an
+  MCP address, the migration of settings) stay in the apps; a backup holds only what every app reads.
+
 ## Scenarios
 
 `scenarios/NN-name.json`: `{ protocolVersion, name, description, steps }`; a step is
@@ -364,6 +459,27 @@ The specification left these open or ambiguous; the contract fixes them (the own
   contract wants is the owner's call (change the app's `a.id < b.id` and regenerate).
 - **The word segmenter is out of the contract**: only the base word rule `t1-basic` is, and it
   is the only one a stored index may say it was made with (see "Questions ... answered" below).
+- **The backup format** (part 4; the owner may reverse any of these):
+  - The shared format is `agent.dudko.dev/backup` v1 with the entry names the two old formats
+    already had (the apps change least). The apps still write their own formats until they adopt it.
+  - `settings.json` and `models.json` are `{ app, data }` (the app's own document, marked): the
+    contract does not decide what an app keeps in them, and an app skips another app's.
+  - The MCP record is one shape for both apps. **Open:** the apps name `toolPermissions` differently
+    (the web app by the tool's name, the Flutter app as `server__tool`); the contract keeps the key as
+    a string of 1..200 characters and does not say which.
+  - **Stricter than the old formats:** a message's `id` is required and has no control character (the
+    old formats allowed a tab or a line feed); a name that is not NFC is refused (the web reader
+    normalises it). A Flutter backup whose messages have no id has its chats left out (and said so).
+  - `created` is a UTC time (`...Z`) in the new format; a Flutter v1 manifest's is read leniently
+    (at most 40 characters and a date `Date.parse` takes).
+  - A skill's files stay inside the skill; the skills and the workspace are two namespaces of the
+    catalogue (`WORKSPACE_NS = 'workspace'` is the default and a parameter); an app that keeps
+    a skill's files in the catalogue folds them in and out.
+  - The limits count code points, not UTF-16 units (a path of 240 characters); the zip cap per entry
+    is the larger of `maxEntryBytes` and `maxFileBytes`.
+  - **Not done here:** the web app's undo of one part when it fails half way (all or nothing per part).
+    `importBackup` writes what it can and reports what it left; a store with a transaction around a
+    part makes it atomic (stage 1).
 - **Stage 0 comes in four parts** (four stacked pull requests, each green on its own): 1. this
   contract (ports, model, scenarios, the reference, the runner, the mutants, the schema fixture);
   2. the chat merge (`messages.saveChat`) and its fixtures; 3. the search fixtures; 4. the backup

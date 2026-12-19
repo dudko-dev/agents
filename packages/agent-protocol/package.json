@@ -14,6 +14,8 @@
     "storage:merge:check": "node --experimental-strip-types --disable-warning=ExperimentalWarning storage/scripts/merge-fixtures.ts --check",
     "storage:search": "node --experimental-strip-types --disable-warning=ExperimentalWarning storage/scripts/search-fixtures.ts",
     "storage:search:check": "node --experimental-strip-types --disable-warning=ExperimentalWarning storage/scripts/search-fixtures.ts --check",
+    "storage:backup": "node --experimental-strip-types --disable-warning=ExperimentalWarning storage/scripts/backup-fixtures.ts",
+    "storage:backup:check": "node --experimental-strip-types --disable-warning=ExperimentalWarning storage/scripts/backup-fixtures.ts --check",
     "storage:conformance": "node --experimental-strip-types --disable-warning=ExperimentalWarning storage/src/cli.ts",
     "traces": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/client-traces.ts",
     "traces:check": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/client-traces.ts --check",
@@ -30,7 +32,9 @@
         "inputs": [
           "default",
           "^production",
-          "{workspaceRoot}/apps/app/src/knowledge/**/*"
+          "{workspaceRoot}/apps/app/src/knowledge/**/*",
+          "{workspaceRoot}/apps/app-flutter/test/fixtures/web_backup/**/*",
+          "{workspaceRoot}/apps/app/tests/fixtures/flutter-backup/**/*"
         ]
       }
     }
