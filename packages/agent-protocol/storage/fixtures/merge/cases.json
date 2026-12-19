@@ -58,9 +58,10 @@
             {"id":"msg-0","role":"user","content":"hello","pending":false},
             {"id":"msg-1","role":"assistant","content":"Hi.","pending":false},
             {"id":"msg-2","role":"assistant","content":"Gone.","pending":false}
-          ]
+          ],
+          "changeSeq": 10
         },
-        "base": {"contentAt":50,"known":[0]},
+        "base": {"contentAt":50,"changeSeq":10,"known":[0]},
         "texts": null,
         "view": {
           "id": "c",
@@ -106,9 +107,10 @@
           "messages": [
             {"id":"msg-0","role":"user","content":"hello","pending":false},
             {"id":"msg-1","role":"assistant","content":"Hi.","pending":false}
-          ]
+          ],
+          "changeSeq": 10
         },
-        "base": {"contentAt":50,"known":[]},
+        "base": {"contentAt":50,"changeSeq":10,"known":[]},
         "texts": null,
         "view": {
           "id": "c",
@@ -150,9 +152,10 @@
             {"id":"msg-1","role":"assistant","content":"Hi.","pending":false},
             {"id":"msg-2","role":"user","content":"B job","pending":false,"startedAt":200},
             {"id":"msg-3","role":"assistant","content":"B.","pending":false,"startedAt":200}
-          ]
+          ],
+          "changeSeq": 11
         },
-        "base": {"contentAt":10,"known":[0,1]},
+        "base": {"contentAt":10,"changeSeq":10,"known":[0,1]},
         "texts": null,
         "view": {
           "id": "c",
@@ -223,7 +226,8 @@
           "messages": [
             {"id":"msg-0","role":"user","content":"hello","pending":false},
             {"id":"msg-1","role":"assistant","content":"Hi.","pending":false}
-          ]
+          ],
+          "changeSeq": 10
         },
         "base": null,
         "texts": null,
@@ -280,9 +284,10 @@
           "messages": [
             {"id":"msg-0","role":"user","content":"hello","pending":false},
             {"id":"msg-1","role":"assistant","content":"Hi.","pending":false}
-          ]
+          ],
+          "changeSeq": 11
         },
-        "base": {"contentAt":10,"known":[1]},
+        "base": {"contentAt":10,"changeSeq":10,"known":[1]},
         "texts": null,
         "view": {
           "id": "c",
@@ -337,9 +342,10 @@
             {"id":"msg-0","role":"user","content":"hello","pending":false},
             {"id":"msg-1","role":"assistant","content":"Hi.","pending":false},
             {"id":"msg-2","role":"user","content":"from B","pending":false,"startedAt":90}
-          ]
+          ],
+          "changeSeq": 11
         },
-        "base": {"contentAt":10,"known":[0]},
+        "base": {"contentAt":10,"changeSeq":10,"known":[0]},
         "texts": null,
         "view": {
           "id": "c",
@@ -390,9 +396,10 @@
           "messages": [
             {"id":"msg-0","role":"user","content":"hello","pending":false},
             {"id":"msg-1","role":"assistant","content":"Hi.","pending":false}
-          ]
+          ],
+          "changeSeq": 11
         },
-        "base": {"contentAt":10,"known":[0,1]},
+        "base": {"contentAt":10,"changeSeq":10,"known":[0,1]},
         "texts": null,
         "view": {
           "id": "c",
@@ -467,9 +474,10 @@
             {"id":"msg-1","role":"assistant","content":"Hi.","pending":false},
             {"id":"msg-2","role":"user","content":"second job","pending":false,"startedAt":200},
             {"id":"msg-3","role":"assistant","content":"Second.","pending":false,"startedAt":200}
-          ]
+          ],
+          "changeSeq": 11
         },
-        "base": {"contentAt":10,"known":[]},
+        "base": {"contentAt":10,"changeSeq":10,"known":[]},
         "texts": null,
         "view": {
           "id": "c",
@@ -528,9 +536,10 @@
             {"id":"msg-1","role":"assistant","content":"Hi.","pending":false},
             {"id":"msg-2","role":"user","content":"second job","pending":false,"startedAt":200},
             {"id":"msg-3","role":"assistant","content":"Second.","pending":false,"startedAt":200}
-          ]
+          ],
+          "changeSeq": 11
         },
-        "base": {"contentAt":10,"known":[]},
+        "base": {"contentAt":10,"changeSeq":10,"known":[]},
         "texts": null,
         "view": {
           "id": "c",
@@ -593,9 +602,10 @@
             {"id":"msg-1","role":"assistant","content":"Old.","pending":false},
             {"id":"msg-2","role":"user","content":"later","pending":false,"startedAt":200},
             {"id":"msg-3","role":"assistant","content":"Later.","pending":false,"startedAt":200}
-          ]
+          ],
+          "changeSeq": 11
         },
-        "base": {"contentAt":10,"known":[]},
+        "base": {"contentAt":10,"changeSeq":10,"known":[]},
         "texts": null,
         "view": {
           "id": "c",
@@ -654,9 +664,10 @@
             {"id":"msg-1","role":"assistant","content":"refused","pending":false},
             {"id":"msg-2","role":"user","content":"later","pending":false,"startedAt":200},
             {"id":"msg-3","role":"assistant","content":"Later.","pending":false,"startedAt":200}
-          ]
+          ],
+          "changeSeq": 11
         },
-        "base": {"contentAt":10,"known":[]},
+        "base": {"contentAt":10,"changeSeq":10,"known":[]},
         "texts": null,
         "view": {
           "id": "c",
@@ -715,9 +726,10 @@
             {"id":"msg-1","role":"assistant","content":"refused","pending":false},
             {"id":"msg-2","role":"user","content":"later","pending":false,"startedAt":200},
             {"id":"msg-3","role":"assistant","content":"Later.","pending":false,"startedAt":200}
-          ]
+          ],
+          "changeSeq": 11
         },
-        "base": {"contentAt":10,"known":[]},
+        "base": {"contentAt":10,"changeSeq":10,"known":[]},
         "texts": null,
         "view": {
           "id": "c",
@@ -773,9 +785,10 @@
           "messages": [
             {"id":"msg-0","role":"user","content":"later","pending":false,"startedAt":100},
             {"id":"msg-1","role":"assistant","content":"Later.","pending":false,"startedAt":100}
-          ]
+          ],
+          "changeSeq": 11
         },
-        "base": {"contentAt":10,"known":[]},
+        "base": {"contentAt":10,"changeSeq":10,"known":[]},
         "texts": null,
         "view": {
           "id": "c",
@@ -830,9 +843,10 @@
           "messages": [
             {"id":"msg-0","role":"user","content":"later","pending":false,"startedAt":200},
             {"id":"msg-1","role":"assistant","content":"Later.","pending":false,"startedAt":200}
-          ]
+          ],
+          "changeSeq": 11
         },
-        "base": {"contentAt":10,"known":[]},
+        "base": {"contentAt":10,"changeSeq":10,"known":[]},
         "texts": null,
         "view": {
           "id": "c",
@@ -888,9 +902,10 @@
           "messages": [
             {"id":"msg-0","role":"user","content":"old","pending":false},
             {"id":"msg-1","role":"assistant","content":"Old.","pending":false}
-          ]
+          ],
+          "changeSeq": 11
         },
-        "base": {"contentAt":10,"known":[]},
+        "base": {"contentAt":10,"changeSeq":10,"known":[]},
         "texts": null,
         "view": {
           "id": "c",
@@ -945,9 +960,10 @@
           "messages": [
             {"id":"msg-0","role":"user","content":"later","pending":false,"startedAt":"300"},
             {"id":"msg-1","role":"assistant","content":"Later.","pending":false,"startedAt":"300"}
-          ]
+          ],
+          "changeSeq": 11
         },
-        "base": {"contentAt":10,"known":[]},
+        "base": {"contentAt":10,"changeSeq":10,"known":[]},
         "texts": null,
         "view": {
           "id": "c",
@@ -1002,9 +1018,10 @@
           "messages": [
             {"id":"msg-0","role":"user","content":"later","pending":false,"startedAt":null},
             {"id":"msg-1","role":"assistant","content":"Later.","pending":false,"startedAt":null}
-          ]
+          ],
+          "changeSeq": 11
         },
-        "base": {"contentAt":10,"known":[]},
+        "base": {"contentAt":10,"changeSeq":10,"known":[]},
         "texts": null,
         "view": {
           "id": "c",
@@ -1065,9 +1082,10 @@
               "pending": false,
               "startedAt": {"at":300}
             }
-          ]
+          ],
+          "changeSeq": 11
         },
-        "base": {"contentAt":10,"known":[]},
+        "base": {"contentAt":10,"changeSeq":10,"known":[]},
         "texts": null,
         "view": {
           "id": "c",
@@ -1133,9 +1151,10 @@
             {"id":"x-msg-99","role":"user","content":"e","pending":false},
             {"id":"msg-1a","role":"assistant","content":"f","pending":false},
             {"id":"msg-","role":"user","content":"g","pending":false}
-          ]
+          ],
+          "changeSeq": 11
         },
-        "base": {"contentAt":10,"known":[]},
+        "base": {"contentAt":10,"changeSeq":10,"known":[]},
         "texts": null,
         "view": {
           "id": "c",
@@ -1207,9 +1226,10 @@
               "content": "ids",
               "pending": false
             }
-          ]
+          ],
+          "changeSeq": 11
         },
-        "base": {"contentAt":10,"known":[]},
+        "base": {"contentAt":10,"changeSeq":10,"known":[]},
         "texts": null,
         "view": {
           "id": "c",
@@ -1270,9 +1290,10 @@
           "contentAt": 20,
           "usage": null,
           "source": null,
-          "messages": []
+          "messages": [],
+          "changeSeq": 11
         },
-        "base": {"contentAt":10,"known":[]},
+        "base": {"contentAt":10,"changeSeq":10,"known":[]},
         "texts": null,
         "view": {
           "id": "c",
@@ -1319,7 +1340,8 @@
           "messages": [
             {"id":"msg-0","role":"user","content":"hello","pending":false},
             {"id":"msg-1","role":"assistant","content":"Hi.","pending":false}
-          ]
+          ],
+          "changeSeq": 10
         },
         "base": null,
         "texts": null,
@@ -1371,9 +1393,10 @@
           "messages": [
             {"id":"msg-0","role":"user","content":"hello","pending":false},
             {"id":"msg-1","role":"assistant","content":"Hi.","pending":false}
-          ]
+          ],
+          "changeSeq": 11
         },
-        "base": {"contentAt":10,"known":[]},
+        "base": {"contentAt":10,"changeSeq":10,"known":[]},
         "texts": null,
         "view": {
           "id": "c",
@@ -1469,7 +1492,8 @@
           "messages": [
             {"id":"msg-0","role":"user","content":"hello","pending":false},
             {"id":"msg-1","role":"assistant","content":"Hi.","pending":false}
-          ]
+          ],
+          "changeSeq": 10
         },
         "base": null,
         "texts": null,
@@ -1538,9 +1562,10 @@
               "pending": false,
               "transcripts": [{"source":"attachment","text":" what is  the\ntime "}]
             }
-          ]
+          ],
+          "changeSeq": 11
         },
-        "base": {"contentAt":10,"known":[]},
+        "base": {"contentAt":10,"changeSeq":10,"known":[]},
         "texts": null,
         "view": {
           "id": "c",
@@ -1603,9 +1628,10 @@
           "messages": [
             {"id":"msg-0","role":"user","content":"hello","pending":false},
             {"id":"msg-1","role":"assistant","content":"Hi.","pending":false}
-          ]
+          ],
+          "changeSeq": 11
         },
-        "base": {"contentAt":10,"known":[]},
+        "base": {"contentAt":10,"changeSeq":10,"known":[]},
         "texts": null,
         "view": {
           "id": "c",
@@ -1661,9 +1687,10 @@
               "pending": false
             },
             {"id":"msg-1","role":"assistant","content":"ok","pending":false}
-          ]
+          ],
+          "changeSeq": 11
         },
-        "base": {"contentAt":10,"known":[]},
+        "base": {"contentAt":10,"changeSeq":10,"known":[]},
         "texts": null,
         "view": {
           "id": "c",
@@ -1724,9 +1751,10 @@
               "pending": false
             },
             {"id":"msg-1","role":"assistant","content":"ok","pending":false}
-          ]
+          ],
+          "changeSeq": 11
         },
-        "base": {"contentAt":10,"known":[]},
+        "base": {"contentAt":10,"changeSeq":10,"known":[]},
         "texts": null,
         "view": {
           "id": "c",
@@ -1791,9 +1819,10 @@
           "messages": [
             {"id":"msg-1234567890123456","role":"user","content":"long","pending":false},
             {"id":"msg-4","role":"assistant","content":"four","pending":false}
-          ]
+          ],
+          "changeSeq": 11
         },
-        "base": {"contentAt":10,"known":[]},
+        "base": {"contentAt":10,"changeSeq":10,"known":[]},
         "texts": null
       },
       "output": {
@@ -1819,6 +1848,191 @@
           ]
         }
       }
+    },
+    {
+      "name": "slow-clock-keeps-content-at",
+      "note": "Another window saved at 500, this one reads it and saves at 300 (its clock is behind): nobody saved since, the view is saved as it is. The function writes the view's `contentAt` (300) over the stored 500; the contract keeps the greater.",
+      "origin": "contract",
+      "input": {
+        "stored": {
+          "id": "c",
+          "title": "hello",
+          "createdAt": 1,
+          "contentAt": 500,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"hello","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Hi.","pending":false},
+            {"id":"msg-2","role":"user","content":"their job","pending":false,"startedAt":200},
+            {"id":"msg-3","role":"assistant","content":"Theirs.","pending":false,"startedAt":200}
+          ],
+          "changeSeq": 10
+        },
+        "base": {"contentAt":500,"changeSeq":10,"known":[0,1,2,3]},
+        "texts": null,
+        "view": {
+          "id": "c",
+          "title": "hello",
+          "createdAt": 1,
+          "contentAt": 300,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"hello","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Hi.","pending":false},
+            {"id":"msg-2","role":"user","content":"their job","pending":false,"startedAt":200},
+            {"id":"msg-3","role":"assistant","content":"Theirs.","pending":false,"startedAt":200},
+            {"id":"msg-4","role":"user","content":"mine","pending":false}
+          ]
+        }
+      },
+      "output": {
+        "merged": false,
+        "record": {
+          "id": "c",
+          "title": "hello",
+          "createdAt": 1,
+          "contentAt": 500,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"hello","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Hi.","pending":false},
+            {"id":"msg-2","role":"user","content":"their job","pending":false,"startedAt":200},
+            {"id":"msg-3","role":"assistant","content":"Theirs.","pending":false,"startedAt":200},
+            {"id":"msg-4","role":"user","content":"mine","pending":false}
+          ]
+        }
+      }
+    },
+    {
+      "name": "slow-clock-merge-keeps-content-at",
+      "note": "The same, but the other window saved once more after this one read: merged, and the header stays at 500. The function writes the view's `contentAt` (300) over the stored 500; the contract keeps the greater.",
+      "origin": "contract",
+      "input": {
+        "stored": {
+          "id": "c",
+          "title": "hello",
+          "createdAt": 1,
+          "contentAt": 500,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"hello","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Hi.","pending":false},
+            {"id":"msg-2","role":"user","content":"their job","pending":false,"startedAt":200},
+            {"id":"msg-3","role":"assistant","content":"Theirs.","pending":false,"startedAt":200}
+          ],
+          "changeSeq": 11
+        },
+        "base": {"contentAt":100,"changeSeq":10,"known":[0,1]},
+        "texts": null,
+        "view": {
+          "id": "c",
+          "title": "hello",
+          "createdAt": 1,
+          "contentAt": 300,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"hello","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Hi.","pending":false},
+            {"id":"m-9","role":"user","content":"mine","pending":false,"startedAt":100},
+            {"id":"m-10","role":"assistant","content":"Mine.","pending":false,"startedAt":100}
+          ]
+        }
+      },
+      "output": {
+        "merged": true,
+        "record": {
+          "id": "c",
+          "title": "hello",
+          "createdAt": 1,
+          "contentAt": 500,
+          "usage": {
+            "inputTokens": 0,
+            "outputTokens": 0,
+            "totalTokens": 0,
+            "reasoningTokens": 0,
+            "cachedInputTokens": 0,
+            "cacheWriteTokens": 0
+          },
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"hello","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Hi.","pending":false},
+            {"id":"msg-4","role":"user","content":"mine","pending":false,"startedAt":100},
+            {"id":"msg-5","role":"assistant","content":"Mine.","pending":false,"startedAt":100},
+            {"id":"msg-2","role":"user","content":"their job","pending":false,"startedAt":200},
+            {"id":"msg-3","role":"assistant","content":"Theirs.","pending":false,"startedAt":200}
+          ]
+        }
+      }
+    },
+    {
+      "name": "saved-since-in-the-same-millisecond",
+      "origin": "contract",
+      "input": {
+        "stored": {
+          "id": "c",
+          "title": "hello",
+          "createdAt": 1,
+          "contentAt": 500,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"hello","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Hi.","pending":false},
+            {"id":"msg-2","role":"user","content":"their job","pending":false,"startedAt":200},
+            {"id":"msg-3","role":"assistant","content":"Theirs.","pending":false,"startedAt":200}
+          ],
+          "changeSeq": 11
+        },
+        "base": {"contentAt":500,"changeSeq":10,"known":[0,1]},
+        "texts": null,
+        "view": {
+          "id": "c",
+          "title": "hello",
+          "createdAt": 1,
+          "contentAt": 500,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"hello","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Hi.","pending":false},
+            {"id":"m-9","role":"user","content":"mine","pending":false,"startedAt":100},
+            {"id":"m-10","role":"assistant","content":"Mine.","pending":false,"startedAt":100}
+          ]
+        }
+      },
+      "output": {
+        "merged": true,
+        "record": {
+          "id": "c",
+          "title": "hello",
+          "createdAt": 1,
+          "contentAt": 500,
+          "usage": {
+            "inputTokens": 0,
+            "outputTokens": 0,
+            "totalTokens": 0,
+            "reasoningTokens": 0,
+            "cachedInputTokens": 0,
+            "cacheWriteTokens": 0
+          },
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"hello","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Hi.","pending":false},
+            {"id":"msg-4","role":"user","content":"mine","pending":false,"startedAt":100},
+            {"id":"msg-5","role":"assistant","content":"Mine.","pending":false,"startedAt":100},
+            {"id":"msg-2","role":"user","content":"their job","pending":false,"startedAt":200},
+            {"id":"msg-3","role":"assistant","content":"Theirs.","pending":false,"startedAt":200}
+          ]
+        }
+      },
+      "note": "The window read the chat saved at 500; another window saved again in the same millisecond. The times are equal, so the function takes it for \"nobody saved since\" and deletes that turn; the counter says it was saved."
     }
   ],
   "titles": [

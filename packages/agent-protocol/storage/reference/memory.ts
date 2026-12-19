@@ -23,7 +23,13 @@ import {
   type INotice,
 } from '../src/contract.ts'
 import { createStorageContract, type IStorageContract } from '../src/validate.ts'
-import { mergeChat, placeOrds, type IChatRecord, type MergeFault } from './merge.ts'
+import {
+  mergeChat,
+  placeOrds,
+  type IChatRecord,
+  type IStoredChat,
+  type MergeFault,
+} from './merge.ts'
 
 // A row exactly as the dump shows it.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -637,8 +643,9 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
       source: a.source ?? null,
       messages: given.map((m) => m.json),
     }
-    const stored: IChatRecord | null = storedChat
+    const stored: IStoredChat | null = storedChat
       ? {
+          changeSeq: storedChat.changeSeq,
           id: a.id,
           title: storedChat.title,
           createdAt: storedChat.createdAt,

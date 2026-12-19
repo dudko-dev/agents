@@ -7,7 +7,8 @@
     {
       "op": "messages.saveChat",
       "args": { "id": "c", "title": "one", "createdAt": 1000, "contentAt": 1000, "messages": [{ "json": { "id": "m0", "role": "user", "content": "one" } }, { "json": { "id": "m1", "role": "assistant", "content": "two" } }] },
-      "expect": { "merged": false, "messages": [{ "msgId": "m0" }, { "msgId": "m1" }] }
+      "expect": { "merged": false, "messages": [{ "msgId": "m0" }, { "msgId": "m1" }] },
+      "capture": { "s1": "chat.changeSeq" }
     },
     { "op": "conformance.drainNotices", "args": {}, "expect": { "notices": [{ "kind": "chats", "op": "put", "key": "c" }] } },
     {
@@ -17,7 +18,7 @@
     },
     {
       "op": "messages.saveChat",
-      "args": { "id": "c", "title": "one", "createdAt": 1000, "contentAt": 1100, "messages": [{ "json": { "id": "m0", "role": "user", "content": "one" } }], "base": { "contentAt": 1000, "known": [1] } },
+      "args": { "id": "c", "title": "one", "createdAt": 1000, "contentAt": 1100, "messages": [{ "json": { "id": "m0", "role": "user", "content": "one" } }], "base": { "contentAt": 1000, "changeSeq": { "$var": "s1" }, "known": [1] } },
       "error": { "code": "invalid_argument" }
     },
     {
@@ -28,13 +29,13 @@
     },
     {
       "op": "messages.saveChat",
-      "args": { "id": "c", "title": "one", "createdAt": 1000, "contentAt": 1100, "messages": [{ "json": { "id": "m0", "role": "user", "content": "one" } }], "base": { "contentAt": 1000, "known": [0, 0] } },
+      "args": { "id": "c", "title": "one", "createdAt": 1000, "contentAt": 1100, "messages": [{ "json": { "id": "m0", "role": "user", "content": "one" } }], "base": { "contentAt": 1000, "changeSeq": { "$var": "s1" }, "known": [0, 0] } },
       "error": { "code": "invalid_argument" },
       "raw": true
     },
     {
       "op": "messages.saveChat",
-      "args": { "id": "c", "title": "one", "createdAt": 1000, "contentAt": 1100, "messages": [{ "json": { "id": "m0", "role": "user", "content": "one" } }], "base": { "contentAt": 1000, "known": [-1] } },
+      "args": { "id": "c", "title": "one", "createdAt": 1000, "contentAt": 1100, "messages": [{ "json": { "id": "m0", "role": "user", "content": "one" } }], "base": { "contentAt": 1000, "changeSeq": { "$var": "s1" }, "known": [-1] } },
       "error": { "code": "invalid_argument" },
       "raw": true
     },
@@ -54,15 +55,16 @@
     { "op": "conformance.drainNotices", "args": {}, "expect": { "notices": [] } },
     {
       "op": "messages.saveChat",
-      "args": { "id": "c", "title": "one", "createdAt": 1000, "contentAt": 1100, "messages": [{ "json": { "id": "m0", "role": "user", "content": "one" } }, { "json": { "id": "m1", "role": "assistant", "content": "two" } }, { "json": { "id": "m1", "role": "user", "content": "relayed", "remote": true } }, { "json": { "id": "m2", "role": "user", "content": "mine" } }], "base": { "contentAt": 1000, "known": [0, 1, 2] } },
-      "expect": { "merged": false, "messages": [{ "msgId": "m0" }, { "msgId": "m1", "json": { "id": "m1", "role": "assistant", "content": "two" } }, { "msgId": "m2" }] }
+      "args": { "id": "c", "title": "one", "createdAt": 1000, "contentAt": 1100, "messages": [{ "json": { "id": "m0", "role": "user", "content": "one" } }, { "json": { "id": "m1", "role": "assistant", "content": "two" } }, { "json": { "id": "m1", "role": "user", "content": "relayed", "remote": true } }, { "json": { "id": "m2", "role": "user", "content": "mine" } }], "base": { "contentAt": 1000, "changeSeq": { "$var": "s1" }, "known": [0, 1, 2] } },
+      "expect": { "merged": false, "messages": [{ "msgId": "m0" }, { "msgId": "m1", "json": { "id": "m1", "role": "assistant", "content": "two" } }, { "msgId": "m2" }] },
+      "capture": { "s12": "chat.changeSeq" }
     },
     { "op": "conformance.drainNotices", "args": {} },
     { "op": "clock.advance", "args": { "ms": 100 } },
     { "op": "conformance.crashAfter", "args": { "rows": 2 }, "expect": {} },
     {
       "op": "messages.saveChat",
-      "args": { "id": "c", "title": "one", "createdAt": 1000, "contentAt": 1500, "messages": [{ "json": { "id": "m0", "role": "user", "content": "one" } }, { "json": { "id": "m1", "role": "assistant", "content": "two" } }, { "json": { "id": "m3", "role": "user", "content": "a" } }, { "json": { "id": "m4", "role": "assistant", "content": "b" } }, { "json": { "id": "m5", "role": "user", "content": "c" } }], "base": { "contentAt": 1100, "known": [0, 1, 2] } },
+      "args": { "id": "c", "title": "one", "createdAt": 1000, "contentAt": 1500, "messages": [{ "json": { "id": "m0", "role": "user", "content": "one" } }, { "json": { "id": "m1", "role": "assistant", "content": "two" } }, { "json": { "id": "m3", "role": "user", "content": "a" } }, { "json": { "id": "m4", "role": "assistant", "content": "b" } }, { "json": { "id": "m5", "role": "user", "content": "c" } }], "base": { "contentAt": 1100, "changeSeq": { "$var": "s12" }, "known": [0, 1, 2] } },
       "error": { "code": "crashed" }
     },
     { "op": "store.reopen", "args": {}, "expect": {} },
@@ -71,7 +73,7 @@
     { "op": "messages.list", "args": { "chatId": "c" }, "expect": { "items": [{ "msgId": "m0" }, { "msgId": "m1" }, { "msgId": "m2" }] } },
     {
       "op": "messages.saveChat",
-      "args": { "id": "c", "title": "one", "createdAt": 1000, "contentAt": 1500, "messages": [{ "json": { "id": "m0", "role": "user", "content": "one" } }, { "json": { "id": "m1", "role": "assistant", "content": "two" } }, { "json": { "id": "m3", "role": "user", "content": "a" } }, { "json": { "id": "m4", "role": "assistant", "content": "b" } }, { "json": { "id": "m5", "role": "user", "content": "c" } }], "base": { "contentAt": 1100, "known": [0, 1, 2] } },
+      "args": { "id": "c", "title": "one", "createdAt": 1000, "contentAt": 1500, "messages": [{ "json": { "id": "m0", "role": "user", "content": "one" } }, { "json": { "id": "m1", "role": "assistant", "content": "two" } }, { "json": { "id": "m3", "role": "user", "content": "a" } }, { "json": { "id": "m4", "role": "assistant", "content": "b" } }, { "json": { "id": "m5", "role": "user", "content": "c" } }], "base": { "contentAt": 1100, "changeSeq": { "$var": "s12" }, "known": [0, 1, 2] } },
       "expect": { "merged": false, "chat": { "contentAt": 1500 }, "messages": [{ "msgId": "m0" }, { "msgId": "m1" }, { "msgId": "m3" }, { "msgId": "m4" }, { "msgId": "m5" }] }
     },
     { "op": "conformance.drainNotices", "args": {}, "expect": { "notices": [{ "kind": "chats", "op": "put", "key": "c" }] } }

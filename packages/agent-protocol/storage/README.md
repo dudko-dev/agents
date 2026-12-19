@@ -133,12 +133,13 @@ part of the contract. A device has one window and writes the messages that chang
 `messages.put` instead.
 
 The window gives its **view** (`messages`: ChatMessage JSON in reading order) and a **base**: the
-chat's `contentAt` it last read or wrote, and which of the view's messages it already knew (by
-index; the web app compares the objects). `merged` in the answer says which way it went:
+chat header's `changeSeq` and `contentAt` it last read or wrote, and which of the view's messages
+it already knew (by index; the web app compares the objects). `merged` in the answer says which
+way it went:
 
-- **Nothing stored** (no chat, or a deleted one), **or nothing saved since** (`stored.contentAt <=
-  base.contentAt`): the view is saved as it is - header from the arguments, messages the local ones,
-  stored messages that are not in it deleted (tombstoned, their references released).
+- **Nothing stored** (no chat, or a deleted one), **or nothing saved since** (`stored.changeSeq <=
+  base.changeSeq`): the view is saved as it is - header from the arguments, messages the local
+  ones, stored messages that are not in it deleted (tombstoned, their references released).
 - **Otherwise the stored chat is the truth** (no base at all counts as "saved since"): the window's
   **own** messages - the local ones not in `base.known` - are added to it, never replacing a stored
   one:
@@ -153,8 +154,21 @@ index; the web app compares the objects). `merged` in the answer says which way 
     (`chatTitle`: the first user message on one line, `New chat` when empty, the transcript or the
     names of attachments when it is attachments only, cut to 59 units and `…` past 60), and the
     **usage summed** (stored + the own assistant messages', every one of the six keys present).
-    `contentAt` and `source` are the arguments'.
+    `source` is the argument's.
 - **A turn followed from another window** (`remote: true`) is never saved from here.
+
+**"Saved since" is the store's counter, never a clock.** The base carries the chat header's
+`changeSeq` - the number the store gave the chat when it last wrote it - taken from the answer of
+the window's own last save (`chat.changeSeq`), or from its last read of the chat; a window that read
+nothing holds 0. The chat was saved since when the stored `changeSeq` is greater (every message
+write moves the header's too). Clocks are not asked: the web app's function compares the times
+(`updatedAt`) the windows wrote, and that loses a message - window B saves at 500, window A with a
+clock that is behind merges at 300 and moves the header back to 300, B saves again holding "500":
+300 is not newer, so B's view overwrites A's turn; two saves in one millisecond do the same. So the
+header's `contentAt` is **the greater of the stored one and the argument's**, on both paths
+(`messages.put` already never lowered it), and **an app must carry `changeSeq` in its base from
+stage 1 on** (`scenarios/25-chat-merge-clocks.json` is that story, in both forms). `base.contentAt`
+stays in the argument, for a window's own comparisons; the rule does not read it.
 
 **Positions** (`ord`) are numbers that take a value between two neighbours, so a turn inserted
 among stored ones writes no stored row: messages that stay keep theirs while they are in strictly
@@ -176,7 +190,13 @@ differs from the web function on purpose, the case says `origin: "contract"`:
 - a title's cut never splits a surrogate pair (the function can leave half of one, which UTF-8
   cannot hold);
 - white space is spelled out (ECMAScript's `\s`: Rust's and Go's take U+0085 and leave U+FEFF out);
-  a value of another type than the rule reads counts as absent where the function would throw.
+  a value of another type than the rule reads counts as absent where the function would throw;
+- "saved since" is the counter's (above), and `contentAt` is the greater of the two: a case whose
+  times the function reads one way and the counter the other (`saved-since-in-the-same-millisecond`)
+  or where it would write the smaller `contentAt` (`slow-clock-*`) is marked `contract`, and the
+  fixture's `stored.changeSeq` / `base.changeSeq` say what the counter said (a generated case takes
+  them from the times it was written with). A scenario cannot name a counter value, so it holds the
+  chat's own (`$var`) or 0, older than any chat.
 
 ## Scenarios
 
@@ -206,6 +226,7 @@ file has its reference...).
 | `blobs-lifecycle`, `blobs-gc-grace` | parts, each commit check, references, the 24 h grace from the last touch (a long upload, an undo) |
 | `crash-mid-write` | unfinished parts, a write that dies in the middle (a part, a commit, a small blob too), everything committed survives a reopen |
 | `chat-merge` | two windows, one chat: no turn lost, ordered by when it ran, numbers renumbered, usage summed, no stored row written |
+| `chat-merge-clocks` | "saved since" by the counter, never a clock: a slow clock and two saves in one millisecond lose no turn, `contentAt` is not moved back |
 | `chat-save-rows`, `chat-save-errors` | what a save writes (rows, tombstones, references, the header, nothing when nothing differs), renumbering, a refused or crashed save |
 | `merge-case-*` (generated) | every case of `fixtures/merge/cases.json`, run through `messages.saveChat` |
 | `legacy-keys` | the encoded id and the original key beside it |

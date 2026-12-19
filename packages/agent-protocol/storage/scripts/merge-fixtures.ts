@@ -28,14 +28,19 @@ export interface IRecordJson {
   messages: Msg[]
 }
 
+// The chat as the store holds it: the record and the `changeSeq` of its header.
+export interface IStoredJson extends IRecordJson {
+  changeSeq: number
+}
+
 export interface IMergeCase {
   name: string
   note?: string
   origin: 'agent-web-ui' | 'contract'
   input: {
     view: IRecordJson
-    stored: IRecordJson | null
-    base: { contentAt: number; known: number[] } | null
+    stored: IStoredJson | null
+    base: { contentAt: number; changeSeq: number; known: number[] } | null
     texts: { voiceMessage?: string } | null
   }
   output: { merged: boolean; record: IRecordJson }
@@ -129,18 +134,50 @@ export const titleOf = (messages: Msg[], texts: ITitleCase['texts']): string =>
 
 // ---- the cases
 
-const merge = (
-  name: string,
-  note: string | undefined,
-  input: Partial<IMergeCase['input']> & { view: IRecordJson },
-): IMergeCase => {
-  const full = { stored: null, base: null, texts: null, ...input }
+// What the author writes of a case: the stored chat and the base as the web function sees them,
+// by times. The contract tells "saved since" by the store's counter instead, so the generator gives
+// the counter the value that says what the times say: the window read the chat at `READ_SEQ`; the
+// stored chat is at the next number when it is newer than the base, at the same one when it is not.
+const READ_SEQ = 10
+interface IAuthored {
+  view: IRecordJson
+  stored?: IRecordJson | null
+  base?: { contentAt: number; known: number[] } | null
+  texts?: { voiceMessage?: string } | null
+}
+
+const merge = (name: string, note: string | undefined, input: IAuthored): IMergeCase => {
+  const { stored, base } = { stored: null, base: null, ...input }
+  const full: IMergeCase['input'] = {
+    stored: stored
+      ? {
+          ...stored,
+          changeSeq: base && stored.contentAt > base.contentAt ? READ_SEQ + 1 : READ_SEQ,
+        }
+      : null,
+    base: base ? { contentAt: base.contentAt, changeSeq: READ_SEQ, known: base.known } : null,
+    texts: input.texts ?? null,
+    view: input.view,
+  }
+  // The function's answer, but for the one thing the contract does otherwise on every path: the
+  // header's `contentAt` is the greater of the stored one and the view's, never moved back.
+  const web = answer(full)
+  const contentAt = full.stored
+    ? Math.max(full.stored.contentAt, full.view.contentAt)
+    : web.record.contentAt
+  const same = contentAt === web.record.contentAt
   return {
     name,
-    ...(note ? { note } : {}),
-    origin: 'agent-web-ui',
+    ...(same
+      ? note
+        ? { note }
+        : {}
+      : {
+          note: `${note ? `${note} ` : ''}The function writes the view's \`contentAt\` (${web.record.contentAt}) over the stored ${contentAt}; the contract keeps the greater.`,
+        }),
+    origin: same ? 'agent-web-ui' : 'contract',
     input: full,
-    output: answer(full),
+    output: { merged: web.merged, record: { ...web.record, contentAt } },
   }
 }
 
@@ -499,11 +536,14 @@ export const mergeCases = (): IMergeCase[] => {
     origin: 'contract',
     input: {
       view: record({ contentAt: 30, title: 'v', messages: [user('m-1', 'one')] }),
-      stored: record({
-        contentAt: 20,
-        messages: [user('msg-1234567890123456', 'long'), bot('msg-4', 'four')],
-      }),
-      base: { contentAt: 10, known: [] },
+      stored: {
+        ...record({
+          contentAt: 20,
+          messages: [user('msg-1234567890123456', 'long'), bot('msg-4', 'four')],
+        }),
+        changeSeq: READ_SEQ + 1,
+      },
+      base: { contentAt: 10, changeSeq: READ_SEQ, known: [] },
       texts: null,
     },
     output: {
@@ -528,6 +568,68 @@ export const mergeCases = (): IMergeCase[] => {
     },
   }
   cases.push(handwritten)
+
+  // Where another window's clock has a say: the saved-since test is the counter's, and the header's
+  // `contentAt` never moves back. The first two are the function's answers but for `contentAt`
+  // (`merge` says so in the note); the third is a save that the times cannot tell.
+  const behind = [...hello, ...turn(['msg-2', 'msg-3'], 'their job', 'Theirs.', 200)]
+  cases.push(
+    merge(
+      'slow-clock-keeps-content-at',
+      'Another window saved at 500, this one reads it and saves at 300 (its clock is behind): nobody saved since, the view is saved as it is.',
+      {
+        view: record({
+          contentAt: 300,
+          title: 'hello',
+          messages: [...behind, user('msg-4', 'mine')],
+        }),
+        stored: record({ contentAt: 500, title: 'hello', messages: behind }),
+        base: { contentAt: 500, known: [0, 1, 2, 3] },
+      },
+    ),
+    merge(
+      'slow-clock-merge-keeps-content-at',
+      'The same, but the other window saved once more after this one read: merged, and the header stays at 500.',
+      {
+        view: record({
+          contentAt: 300,
+          title: 'hello',
+          messages: [
+            ...hello,
+            user('m-9', 'mine', { startedAt: 100 }),
+            bot('m-10', 'Mine.', { startedAt: 100 }),
+          ],
+        }),
+        stored: record({ contentAt: 500, title: 'hello', messages: behind }),
+        base: { contentAt: 100, known: [0, 1] },
+      },
+    ),
+  )
+  // The window read the chat when it was saved at 500 (by counter 10); the other window saved
+  // again in that same millisecond (counter 11). Times: equal, so "nobody saved since" - and the
+  // other window's turn would be deleted. The counter says it was.
+  const sameMillisecond = merge('saved-since-in-the-same-millisecond', undefined, {
+    view: record({
+      contentAt: 500,
+      title: 'hello',
+      messages: [
+        ...hello,
+        user('m-9', 'mine', { startedAt: 100 }),
+        bot('m-10', 'Mine.', { startedAt: 100 }),
+      ],
+    }),
+    stored: record({ contentAt: 500, title: 'hello', messages: behind }),
+    base: { contentAt: 100, known: [0, 1] },
+  })
+  cases.push({
+    ...sameMillisecond,
+    note: 'The window read the chat saved at 500; another window saved again in the same millisecond. The times are equal, so the function takes it for "nobody saved since" and deletes that turn; the counter says it was saved.',
+    origin: 'contract',
+    input: {
+      ...sameMillisecond.input,
+      base: { ...sameMillisecond.input.base!, contentAt: 500 },
+    },
+  })
   return cases
 }
 
