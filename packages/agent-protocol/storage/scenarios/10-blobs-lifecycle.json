@@ -1,0 +1,225 @@
+{
+  "protocolVersion": "1",
+  "name": "blobs-lifecycle",
+  "description": "Bytes are named by their SHA-256. A big blob is begun, written part by part and committed; it is readable only when complete, and a commit checks the parts are 0..k-1, the size and the hash. A blob is held by references written with the record that holds it (a file, a message), and a reference to bytes that are not complete is refused.",
+  "steps": [
+    { "op": "clock.set", "args": { "now": 1000 } },
+    { "op": "blobs.put", "args": { "data": "aGVsbG8gd29ybGQ=" }, "expect": { "sha256": "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9", "size": 11 } },
+    { "op": "blobs.has", "args": { "sha256": "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9" }, "expect": { "exists": true } },
+    { "op": "blobs.get", "args": { "sha256": "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9" }, "expect": { "data": "aGVsbG8gd29ybGQ=", "size": 11 } },
+    {
+      "op": "blobs.get",
+      "args": { "sha256": "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9", "offset": 6, "length": 5 },
+      "expect": { "data": "d29ybGQ=", "size": 11 }
+    },
+    { "op": "blobs.get", "args": { "sha256": "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9", "offset": 6 }, "expect": { "data": "d29ybGQ=", "size": 11 } },
+    { "op": "blobs.get", "args": { "sha256": "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9", "offset": 100 }, "expect": { "data": "", "size": 11 } },
+    { "op": "blobs.get", "args": { "sha256": "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9", "length": 0 }, "expect": { "data": "", "size": 11 } },
+    {
+      "op": "blobs.get",
+      "args": { "sha256": "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9", "offset": 9, "length": 100 },
+      "expect": { "data": "bGQ=", "size": 11 }
+    },
+    { "op": "blobs.get", "args": { "sha256": "1785cfc3bc6ac7738e8b38cdccd1af12563c2b9070e07af336a1bf8c0f772b6a" }, "expect": null },
+    { "op": "blobs.has", "args": { "sha256": "1785cfc3bc6ac7738e8b38cdccd1af12563c2b9070e07af336a1bf8c0f772b6a" }, "expect": { "exists": false } },
+    { "op": "clock.set", "args": { "now": 1500 } },
+    { "op": "blobs.put", "args": { "data": "aGVsbG8gd29ybGQ=" }, "expect": { "sha256": "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9", "size": 11 } },
+    { "op": "blobs.put", "args": { "data": "" }, "expect": { "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "size": 0 } },
+    { "op": "blobs.get", "args": { "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" }, "expect": { "data": "", "size": 0 } },
+    {
+      "op": "conformance.dump",
+      "args": { "tables": ["blobs"] },
+      "expect": { "tables": { "blobs": [{ "sha256": "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9", "size": 11, "complete": true, "createdAt": 1000, "lastTouched": 1500 }, { "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "size": 0, "complete": true, "createdAt": 1500, "lastTouched": 1500 }] } }
+    },
+    { "op": "blobs.begin", "args": { "sha256": "72399361da6a7754fec986dca5b7cbaf1c810a28ded4abaf56b2106d06cb78b0", "size": 10 }, "expect": { "state": "new", "parts": 0 } },
+    { "op": "blobs.putPart", "args": { "sha256": "72399361da6a7754fec986dca5b7cbaf1c810a28ded4abaf56b2106d06cb78b0", "index": 0, "data": "YWJj" }, "expect": { "parts": 1 } },
+    { "op": "blobs.putPart", "args": { "sha256": "72399361da6a7754fec986dca5b7cbaf1c810a28ded4abaf56b2106d06cb78b0", "index": 1, "data": "ZGVm" }, "expect": { "parts": 2 } },
+    { "op": "blobs.has", "args": { "sha256": "72399361da6a7754fec986dca5b7cbaf1c810a28ded4abaf56b2106d06cb78b0" }, "expect": { "exists": false } },
+    { "op": "blobs.get", "args": { "sha256": "72399361da6a7754fec986dca5b7cbaf1c810a28ded4abaf56b2106d06cb78b0" }, "expect": null },
+    { "op": "blobs.commit", "args": { "sha256": "72399361da6a7754fec986dca5b7cbaf1c810a28ded4abaf56b2106d06cb78b0" }, "error": { "code": "blob_mismatch" } },
+    { "op": "blobs.putPart", "args": { "sha256": "72399361da6a7754fec986dca5b7cbaf1c810a28ded4abaf56b2106d06cb78b0", "index": 3, "data": "aWo=" }, "expect": { "parts": 3 } },
+    {
+      "op": "blobs.commit",
+      "args": { "sha256": "72399361da6a7754fec986dca5b7cbaf1c810a28ded4abaf56b2106d06cb78b0" },
+      "error": { "code": "blob_mismatch" },
+      "note": "a gap: there is no part 2"
+    },
+    {
+      "op": "blobs.begin",
+      "args": { "sha256": "72399361da6a7754fec986dca5b7cbaf1c810a28ded4abaf56b2106d06cb78b0", "size": 10 },
+      "expect": { "state": "incomplete", "parts": 3 }
+    },
+    { "op": "blobs.begin", "args": { "sha256": "72399361da6a7754fec986dca5b7cbaf1c810a28ded4abaf56b2106d06cb78b0", "size": 11 }, "error": { "code": "invalid_argument" } },
+    { "op": "blobs.putPart", "args": { "sha256": "72399361da6a7754fec986dca5b7cbaf1c810a28ded4abaf56b2106d06cb78b0", "index": 2, "data": "Z2g=" }, "expect": { "parts": 4 } },
+    { "op": "blobs.commit", "args": { "sha256": "72399361da6a7754fec986dca5b7cbaf1c810a28ded4abaf56b2106d06cb78b0" }, "expect": { "size": 10 } },
+    { "op": "blobs.has", "args": { "sha256": "72399361da6a7754fec986dca5b7cbaf1c810a28ded4abaf56b2106d06cb78b0" }, "expect": { "exists": true } },
+    { "op": "blobs.get", "args": { "sha256": "72399361da6a7754fec986dca5b7cbaf1c810a28ded4abaf56b2106d06cb78b0" }, "expect": { "data": "YWJjZGVmZ2hpag==", "size": 10 } },
+    {
+      "op": "blobs.get",
+      "args": { "sha256": "72399361da6a7754fec986dca5b7cbaf1c810a28ded4abaf56b2106d06cb78b0", "offset": 2, "length": 5 },
+      "expect": { "data": "Y2RlZmc=", "size": 10 }
+    },
+    { "op": "blobs.commit", "args": { "sha256": "72399361da6a7754fec986dca5b7cbaf1c810a28ded4abaf56b2106d06cb78b0" }, "expect": { "size": 10 } },
+    {
+      "op": "blobs.begin",
+      "args": { "sha256": "72399361da6a7754fec986dca5b7cbaf1c810a28ded4abaf56b2106d06cb78b0", "size": 10 },
+      "expect": { "state": "complete", "parts": 4 }
+    },
+    {
+      "op": "blobs.putPart",
+      "args": { "sha256": "72399361da6a7754fec986dca5b7cbaf1c810a28ded4abaf56b2106d06cb78b0", "index": 4, "data": "eA==" },
+      "error": { "code": "invalid_argument" }
+    },
+    { "op": "blobs.begin", "args": { "sha256": "3608bca1e44ea6c4d268eb6db02260269892c0b42b86bbf1e77a6fa16c3c9282", "size": 3 }, "expect": { "state": "new", "parts": 0 } },
+    { "op": "blobs.putPart", "args": { "sha256": "3608bca1e44ea6c4d268eb6db02260269892c0b42b86bbf1e77a6fa16c3c9282", "index": 0, "data": "eHl3" }, "expect": { "parts": 1 } },
+    {
+      "op": "blobs.commit",
+      "args": { "sha256": "3608bca1e44ea6c4d268eb6db02260269892c0b42b86bbf1e77a6fa16c3c9282" },
+      "error": { "code": "blob_mismatch" },
+      "note": "the hash is not the name"
+    },
+    { "op": "blobs.has", "args": { "sha256": "3608bca1e44ea6c4d268eb6db02260269892c0b42b86bbf1e77a6fa16c3c9282" }, "expect": { "exists": false } },
+    { "op": "blobs.putPart", "args": { "sha256": "3608bca1e44ea6c4d268eb6db02260269892c0b42b86bbf1e77a6fa16c3c9282", "index": 0, "data": "eHl6" }, "expect": { "parts": 1 } },
+    { "op": "blobs.commit", "args": { "sha256": "3608bca1e44ea6c4d268eb6db02260269892c0b42b86bbf1e77a6fa16c3c9282" }, "expect": { "size": 3 } },
+    { "op": "blobs.get", "args": { "sha256": "3608bca1e44ea6c4d268eb6db02260269892c0b42b86bbf1e77a6fa16c3c9282" }, "expect": { "data": "eHl6" } },
+    { "op": "blobs.begin", "args": { "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", "size": 4 }, "expect": { "state": "new", "parts": 0 } },
+    { "op": "blobs.putPart", "args": { "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", "index": 0, "data": "YWJj" }, "expect": { "parts": 1 } },
+    {
+      "op": "blobs.commit",
+      "args": { "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" },
+      "error": { "code": "blob_mismatch" },
+      "note": "the bytes hash to the name, but they are 3, not the 4 declared: the size is checked on its own"
+    },
+    { "op": "blobs.has", "args": { "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" }, "expect": { "exists": false } },
+    {
+      "op": "blobs.begin",
+      "args": { "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", "size": 4 },
+      "expect": { "state": "incomplete", "parts": 1 },
+      "note": "a refused commit keeps the parts"
+    },
+    { "op": "blobs.begin", "args": { "sha256": "88d4266fd4e6338d13b845fcf289579d209c897823b9217da3e161936f031589", "size": 3 }, "expect": { "state": "new", "parts": 0 } },
+    { "op": "blobs.putPart", "args": { "sha256": "88d4266fd4e6338d13b845fcf289579d209c897823b9217da3e161936f031589", "index": 0, "data": "YWJjZA==" }, "expect": { "parts": 1 } },
+    {
+      "op": "blobs.commit",
+      "args": { "sha256": "88d4266fd4e6338d13b845fcf289579d209c897823b9217da3e161936f031589" },
+      "error": { "code": "blob_mismatch" },
+      "note": "the bytes hash to the name, but they are 4, not the 3 declared"
+    },
+    { "op": "blobs.begin", "args": { "sha256": "17f488f768db8fbe7a408a9469203c61e03b5fe43214b95a00e7c0c52d2fd933", "size": 4 }, "expect": { "state": "new", "parts": 0 } },
+    { "op": "blobs.putPart", "args": { "sha256": "17f488f768db8fbe7a408a9469203c61e03b5fe43214b95a00e7c0c52d2fd933", "index": 0, "data": "d3g=" }, "expect": { "parts": 1 } },
+    { "op": "blobs.putPart", "args": { "sha256": "17f488f768db8fbe7a408a9469203c61e03b5fe43214b95a00e7c0c52d2fd933", "index": 2, "data": "eXo=" }, "expect": { "parts": 2 } },
+    {
+      "op": "blobs.commit",
+      "args": { "sha256": "17f488f768db8fbe7a408a9469203c61e03b5fe43214b95a00e7c0c52d2fd933" },
+      "error": { "code": "blob_mismatch" },
+      "note": "parts 0 and 2: the bytes would hash to the name and have the declared size, but the parts are not 0..k-1"
+    },
+    { "op": "blobs.has", "args": { "sha256": "17f488f768db8fbe7a408a9469203c61e03b5fe43214b95a00e7c0c52d2fd933" }, "expect": { "exists": false } },
+    { "op": "blobs.begin", "args": { "sha256": "17f488f768db8fbe7a408a9469203c61e03b5fe43214b95a00e7c0c52d2fd933", "size": 4 }, "expect": { "state": "incomplete", "parts": 2 } },
+    { "op": "blobs.putPart", "args": { "sha256": "17f488f768db8fbe7a408a9469203c61e03b5fe43214b95a00e7c0c52d2fd933", "index": 1, "data": "eQ==" }, "expect": { "parts": 3 } },
+    { "op": "blobs.putPart", "args": { "sha256": "17f488f768db8fbe7a408a9469203c61e03b5fe43214b95a00e7c0c52d2fd933", "index": 2, "data": "eg==" }, "expect": { "parts": 3 }, "note": "a part written again is replaced" },
+    { "op": "blobs.commit", "args": { "sha256": "17f488f768db8fbe7a408a9469203c61e03b5fe43214b95a00e7c0c52d2fd933" }, "expect": { "size": 4 } },
+    { "op": "blobs.get", "args": { "sha256": "17f488f768db8fbe7a408a9469203c61e03b5fe43214b95a00e7c0c52d2fd933" }, "expect": { "data": "d3h5eg==", "size": 4 } },
+    {
+      "op": "blobs.putPart",
+      "args": { "sha256": "6497e4b3d7bed16979a343a7db4efa6d57725529f5ac3cec45c1f08fabcbdafc", "index": 0, "data": "AA==" },
+      "error": { "code": "not_found" }
+    },
+    { "op": "blobs.commit", "args": { "sha256": "6497e4b3d7bed16979a343a7db4efa6d57725529f5ac3cec45c1f08fabcbdafc" }, "error": { "code": "not_found" } },
+    { "op": "blobs.begin", "args": { "sha256": "888dc7e1e2f2499b6d97bcbfd3852d21a761e0e5dd59af9b12d1bbf74ab54ad3", "size": 1 }, "expect": { "state": "new" } },
+    {
+      "op": "blobs.putPart",
+      "args": { "sha256": "888dc7e1e2f2499b6d97bcbfd3852d21a761e0e5dd59af9b12d1bbf74ab54ad3", "index": 0, "data": "%%%" },
+      "error": { "code": "invalid_argument" },
+      "raw": true
+    },
+    { "op": "clock.set", "args": { "now": 2000 } },
+    {
+      "op": "chats.put",
+      "args": { "id": "c1", "title": "Chat", "createdAt": 2000, "contentAt": 2000 },
+      "expect": { "id": "c1", "title": "Chat", "createdAt": 2000, "contentAt": 2000 }
+    },
+    {
+      "op": "files.put",
+      "args": { "ns": "workspace", "path": "hello.txt", "sha256": "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9" },
+      "expect": { "size": 11, "sha256": "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9", "mime": null, "encoding": "utf8" }
+    },
+    {
+      "op": "files.get",
+      "args": { "ns": "workspace", "path": "hello.txt" },
+      "expect": { "sha256": "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9", "inline": null, "size": 11 }
+    },
+    {
+      "op": "messages.put",
+      "args": { "chatId": "c1", "msgId": "m1", "ord": 1, "json": { "image": "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9" }, "contentAt": 2100, "blobRefs": ["b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9", "72399361da6a7754fec986dca5b7cbaf1c810a28ded4abaf56b2106d06cb78b0"] },
+      "expect": {}
+    },
+    {
+      "op": "conformance.dump",
+      "args": { "tables": ["blob_refs"] },
+      "expect": { "tables": { "blob_refs": [{ "sha256": "72399361da6a7754fec986dca5b7cbaf1c810a28ded4abaf56b2106d06cb78b0", "refKind": "message", "refId": "c1/m1" }, { "sha256": "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9", "refKind": "file", "refId": "workspace/hello.txt" }, { "sha256": "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9", "refKind": "message", "refId": "c1/m1" }] } }
+    },
+    { "op": "blobs.begin", "args": { "sha256": "62a2fed3d6e08c44835fce71f02210b1ddabfb066e39edf1e6c261988f824dd3", "size": 7 }, "expect": { "state": "new" } },
+    {
+      "op": "files.put",
+      "args": { "ns": "workspace", "path": "x", "sha256": "62a2fed3d6e08c44835fce71f02210b1ddabfb066e39edf1e6c261988f824dd3" },
+      "error": { "code": "blob_missing" }
+    },
+    {
+      "op": "files.put",
+      "args": { "ns": "workspace", "path": "x", "sha256": "5ad38304b535c2987dbd24657c1a11b884984ff600d9f389deb0d4e634fee792" },
+      "error": { "code": "blob_missing" }
+    },
+    {
+      "op": "messages.put",
+      "args": { "chatId": "c1", "msgId": "m2", "ord": 2, "json": {}, "contentAt": 2200, "blobRefs": ["b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9", "5ad38304b535c2987dbd24657c1a11b884984ff600d9f389deb0d4e634fee792"] },
+      "error": { "code": "blob_missing" }
+    },
+    { "op": "files.get", "args": { "ns": "workspace", "path": "x" }, "expect": null },
+    { "op": "messages.get", "args": { "chatId": "c1", "msgId": "m2" }, "expect": null },
+    {
+      "op": "files.put",
+      "args": { "ns": "workspace", "path": "hello.txt", "sha256": "72399361da6a7754fec986dca5b7cbaf1c810a28ded4abaf56b2106d06cb78b0" },
+      "expect": { "size": 10, "sha256": "72399361da6a7754fec986dca5b7cbaf1c810a28ded4abaf56b2106d06cb78b0" }
+    },
+    {
+      "op": "conformance.dump",
+      "args": { "tables": ["blob_refs"] },
+      "expect": { "tables": { "blob_refs": [{ "sha256": "72399361da6a7754fec986dca5b7cbaf1c810a28ded4abaf56b2106d06cb78b0", "refKind": "file", "refId": "workspace/hello.txt" }, { "sha256": "72399361da6a7754fec986dca5b7cbaf1c810a28ded4abaf56b2106d06cb78b0", "refKind": "message", "refId": "c1/m1" }, { "sha256": "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9", "refKind": "message", "refId": "c1/m1" }] } }
+    },
+    { "op": "files.put", "args": { "ns": "workspace", "path": "hello.txt", "inline": "dGlueQ==" }, "expect": { "size": 4, "sha256": null } },
+    {
+      "op": "messages.put",
+      "args": { "chatId": "c1", "msgId": "m1", "ord": 1, "json": { "image": "gone" }, "contentAt": 2300, "blobRefs": ["b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9"] },
+      "expect": {}
+    },
+    {
+      "op": "conformance.dump",
+      "args": { "tables": ["blob_refs"] },
+      "expect": { "tables": { "blob_refs": [{ "sha256": "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9", "refKind": "message", "refId": "c1/m1" }] } }
+    },
+    { "op": "messages.put", "args": { "chatId": "c1", "msgId": "m1", "ord": 1, "json": {}, "contentAt": 2400 }, "expect": {} },
+    { "op": "conformance.dump", "args": { "tables": ["blob_refs"] }, "expect": { "tables": { "blob_refs": [] } } },
+    { "op": "files.put", "args": { "ns": "a b", "path": "dir/é 1.txt", "sha256": "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9" }, "expect": {} },
+    {
+      "op": "conformance.dump",
+      "args": { "tables": ["blob_refs"] },
+      "expect": { "tables": { "blob_refs": [{ "sha256": "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9", "refKind": "file", "refId": "a%20b/dir%2F%C3%A9%201.txt" }] } }
+    },
+    {
+      "op": "files.put",
+      "args": { "owner": "alice", "ns": "workspace", "path": "hello.txt", "sha256": "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9" },
+      "error": { "code": "blob_missing" }
+    },
+    {
+      "op": "blobs.put",
+      "args": { "owner": "alice", "data": "aGVsbG8gd29ybGQ=" },
+      "expect": { "sha256": "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9" }
+    },
+    {
+      "op": "files.put",
+      "args": { "owner": "alice", "ns": "workspace", "path": "hello.txt", "sha256": "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9" },
+      "expect": { "size": 11 }
+    }
+  ]
+}

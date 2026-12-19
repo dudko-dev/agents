@@ -1,0 +1,26 @@
+{
+  "protocolVersion": "1",
+  "name": "import-state",
+  "description": "The progress of a one-time move from an older store - the last key moved and whether it is done - is kept by the store itself, survives a restart, and belongs to no owner.",
+  "steps": [
+    { "op": "clock.set", "args": { "now": 1000 } },
+    { "op": "importState.get", "args": { "store": "sembast:chats" }, "expect": null },
+    {
+      "op": "importState.set",
+      "args": { "store": "sembast:chats", "lastKey": "chat-0042", "done": false },
+      "expect": { "store": "sembast:chats", "lastKey": "chat-0042", "done": false }
+    },
+    { "op": "importState.get", "args": { "store": "sembast:chats" }, "expect": { "lastKey": "chat-0042", "done": false } },
+    { "op": "importState.set", "args": { "store": "sembast:kv", "lastKey": null, "done": true }, "expect": { "done": true } },
+    { "op": "store.reopen", "args": {}, "expect": {} },
+    { "op": "importState.get", "args": { "store": "sembast:chats" }, "expect": { "lastKey": "chat-0042", "done": false } },
+    { "op": "importState.set", "args": { "store": "sembast:chats", "lastKey": null, "done": true }, "expect": {} },
+    {
+      "op": "conformance.dump",
+      "args": { "tables": ["import_state"] },
+      "expect": { "tables": { "import_state": [{ "store": "sembast:chats", "lastKey": null, "done": true }, { "store": "sembast:kv", "lastKey": null, "done": true }] } }
+    },
+    { "op": "conformance.drainNotices", "args": {}, "expect": { "notices": [] } },
+    { "op": "kv.put", "args": { "ns": "n", "key": "k", "json": 1 }, "expect": { "changeSeq": 1 } }
+  ]
+}

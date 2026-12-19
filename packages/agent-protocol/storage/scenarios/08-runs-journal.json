@@ -1,0 +1,111 @@
+{
+  "protocolVersion": "1",
+  "name": "runs-journal",
+  "description": "A run keeps its latest snapshot; the interrupted ones (saved as resumable) are listed most recently saved first, ties by id (optionally only those of one session); a run's call journal is numbered in arrival order, idempotent by entry id, and goes with the run.",
+  "steps": [
+    { "op": "clock.set", "args": { "now": 1000 } },
+    {
+      "op": "runs.save",
+      "args": { "runId": "r1", "sessionId": "c1", "status": "running", "resumable": true, "snapshot": { "step": 1 } },
+      "expect": { "changeSeq": 1, "updatedAt": 1000 }
+    },
+    { "op": "clock.set", "args": { "now": 2000 } },
+    {
+      "op": "runs.save",
+      "args": { "runId": "r2", "sessionId": "c1", "status": "running", "resumable": true, "snapshot": { "step": 1 } },
+      "expect": { "changeSeq": 2, "updatedAt": 2000 }
+    },
+    { "op": "clock.set", "args": { "now": 3000 } },
+    { "op": "runs.save", "args": { "runId": "r3", "status": "finished", "resumable": false, "snapshot": { "done": true } }, "expect": {} },
+    { "op": "clock.set", "args": { "now": 4000 } },
+    { "op": "runs.save", "args": { "runId": "r4", "status": "waiting", "resumable": true, "snapshot": {} }, "expect": {} },
+    {
+      "op": "runs.listInterrupted",
+      "args": {},
+      "expect": { "items": [{ "runId": "r4", "sessionId": null, "status": "waiting", "updatedAt": 4000 }, { "runId": "r2", "sessionId": "c1", "updatedAt": 2000 }, { "runId": "r1", "updatedAt": 1000 }] }
+    },
+    { "op": "clock.set", "args": { "now": 5000 } },
+    { "op": "runs.save", "args": { "runId": "r1", "sessionId": "c1", "status": "running", "resumable": true, "snapshot": { "step": 2 } }, "expect": {} },
+    { "op": "runs.listInterrupted", "args": {}, "expect": { "items": [{ "runId": "r1" }, { "runId": "r4" }, { "runId": "r2" }] } },
+    { "op": "clock.set", "args": { "now": 6000 } },
+    { "op": "runs.save", "args": { "runId": "r6", "status": "running", "resumable": true, "snapshot": {} }, "expect": {} },
+    { "op": "runs.save", "args": { "runId": "r5", "status": "running", "resumable": true, "snapshot": {} }, "expect": {} },
+    {
+      "op": "runs.listInterrupted",
+      "args": { "limit": 2 },
+      "expect": { "items": [{ "runId": "r5" }, { "runId": "r6" }], "next": { "$present": true } },
+      "capture": { "n1": "next" }
+    },
+    {
+      "op": "runs.listInterrupted",
+      "args": { "limit": 2, "cursor": { "$var": "n1" } },
+      "expect": { "items": [{ "runId": "r1" }, { "runId": "r4" }], "next": { "$present": true } },
+      "capture": { "n2": "next" }
+    },
+    { "op": "runs.listInterrupted", "args": { "limit": 2, "cursor": { "$var": "n2" } }, "expect": { "items": [{ "runId": "r2" }], "next": { "$absent": true } } },
+    {
+      "op": "runs.get",
+      "args": { "runId": "r1" },
+      "expect": { "runId": "r1", "sessionId": "c1", "status": "running", "resumable": true, "snapshot": { "step": 2 }, "updatedAt": 5000 }
+    },
+    { "op": "runs.get", "args": { "runId": "r3" }, "expect": { "sessionId": null, "resumable": false, "snapshot": { "done": true } } },
+    { "op": "runs.get", "args": { "runId": "nothing" }, "expect": null },
+    { "op": "runs.journalAppend", "args": { "runId": "r1", "entryId": "e1", "json": { "call": 1 } }, "expect": { "n": 1, "added": true } },
+    { "op": "runs.journalAppend", "args": { "runId": "r1", "entryId": "e2", "json": { "call": 2 } }, "expect": { "n": 2, "added": true } },
+    { "op": "runs.journalAppend", "args": { "runId": "r1", "entryId": "e1", "json": { "call": 99 } }, "expect": { "n": 1, "added": false } },
+    {
+      "op": "runs.journalRead",
+      "args": { "runId": "r1" },
+      "expect": { "items": [{ "n": 1, "entryId": "e1", "json": { "call": 1 } }, { "n": 2, "entryId": "e2", "json": { "call": 2 } }], "next": { "$absent": true } }
+    },
+    { "op": "runs.journalRead", "args": { "runId": "r1", "fromN": 2 }, "expect": { "items": [{ "n": 2, "entryId": "e2" }] } },
+    { "op": "runs.journalRead", "args": { "runId": "r1", "limit": 1 }, "expect": { "items": [{ "n": 1 }], "next": { "$present": true } }, "capture": { "j": "next" } },
+    { "op": "runs.journalRead", "args": { "runId": "r1", "limit": 1, "cursor": { "$var": "j" } }, "expect": { "items": [{ "n": 2 }], "next": { "$absent": true } } },
+    { "op": "runs.journalAppend", "args": { "runId": "r2", "entryId": "z-entry", "json": 1 }, "expect": { "n": 1, "added": true } },
+    { "op": "runs.journalAppend", "args": { "runId": "r2", "entryId": "a-entry", "json": 2 }, "expect": { "n": 2, "added": true } },
+    { "op": "runs.journalRead", "args": { "runId": "r2" }, "expect": { "items": [{ "entryId": "z-entry" }, { "entryId": "a-entry" }] } },
+    { "op": "runs.journalAppend", "args": { "runId": "ghost", "entryId": "g1", "json": "x" }, "expect": { "n": 1, "added": true } },
+    { "op": "runs.delete", "args": { "runId": "r1" }, "expect": { "deleted": true } },
+    { "op": "runs.get", "args": { "runId": "r1" }, "expect": null },
+    { "op": "runs.journalRead", "args": { "runId": "r1" }, "expect": { "items": [] } },
+    { "op": "runs.listInterrupted", "args": {}, "expect": { "items": [{ "runId": "r5" }, { "runId": "r6" }, { "runId": "r4" }, { "runId": "r2" }] } },
+    { "op": "runs.delete", "args": { "runId": "r1" }, "expect": { "deleted": false } },
+    {
+      "op": "conformance.dump",
+      "args": { "tables": ["run_journal"] },
+      "expect": { "tables": { "run_journal": [{ "runId": "ghost", "entryId": "g1", "n": 1 }, { "runId": "r2", "entryId": "a-entry", "n": 2 }, { "runId": "r2", "entryId": "z-entry", "n": 1 }] } }
+    },
+    { "op": "runs.delete", "args": { "runId": "ghost" }, "expect": { "deleted": false } },
+    {
+      "op": "conformance.dump",
+      "args": { "tables": ["run_journal"] },
+      "expect": { "tables": { "run_journal": [{ "runId": "r2", "entryId": "a-entry", "n": 2 }, { "runId": "r2", "entryId": "z-entry", "n": 1 }] } }
+    },
+    { "op": "clock.set", "args": { "now": 7000 } },
+    { "op": "runs.save", "args": { "runId": "r1", "status": "running", "resumable": true, "snapshot": {} }, "expect": {} },
+    { "op": "runs.journalRead", "args": { "runId": "r1" }, "expect": { "items": [] } },
+    { "op": "runs.listInterrupted", "args": { "limit": 1 }, "expect": { "items": [{ "runId": "r1", "updatedAt": 7000 }] } },
+    { "op": "clock.set", "args": { "now": 8000 } },
+    { "op": "runs.save", "args": { "runId": "r7", "sessionId": "c1", "status": "running", "resumable": true, "snapshot": {} }, "expect": {} },
+    { "op": "clock.set", "args": { "now": 9000 } },
+    { "op": "runs.save", "args": { "runId": "r8", "sessionId": "c1", "status": "running", "resumable": true, "snapshot": {} }, "expect": {} },
+    { "op": "runs.save", "args": { "runId": "r9", "sessionId": "c2", "status": "running", "resumable": true, "snapshot": {} }, "expect": {} },
+    { "op": "runs.save", "args": { "runId": "r10", "sessionId": "c1", "status": "finished", "resumable": false, "snapshot": {} }, "expect": {} },
+    {
+      "op": "runs.listInterrupted",
+      "args": { "sessionId": "c1" },
+      "expect": { "items": [{ "runId": "r8", "sessionId": "c1" }, { "runId": "r7", "sessionId": "c1" }, { "runId": "r2", "sessionId": "c1" }], "next": { "$absent": true } }
+    },
+    { "op": "runs.listInterrupted", "args": { "sessionId": "c2" }, "expect": { "items": [{ "runId": "r9", "sessionId": "c2" }] } },
+    { "op": "runs.listInterrupted", "args": { "sessionId": "nobody" }, "expect": { "items": [] } },
+    {
+      "op": "runs.listInterrupted",
+      "args": { "sessionId": "c1", "limit": 2 },
+      "expect": { "items": [{ "runId": "r8" }, { "runId": "r7" }], "next": { "$present": true } },
+      "capture": { "sc": "next" }
+    },
+    { "op": "runs.listInterrupted", "args": { "sessionId": "c1", "limit": 2, "cursor": { "$var": "sc" } }, "expect": { "items": [{ "runId": "r2" }], "next": { "$absent": true } } },
+    { "op": "runs.listInterrupted", "args": { "sessionId": "c2", "limit": 2, "cursor": { "$var": "sc" } }, "error": { "code": "invalid_cursor" } },
+    { "op": "runs.listInterrupted", "args": { "limit": 2, "cursor": { "$var": "sc" } }, "error": { "code": "invalid_cursor" } }
+  ]
+}
