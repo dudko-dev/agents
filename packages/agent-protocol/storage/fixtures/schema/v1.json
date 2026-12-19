@@ -1,0 +1,473 @@
+{
+  "tables": {
+    "chats": [
+      {
+        "ownerId": "alice",
+        "id": "c-alice",
+        "title": "Her chat",
+        "createdAt": 1699000000000,
+        "contentAt": 1699000000000,
+        "usage": null,
+        "source": null,
+        "legacyKey": null,
+        "changeSeq": 1,
+        "updatedAt": 1700000300000,
+        "deletedAt": null
+      },
+      {
+        "ownerId": "local",
+        "id": "c-gone",
+        "title": "Deleted chat",
+        "createdAt": 1698000000000,
+        "contentAt": 1698000100000,
+        "usage": null,
+        "source": null,
+        "legacyKey": null,
+        "changeSeq": 17,
+        "updatedAt": 1700000100000,
+        "deletedAt": 1700000100000
+      },
+      {
+        "ownerId": "local",
+        "id": "c-new",
+        "title": "New chat",
+        "createdAt": 1699500000000,
+        "contentAt": 1699900000000,
+        "usage": null,
+        "source": "https://agent.example",
+        "legacyKey": null,
+        "changeSeq": 12,
+        "updatedAt": 1700000000000,
+        "deletedAt": null
+      },
+      {
+        "ownerId": "local",
+        "id": "c-old",
+        "title": "Old chat",
+        "createdAt": 1699000000000,
+        "contentAt": 1699000500000,
+        "usage": {
+          "inputTokens": 10,
+          "outputTokens": 20
+        },
+        "source": null,
+        "legacyKey": null,
+        "changeSeq": 5,
+        "updatedAt": 1700000000000,
+        "deletedAt": null
+      }
+    ],
+    "messages": [
+      {
+        "ownerId": "local",
+        "chatId": "c-gone",
+        "msgId": "msg-1",
+        "ord": 1,
+        "json": {
+          "role": "user",
+          "text": "bye"
+        },
+        "legacyKey": null,
+        "changeSeq": 16,
+        "updatedAt": 1700000100000,
+        "deletedAt": 1700000100000
+      },
+      {
+        "ownerId": "local",
+        "chatId": "c-new",
+        "msgId": "msg-1",
+        "ord": 1,
+        "json": {
+          "role": "user",
+          "text": "first"
+        },
+        "legacyKey": null,
+        "changeSeq": 7,
+        "updatedAt": 1700000000000,
+        "deletedAt": null
+      },
+      {
+        "ownerId": "local",
+        "chatId": "c-new",
+        "msgId": "msg-2",
+        "ord": 1.5,
+        "json": {
+          "role": "user",
+          "text": "second"
+        },
+        "legacyKey": null,
+        "changeSeq": 11,
+        "updatedAt": 1700000000000,
+        "deletedAt": null
+      },
+      {
+        "ownerId": "local",
+        "chatId": "c-new",
+        "msgId": "msg-3",
+        "ord": 2,
+        "json": {
+          "role": "assistant",
+          "text": "third"
+        },
+        "legacyKey": null,
+        "changeSeq": 9,
+        "updatedAt": 1700000000000,
+        "deletedAt": null
+      },
+      {
+        "ownerId": "local",
+        "chatId": "c-old",
+        "msgId": "msg-1",
+        "ord": 1,
+        "json": {
+          "role": "user",
+          "text": "hello"
+        },
+        "legacyKey": null,
+        "changeSeq": 2,
+        "updatedAt": 1700000000000,
+        "deletedAt": null
+      },
+      {
+        "ownerId": "local",
+        "chatId": "c-old",
+        "msgId": "msg-2",
+        "ord": 2,
+        "json": {
+          "role": "assistant",
+          "text": "hi there",
+          "attachments": [
+            {
+              "sha256": "2d4566582844690f8634a8b2534ea5221560038c6c0650c99140759bad603ae2"
+            }
+          ]
+        },
+        "legacyKey": null,
+        "changeSeq": 4,
+        "updatedAt": 1700000000000,
+        "deletedAt": null
+      }
+    ],
+    "session_messages": [
+      {
+        "ownerId": "local",
+        "sessionId": "c-old",
+        "seq": 1,
+        "json": {
+          "role": "user",
+          "content": "hello"
+        }
+      },
+      {
+        "ownerId": "local",
+        "sessionId": "c-old",
+        "seq": 2,
+        "json": {
+          "role": "assistant",
+          "content": "hi there"
+        }
+      }
+    ],
+    "runs": [
+      {
+        "ownerId": "local",
+        "runId": "run-1",
+        "sessionId": "c-new",
+        "status": "running",
+        "resumable": true,
+        "snapshot": {
+          "step": 2,
+          "plan": [
+            "a",
+            "b"
+          ]
+        },
+        "legacyKey": null,
+        "changeSeq": 18,
+        "updatedAt": 1700000200000,
+        "deletedAt": null
+      },
+      {
+        "ownerId": "local",
+        "runId": "run-2",
+        "sessionId": null,
+        "status": "finished",
+        "resumable": false,
+        "snapshot": {
+          "done": true
+        },
+        "legacyKey": null,
+        "changeSeq": 19,
+        "updatedAt": 1700000200000,
+        "deletedAt": null
+      }
+    ],
+    "run_journal": [
+      {
+        "ownerId": "local",
+        "runId": "run-1",
+        "entryId": "call-1",
+        "n": 1,
+        "json": {
+          "tool": "read_file",
+          "args": {
+            "path": "notes.md"
+          }
+        }
+      },
+      {
+        "ownerId": "local",
+        "runId": "run-1",
+        "entryId": "call-2",
+        "n": 2,
+        "json": {
+          "tool": "search",
+          "args": {
+            "q": "x"
+          }
+        }
+      }
+    ],
+    "files": [
+      {
+        "ownerId": "local",
+        "ns": "legacy",
+        "path": "dir/%0A",
+        "size": 1,
+        "mime": null,
+        "encoding": "utf8",
+        "sha256": null,
+        "inline": "eA==",
+        "legacyKey": "dir/\n",
+        "changeSeq": 30,
+        "updatedAt": 1700000300000,
+        "deletedAt": null
+      },
+      {
+        "ownerId": "local",
+        "ns": "workspace",
+        "path": "notes.md",
+        "size": 8,
+        "mime": "text/markdown",
+        "encoding": "utf8",
+        "sha256": null,
+        "inline": "IyBOb3Rlcwo=",
+        "legacyKey": null,
+        "changeSeq": 20,
+        "updatedAt": 1700000200000,
+        "deletedAt": null
+      },
+      {
+        "ownerId": "local",
+        "ns": "workspace",
+        "path": "old.txt",
+        "size": 3,
+        "mime": null,
+        "encoding": "utf8",
+        "sha256": null,
+        "inline": "b2xk",
+        "legacyKey": null,
+        "changeSeq": 23,
+        "updatedAt": 1700000300000,
+        "deletedAt": 1700000300000
+      },
+      {
+        "ownerId": "local",
+        "ns": "workspace",
+        "path": "pic.png",
+        "size": 7,
+        "mime": "image/png",
+        "encoding": "base64",
+        "sha256": "2d4566582844690f8634a8b2534ea5221560038c6c0650c99140759bad603ae2",
+        "inline": null,
+        "legacyKey": null,
+        "changeSeq": 21,
+        "updatedAt": 1700000200000,
+        "deletedAt": null
+      }
+    ],
+    "blobs": [
+      {
+        "ownerId": "local",
+        "sha256": "2d4566582844690f8634a8b2534ea5221560038c6c0650c99140759bad603ae2",
+        "size": 7,
+        "complete": true,
+        "createdAt": 1700000000000,
+        "lastTouched": 1700000000000
+      },
+      {
+        "ownerId": "local",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "size": 10,
+        "complete": false,
+        "createdAt": 1700000300000,
+        "lastTouched": 1700000300000
+      }
+    ],
+    "blob_parts": [
+      {
+        "ownerId": "local",
+        "sha256": "2d4566582844690f8634a8b2534ea5221560038c6c0650c99140759bad603ae2",
+        "idx": 0,
+        "data": "UE5HREFUQQ=="
+      },
+      {
+        "ownerId": "local",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "idx": 0,
+        "data": "YWJj"
+      }
+    ],
+    "blob_refs": [
+      {
+        "ownerId": "local",
+        "sha256": "2d4566582844690f8634a8b2534ea5221560038c6c0650c99140759bad603ae2",
+        "refKind": "file",
+        "refId": "workspace/pic.png"
+      },
+      {
+        "ownerId": "local",
+        "sha256": "2d4566582844690f8634a8b2534ea5221560038c6c0650c99140759bad603ae2",
+        "refKind": "message",
+        "refId": "c-old/msg-2"
+      }
+    ],
+    "skills": [
+      {
+        "ownerId": "local",
+        "id": "summarize",
+        "json": {
+          "name": "summarize",
+          "description": "Summarise text"
+        },
+        "legacyKey": null,
+        "changeSeq": 24,
+        "updatedAt": 1700000300000,
+        "deletedAt": null
+      }
+    ],
+    "lessons": [
+      {
+        "ownerId": "local",
+        "id": "lesson-1",
+        "json": {
+          "text": "prefer short answers"
+        },
+        "legacyKey": null,
+        "changeSeq": 25,
+        "updatedAt": 1700000300000,
+        "deletedAt": null
+      }
+    ],
+    "memory_facts": [
+      {
+        "ownerId": "local",
+        "id": "fact-1",
+        "json": {
+          "text": "the user lives in Minsk"
+        },
+        "legacyKey": null,
+        "changeSeq": 26,
+        "updatedAt": 1700000300000,
+        "deletedAt": null
+      }
+    ],
+    "kv": [
+      {
+        "ownerId": "alice",
+        "ns": "settings",
+        "key": "theme",
+        "json": "light",
+        "legacyKey": null,
+        "changeSeq": 2,
+        "updatedAt": 1700000300000,
+        "deletedAt": null
+      },
+      {
+        "ownerId": "local",
+        "ns": "legacy",
+        "key": "a%0Ab%25c",
+        "json": "a key with a line break and a percent sign",
+        "legacyKey": "a\nb%c",
+        "changeSeq": 29,
+        "updatedAt": 1700000300000,
+        "deletedAt": null
+      },
+      {
+        "ownerId": "local",
+        "ns": "models",
+        "key": "default",
+        "json": {
+          "provider": "openai",
+          "model": "gpt-x"
+        },
+        "legacyKey": null,
+        "changeSeq": 28,
+        "updatedAt": 1700000300000,
+        "deletedAt": null
+      },
+      {
+        "ownerId": "local",
+        "ns": "settings",
+        "key": "theme",
+        "json": "dark",
+        "legacyKey": null,
+        "changeSeq": 27,
+        "updatedAt": 1700000300000,
+        "deletedAt": null
+      }
+    ],
+    "search_docs": [
+      {
+        "ownerId": "local",
+        "key": "file:workspace/notes.md",
+        "kind": "file",
+        "stamp": "1700000200000:8"
+      }
+    ],
+    "search_chunks": [
+      {
+        "ownerId": "local",
+        "doc": "file:workspace/notes.md",
+        "n": 0,
+        "text": "# Notes",
+        "terms": "notes",
+        "textHash": "th-1"
+      }
+    ],
+    "vectors": [
+      {
+        "ownerId": "local",
+        "model": "embed-v1",
+        "textHash": "th-1",
+        "dim": 2,
+        "vec": "mpkZP83MTD8="
+      }
+    ],
+    "owner_state": [
+      {
+        "ownerId": "alice",
+        "changeSeq": 2,
+        "vectorsModel": null
+      },
+      {
+        "ownerId": "local",
+        "changeSeq": 30,
+        "vectorsModel": "embed-v1"
+      }
+    ],
+    "import_state": [
+      {
+        "store": "sembast:chats",
+        "lastKey": "c-new",
+        "done": true
+      }
+    ],
+    "meta": [
+      {
+        "key": "schema_version",
+        "value": "1"
+      }
+    ]
+  }
+}

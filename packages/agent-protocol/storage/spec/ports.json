@@ -1,0 +1,2733 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ports.json",
+  "title": "The ports of the storage layer",
+  "description": "Every operation of every port: its arguments, its answer, the errors it can raise and the change notice it sends. One table for every language; a backend is an implementation of all of it. `params` is the named arguments (every operation but a `global` one - those of the store itself, the test hooks and the progress of a move - also takes the optional `owner`, default `local`); the argument schema is `{type: object, additionalProperties: false, properties: params.properties + owner, required: params.required}` and the answer is `result`. An operation that fails changes nothing. `notice`: the change notice a COMMITTED call sends (one per call; none when it wrote nothing); `key` and `namespace` name the argument that supplies them.",
+  "x-protocol-version": "1",
+  "x-schema-version": 1,
+  "errors": {
+    "invalid_argument": "An argument breaks a rule the schema cannot say, or the schema itself.",
+    "invalid_cursor": "The cursor is not one this operation gave.",
+    "not_found": "What the operation needs to exist does not (a chat for a message, a begun blob).",
+    "blob_missing": "A reference points at bytes that are absent or not complete.",
+    "blob_mismatch": "The parts of a blob do not make the blob they are named for.",
+    "inline_too_large": "Inline bytes over 65 536.",
+    "model_mismatch": "A vector write for a model that is not the current one.",
+    "schema_too_new": "The store was written by a newer schema than this code knows.",
+    "crashed": "The simulated crash of `conformance.crashAfter`."
+  },
+  "$defs": {
+    "Limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 500,
+      "description": "Items per page: 50 when absent, at most 500."
+    },
+    "Cursor": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096,
+      "description": "Opaque. A cursor is valid only for the operation that gave it AND the arguments it was given with: the owner, and every argument but `limit` (the chat, the namespace, the prefix, `fromOrd`, `toOrd`, `sessionId`...) - used with others it is `invalid_cursor`, as is one of another operation or none this backend gave. Strictly after the last item on the sort key. \"Neither repeated nor skipped\" holds for the rows whose sort key does not change between two pages: a row that is written meanwhile and keeps its key is read exactly once, while one whose key MOVES (a chat's `contentAt`) may be missed in that pass - a client restarts from the first page when a `chats` change notice arrives."
+    },
+    "Stamp": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "changeSeq": {
+          "$ref": "model.schema.json#/$defs/Seq"
+        },
+        "updatedAt": {
+          "$ref": "model.schema.json#/$defs/Millis"
+        }
+      },
+      "required": [
+        "changeSeq",
+        "updatedAt"
+      ]
+    },
+    "Deleted": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "deleted": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "deleted"
+      ]
+    },
+    "ChatHeader": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "model.schema.json#/$defs/Id"
+        },
+        "title": {
+          "type": "string"
+        },
+        "createdAt": {
+          "$ref": "model.schema.json#/$defs/Millis"
+        },
+        "contentAt": {
+          "$ref": "model.schema.json#/$defs/Millis"
+        },
+        "usage": {
+          "$ref": "model.schema.json#/$defs/Json"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "legacyKey": {
+          "$ref": "model.schema.json#/$defs/LegacyKey"
+        },
+        "changeSeq": {
+          "$ref": "model.schema.json#/$defs/Seq"
+        },
+        "updatedAt": {
+          "$ref": "model.schema.json#/$defs/Millis"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "createdAt",
+        "contentAt",
+        "usage",
+        "source",
+        "legacyKey",
+        "changeSeq",
+        "updatedAt"
+      ]
+    },
+    "Message": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "msgId": {
+          "$ref": "model.schema.json#/$defs/Id"
+        },
+        "ord": {
+          "type": "number"
+        },
+        "json": {
+          "$ref": "model.schema.json#/$defs/Json"
+        },
+        "legacyKey": {
+          "$ref": "model.schema.json#/$defs/LegacyKey"
+        },
+        "changeSeq": {
+          "$ref": "model.schema.json#/$defs/Seq"
+        },
+        "updatedAt": {
+          "$ref": "model.schema.json#/$defs/Millis"
+        }
+      },
+      "required": [
+        "msgId",
+        "ord",
+        "json",
+        "legacyKey",
+        "changeSeq",
+        "updatedAt"
+      ]
+    },
+    "SessionItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "json": {
+          "$ref": "model.schema.json#/$defs/Json"
+        }
+      },
+      "required": [
+        "seq",
+        "json"
+      ]
+    },
+    "Run": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "runId": {
+          "$ref": "model.schema.json#/$defs/Id"
+        },
+        "sessionId": {
+          "anyOf": [
+            {
+              "$ref": "model.schema.json#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "type": "string"
+        },
+        "resumable": {
+          "type": "boolean"
+        },
+        "snapshot": {
+          "$ref": "model.schema.json#/$defs/Json"
+        },
+        "legacyKey": {
+          "$ref": "model.schema.json#/$defs/LegacyKey"
+        },
+        "changeSeq": {
+          "$ref": "model.schema.json#/$defs/Seq"
+        },
+        "updatedAt": {
+          "$ref": "model.schema.json#/$defs/Millis"
+        }
+      },
+      "required": [
+        "runId",
+        "sessionId",
+        "status",
+        "resumable",
+        "snapshot",
+        "legacyKey",
+        "changeSeq",
+        "updatedAt"
+      ]
+    },
+    "RunBrief": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "runId": {
+          "$ref": "model.schema.json#/$defs/Id"
+        },
+        "sessionId": {
+          "anyOf": [
+            {
+              "$ref": "model.schema.json#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "$ref": "model.schema.json#/$defs/Millis"
+        },
+        "changeSeq": {
+          "$ref": "model.schema.json#/$defs/Seq"
+        }
+      },
+      "required": [
+        "runId",
+        "sessionId",
+        "status",
+        "updatedAt",
+        "changeSeq"
+      ]
+    },
+    "JournalItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "n": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "entryId": {
+          "$ref": "model.schema.json#/$defs/Id"
+        },
+        "json": {
+          "$ref": "model.schema.json#/$defs/Json"
+        }
+      },
+      "required": [
+        "n",
+        "entryId",
+        "json"
+      ]
+    },
+    "FileHeader": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ns": {
+          "$ref": "model.schema.json#/$defs/Ns"
+        },
+        "path": {
+          "$ref": "model.schema.json#/$defs/Id"
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "mime": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "encoding": {
+          "enum": [
+            "utf8",
+            "base64"
+          ]
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "$ref": "model.schema.json#/$defs/Sha256"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "legacyKey": {
+          "$ref": "model.schema.json#/$defs/LegacyKey"
+        },
+        "changeSeq": {
+          "$ref": "model.schema.json#/$defs/Seq"
+        },
+        "updatedAt": {
+          "$ref": "model.schema.json#/$defs/Millis"
+        }
+      },
+      "required": [
+        "ns",
+        "path",
+        "size",
+        "mime",
+        "encoding",
+        "sha256",
+        "legacyKey",
+        "changeSeq",
+        "updatedAt"
+      ]
+    },
+    "File": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ns": {
+          "$ref": "model.schema.json#/$defs/Ns"
+        },
+        "path": {
+          "$ref": "model.schema.json#/$defs/Id"
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "mime": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "encoding": {
+          "enum": [
+            "utf8",
+            "base64"
+          ]
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "$ref": "model.schema.json#/$defs/Sha256"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "inline": {
+          "anyOf": [
+            {
+              "$ref": "model.schema.json#/$defs/Base64"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "legacyKey": {
+          "$ref": "model.schema.json#/$defs/LegacyKey"
+        },
+        "changeSeq": {
+          "$ref": "model.schema.json#/$defs/Seq"
+        },
+        "updatedAt": {
+          "$ref": "model.schema.json#/$defs/Millis"
+        }
+      },
+      "required": [
+        "ns",
+        "path",
+        "size",
+        "mime",
+        "encoding",
+        "sha256",
+        "inline",
+        "legacyKey",
+        "changeSeq",
+        "updatedAt"
+      ]
+    },
+    "Record": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "model.schema.json#/$defs/Id"
+        },
+        "json": {
+          "$ref": "model.schema.json#/$defs/Json"
+        },
+        "legacyKey": {
+          "$ref": "model.schema.json#/$defs/LegacyKey"
+        },
+        "changeSeq": {
+          "$ref": "model.schema.json#/$defs/Seq"
+        },
+        "updatedAt": {
+          "$ref": "model.schema.json#/$defs/Millis"
+        }
+      },
+      "required": [
+        "id",
+        "json",
+        "legacyKey",
+        "changeSeq",
+        "updatedAt"
+      ]
+    },
+    "KvItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "$ref": "model.schema.json#/$defs/Id"
+        },
+        "json": {
+          "$ref": "model.schema.json#/$defs/Json"
+        },
+        "legacyKey": {
+          "$ref": "model.schema.json#/$defs/LegacyKey"
+        },
+        "changeSeq": {
+          "$ref": "model.schema.json#/$defs/Seq"
+        },
+        "updatedAt": {
+          "$ref": "model.schema.json#/$defs/Millis"
+        }
+      },
+      "required": [
+        "key",
+        "json",
+        "legacyKey",
+        "changeSeq",
+        "updatedAt"
+      ]
+    },
+    "SearchDoc": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "$ref": "model.schema.json#/$defs/Id"
+        },
+        "kind": {
+          "enum": [
+            "file",
+            "chat"
+          ]
+        },
+        "stamp": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "kind",
+        "stamp"
+      ]
+    },
+    "SearchChunk": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "doc": {
+          "$ref": "model.schema.json#/$defs/Id"
+        },
+        "n": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "text": {
+          "type": "string"
+        },
+        "terms": {
+          "type": "string"
+        },
+        "textHash": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "doc",
+        "n",
+        "text",
+        "terms",
+        "textHash"
+      ]
+    },
+    "VectorItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "textHash": {
+          "type": "string",
+          "minLength": 1
+        },
+        "dim": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "vec": {
+          "$ref": "model.schema.json#/$defs/Base64"
+        }
+      },
+      "required": [
+        "textHash",
+        "dim",
+        "vec"
+      ]
+    },
+    "ImportState": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "store": {
+          "type": "string",
+          "minLength": 1
+        },
+        "lastKey": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "done": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "store",
+        "lastKey",
+        "done"
+      ]
+    },
+    "LegacyKeyArg": {
+      "type": "string",
+      "description": "The key the record had in an older store, when it breaks the rules of an id and the key given is its encoding (`legacyId`, see the README \"Legacy keys\"): kept in the row as `legacyKey`, returned by reads and written back by a backup. Left as it is when absent. A key that is not the `legacyId` of this one is `invalid_argument`."
+    }
+  },
+  "ops": {
+    "chats.put": {
+      "port": "records.chats",
+      "summary": "Create a chat header, or replace one. A tombstoned id comes back to life (its old messages stay deleted). The caller says `contentAt`; the backend sets `updatedAt`.",
+      "params": {
+        "properties": {
+          "id": {
+            "$ref": "model.schema.json#/$defs/Id"
+          },
+          "title": {
+            "type": "string"
+          },
+          "createdAt": {
+            "$ref": "model.schema.json#/$defs/Millis"
+          },
+          "contentAt": {
+            "$ref": "model.schema.json#/$defs/Millis"
+          },
+          "usage": {
+            "$ref": "model.schema.json#/$defs/Json"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "legacyKey": {
+            "$ref": "#/$defs/LegacyKeyArg"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "createdAt",
+          "contentAt"
+        ]
+      },
+      "result": {
+        "$ref": "#/$defs/ChatHeader"
+      },
+      "notice": {
+        "kind": "chats",
+        "op": "put",
+        "key": "id"
+      }
+    },
+    "chats.get": {
+      "port": "records.chats",
+      "summary": "One live chat header, or null (absent or deleted).",
+      "params": {
+        "properties": {
+          "id": {
+            "$ref": "model.schema.json#/$defs/Id"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "result": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ChatHeader"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "chats.list": {
+      "port": "records.chats",
+      "summary": "Live chat headers, newest content first: `contentAt` descending, then `createdAt` descending, then `id` ascending (by code point). Keyset cursor.",
+      "params": {
+        "properties": {
+          "limit": {
+            "$ref": "#/$defs/Limit"
+          },
+          "cursor": {
+            "$ref": "#/$defs/Cursor"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/ChatHeader"
+            }
+          },
+          "next": {
+            "$ref": "#/$defs/Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "errors": [
+        "invalid_cursor"
+      ]
+    },
+    "chats.rename": {
+      "port": "records.chats",
+      "summary": "Change the title. Moves `updatedAt` and `changeSeq`, never `contentAt`: a rename does not lift the chat in the list. A chat that is absent or deleted (a tombstone) is `not_found`: a rename does not bring it back.",
+      "params": {
+        "properties": {
+          "id": {
+            "$ref": "model.schema.json#/$defs/Id"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ]
+      },
+      "result": {
+        "$ref": "#/$defs/ChatHeader"
+      },
+      "errors": [
+        "not_found"
+      ],
+      "notice": {
+        "kind": "chats",
+        "op": "put",
+        "key": "id"
+      }
+    },
+    "chats.delete": {
+      "port": "records.chats",
+      "summary": "Delete a chat and its messages as tombstones (`deletedAt` set, each row a fresh `changeSeq`: the messages first, in order, then the header) and release their blob references, in one transaction. `deleted: false` (nothing written) for a chat that is absent or already deleted.",
+      "params": {
+        "properties": {
+          "id": {
+            "$ref": "model.schema.json#/$defs/Id"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "result": {
+        "$ref": "#/$defs/Deleted"
+      },
+      "notice": {
+        "kind": "chats",
+        "op": "delete",
+        "key": "id"
+      }
+    },
+    "messages.put": {
+      "port": "records.messages",
+      "summary": "Write one message by id at a position. Writing a tombstone brings it back. `blobRefs` replaces the message's references to bytes (each must be a complete blob). The chat's `contentAt` becomes the larger of its own and the given one (a window whose clock is behind cannot move a chat back) and the header takes a fresh `changeSeq` (after the message), in the same transaction.",
+      "params": {
+        "properties": {
+          "chatId": {
+            "$ref": "model.schema.json#/$defs/Id"
+          },
+          "msgId": {
+            "$ref": "model.schema.json#/$defs/Id"
+          },
+          "ord": {
+            "type": "number"
+          },
+          "json": {
+            "$ref": "model.schema.json#/$defs/Json"
+          },
+          "contentAt": {
+            "$ref": "model.schema.json#/$defs/Millis"
+          },
+          "blobRefs": {
+            "type": "array",
+            "items": {
+              "$ref": "model.schema.json#/$defs/Sha256"
+            },
+            "uniqueItems": true
+          },
+          "legacyKey": {
+            "$ref": "#/$defs/LegacyKeyArg"
+          }
+        },
+        "required": [
+          "chatId",
+          "msgId",
+          "ord",
+          "json",
+          "contentAt"
+        ]
+      },
+      "result": {
+        "$ref": "#/$defs/Stamp"
+      },
+      "errors": [
+        "not_found",
+        "blob_missing"
+      ],
+      "notice": {
+        "kind": "chats",
+        "op": "put",
+        "key": "chatId"
+      }
+    },
+    "messages.get": {
+      "port": "records.messages",
+      "summary": "One live message, or null.",
+      "params": {
+        "properties": {
+          "chatId": {
+            "$ref": "model.schema.json#/$defs/Id"
+          },
+          "msgId": {
+            "$ref": "model.schema.json#/$defs/Id"
+          }
+        },
+        "required": [
+          "chatId",
+          "msgId"
+        ]
+      },
+      "result": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Message"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "messages.list": {
+      "port": "records.messages",
+      "summary": "The live messages of a chat in reading order: `ord` ascending, then `msgId` ascending (by code point). `fromOrd` is inclusive, `toOrd` exclusive (both optional: the messages of a stretch of the chat). A chat that is absent has no messages (an empty page).",
+      "params": {
+        "properties": {
+          "chatId": {
+            "$ref": "model.schema.json#/$defs/Id"
+          },
+          "fromOrd": {
+            "type": "number"
+          },
+          "toOrd": {
+            "type": "number"
+          },
+          "limit": {
+            "$ref": "#/$defs/Limit"
+          },
+          "cursor": {
+            "$ref": "#/$defs/Cursor"
+          }
+        },
+        "required": [
+          "chatId"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Message"
+            }
+          },
+          "next": {
+            "$ref": "#/$defs/Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "errors": [
+        "invalid_cursor"
+      ]
+    },
+    "messages.delete": {
+      "port": "records.messages",
+      "summary": "Delete one message as a tombstone and release its blob references; the chat's `contentAt` becomes the larger of its own and the given one. `deleted: false` (nothing written) when it is absent or deleted.",
+      "params": {
+        "properties": {
+          "chatId": {
+            "$ref": "model.schema.json#/$defs/Id"
+          },
+          "msgId": {
+            "$ref": "model.schema.json#/$defs/Id"
+          },
+          "contentAt": {
+            "$ref": "model.schema.json#/$defs/Millis"
+          }
+        },
+        "required": [
+          "chatId",
+          "msgId",
+          "contentAt"
+        ]
+      },
+      "result": {
+        "$ref": "#/$defs/Deleted"
+      },
+      "notice": {
+        "kind": "chats",
+        "op": "put",
+        "key": "chatId"
+      }
+    },
+    "session.append": {
+      "port": "records.session",
+      "summary": "Add items at the end of a session's context: `seq` continues from the highest (1-based, no gaps).",
+      "params": {
+        "properties": {
+          "sessionId": {
+            "$ref": "model.schema.json#/$defs/Id"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "model.schema.json#/$defs/Json"
+            },
+            "minItems": 1
+          }
+        },
+        "required": [
+          "sessionId",
+          "items"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "count"
+        ]
+      },
+      "notice": {
+        "kind": "session",
+        "op": "put",
+        "key": "sessionId"
+      }
+    },
+    "session.read": {
+      "port": "records.session",
+      "summary": "A session's context from `fromSeq` (inclusive, default 1) in `seq` order.",
+      "params": {
+        "properties": {
+          "sessionId": {
+            "$ref": "model.schema.json#/$defs/Id"
+          },
+          "fromSeq": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "limit": {
+            "$ref": "#/$defs/Limit"
+          },
+          "cursor": {
+            "$ref": "#/$defs/Cursor"
+          }
+        },
+        "required": [
+          "sessionId"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/SessionItem"
+            }
+          },
+          "next": {
+            "$ref": "#/$defs/Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "errors": [
+        "invalid_cursor"
+      ]
+    },
+    "session.replace": {
+      "port": "records.session",
+      "summary": "Replace the whole sequence (compaction): the items become `seq` 1..n, in one transaction. An empty list empties the session.",
+      "params": {
+        "properties": {
+          "sessionId": {
+            "$ref": "model.schema.json#/$defs/Id"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "model.schema.json#/$defs/Json"
+            }
+          }
+        },
+        "required": [
+          "sessionId",
+          "items"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "count"
+        ]
+      },
+      "notice": {
+        "kind": "session",
+        "op": "put",
+        "key": "sessionId"
+      }
+    },
+    "session.delete": {
+      "port": "records.session",
+      "summary": "Delete a session's context physically. Answers how many items it held.",
+      "params": {
+        "properties": {
+          "sessionId": {
+            "$ref": "model.schema.json#/$defs/Id"
+          }
+        },
+        "required": [
+          "sessionId"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "deleted": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "deleted"
+        ]
+      },
+      "notice": {
+        "kind": "session",
+        "op": "delete",
+        "key": "sessionId"
+      }
+    },
+    "runs.save": {
+      "port": "records.runs",
+      "summary": "Save the latest snapshot of a run (create or replace; a tombstone comes back to life).",
+      "params": {
+        "properties": {
+          "runId": {
+            "$ref": "model.schema.json#/$defs/Id"
+          },
+          "sessionId": {
+            "anyOf": [
+              {
+                "$ref": "model.schema.json#/$defs/Id"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "resumable": {
+            "type": "boolean"
+          },
+          "snapshot": {
+            "$ref": "model.schema.json#/$defs/Json"
+          },
+          "legacyKey": {
+            "$ref": "#/$defs/LegacyKeyArg"
+          }
+        },
+        "required": [
+          "runId",
+          "status",
+          "resumable",
+          "snapshot"
+        ]
+      },
+      "result": {
+        "$ref": "#/$defs/Stamp"
+      },
+      "notice": {
+        "kind": "runs",
+        "op": "put",
+        "key": "runId"
+      }
+    },
+    "runs.get": {
+      "port": "records.runs",
+      "summary": "One live run, or null.",
+      "params": {
+        "properties": {
+          "runId": {
+            "$ref": "model.schema.json#/$defs/Id"
+          }
+        },
+        "required": [
+          "runId"
+        ]
+      },
+      "result": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Run"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "runs.listInterrupted": {
+      "port": "records.runs",
+      "summary": "Live runs saved as `resumable`, most recently saved first: `updatedAt` descending, then `runId` ascending (by code point). Without their snapshots. With `sessionId`, only the runs of that session.",
+      "params": {
+        "properties": {
+          "sessionId": {
+            "$ref": "model.schema.json#/$defs/Id"
+          },
+          "limit": {
+            "$ref": "#/$defs/Limit"
+          },
+          "cursor": {
+            "$ref": "#/$defs/Cursor"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/RunBrief"
+            }
+          },
+          "next": {
+            "$ref": "#/$defs/Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "errors": [
+        "invalid_cursor"
+      ]
+    },
+    "runs.delete": {
+      "port": "records.runs",
+      "summary": "Delete a run as a tombstone and its call journal physically, in one transaction.",
+      "params": {
+        "properties": {
+          "runId": {
+            "$ref": "model.schema.json#/$defs/Id"
+          }
+        },
+        "required": [
+          "runId"
+        ]
+      },
+      "result": {
+        "$ref": "#/$defs/Deleted"
+      },
+      "notice": {
+        "kind": "runs",
+        "op": "delete",
+        "key": "runId"
+      }
+    },
+    "runs.journalAppend": {
+      "port": "records.runs",
+      "summary": "Add an entry to a run's call journal. Idempotent by `entryId`: an entry that is there already is left as it is (`added: false`, its own `n`). `n` is the highest plus one, 1-based. The run need not exist.",
+      "params": {
+        "properties": {
+          "runId": {
+            "$ref": "model.schema.json#/$defs/Id"
+          },
+          "entryId": {
+            "$ref": "model.schema.json#/$defs/Id"
+          },
+          "json": {
+            "$ref": "model.schema.json#/$defs/Json"
+          }
+        },
+        "required": [
+          "runId",
+          "entryId",
+          "json"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "n": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "added": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "n",
+          "added"
+        ]
+      }
+    },
+    "runs.journalRead": {
+      "port": "records.runs",
+      "summary": "A run's call journal from `fromN` (inclusive, default 1) in `n` order.",
+      "params": {
+        "properties": {
+          "runId": {
+            "$ref": "model.schema.json#/$defs/Id"
+          },
+          "fromN": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "limit": {
+            "$ref": "#/$defs/Limit"
+          },
+          "cursor": {
+            "$ref": "#/$defs/Cursor"
+          }
+        },
+        "required": [
+          "runId"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/JournalItem"
+            }
+          },
+          "next": {
+            "$ref": "#/$defs/Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "errors": [
+        "invalid_cursor"
+      ]
+    },
+    "files.put": {
+      "port": "records.files",
+      "summary": "Write a catalogue entry. Exactly one of `inline` (base64 of at most 65 536 bytes) and `sha256` (a complete blob). `size` is derived from the bytes. The reference to the blob is written in the same transaction and replaces the one this path held. A tombstone comes back to life.",
+      "params": {
+        "properties": {
+          "ns": {
+            "$ref": "model.schema.json#/$defs/Ns"
+          },
+          "path": {
+            "$ref": "model.schema.json#/$defs/Id"
+          },
+          "mime": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "encoding": {
+            "enum": [
+              "utf8",
+              "base64"
+            ]
+          },
+          "sha256": {
+            "$ref": "model.schema.json#/$defs/Sha256"
+          },
+          "inline": {
+            "$ref": "model.schema.json#/$defs/Base64"
+          },
+          "legacyKey": {
+            "$ref": "#/$defs/LegacyKeyArg"
+          }
+        },
+        "required": [
+          "ns",
+          "path"
+        ]
+      },
+      "result": {
+        "$ref": "#/$defs/FileHeader"
+      },
+      "errors": [
+        "blob_missing",
+        "inline_too_large"
+      ],
+      "notice": {
+        "kind": "files",
+        "op": "put",
+        "key": "path",
+        "namespace": "ns"
+      }
+    },
+    "files.get": {
+      "port": "records.files",
+      "summary": "One live entry (inline bytes included), or null.",
+      "params": {
+        "properties": {
+          "ns": {
+            "$ref": "model.schema.json#/$defs/Ns"
+          },
+          "path": {
+            "$ref": "model.schema.json#/$defs/Id"
+          }
+        },
+        "required": [
+          "ns",
+          "path"
+        ]
+      },
+      "result": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/File"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "files.list": {
+      "port": "records.files",
+      "summary": "Live entries of a namespace whose path starts with `prefix` (literal text: `%`, `_` and `\\` are ordinary characters), ordered by path (code point). Without inline bytes.",
+      "params": {
+        "properties": {
+          "ns": {
+            "$ref": "model.schema.json#/$defs/Ns"
+          },
+          "prefix": {
+            "type": "string"
+          },
+          "limit": {
+            "$ref": "#/$defs/Limit"
+          },
+          "cursor": {
+            "$ref": "#/$defs/Cursor"
+          }
+        },
+        "required": [
+          "ns"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/FileHeader"
+            }
+          },
+          "next": {
+            "$ref": "#/$defs/Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "errors": [
+        "invalid_cursor"
+      ]
+    },
+    "files.delete": {
+      "port": "records.files",
+      "summary": "Delete an entry as a tombstone and release its blob reference.",
+      "params": {
+        "properties": {
+          "ns": {
+            "$ref": "model.schema.json#/$defs/Ns"
+          },
+          "path": {
+            "$ref": "model.schema.json#/$defs/Id"
+          }
+        },
+        "required": [
+          "ns",
+          "path"
+        ]
+      },
+      "result": {
+        "$ref": "#/$defs/Deleted"
+      },
+      "notice": {
+        "kind": "files",
+        "op": "delete",
+        "key": "path",
+        "namespace": "ns"
+      }
+    },
+    "blobs.begin": {
+      "port": "bytes",
+      "summary": "Start (or find) the part set of a blob: `new` (created, incomplete), `incomplete` (there already; the parts written so far are counted - a resumed upload), `complete`. The declared `size` of an existing blob must agree. Every begin renews the blob's `lastTouched`, which the collector's grace counts from.",
+      "params": {
+        "properties": {
+          "sha256": {
+            "$ref": "model.schema.json#/$defs/Sha256"
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "sha256",
+          "size"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "enum": [
+              "new",
+              "incomplete",
+              "complete"
+            ]
+          },
+          "parts": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "state",
+          "parts"
+        ]
+      },
+      "errors": [
+        "invalid_argument"
+      ]
+    },
+    "blobs.putPart": {
+      "port": "bytes",
+      "summary": "Write part `index` (0-based) of an incomplete set (one row of `blob_parts`); writing an index again replaces it, and renews `lastTouched`. A set that was not begun is `not_found`; a complete one is refused (`invalid_argument`).",
+      "params": {
+        "properties": {
+          "sha256": {
+            "$ref": "model.schema.json#/$defs/Sha256"
+          },
+          "index": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "data": {
+            "$ref": "model.schema.json#/$defs/Base64"
+          }
+        },
+        "required": [
+          "sha256",
+          "index",
+          "data"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "parts": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "parts"
+        ]
+      },
+      "errors": [
+        "not_found",
+        "invalid_argument"
+      ]
+    },
+    "blobs.commit": {
+      "port": "bytes",
+      "summary": "Make the set complete (readable) when its parts are 0..k-1 with no gap, their lengths add up to the declared size and the SHA-256 of their concatenation is the name; otherwise `blob_mismatch` and the set stays exactly as it was (its parts too: it can be finished or rewritten). A commit that completes renews `lastTouched`; committing a complete blob is a no-op.",
+      "params": {
+        "properties": {
+          "sha256": {
+            "$ref": "model.schema.json#/$defs/Sha256"
+          }
+        },
+        "required": [
+          "sha256"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "size": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "size"
+        ]
+      },
+      "errors": [
+        "not_found",
+        "blob_mismatch"
+      ]
+    },
+    "blobs.put": {
+      "port": "bytes",
+      "summary": "The whole of a small blob in one call (begin + one part + commit): the backend computes the SHA-256. A blob that is complete already is left as it is, but its `lastTouched` is renewed (the same bytes stored again are in use).",
+      "params": {
+        "properties": {
+          "data": {
+            "$ref": "model.schema.json#/$defs/Base64"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sha256": {
+            "$ref": "model.schema.json#/$defs/Sha256"
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "sha256",
+          "size"
+        ]
+      }
+    },
+    "blobs.get": {
+      "port": "bytes",
+      "summary": "The bytes of a COMPLETE blob, whole or the range `[offset, offset + length)` clamped to the size; `size` is always the whole size. Null for a blob that is absent or incomplete.",
+      "params": {
+        "properties": {
+          "sha256": {
+            "$ref": "model.schema.json#/$defs/Sha256"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "length": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "sha256"
+        ]
+      },
+      "result": {
+        "anyOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "data": {
+                "$ref": "model.schema.json#/$defs/Base64"
+              },
+              "size": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "data",
+              "size"
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "blobs.has": {
+      "port": "bytes",
+      "summary": "Whether a COMPLETE blob is there.",
+      "params": {
+        "properties": {
+          "sha256": {
+            "$ref": "model.schema.json#/$defs/Sha256"
+          }
+        },
+        "required": [
+          "sha256"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "exists": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "exists"
+        ]
+      }
+    },
+    "blobs.collect": {
+      "port": "bytes",
+      "summary": "The collector: remove (rows and parts) every blob of the owner - complete or not - that no reference holds and whose `lastTouched` is MORE than 86 400 000 ms before now (exactly 24 h is kept). `lastTouched` moves when a set is begun again, a part is written, it is committed, the same bytes are stored again, and when a reference to the bytes is released (a file or message deleted, or changed to other bytes) - so an upload that takes days, or a deletion undone within the grace, loses nothing. Answers the removed names, sorted.",
+      "params": {
+        "properties": {}
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "removed": {
+            "type": "array",
+            "items": {
+              "$ref": "model.schema.json#/$defs/Sha256"
+            }
+          }
+        },
+        "required": [
+          "removed"
+        ]
+      }
+    },
+    "skills.put": {
+      "port": "records.skills",
+      "summary": "Write one record of `skills` (create or replace; a tombstone comes back to life).",
+      "params": {
+        "properties": {
+          "id": {
+            "$ref": "model.schema.json#/$defs/Id"
+          },
+          "json": {
+            "$ref": "model.schema.json#/$defs/Json"
+          },
+          "legacyKey": {
+            "$ref": "#/$defs/LegacyKeyArg"
+          }
+        },
+        "required": [
+          "id",
+          "json"
+        ]
+      },
+      "result": {
+        "$ref": "#/$defs/Stamp"
+      },
+      "notice": {
+        "kind": "skills",
+        "op": "put",
+        "key": "id"
+      }
+    },
+    "skills.get": {
+      "port": "records.skills",
+      "summary": "One live record, or null.",
+      "params": {
+        "properties": {
+          "id": {
+            "$ref": "model.schema.json#/$defs/Id"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "result": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Record"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "skills.list": {
+      "port": "records.skills",
+      "summary": "Live records ordered by id (code point).",
+      "params": {
+        "properties": {
+          "limit": {
+            "$ref": "#/$defs/Limit"
+          },
+          "cursor": {
+            "$ref": "#/$defs/Cursor"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Record"
+            }
+          },
+          "next": {
+            "$ref": "#/$defs/Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "errors": [
+        "invalid_cursor"
+      ]
+    },
+    "skills.delete": {
+      "port": "records.skills",
+      "summary": "Delete a record as a tombstone.",
+      "params": {
+        "properties": {
+          "id": {
+            "$ref": "model.schema.json#/$defs/Id"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "result": {
+        "$ref": "#/$defs/Deleted"
+      },
+      "notice": {
+        "kind": "skills",
+        "op": "delete",
+        "key": "id"
+      }
+    },
+    "lessons.put": {
+      "port": "records.lessons",
+      "summary": "Write one record of `lessons` (create or replace; a tombstone comes back to life).",
+      "params": {
+        "properties": {
+          "id": {
+            "$ref": "model.schema.json#/$defs/Id"
+          },
+          "json": {
+            "$ref": "model.schema.json#/$defs/Json"
+          },
+          "legacyKey": {
+            "$ref": "#/$defs/LegacyKeyArg"
+          }
+        },
+        "required": [
+          "id",
+          "json"
+        ]
+      },
+      "result": {
+        "$ref": "#/$defs/Stamp"
+      },
+      "notice": {
+        "kind": "lessons",
+        "op": "put",
+        "key": "id"
+      }
+    },
+    "lessons.get": {
+      "port": "records.lessons",
+      "summary": "One live record, or null.",
+      "params": {
+        "properties": {
+          "id": {
+            "$ref": "model.schema.json#/$defs/Id"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "result": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Record"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "lessons.list": {
+      "port": "records.lessons",
+      "summary": "Live records ordered by id (code point).",
+      "params": {
+        "properties": {
+          "limit": {
+            "$ref": "#/$defs/Limit"
+          },
+          "cursor": {
+            "$ref": "#/$defs/Cursor"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Record"
+            }
+          },
+          "next": {
+            "$ref": "#/$defs/Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "errors": [
+        "invalid_cursor"
+      ]
+    },
+    "lessons.delete": {
+      "port": "records.lessons",
+      "summary": "Delete a record as a tombstone.",
+      "params": {
+        "properties": {
+          "id": {
+            "$ref": "model.schema.json#/$defs/Id"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "result": {
+        "$ref": "#/$defs/Deleted"
+      },
+      "notice": {
+        "kind": "lessons",
+        "op": "delete",
+        "key": "id"
+      }
+    },
+    "memory.put": {
+      "port": "records.memory",
+      "summary": "Write one record of `memory_facts` (create or replace; a tombstone comes back to life).",
+      "params": {
+        "properties": {
+          "id": {
+            "$ref": "model.schema.json#/$defs/Id"
+          },
+          "json": {
+            "$ref": "model.schema.json#/$defs/Json"
+          },
+          "legacyKey": {
+            "$ref": "#/$defs/LegacyKeyArg"
+          }
+        },
+        "required": [
+          "id",
+          "json"
+        ]
+      },
+      "result": {
+        "$ref": "#/$defs/Stamp"
+      },
+      "notice": {
+        "kind": "memory",
+        "op": "put",
+        "key": "id"
+      }
+    },
+    "memory.get": {
+      "port": "records.memory",
+      "summary": "One live record, or null.",
+      "params": {
+        "properties": {
+          "id": {
+            "$ref": "model.schema.json#/$defs/Id"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "result": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Record"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "memory.list": {
+      "port": "records.memory",
+      "summary": "Live records ordered by id (code point).",
+      "params": {
+        "properties": {
+          "limit": {
+            "$ref": "#/$defs/Limit"
+          },
+          "cursor": {
+            "$ref": "#/$defs/Cursor"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Record"
+            }
+          },
+          "next": {
+            "$ref": "#/$defs/Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "errors": [
+        "invalid_cursor"
+      ]
+    },
+    "memory.delete": {
+      "port": "records.memory",
+      "summary": "Delete a record as a tombstone.",
+      "params": {
+        "properties": {
+          "id": {
+            "$ref": "model.schema.json#/$defs/Id"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "result": {
+        "$ref": "#/$defs/Deleted"
+      },
+      "notice": {
+        "kind": "memory",
+        "op": "delete",
+        "key": "id"
+      }
+    },
+    "kv.put": {
+      "port": "settings",
+      "summary": "Write a value (create or replace; a tombstone comes back to life).",
+      "params": {
+        "properties": {
+          "ns": {
+            "$ref": "model.schema.json#/$defs/Ns"
+          },
+          "key": {
+            "$ref": "model.schema.json#/$defs/Id"
+          },
+          "json": {
+            "$ref": "model.schema.json#/$defs/Json"
+          },
+          "legacyKey": {
+            "$ref": "#/$defs/LegacyKeyArg"
+          }
+        },
+        "required": [
+          "ns",
+          "key",
+          "json"
+        ]
+      },
+      "result": {
+        "$ref": "#/$defs/Stamp"
+      },
+      "notice": {
+        "kind": "kv",
+        "op": "put",
+        "key": "key",
+        "namespace": "ns"
+      }
+    },
+    "kv.get": {
+      "port": "settings",
+      "summary": "One live value, or null.",
+      "params": {
+        "properties": {
+          "ns": {
+            "$ref": "model.schema.json#/$defs/Ns"
+          },
+          "key": {
+            "$ref": "model.schema.json#/$defs/Id"
+          }
+        },
+        "required": [
+          "ns",
+          "key"
+        ]
+      },
+      "result": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/KvItem"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "kv.list": {
+      "port": "settings",
+      "summary": "Live values of a namespace whose key starts with `prefix` (literal), ordered by key (code point).",
+      "params": {
+        "properties": {
+          "ns": {
+            "$ref": "model.schema.json#/$defs/Ns"
+          },
+          "prefix": {
+            "type": "string"
+          },
+          "limit": {
+            "$ref": "#/$defs/Limit"
+          },
+          "cursor": {
+            "$ref": "#/$defs/Cursor"
+          }
+        },
+        "required": [
+          "ns"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/KvItem"
+            }
+          },
+          "next": {
+            "$ref": "#/$defs/Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "errors": [
+        "invalid_cursor"
+      ]
+    },
+    "kv.delete": {
+      "port": "settings",
+      "summary": "Delete a value as a tombstone.",
+      "params": {
+        "properties": {
+          "ns": {
+            "$ref": "model.schema.json#/$defs/Ns"
+          },
+          "key": {
+            "$ref": "model.schema.json#/$defs/Id"
+          }
+        },
+        "required": [
+          "ns",
+          "key"
+        ]
+      },
+      "result": {
+        "$ref": "#/$defs/Deleted"
+      },
+      "notice": {
+        "kind": "kv",
+        "op": "delete",
+        "key": "key",
+        "namespace": "ns"
+      }
+    },
+    "search.putDoc": {
+      "port": "search.index",
+      "summary": "Store a document and its chunks, replacing the document's earlier chunks, in one transaction. Chunk `n` is the place in `chunks` (0-based).",
+      "params": {
+        "properties": {
+          "key": {
+            "$ref": "model.schema.json#/$defs/Id"
+          },
+          "kind": {
+            "enum": [
+              "file",
+              "chat"
+            ]
+          },
+          "stamp": {
+            "type": "string"
+          },
+          "chunks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "text": {
+                  "type": "string"
+                },
+                "terms": {
+                  "type": "string"
+                },
+                "textHash": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text",
+                "terms",
+                "textHash"
+              ]
+            }
+          }
+        },
+        "required": [
+          "key",
+          "kind",
+          "stamp",
+          "chunks"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "chunks": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "chunks"
+        ]
+      }
+    },
+    "search.deleteDoc": {
+      "port": "search.index",
+      "summary": "Remove a document and its chunks (physically).",
+      "params": {
+        "properties": {
+          "key": {
+            "$ref": "model.schema.json#/$defs/Id"
+          }
+        },
+        "required": [
+          "key"
+        ]
+      },
+      "result": {
+        "$ref": "#/$defs/Deleted"
+      }
+    },
+    "search.docs": {
+      "port": "search.index",
+      "summary": "The documents of the index ordered by key (code point): what the indexer compares its stamps with.",
+      "params": {
+        "properties": {
+          "limit": {
+            "$ref": "#/$defs/Limit"
+          },
+          "cursor": {
+            "$ref": "#/$defs/Cursor"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/SearchDoc"
+            }
+          },
+          "next": {
+            "$ref": "#/$defs/Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "errors": [
+        "invalid_cursor"
+      ]
+    },
+    "search.chunks": {
+      "port": "search.index",
+      "summary": "The chunks of the index ordered by (doc, n), in pages; `doc` narrows to one document.",
+      "params": {
+        "properties": {
+          "doc": {
+            "$ref": "model.schema.json#/$defs/Id"
+          },
+          "limit": {
+            "$ref": "#/$defs/Limit"
+          },
+          "cursor": {
+            "$ref": "#/$defs/Cursor"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/SearchChunk"
+            }
+          },
+          "next": {
+            "$ref": "#/$defs/Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "errors": [
+        "invalid_cursor"
+      ]
+    },
+    "vectors.setModel": {
+      "port": "search.vectors",
+      "summary": "Make `model` the current model of the vectors. A different model than the current one empties the vectors first (`cleared` counts them); the same one changes nothing.",
+      "params": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "model"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "cleared": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "model",
+          "cleared"
+        ]
+      }
+    },
+    "vectors.model": {
+      "port": "search.vectors",
+      "summary": "The current model, or null.",
+      "params": {
+        "properties": {}
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "model"
+        ]
+      }
+    },
+    "vectors.put": {
+      "port": "search.vectors",
+      "summary": "Write vectors under the current model (create or replace by text hash). A write for any other model, or while no model is set, is `model_mismatch` and writes nothing.",
+      "params": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "minLength": 1
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/VectorItem"
+            },
+            "minItems": 1
+          }
+        },
+        "required": [
+          "model",
+          "items"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "count"
+        ]
+      },
+      "errors": [
+        "model_mismatch"
+      ]
+    },
+    "vectors.list": {
+      "port": "search.vectors",
+      "summary": "The vectors of the current model ordered by text hash (code point), in pages.",
+      "params": {
+        "properties": {
+          "limit": {
+            "$ref": "#/$defs/Limit"
+          },
+          "cursor": {
+            "$ref": "#/$defs/Cursor"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/VectorItem"
+            }
+          },
+          "next": {
+            "$ref": "#/$defs/Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "errors": [
+        "invalid_cursor"
+      ]
+    },
+    "vectors.keep": {
+      "port": "search.vectors",
+      "summary": "Keep only the vectors of these text hashes; answers how many it removed.",
+      "params": {
+        "properties": {
+          "hashes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "required": [
+          "hashes"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "removed": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "removed"
+        ]
+      }
+    },
+    "vectors.clear": {
+      "port": "search.vectors",
+      "summary": "Remove every vector; the current model stays.",
+      "params": {
+        "properties": {}
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "removed": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "removed"
+        ]
+      }
+    },
+    "importState.get": {
+      "global": true,
+      "port": "housekeeping",
+      "summary": "Where a one-time move from an older store got to, or null.",
+      "params": {
+        "properties": {
+          "store": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "store"
+        ]
+      },
+      "result": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ImportState"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "importState.set": {
+      "global": true,
+      "port": "housekeeping",
+      "summary": "Record the progress of a move: the last key moved and whether it is done.",
+      "params": {
+        "properties": {
+          "store": {
+            "type": "string",
+            "minLength": 1
+          },
+          "lastKey": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "done": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "store",
+          "lastKey",
+          "done"
+        ]
+      },
+      "result": {
+        "$ref": "#/$defs/ImportState"
+      }
+    },
+    "tombstones.purge": {
+      "port": "housekeeping",
+      "summary": "The device's collector of tombstones: physically remove the owner's tombstones with `deletedAt` strictly before `before`. Writes no `changeSeq`. Answers how many rows it removed.",
+      "params": {
+        "properties": {
+          "before": {
+            "$ref": "model.schema.json#/$defs/Millis"
+          }
+        },
+        "required": [
+          "before"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "removed": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "removed"
+        ]
+      }
+    },
+    "store.info": {
+      "global": true,
+      "port": "store",
+      "summary": "The logical schema version this store is at (the `schema_version` of `meta`). Refused like every operation after a refused opening.",
+      "params": {
+        "properties": {}
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "schemaVersion": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "schemaVersion"
+        ]
+      }
+    },
+    "store.reopen": {
+      "global": true,
+      "port": "store",
+      "summary": "Close the store and open it again over the same files (what a restart, or the recovery after a crash, does): everything COMMITTED is there, nothing else. A store of a NEWER schema version than this implementation knows is refused (`schema_too_new`) and every operation after it - reads, writes, `store.info` - answers `schema_too_new` too, until a store this code knows is opened (`conformance.load`, then a `store.reopen` that succeeds); nothing is written to the refused store. The test hooks (`conformance.*`, `clock.*`) are not refused. An empty store is initialised at the current version.",
+      "params": {
+        "properties": {}
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {},
+        "required": []
+      },
+      "errors": [
+        "schema_too_new"
+      ]
+    },
+    "clock.set": {
+      "global": true,
+      "port": "conformance",
+      "summary": "Set the backend's clock (whole ms). A store under conformance starts at 0 and time moves only by this and `clock.advance`.",
+      "params": {
+        "properties": {
+          "now": {
+            "$ref": "model.schema.json#/$defs/Millis"
+          }
+        },
+        "required": [
+          "now"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "now": {
+            "$ref": "model.schema.json#/$defs/Millis"
+          }
+        },
+        "required": [
+          "now"
+        ]
+      }
+    },
+    "clock.advance": {
+      "global": true,
+      "port": "conformance",
+      "summary": "Move the clock forward.",
+      "params": {
+        "properties": {
+          "ms": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "ms"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "now": {
+            "$ref": "model.schema.json#/$defs/Millis"
+          }
+        },
+        "required": [
+          "now"
+        ]
+      }
+    },
+    "conformance.dump": {
+      "global": true,
+      "port": "conformance",
+      "summary": "Every row of the named tables (all of them by default) of the named owners (all by default), tombstones and derived tables included, in primary-key order, as `model.schema.json` shows them.",
+      "params": {
+        "properties": {
+          "tables": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "chats",
+                "messages",
+                "session_messages",
+                "runs",
+                "run_journal",
+                "files",
+                "blobs",
+                "blob_parts",
+                "blob_refs",
+                "skills",
+                "lessons",
+                "memory_facts",
+                "kv",
+                "search_docs",
+                "search_chunks",
+                "vectors",
+                "meta",
+                "owner_state",
+                "import_state"
+              ]
+            }
+          },
+          "owners": {
+            "type": "array",
+            "items": {
+              "$ref": "model.schema.json#/$defs/Owner"
+            }
+          }
+        }
+      },
+      "result": {
+        "$ref": "model.schema.json#/$defs/Dump"
+      }
+    },
+    "conformance.load": {
+      "global": true,
+      "port": "conformance",
+      "summary": "Replace the whole content of the store with these rows (a fixture of a store written earlier), the parts of the blobs among them (`blob_parts`). A table that is not named is emptied. `store.reopen` follows, as a start would.",
+      "params": {
+        "properties": {
+          "tables": {
+            "$ref": "model.schema.json#/$defs/Dump/properties/tables"
+          }
+        },
+        "required": [
+          "tables"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {},
+        "required": []
+      }
+    },
+    "conformance.crashAfter": {
+      "global": true,
+      "port": "conformance",
+      "summary": "Arm a crash: the NEXT operation that writes dies (`crashed`) when it is about to write its row number `rows` + 1 (rows counted from 0: `rows: 0` dies before the first). Nothing of that operation remains: its transaction never committed. One shot; reads and operations that write nothing do not use it up.",
+      "params": {
+        "properties": {
+          "rows": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "rows"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {},
+        "required": []
+      }
+    },
+    "conformance.drainNotices": {
+      "global": true,
+      "port": "conformance",
+      "summary": "The change notices the backend sent since the last drain, in order (a failed or crashed operation sent none), and forget them.",
+      "params": {
+        "properties": {}
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "notices": {
+            "type": "array",
+            "items": {
+              "$ref": "model.schema.json#/$defs/Notice"
+            }
+          }
+        },
+        "required": [
+          "notices"
+        ]
+      }
+    }
+  }
+}

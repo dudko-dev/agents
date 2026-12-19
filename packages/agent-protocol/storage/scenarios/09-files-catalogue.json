@@ -1,0 +1,85 @@
+{
+  "protocolVersion": "1",
+  "name": "files-catalogue",
+  "description": "The catalogue holds a namespace's files by path: small ones inline, with their size; prefix listing is literal (`%`, `_`, `\\` and case mean what they say) and ordered by code point; a deleted file is a tombstone a new write revives; inline bytes are limited to 65 536.",
+  "steps": [
+    { "op": "clock.set", "args": { "now": 1000 } },
+    {
+      "op": "files.put",
+      "args": { "ns": "workspace", "path": "a.txt", "inline": "aGVsbG8=", "mime": "text/plain" },
+      "expect": { "ns": "workspace", "path": "a.txt", "size": 5, "mime": "text/plain", "encoding": "utf8", "sha256": null, "changeSeq": 1, "updatedAt": 1000 }
+    },
+    { "op": "files.get", "args": { "ns": "workspace", "path": "a.txt" }, "expect": { "path": "a.txt", "size": 5, "inline": "aGVsbG8=", "sha256": null } },
+    { "op": "files.get", "args": { "ns": "workspace", "path": "nothing" }, "expect": null },
+    { "op": "files.get", "args": { "ns": "other", "path": "a.txt" }, "expect": null },
+    { "op": "files.put", "args": { "ns": "workspace", "path": "dir/b.txt", "inline": "ZGlyL2IudHh0" }, "expect": { "path": "dir/b.txt" } },
+    { "op": "files.put", "args": { "ns": "workspace", "path": "dir/sub/c.txt", "inline": "ZGlyL3N1Yi9jLnR4dA==" }, "expect": { "path": "dir/sub/c.txt" } },
+    { "op": "files.put", "args": { "ns": "workspace", "path": "dir%x/d.txt", "inline": "ZGlyJXgvZC50eHQ=" }, "expect": { "path": "dir%x/d.txt" } },
+    { "op": "files.put", "args": { "ns": "workspace", "path": "dir_x/e.txt", "inline": "ZGlyX3gvZS50eHQ=" }, "expect": { "path": "dir_x/e.txt" } },
+    { "op": "files.put", "args": { "ns": "workspace", "path": "DIR/f.txt", "inline": "RElSL2YudHh0" }, "expect": { "path": "DIR/f.txt" } },
+    { "op": "files.put", "args": { "ns": "workspace", "path": "dirx/g.txt", "inline": "ZGlyeC9nLnR4dA==" }, "expect": { "path": "dirx/g.txt" } },
+    {
+      "op": "files.list",
+      "args": { "ns": "workspace", "prefix": "dir/" },
+      "expect": { "items": [{ "path": "dir/b.txt", "size": 9, "inline": { "$absent": true } }, { "path": "dir/sub/c.txt" }], "next": { "$absent": true } }
+    },
+    { "op": "files.list", "args": { "ns": "workspace", "prefix": "dir%" }, "expect": { "items": [{ "path": "dir%x/d.txt" }] } },
+    { "op": "files.list", "args": { "ns": "workspace", "prefix": "dir_" }, "expect": { "items": [{ "path": "dir_x/e.txt" }] } },
+    { "op": "files.list", "args": { "ns": "workspace", "prefix": "DIR" }, "expect": { "items": [{ "path": "DIR/f.txt" }] } },
+    { "op": "files.list", "args": { "ns": "workspace", "prefix": "dir\\" }, "expect": { "items": [] } },
+    {
+      "op": "files.list",
+      "args": { "ns": "workspace", "prefix": "dir" },
+      "expect": { "items": [{ "path": "dir%x/d.txt" }, { "path": "dir/b.txt" }, { "path": "dir/sub/c.txt" }, { "path": "dir_x/e.txt" }, { "path": "dirx/g.txt" }] }
+    },
+    {
+      "op": "files.list",
+      "args": { "ns": "workspace" },
+      "expect": { "items": [{ "path": "DIR/f.txt" }, { "path": "a.txt" }, { "path": "dir%x/d.txt" }, { "path": "dir/b.txt" }, { "path": "dir/sub/c.txt" }, { "path": "dir_x/e.txt" }, { "path": "dirx/g.txt" }] }
+    },
+    { "op": "files.list", "args": { "ns": "workspace", "limit": 2 }, "expect": { "items": [{ "path": "DIR/f.txt" }, { "path": "a.txt" }], "next": { "$present": true } } },
+    { "op": "files.put", "args": { "ns": "order", "path": "😀", "inline": "eA==" }, "expect": {} },
+    { "op": "files.put", "args": { "ns": "order", "path": "～", "inline": "eA==" }, "expect": {} },
+    { "op": "files.put", "args": { "ns": "order", "path": "é", "inline": "eA==" }, "expect": {} },
+    { "op": "files.put", "args": { "ns": "order", "path": "a", "inline": "eA==" }, "expect": {} },
+    { "op": "files.list", "args": { "ns": "order" }, "expect": { "items": [{ "path": "a" }, { "path": "é" }, { "path": "～" }, { "path": "😀" }] } },
+    { "op": "files.put", "args": { "ns": "other", "path": "a.txt", "inline": "aW4gb3RoZXI=" }, "expect": {} },
+    { "op": "files.list", "args": { "ns": "other" }, "expect": { "items": [{ "path": "a.txt", "size": 8 }] } },
+    {
+      "op": "files.put",
+      "args": { "ns": "workspace", "path": "bin.dat", "inline": "AAEC", "encoding": "base64", "mime": "application/octet-stream" },
+      "expect": { "encoding": "base64", "size": 3 }
+    },
+    { "op": "clock.set", "args": { "now": 2000 } },
+    { "op": "files.delete", "args": { "ns": "workspace", "path": "a.txt" }, "expect": { "deleted": true } },
+    { "op": "files.get", "args": { "ns": "workspace", "path": "a.txt" }, "expect": null },
+    { "op": "files.list", "args": { "ns": "workspace", "prefix": "a" }, "expect": { "items": [] } },
+    { "op": "files.delete", "args": { "ns": "workspace", "path": "a.txt" }, "expect": { "deleted": false } },
+    {
+      "op": "conformance.dump",
+      "args": { "tables": ["files"] },
+      "expect": { "tables": { "files": [{ "ns": "order", "path": "a", "deletedAt": null }, { "ns": "order", "path": "é" }, { "ns": "order", "path": "～" }, { "ns": "order", "path": "😀" }, { "ns": "other", "path": "a.txt" }, { "ns": "workspace", "path": "DIR/f.txt" }, { "ns": "workspace", "path": "a.txt", "deletedAt": 2000, "updatedAt": 2000 }, { "ns": "workspace", "path": "bin.dat" }, { "ns": "workspace", "path": "dir%x/d.txt" }, { "ns": "workspace", "path": "dir/b.txt" }, { "ns": "workspace", "path": "dir/sub/c.txt" }, { "ns": "workspace", "path": "dir_x/e.txt" }, { "ns": "workspace", "path": "dirx/g.txt" }] } }
+    },
+    { "op": "files.put", "args": { "ns": "workspace", "path": "a.txt", "inline": "d29ybGQ=" }, "expect": { "size": 5 } },
+    { "op": "files.get", "args": { "ns": "workspace", "path": "a.txt" }, "expect": { "inline": "d29ybGQ=" } },
+    {
+      "op": "files.put",
+      "args": { "ns": "workspace", "path": "max.bin", "inline": { "$bytes": { "fill": 65, "length": 65536 } }, "encoding": "base64" },
+      "expect": { "size": 65536 }
+    },
+    {
+      "op": "files.put",
+      "args": { "ns": "workspace", "path": "toolarge.bin", "inline": { "$bytes": { "fill": 65, "length": 65537 } }, "encoding": "base64" },
+      "error": { "code": "inline_too_large" }
+    },
+    { "op": "files.put", "args": { "ns": "a:b", "path": "x", "inline": "aA==" }, "error": { "code": "invalid_argument" }, "raw": true },
+    {
+      "op": "files.put",
+      "args": { "ns": "workspace", "path": "x", "inline": "aA==", "sha256": "0000000000000000000000000000000000000000000000000000000000000000" },
+      "error": { "code": "invalid_argument" },
+      "raw": true
+    },
+    { "op": "files.put", "args": { "ns": "workspace", "path": "x" }, "error": { "code": "invalid_argument" }, "raw": true },
+    { "op": "files.put", "args": { "ns": "workspace", "path": "x", "inline": "not base64!" }, "error": { "code": "invalid_argument" }, "raw": true }
+  ]
+}

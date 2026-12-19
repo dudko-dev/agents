@@ -16,5 +16,5 @@
     "types": ["node"],
     "ignoreDeprecations": "6.0"
   },
-  "include": ["src/**/*", "reference/**/*", "conformance/**/*", "scripts/**/*", "tests/**/*"]
+  "include": ["src/**/*", "reference/**/*", "conformance/**/*", "scripts/**/*", "tests/**/*", "storage/**/*"]
 }

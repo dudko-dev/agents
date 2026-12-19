@@ -23,6 +23,7 @@ It is for people who implement:
 | Reducer traces (a core's events folded by the web UI) | [`conformance/reducer-traces/`](conformance/reducer-traces) |
 | Core conformance: scenarios + runner + harnesses | [`conformance/core/scenarios/`](conformance/core/scenarios), [`conformance/core-runner.ts`](conformance/core-runner.ts), [`conformance/core/`](conformance/core) |
 | The reference backend (Node, in memory) | [`reference/`](reference) |
+| The storage layer's contract: model, ports, scenarios, reference | [`storage/`](storage) |
 | Why it is built this way | [`docs/design.md`](docs/design.md) |
 
 Everything describes what the code **is** today (`examples/swarm-shared`'s gateway, the ui

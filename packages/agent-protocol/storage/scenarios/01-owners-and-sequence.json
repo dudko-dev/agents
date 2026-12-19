@@ -1,0 +1,39 @@
+{
+  "protocolVersion": "1",
+  "name": "owners-and-sequence",
+  "description": "Every owner has a counter of its own: each accepted write of a synced row takes the next number, tables share it, a refused or empty operation takes none, and what one owner does is invisible to another. The default owner is `local`.",
+  "steps": [
+    { "op": "clock.set", "args": { "now": 1000 } },
+    {
+      "op": "chats.put",
+      "args": { "id": "c1", "title": "One", "createdAt": 1000, "contentAt": 1000 },
+      "expect": { "id": "c1", "title": "One", "createdAt": 1000, "contentAt": 1000, "usage": null, "source": null, "changeSeq": 1, "updatedAt": 1000 }
+    },
+    { "op": "kv.put", "args": { "ns": "settings", "key": "theme", "json": "dark" }, "expect": { "changeSeq": 2, "updatedAt": 1000 } },
+    { "op": "skills.put", "args": { "id": "s1", "json": { "name": "s1" } }, "expect": { "changeSeq": 3 } },
+    { "op": "chats.put", "args": { "owner": "alice", "id": "c1", "title": "Alice one", "createdAt": 1000, "contentAt": 1000 }, "expect": { "changeSeq": 1 } },
+    { "op": "chats.get", "args": { "id": "c1" }, "expect": { "title": "One" } },
+    { "op": "chats.get", "args": { "owner": "alice", "id": "c1" }, "expect": { "title": "Alice one" } },
+    { "op": "chats.put", "args": { "owner": "alice", "id": "c2", "title": "Alice two", "createdAt": 1000, "contentAt": 1000 }, "expect": { "changeSeq": 2 } },
+    { "op": "chats.delete", "args": { "id": "nothing" }, "expect": { "deleted": false } },
+    { "op": "kv.put", "args": { "ns": "settings", "key": "theme", "json": "light" }, "expect": { "changeSeq": 4 } },
+    { "op": "chats.rename", "args": { "id": "nothing", "title": "x" }, "error": { "code": "not_found" } },
+    { "op": "lessons.put", "args": { "id": "l1", "json": "x" }, "expect": { "changeSeq": 5 } },
+    { "op": "chats.list", "args": {}, "expect": { "items": [{ "id": "c1" }], "next": { "$absent": true } } },
+    { "op": "chats.list", "args": { "owner": "alice" }, "expect": { "items": [{ "id": "c1" }, { "id": "c2" }] } },
+    { "op": "kv.get", "args": { "owner": "alice", "ns": "settings", "key": "theme" }, "expect": null },
+    {
+      "op": "conformance.dump",
+      "args": { "tables": ["owner_state"] },
+      "expect": { "tables": { "owner_state": [{ "ownerId": "alice", "changeSeq": 2, "vectorsModel": null }, { "ownerId": "local", "changeSeq": 5, "vectorsModel": null }] } }
+    },
+    {
+      "op": "conformance.dump",
+      "args": { "tables": ["chats"], "owners": ["alice"] },
+      "expect": { "tables": { "chats": [{ "ownerId": "alice", "id": "c1" }, { "ownerId": "alice", "id": "c2" }] } }
+    },
+    { "op": "blobs.put", "args": { "data": "aGk=" }, "expect": { "sha256": "8f434346648f6b96df89dda901c5176b10a6d83961dd3c1ac88b59b2dc327aa4", "size": 2 } },
+    { "op": "blobs.has", "args": { "sha256": "8f434346648f6b96df89dda901c5176b10a6d83961dd3c1ac88b59b2dc327aa4" }, "expect": { "exists": true } },
+    { "op": "blobs.has", "args": { "owner": "alice", "sha256": "8f434346648f6b96df89dda901c5176b10a6d83961dd3c1ac88b59b2dc327aa4" }, "expect": { "exists": false } }
+  ]
+}
