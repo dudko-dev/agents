@@ -162,6 +162,26 @@ package, six private apps and private examples (with their shared package):
   are C (native code never calls into Dart), extensions compiled out - a `guard:` test per guard,
   mutation-checked. Its nx targets are `dart:*`; its checks run in `dart-sqlite.yml` (Linux, not
   required), none in `ci.yml`. Its own `CLAUDE.md` has the rules.
+- `packages/agent-store-sqlite-dart` — `agent-store-sqlite-dart` (the Dart package `dudko_agent_store_sqlite`; no
+  `package.json`, never on npm, not in `release-plan.mjs`; on pub.dev through `publish-pub.yml` only, on a
+  `dudko_agent_store_sqlite-v<version>` tag - it depends on no other package here, so no core before it): the
+  SQLite backend of the storage contract (`packages/agent-protocol/storage`) - the 68 ports over a
+  WAL database (busy timeout, `BEGIN IMMEDIATE` for every write, so several processes share a file),
+  schema v1 and its migrator (the version in the file header too: a newer store is refused before
+  the file is opened, and every write re-checks it under its lock), chats by message
+  (`messages.saveChat` merge ported), blobs as files beside the database with `blobs` / `blob_refs`
+  rows and the 24 h grace from `lastTouched` (files and their directories flushed before the
+  commit - directories through dart:ffi; a blob whose files are gone or cut is `blob_missing`,
+  never empty bytes, and a new upload heals it).
+  `sqlite3` (the hosted package) is the engine; inside the monorepo its build hook compiles the
+  amalgamation `agent-dart-sqlite` vendors (`hooks.user_defines` in the package's own pubspec),
+  an app sets its own. The contract's scenarios run against it through a stdio harness
+  (`bin/storage_harness.dart`, AOT-built by the test) and the contract's Node runner; the
+  arguments of every call are checked against the contract's schema (`lib/src/args_schema.g.dart`
+  is GENERATED: `dart run tool/generate_schema.dart`, `--check` in CI). A security boundary of
+  sorts (data on disk, another process): a rule has a test and a mutation check - its own
+  `CLAUDE.md` lists them. Its nx targets are `dart:*`; its checks run in `ci.yml` (job "Dart SQLite
+  store") and, on macOS, Windows, iOS and Android, in `dart-store-platforms.yml` (not required).
 - `apps/app-flutter` — `app-flutter` (the Flutter app "AI Agent by dudko.dev" - short name "AI Agent",
   bundle id / applicationId `dev.dudko.agent` -, the Dart package `dudko_agent_app`, never on pub.dev;
   no `package.json`): the app on `agent-flutter` for Android, iOS, macOS, Linux, Windows and the
@@ -717,7 +737,7 @@ pnpm nx <target> <project>   # e.g. pnpm nx test @dudko.dev/agent-web
 
 Projects: `@dudko.dev/agent`, `@dudko.dev/agent-web`, `@dudko.dev/agent-web-ui`, `@dudko.dev/agent-web-react`,
 `@dudko.dev/agent-web-element`, `@dudko.dev/agent-web-vue`, `@dudko.dev/agent-web-angular`, `@dudko.dev/agent-web-svelte`,
-`@dudko.dev/test-servers`, `@dudko.dev/agent-protocol`, `agent-dart`, `agent-dart-quickjs`, `agent-dart-sqlite`, `agent-rust`, `agent-flutter`, `agent-flutter-llamadart`, `app-flutter`, `demo`, `app`, `chrome`, `studio`, `site`, `worker`, `app-sandbox`, `vscode`, `swarm`,
+`@dudko.dev/test-servers`, `@dudko.dev/agent-protocol`, `agent-dart`, `agent-dart-quickjs`, `agent-dart-sqlite`, `agent-store-sqlite-dart`, `agent-rust`, `agent-flutter`, `agent-flutter-llamadart`, `app-flutter`, `demo`, `app`, `chrome`, `studio`, `site`, `worker`, `app-sandbox`, `vscode`, `swarm`,
 `swarm-shared`, `swarm-cloudflare`, `swarm-gcp`, `swarm-aws`, `support-cloudflare`, `pipelines`.
 Targets come from each package's `scripts`: `typecheck`, `format:check`, `format`, `build`, `test`
 (and `test:e2e` in the React package, the element, the Angular package, the Svelte package, `app`, `chrome`, `studio`, `site` and `vscode`, `test:integration` in `vscode`, `test:integration` in `swarm`, `test:e2e` in `swarm-cloudflare`, `swarm-gcp`, `swarm-aws`, `support-cloudflare` and `pipelines` - not part of `pnpm check`;
@@ -834,7 +854,7 @@ never on a screen. `/terms/` is a legal text and names what it must.
   that version but whose source (`src`, `tsup.config.ts`) changed since that version's release tag
   (`release-source.mjs`: the dependant would pin a version without the code it was built against;
   element 0.0.1 did). So a package that others depend on gets its version bumped whenever its
-  source changes, in the release that publishes its dependants); `flutter-on-device.yml` (`packages/agent-flutter-llamadart`: analyze, format, unit tests and a real GGUF model through llama.cpp on a Linux runner's CPU, and a second job in which a bigger model - Phi-4-mini-instruct, MIT, 2.49 GB, cached on `main` only - drives a real tool call through the core's prompted mode, asserted as mechanics, on changes to it or to `packages/agent-dart`; by hand with `tool_model_url` / `tool_model_sha256` (and `temperature`) only that job, on a candidate for the app's list, the default unchanged; not required - its build downloads a third party's native libraries); `dart-quickjs.yml` (`packages/agent-dart-quickjs`: analyze, format and its tests - the build hook compiles QuickJS from the vendored C sources on a Linux runner - on changes to it, to `packages/agent-dart` or to `agent-web`'s `sandbox/engine.ts`; not required); `dart-sqlite.yml` (`packages/agent-dart-sqlite`: analyze, format and its tests - the build hook compiles SQLite from the vendored amalgamation on a Linux runner - on changes to it, to `packages/agent-dart` or to the app's `src/tools/sql`; not required); `live-model.yml`
+  source changes, in the release that publishes its dependants); `flutter-on-device.yml` (`packages/agent-flutter-llamadart`: analyze, format, unit tests and a real GGUF model through llama.cpp on a Linux runner's CPU, and a second job in which a bigger model - Phi-4-mini-instruct, MIT, 2.49 GB, cached on `main` only - drives a real tool call through the core's prompted mode, asserted as mechanics, on changes to it or to `packages/agent-dart`; by hand with `tool_model_url` / `tool_model_sha256` (and `temperature`) only that job, on a candidate for the app's list, the default unchanged; not required - its build downloads a third party's native libraries); `dart-quickjs.yml` (`packages/agent-dart-quickjs`: analyze, format and its tests - the build hook compiles QuickJS from the vendored C sources on a Linux runner - on changes to it, to `packages/agent-dart` or to `agent-web`'s `sandbox/engine.ts`; not required); `dart-store-platforms.yml` (`packages/agent-store-sqlite-dart` on the platforms the "Dart SQLite store" job in `ci.yml` does not cover: a Flutter app made at CI time (`tool/native_check`) depends on the package AND on `dudko_agent_sqlite` and is built with `package:sqlite3` compiled from the repository's amalgamation - macOS, Windows and Linux (`flutter test` on the runner), iOS (`integration_test` on a simulator; both frameworks inspected), Android (the apk built and inspected) - and, on macOS and Windows, the package's own tests (the contract's scenarios, three processes on one database); not required); `dart-sqlite.yml` (`packages/agent-dart-sqlite`: analyze, format and its tests - the build hook compiles SQLite from the vendored amalgamation on a Linux runner - on changes to it, to `packages/agent-dart` or to the app's `src/tools/sql`; not required); `live-model.yml`
   (the Node agent against a real local model: gates its publish, and runs on PRs that touch its
   dependencies); `swarm.yml` (the swarm example's integration tests against a Postgres service
   and a Temporal dev server, its Docker image built without a push, and its Helm chart's lint /
@@ -874,8 +894,8 @@ never on a screen. `/terms/` is a legal text and names what it must.
   `package-chrome.yml` (by hand, from `main`: the same zip on that release, no store submission;
   both build it with `.github/actions/chrome-store-zip`); `tag-pub-release.yml` (a push to `main` that changes a Dart package's `pubspec.yaml`: tags a
   version that has a changelog entry and no tag yet, of a package pub.dev already has, and starts `publish-pub.yml` on the tag - the
-  core first, the four packages on it after it; it publishes nothing itself); `publish-pub.yml` (ONLY on a
-  `dudko_agent-v<version>`, `dudko_agent_flutter-v<version>`, `dudko_agent_quickjs-v<version>`, `dudko_agent_sqlite-v<version>` or `dudko_agent_flutter_llamadart-v<version>` tag, pushed or dispatched on: the one Dart package the tag
+  core first, the four packages on it after it, the storage package by itself; it publishes nothing itself); `publish-pub.yml` (ONLY on a
+  `dudko_agent-v<version>`, `dudko_agent_flutter-v<version>`, `dudko_agent_quickjs-v<version>`, `dudko_agent_sqlite-v<version>`, `dudko_agent_flutter_llamadart-v<version>` or `dudko_agent_store_sqlite-v<version>` tag, pushed or dispatched on: the one Dart package the tag
   names to pub.dev through GitHub OIDC, no stored token - the tag's version must be the pubspec's,
   on `main`, with a changelog entry; the package's analyze and tests, every package on the core also
   against the Dart core on pub.dev; pub.dev's Admin tab of each package names this repository, the

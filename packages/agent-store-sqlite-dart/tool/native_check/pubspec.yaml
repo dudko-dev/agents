@@ -1,0 +1,38 @@
+name: native_check
+description: >-
+  Built in CI only (.github/workflows/dart-store-platforms.yml): the SQLite library that
+  dudko_agent_store_sqlite uses, built from the repository's amalgamation on every platform and
+  loaded next to the library of dudko_agent_sqlite.
+publish_to: none
+version: 0.0.0
+
+environment:
+  sdk: ^3.10.0
+  flutter: '>=3.38.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  dudko_agent_store_sqlite:
+    path: ../..
+  dudko_agent_sqlite:
+    path: ../../../agent-dart-sqlite
+  sqlite3: ^3.9.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+
+# The sandbox package asks for the core from pub.dev; the monorepo's copy is used here.
+dependency_overrides:
+  dudko_agent:
+    path: ../../../agent-dart
+
+# The app's own choice, as every app that wants SQLite built from source makes it.
+hooks:
+  user_defines:
+    sqlite3:
+      source: source
+      path: ../../../agent-dart-sqlite/third_party/sqlite/sqlite3.c

@@ -1,0 +1,4 @@
+# Not analyzed by the package's own `dart analyze` (it needs Flutter: the CI workflow
+# dart-store-platforms.yml builds it). The format is the package's.
+formatter:
+  page_width: 100

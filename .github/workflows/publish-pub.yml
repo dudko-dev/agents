@@ -7,8 +7,10 @@ name: Publish to pub.dev
 #   dudko_agent_quickjs-v<version>            packages/agent-dart-quickjs      (run_js on the VM)
 #   dudko_agent_sqlite-v<version>             packages/agent-dart-sqlite       (the SQL tools)
 #   dudko_agent_flutter_llamadart-v<version>  packages/agent-flutter-llamadart (llama.cpp runtime)
+#   dudko_agent_store_sqlite-v<version>       packages/agent-store-sqlite-dart (the storage ports on SQLite)
 #
-# The last four depend on the core FROM pub.dev, so they go after it (the last job here).
+# The four that depend on the core go after it, FROM pub.dev (the last job here). The storage
+# package depends on no other package of this repository: it goes by its own tag, at any time.
 #
 # It runs on a TAG only: a pushed tag, or a `workflow_dispatch` whose ref is such a tag (how
 # tag-pub-release.yml starts it: a tag made with the workflow token starts no workflow by itself).
@@ -30,7 +32,7 @@ name: Publish to pub.dev
 on:
   push:
     tags:
-      # pub.dev's tag patterns: `<package>-v{{version}}` for each of the five packages above.
+      # pub.dev's tag patterns: `<package>-v{{version}}` for each of the six packages above.
       # The second line of each pair is a pre-release (`-v1.0.0-beta.1`).
       - 'dudko_agent-v[0-9]+.[0-9]+.[0-9]+'
       - 'dudko_agent-v[0-9]+.[0-9]+.[0-9]+-*'
@@ -42,6 +44,8 @@ on:
       - 'dudko_agent_sqlite-v[0-9]+.[0-9]+.[0-9]+-*'
       - 'dudko_agent_flutter_llamadart-v[0-9]+.[0-9]+.[0-9]+'
       - 'dudko_agent_flutter_llamadart-v[0-9]+.[0-9]+.[0-9]+-*'
+      - 'dudko_agent_store_sqlite-v[0-9]+.[0-9]+.[0-9]+'
+      - 'dudko_agent_store_sqlite-v[0-9]+.[0-9]+.[0-9]+-*'
   # Run it on a tag ("Use workflow from" a tag; `ref` = the tag over the API). Any other ref is
   # refused by the plan job. pub.dev accepts it only with "Enable publishing from
   # workflow_dispatch events" on, in each package's Admin tab.
@@ -87,8 +91,9 @@ jobs:
             echo "::error::Run this workflow on a tag (<package>-v<version>, e.g. dudko_agent-v<version>), not on $GITHUB_REF."; exit 1
           fi
           # The longer names first: `dudko_agent-v*` never matches a `dudko_agent_flutter-v…` tag,
-          # nor `dudko_agent_flutter-v*` a `dudko_agent_flutter_llamadart-v…` one, but the order
-          # keeps that true if a pattern is ever loosened. SDK: which tool publishes it.
+          # nor `dudko_agent_flutter-v*` a `dudko_agent_flutter_llamadart-v…` one, nor
+          # `dudko_agent_sqlite-v*` a `dudko_agent_store_sqlite-v…` one, but the order keeps that
+          # true if a pattern is ever loosened. SDK: which tool publishes it.
           case "$TAG" in
             dudko_agent_flutter_llamadart-v*)
               PACKAGE=dudko_agent_flutter_llamadart; DIR=packages/agent-flutter-llamadart; PROJECT=agent-flutter-llamadart; SDK=dart ;;
@@ -96,6 +101,8 @@ jobs:
               PACKAGE=dudko_agent_flutter; DIR=packages/agent-flutter; PROJECT=agent-flutter; SDK=flutter ;;
             dudko_agent_quickjs-v*)
               PACKAGE=dudko_agent_quickjs; DIR=packages/agent-dart-quickjs; PROJECT=agent-dart-quickjs; SDK=dart ;;
+            dudko_agent_store_sqlite-v*)
+              PACKAGE=dudko_agent_store_sqlite; DIR=packages/agent-store-sqlite-dart; PROJECT=agent-store-sqlite-dart; SDK=dart ;;
             dudko_agent_sqlite-v*)
               PACKAGE=dudko_agent_sqlite; DIR=packages/agent-dart-sqlite; PROJECT=agent-dart-sqlite; SDK=dart ;;
             dudko_agent-v*)
@@ -171,7 +178,8 @@ jobs:
           # No cache: what is published must not install from a cache a pull request wrote.
       - run: pnpm install --frozen-lockfile
 
-      # The Dart packages: the core and the three on it.
+      # The Dart packages: the core, the three on it and the storage package (its tests need the
+      # contract's runner, which the pnpm install above has).
       - if: needs.plan.outputs.sdk == 'dart'
         uses: dart-lang/setup-dart@v1
         with:
@@ -180,10 +188,13 @@ jobs:
         run: pnpm nx run-many -t dart:analyze dart:format-check dart:test -p ${{ needs.plan.outputs.project }} --parallel=1
       - if: needs.plan.outputs.package == 'dudko_agent'
         run: pnpm nx run agent-dart:dart:conformance
+      - if: needs.plan.outputs.package == 'dudko_agent_store_sqlite'
+        run: pnpm nx run agent-store-sqlite-dart:dart:schema-check
       # QuickJS, SQLite and llamadart ran on the monorepo's copy of the core
       # (pubspec_overrides.yaml); their users get the one on pub.dev, as for the Flutter package.
+      # The storage package has no override: it asks for nothing of this repository.
       - name: Against the Dart core on pub.dev
-        if: needs.plan.outputs.sdk == 'dart' && needs.plan.outputs.package != 'dudko_agent'
+        if: needs.plan.outputs.sdk == 'dart' && needs.plan.outputs.package != 'dudko_agent' && needs.plan.outputs.package != 'dudko_agent_store_sqlite'
         working-directory: ${{ needs.plan.outputs.directory }}
         run: |
           set -euo pipefail

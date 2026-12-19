@@ -1,0 +1,25 @@
+# Changelog
+
+## 0.1.0
+
+_2026-12-19_
+
+- The first version: the agent's storage ports (`packages/agent-protocol/storage`, contract version
+  1) over SQLite - chats and their messages (one row per message, the merge of a chat another
+  window saved too), the agent's session memory, runs and their journal, the files catalogue,
+  blobs, skills / lessons / memory facts, settings, the search index and vectors, tombstones and
+  the progress of a one-time import - 68 operations, all 25 scenarios of the contract passing.
+- Schema version 1 (STRICT tables, one counter per owner) and its migrator: a database of a newer
+  schema than the code is refused (`schema_too_new`) and left untouched (read from the file header
+  before the file is opened; every write checks it again under its lock).
+- Several processes on one database: WAL, a busy timeout (15 s by default), every write in a
+  `BEGIN IMMEDIATE` transaction. A test runs three processes against one file.
+- Blobs as files beside the database (`<db>-blobs/`), written inside the write's lock before it
+  commits (the files and their directories flushed to disk), with rows for what they are
+  (`blobs`, `blob_refs`); the collector keeps unreferenced bytes for 24 hours from the last time
+  they were used. A blob whose files are gone or cut short is `blob_missing`, never empty or short
+  bytes, and a new upload heals it.
+- `SqliteStore` (synchronous) and `SqliteStorage` (the database in an isolate of its own, with a
+  stream of change notices). `package:dudko_agent_store_sqlite/ports.dart` is pure Dart.
+- `package:dudko_agent_store_sqlite/conformance.dart`: the test hooks of the contract (a manual
+  clock, `dump`, `load`, `crashAfter`), kept out of the production API.

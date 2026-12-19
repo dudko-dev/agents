@@ -8,13 +8,15 @@ name: Tag a pub.dev release
 #   packages/agent-dart-quickjs       dudko_agent_quickjs-v<version>
 #   packages/agent-dart-sqlite        dudko_agent_sqlite-v<version>
 #   packages/agent-flutter-llamadart  dudko_agent_flutter_llamadart-v<version>
+#   packages/agent-store-sqlite-dart  dudko_agent_store_sqlite-v<version>
 #
 # A push to main that changes a package's pubspec.yaml (a release pull request, merged) is looked
 # at: a version that has a changelog entry and no tag yet is tagged on that commit. A tag made
 # with the workflow token starts no workflow, so publish-pub.yml is started here, on the tag
-# (`workflow_dispatch`). The core goes first; the other four depend on it, so their tags wait for it
-# when the core is being published in the same release (publish-pub.yml's last job starts them),
-# because each is checked against the core ON pub.dev.
+# (`workflow_dispatch`). The core goes first; four of the others depend on it, so their tags wait
+# for it when the core is being published in the same release (publish-pub.yml's last job starts
+# them), because each is checked against the core ON pub.dev. The storage package depends on no
+# other package here: its publish starts at once.
 #
 # This workflow publishes nothing and holds no publishing permission: publish-pub.yml does every
 # check again and publishes in the `pub.dev` environment, whose protection rules (the owner's
@@ -28,6 +30,7 @@ on:
       - 'packages/agent-dart-quickjs/pubspec.yaml'
       - 'packages/agent-dart-sqlite/pubspec.yaml'
       - 'packages/agent-flutter-llamadart/pubspec.yaml'
+      - 'packages/agent-store-sqlite-dart/pubspec.yaml'
   # By hand (on main): tags whatever version is not tagged yet, e.g. one published by hand.
   workflow_dispatch:
 
@@ -118,6 +121,18 @@ jobs:
               gh workflow run publish-pub.yml --repo "$GITHUB_REPOSITORY" --ref "$CORE_TAG"
               echo "::notice::Started the publish of dudko_agent $CORE_VERSION."
               CORE_WAITS=true
+            fi
+          fi
+
+          # The package that depends on nothing here: its own tag, its own publish.
+          tag_package dudko_agent_store_sqlite packages/agent-store-sqlite-dart
+          if [ "$TAGGED" = new ]; then
+            VERSION=$(version_of packages/agent-store-sqlite-dart)
+            if on_pub dudko_agent_store_sqlite "$VERSION"; then
+              echo "dudko_agent_store_sqlite $VERSION is on pub.dev already: tagged only."
+            else
+              gh workflow run publish-pub.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG"
+              echo "::notice::Started the publish of dudko_agent_store_sqlite $VERSION."
             fi
           fi
 
