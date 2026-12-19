@@ -63,7 +63,8 @@ void main(List<String> args) {
   final text = build();
   final file = File(_out);
   if (args.contains('--check')) {
-    final have = file.existsSync() ? file.readAsStringSync() : '';
+    // A Windows checkout may have turned the line ends into CRLF.
+    final have = file.existsSync() ? file.readAsStringSync().replaceAll('\r\n', '\n') : '';
     if (have != text) {
       stderr.writeln('$_out is not current: run `dart run tool/generate_schema.dart`');
       exit(1);

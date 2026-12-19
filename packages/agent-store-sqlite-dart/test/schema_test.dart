@@ -123,7 +123,8 @@ void main() {
 
   test('the generated argument schemas are current', () {
     expect(
-      File('lib/src/args_schema.g.dart').readAsStringSync(),
+      // A Windows checkout may have turned the line ends into CRLF.
+      File('lib/src/args_schema.g.dart').readAsStringSync().replaceAll('\r\n', '\n'),
       generator.build(),
       reason: 'run `dart run tool/generate_schema.dart`',
     );
