@@ -412,6 +412,8 @@ void main() {
       await l.put('my_chats', 'c1', chatRecord('c1'));
       await l.put('my_chats', 'c2', chatRecord('c2'));
       await l.put('my_chats', 'c3', chatRecord('c3'));
+      await l.put('search_vectors', 'model', 'embed-1');
+      await l.put('search_vectors', 'v:c1', _vec(64));
       await l.put('_main', 'settings', {'a': 1});
     });
 
@@ -461,6 +463,14 @@ void main() {
       expect(await _pages(m, 'kv.list', {'ns': 'sembast.my_chats'}), isEmpty);
       expect(await _pages(m, 'kv.list', {'ns': 'main'}), isEmpty, reason: 'what it wrote is gone');
       expect(await stateRows(m), 0, reason: 'the snapshots and the names are forgotten');
+      expect(await _pages(m, 'vectors.list'), isEmpty, reason: 'its vectors go with the rest');
+      final places =
+          (await dumpStore(
+                m.backend,
+                states: [...stateNames, 'sembast:my_chats', 'sembast:@complete'],
+              ))['states']!
+              as Map;
+      expect(places.values, everyElement(isNull), reason: 'no store is done, none has a place');
       expect(await m.raw('importState.get', {'store': 'sembast:my_chats'}), {
         'store': 'sembast:my_chats',
         'lastKey': null,
@@ -472,6 +482,35 @@ void main() {
       expect(await _pages(m, 'kv.list', {'ns': 'sembast.my_chats'}), isEmpty);
       expect(report['chats']!.records, 3);
       expect(await text(m), await fresh(m, mapped));
+    });
+
+    test('it takes the rows the migration wrote and no other: the app\'s stay', () async {
+      final m = await myChats();
+      await firstRun(m);
+      await _appWrites(m); // what the rule forbids, and what must still not be lost to a reset
+      await m.backend.call('kv.put', {
+        'ns': 'sembast.my_chats',
+        'key': 'not-from-the-old-database',
+        'json': 1,
+      });
+      await resetMigration(m.backend);
+      expect((await _appHas(m)).values, everyElement(isTrue));
+      expect(
+        [
+          for (final r in await _pages(m, 'kv.list', {'ns': 'sembast.my_chats'})) r['key'],
+        ],
+        ['not-from-the-old-database'],
+        reason: 'a row of that namespace the snapshot does not name',
+      );
+      expect([for (final v in await _pages(m, 'vectors.list')) v['textHash']], ['app-vec']);
+      expectOk(await m.migrate(options: mapped));
+      expect((await _appHas(m)).values, everyElement(isTrue));
+      expect([for (final c in await _pages(m, 'chats.list')) c['id']]..sort(), [
+        'app-chat',
+        'c1',
+        'c2',
+        'c3',
+      ]);
     });
 
     test('also when the first run was not cut short, as long as it is not complete', () async {
@@ -582,6 +621,43 @@ void main() {
         final hit = code.where((l) => RegExp(r'\bsource\b').hasMatch(l));
         expect(hit, isEmpty, reason: '$f names a source');
       }
+    });
+
+    test('what a host can pass is a closed list, none of it another database', () {
+      // A name for another database would not have to be called `source`: what the host can pass
+      // to the options and to the four functions is listed here, and a new one is a choice made
+      // here.
+      String code(String f) =>
+          File(f).readAsLinesSync().map((l) => l.replaceFirst(RegExp(r'//.*$'), '')).join('\n');
+      final engine = code('lib/src/store/migration/engine.dart');
+      final options = RegExp(
+        r'const MigrationOptions\(\{(.*?)\}\);',
+        dotAll: true,
+      ).firstMatch(engine)!.group(1)!;
+      expect(RegExp(r'this\.(\w+)').allMatches(options).map((x) => x.group(1)).toSet(), {
+        'lock',
+        'lockTimeout',
+        'storeNames',
+        'checkpointRecords',
+        'checkpointBytes',
+        'onProgress',
+      });
+      expect(
+        RegExp(
+          r'Future<MigrationReport> migrateFromSembast\(\{(.*?)\}\)',
+          dotAll: true,
+        ).firstMatch(engine)!.group(1)!.replaceAll(RegExp(r'\s+'), ' ').trim(),
+        'required Database legacy, required StorageBackend backend, '
+        'MigrationOptions options = const MigrationOptions(),',
+      );
+      final state = code('lib/src/store/migration/state.dart');
+      String params(String name) => RegExp(
+        'Future<[^>]*> $name\\(([^)]*)\\)',
+      ).firstMatch(state)!.group(1)!.replaceAll(RegExp(r'\s+'), ' ').trim();
+      expect(params('isMigrationComplete'), 'StorageBackend backend');
+      expect(params('markMigrationComplete'), 'StorageBackend backend');
+      expect(params('resetMigration'), 'StorageBackend backend');
+      expect(params('migrationStatus'), 'StorageBackend backend, {String? legacyPath}');
     });
   });
 }
