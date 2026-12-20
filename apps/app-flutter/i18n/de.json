@@ -270,5 +270,15 @@
   "fl.img.desktopOnly": "{model} läuft nur auf Computern (macOS, Linux, Windows), auf dem Prozessor: Während der Arbeit braucht es etwa {memory} Speicher - mehr, als ein Telefon einer App gibt.",
   "fl.storage.title": "Speicher wird aktualisiert",
   "fl.storage.body": "Ihre Chats, Notizen und Einstellungen werden in einen neuen Speicher auf diesem Gerät verschoben. Das passiert nur einmal; lassen Sie die App geöffnet.",
-  "fl.storage.failed": "Der Speicher konnte nicht aktualisiert werden. Ihre Daten sind unverändert; die App versucht es beim nächsten Start erneut."
+  "fl.storage.failed": "Der Speicher konnte nicht aktualisiert werden. Ihre Daten sind unverändert; die App versucht es beim nächsten Start erneut.",
+  "fl.storage.errorTitle": "Die Daten lassen sich nicht öffnen",
+  "fl.storage.errorBody": "Ihre Chats und Einstellungen sind weiterhin auf diesem Gerät und nichts wurde verändert, aber die App kann ihre Daten im Moment nicht öffnen. Versuchen Sie es erneut, oder speichern Sie eine Kopie der Datendateien, bevor Sie sonst etwas tun.",
+  "fl.storage.retry": "Erneut versuchen",
+  "fl.storage.export": "Kopie der Daten speichern",
+  "fl.storage.exported": "Die Kopie wurde gespeichert.",
+  "fl.storage.exportFailed": "Die Kopie konnte nicht gespeichert werden: {error}",
+  "fl.storage.quit": "Beenden",
+  "fl.storage.waiting": "Ein anderes Fenster der App ist geöffnet. Dieses wartet, bis es geschlossen ist, und aktualisiert dann den Speicher.",
+  "fl.storage.deleteFailedTitle": "Nicht alles wurde gelöscht",
+  "fl.storage.deleteFailed": "Ein Teil der Daten konnte nicht gelöscht werden: {error}. Erneut versuchen?"
 }

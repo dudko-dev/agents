@@ -270,5 +270,15 @@
   "fl.img.desktopOnly": "{model} kører kun på computere (macOS, Linux, Windows), på processoren: den skal bruge omkring {memory} hukommelse, mens den arbejder - mere end en telefon giver én app.",
   "fl.storage.title": "Opdaterer lageret",
   "fl.storage.body": "Dine chats, noter og indstillinger flyttes til et nyt lager på denne enhed. Det sker kun én gang; lad appen være åben.",
-  "fl.storage.failed": "Lageret kunne ikke opdateres. Dine data er, som de var; appen prøver igen næste gang, den starter."
+  "fl.storage.failed": "Lageret kunne ikke opdateres. Dine data er, som de var; appen prøver igen næste gang, den starter.",
+  "fl.storage.errorTitle": "Dataene kan ikke åbnes",
+  "fl.storage.errorBody": "Dine chats og indstillinger ligger stadig på denne enhed, og intet er ændret, men appen kan ikke åbne sine data lige nu. Prøv igen, eller gem en kopi af datafilerne, før du gør andet.",
+  "fl.storage.retry": "Prøv igen",
+  "fl.storage.export": "Gem en kopi af dataene",
+  "fl.storage.exported": "Kopien blev gemt.",
+  "fl.storage.exportFailed": "Kopien kunne ikke gemmes: {error}",
+  "fl.storage.quit": "Afslut",
+  "fl.storage.waiting": "Et andet vindue i appen er åbent. Dette venter, til det er lukket, og opdaterer så lageret.",
+  "fl.storage.deleteFailedTitle": "Ikke alt blev slettet",
+  "fl.storage.deleteFailed": "Nogle af dataene kunne ikke slettes: {error}. Vil du prøve igen?"
 }

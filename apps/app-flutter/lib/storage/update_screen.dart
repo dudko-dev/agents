@@ -2,16 +2,19 @@
 // a name, a line of what is happening, and a bar. Nothing else of the app is on screen then - and
 // nothing of it runs: no store of the app is open yet.
 
-import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
 import 'package:material_ui/material_ui.dart';
 
 import '../app/i18n.dart';
 
-/// [progress] is how far the move is (0 to 1), or null while that is not known yet.
+/// [progress] is how far the move is (0 to 1), or null while that is not known yet. [waiting] is
+/// true while another window of the app holds the old database and this one waits for it to end:
+/// the screen says so, and its bar has no end to show.
 class StorageUpdateScreen extends StatelessWidget {
-  const StorageUpdateScreen({super.key, required this.progress});
+  const StorageUpdateScreen({super.key, required this.progress, this.waiting});
 
   final ValueListenable<double?> progress;
+  final ValueListenable<bool>? waiting;
 
   @override
   Widget build(BuildContext context) {
@@ -50,14 +53,25 @@ class StorageUpdateScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    Text(tr('fl.storage.body')),
+                    ValueListenableBuilder<bool>(
+                      valueListenable: waiting ?? _never,
+                      builder: (context, waits, _) => Text(
+                        tr(waits ? 'fl.storage.waiting' : 'fl.storage.body'),
+                        key: const ValueKey('storage-body'),
+                      ),
+                    ),
                     const SizedBox(height: 24),
-                    ValueListenableBuilder<double?>(
-                      valueListenable: progress,
-                      builder: (context, value, _) => LinearProgressIndicator(
-                        value: value,
-                        semanticsLabel: tr('fl.storage.title'),
-                        semanticsValue: value == null ? null : '${(value * 100).round()}%',
+                    ValueListenableBuilder<bool>(
+                      valueListenable: waiting ?? _never,
+                      builder: (context, waits, _) => ValueListenableBuilder<double?>(
+                        valueListenable: progress,
+                        builder: (context, value, _) => LinearProgressIndicator(
+                          value: waits ? null : value,
+                          semanticsLabel: tr('fl.storage.title'),
+                          semanticsValue: waits || value == null
+                              ? null
+                              : '${(value * 100).round()}%',
+                        ),
                       ),
                     ),
                   ],
@@ -70,3 +84,5 @@ class StorageUpdateScreen extends StatelessWidget {
     );
   }
 }
+
+final _never = ValueNotifier<bool>(false);

@@ -17,6 +17,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:dudko_agent_app/main.dart' show runAgentApp;
+import 'package:dudko_agent_app/storage/start_io.dart' show StorageFiles;
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart' show MemoryVaultForTests;
 
 import 'package:material_ui/material_ui.dart' show PopupMenuItem;
@@ -26,6 +27,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'store_loopback.dart';
 import 'store_scripted.dart';
@@ -46,6 +48,26 @@ Directory get _localDir =>
 /// Shaped like the keys, made here: no real credential.
 const _googleKey = 'AIzaDEMO-not-a-real-key-0000000000000';
 const _openAiKey = 'sk-demo-not-a-real-key-000000000000000000';
+
+/// What a run leaves in the app's support directory: its database (the old file and the new
+/// store, with the blobs and what is beside them) - removed at the end, so that a run on a device
+/// does not pile up files.
+Future<void> _removeDatabase(String name) async {
+  final dir = (await getApplicationSupportDirectory()).path;
+  final files = StorageFiles(dir, name);
+  for (final path in [...files.oldSidecars, files.old, ...files.newFiles, files.blobs]) {
+    try {
+      final type = await FileSystemEntity.type(path);
+      if (type == FileSystemEntityType.directory) {
+        await Directory(path).delete(recursive: true);
+      } else if (type != FileSystemEntityType.notFound) {
+        await File(path).delete();
+      }
+    } catch (_) {
+      // A file the system still holds: left, it is a few kilobytes of a test database.
+    }
+  }
+}
 
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -72,11 +94,13 @@ void main() {
       tester.view.physicalSize = Size(size[0]! * ratio, size[1]! * ratio);
       addTearDown(tester.view.reset);
     }
+    final database = 'store-shots-${DateTime.now().microsecondsSinceEpoch}.db';
+    addTearDown(() => _removeDatabase(database));
     try {
       await runAgentApp(
         vault: MemoryVaultForTests(),
         mcpVault: MemoryVaultForTests(),
-        databaseName: 'store-shots-${DateTime.now().microsecondsSinceEpoch}.db',
+        databaseName: database,
         options: const {'theme': 'dark', 'lang': 'en'},
       );
       await s.run();

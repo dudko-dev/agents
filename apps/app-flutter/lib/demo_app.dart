@@ -11,6 +11,7 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:developer' as developer;
 
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
@@ -137,12 +138,13 @@ class DemoDeps {
   final Distribution distribution;
 
   /// Where the app keeps what it keeps: saved chats, the core's memory, the notebook, the
-  /// workspace - and the settings.
-  final AppStorage storage;
+  /// workspace - and the settings. Replaced (with [DemoRoot]) when "Delete everything" on a launch
+  /// that ran on the old database lands on the new store.
+  AppStorage storage;
 
   /// The old database could not be moved to the new store on this launch (`storage/start_io.dart`):
   /// the app runs on the old one and tells the person once.
-  final bool storageFailed;
+  bool storageFailed;
 
   /// Where the keys are kept.
   final SecretVault vault;
@@ -240,10 +242,39 @@ class DemoDeps {
 }
 
 class DemoApp extends StatefulWidget {
-  const DemoApp({super.key, required this.deps});
+  const DemoApp({super.key, required this.deps, this.onStorage});
   final DemoDeps deps;
+
+  /// "Delete everything" ended on another storage than the one the page was built on (a launch
+  /// that ran on the old database goes on with the new store): the page is built again on it.
+  final void Function(AppStorage next)? onStorage;
   @override
   State<DemoApp> createState() => DemoAppState();
+}
+
+/// The page, and the storage it is built on: built again on another one when [DemoApp.onStorage]
+/// says so (every store of the page is made once, from the storage it is given).
+class DemoRoot extends StatefulWidget {
+  const DemoRoot({super.key, required this.deps});
+  final DemoDeps deps;
+  @override
+  State<DemoRoot> createState() => _DemoRootState();
+}
+
+class _DemoRootState extends State<DemoRoot> {
+  var _built = 0;
+
+  @override
+  Widget build(BuildContext context) => DemoApp(
+    key: ValueKey(_built),
+    deps: widget.deps,
+    onStorage: (next) => setState(() {
+      widget.deps
+        ..storage = next
+        ..storageFailed = false;
+      _built++;
+    }),
+  );
 }
 
 class DemoAppState extends State<DemoApp> {
@@ -2133,6 +2164,12 @@ class DemoAppState extends State<DemoApp> {
 
   /// App and data → Delete everything on this device: the keys, the settings, the chats, the
   /// files, the notebook, the MCP servers.
+  ///
+  /// The stored data goes FIRST, the keys and the MCP servers after it: what can fail halfway is
+  /// the data (files that will not go), and a failure then leaves the keys where they are, the
+  /// page as it was, and a question - not a page that looks emptied over data that is not. The
+  /// agent is let go before anything is removed: a run that was going cannot save its chat again
+  /// into what was just emptied.
   Future<void> _deleteEverything(BuildContext context) async {
     final go = await confirmDialog(
       context,
@@ -2149,20 +2186,62 @@ class DemoAppState extends State<DemoApp> {
     );
     if (!go || !mounted) return;
     _disconnectServer();
+    // A frame, so that what the agent held up (the chat and its binding) is let go too.
+    await WidgetsBinding.instance.endOfFrame;
+    while (mounted) {
+      AppStorage next = _deps.storage;
+      try {
+        next = await _deps.storage.deleteEverything();
+        await _forgetKeys();
+        if (!identical(next, _deps.storage)) {
+          // The launch ran on the old database: the page goes on, built again, on the new store.
+          widget.onStorage?.call(next);
+          return;
+        }
+        await _afterDeleteEverything();
+        return;
+      } catch (e, st) {
+        developer.log('Delete everything did not finish: $e', name: 'storage', stackTrace: st);
+        if (e is StorageEraseFailed) next = e.next;
+        final cause = e is StorageEraseFailed ? e.cause : e;
+        final again =
+            context.mounted &&
+            await confirmDialog(
+              context,
+              title: tr('fl.storage.deleteFailedTitle'),
+              text: tr('fl.storage.deleteFailed', {'error': '$cause'}),
+              confirm: tr('fl.storage.retry'),
+            );
+        if (again && mounted) continue;
+        // Left as it is: the page goes on with what there is (on the new store, when the old
+        // database was left for it).
+        if (!identical(next, _deps.storage)) {
+          widget.onStorage?.call(next);
+        } else if (mounted) {
+          await _restart();
+        }
+        return;
+      }
+    }
+  }
+
+  Future<void> _forgetKeys() async {
     for (final b in await _keys.bindings().catchError((Object _) => <CredentialBinding>[])) {
       await _keys.deleteKey(b.ref);
     }
     for (final s in [..._deps.mcp.servers]) {
       await _deps.mcp.remove(s.spec.name);
     }
-    await _deps.storage.deleteEverything();
+  }
+
+  /// The page after everything was deleted: every store read again (empty), the settings back to
+  /// their defaults.
+  Future<void> _afterDeleteEverything() async {
     await _facts.reload();
     await _skills.reload();
     await _consent.load();
     if (!mounted) return;
     _listings.clear();
-    final old = _controller;
-    old?.removeListener(_controllerChanged);
     setState(() {
       _settings = DemoSettings();
       _choice = const ModelChoice();
@@ -2175,7 +2254,6 @@ class DemoAppState extends State<DemoApp> {
       _searchFailures.clear();
       _unavailable.clear();
     });
-    old?.dispose();
     await _store.save(_settings);
     await _keysChanged();
   }

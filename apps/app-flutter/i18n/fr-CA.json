@@ -277,5 +277,15 @@
   "fl.img.desktopOnly": "{model} ne fonctionne que sur ordinateur (macOS, Linux, Windows), sur le processeur : pendant qu’il travaille, il lui faut environ {memory} de mémoire, plus qu’un téléphone n’en donne à une application.",
   "fl.storage.title": "Mise à jour du stockage",
   "fl.storage.body": "Vos conversations, notes et paramètres sont déplacés vers un nouveau stockage sur cet appareil. Cela ne se produit qu’une fois ; gardez l’application ouverte.",
-  "fl.storage.failed": "Impossible de mettre à jour le stockage. Vos données sont inchangées ; l’application réessaiera au prochain démarrage."
+  "fl.storage.failed": "Impossible de mettre à jour le stockage. Vos données sont inchangées ; l’application réessaiera au prochain démarrage.",
+  "fl.storage.errorTitle": "Impossible d’ouvrir les données",
+  "fl.storage.errorBody": "Vos conversations et paramètres sont toujours sur cet appareil et rien n’a été modifié, mais l’application ne peut pas ouvrir ses données pour le moment. Réessayez, ou enregistrez une copie des fichiers de données avant de faire quoi que ce soit d’autre.",
+  "fl.storage.retry": "Réessayer",
+  "fl.storage.export": "Enregistrer une copie des données",
+  "fl.storage.exported": "La copie a été enregistrée.",
+  "fl.storage.exportFailed": "La copie n’a pas pu être enregistrée : {error}",
+  "fl.storage.quit": "Quitter",
+  "fl.storage.waiting": "Une autre fenêtre de l’application est ouverte. Celle-ci attend sa fermeture, puis met à jour le stockage.",
+  "fl.storage.deleteFailedTitle": "Tout n’a pas été supprimé",
+  "fl.storage.deleteFailed": "Une partie des données n’a pas pu être supprimée : {error}. Réessayer ?"
 }

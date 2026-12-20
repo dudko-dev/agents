@@ -284,5 +284,15 @@
   "fl.img.desktopOnly": "{model} beží len na počítačoch (macOS, Linux, Windows), na procesore: pri práci potrebuje asi {memory} pamäte, viac, než telefón dá jednej aplikácii.",
   "fl.storage.title": "Aktualizácia úložiska",
   "fl.storage.body": "Vaše chaty, poznámky a nastavenia sa presúvajú do nového úložiska v tomto zariadení. Stane sa to iba raz; nechajte aplikáciu otvorenú.",
-  "fl.storage.failed": "Úložisko sa nepodarilo aktualizovať. Vaše dáta zostali, ako boli; aplikácia to skúsi znova pri ďalšom spustení."
+  "fl.storage.failed": "Úložisko sa nepodarilo aktualizovať. Vaše dáta zostali, ako boli; aplikácia to skúsi znova pri ďalšom spustení.",
+  "fl.storage.errorTitle": "Dáta sa nepodarilo otvoriť",
+  "fl.storage.errorBody": "Vaše chaty a nastavenia sú stále v tomto zariadení a nič sa nezmenilo, ale aplikácia teraz nemôže otvoriť svoje dáta. Skúste to znova, alebo si pred čímkoľvek ďalším uložte kópiu dátových súborov.",
+  "fl.storage.retry": "Skúsiť znova",
+  "fl.storage.export": "Uložiť kópiu dát",
+  "fl.storage.exported": "Kópia bola uložená.",
+  "fl.storage.exportFailed": "Kópiu sa nepodarilo uložiť: {error}",
+  "fl.storage.quit": "Ukončiť",
+  "fl.storage.waiting": "Je otvorené iné okno aplikácie. Toto okno počká, kým sa zatvorí, a potom úložisko aktualizuje.",
+  "fl.storage.deleteFailedTitle": "Nebolo odstránené všetko",
+  "fl.storage.deleteFailed": "Časť dát sa nepodarilo odstrániť: {error}. Skúsiť znova?"
 }

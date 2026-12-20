@@ -12,7 +12,12 @@ import 'package:dudko_agent_app/demo_app.dart';
 import 'package:dudko_agent_app/privacy/consent.dart';
 import 'package:dudko_agent_app/storage/app_storage.dart';
 import 'package:dudko_agent_app/storage/start.dart';
+import 'package:dudko_agent_app/storage/start_io.dart' as io;
+import 'package:dudko_agent_app/storage/error_screen.dart';
 import 'package:dudko_agent_app/storage/update_screen.dart';
+import 'package:dudko_agent_flutter/dudko_agent_flutter.dart' show AgentChat, ChatRecord;
+import 'package:dudko_agent_flutter/migration.dart' show MigrationOptions;
+import 'package:sembast/sembast_memory.dart' show databaseFactoryMemory;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
@@ -133,7 +138,11 @@ void main() {
       tester,
     ) async {
       await tester.runAsync(() => writeOldDatabase(oldFile()));
-      Directory(p.join(dir.path, 'dudko-agent-demo.sqlite')).createSync();
+      // The move is cut short: the new store is there, not complete; the old database is the data.
+      final real = io.migrateOld;
+      addTearDown(() => io.migrateOld = real);
+      io.migrateOld = ({required legacy, required backend, options = const MigrationOptions()}) =>
+          throw StateError('cut short');
       final start = (await tester.runAsync(
         () => startStorage(
           databaseName: 'dudko-agent-demo.db',
@@ -150,6 +159,229 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 15));
       await tester.runAsync(start.storage.close);
+    });
+  });
+
+  group('"Delete everything" that does not finish', () {
+    // A store whose erasing fails the first [fails] times.
+    Future<({PortStorage storage, List<int> erased})> failing(
+      WidgetTester tester, {
+      int fails = 1,
+    }) async {
+      final backend = SqliteBackend.open();
+      addTearDown(backend.dispose);
+      final erased = <int>[];
+      final storage = PortStorage(
+        backend,
+        erase: () async {
+          erased.add(erased.length);
+          if (erased.length <= fails) throw FileSystemException('permission denied', '/data/x.db');
+        },
+      );
+      return (storage: storage, erased: erased);
+    }
+
+    Future<void> deleteAll(WidgetTester tester) async {
+      await openSettings(tester, 'app');
+      await tap(tester, find.text('Autopilot'));
+      await tap(tester, find.byKey(const ValueKey('delete-all')));
+      await tap(tester, find.byKey(const ValueKey('confirm-yes')));
+      await settle(tester);
+    }
+
+    testWidgets('says what failed and keeps the keys; Try again finishes it', (tester) async {
+      final f = await failing(tester);
+      final h = await harness(tester, storage: f.storage);
+      await f.storage.chats.save('c1', [
+        {'id': 'msg-0', 'role': 'user', 'content': 'mine'},
+      ], now: () => 1000);
+      final app = await pumpApp(tester, h, root: true);
+      expect(h.vault.raw, isNotEmpty);
+
+      await deleteAll(tester);
+
+      expect(f.erased, [0]);
+      expect(find.text(tr('fl.storage.deleteFailedTitle')), findsOneWidget);
+      expect(find.textContaining('permission denied'), findsOneWidget);
+      expect(h.vault.raw, isNotEmpty, reason: 'the keys stay while the data is not gone');
+
+      await tap(tester, find.byKey(const ValueKey('confirm-yes')));
+      await settle(tester);
+
+      expect(f.erased, [0, 1], reason: 'asked again');
+      expect(find.text(tr('fl.storage.deleteFailedTitle')), findsNothing);
+      expect(h.vault.raw, isEmpty);
+      expect(app.settings.overrides, isEmpty);
+      expect(find.byKey(const ValueKey('start-screen')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the person may leave it: the page goes on, nothing is half done', (tester) async {
+      final f = await failing(tester);
+      final h = await harness(tester, storage: f.storage);
+      await f.storage.chats.save('c1', [
+        {'id': 'msg-0', 'role': 'user', 'content': 'mine'},
+      ], now: () => 1000);
+      await pumpApp(tester, h, root: true);
+      await deleteAll(tester);
+      expect(find.text(tr('fl.storage.deleteFailedTitle')), findsOneWidget);
+
+      await tap(tester, find.text(tr('common.cancel')));
+      await settle(tester);
+
+      expect(f.erased, [0], reason: 'not tried again');
+      expect(find.text(tr('fl.storage.deleteFailedTitle')), findsNothing);
+      expect(h.vault.raw, isNotEmpty, reason: 'the keys are where they were');
+      expect(find.byType(AgentChat, skipOffstage: false), findsOneWidget, reason: 'the page works');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the chat is let go before anything is erased: a run cannot save into it', (
+      tester,
+    ) async {
+      var chatAtErase = true;
+      var keysAtErase = false;
+      late final Harness h;
+      final backend = SqliteBackend.open();
+      addTearDown(backend.dispose);
+      final s = PortStorage(
+        backend,
+        erase: () async {
+          chatAtErase = find.byType(AgentChat, skipOffstage: false).evaluate().isNotEmpty;
+          keysAtErase = h.vault.raw.isNotEmpty;
+        },
+      );
+      h = await harness(tester, storage: s);
+      await pumpApp(tester, h, root: true);
+      expect(find.byType(AgentChat, skipOffstage: false), findsOneWidget);
+
+      await deleteAll(tester);
+
+      expect(chatAtErase, isFalse, reason: 'no chat, so no run that saves its chat again');
+      expect(keysAtErase, isTrue, reason: 'the keys go after the data');
+      expect(h.vault.raw, isEmpty);
+    });
+
+    group('on a launch that ran on the old database', () {
+      Future<({SembastStorage old, PortStorage landed})> fallback(
+        WidgetTester tester, {
+        required Future<AppStorage> Function(PortStorage landed) land,
+      }) async {
+        final db = (await tester.runAsync(
+          () => databaseFactoryMemory.openDatabase(
+            'fallback-${DateTime.now().microsecondsSinceEpoch}',
+          ),
+        ))!;
+        final landed = await portStorage(tester);
+        final old = SembastStorage(db, land: () => land(landed));
+        await tester.runAsync(
+          () => old.putChat(
+            const ChatRecord(
+              id: 'old-chat',
+              title: 'Old',
+              createdAt: 1,
+              updatedAt: 2,
+              messages: [
+                {'id': 'm', 'role': 'user', 'content': 'a question on the old database'},
+              ],
+            ),
+          ),
+        );
+        return (old: old, landed: landed);
+      }
+
+      testWidgets('the page is built again on the new store, empty', (tester) async {
+        var lands = 0;
+        final f = await fallback(
+          tester,
+          land: (landed) async {
+            lands++;
+            return landed;
+          },
+        );
+        final h = await harness(tester, storage: f.old);
+        await pumpApp(tester, h, root: true, storageFailed: true);
+        // The notice of the launch has gone from over the buttons.
+        for (final seconds in [1, 13, 1]) {
+          await tester.pump(Duration(seconds: seconds));
+        }
+        expect(find.text('a question on the old database'), findsOneWidget);
+
+        await deleteAll(tester);
+
+        expect(lands, 1);
+        final now = tester.state<DemoAppState>(find.byType(DemoApp));
+        expect(identical(now.widget.deps.storage, f.landed), isTrue);
+        expect(now.widget.deps.storageFailed, isFalse, reason: 'it is on the new store now');
+        expect(find.text('a question on the old database'), findsNothing);
+        expect(h.vault.raw, isEmpty);
+        expect(await tester.runAsync(() => f.landed.chats.list()), isEmpty);
+        expect(find.byKey(const ValueKey('start-screen')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('a file that would not go is told; Try again does not land twice', (
+        tester,
+      ) async {
+        var lands = 0;
+        final f = await fallback(
+          tester,
+          land: (landed) async {
+            lands++;
+            throw StorageEraseFailed(landed, const FileSystemException('in use', '/data/x.db'));
+          },
+        );
+        final h = await harness(tester, storage: f.old);
+        await pumpApp(tester, h, root: true, storageFailed: true);
+        // The notice of the launch has gone from over the buttons.
+        for (final seconds in [1, 13, 1]) {
+          await tester.pump(Duration(seconds: seconds));
+        }
+
+        await deleteAll(tester);
+        expect(find.text(tr('fl.storage.deleteFailedTitle')), findsOneWidget);
+        expect(find.textContaining('in use'), findsOneWidget);
+        expect(h.vault.raw, isNotEmpty);
+
+        await tap(tester, find.byKey(const ValueKey('confirm-yes')));
+        await settle(tester);
+
+        expect(lands, 1, reason: 'the new store is made once: the second go is on it');
+        expect(find.text(tr('fl.storage.deleteFailedTitle')), findsNothing);
+        final now = tester.state<DemoAppState>(find.byType(DemoApp));
+        expect(identical(now.widget.deps.storage, f.landed), isTrue);
+        expect(h.vault.raw, isEmpty);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('leaving it after a file would not go: the page goes on, on the new store', (
+        tester,
+      ) async {
+        final f = await fallback(
+          tester,
+          land: (landed) async =>
+              throw StorageEraseFailed(landed, const FileSystemException('in use', '/data/x.db')),
+        );
+        final h = await harness(tester, storage: f.old);
+        await pumpApp(tester, h, root: true, storageFailed: true);
+        // The notice of the launch has gone from over the buttons.
+        for (final seconds in [1, 13, 1]) {
+          await tester.pump(Duration(seconds: seconds));
+        }
+
+        await deleteAll(tester);
+        await tap(tester, find.text(tr('common.cancel')));
+        await settle(tester);
+
+        final now = tester.state<DemoAppState>(find.byType(DemoApp));
+        expect(
+          identical(now.widget.deps.storage, f.landed),
+          isTrue,
+          reason: 'never on the old file',
+        );
+        expect(h.vault.raw, isNotEmpty);
+        expect(tester.takeException(), isNull);
+      });
     });
   });
 
@@ -200,6 +432,172 @@ void main() {
         await tester.pumpWidget(StorageUpdateScreen(progress: ValueNotifier<double?>(0.5)));
         expect(tester.takeException(), isNull, reason: '$size');
       }
+    });
+  });
+  group('the screen of a store that cannot be opened', () {
+    tearDown(() {
+      setAppLanguage('en');
+      forgetAppLanguages();
+    });
+
+    StorageBlocked problem({
+      Future<bool> Function()? export,
+      void Function()? quit,
+      String detail = 'SqliteException(11): database disk image is malformed',
+    }) => StorageBlocked(detail: detail, export: export, quit: quit);
+
+    Finder key(String k) => find.byKey(ValueKey(k));
+
+    testWidgets('says what is wrong and what can be done: the store\'s words, Try again', (
+      tester,
+    ) async {
+      var retried = 0;
+      await tester.pumpWidget(StorageErrorScreen(problem: problem(), onRetry: () => retried++));
+      expect(find.text('The data can’t be opened'), findsOneWidget);
+      expect(find.textContaining('nothing has been changed'), findsOneWidget);
+      expect(find.textContaining('malformed'), findsOneWidget);
+      expect(key('storage-export'), findsNothing, reason: 'nothing to copy it with');
+      expect(key('storage-quit'), findsNothing, reason: 'not on a phone');
+      await tester.tap(key('storage-retry'));
+      await tester.pump();
+      expect(retried, 1);
+      // Once: the screen waits for the answer.
+      await tester.tap(key('storage-retry'), warnIfMissed: false);
+      await tester.pump();
+      expect(retried, 1);
+    });
+
+    testWidgets('a retry that fails too asks again: the buttons work for the new problem', (
+      tester,
+    ) async {
+      var retried = 0;
+      await tester.pumpWidget(StorageErrorScreen(problem: problem(), onRetry: () => retried++));
+      await tester.tap(key('storage-retry'));
+      await tester.pump();
+      // What `runApp` does with the next problem: the same screen, updated.
+      await tester.pumpWidget(
+        StorageErrorScreen(
+          problem: problem(detail: 'still broken'),
+          onRetry: () => retried++,
+        ),
+      );
+      expect(find.textContaining('still broken'), findsOneWidget);
+      await tester.tap(key('storage-retry'));
+      await tester.pump();
+      expect(retried, 2);
+    });
+
+    testWidgets('a copy of the data: saved, cancelled and failed are each told', (tester) async {
+      final answers = <Object>[true, false, StateError('disk full')];
+      await tester.pumpWidget(
+        StorageErrorScreen(
+          problem: problem(
+            export: () async {
+              final a = answers.removeAt(0);
+              if (a is bool) return a;
+              throw a;
+            },
+          ),
+          onRetry: () {},
+        ),
+      );
+      Future<void> copy() async {
+        await tester.tap(key('storage-export'));
+        await tester.pump();
+        await tester.pump();
+      }
+
+      await copy();
+      expect(find.text('The copy was saved.'), findsOneWidget);
+      await copy();
+      expect(key('storage-export-result'), findsNothing, reason: 'the person cancelled: no word');
+      await copy();
+      expect(
+        find.textContaining('The copy couldn’t be saved: Bad state: disk full'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('Quit is there when the app can quit, and quits', (tester) async {
+      var quit = 0;
+      await tester.pumpWidget(
+        StorageErrorScreen(
+          problem: problem(quit: () => quit++),
+          onRetry: () {},
+        ),
+      );
+      await tester.tap(key('storage-quit'));
+      expect(quit, 1);
+    });
+
+    testWidgets('speaks the language of the app', (tester) async {
+      readAppWords = (tag) async => File(appWordsAsset(tag)).readAsStringSync();
+      await tester.runAsync(() => loadAppLanguage('de'));
+      setAppLanguage('de');
+      await tester.pumpWidget(
+        StorageErrorScreen(
+          problem: problem(export: () async => true, quit: () {}),
+          onRetry: () {},
+        ),
+      );
+      expect(find.text('Die Daten lassen sich nicht öffnen'), findsOneWidget);
+      expect(find.text('Erneut versuchen'), findsOneWidget);
+      expect(find.text('Kopie der Daten speichern'), findsOneWidget);
+      expect(find.text('Beenden'), findsOneWidget);
+    });
+
+    testWidgets('fits a phone and a wide window', (tester) async {
+      for (final size in [const Size(320, 568), const Size(1280, 800)]) {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          StorageErrorScreen(
+            problem: problem(export: () async => true, quit: () {}),
+            onRetry: () {},
+          ),
+        );
+        expect(tester.takeException(), isNull, reason: '$size');
+      }
+    });
+  });
+
+  group('the screen of a window that waits for another', () {
+    tearDown(() {
+      setAppLanguage('en');
+      forgetAppLanguages();
+    });
+
+    testWidgets('says why, with a bar that has no end, and goes back to the move when it is its '
+        'turn', (tester) async {
+      final progress = ValueNotifier<double?>(0.4);
+      final waiting = ValueNotifier<bool>(false);
+      await tester.pumpWidget(StorageUpdateScreen(progress: progress, waiting: waiting));
+      Text body() => tester.widget<Text>(find.byKey(const ValueKey('storage-body')));
+      LinearProgressIndicator bar() =>
+          tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator));
+      expect(body().data, startsWith('Your chats, notes'));
+      expect(bar().value, 0.4);
+
+      waiting.value = true;
+      await tester.pump();
+      expect(body().data, contains('Another window of the app is open'));
+      expect(bar().value, isNull, reason: 'nobody knows how long it takes');
+
+      waiting.value = false;
+      await tester.pump();
+      expect(body().data, startsWith('Your chats, notes'));
+      expect(bar().value, 0.4);
+    });
+
+    testWidgets('speaks the language of the app', (tester) async {
+      readAppWords = (tag) async => File(appWordsAsset(tag)).readAsStringSync();
+      await tester.runAsync(() => loadAppLanguage('de'));
+      setAppLanguage('de');
+      await tester.pumpWidget(
+        StorageUpdateScreen(progress: ValueNotifier<double?>(null), waiting: ValueNotifier(true)),
+      );
+      expect(find.textContaining('Ein anderes Fenster der App ist geöffnet'), findsOneWidget);
     });
   });
 }

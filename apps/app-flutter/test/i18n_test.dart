@@ -394,6 +394,7 @@ void main() {
       // The brand, in every language.
       'lib/demo_app.dart': ['AI Agent by dudko.dev'],
       'lib/storage/update_screen.dart': ['AI Agent by dudko.dev'],
+      'lib/storage/error_screen.dart': ['AI Agent by dudko.dev'],
       // Placeholders that are addresses, keys or code, the same in every language.
       'lib/settings/agent_settings_panel.dart': ['en.wikipedia.org', 'AIza'],
       'lib/settings/model_panel.dart': ['http://127.0.0.1', 'https://agent.example.com', 'token'],

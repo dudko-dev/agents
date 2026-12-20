@@ -277,5 +277,15 @@
   "fl.img.desktopOnly": "{model} només funciona en ordinadors (macOS, Linux, Windows), al processador: mentre treballa necessita uns {memory} de memòria, més del que un telèfon dona a una aplicació.",
   "fl.storage.title": "S’està actualitzant l’emmagatzematge",
   "fl.storage.body": "Els vostres xats, notes i paràmetres es mouen a un nou emmagatzematge d’aquest dispositiu. Passa una sola vegada; no tanqueu l’aplicació.",
-  "fl.storage.failed": "No s’ha pogut actualitzar l’emmagatzematge. Les vostres dades són com abans; l’aplicació ho tornarà a provar la propera vegada que s’iniciï."
+  "fl.storage.failed": "No s’ha pogut actualitzar l’emmagatzematge. Les vostres dades són com abans; l’aplicació ho tornarà a provar la propera vegada que s’iniciï.",
+  "fl.storage.errorTitle": "No es poden obrir les dades",
+  "fl.storage.errorBody": "Els vostres xats i paràmetres continuen en aquest dispositiu i no s’ha canviat res, però ara mateix l’aplicació no pot obrir les seves dades. Torneu-ho a provar o deseu una còpia dels fitxers de dades abans de fer res més.",
+  "fl.storage.retry": "Torna-ho a provar",
+  "fl.storage.export": "Desa una còpia de les dades",
+  "fl.storage.exported": "S’ha desat la còpia.",
+  "fl.storage.exportFailed": "No s’ha pogut desar la còpia: {error}",
+  "fl.storage.quit": "Surt",
+  "fl.storage.waiting": "Hi ha una altra finestra de l’aplicació oberta. Aquesta espera que es tanqui i després actualitza l’emmagatzematge.",
+  "fl.storage.deleteFailedTitle": "No s’ha suprimit tot",
+  "fl.storage.deleteFailed": "No s’han pogut suprimir algunes dades: {error}. Voleu tornar-ho a provar?"
 }

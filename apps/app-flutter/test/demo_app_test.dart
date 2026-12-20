@@ -203,6 +203,8 @@ Future<DemoAppState> pumpApp(
   DevicePictures? pictureModel,
   DeriveKey? backupDerive,
   bool storageFailed = false,
+  // Under the root that builds the page again on another storage (`DemoRoot`), as the app runs.
+  bool root = false,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -216,46 +218,44 @@ Future<DemoAppState> pumpApp(
   final print = debugPrint;
   debugPrint = (String? message, {int? wrapWidth}) => h.logs.add('$message');
   addTearDown(() => debugPrint = print);
+  final deps = DemoDeps(
+    storage: h.storage ?? SembastStorage(h.db),
+    storageFailed: storageFailed,
+    vault: h.vault,
+    mcp: mcp,
+    models: models,
+    device: device,
+    builtIn: builtIn,
+    webChat: webChat,
+    options: options,
+    pickSkillFile: pickSkillFile,
+    saveBackup: saveBackup,
+    pickBackup: pickBackup,
+    // One round of the key derivation (the real 600,000 run in `backup_test.dart`).
+    backupDerive: backupDerive ?? (p, salt, _) => pbkdf2Sha256(p, salt, 1),
+    remoteClient: remoteClient,
+    openLink: openLink ?? (_) async {},
+    distribution: distribution,
+    listingClient: h.listings.client,
+    modelClient: modelClient,
+    speechEngine: speechEngine,
+    audioPlayer: audioPlayer,
+    capture: capture,
+    voiceWords: voiceWords,
+    listOnOpen: listOnOpen,
+    pdf: pdf,
+    embeddingModel: embeddingModel,
+    speechModels: speechModels,
+    voiceModels: voiceModels,
+    decisionModel: decisionModel,
+    pictureModel: pictureModel,
+    createAgentWith: (config) {
+      h.built.add(config);
+      return createAgent(alter?.call(config) ?? config);
+    },
+  );
   await tester.pumpWidget(
-    DemoApp(
-      key: UniqueKey(),
-      deps: DemoDeps(
-        storage: h.storage ?? SembastStorage(h.db),
-        storageFailed: storageFailed,
-        vault: h.vault,
-        mcp: mcp,
-        models: models,
-        device: device,
-        builtIn: builtIn,
-        webChat: webChat,
-        options: options,
-        pickSkillFile: pickSkillFile,
-        saveBackup: saveBackup,
-        pickBackup: pickBackup,
-        // One round of the key derivation (the real 600,000 run in `backup_test.dart`).
-        backupDerive: backupDerive ?? (p, salt, _) => pbkdf2Sha256(p, salt, 1),
-        remoteClient: remoteClient,
-        openLink: openLink ?? (_) async {},
-        distribution: distribution,
-        listingClient: h.listings.client,
-        modelClient: modelClient,
-        speechEngine: speechEngine,
-        audioPlayer: audioPlayer,
-        capture: capture,
-        voiceWords: voiceWords,
-        listOnOpen: listOnOpen,
-        pdf: pdf,
-        embeddingModel: embeddingModel,
-        speechModels: speechModels,
-        voiceModels: voiceModels,
-        decisionModel: decisionModel,
-        pictureModel: pictureModel,
-        createAgentWith: (config) {
-          h.built.add(config);
-          return createAgent(alter?.call(config) ?? config);
-        },
-      ),
-    ),
+    root ? DemoRoot(key: UniqueKey(), deps: deps) : DemoApp(key: UniqueKey(), deps: deps),
   );
   await settle(tester);
   return tester.state<DemoAppState>(find.byType(DemoApp));

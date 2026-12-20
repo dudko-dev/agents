@@ -277,5 +277,15 @@
   "fl.img.desktopOnly": "{model} solo funciona en ordenadores (macOS, Linux, Windows), en el procesador: mientras trabaja necesita unos {memory} de memoria, más de lo que un teléfono da a una aplicación.",
   "fl.storage.title": "Actualizando el almacenamiento",
   "fl.storage.body": "Tus chats, notas y ajustes se están moviendo a un nuevo almacenamiento de este dispositivo. Ocurre una sola vez; mantén la aplicación abierta.",
-  "fl.storage.failed": "No se pudo actualizar el almacenamiento. Tus datos están como estaban; la aplicación lo volverá a intentar la próxima vez que se inicie."
+  "fl.storage.failed": "No se pudo actualizar el almacenamiento. Tus datos están como estaban; la aplicación lo volverá a intentar la próxima vez que se inicie.",
+  "fl.storage.errorTitle": "No se pueden abrir los datos",
+  "fl.storage.errorBody": "Tus chats y ajustes siguen en este dispositivo y no se ha cambiado nada, pero la aplicación no puede abrir sus datos en este momento. Inténtalo de nuevo o guarda una copia de los archivos de datos antes de hacer nada más.",
+  "fl.storage.retry": "Reintentar",
+  "fl.storage.export": "Guardar una copia de los datos",
+  "fl.storage.exported": "Se guardó la copia.",
+  "fl.storage.exportFailed": "No se pudo guardar la copia: {error}",
+  "fl.storage.quit": "Salir",
+  "fl.storage.waiting": "Hay otra ventana de la aplicación abierta. Esta espera a que se cierre y después actualiza el almacenamiento.",
+  "fl.storage.deleteFailedTitle": "No se eliminó todo",
+  "fl.storage.deleteFailed": "No se pudieron eliminar algunos datos: {error}. ¿Reintentar?"
 }

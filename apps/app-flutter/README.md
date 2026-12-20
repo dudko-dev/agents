@@ -241,22 +241,52 @@ everything in a sembast file, `dudko-agent-demo.db` in the same directory (`runA
 3. Complete: the app opens its stores on the new database and **never writes sembast again**.
    The old file is not touched (not even its modification time; `test/storage_start_test.dart`
    keeps the bytes and the time) and is kept for three releases; it is only read. If it changed
-   after the move (an old build ran on this device in between), the log says so
-   (`migrationStatus().legacyChanged`) and it is never moved again over the new store.
+   after the move (an old build ran on this device in between), the log says so once
+   (`migrationStatus().legacyChanged`), and it is never moved again over the new store. That look
+   is a read of the whole old file, so it is not on the way to the first screen: it runs after the
+   first frame, once, and its answer is a note in the new store (`app` / `legacy-check`, which the
+   next launches find and skip).
 
-**When the move cannot be done** (a mismatch the report shows, a full disk, a new store that will
-not open - any error): this launch stays on the old sembast database exactly as every earlier
-release ran, nothing is written to the new store, a notice says so once (a snackbar,
-`fl.storage.failed`, not blocking), and the report goes to the log. The next launch tries again;
-what the move wrote is resumable and re-checked against the old database at every try. A new
-store that cannot be opened after a complete move also falls back to the old file for that launch,
-which then holds data older than the new store's: a known limit of a store that is broken, and the
-reason the old file is kept.
+Where the old database is and is not the data (`lib/storage/start_io.dart`; the tests are
+`test/storage_blocked_test.dart` and `test/storage_start_test.dart`):
 
-**Delete everything on this device** empties what the app keeps: on a device it closes the
-database, removes the new files and the blobs directory *and the old database file* (it holds the
-same data), and opens an empty store marked complete (so nothing is ever moved into it); the
-stores the app holds go on working over it. On the web the sembast stores are dropped.
+- **The old database is the data only while the move is not complete.** A launch falls back to it
+  only when the new file does not exist (it could not be made) or when it opens and is not marked
+  complete (the move was cut short). A launch whose new file *exists* and cannot be opened or
+  checked never opens sembast, whatever the reason and whether or not the move had finished: after
+  a complete move the old file holds older data than the new store, and working in it would lose
+  that work at the next good launch.
+- That launch shows a blocking screen instead (`lib/storage/error_screen.dart`, `fl.storage.*` in
+  all 33 languages): what the store said, **Try again**, **Save a copy of the data**, and **Quit**
+  on a computer. The copy is a zip made through the app's save dialog (the same one the backups
+  use): the old database, the new file with its `-wal` and `-shm`, and the blobs directory. Nothing
+  is changed by the screen, and "Try again" opens the store again from the files as they are.
+- The old file is opened only where it is (`DatabaseMode.existing`): it is never created. A
+  fresh-install check also looks at sembast's compacting file, `~dudko-agent-demo.db`, and puts it
+  back if it is all that is left of a compaction that was cut short.
+
+**When the move cannot be done** (a mismatch the report shows, a full disk - any error with a new
+store that opens): this launch stays on the old sembast database exactly as every earlier release
+ran, nothing is written to the new store, a notice says so once (a snackbar, `fl.storage.failed`,
+not blocking), and the report goes to the log. The next launch tries again; what the move wrote is
+resumable and re-checked against the old database at every try.
+
+**One window moves, the others wait.** The move holds `MigrationLock.beside(<old file>)` (an OS
+file lock, with a heartbeat), and a launch that stays on the old database **keeps that lock for
+its whole session**. A second window of the app on a desktop cannot then complete the move under
+it and leave the first writing sembast; it waits on its "Updating storage" screen, which says
+why (`fl.storage.waiting`: another window of the app is open), and goes on when the first is
+closed. The lock is let go when the launch ends or lands on the new store.
+
+**Delete everything on this device** empties what the app keeps, in this order: the page lets go of
+the agent (a run in flight cannot save its chat into what is being erased), the stored data goes,
+and only then the keys and the MCP servers. On a device the database is closed and the old
+database file *and what is beside it* (`.migrate.lock`, `.migrate.owner`, `~<name>`), the new
+files and the blobs directory are removed, and an empty store marked complete is opened - **from a
+launch that stayed on the old database too**, which lands on the new store (the page is built
+again on it), never on a sembast file the next launch does not read. A file that cannot be removed
+does not end it silently: the app says what failed (`fl.storage.deleteFailed`) and offers **Try
+again**; the keys are untouched until the data is gone. On the web the sembast stores are dropped.
 
 **Backup and restore** read and write the same shared format on either place
 (`lib/backup/io.dart` over `AppStorage`): a backup made on sembast restores on the ports and the

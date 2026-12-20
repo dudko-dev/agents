@@ -277,5 +277,15 @@
   "fl.img.desktopOnly": "{model} só funciona em computadores (macOS, Linux, Windows), no processador: enquanto trabalha precisa de cerca de {memory} de memória, mais do que um celular dá a um app.",
   "fl.storage.title": "Atualizando o armazenamento",
   "fl.storage.body": "Suas conversas, notas e configurações estão sendo movidas para um novo armazenamento neste dispositivo. Isso acontece uma só vez; mantenha o app aberto.",
-  "fl.storage.failed": "Não foi possível atualizar o armazenamento. Seus dados estão como estavam; o app tentará de novo na próxima vez que iniciar."
+  "fl.storage.failed": "Não foi possível atualizar o armazenamento. Seus dados estão como estavam; o app tentará de novo na próxima vez que iniciar.",
+  "fl.storage.errorTitle": "Não é possível abrir os dados",
+  "fl.storage.errorBody": "Suas conversas e configurações ainda estão neste dispositivo e nada foi alterado, mas o app não consegue abrir os próprios dados agora. Tente novamente ou salve uma cópia dos arquivos de dados antes de fazer qualquer outra coisa.",
+  "fl.storage.retry": "Tentar novamente",
+  "fl.storage.export": "Salvar uma cópia dos dados",
+  "fl.storage.exported": "A cópia foi salva.",
+  "fl.storage.exportFailed": "Não foi possível salvar a cópia: {error}",
+  "fl.storage.quit": "Sair",
+  "fl.storage.waiting": "Outra janela do app está aberta. Esta espera até que ela seja fechada e depois atualiza o armazenamento.",
+  "fl.storage.deleteFailedTitle": "Nem tudo foi excluído",
+  "fl.storage.deleteFailed": "Não foi possível excluir parte dos dados: {error}. Tentar novamente?"
 }

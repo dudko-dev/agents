@@ -14,90 +14,18 @@ import 'package:dudko_agent_app/memory/store.dart';
 import 'package:dudko_agent_app/privacy/consent.dart';
 import 'package:dudko_agent_app/settings/demo_settings.dart';
 import 'package:dudko_agent_app/storage/app_storage.dart';
-import 'package:dudko_agent_app/storage/start.dart';
 import 'package:dudko_agent_app/storage/start_io.dart' as io;
 import 'package:dudko_agent_app/storage/swappable_backend.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:dudko_agent_flutter/migration.dart';
-import 'package:dudko_agent_store_sqlite/dudko_agent_store_sqlite.dart' show SqliteStore;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:path/path.dart' as p;
 
 import 'helpers/old_database.dart';
 import 'helpers/sqlite_backend.dart';
-
-const name = 'dudko-agent-demo.db';
-
-late Directory dir;
-final started = <AppStorage>[];
-
-String get oldPath => p.join(dir.path, name);
-String get newPath => p.join(dir.path, 'dudko-agent-demo.sqlite');
-
-class Run {
-  Run(this.start, this.updating, this.fractions, this.log);
-  final StorageStart start;
-  final int updating;
-  final List<double> fractions;
-  final List<String> log;
-  AppStorage get storage => start.storage;
-}
-
-Future<Run> launch() async {
-  var updating = 0;
-  final fractions = <double>[];
-  final log = <String>[];
-  final start = await startStorage(
-    databaseName: name,
-    options: StorageStartOptions(
-      supportPath: dir.path,
-      onUpdating: () => updating++,
-      onProgress: fractions.add,
-      log: log.add,
-    ),
-  );
-  started.add(start.storage);
-  return Run(start, updating, fractions, log);
-}
-
-Future<void> stop() async {
-  for (final s in started) {
-    await s.close();
-  }
-  started.clear();
-}
-
-/// What the new store file holds, read on its own (no app on it): its chats, and whether it holds
-/// a settings record.
-({List<String> chats, bool settings}) newStore() {
-  final store = SqliteStore.open(newPath);
-  try {
-    final page = store.call('chats.list', {'limit': 500}) as Map;
-    return (
-      chats: [for (final c in page['items'] as List) (c as Map)['id'] as String],
-      settings: store.call('kv.get', {'ns': 'main', 'key': 'settings'}) != null,
-    );
-  } finally {
-    store.close();
-  }
-}
-
-/// The files the new store keeps beside its database (the bytes of blobs).
-int blobFiles() {
-  final d = Directory('$newPath-blobs');
-  return d.existsSync() ? d.listSync(recursive: true).whereType<File>().length : 0;
-}
+import 'helpers/start_files.dart';
 
 void main() {
-  setUp(() {
-    dir = Directory.systemTemp.createTempSync('agent-app-start-');
-    io.migrateOld = migrateFromSembast;
-  });
-  tearDown(() async {
-    io.migrateOld = migrateFromSembast;
-    await stop();
-    if (dir.existsSync()) dir.deleteSync(recursive: true);
-  });
+  useLaunchDir();
 
   group('an old database', () {
     test('is moved once: its chats, settings and consent are in the new store, the old file is '
@@ -195,22 +123,58 @@ void main() {
     });
 
     test(
-      'that changed after it was moved is told in the log, never moved over the new store',
+      'that changed after it was moved is told in the log, once, never moved over the new store',
       () async {
         await writeOldDatabase(oldPath);
-        await launch();
+        final first = await launch();
+        expect(first.start.afterFirstFrame, isNotNull);
+        // Nothing of the look is on the way to the first frame: it is what comes after it.
+        expect(
+          await (first.storage as PortStorage).backend.call('kv.get', {
+            'ns': 'app',
+            'key': 'legacy-check',
+          }),
+          isNull,
+        );
         await stop();
         await addChatToOldDatabase(oldPath, 'chat-late');
 
         final run = await launch();
         expect(run.updating, 0);
-        for (var i = 0; i < 100 && !run.log.any((l) => l.contains('changed after')); i++) {
-          await Future<void>.delayed(const Duration(milliseconds: 20));
-        }
+        expect(run.log.any((l) => l.contains('changed after')), isFalse, reason: 'not before');
+        await run.start.afterFirstFrame!();
         expect(run.log.any((l) => l.contains('changed after it was moved')), isTrue);
         expect([for (final c in await run.storage.chats.list()) c.id], ['chat-1']);
+        await stop();
+
+        // Looked at once: the next launches read the note and not the old database.
+        await addChatToOldDatabase(oldPath, 'chat-later');
+        final next = await launch();
+        await next.start.afterFirstFrame!();
+        expect(next.log.any((l) => l.contains('changed after')), isFalse);
+        final note = await (next.storage as PortStorage).backend.call('kv.get', {
+          'ns': 'app',
+          'key': 'legacy-check',
+        });
+        expect((note as Map)['json'], containsPair('changed', true));
       },
     );
+
+    test('that did not change is looked at once too, and said nothing of', () async {
+      await writeOldDatabase(oldPath);
+      final first = await launch();
+      await first.start.afterFirstFrame!();
+      expect(first.log.any((l) => l.contains('changed after')), isFalse);
+      await stop();
+      await addChatToOldDatabase(oldPath, 'chat-late');
+      final next = await launch();
+      await next.start.afterFirstFrame!();
+      expect(
+        next.log.any((l) => l.contains('changed after')),
+        isFalse,
+        reason: 'the look was made, once, before it changed',
+      );
+    });
   });
 
   test('the new store is never the old database: a name that already ends in .sqlite gets '
@@ -307,33 +271,6 @@ void main() {
       expect(run.storage.onPorts, isFalse);
       expect(run.log.join('\n'), contains('without completing'));
     });
-
-    test('a new store that will not open leaves the launch on the old database', () async {
-      await writeOldDatabase(oldPath);
-      Directory(newPath).createSync();
-      final run = await launch();
-      expect(run.start.failed, isTrue);
-      expect(run.storage.onPorts, isFalse);
-      expect([for (final c in await run.storage.chats.list()) c.id], ['chat-1']);
-    });
-
-    test('"delete everything" on such a launch empties the old database and removes the new '
-        'store', () async {
-      await writeOldDatabase(oldPath);
-      io.migrateOld = ({required legacy, required backend, options = const MigrationOptions()}) =>
-          throw StateError('cut short');
-      final run = await launch();
-      expect(File(newPath).existsSync(), isTrue, reason: 'what the move began is there');
-      // The bytes of a blob the move had written before it was cut short.
-      Directory('$newPath-blobs/ab').createSync(recursive: true);
-      File('$newPath-blobs/ab/blob').writeAsStringSync('half a move');
-      await run.storage.deleteEverything();
-      expect(await run.storage.chats.list(), isEmpty);
-      expect(await run.storage.settings.get('settings'), isNull);
-      expect(await run.storage.settings.get('consent'), isNull);
-      expect(File(newPath).existsSync(), isFalse);
-      expect(Directory('$newPath-blobs').existsSync(), isFalse);
-    });
   });
 
   group('"delete everything" on the ports', () {
@@ -358,11 +295,7 @@ void main() {
       expect(await s.chats.list(), isNotEmpty);
       expect(blobFiles(), greaterThan(0), reason: 'the test holds bytes beside the database');
       // What a move leaves beside the old database: its lock, its owner, sembast's compacting file.
-      final sidecars = [
-        '$oldPath.migrate.lock',
-        '$oldPath.migrate.owner',
-        p.join(dir.path, '~$name'),
-      ];
+      final sidecars = ['$oldPath.migrate.lock', '$oldPath.migrate.owner', oldTempPath];
       for (final f in sidecars) {
         File(f).writeAsStringSync('left by a move');
       }

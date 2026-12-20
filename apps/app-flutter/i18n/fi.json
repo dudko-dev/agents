@@ -270,5 +270,15 @@
   "fl.img.desktopOnly": "{model} toimii vain tietokoneilla (macOS, Linux, Windows), suorittimella: toimiessaan se tarvitsee noin {memory} muistia, enemmän kuin puhelin antaa yhdelle sovellukselle.",
   "fl.storage.title": "Päivitetään tallennustilaa",
   "fl.storage.body": "Keskustelusi, muistiinpanosi ja asetuksesi siirretään uuteen tallennustilaan tällä laitteella. Tämä tapahtuu vain kerran; pidä sovellus auki.",
-  "fl.storage.failed": "Tallennustilaa ei voitu päivittää. Tietosi ovat ennallaan; sovellus yrittää uudelleen seuraavalla käynnistyskerralla."
+  "fl.storage.failed": "Tallennustilaa ei voitu päivittää. Tietosi ovat ennallaan; sovellus yrittää uudelleen seuraavalla käynnistyskerralla.",
+  "fl.storage.errorTitle": "Tietoja ei voi avata",
+  "fl.storage.errorBody": "Keskustelusi ja asetuksesi ovat edelleen tällä laitteella eikä mitään ole muutettu, mutta sovellus ei tällä hetkellä voi avata tietojaan. Yritä uudelleen tai tallenna kopio datatiedostoista, ennen kuin teet mitään muuta.",
+  "fl.storage.retry": "Yritä uudelleen",
+  "fl.storage.export": "Tallenna kopio tiedoista",
+  "fl.storage.exported": "Kopio tallennettiin.",
+  "fl.storage.exportFailed": "Kopiota ei voitu tallentaa: {error}",
+  "fl.storage.quit": "Lopeta",
+  "fl.storage.waiting": "Sovelluksen toinen ikkuna on auki. Tämä odottaa, kunnes se suljetaan, ja päivittää sitten tallennustilan.",
+  "fl.storage.deleteFailedTitle": "Kaikkea ei poistettu",
+  "fl.storage.deleteFailed": "Osaa tiedoista ei voitu poistaa: {error}. Yritetäänkö uudelleen?"
 }

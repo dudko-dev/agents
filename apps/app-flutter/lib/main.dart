@@ -33,6 +33,7 @@ import 'search/device/platform.dart';
 import 'speech/stt_model.dart';
 import 'speech/stt_platform.dart';
 import 'storage/start.dart';
+import 'storage/error_screen.dart';
 import 'storage/update_screen.dart';
 import 'tts/tts_assets.dart';
 import 'tts/tts_model.dart';
@@ -121,16 +122,28 @@ Future<void> runAgentApp({
   // with the old database moved to it once - behind a screen of its own, before any store of the
   // app exists; on the web sembast, as it has always been.
   final moving = ValueNotifier<double?>(null);
+  final waiting = ValueNotifier<bool>(false);
   final start = await startStorage(
     databaseName: databaseName,
     options: StorageStartOptions(
       onUpdating: () async {
         await words;
         setAppLanguage(startLanguage);
-        runApp(StorageUpdateScreen(progress: moving));
+        runApp(StorageUpdateScreen(progress: moving, waiting: waiting));
         await WidgetsBinding.instance.endOfFrame;
       },
       onProgress: (fraction) => moving.value = fraction,
+      onWaiting: (waits) => waiting.value = waits,
+      // The new store is there and does not open: the old database is not used instead; the
+      // person is told, and chooses (try again, a copy of the files, quit).
+      onBlocked: (problem) async {
+        await words;
+        setAppLanguage(startLanguage);
+        final again = Completer<void>();
+        runApp(StorageErrorScreen(problem: problem, onRetry: again.complete));
+        await again.future;
+      },
+      save: saveBackupFile,
     ),
   );
   await words;
@@ -149,7 +162,7 @@ Future<void> runAgentApp({
       ? builtInRuntime
       : BrowserDeviceRuntime(builtIn: builtInRuntime, webLlm: WebLlmRuntime(webLlm));
   runApp(
-    DemoApp(
+    DemoRoot(
       deps: DemoDeps(
         storage: start.storage,
         storageFailed: start.failed,
@@ -269,4 +282,9 @@ Future<void> runAgentApp({
       ),
     ),
   );
+  // What may wait for the page (a look at the old database, told in a log): after the first frame.
+  final later = start.afterFirstFrame;
+  if (later != null) {
+    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(later()));
+  }
 }

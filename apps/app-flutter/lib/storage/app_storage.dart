@@ -11,7 +11,9 @@
 //   migration did not finish (the old data is where it was, and the new store is not written).
 //
 // The rule that keeps the two apart (README, "Storage"): the app writes the new stores only once
-// the migration is complete, and writes sembast only until then - never both in one launch.
+// the migration is complete, and writes sembast only until then - never both in one launch, and
+// never sembast once the move is complete (`start_io.dart` opens the old database only when the
+// move is not complete).
 
 // The sembast stores are deprecated: they are what a launch without the ports uses.
 // ignore_for_file: deprecated_member_use
@@ -27,6 +29,21 @@ import '../search/semantic.dart';
 import 'port_chat.dart';
 import 'port_vectors.dart';
 import 'records.dart';
+
+/// "Delete everything" removed a part of what it was to: the app goes on with [next], tells the
+/// person, and may try again.
+class StorageEraseFailed implements Exception {
+  StorageEraseFailed(this.next, this.cause);
+
+  /// The storage to go on with.
+  final AppStorage next;
+
+  /// What could not be removed, as the system said it.
+  final Object cause;
+
+  @override
+  String toString() => 'StorageEraseFailed: $cause';
+}
 
 abstract class AppStorage {
   /// The saved chats. One instance for the app's life (a new one is a new history to the chat).
@@ -70,8 +87,12 @@ abstract class AppStorage {
   ];
 
   /// Everything the app keeps is gone: what the person asked for with "Delete everything on this
-  /// device".
-  Future<void> deleteEverything();
+  /// device". Returns the storage the app goes on with: this one - or, on a launch that ran on the
+  /// old database, the new store it lands on (empty, and marked complete, so the old data is never
+  /// moved into it). Throws [StorageEraseFailed] when something could not be removed; its
+  /// [StorageEraseFailed.next] is the storage to go on with all the same, and calling this again
+  /// removes what is left.
+  Future<AppStorage> deleteEverything();
 
   /// Close what is open (the app never does: its end closes it; a test does).
   Future<void> close();
@@ -127,10 +148,15 @@ class PortStorage extends AppStorage {
   }
 
   @override
-  Future<void> deleteEverything() async {
+  Future<AppStorage> deleteEverything() async {
     // What this store knows of the chats it saw goes first; then the whole database.
     await chats.clear();
-    await _erase();
+    try {
+      await _erase();
+    } catch (e, st) {
+      Error.throwWithStackTrace(StorageEraseFailed(this, e), st);
+    }
+    return this;
   }
 
   @override
@@ -139,12 +165,20 @@ class PortStorage extends AppStorage {
 
 /// The sembast database.
 class SembastStorage extends AppStorage {
-  /// [alsoErase] removes what else the app keeps for this launch's sake (the new store of a device
-  /// whose migration did not finish: a part of the old data may be in it).
-  SembastStorage(this.db, {Future<void> Function()? alsoErase}) : _alsoErase = alsoErase;
+  /// [land] is the way off the old database on a device whose move did not finish
+  /// (`start_io.dart`): "Delete everything" there removes the old file and the new store's, and
+  /// the app goes on with the new, empty one. The web has none: its stores are dropped.
+  /// [onClose] lets go of what the launch holds besides the database (the move's lock).
+  SembastStorage(this.db, {Future<AppStorage> Function()? land, Future<void> Function()? onClose})
+    : _land = land,
+      _onClose = onClose;
 
   final Database db;
-  final Future<void> Function()? _alsoErase;
+  final Future<AppStorage> Function()? _land;
+  final Future<void> Function()? _onClose;
+
+  /// The store this one landed on, once "Delete everything" has (a second call goes on there).
+  AppStorage? _landed;
 
   @override
   late final ChatStore chats = ChatStore(db);
@@ -184,13 +218,32 @@ class SembastStorage extends AppStorage {
   Future<List<ChatRecord>> allChats() => chats.list();
 
   @override
-  Future<void> deleteEverything() async {
-    for (final name in getNonEmptyStoreNames(db).toList()) {
-      await StoreRef<Object, Object?>(name).drop(db);
+  Future<AppStorage> deleteEverything() async {
+    final land = _land;
+    if (land == null) {
+      for (final name in getNonEmptyStoreNames(db).toList()) {
+        await StoreRef<Object, Object?>(name).drop(db);
+      }
+      return this;
     }
-    await _alsoErase?.call();
+    // On a device: this database is not emptied, it is left - the old file goes, and the app goes
+    // on with the new store. (Emptying it and going on would write a file the next launch does
+    // not read.)
+    final landed = _landed;
+    if (landed != null) return landed.deleteEverything();
+    await db.close();
+    try {
+      return _landed = await land();
+    } on StorageEraseFailed catch (e) {
+      _landed = e.next;
+      rethrow;
+    }
   }
 
   @override
-  Future<void> close() => db.close();
+  Future<void> close() async {
+    await db.close();
+    await _onClose?.call();
+    await _landed?.close();
+  }
 }
