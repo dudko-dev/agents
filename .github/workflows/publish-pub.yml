@@ -7,10 +7,14 @@ name: Publish to pub.dev
 #   dudko_agent_quickjs-v<version>            packages/agent-dart-quickjs      (run_js on the VM)
 #   dudko_agent_sqlite-v<version>             packages/agent-dart-sqlite       (the SQL tools)
 #   dudko_agent_flutter_llamadart-v<version>  packages/agent-flutter-llamadart (llama.cpp runtime)
+#   dudko_agent_store-v<version>              packages/agent-store-dart        (the storage ports, pure Dart)
 #   dudko_agent_store_sqlite-v<version>       packages/agent-store-sqlite-dart (the storage ports on SQLite)
 #
-# The four that depend on the core go after it, FROM pub.dev (the last job here). The storage
-# package depends on no other package of this repository: it goes by its own tag, at any time.
+# A package goes after the ones it depends on, FROM pub.dev (the last job here): the four on the
+# core (the Flutter package, QuickJS, SQLite, llamadart) after the core, the SQLite store after
+# the ports, and the Flutter package after the ports and the SQLite store too (its tests use it).
+# The core and the ports depend on no other package of this repository: each goes by its own tag,
+# at any time.
 #
 # It runs on a TAG only: a pushed tag, or a `workflow_dispatch` whose ref is such a tag (how
 # tag-pub-release.yml starts it: a tag made with the workflow token starts no workflow by itself).
@@ -32,7 +36,7 @@ name: Publish to pub.dev
 on:
   push:
     tags:
-      # pub.dev's tag patterns: `<package>-v{{version}}` for each of the six packages above.
+      # pub.dev's tag patterns: `<package>-v{{version}}` for each of the seven packages above.
       # The second line of each pair is a pre-release (`-v1.0.0-beta.1`).
       - 'dudko_agent-v[0-9]+.[0-9]+.[0-9]+'
       - 'dudko_agent-v[0-9]+.[0-9]+.[0-9]+-*'
@@ -44,6 +48,8 @@ on:
       - 'dudko_agent_sqlite-v[0-9]+.[0-9]+.[0-9]+-*'
       - 'dudko_agent_flutter_llamadart-v[0-9]+.[0-9]+.[0-9]+'
       - 'dudko_agent_flutter_llamadart-v[0-9]+.[0-9]+.[0-9]+-*'
+      - 'dudko_agent_store-v[0-9]+.[0-9]+.[0-9]+'
+      - 'dudko_agent_store-v[0-9]+.[0-9]+.[0-9]+-*'
       - 'dudko_agent_store_sqlite-v[0-9]+.[0-9]+.[0-9]+'
       - 'dudko_agent_store_sqlite-v[0-9]+.[0-9]+.[0-9]+-*'
   # Run it on a tag ("Use workflow from" a tag; `ref` = the tag over the API). Any other ref is
@@ -92,8 +98,9 @@ jobs:
           fi
           # The longer names first: `dudko_agent-v*` never matches a `dudko_agent_flutter-v…` tag,
           # nor `dudko_agent_flutter-v*` a `dudko_agent_flutter_llamadart-v…` one, nor
-          # `dudko_agent_sqlite-v*` a `dudko_agent_store_sqlite-v…` one, but the order keeps that
-          # true if a pattern is ever loosened. SDK: which tool publishes it.
+          # `dudko_agent_sqlite-v*` a `dudko_agent_store_sqlite-v…` one, nor `dudko_agent_store-v*`
+          # a `dudko_agent_store_sqlite-v…` one, but the order keeps that true if a pattern is ever
+          # loosened. SDK: which tool publishes it.
           case "$TAG" in
             dudko_agent_flutter_llamadart-v*)
               PACKAGE=dudko_agent_flutter_llamadart; DIR=packages/agent-flutter-llamadart; PROJECT=agent-flutter-llamadart; SDK=dart ;;
@@ -103,6 +110,8 @@ jobs:
               PACKAGE=dudko_agent_quickjs; DIR=packages/agent-dart-quickjs; PROJECT=agent-dart-quickjs; SDK=dart ;;
             dudko_agent_store_sqlite-v*)
               PACKAGE=dudko_agent_store_sqlite; DIR=packages/agent-store-sqlite-dart; PROJECT=agent-store-sqlite-dart; SDK=dart ;;
+            dudko_agent_store-v*)
+              PACKAGE=dudko_agent_store; DIR=packages/agent-store-dart; PROJECT=agent-store-dart; SDK=dart ;;
             dudko_agent_sqlite-v*)
               PACKAGE=dudko_agent_sqlite; DIR=packages/agent-dart-sqlite; PROJECT=agent-dart-sqlite; SDK=dart ;;
             dudko_agent-v*)
@@ -178,7 +187,7 @@ jobs:
           # No cache: what is published must not install from a cache a pull request wrote.
       - run: pnpm install --frozen-lockfile
 
-      # The Dart packages: the core, the three on it and the storage package (its tests need the
+      # The Dart packages: the core, the three on it and the storage packages (their tests need the
       # contract's runner, which the pnpm install above has).
       - if: needs.plan.outputs.sdk == 'dart'
         uses: dart-lang/setup-dart@v1
@@ -188,13 +197,14 @@ jobs:
         run: pnpm nx run-many -t dart:analyze dart:format-check dart:test -p ${{ needs.plan.outputs.project }} --parallel=1
       - if: needs.plan.outputs.package == 'dudko_agent'
         run: pnpm nx run agent-dart:dart:conformance
-      - if: needs.plan.outputs.package == 'dudko_agent_store_sqlite'
-        run: pnpm nx run agent-store-sqlite-dart:dart:schema-check
-      # QuickJS, SQLite and llamadart ran on the monorepo's copy of the core
-      # (pubspec_overrides.yaml); their users get the one on pub.dev, as for the Flutter package.
-      # The storage package has no override: it asks for nothing of this repository.
-      - name: Against the Dart core on pub.dev
-        if: needs.plan.outputs.sdk == 'dart' && needs.plan.outputs.package != 'dudko_agent' && needs.plan.outputs.package != 'dudko_agent_store_sqlite'
+      - if: needs.plan.outputs.package == 'dudko_agent_store'
+        run: pnpm nx run agent-store-dart:dart:schema-check
+      # QuickJS, SQLite, llamadart and the SQLite store ran on the monorepo's copy of what they
+      # depend on (pubspec_overrides.yaml: the core, or the ports); their users get the one on
+      # pub.dev, as for the Flutter package. The core and the ports ask for nothing of this
+      # repository: they have no override.
+      - name: Against the packages on pub.dev
+        if: needs.plan.outputs.sdk == 'dart' && needs.plan.outputs.package != 'dudko_agent' && needs.plan.outputs.package != 'dudko_agent_store'
         working-directory: ${{ needs.plan.outputs.directory }}
         run: |
           set -euo pipefail
@@ -219,10 +229,10 @@ jobs:
         run: pnpm nx run agent-flutter:flutter:test
       - if: needs.plan.outputs.package == 'dudko_agent_flutter'
         run: pnpm nx run agent-flutter:flutter:test-web
-      # Everything above ran on the monorepo's copy of the Dart core (pubspec_overrides.yaml). Its
-      # users get the one on pub.dev: without the override the package must resolve (the core's
-      # version it asks for is published) and analyze clean against it.
-      - name: Against the Dart core on pub.dev
+      # Everything above ran on the monorepo's copy of the Dart core, the ports and the SQLite store
+      # (pubspec_overrides.yaml). Its users get the ones on pub.dev: without the override the package
+      # must resolve (the versions it asks for are published) and analyze clean against them.
+      - name: Against the packages on pub.dev
         if: needs.plan.outputs.package == 'dudko_agent_flutter'
         working-directory: packages/agent-flutter
         run: |
@@ -306,13 +316,14 @@ jobs:
             dart pub publish --force
           fi
 
-  # After the core: the tags of the same commit of the packages on it (the Flutter package,
-  # QuickJS, SQLite, llamadart), if tag-pub-release.yml left them waiting - each is checked
-  # against the core ON pub.dev, so none can go first.
+  # After a package others depend on (the core, the ports, the SQLite store): the tags of the same
+  # commit of the packages on it, if tag-pub-release.yml left them waiting. Each is checked against
+  # what it depends on ON pub.dev, so none can go first: one starts only when EVERY package of this
+  # repository it depends on is listed there at its version (the last of them to finish starts it).
   dependants-next:
-    name: Then the packages on the core
+    name: Then the packages on it
     needs: [plan, publish]
-    if: needs.plan.outputs.package == 'dudko_agent'
+    if: needs.plan.outputs.package == 'dudko_agent' || needs.plan.outputs.package == 'dudko_agent_store' || needs.plan.outputs.package == 'dudko_agent_store_sqlite'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -324,36 +335,59 @@ jobs:
           fetch-depth: 0
       - env:
           GH_TOKEN: ${{ github.token }}
-          CORE_VERSION: ${{ needs.plan.outputs.version }}
+          PUBLISHED: ${{ needs.plan.outputs.package }}
+          PUBLISHED_VERSION: ${{ needs.plan.outputs.version }}
         run: |
           set -euo pipefail
-          CORE_LISTED=false
-          # package directory
+          version_of() { sed -n 's/^version:[[:space:]]*//p' "$1/pubspec.yaml"; }
+          dir_of() { # a package of this repository that others depend on -> its directory
+            case "$1" in
+              dudko_agent) echo packages/agent-dart ;;
+              dudko_agent_store) echo packages/agent-store-dart ;;
+              dudko_agent_store_sqlite) echo packages/agent-store-sqlite-dart ;;
+              *) echo "::error::No directory for $1."; exit 1 ;;
+            esac
+          }
+          status_of() { # package version -> pub.dev's status for it
+            curl -sS -o /dev/null -w '%{http_code}' "https://pub.dev/api/packages/$1/versions/$2"
+          }
+          PUBLISHED_LISTED=false
+          # package directory dependencies (the packages of this repository it needs on pub.dev)
           for entry in \
-            dudko_agent_flutter:packages/agent-flutter \
-            dudko_agent_quickjs:packages/agent-dart-quickjs \
-            dudko_agent_sqlite:packages/agent-dart-sqlite \
-            dudko_agent_flutter_llamadart:packages/agent-flutter-llamadart; do
-            PACKAGE=${entry%%:*}; DIR=${entry#*:}
+            dudko_agent_store_sqlite:packages/agent-store-sqlite-dart:dudko_agent_store \
+            dudko_agent_flutter:packages/agent-flutter:dudko_agent,dudko_agent_store,dudko_agent_store_sqlite \
+            dudko_agent_quickjs:packages/agent-dart-quickjs:dudko_agent \
+            dudko_agent_sqlite:packages/agent-dart-sqlite:dudko_agent \
+            dudko_agent_flutter_llamadart:packages/agent-flutter-llamadart:dudko_agent; do
+            IFS=: read -r PACKAGE DIR DEPS <<<"$entry"
+            case ",$DEPS," in *",$PUBLISHED,"*) ;; *) continue ;; esac
             if grep -q '^publish_to:' "$DIR/pubspec.yaml"; then continue; fi
-            VERSION=$(sed -n 's/^version:[[:space:]]*//p' "$DIR/pubspec.yaml")
+            VERSION=$(version_of "$DIR")
             TAG="$PACKAGE-v$VERSION"
             if [ "$(git rev-parse -q --verify "refs/tags/$TAG^{commit}" || true)" != "$GITHUB_SHA" ]; then
               echo "No tag $TAG on this commit: nothing to start for $PACKAGE."; continue
             fi
-            STATUS=$(curl -sS -o /dev/null -w '%{http_code}' "https://pub.dev/api/packages/$PACKAGE/versions/$VERSION")
-            if [ "$STATUS" = 200 ]; then echo "$PACKAGE $VERSION is on pub.dev already."; continue; fi
-            if [ "$CORE_LISTED" != true ]; then
+            if [ "$(status_of "$PACKAGE" "$VERSION")" = 200 ]; then echo "$PACKAGE $VERSION is on pub.dev already."; continue; fi
+            if [ "$PUBLISHED_LISTED" != true ]; then
               # pub.dev lists a new version a little after the upload.
               for _ in $(seq 1 30); do
-                CORE=$(curl -sS -o /dev/null -w '%{http_code}' "https://pub.dev/api/packages/dudko_agent/versions/$CORE_VERSION")
-                [ "$CORE" = 200 ] && break
+                [ "$(status_of "$PUBLISHED" "$PUBLISHED_VERSION")" = 200 ] && PUBLISHED_LISTED=true && break
                 sleep 20
               done
-              if [ "$CORE" != 200 ]; then
-                echo "::error::dudko_agent $CORE_VERSION is not listed on pub.dev yet. Run this workflow on the waiting tags later."; exit 1
+              if [ "$PUBLISHED_LISTED" != true ]; then
+                echo "::error::$PUBLISHED $PUBLISHED_VERSION is not listed on pub.dev yet. Run this workflow on the waiting tags later."; exit 1
               fi
-              CORE_LISTED=true
+            fi
+            # The others it depends on: the last of them to be listed starts it (this job runs
+            # after each of them).
+            WAITING=""
+            for dep in ${DEPS//,/ }; do
+              [ "$dep" = "$PUBLISHED" ] && continue
+              DEP_VERSION=$(version_of "$(dir_of "$dep")")
+              if [ "$(status_of "$dep" "$DEP_VERSION")" != 200 ]; then WAITING="$WAITING $dep $DEP_VERSION"; fi
+            done
+            if [ -n "$WAITING" ]; then
+              echo "::notice::$PACKAGE $VERSION waits for$WAITING to be on pub.dev: this job runs again after each."; continue
             fi
             gh workflow run publish-pub.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG"
             echo "::notice::Started the publish of $PACKAGE $VERSION on the tag $TAG."

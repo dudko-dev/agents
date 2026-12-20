@@ -9,9 +9,9 @@
 // the commit) and the collector removes it. A complete blob whose files are not what its row says
 // (gone, cut short) is not [intact]: the store answers `blob_missing` for it and a new upload
 // heals it.
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
-import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 

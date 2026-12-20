@@ -14,9 +14,10 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:dudko_agent_store/ports.dart';
+import 'package:dudko_agent_store/validate.dart';
 import 'package:sqlite3/sqlite3.dart';
 
-import '../ports.dart';
 import 'blob_files.dart';
 import 'cursor.dart';
 import 'ops_blobs.dart';
@@ -24,7 +25,6 @@ import 'ops_chats.dart';
 import 'ops_records.dart';
 import 'ops_search.dart';
 import 'schema.dart';
-import 'validate.dart';
 
 typedef ReadOp = Object? Function(Map<String, Object?> a, String owner);
 typedef WriteOp = Object? Function(Tx tx, Map<String, Object?> a, String owner);

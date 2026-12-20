@@ -2,8 +2,8 @@
 
 On pub.dev under the publisher `dudko.dev`, published only by `publish-pub.yml` on a
 `dudko_agent_store_sqlite-v<version>` tag (its first version by the owner, by hand) -
-`../agent-dart/PUBLISHING.md`. It does not depend on `dudko_agent`: it is the SQLite backend of the
-storage contract (`../agent-protocol/storage`), on its own.
+`../agent-dart/PUBLISHING.md` - AFTER `dudko_agent_store`, which it depends on. It does not depend on
+`dudko_agent`: it is the SQLite backend of the storage contract (`../agent-protocol/storage`).
 
 The contract is the specification: `spec/ports.json` (68 operations), `spec/model.schema.json`,
 `scenarios/*.json`, `fixtures/**`, and `reference/memory.ts` as the semantics in code. A rule is
@@ -12,8 +12,14 @@ changed THERE first, with its scenario; this package follows. `.pubignore` keeps
 
 ## Layout
 
-- `lib/ports.dart` - pure Dart (no `dart:io` / `dart:ffi`): constants, `StorageError`,
-  `StorageNotice`, `StorageBackend`, `compareCodePoints`, `refId`, `legacyId`.
+- The ports, the merge and the argument check are NOT here: they are `../agent-store-dart`
+  (`dudko_agent_store`, pure Dart: `StorageBackend`, `StorageError`, `legacyId` / `keyOf`,
+  `mergeChat`, `ArgsValidator` and the generated `args_schema.g.dart` with its `generate_schema`
+  tool). This package IMPLEMENTS them over SQLite and depends on that one; a host depends on that
+  one too and takes the backend as an argument (only an app depends on this package). Change a
+  port, the merge or a schema there.
+- `lib/ports.dart` - a re-export of `package:dudko_agent_store/ports.dart`, so this package's API
+  is what it was. Do not add code to it.
 - `lib/dudko_agent_store_sqlite.dart` - the public entry: `ports.dart` + `SqliteStore` (sync) and
   `SqliteStorage` (the same in an isolate, a broadcast stream of notices).
 - `lib/conformance.dart` - `ConformanceStore`: the test hooks (`clock.*`, `conformance.*`). The
@@ -21,14 +27,11 @@ changed THERE first, with its scenario; this package follows. `.pubignore` keeps
 - `lib/src/core.dart` - `StoreCore`: opening (pragmas, migrator), the transaction wrappers
   (`_read`, `_write` = `BEGIN IMMEDIATE`), `Tx.tick()` (rows counted for `crashAfter`), keyset
   paging, the per-owner counter, blob bookkeeping. `ops_chats.dart`, `ops_blobs.dart`,
-  `ops_records.dart`, `ops_search.dart` hold the operations by port; `merge.dart` is
-  `reference/merge.ts` ported.
+  `ops_records.dart`, `ops_search.dart` hold the operations by port (they call `mergeChat` of
+  `dudko_agent_store`).
 - `lib/src/schema.dart` - `schemaV1` (the DDL) and the `Migrator`. `table_defs.dart` maps columns
   to the model's rows (for `dump` / `load`).
-- `lib/src/validate.dart` + `args_schema.g.dart` - every call's arguments are checked against the
-  contract's JSON Schema in production. `args_schema.g.dart` is GENERATED:
-  `dart run tool/generate_schema.dart` (and `--check`, which a test and CI run). Change
-  `ports.json` / `model.schema.json`, regenerate, commit both.
+- Every call's arguments are checked in production with `ArgsValidator` of `dudko_agent_store`.
 - `lib/src/blob_files.dart` - bytes on disk; `dir_sync.dart` - the directory flush (dart:ffi).
   `cursor.dart` - keyset cursors bound to the call.
 - `bin/storage_harness.dart` - the stdio harness the contract's runner drives.
@@ -80,7 +83,6 @@ changed THERE first, with its scenario; this package follows. `.pubignore` keeps
 dart pub get
 dart analyze --fatal-infos
 dart format --output=none --set-exit-if-changed lib test bin tool example
-dart run tool/generate_schema.dart --check
 dart test --concurrency=1
 ```
 

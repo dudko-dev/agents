@@ -4,7 +4,13 @@
   "projectType": "application",
   "sourceRoot": "apps/app-flutter/lib",
   "tags": ["lang:dart", "flutter"],
-  "implicitDependencies": ["agent-flutter", "agent-flutter-llamadart", "agent-dart"],
+  "implicitDependencies": [
+    "agent-flutter",
+    "agent-flutter-llamadart",
+    "agent-dart",
+    "agent-store-dart",
+    "agent-store-sqlite-dart"
+  ],
   "targets": {
     "flutter:get": {
       "command": "flutter pub get",

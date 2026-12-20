@@ -1,10 +1,11 @@
-// The rules of saving a chat that another window may have saved too - the contract's
-// `reference/merge.ts` in Dart: pure functions over JSON, no store in them. `messages.saveChat` is
-// these rules plus rows: it reads the stored chat, runs [mergeChat], gives every message a position
-// with [placeOrds], and writes what changed, all in one transaction.
-//
-// Strings here are UTF-16 as in the reference, so the title's cut (59 units) and `msg-<n>` read
-// the same way; numbers are JSON numbers (a Dart int or double).
+/// The rules of saving a chat that another window may have saved too - the contract's
+/// `reference/merge.ts` in Dart: pure functions over JSON, no store in them. `messages.saveChat` is
+/// these rules plus rows: it reads the stored chat, runs [mergeChat], gives every message a position
+/// with [placeOrds], and writes what changed, all in one transaction.
+///
+/// Strings here are UTF-16 as in the reference, so the title's cut (59 units) and `msg-<n>` read
+/// the same way; numbers are JSON numbers (a Dart int or double).
+library;
 
 typedef Json = Object?;
 typedef Obj = Map<String, Object?>;

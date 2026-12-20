@@ -1,5 +1,48 @@
 # Changelog
 
+## Unreleased
+
+- The device's storage is the storage contract's ports (`packages/agent-protocol/storage`):
+  `PortChatStore`, `PortContextStore`, `PortSkillStore`, `PortRunStore` and `PortVfsStore` take a
+  `StorageBackend` and do what the sembast stores did. **The package depends on the ports only**
+  (`dudko_agent_store`, pure Dart), not on a backend: the app chooses one and adds it to its own
+  `pubspec.yaml` (`dudko_agent_store_sqlite` on a device: `SqliteStorage.open(path)` is the
+  `StorageBackend`), and sets `hooks: user_defines: sqlite3:` there if it builds SQLite from
+  source. Nothing here pulls `sqlite3` or a native library into an app that does not use it, and
+  the web build is unchanged (`dudko_agent_store` imports no `dart:io` / `dart:ffi`).
+- **Migration**: an app that adds `dudko_agent_store_sqlite` gets `sqlite3` 3.x, which cannot be
+  resolved next to `sqlite3` 2.x or `sqlite3_flutter_libs` (that package belongs to the 2.x line):
+  drop `sqlite3_flutter_libs`, and move a direct `sqlite3` dependency to `^3.9.3`. Move the
+  `hooks:` block that builds SQLite from source (if you had one) into the app's pubspec: only the
+  ROOT package's `hooks` are read.
+- A chat is saved with `messages.saveChat` and the base of its last read or save (the header's
+  `changeSeq`): only the messages that changed are written, saves of a chat run one after another,
+  and what another window of the app saved since is kept, not overwritten. Fixed on the way: a
+  merge that happened while a run goes was undone by the run's next save, and the other window's
+  turns were deleted - a save stays a merge until the view has taken what the merge brought
+  (`ChatRecord.merged` now means "the other window's rows are not in the view yet"; a message that
+  was still streaming when the merge happened may be stored twice, a copy and never a loss), and
+  `AgentChat` shows the merged chat when the run ends. A save with no base (after the app reopened,
+  or a view built elsewhere) used to replace the stored chat: it now reads it and merges. A turn
+  followed from another window is never saved from here. A rename is one write (no read of the
+  chat after it); the next save merges as usual.
+- One key rule for every keyed record (chat ids, session ids, runs and their session, lessons,
+  files): the id is `legacyId(key)` (`%` and control characters as `%XX`; `/50%.txt` is
+  `/50%25.txt`), the key itself is kept as `legacyKey`, a read answers it. `keyOf` and `keyBack`
+  are exported. A listing of files by prefix uses `legacyPrefix`.
+- Files are read in ranges of 1 MiB (`blobs.get` with `offset` / `length`), not as one answer; an
+  upload that was cut resumes from the parts the store holds; `PortVfsStore.all` and
+  `PortRunStore.interrupted` read up to 8 records at a time. `clear()` is documented as not atomic
+  (it deletes one chat at a time).
+- `AgentChat.history` takes a `ChatHistory` (a new interface; `ChatStore` and `PortChatStore`
+  implement it): source compatible for a host that passes a `ChatStore`. `ChatRecord` gains
+  `loaded` and `merged`, and `ChatRecord.header` (a listing's record: no messages read, no count in
+  the sidebar). `AgentChat` reports a failed save to `FlutterError.reportError` instead of throwing
+  it into the zone.
+- Deprecated, and removed three releases after the one that deprecates them (with the `sembast`
+  and `sembast_web` dependencies): `ChatStore`, `SembastContextStore`, `SembastSkillStore`,
+  `SembastRunStore`, `SembastVfsStore`. They work as they did.
+
 ## 0.4.3
 
 _2026-12-19_

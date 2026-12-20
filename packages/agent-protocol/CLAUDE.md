@@ -39,9 +39,12 @@ keep it out until the owner decides to publish. Not synced to the site's docs.
   `storage/src/zip-cases.ts` and `storage/src/backup-cases.ts`). Its own `storage/README.md` is the
   guide. The first backend
   other than the reference is `packages/agent-store-sqlite-dart` (Dart on SQLite: its test runs the
-  runner over its stdio harness; it ports `reference/merge.ts` and generates its argument schema
-  from `spec/*.json`, so a change to those files regenerates and re-tests it). Nothing in the
-  apps or the cores calls it yet.
+  runner over its stdio harness). The ports it implements - `reference/merge.ts` ported, the key
+  rule (`fixtures/legacy/ids.json`) and the argument schema generated from `spec/*.json`, so a
+  change to those files regenerates and re-tests it - are `packages/agent-store-dart`
+  (`dudko_agent_store`, pure Dart: what a host such as `agent-flutter` depends on; a future
+  IndexedDB backend implements the same ports). `agent-flutter`'s stores run over them; the app
+  does not yet.
 
 ## Rules
 

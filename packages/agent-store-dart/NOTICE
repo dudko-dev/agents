@@ -1,0 +1,7 @@
+dudko_agent_store
+Copyright (c) 2026 Siarhei Dudko - MIT (LICENSE).
+
+This package ships no third-party source or binary. It depends on, and an app that uses it carries:
+
+  - crypto (https://pub.dev/packages/crypto), BSD-3-Clause: the SHA-256 of a key too long to be an
+    id (`legacyId`).

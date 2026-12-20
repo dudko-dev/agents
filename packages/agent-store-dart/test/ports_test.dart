@@ -1,4 +1,4 @@
-import 'package:dudko_agent_store_sqlite/ports.dart';
+import 'package:dudko_agent_store/ports.dart';
 import 'package:test/test.dart';
 
 import 'support/contract.dart';

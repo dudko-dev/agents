@@ -11,6 +11,11 @@
 // - an entry the format does not name, a newer version, a manifest that does not match, a path
 //   that leaves the workspace: refused before anything is written.
 
+// The app keeps its chats, memory, notebook and workspace in the sembast stores of
+// dudko_agent_flutter (deprecated: the storage ports replace them, and the app moves to them in
+// a later change).
+// ignore_for_file: deprecated_member_use
+
 import 'dart:convert';
 import 'dart:typed_data';
 

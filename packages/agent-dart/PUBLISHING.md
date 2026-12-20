@@ -1,7 +1,8 @@
 # Publishing to pub.dev
 
-For the maintainers of the six Dart packages of this repository: `dudko_agent` (this package), the
-four on it, and `dudko_agent_store_sqlite`, which depends on none of them. This file ships in no
+For the maintainers of the seven Dart packages of this repository: `dudko_agent` (this package), the
+four on it, and the storage pair: `dudko_agent_store` (the ports, pure Dart, which depends on none of
+them) and `dudko_agent_store_sqlite` (the SQLite backend, on the ports). This file ships in no
 archive on pub.dev (`.pubignore`).
 
 The packages belong to the verified publisher `dudko.dev`. A release is published by
@@ -14,11 +15,16 @@ The packages belong to the verified publisher `dudko.dev`. A release is publishe
 | `dudko_agent_quickjs`           | `packages/agent-dart-quickjs`      | `dudko_agent_quickjs-v<version>`           |
 | `dudko_agent_sqlite`            | `packages/agent-dart-sqlite`       | `dudko_agent_sqlite-v<version>`            |
 | `dudko_agent_flutter_llamadart` | `packages/agent-flutter-llamadart` | `dudko_agent_flutter_llamadart-v<version>` |
+| `dudko_agent_store`             | `packages/agent-store-dart`        | `dudko_agent_store-v<version>`             |
 | `dudko_agent_store_sqlite`      | `packages/agent-store-sqlite-dart` | `dudko_agent_store_sqlite-v<version>`      |
 
-The four before the last depend on `dudko_agent` from pub.dev, so the core is always published
-before them. `dudko_agent_store_sqlite` depends on nothing of this repository (only `sqlite3` and
-`crypto` from pub.dev), so it goes by its own tag at any time.
+The four on the core depend on `dudko_agent` from pub.dev, so the core is always published before
+them. `dudko_agent_store` depends on nothing of this repository (only `crypto` from pub.dev): it
+goes by its own tag at any time, and **before** `dudko_agent_store_sqlite` (which depends on it)
+and `dudko_agent_flutter` (which depends on it, and on `dudko_agent_store_sqlite` in its tests). A
+release that publishes several of them goes in the order of what depends on what: the core and the
+ports, then the SQLite store and the packages on the core, the Flutter package last - the
+workflows start each one when the packages it depends on are listed on pub.dev.
 
 Nothing else publishes them: not a push to `main`, not CI, not `release.yml` (npm only). No token
 is stored anywhere - pub.dev takes the workflow's GitHub OIDC token.
@@ -28,8 +34,11 @@ is stored anywhere - pub.dev takes the workflow's GitHub OIDC token.
 pub.dev enables automated publishing only for a package that already exists, so the first
 version of each package is published from a maintainer's machine. The Dart core first: the other
 four depend on it from pub.dev. `dudko_agent` and `dudko_agent_flutter` are on pub.dev already
-(steps 1-5); `dudko_agent_quickjs`, `dudko_agent_sqlite`, `dudko_agent_flutter_llamadart` and
-`dudko_agent_store_sqlite` are not yet - their first versions are steps 6 and 7.
+(steps 1-5); `dudko_agent_quickjs`, `dudko_agent_sqlite`, `dudko_agent_flutter_llamadart`,
+`dudko_agent_store` and `dudko_agent_store_sqlite` are not yet - their first versions are steps 6
+and 7. **The storage pair goes in order: `dudko_agent_store` first (step 7), then
+`dudko_agent_store_sqlite` (step 7b), and only then the next release of `dudko_agent_flutter`**
+(it depends on both).
 
 Publishing is permanent: a version can be retracted, never deleted or replaced, and a package's
 name is taken for good.
@@ -106,18 +115,37 @@ name is taken for good.
      "Enable publishing from `workflow_dispatch` events" ON, "Require GitHub Actions environment"
      `pub.dev`.
 
-7. The storage package (`0.1.0`), from the repository root of a clean, up-to-date checkout of
-   `main`. It needs no core: `dudko_agent_store_sqlite` asks for `sqlite3` and `crypto` only. Dart
-   3.10 or newer (`sqlite3`'s build hook). Its tests need the contract's runner: `pnpm install`
-   first.
+7. The storage ports (`dudko_agent_store` `0.1.0`), from the repository root of a clean,
+   up-to-date checkout of `main`. Pure Dart, no native code; it needs no core. Its tests need the
+   contract (`packages/agent-protocol/storage`) in the checkout, and its generated schema is
+   checked against it.
+
+   ```bash
+   pnpm install --frozen-lockfile
+   cd packages/agent-store-dart
+   dart pub get
+   dart analyze --fatal-infos
+   dart run tool/generate_schema.dart --check
+   dart test --concurrency=1
+   dart pub publish --dry-run   # 0 warnings
+   dart pub publish
+   ```
+
+   Then the same as steps 2 and 3 at https://pub.dev/packages/dudko_agent_store/admin, tag
+   pattern `dudko_agent_store-v{{version}}`.
+
+   7b. The SQLite backend (`dudko_agent_store_sqlite` `0.1.0`), AFTER 7 (it asks for
+   `dudko_agent_store` from pub.dev). Dart 3.10 or newer (`sqlite3`'s build hook). Its tests need
+   the contract's runner: `pnpm install` first.
 
    ```bash
    pnpm install --frozen-lockfile
    cd packages/agent-store-sqlite-dart
-   dart pub get
-   dart analyze --fatal-infos
+   # Against the ports on pub.dev, without the monorepo's override - what its users get:
+   mv pubspec_overrides.yaml /tmp/ && dart pub get && dart analyze --fatal-infos
+   mv /tmp/pubspec_overrides.yaml . && git checkout pubspec.lock && dart pub get
    dart test --concurrency=1    # the SQLite amalgamation is compiled by the hook
-   dart pub publish --dry-run   # 0 warnings
+   dart pub publish --dry-run   # 0 warnings; one hint, about pubspec_overrides.yaml (below)
    dart pub publish
    ```
 
@@ -129,8 +157,8 @@ name is taken for good.
    reviewers" (a run then waits for an approval before it publishes) and "Deployment branches and
    tags" → "Selected branches and tags" with a tag rule per package: `dudko_agent-v*`,
    `dudko_agent_flutter-v*`, `dudko_agent_quickjs-v*`, `dudko_agent_sqlite-v*`,
-   `dudko_agent_flutter_llamadart-v*`, `dudko_agent_store_sqlite-v*`. Add the last four to the
-   existing environment.
+   `dudko_agent_flutter_llamadart-v*`, `dudko_agent_store-v*`, `dudko_agent_store_sqlite-v*`. Add the
+   last five to the existing environment.
 
 9. Tag what was published by hand, so the history has it: Actions → "Tag a pub.dev release" →
    "Run workflow" on `main`. It tags every version that has a changelog entry and no tag yet on
@@ -143,6 +171,7 @@ name is taken for good.
    git tag dudko_agent_quickjs-v0.1.0 <the published commit> && git push origin dudko_agent_quickjs-v0.1.0
    git tag dudko_agent_sqlite-v0.1.0 <the published commit> && git push origin dudko_agent_sqlite-v0.1.0
    git tag dudko_agent_flutter_llamadart-v0.1.0 <the published commit> && git push origin dudko_agent_flutter_llamadart-v0.1.0
+   git tag dudko_agent_store-v0.1.0 <the published commit> && git push origin dudko_agent_store-v0.1.0
    git tag dudko_agent_store_sqlite-v0.1.0 <the published commit> && git push origin dudko_agent_store_sqlite-v0.1.0
    ```
 
@@ -208,6 +237,9 @@ output; `pub publish --dry-run` lists the rest. Native code:
 - `dudko_agent_sqlite`: ships `hook/build.dart`, `src/dudko_sqlite.c` and the SQLite amalgamation
   (`third_party/sqlite`, 3.55.0, public domain, unmodified - `VERSION.md` has its SHA-256s) and a
   `NOTICE`. Compiled the same way; no binary, nothing downloaded. About 2 MB compressed.
+- `dudko_agent_store`: pure Dart, no native code and no archive of anything: the ports, the key
+  rule, the merge of a chat and the check of a call's arguments (`crypto` is its only dependency).
+  `.pubignore` keeps out `test/` and `tool/` (they read the contract).
 - `dudko_agent_store_sqlite`: no native code of its own and no archive of SQLite either:
   `sqlite3` (MIT), a dependency, brings the library - its build hook downloads the binary its
   maintainers publish, or compiles SQLite when an app's `pubspec.yaml` says

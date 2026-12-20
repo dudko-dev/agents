@@ -1,10 +1,12 @@
-// The contract's argument schemas (args_schema.g.dart, generated from spec/ports.json and
-// spec/model.schema.json) as a validator: the keywords those two documents use and no others.
-// A call whose arguments it refuses is `invalid_argument`, exactly as the contract says.
+/// The contract's argument schemas (args_schema.g.dart, generated from spec/ports.json and
+/// spec/model.schema.json) as a validator: the keywords those two documents use and no others.
+/// A call whose arguments it refuses is `invalid_argument`, exactly as the contract says.
+library;
+
 import 'dart:convert';
 
-import '../ports.dart';
-import 'args_schema.g.dart';
+import 'ports.dart';
+import 'src/args_schema.g.dart';
 
 /// Checks the arguments of an operation against the contract.
 final class ArgsValidator {

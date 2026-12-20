@@ -11,7 +11,7 @@ import 'package:dudko_agent/dudko_agent.dart';
 import 'sync_platform.dart' as platform;
 
 /// The scope the stores of the database [dbName] share with the app's other instances: pass it
-/// as the stores' `sync` (`SembastContextStore(db, sync: scope)`: a run of a session is then
+/// as the stores' `sync` (`PortContextStore(storage, sync: scope)`: a run of a session is then
 /// locked, and writes are announced), to `watchSession` and to `onStorageChange`.
 Future<SyncScope> openSyncScope({String dbName = 'dudko-agent.db'}) async =>
     SyncScope(await platform.platformSyncTab(dbName), dbName);

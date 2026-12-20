@@ -1,8 +1,7 @@
 // The physical schema (version 1) and the migrator that brings a database to the version this
 // code knows. The tables follow spec/model.schema.json (`x-column` names the column of each field).
+import 'package:dudko_agent_store/ports.dart';
 import 'package:sqlite3/sqlite3.dart';
-
-import '../ports.dart';
 
 /// One step of the migrator: the statements that take a store from [from] to `from + 1`.
 final class Migration {

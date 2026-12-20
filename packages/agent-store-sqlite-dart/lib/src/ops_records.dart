@@ -2,9 +2,9 @@
 // skills / lessons / memory facts, and settings.
 import 'dart:convert';
 
+import 'package:dudko_agent_store/ports.dart';
 import 'package:sqlite3/sqlite3.dart';
 
-import '../ports.dart';
 import 'core.dart';
 
 final class RecordOps extends OpGroup {

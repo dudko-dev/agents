@@ -2,7 +2,8 @@
 // and the collector of tombstones.
 import 'dart:convert';
 
-import '../ports.dart';
+import 'package:dudko_agent_store/ports.dart';
+
 import 'core.dart';
 
 final class SearchOps extends OpGroup {

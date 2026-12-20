@@ -44,10 +44,14 @@ checked against the contract's schema, whatever the caller is. Opening can also 
 `store_unusable` (not a contract code: no operation answers it): the file cannot be put in WAL
 mode, or it is a `meta` table with data and no schema version.
 
-`package:dudko_agent_store_sqlite/ports.dart` is pure Dart (no `dart:io`, no `dart:ffi`): the
-constants, `StorageError`, `StorageNotice`, the `StorageBackend` interface, and the contract's
-id and ordering helpers. A host that only types its calls against the ports (a web build) imports
-that alone.
+`package:dudko_agent_store_sqlite/ports.dart` re-exports `package:dudko_agent_store/ports.dart`
+(pure Dart, no `dart:io`, no `dart:ffi`): the constants, `StorageError`, `StorageNotice`, the
+`StorageBackend` interface, the key rule and the contract's id and ordering helpers. The ports, the
+merge of a chat and the check of a call's arguments live in
+[`dudko_agent_store`](https://pub.dev/packages/dudko_agent_store), which this package depends on and
+every backend implements: **a host that only types its calls against the ports depends on
+`dudko_agent_store` and takes the backend as an argument; the app adds this package (or another
+backend) and passes it in.** `dudko_agent_flutter` does exactly that.
 
 ## What the database is
 
@@ -81,7 +85,7 @@ that alone.
   could not remove a file leaves it for the next one.
 - **Chats by message.** A chat is a header and separate message rows, read in `ord` order;
   `messages.saveChat` merges what another window saved meanwhile by the contract's rules
-  (a port of `reference/merge.ts`, held to the same fixtures).
+  (a port of `reference/merge.ts`, held to the same fixtures; the merge is in `dudko_agent_store`).
 
 ## The SQLite library
 

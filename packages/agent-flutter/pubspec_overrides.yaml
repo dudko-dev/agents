@@ -1,7 +1,12 @@
-# Inside the monorepo the Dart core is the local copy, not the one on pub.dev. pub never puts this
-# file in a published archive, and it is read only when this package is the root of the resolution:
-# a package that depends on dudko_agent_flutter from pub.dev gets the hosted dudko_agent that
-# pubspec.yaml asks for.
+# Inside the monorepo the Dart core and the storage packages are the local copies, not the ones on
+# pub.dev. pub never puts this file in a published archive, and it is read only when this package
+# is the root of the resolution: a package that depends on dudko_agent_flutter from pub.dev gets
+# the hosted dudko_agent and dudko_agent_store that pubspec.yaml asks for (and its tests the
+# hosted dudko_agent_store_sqlite).
 dependency_overrides:
   dudko_agent:
     path: ../agent-dart
+  dudko_agent_store:
+    path: ../agent-store-dart
+  dudko_agent_store_sqlite:
+    path: ../agent-store-sqlite-dart

@@ -6,11 +6,11 @@ library;
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:dudko_agent_store/validate.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import 'src/core.dart';
 import 'src/table_defs.dart';
-import 'src/validate.dart';
 
 export 'src/version.dart' show packageVersion;
 

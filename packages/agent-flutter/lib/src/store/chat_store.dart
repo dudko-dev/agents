@@ -1,7 +1,13 @@
-// Saved chats and the agent's memory ON THE DEVICE, in one sembast database: a pure-Dart document
-// store (BSD-2) that runs everywhere Flutter does - a file on Android / iOS / macOS / Linux /
-// Windows (`sembast` io), IndexedDB in a browser (`sembast_web`) - with one API and no native
-// library to ship. Two stores:
+// DEPRECATED: saved chats and the agent's memory ON THE DEVICE in one sembast database - the
+// layer the storage ports (`port_chat_store.dart`, `port_stores.dart`: `PortChatStore`,
+// `PortContextStore`, `PortSkillStore`, `PortRunStore`, `PortVfsStore`, over
+// `dudko_agent_store_sqlite`) replace. Every class here is deprecated and goes, with the sembast
+// dependency, three releases after the one that deprecates them; until then they work as they did,
+// and a database they wrote is read by the migration to the ports (never changed by it).
+//
+// sembast is a pure-Dart document store (BSD-2) that runs everywhere Flutter does - a file on
+// Android / iOS / macOS / Linux / Windows (`sembast` io), IndexedDB in a browser (`sembast_web`).
+// Two stores:
 //
 // - `chats`: `ChatRecord`s (`@dudko.dev/agent-web-ui`'s `ChatHistoryStore` shape: id, title,
 //   createdAt, updatedAt, messages, totalUsage) - what the history sidebar lists and reopens;
@@ -15,95 +21,19 @@
 // the data), and the agent's runs of a session in `SembastContextStore` are locked
 // (`sessionLock`) and relayed (`watchSession`).
 
-import 'dart:math';
+// The deprecated classes of this file use one another.
+// ignore_for_file: deprecated_member_use_from_same_package
 
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:sembast/sembast.dart';
 
 import '../state/json.dart';
+import 'chat_history.dart';
 import 'database_platform.dart' as platform;
 
 /// Open the app's database (a file in the app's support directory; IndexedDB on the web).
 Future<Database> openAgentDatabase({String name = 'dudko-agent.db'}) =>
     platform.openPlatformDatabase(name);
-
-/// A saved conversation (`ChatRecord`).
-class ChatRecord {
-  const ChatRecord({
-    required this.id,
-    required this.title,
-    required this.createdAt,
-    required this.updatedAt,
-    required this.messages,
-    this.totalUsage,
-    this.source,
-  });
-
-  /// Also the agent's memory session id (or the gateway's session id).
-  final String id;
-  final String title;
-  final int createdAt;
-  final int updatedAt;
-  final List<Json> messages;
-  final Json? totalUsage;
-
-  /// Where it runs: null for this device, or a gateway's base URL.
-  final String? source;
-
-  Json toJson() => {
-    'id': id,
-    'title': title,
-    'createdAt': createdAt,
-    'updatedAt': updatedAt,
-    'messages': messages,
-    'totalUsage': ?totalUsage,
-    'source': ?source,
-  };
-
-  static ChatRecord? fromJson(Object? v) {
-    final m = asJsonObject(v);
-    if (m == null || m['id'] is! String) return null;
-    return ChatRecord(
-      id: m['id'] as String,
-      title: str(m, 'title') ?? 'New chat',
-      createdAt: numOf(m, 'createdAt')?.toInt() ?? 0,
-      updatedAt: numOf(m, 'updatedAt')?.toInt() ?? 0,
-      messages: [for (final x in objs(m, 'messages')) jsonClone(x) as Json],
-      totalUsage: obj(m, 'totalUsage'),
-      source: str(m, 'source'),
-    );
-  }
-}
-
-String _oneLine(Object? text) => text is String ? text.replaceAll(RegExp(r'\s+'), ' ').trim() : '';
-
-/// A conversation's title: its first user message on one line, at most 60 characters
-/// (`chatTitle`); `fallback` when there is none.
-String chatTitle(List<Json> messages, {String fallback = 'New chat'}) {
-  final user = messages.where((m) => m['role'] == 'user').firstOrNull;
-  var first = _oneLine(user?['content']);
-  if (first.isEmpty && user != null) {
-    first = _oneLine([for (final a in objs(user, 'attachments')) a['name']].join(', '));
-  }
-  if (first.isEmpty) return fallback;
-  return first.length > 60 ? '${first.substring(0, 59)}…' : first;
-}
-
-final _rand = Random.secure();
-
-/// A fresh conversation id (also a valid memory session id): a UUID (version 4) in lower case,
-/// from the platform's secure random source - `@dudko.dev/agent-web-ui`'s `newChatId()`
-/// (`crypto.randomUUID()`). Ids made by earlier versions (`chat-<time36>-<random36>`, time and
-/// random part in base 36) stay valid as they are: an id is only a key - nothing reads a time out
-/// of it or orders by it (the list orders by the record's own times).
-String newChatId() {
-  final b = List<int>.generate(16, (_) => _rand.nextInt(256));
-  b[6] = (b[6] & 0x0f) | 0x40;
-  b[8] = (b[8] & 0x3f) | 0x80;
-  final h = b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
-  return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-'
-      '${h.substring(16, 20)}-${h.substring(20)}';
-}
 
 /// The chats' order (agent-web-ui's `byRecency`): the most recently updated first, then the most
 /// recently created, then the id (only to be the same everywhere) - never by the id alone: ids
@@ -113,7 +43,11 @@ final _byRecency = Finder(
 );
 
 /// The saved chats (`ChatHistoryStore`).
-class ChatStore {
+@Deprecated(
+  'Use PortChatStore over a StorageBackend (package:dudko_agent_store_sqlite). '
+  'Removed three releases after this deprecation, with sembast.',
+)
+class ChatStore implements ChatHistory {
   ChatStore(this.db, {String storeName = 'chats', this.sync})
     : _store = stringMapStoreFactory.store(storeName);
   final Database db;
@@ -139,16 +73,19 @@ class ChatStore {
   int get hashCode => Object.hash(identityHashCode(db), _store.name, identityHashCode(sync));
 
   /// Every chat, the most recently updated first.
+  @override
   Future<List<ChatRecord>> list() async {
     final rows = await _store.find(db, finder: _byRecency);
     return [for (final r in rows) ?ChatRecord.fromJson(r.value)];
   }
 
+  @override
   Future<ChatRecord?> get(String id) async => ChatRecord.fromJson(await _store.record(id).get(db));
 
   /// Save a conversation as the view has it: its title from its first message, the creation
   /// time kept, the update time now. Messages still streaming are saved as they are (a reopened
   /// chat shows them finished: the reducer's `load`).
+  @override
   Future<ChatRecord> save(
     String id,
     List<Json> messages, {
@@ -175,20 +112,24 @@ class ChatStore {
     return saved;
   }
 
+  @override
   Future<void> rename(String id, String title) async {
     if (await _store.record(id).update(db, {'title': title}) != null) _notice('put', id);
   }
 
+  @override
   Future<void> delete(String id) async {
     if (await _store.record(id).delete(db) != null) _notice('delete', id);
   }
 
+  @override
   Future<void> clear() async {
     await _store.delete(db);
     _notice('clear');
   }
 
   /// Changes to the list (another view saved or deleted a chat).
+  @override
   Stream<List<ChatRecord>> watch() => _store
       .query(finder: _byRecency)
       .onSnapshots(db)
@@ -200,6 +141,10 @@ class ChatStore {
 /// With [sync] the store is SHARED with the app's other instances: an agent whose `memory` it is
 /// locks a run of a session (`sessionLock`) and relays it (`watchSession`), and each write is
 /// announced (`session` notices).
+@Deprecated(
+  'Use PortContextStore over a StorageBackend (package:dudko_agent_store_sqlite). '
+  'Removed three releases after this deprecation, with sembast.',
+)
 class SembastContextStore implements ContextStore, SharedStore {
   SembastContextStore(this.db, {String storeName = 'memory', this.sync})
     : _store = stringMapStoreFactory.store(storeName);
@@ -254,6 +199,10 @@ class SembastContextStore implements ContextStore, SharedStore {
 /// The agent's notebook on the device (`LearningConfig.store`): a store `skills`, one record per
 /// lesson (its name, description, instructions and origin). The core's guards run before a lesson
 /// reaches it (no credential, the caps); a record that is not a skill is skipped when read.
+@Deprecated(
+  'Use PortSkillStore over a StorageBackend (package:dudko_agent_store_sqlite). '
+  'Removed three releases after this deprecation, with sembast.',
+)
 class SembastSkillStore implements SkillStore {
   SembastSkillStore(this.db, {String storeName = 'skills', this.sync})
     : _store = stringMapStoreFactory.store(storeName);
@@ -313,6 +262,10 @@ class SembastSkillStore implements SkillStore {
 /// [interrupted] lists the runs a resume can continue (stopped, failed, or cut off while
 /// executing - an app that was killed), newest first. A snapshot is the run's goal, plan, step
 /// log and tool results as the model saw them: what the chat itself keeps, never a key.
+@Deprecated(
+  'Use PortRunStore over a StorageBackend (package:dudko_agent_store_sqlite). '
+  'Removed three releases after this deprecation, with sembast.',
+)
 class SembastRunStore {
   SembastRunStore(this.db, {String storeName = 'runs', this.sync})
     : _store = stringMapStoreFactory.store(storeName);
@@ -377,6 +330,10 @@ class SembastRunStore {
 /// The core's workspace on the device: `VirtualFileSystem(store: SembastVfsStore(db))` keeps its
 /// files in the app's database (a store `files`, one record per `<namespace>:<path>`, as the
 /// browser core keeps them in IndexedDB). A record that is not a file is skipped.
+@Deprecated(
+  'Use PortVfsStore over a StorageBackend (package:dudko_agent_store_sqlite). '
+  'Removed three releases after this deprecation, with sembast.',
+)
 class SembastVfsStore implements VfsStore {
   SembastVfsStore(this.db, {String storeName = 'files', this.sync})
     : _store = stringMapStoreFactory.store(storeName);

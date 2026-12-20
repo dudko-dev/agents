@@ -11,7 +11,6 @@ import 'package:dudko_agent_store_sqlite/src/table_defs.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
-import '../tool/generate_schema.dart' as generator;
 import 'support/contract.dart';
 
 const _rowDef = {
@@ -123,15 +122,6 @@ void main() {
     final v = core.db.select("SELECT value FROM meta WHERE key = 'schema_version'");
     expect(v.single['value'], '$schemaVersion');
     expect(core.call('store.info', {}), {'schemaVersion': schemaVersion});
-  });
-
-  test('the generated argument schemas are current', () {
-    expect(
-      // A Windows checkout may have turned the line ends into CRLF.
-      File('lib/src/args_schema.g.dart').readAsStringSync().replaceAll('\r\n', '\n'),
-      generator.build(),
-      reason: 'run `dart run tool/generate_schema.dart`',
-    );
   });
 
   group('the migrator', () {
