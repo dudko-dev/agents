@@ -696,12 +696,14 @@ if (!await isMigrationComplete(storage)) {
 
 **The rule the app keeps: it never writes the new stores before the migration is complete
 (`isMigrationComplete`), and never writes the old sembast database after it.** Until it is complete
-the migration owns the ports it writes to: it removes what no record of the old database stands
-behind (a chat the old database lost since an earlier try, a row nobody wrote for it), so a row
-the app wrote there meanwhile is removed too. After it is complete the migration moves nothing
-again: a change to the old database is told (`MigrationReport.legacyChanged`, or
-`migrationStatus(storage, legacyPath: path)`, which opens nothing when the file is as it was), and
-never moved over what the new store holds by then.
+the migration may write a row again (a row of the app's own with the id of a record it moves is
+replaced by the record), and removes a row only when IT wrote it for a record the old database has
+lost since an earlier try - it keeps a snapshot of what it writes, per source. A row it did not
+write - the app's, another old database's, one it does not know - is never removed: it is counted
+and told (`StoreReport.rows`, `RowCount.others`, a note), and is no failure. After it is complete
+the migration moves nothing again: a change to the old database is told
+(`MigrationReport.legacyChanged`, or `migrationStatus(storage, legacyPath: path)`, which opens
+nothing when the file is as it was), and never moved over what the new store holds by then.
 
 It is safe to run at every start, and to run twice at once:
 
@@ -720,23 +722,36 @@ It is safe to run at every start, and to run twice at once:
   is kept with a fingerprint of the old store (the count of its records and a hash of their
   content); every start looks at every store again, and one that is not what was moved - the old
   database changed in between: an app that ran, a downgrade and an upgrade - is moved again, and the
-  rows of records it lost are removed (`StoreReport.removed`).
+  rows the migration wrote for records it lost are removed (`StoreReport.removed`) - those, and no
+  other row.
 - **It is checked.** When a store is moved, each of its records is read back from the new store and
   compared with the old one: the count and a hash of the content (`StoreReport.sourceCount` /
   `targetCount` / `sourceHash` / `targetHash`), and the rows each port lists (a chat per chat, a
-  file per file, a setting per setting) are counted apart from that (`StoreReport.rows`: expected
-  and found), so a row nothing stands behind shows. One that does not read back as it was is written
-  again (and counted); a store that still differs throws `MigrationMismatch` and is not marked done.
+  file per file, a setting per setting) are counted apart from that (`StoreReport.rows`: expected,
+  found, and the others' - rows the migration did not write, told in a note), so a row that is
+  missing shows. One that does not read back as it was is written again (and counted); a store that
+  still differs throws `MigrationMismatch` and is not marked done.
 - **One at a time**, across processes: two windows of a desktop app that start it together take
   turns (an OS lock on `<database>.migrate.lock`); the second waits, then finds everything done.
   The OS lock belongs to a process, not to an isolate, so isolates of one process take turns by an
   owner file (`<database>.migrate.owner`, created exclusively, kept fresh while the migration
-  runs, taken over when a killed owner left it behind). Even so, **run the migration from one
-  isolate**; and a run that finds, before a store or at a checkpoint, that another one finished what
-  it is doing stops and writes nothing more.
+  runs, taken over when a killed owner left it behind: of another process, when its OS lock is free;
+  of this one, after a time of no sign of life by the waiter's own clock - an isolate that is only
+  stopped, in a debugger, looks the same). Even so, **run the migration from one isolate**; and a
+  run that finds, before a store, at a checkpoint or every few rows it removes, that another one
+  finished what it is doing stops and writes nothing more.
 - **The stores the host named itself**: `MigrationOptions.storeNames` maps a store the migration
   knows (`chats`, `memory`, `skills`, `runs`, `files`, ...) to the name it has in the database, for a
-  host that passed a `storeName` to `ChatStore` or the Sembast stores.
+  host that passed a `storeName` to `ChatStore` or the Sembast stores. The first call keeps the
+  names in the new store: until the migration is complete another mapping throws an
+  `ArgumentError` naming both; once it is complete the names of a call are not looked at (the old
+  database is judged by the names it was moved with).
+- **More than one old database**: `MigrationOptions.source` names the database (`sembast` by
+  default); its places, snapshot, names and `@complete` are its own, so a second database moved with
+  a source of its own leaves every row of the first (and the app's) as it is. Two databases that
+  hold a record of the same id make one row, the last moved. `importState` is global while the
+  ports and the settings port are per owner: a host must not pass different owners to one
+  migration.
 - **Ids agree with the live stores**: a key goes through `keyOf`, the one rule of every keyed record
   (see above, tested against the contract's `fixtures/legacy/ids.json`). A message of an old chat
   with no id (or a repeated or unusable one) gets the id the contract gives it, so a chat moved
@@ -762,7 +777,7 @@ It is safe to run at every start, and to run twice at once:
 
 The move must finish before the app uses the new store for what is being moved: the stores of the
 ports replace what a record's id names, so a chat saved by the new store before the move reaches
-its chat would be replaced by the old one - or, until the move is complete, removed. (The app's
+its chat would be replaced by the old one. (The app's
 switch to the ports waits for `isMigrationComplete`.) The web has no SQLite backend here: there is
 no move on the web.
 

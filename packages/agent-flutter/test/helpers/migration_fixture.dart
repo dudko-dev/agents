@@ -148,6 +148,18 @@ class Moved {
     return Moved(legacy, db, backend);
   }
 
+  /// Another old database, to be moved to the SAME new store as [other] (a second source: an app
+  /// with two databases, or one that was reinstalled over another).
+  static Future<Moved> beside(Moved other, Future<void> Function(LegacyDb legacy) seed) async {
+    final legacy = await LegacyDb.create();
+    addTearDown(legacy.dispose);
+    await seed(legacy);
+    await legacy.closeWriter();
+    final db = await legacy.openForReading();
+    addTearDown(() => db.close());
+    return Moved(legacy, db, other.backend);
+  }
+
   /// Change the old database the way the app did between two runs of the migration: close it,
   /// open it for writing, [edit] it, and open it for reading again.
   Future<void> edit(Future<void> Function(LegacyDb legacy) edit) async {

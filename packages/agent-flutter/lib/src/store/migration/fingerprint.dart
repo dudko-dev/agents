@@ -70,6 +70,37 @@ List<(String, String)> legacyStores(Database db, Map<String, String> names) {
   return [for (final k in Legacy.known) (k, actual[k]!), for (final n in others) (n, n)];
 }
 
+/// The stores of a migration that is complete, by name, for its report: nothing is checked (a
+/// complete migration is not asked about the names of this call), and [names] are the ones it was
+/// made with (null: none were kept - the host said there was nothing to move).
+List<String> storesToReport(Database db, Map<String, String>? names) {
+  final taken = (names ?? const <String, String>{}).values.toSet();
+  final others = [
+    for (final n in getNonEmptyStoreNames(db))
+      if (!taken.contains(n) && !Legacy.known.contains(n)) n,
+  ]..sort();
+  return [...Legacy.known, ...others];
+}
+
+/// The store names a migration is made with, as every old store has one (the mapping of
+/// `MigrationOptions.storeNames` with the stores it leaves alone named as themselves).
+Map<String, String> resolveStoreNames(Map<String, String> names) => {
+  for (final k in Legacy.known) k: names[k] ?? k,
+};
+
+/// The mapping as a person reads it: only what is not the store's own name.
+String describeStoreNames(Map<String, String> resolved) {
+  final changed = [
+    for (final e in resolved.entries)
+      if (e.key != e.value) '${e.key}: ${e.value}',
+  ];
+  return changed.isEmpty ? '{} (every store by its own name)' : '{${changed.join(', ')}}';
+}
+
+/// Whether two resolved store-name mappings (`resolveStoreNames`) are the same.
+bool sameNames(Map<String, String> a, Map<String, String> b) =>
+    a.length == b.length && a.entries.every((e) => b[e.key] == e.value);
+
 /// A store's fingerprint: its record count and the hash of its records, `count:hash`.
 Future<String> storeFingerprint(Database db, StoreRef<Object, Object?> ref) async {
   final tally = Tally();

@@ -73,15 +73,6 @@ abstract class Handler {
   /// Before the first record of a run.
   Future<void> begin() async {}
 
-  /// The rows of the new store that this old store's records are (or may be) written to and that
-  /// can be listed, apart from the ones a record's plan names: the migration owns them until it
-  /// is complete.
-  List<String> get groups => ['kv:${carryNamespace(store)}'];
-
-  /// Whether the migration is to hold the rows of [group] to what this store's records make
-  /// (false: it does not write them, so they are not its to remove).
-  bool owns(String group) => true;
-
   /// Before the migration saves its place: write what [Item.apply] held back.
   Future<void> flush() async {}
 
@@ -117,9 +108,6 @@ class ChatsHandler extends Handler {
 
   @override
   String get store => Legacy.chats;
-
-  @override
-  List<String> get groups => ['chats', ...super.groups];
 
   @override
   Item plan(Object key, Object? value) {
@@ -401,9 +389,6 @@ class RecordsHandler extends Handler {
   final String port;
 
   @override
-  List<String> get groups => [port, ...super.groups];
-
-  @override
   Item plan(Object key, Object? value) {
     if (key is! String) return carry(key, value, 'the key is not text');
     final json = plain(value);
@@ -436,9 +421,6 @@ class SettingsHandler extends Handler {
 
   /// The `kv` namespace the records go to.
   final String namespace;
-
-  @override
-  List<String> get groups => ['kv:$namespace', ...super.groups];
 
   @override
   Item plan(Object key, Object? value) {
@@ -650,12 +632,6 @@ class VectorsHandler extends Handler {
 
   @override
   String get store => Legacy.searchVectors;
-
-  @override
-  List<String> get groups => ['vectors', ...super.groups];
-
-  @override
-  bool owns(String group) => group != 'vectors' || _ours;
 
   /// Whether the new store takes these vectors: it has no model yet, or the same one. The vectors
   /// of another model stay in the old database (derived data: they are made again from the text).

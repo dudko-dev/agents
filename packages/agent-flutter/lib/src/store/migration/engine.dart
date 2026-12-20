@@ -13,8 +13,11 @@
 //   again as it was (every write replaces by id), so the result is the same.
 // - A STORE THAT IS DONE IS NOT TRUSTED: until the whole migration is complete, every start looks
 //   at every old store again (a fingerprint: the count of its records and a hash of their content,
-//   kept with the store's place), and a store that is not what was moved is moved again - rows
-//   whose old record is gone are removed, the migration owning the ports until it is complete.
+//   kept with the store's place), and a store that is not what was moved is moved again - and the
+//   rows THIS migration wrote for a record the old store has lost since are removed (it keeps a
+//   snapshot of the rows it writes, per source). No other row is ever removed: the ports are the
+//   app's and the migration of another old database's too, and a row nobody here wrote is only
+//   told (a note), never touched.
 // - CHECKED: when a store is moved, every one of its records is planned again, read back from the
 //   new store, and compared - the count and a hash of the content; and the rows each port lists
 //   are counted against the rows the records should have made. A record that does not read back as
@@ -107,9 +110,9 @@ class MigrationOptions {
 /// is complete, nothing is read of the old database but a look at whether it changed
 /// ([MigrationReport.legacyChanged]); nothing is moved again.
 ///
-/// The app must not write the new stores before the migration is complete (the migration owns them
-/// until then, and removes what no old record stands behind), and must not write the old database
-/// after it (what it holds is not moved again).
+/// The app must not write the new stores before the migration is complete (a row of its own with
+/// the id of a record being moved is replaced by the record; any other row is left, and told),
+/// and must not write the old database after it (what it holds is not moved again).
 ///
 /// Throws a [MigrationMismatch] when a store does not read back as it was (nothing is marked done
 /// for it), and whatever the backend throws; both are resumable by calling it again.
@@ -118,11 +121,12 @@ Future<MigrationReport> migrateFromSembast({
   required StorageBackend backend,
   MigrationOptions options = const MigrationOptions(),
 }) async {
-  checkStoreNames(options.storeNames);
   final run = _Run(legacy, backend, options);
-  // Complete already: nothing to move, no lock to take.
+  // Complete already: nothing to move, no lock to take - and nothing of this call's options to
+  // check: the names the migration was made with are the ones it kept.
   final complete = await run.afterComplete();
   if (complete != null) return complete;
+  checkStoreNames(options.storeNames);
   final lock = options.lock ?? MigrationLock.beside(legacy.path);
   final lease = await lock.acquire(timeout: options.lockTimeout);
   try {
@@ -166,6 +170,15 @@ class _Scan {
 
   /// The rows the records make, by `Target.group`: each row as `Target.encode`.
   final targets = <String, Set<String>>{};
+
+  /// Every row the records make.
+  Iterable<String> get all sync* {
+    for (final rows in targets.values) {
+      yield* rows;
+    }
+  }
+
+  bool makes(Target t) => targets[t.group]?.contains(t.encode()) ?? false;
 }
 
 class _Run {
@@ -183,24 +196,44 @@ class _Run {
   Future<MigrationReport?> afterComplete() async {
     final done = await readCompleted(backend, _source);
     if (done == null) return null;
-    final stores = legacyStores(db, options.storeNames);
     String? why;
     final stat = await legacyStat(db.path);
     final same =
         !done.none && stat != null && stat.size == done.size && stat.modified == done.modified;
-    if (!same) why = await legacyChangeNote(db, done, options.storeNames);
+    if (!same) why = await legacyChangeNote(db, done);
     return MigrationReport(
-      [for (final (store, _) in stores) StoreReport.alreadyDone(store)],
+      [for (final store in storesToReport(db, done.names)) StoreReport.alreadyDone(store)],
       legacyChanged: why != null,
       legacyNote: why,
     );
   }
 
+  /// Say which store names the migration is made with, and see that every call of it - until it
+  /// is complete - has the same: the places and the snapshots are kept by them.
+  Future<void> _pinNames() async {
+    final now = resolveStoreNames(options.storeNames);
+    final pinned = await readNames(backend, _source);
+    if (pinned == null) {
+      await writeNames(backend, _source, now);
+    } else if (!sameNames(pinned, now)) {
+      throw ArgumentError.value(
+        options.storeNames,
+        'storeNames',
+        'the migration of "$_source" was begun with the store names ${describeStoreNames(pinned)} '
+            'and is not complete: this call has ${describeStoreNames(now)}. Until it is complete '
+            'every call has the same names',
+      );
+    }
+  }
+
   Future<MigrationReport> run() async {
-    final stores = legacyStores(db, options.storeNames);
     final complete = await afterComplete();
     if (complete != null) return complete;
-    final stat = await legacyStat(db.path);
+    await _pinNames();
+    final stores = legacyStores(db, options.storeNames);
+    // What the file was before it was read, and now: only a file that was the same all along has
+    // a size and time worth keeping. Any other is compared by what it holds, always.
+    final opened = statAtOpen(db);
     final reports = <StoreReport>[];
     final fingerprints = <String, String>{};
     try {
@@ -216,13 +249,16 @@ class _Run {
           StoreReport.alreadyDone(stores[i].$1, notes: [if (i == reports.length) e.why]),
       ]);
     }
+    final closed = await legacyStat(db.path);
+    final steady = opened != null && closed != null && opened == closed;
     await writeCompleted(
       backend,
       _source,
       Completed(
         fingerprint: combineFingerprints(fingerprints),
-        size: stat?.size,
-        modified: stat?.modified,
+        size: steady ? closed.size : null,
+        modified: steady ? closed.modified : null,
+        names: resolveStoreNames(options.storeNames),
       ),
     );
     return MigrationReport(reports);
@@ -301,8 +337,8 @@ class _Run {
     fingerprints[store] = fingerprint;
 
     // The same old store as the rows written so far were planned from: go on where it stopped.
-    // Otherwise (never moved, or changed) start over, and take away what an earlier run wrote for
-    // a record the old store has lost.
+    // Otherwise (never moved, or changed) start over, and take away the rows an earlier run of
+    // THIS migration wrote for a record the old store has lost - those, and no other.
     final same = meta != null && meta.fingerprint == fingerprint;
     var removed = 0;
     if (!same) {
@@ -310,23 +346,14 @@ class _Run {
       if (saved != null) {
         await backend.call('importState.set', {'store': name, 'lastKey': null, 'done': false});
       }
-      final mine = _snapshotOf(scan);
-      if (meta != null) {
-        for (final t in await readSnapshot(backend, _source, store, meta)) {
-          if (!mine.contains(t)) {
-            await removeTarget(backend, Target.decode(t));
-            removed++;
-          }
-        }
-      }
+      if (meta != null) removed += await _removeStale(store, scan, meta);
       await writeSnapshot(
         backend,
         _source,
         store,
-        mine,
+        scan.all,
         fingerprint: fingerprint,
-        groups: _groupsOf(scan, meta, handler),
-        previousChunks: meta?.chunks ?? 0,
+        previous: meta,
       );
     }
     await handler.begin();
@@ -358,9 +385,8 @@ class _Run {
       await _write(store, ref, keys, handler, check.bad);
       check = await _reconcile(ref, keys, handler);
     }
-    // The rows each port lists, counted apart from the records: nothing else is there.
-    final rows = await _rows(store, handler, scan, meta);
-    removed += rows.$1;
+    // The rows each port lists, counted apart from the records read back.
+    final rows = await _rows(scan);
 
     final report = StoreReport(
       store: store,
@@ -375,8 +401,15 @@ class _Run {
       targetHash: check.target.hash,
       rewritten: rewritten,
       removed: removed,
-      rows: rows.$2,
-      notes: [...notes, ...check.notes],
+      rows: rows,
+      notes: [
+        ...notes,
+        ...check.notes,
+        for (final e in rows.entries)
+          if (e.value.others > 0)
+            'the "${e.key}" rows hold ${e.value.others} more than this store made: not written '
+                'by this migration, they are left as they are',
+      ],
     );
     if (!report.reconciled) throw MigrationMismatch(MigrationReport([...before, report]));
     await _guard(store);
@@ -402,19 +435,32 @@ class _Run {
     return scan;
   }
 
-  /// The rows the new store cannot list (a session, a run), as the snapshot names them.
-  Set<String> _snapshotOf(_Scan scan) => {
-    for (final e in scan.targets.entries)
-      if (!listable(e.key)) ...e.value,
-  };
-
-  /// Where to look for rows no old record stands behind: the ports the records go to now, the
-  /// ones the store's handler writes to otherwise, and the ones an earlier run wrote to.
-  List<String> _groupsOf(_Scan scan, StoreMeta? meta, Handler handler) => ({
-    ...handler.groups,
-    ...scan.targets.keys,
-    ...?meta?.groups,
-  }.where((g) => listable(g) && handler.owns(g)).toList()..sort());
+  /// Remove the rows the snapshot of the last run names and this run's records do not make: what
+  /// that run wrote for a record the old store has lost since. Never a row the snapshot does not
+  /// name (see the top). Looks, every few rows, at whether another run finished the store.
+  Future<int> _removeStale(String store, _Scan scan, StoreMeta meta) async {
+    var removed = 0;
+    var tried = 0;
+    final vectors = <String>{};
+    await forEachSnapshotChunk(backend, _source, store, meta, (chunk) async {
+      for (final encoded in chunk) {
+        final t = Target.decode(encoded);
+        if (scan.makes(t)) continue;
+        if (tried++ % options.checkpointRecords == 0) await _guard(store);
+        if (t.kind == 'vectors') {
+          vectors.add(t.a);
+        } else {
+          await removeTarget(backend, t);
+          removed++;
+        }
+      }
+    });
+    if (vectors.isNotEmpty) {
+      await _guard(store);
+      removed += await removeVectors(backend, vectors);
+    }
+    return removed;
+  }
 
   /// Write the records at [indexes] of [keys], a record at a time. At every checkpoint (after so
   /// many records or bytes): see that no other run finished this store, write what the handler
@@ -504,46 +550,25 @@ class _Run {
     return check;
   }
 
-  /// The rows each port lists against the rows the records make: whatever is there and no record
-  /// stands behind is removed (the migration owns these ports until it is complete), and what is
-  /// left is counted. Returns the number of rows removed and the counts, by port.
-  Future<(int, Map<String, RowCount>)> _rows(
-    String store,
-    Handler handler,
-    _Scan scan,
-    StoreMeta? meta,
-  ) async {
-    final groups = _groupsOf(scan, meta, handler);
-    var removed = 0;
-    late Map<String, RowCount> rows;
-    for (var pass = 0; pass < 2; pass++) {
-      rows = {};
-      final extra = <Target>[];
-      for (final group in groups) {
-        final expected = scan.targets[group] ?? const <String>{};
-        var found = 0;
-        await listGroup(backend, group, (t) {
+  /// The rows each port lists against the rows the records make: those of the records that are
+  /// there, and those that are not the records' (another source's, the app's): counted, told,
+  /// never removed. Only for the ports that can be listed.
+  Future<Map<String, RowCount>> _rows(_Scan scan) async {
+    final rows = <String, RowCount>{};
+    for (final e in scan.targets.entries) {
+      if (!listable(e.key)) continue;
+      var found = 0;
+      var others = 0;
+      await listGroup(backend, e.key, (t) {
+        if (e.value.contains(t.encode())) {
           found++;
-          if (!expected.contains(t.encode())) extra.add(t);
-        });
-        if (expected.isNotEmpty || found > 0) rows[group] = RowCount(expected.length, found);
-      }
-      if (extra.isEmpty || pass == 1) break;
-      await _guard(store);
-      final vectors = extra.where((t) => t.kind == 'vectors').toList();
-      for (final t in extra) {
-        if (t.kind != 'vectors') await removeTarget(backend, t);
-      }
-      if (vectors.isNotEmpty) {
-        await backend.call('vectors.keep', {
-          'hashes': [
-            for (final t in scan.targets['vectors'] ?? const <String>{}) Target.decode(t).a,
-          ],
-        });
-      }
-      removed += extra.length;
+        } else {
+          others++;
+        }
+      });
+      rows[e.key] = RowCount(e.value.length, found, others: others);
     }
-    return (removed, rows);
+    return rows;
   }
 }
 

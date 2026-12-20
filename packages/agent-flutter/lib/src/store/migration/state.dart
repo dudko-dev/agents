@@ -1,10 +1,14 @@
 // What the migration keeps in the new store besides the data: where each store got to (the
 // contract's `importState`), the snapshot of the rows it wrote (so a row whose old record is gone
-// can be removed), and the record that says the whole migration is complete - with what the old
-// database was at that moment, so a later change to it is told, never moved over the new store.
+// can be removed - and no row else: the ports are shared with the app and with the migration of
+// another old database, whose rows are not this one's to remove), the store names it began with,
+// and the record that says the whole migration is complete - with what the old database was at
+// that moment, so a later change to it is told, never moved over the new store.
+//
+// Everything here is kept per SOURCE (`MigrationOptions.source`): the places, the snapshots, the
+// names and the complete mark of one old database are not the ones of another.
 
 import 'dart:convert';
-import 'dart:math';
 
 import 'package:dudko_agent_store/ports.dart';
 import 'package:sembast/sembast.dart' show Database;
@@ -22,18 +26,16 @@ String _key(String source, String store, String what) => legacyId('$source/$stor
 
 /// What the migration knew of one old store when it began the run its place belongs to.
 class StoreMeta {
-  const StoreMeta(this.fingerprint, this.chunks, this.groups);
+  const StoreMeta(this.fingerprint, this.chunks, this.slot);
 
   /// The fingerprint of the old store the rows were planned from.
   final String fingerprint;
 
-  /// How many chunks of the snapshot there are.
+  /// How many chunks of the snapshot there are, and in which of the two slots they are kept (a new
+  /// snapshot is written to the other slot, and only then does the meta point to it: a run that
+  /// dies in the middle of writing one leaves the last whole snapshot as it was).
   final int chunks;
-
-  /// The ports (and namespaces) the old store's records went to, as `Target.group` says: what the
-  /// migration looks at for rows no old record stands behind, even when the old store has lost
-  /// every record of one of them since.
-  final List<String> groups;
+  final int slot;
 }
 
 Future<StoreMeta?> readMeta(StorageBackend backend, String source, String store) async {
@@ -42,64 +44,104 @@ Future<StoreMeta?> readMeta(StorageBackend backend, String source, String store)
   );
   final json = row?['json'];
   if (json is Map && json['fingerprint'] is String && json['chunks'] is int) {
-    return StoreMeta(json['fingerprint'] as String, json['chunks'] as int, [
-      for (final g in json['groups'] as List? ?? const [])
-        if (g is String) g,
-    ]);
+    return StoreMeta(
+      json['fingerprint'] as String,
+      json['chunks'] as int,
+      json['slot'] == 1 ? 1 : 0,
+    );
   }
   return null;
 }
 
-/// The rows the snapshot names, as encoded [Target]s.
-Future<Set<String>> readSnapshot(
+/// The rows the snapshot names, as encoded [Target]s, a chunk at a time (so that a large store's
+/// snapshot is never held whole).
+Future<void> forEachSnapshotChunk(
   StorageBackend backend,
   String source,
   String store,
   StoreMeta meta,
+  Future<void> Function(List<String> chunk) each,
 ) async {
-  final out = <String>{};
   for (var n = 0; n < meta.chunks; n++) {
     final row = answerObject(
-      await backend.call('kv.get', {'ns': stateNamespace, 'key': _key(source, store, '$n')}),
+      await backend.call('kv.get', {
+        'ns': stateNamespace,
+        'key': _key(source, store, '${meta.slot}:$n'),
+      }),
     );
     final json = row?['json'];
     if (json is Map && json['targets'] is List) {
-      for (final t in json['targets'] as List) {
-        if (t is String) out.add(t);
-      }
+      await each([
+        for (final t in json['targets'] as List)
+          if (t is String) t,
+      ]);
     }
   }
-  return out;
 }
 
 const _chunk = 300;
 
-/// Write the snapshot [targets] of [store] and, last, the meta that says it is whole.
+/// Write the snapshot [targets] of [store] - every row its records make, in the order they come -
+/// and, last, the meta that says it is whole. [previous] is the meta of the snapshot it replaces.
 Future<void> writeSnapshot(
   StorageBackend backend,
   String source,
   String store,
-  Set<String> targets, {
+  Iterable<String> targets, {
   required String fingerprint,
-  required List<String> groups,
-  required int previousChunks,
+  required StoreMeta? previous,
 }) async {
-  final list = targets.toList()..sort();
-  final chunks = (list.length + _chunk - 1) ~/ _chunk;
-  for (var n = 0; n < chunks; n++) {
+  final slot = previous == null ? 0 : 1 - previous.slot;
+  var chunks = 0;
+  var page = <String>[];
+  Future<void> put() async {
     await backend.call('kv.put', {
       'ns': stateNamespace,
-      'key': _key(source, store, '$n'),
-      'json': {'targets': list.sublist(n * _chunk, min((n + 1) * _chunk, list.length))},
+      'key': _key(source, store, '$slot:${chunks++}'),
+      'json': {'targets': page},
     });
+    page = [];
   }
-  for (var n = chunks; n < previousChunks; n++) {
-    await backend.call('kv.delete', {'ns': stateNamespace, 'key': _key(source, store, '$n')});
+
+  for (final t in targets) {
+    page.add(t);
+    if (page.length >= _chunk) await put();
   }
+  if (page.isNotEmpty) await put();
   await backend.call('kv.put', {
     'ns': stateNamespace,
     'key': _key(source, store, 'meta'),
-    'json': {'fingerprint': fingerprint, 'chunks': chunks, 'groups': groups},
+    'json': {'fingerprint': fingerprint, 'chunks': chunks, 'slot': slot},
+  });
+  // The snapshot that was replaced is not needed any more.
+  for (var n = 0; n < (previous?.chunks ?? 0); n++) {
+    await backend.call('kv.delete', {
+      'ns': stateNamespace,
+      'key': _key(source, store, '${previous!.slot}:$n'),
+    });
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// the store names (`fingerprint.dart` says what they are)
+
+Future<Map<String, String>?> readNames(StorageBackend backend, String source) async {
+  final row = answerObject(
+    await backend.call('kv.get', {'ns': stateNamespace, 'key': _key(source, '@names', 'names')}),
+  );
+  final json = row?['json'];
+  if (json is! Map) return null;
+  return {
+    for (final e in json.entries)
+      if (e.key is String && e.value is String) e.key as String: e.value as String,
+  };
+}
+
+Future<void> writeNames(StorageBackend backend, String source, Map<String, String> names) async {
+  await backend.call('kv.put', {
+    'ns': stateNamespace,
+    'key': _key(source, '@names', 'names'),
+    'json': names,
   });
 }
 
@@ -108,15 +150,20 @@ Future<void> writeSnapshot(
 
 /// What the `@complete` place says of the old database when the migration was completed.
 class Completed {
-  const Completed({this.fingerprint, this.size, this.modified, this.none = false});
+  const Completed({this.fingerprint, this.size, this.modified, this.names, this.none = false});
 
   /// There was no old database to move: the host said so (`markMigrationComplete`).
   final bool none;
 
-  /// The old database's fingerprint, and the size and time of its file.
+  /// The old database's fingerprint, and the size and time of its file - the size and time only
+  /// when the file was the same from the moment it was opened to the moment the migration was
+  /// completed (otherwise null: the content is what is compared, always).
   final String? fingerprint;
   final int? size;
   final int? modified;
+
+  /// The store names the migration was made with (`resolveStoreNames`): what the fingerprint is of.
+  final Map<String, String>? names;
 
   String encode() => jsonEncode({
     'v': 1,
@@ -124,6 +171,7 @@ class Completed {
     'fingerprint': ?fingerprint,
     'size': ?size,
     'modified': ?modified,
+    'names': ?names,
   });
 
   static Completed? decode(Object? lastKey) {
@@ -136,6 +184,12 @@ class Completed {
         fingerprint: j['fingerprint'] as String?,
         size: j['size'] as int?,
         modified: j['modified'] as int?,
+        names: j['names'] is Map
+            ? {
+                for (final e in (j['names'] as Map).entries)
+                  if (e.key is String && e.value is String) e.key as String: e.value as String,
+              }
+            : null,
       );
     } on FormatException {
       return const Completed();
@@ -201,7 +255,6 @@ Future<MigrationStatus> migrationStatus(
   StorageBackend backend, {
   String? legacyPath,
   String source = 'sembast',
-  Map<String, String> storeNames = const {},
 }) async {
   final done = await readCompleted(backend, source);
   if (done == null) return const MigrationStatus(complete: false);
@@ -218,16 +271,16 @@ Future<MigrationStatus> migrationStatus(
   }
   final db = await openLegacyDatabase(legacyPath);
   try {
-    final why = await legacyChangeNote(db, done, storeNames);
+    final why = await legacyChangeNote(db, done);
     return MigrationStatus(complete: true, legacyChanged: why != null, note: why);
   } finally {
     await db.close();
   }
 }
 
-/// Why [db] is not the old database that was moved (null: it is). [names]: see
-/// [legacyStores].
-Future<String?> legacyChangeNote(Database db, Completed done, Map<String, String> names) async {
+/// Why [db] is not the old database that was moved (null: it is). The store names are the ones
+/// the migration was made with (`Completed.names`), not the ones the caller has now.
+Future<String?> legacyChangeNote(Database db, Completed done) async {
   if (done.none) {
     return getNonEmptyStoreNames(db).isEmpty
         ? null
@@ -236,8 +289,13 @@ Future<String?> legacyChangeNote(Database db, Completed done, Map<String, String
   }
   final was = done.fingerprint;
   if (was == null) return null;
-  return await legacyFingerprint(db, names) == was
-      ? null
-      : 'the old database changed after the migration was completed: what it holds now was not '
-            'moved (the new store is the truth since then)';
+  const changed =
+      'the old database changed after the migration was completed: what it holds now was not '
+      'moved (the new store is the truth since then)';
+  try {
+    return await legacyFingerprint(db, done.names ?? const {}) == was ? null : changed;
+  } on ArgumentError {
+    // A store the migration's names do not account for has appeared: the database is not it.
+    return changed;
+  }
 }

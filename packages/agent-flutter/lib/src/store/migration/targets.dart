@@ -1,9 +1,8 @@
-// The rows of the new store the migration owns until it is complete: how to list the ones a port
-// can list (so that rows no old record stands behind can be told, counted and removed) and how to
-// remove one. The migration is the only writer of these ports until it is complete - the app does
-// not write the new stores before then - so what is there and has no old record is the old
-// record's leftover (a chat deleted from the old database between two runs, say), not anything to
-// keep.
+// The rows of the new store the migration wrote: how to list the ones a port can list (so that the
+// rows it made can be counted, and told apart from the rows of others) and how to remove one - a
+// row it wrote for a record the old database has lost since (a chat deleted between two runs).
+// Only such a row is ever removed: the ports are shared with the app and with the migration of
+// another old database, and a row nobody here wrote is none of this migration's to remove.
 
 import 'package:dudko_agent_store/ports.dart';
 
@@ -49,7 +48,7 @@ Future<void> listGroup(StorageBackend backend, String group, void Function(Targe
 }
 
 /// Remove one row of the new store (a chat takes its messages with it). The vectors are not
-/// removed one by one: the store keeps the ones it is told to (`vectors.keep`).
+/// removed one by one (the port has no such call): see [removeVectors].
 Future<void> removeTarget(StorageBackend backend, Target t) async {
   switch (t.kind) {
     case 'chats':
@@ -67,4 +66,21 @@ Future<void> removeTarget(StorageBackend backend, Target t) async {
     case 'vectors':
       break;
   }
+}
+
+/// Remove the vectors whose text hashes are [drop], and no other: the port takes the list of what
+/// to keep (`vectors.keep`), so the vectors it lists now, less [drop], are what it is told to keep.
+/// Returns how many vectors went.
+Future<int> removeVectors(StorageBackend backend, Set<String> drop) async {
+  final keep = <String>[];
+  var dropped = 0;
+  await listGroup(backend, 'vectors', (t) {
+    if (drop.contains(t.a)) {
+      dropped++;
+    } else {
+      keep.add(t.a);
+    }
+  });
+  if (dropped > 0) await backend.call('vectors.keep', {'hashes': keep});
+  return dropped;
 }

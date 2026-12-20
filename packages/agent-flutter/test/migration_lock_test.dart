@@ -164,6 +164,93 @@ void main() {
     });
   });
 
+  group('a clock that was set back, and a holder that is only quiet', () {
+    final future = DateTime.now().add(const Duration(hours: 1));
+
+    test(
+      'the owner file of a process that is gone, with a time in the future, is taken over',
+      () async {
+        // A process that is gone: it ran and ended.
+        final gone = (await Process.run('true', const [])).pid;
+        final owner = File('$path.migrate.owner')..writeAsStringSync('$gone:left-behind');
+        owner.setLastModifiedSync(future);
+        final since = Stopwatch()..start();
+        final lease = await _beside(path).acquire(timeout: const Duration(seconds: 10));
+        expect(since.elapsed, lessThan(const Duration(seconds: 5)), reason: 'not an hour');
+        await lease.release();
+      },
+    );
+
+    test('the owner file of a live process is not taken from it, whatever its time says', () async {
+      final stop = '${dir.path}/stop';
+      final holder = await Process.start('dart', [
+        'run',
+        'test/support/hold_lock.dart',
+        path,
+        stop,
+        '30000',
+        '400',
+      ]);
+      addTearDown(holder.kill);
+      final out = holder.stdout.transform(utf8.decoder).transform(const LineSplitter());
+      final locked = Completer<void>();
+      out.listen((l) {
+        if (l == 'locked' && !locked.isCompleted) locked.complete();
+      });
+      await locked.future.timeout(const Duration(seconds: 120));
+      final owner = File('$path.migrate.owner');
+      final who = owner.readAsStringSync();
+      owner.setLastModifiedSync(future);
+      await expectLater(
+        _beside(path).acquire(timeout: const Duration(milliseconds: 1500)),
+        throwsA(isA<TimeoutException>()),
+      );
+      expect(owner.readAsStringSync(), who, reason: 'its OS lock is held: it is alive');
+      File(stop).writeAsStringSync('go');
+      expect(await holder.exitCode, 0);
+    });
+
+    test(
+      'an owner of this process is judged from when it was first seen, not by its time',
+      () async {
+        // A file of this process (an isolate that was killed) whose time is long past: a waiter
+        // that first sees it now gives it the time it is judged by, from now.
+        final owner = File('$path.migrate.owner')..writeAsStringSync('$pid:left-behind');
+        owner.setLastModifiedSync(DateTime.now().subtract(const Duration(hours: 1)));
+        final since = Stopwatch()..start();
+        final lease = await _beside(path).acquire(timeout: const Duration(seconds: 10));
+        expect(since.elapsed, greaterThanOrEqualTo(_stale));
+        expect(since.elapsed, lessThan(const Duration(seconds: 5)));
+        await lease.release();
+      },
+    );
+
+    test(
+      'an owner of this process that shows signs of life is not taken from, whatever its time',
+      () async {
+        // Its beats put its time at odd places (the clock was set back): the file changes, which is
+        // what is looked at.
+        final owner = File('$path.migrate.owner')..writeAsStringSync('$pid:alive');
+        var beat = 0;
+        void touch() => owner.setLastModifiedSync(
+          DateTime.now().subtract(Duration(hours: 1, milliseconds: beat++)),
+        );
+        touch();
+        final beating = Timer.periodic(const Duration(milliseconds: 100), (_) => touch());
+        addTearDown(beating.cancel);
+        await expectLater(
+          _beside(path).acquire(timeout: const Duration(milliseconds: 1500)),
+          throwsA(isA<TimeoutException>()),
+        );
+        beating.cancel();
+        final since = Stopwatch()..start();
+        final lease = await _beside(path).acquire(timeout: const Duration(seconds: 10));
+        expect(since.elapsed, greaterThanOrEqualTo(_stale), reason: 'from the last sign of life');
+        await lease.release();
+      },
+    );
+  });
+
   group('processes', () {
     test('a live owner whose file has gone stale is not taken from: its OS lock is held', () async {
       final stop = '${dir.path}/stop';

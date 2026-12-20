@@ -49,14 +49,20 @@
   mode on a factory of its own, so the app's instance of the same file is neither shared nor closed:
   nothing compacted, every write refused) and is **never changed - it stays for three releases**.
   **The app never writes the new stores before the migration is complete, and never writes the old
-  database after it**: until it is complete the migration owns the ports it writes to. The move is
+  database after it**: until it is complete the migration may write a row again, and removes a row
+  only when it wrote it itself for a record the old database lost since (a snapshot per source); a
+  row it did not write is told, never removed. The move is
   resumable (the place is saved in `importState`, as `sembast:<store>` with the last key and `done`,
   after every 25 records or 8 MiB), idempotent (every write replaces by id), and checked again until
   it is complete: each store's place is kept with a fingerprint of the old store (a count and a hash
   of its records), and a store that is done but is not what was moved (the app ran between two
-  starts, a downgrade and an upgrade) is moved again, the rows of records it lost removed. Once
+  starts, a downgrade and an upgrade) is moved again, the rows it wrote for records it lost removed.
+  Another old database moved to the same store (`MigrationOptions.source`) leaves them all. Once
   complete, nothing is moved again: an old file that changed since (or appeared after
-  `markMigrationComplete`) is told, `MigrationReport.legacyChanged`, never moved over the new store.
+  `markMigrationComplete`) is told, `MigrationReport.legacyChanged`, never moved over the new store;
+  the file's size and time kept for it are those of the file as `openLegacyDatabase` read it, and
+  the store names are the ones the migration began with (another mapping before it is complete
+  throws `ArgumentError`).
   One at a time across processes (`<database>.migrate.lock`, an OS lock: a second window waits, then
   finds it done; a process that dies gives it up by dying) and across isolates of one process (an
   owner file `<database>.migrate.owner`, which the OS lock cannot do; run the migration from one
@@ -64,7 +70,7 @@
   up waiting no longer lets the one behind it in while the lock is held. Each store is checked
   before it is called done: the records are planned again, read back from the new store and compared
   - the count and a hash of the content (the sums of SHA-256 digests, so the order does not matter)
-  - and the rows each port lists are counted apart (`StoreReport.rows`), so an extra row shows; a
+  - and the rows each port lists are counted apart (`StoreReport.rows`), so a missing row shows and rows of others are told; a
     record that reads back wrong is written once more and counted (`StoreReport.rewritten`: 0 for a
     run that was only cut short), and if it still does not, `MigrationMismatch`.
     `MigrationOptions.storeNames` names the stores a host called differently. Ids are the live stores'

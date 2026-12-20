@@ -34,9 +34,12 @@ abstract class MigrationLock {
   /// isolate only, where there is no file system).
   ///
   /// The owner file's time is kept fresh every [heartbeat] by the migration that holds the lock;
-  /// one that has not been touched for [staleAfter] and whose process is gone (or is this one:
-  /// an isolate that was killed) is left behind, and taken over. Both are for tests; the defaults
-  /// are right for an app.
+  /// one that has not been touched for [staleAfter] and whose process is gone is left behind, and
+  /// taken over - for an owner of ANOTHER process, when its OS lock is free (a time in the future,
+  /// from a clock that was set back, does not hold it); for one of THIS process (an isolate that
+  /// was killed, or one that is only stopped) by the waiter's own monotonic clock: [staleAfter]
+  /// from when it first saw the file as it is, whatever the file's time says. Both are for tests;
+  /// the defaults are right for an app.
   factory MigrationLock.beside(
     String path, {
     Duration heartbeat = const Duration(seconds: 1),

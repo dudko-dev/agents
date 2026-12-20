@@ -207,7 +207,7 @@ avoided goes in the README.
   `markMigrationComplete`, `migrationStatus`; the `@complete` marker with the old database's
   fingerprint and file stat; each store's snapshot and meta in the `kv` namespace
   `sembast~migration`), `fingerprint.dart` (a store's `count:hash` of what the old database holds,
-  `storeNames` rules), `targets.dart` (list a port's rows, remove one: the ports the migration owns),
+  `storeNames` rules), `targets.dart` (list a port's rows, remove one - only a row the migration wrote),
   `handlers.dart` (one `Handler` per old store: where it goes, what is carried), `item.dart` (`Item`
   = a record's `Part`s: digest / apply / read back / the `Target` row it is; `carryNamespace`
   `sembast.<store>`, hashed over UTF-8), `message_ids.dart` (the contract's message-id rules for an
@@ -217,8 +217,17 @@ avoided goes in the README.
   processes), `legacy_open.dart` (`openLegacyDatabase`: sembast `readOnly` on a PRIVATE factory,
   never sembast's shared instance of the path), `report.dart`.
   **The hard rule (README): the app never writes the new stores before `@complete`, and never writes
-  sembast after it.** Until `@complete` the migration owns the ports it writes to (rows no old record
-  stands behind are removed); after it nothing is moved, a changed old file is only reported.
+  sembast after it.** Until `@complete` the migration removes a row only when IT wrote it (the
+  per-source snapshot in `kv` `sembast~migration`, kept for EVERY row the records make, in two slots
+  so that a run that dies writing it leaves the last whole one) for a record the old store lost;
+  never a row it did not write: the app's, another source's, an unknown one - those are told
+  (`RowCount.others`, a note), never removed (`migration_sources_test.dart`: two databases, two
+  sources, everything kept). All state is per `MigrationOptions.source`; `importState` is global
+  (not per owner) - one migration, one owner. After `@complete` nothing is moved, a changed old file
+  is only reported; the store names are pinned with the first call (another mapping before `@complete`
+  is an `ArgumentError`; after it the names of a call are not looked at), and the file's size and
+  time kept in `@complete` are those taken BEFORE the file was read (`statAtOpen`): a file that
+  changed meanwhile, or a database not opened by `openLegacyDatabase`, is compared by content.
   Rules, each with a test that fails without it: the old database is only read (never opened for
   writing, never compacted, never the app's instance; `migration_untouched_test.dart`,
   `migration_open_test.dart`); ids go through `keyOf` (`migration_keys_test.dart`: every key of
@@ -227,7 +236,8 @@ avoided goes in the README.
   where an undisturbed run does AND with `rewritten == 0` - the repair pass must not hide a resume
   bug); a store is done only when it reads back equal, and its rows are counted apart; a store that
   is done is looked at again until `@complete` (`migration_recheck_test.dart`: lost/gained records
-  in a done store, in the store being moved, sessions and runs, vectors; extra rows removed; a run
+  in a done store, in the store being moved, sessions and runs, vectors; rows nobody wrote kept and
+  told; a file changed after it was opened; the removal loop looks every few rows; a run
   another one finished stops; `@complete` then only reports `legacyChanged`; `markMigrationComplete`);
   nothing of the old store is dropped (`migration_stores_test.dart`, incl. `storeNames`); one
   migration at a time: callers of an isolate (a caller that gives up must not let the next in),

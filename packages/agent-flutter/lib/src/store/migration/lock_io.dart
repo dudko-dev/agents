@@ -40,6 +40,7 @@ Future<HeldFile> lockFile(
   final os = File('$path.migrate.lock');
   await owner.parent.create(recursive: true);
   final token = _newToken();
+  final sight = _Sight();
 
   bool late() => deadline != null && DateTime.now().isAfter(deadline);
 
@@ -47,7 +48,7 @@ Future<HeldFile> lockFile(
   var wait = 5;
   while (true) {
     if (await _create(owner, token)) break;
-    final stale = await _stale(owner, os, staleAfter);
+    final stale = await _stale(owner, os, staleAfter, sight);
     if (stale != null && await _break(owner, stale)) continue;
     if (late()) throw TimeoutException('another migration holds the lock', null);
     await Future<void>.delayed(Duration(milliseconds: wait));
@@ -104,21 +105,57 @@ Future<bool> _create(File owner, String token) async {
   return true;
 }
 
+/// How long the owner file has shown no sign of life, by a clock that only goes forward: from
+/// when THIS waiter first saw the file as it is now (its content and its time), and again from
+/// zero whenever either changes. A wall clock that was set back (or forward) is no use for this.
+class _Sight {
+  String? _content;
+  int? _modified;
+  final _watch = Stopwatch();
+
+  Duration quiet(String content, DateTime modified) {
+    final at = modified.millisecondsSinceEpoch;
+    if (content != _content || at != _modified) {
+      _content = content;
+      _modified = at;
+      _watch
+        ..reset()
+        ..start();
+    }
+    return _watch.elapsed;
+  }
+}
+
 /// What the owner file says, when it was left behind: not touched for [staleAfter] and its process
-/// gone - this process's own, when it is the same one (an isolate that was killed does not let
-/// go), the OS's word for it when it is another (its lock is free). Null: not stale (or gone).
-Future<String?> _stale(File owner, File os, Duration staleAfter) async {
+/// gone.
+///
+/// - The owner is another process: the file's time says it is quiet (a time in the future - the
+///   clock was set back - says nothing, and the OS lock alone decides), and the OS says it is
+///   gone (its lock is free).
+/// - The owner is this process (another isolate, or one that was killed and did not let go): there
+///   is no OS word for it, so the time alone decides - [staleAfter] of no sign of life, counted
+///   by this waiter's own monotonic clock from when it first saw the file as it is. A holder that
+///   is only stopped (a debugger, a long synchronous stretch) looks the same, and is taken over;
+///   the migration looks at whether it was, at every few rows (`engine.dart`), and run from ONE
+///   isolate.
+///
+/// Null: not stale (or gone).
+Future<String?> _stale(File owner, File os, Duration staleAfter, _Sight sight) async {
   final String content;
+  final DateTime modified;
   try {
     final stat = await owner.stat();
     if (stat.type == FileSystemEntityType.notFound) return null;
-    if (DateTime.now().difference(stat.modified) <= staleAfter) return null;
+    modified = stat.modified;
     content = await owner.readAsString();
   } on FileSystemException {
     return null;
   }
+  final quiet = sight.quiet(content, modified);
   final who = int.tryParse(content.split(':').first);
-  if (who == pid) return content;
+  if (who == pid) return quiet > staleAfter ? content : null;
+  final age = DateTime.now().difference(modified);
+  if (!age.isNegative && age <= staleAfter) return null;
   return await _osLockIsFree(os) ? content : null;
 }
 

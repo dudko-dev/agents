@@ -12,17 +12,24 @@ enum StoreOutcome {
 
 /// The rows of one port (a `kv` or `files` namespace is a port of its own here) the old store's
 /// records should have made, and the rows the new store lists there - counted apart from what the
-/// records read back as, so a row nothing stands behind shows.
+/// records read back as, so a row that is missing shows.
 class RowCount {
-  const RowCount(this.expected, this.found);
+  const RowCount(this.expected, this.found, {this.others = 0});
 
+  /// The rows the old store's records make.
   final int expected;
+
+  /// Of those, the rows the port lists.
   final int found;
 
-  Map<String, Object?> toJson() => {'expected': expected, 'found': found};
+  /// The rows the port lists that the records do not make: the app's own, or those of another old
+  /// database's migration. Told, never touched, and no failure of this migration.
+  final int others;
+
+  Map<String, Object?> toJson() => {'expected': expected, 'found': found, 'others': others};
 
   @override
-  String toString() => '$found of $expected';
+  String toString() => '$found of $expected${others == 0 ? '' : ' (+$others of others)'}';
 }
 
 /// One old sembast store, as the migration left it.
@@ -92,13 +99,13 @@ class StoreReport {
   /// agree - so this is not zero only when something the migration wrote was lost.
   final int rewritten;
 
-  /// Rows of the new store with no old record behind them that were removed: what an earlier run
-  /// wrote for a record the old database has lost since, and rows nothing the migration wrote
-  /// explains (the migration owns these ports until it is complete).
+  /// Rows of the new store that were removed: what an earlier run of this migration wrote for a
+  /// record the old database has lost since. Never a row the migration did not write.
   final int removed;
 
   /// The rows the new store lists, port by port (and namespace by namespace), against the rows the
-  /// old store's records should have made. Only for the ports that can be listed.
+  /// old store's records should have made. Only for the ports that can be listed. Rows of others
+  /// ([RowCount.others]) are told in the notes, and are no mismatch.
   final Map<String, RowCount> rows;
 
   /// What the migration did that a person would want told: a record carried or kept, a message

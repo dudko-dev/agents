@@ -10,6 +10,7 @@ import 'package:dudko_agent_flutter/dudko_agent_flutter.dart' show Json;
 import 'package:dudko_agent_flutter/migration.dart';
 import 'package:dudko_agent_flutter/src/store/port_util.dart' show answerObject;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sembast/sembast_io.dart';
 
 import 'helpers/migration_fixture.dart';
 import 'helpers/sqlite_backend.dart';
@@ -193,8 +194,8 @@ void main() {
     );
   });
 
-  group('until it is complete the migration owns the new store', () {
-    test('a row no old record stands behind is removed, and counted', () async {
+  group('a row nobody here wrote is never removed', () {
+    test('it is left as it is, and told', () async {
       final m = await Moved.make(seedApp);
       await m.backend.call('chats.put', _put('ghost'));
       await m.backend.call('kv.put', {'ns': 'main', 'key': 'ghost', 'json': 1});
@@ -204,13 +205,32 @@ void main() {
       });
       final report = await m.migrate();
       expectOk(report);
-      expect(report['chats']!.removed, 1);
-      expect(report['_main']!.removed, 1);
-      expect(report['skills']!.removed, 1);
-      expect(await m.raw('chats.get', {'id': 'ghost'}), isNull);
-      expect(await m.raw('kv.get', {'ns': 'main', 'key': 'ghost'}), isNull);
-      expect(await m.raw('lessons.get', {'id': 'ghost'}), isNull);
-      expect(await _text(m.backend), await _fresh(m));
+      for (final s in ['chats', '_main', 'skills']) {
+        expect(report[s]!.removed, 0, reason: s);
+      }
+      expect(await m.raw('chats.get', {'id': 'ghost'}), isNotNull);
+      expect(await m.raw('kv.get', {'ns': 'main', 'key': 'ghost'}), isNotNull);
+      expect(await m.raw('lessons.get', {'id': 'ghost'}), isNotNull);
+      expect(report['chats']!.rows['chats']!.others, 1);
+      expect(report['_main']!.rows['kv:main']!.others, 1);
+      expect(report['skills']!.rows['lessons']!.others, 1);
+      expect(notesAbout(report, 'left as they are'), hasLength(3));
+      expect(await isMigrationComplete(m.backend), isTrue, reason: 'no failure of the migration');
+    });
+
+    test('also when the old store changed and the rows it made are moved again', () async {
+      final m = await Moved.make(seedApp);
+      await _dieAt(m, 'runs.save');
+      await m.backend.call('chats.put', _put('ghost'));
+      await m.edit((l) async {
+        await l.delete('chats', 'chat-1');
+        await l.put('chats', 'chat-3', _chat('chat-3', 'new'));
+      });
+      final report = await m.migrate();
+      expectOk(report);
+      expect(report['chats']!.removed, 1, reason: 'chat-1: what the migration wrote for it');
+      expect(await m.raw('chats.get', {'id': 'chat-1'}), isNull);
+      expect(await m.raw('chats.get', {'id': 'ghost'}), isNotNull, reason: 'nobody here wrote it');
     });
 
     test('the rows of a port are counted apart from the records that were read back', () async {
@@ -218,6 +238,7 @@ void main() {
       final report = await m.migrate();
       expect(report['chats']!.rows['chats']!.expected, 2);
       expect(report['chats']!.rows['chats']!.found, 2);
+      expect(report['chats']!.rows['chats']!.others, 0);
       expect(report['files']!.rows['files:workspace']!.expected, 2);
       expect(report['files']!.rows['files:workspace']!.found, 2);
       expect(report['skills']!.rows['lessons']!.found, 1);
@@ -225,31 +246,28 @@ void main() {
       expect(report['_main']!.rows['kv:main']!.found, 4);
     });
 
-    test(
-      'an extra row that cannot be removed is a mismatch: the count says it, not the hash',
-      () async {
-        final m = await Moved.make(seedApp);
-        await m.backend.call('chats.put', _put('ghost'));
-        final tap = TapBackend(m.backend)
-          ..hook = (op, args, run, n) async {
-            if (op == 'chats.delete') return {'changeSeq': 1, 'updatedAt': 1};
-            return run();
-          };
-        Object? thrown;
-        try {
-          await migrateFromSembast(legacy: m.db, backend: tap);
-        } on MigrationMismatch catch (e) {
-          thrown = e;
-        }
-        final chats = (thrown! as MigrationMismatch).report['chats']!;
-        expect(chats.sourceCount, chats.targetCount, reason: 'every record reads back as it was');
-        expect(chats.sourceHash, chats.targetHash);
-        expect(chats.rows['chats']!.expected, 2);
-        expect(chats.rows['chats']!.found, 3);
-        expect(chats.reconciled, isFalse);
-        expect((await _state(m.backend, 'sembast:chats'))['done'], isNot(true));
-      },
-    );
+    test('a row that is missing is a mismatch: the count says it', () async {
+      final m = await Moved.make(seedApp);
+      // The store loses a row after it was read back, and before the rows are counted.
+      final tap = TapBackend(m.backend)
+        ..hook = (op, args, run, n) async {
+          if (op == 'chats.list') await m.backend.call('chats.delete', {'id': 'chat-2'});
+          return run();
+        };
+      Object? thrown;
+      try {
+        await migrateFromSembast(legacy: m.db, backend: tap);
+      } on MigrationMismatch catch (e) {
+        thrown = e;
+      }
+      final chats = (thrown! as MigrationMismatch).report['chats']!;
+      expect(chats.sourceCount, chats.targetCount, reason: 'every record read back as it was');
+      expect(chats.sourceHash, chats.targetHash);
+      expect(chats.rows['chats']!.expected, 2);
+      expect(chats.rows['chats']!.found, 1);
+      expect(chats.reconciled, isFalse);
+      expect((await _state(m.backend, 'sembast:chats'))['done'], isNot(true));
+    });
   });
 
   group('once it is complete, nothing is moved again', () {
@@ -303,6 +321,58 @@ void main() {
       final report = await m.migrate();
       expect(report.legacyChanged, isFalse);
     });
+
+    test(
+      'a file that changed after it was opened is told, though its size and time match',
+      () async {
+        final m = await Moved.make(seedApp);
+        // Another window writes to the old database after the migration opened it, before it ends.
+        await m.legacy.reopenWriter();
+        await m.legacy.put('chats', 'chat-9', _chat('chat-9', 'written after it was opened'));
+        await m.legacy.closeWriter();
+        expectOk(await m.migrate());
+        expect(await m.raw('chats.get', {'id': 'chat-9'}), isNull, reason: 'it moved what it read');
+        final marker = await _state(m.backend, 'sembast:@complete');
+        expect(marker['lastKey'], isNot(contains('size')), reason: 'not a file it can vouch for');
+        expect(marker['lastKey'], contains('fingerprint'));
+        final status = await migrationStatus(m.backend, legacyPath: m.legacy.path);
+        expect(status.legacyChanged, isTrue, reason: 'the content is compared, and differs');
+      },
+    );
+
+    test('a file touched while it was moved has no time kept, either', () async {
+      final m = await Moved.make(seedApp);
+      final tap = TapBackend(m.backend)
+        ..hook = (op, args, run, n) async {
+          if (n == 3) {
+            File(m.legacy.path).setLastModifiedSync(DateTime.now().add(const Duration(hours: 2)));
+          }
+          return run();
+        };
+      expectOk(await migrateFromSembast(legacy: m.db, backend: tap));
+      final marker = await _state(m.backend, 'sembast:@complete');
+      expect(marker['lastKey'], isNot(contains('modified')));
+      expect((await migrationStatus(m.backend, legacyPath: m.legacy.path)).legacyChanged, isFalse);
+    });
+
+    test(
+      'a database the host opened itself has no size or time kept: the content decides',
+      () async {
+        final m = await Moved.make(seedApp);
+        final theirs = await databaseFactoryIo.openDatabase(
+          m.legacy.path,
+          mode: DatabaseMode.readOnly,
+        );
+        addTearDown(theirs.close);
+        expectOk(await migrateFromSembast(legacy: theirs, backend: m.backend));
+        final marker = await _state(m.backend, 'sembast:@complete');
+        expect(marker['lastKey'], isNot(contains('size')));
+        expect(
+          (await migrationStatus(m.backend, legacyPath: m.legacy.path)).legacyChanged,
+          isFalse,
+        );
+      },
+    );
 
     test('a file that is gone is no change to report', () async {
       final m = await Moved.make(seedApp);
@@ -460,6 +530,45 @@ void main() {
         );
       },
     );
+
+    test('while it removes the rows an earlier run wrote, it looks every few of them', () async {
+      final m = await Moved.make((l) async {
+        for (var i = 1; i <= 12; i++) {
+          await l.put('chats', 'c${i.toString().padLeft(2, '0')}', _chat('c$i', 'x'));
+        }
+        await l.put('_main', 'settings', {'a': 1});
+      });
+      const options = MigrationOptions(checkpointRecords: 3);
+      await _dieAt(m, 'kv.put', options: options, when: (a) => a['ns'] == 'main');
+      await m.edit((l) async {
+        for (var i = 1; i <= 10; i++) {
+          await l.delete('chats', 'c${i.toString().padLeft(2, '0')}');
+        }
+        await l.put('chats', 'c13', _chat('c13', 'late'));
+      });
+      final tap = TapBackend(m.backend);
+      var deletes = 0;
+      tap.hook = (op, args, run, n) async {
+        final answer = await run();
+        if (op == 'chats.delete' && ++deletes == 4) {
+          // Another run completes the migration, now.
+          await m.backend.call('importState.set', {
+            'store': 'sembast:@complete',
+            'lastKey': null,
+            'done': true,
+          });
+        }
+        return answer;
+      };
+      final report = await migrateFromSembast(legacy: m.db, backend: tap, options: options);
+      expect(
+        tap.argsOf('chats.delete'),
+        hasLength(6),
+        reason: 'the fourth, and the two before it looks again (every 3): not all ten',
+      );
+      expect(report.stores.every((s) => s.outcome == StoreOutcome.alreadyDone), isTrue);
+      expect(tap.ops.where((o) => o == 'chats.put'), isEmpty, reason: 'it wrote nothing more');
+    });
 
     test(
       'a migration that was completed under a run that goes on to the end does not write the mark',
