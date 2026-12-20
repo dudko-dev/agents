@@ -45,8 +45,12 @@ class Child {
   final errors = StringBuffer();
   final _waiting = <(String, Completer<void>)>[];
 
-  static Future<Child> start(String script, List<String> args) async =>
-      Child._(await Process.start('dart', ['run', script, ...args]));
+  static Future<Child> start(String script, List<String> args) async {
+    final child = Child._(await Process.start('dart', ['run', script, ...args]));
+    // A test that fails leaves no process behind.
+    addTearDown(() => child.process.kill());
+    return child;
+  }
 
   /// Wait for the line [line] (as soon as it was printed, or now if it has been).
   Future<void> saw(String line) {

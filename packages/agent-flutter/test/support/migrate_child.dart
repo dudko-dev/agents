@@ -9,6 +9,7 @@
 // process killed there would.
 
 import 'dart:convert';
+import 'dart:async';
 import 'dart:io';
 
 import 'package:dudko_agent_flutter/migration.dart';
@@ -29,6 +30,8 @@ class _Say extends MigrationLock {
 }
 
 Future<void> main(List<String> a) async {
+  // Never outlives the test that started it, whatever became of that test.
+  final guard = Timer(const Duration(minutes: 5), () => exit(2));
   final old = await openLegacyDatabase(a[0]);
   final backend = TapBackend(SqliteBackend.open(dir: Directory(a[1])));
   final dieAt = a.length > 4 ? int.parse(a[4]) : null;
@@ -50,4 +53,5 @@ Future<void> main(List<String> a) async {
   File(a[2]).writeAsStringSync(jsonEncode({'report': report.toJson(), 'calls': backend.calls}));
   await old.close();
   await backend.close();
+  guard.cancel();
 }

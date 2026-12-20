@@ -156,7 +156,13 @@ void main() {
       expect((await _state(m.backend, 'sembast:memory'))['done'], isNot(true));
       final again = TapBackend(m.backend);
       expectOk(await migrateFromSembast(legacy: m.db, backend: again));
-      expect(again.ops, isNot(contains('chats.put')), reason: 'the chats were done');
+      // Not written, and not read back either: what the app changed in a store that was done
+      // since is not a record to move again.
+      expect(
+        again.ops.where((o) => o.startsWith('chats.') || o.startsWith('messages.')),
+        isEmpty,
+        reason: 'the chats were done',
+      );
       expect(again.ops, contains('session.replace'));
     });
 
