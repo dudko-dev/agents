@@ -18,6 +18,10 @@ class SqliteBackend implements StorageBackend {
   final _Clock _clock;
   final _notices = StreamController<StorageNotice>.broadcast(sync: true);
 
+  /// Whether [log] keeps the calls: a test that moves a lot of data turns it off (the arguments
+  /// would stay in memory).
+  bool keepLog = true;
+
   /// Every call made, in order: its operation's name and its arguments.
   final log = <({String op, Map<String, Object?> args})>[];
 
@@ -47,7 +51,7 @@ class SqliteBackend implements StorageBackend {
 
   @override
   Future<Object?> call(String op, Map<String, Object?> args) async {
-    log.add((op: op, args: args));
+    if (keepLog) log.add((op: op, args: args));
     final instead = interceptor?.call(op, args);
     if (instead != null) return instead;
     try {

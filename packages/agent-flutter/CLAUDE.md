@@ -200,6 +200,28 @@ avoided goes in the README.
   they did - `store_test.dart`, `chat_binding_test.dart` - and `openAgentDatabase` stays until
   they go), `database_io.dart` / `database_web.dart`. Their uses in this package, the app and the
   tests that keep them covered carry `ignore_for_file: deprecated_member_use`.
+- `lib/migration.dart` + `lib/src/store/migration/` — the one-time move of a device's sembast
+  database to the ports (pure Dart: no Flutter, no SQLite; entry `package:dudko_agent_flutter/migration.dart`):
+  `engine.dart` (`migrateFromSembast`, `isMigrationComplete`, the places saved in `importState` as
+  `<source>:<store>` and `<source>:@complete`, the check), `handlers.dart` (one `Handler` per old
+  store: where it goes, what is carried), `item.dart` (`Item` = a record's `Part`s: digest / apply /
+  read back; `carryNamespace` `sembast.<store>`), `message_ids.dart` (the contract's message-id
+  rules for an old chat), `canonical.dart` (sembast values to plain JSON, SHA-256 sums that do
+  not depend on order), `lock.dart` (`MigrationLock`: an OS file lock `<db>.migrate.lock` + an
+  in-isolate queue), `legacy_open.dart` (`openLegacyDatabase`: sembast `readOnly`), `report.dart`.
+  Rules, each with a test that fails without it: the old database is only read (never opened for
+  writing, never compacted; `migration_untouched_test.dart`); ids go through `keyOf`
+  (`migration_keys_test.dart`: every key of `fixtures/legacy/ids.json` in every keyed store); the
+  place is saved only after what it covers is written (`migration_resume_test.dart`: a crash at
+  EVERY backend call, before and after it, ends where an undisturbed run does); a store is done
+  only when it reads back equal; nothing of the old store is dropped (`migration_stores_test.dart`);
+  one migration at a time, across processes (`migration_processes_test.dart`: real `dart run`
+  children, `test/support/migrate_child.dart` / `hold_lock.dart`, one killed holding the lock);
+  memory does not grow with the number of records (`migration_large_test.dart`: children
+  `make_large.dart` / `large_child.dart`, a ~50 MB database against one three times the records).
+  A new old-store field or store goes in `handlers.dart` with a test in `migration_stores_test.dart`;
+  never move a record by anything but its handler's `plan` (the check re-plans it). The app's
+  switch to the ports (running the move before the app's first use of the new store) is not here.
 - `test/` — `traces_test.dart` (agent-protocol's client traces, frame by frame),
   `reducer_traces_test.dart` (its reducer traces: the browser core's Orchestrator events folded
   here, the state compared at every checkpoint), `graph_test.dart` (the graph in the chat at 320 /

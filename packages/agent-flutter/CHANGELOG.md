@@ -39,6 +39,34 @@
   `loaded` and `merged`, and `ChatRecord.header` (a listing's record: no messages read, no count in
   the sidebar). `AgentChat` reports a failed save to `FlutterError.reportError` instead of throwing
   it into the zone.
+- **The move from sembast** (`package:dudko_agent_flutter/migration.dart`, pure Dart: no Flutter,
+  no SQLite): `migrateFromSembast(legacy: await openLegacyDatabase(path), backend: storage)` moves
+  every store of the app's old database to the ports, and `isMigrationComplete(storage)` answers
+  from one read of the new store (the old file is not opened) whether a start needs it. The old
+  database is opened read-only (sembast's `readOnly` mode: nothing compacted, every write refused)
+  and is **never changed - it stays for three releases**. The move is resumable (the place is saved
+  in `importState`, as `sembast:<store>` with the last key and `done`, after every 25 records or
+  8 MiB), idempotent (every write replaces by id), and one at a time across processes
+  (`<database>.migrate.lock`, an OS file lock: a second window waits, then finds it done; a process
+  that dies gives it up by dying). Each store is checked before it is called done: the records are
+  planned again, read back from the new store and compared - the count and a hash of the content
+  (the sums of SHA-256 digests, so the order does not matter); a record that reads back wrong is
+  written once more, and if it still does not, `MigrationMismatch`. Ids are the live stores' own
+  `keyOf` rule (tested against `fixtures/legacy/ids.json`), and a message of an old chat gets the
+  id the contract's rules give it (no id: `legacy-` + base32 of the SHA-256 of `chatId`, `\n`,
+  index; a repeated id: `~k`). **Nothing the old database held is dropped**: chats, memory
+  (sessions), the notebook, runs, files (a large one as a blob), user skills, facts and the vectors
+  go to their ports; `model_listings` and the main store (settings, model, consent, last backup)
+  go to the settings port, namespaces `model_listings` and `main`; what the ports have no place for
+  - a chat's unknown field, a file's `updatedAt`, a record that is none of its store's kind, a store
+    of another name, a key that is not text - is carried whole in the settings port's namespace
+    `sembast.<store>` (`value:<key>` for a record, `leftover:<key>` for fields beside a moved
+    record), with a note in the report; search vectors of another model than the new store's stay in
+    the old database, with a note (they are made again from the text). A large database is moved a
+    record at a time: the memory the move adds does not grow with the number of records (the old
+    store holds the whole database in memory once it is open - that is sembast, not the move), and no
+    call is bigger than a 1 MiB part of a file. The app does not use the new store for what is
+    being moved until `isMigrationComplete` (the switch of the app is a later change).
 - Deprecated, and removed three releases after the one that deprecates them (with the `sembast`
   and `sembast_web` dependencies): `ChatStore`, `SembastContextStore`, `SembastSkillStore`,
   `SembastRunStore`, `SembastVfsStore`. They work as they did.

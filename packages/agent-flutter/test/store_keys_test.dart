@@ -6,44 +6,13 @@
 // stores and the migration cannot disagree on the id of a key.
 
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'helpers/id_cases.dart';
 import 'helpers/sqlite_backend.dart';
-
-class _Case {
-  _Case(this.note, this.key, this.id);
-  final String note;
-  final String key;
-  final String id;
-
-  String? get legacyKey => id == key ? null : key;
-}
-
-String _parts(Object? parts) {
-  final out = StringBuffer();
-  for (final piece in parts! as List<Object?>) {
-    final p = piece! as List<Object?>;
-    out.write((p[0]! as String) * (p[1]! as int));
-  }
-  return out.toString();
-}
-
-List<_Case> _cases() {
-  final file = File('../agent-protocol/storage/fixtures/legacy/ids.json');
-  final doc = jsonDecode(file.readAsStringSync()) as Map<String, Object?>;
-  return [
-    for (final c in (doc['cases']! as List<Object?>).cast<Map<String, Object?>>())
-      _Case(
-        c['note']! as String,
-        c['keyParts'] != null ? _parts(c['keyParts']) : c['key']! as String,
-        c['idParts'] != null ? _parts(c['idParts']) : c['id']! as String,
-      ),
-  ];
-}
 
 RunSnapshot _run(String id, {required String session}) => RunSnapshot(
   runId: id,
@@ -67,14 +36,14 @@ RunSnapshot _run(String id, {required String session}) => RunSnapshot(
   attempt: 1,
 );
 
-Matcher _legacyKeyOf(_Case c) => c.legacyKey == null ? isNull : equals(c.legacyKey);
+Matcher _legacyKeyOf(IdCase c) => c.legacyKey == null ? isNull : equals(c.legacyKey);
 
 void main() {
   late SqliteBackend backend;
   setUp(() => backend = SqliteBackend.open());
   tearDown(() => backend.dispose());
 
-  final cases = _cases();
+  final cases = idCases();
   test('the fixture is read whole', () => expect(cases.length, greaterThan(15)));
 
   group('a chat id', () {

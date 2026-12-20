@@ -22,7 +22,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart';
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_store/ports.dart';
 
@@ -258,9 +257,6 @@ class PortRunStore {
   }
 }
 
-/// The part of a large file one `blobs.putPart` carries, and one `blobs.get` range returns.
-const _partBytes = 1024 * 1024;
-
 /// The core's workspace on the storage ports: `VirtualFileSystem(store: PortVfsStore(backend))`
 /// keeps its files in the app's database, one entry per `<namespace>:<path>` as the sembast
 /// store does (the contract's `files`: a namespace and a path). A file of at most
@@ -317,7 +313,7 @@ class PortVfsStore implements VfsStore {
     var at = 0;
     do {
       final blob = answerObject(
-        await backend.call('blobs.get', {'sha256': sha, 'offset': at, 'length': _partBytes}),
+        await backend.call('blobs.get', {'sha256': sha, 'offset': at, 'length': blobPartBytes}),
       );
       final data = blob?['data'];
       if (blob == null || data is! String) return null;
@@ -356,45 +352,10 @@ class PortVfsStore implements VfsStore {
     if (bytes.length <= inlineMaxBytes) {
       args['inline'] = base64Encode(bytes);
     } else {
-      args['sha256'] = await _putBlob(bytes);
+      args['sha256'] = await putBlob(backend, bytes);
     }
     await backend.call('files.put', args);
     announce(sync, 'files', 'put', path, ns);
-  }
-
-  // The bytes as a complete blob, in parts: a call carries a bounded part. A blob that is there
-  // is not written again; a set that was begun before (an earlier try that did not finish) is
-  // carried on from the parts it holds, not started again - and written afresh from the first part
-  // when its parts are not the bytes (another writer cut them differently), which `blobs.commit`
-  // says (`blob_mismatch`: the set is left as it was).
-  Future<String> _putBlob(Uint8List bytes) async {
-    final sha = sha256.convert(bytes).toString();
-    final begun = answerObject(
-      await backend.call('blobs.begin', {'sha256': sha, 'size': bytes.length}),
-    );
-    if (begun?['state'] == 'complete') return sha;
-    final held = begun?['state'] == 'incomplete' ? intOf(begun?['parts']) : 0;
-    Future<void> write(int from) async {
-      for (var at = from * _partBytes, index = from; at < bytes.length; at += _partBytes, index++) {
-        final end = at + _partBytes < bytes.length ? at + _partBytes : bytes.length;
-        await backend.call('blobs.putPart', {
-          'sha256': sha,
-          'index': index,
-          'data': base64Encode(Uint8List.sublistView(bytes, at, end)),
-        });
-      }
-    }
-
-    await write(held);
-    try {
-      await backend.call('blobs.commit', {'sha256': sha});
-    } on StorageError catch (e) {
-      if (e.code != StorageErrorCode.blobMismatch || held == 0) rethrow;
-      // What an earlier try left was not these bytes' parts: every part again, then the commit.
-      await write(0);
-      await backend.call('blobs.commit', {'sha256': sha});
-    }
-    return sha;
   }
 
   @override
