@@ -675,58 +675,96 @@ An app that had the sembast stores moves what is in that database to the ports o
 import 'package:dudko_agent_flutter/migration.dart';
 
 final path = '${supportDir.path}/dudko-agent.db'; // the file `openAgentDatabase(name:)` made
-if (File(path).existsSync() && !await isMigrationComplete(storage)) {
-  final old = await openLegacyDatabase(path); // read only
-  try {
-    final report = await migrateFromSembast(
-      legacy: old,
-      backend: storage,
-      options: MigrationOptions(onProgress: (p) => print('${p.store} ${p.done}/${p.total}')),
-    );
-    print(report.notes); // what was carried or kept, and why
-  } finally {
-    await old.close();
+if (!await isMigrationComplete(storage)) {
+  if (!File(path).existsSync()) {
+    await markMigrationComplete(storage); // a fresh install: nothing to move, one flag to gate on
+  } else {
+    final old = await openLegacyDatabase(path); // read only
+    try {
+      final report = await migrateFromSembast(
+        legacy: old,
+        backend: storage,
+        options: MigrationOptions(onProgress: (p) => print('${p.store} ${p.done}/${p.total}')),
+      );
+      print(report.notes); // what was carried or kept, and why
+    } finally {
+      await old.close();
+    }
   }
 }
 ```
 
+**The rule the app keeps: it never writes the new stores before the migration is complete
+(`isMigrationComplete`), and never writes the old sembast database after it.** Until it is complete
+the migration owns the ports it writes to: it removes what no record of the old database stands
+behind (a chat the old database lost since an earlier try, a row nobody wrote for it), so a row
+the app wrote there meanwhile is removed too. After it is complete the migration moves nothing
+again: a change to the old database is told (`MigrationReport.legacyChanged`, or
+`migrationStatus(storage, legacyPath: path)`, which opens nothing when the file is as it was), and
+never moved over what the new store holds by then.
+
 It is safe to run at every start, and to run twice at once:
 
-- **The old database is only read, and stays for three releases.** `openLegacyDatabase` opens it in
-  sembast's `readOnly` mode (nothing is compacted, a write throws), so the file is byte for byte
-  what the old app left - going back to the old stores finds all of it. No new file but
-  `<database>.migrate.lock` appears beside it.
+- **The old database is only read, and stays for three releases.** `openLegacyDatabase` opens it
+  in sembast's `readOnly` mode on a factory of its own (not the instance sembast shares per path
+  with the app, which it would otherwise hand the migration - or close under the app): nothing is
+  compacted, a write throws, so the file is byte for byte what the old app left - going back to
+  the old stores finds all of it. No new file but `<database>.migrate.lock` and
+  `<database>.migrate.owner` appears beside it (while the migration runs).
 - **It can be cut short anywhere** (the app is killed, the device restarts): the place is saved in
   the new store (`importState`, one entry per old store: `sembast:chats`, ... and
   `sembast:@complete`), and the next call goes on from the last record saved. Every write replaces by
-  id, so a record moved twice is the same record.
+  id, so a record moved twice is the same record. What is saved is what was written: a run that
+  goes on has nothing to write again (`StoreReport.rewritten` is 0).
+- **A store that is done is not trusted until the whole migration is complete.** Each store's place
+  is kept with a fingerprint of the old store (the count of its records and a hash of their
+  content); every start looks at every store again, and one that is not what was moved - the old
+  database changed in between: an app that ran, a downgrade and an upgrade - is moved again, and the
+  rows of records it lost are removed (`StoreReport.removed`).
 - **It is checked.** When a store is moved, each of its records is read back from the new store and
   compared with the old one: the count and a hash of the content (`StoreReport.sourceCount` /
-  `targetCount` / `sourceHash` / `targetHash`). One that does not read back as it was is written
-  again; a store that still differs throws `MigrationMismatch` and is not marked done.
+  `targetCount` / `sourceHash` / `targetHash`), and the rows each port lists (a chat per chat, a
+  file per file, a setting per setting) are counted apart from that (`StoreReport.rows`: expected
+  and found), so a row nothing stands behind shows. One that does not read back as it was is written
+  again (and counted); a store that still differs throws `MigrationMismatch` and is not marked done.
 - **One at a time**, across processes: two windows of a desktop app that start it together take
   turns (an OS lock on `<database>.migrate.lock`); the second waits, then finds everything done.
+  The OS lock belongs to a process, not to an isolate, so isolates of one process take turns by an
+  owner file (`<database>.migrate.owner`, created exclusively, kept fresh while the migration
+  runs, taken over when a killed owner left it behind). Even so, **run the migration from one
+  isolate**; and a run that finds, before a store or at a checkpoint, that another one finished what
+  it is doing stops and writes nothing more.
+- **The stores the host named itself**: `MigrationOptions.storeNames` maps a store the migration
+  knows (`chats`, `memory`, `skills`, `runs`, `files`, ...) to the name it has in the database, for a
+  host that passed a `storeName` to `ChatStore` or the Sembast stores.
 - **Ids agree with the live stores**: a key goes through `keyOf`, the one rule of every keyed record
   (see above, tested against the contract's `fixtures/legacy/ids.json`). A message of an old chat
   with no id (or a repeated or unusable one) gets the id the contract gives it, so a chat moved
-  here and one saved by `PortChatStore` are the same to a reader.
+  here and one saved by `PortChatStore` are the same to a reader. One difference from the
+  reference backup reader: a message made different (`id~2`) keeps its original id in the chat's
+  leftover (`@ids`), not as the row's `legacyKey` - a store refuses a `legacyKey` that its id is not
+  the encoding of.
 - **Nothing is dropped.** Every store of the old database is moved: `chats` (header + one row per
   message), `memory` (sessions, in chunks of at most 1 MiB), `skills` (the notebook), `runs`,
   `files` (a file past 64 KiB as a blob, in parts of 1 MiB), `user_skills`, `memory_facts`,
   `search_vectors`, and the settings port's `model_listings` and `main` (settings, model, consent,
   last backup). What the ports have no place for is **carried** in the settings port's namespace
   `sembast.<store>`, whole (`value:<key>`) or beside its record (`leftover:<key>`: a chat's field the
-  ports do not know, a file's `updatedAt`) - a store of another name goes there entirely. One case
-  stays in sembast with a note instead: search vectors of another embedding model than the one the
-  new store already holds (vectors are derived data, made again from the text).
+  ports do not know, a file's `updatedAt`, a field that was `null`) - a store of another name goes
+  there entirely. A default filled in for a field a chat lacks (a title, a time) is told in the
+  notes. One case stays in sembast with a note instead: search vectors of another embedding model
+  than the one the new store already holds (vectors are derived data, made again from the text; they
+  go when sembast is removed).
 - **A large database is a record at a time.** sembast holds the whole database in memory once it
   is open (the old store's own cost); the move adds one record's copy, a call of at most about
-  1.4 MB, and a digest per vector.
+  1.4 MB, the key of each record (and of each row it makes) of the store being moved, and a digest
+  per vector.
 
 The move must finish before the app uses the new store for what is being moved: the stores of the
 ports replace what a record's id names, so a chat saved by the new store before the move reaches
-its chat would be replaced by the old one. (The app's switch to the ports waits for
-`isMigrationComplete`.) The web has no SQLite backend here: there is no move on the web.
+its chat would be replaced by the old one - or, until the move is complete, removed. (The app's
+switch to the ports waits for `isMigrationComplete`.) The web has no SQLite backend here: there is
+no move on the web.
 
 ### A chat in your app's routes
 

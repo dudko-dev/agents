@@ -13,7 +13,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
-import 'package:dudko_agent/dudko_agent.dart' show mimeFromPath;
+import 'package:dudko_agent/dudko_agent.dart' show RunSnapshot, mimeFromPath;
 import 'package:dudko_agent_store/ports.dart';
 
 import '../port_util.dart';
@@ -66,8 +66,21 @@ abstract class Handler {
   /// The old store's name.
   String get store;
 
+  /// Before the old store is read for its plan: what the plan needs to know of the new store (read
+  /// only: nothing is written).
+  Future<void> prepare() async {}
+
   /// Before the first record of a run.
   Future<void> begin() async {}
+
+  /// The rows of the new store that this old store's records are (or may be) written to and that
+  /// can be listed, apart from the ones a record's plan names: the migration owns them until it
+  /// is complete.
+  List<String> get groups => ['kv:${carryNamespace(store)}'];
+
+  /// Whether the migration is to hold the rows of [group] to what this store's records make
+  /// (false: it does not write them, so they are not its to remove).
+  bool owns(String group) => true;
 
   /// Before the migration saves its place: write what [Item.apply] held back.
   Future<void> flush() async {}
@@ -106,6 +119,9 @@ class ChatsHandler extends Handler {
   String get store => Legacy.chats;
 
   @override
+  List<String> get groups => ['chats', ...super.groups];
+
+  @override
   Item plan(Object key, Object? value) {
     if (key is! String) return carry(key, value, 'the key is not text');
     final raw = plain(value);
@@ -114,27 +130,58 @@ class ChatsHandler extends Handler {
     final rest = {...raw};
     final notes = <String>[];
 
+    // A field that is there and null is not a field that is missing: the ports have no null for
+    // these, so the chat gets what a missing one gets, and the null is kept beside the chat.
+    final nulls = <String>[];
+    bool wasNull(String field) {
+      if (rest.containsKey(field) && rest[field] == null) {
+        rest.remove(field);
+        nulls.add(field);
+        return true;
+      }
+      return false;
+    }
+
     String title = 'New chat';
-    if (rest['title'] is String) title = rest.remove('title') as String;
+    if (rest['title'] is String) {
+      title = rest.remove('title') as String;
+    } else {
+      notes.add('no title: given "New chat" ($key)');
+    }
     int takeMillis(String field) {
       final m = _millis(rest[field]);
-      if (m != null) rest.remove(field);
-      return m ?? 0;
+      if (m != null) {
+        rest.remove(field);
+        return m;
+      }
+      notes.add('no usable $field: given 0 ($key)');
+      return 0;
     }
 
     final createdAt = takeMillis('createdAt');
     final contentAt = takeMillis('updatedAt');
     Object? usage;
-    if (rest['totalUsage'] is Map) usage = rest.remove('totalUsage');
-    if (rest.containsKey('totalUsage') && rest['totalUsage'] == null) rest.remove('totalUsage');
+    if (rest['totalUsage'] is Map) {
+      usage = rest.remove('totalUsage');
+    } else {
+      wasNull('totalUsage');
+    }
     String? source;
-    if (rest['source'] is String) source = rest.remove('source') as String;
-    if (rest.containsKey('source') && rest['source'] == null) rest.remove('source');
+    if (rest['source'] is String) {
+      source = rest.remove('source') as String;
+    } else {
+      wasNull('source');
+    }
     if (rest['id'] == key) rest.remove('id');
 
-    // The messages, by the contract's rules for an old chat.
+    // The messages, by the contract's rules for an old chat. The id a message is given when it has
+    // none is made from the chat's own `id` field, as the reference reads an old chat; the key is
+    // what a record with no id of its own has.
+    final chatId = raw['id'] is String && (raw['id'] as String).isNotEmpty
+        ? raw['id'] as String
+        : key;
     final list = rest['messages'] is List ? rest.remove('messages') as List : const [];
-    if (rest.containsKey('messages') && rest['messages'] == null) rest.remove('messages');
+    wasNull('messages');
     final skipped = <Object?>[];
     final ids = <String>[];
     final originals = <String?>[]; // the id as given, when it was text
@@ -153,7 +200,7 @@ class ChatsHandler extends Handler {
         original = given;
         id = breaksIdRules(given) ? legacyId(given) : given;
       } else {
-        id = generatedMessageId(key, i);
+        id = generatedMessageId(chatId, i);
       }
       ids.add(id);
       originals.add(original);
@@ -196,6 +243,7 @@ class ChatsHandler extends Handler {
     if (skipped.isNotEmpty) notes.add('${skipped.length} messages were not objects, kept ($key)');
     if (skipped.isNotEmpty) rest['@messages'] = skipped;
     if (idsLeft.isNotEmpty) rest['@ids'] = idsLeft;
+    if (nulls.isNotEmpty) rest['@nulls'] = nulls;
     if (rest.isNotEmpty) notes.add(_leftoverNote(rest));
 
     final head = <String, Object?>{
@@ -209,6 +257,7 @@ class ChatsHandler extends Handler {
     };
     final view = {...head, 'messages': rows};
     final part = Part(
+      target: Target('chats', k.id),
       digest: digestOf(view),
       apply: () async {
         await backend.call('chats.put', {
@@ -310,6 +359,7 @@ class SessionsHandler extends Handler {
       Where.migrated,
       [
         Part(
+          target: Target('session', id),
           digest: digestOf({'id': id, 'items': items}),
           apply: () async {
             if (chunks.isEmpty) {
@@ -351,12 +401,16 @@ class RecordsHandler extends Handler {
   final String port;
 
   @override
+  List<String> get groups => [port, ...super.groups];
+
+  @override
   Item plan(Object key, Object? value) {
     if (key is! String) return carry(key, value, 'the key is not text');
     final json = plain(value);
     final k = keyOf(key);
     return Item(Where.migrated, [
       Part(
+        target: Target(port, k.id),
         digest: digestOf({'id': k.id, 'legacyKey': k.legacyKey, 'json': json}),
         apply: () async {
           await backend.call('$port.put', {'id': k.id, 'json': json, 'legacyKey': ?k.legacyKey});
@@ -384,6 +438,9 @@ class SettingsHandler extends Handler {
   final String namespace;
 
   @override
+  List<String> get groups => ['kv:$namespace', ...super.groups];
+
+  @override
   Item plan(Object key, Object? value) {
     if (key is! String) return carry(key, value, 'the key is not text');
     final json = plain(value);
@@ -406,12 +463,28 @@ class RunsHandler extends Handler {
     final snapshot = plain(value);
     if (snapshot is! Map<String, Object?>) return carry(key, value, 'the record is not a run');
     final k = keyOf(key);
-    final status = snapshot['status'] is String ? snapshot['status'] as String : 'unknown';
-    final remaining = snapshot['remaining'];
-    // What `PortRunStore` says is resumable: not complete, with steps left.
-    final resumable = status != 'complete' && remaining is List && remaining.isNotEmpty;
-    final session = snapshot['sessionId'];
-    final sessionId = session is String && session.isNotEmpty ? keyOf(session).id : null;
+    // What the live reader makes of the record - its defaults too (a missing session is
+    // `default`) - is what the row says, as `PortRunStore` writes it; a record it cannot read
+    // (no status, say) is moved as it is, as a run that is not resumable: the old reader skipped it.
+    RunSnapshot? live;
+    try {
+      live = RunSnapshot.fromJson(snapshot);
+    } on FormatException {
+      live = null;
+    }
+    final status = live != null
+        ? live.status
+        : snapshot['status'] is String
+        ? snapshot['status'] as String
+        : 'unknown';
+    final resumable = live != null && live.status != 'complete' && live.remaining.isNotEmpty;
+    final String? sessionId;
+    if (live != null) {
+      sessionId = live.sessionId.isEmpty ? null : keyOf(live.sessionId).id;
+    } else {
+      final session = snapshot['sessionId'];
+      sessionId = session is String && session.isNotEmpty ? keyOf(session).id : null;
+    }
     final view = {
       'runId': k.id,
       'legacyKey': k.legacyKey,
@@ -420,33 +493,42 @@ class RunsHandler extends Handler {
       'resumable': resumable,
       'snapshot': snapshot,
     };
-    return Item(Where.migrated, [
-      Part(
-        digest: digestOf(view),
-        apply: () async {
-          await backend.call('runs.save', {
-            'runId': k.id,
-            'legacyKey': ?k.legacyKey,
-            'sessionId': sessionId,
-            'status': status,
-            'resumable': resumable,
-            'snapshot': snapshot,
-          });
-        },
-        read: () async {
-          final r = answerObject(await backend.call('runs.get', {'runId': k.id}));
-          if (r == null) return null;
-          return digestOf({
-            'runId': r['runId'],
-            'legacyKey': r['legacyKey'],
-            'sessionId': r['sessionId'],
-            'status': r['status'],
-            'resumable': r['resumable'],
-            'snapshot': r['snapshot'],
-          });
-        },
-      ),
-    ], bytes: _weigh(snapshot));
+    return Item(
+      Where.migrated,
+      [
+        Part(
+          target: Target('runs', k.id),
+          digest: digestOf(view),
+          apply: () async {
+            await backend.call('runs.save', {
+              'runId': k.id,
+              'legacyKey': ?k.legacyKey,
+              'sessionId': sessionId,
+              'status': status,
+              'resumable': resumable,
+              'snapshot': snapshot,
+            });
+          },
+          read: () async {
+            final r = answerObject(await backend.call('runs.get', {'runId': k.id}));
+            if (r == null) return null;
+            return digestOf({
+              'runId': r['runId'],
+              'legacyKey': r['legacyKey'],
+              'sessionId': r['sessionId'],
+              'status': r['status'],
+              'resumable': r['resumable'],
+              'snapshot': r['snapshot'],
+            });
+          },
+        ),
+      ],
+      notes: [
+        if (live == null)
+          'the old reader cannot read this run: moved as it is, not resumable ($key)',
+      ],
+      bytes: _weigh(snapshot),
+    );
   }
 }
 
@@ -514,6 +596,7 @@ class FilesHandler extends Handler {
       Where.migrated,
       [
         Part(
+          target: Target('files', ns, k.id),
           digest: digest,
           apply: () async {
             final args = <String, Object?>{
@@ -568,6 +651,12 @@ class VectorsHandler extends Handler {
   @override
   String get store => Legacy.searchVectors;
 
+  @override
+  List<String> get groups => ['vectors', ...super.groups];
+
+  @override
+  bool owns(String group) => group != 'vectors' || _ours;
+
   /// Whether the new store takes these vectors: it has no model yet, or the same one. The vectors
   /// of another model stay in the old database (derived data: they are made again from the text).
   bool _ours = false;
@@ -576,18 +665,22 @@ class VectorsHandler extends Handler {
 
   static const _batch = 200;
 
+  bool _unset = false;
+
   @override
-  Future<void> begin() async {
+  Future<void> prepare() async {
     final m = model;
     if (m == null) return;
     final now = answerObject(await backend.call('vectors.model', const {}));
     final current = now?['model'];
-    if (current == null) {
-      await backend.call('vectors.setModel', {'model': m});
-      _ours = true;
-    } else {
-      _ours = current == m;
-    }
+    _unset = current == null;
+    _ours = _unset || current == m;
+  }
+
+  @override
+  Future<void> begin() async {
+    final m = model;
+    if (m != null && _unset) await backend.call('vectors.setModel', {'model': m});
   }
 
   @override
@@ -656,6 +749,7 @@ class VectorsHandler extends Handler {
     };
     return Item(Where.migrated, [
       Part(
+        target: Target('vectors', textHash),
         digest: digestOf(item),
         apply: () async {
           _held.add(item);

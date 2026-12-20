@@ -1,8 +1,9 @@
 // The one-time move from the old sembast database to the storage ports, on a device.
 //
 // - READ ONLY on the old side: the database is only read (open it with `openLegacyDatabase`, which
-//   is sembast's `readOnly` mode: nothing is compacted, every write throws). It is never changed,
-//   and stays as it was for three releases.
+//   is sembast's `readOnly` mode on a factory of its own: nothing is compacted, every write throws,
+//   and the app's own instance of the same file is neither shared nor closed). It is never
+//   changed, and stays as it was for three releases.
 // - ONE STORE AT A TIME, in key order, a record at a time: sembast holds the whole database in
 //   memory, so the migration adds as little as it can to that - one record's copy, a call of at
 //   most a few megabytes, and the keys of the store being moved. Nothing is read twice at once.
@@ -10,12 +11,22 @@
 //   in the new store (`importState`: `sembast:<store>`, the last key moved, `done`). A crash or a
 //   kill at any point is picked up from the last place saved; a record moved again is written
 //   again as it was (every write replaces by id), so the result is the same.
+// - A STORE THAT IS DONE IS NOT TRUSTED: until the whole migration is complete, every start looks
+//   at every old store again (a fingerprint: the count of its records and a hash of their content,
+//   kept with the store's place), and a store that is not what was moved is moved again - rows
+//   whose old record is gone are removed, the migration owning the ports until it is complete.
 // - CHECKED: when a store is moved, every one of its records is planned again, read back from the
-//   new store, and compared - the count and a hash of the content. A record that does not read
-//   back as it was is written once more; if it still does not, the migration fails with
-//   [MigrationMismatch] and the store is not marked done.
+//   new store, and compared - the count and a hash of the content; and the rows each port lists
+//   are counted against the rows the records should have made. A record that does not read back as
+//   it was is written once more (and counted: a run that was cut short and goes on has none to
+//   write again); if it still does not, the migration fails with [MigrationMismatch] and the store
+//   is not marked done.
+// - COMPLETE ONCE: the last thing written is `@complete`, with the fingerprint of the old
+//   database. Nothing is moved after it: an old database that changed since, or that was not
+//   there and now is, is told (`legacyChanged`), never moved over the new store.
 // - ONE MIGRATION AT A TIME (`MigrationLock`): two processes that start it together take turns;
-//   the second finds the stores done.
+//   the second finds the stores done. And a run that finds, at a checkpoint, that another run
+//   finished what it is doing stops and writes nothing more.
 //
 // Where each store goes: `handlers.dart`. The old database to pass is the one `openLegacyDatabase`
 // opens (read only); the new store is any `StorageBackend`.
@@ -24,14 +35,20 @@ import 'dart:async';
 
 import 'package:dudko_agent_store/ports.dart';
 import 'package:sembast/sembast.dart';
-import 'package:sembast/utils/database_utils.dart' show getNonEmptyStoreNames;
 
 import '../port_util.dart';
 import 'canonical.dart';
+import 'fingerprint.dart';
 import 'handlers.dart';
 import 'item.dart';
+import 'legacy_open.dart';
 import 'lock.dart';
 import 'report.dart';
+import 'state.dart';
+import 'targets.dart';
+
+export 'state.dart'
+    show MigrationStatus, isMigrationComplete, markMigrationComplete, migrationStatus;
 
 /// What the migration tells a host while it goes.
 class MigrationProgress {
@@ -51,6 +68,7 @@ class MigrationOptions {
     this.source = 'sembast',
     this.lock,
     this.lockTimeout,
+    this.storeNames = const {},
     this.checkpointRecords = 25,
     this.checkpointBytes = 8 * 1024 * 1024,
     this.onProgress,
@@ -67,6 +85,13 @@ class MigrationOptions {
   /// How long to wait for another migration to finish: for as long as it takes, by default.
   final Duration? lockTimeout;
 
+  /// For a host that gave one of the old stores a name of its own (the `storeName` of `ChatStore`,
+  /// `SembastContextStore`, `SembastSkillStore`, `SembastRunStore` or `SembastVfsStore`): the
+  /// store the migration knows by name (`chats`, `memory`, `skills`, `runs`, `files`,
+  /// `user_skills`, `memory_facts`, `model_listings`, `search_vectors`) to the name it has in the
+  /// database. What is moved, reported and kept in the new store goes by the first.
+  final Map<String, String> storeNames;
+
   /// The place is saved after this many records, or this many bytes of them, whichever is first.
   final int checkpointRecords;
   final int checkpointBytes;
@@ -74,28 +99,34 @@ class MigrationOptions {
   final void Function(MigrationProgress progress)? onProgress;
 }
 
-/// Whether the migration of [source] ran to the end: every store moved and checked. A cheap
-/// question (one read of the new store; the old database is not opened) for the host's start-up.
-Future<bool> isMigrationComplete(StorageBackend backend, {String source = 'sembast'}) async {
-  final s = answerObject(await backend.call('importState.get', {'store': '$source:@complete'}));
-  return s?['done'] == true;
-}
-
 /// Move the old database [legacy] to the new store [backend].
 ///
-/// Safe to call at every start: stores that are done are skipped, one that was cut short goes on
-/// from where it was, and when everything is done it costs a read of each store's place. Throws a
-/// [MigrationMismatch] when a store does not read back as it was (nothing is marked done for it),
-/// and whatever the backend throws; both are resumable by calling it again.
+/// Safe to call at every start, and nothing the old database holds is lost to a call that is cut
+/// short: until the migration is complete, every old store is looked at again, a store that is not
+/// what was moved is moved again, and one that was cut short goes on from where it was. Once it
+/// is complete, nothing is read of the old database but a look at whether it changed
+/// ([MigrationReport.legacyChanged]); nothing is moved again.
+///
+/// The app must not write the new stores before the migration is complete (the migration owns them
+/// until then, and removes what no old record stands behind), and must not write the old database
+/// after it (what it holds is not moved again).
+///
+/// Throws a [MigrationMismatch] when a store does not read back as it was (nothing is marked done
+/// for it), and whatever the backend throws; both are resumable by calling it again.
 Future<MigrationReport> migrateFromSembast({
   required Database legacy,
   required StorageBackend backend,
   MigrationOptions options = const MigrationOptions(),
 }) async {
+  checkStoreNames(options.storeNames);
+  final run = _Run(legacy, backend, options);
+  // Complete already: nothing to move, no lock to take.
+  final complete = await run.afterComplete();
+  if (complete != null) return complete;
   final lock = options.lock ?? MigrationLock.beside(legacy.path);
   final lease = await lock.acquire(timeout: options.lockTimeout);
   try {
-    return await _Run(legacy, backend, options).run();
+    return await run.run();
   } finally {
     await lease.release();
   }
@@ -123,6 +154,20 @@ Object _unplace(String place) {
   return place.startsWith('i:') ? (int.tryParse(rest) ?? rest) : rest;
 }
 
+/// Another run finished what this one was doing.
+class _Superseded implements Exception {
+  _Superseded(this.why);
+  final String why;
+}
+
+/// What a store's records were planned and counted as, and the rows they stand for.
+class _Scan {
+  final fingerprint = Tally();
+
+  /// The rows the records make, by `Target.group`: each row as `Target.encode`.
+  final targets = <String, Set<String>>{};
+}
+
 class _Run {
   _Run(this.db, this.backend, this.options);
 
@@ -130,35 +175,73 @@ class _Run {
   final StorageBackend backend;
   final MigrationOptions options;
 
-  String _state(String store) => '${options.source}:$store';
+  String get _source => options.source;
+  String _state(String store) => '$_source:$store';
+
+  /// The report of a migration that is complete: nothing moved, and the old database told apart
+  /// from what was moved - or null when it is not complete.
+  Future<MigrationReport?> afterComplete() async {
+    final done = await readCompleted(backend, _source);
+    if (done == null) return null;
+    final stores = legacyStores(db, options.storeNames);
+    String? why;
+    final stat = await legacyStat(db.path);
+    final same =
+        !done.none && stat != null && stat.size == done.size && stat.modified == done.modified;
+    if (!same) why = await legacyChangeNote(db, done, options.storeNames);
+    return MigrationReport(
+      [for (final (store, _) in stores) StoreReport.alreadyDone(store)],
+      legacyChanged: why != null,
+      legacyNote: why,
+    );
+  }
 
   Future<MigrationReport> run() async {
-    final present = getNonEmptyStoreNames(db).toSet();
-    final others = [
-      for (final name in present)
-        if (!Legacy.known.contains(name)) name,
-    ]..sort();
-    if (await isMigrationComplete(backend, source: options.source)) {
+    final stores = legacyStores(db, options.storeNames);
+    final complete = await afterComplete();
+    if (complete != null) return complete;
+    final stat = await legacyStat(db.path);
+    final reports = <StoreReport>[];
+    final fingerprints = <String, String>{};
+    try {
+      for (final (store, actual) in stores) {
+        reports.add(await _store(store, actual, reports, fingerprints));
+      }
+      await _guard(null);
+    } on _Superseded catch (e) {
+      // Another run finished: it wrote what there is to write, and so does not this one.
       return MigrationReport([
-        for (final store in [...Legacy.known, ...others]) StoreReport.alreadyDone(store),
+        ...reports,
+        for (var i = reports.length; i < stores.length; i++)
+          StoreReport.alreadyDone(stores[i].$1, notes: [if (i == reports.length) e.why]),
       ]);
     }
-    final reports = <StoreReport>[];
-    for (final store in [...Legacy.known, ...others]) {
-      reports.add(await _store(store, reports));
-    }
-    await backend.call('importState.set', {
-      'store': _state('@complete'),
-      'lastKey': null,
-      'done': true,
-    });
+    await writeCompleted(
+      backend,
+      _source,
+      Completed(
+        fingerprint: combineFingerprints(fingerprints),
+        size: stat?.size,
+        modified: stat?.modified,
+      ),
+    );
     return MigrationReport(reports);
   }
 
-  StoreRef<Object, Object?> _ref(String store) =>
-      store == Legacy.main ? StoreRef<Object, Object?>.main() : StoreRef<Object, Object?>(store);
+  /// Stop (by [_Superseded]) when another run finished the migration - or, given [store], that
+  /// store - while this one was at it.
+  Future<void> _guard(String? store) async {
+    if (await readCompleted(backend, _source) != null) {
+      throw _Superseded('another migration completed while this one was moving the old database');
+    }
+    if (store == null) return;
+    final s = answerObject(await backend.call('importState.get', {'store': _state(store)}));
+    if (s?['done'] == true) {
+      throw _Superseded('another migration finished "$store" while this one was moving it');
+    }
+  }
 
-  Future<Handler> _handler(String store) async {
+  Future<Handler> _handler(String store, StoreRef<Object, Object?> ref) async {
     switch (store) {
       case Legacy.chats:
         return ChatsHandler(backend);
@@ -179,139 +262,297 @@ class _Run {
       case Legacy.main:
         return SettingsHandler(backend, store, Legacy.mainNamespace);
       case Legacy.searchVectors:
-        final m = await _ref(store).record('model').get(db);
+        final m = await ref.record('model').get(db);
         return VectorsHandler(backend, m is String && m.isNotEmpty ? m : null);
       default:
         return OtherHandler(backend, store);
     }
   }
 
-  Future<StoreReport> _store(String store, List<StoreReport> before) async {
+  Future<StoreReport> _store(
+    String store,
+    String actual,
+    List<StoreReport> before,
+    Map<String, String> fingerprints,
+  ) async {
+    // Another run may have completed the migration since the last store: nothing more is read.
+    await _guard(null);
+    final ref = legacyRef(actual);
     final name = _state(store);
     final saved = answerObject(await backend.call('importState.get', {'store': name}));
-    if (saved?['done'] == true) return StoreReport.alreadyDone(store);
-
-    final ref = _ref(store);
+    final meta = await readMeta(backend, _source, store);
     final keys = [...await ref.findKeys(db)]..sort(_compareKeys);
-    final handler = await _handler(store);
+
+    // A store that is done is the old store as it was when it was moved, or it is moved again.
+    final notes = <String>[];
+    if (saved?['done'] == true && meta != null) {
+      final now = await storeFingerprint(db, ref);
+      if (now == meta.fingerprint) {
+        fingerprints[store] = now;
+        return StoreReport.alreadyDone(store);
+      }
+      notes.add('the old store changed after it was moved: moved again');
+    }
+
+    final handler = await _handler(store, ref);
+    await handler.prepare();
+    final scan = await _scan(ref, keys, handler);
+    final fingerprint = '${scan.fingerprint}';
+    fingerprints[store] = fingerprint;
+
+    // The same old store as the rows written so far were planned from: go on where it stopped.
+    // Otherwise (never moved, or changed) start over, and take away what an earlier run wrote for
+    // a record the old store has lost.
+    final same = meta != null && meta.fingerprint == fingerprint;
+    var removed = 0;
+    if (!same) {
+      await _guard(null);
+      if (saved != null) {
+        await backend.call('importState.set', {'store': name, 'lastKey': null, 'done': false});
+      }
+      final mine = _snapshotOf(scan);
+      if (meta != null) {
+        for (final t in await readSnapshot(backend, _source, store, meta)) {
+          if (!mine.contains(t)) {
+            await removeTarget(backend, Target.decode(t));
+            removed++;
+          }
+        }
+      }
+      await writeSnapshot(
+        backend,
+        _source,
+        store,
+        mine,
+        fingerprint: fingerprint,
+        groups: _groupsOf(scan, meta, handler),
+        previousChunks: meta?.chunks ?? 0,
+      );
+    }
     await handler.begin();
 
     // Where the last run stopped: the first key after the one saved.
     var from = 0;
-    final lastKey = saved?['lastKey'];
+    final lastKey = same ? (saved?['lastKey']) : null;
     if (lastKey is String) {
       final at = _unplace(lastKey);
       from = keys.indexWhere((k) => _compareKeys(k, at) > 0);
       if (from < 0) from = keys.length;
     }
 
-    var sinceSave = 0;
-    var bytes = 0;
-    Object? last;
-    Future<void> save() async {
-      await handler.flush();
-      // Nothing moved since the place was last saved: it says it already.
-      if (last == null || sinceSave == 0) return;
-      await backend.call('importState.set', {
-        'store': name,
-        'lastKey': _place(last),
-        'done': false,
-      });
-      sinceSave = 0;
-      bytes = 0;
-    }
-
-    for (var i = from; i < keys.length; i++) {
-      final item = handler.plan(keys[i], await ref.record(keys[i]).get(db));
-      await item.apply();
-      last = keys[i];
-      sinceSave++;
-      bytes += item.bytes;
-      options.onProgress?.call(MigrationProgress(store, i - from + 1, keys.length - from));
-      if (sinceSave >= options.checkpointRecords || bytes >= options.checkpointBytes) {
-        await save();
-      }
-    }
-    await save();
+    await _write(
+      store,
+      ref,
+      keys,
+      handler,
+      [for (var i = from; i < keys.length; i++) i],
+      saveAs: name,
+      progress: true,
+    );
 
     // The check: every record planned again, read back, compared.
-    var report = await _reconcile(store, ref, keys, handler);
-    if (!report.$1.reconciled) {
-      for (final i in report.$2) {
-        await handler.plan(keys[i], await ref.record(keys[i]).get(db)).apply();
-      }
-      await handler.flush();
-      report = await _reconcile(store, ref, keys, handler);
-      if (!report.$1.reconciled) {
-        throw MigrationMismatch(MigrationReport([...before, report.$1]));
-      }
+    var check = await _reconcile(ref, keys, handler);
+    var rewritten = 0;
+    if (!check.reconciled) {
+      rewritten = check.bad.length;
+      await _write(store, ref, keys, handler, check.bad);
+      check = await _reconcile(ref, keys, handler);
     }
+    // The rows each port lists, counted apart from the records: nothing else is there.
+    final rows = await _rows(store, handler, scan, meta);
+    removed += rows.$1;
+
+    final report = StoreReport(
+      store: store,
+      outcome: StoreOutcome.migrated,
+      records: keys.length,
+      migrated: check.migrated,
+      carried: check.carried,
+      kept: check.kept,
+      sourceCount: check.source.count,
+      targetCount: check.target.count,
+      sourceHash: check.source.hash,
+      targetHash: check.target.hash,
+      rewritten: rewritten,
+      removed: removed,
+      rows: rows.$2,
+      notes: [...notes, ...check.notes],
+    );
+    if (!report.reconciled) throw MigrationMismatch(MigrationReport([...before, report]));
+    await _guard(store);
     await backend.call('importState.set', {
       'store': name,
       'lastKey': keys.isEmpty ? null : _place(keys.last),
       'done': true,
     });
-    return report.$1;
+    return report;
   }
 
-  /// Plan every record, read it back, compare. Returns the report of the store and the indexes of
-  /// the records that did not read back as planned.
-  Future<(StoreReport, List<int>)> _reconcile(
+  /// Plan every record: the fingerprint of the old store and the rows its records make.
+  Future<_Scan> _scan(StoreRef<Object, Object?> ref, List<Object> keys, Handler handler) async {
+    final scan = _Scan();
+    for (final key in keys) {
+      final value = await ref.record(key).get(db);
+      scan.fingerprint.addDigest(sourceDigest(key, value));
+      for (final part in handler.plan(key, value).parts) {
+        final t = part.target;
+        if (t != null) (scan.targets[t.group] ??= {}).add(t.encode());
+      }
+    }
+    return scan;
+  }
+
+  /// The rows the new store cannot list (a session, a run), as the snapshot names them.
+  Set<String> _snapshotOf(_Scan scan) => {
+    for (final e in scan.targets.entries)
+      if (!listable(e.key)) ...e.value,
+  };
+
+  /// Where to look for rows no old record stands behind: the ports the records go to now, the
+  /// ones the store's handler writes to otherwise, and the ones an earlier run wrote to.
+  List<String> _groupsOf(_Scan scan, StoreMeta? meta, Handler handler) => ({
+    ...handler.groups,
+    ...scan.targets.keys,
+    ...?meta?.groups,
+  }.where((g) => listable(g) && handler.owns(g)).toList()..sort());
+
+  /// Write the records at [indexes] of [keys], a record at a time. At every checkpoint (after so
+  /// many records or bytes): see that no other run finished this store, write what the handler
+  /// held back and - given [saveAs] - save the place.
+  Future<void> _write(
     String store,
+    StoreRef<Object, Object?> ref,
+    List<Object> keys,
+    Handler handler,
+    List<int> indexes, {
+    String? saveAs,
+    bool progress = false,
+  }) async {
+    var since = 0;
+    var bytes = 0;
+    Object? last;
+    Future<void> checkpoint() async {
+      await _guard(store);
+      await handler.flush();
+      // Nothing moved since the place was last saved: it says it already.
+      if (saveAs == null || last == null || since == 0) return;
+      await backend.call('importState.set', {
+        'store': saveAs,
+        'lastKey': _place(last),
+        'done': false,
+      });
+      since = 0;
+      bytes = 0;
+    }
+
+    var n = 0;
+    for (final i in indexes) {
+      if (n == 0) await _guard(store);
+      final item = handler.plan(keys[i], await ref.record(keys[i]).get(db));
+      await item.apply();
+      last = keys[i];
+      n++;
+      since++;
+      bytes += item.bytes;
+      if (progress) options.onProgress?.call(MigrationProgress(store, n, indexes.length));
+      if (since >= options.checkpointRecords || bytes >= options.checkpointBytes) {
+        await checkpoint();
+        since = 0;
+        bytes = 0;
+      }
+    }
+    await checkpoint();
+  }
+
+  /// Plan every record, read it back, compare.
+  Future<_Check> _reconcile(
     StoreRef<Object, Object?> ref,
     List<Object> keys,
     Handler handler,
   ) async {
     await handler.prepareVerify();
-    final source = Tally();
-    final target = Tally();
-    final bad = <int>[];
-    var migrated = 0, carried = 0, kept = 0;
-    final notes = <String>{};
+    final check = _Check();
     var moreNotes = 0;
     for (var i = 0; i < keys.length; i++) {
       final item = handler.plan(keys[i], await ref.record(keys[i]).get(db));
       for (final n in item.notes) {
-        if (notes.length < 20) {
-          notes.add(n);
-        } else if (!notes.contains(n)) {
+        if (check.notes.length < 20) {
+          if (!check.notes.contains(n)) check.notes.add(n);
+        } else if (!check.notes.contains(n)) {
           moreNotes++;
         }
       }
       switch (item.where) {
         case Where.kept:
-          kept++;
+          check.kept++;
           continue;
         case Where.migrated:
-          migrated++;
+          check.migrated++;
         case Where.carried:
-          carried++;
+          check.carried++;
       }
       final planned = item.digest;
-      source.addDigest(planned);
+      check.source.addDigest(planned);
       final back = await item.read();
       if (back != null && back == planned) {
-        target.addDigest(back);
+        check.target.addDigest(back);
       } else {
-        bad.add(i);
+        check.bad.add(i);
       }
     }
-    if (moreNotes > 0) notes.add('... and $moreNotes more notes');
-    return (
-      StoreReport(
-        store: store,
-        outcome: StoreOutcome.migrated,
-        records: keys.length,
-        migrated: migrated,
-        carried: carried,
-        kept: kept,
-        sourceCount: source.count,
-        targetCount: target.count,
-        sourceHash: source.hash,
-        targetHash: target.hash,
-        notes: notes.toList(),
-      ),
-      bad,
-    );
+    if (moreNotes > 0) check.notes.add('... and $moreNotes more notes');
+    return check;
   }
+
+  /// The rows each port lists against the rows the records make: whatever is there and no record
+  /// stands behind is removed (the migration owns these ports until it is complete), and what is
+  /// left is counted. Returns the number of rows removed and the counts, by port.
+  Future<(int, Map<String, RowCount>)> _rows(
+    String store,
+    Handler handler,
+    _Scan scan,
+    StoreMeta? meta,
+  ) async {
+    final groups = _groupsOf(scan, meta, handler);
+    var removed = 0;
+    late Map<String, RowCount> rows;
+    for (var pass = 0; pass < 2; pass++) {
+      rows = {};
+      final extra = <Target>[];
+      for (final group in groups) {
+        final expected = scan.targets[group] ?? const <String>{};
+        var found = 0;
+        await listGroup(backend, group, (t) {
+          found++;
+          if (!expected.contains(t.encode())) extra.add(t);
+        });
+        if (expected.isNotEmpty || found > 0) rows[group] = RowCount(expected.length, found);
+      }
+      if (extra.isEmpty || pass == 1) break;
+      await _guard(store);
+      final vectors = extra.where((t) => t.kind == 'vectors').toList();
+      for (final t in extra) {
+        if (t.kind != 'vectors') await removeTarget(backend, t);
+      }
+      if (vectors.isNotEmpty) {
+        await backend.call('vectors.keep', {
+          'hashes': [
+            for (final t in scan.targets['vectors'] ?? const <String>{}) Target.decode(t).a,
+          ],
+        });
+      }
+      removed += extra.length;
+    }
+    return (removed, rows);
+  }
+}
+
+class _Check {
+  final source = Tally();
+  final target = Tally();
+  final bad = <int>[];
+  final notes = <String>[];
+  var migrated = 0, carried = 0, kept = 0;
+
+  bool get reconciled => bad.isEmpty;
 }

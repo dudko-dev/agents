@@ -271,6 +271,15 @@ void main() {
               isTrue,
               reason: 'resumed after call $n (${after ? 'after' : 'before'})',
             );
+            // What was saved is what was written: the check found nothing to write again, so it
+            // is the resume that did the work, not the repair after it.
+            for (final s in report.stores) {
+              expect(
+                s.rewritten,
+                0,
+                reason: '${s.store}, resumed after call $n (${after ? 'after' : 'before'})',
+              );
+            }
             expect(
               await _text(second),
               reference,
@@ -299,12 +308,64 @@ void main() {
       final report = await migrateFromSembast(legacy: m.db, backend: tap);
       expectOk(report);
       expect(lost, isTrue);
+      expect(report['chats']!.rewritten, 1, reason: 'the chat that lost a message');
+      expect(
+        report.stores.where((s) => s.store != 'chats').map((s) => s.rewritten),
+        everyElement(0),
+      );
       expect(
         tap.argsOf('messages.put').where((a) => a['msgId'] == 'msg-1' && a['chatId'] == 'chat-1'),
         hasLength(2),
         reason: 'once lost, once again',
       );
       expect((await m.backend.messageRows('chat-1')).length, 2);
+    });
+
+    test('vectors lost in a batch are found and written again, and counted', () async {
+      final m = await Moved.make(seedApp);
+      final tap = TapBackend(m.backend);
+      var lost = 0;
+      tap.hook = (op, args, run, number) async {
+        if (lost == 0 && op == 'vectors.put') {
+          lost++;
+          return {'changeSeq': 1, 'updatedAt': 1};
+        }
+        return run();
+      };
+      final report = await migrateFromSembast(legacy: m.db, backend: tap);
+      expectOk(report);
+      expect(lost, 1);
+      expect(report['search_vectors']!.rewritten, 2);
+      expect(tap.argsOf('vectors.put'), hasLength(2), reason: 'once lost, once again');
+    });
+
+    test('the rewrite is watched like the move: another run that finished stops it', () async {
+      final m = await Moved.make(seedApp);
+      final tap = TapBackend(m.backend);
+      var lostOnce = false;
+      var reads = 0;
+      tap.hook = (op, args, run, number) async {
+        if (!lostOnce && op == 'messages.put' && args['msgId'] == 'msg-1') {
+          lostOnce = true;
+          return {'changeSeq': 1, 'updatedAt': 1};
+        }
+        // The check reads the chats back: before the first read, another run finishes the store.
+        if (op == 'chats.get' && reads++ == 0) {
+          await m.backend.call('importState.set', {
+            'store': 'sembast:chats',
+            'lastKey': 's:chat-2',
+            'done': true,
+          });
+        }
+        return run();
+      };
+      final report = await migrateFromSembast(legacy: m.db, backend: tap);
+      expect(lostOnce, isTrue);
+      expect(tap.argsOf('chats.put').map((a) => a['id']), [
+        'chat-1',
+        'chat-2',
+      ], reason: 'no record is written again by a run that is no longer the one moving the store');
+      expect(report.stores.every((s) => s.outcome == StoreOutcome.alreadyDone), isTrue);
     });
 
     test('a store that does not read back as it was is not done, and the move stops', () async {

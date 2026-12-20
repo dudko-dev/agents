@@ -4,7 +4,14 @@ import 'lock.dart';
 
 String lockKey(String path) => path;
 
-Future<HeldFile> lockFile(String path, DateTime? deadline) async => _Nothing();
+Future<HeldFile> lockFile(
+  String path,
+  DateTime? deadline,
+  Duration heartbeat,
+  Duration staleAfter,
+) async => _Nothing();
+
+HeldFile nothing() => _Nothing();
 
 class _Nothing implements HeldFile {
   @override

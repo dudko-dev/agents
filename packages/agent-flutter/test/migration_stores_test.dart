@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:dudko_agent_flutter/migration.dart';
+import 'package:dudko_agent_flutter/src/store/migration/message_ids.dart' show generatedMessageId;
 import 'package:dudko_agent_flutter/src/store/port_util.dart' show readAllPages;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sembast/timestamp.dart';
@@ -266,7 +267,105 @@ void main() {
           {'index': 1, 'id': 'a\tb'},
         ],
       });
+      // Why it is not on the row: a row's legacy key must be the one its id is the encoding of, and
+      // the store refuses any other (the reference backup reader sets it on the `~2` row too, which
+      // no store can take).
+      await expectLater(
+        m.backend.call('messages.put', {
+          'chatId': 'c',
+          'msgId': 'a%09b~2',
+          'ord': 2,
+          'json': {'id': 'a%09b~2'},
+          'contentAt': 1,
+          'legacyKey': 'a\tb',
+        }),
+        throwsA(isA<Object>().having((e) => '$e', 'message', contains('invalid_argument'))),
+      );
     });
+
+    test(
+      'the id of a message with none is made from the chat\'s own id field, else its key',
+      () async {
+        final m = await Moved.make((l) async {
+          await l.put('chats', 'key-1', {
+            'id': 'record-id',
+            'messages': [
+              {'content': 'a'},
+              {'content': 'b'},
+            ],
+          });
+          await l.put('chats', 'key-2', {
+            'messages': [
+              {'content': 'a'},
+            ],
+          });
+          await l.put('chats', 'key-3', {
+            'id': '',
+            'messages': [
+              {'content': 'a'},
+            ],
+          });
+        });
+        expectOk(await m.migrate());
+        Future<List<Object?>> ids(String chat) async => [
+          for (final r in await m.backend.messageRows(chat)) r['msgId'],
+        ];
+        expect(await ids('key-1'), [
+          generatedMessageId('record-id', 0),
+          generatedMessageId('record-id', 1),
+        ]);
+        expect(await ids('key-2'), [generatedMessageId('key-2', 0)]);
+        expect(await ids('key-3'), [generatedMessageId('key-3', 0)], reason: 'an empty id is none');
+        // Pinned: the ids the contract's reference gives (`generatedMessageId`).
+        expect(generatedMessageId('record-id', 0), isNot(generatedMessageId('key-1', 0)));
+      },
+    );
+
+    test(
+      'a field that is null is not one that is missing: the null is kept, each default is told',
+      () async {
+        final m = await Moved.make((l) async {
+          await l.put('chats', 'nulls', {
+            'id': 'nulls',
+            'title': null,
+            'createdAt': null,
+            'updatedAt': 5,
+            'totalUsage': null,
+            'source': null,
+            'messages': null,
+          });
+          await l.put('chats', 'missing', {'id': 'missing', 'updatedAt': 5});
+        });
+        final report = await m.migrate();
+        expectOk(report);
+        final left =
+            (await m.call('kv.get', {'ns': 'sembast.chats', 'key': 'leftover:s:nulls'}))['json']
+                as Map;
+        expect(left['@nulls'], ['totalUsage', 'source', 'messages']);
+        expect(left.containsKey('title'), isTrue, reason: 'title: null stays, as it was');
+        expect(left['title'], isNull);
+        expect(left.containsKey('createdAt'), isTrue);
+        // The one that has no such fields has nothing beside it.
+        expect(await m.raw('kv.get', {'ns': 'sembast.chats', 'key': 'leftover:s:missing'}), isNull);
+        for (final chat in ['nulls', 'missing']) {
+          final head = await m.call('chats.get', {'id': chat});
+          expect(head['title'], 'New chat');
+          expect(head['createdAt'], 0);
+          expect(head['contentAt'], 5);
+          expect(
+            notesAbout(report, 'no title: given "New chat" ($chat)'),
+            isNotEmpty,
+            reason: chat,
+          );
+          expect(
+            notesAbout(report, 'no usable createdAt: given 0 ($chat)'),
+            isNotEmpty,
+            reason: chat,
+          );
+        }
+        expect(notesAbout(report, 'no usable updatedAt'), isEmpty);
+      },
+    );
 
     test('a message that was followed from another window is kept', () async {
       final m = await Moved.make((l) async {
@@ -498,6 +597,31 @@ void main() {
       final open = await PortRunStore(m.backend).interrupted();
       expect([for (final s in open) s.runId], ['run-1']);
       expect((await PortRunStore(m.backend).load('run-2'))!.status, 'complete');
+    });
+
+    test('a run is what the live reader makes of it: no session is the default session', () async {
+      final m = await Moved.make((l) async {
+        final json = _snapshot('r', status: 'executing', steps: true).toJson()..remove('sessionId');
+        await l.put('runs', 'r', json);
+        // No status: the live reader throws on it, so the run was never one that could be loaded.
+        final bare = _snapshot('s', status: 'executing', steps: true).toJson()..remove('status');
+        await l.put('runs', 's', bare);
+      });
+      final report = await m.migrate();
+      expectOk(report);
+      final r = await m.call('runs.get', {'runId': 'r'});
+      expect(r['sessionId'], 'default', reason: 'what `RunSnapshot.fromJson` gives');
+      expect(r['resumable'], isTrue);
+      expect((await PortRunStore(m.backend).load('r'))!.sessionId, 'default');
+      final s = await m.call('runs.get', {'runId': 's'});
+      expect(s['status'], 'unknown');
+      expect(s['resumable'], isFalse);
+      expect(notesAbout(report, 'cannot read this run'), isNotEmpty);
+      expect(
+        await PortRunStore(m.backend).load('s'),
+        isNull,
+        reason: 'the live reader skips it too',
+      );
     });
 
     test('a record that is no run is carried; one with no status is "unknown"', () async {
@@ -746,6 +870,10 @@ void main() {
       final long = carryNamespace('s' * 400);
       expect(long.runes.length, 256);
       expect(long, isNot(carryNamespace('${'s' * 399}t')), reason: 'a cut name is told apart');
+      // The hash is of the name's UTF-8 bytes (not of its UTF-16 units): fixed, so that two
+      // implementations of the rule agree.
+      expect(carryNamespace('\u00e9' * 300), 'sembast.${'\u00e9' * 230}%~7250b66610f8b7db');
+      expect(carryNamespace('\u{1F600}' * 300), 'sembast.${'\u{1F600}' * 230}%~3a49cf350579afd4');
       for (final name in ['a:b', 'x\ny', '50%', 's' * 400, '\u{1F600}' * 300]) {
         final ns = carryNamespace(name);
         expect(ns.contains(':'), isFalse, reason: name);
@@ -769,6 +897,60 @@ void main() {
         expect(row['json'], {'store': n}, reason: n);
       }
       expect({for (final n in names) carryNamespace(n)}.length, names.length);
+    });
+  });
+
+  group('stores the host named itself (`storeNames`)', () {
+    test(
+      'a store with a name of the host\'s is moved from it, and reported as the app\'s',
+      () async {
+        final m = await Moved.make((l) async {
+          await l.put('my_chats', 'c1', {
+            'id': 'c1',
+            'title': 'Mine',
+            'createdAt': 1,
+            'updatedAt': 2,
+            'messages': [
+              {'id': 'a', 'role': 'user', 'content': 'x'},
+            ],
+          });
+          await l.put('my_runs', 'r1', _snapshot('r1', status: 'executing', steps: true).toJson());
+          await l.put('extra', 'k', 1);
+        });
+        final report = await m.migrate(
+          options: const MigrationOptions(storeNames: {'chats': 'my_chats', 'runs': 'my_runs'}),
+        );
+        expectOk(report);
+        expect(report['chats']!.records, 1);
+        expect(report['runs']!.records, 1);
+        expect(report['my_chats'], isNull, reason: 'it is the app\'s chats, whatever it is called');
+        expect((await m.call('chats.get', {'id': 'c1'}))['title'], 'Mine');
+        expect((await m.call('runs.get', {'runId': 'r1'}))['resumable'], isTrue);
+        expect((await m.call('importState.get', {'store': 'sembast:chats'}))['done'], isTrue);
+        expect(await m.raw('importState.get', {'store': 'sembast:my_chats'}), isNull);
+        // Without the names, the same database is two stores of the kind the ports do not model.
+        final plain = await m.migrate(options: const MigrationOptions(source: 'plain'));
+        expect(plain['my_chats']!.carried, 1);
+        expect(plain['chats']!.records, 0);
+      },
+    );
+
+    test('a name that cannot be is refused, before anything is read', () async {
+      final m = await Moved.make(seedApp);
+      Future<void> refused(Map<String, String> names) => expectLater(
+        m.migrate(options: MigrationOptions(storeNames: names)),
+        throwsArgumentError,
+        reason: '$names',
+      );
+      await refused({'nothing': 'x'});
+      await refused({'_main': 'other'});
+      await refused({'chats': ''});
+      await refused({'chats': 'files'});
+      await refused({'chats': 'x', 'runs': 'x'});
+      // A store of the database that has the name of one the migration knows, which was moved
+      // away from it: it would share that store's place.
+      await refused({'chats': 'my_chats'});
+      expect(await isMigrationComplete(m.backend), isFalse);
     });
   });
 

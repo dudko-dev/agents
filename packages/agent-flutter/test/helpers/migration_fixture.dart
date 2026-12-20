@@ -125,7 +125,7 @@ class Moved {
   Moved(this.legacy, this.db, this.backend);
 
   final LegacyDb legacy;
-  final Database db;
+  Database db;
   final SqliteBackend backend;
 
   /// Make the old database, seed it, open the new store. [onFile] may change the file once it is
@@ -146,6 +146,17 @@ class Moved {
     final db = await legacy.openForReading();
     addTearDown(() => db.close());
     return Moved(legacy, db, backend);
+  }
+
+  /// Change the old database the way the app did between two runs of the migration: close it,
+  /// open it for writing, [edit] it, and open it for reading again.
+  Future<void> edit(Future<void> Function(LegacyDb legacy) edit) async {
+    await db.close();
+    await legacy.reopenWriter();
+    await edit(legacy);
+    await legacy.closeWriter();
+    db = await legacy.openForReading();
+    addTearDown(() => db.close());
   }
 
   Future<MigrationReport> migrate({MigrationOptions options = const MigrationOptions()}) =>

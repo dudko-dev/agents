@@ -1,6 +1,8 @@
 // One record of the old database, planned: what it becomes in the new store, how to write it, and
 // how to read it back to compare.
 
+import 'dart:convert';
+
 import 'package:crypto/crypto.dart';
 import 'package:dudko_agent_store/ports.dart';
 
@@ -19,12 +21,37 @@ enum Where {
   kept,
 }
 
+/// A row of the new store, named: what an old record became there, and so what is to go when the
+/// old record goes. [kind] is the port (`chats`, `session`, `runs`, `lessons`, `skills`, `memory`,
+/// `files`, `kv`, `vectors`); [a] is its id, or the namespace of a `kv` / `files` row, whose key
+/// / path is [b].
+class Target {
+  const Target(this.kind, this.a, [this.b]);
+
+  final String kind;
+  final String a;
+  final String? b;
+
+  /// What the rows of one port (and namespace) are called when they are counted together.
+  String get group => kind == 'kv' || kind == 'files' ? '$kind:$a' : kind;
+
+  String encode() => jsonEncode([kind, a, ?b]);
+
+  static Target decode(String s) {
+    final l = jsonDecode(s) as List;
+    return Target(l[0] as String, l[1] as String, l.length > 2 ? l[2] as String : null);
+  }
+}
+
 /// A piece of a record the new store holds in one place (a chat with its messages, a file's
 /// entry, a setting): its [digest] as the old record says it should be, how to [apply] it
 /// (idempotent: writing it again changes nothing), and how to [read] it back as a digest (null:
 /// not there).
 class Part {
-  Part({required this.digest, required this.apply, required this.read});
+  Part({required this.digest, required this.apply, required this.read, this.target});
+
+  /// The row this piece is (null: it is not a row of its own, the vectors' model).
+  final Target? target;
 
   final BigInt digest;
   final Future<void> Function() apply;
@@ -81,7 +108,7 @@ String carryNamespace(String store) {
   final name = 'sembast.$encoded';
   if (name.runes.length <= 256) return name;
   // The namespace is at most 256 characters: a cut, and a hash of the whole name.
-  final hash = sha256.convert(store.codeUnits).toString().substring(0, 16);
+  final hash = sha256.convert(utf8.encode(store)).toString().substring(0, 16);
   return '${String.fromCharCodes(name.runes.take(256 - 18))}%~$hash';
 }
 
@@ -99,6 +126,7 @@ String carryKey(Object key, {String kind = 'value'}) =>
 Part kvPart(StorageBackend backend, String ns, String key, Object? json) {
   final k = keyOf(key);
   return Part(
+    target: Target('kv', ns, k.id),
     digest: digestOf({'ns': ns, 'id': k.id, 'legacyKey': k.legacyKey, 'json': json}),
     apply: () async {
       await backend.call('kv.put', {

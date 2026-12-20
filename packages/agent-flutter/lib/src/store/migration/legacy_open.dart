@@ -11,3 +11,7 @@ import 'legacy_open_stub.dart' if (dart.library.io) 'legacy_open_io.dart' as pla
 /// There is no SQLite backend in a browser, so there is nothing to migrate to there: this throws
 /// an [UnsupportedError] on the web.
 Future<Database> openLegacyDatabase(String path) => platform.openReadOnly(path);
+
+/// The size and time (milliseconds since the epoch) of the old database's file, or null when
+/// there is none (or no file system).
+Future<({int size, int modified})?> legacyStat(String path) => platform.statOf(path);

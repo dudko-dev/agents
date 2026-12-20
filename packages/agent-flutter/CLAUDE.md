@@ -202,26 +202,44 @@ avoided goes in the README.
   tests that keep them covered carry `ignore_for_file: deprecated_member_use`.
 - `lib/migration.dart` + `lib/src/store/migration/` — the one-time move of a device's sembast
   database to the ports (pure Dart: no Flutter, no SQLite; entry `package:dudko_agent_flutter/migration.dart`):
-  `engine.dart` (`migrateFromSembast`, `isMigrationComplete`, the places saved in `importState` as
-  `<source>:<store>` and `<source>:@complete`, the check), `handlers.dart` (one `Handler` per old
-  store: where it goes, what is carried), `item.dart` (`Item` = a record's `Part`s: digest / apply /
-  read back; `carryNamespace` `sembast.<store>`), `message_ids.dart` (the contract's message-id
-  rules for an old chat), `canonical.dart` (sembast values to plain JSON, SHA-256 sums that do
-  not depend on order), `lock.dart` (`MigrationLock`: an OS file lock `<db>.migrate.lock` + an
-  in-isolate queue), `legacy_open.dart` (`openLegacyDatabase`: sembast `readOnly`), `report.dart`.
+  `engine.dart` (`migrateFromSembast`, `MigrationOptions` incl. `storeNames`, the check, the guard
+  that stops a run another one finished), `state.dart` (`isMigrationComplete`,
+  `markMigrationComplete`, `migrationStatus`; the `@complete` marker with the old database's
+  fingerprint and file stat; each store's snapshot and meta in the `kv` namespace
+  `sembast~migration`), `fingerprint.dart` (a store's `count:hash` of what the old database holds,
+  `storeNames` rules), `targets.dart` (list a port's rows, remove one: the ports the migration owns),
+  `handlers.dart` (one `Handler` per old store: where it goes, what is carried), `item.dart` (`Item`
+  = a record's `Part`s: digest / apply / read back / the `Target` row it is; `carryNamespace`
+  `sembast.<store>`, hashed over UTF-8), `message_ids.dart` (the contract's message-id rules for an
+  old chat), `canonical.dart` (sembast values to plain JSON, SHA-256 sums that do not depend on
+  order), `lock.dart` (`MigrationLock`: an in-isolate queue + `lock_io.dart`'s owner file
+  `<db>.migrate.owner` for isolates of one process + the OS lock `<db>.migrate.lock` for other
+  processes), `legacy_open.dart` (`openLegacyDatabase`: sembast `readOnly` on a PRIVATE factory,
+  never sembast's shared instance of the path), `report.dart`.
+  **The hard rule (README): the app never writes the new stores before `@complete`, and never writes
+  sembast after it.** Until `@complete` the migration owns the ports it writes to (rows no old record
+  stands behind are removed); after it nothing is moved, a changed old file is only reported.
   Rules, each with a test that fails without it: the old database is only read (never opened for
-  writing, never compacted; `migration_untouched_test.dart`); ids go through `keyOf`
-  (`migration_keys_test.dart`: every key of `fixtures/legacy/ids.json` in every keyed store); the
-  place is saved only after what it covers is written (`migration_resume_test.dart`: a crash at
-  EVERY backend call, before and after it, ends where an undisturbed run does); a store is done
-  only when it reads back equal; nothing of the old store is dropped (`migration_stores_test.dart`);
-  one migration at a time, across processes (`migration_processes_test.dart`: real `dart run`
-  children, `test/support/migrate_child.dart` / `hold_lock.dart`, one killed holding the lock);
-  memory does not grow with the number of records (`migration_large_test.dart`: children
-  `make_large.dart` / `large_child.dart`, a ~50 MB database against one three times the records).
-  A new old-store field or store goes in `handlers.dart` with a test in `migration_stores_test.dart`;
-  never move a record by anything but its handler's `plan` (the check re-plans it). The app's
-  switch to the ports (running the move before the app's first use of the new store) is not here.
+  writing, never compacted, never the app's instance; `migration_untouched_test.dart`,
+  `migration_open_test.dart`); ids go through `keyOf` (`migration_keys_test.dart`: every key of
+  `fixtures/legacy/ids.json` in every keyed store); the place is saved only after what it covers is
+  written (`migration_resume_test.dart`: a crash at EVERY backend call, before and after it, ends
+  where an undisturbed run does AND with `rewritten == 0` - the repair pass must not hide a resume
+  bug); a store is done only when it reads back equal, and its rows are counted apart; a store that
+  is done is looked at again until `@complete` (`migration_recheck_test.dart`: lost/gained records
+  in a done store, in the store being moved, sessions and runs, vectors; extra rows removed; a run
+  another one finished stops; `@complete` then only reports `legacyChanged`; `markMigrationComplete`);
+  nothing of the old store is dropped (`migration_stores_test.dart`, incl. `storeNames`); one
+  migration at a time: callers of an isolate (a caller that gives up must not let the next in),
+  isolates of a process (`Isolate.run`, an isolate killed holding it), processes (real `dart run`
+  children, `test/support/migrate_child.dart` / `hold_lock.dart` / `try_lock.dart`, one killed
+  holding the lock; `migration_lock_test.dart`, `migration_processes_test.dart`); memory does not
+  grow with the number of records (`migration_large_test.dart`: children `make_large.dart` /
+  `large_child.dart`, a ~50 MB database against one three times the records). A new old-store field
+  or store goes in `handlers.dart` with a test in `migration_stores_test.dart` and a `Target` for
+  every row it makes (else a row nothing stands behind is not told); never move a record by anything
+  but its handler's `plan` (the check re-plans it). The app's switch to the ports (running the move
+  before the app's first use of the new store) is not here.
 - `test/` — `traces_test.dart` (agent-protocol's client traces, frame by frame),
   `reducer_traces_test.dart` (its reducer traces: the browser core's Orchestrator events folded
   here, the state compared at every checkpoint), `graph_test.dart` (the graph in the chat at 320 /

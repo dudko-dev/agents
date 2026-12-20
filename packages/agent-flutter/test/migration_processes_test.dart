@@ -91,7 +91,10 @@ void main() {
       final firstStarted = Completer<void>();
       final release = Completer<void>();
       tap.hook = (op, args, run, number) async {
-        if (number == 1) {
+        // The first question about a store: the lock is this migration's by then.
+        if (!firstStarted.isCompleted &&
+            op == 'importState.get' &&
+            args['store'] == 'sembast:chats') {
           firstStarted.complete();
           await release.future;
         }
@@ -102,13 +105,13 @@ void main() {
       final second = TapBackend(m.backend);
       final secondReport = migrateFromSembast(legacy: m.db, backend: second);
       await Future<void>.delayed(const Duration(milliseconds: 300));
-      expect(second.calls, 0, reason: 'it waits for the lock');
+      expect(second.ops, ['importState.get'], reason: 'it asked whether it is complete, and waits');
       release.complete();
       final r1 = await first;
       final r2 = await secondReport;
       expect(r1.stores.every((s) => s.outcome == StoreOutcome.migrated), isTrue);
       expect(r2.stores.every((s) => s.outcome == StoreOutcome.alreadyDone), isTrue);
-      expect(second.ops, ['importState.get']);
+      expect(second.ops, ['importState.get', 'importState.get'], reason: 'complete: nothing more');
       expect(await _text(m.backend), reference);
     });
 
@@ -136,7 +139,7 @@ void main() {
           ),
           throwsA(isA<TimeoutException>()),
         );
-        expect(tap.calls, 0);
+        expect(tap.ops, ['importState.get'], reason: 'it asked whether it is complete, no more');
         await lease.release();
         await lease.release(); // twice is harmless
         expectOk(await m.migrate());
@@ -180,7 +183,11 @@ void main() {
       final winner = oa.values.first == 'migrated' ? ra : rb;
       final loser = identical(winner, ra) ? rb : ra;
       expect(winner['calls'], greaterThan(60));
-      expect(loser['calls'], 1, reason: 'one question: is it complete?');
+      expect(
+        loser['calls'],
+        2,
+        reason: 'two questions: is it complete (before, and after the lock)',
+      );
       expect(((winner['report']! as Map)['ok']), isTrue);
 
       final after = SqliteBackend.open(dir: sqliteDir);
@@ -252,7 +259,7 @@ void main() {
         ),
         throwsA(isA<TimeoutException>()),
       );
-      expect(tap.calls, 0, reason: 'it did not start before it had the lock');
+      expect(tap.ops, ['importState.get'], reason: 'it did not start before it had the lock');
       File(stop).writeAsStringSync('go');
       expect(await holder.exitCode, 0, reason: '${holder.errors}');
       expectOk(await m.migrate(options: const MigrationOptions(lockTimeout: Duration(seconds: 5))));

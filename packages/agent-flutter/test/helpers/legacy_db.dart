@@ -30,6 +30,8 @@ class LegacyDb {
   Future<void> put(String store, Object key, Object? value) =>
       this.store(store).record(key).put(db, value);
 
+  Future<void> delete(String store, Object key) => this.store(store).record(key).delete(db);
+
   Future<void> putAll(String store, Map<String, Object?> records) async {
     await db.transaction((txn) async {
       for (final e in records.entries) {
@@ -40,6 +42,11 @@ class LegacyDb {
 
   /// Close the writer: the file is whole on disk.
   Future<void> closeWriter() => db.close();
+
+  /// Open the file for writing again (the app, between two runs of the migration).
+  Future<void> reopenWriter() async {
+    db = await databaseFactoryIo.openDatabase(path);
+  }
 
   /// The database opened for reading, as the migration opens it.
   Future<Database> openForReading() => openLegacyDatabase(path);

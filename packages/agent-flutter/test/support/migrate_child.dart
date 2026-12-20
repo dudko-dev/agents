@@ -48,7 +48,16 @@ Future<void> main(List<String> a) async {
   final report = await migrateFromSembast(
     legacy: old,
     backend: backend,
-    options: MigrationOptions(lock: _Say(MigrationLock.beside(old.path))),
+    options: MigrationOptions(
+      // A process killed here leaves its owner file: the next one takes over once it is stale.
+      lock: _Say(
+        MigrationLock.beside(
+          old.path,
+          heartbeat: const Duration(milliseconds: 100),
+          staleAfter: const Duration(milliseconds: 1500),
+        ),
+      ),
+    ),
   );
   File(a[2]).writeAsStringSync(jsonEncode({'report': report.toJson(), 'calls': backend.calls}));
   await old.close();

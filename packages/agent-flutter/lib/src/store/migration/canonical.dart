@@ -83,6 +83,10 @@ void _write(StringBuffer out, Object? v) {
 BigInt digestOf(Object? view) =>
     BigInt.parse(sha256.convert(utf8.encode(canonicalJson(view))).toString(), radix: 16);
 
+/// The digest of an old record as it is - its key and its value, before any plan - for the
+/// fingerprint of a store: what the old database held, whatever the migration makes of it.
+BigInt sourceDigest(Object key, Object? value) => digestOf({'key': key, 'value': plain(value)});
+
 final _mask = (BigInt.one << 256) - BigInt.one;
 
 /// A count and an order-free hash of the records added to it: the sum of their digests mod 2^256.

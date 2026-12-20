@@ -10,6 +10,21 @@ enum StoreOutcome {
   alreadyDone,
 }
 
+/// The rows of one port (a `kv` or `files` namespace is a port of its own here) the old store's
+/// records should have made, and the rows the new store lists there - counted apart from what the
+/// records read back as, so a row nothing stands behind shows.
+class RowCount {
+  const RowCount(this.expected, this.found);
+
+  final int expected;
+  final int found;
+
+  Map<String, Object?> toJson() => {'expected': expected, 'found': found};
+
+  @override
+  String toString() => '$found of $expected';
+}
+
 /// One old sembast store, as the migration left it.
 class StoreReport {
   const StoreReport({
@@ -23,11 +38,14 @@ class StoreReport {
     this.targetCount = 0,
     this.sourceHash = '',
     this.targetHash = '',
+    this.rewritten = 0,
+    this.removed = 0,
+    this.rows = const {},
     this.notes = const [],
   });
 
   /// A store an earlier run finished (what that run counted is not known any more).
-  const StoreReport.alreadyDone(this.store)
+  const StoreReport.alreadyDone(this.store, {this.notes = const []})
     : outcome = StoreOutcome.alreadyDone,
       records = 0,
       migrated = 0,
@@ -37,7 +55,9 @@ class StoreReport {
       targetCount = 0,
       sourceHash = '',
       targetHash = '',
-      notes = const [];
+      rewritten = 0,
+      removed = 0,
+      rows = const {};
 
   /// The old store's name (`chats`, `memory`, `files`, ...; `_main` for sembast's main store).
   final String store;
@@ -67,6 +87,20 @@ class StoreReport {
   final String sourceHash;
   final String targetHash;
 
+  /// Records the check found written wrong or not at all, and wrote again. A run that is cut
+  /// short and goes on, or goes on its own way, has none: what it wrote and what it saved
+  /// agree - so this is not zero only when something the migration wrote was lost.
+  final int rewritten;
+
+  /// Rows of the new store with no old record behind them that were removed: what an earlier run
+  /// wrote for a record the old database has lost since, and rows nothing the migration wrote
+  /// explains (the migration owns these ports until it is complete).
+  final int removed;
+
+  /// The rows the new store lists, port by port (and namespace by namespace), against the rows the
+  /// old store's records should have made. Only for the ports that can be listed.
+  final Map<String, RowCount> rows;
+
   /// What the migration did that a person would want told: a record carried or kept, a message
   /// given an id, an id made different.
   final List<String> notes;
@@ -74,7 +108,10 @@ class StoreReport {
   /// Every record that was moved reads back equal.
   bool get reconciled =>
       outcome == StoreOutcome.alreadyDone ||
-      (sourceCount == targetCount && sourceHash == targetHash && sourceCount == migrated + carried);
+      (sourceCount == targetCount &&
+          sourceHash == targetHash &&
+          sourceCount == migrated + carried &&
+          rows.values.every((r) => r.expected == r.found));
 
   Map<String, Object?> toJson() => {
     'store': store,
@@ -87,6 +124,9 @@ class StoreReport {
     'targetCount': targetCount,
     'sourceHash': sourceHash,
     'targetHash': targetHash,
+    'rewritten': rewritten,
+    'removed': removed,
+    'rows': {for (final e in rows.entries) e.key: e.value.toJson()},
     'notes': notes,
   };
 
@@ -98,10 +138,16 @@ class StoreReport {
 
 /// The whole migration.
 class MigrationReport {
-  const MigrationReport(this.stores);
+  const MigrationReport(this.stores, {this.legacyChanged = false, this.legacyNote});
 
   /// One entry per old store, in the order they were moved.
   final List<StoreReport> stores;
+
+  /// The migration had been completed, and the old database is not what it moved (written to
+  /// since, or one appeared where there was none): **nothing was moved** - the new store is the
+  /// truth since it was completed - and the host decides what to tell the person.
+  final bool legacyChanged;
+  final String? legacyNote;
 
   /// Every store is moved and reads back equal.
   bool get ok => stores.every((s) => s.reconciled);
@@ -110,6 +156,7 @@ class MigrationReport {
   List<String> get notes => [
     for (final s in stores)
       for (final n in s.notes) '${s.store}: $n',
+    ?legacyNote,
   ];
 
   /// This store's report, or null (the old database has no such store).
@@ -122,6 +169,8 @@ class MigrationReport {
 
   Map<String, Object?> toJson() => {
     'ok': ok,
+    'legacyChanged': legacyChanged,
+    'legacyNote': legacyNote,
     'stores': [for (final s in stores) s.toJson()],
   };
 

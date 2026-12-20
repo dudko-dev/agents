@@ -3,10 +3,17 @@
 library;
 
 export 'src/store/migration/engine.dart'
-    show MigrationOptions, MigrationProgress, isMigrationComplete, migrateFromSembast;
+    show
+        MigrationOptions,
+        MigrationProgress,
+        MigrationStatus,
+        isMigrationComplete,
+        markMigrationComplete,
+        migrateFromSembast,
+        migrationStatus;
 export 'src/store/migration/handlers.dart' show Legacy;
 export 'src/store/migration/item.dart' show carryNamespace;
 export 'src/store/migration/legacy_open.dart' show openLegacyDatabase;
 export 'src/store/migration/lock.dart' show MigrationLease, MigrationLock;
 export 'src/store/migration/report.dart'
-    show MigrationMismatch, MigrationReport, StoreOutcome, StoreReport;
+    show MigrationMismatch, MigrationReport, RowCount, StoreOutcome, StoreReport;
