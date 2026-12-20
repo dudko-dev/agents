@@ -8,6 +8,7 @@
     "agent-flutter",
     "agent-flutter-llamadart",
     "agent-dart",
+    "agent-store-dart",
     "agent-store-sqlite-dart"
   ],
   "targets": {

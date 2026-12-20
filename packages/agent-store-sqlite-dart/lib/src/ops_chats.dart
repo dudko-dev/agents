@@ -1,10 +1,11 @@
 // chats.* and messages.*, including `messages.saveChat`: the merge of a window's view with what
 // another window saved, written as rows in one transaction.
+import 'package:dudko_agent_store/json.dart';
+import 'package:dudko_agent_store/merge.dart';
+import 'package:dudko_agent_store/ports.dart';
 import 'package:sqlite3/sqlite3.dart';
 
-import '../ports.dart';
 import 'core.dart';
-import 'merge.dart';
 
 final class ChatOps extends OpGroup {
   ChatOps(super.c);
@@ -398,23 +399,4 @@ final class ChatOps extends OpGroup {
       'messages': [for (final f in fin) messageOut(_messageRow(owner, id, f.msgId)!)],
     };
   }
-}
-
-/// Deep equality of two JSON values (`1` and `1.0` are one number).
-bool jsonEquals(Object? a, Object? b) {
-  if (a is Map && b is Map) {
-    if (a.length != b.length) return false;
-    for (final e in a.entries) {
-      if (!b.containsKey(e.key) || !jsonEquals(e.value, b[e.key])) return false;
-    }
-    return true;
-  }
-  if (a is List && b is List) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (!jsonEquals(a[i], b[i])) return false;
-    }
-    return true;
-  }
-  return a == b;
 }

@@ -1,7 +1,8 @@
 name: Dart SQLite store on every platform
 
-# packages/agent-store-sqlite-dart (`dudko_agent_store_sqlite`) on the platforms ci.yml's Linux
-# job does not cover. Two questions, answered by a build and a run, not by reading:
+# packages/agent-store-sqlite-dart (`dudko_agent_store_sqlite`; the ports it implements are
+# packages/agent-store-dart, pure Dart, covered by ci.yml) on the platforms ci.yml's Linux job
+# does not cover. Two questions, answered by a build and a run, not by reading:
 #
 #   1. Does `package:sqlite3` BUILD from the repository's SQLite amalgamation
 #      (packages/agent-dart-sqlite/third_party/sqlite, 3.55.0) on Android, iOS, macOS, Windows and
@@ -26,6 +27,7 @@ on:
     branches: [main]
     paths:
       - 'packages/agent-store-sqlite-dart/**'
+      - 'packages/agent-store-dart/**'
       - 'packages/agent-dart-sqlite/**'
       - 'packages/agent-protocol/storage/**'
       - '.github/workflows/dart-store-platforms.yml'
@@ -33,6 +35,7 @@ on:
     branches: [main]
     paths:
       - 'packages/agent-store-sqlite-dart/**'
+      - 'packages/agent-store-dart/**'
       - 'packages/agent-dart-sqlite/**'
       - 'packages/agent-protocol/storage/**'
       - '.github/workflows/dart-store-platforms.yml'

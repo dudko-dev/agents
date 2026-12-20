@@ -228,8 +228,15 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
-  dudko_agent_store_sqlite:
+  dudko_agent_store:
     dependency: "direct overridden"
+    description:
+      path: "../../packages/agent-store-dart"
+      relative: true
+    source: path
+    version: "0.1.0"
+  dudko_agent_store_sqlite:
+    dependency: "direct main"
     description:
       path: "../../packages/agent-store-sqlite-dart"
       relative: true

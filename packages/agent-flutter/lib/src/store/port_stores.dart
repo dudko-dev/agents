@@ -1,5 +1,5 @@
 // The agent's memory, notebook, run checkpoints and workspace on the storage ports
-// (`dudko_agent_store_sqlite`'s `StorageBackend`): the counterparts of the sembast stores, over
+// (`dudko_agent_store`'s `StorageBackend`): the counterparts of the sembast stores, over
 // the contract every platform's store implements.
 //
 // - `PortContextStore`: the core's `ContextStore` - the transcript the agent keeps per session
@@ -13,13 +13,18 @@
 // committed write tells the app's other instances WHICH record changed (a notice: the kind, the
 // operation, the id - never the data), and the agent's runs of a session in `PortContextStore` are
 // locked (`sessionLock`) and relayed (`watchSession`).
+//
+// One key rule for every keyed record (`keyOf`, the contract's `legacyId`): the id a backend holds
+// is `legacyId` of the key the host uses - a chat's id, a session's, a run's, a lesson's, a file's
+// path - and the key itself is kept as `legacyKey` where the two differ and read back from there,
+// so a migration of an older store and these stores agree on the id of every key.
 
 import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:dudko_agent/dudko_agent.dart';
-import 'package:dudko_agent_store_sqlite/ports.dart';
+import 'package:dudko_agent_store/ports.dart';
 
 import '../state/json.dart';
 import 'port_util.dart';
@@ -59,14 +64,16 @@ class PortContextStore implements ContextStore, SharedStore {
 
   // Every item, in `seq` order, a page at a time.
   Future<List<Json>> _readSession(String sessionId) async => [
-    for (final item in await readAllPages(backend, 'session.read', {'sessionId': sessionId}))
+    for (final item in await readAllPages(backend, 'session.read', {
+      'sessionId': keyOf(sessionId).id,
+    }))
       ?answerObject(item['json']),
   ];
 
   @override
   Future<void> append(String sessionId, StoredMessage message) async {
     await backend.call('session.append', {
-      'sessionId': sessionId,
+      'sessionId': keyOf(sessionId).id,
       'items': [message.toJson()],
     });
     announce(sync, 'session', 'put', sessionId);
@@ -75,7 +82,7 @@ class PortContextStore implements ContextStore, SharedStore {
   @override
   Future<void> replace(String sessionId, List<StoredMessage> messages) async {
     await backend.call('session.replace', {
-      'sessionId': sessionId,
+      'sessionId': keyOf(sessionId).id,
       'items': [for (final m in messages) m.toJson()],
     });
     announce(sync, 'session', 'put', sessionId);
@@ -83,7 +90,9 @@ class PortContextStore implements ContextStore, SharedStore {
 
   @override
   Future<void> clear(String sessionId) async {
-    final answer = answerObject(await backend.call('session.delete', {'sessionId': sessionId}));
+    final answer = answerObject(
+      await backend.call('session.delete', {'sessionId': keyOf(sessionId).id}),
+    );
     if (intOf(answer?['deleted']) > 0) announce(sync, 'session', 'delete', sessionId);
   }
 }
@@ -136,8 +145,10 @@ class PortSkillStore implements SkillStore {
     if (!skillNameRe.hasMatch(skill.name)) {
       throw ArgumentError('invalid skill name "${skill.name}"');
     }
+    final k = keyOf(skill.name);
     await backend.call('lessons.put', {
-      'id': skill.name,
+      'id': k.id,
+      'legacyKey': ?k.legacyKey,
       'json': {
         'name': skill.name,
         'description': skill.description,
@@ -152,7 +163,7 @@ class PortSkillStore implements SkillStore {
   Future<bool> remove(String name) async {
     // A name that could never have been saved is not there (and is not an id the store takes).
     if (!skillNameRe.hasMatch(name)) return false;
-    final answer = answerObject(await backend.call('lessons.delete', {'id': name}));
+    final answer = answerObject(await backend.call('lessons.delete', {'id': keyOf(name).id}));
     final removed = answer?['deleted'] == true;
     if (removed) announce(sync, 'skills', 'delete', name);
     return removed;
@@ -176,9 +187,12 @@ class PortRunStore {
   static bool _resumable(RunSnapshot s) => s.status != 'complete' && s.remaining.isNotEmpty;
 
   Future<void> _put(RunSnapshot s) async {
+    final run = keyOf(s.runId);
     await backend.call('runs.save', {
-      'runId': s.runId,
-      'sessionId': s.sessionId.isEmpty ? null : s.sessionId,
+      'runId': run.id,
+      'legacyKey': ?run.legacyKey,
+      // The session is the run's own key too; the snapshot says it as the host knows it.
+      'sessionId': s.sessionId.isEmpty ? null : keyOf(s.sessionId).id,
       'status': s.status,
       'resumable': _resumable(s),
       'snapshot': jsonClone(s.toJson()),
@@ -196,8 +210,11 @@ class PortRunStore {
   );
 
   /// The run's latest snapshot, or null (none, or a record it cannot read).
-  Future<RunSnapshot?> load(String runId) async {
-    final run = answerObject(await backend.call('runs.get', {'runId': runId}));
+  Future<RunSnapshot?> load(String runId) => _loadStored(keyOf(runId).id);
+
+  // The snapshot says the run's own key (`runId`), so nothing here reads `legacyKey` back.
+  Future<RunSnapshot?> _loadStored(String storedId) async {
+    final run = answerObject(await backend.call('runs.get', {'runId': storedId}));
     return run == null ? null : _snapshot(run['snapshot']);
   }
 
@@ -214,14 +231,17 @@ class PortRunStore {
   /// Runs a resume can continue: not complete, with steps left. [sessionId]: of that session
   /// only. Newest first - by when the run STARTED (the backend lists by when a checkpoint was last
   /// saved; the order here is the sembast store's).
+  ///
+  /// The ports list a run's brief (no snapshot) and read one run at a time: there is no batch
+  /// read, so the snapshots are asked for a few at a time (the list is the runs a resume can
+  /// continue - a handful).
   Future<List<RunSnapshot>> interrupted({String? sessionId}) async {
-    final briefs = await readAllPages(backend, 'runs.listInterrupted', {'sessionId': ?sessionId});
-    final out = <RunSnapshot>[];
-    for (final b in briefs) {
-      final s = await load(b['runId'] as String);
-      // A checkpoint that is not readable is not offered.
-      if (s != null) out.add(s);
-    }
+    final briefs = await readAllPages(backend, 'runs.listInterrupted', {
+      'sessionId': ?(sessionId == null ? null : keyOf(sessionId).id),
+    });
+    final loaded = await mapBounded(briefs, 8, (b) => _loadStored(b['runId'] as String));
+    // A checkpoint that is not readable is not offered.
+    final out = [for (final s in loaded) ?s];
     // `sort` is not stable: the briefs' own order (newest checkpoint first) breaks a tie.
     final order = {for (var i = 0; i < out.length; i++) out[i].runId: i};
     out.sort((a, b) {
@@ -233,18 +253,19 @@ class PortRunStore {
 
   /// Forget a run (it will not be offered again).
   Future<void> delete(String runId) async {
-    final answer = answerObject(await backend.call('runs.delete', {'runId': runId}));
+    final answer = answerObject(await backend.call('runs.delete', {'runId': keyOf(runId).id}));
     if (answer?['deleted'] == true) announce(sync, 'runs', 'delete', runId);
   }
 }
 
-/// The part of a large file one `blobs.putPart` carries.
+/// The part of a large file one `blobs.putPart` carries, and one `blobs.get` range returns.
 const _partBytes = 1024 * 1024;
 
 /// The core's workspace on the storage ports: `VirtualFileSystem(store: PortVfsStore(backend))`
 /// keeps its files in the app's database, one entry per `<namespace>:<path>` as the sembast
 /// store does (the contract's `files`: a namespace and a path). A file of at most
-/// [inlineMaxBytes] bytes is in its entry; a larger one is a blob (`blobs.*`) the entry names.
+/// [inlineMaxBytes] bytes is in its entry; a larger one is a blob (`blobs.*`) the entry names,
+/// written and read in parts of a megabyte.
 class PortVfsStore implements VfsStore {
   PortVfsStore(this.backend, {this.sync});
 
@@ -267,20 +288,10 @@ class PortVfsStore implements VfsStore {
     return at < 0 ? ('', key) : (key.substring(0, at), key.substring(at + 1));
   }
 
-  /// A path as an id of the contract, and the key it was made from when it had to be changed
-  /// (`legacyKey`): a path with a control character, or an empty or very long one, is not an id.
-  static (String id, String? legacy) _idOf(String path) {
-    final plain = path.isNotEmpty && path.runes.length <= idMaxChars && !_control.hasMatch(path);
-    return plain ? (path, null) : (legacyId(path), path);
-  }
-
-  static final _control = RegExp(r'[\u0000-\u001f\u007f]');
-
-  Json _where(String ns, String path) => {'ns': ns, 'path': _idOf(path).$1};
+  Json _where(String ns, String path) => {'ns': ns, 'path': keyOf(path).id};
 
   VirtualFile? _file(Json entry, Uint8List bytes) {
-    final legacy = entry['legacyKey'];
-    final path = legacy is String ? legacy : entry['path'] as String;
+    final path = keyBack(entry['path'] as String, entry['legacyKey']);
     final encoding = entry['encoding'] == 'base64' ? 'base64' : 'utf8';
     return VirtualFile(
       path: path,
@@ -294,15 +305,30 @@ class PortVfsStore implements VfsStore {
     );
   }
 
-  // The bytes of an entry: its inline bytes, or its blob's.
+  // The bytes of an entry: its inline bytes, or its blob's - read a part at a time, so no call
+  // carries more than a part across an isolate's port. Null when the blob is not there.
   Future<Uint8List?> _bytes(Json entry) async {
     final inline = entry['inline'];
     if (inline is String) return base64Decode(inline);
     final sha = entry['sha256'];
     if (sha is! String) return Uint8List(0);
-    final blob = answerObject(await backend.call('blobs.get', {'sha256': sha}));
-    final data = blob?['data'];
-    return data is String ? base64Decode(data) : null;
+    final out = BytesBuilder(copy: false);
+    int? size;
+    var at = 0;
+    do {
+      final blob = answerObject(
+        await backend.call('blobs.get', {'sha256': sha, 'offset': at, 'length': _partBytes}),
+      );
+      final data = blob?['data'];
+      if (blob == null || data is! String) return null;
+      size = intOf(blob['size']);
+      final part = base64Decode(data);
+      // A blob that answers nothing for a range it said it had is cut short, not done.
+      if (part.isEmpty && at < size) return null;
+      out.add(part);
+      at += part.length;
+    } while (at < size);
+    return out.takeBytes();
   }
 
   @override
@@ -319,13 +345,13 @@ class PortVfsStore implements VfsStore {
   Future<void> put(String key, VirtualFile file) async {
     final (ns, path) = _split(key);
     final bytes = file.bytes;
-    final (id, legacy) = _idOf(path);
+    final k = keyOf(path);
     final args = <String, Object?>{
       'ns': ns,
-      'path': id,
+      'path': k.id,
       'mime': file.mimeType,
       'encoding': file.encoding,
-      'legacyKey': ?legacy,
+      'legacyKey': ?k.legacyKey,
     };
     if (bytes.length <= inlineMaxBytes) {
       args['inline'] = base64Encode(bytes);
@@ -336,16 +362,20 @@ class PortVfsStore implements VfsStore {
     announce(sync, 'files', 'put', path, ns);
   }
 
-  // The bytes as a complete blob, in parts: a call carries a bounded part, and a blob that was
-  // begun before (an earlier try) is carried on, not started again.
+  // The bytes as a complete blob, in parts: a call carries a bounded part. A blob that is there
+  // is not written again; a set that was begun before (an earlier try that did not finish) is
+  // carried on from the parts it holds, not started again - and written afresh from the first part
+  // when its parts are not the bytes (another writer cut them differently), which `blobs.commit`
+  // says (`blob_mismatch`: the set is left as it was).
   Future<String> _putBlob(Uint8List bytes) async {
     final sha = sha256.convert(bytes).toString();
     final begun = answerObject(
       await backend.call('blobs.begin', {'sha256': sha, 'size': bytes.length}),
     );
-    if (begun?['state'] != 'complete') {
-      var index = 0;
-      for (var at = 0; at < bytes.length; at += _partBytes, index++) {
+    if (begun?['state'] == 'complete') return sha;
+    final held = begun?['state'] == 'incomplete' ? intOf(begun?['parts']) : 0;
+    Future<void> write(int from) async {
+      for (var at = from * _partBytes, index = from; at < bytes.length; at += _partBytes, index++) {
         final end = at + _partBytes < bytes.length ? at + _partBytes : bytes.length;
         await backend.call('blobs.putPart', {
           'sha256': sha,
@@ -353,6 +383,15 @@ class PortVfsStore implements VfsStore {
           'data': base64Encode(Uint8List.sublistView(bytes, at, end)),
         });
       }
+    }
+
+    await write(held);
+    try {
+      await backend.call('blobs.commit', {'sha256': sha});
+    } on StorageError catch (e) {
+      if (e.code != StorageErrorCode.blobMismatch || held == 0) rethrow;
+      // What an earlier try left was not these bytes' parts: every part again, then the commit.
+      await write(0);
       await backend.call('blobs.commit', {'sha256': sha});
     }
     return sha;
@@ -369,22 +408,28 @@ class PortVfsStore implements VfsStore {
   /// Every file whose key starts with [prefix] (`<namespace>:<path prefix>`), by path. A file
   /// whose bytes cannot be read (a blob that is gone) is left out, as a record that is not a file
   /// is in the sembast store.
+  ///
+  /// A listing holds headers, and the bytes of a file are asked for by its own call (the ports
+  /// have no batch read): a few at a time.
   @override
   Future<List<VirtualFile>> all(String prefix) async {
     final (ns, start) = _split(prefix);
     if (ns.isEmpty) return const [];
-    final out = <VirtualFile>[];
-    for (final h in await readAllPages(backend, 'files.list', {'ns': ns, 'prefix': start})) {
+    final headers = await readAllPages(backend, 'files.list', {
+      'ns': ns,
+      'prefix': legacyPrefix(start),
+    });
+    final files = await mapBounded(headers, 8, (h) async {
       final entry = answerObject(await backend.call('files.get', {'ns': ns, 'path': h['path']}));
-      if (entry == null) continue;
+      if (entry == null) return null;
       try {
         final bytes = await _bytes(entry);
-        final file = bytes == null ? null : _file(entry, bytes);
-        if (file != null) out.add(file);
+        return bytes == null ? null : _file(entry, bytes);
       } on StorageError catch (e) {
         if (e.code != StorageErrorCode.blobMissing) rethrow;
+        return null;
       }
-    }
-    return out;
+    });
+    return [for (final f in files) ?f];
   }
 }

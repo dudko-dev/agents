@@ -42,11 +42,12 @@ export 'src/local_model/local_model.dart';
 export 'src/page_context/frame_context.dart';
 export 'src/page_context/page_context.dart';
 export 'src/page_context/page_env.dart' show defaultPageContextPlatform;
-// The storage ports a host passes the stores below (a `SqliteStorage` of
-// `package:dudko_agent_store_sqlite/dudko_agent_store_sqlite.dart` on a device): the pure-Dart
-// library only, so the web build keeps compiling.
-export 'package:dudko_agent_store_sqlite/ports.dart'
-    show StorageBackend, StorageError, StorageErrorCode, StorageNotice;
+// The storage ports a host passes the stores below, and the key rule they follow (a
+// `SqliteStorage` of `package:dudko_agent_store_sqlite/dudko_agent_store_sqlite.dart` on a device -
+// the host adds that package, this one does not depend on it): the pure-Dart library only, so the
+// web build keeps compiling.
+export 'package:dudko_agent_store/ports.dart'
+    show StorageBackend, StorageError, StorageErrorCode, StorageNotice, keyBack, keyOf;
 export 'src/store/chat_binding.dart';
 export 'src/store/chat_history.dart';
 export 'src/store/chat_store.dart';

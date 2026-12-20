@@ -179,9 +179,11 @@ avoided goes in the README.
   Undo, drawn through `AgentChat.toolCardBuilder`); `lessonsOf` (local controller) is the notebook
   as the state keeps it. Tests: `test/notebook_test.dart` (widgets), `test/notebook_device_test.dart`
   (the store and the controller over the core - no widget binding: it answers HTTP with 400).
-- `lib/src/store/` — the device's storage. **On the storage ports** (`package:dudko_agent_store_sqlite/ports.dart`
-  ONLY - pure Dart, so the web build compiles; never the package's main library, which is
-  `dart:ffi` / `dart:isolate`, a host opens `SqliteStorage` and hands the `StorageBackend` in):
+- `lib/src/store/` — the device's storage. **On the storage ports** (`package:dudko_agent_store/ports.dart`
+  ONLY - pure Dart, so the web build compiles; this package depends on `dudko_agent_store` and NEVER
+  on a backend or on `sqlite3` - `dudko_agent_store_sqlite` is a DEV dependency for the tests; the
+  APP adds the backend it wants and hands the `StorageBackend` in, and sets
+  `hooks: user_defines: sqlite3:` in its own pubspec; `store_boundaries_test.dart` holds it):
   `chat_history.dart` (`ChatRecord`, `chatTitle`, `newChatId`, and `ChatHistory`, the interface
   `AgentChat.history` takes), `port_chat_store.dart` (`PortChatStore`: a chat is saved with
   `messages.saveChat` and the base of its last read or save: the header's `changeSeq`, never a
@@ -190,8 +192,9 @@ avoided goes in the README.
   `session`, `PortSkillStore` → `lessons`, `PortRunStore` → `runs`, `PortVfsStore` → `files` +
   `blobs`), `port_util.dart`. Tests: `store_ports_test.dart` and `chat_ports_test.dart`, over the
   REAL SQLite backend (`test/helpers/sqlite_backend.dart`: the sync store behind a
-  `StorageBackend`, with a clock the test sets; `flutter test` builds its native library from the
-  repository's amalgamation, `hooks:` in `pubspec.yaml`). **Deprecated, removed three releases
+  `StorageBackend`, with a clock the test sets; `flutter test` runs on the library `sqlite3`
+  downloads - no `hooks:` here), `store_keys_test.dart` (every store against
+  `fixtures/legacy/ids.json`). **Deprecated, removed three releases
   after the one that deprecates them, with sembast:** `chat_store.dart` (`ChatStore`,
   `SembastContextStore`, `SembastSkillStore`, `SembastRunStore`, `SembastVfsStore`; they work as
   they did - `store_test.dart`, `chat_binding_test.dart` - and `openAgentDatabase` stays until

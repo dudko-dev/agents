@@ -1,7 +1,7 @@
 // The rules of saving a chat, held to the contract's own fixtures (written from the browser app's
 // function, and a few where the contract differs on purpose).
-import 'package:dudko_agent_store_sqlite/src/merge.dart';
-import 'package:dudko_agent_store_sqlite/src/ops_chats.dart' show jsonEquals;
+import 'package:dudko_agent_store/json.dart';
+import 'package:dudko_agent_store/merge.dart';
 import 'package:test/test.dart';
 
 import 'support/contract.dart';

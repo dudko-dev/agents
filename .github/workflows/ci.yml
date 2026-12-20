@@ -417,14 +417,17 @@ jobs:
       - run: pnpm nx run-many -t dart:analyze dart:format-check dart:gen-check dart:test -p agent-dart --parallel=1
       - run: pnpm nx run agent-dart:dart:conformance
 
-  # The SQLite backend of the storage contract (packages/agent-store-sqlite-dart: pure Dart on
-  # `package:sqlite3`, SQLite compiled by its build hook from the repository's amalgamation):
-  # analyze, format, the generated argument schema, and its tests - the 25 scenarios of
+  # The storage contract in Dart, in two packages. packages/agent-store-dart (`dudko_agent_store`) is
+  # the pure-Dart ports - `StorageBackend`, the key rule, the merge of a chat two windows save, the
+  # check of a call's arguments - that a host depends on; packages/agent-store-sqlite-dart is the
+  # SQLite backend of it (pure Dart on `package:sqlite3`, SQLite compiled by its build hook from the
+  # repository's amalgamation). Analyze, format and the tests of both, and the generated argument
+  # schema (it lives in the ports package) - the sqlite tests are the 25 scenarios of
   # agent-protocol/storage through its stdio harness (the contract's Node runner), the guards (WAL,
   # the busy timeout, BEGIN IMMEDIATE, the blobs' grace) and three processes on one database. The
-  # same package is built and run on macOS, Windows, iOS and Android by dart-store-platforms.yml.
+  # SQLite package is built and run on macOS, Windows, iOS and Android by dart-store-platforms.yml.
   dart-store:
-    name: Dart SQLite store
+    name: Dart storage packages
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
@@ -440,7 +443,8 @@ jobs:
         with:
           sdk: 3.14.3
       - run: pnpm install --frozen-lockfile
-      - run: pnpm nx run-many -t dart:analyze dart:format-check dart:schema-check dart:test -p agent-store-sqlite-dart --parallel=1
+      - run: pnpm nx run-many -t dart:analyze dart:format-check dart:test -p agent-store-dart agent-store-sqlite-dart --parallel=1
+      - run: pnpm nx run agent-store-dart:dart:schema-check
 
   # The Rust port of the core (packages/agent-rust: the crate `dudko-agent`): clippy with warnings
   # as errors, rustfmt, the licences of every crate in Cargo.lock, its unit and end-to-end tests (a

@@ -347,7 +347,8 @@ void main() {
   });
 
   testWidgets(
-    'AgentChat: a save that merged while a run goes does not replace what the run shows',
+    'AgentChat: a save that merged while a run goes does not replace what the run shows, the '
+    "run's later saves do not undo it, and the chat is shown as saved when the run is over",
     (tester) async {
       final store = PortChatStore(backend);
       final c = _SessionController();
@@ -360,23 +361,29 @@ void main() {
       await settle(tester);
       final other = SqliteBackend.open(dir: backend.dir);
       addTearDown(other.close);
+      final window = PortChatStore(other);
       await tester.runAsync(() async {
-        final window = PortChatStore(other);
         final seen = (await window.get(fresh))!;
         await window.save(fresh, [
           ...seen.messages,
           {'id': 'msg-9', 'role': 'user', 'content': 'From the other window', 'startedAt': 9},
         ]);
       });
+      // Read through the other window's store: a `get` on this window's own store is "the view
+      // takes this chat", which is what a merge in progress waits for - it must not be called here.
+      Future<List<Object?>> stored() async => [
+        for (final m in (await tester.runAsync(() => window.get(fresh)))!.messages) m['content'],
+      ];
       final loads = c.calls.where((x) => x.startsWith('load:')).length;
-      // A model call finishes: saved, and the save merges - the run's own view stays as it is.
-      c.events([
+      void modelCall() => c.events([
         {
           'type': 'usage',
           'phase': 'execute',
           'usage': {'inputTokens': 1, 'outputTokens': 1, 'totalTokens': 2},
         },
       ]);
+      // A model call finishes: saved, and the save merges - the run's own view stays as it is.
+      modelCall();
       await settle(tester);
       expect(
         c.calls.where((x) => x.startsWith('load:')).length,
@@ -386,13 +393,32 @@ void main() {
       expect(c.value.isRunning, isTrue);
       final shown = [for (final m in c.value.messages) m.json['content']];
       expect(shown, isNot(contains('From the other window')));
-      expect(
-        backend.argsOf('messages.saveChat').length,
-        greaterThan(1),
-        reason: 'the model call was saved',
-      );
+      expect(await stored(), contains('From the other window'));
+      // The next model call is saved too, and its save does not undo the merge.
+      modelCall();
+      await settle(tester);
+      expect(await stored(), contains('From the other window'), reason: 'not deleted by the run');
+      expect(backend.argsOf('messages.saveChat').length, greaterThan(2));
+      // The run ends: the chat is read and shown, so the view and the store are one chat again.
       c.status('ready');
       await settle(tester);
+      expect(
+        [for (final m in c.value.messages) m.json['content']],
+        contains('From the other window'),
+        reason: 'what the other window saved is shown when the run is over',
+      );
+      final end = await stored();
+      expect(end.where((x) => x == 'My first question'), hasLength(1));
+      expect(end.where((x) => x == 'From the other window'), hasLength(1));
+      // And what is shown is what is stored: a save of it adds, deletes and renumbers nothing (the
+      // answer the run left `pending` is written as finished - the one change the view makes).
+      Future<List<Object?>> identities() async => [
+        for (final r in (await tester.runAsync(() => backend.messageRows(fresh)))!)
+          '${r['msgId']}: ${((r['json'] is String ? jsonDecode(r['json'] as String) : r['json']) as Map)['content']}',
+      ];
+      final rows = await identities();
+      await tester.runAsync(() => store.save(fresh, [for (final m in c.value.messages) m.json]));
+      expect(await identities(), rows);
       c.dispose();
     },
   );

@@ -15,8 +15,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:dudko_agent_store/ports.dart';
 
-import '../ports.dart';
 import 'core.dart';
 
 final class BlobOps extends OpGroup {

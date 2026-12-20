@@ -24,8 +24,9 @@ import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 final keys = ProviderCredentialStore(defaultVault());
 await keys.saveKey(ref: 'anthropic', providerType: 'anthropic', apiKey: typedKey);
 
-// Saved chats and the agent's memory on the device: the storage ports over one SQLite file
-// (package:dudko_agent_store_sqlite; its database runs in an isolate of its own).
+// Saved chats and the agent's memory on the device: the storage ports over one SQLite file. The APP
+// chooses the backend (it adds `dudko_agent_store_sqlite` to its own pubspec; this package depends
+// on the ports only); the database runs in an isolate of its own.
 final storage = await SqliteStorage.open('$supportDir/agent.db');   // path_provider's directory
 
 // An agent on this device...
@@ -595,10 +596,13 @@ end of the chat, nothing to trust beyond it.
 
 The device's storage is the **storage contract's ports** (`packages/agent-protocol/storage`): one
 operation per thing the app keeps - chats and their messages, the agent's session memory, runs,
-files, lessons, settings - that every platform's store answers the same way. On a device the store
-is [`dudko_agent_store_sqlite`](https://pub.dev/packages/dudko_agent_store_sqlite): one SQLite file
-in WAL mode (two windows of a desktop app share it), the bytes of big files beside it.
-`SqliteStorage.open(path)` runs the database in an isolate of its own (a write that waits for
+files, lessons, settings - that every backend answers the same way. This package depends on the
+ports only ([`dudko_agent_store`](https://pub.dev/packages/dudko_agent_store), pure Dart) and takes
+the `StorageBackend` as an argument: **the app picks the backend and adds it to its own
+`pubspec.yaml`**, so an app that wants another one - or none, on the web - carries no SQLite. On a
+device the backend is [`dudko_agent_store_sqlite`](https://pub.dev/packages/dudko_agent_store_sqlite):
+one SQLite file in WAL mode (two windows of a desktop app share it), the bytes of big files beside
+it. `SqliteStorage.open(path)` runs the database in an isolate of its own (a write that waits for
 another process never blocks the UI) and is the `StorageBackend` every store below takes:
 
 | Store | What it keeps | The contract's |
@@ -617,21 +621,42 @@ a clock) and which messages it knew. The store writes the rows that changed - a 
 edited or gone - and nothing else, so a run that saves after every model call and every message
 (it does: see `AgentChat`) costs what changed, not the whole chat again. Saves of a chat run one
 after another, each on the base the one before left. When another window of the app saved the chat
-since (`ChatRecord.merged` on the answer), the stored chat is the truth and this window's own
-messages go among it, never over it; `AgentChat` then shows the merged chat (not while a run goes).
+since, the stored chat is the truth and this window's own messages go among it, never over it
+(`ChatRecord.merged` on the answer says the other window's rows are not in the view yet). The
+store keeps the save a merge for as long as the view has not taken those rows - a run saves after
+every model call, and a later save never deletes what an earlier one merged - and `AgentChat`
+shows the merged chat as soon as no run goes (the run's own view is never replaced mid-run). A
+message still streaming when the first merge happened may be stored twice (its half answer and its
+whole one): a copy, never a loss. A save with no base - after the app reopened, or a view built
+elsewhere - reads the stored chat first and merges, so a chat this window never read is never
+replaced. A rename is one write; the next save merges as usual.
 A turn followed from another window (`remote`) is never saved from here. A listing
 (`ChatHistory.list`, the sidebar) reads headers only - `ChatRecord.loaded` is false, there is no
 message count - and `get` reads one chat's messages.
 
 `StorageBackend` is the contract's one seam (`call(operation, arguments)` and `notices`); it is
-exported here from `package:dudko_agent_store_sqlite/ports.dart`, which is pure Dart, so a web
-build that only types its stores against it compiles. A host opens the SQLite backend itself
-(`package:dudko_agent_store_sqlite/dudko_agent_store_sqlite.dart`: `dart:io`, `dart:ffi`).
-The package's own build is native for everyone who depends on it: `sqlite3`'s build hook compiles
-SQLite (or downloads it) for Android, iOS, macOS, Linux and Windows - an app sets
-`hooks: user_defines: sqlite3:` in its `pubspec.yaml` to say which (see the storage package's
-README, "The SQLite library"). The web has no SQLite backend here yet: a web build keeps the
-sembast stores below.
+exported here from `package:dudko_agent_store/ports.dart`, which is pure Dart, so a web build that
+only types its stores against it compiles. **Every keyed record goes through one key rule**
+(`keyOf`, exported here): a key an older store held (a chat id, a session id, a run id, a lesson, a
+file's path) is stored under `legacyId(key)` - control characters and `%` as `%XX` (`/50%.txt` is
+`/50%25.txt`) - and read back as the key it was written for, whether or not it looks plain, so one
+key is one record whichever host or migration wrote it.
+
+An app adds the backend itself:
+
+```yaml
+dependencies:
+  dudko_agent_flutter: ^0.4.3   # the release after it (see CHANGELOG, "Unreleased")
+  dudko_agent_store_sqlite: ^0.1.0   # the SQLite backend: Android, iOS, macOS, Linux, Windows
+```
+
+and, to build SQLite from source instead of downloading it, says so in ITS OWN `pubspec.yaml`
+(`hooks: user_defines: sqlite3:`, see the storage package's README, "The SQLite library"). **Moving
+from a version that depended on `sqlite3` through this package:** an app that adds the backend
+gets `sqlite3` 3.x, which cannot live next to `sqlite3` 2.x (and so next to `sqlite3_flutter_libs`,
+which belongs to that line): drop `sqlite3_flutter_libs` and move any direct `sqlite3` dependency
+to `^3.9.3`, or the version solve fails. The web has no SQLite backend here yet: a web build keeps
+the sembast stores below.
 
 ### The sembast stores (deprecated)
 

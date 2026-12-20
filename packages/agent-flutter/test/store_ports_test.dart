@@ -7,6 +7,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:dudko_agent_store_sqlite/dudko_agent_store_sqlite.dart' show SqliteStorage;
@@ -335,6 +336,148 @@ void main() {
       },
     );
 
+    // Two windows number their messages alike (`msg-2` of one is not `msg-2` of the other), which
+    // is how a merge goes wrong when ids are taken for identities - so the ids collide below.
+    Future<
+      ({PortChatStore a, PortChatStore b, List<Json> q1a1, List<Json> mine, ChatRecord merged})
+    >
+    twoWindowsMerged() async {
+      final a = PortChatStore(backend);
+      final other = SqliteBackend.open(dir: backend.dir);
+      addTearDown(other.close);
+      final b = PortChatStore(other);
+      final q1a1 = [user('msg-0', 'Q1', at: 1), answer('msg-1', 'A1', at: 1)];
+      await a.save('c', q1a1, now: () => 10);
+      await b.get('c');
+      await b.save('c', [
+        ...q1a1,
+        user('msg-2', 'from B', at: 5),
+        answer('msg-3', 'B answers', at: 5),
+      ], now: () => 20);
+      // This window's run goes on from where it was: its turn, and the answer still streaming.
+      final mine = [...q1a1, user('msg-2', 'from A', at: 9)];
+      final merged = await a.save('c', [
+        ...mine,
+        answer('msg-3', 'half', pending: true, at: 9),
+      ], now: () => 30);
+      return (a: a, b: b, q1a1: q1a1, mine: mine, merged: merged);
+    }
+
+    test('a merge the view has not taken is not undone by the next save of the run: the other '
+        "window's turns stay, and a partial answer may be there twice - on purpose", () async {
+      final w = await twoWindowsMerged();
+      expect(w.merged.merged, isTrue);
+      // The run saves again: the answer is whole now. The view still has not taken B's turn.
+      final next = await w.a.save('c', [
+        ...w.mine,
+        answer('msg-3', 'the whole answer', at: 9),
+      ], now: () => 40);
+      expect(next.merged, isTrue, reason: 'B\'s turn is still not in what this window shows');
+      final stored = [for (final m in (await w.b.get('c'))!.messages) m['content']];
+      expect(
+        stored,
+        containsAll(['Q1', 'A1', 'from B', 'B answers', 'from A', 'the whole answer']),
+      );
+      expect(stored.where((c) => c == 'from A'), hasLength(1), reason: 'sent once, kept once');
+      expect(stored.where((c) => c == 'the whole answer'), hasLength(1));
+      // The partial answer was stored by the merge before the whole one: a duplicate, never a loss.
+      expect(stored.where((c) => c == 'half'), hasLength(1));
+      expect(stored, hasLength(7));
+      // The second save went on from the base the first one sent, and knew what it had sent.
+      final saves = backend.argsOf('messages.saveChat');
+      final firstBase = saves[1]['base'] as Map;
+      final secondBase = saves[2]['base'] as Map;
+      expect(secondBase['changeSeq'], firstBase['changeSeq']);
+      expect(secondBase['known'], [0, 1, 2]);
+    });
+
+    test('a merge the view has not taken stays a merge through a run of many saves, and ends when '
+        'the view shows the saved chat', () async {
+      final w = await twoWindowsMerged();
+      final view = [...w.mine, answer('msg-3', 'half', pending: true, at: 9)];
+      for (var n = 0; n < 3; n++) {
+        final saved = await w.a.save('c', view, now: () => 40 + n);
+        expect(saved.merged, isTrue);
+      }
+      final stored = [for (final m in (await w.b.get('c'))!.messages) m['content']];
+      expect(stored.where((c) => c == 'from A'), hasLength(1));
+      expect(stored.where((c) => c == 'half'), hasLength(1), reason: 'the same view is known');
+      expect(stored, containsAll(['from B', 'B answers']));
+      // The host shows the chat as saved; from then on a save of it is a save as it is.
+      final shown = (await w.a.get('c'))!;
+      final plain = await w.a.save('c', shown.messages, now: () => 50);
+      expect(plain.merged, isFalse);
+      expect(ids(plain), ids(shown));
+      expect((backend.argsOf('messages.saveChat').last['base'] as Map)['known'], [
+        for (var i = 0; i < shown.messages.length; i++) i,
+      ]);
+    });
+
+    test('the merged chat shown, the other window saves, the view saves: no turn twice', () async {
+      final w = await twoWindowsMerged();
+      // The host shows the saved chat (what the chat widget does when the run is over).
+      final shown = w.merged.messages;
+      expect(
+        [for (final m in shown) m['content']],
+        ['Q1', 'A1', 'from B', 'B answers', 'from A', 'half'],
+      );
+      // B saves one more turn on top of what it read.
+      await w.b.save('c', [
+        ...(await w.b.get('c'))!.messages,
+        user('msg-9', 'B again', at: 50),
+      ], now: () => 50);
+      // This window saves what it shows. It is a merge (B saved since), and a merge adds only what
+      // the view did not already have: nothing here is new.
+      final again = await w.a.save('c', shown, now: () => 60);
+      expect(again.merged, isTrue, reason: 'B\'s newest turn is not in the view');
+      final contents = [for (final m in again.messages) m['content']];
+      expect(contents, ['Q1', 'A1', 'from B', 'B answers', 'from A', 'half', 'B again']);
+      expect((backend.argsOf('messages.saveChat').last['base'] as Map)['known'], [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+      ]);
+    });
+
+    test(
+      'a view that holds the other window\'s rows, but not the ones the merge numbered anew, is '
+      'saved as it is: a merge is kept only while the view lacks the other window\'s turn',
+      () async {
+        final w = await twoWindowsMerged();
+        // The host took what the other window saved (ids as stored) and keeps its own message under
+        // an id of its own: every row of the other window is there, the renumbered ones are not.
+        final view = [
+          for (final m in w.merged.messages)
+            if (m['content'] != 'from A' && m['content'] != 'half') m,
+          user('msg-9', 'from A', at: 9),
+        ];
+        final saved = await w.a.save('c', view, now: () => 40);
+        expect(saved.merged, isFalse);
+        expect(
+          [for (final m in saved.messages) m['content']],
+          ['Q1', 'A1', 'from B', 'B answers', 'from A'],
+          reason: 'the view, as it is: nothing added a second time, the partial answer gone',
+        );
+      },
+    );
+
+    test('a streaming message the view shows finished is the row it was: no copy of it', () async {
+      final w = await twoWindowsMerged();
+      // What the transcript shows after loading the saved chat: `half` is not streaming any more.
+      final shown = [
+        for (final m in w.merged.messages) m['pending'] == true ? {...m, 'pending': false} : m,
+      ];
+      final saved = await w.a.save('c', shown, now: () => 40);
+      expect(
+        [for (final m in saved.messages) m['content']],
+        ['Q1', 'A1', 'from B', 'B answers', 'from A', 'half'],
+      );
+      expect(saved.merged, isFalse, reason: 'the view holds every row: this is a save as it is');
+    });
+
     test('a turn followed from another window is never saved from this one', () async {
       final store = PortChatStore(backend);
       final saved = await store.save('a', [
@@ -345,47 +488,82 @@ void main() {
       expect(ids((await store.get('a'))!), ['msg-0']);
     });
 
-    test('a chat this process never read is replaced by the view that is saved', () async {
-      final a = PortChatStore(backend);
-      await a.save('c', [user('msg-0', 'old'), answer('msg-1', 'old answer')], now: () => 10);
+    test('a chat that is stored and this process never read (a reopen) is merged, not replaced: '
+        'nothing stored is lost', () async {
+      final first = PortChatStore(backend);
+      await first.save('c', [user('msg-0', 'old'), answer('msg-1', 'old answer')], now: () => 10);
+      // A new process: its own database connection, and nothing known of the chat.
       final other = SqliteBackend.open(dir: backend.dir);
       addTearDown(other.close);
-      final fresh = PortChatStore(other);
-      final saved = await fresh.save('c', [user('msg-0', 'new view')], now: () => 20);
-      expect(saved.merged, isFalse);
+      final reopened = PortChatStore(other);
+      final saved = await reopened.save('c', [user('msg-0', 'new view')], now: () => 20);
       expect(saved.createdAt, 10, reason: 'the chat\'s own creation time');
-      expect([for (final m in (await a.get('c'))!.messages) m['content']], ['new view']);
+      expect(
+        [for (final m in (await first.get('c'))!.messages) m['content']],
+        ['old', 'old answer', 'new view'],
+        reason: 'the view\'s own message is added; what was stored stays',
+      );
+      expect(
+        saved.merged,
+        isFalse,
+        reason: 'no other window\'s turn came: the one new message is this view\'s own',
+      );
+      // The base said "nothing seen", and which of the view's messages are the stored ones.
+      final base = other.argsOf('messages.saveChat').single['base'] as Map;
+      expect(base['changeSeq'], 0);
+      expect(base['contentAt'], 0);
+      expect(base['known'], isEmpty);
     });
 
-    test('a rename keeps the content time; this window\'s next save is no merge - but one that '
-        'hid another window\'s save would be, so it does not', () async {
+    test('a view that is the stored chat, built elsewhere, is known whole: no message is '
+        'written again, none is added', () async {
+      final first = PortChatStore(backend);
+      final view = [user('msg-0', 'Q'), answer('msg-1', 'A')];
+      await first.save('c', view, now: () => 10);
+      final before = await backend.messageRows('c');
+      final other = SqliteBackend.open(dir: backend.dir);
+      addTearDown(other.close);
+      final saved = await PortChatStore(other).save('c', view, now: () => 10);
+      expect(saved.merged, isFalse);
+      expect(ids(saved), ['msg-0', 'msg-1']);
+      expect((other.argsOf('messages.saveChat').single['base'] as Map)['known'], [0, 1]);
+      expect(await other.messageRows('c'), before, reason: 'rows as they were, none new');
+    });
+
+    test('a chat that is not stored is saved as it is, whatever the base', () async {
+      final store = PortChatStore(backend);
+      final saved = await store.save('new', [user('msg-7', 'first')], now: () => 5);
+      expect(ids(saved), ['msg-7'], reason: 'not renumbered: nothing was stored to merge into');
+    });
+
+    test('a rename keeps the content time and does not touch this window\'s base: the next save '
+        'merges, adds nothing the view knew, and loses nothing another window saved', () async {
       final store = PortChatStore(backend);
       await store.save('a', [user('msg-0', 'Q')], now: () => 10);
+      backend.log.clear();
       await store.rename('a', 'Mine');
+      expect(backend.calls, ['chats.rename'], reason: 'no read to follow the counter');
       final renamed = await backend.call('chats.get', {'id': 'a'}) as Map;
       expect(renamed['title'], 'Mine');
       expect(renamed['contentAt'], 10, reason: 'a rename does not lift the chat');
-      // The rename moved the header's counter; the base followed it (nothing was read between).
-      final merged = await store.save('a', [
+      // The rename moved the header's counter; the base did not follow: the save merges.
+      final saved = await store.save('a', [
         user('msg-0', 'Q'),
         answer('msg-1', 'A'),
       ], now: () => 11);
-      expect(merged.merged, isFalse);
-      // Another window saved in between: the rename does not take its counter over.
+      final base = backend.argsOf('messages.saveChat').last['base'] as Map;
+      expect(base['changeSeq'], lessThan(renamed['changeSeq'] as int));
+      expect(base['known'], [0], reason: 'the first message is the one it saved');
+      expect(saved.merged, isFalse, reason: 'no other window\'s turn came in');
+      expect([for (final m in saved.messages) m['content']], ['Q', 'A']);
+      // Another window saved in between: a rename does not hide it.
       final other = SqliteBackend.open(dir: backend.dir);
       addTearDown(other.close);
       final b = PortChatStore(other);
       await b.get('a');
-      await b.save('a', [
-        user('msg-0', 'Q'),
-        answer('msg-1', 'A'),
-        user('msg-2', 'from b'),
-      ], now: () => 12);
+      await b.save('a', [...saved.messages, user('msg-2', 'from b')], now: () => 12);
       await store.rename('a', 'Mine again');
-      final after = await store.save('a', [
-        user('msg-0', 'Q'),
-        answer('msg-1', 'A'),
-      ], now: () => 13);
+      final after = await store.save('a', saved.messages, now: () => 13);
       expect(after.merged, isTrue, reason: 'b\'s save is not lost to a rename');
       expect([for (final m in after.messages) m['content']], ['Q', 'A', 'from b']);
     });
@@ -418,6 +596,23 @@ void main() {
       await store.clear();
       expect(await store.list(), isEmpty);
       expect(await store.get('b'), isNull);
+    });
+
+    test('clear is one call per chat and is NOT atomic: an error half way leaves the chats not '
+        'reached, and says so', () async {
+      final store = PortChatStore(backend);
+      for (var n = 0; n < 4; n++) {
+        await store.save('chat-$n', [user('msg-0', 'q $n')], now: () => n + 1);
+      }
+      var deletes = 0;
+      backend.interceptor = (op, args) => op == 'chats.delete' && ++deletes == 3
+          ? Future<Object?>.error(StorageError('crashed', 'the disk went away'))
+          : null;
+      await expectLater(store.clear(), throwsA(isA<StorageError>()));
+      backend.interceptor = null;
+      expect(await store.list(), hasLength(2), reason: 'two went, two were not reached');
+      await store.clear();
+      expect(await store.list(), isEmpty, reason: 'and a second clear finishes it');
     });
 
     test('a chat that does not fit the contract is refused, not half saved', () async {
@@ -652,6 +847,28 @@ void main() {
       expect(((await backend.call('runs.get', {'runId': 'none'}) as Map))['resumable'], isFalse);
     });
 
+    test('the snapshots of the runs a resume can continue are asked for a few at a time', () async {
+      final runs = PortRunStore(backend);
+      for (var n = 0; n < 20; n++) {
+        await runs.persistence.onRunStart!(run('r$n', 'executing', startedAt: n + 1));
+      }
+      var inFlight = 0;
+      var most = 0;
+      backend.interceptor = (op, args) {
+        if (op != 'runs.get') return null;
+        inFlight++;
+        if (inFlight > most) most = inFlight;
+        return Future<void>.delayed(const Duration(milliseconds: 5)).then((_) {
+          inFlight--;
+          return backend.store.call(op, args);
+        });
+      };
+      final found = await runs.interrupted();
+      expect(found.map((s) => s.startedAt), [for (var n = 20; n >= 1; n--) n], reason: 'newest');
+      expect(most, greaterThan(1));
+      expect(most, lessThanOrEqualTo(8));
+    });
+
     test('a record it cannot read is not a snapshot, and not a crash', () async {
       final runs = PortRunStore(backend);
       await runs.persistence.onRunStart!(run('ok', 'executing', startedAt: 5));
@@ -726,6 +943,89 @@ void main() {
         isNull,
       );
       expect((await store.get('ns:/past.txt'))!.content, 'x' * 65537);
+    });
+
+    test('a big file is read in ranges of a part, never as one blob across the port', () async {
+      final store = PortVfsStore(backend);
+      final big = Uint8List.fromList([for (var i = 0; i < 2500000; i++) (i * 13 + i ~/ 5) & 255]);
+      await store.put('ns:/big.bin', file('/big.bin', base64Encode(big), encoding: 'base64'));
+      backend.log.clear();
+      expect((await store.get('ns:/big.bin'))!.bytes, big);
+      final reads = backend.argsOf('blobs.get');
+      expect(reads, hasLength(3), reason: '2.5 MB in parts of a megabyte');
+      expect(reads.map((r) => r['offset']), [0, 1048576, 2097152]);
+      expect(reads.map((r) => r['length']), everyElement(1048576));
+      // A file of exactly one part is read in one call, and no call asks past the size.
+      final one = Uint8List.fromList([for (var i = 0; i < 1048576; i++) i & 255]);
+      await store.put('ns:/one.bin', file('/one.bin', base64Encode(one), encoding: 'base64'));
+      backend.log.clear();
+      expect((await store.get('ns:/one.bin'))!.bytes, one);
+      expect(backend.argsOf('blobs.get'), hasLength(1));
+    });
+
+    test('an upload that stopped half way is carried on from the parts the store holds', () async {
+      final store = PortVfsStore(backend);
+      final big = Uint8List.fromList([for (var i = 0; i < 2500000; i++) (i * 7 + i ~/ 3) & 255]);
+      final sha = sha256.convert(big).toString();
+      // An earlier try: the set begun and its first two parts written (a megabyte each).
+      await backend.call('blobs.begin', {'sha256': sha, 'size': big.length});
+      for (var index = 0; index < 2; index++) {
+        await backend.call('blobs.putPart', {
+          'sha256': sha,
+          'index': index,
+          'data': base64Encode(big.sublist(index * 1048576, (index + 1) * 1048576)),
+        });
+      }
+      backend.log.clear();
+      await store.put('ns:/big.bin', file('/big.bin', base64Encode(big), encoding: 'base64'));
+      expect(backend.argsOf('blobs.putPart').map((a) => a['index']), [2], reason: 'only the rest');
+      expect((await store.get('ns:/big.bin'))!.bytes, big);
+    });
+
+    test('parts another writer cut differently are not the bytes: every part is written again, '
+        'once', () async {
+      final store = PortVfsStore(backend);
+      final big = Uint8List.fromList([for (var i = 0; i < 2500000; i++) (i * 5 + i ~/ 11) & 255]);
+      final sha = sha256.convert(big).toString();
+      await backend.call('blobs.begin', {'sha256': sha, 'size': big.length});
+      // Part 0 of a set in 1000-byte parts: not what this writer's part 0 is.
+      await backend.call('blobs.putPart', {
+        'sha256': sha,
+        'index': 0,
+        'data': base64Encode(big.sublist(0, 1000)),
+      });
+      backend.log.clear();
+      await store.put('ns:/big.bin', file('/big.bin', base64Encode(big), encoding: 'base64'));
+      expect(
+        backend.calls.where((c) => c == 'blobs.commit'),
+        hasLength(2),
+        reason: 'refused, once',
+      );
+      expect(backend.argsOf('blobs.putPart').map((a) => a['index']), [1, 2, 0, 1, 2]);
+      expect((await store.get('ns:/big.bin'))!.bytes, big);
+    });
+
+    test('a listing asks for the files a few at a time, in the order of their paths', () async {
+      final store = PortVfsStore(backend);
+      for (var n = 0; n < 20; n++) {
+        await store.put('ns:/f${n.toString().padLeft(2, '0')}.txt', file('/f$n.txt', 'body $n'));
+      }
+      var inFlight = 0;
+      var most = 0;
+      backend.interceptor = (op, args) {
+        if (op != 'files.get') return null;
+        inFlight++;
+        if (inFlight > most) most = inFlight;
+        return Future<void>.delayed(const Duration(milliseconds: 5)).then((_) {
+          inFlight--;
+          return backend.store.call(op, args);
+        });
+      };
+      final listed = await store.all('ns:');
+      expect(listed, hasLength(20));
+      expect([for (final f in listed) f.path], [for (final f in listed) f.path]..sort());
+      expect(most, greaterThan(1), reason: 'not one trip at a time');
+      expect(most, lessThanOrEqualTo(8), reason: 'and not all at once');
     });
 
     test('a file keeps the type it was given, not the one its name says', () async {

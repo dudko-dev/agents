@@ -20,6 +20,8 @@ _2026-12-19_
   they were used. A blob whose files are gone or cut short is `blob_missing`, never empty or short
   bytes, and a new upload heals it.
 - `SqliteStore` (synchronous) and `SqliteStorage` (the database in an isolate of its own, with a
-  stream of change notices). `package:dudko_agent_store_sqlite/ports.dart` is pure Dart.
+  stream of change notices). The ports, the merge of a chat and the check of a call's arguments are
+  `dudko_agent_store` (pure Dart: a host depends on it and takes the backend as an argument);
+  `package:dudko_agent_store_sqlite/ports.dart` re-exports its ports.
 - `package:dudko_agent_store_sqlite/conformance.dart`: the test hooks of the contract (a manual
   clock, `dump`, `load`, `crashAfter`), kept out of the production API.

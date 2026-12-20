@@ -50,9 +50,10 @@ class ChatRecord {
   /// read, not because the chat is.
   final bool loaded;
 
-  /// Set on what a save answers: another window had saved the chat since this one read it, and
-  /// this record is the chat as the store holds it now - that window's turns and this one's own
-  /// together (the storage contract's merge). Never saved, never in [toJson].
+  /// Set on what a save answers: another window saved this chat since this one read it, and this
+  /// record is the chat as the store holds it now - that window's turns and this one's own
+  /// together (the storage contract's merge), which the view that was saved does not show yet.
+  /// Never saved, never in [toJson].
   final bool merged;
 
   Json toJson() => {
@@ -83,7 +84,7 @@ class ChatRecord {
 /// Where `AgentChat` keeps its saved chats (`ChatHistoryStore` of the web UI): listed in the
 /// sidebar, each run's conversation saved there, a saved chat read back.
 ///
-/// Two implementations: [PortChatStore] on the storage ports (`dudko_agent_store_sqlite`), and the
+/// Two implementations: [PortChatStore] on the storage ports (`dudko_agent_store`), and the
 /// deprecated sembast [ChatStore]. A host's own can implement it too.
 ///
 /// Two stores over the same database are the same history: a host that writes

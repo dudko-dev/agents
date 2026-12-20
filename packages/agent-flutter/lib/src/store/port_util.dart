@@ -4,7 +4,7 @@
 // instances.
 
 import 'package:dudko_agent/dudko_agent.dart';
-import 'package:dudko_agent_store_sqlite/ports.dart';
+import 'package:dudko_agent_store/ports.dart';
 
 import '../state/json.dart';
 
@@ -46,4 +46,21 @@ void announce(SyncScope? sync, String kind, String op, [String? key, String? nam
   } catch (_) {
     // Nobody to tell is not a failed write.
   }
+}
+
+/// [f] over [items], at most [width] at a time, in the order of [items]: the ports have no batch
+/// read, and a call to a backend in an isolate costs a trip each - this keeps several on the way
+/// instead of one.
+Future<List<R>> mapBounded<T, R>(List<T> items, int width, Future<R> Function(T item) f) async {
+  final out = List<R?>.filled(items.length, null);
+  var next = 0;
+  Future<void> worker() async {
+    while (next < items.length) {
+      final i = next++;
+      out[i] = await f(items[i]);
+    }
+  }
+
+  await Future.wait([for (var w = 0; w < width && w < items.length; w++) worker()]);
+  return [for (final r in out) r as R];
 }

@@ -25,10 +25,13 @@ dev_dependencies:
   integration_test:
     sdk: flutter
 
-# The sandbox package asks for the core from pub.dev; the monorepo's copy is used here.
+# The sandbox package asks for the core and for the ports from pub.dev; the monorepo's copies are
+# used here.
 dependency_overrides:
   dudko_agent:
     path: ../../../agent-dart
+  dudko_agent_store:
+    path: ../../../agent-store-dart
 
 # The app's own choice, as every app that wants SQLite built from source makes it.
 hooks:

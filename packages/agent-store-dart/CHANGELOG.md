@@ -1,0 +1,18 @@
+# Changelog
+
+## 0.1.0
+
+_2026-12-20_
+
+- The first version: the agent's storage ports (`packages/agent-protocol/storage`, contract version
+  1) as pure Dart, split out of `dudko_agent_store_sqlite` so a host depends on the contract and
+  not on a backend: `StorageBackend`, `StorageError`, `StorageNotice` and the contract's constants,
+  the id and ordering helpers (`refId`, `compareCodePoints`), the merge of a chat two windows save
+  (`mergeChat`) and the check of a call's arguments (`ArgsValidator`, generated from the contract's
+  JSON Schema).
+- The key rule of records an older store held: `keyOf` (the id a key is stored under, and the key
+  itself as `legacyKey` when it differs), `keyBack`, `legacyId` (with `%` encoded as well as control
+  characters) and `legacyPrefix` for a listing by prefix. Tested against the contract's
+  `fixtures/legacy/ids.json`.
+- A test holds the package pure: no `dart:io`, `dart:ffi`, `dart:html`, `dart:js` or `dart:isolate`
+  in `lib/`, and no dependency but `crypto`.

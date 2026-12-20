@@ -27,6 +27,11 @@ environment:
   sdk: ^3.10.0
 
 dependencies:
+  # The ports this package implements (`StorageBackend`, the errors, the merge of a chat two windows
+  # save, the check of a call's arguments): pure Dart, so a host can type its calls against the
+  # ports without carrying SQLite. The monorepo resolves the local copy: pubspec_overrides.yaml
+  # (never in the published archive).
+  dudko_agent_store: ^0.1.0
   # The SQLite binding. Its build hook compiles the library, or downloads a prebuilt one: see the
   # README ("The SQLite library").
   sqlite3: ^3.9.3

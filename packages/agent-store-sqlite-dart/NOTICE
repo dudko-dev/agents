@@ -13,6 +13,7 @@ This package ships no third-party source or binary. It depends on, and an app th
       blessing: May you do good and not evil. May you find forgiveness for yourself and forgive
       others. May you share freely, never taking more than you give.
 
+  - dudko_agent_store (https://pub.dev/packages/dudko_agent_store), MIT: the ports and the merge.
   - crypto (https://pub.dev/packages/crypto), BSD-3-Clause: the SHA-256 of a blob.
 
 Public domain needs no notice in copies; an app may still name SQLite among its licences.

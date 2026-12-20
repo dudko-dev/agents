@@ -2,7 +2,8 @@
 import 'dart:async';
 import 'dart:isolate';
 
-import '../ports.dart';
+import 'package:dudko_agent_store/ports.dart';
+
 import 'core.dart';
 
 /// The store, synchronous: every call runs on the calling isolate and blocks it (a statement waits

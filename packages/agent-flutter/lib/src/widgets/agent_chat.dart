@@ -610,6 +610,12 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
   String? _filesPath;
   bool _narrow = false;
   Object? _savedMessages;
+  // The id of a chat another window saved rows into that this view does not show yet (a save
+  // merged them in while a run went): the chat is read and shown once the run is over.
+  String? _mergedPending;
+  // How many chats were shown ([_open]): a read that was asked for before another chat (or the
+  // merged one, by a save) was shown does not show its own over it.
+  int _opened = 0;
   bool _loading = false;
   // The list was read at least once (the binding decides nothing before).
   bool _listed = false;
@@ -890,7 +896,10 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
       _savedMessages = messages;
       return;
     }
-    if (s.restoring || identical(messages, _savedMessages)) return;
+    if (s.restoring || identical(messages, _savedMessages)) {
+      _adoptPending();
+      return;
+    }
     if (s.isRunning) {
       final marks = _marksOf(s, messages is List ? messages : const []);
       if (marks != _runMarks) {
@@ -900,6 +909,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
       return;
     }
     _flush();
+    _adoptPending();
   }
 
   /// Save the transcript now, when it changed since it was last saved or read.
@@ -937,15 +947,49 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
   }
 
   /// Another window saved this chat since this one read it, and the save put this view's own
-  /// messages among that window's: show the chat as it is saved now - else the next save, which
-  /// holds only what this view shows, would drop that window's turns. Only an idle chat whose
-  /// messages are still the very list that was saved (so still the chat that was saved, and
-  /// unchanged since): a run in progress is never replaced.
+  /// messages among that window's: show the chat as it is saved now - until this view does, every
+  /// save of it is a merge again (the store keeps it so: `PortChatStore`), which is correct but
+  /// can leave a partial answer in the chat twice. Only an idle chat whose messages are still the
+  /// very list that was saved (so still the chat that was saved, and unchanged since) is replaced:
+  /// a run in progress never is - the chat is read and shown when the run is over
+  /// ([_adoptPending]).
   void _showMerged(ChatRecord saved, Object? sent) {
     if (!mounted) return;
     final v = widget.controller.value;
-    if (v.isRunning || !identical(v.json['messages'], sent)) return;
+    if (v.isRunning || !identical(v.json['messages'], sent)) {
+      if (v.sessionId == saved.id) _mergedPending = saved.id;
+      return;
+    }
     _open(saved);
+  }
+
+  /// The run is over: read the chat that a save merged another window's turns into during it, and
+  /// show it, so this view and the store hold the same chat again. Queued behind the save of the
+  /// view (the store serves one request at a time), and shown only if the view is still what that
+  /// save held.
+  void _adoptPending() {
+    final id = _mergedPending;
+    final store = widget.history;
+    final v = widget.controller.value;
+    if (id == null || v.isRunning || v.restoring) return;
+    _mergedPending = null;
+    if (store == null || v.sessionId != id) return;
+    unawaited(_adopt(store, id));
+  }
+
+  Future<void> _adopt(ChatHistory store, String id) async {
+    final shown = _opened;
+    try {
+      final record = await store.get(id);
+      if (record == null || !mounted || _opened != shown) return;
+      final v = widget.controller.value;
+      if (v.isRunning || v.sessionId != id || !identical(v.json['messages'], _savedMessages)) {
+        return;
+      }
+      _open(record);
+    } catch (e, st) {
+      _reportHistoryError(e, st, 'reading the saved chat');
+    }
   }
 
   void _reportHistoryError(Object error, StackTrace stack, String doing) {
@@ -961,6 +1005,8 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
 
   /// Show a saved chat.
   void _open(ChatRecord c) {
+    if (_mergedPending == c.id) _mergedPending = null;
+    _opened++;
     _loading = true;
     try {
       widget.controller.loadChat(c.id, messages: c.messages, totalUsage: c.totalUsage);

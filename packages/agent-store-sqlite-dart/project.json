@@ -4,7 +4,7 @@
   "projectType": "library",
   "sourceRoot": "packages/agent-store-sqlite-dart/lib",
   "tags": ["lang:dart"],
-  "implicitDependencies": ["@dudko.dev/agent-protocol", "agent-dart-sqlite"],
+  "implicitDependencies": ["@dudko.dev/agent-protocol", "agent-dart-sqlite", "agent-store-dart"],
   "targets": {
     "dart:get": {
       "command": "dart pub get",
@@ -22,17 +22,6 @@
       "options": { "cwd": "packages/agent-store-sqlite-dart" },
       "cache": true,
       "inputs": ["default"]
-    },
-    "dart:schema-check": {
-      "command": "dart run tool/generate_schema.dart --check",
-      "options": { "cwd": "packages/agent-store-sqlite-dart" },
-      "dependsOn": ["dart:get"],
-      "cache": true,
-      "inputs": [
-        "default",
-        "{workspaceRoot}/packages/agent-protocol/storage/spec/ports.json",
-        "{workspaceRoot}/packages/agent-protocol/storage/spec/model.schema.json"
-      ]
     },
     "dart:test": {
       "command": "dart test --concurrency=1",
