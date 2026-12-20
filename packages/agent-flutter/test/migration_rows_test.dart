@@ -586,7 +586,21 @@ void main() {
           await firstRun(m);
           final tap = TapBackend(m.backend)..crashAt(at, after: after);
           await expectLater(resetMigration(tap), throwsA(isA<Crash>()), reason: 'call $at');
-          await firstRun(m); // goes on with the names it began with, and is cut short again
+          // Goes on with the names it began with, and is cut short again: every row of the store
+          // written, the store not yet done.
+          final again = TapBackend(m.backend)
+            ..hook = (op, args, run, n) async {
+              if (op == 'importState.set' &&
+                  args['store'] == 'sembast:my_chats' &&
+                  args['done'] == true) {
+                throw Crash(n, false);
+              }
+              return run();
+            };
+          await expectLater(
+            migrateFromSembast(legacy: m.db, backend: again),
+            throwsA(isA<Crash>()),
+          );
           await m.edit((l) => l.delete('my_chats', 'c3'));
           expectOk(await m.migrate());
           expect(
