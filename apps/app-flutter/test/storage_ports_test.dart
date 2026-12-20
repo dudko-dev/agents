@@ -139,6 +139,16 @@ void main() {
         expect((await skills.save(draft))!.kind, SaveProblem.exists);
         expect(await skills.save(draft, replace: true), isNull);
         expect((await skills.save(draft.copyWith(name: 'sql')))!.kind, SaveProblem.builtin);
+        // Two saves at the same moment: one keeps it, the other finds it taken.
+        const other = SkillDraft(
+          name: 'other-skill',
+          description: 'Does another thing.',
+          content: 'Do the other thing, in steps, when asked to.',
+        );
+        final both = await Future.wait([skills.save(other), skills.save(other)]);
+        expect(both.where((r) => r == null), hasLength(1));
+        expect(both.singleWhere((r) => r != null)!.kind, SaveProblem.exists);
+        await skills.remove('other-skill');
         final again = UserSkillsStore(s.skills, _builtin);
         await again.load();
         expect([for (final k in again.skills) k.name], ['my-skill']);

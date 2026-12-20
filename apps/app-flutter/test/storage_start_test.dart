@@ -67,15 +67,25 @@ Future<void> stop() async {
   started.clear();
 }
 
-/// What the new store file holds of the chats, read on its own (no app on it).
-List<String> newStoreChats() {
+/// What the new store file holds, read on its own (no app on it): its chats, and whether it holds
+/// a settings record.
+({List<String> chats, bool settings}) newStore() {
   final store = SqliteStore.open(newPath);
   try {
     final page = store.call('chats.list', {'limit': 500}) as Map;
-    return [for (final c in page['items'] as List) (c as Map)['id'] as String];
+    return (
+      chats: [for (final c in page['items'] as List) (c as Map)['id'] as String],
+      settings: store.call('kv.get', {'ns': 'main', 'key': 'settings'}) != null,
+    );
   } finally {
     store.close();
   }
+}
+
+/// The files the new store keeps beside its database (the bytes of blobs).
+int blobFiles() {
+  final d = Directory('$newPath-blobs');
+  return d.existsSync() ? d.listSync(recursive: true).whereType<File>().length : 0;
 }
 
 void main() {
@@ -105,6 +115,11 @@ void main() {
       expect(run.fractions, isNotEmpty);
       expect(run.fractions.first, 0);
       expect(run.fractions.last, 1);
+      expect(
+        run.fractions.every((f) => f >= 0 && f <= 1),
+        isTrue,
+        reason: 'a fraction of the move',
+      );
       for (var i = 1; i < run.fractions.length; i++) {
         expect(
           run.fractions[i],
@@ -243,8 +258,10 @@ void main() {
       ]);
       await SettingsStore(s.settings).save(DemoSettings({'maxIterations': 4}));
       await stop();
-      // The new store: nothing of the app's writes, and the move is not marked done.
-      expect(newStoreChats(), isNot(contains('chat-2')));
+      // The new store: nothing of the app's writes (the move that failed wrote nothing either).
+      final inNew = newStore();
+      expect(inNew.chats, isEmpty);
+      expect(inNew.settings, isFalse);
 
       // The next launch: the move runs again, and takes what was written meanwhile.
       io.migrateOld = migrateFromSembast;
@@ -297,7 +314,10 @@ void main() {
       await writeOldDatabase(oldPath);
       final run = await launch();
       final s = run.storage;
-      await VirtualFileSystem(store: s.files, namespace: 'demo').write('/notes/a.md', '# a');
+      final files = VirtualFileSystem(store: s.files, namespace: 'demo');
+      await files.write('/notes/a.md', '# a');
+      // A file too big to sit in the database: its bytes are a file beside it.
+      await files.write('/notes/big.txt', 'big text, ' * 30000);
       await s.vectors.put('a|m|2', {
         'h': Float32List.fromList([0.6, 0.8]),
       });
@@ -309,7 +329,9 @@ void main() {
       final run = await filled();
       final s = run.storage;
       expect(await s.chats.list(), isNotEmpty);
+      expect(blobFiles(), greaterThan(0), reason: 'the test holds bytes beside the database');
       await s.deleteEverything();
+      expect(blobFiles(), 0, reason: 'no byte of what was deleted is left');
 
       expect(await s.chats.list(), isEmpty);
       expect(await s.chats.get('chat-1'), isNull);
@@ -330,7 +352,14 @@ void main() {
       final s = run.storage;
       final chats = s.chats;
       await s.deleteEverything();
-      // The same store objects, now over the new, empty database.
+      // The same store objects, now over the new, empty database: a chat of an id the old one had
+      // is a new chat, with nothing of the old one's messages.
+      await s.chats.save('chat-1', [
+        {'id': 'msg-0', 'role': 'user', 'content': 'a new chat of an old id'},
+      ], now: () => 9000);
+      final reused = (await s.chats.get('chat-1'))!;
+      expect([for (final m in reused.messages) m['content']], ['a new chat of an old id']);
+      expect(reused.createdAt, 9000);
       await s.putChat(
         const ChatRecord(
           id: 'after',
@@ -342,13 +371,13 @@ void main() {
           ],
         ),
       );
-      expect([for (final c in await chats.list()) c.id], ['after']);
+      expect([for (final c in await chats.list()) c.id]..sort(), ['after', 'chat-1']);
       await SettingsStore(s.settings).save(DemoSettings({'maxIterations': 3}));
       await stop();
 
       final again = await launch();
       expect(again.updating, 0, reason: 'nothing to move: the old database is gone');
-      expect([for (final c in await again.storage.chats.list()) c.id], ['after']);
+      expect([for (final c in await again.storage.chats.list()) c.id]..sort(), ['after', 'chat-1']);
       expect((await SettingsStore(again.storage.settings).load()).maxIterations, 3);
       expect(File(oldPath).existsSync(), isFalse);
     });

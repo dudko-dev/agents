@@ -99,6 +99,18 @@ void main() {
         expect([for (final e in await r.all()) e.key], ['a', 'c']);
       });
 
+      test('every record is listed, however many: a listing is read page by page', () async {
+        const count = 1234;
+        for (var i = 0; i < count; i++) {
+          await r.put('key-${i.toString().padLeft(5, '0')}', i);
+        }
+        final all = await r.all();
+        expect(all, hasLength(count));
+        expect(all.first.key, 'key-00000');
+        expect(all.last.value, count - 1);
+        expect({for (final e in all) e.key}, hasLength(count), reason: 'no record twice');
+      });
+
       test('a key with characters a name cannot carry comes back as it was', () async {
         const keys = ['50%.txt', 'a/b', 'with space', 'Ünïcode-Ключ', '_roles', 'has~tilde'];
         for (final k in keys) {
