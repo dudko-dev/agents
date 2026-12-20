@@ -22,6 +22,7 @@ import 'package:dudko_agent_app/storage/start.dart';
 import 'package:dudko_agent_app/storage/start_io.dart' as io;
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart' show ChatRecord, VirtualFileSystem;
 import 'package:dudko_agent_flutter/migration.dart';
+import 'package:dudko_agent_store_sqlite/dudko_agent_store_sqlite.dart' show SqliteStorage;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'helpers/child.dart';
@@ -118,6 +119,16 @@ void main() {
       expect(File(oldTempPath).existsSync(), isFalse);
     });
 
+    test('a fresh install has no old database to look at: no note is kept', () async {
+      final run = await launch();
+      await run.start.afterFirstFrame!();
+      final note = await (run.storage as PortStorage).backend.call('kv.get', {
+        'ns': 'app',
+        'key': 'legacy-check',
+      });
+      expect(note, isNull);
+    });
+
     test('a store that is there and was never complete, and does not open, is the same', () async {
       await writeOldDatabase(oldPath);
       io.migrateOld = ({required legacy, required backend, options = const MigrationOptions()}) =>
@@ -175,7 +186,17 @@ void main() {
 
       // Nothing to fall back to: the old database is not made for it.
       File(oldPath).deleteSync();
-      await expectLater(launch(onBlocked: giveUp), throwsA(isA<_GaveUp>()));
+      await expectLater(
+        launch(
+          save: (_, _) async => true,
+          onBlocked: (b) async {
+            // And nothing to copy: said, not an empty file saved.
+            await expectLater(b.export!(), throwsA(isA<StateError>()));
+            throw _GaveUp();
+          },
+        ),
+        throwsA(isA<_GaveUp>()),
+      );
       expect(File(oldPath).existsSync(), isFalse);
     });
 
@@ -236,6 +257,43 @@ void main() {
       expect(watch.blocked, hasLength(1));
       expect(opened, isEmpty);
     });
+
+    test(
+      'a store that opens and then cannot be read (the check of "complete" fails): blocked',
+      () async {
+        await writeOldDatabase(oldPath);
+        await launch();
+        await stop();
+        io.openNew = (sqlite, blobs) async {
+          final store = await defaults.openNew(sqlite, blobs);
+          // Hurt behind the open store, as a disk that fails does: the first page is as it was.
+          final bytes = File(sqlite).readAsBytesSync();
+          for (var i = 4096; i < bytes.length; i++) {
+            bytes[i] = 0xFF;
+          }
+          File(sqlite).writeAsBytesSync(bytes);
+          return store;
+        };
+        final opened = countOpens();
+        final watch = Watch();
+        await expectLater(launch(watch: watch, onBlocked: giveUp), throwsA(isA<_GaveUp>()));
+        expect(watch.blocked, hasLength(1));
+        expect(opened, isEmpty);
+      },
+    );
+
+    test(
+      'a fresh install whose new store cannot be marked: blocked, no old database is made',
+      () async {
+        io.markComplete = (_) async => throw StateError('read-only');
+        final opened = countOpens();
+        final watch = Watch();
+        await expectLater(launch(watch: watch, onBlocked: giveUp), throwsA(isA<_GaveUp>()));
+        expect(watch.blocked.single.detail, contains('read-only'));
+        expect(opened, isEmpty);
+        expect(File(oldPath).existsSync(), isFalse);
+      },
+    );
 
     test('the old database is opened only where it is: never made', () async {
       await expectLater(defaults.openOld(oldPath), throwsA(anything));
@@ -384,6 +442,43 @@ void main() {
       expect([for (final c in await run.storage.chats.list()) c.id], ['chat-1']);
     });
 
+    test(
+      'a window that waited finds the move done by the other one, and does not move again',
+      () async {
+        await writeOldDatabase(oldPath);
+        final held = await MigrationLock.beside(oldPath).acquire();
+        var moves = 0;
+        io.migrateOld = ({required legacy, required backend, options = const MigrationOptions()}) {
+          moves++;
+          return migrateFromSembast(legacy: legacy, backend: backend, options: options);
+        };
+        final watch = Watch();
+        final done = launch(watch: watch);
+        for (var i = 0; i < 200 && !watch.waits.contains(true); i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        }
+        expect(watch.waits, [true]);
+        // The other window's move, into the same new store, while this one waits.
+        final other = await SqliteStorage.open(newPath, blobDir: '$newPath-blobs');
+        final legacy = await openLegacyDatabase(oldPath);
+        await migrateFromSembast(
+          legacy: legacy,
+          backend: other,
+          options: MigrationOptions(lock: MigrationLock.inIsolate('the other window')),
+        );
+        await legacy.close();
+        await other.close();
+        await held.release();
+
+        final run = await done.timeout(const Duration(seconds: 60));
+        expect(watch.waits, [true, false]);
+        expect(moves, 0, reason: 'it was done: this window moves nothing');
+        expect(run.start.failed, isFalse);
+        expect(run.storage.onPorts, isTrue);
+        expect([for (final c in await run.storage.chats.list()) c.id], ['chat-1']);
+      },
+    );
+
     test('a second window waits behind a launch that runs on the old database, and then moves '
         'it', () async {
       final a = await fallback();
@@ -474,6 +569,12 @@ void main() {
       final run = await fallback();
       await run.storage.deleteEverything();
       expect(await tryLock(oldPath), 'got');
+      // (The file lock goes with the file on a system that allows removing it; the queue of this
+      // process, and a system that does not allow it, need the lease let go.)
+      final lease = await MigrationLock.beside(
+        oldPath,
+      ).acquire(timeout: const Duration(seconds: 2));
+      await lease.release();
     });
 
     test('a removal that fails is told, with the storage to go on with; a second go removes what '

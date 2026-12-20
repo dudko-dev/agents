@@ -27,6 +27,7 @@ class Defaults {
   final migrateOld = io.migrateOld;
   final openOld = io.openOld;
   final openNew = io.openNew;
+  final markComplete = io.markComplete;
   final removePath = io.removePath;
 }
 
@@ -39,6 +40,7 @@ void useLaunchDir() {
     io.migrateOld = defaults.migrateOld;
     io.openOld = defaults.openOld;
     io.openNew = defaults.openNew;
+    io.markComplete = defaults.markComplete;
     io.removePath = defaults.removePath;
   }
 

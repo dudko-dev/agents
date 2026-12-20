@@ -93,6 +93,10 @@ Future<SqliteStorage> Function(String sqlite, String blobs) openNew = _openNew;
 Future<SqliteStorage> _openNew(String sqlite, String blobs) =>
     SqliteStorage.open(sqlite, blobDir: blobs);
 
+/// How a store of a launch with nothing to move is marked complete (a test makes it fail).
+@visibleForTesting
+Future<void> Function(StorageBackend backend) markComplete = markMigrationComplete;
+
 /// How a file or a directory is removed (a test makes it fail: a permission cannot be relied on).
 @visibleForTesting
 Future<void> Function(String path) removePath = _removePath;
@@ -253,7 +257,7 @@ Future<void> _settle(
   if (!oldHere) {
     // A fresh install: nothing to move.
     try {
-      await markMigrationComplete(store);
+      await markComplete(store);
     } catch (e, st) {
       throw _Blocked(e, st);
     }
