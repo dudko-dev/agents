@@ -388,7 +388,12 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    // The save is made in the background (a database write): look until it is there, as long as
+    // a slow runner needs - not a wait of a fixed time, which was a coin flip on one.
+    final until = DateTime.now().add(const Duration(seconds: 10));
+    while (!(await saved()).contains('Cheapest first.') && DateTime.now().isBefore(until)) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    }
     expect(await saved(), contains('Cheapest first.'), reason: 'the app left the screen');
     for (final back in [
       AppLifecycleState.hidden,

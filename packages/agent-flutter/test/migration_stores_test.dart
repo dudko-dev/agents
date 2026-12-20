@@ -15,6 +15,7 @@ import 'package:sembast/timestamp.dart';
 import 'package:sembast/blob.dart';
 
 import 'helpers/migration_fixture.dart';
+import 'helpers/sqlite_backend.dart';
 
 RunSnapshot _snapshot(String id, {required String status, required bool steps, String? session}) =>
     RunSnapshot(
@@ -929,7 +930,9 @@ void main() {
         expect((await m.call('importState.get', {'store': 'sembast:chats'}))['done'], isTrue);
         expect(await m.raw('importState.get', {'store': 'sembast:my_chats'}), isNull);
         // Without the names, the same database is two stores of the kind the ports do not model.
-        final plain = await m.migrate(options: const MigrationOptions(source: 'plain'));
+        final other = SqliteBackend.open();
+        addTearDown(other.dispose);
+        final plain = await migrateFromSembast(legacy: m.db, backend: other);
         expect(plain['my_chats']!.carried, 1);
         expect(plain['chats']!.records, 0);
       },

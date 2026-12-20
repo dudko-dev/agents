@@ -50,15 +50,18 @@
   nothing compacted, every write refused) and is **never changed - it stays for three releases**.
   **The app never writes the new stores before the migration is complete, and never writes the old
   database after it**: until it is complete the migration may write a row again, and removes a row
-  only when it wrote it itself for a record the old database lost since (a snapshot per source); a
+  only when it wrote it itself for a record the old database lost since (a snapshot it keeps); a
   row it did not write is told, never removed. The move is
   resumable (the place is saved in `importState`, as `sembast:<store>` with the last key and `done`,
   after every 25 records or 8 MiB), idempotent (every write replaces by id), and checked again until
   it is complete: each store's place is kept with a fingerprint of the old store (a count and a hash
   of its records), and a store that is done but is not what was moved (the app ran between two
   starts, a downgrade and an upgrade) is moved again, the rows it wrote for records it lost removed.
-  Another old database moved to the same store (`MigrationOptions.source`) leaves them all. Once
-  complete, nothing is moved again: an old file that changed since (or appeared after
+  The migration moves ONE old database (the app has one); more would need a rule for rows of the
+  same id. `resetMigration(storage)` starts it over before it is complete (a `StateError` after):
+  it forgets the store names, the places and the fingerprints and removes what the migration wrote -
+  the rows its snapshots name, no other - for a host that began with a wrong
+  `MigrationOptions.storeNames`. Once complete, nothing is moved again: an old file that changed since (or appeared after
   `markMigrationComplete`) is told, `MigrationReport.legacyChanged`, never moved over the new store;
   the file's size and time kept for it are those of the file as `openLegacyDatabase` read it, and
   the store names are the ones the migration began with (another mapping before it is complete

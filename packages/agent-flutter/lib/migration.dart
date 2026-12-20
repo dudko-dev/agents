@@ -10,7 +10,8 @@ export 'src/store/migration/engine.dart'
         isMigrationComplete,
         markMigrationComplete,
         migrateFromSembast,
-        migrationStatus;
+        migrationStatus,
+        resetMigration;
 export 'src/store/migration/handlers.dart' show Legacy;
 export 'src/store/migration/item.dart' show carryNamespace;
 export 'src/store/migration/legacy_open.dart' show openLegacyDatabase;

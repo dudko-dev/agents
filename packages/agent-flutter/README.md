@@ -698,8 +698,8 @@ if (!await isMigrationComplete(storage)) {
 (`isMigrationComplete`), and never writes the old sembast database after it.** Until it is complete
 the migration may write a row again (a row of the app's own with the id of a record it moves is
 replaced by the record), and removes a row only when IT wrote it for a record the old database has
-lost since an earlier try - it keeps a snapshot of what it writes, per source. A row it did not
-write - the app's, another old database's, one it does not know - is never removed: it is counted
+lost since an earlier try - it keeps a snapshot of what it writes. A row it did not
+write - the app's, one it does not know - is never removed: it is counted
 and told (`StoreReport.rows`, `RowCount.others`, a note), and is no failure. After it is complete
 the migration moves nothing again: a change to the old database is told
 (`MigrationReport.legacyChanged`, or `migrationStatus(storage, legacyPath: path)`, which opens
@@ -746,12 +746,16 @@ It is safe to run at every start, and to run twice at once:
   names in the new store: until the migration is complete another mapping throws an
   `ArgumentError` naming both; once it is complete the names of a call are not looked at (the old
   database is judged by the names it was moved with).
-- **More than one old database**: `MigrationOptions.source` names the database (`sembast` by
-  default); its places, snapshot, names and `@complete` are its own, so a second database moved with
-  a source of its own leaves every row of the first (and the app's) as it is. Two databases that
-  hold a record of the same id make one row, the last moved. `importState` is global while the
-  ports and the settings port are per owner: a host must not pass different owners to one
-  migration.
+- **A wrong mapping can be undone before it is complete**: `resetMigration(storage)` forgets the
+  names, the places and the fingerprints, and removes what the migration wrote - the rows its
+  snapshots name (a chat carried as `sembast.my_chats`, say), and no other row, the app's included.
+  The next call plans afresh, with the mapping it is given. After the migration is complete it throws
+  a `StateError`: what was moved is the new store's by then. It can be cut short and called again.
+- **One old database.** The migration moves the database the app had, and keeps its places,
+  snapshots and names under one name (`sembast`). More than one old database is not supported: two
+  that hold a record of the same id would need a rule for the row, which the ports hold once.
+  `importState` is global while the ports and the settings port are per owner: a host must not
+  pass different owners to one migration.
 - **Ids agree with the live stores**: a key goes through `keyOf`, the one rule of every keyed record
   (see above, tested against the contract's `fixtures/legacy/ids.json`). A message of an old chat
   with no id (or a repeated or unusable one) gets the id the contract gives it, so a chat moved
@@ -770,6 +774,9 @@ It is safe to run at every start, and to run twice at once:
   notes. One case stays in sembast with a note instead: search vectors of another embedding model
   than the one the new store already holds (vectors are derived data, made again from the text; they
   go when sembast is removed).
+- **Vectors are derived data.** A store of search vectors that is moved again keeps what it moved
+  with `vectors.keep`, which drops every vector not listed: one that another writer adds at that very
+  instant can go with them, and is made again from its text.
 - **A large database is a record at a time.** sembast holds the whole database in memory once it
   is open (the old store's own cost); the move adds one record's copy, a call of at most about
   1.4 MB, the key of each record (and of each row it makes) of the store being moved, and a digest

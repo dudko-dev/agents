@@ -88,14 +88,6 @@ void main() {
       expect(await _text(m.backend), before);
     });
 
-    test('a second old database has places of its own (`source`)', () async {
-      final m = await Moved.make(seedApp);
-      await m.migrate();
-      final other = await m.migrate(options: const MigrationOptions(source: 'other'));
-      expect(other.stores.every((s) => s.outcome == StoreOutcome.migrated), isTrue);
-      expect((await _state(m.backend, 'other:chats'))['done'], isTrue);
-    });
-
     test('progress is told: each record moved, of how many', () async {
       final m = await Moved.make(seedApp);
       final seen = <String>[];

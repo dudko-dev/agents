@@ -1,8 +1,7 @@
-// Two old databases (two sources) are moved to one new store; the app writes to it between and
-// after the moves. The migration removes a row only when IT wrote it for a record the old database
-// has lost since: never a row of the other source, never one the app wrote, never one it does not
-// know. And what it keeps in the new store (the store names, the snapshot) holds up to a run that
-// dies in the middle of writing it.
+// What the migration removes from the new store, and what it never does: it removes a row only when
+// IT wrote it for a record the old database has lost since - never one the app wrote, never one it
+// does not know. And what it keeps in the new store (the store names, the snapshot) holds up to a
+// run that dies in the middle of writing it, and can be started over (`resetMigration`).
 
 import 'dart:convert';
 import 'dart:io';
@@ -15,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'helpers/legacy_db.dart';
 import 'helpers/migration_fixture.dart';
+import 'helpers/sqlite_backend.dart';
 import 'helpers/tap_backend.dart';
 
 String _vec(int n) => base64Encode([0, 0, 128, 63, 0, 0, 0, n]);
@@ -141,12 +141,10 @@ Future<Map<String, bool>> _appHas(Moved m) async => {
   'vector': [for (final v in await _pages(m, 'vectors.list')) v['textHash']].contains('app-vec'),
 };
 
-const _other = MigrationOptions(source: 'other');
-
 Future<void> _dieAt(
   Moved m,
-  String op,
-  MigrationOptions options, {
+  String op, {
+  MigrationOptions options = const MigrationOptions(),
   bool Function(Map<String, Object?> args)? when,
 }) async {
   final tap = TapBackend(m.backend)
@@ -161,109 +159,62 @@ Future<void> _dieAt(
 }
 
 void main() {
-  group('two old databases, two sources, one new store', () {
-    test(
-      'the second one leaves what the first one moved, and what the app wrote, as it was',
-      () async {
-        final a = await Moved.make((l) => _seed(l, 'a'));
-        expectOk(await a.migrate());
-        await _appWrites(a);
-        final b = await Moved.beside(a, (l) => _seed(l, 'b'));
-        final report = await b.migrate(options: _other);
-        expectOk(report);
-        for (final s in report.stores) {
-          expect(s.removed, 0, reason: '${s.store}: nothing was the migration of this source\'s');
-        }
-        expect(await _has(a, 'a'), _all(true), reason: 'the first database is whole');
-        expect(await _has(a, 'b'), _all(true), reason: 'and so is the second');
-        expect(await _appHas(a), {
-          'chat': true,
-          'lesson': true,
-          'fact': true,
-          'setting': true,
-          'vector': true,
-        });
-        expect(await isMigrationComplete(a.backend), isTrue);
-        expect(await isMigrationComplete(a.backend, source: 'other'), isTrue);
-      },
-    );
-
-    test('the rows of others are told, not removed and not a mismatch', () async {
-      final a = await Moved.make((l) => _seed(l, 'a'));
-      expectOk(await a.migrate());
-      final b = await Moved.beside(a, (l) => _seed(l, 'b'));
-      final report = await b.migrate(options: _other);
+  group('a row nobody wrote is never removed, and the app\'s own rows are among them', () {
+    test('a record the old database loses before it is complete takes its own rows only', () async {
+      final m = await Moved.make((l) => _seed(l, 'b'));
+      // Cut short once everything but the main store is moved.
+      await _dieAt(m, 'kv.put', when: (x) => x['ns'] == 'main');
+      // The app writes to the new store too early (what the rule forbids): its rows are not the
+      // migration's, and stay.
+      await _appWrites(m);
+      await m.edit((l) async {
+        await l.delete('chats', 'b-chat');
+        await l.delete('memory', 'b-chat');
+        await l.delete('skills', 'b-lesson');
+        await l.delete('runs', 'b-run');
+        await l.delete('files', 'workspace:/b.txt');
+        await l.delete('user_skills', 'b-skill');
+        await l.delete('memory_facts', 'b-fact');
+        await l.delete('model_listings', 'b-listing');
+        await l.delete('search_vectors', 'v:b-vec');
+        await l.delete('extra', 'b-extra');
+      });
+      final report = await m.migrate();
       expectOk(report);
-      expect(report['chats']!.rows['chats']!.others, 1);
-      expect(report['chats']!.rows['chats']!.expected, 1);
-      expect(report['chats']!.rows['chats']!.found, 1);
-      expect(report['_main']!.rows['kv:main']!.others, 1);
+      expect(await _has(m, 'b'), {
+        ..._all(false),
+        'setting': true,
+      }, reason: 'what the old database lost is gone: all of it, and only that');
+      expect(await _appHas(m), {
+        'chat': true,
+        'lesson': true,
+        'fact': true,
+        'setting': true,
+        'vector': true,
+      });
+      for (final store in ['chats', 'memory', 'skills', 'runs', 'files', 'search_vectors']) {
+        expect(report[store]!.removed, greaterThan(0), reason: store);
+      }
+      expect(report['_main']!.rows['kv:main']!.others, 1, reason: 'the app\'s setting is told');
       expect(notesAbout(report, 'left as they are'), isNotEmpty);
     });
 
-    test('the other way about: the first source is the one that is run second', () async {
-      final a = await Moved.make((l) => _seed(l, 'a'));
-      final b = await Moved.beside(a, (l) => _seed(l, 'b'));
-      expectOk(await b.migrate(options: _other));
-      expectOk(await a.migrate());
-      expect(await _has(a, 'a'), _all(true));
-      expect(await _has(a, 'b'), _all(true));
-    });
-
     test(
-      'a record the second database loses before it is complete takes its own row only',
+      'the rows of the app are told and not a mismatch, and nothing is removed for them',
       () async {
-        final a = await Moved.make((l) => _seed(l, 'a'));
-        expectOk(await a.migrate());
-        await _appWrites(a);
-        final b = await Moved.beside(a, (l) => _seed(l, 'b'));
-        // The second migration is cut short once everything but the main store is moved.
-        await _dieAt(b, 'kv.put', _other, when: (x) => x['ns'] == 'main');
-        await b.edit((l) async {
-          await l.delete('chats', 'b-chat');
-          await l.delete('memory', 'b-chat');
-          await l.delete('skills', 'b-lesson');
-          await l.delete('runs', 'b-run');
-          await l.delete('files', 'workspace:/b.txt');
-          await l.delete('user_skills', 'b-skill');
-          await l.delete('memory_facts', 'b-fact');
-          await l.delete('model_listings', 'b-listing');
-          await l.delete('search_vectors', 'v:b-vec');
-          await l.delete('extra', 'b-extra');
-        });
-        final report = await b.migrate(options: _other);
+        final m = await Moved.make((l) => _seed(l, 'a'));
+        await _dieAt(m, 'kv.put', when: (x) => x['ns'] == 'main');
+        await _appWrites(m);
+        final report = await m.migrate();
         expectOk(report);
-        expect(await _has(a, 'b'), {
-          ..._all(false),
-          'setting': true,
-        }, reason: 'what the second database lost is gone: all of it, and only that');
-        expect(await _has(a, 'a'), _all(true), reason: 'the first database is whole');
-        expect(await _appHas(a), {
-          'chat': true,
-          'lesson': true,
-          'fact': true,
-          'setting': true,
-          'vector': true,
-        });
-        for (final store in ['chats', 'memory', 'skills', 'runs', 'files', 'search_vectors']) {
-          expect(report[store]!.removed, greaterThan(0), reason: store);
+        for (final s in report.stores) {
+          expect(s.removed, 0, reason: s.store);
         }
+        expect(await _has(m, 'a'), _all(true));
+        expect((await _appHas(m)).values, everyElement(isTrue));
+        expect(await isMigrationComplete(m.backend), isTrue);
       },
     );
-
-    test('a first database that is lost to its own changes is moved the same way', () async {
-      // The same, in the one source: the rows another source and the app wrote stay.
-      final a = await Moved.make((l) => _seed(l, 'a'));
-      final b = await Moved.beside(a, (l) => _seed(l, 'b'));
-      expectOk(await b.migrate(options: _other));
-      await _appWrites(a);
-      await _dieAt(a, 'kv.put', const MigrationOptions(), when: (x) => x['ns'] == 'main');
-      await a.edit((l) => l.delete('chats', 'a-chat'));
-      expectOk(await a.migrate());
-      expect((await _has(a, 'a'))['chat'], isFalse);
-      expect(await _has(a, 'b'), _all(true));
-      expect((await _appHas(a)).values, everyElement(isTrue));
-    });
   });
 
   group('what the migration keeps in the new store is whole when it dies writing it', () {
@@ -285,7 +236,7 @@ void main() {
 
     test('a run that dies in the middle of a snapshot leaves the last whole one', () async {
       final m = await chats(700);
-      await _dieAt(m, 'kv.put', const MigrationOptions(), when: (x) => x['ns'] == 'main');
+      await _dieAt(m, 'kv.put', when: (x) => x['ns'] == 'main');
       // A record is added in front of the others: every row after it moves one place on.
       await m.edit((l) async {
         await l.put('chats', 'c000a', {
@@ -351,7 +302,7 @@ void main() {
   group('the store names are what the migration began with', () {
     test('another mapping before it is complete is refused, naming both', () async {
       final m = await Moved.make(seedApp);
-      await _dieAt(m, 'runs.save', const MigrationOptions());
+      await _dieAt(m, 'runs.save');
       const other = MigrationOptions(storeNames: {'runs': 'my_runs'});
       await expectLater(
         m.migrate(options: other),
@@ -387,7 +338,7 @@ void main() {
         });
       });
       const mine = MigrationOptions(storeNames: {'chats': 'my_chats'});
-      await _dieAt(m, 'importState.set', mine, when: (a) => a['store'] == 'sembast:chats');
+      await _dieAt(m, 'importState.set', options: mine, when: (a) => a['store'] == 'sembast:chats');
       await expectLater(m.migrate(), throwsA(isA<ArgumentError>()));
       expectOk(await m.migrate(options: mine));
     });
@@ -444,5 +395,193 @@ void main() {
         expect((await m.migrate()).legacyChanged, isTrue);
       },
     );
+  });
+
+  group('a wrong storeNames mapping is undone by resetMigration', () {
+    Map<String, Object?> chatRecord(String id) => {
+      'id': id,
+      'title': 'Chat $id',
+      'createdAt': 1,
+      'updatedAt': 2,
+      'messages': [
+        {'id': 'msg-0', 'role': 'user', 'content': 'hello $id'},
+      ],
+    };
+
+    Future<Moved> myChats() => Moved.make((l) async {
+      await l.put('my_chats', 'c1', chatRecord('c1'));
+      await l.put('my_chats', 'c2', chatRecord('c2'));
+      await l.put('my_chats', 'c3', chatRecord('c3'));
+      await l.put('_main', 'settings', {'a': 1});
+    });
+
+    const mapped = MigrationOptions(storeNames: {'chats': 'my_chats'});
+
+    /// The first run, without the mapping: `my_chats` is a store the ports do not model, carried
+    /// whole - and cut short in the middle of it.
+    Future<void> firstRun(Moved m) async {
+      var carried = 0;
+      final tap = TapBackend(m.backend)
+        ..hook = (op, args, run, n) async {
+          if (op == 'kv.put' && args['ns'] == 'sembast.my_chats' && ++carried == 2) {
+            throw Crash(n, false);
+          }
+          return run();
+        };
+      await expectLater(migrateFromSembast(legacy: m.db, backend: tap), throwsA(isA<Crash>()));
+    }
+
+    Future<String> text(Moved m, [List<String> more = const []]) async => dumpText(
+      await dumpStore(
+        m.backend,
+        settings: ['main', 'model_listings', 'sembast.extra', 'sembast.my_chats', 'sembast.chats'],
+        states: [...stateNames, 'sembast:my_chats', 'sembast:@complete', ...more],
+      ),
+    );
+
+    Future<String> fresh(Moved m, MigrationOptions options) async {
+      final clean = Moved(m.legacy, m.db, SqliteBackend.open());
+      addTearDown(clean.backend.dispose);
+      expectOk(await clean.migrate(options: options));
+      return text(clean);
+    }
+
+    Future<int> stateRows(Moved m) async =>
+        (await _pages(m, 'kv.list', {'ns': 'sembast~migration'})).length;
+
+    test('the chats end up in the chat port and nothing stays in sembast.my_chats', () async {
+      final m = await myChats();
+      await firstRun(m);
+      expect(await _pages(m, 'kv.list', {'ns': 'sembast.my_chats'}), isNotEmpty);
+      expect(await _pages(m, 'chats.list'), isEmpty);
+      // The mapping cannot be changed under a migration that is under way ...
+      await expectLater(m.migrate(options: mapped), throwsA(isA<ArgumentError>()));
+      // ... and is, after it was started over.
+      await resetMigration(m.backend);
+      expect(await _pages(m, 'kv.list', {'ns': 'sembast.my_chats'}), isEmpty);
+      expect(await _pages(m, 'kv.list', {'ns': 'main'}), isEmpty, reason: 'what it wrote is gone');
+      expect(await stateRows(m), 0, reason: 'the snapshots and the names are forgotten');
+      expect(await m.raw('importState.get', {'store': 'sembast:my_chats'}), {
+        'store': 'sembast:my_chats',
+        'lastKey': null,
+        'done': false,
+      });
+      final report = await m.migrate(options: mapped);
+      expectOk(report);
+      expect([for (final c in await _pages(m, 'chats.list')) c['id']]..sort(), ['c1', 'c2', 'c3']);
+      expect(await _pages(m, 'kv.list', {'ns': 'sembast.my_chats'}), isEmpty);
+      expect(report['chats']!.records, 3);
+      expect(await text(m), await fresh(m, mapped));
+    });
+
+    test('also when the first run was not cut short, as long as it is not complete', () async {
+      final m = await myChats();
+      // A migration that is not complete because one store does not read back is "under way".
+      await firstRun(m);
+      await resetMigration(m.backend);
+      await resetMigration(m.backend); // nothing to undo: no harm
+      expectOk(await m.migrate(options: mapped));
+      expect(await isMigrationComplete(m.backend), isTrue);
+    });
+
+    test('once it is complete there is no starting over', () async {
+      final m = await myChats();
+      expectOk(await m.migrate());
+      final before = await text(m);
+      final tap = TapBackend(m.backend);
+      await expectLater(resetMigration(tap), throwsA(isA<StateError>()));
+      expect(tap.ops, ['importState.get'], reason: 'it looked, and wrote nothing');
+      expect(await text(m), before);
+      expect(await isMigrationComplete(m.backend), isTrue);
+    });
+
+    test('a reset that is cut short at any call leaves a state both ways out of', () async {
+      // Count the calls of an undisturbed reset.
+      final probe = await myChats();
+      await firstRun(probe);
+      final counted = TapBackend(probe.backend);
+      await resetMigration(counted);
+      final calls = counted.calls;
+      expect(calls, greaterThan(20));
+      for (var at = 1; at <= calls; at++) {
+        for (final after in [false, true]) {
+          final m = await myChats();
+          await firstRun(m);
+          final tap = TapBackend(m.backend)..crashAt(at, after: after);
+          await expectLater(resetMigration(tap), throwsA(isA<Crash>()), reason: 'call $at');
+          // One way out: the reset is made again, and the mapping applied.
+          await resetMigration(m.backend);
+          final applied = await m.migrate(options: mapped);
+          expectOk(applied);
+          expect(
+            await text(m),
+            await fresh(m, mapped),
+            reason: 'reset again, then the mapping: call $at ${after ? 'after' : 'before'}',
+          );
+        }
+      }
+    });
+
+    test(
+      'a migration that goes on after a reset that was cut short ends where it should',
+      () async {
+        final probe = await myChats();
+        await firstRun(probe);
+        final counted = TapBackend(probe.backend);
+        await resetMigration(counted);
+        final calls = counted.calls;
+        for (var at = 1; at <= calls; at += 3) {
+          final m = await myChats();
+          await firstRun(m);
+          final tap = TapBackend(m.backend)..crashAt(at);
+          await expectLater(resetMigration(tap), throwsA(isA<Crash>()), reason: 'call $at');
+          // The other way out: the migration goes on, with the names it began with.
+          final report = await m.migrate();
+          expectOk(report);
+          expect(await text(m), await fresh(m, const MigrationOptions()), reason: 'call $at');
+        }
+      },
+    );
+  });
+
+  group('there is one old database', () {
+    test('nothing of the migration is named by anything but `sembast`', () async {
+      final m = await Moved.make(seedApp);
+      final tap = TapBackend(m.backend);
+      expectOk(await migrateFromSembast(legacy: m.db, backend: tap));
+      final stores = {
+        for (final c in tap.log)
+          if (c.op.startsWith('importState.')) c.args['store'] as String,
+      };
+      expect(stores, isNotEmpty);
+      expect(stores, everyElement(startsWith('sembast:')));
+      expect(stores, contains('sembast:@complete'));
+      expect(stores.where((s) => s.startsWith('sembast:sembast')), isEmpty);
+    });
+
+    test('the code has no other: no source in the options, the state or the status', () {
+      // A source would be one more name everything is kept under, and a second old database
+      // would write the same rows (the settings, the consent, what the app wrote since) as the
+      // first without a word. The ports hold one row per id; the migration moves one database.
+      const files = [
+        'lib/migration.dart',
+        'lib/src/store/migration/engine.dart',
+        'lib/src/store/migration/state.dart',
+        'lib/src/store/migration/fingerprint.dart',
+        'lib/src/store/migration/targets.dart',
+        'lib/src/store/migration/report.dart',
+        'lib/src/store/migration/lock.dart',
+        'lib/src/store/migration/lock_io.dart',
+        'lib/src/store/migration/lock_stub.dart',
+        'lib/src/store/migration/legacy_open.dart',
+        'lib/src/store/migration/legacy_open_io.dart',
+        'lib/src/store/migration/legacy_open_stub.dart',
+      ];
+      for (final f in files) {
+        final code = File(f).readAsLinesSync().map((l) => l.replaceFirst(RegExp(r'//.*$'), ''));
+        final hit = code.where((l) => RegExp(r'\bsource\b').hasMatch(l));
+        expect(hit, isEmpty, reason: '$f names a source');
+      }
+    });
   });
 }

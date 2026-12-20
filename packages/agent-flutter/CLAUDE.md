@@ -204,7 +204,7 @@ avoided goes in the README.
   database to the ports (pure Dart: no Flutter, no SQLite; entry `package:dudko_agent_flutter/migration.dart`):
   `engine.dart` (`migrateFromSembast`, `MigrationOptions` incl. `storeNames`, the check, the guard
   that stops a run another one finished), `state.dart` (`isMigrationComplete`,
-  `markMigrationComplete`, `migrationStatus`; the `@complete` marker with the old database's
+  `markMigrationComplete`, `migrationStatus`, `resetMigration`; the `@complete` marker with the old database's
   fingerprint and file stat; each store's snapshot and meta in the `kv` namespace
   `sembast~migration`), `fingerprint.dart` (a store's `count:hash` of what the old database holds,
   `storeNames` rules), `targets.dart` (list a port's rows, remove one - only a row the migration wrote),
@@ -218,12 +218,18 @@ avoided goes in the README.
   never sembast's shared instance of the path), `report.dart`.
   **The hard rule (README): the app never writes the new stores before `@complete`, and never writes
   sembast after it.** Until `@complete` the migration removes a row only when IT wrote it (the
-  per-source snapshot in `kv` `sembast~migration`, kept for EVERY row the records make, in two slots
+  snapshot in `kv` `sembast~migration`, kept for EVERY row the records make, in two slots
   so that a run that dies writing it leaves the last whole one) for a record the old store lost;
-  never a row it did not write: the app's, another source's, an unknown one - those are told
-  (`RowCount.others`, a note), never removed (`migration_sources_test.dart`: two databases, two
-  sources, everything kept). All state is per `MigrationOptions.source`; `importState` is global
-  (not per owner) - one migration, one owner. After `@complete` nothing is moved, a changed old file
+  never a row it did not write: the app's, an unknown one - those are told
+  (`RowCount.others`, a note), never removed (`migration_rows_test.dart`). **One old database
+  only:** everything is kept under one name (`migrationName`, `sembast`) and there is no option to
+  pass another - a second would write same-id rows over the first's with no note, and a snapshot
+  naming a row never written could remove it later; it would need conflict handling on same-id rows
+  (`migration_rows_test.dart` "there is one old database" fails if a `source` comes back).
+  `resetMigration` (before `@complete` only, a `StateError` after) forgets the names, places and
+  fingerprints and removes what the snapshots name - a wrong `storeNames` undone; it is cut short
+  safely (the place is invalidated before the rows go). `importState` is global (not per owner) -
+  one migration, one owner. After `@complete` nothing is moved, a changed old file
   is only reported; the store names are pinned with the first call (another mapping before `@complete`
   is an `ArgumentError`; after it the names of a call are not looked at), and the file's size and
   time kept in `@complete` are those taken BEFORE the file was read (`statAtOpen`): a file that

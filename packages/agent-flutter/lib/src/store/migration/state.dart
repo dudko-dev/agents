@@ -5,8 +5,8 @@
 // and the record that says the whole migration is complete - with what the old database was at
 // that moment, so a later change to it is told, never moved over the new store.
 //
-// Everything here is kept per SOURCE (`MigrationOptions.source`): the places, the snapshots, the
-// names and the complete mark of one old database are not the ones of another.
+// Everything here is kept under one name, [migrationName]: the migration moves ONE old database (the
+// app has one). More would need a rule for rows of the same id, which the ports hold once.
 
 import 'dart:convert';
 
@@ -16,13 +16,19 @@ import 'package:sembast/utils/database_utils.dart' show getNonEmptyStoreNames;
 
 import '../port_util.dart';
 import 'fingerprint.dart';
+import 'item.dart' show Target;
 import 'legacy_open.dart';
+import 'targets.dart';
 
 /// The `kv` namespace of the snapshots. No namespace of a carried store is this one (those are
 /// `sembast.<store>`, with a dot).
 const stateNamespace = 'sembast~migration';
 
-String _key(String source, String store, String what) => legacyId('$source/$store/$what');
+/// What the migration's places (`importState`: `sembast:<store>`), snapshots and names are kept
+/// under.
+const migrationName = 'sembast';
+
+String _key(String store, String what) => legacyId('$migrationName/$store/$what');
 
 /// What the migration knew of one old store when it began the run its place belongs to.
 class StoreMeta {
@@ -38,12 +44,16 @@ class StoreMeta {
   final int slot;
 }
 
-Future<StoreMeta?> readMeta(StorageBackend backend, String source, String store) async {
+Future<StoreMeta?> readMeta(StorageBackend backend, String store) async {
   final row = answerObject(
-    await backend.call('kv.get', {'ns': stateNamespace, 'key': _key(source, store, 'meta')}),
+    await backend.call('kv.get', {'ns': stateNamespace, 'key': _key(store, 'meta')}),
   );
   final json = row?['json'];
-  if (json is Map && json['fingerprint'] is String && json['chunks'] is int) {
+  return json is Map ? _metaOf(json) : null;
+}
+
+StoreMeta? _metaOf(Map<Object?, Object?> json) {
+  if (json['fingerprint'] is String && json['chunks'] is int) {
     return StoreMeta(
       json['fingerprint'] as String,
       json['chunks'] as int,
@@ -57,17 +67,13 @@ Future<StoreMeta?> readMeta(StorageBackend backend, String source, String store)
 /// snapshot is never held whole).
 Future<void> forEachSnapshotChunk(
   StorageBackend backend,
-  String source,
   String store,
   StoreMeta meta,
   Future<void> Function(List<String> chunk) each,
 ) async {
   for (var n = 0; n < meta.chunks; n++) {
     final row = answerObject(
-      await backend.call('kv.get', {
-        'ns': stateNamespace,
-        'key': _key(source, store, '${meta.slot}:$n'),
-      }),
+      await backend.call('kv.get', {'ns': stateNamespace, 'key': _key(store, '${meta.slot}:$n')}),
     );
     final json = row?['json'];
     if (json is Map && json['targets'] is List) {
@@ -85,7 +91,6 @@ const _chunk = 300;
 /// and, last, the meta that says it is whole. [previous] is the meta of the snapshot it replaces.
 Future<void> writeSnapshot(
   StorageBackend backend,
-  String source,
   String store,
   Iterable<String> targets, {
   required String fingerprint,
@@ -97,8 +102,8 @@ Future<void> writeSnapshot(
   Future<void> put() async {
     await backend.call('kv.put', {
       'ns': stateNamespace,
-      'key': _key(source, store, '$slot:${chunks++}'),
-      'json': {'targets': page},
+      'key': _key(store, '$slot:${chunks++}'),
+      'json': {'kind': 'chunk', 'targets': page},
     });
     page = [];
   }
@@ -110,14 +115,20 @@ Future<void> writeSnapshot(
   if (page.isNotEmpty) await put();
   await backend.call('kv.put', {
     'ns': stateNamespace,
-    'key': _key(source, store, 'meta'),
-    'json': {'fingerprint': fingerprint, 'chunks': chunks, 'slot': slot},
+    'key': _key(store, 'meta'),
+    'json': {
+      'kind': 'meta',
+      'store': store,
+      'fingerprint': fingerprint,
+      'chunks': chunks,
+      'slot': slot,
+    },
   });
   // The snapshot that was replaced is not needed any more.
   for (var n = 0; n < (previous?.chunks ?? 0); n++) {
     await backend.call('kv.delete', {
       'ns': stateNamespace,
-      'key': _key(source, store, '${previous!.slot}:$n'),
+      'key': _key(store, '${previous!.slot}:$n'),
     });
   }
 }
@@ -125,24 +136,96 @@ Future<void> writeSnapshot(
 // ---------------------------------------------------------------------------------------------
 // the store names (`fingerprint.dart` says what they are)
 
-Future<Map<String, String>?> readNames(StorageBackend backend, String source) async {
+Future<Map<String, String>?> readNames(StorageBackend backend) async {
   final row = answerObject(
-    await backend.call('kv.get', {'ns': stateNamespace, 'key': _key(source, '@names', 'names')}),
+    await backend.call('kv.get', {'ns': stateNamespace, 'key': _key('@names', 'names')}),
   );
   final json = row?['json'];
-  if (json is! Map) return null;
+  final names = json is Map ? json['names'] : null;
+  if (names is! Map) return null;
   return {
-    for (final e in json.entries)
+    for (final e in names.entries)
       if (e.key is String && e.value is String) e.key as String: e.value as String,
   };
 }
 
-Future<void> writeNames(StorageBackend backend, String source, Map<String, String> names) async {
+Future<void> writeNames(StorageBackend backend, Map<String, String> names) async {
   await backend.call('kv.put', {
     'ns': stateNamespace,
-    'key': _key(source, '@names', 'names'),
-    'json': names,
+    'key': _key('@names', 'names'),
+    'json': {'kind': 'names', 'names': names},
   });
+}
+
+/// Start the migration over, before it is complete: forget the store names it was begun with, where
+/// each store got to and what the old stores were, and take away the rows it wrote (those, named
+/// by its snapshots, and no other). The next [migrateFromSembast] is a first one - for a host that
+/// began it with a wrong `MigrationOptions.storeNames`: what that mapping made (chats carried as
+/// `sembast.<name>`, say) is gone, and the new mapping is planned afresh.
+///
+/// Throws a [StateError] once the migration is complete: what it moved is the new store's by then.
+/// Not while a migration runs (call it where the host calls the migration, before it).
+///
+/// A call that is cut short can be made again, and a migration that goes on instead of it finds each
+/// store as it is: a store is first made one that is moved again, its rows removed after.
+Future<void> resetMigration(StorageBackend backend) async {
+  if (await isMigrationComplete(backend)) {
+    throw StateError(
+      'the migration is complete: what it moved is the new store\'s now, and is not started over',
+    );
+  }
+  // The stores that have a snapshot, as the state itself says (a store is named in its own meta).
+  final metas = <String, StoreMeta>{};
+  await forEachPage(backend, 'kv.list', (page) {
+    for (final row in page) {
+      final json = row['json'];
+      if (json is Map && json['kind'] == 'meta' && json['store'] is String) {
+        final meta = _metaOf(json);
+        if (meta != null) metas[json['store'] as String] = meta;
+      }
+    }
+  }, {'ns': stateNamespace});
+  for (final MapEntry(key: store, value: meta) in metas.entries) {
+    // First forget where this store got to and what the old store was: a run that goes on from
+    // here (and does not finish the reset) moves it again, and removes by the snapshot it finds.
+    await backend.call('importState.set', {
+      'store': '$migrationName:$store',
+      'lastKey': null,
+      'done': false,
+    });
+    await backend.call('kv.put', {
+      'ns': stateNamespace,
+      'key': _key(store, 'meta'),
+      'json': {
+        'kind': 'meta',
+        'store': store,
+        'fingerprint': '',
+        'chunks': meta.chunks,
+        'slot': meta.slot,
+      },
+    });
+    // Then the rows the snapshot names, and the snapshot.
+    final vectors = <String>{};
+    await forEachSnapshotChunk(backend, store, meta, (chunk) async {
+      for (final encoded in chunk) {
+        final t = Target.decode(encoded);
+        if (t.kind == 'vectors') {
+          vectors.add(t.a);
+        } else {
+          await removeTarget(backend, t);
+        }
+      }
+    });
+    if (vectors.isNotEmpty) await removeVectors(backend, vectors);
+    for (var n = 0; n < meta.chunks; n++) {
+      await backend.call('kv.delete', {
+        'ns': stateNamespace,
+        'key': _key(store, '${meta.slot}:$n'),
+      });
+    }
+    await backend.call('kv.delete', {'ns': stateNamespace, 'key': _key(store, 'meta')});
+  }
+  await backend.call('kv.delete', {'ns': stateNamespace, 'key': _key('@names', 'names')});
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -197,34 +280,36 @@ class Completed {
   }
 }
 
-Future<Completed?> readCompleted(StorageBackend backend, String source) async {
-  final s = answerObject(await backend.call('importState.get', {'store': '$source:@complete'}));
+Future<Completed?> readCompleted(StorageBackend backend) async {
+  final s = answerObject(
+    await backend.call('importState.get', {'store': '$migrationName:@complete'}),
+  );
   if (s == null || s['done'] != true) return null;
   return Completed.decode(s['lastKey']);
 }
 
-Future<void> writeCompleted(StorageBackend backend, String source, Completed c) async {
+Future<void> writeCompleted(StorageBackend backend, Completed c) async {
   await backend.call('importState.set', {
-    'store': '$source:@complete',
+    'store': '$migrationName:@complete',
     'lastKey': c.encode(),
     'done': true,
   });
 }
 
-/// Whether the migration of [source] ran to the end: every store moved and checked - or the host
+/// Whether the migration ran to the end: every store moved and checked - or the host
 /// said there was nothing to move. A cheap question (one read of the new store; the old database
 /// is not opened) for the host's start-up.
-Future<bool> isMigrationComplete(StorageBackend backend, {String source = 'sembast'}) async =>
-    await readCompleted(backend, source) != null;
+Future<bool> isMigrationComplete(StorageBackend backend) async =>
+    await readCompleted(backend) != null;
 
 /// Say that there is nothing to move - a fresh install, or no old database on the device - so that
 /// the host has one flag to gate on (`isMigrationComplete`). Writes nothing when the migration is
 /// complete already. If an old database turns up afterwards, [migrationStatus] and
 /// [migrateFromSembast] report it (`legacyChanged`): it is never moved over what the new store
 /// holds by then. Returns whether it wrote the marker.
-Future<bool> markMigrationComplete(StorageBackend backend, {String source = 'sembast'}) async {
-  if (await isMigrationComplete(backend, source: source)) return false;
-  await writeCompleted(backend, source, const Completed(none: true));
+Future<bool> markMigrationComplete(StorageBackend backend) async {
+  if (await isMigrationComplete(backend)) return false;
+  await writeCompleted(backend, const Completed(none: true));
   return true;
 }
 
@@ -251,12 +336,8 @@ class MigrationStatus {
 /// one that was moved. The file's size and time are looked at first (no database opened when they
 /// are as they were); when they are not, the database is opened read only and its content
 /// compared, so a file only touched or compacted is not a change.
-Future<MigrationStatus> migrationStatus(
-  StorageBackend backend, {
-  String? legacyPath,
-  String source = 'sembast',
-}) async {
-  final done = await readCompleted(backend, source);
+Future<MigrationStatus> migrationStatus(StorageBackend backend, {String? legacyPath}) async {
+  final done = await readCompleted(backend);
   if (done == null) return const MigrationStatus(complete: false);
   if (legacyPath == null) return const MigrationStatus(complete: true);
   final stat = await legacyStat(legacyPath);

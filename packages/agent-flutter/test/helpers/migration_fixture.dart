@@ -148,18 +148,6 @@ class Moved {
     return Moved(legacy, db, backend);
   }
 
-  /// Another old database, to be moved to the SAME new store as [other] (a second source: an app
-  /// with two databases, or one that was reinstalled over another).
-  static Future<Moved> beside(Moved other, Future<void> Function(LegacyDb legacy) seed) async {
-    final legacy = await LegacyDb.create();
-    addTearDown(legacy.dispose);
-    await seed(legacy);
-    await legacy.closeWriter();
-    final db = await legacy.openForReading();
-    addTearDown(() => db.close());
-    return Moved(legacy, db, other.backend);
-  }
-
   /// Change the old database the way the app did between two runs of the migration: close it,
   /// open it for writing, [edit] it, and open it for reading again.
   Future<void> edit(Future<void> Function(LegacyDb legacy) edit) async {
@@ -248,10 +236,16 @@ Future<Map<String, Object?>> dumpStore(
     'kv': kv,
     'vectorModel': answerObject(await b.call('vectors.model', const {}))?['model'],
     'vectors': await readAllPages(b, 'vectors.list'),
-    'states': {
-      for (final s in states) s: answerObject(await b.call('importState.get', {'store': s})),
-    },
+    'states': {for (final s in states) s: await _place(b, s)},
   };
+}
+
+/// Where a store got to, as `importState` has it. The port cannot forget a place: one that was
+/// written and then started over (`resetMigration`) reads `done: false, lastKey: null` - the same
+/// as one never written, and so is told as that.
+Future<Json?> _place(StorageBackend b, String store) async {
+  final s = answerObject(await b.call('importState.get', {'store': store}));
+  return s != null && s['done'] == false && s['lastKey'] == null ? null : s;
 }
 
 /// [dump] as text (to compare two stores, or one store with itself later).

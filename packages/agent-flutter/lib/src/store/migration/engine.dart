@@ -15,9 +15,8 @@
 //   at every old store again (a fingerprint: the count of its records and a hash of their content,
 //   kept with the store's place), and a store that is not what was moved is moved again - and the
 //   rows THIS migration wrote for a record the old store has lost since are removed (it keeps a
-//   snapshot of the rows it writes, per source). No other row is ever removed: the ports are the
-//   app's and the migration of another old database's too, and a row nobody here wrote is only
-//   told (a note), never touched.
+//   snapshot of the rows it writes). No other row is ever removed: the ports are the app's, and
+//   a row nobody here wrote is only told (a note), never touched.
 // - CHECKED: when a store is moved, every one of its records is planned again, read back from the
 //   new store, and compared - the count and a hash of the content; and the rows each port lists
 //   are counted against the rows the records should have made. A record that does not read back as
@@ -51,7 +50,12 @@ import 'state.dart';
 import 'targets.dart';
 
 export 'state.dart'
-    show MigrationStatus, isMigrationComplete, markMigrationComplete, migrationStatus;
+    show
+        MigrationStatus,
+        isMigrationComplete,
+        markMigrationComplete,
+        migrationStatus,
+        resetMigration;
 
 /// What the migration tells a host while it goes.
 class MigrationProgress {
@@ -68,7 +72,6 @@ class MigrationProgress {
 /// How the migration runs. The defaults are right for an app; they are knobs for tests.
 class MigrationOptions {
   const MigrationOptions({
-    this.source = 'sembast',
     this.lock,
     this.lockTimeout,
     this.storeNames = const {},
@@ -76,12 +79,6 @@ class MigrationOptions {
     this.checkpointBytes = 8 * 1024 * 1024,
     this.onProgress,
   });
-
-  /// The name everything the migration keeps of this database is kept under - each store's place
-  /// (`<source>:<store>`), the snapshot of the rows it wrote, the store names, `@complete`:
-  /// `sembast` unless the app has more than one old database to move to the same new store. Each
-  /// has a source of its own, and one never removes a row of another (or the app's).
-  final String source;
 
   /// The lock around the whole run; by default one beside the old database
   /// (`<database>.migrate.lock`).
@@ -190,13 +187,12 @@ class _Run {
   final StorageBackend backend;
   final MigrationOptions options;
 
-  String get _source => options.source;
-  String _state(String store) => '$_source:$store';
+  String _state(String store) => '$migrationName:$store';
 
   /// The report of a migration that is complete: nothing moved, and the old database told apart
   /// from what was moved - or null when it is not complete.
   Future<MigrationReport?> afterComplete() async {
-    final done = await readCompleted(backend, _source);
+    final done = await readCompleted(backend);
     if (done == null) return null;
     String? why;
     final stat = await legacyStat(db.path);
@@ -214,16 +210,16 @@ class _Run {
   /// is complete - has the same: the places and the snapshots are kept by them.
   Future<void> _pinNames() async {
     final now = resolveStoreNames(options.storeNames);
-    final pinned = await readNames(backend, _source);
+    final pinned = await readNames(backend);
     if (pinned == null) {
-      await writeNames(backend, _source, now);
+      await writeNames(backend, now);
     } else if (!sameNames(pinned, now)) {
       throw ArgumentError.value(
         options.storeNames,
         'storeNames',
-        'the migration of "$_source" was begun with the store names ${describeStoreNames(pinned)} '
-            'and is not complete: this call has ${describeStoreNames(now)}. Until it is complete '
-            'every call has the same names',
+        'the migration was begun with the store names ${describeStoreNames(pinned)} and is not '
+            'complete: this call has ${describeStoreNames(now)}. Until it is complete every call '
+            'has the same names (resetMigration starts it over)',
       );
     }
   }
@@ -255,7 +251,6 @@ class _Run {
     final steady = opened != null && closed != null && opened == closed;
     await writeCompleted(
       backend,
-      _source,
       Completed(
         fingerprint: combineFingerprints(fingerprints),
         size: steady ? closed.size : null,
@@ -269,7 +264,7 @@ class _Run {
   /// Stop (by [_Superseded]) when another run finished the migration - or, given [store], that
   /// store - while this one was at it.
   Future<void> _guard(String? store) async {
-    if (await readCompleted(backend, _source) != null) {
+    if (await readCompleted(backend) != null) {
       throw _Superseded('another migration completed while this one was moving the old database');
     }
     if (store == null) return;
@@ -318,7 +313,7 @@ class _Run {
     final ref = legacyRef(actual);
     final name = _state(store);
     final saved = answerObject(await backend.call('importState.get', {'store': name}));
-    final meta = await readMeta(backend, _source, store);
+    final meta = await readMeta(backend, store);
     final keys = [...await ref.findKeys(db)]..sort(_compareKeys);
 
     // A store that is done is the old store as it was when it was moved, or it is moved again.
@@ -349,14 +344,7 @@ class _Run {
         await backend.call('importState.set', {'store': name, 'lastKey': null, 'done': false});
       }
       if (meta != null) removed += await _removeStale(store, scan, meta);
-      await writeSnapshot(
-        backend,
-        _source,
-        store,
-        scan.all,
-        fingerprint: fingerprint,
-        previous: meta,
-      );
+      await writeSnapshot(backend, store, scan.all, fingerprint: fingerprint, previous: meta);
     }
     await handler.begin();
 
@@ -397,9 +385,9 @@ class _Run {
       migrated: check.migrated,
       carried: check.carried,
       kept: check.kept,
-      sourceCount: check.source.count,
+      sourceCount: check.planned.count,
       targetCount: check.target.count,
-      sourceHash: check.source.hash,
+      sourceHash: check.planned.hash,
       targetHash: check.target.hash,
       rewritten: rewritten,
       removed: removed,
@@ -444,7 +432,7 @@ class _Run {
     var removed = 0;
     var tried = 0;
     final vectors = <String>{};
-    await forEachSnapshotChunk(backend, _source, store, meta, (chunk) async {
+    await forEachSnapshotChunk(backend, store, meta, (chunk) async {
       for (final encoded in chunk) {
         final t = Target.decode(encoded);
         if (scan.makes(t)) continue;
@@ -540,7 +528,7 @@ class _Run {
           check.carried++;
       }
       final planned = item.digest;
-      check.source.addDigest(planned);
+      check.planned.addDigest(planned);
       final back = await item.read();
       if (back != null && back == planned) {
         check.target.addDigest(back);
@@ -553,7 +541,7 @@ class _Run {
   }
 
   /// The rows each port lists against the rows the records make: those of the records that are
-  /// there, and those that are not the records' (another source's, the app's): counted, told,
+  /// there, and those that are not the records' (the app's): counted, told,
   /// never removed. Only for the ports that can be listed.
   Future<Map<String, RowCount>> _rows(_Scan scan) async {
     final rows = <String, RowCount>{};
@@ -575,7 +563,7 @@ class _Run {
 }
 
 class _Check {
-  final source = Tally();
+  final planned = Tally();
   final target = Tally();
   final bad = <int>[];
   final notes = <String>[];
