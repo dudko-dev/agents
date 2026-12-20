@@ -213,6 +213,30 @@ void main() {
     );
   });
 
+  test('the new store is never the old database: a name that already ends in .sqlite gets '
+      'another', () {
+    final a = io.StorageFiles('/data', 'dudko-agent-demo.db');
+    expect(a.sqlite, '/data/dudko-agent-demo.sqlite');
+    expect(a.blobs, '/data/dudko-agent-demo.sqlite-blobs');
+    final b = io.StorageFiles('/data', 'agent.sqlite');
+    expect(b.old, '/data/agent.sqlite');
+    expect(b.sqlite, isNot(b.old));
+    expect(b.sqlite, '/data/agent-store.sqlite');
+  });
+
+  test('the bar reaches the end when the move is done, whatever its last report said', () async {
+    await writeOldDatabase(oldPath);
+    // A move that reports nothing of its progress and completes.
+    io.migrateOld =
+        ({required legacy, required backend, options = const MigrationOptions()}) async {
+          await markMigrationComplete(backend);
+          return const MigrationReport([]);
+        };
+    final run = await launch();
+    expect(run.start.failed, isFalse);
+    expect(run.fractions, [0, 1]);
+  });
+
   test('a fresh install has nothing to move: no "updating" screen, no old file made, the new '
       'store works', () async {
     final run = await launch();
@@ -300,6 +324,9 @@ void main() {
           throw StateError('cut short');
       final run = await launch();
       expect(File(newPath).existsSync(), isTrue, reason: 'what the move began is there');
+      // The bytes of a blob the move had written before it was cut short.
+      Directory('$newPath-blobs/ab').createSync(recursive: true);
+      File('$newPath-blobs/ab/blob').writeAsStringSync('half a move');
       await run.storage.deleteEverything();
       expect(await run.storage.chats.list(), isEmpty);
       expect(await run.storage.settings.get('settings'), isNull);
@@ -330,8 +357,20 @@ void main() {
       final s = run.storage;
       expect(await s.chats.list(), isNotEmpty);
       expect(blobFiles(), greaterThan(0), reason: 'the test holds bytes beside the database');
+      // What a move leaves beside the old database: its lock, its owner, sembast's compacting file.
+      final sidecars = [
+        '$oldPath.migrate.lock',
+        '$oldPath.migrate.owner',
+        p.join(dir.path, '~$name'),
+      ];
+      for (final f in sidecars) {
+        File(f).writeAsStringSync('left by a move');
+      }
       await s.deleteEverything();
       expect(blobFiles(), 0, reason: 'no byte of what was deleted is left');
+      for (final f in sidecars) {
+        expect(File(f).existsSync(), isFalse, reason: f);
+      }
 
       expect(await s.chats.list(), isEmpty);
       expect(await s.chats.get('chat-1'), isNull);
@@ -427,6 +466,19 @@ void main() {
       final before = heard.length;
       await swappable.call('kv.put', {'ns': 'main', 'key': 'k2', 'json': 1});
       expect(heard.length, greaterThan(before), reason: 'the notices of the new backend too');
+    });
+
+    test('a closed backend answers no call and takes no replacement', () async {
+      final a = SqliteBackend.open();
+      addTearDown(a.dispose);
+      final swappable = SwappableBackend(a);
+      await swappable.close();
+      await swappable.close();
+      await expectLater(
+        swappable.call('kv.get', {'ns': 'main', 'key': 'k'}),
+        throwsA(isA<StateError>()),
+      );
+      await expectLater(swappable.swap((old) async => old), throwsA(isA<StateError>()));
     });
 
     test('a replacement that fails changes nothing', () async {

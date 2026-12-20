@@ -16,10 +16,12 @@ import 'package:dudko_agent_app/settings/demo_settings.dart';
 import 'package:dudko_agent_app/skills/import.dart';
 import 'package:dudko_agent_app/skills/store.dart';
 import 'package:dudko_agent_app/storage/app_storage.dart';
+import 'package:dudko_agent_app/storage/port_vectors.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sembast/sembast_memory.dart';
 
+import 'helpers/rigged_backend.dart';
 import 'helpers/sqlite_backend.dart';
 
 var _n = 0;
@@ -204,6 +206,50 @@ void main() {
     });
   }
 
+  group('the vectors on the ports', () {
+    late SqliteBackend backend;
+    setUp(() => backend = SqliteBackend.open());
+    tearDown(() => backend.dispose());
+
+    test('as many as there are: written in batches, read page by page', () async {
+      final store = PortVectorStore(backend);
+      final v = unitVector([1, 2, 3])!;
+      const count = 1100;
+      await store.put('a|m|3', {for (var i = 0; i < count; i++) 'h$i': v});
+      final puts = backend.calls.where((c) => c == 'vectors.put').length;
+      expect(puts, greaterThanOrEqualTo(6), reason: 'no call holds more than a batch');
+      final loaded = await store.load('a|m|3');
+      expect(loaded, hasLength(count), reason: 'every page of the listing is read');
+      await store.retain('a|m|3', {for (var i = 0; i < 10; i++) 'h$i'});
+      expect(await store.load('a|m|3'), hasLength(10));
+    });
+
+    test(
+      'a write that finds the model changed meanwhile is dropped, any other failure is not',
+      () async {
+        final v = unitVector([1, 2, 3])!;
+        final late = PortVectorStore(
+          RiggedBackend(
+            backend,
+            (op, _) => op == 'vectors.put'
+                ? StorageError(StorageErrorCode.modelMismatch, 'another model is kept')
+                : null,
+          ),
+        );
+        await late.put('a|m|3', {'h1': v});
+        expect(await late.load('a|m|3'), isEmpty, reason: 'nothing of it was written');
+        final broken = PortVectorStore(
+          RiggedBackend(
+            backend,
+            (op, _) =>
+                op == 'vectors.put' ? StorageError(StorageErrorCode.crashed, 'disk gone') : null,
+          ),
+        );
+        await expectLater(broken.put('a|m|3', {'h1': v}), throwsA(isA<StorageError>()));
+      },
+    );
+  });
+
   group('chats on the ports', () {
     late SqliteBackend backend;
     late PortStorage s;
@@ -265,6 +311,64 @@ void main() {
       );
       final back = (await s.chats.get('c2'))!;
       expect([for (final m in back.messages) m['content']], ['one', 'two', 'three']);
+    });
+
+    test('the messages keep the order they were given, whatever their ids sort like', () async {
+      await s.putChat(
+        const ChatRecord(
+          id: 'c3',
+          title: 'Order',
+          createdAt: 1,
+          updatedAt: 2,
+          messages: [
+            {'id': 'zeta', 'role': 'user', 'content': 'first'},
+            {'id': 'alpha', 'role': 'assistant', 'content': 'second'},
+            {'id': 'mid', 'role': 'user', 'content': 'third'},
+          ],
+        ),
+      );
+      final back = (await s.chats.get('c3'))!;
+      expect([for (final m in back.messages) m['content']], ['first', 'second', 'third']);
+    });
+
+    test('a chat of more messages than a page holds is replaced whole, none of it left', () async {
+      await s.putChat(chat('c4', n: 620));
+      expect((await s.chats.get('c4'))!.messages, hasLength(620));
+      await s.putChat(chat('c4', title: 'Short now', at: 6000, n: 1));
+      final back = (await s.chats.get('c4'))!;
+      expect(back.messages, hasLength(1), reason: 'the 619 that were not in the record are gone');
+      expect(back.title, 'Short now');
+    });
+
+    test('a restore over a chat the app has read leaves the app a clean base: its next save is '
+        'not a merge', () async {
+      await s.chats.save('c5', [
+        {'id': 'old-0', 'role': 'user', 'content': 'before the restore'},
+        {'id': 'old-1', 'role': 'assistant', 'content': 'an answer'},
+      ], now: () => 1000);
+      await s.putChat(
+        const ChatRecord(
+          id: 'c5',
+          title: 'Restored',
+          createdAt: 1,
+          updatedAt: 2000,
+          messages: [
+            {'id': 'r-0', 'role': 'user', 'content': 'restored question'},
+            {'id': 'r-1', 'role': 'assistant', 'content': 'restored answer'},
+          ],
+        ),
+      );
+      // The view shows the restored chat and goes on with it.
+      final saved = await s.chats.save('c5', [
+        {'id': 'r-0', 'role': 'user', 'content': 'restored question'},
+        {'id': 'r-1', 'role': 'assistant', 'content': 'restored answer'},
+        {'id': 'r-2', 'role': 'user', 'content': 'and one more'},
+      ], now: () => 3000);
+      expect(saved.merged, isFalse, reason: 'nothing another window saved is missing');
+      expect(
+        [for (final m in saved.messages) m['content']],
+        ['restored question', 'restored answer', 'and one more'],
+      );
     });
 
     test('a listing has no messages: allChats reads every chat with its messages', () async {
@@ -346,6 +450,26 @@ void main() {
       final second = reads();
       await source.list();
       expect(reads(), second);
+    });
+
+    test(
+      'a chat deleted and made again of the same name and time is read again, not remembered',
+      () async {
+        await save('c1', ['same first words', 'the first answer'], 1000);
+        expect((await source.list()).single.messages.last['content'], 'the first answer');
+        await s.chats.delete('c1');
+        expect(await source.list(), isEmpty);
+        await save('c1', ['same first words', 'another answer'], 1000);
+        expect((await source.list()).single.messages.last['content'], 'another answer');
+      },
+    );
+
+    test('one chat is read with its messages, a chat that is not there is null', () async {
+      await save('c1', ['Where is Belem?', 'In Lisbon.'], 1000);
+      final one = (await source.one('c1'))!;
+      expect(one.messages, hasLength(2));
+      expect(one.title, 'Where is Belem?');
+      expect(await source.one('nothing'), isNull);
     });
 
     test('a renamed chat is read again (its title is searched), a deleted one is gone', () async {

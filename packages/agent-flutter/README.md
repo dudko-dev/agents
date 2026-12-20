@@ -785,8 +785,10 @@ It is safe to run at every start, and to run twice at once:
 The move must finish before the app uses the new store for what is being moved: the stores of the
 ports replace what a record's id names, so a chat saved by the new store before the move reaches
 its chat would be replaced by the old one. (The app's
-switch to the ports waits for `isMigrationComplete`.) The web has no SQLite backend here: there is
-no move on the web.
+switch to the ports waits for `isMigrationComplete`: the reference app, `apps/app-flutter`, moves
+once at start-up behind an "Updating storage" screen, stays on the old database for a launch where
+the move cannot be done, and writes sembast never again once it is complete - see its README,
+"Storage".) The web has no SQLite backend here: there is no move on the web.
 
 ### A chat in your app's routes
 

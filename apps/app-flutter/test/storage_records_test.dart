@@ -5,9 +5,12 @@
 // what sembast's transaction does.
 
 import 'package:dudko_agent_app/storage/records.dart';
+import 'package:dudko_agent_store_sqlite/dudko_agent_store_sqlite.dart'
+    show StorageError, StorageErrorCode;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sembast/sembast_memory.dart';
 
+import 'helpers/rigged_backend.dart';
 import 'helpers/sqlite_backend.dart';
 
 typedef Made = ({Records records, Future<void> Function() close});
@@ -123,6 +126,12 @@ void main() {
         await r.delete('a/b');
         expect(await r.get('a/b'), isNull);
         expect(await r.get('50%.txt'), {'k': '50%.txt'});
+        // A delete names the record as a put did: by the key, not by what a name can carry.
+        for (final k in keys) {
+          await r.delete(k);
+          expect(await r.get(k), isNull, reason: 'deleted: $k');
+        }
+        expect(await r.all(), isEmpty);
       });
 
       test('a change that reads and then writes runs alone: two of them never both take the '
@@ -148,6 +157,35 @@ void main() {
       });
     });
   }
+
+  test('a backend that says "not found" to a delete: nothing to remove, nothing thrown; any other '
+      'failure is thrown', () async {
+    final backend = SqliteBackend.open();
+    addTearDown(backend.dispose);
+    for (final port in ['skills', 'memory']) {
+      final missing = PortRecords(
+        RiggedBackend(
+          backend,
+          (op, _) => op == '$port.delete'
+              ? StorageError(StorageErrorCode.notFound, 'no such record')
+              : null,
+        ),
+        port,
+        ChangeLock(),
+      );
+      await missing.delete('never-was');
+      final broken = PortRecords(
+        RiggedBackend(
+          backend,
+          (op, _) =>
+              op == '$port.delete' ? StorageError(StorageErrorCode.crashed, 'disk gone') : null,
+        ),
+        port,
+        ChangeLock(),
+      );
+      await expectLater(broken.delete('x'), throwsA(isA<StorageError>()));
+    }
+  });
 
   test('sembast: a change that fails undoes what it wrote', () async {
     final db = await databaseFactoryMemory.openDatabase('records-undo-${_n++}');

@@ -207,9 +207,67 @@ has (the app's Voice is not here yet):
   differently opens the same keys); on the web the key derivation runs on the page's thread
   (the dialog says "Working…" for a second or two).
 
-The settings and the chosen model are kept in the app's database on the device (sembast) and
-come back at the next start (the record is versioned: an older one is read with the new switches
-on, a newer one is not guessed at); a key never is - keys are only in the vault.
+The settings and the chosen model are kept in the app's database on the device (see "Storage",
+below) and come back at the next start (the record is versioned: an older one is read with the
+new switches on, a newer one is not guessed at); a key never is - keys are only in the vault.
+
+## Storage
+
+What the app keeps - the chats and their messages, the assistant's session memory and lessons,
+the files, the notes, your skills, the settings, the consents, the model listings, the search
+vectors, when the last backup was made - is on the device (never sent anywhere by the app; keys
+are in the vault, not here), in two places.
+
+**On a device (Android, iOS, macOS, Linux, Windows):** the storage ports (`dudko_agent_store`)
+over SQLite (`dudko_agent_store_sqlite`): one file in the app's support directory,
+`dudko-agent-demo.sqlite` (`<databaseName>.sqlite`; with the write-ahead log `-wal`, `-shm`), and
+a directory of blobs beside it (`dudko-agent-demo.sqlite-blobs`) for what is too big to sit in
+the file. The database runs in an isolate of its own. `lib/storage/start_io.dart` opens it.
+
+**On the web:** sembast over IndexedDB, as before. A browser has no backend of the ports yet
+(`lib/storage/start_web.dart`; it imports neither SQLite nor the migration, and
+`test/storage_start_test.dart` checks it). The web build behaves exactly as it did.
+
+**The move of an old database (once, on a device).** Every release before this one kept
+everything in a sembast file, `dudko-agent-demo.db` in the same directory (`runAgentApp`'s
+`databaseName`). At start, on the main isolate and before any store of the app exists:
+
+1. No old file (a fresh install): the new store is marked complete (`markMigrationComplete`) and
+   nothing is moved.
+2. An old file and the new store not complete: the app shows a small "Updating storage" screen
+   with a bar (`lib/storage/update_screen.dart`, its words through `tr('fl.storage.*')` in all 33
+   languages) while `migrateFromSembast` moves what the file holds. Nothing writes sembast
+   meanwhile, and no store of the app is open yet.
+3. Complete: the app opens its stores on the new database and **never writes sembast again**.
+   The old file is not touched (not even its modification time; `test/storage_start_test.dart`
+   keeps the bytes and the time) and is kept for three releases; it is only read. If it changed
+   after the move (an old build ran on this device in between), the log says so
+   (`migrationStatus().legacyChanged`) and it is never moved again over the new store.
+
+**When the move cannot be done** (a mismatch the report shows, a full disk, a new store that will
+not open - any error): this launch stays on the old sembast database exactly as every earlier
+release ran, nothing is written to the new store, a notice says so once (a snackbar,
+`fl.storage.failed`, not blocking), and the report goes to the log. The next launch tries again;
+what the move wrote is resumable and re-checked against the old database at every try. A new
+store that cannot be opened after a complete move also falls back to the old file for that launch,
+which then holds data older than the new store's: a known limit of a store that is broken, and the
+reason the old file is kept.
+
+**Delete everything on this device** empties what the app keeps: on a device it closes the
+database, removes the new files and the blobs directory *and the old database file* (it holds the
+same data), and opens an empty store marked complete (so nothing is ever moved into it); the
+stores the app holds go on working over it. On the web the sembast stores are dropped.
+
+**Backup and restore** read and write the same shared format on either place
+(`lib/backup/io.dart` over `AppStorage`): a backup made on sembast restores on the ports and the
+other way round, and backups from earlier releases still import (`test/backup_test.dart` runs its
+whole suite on both).
+
+The code is in `lib/storage/`: `AppStorage` (what the app keeps, `PortStorage` or
+`SembastStorage`), `Records` (the app's keyed records over `kv`, `skills`, `memory` or a sembast
+store; the ports have no transaction, so a change that reads and then writes goes through a
+`ChangeLock`), `PortVectorStore`, `putChatRecord` (a restored chat is written as it was) and
+`SwappableBackend` (the backend the stores hold, replaceable for "Delete everything").
 
 ## Languages
 
