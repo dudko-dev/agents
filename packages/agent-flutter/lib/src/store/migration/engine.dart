@@ -77,8 +77,10 @@ class MigrationOptions {
     this.onProgress,
   });
 
-  /// The name the progress of this database is kept under (`<source>:<store>`): `sembast` unless
-  /// the app has more than one old database to move.
+  /// The name everything the migration keeps of this database is kept under - each store's place
+  /// (`<source>:<store>`), the snapshot of the rows it wrote, the store names, `@complete`:
+  /// `sembast` unless the app has more than one old database to move to the same new store. Each
+  /// has a source of its own, and one never removes a row of another (or the app's).
   final String source;
 
   /// The lock around the whole run; by default one beside the old database
