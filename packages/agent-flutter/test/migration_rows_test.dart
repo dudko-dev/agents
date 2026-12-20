@@ -548,6 +548,16 @@ void main() {
           await firstRun(m);
           final tap = TapBackend(m.backend)..crashAt(at, after: after);
           await expectLater(resetMigration(tap), throwsA(isA<Crash>()), reason: 'call $at');
+          // Until the reset is whole the names are still pinned: the new mapping is refused, or
+          // what was written under the old one (chats carried as `sembast.my_chats`) would be left
+          // behind, with nothing that names it.
+          if (!(at == calls && after)) {
+            await expectLater(
+              m.migrate(options: mapped),
+              throwsA(isA<ArgumentError>()),
+              reason: 'call $at ${after ? 'after' : 'before'}',
+            );
+          }
           // One way out: the reset is made again, and the mapping applied.
           await resetMigration(m.backend);
           final applied = await m.migrate(options: mapped);
@@ -556,6 +566,33 @@ void main() {
             await text(m),
             await fresh(m, mapped),
             reason: 'reset again, then the mapping: call $at ${after ? 'after' : 'before'}',
+          );
+        }
+      }
+    });
+
+    test('a reset cut short does not leave a snapshot the next run goes by half gone', () async {
+      // The reset deletes the chunks of a snapshot before its meta. A run that goes on from there
+      // (the old store as it was) must not keep that meta as the snapshot of what it writes: a
+      // record lost later would leave its row behind, named by a chunk that is gone.
+      final probe = await myChats();
+      await firstRun(probe);
+      final counted = TapBackend(probe.backend);
+      await resetMigration(counted);
+      final calls = counted.calls;
+      for (var at = 1; at <= calls; at++) {
+        for (final after in [false, true]) {
+          final m = await myChats();
+          await firstRun(m);
+          final tap = TapBackend(m.backend)..crashAt(at, after: after);
+          await expectLater(resetMigration(tap), throwsA(isA<Crash>()), reason: 'call $at');
+          await firstRun(m); // goes on with the names it began with, and is cut short again
+          await m.edit((l) => l.delete('my_chats', 'c3'));
+          expectOk(await m.migrate());
+          expect(
+            await text(m),
+            await fresh(m, const MigrationOptions()),
+            reason: 'call $at ${after ? 'after' : 'before'}',
           );
         }
       }
