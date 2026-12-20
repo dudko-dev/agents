@@ -315,6 +315,36 @@ void main() {
       expect(await m.raw('chats.get', {'id': 'c299'}), isNull, reason: 'it was lost, and goes');
       expect(await m.raw('chats.get', {'id': 'c000a'}), isNotNull);
       expect(await m.raw('chats.get', {'id': 'c298'}), isNotNull);
+      // The snapshot that was replaced is gone: as many rows of state as an undisturbed run has.
+      final clean = await Moved.make((l) async {
+        await l.putAll('chats', {
+          for (var i = 0; i < 700; i++)
+            if (i != 299)
+              'c${i.toString().padLeft(3, '0')}': {
+                'id': 'c${i.toString().padLeft(3, '0')}',
+                'title': 'Chat $i',
+                'createdAt': 1,
+                'updatedAt': 2,
+                'messages': [
+                  {'id': 'msg-0', 'role': 'user', 'content': 'x'},
+                ],
+              },
+          'c000a': {
+            'id': 'c000a',
+            'title': 'In front',
+            'createdAt': 1,
+            'updatedAt': 2,
+            'messages': [
+              {'id': 'msg-0', 'role': 'user', 'content': 'x'},
+            ],
+          },
+        });
+        await l.put('_main', 'settings', {'a': 1});
+      });
+      expectOk(await clean.migrate());
+      Future<int> rows(Moved x) async =>
+          (await _pages(x, 'kv.list', {'ns': 'sembast~migration'})).length;
+      expect(await rows(m), await rows(clean));
     });
   });
 

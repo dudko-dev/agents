@@ -165,6 +165,28 @@ void main() {
       expect(await _text(m.backend), await _fresh(m));
     });
 
+    test('the snapshot of the last run is the one that is read, run after run', () async {
+      final m = await Moved.make((l) async {
+        for (var i = 1; i <= 5; i++) {
+          await l.put('chats', 'c$i', _chat('c$i', 'x'));
+        }
+        await l.put('_main', 'settings', {'a': 1});
+      });
+      Future<void> die() => _dieAt(m, 'kv.put', when: (a) => a['ns'] == 'main');
+      await die();
+      await m.edit((l) => l.put('chats', 'c6', _chat('c6', 'only the second run knows it')));
+      await die();
+      expect(await m.raw('chats.get', {'id': 'c6'}), isNotNull);
+      await m.edit((l) => l.delete('chats', 'c6'));
+      expectOk(await m.migrate());
+      expect(
+        await m.raw('chats.get', {'id': 'c6'}),
+        isNull,
+        reason: 'the second snapshot named it',
+      );
+      expect(await _text(m.backend), await _fresh(m));
+    });
+
     test('a record that changed (not lost) is written as it is now', () async {
       final m = await Moved.make(seedApp);
       await _dieAt(m, 'runs.save');
