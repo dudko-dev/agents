@@ -39,6 +39,62 @@
   `loaded` and `merged`, and `ChatRecord.header` (a listing's record: no messages read, no count in
   the sidebar). `AgentChat` reports a failed save to `FlutterError.reportError` instead of throwing
   it into the zone.
+- **The move from sembast** (`package:dudko_agent_flutter/migration.dart`, pure Dart: no Flutter,
+  no SQLite): `migrateFromSembast(legacy: await openLegacyDatabase(path), backend: storage)` moves
+  every store of the app's old database to the ports, and `isMigrationComplete(storage)` answers
+  from one read of the new store (the old file is not opened) whether a start needs it.
+  `markMigrationComplete(storage)` says there is nothing to move (a fresh install), so that the host
+  has one flag to gate on, and `migrationStatus(storage, legacyPath: path)` also says whether the
+  old file is the one that was moved. The old database is opened read-only (sembast's `readOnly`
+  mode on a factory of its own, so the app's instance of the same file is neither shared nor closed:
+  nothing compacted, every write refused) and is **never changed - it stays for three releases**.
+  **The app never writes the new stores before the migration is complete, and never writes the old
+  database after it**: until it is complete the migration may write a row again, and removes a row
+  only when it wrote it itself for a record the old database lost since (a snapshot it keeps); a
+  row it did not write is told, never removed. The move is
+  resumable (the place is saved in `importState`, as `sembast:<store>` with the last key and `done`,
+  after every 25 records or 8 MiB), idempotent (every write replaces by id), and checked again until
+  it is complete: each store's place is kept with a fingerprint of the old store (a count and a hash
+  of its records), and a store that is done but is not what was moved (the app ran between two
+  starts, a downgrade and an upgrade) is moved again, the rows it wrote for records it lost removed.
+  The migration moves ONE old database (the app has one); more would need a rule for rows of the
+  same id. `resetMigration(storage)` starts it over before it is complete (a `StateError` after):
+  it forgets the store names, the places and the fingerprints and removes what the migration wrote -
+  the rows its snapshots name, no other - for a host that began with a wrong
+  `MigrationOptions.storeNames`. Once complete, nothing is moved again: an old file that changed since (or appeared after
+  `markMigrationComplete`) is told, `MigrationReport.legacyChanged`, never moved over the new store;
+  the file's size and time kept for it are those of the file as `openLegacyDatabase` read it, and
+  the store names are the ones the migration began with (another mapping before it is complete
+  throws `ArgumentError`).
+  One at a time across processes (`<database>.migrate.lock`, an OS lock: a second window waits, then
+  finds it done; a process that dies gives it up by dying) and across isolates of one process (an
+  owner file `<database>.migrate.owner`, which the OS lock cannot do; run the migration from one
+  isolate all the same: a run that sees another finish what it is doing stops). A caller that gives
+  up waiting no longer lets the one behind it in while the lock is held. Each store is checked
+  before it is called done: the records are planned again, read back from the new store and compared
+  - the count and a hash of the content (the sums of SHA-256 digests, so the order does not matter)
+  - and the rows each port lists are counted apart (`StoreReport.rows`), so a missing row shows and rows of others are told; a
+    record that reads back wrong is written once more and counted (`StoreReport.rewritten`: 0 for a
+    run that was only cut short), and if it still does not, `MigrationMismatch`.
+    `MigrationOptions.storeNames` names the stores a host called differently. Ids are the live stores'
+    own `keyOf` rule (tested against `fixtures/legacy/ids.json`), and a message of an old chat gets
+    the id the contract's rules give it (no id: `legacy-` + base32 of the SHA-256 of the chat's `id`
+    field (else its key), `\n`, index; a repeated id: `~k`, the original kept in the chat's leftover:
+    a store refuses a `legacyKey` on a row whose id is not its encoding). **Nothing the old database
+    held is dropped**: chats, memory (sessions), the notebook, runs, files (a large one as a blob),
+    user skills, facts and the vectors go to their ports; `model_listings` and the main store
+    (settings, model, consent, last backup) go to the settings port, namespaces `model_listings` and
+    `main`; what the ports have no place for - a chat's unknown field or a field that was `null`, a
+    file's `updatedAt`, a record that is none of its store's kind, a store of another name, a key that
+    is not text - is carried whole in the settings port's namespace `sembast.<store>` (`value:<key>`
+    for a record, `leftover:<key>` for fields beside a moved record), with a note in the report; a
+    default filled in for a field a chat lacks is a note too. Search vectors of another model than the
+    new store's stay in the old database, with a note: they are derived data, made again from the
+    text, and go when sembast is removed. A large database is moved a record at a time: the memory the
+    move adds does not grow with the number of records (the old store holds the whole database in
+    memory once it is open - that is sembast, not the move), and no call is bigger than a 1 MiB part
+    of a file. The app does not use the new store for what is being moved until
+    `isMigrationComplete` (the switch of the app is a later change).
 - Deprecated, and removed three releases after the one that deprecates them (with the `sembast`
   and `sembast_web` dependencies): `ChatStore`, `SembastContextStore`, `SembastSkillStore`,
   `SembastRunStore`, `SembastVfsStore`. They work as they did.
