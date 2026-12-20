@@ -267,5 +267,8 @@
   "fl.pick.why.webOnly": "web versión añoite",
   "fl.pick.why.desktopOnly": "computadora-pe añoite",
   "fl.img.webOnly": "{model} omba’apo ko aplicación web versión-pe añoite, navegador chip gráfico-pe (WebGPU): ko compilación ndorekói hi’ára ojejapo hag̃ua. Eiporavo ambue modelo.",
-  "fl.img.desktopOnly": "{model} omba’apo computadora-pe añoite (macOS, Linux, Windows), procesador-pe: omba’apo aja oikotevẽ {memory} memoria rupi, hetave pe teléfono ome’ẽvagui peteĩ aplicación-pe."
+  "fl.img.desktopOnly": "{model} omba’apo computadora-pe añoite (macOS, Linux, Windows), procesador-pe: omba’apo aja oikotevẽ {memory} memoria rupi, hetave pe teléfono ome’ẽvagui peteĩ aplicación-pe.",
+  "fl.storage.title": "Ñongatuha oñemoĩporãve",
+  "fl.storage.body": "Ne ñomongeta, jehaipy ha ñemboheko oñemomýi ñongatuha pyahúpe ko aparato-pe. Péva oiko peteĩ jey; ejapo ne aplicación ijepe’áva.",
+  "fl.storage.failed": "Ndaikatúi oñemoĩ pyahu ñongatuha. Ne datos opyta ojeheguiete; pe aplicación oñeha’ãta jey oñepyrũ jey vove."
 }

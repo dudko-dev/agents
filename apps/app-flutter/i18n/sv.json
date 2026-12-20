@@ -267,5 +267,8 @@
   "fl.pick.why.webOnly": "bara webbversionen",
   "fl.pick.why.desktopOnly": "bara datorer",
   "fl.img.webOnly": "{model} körs bara i appens webbversion, på webbläsarens grafikkrets (WebGPU): den här versionen har ingen körmiljö för den. Välj en annan modell.",
-  "fl.img.desktopOnly": "{model} körs bara på datorer (macOS, Linux, Windows), på processorn: medan den arbetar behöver den ungefär {memory} minne - mer än en telefon ger en app."
+  "fl.img.desktopOnly": "{model} körs bara på datorer (macOS, Linux, Windows), på processorn: medan den arbetar behöver den ungefär {memory} minne - mer än en telefon ger en app.",
+  "fl.storage.title": "Uppdaterar lagringen",
+  "fl.storage.body": "Dina chattar, anteckningar och inställningar flyttas till ett nytt lager på den här enheten. Det sker bara en gång; låt appen vara öppen.",
+  "fl.storage.failed": "Lagringen kunde inte uppdateras. Dina data är som de var; appen försöker igen nästa gång den startar."
 }

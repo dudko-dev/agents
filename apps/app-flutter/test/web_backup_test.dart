@@ -33,9 +33,8 @@ import 'package:dudko_agent_app/backup/web.dart';
 import 'package:dudko_agent_app/settings/demo_settings.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sembast/sembast.dart';
 
-import 'backup_test.dart' show World, fastDerive, world;
+import 'backup_test.dart' show BackupMode, World, backupMode, fastDerive, world;
 
 const webPassphrase = 'fake passphrase for tests only';
 final builtin = [for (final s in builtinSkills) s.name];
@@ -79,7 +78,7 @@ void refused(Uint8List archive, String code) =>
     expect(() => open(archive), throwsA(isA<BackupError>().having((e) => e.code, 'code', code)));
 
 Future<Map<String, Object?>?> rolesOf(World w) async {
-  final v = await StoreRef<String, Object?>('model_listings').record('_roles').get(w.db);
+  final v = await w.storage.listings.get('_roles');
   return v is Map ? Map<String, Object?>.from(v) : null;
 }
 
@@ -88,6 +87,16 @@ List<Map<String, Object?>> webServers() =>
     (jsonOf(entries(fixture('v3.zip'))[Entry.mcp]!)! as List).cast<Map<String, Object?>>();
 
 void main() {
+  // Restored into either place the app keeps its data (`backup_test.dart`).
+  for (final mode in BackupMode.values) {
+    group('on ${mode.name}', () {
+      setUp(() => backupMode = mode);
+      _tests();
+    });
+  }
+}
+
+void _tests() {
   group('a web backup of version 3', () {
     test('every part is read, mapped to this app', () {
       final b = open(fixture('v3.zip'));
@@ -201,7 +210,7 @@ void main() {
       expect(w.mcp.servers.map((s) => s.spec.name), ['maps', 'docs']);
       expect(r['mcp']!['noHeaders'], 1);
       expect((await w.files.read('/notes/lisbon.md'))!.content, '# Lisbon\n\nTrams.');
-      final settings = await SettingsStore(w.db).load();
+      final settings = await SettingsStore(w.storage.settings).load();
       expect(settings.toStored()['set'], containsPair('lang', 'de'));
     });
 

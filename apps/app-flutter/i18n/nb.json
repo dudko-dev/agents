@@ -267,5 +267,8 @@
   "fl.pick.why.webOnly": "bare nettversjonen",
   "fl.pick.why.desktopOnly": "bare datamaskiner",
   "fl.img.webOnly": "{model} kjører bare i appens nettversjon, på nettleserens grafikkbrikke (WebGPU): denne versjonen har ingen kjøretid for den. Velg en annen modell.",
-  "fl.img.desktopOnly": "{model} kjører bare på datamaskiner (macOS, Linux, Windows), på prosessoren: mens den arbeider, trenger den omtrent {memory} minne - mer enn en telefon gir én app."
+  "fl.img.desktopOnly": "{model} kjører bare på datamaskiner (macOS, Linux, Windows), på prosessoren: mens den arbeider, trenger den omtrent {memory} minne - mer enn en telefon gir én app.",
+  "fl.storage.title": "Oppdaterer lagringen",
+  "fl.storage.body": "Chattene, notatene og innstillingene dine flyttes til et nytt lager på denne enheten. Dette skjer bare én gang; la appen være åpen.",
+  "fl.storage.failed": "Lagringen kunne ikke oppdateres. Dataene dine er som de var; appen prøver igjen neste gang den starter."
 }

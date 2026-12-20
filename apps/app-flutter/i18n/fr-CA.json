@@ -274,5 +274,8 @@
   "fl.pick.why.webOnly": "la version web seulement",
   "fl.pick.why.desktopOnly": "les ordinateurs seulement",
   "fl.img.webOnly": "{model} ne fonctionne que dans la version web de cette application, sur la puce graphique du navigateur (WebGPU) : cette version n’a pas d’environnement d’exécution pour lui. Choisissez un autre modèle.",
-  "fl.img.desktopOnly": "{model} ne fonctionne que sur ordinateur (macOS, Linux, Windows), sur le processeur : pendant qu’il travaille, il lui faut environ {memory} de mémoire, plus qu’un téléphone n’en donne à une application."
+  "fl.img.desktopOnly": "{model} ne fonctionne que sur ordinateur (macOS, Linux, Windows), sur le processeur : pendant qu’il travaille, il lui faut environ {memory} de mémoire, plus qu’un téléphone n’en donne à une application.",
+  "fl.storage.title": "Mise à jour du stockage",
+  "fl.storage.body": "Vos conversations, notes et paramètres sont déplacés vers un nouveau stockage sur cet appareil. Cela ne se produit qu’une fois ; gardez l’application ouverte.",
+  "fl.storage.failed": "Impossible de mettre à jour le stockage. Vos données sont inchangées ; l’application réessaiera au prochain démarrage."
 }

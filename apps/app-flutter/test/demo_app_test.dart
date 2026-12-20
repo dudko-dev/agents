@@ -49,6 +49,8 @@ import 'package:dudko_agent_app/engines/pdf_engine.dart';
 import 'package:dudko_agent_app/settings/demo_settings.dart';
 import 'package:dudko_agent_app/skills/skills_section.dart';
 import 'package:dudko_agent_app/speech/stt_model.dart' show DeviceSpeech;
+import 'package:dudko_agent_app/storage/records.dart';
+import 'package:dudko_agent_app/storage/app_storage.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -140,8 +142,11 @@ const ImageChoice nanoBanana = (
 );
 
 class Harness {
-  Harness(this.db, this.vault);
+  Harness(this.db, this.vault, {this.storage});
   final Database db;
+
+  /// Where the app keeps its data when it is not sembast over [db] (the storage ports).
+  final AppStorage? storage;
   final MemoryVaultForTests vault;
   final built = <AgentConfig>[];
   final logs = <String>[];
@@ -158,9 +163,9 @@ class Harness {
 
 var _dbs = 0;
 
-Future<Harness> harness(WidgetTester tester, {bool googleKey = true}) async {
+Future<Harness> harness(WidgetTester tester, {bool googleKey = true, AppStorage? storage}) async {
   final db = (await tester.runAsync(() => databaseFactoryMemory.openDatabase('app-${_dbs++}')))!;
-  final h = Harness(db, MemoryVaultForTests());
+  final h = Harness(db, MemoryVaultForTests(), storage: storage);
   if (googleKey) {
     await h.keys.saveKey(ref: 'google', providerType: 'google', apiKey: fakeKey);
   }
@@ -197,6 +202,7 @@ Future<DemoAppState> pumpApp(
   DeviceDecisionController? decisionModel,
   DevicePictures? pictureModel,
   DeriveKey? backupDerive,
+  bool storageFailed = false,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -214,7 +220,8 @@ Future<DemoAppState> pumpApp(
     DemoApp(
       key: UniqueKey(),
       deps: DemoDeps(
-        db: h.db,
+        storage: h.storage ?? SembastStorage(h.db),
+        storageFailed: storageFailed,
         vault: h.vault,
         mcp: mcp,
         models: models,
@@ -2076,7 +2083,7 @@ void main() {
     final h = await harness(tester);
     const url = 'https://agents.example/api';
     await tester.runAsync(
-      () => SettingsStore(h.db).saveModel(
+      () => SettingsStore(SembastRecords.main(h.db)).saveModel(
         const ModelChoice(id: serverModelOptionId, backend: url, sessions: {url: 'sess-1'}),
       ),
     );

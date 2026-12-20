@@ -267,5 +267,8 @@
   "fl.pick.why.webOnly": "yalnızca web sürümü",
   "fl.pick.why.desktopOnly": "yalnızca bilgisayarlar",
   "fl.img.webOnly": "{model} yalnızca bu uygulamanın web sürümünde, tarayıcının grafik yongasında (WebGPU) çalışır: bu derlemede onun için bir çalışma ortamı yok. Başka bir model seçin.",
-  "fl.img.desktopOnly": "{model} yalnızca bilgisayarlarda (macOS, Linux, Windows), işlemcide çalışır: çalışırken yaklaşık {memory} belleğe ihtiyaç duyar; bu, bir telefonun tek bir uygulamaya verdiğinden fazladır."
+  "fl.img.desktopOnly": "{model} yalnızca bilgisayarlarda (macOS, Linux, Windows), işlemcide çalışır: çalışırken yaklaşık {memory} belleğe ihtiyaç duyar; bu, bir telefonun tek bir uygulamaya verdiğinden fazladır.",
+  "fl.storage.title": "Depolama güncelleniyor",
+  "fl.storage.body": "Sohbetleriniz, notlarınız ve ayarlarınız bu cihazdaki yeni bir depoya taşınıyor. Bu yalnızca bir kez olur; uygulamayı açık tutun.",
+  "fl.storage.failed": "Depolama güncellenemedi. Verileriniz olduğu gibi duruyor; uygulama bir sonraki açılışta yeniden deneyecek."
 }

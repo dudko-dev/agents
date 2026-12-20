@@ -10,6 +10,7 @@ import 'package:dudko_agent/dudko_agent.dart' show SkillFile, parseSkillMarkdown
 import 'package:dudko_agent_app/settings/demo_settings.dart';
 import 'package:dudko_agent_app/skills/import.dart';
 import 'package:dudko_agent_app/skills/store.dart';
+import 'package:dudko_agent_app/storage/records.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sembast/sembast_memory.dart';
 
@@ -304,7 +305,10 @@ void main() {
 
   group('the store', () {
     Future<UserSkillsStore> make() async => UserSkillsStore(
-      await databaseFactoryMemory.openDatabase('skills-${DateTime.now().microsecondsSinceEpoch}'),
+      SembastRecords.named(
+        await databaseFactoryMemory.openDatabase('skills-${DateTime.now().microsecondsSinceEpoch}'),
+        'user_skills',
+      ),
       ['run-js', 'sql', 'files'],
     );
 
@@ -402,7 +406,7 @@ void main() {
             );
         await records.record('big').put(db, {...rec('big'), 'content': 'x' * 100001});
         await records.record('ok').put(db, rec('ok'));
-        final store = UserSkillsStore(db, ['sql']);
+        final store = UserSkillsStore(SembastRecords.named(db, 'user_skills'), ['sql']);
         await store.load();
         expect(store.skills.map((s) => s.name), ['ok']);
       },

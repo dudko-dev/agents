@@ -267,5 +267,8 @@
   "fl.pick.why.webOnly": "vèsyon entènèt la sèlman",
   "fl.pick.why.desktopOnly": "òdinatè sèlman",
   "fl.img.webOnly": "{model} mache sèlman nan vèsyon entènèt aplikasyon sa a, sou chip grafik navigatè a (WebGPU): vèsyon sa a pa gen anyen pou fè l mache. Chwazi yon lòt modèl.",
-  "fl.img.desktopOnly": "{model} mache sèlman sou òdinatè (macOS, Linux, Windows), sou processeur a: pandan l ap travay li bezwen anviwon {memory} memwa, plis pase sa yon telefòn bay yon sèl aplikasyon."
+  "fl.img.desktopOnly": "{model} mache sèlman sou òdinatè (macOS, Linux, Windows), sou processeur a: pandan l ap travay li bezwen anviwon {memory} memwa, plis pase sa yon telefòn bay yon sèl aplikasyon.",
+  "fl.storage.title": "Mizajou depo a",
+  "fl.storage.body": "Chat, nòt ak paramèt ou yo ap deplase nan yon nouvo depo sou aparèy sa a. Sa rive yon sèl fwa; kkite aplikasyon an louvri.",
+  "fl.storage.failed": "Nou pa t kapab mete depo a ajou. Done ou yo rete jan yo te ye a; aplikasyon an ap eseye ankò pwochen fwa l ap demare."
 }

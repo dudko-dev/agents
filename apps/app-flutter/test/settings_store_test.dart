@@ -9,6 +9,7 @@ import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_app/app/look.dart';
 import 'package:dudko_agent_app/app/providers.dart';
 import 'package:dudko_agent_app/settings/demo_settings.dart';
+import 'package:dudko_agent_app/storage/records.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sembast/sembast_memory.dart';
 
@@ -28,7 +29,7 @@ void main() {
   tearDown(() => db.close());
 
   test('the settings come back as they were saved', () async {
-    final store = SettingsStore(db);
+    final store = SettingsStore(SembastRecords.main(db));
     final s = DemoSettings({'maxIterations': 9, 'lang': 'de', 'helpers': false, 'skin': 'glass'});
     await store.save(s);
     final back = await store.load();
@@ -49,7 +50,7 @@ void main() {
   });
 
   test('only the changed, known settings are written', () async {
-    await SettingsStore(db).save(DemoSettings({'maxIterations': 9}));
+    await SettingsStore(SembastRecords.main(db)).save(DemoSettings({'maxIterations': 9}));
     final raw = await StoreRef<String, Object?>.main().record('settings').get(db);
     expect(raw, {
       'v': settingsVersion,
@@ -65,7 +66,9 @@ void main() {
     });
     expect(stored, {'maxIterations': 9});
     // And not through the settings object either.
-    await SettingsStore(db).save(DemoSettings({'apiKey': fakeKey, 'lang': 'de'}));
+    await SettingsStore(
+      SembastRecords.main(db),
+    ).save(DemoSettings({'apiKey': fakeKey, 'lang': 'de'}));
     expect(await dump(db), isNot(contains(fakeKey)));
   });
 
@@ -74,16 +77,16 @@ void main() {
       'v': 1,
       'set': {'maxIterations': 9, 'history': false},
     });
-    final s = await SettingsStore(db).load();
+    final s = await SettingsStore(SembastRecords.main(db)).load();
     expect(s.maxIterations, 9);
     expect(s.history, isFalse);
     expect(s.thinkingChip && s.attachments && s.dictation && s.commands, isTrue);
     expect(s.orchestrate && s.contextMeter && s.mcp && s.mcpApps, isTrue);
     // Saved again, it is this version's record, the new switches kept.
-    await SettingsStore(db).save(DemoSettings({...s.overrides, 'mcp': false}));
+    await SettingsStore(SembastRecords.main(db)).save(DemoSettings({...s.overrides, 'mcp': false}));
     final stored = await StoreRef<String, Object?>.main().record('settings').get(db) as Map;
     expect(stored['v'], settingsVersion);
-    final again = await SettingsStore(db).load();
+    final again = await SettingsStore(SembastRecords.main(db)).load();
     expect(again.mcp, isFalse);
     expect(again.maxIterations, 9);
   });
@@ -93,12 +96,15 @@ void main() {
       'v': settingsVersion + 1,
       'set': {'maxIterations': 9},
     });
-    expect((await SettingsStore(db).load()).maxIterations, defaultSettings['maxIterations']);
+    expect(
+      (await SettingsStore(SembastRecords.main(db)).load()).maxIterations,
+      defaultSettings['maxIterations'],
+    );
   });
 
   test('a server\'s session is kept by its address; a credential in its place is not', () async {
     const url = 'https://agents.example/api';
-    final store = SettingsStore(db);
+    final store = SettingsStore(SembastRecords.main(db));
     await store.saveModel(const ModelChoice(backend: url, sessions: {url: 'sess-1'}));
     expect((await store.loadModel()).sessions, {url: 'sess-1'});
     await store.saveModel(ModelChoice(backend: url, sessions: {url: fakeKey}));
@@ -117,7 +123,7 @@ void main() {
   test('a key pasted into the allowed hosts is not written', () async {
     expect(storableSettings({'egressAllow': 'example.com, $fakeKey'}), isEmpty);
     expect(storableSettings({'egressAllow': 'example.com'}), {'egressAllow': 'example.com'});
-    await SettingsStore(db).save(DemoSettings({'egressAllow': fakeGoogleKey}));
+    await SettingsStore(SembastRecords.main(db)).save(DemoSettings({'egressAllow': fakeGoogleKey}));
     expect(await dump(db), isNot(contains(fakeGoogleKey)));
   });
 
@@ -129,7 +135,7 @@ void main() {
       ],
     });
     expect((stored['customSkills']! as List).map((s) => (s as Map)['name']), ['tone']);
-    await SettingsStore(db).save(
+    await SettingsStore(SembastRecords.main(db)).save(
       DemoSettings({
         'customSkills': [
           {'name': 'deploy', 'description': 'How to deploy.', 'content': 'Use $fakeGoogleKey.'},
@@ -159,7 +165,7 @@ void main() {
   });
 
   test('a key pasted where a model id or an address goes is not written', () async {
-    await SettingsStore(db).saveModel(
+    await SettingsStore(SembastRecords.main(db)).saveModel(
       ModelChoice(
         id: 'own-server',
         customModelIds: {'own-server': fakeKey},
@@ -170,7 +176,7 @@ void main() {
     final text = await dump(db);
     expect(text, isNot(contains(fakeKey)));
     expect(text, isNot(contains(fakeGoogleKey)));
-    final back = await SettingsStore(db).loadModel();
+    final back = await SettingsStore(SembastRecords.main(db)).loadModel();
     expect(back.customModelIds, isEmpty);
     expect(back.ownServerUrl, '');
     expect(back.backend, '');
@@ -192,15 +198,15 @@ void main() {
       'v': 99,
       'set': {'maxIterations': 9},
     });
-    expect((await SettingsStore(db).load()).maxIterations, 6);
+    expect((await SettingsStore(SembastRecords.main(db)).load()).maxIterations, 6);
     await records.record('settings').put(db, 'nonsense');
     await records.record('model').put(db, ['nonsense']);
-    expect((await SettingsStore(db).load()).overrides, isEmpty);
-    expect((await SettingsStore(db).loadModel()).id, 'google');
+    expect((await SettingsStore(SembastRecords.main(db)).load()).overrides, isEmpty);
+    expect((await SettingsStore(SembastRecords.main(db)).loadModel()).id, 'google');
   });
 
   test('guard: a region is one the core knows for that provider, or it is not written', () async {
-    final store = SettingsStore(db);
+    final store = SettingsStore(SembastRecords.main(db));
     await store.saveModel(const ModelChoice(regions: {'qwen': 'cn', 'kimi': 'intl'}));
     expect((await store.loadModel()).regions, {'qwen': 'cn', 'kimi': 'intl'});
     // Another provider, a region nobody has, a key pasted in its place: none is written.
@@ -233,7 +239,7 @@ void main() {
     'Glass is the look of a first start and of whoever never picked one; a pick is kept',
     () async {
       expect(appearanceOf(DemoSettings()), Appearance.glass);
-      final store = SettingsStore(db);
+      final store = SettingsStore(SembastRecords.main(db));
       expect(appearanceOf(await store.load()), Appearance.glass, reason: 'a fresh install');
       // Someone who changed other settings but never the look: nothing stored for it.
       await store.save(DemoSettings({'lang': 'de', 'helpers': false}));

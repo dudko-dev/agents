@@ -67,9 +67,10 @@ class MemoryVectorStore implements VectorStore {
   int get length => _byHash.length;
 }
 
-/// In the demo's database, a store of its own (`search_vectors`): the model under `model`, each
-/// vector under `v:<hash>` as its float32 bytes in base64. Every write checks the model in the
-/// same transaction, so a vector of a model turned off or replaced meanwhile is never kept.
+/// In the demo's sembast database (the web), a store of its own (`search_vectors`): the model under
+/// `model`, each vector under `v:<hash>` as its float32 bytes in base64. Every write checks the
+/// model in the same transaction, so a vector of a model turned off or replaced meanwhile is never
+/// kept. On a device the vectors are the storage ports' (`storage/port_vectors.dart`).
 class SembastVectorStore implements VectorStore {
   SembastVectorStore(this.db);
   final Database db;
@@ -119,19 +120,31 @@ class SembastVectorStore implements VectorStore {
   @override
   Future<void> clear() => store.drop(db);
 
-  static Float32List? _decode(Object? raw) {
-    if (raw is! String) return null;
-    try {
-      final bytes = base64.decode(raw);
-      if (bytes.isEmpty || bytes.length % 4 != 0 || bytes.length ~/ 4 > maxDimensions) {
-        return null;
-      }
-      return unitVector(Float32List.view(Uint8List.fromList(bytes).buffer));
-    } on FormatException {
+  static Float32List? _decode(Object? raw) => decodeVector(raw);
+}
+
+/// A stored vector (float32 bytes in base64) as the index holds it - or nothing: what is stored is
+/// somebody's bytes, so a value that is not a vector of a size the index takes is not one.
+Float32List? decodeVector(Object? raw) {
+  if (raw is! String) return null;
+  try {
+    final bytes = base64.decode(raw);
+    if (bytes.isEmpty || bytes.length % 4 != 0 || bytes.length ~/ 4 > maxDimensions) {
       return null;
     }
+    return unitVector(Float32List.view(Uint8List.fromList(bytes).buffer));
+  } on FormatException {
+    return null;
   }
 }
+
+/// A vector as the storage ports keep it (`vectors.put`'s item): its text's hash, its size and its
+/// float32 bytes in base64.
+Map<String, Object?> vectorItem(String textHash, Float32List vector) => {
+  'textHash': textHash,
+  'dim': vector.length,
+  'vec': base64.encode(vector.buffer.asUint8List(vector.offsetInBytes, vector.lengthInBytes)),
+};
 
 /// Where the work is (the app's `SemanticState`): `off`, `starting` (nothing read yet),
 /// `building`, `waiting` (a quota answer: trying again in a minute), `done`, `paused` (Stop),

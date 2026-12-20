@@ -267,5 +267,8 @@
   "fl.pick.why.webOnly": "alleen de webversie",
   "fl.pick.why.desktopOnly": "alleen computers",
   "fl.img.webOnly": "{model} draait alleen in de webversie van deze app, op de grafische chip van de browser (WebGPU): deze build heeft er geen runtime voor. Kies een ander model.",
-  "fl.img.desktopOnly": "{model} draait alleen op computers (macOS, Linux, Windows), op de processor: tijdens het werk heeft het ongeveer {memory} geheugen nodig, meer dan een telefoon één app geeft."
+  "fl.img.desktopOnly": "{model} draait alleen op computers (macOS, Linux, Windows), op de processor: tijdens het werk heeft het ongeveer {memory} geheugen nodig, meer dan een telefoon één app geeft.",
+  "fl.storage.title": "Opslag wordt bijgewerkt",
+  "fl.storage.body": "Je chats, notities en instellingen worden verplaatst naar een nieuw opslag op dit apparaat. Dit gebeurt maar één keer; laat de app open.",
+  "fl.storage.failed": "Het opslag kon niet worden bijgewerkt. Je gegevens zijn zoals ze waren; de app probeert het bij de volgende start opnieuw."
 }

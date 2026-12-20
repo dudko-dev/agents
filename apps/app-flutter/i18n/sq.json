@@ -267,5 +267,8 @@
   "fl.pick.why.webOnly": "vetëm versioni web",
   "fl.pick.why.desktopOnly": "vetëm kompjuterë",
   "fl.img.webOnly": "{model} punon vetëm në versionin web të këtij aplikacioni, në çipin grafik të shfletuesit (WebGPU): ky version nuk ka mjedis ekzekutimi për të. Zgjidhni një model tjetër.",
-  "fl.img.desktopOnly": "{model} punon vetëm në kompjuterë (macOS, Linux, Windows), në procesor: kur punon i duhen rreth {memory} memorie, më shumë se sa i jep një telefon një aplikacioni."
+  "fl.img.desktopOnly": "{model} punon vetëm në kompjuterë (macOS, Linux, Windows), në procesor: kur punon i duhen rreth {memory} memorie, më shumë se sa i jep një telefon një aplikacioni.",
+  "fl.storage.title": "Po përditësohet ruajtja",
+  "fl.storage.body": "Bisedat, shënimet dhe cilësimet e tua po zhvendosen në një ruajtje të re në këtë pajisje. Ndodh vetëm një herë; mbaje aplikacionin të hapur.",
+  "fl.storage.failed": "Ruajtja nuk u përditësua dot. Të dhënat e tua janë siç ishin; aplikacioni do të provojë sërish herën tjetër kur të nisë."
 }

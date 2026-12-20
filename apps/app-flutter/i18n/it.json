@@ -274,5 +274,8 @@
   "fl.pick.why.webOnly": "solo la versione web",
   "fl.pick.why.desktopOnly": "solo computer",
   "fl.img.webOnly": "{model} funziona solo nella versione web di questa app, sul chip grafico del browser (WebGPU): questa build non ha un ambiente di esecuzione per lui. Scegli un altro modello.",
-  "fl.img.desktopOnly": "{model} funziona solo sui computer (macOS, Linux, Windows), sul processore: mentre lavora gli servono circa {memory} di memoria, più di quanto un telefono dia a una app."
+  "fl.img.desktopOnly": "{model} funziona solo sui computer (macOS, Linux, Windows), sul processore: mentre lavora gli servono circa {memory} di memoria, più di quanto un telefono dia a una app.",
+  "fl.storage.title": "Aggiornamento dell’archivio",
+  "fl.storage.body": "Le tue chat, note e impostazioni vengono spostate in un nuovo archivio su questo dispositivo. Succede una sola volta; tieni aperta l’app.",
+  "fl.storage.failed": "Impossibile aggiornare l’archivio. I tuoi dati sono come prima; l’app riproverà al prossimo avvio."
 }

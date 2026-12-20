@@ -267,5 +267,8 @@
   "fl.pick.why.webOnly": "web versionllapi",
   "fl.pick.why.desktopOnly": "computadorakunallapi",
   "fl.img.webOnly": "{model} kay aplicacionpa web versionninllapi llamkan, navegadorpa chip gráficonpi (WebGPU): kay compilacionqa mana paypaq llamkachinayuqchu. Huk modelota akllay.",
-  "fl.img.desktopOnly": "{model} computadorakunallapi llamkan (macOS, Linux, Windows), procesadorpi: llamkashaspa {memory} hina memoriata munan, teléfono huk aplicacionman qusqanmanta aswan."
+  "fl.img.desktopOnly": "{model} computadorakunallapi llamkan (macOS, Linux, Windows), procesadorpi: llamkashaspa {memory} hina memoriata munan, teléfono huk aplicacionman qusqanmanta aswan.",
+  "fl.storage.title": "Waqaychanata musuqchaspa",
+  "fl.storage.body": "Rimanakuykikuna, willakuykuna, kamachinakunapas kay aparatopi musuq waqaychanaman astasqa kachkan. Kayqa huk kutillam; aplicacionta kichasqa saqiy.",
+  "fl.storage.failed": "Manam waqaychanata musuqchayta atirqanchu. Willakuyniykikunaqa ñawpaqnintam kachkan; aplicacionqa qatiq qallarisqanpi huk kutita ruwayta munanqa."
 }

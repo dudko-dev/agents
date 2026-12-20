@@ -267,5 +267,8 @@
   "fl.pick.why.webOnly": "the web version only",
   "fl.pick.why.desktopOnly": "computers only",
   "fl.img.webOnly": "{model} runs only in this app’s web version, on the browser’s graphics chip (WebGPU): this build has no runtime for it. Choose another model.",
-  "fl.img.desktopOnly": "{model} runs on computers only (macOS, Linux, Windows), on the processor: it needs about {memory} of memory while it works, more than a phone gives one app."
+  "fl.img.desktopOnly": "{model} runs on computers only (macOS, Linux, Windows), on the processor: it needs about {memory} of memory while it works, more than a phone gives one app.",
+  "fl.storage.title": "Updating storage",
+  "fl.storage.body": "Your chats, notes and settings are being moved to a new store on this device. This happens once; please keep the app open.",
+  "fl.storage.failed": "Couldn’t update the storage. Your data is as it was; the app will try again the next time it starts."
 }

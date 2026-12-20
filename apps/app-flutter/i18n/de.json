@@ -267,5 +267,8 @@
   "fl.pick.why.webOnly": "nur die Webversion",
   "fl.pick.why.desktopOnly": "nur Computer",
   "fl.img.webOnly": "{model} läuft nur in der Webversion dieser App, auf dem Grafikchip des Browsers (WebGPU): Dieser Build hat keine Laufzeit dafür. Wählen Sie ein anderes Modell.",
-  "fl.img.desktopOnly": "{model} läuft nur auf Computern (macOS, Linux, Windows), auf dem Prozessor: Während der Arbeit braucht es etwa {memory} Speicher - mehr, als ein Telefon einer App gibt."
+  "fl.img.desktopOnly": "{model} läuft nur auf Computern (macOS, Linux, Windows), auf dem Prozessor: Während der Arbeit braucht es etwa {memory} Speicher - mehr, als ein Telefon einer App gibt.",
+  "fl.storage.title": "Speicher wird aktualisiert",
+  "fl.storage.body": "Ihre Chats, Notizen und Einstellungen werden in einen neuen Speicher auf diesem Gerät verschoben. Das passiert nur einmal; lassen Sie die App geöffnet.",
+  "fl.storage.failed": "Der Speicher konnte nicht aktualisiert werden. Ihre Daten sind unverändert; die App versucht es beim nächsten Start erneut."
 }

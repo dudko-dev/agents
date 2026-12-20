@@ -6,10 +6,8 @@
 // (between runs, the conversation kept); the consent mode and the thinking level are applied
 // live.
 
-// The app keeps its chats, memory, notebook and workspace in the sembast stores of
-// dudko_agent_flutter (deprecated: the storage ports replace them, and the app moves to them in
-// a later change).
-// ignore_for_file: deprecated_member_use
+// The app keeps its chats, memory, notebook, workspace and records in `AppStorage`
+// (`storage/app_storage.dart`): the storage ports over SQLite on a device, sembast on the web.
 
 import 'dart:async';
 import 'dart:convert';
@@ -20,8 +18,6 @@ import 'package:dudko_agent_sqlite/sql_tools.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
-import 'package:sembast/sembast.dart' hide Field;
-import 'package:sembast/utils/database_utils.dart' show getNonEmptyStoreNames;
 
 import 'app/controls.dart';
 import 'app/empty_state.dart';
@@ -62,8 +58,8 @@ import 'mcp_apps.dart';
 import 'mcp_screen.dart';
 import 'page_context_option.dart';
 import 'search/embed.dart';
+import 'search/chats_source.dart';
 import 'search/index.dart';
-import 'search/semantic.dart';
 import 'search/semantic_ui.dart';
 import 'search/device/catalog.dart';
 import 'search/device/device_ui.dart';
@@ -93,6 +89,7 @@ import 'settings/models.dart';
 import 'skills/import.dart';
 import 'skills/skills_section.dart';
 import 'skills/store.dart';
+import 'storage/app_storage.dart';
 import 'speech/stt_model.dart';
 import 'speech/stt_ui.dart';
 import 'tts/tts_model.dart';
@@ -102,7 +99,8 @@ import 'app/i18n.dart';
 /// What the app is given by its platform (and a test by its fakes).
 class DemoDeps {
   DemoDeps({
-    required this.db,
+    required this.storage,
+    this.storageFailed = false,
     required this.vault,
     required this.mcp,
     this.device,
@@ -138,9 +136,13 @@ class DemoDeps {
   /// with MCP Apps off.
   final Distribution distribution;
 
-  /// The demo's database: saved chats, the core's memory, the notebook, the workspace - and
-  /// the settings.
-  final Database db;
+  /// Where the app keeps what it keeps: saved chats, the core's memory, the notebook, the
+  /// workspace - and the settings.
+  final AppStorage storage;
+
+  /// The old database could not be moved to the new store on this launch (`storage/start_io.dart`):
+  /// the app runs on the old one and tells the person once.
+  final bool storageFailed;
 
   /// Where the keys are kept.
   final SecretVault vault;
@@ -247,12 +249,12 @@ class DemoApp extends StatefulWidget {
 class DemoAppState extends State<DemoApp> {
   DemoDeps get _deps => widget.deps;
   late final _keys = ProviderCredentialStore(_deps.vault);
-  late final _store = SettingsStore(_deps.db);
+  late final _store = SettingsStore(_deps.storage.settings);
   // The saved chats: ONE store for the app's life. A new one in each build would be a new history
   // to the chat each frame (its list read and its chat bound again on every change while a run
   // streams).
-  late final _chats = ChatStore(_deps.db);
-  late final _listings = ModelListings(_deps.db, client: _deps.listingClient);
+  ChatHistory get _chats => _deps.storage.chats;
+  late final _listings = ModelListings(_deps.storage.listings, client: _deps.listingClient);
   // The page context of a chat embedded in a host page: off unless the start-up options turn it
   // on (the web build only; `page_context_option.dart`).
   late final _pageContext = appPageContextOptions(
@@ -262,7 +264,7 @@ class DemoAppState extends State<DemoApp> {
   );
   bool _showAll = false;
   late final VirtualFileSystem _files = VirtualFileSystem(
-    store: SembastVfsStore(_deps.db),
+    store: _deps.storage.files,
     namespace: 'demo',
   );
 
@@ -279,18 +281,14 @@ class DemoAppState extends State<DemoApp> {
             ? null
             : (size: f.size, updatedAt: f.updatedAt, content: f.content, encoding: f.encoding);
       },
-      listChats: () async => [for (final c in await _chats.list()) _searchChat(c)],
-      chat: (id) async {
-        final c = await _chats.get(id);
-        return c == null ? null : _searchChat(c);
-      },
+      listChats: _searchChats.list,
+      chat: _searchChats.one,
     ),
     // Search by meaning's vectors: in the demo's database, never in a backup.
-    vectorStore: SembastVectorStore(_deps.db),
+    vectorStore: _deps.storage.vectors,
   );
 
-  static SearchChatRecord _searchChat(ChatRecord c) =>
-      (id: c.id, title: c.title, updatedAt: c.updatedAt, messages: c.messages);
+  late final _searchChats = SearchableChats(_chats);
 
   /// SQL tables (`run_sql`, `sql_tables`, `sql_load_file` on the workspace): one in-memory
   /// database per run, ended when the run ends (the app's `SqlSessions.closeAll`).
@@ -305,6 +303,7 @@ class DemoAppState extends State<DemoApp> {
     server: _deps.distribution.serverMode,
   );
   final _navigator = GlobalKey<NavigatorState>();
+  final _messenger = GlobalKey<ScaffoldMessengerState>();
   final _screensKey = GlobalKey<NavigatorState>();
   final _unsaved = UnsavedInput();
 
@@ -350,10 +349,10 @@ class DemoAppState extends State<DemoApp> {
   String _built = '';
 
   /// The assistant's notes (Settings → Memory), in the demo's database.
-  late final FactsStore _facts = FactsStore(_deps.db);
+  late final FactsStore _facts = FactsStore(_deps.storage.facts);
 
   /// Who the person allowed to receive their messages (`privacy/consent.dart`).
-  late final ConsentStore _consent = ConsentStore(_deps.db);
+  late final ConsentStore _consent = ConsentStore(_deps.storage.settings);
 
   /// The consent in the send path: every run, resume and compaction waits for it.
   late final ConsentGate _gate = ConsentGate(
@@ -363,14 +362,14 @@ class DemoAppState extends State<DemoApp> {
   );
 
   /// The person's own skills (Settings → Skills), in the demo's database.
-  late final UserSkillsStore _skills = UserSkillsStore(_deps.db, [
+  late final UserSkillsStore _skills = UserSkillsStore(_deps.storage.skills, [
     for (final s in builtinSkills) s.name,
   ]);
 
   /// Settings → App and data → Backup: what it reads and writes, and how.
   late final BackupDeps _backup = BackupDeps(
     io: DemoBackupIo(
-      db: _deps.db,
+      storage: _deps.storage,
       vault: _deps.vault,
       mcpServers: _deps.mcp,
       factStore: _facts,
@@ -380,8 +379,8 @@ class DemoAppState extends State<DemoApp> {
     save: _deps.saveBackup,
     pick: _deps.pickBackup,
     builtinSkills: [for (final s in builtinSkills) s.name],
-    readLast: () => readLastBackup(_deps.db),
-    writeLast: (at) => writeLastBackup(_deps.db, at),
+    readLast: () => readLastBackup(_deps.storage.settings),
+    writeLast: (at) => writeLastBackup(_deps.storage.settings, at),
     onRestored: _restart,
     derive: _deps.backupDerive ?? pbkdf2Sha256,
   );
@@ -467,6 +466,7 @@ class DemoAppState extends State<DemoApp> {
       _loaded = true;
     });
     unawaited(_loadMcp());
+    if (_deps.storageFailed) WidgetsBinding.instance.addPostFrameCallback((_) => _tellStorage());
     if (backend != null) {
       _connectServer(backend, ask: o['ask']);
     } else {
@@ -860,7 +860,7 @@ class DemoAppState extends State<DemoApp> {
       base: AgentConfig(
         model: stage,
         credentials: _keys,
-        memory: SembastContextStore(_deps.db),
+        memory: _deps.storage.context,
         httpClient: _modelClient,
         // The workspace's tools: the agent reads what was attached and writes reports, pages
         // and data the person opens from the chat. Files off (Settings → App and data → Tools):
@@ -879,7 +879,7 @@ class DemoAppState extends State<DemoApp> {
       settings: _settings,
       effect: _effect,
       choice: _choice,
-      notebook: SembastSkillStore(_deps.db),
+      notebook: _deps.storage.notebook,
       onDevice: onDevice,
       userSkills: _skills.skills,
       deviceDecisionModel: _deps.decisionModel?.decisionModel(),
@@ -1624,6 +1624,15 @@ class DemoAppState extends State<DemoApp> {
     if (apply) _apply();
   }
 
+  /// The old database could not be moved to the new store on this launch: the app runs on the old
+  /// one, nothing is lost, and the next launch tries again. Said once, without blocking anything.
+  void _tellStorage() {
+    if (!mounted) return;
+    _messenger.currentState?.showSnackBar(
+      SnackBar(content: Text(tr('fl.storage.failed')), duration: const Duration(seconds: 12)),
+    );
+  }
+
   /// Every widget built again, keeping its state: the app's words are read while a widget
   /// builds (`tr`), and a const one would keep the language it was built in.
   void _rebuildAll() {
@@ -2146,9 +2155,7 @@ class DemoAppState extends State<DemoApp> {
     for (final s in [..._deps.mcp.servers]) {
       await _deps.mcp.remove(s.spec.name);
     }
-    for (final name in getNonEmptyStoreNames(_deps.db).toList()) {
-      await StoreRef<Object, Object?>(name).drop(_deps.db);
-    }
+    await _deps.storage.deleteEverything();
     await _facts.reload();
     await _skills.reload();
     await _consent.load();
@@ -2207,6 +2214,7 @@ class DemoAppState extends State<DemoApp> {
     if (!appLanguageLoaded(s.lang)) _readLanguage(s.lang);
     return MaterialApp(
       navigatorKey: _navigator,
+      scaffoldMessengerKey: _messenger,
       // The task switcher's name (Android), the page's title on the web.
       title: 'AI Agent by dudko.dev',
       debugShowCheckedModeBanner: false,
@@ -2817,7 +2825,7 @@ class DemoAppState extends State<DemoApp> {
       lessons: snapshot?.learned ?? const [],
       onForget: c is LocalAgentController ? c.forgetSkill : null,
       facts: remote ? null : _facts,
-      lessonDetails: remote ? null : () async => SembastSkillStore(_deps.db).list(),
+      lessonDetails: remote ? null : () async => _deps.storage.notebook.list(),
       remote: remote,
       onDevice: _model.runtime == ModelRuntime.device,
       userSkills: remote ? null : _skills,

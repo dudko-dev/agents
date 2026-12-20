@@ -1,5 +1,6 @@
-// The person's own skills on this device - the port of the app's `skills/store.ts`: one sembast
-// store of the demo's database (`user_skills`), one record per skill - its name, description,
+// The person's own skills on this device - the port of the app's `skills/store.ts`: one store of
+// the demo's database (`AppStorage.skills`: the `skills` port, or sembast's `user_skills`), one
+// record per skill - its name, description,
 // SKILL.md body and its text files. A skill is never written over silently: a name a built-in has
 // is refused, and a name the person already has needs `replace`. What is read back is checked
 // again: a record that is not a skill the demo wrote (a bad name, sizes over the caps, a
@@ -7,8 +8,8 @@
 
 import 'package:dudko_agent/dudko_agent.dart' show Skill, SkillFile, parseSkillMarkdown;
 import 'package:flutter/foundation.dart';
-import 'package:sembast/sembast.dart';
 
+import '../storage/records.dart' show Records;
 import 'import.dart';
 
 /// Why a draft was not kept: a problem of the draft, or of where it would go.
@@ -53,11 +54,10 @@ Skill? userSkillOf(Object? value) {
 }
 
 class UserSkillsStore extends ChangeNotifier {
-  UserSkillsStore(this._db, Iterable<String> builtin) : _builtin = {...builtin};
+  UserSkillsStore(this._records, Iterable<String> builtin) : _builtin = {...builtin};
 
-  final Database _db;
+  final Records _records;
   final Set<String> _builtin;
-  static final _store = StoreRef<String, Object?>('user_skills');
 
   List<Skill> _skills = const [];
   bool _loaded = false;
@@ -75,7 +75,7 @@ class UserSkillsStore extends ChangeNotifier {
   Future<void> load() => _loading ??= reload();
 
   Future<void> reload() async {
-    final records = await _store.find(_db);
+    final records = await _records.all();
     final skills = <Skill>[];
     for (final r in records) {
       final skill = userSkillOf(r.value);
@@ -106,9 +106,9 @@ class UserSkillsStore extends ChangeNotifier {
   /// Keep a draft. Returns its problem instead when it has one (nothing is written then).
   Future<SaveRefusal?> save(SkillDraft draft, {bool replace = false}) async {
     await load();
-    final refused = await _db.transaction((txn) async {
+    final refused = await _records.transaction((txn) async {
       // Counted and checked again inside the write: two saves cannot both take the last place.
-      final names = {for (final k in await _store.findKeys(txn)) k};
+      final names = {for (final r in await txn.all()) r.key};
       final exists = names.contains(draft.name);
       final problem = problemOf(draft, replace: replace);
       if (problem != null) return problem;
@@ -122,7 +122,7 @@ class UserSkillsStore extends ChangeNotifier {
       } catch (_) {
         return const SaveRefusal(SaveProblem.draft, SkillProblem.name);
       }
-      await _store.record(draft.name).put(txn, {
+      await txn.put(draft.name, {
         'name': draft.name,
         'description': draft.description.replaceAll(RegExp(r'\s+'), ' ').trim(),
         'content': draft.content,
@@ -137,7 +137,7 @@ class UserSkillsStore extends ChangeNotifier {
   }
 
   Future<void> remove(String name) async {
-    await _store.record(name).delete(_db);
+    await _records.delete(name);
     await reload();
   }
 }

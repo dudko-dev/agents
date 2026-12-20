@@ -1,62 +1,54 @@
 // The demo's stores as a backup's source and a restore's target (the app's `backup/app-io.ts`).
 
-// The app keeps its chats, memory, notebook and workspace in the sembast stores of
-// dudko_agent_flutter (deprecated: the storage ports replace them, and the app moves to them in
-// a later change).
-// ignore_for_file: deprecated_member_use
-
 import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
-import 'package:sembast/sembast.dart';
 
 import '../memory/facts.dart';
 import '../memory/store.dart';
 import '../settings/demo_settings.dart';
 import '../skills/import.dart';
 import '../skills/store.dart';
+import '../storage/app_storage.dart';
+import '../storage/records.dart';
 import 'format.dart';
 import 'keys.dart';
 import 'write.dart';
 import 'backup_section.dart';
 
 /// When the last backup was made (ms), kept beside the settings.
-Future<int?> readLastBackup(Database db) async {
-  final v = await StoreRef<String, Object?>.main().record('lastBackup').get(db);
+Future<int?> readLastBackup(Records settings) async {
+  final v = await settings.get('lastBackup');
   return v is int ? v : null;
 }
 
-Future<void> writeLastBackup(Database db, int at) =>
-    StoreRef<String, Object?>.main().record('lastBackup').put(db, at);
+Future<void> writeLastBackup(Records settings, int at) => settings.put('lastBackup', at);
 
 class DemoBackupIo implements BackupIo {
   DemoBackupIo({
-    required this.db,
+    required this.storage,
     required this.vault,
     required this.mcpServers,
     required this.factStore,
     required this.skillStore,
     required this.workspace,
   });
-  final Database db;
+  final AppStorage storage;
   final SecretVault vault;
   final McpServers mcpServers;
   final FactsStore factStore;
   final UserSkillsStore skillStore;
   final VirtualFileSystem workspace;
 
-  late final _chats = ChatStore(db);
-  late final _memory = SembastContextStore(db);
-  late final _lessons = SembastSkillStore(db);
-  late final _settings = SettingsStore(db);
+  late final _settings = SettingsStore(storage.settings);
   late final _keys = ProviderCredentialStore(vault);
 
   // ── the source ──
 
   @override
-  Future<List<ChatRecord>> chats() => _chats.list();
+  Future<List<ChatRecord>> chats() => storage.allChats();
 
   /// Always there, as the app's: the defaults when nothing was saved yet.
   @override
@@ -64,7 +56,7 @@ class DemoBackupIo implements BackupIo {
 
   @override
   Future<Map<String, Object?>?> models() async {
-    final raw = await StoreRef<String, Object?>.main().record('model').get(db);
+    final raw = await storage.settings.get('model');
     return raw == null ? null : ModelChoice.fromStored(raw).toStored();
   }
 
@@ -112,7 +104,7 @@ class DemoBackupIo implements BackupIo {
   }
 
   @override
-  Future<List<Skill>> lessons() => _lessons.list();
+  Future<List<Skill>> lessons() async => storage.notebook.list();
 
   @override
   Future<List<SourceFile>> files() async => [
@@ -148,21 +140,20 @@ class DemoBackupIo implements BackupIo {
   // ── the target ──
 
   @override
-  Future<ChatRecord?> chat(String id) => _chats.get(id);
+  Future<ChatRecord?> chat(String id) => storage.chats.get(id);
 
   @override
-  Future<void> putChat(ChatRecord record) =>
-      stringMapStoreFactory.store('chats').record(record.id).put(db, record.toJson());
+  Future<void> putChat(ChatRecord record) => storage.putChat(record);
 
   @override
-  Future<void> deleteChat(String id) => _chats.delete(id);
+  Future<void> deleteChat(String id) => storage.chats.delete(id);
 
   @override
-  Future<List<StoredMessage>> memory(String id) => _memory.load(id);
+  Future<List<StoredMessage>> memory(String id) => storage.context.load(id);
 
   @override
   Future<void> setMemory(String id, List<StoredMessage> messages) =>
-      messages.isEmpty ? _memory.clear(id) : _memory.replace(id, messages);
+      messages.isEmpty ? storage.context.clear(id) : storage.context.replace(id, messages);
 
   @override
   Future<void> writeSettings(Map<String, Object?> set) => _settings.save(DemoSettings(set));
@@ -174,17 +165,17 @@ class DemoBackupIo implements BackupIo {
   @override
   Future<Map<String, Object?>?> currentModel() => models();
 
-  final _roles = StoreRef<String, Object?>('model_listings').record('_roles');
+  static const _roles = '_roles';
 
   @override
   Future<Map<String, Object?>?> roleChoices() async {
-    final v = await _roles.get(db);
+    final v = await storage.listings.get(_roles);
     return v is Map ? {for (final e in v.entries) '${e.key}': e.value} : null;
   }
 
   @override
   Future<void> writeRoleChoices(Map<String, Object?>? value) =>
-      value == null ? _roles.delete(db) : _roles.put(db, value);
+      value == null ? storage.listings.delete(_roles) : storage.listings.put(_roles, value);
 
   @override
   Future<List<SkillDraft>> ownSkills() async {
@@ -229,13 +220,19 @@ class DemoBackupIo implements BackupIo {
   Future<void> removeFact(String id) async => factStore.remove(id);
 
   @override
-  Future<List<String>> lessonNames() async => [for (final l in await _lessons.list()) l.name];
+  Future<List<String>> lessonNames() async => [
+    for (final l in await storage.notebook.list()) l.name,
+  ];
 
   @override
-  Future<void> saveLesson(Skill lesson) => _lessons.save(lesson);
+  Future<void> saveLesson(Skill lesson) async {
+    await storage.notebook.save(lesson);
+  }
 
   @override
-  Future<void> removeLesson(String name) async => _lessons.remove(name);
+  Future<void> removeLesson(String name) async {
+    await storage.notebook.remove(name);
+  }
 
   @override
   Future<void> writeFile(

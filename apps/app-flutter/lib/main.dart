@@ -17,11 +17,12 @@ import 'dart:async';
 
 import 'package:dudko_agent/dudko_agent.dart' show OnDeviceRuntime;
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
-import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, ValueNotifier, defaultTargetPlatform, kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import 'decisions/classifier.dart';
-import 'app/i18n.dart' show deviceLanguage, loadAppLanguage;
+import 'app/i18n.dart' show deviceLanguage, loadAppLanguage, setAppLanguage;
 import 'demo_app.dart';
 import 'ondevice/parts_platform.dart';
 import 'pictures/pictures.dart';
@@ -31,6 +32,8 @@ import 'search/device/model.dart';
 import 'search/device/platform.dart';
 import 'speech/stt_model.dart';
 import 'speech/stt_platform.dart';
+import 'storage/start.dart';
+import 'storage/update_screen.dart';
 import 'tts/tts_assets.dart';
 import 'tts/tts_model.dart';
 import 'tts/tts_platform.dart';
@@ -109,11 +112,27 @@ Future<void> runAgentApp({
   registerDeviceModelLicences();
   // The words of the language the app starts in (a link's, else the device's), read while the
   // database opens; one kept in the settings is read before the first screen (`DemoApp`).
-  final words = loadAppLanguage(options['lang'] ?? _option('lang') ?? deviceLanguage());
+  final startLanguage = options['lang'] ?? _option('lang') ?? deviceLanguage();
+  final words = loadAppLanguage(startLanguage);
   // What this device offers pictures (the browser's graphics chip, or a computer), asked while
   // the database opens - never a download.
   final pictures = deviceRuntimeOffered() ? picturePlatform() : null;
-  final db = await openAgentDatabase(name: databaseName);
+  // Where the app keeps its data (`storage/start.dart`): on a device the storage ports over SQLite,
+  // with the old database moved to it once - behind a screen of its own, before any store of the
+  // app exists; on the web sembast, as it has always been.
+  final moving = ValueNotifier<double?>(null);
+  final start = await startStorage(
+    databaseName: databaseName,
+    options: StorageStartOptions(
+      onUpdating: () async {
+        await words;
+        setAppLanguage(startLanguage);
+        runApp(StorageUpdateScreen(progress: moving));
+        await WidgetsBinding.instance.endOfFrame;
+      },
+      onProgress: (fraction) => moving.value = fraction,
+    ),
+  );
   await words;
   final picturesHere = await pictures;
   // Where the MCP sign-in comes back (oauth_client.dart): the page's auth.html on the web, the
@@ -132,7 +151,8 @@ Future<void> runAgentApp({
   runApp(
     DemoApp(
       deps: DemoDeps(
-        db: db,
+        storage: start.storage,
+        storageFailed: start.failed,
         vault: vault ?? defaultVault(namespace: 'dudko-agent-demo'),
         // An attached PDF's text: pdfrx on PDFium, off the UI isolate (`engines/pdf_engine.dart`).
         pdf: PdfrxTextEngine(),

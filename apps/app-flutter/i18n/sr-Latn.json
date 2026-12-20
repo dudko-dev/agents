@@ -274,5 +274,8 @@
   "fl.pick.why.webOnly": "samo veb verzija",
   "fl.pick.why.desktopOnly": "samo računari",
   "fl.img.webOnly": "{model} radi samo u veb verziji ove aplikacije, na grafičkom čipu pregledača (WebGPU): ova verzija nema okruženje za njegovo izvršavanje. Izaberite drugi model.",
-  "fl.img.desktopOnly": "{model} radi samo na računarima (macOS, Linux, Windows), na procesoru: dok radi potrebno mu je oko {memory} memorije, više nego što telefon daje jednoj aplikaciji."
+  "fl.img.desktopOnly": "{model} radi samo na računarima (macOS, Linux, Windows), na procesoru: dok radi potrebno mu je oko {memory} memorije, više nego što telefon daje jednoj aplikaciji.",
+  "fl.storage.title": "Ažuriranje skladišta",
+  "fl.storage.body": "Vaša ćaskanja, beleške i podešavanja se premeštaju u novo skladište na ovom uređaju. Ovo se dešava samo jednom; ostavite aplikaciju otvorenom.",
+  "fl.storage.failed": "Skladište nije moglo da se ažurira. Vaši podaci su takvi kakvi su bili; aplikacija će pokušati ponovo pri sledećem pokretanju."
 }

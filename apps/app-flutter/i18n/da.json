@@ -267,5 +267,8 @@
   "fl.pick.why.webOnly": "kun webversionen",
   "fl.pick.why.desktopOnly": "kun computere",
   "fl.img.webOnly": "{model} kører kun i denne apps webversion, på browserens grafikchip (WebGPU): denne build har ingen runtime til den. Vælg en anden model.",
-  "fl.img.desktopOnly": "{model} kører kun på computere (macOS, Linux, Windows), på processoren: den skal bruge omkring {memory} hukommelse, mens den arbejder - mere end en telefon giver én app."
+  "fl.img.desktopOnly": "{model} kører kun på computere (macOS, Linux, Windows), på processoren: den skal bruge omkring {memory} hukommelse, mens den arbejder - mere end en telefon giver én app.",
+  "fl.storage.title": "Opdaterer lageret",
+  "fl.storage.body": "Dine chats, noter og indstillinger flyttes til et nyt lager på denne enhed. Det sker kun én gang; lad appen være åben.",
+  "fl.storage.failed": "Lageret kunne ikke opdateres. Dine data er, som de var; appen prøver igen næste gang, den starter."
 }

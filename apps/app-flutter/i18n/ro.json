@@ -274,5 +274,8 @@
   "fl.pick.why.webOnly": "doar versiunea web",
   "fl.pick.why.desktopOnly": "doar calculatoare",
   "fl.img.webOnly": "{model} rulează doar în versiunea web a acestei aplicații, pe cipul grafic al browserului (WebGPU): această versiune nu are un mediu de rulare pentru el. Alegeți alt model.",
-  "fl.img.desktopOnly": "{model} rulează doar pe calculatoare (macOS, Linux, Windows), pe procesor: cât lucrează are nevoie de circa {memory} de memorie, mai mult decât dă un telefon unei aplicații."
+  "fl.img.desktopOnly": "{model} rulează doar pe calculatoare (macOS, Linux, Windows), pe procesor: cât lucrează are nevoie de circa {memory} de memorie, mai mult decât dă un telefon unei aplicații.",
+  "fl.storage.title": "Se actualizează stocarea",
+  "fl.storage.body": "Conversațiile, notițele și setările tale sunt mutate într-o stocare nouă pe acest dispozitiv. Se întâmplă o singură dată; ține aplicația deschisă.",
+  "fl.storage.failed": "Stocarea nu a putut fi actualizată. Datele tale sunt așa cum au fost; aplicația va încerca din nou la următoarea pornire."
 }

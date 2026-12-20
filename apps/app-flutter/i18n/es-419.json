@@ -274,5 +274,8 @@
   "fl.pick.why.webOnly": "solo la versión web",
   "fl.pick.why.desktopOnly": "solo computadoras",
   "fl.img.webOnly": "{model} solo funciona en la versión web de esta aplicación, en el chip gráfico del navegador (WebGPU): esta compilación no tiene entorno de ejecución para él. Elige otro modelo.",
-  "fl.img.desktopOnly": "{model} solo funciona en computadoras (macOS, Linux, Windows), en el procesador: mientras trabaja necesita unos {memory} de memoria, más de lo que un teléfono le da a una aplicación."
+  "fl.img.desktopOnly": "{model} solo funciona en computadoras (macOS, Linux, Windows), en el procesador: mientras trabaja necesita unos {memory} de memoria, más de lo que un teléfono le da a una aplicación.",
+  "fl.storage.title": "Actualizando el almacenamiento",
+  "fl.storage.body": "Tus chats, notas y ajustes se están moviendo a un nuevo almacenamiento de este dispositivo. Sucede una sola vez; mantén la app abierta.",
+  "fl.storage.failed": "No se pudo actualizar el almacenamiento. Tus datos están como estaban; la app lo intentará de nuevo la próxima vez que se inicie."
 }

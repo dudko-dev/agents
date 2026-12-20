@@ -14,8 +14,8 @@ import 'dart:async';
 import 'package:dudko_agent/dudko_agent.dart' show AbortSignal, AppSamplingView, AppToolCallRequest;
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter/foundation.dart';
-import 'package:sembast/sembast.dart';
 
+import '../storage/records.dart' show Records;
 import 'contact.dart';
 
 /// Who receives what the agent sends: a provider of the app, the person's own OpenAI-compatible
@@ -73,11 +73,11 @@ class Recipient {
 /// A consent given: its key and the name it was given under (for the list in Settings).
 typedef GivenConsent = ({String key, String name});
 
-/// The consents on this device (the demo's database, the record `consent`).
+/// The consents on this device (`AppStorage.settings`, the record `consent`).
 class ConsentStore extends ChangeNotifier {
-  ConsentStore(this.db);
-  final Database db;
-  final _record = StoreRef<String, Object?>.main().record('consent');
+  ConsentStore(this.records);
+  final Records records;
+  static const _key = 'consent';
   List<GivenConsent> _given = const [];
 
   /// The consents, in the order they were given.
@@ -86,7 +86,7 @@ class ConsentStore extends ChangeNotifier {
   bool has(Recipient r) => _given.any((g) => g.key == r.key);
 
   Future<void> load() async {
-    final raw = await _record.get(db);
+    final raw = await records.get(_key);
     final list = raw is Map ? raw['given'] : null;
     _given = [
       if (list is List)
@@ -98,7 +98,7 @@ class ConsentStore extends ChangeNotifier {
   }
 
   Future<void> _save() async {
-    await _record.put(db, {
+    await records.put(_key, {
       'v': 1,
       'given': [
         for (final g in _given) {'key': g.key, 'name': g.name},

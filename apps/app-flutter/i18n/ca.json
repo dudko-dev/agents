@@ -274,5 +274,8 @@
   "fl.pick.why.webOnly": "només la versió web",
   "fl.pick.why.desktopOnly": "només ordinadors",
   "fl.img.webOnly": "{model} només funciona a la versió web d’aquesta aplicació, al xip gràfic del navegador (WebGPU): aquesta compilació no té entorn d’execució per a ell. Trieu un altre model.",
-  "fl.img.desktopOnly": "{model} només funciona en ordinadors (macOS, Linux, Windows), al processador: mentre treballa necessita uns {memory} de memòria, més del que un telèfon dona a una aplicació."
+  "fl.img.desktopOnly": "{model} només funciona en ordinadors (macOS, Linux, Windows), al processador: mentre treballa necessita uns {memory} de memòria, més del que un telèfon dona a una aplicació.",
+  "fl.storage.title": "S’està actualitzant l’emmagatzematge",
+  "fl.storage.body": "Els vostres xats, notes i paràmetres es mouen a un nou emmagatzematge d’aquest dispositiu. Passa una sola vegada; no tanqueu l’aplicació.",
+  "fl.storage.failed": "No s’ha pogut actualitzar l’emmagatzematge. Les vostres dades són com abans; l’aplicació ho tornarà a provar la propera vegada que s’iniciï."
 }

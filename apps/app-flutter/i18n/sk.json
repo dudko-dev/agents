@@ -281,5 +281,8 @@
   "fl.pick.why.webOnly": "len webová verzia",
   "fl.pick.why.desktopOnly": "len počítače",
   "fl.img.webOnly": "{model} beží len vo webovej verzii tejto aplikácie, na grafickom čipe prehliadača (WebGPU): táto zostava preň nemá behové prostredie. Zvoľte iný model.",
-  "fl.img.desktopOnly": "{model} beží len na počítačoch (macOS, Linux, Windows), na procesore: pri práci potrebuje asi {memory} pamäte, viac, než telefón dá jednej aplikácii."
+  "fl.img.desktopOnly": "{model} beží len na počítačoch (macOS, Linux, Windows), na procesore: pri práci potrebuje asi {memory} pamäte, viac, než telefón dá jednej aplikácii.",
+  "fl.storage.title": "Aktualizácia úložiska",
+  "fl.storage.body": "Vaše chaty, poznámky a nastavenia sa presúvajú do nového úložiska v tomto zariadení. Stane sa to iba raz; nechajte aplikáciu otvorenú.",
+  "fl.storage.failed": "Úložisko sa nepodarilo aktualizovať. Vaše dáta zostali, ako boli; aplikácia to skúsi znova pri ďalšom spustení."
 }
