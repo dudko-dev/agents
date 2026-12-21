@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
+
+_2026-12-21_
 
 - **The move of the old database works on the web**: `migrateFromSembast` moves sembast_web's
   IndexedDB database onto `dudko_agent_store_indexeddb`'s `IndexedDbStorage`, with the same engine,
