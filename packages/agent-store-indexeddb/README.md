@@ -116,22 +116,22 @@ const report = await moveFromIdb({
 })
 ```
 
-| Old | New |
-| --- | --- |
-| `agent-app-chats` / `chats` | `chats` + `messages` (a message with no id gets the contract's `legacy-...` id, a repeated one `~k`; `ord` 1..n; `contentAt` = the old `updatedAt`; `usage` = `totalUsage`) |
-| `agent-app` / `sessions` | `session` (the agent's transcript of a chat, in 1 MiB chunks) |
-| `agent-app` / `runs` | `runs` |
-| `agent-app-files` / `files` | `files`, namespace `workspace` |
-| `agent-app` / `files` | `files`, namespace `core` |
-| `agent-app-skills` / `files` | `skills` (a skill and the text files beside it, as one row) |
-| `agent-app-lessons` / `files` | `lessons` (`SKILL.md` + `.origin.json` as one row); `/undo/<name>.json` in `kv` namespace `lesson-undo` |
-| `agent-app-memory` / `facts` | `memory` |
-| `agent-app-models` / `models` | `kv` namespace `models`, one key per provider |
-| `agent-app-voices` / `clips` | `files`, namespace `voices` (the clip is a blob) |
-| `agent-app-knowledge` / `vectors` + `meta` | `vectors` (the index's model first); `docs` and `chunks` are not moved: the index is built again |
-| `localStorage` `agent-app:settings`, `agent-app:last-backup` | `kv` namespace `settings`, keys `app` and `last-backup` |
-| `agent-app` / `keys`, `secrets` | **stay**, never read (the vault) |
-| `localStorage` `agent-app:mcp-servers`, the service keys | **stay** |
+| Old                                                          | New                                                                                                                                                                         |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `agent-app-chats` / `chats`                                  | `chats` + `messages` (a message with no id gets the contract's `legacy-...` id, a repeated one `~k`; `ord` 1..n; `contentAt` = the old `updatedAt`; `usage` = `totalUsage`) |
+| `agent-app` / `sessions`                                     | `session` (the agent's transcript of a chat, in 1 MiB chunks)                                                                                                               |
+| `agent-app` / `runs`                                         | `runs`                                                                                                                                                                      |
+| `agent-app-files` / `files`                                  | `files`, namespace `workspace`                                                                                                                                              |
+| `agent-app` / `files`                                        | `files`, namespace `core`                                                                                                                                                   |
+| `agent-app-skills` / `files`                                 | `skills` (a skill and the text files beside it, as one row)                                                                                                                 |
+| `agent-app-lessons` / `files`                                | `lessons` (`SKILL.md` + `.origin.json` as one row); `/undo/<name>.json` in `kv` namespace `lesson-undo`                                                                     |
+| `agent-app-memory` / `facts`                                 | `memory`                                                                                                                                                                    |
+| `agent-app-models` / `models`                                | `kv` namespace `models`, one key per provider                                                                                                                               |
+| `agent-app-voices` / `clips`                                 | `files`, namespace `voices` (the clip is a blob)                                                                                                                            |
+| `agent-app-knowledge` / `vectors` + `meta`                   | `vectors` (the index's model first); `docs` and `chunks` are not moved: the index is built again                                                                            |
+| `localStorage` `agent-app:settings`, `agent-app:last-backup` | `kv` namespace `settings`, keys `app` and `last-backup`                                                                                                                     |
+| `agent-app` / `keys`, `secrets`                              | **stay**, never read (the vault)                                                                                                                                            |
+| `localStorage` `agent-app:mcp-servers`, the service keys     | **stay**                                                                                                                                                                    |
 
 What each rule stands on (every one has a test in `e2e/move.spec.ts` or `tests/move-*.test.ts`, and a
 mutation check):
@@ -194,16 +194,17 @@ runner with `tool/browser-harness.ts` as the harness (the 25 scenarios) and `too
 chat at the same time (no run is lost). The browser is Playwright's Chromium; set `DUDKO_STORE_CHROME` to use another
 executable.
 
+`e2e/move.spec.ts` runs the move against the previous and the next release's OWN storage code
+(`web/legacy/entry.ts`: the core's file system and vault, the chat history, the app's own databases,
+bundled by `build:pages` from the sources of `agent-web` and `agent-web-ui` into `build/legacy.js` and
+`build/next.js`, each with its release's `DB_VERSION`s): the previous release writes the old data, and
+the next one must still read and write the keys after the move.
+
 ## Known limits
 
 - Verified in Chromium only. Firefox and Safari are not in the repository's CI.
 - It runs on a page's main thread or a worker with IndexedDB; Web Locks is optional
   (`webLocksAvailable()`).
-- The move of a big file blocks other connections to the new store while the browser commits it:
-  measured in Chromium with a second tab writing one row every 4 ms during the move - a file of
-  10 MB (the app's own limit for a file) delays one write by up to 85 ms (idle: 2.5 ms), 50 MB by up
-  to 437 ms; the 99th percentile stays under 10 ms. The app shows a waiting screen while it moves, so
-  nothing of it writes meanwhile.
 - The origin's storage belongs to the browser: a private window may refuse a database
   (`store_unusable`), and a browser may evict an origin's data under pressure.
 - **A blob's commit holds everything up while it hashes.** `blobs.commit` (and `blobs.put`, which
@@ -216,5 +217,11 @@ executable.
   commit: 878 ms behind a 100 MB one). Parts are uploaded one per transaction and do not block
   anyone; only the commit does. A host that stores large blobs (a file of the person's, a clip)
   does it from a worker, or accepts the pause, and tells the person what it is doing.
+  The move writes the old files this way, and was measured with real ones (a second tab writing one
+  row every 4 ms while the move ran: `e2e/move-measure.spec.ts`, skipped unless
+  `DUDKO_MEASURE=1`): a file of 10 MB - the app's own limit for a file - delayed one write by up to
+  about 90 ms (under 10 ms idle), a file of 50 MB by up to about 440 ms, and the 99th percentile of
+  the writes stayed near 10 ms. The app is to show a waiting screen while it moves, so nothing of
+  it writes meanwhile.
 
 MIT.
