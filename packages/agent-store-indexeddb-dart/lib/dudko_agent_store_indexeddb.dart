@@ -11,4 +11,5 @@ library;
 export 'ports.dart';
 export 'src/idb.dart' show IdbErrorCode;
 export 'src/locks.dart' show withWebLock, webLocksAvailable;
-export 'src/store.dart' show IndexedDbStorage, RemoteNotice;
+export 'src/detached.dart' show DetachReason, StoreDetached;
+export 'src/store.dart' show Existence, IndexedDbStorage, RemoteNotice;

@@ -56,6 +56,31 @@ migration and a "delete everything" need), and `withWebLock(name, body)` - the W
 function, for what must run in one tab at a time (the move of an older store's data, a session's
 run). The operations themselves never need it: a call is one transaction.
 
+### What the host is told, and when
+
+Three things happen to a store that a host puts on a screen, so each is a signal and not a failure
+found on the next save:
+
+- **`exists(name)` says yes, no or unknown** (`Existence`). It asks the browser's list of databases
+  (`indexedDB.databases()`), which Firefox before 126 (the ESR 115) does not have: there the answer
+  is `Existence.unknown`, never `no`. A host that has to decide on "it is not there" (a fresh
+  install, nothing to move) opens the database and looks at what is in it instead; treating
+  "cannot tell" as "none" makes a database over one it could not see.
+- **`IndexedDbStorage.open(name, onBlocked: ...)`** is told when the opening has to wait because a
+  tab of an OLDER release holds the database open and does not close it (it ignores
+  `versionchange`; sembast_web is one): the host says "close the other windows of the app". It is a
+  signal, not a failure: the opening is not given a time limit and goes through the moment that
+  tab lets go. The current schema (version 1) never needs an upgrade, so it is only told by the
+  release that has one; the callback is tested with an upgrade a test asks for.
+- **`storage.onDetached`** (a broadcast `Stream<StoreDetached>`, and `storage.detached` for a
+  listener that came late) fires once when the database is taken from under an instance:
+  another tab is upgrading it (`upgradedElsewhere`: reload, this code is the older one), another tab
+  or this page deleted it (`deleted`), the browser closed the connection (`closedByBrowser`: the
+  person cleared the site's data), or a write found a newer schema stamped meanwhile
+  (`newerSchema`). The instance's connection is closed and every call after fails with
+  `StoreDetached.code` (`schema_too_new` or `store_unusable`), so a host shows its reload screen at
+  once instead of on the next failed save. `store.reopen` attaches it again.
+
 ## What the database is
 
 - **One call, one transaction.** Every operation runs in a single IndexedDB transaction over the
@@ -72,19 +97,36 @@ run). The operations themselves never need it: a call is one transaction.
   column names as the row's properties, JSON as text, booleans as 0 and 1, bytes as `Uint8Array`,
   one change counter per owner (`owner_state`), `legacy_key` for ids an older store had. A database
   of a NEWER version than this code knows is refused on opening (`schema_too_new`, with the version
-  found) and left as it is; a tab that hears another one upgrade the database closes its
-  connection and is refused from then on, rather than holding the upgrade back.
+  found where the browser can list databases) and left as it is; a tab that hears another one
+  upgrade the database closes its connection and is refused from then on, rather than holding the
+  upgrade back, and `onDetached` tells the host.
 - **Strings sort by code point.** IndexedDB compares keys by UTF-16 code unit, the contract by code
   point, and the two differ for characters outside the Basic Multilingual Plane. Keys are remapped
   (the surrogate range moves above the one after it) so that IndexedDB's order IS the contract's;
   the original strings stay in the row. Lone surrogates are stored as they are.
 - **Blobs in parts.** Bytes are stored as part rows, each written by `blobs.putPart` in a
   transaction of its own; `blobs.commit` checks them in one cursor pass (no gap, the size, the SHA-256) and
-  in ONE transaction marks the blob complete and writes its catalogue and references. A set that
+  in ONE transaction marks the blob complete and writes its manifest. A set that
   was never committed is not a blob: it is swept by `blobs.collect`. A blob nobody holds is kept
   for 24 hours from the last time it was used (`lastTouched`, which never goes back), then
   collected. `blobs.get` reads only the parts that overlap the range asked for, and a damaged blob
   (a part gone) answers `blob_missing` rather than short bytes; a new `blobs.put` heals it.
+- **A large blob goes through `blobs.begin` / `blobs.putPart` / `blobs.commit`; `blobs.put` writes
+  ONE part.** `blobs.put` is the contract's "begin, one part, commit" in one call: the whole bytes
+  cross as one base64 string, are hashed on the page's thread and are stored as one IndexedDB value
+  (about 0.75 s for 32 MB in Chromium). A host sends anything above the contract's inline limit (65,536
+  bytes for a file) in parts (the contract's README, "Bytes in parts"): each part is its own small
+  transaction, an upload that is cut resumes from the parts that are there (`blobs.begin` says
+  which), and the host never has to hold or encode the whole file at once.
+- **Commit and link are two transactions, as the contract has them.** `blobs.commit` makes a blob
+  complete; the record that holds it (`files.put`, an attachment) and its `blob_refs` rows are
+  written by that record's own call, in another transaction (the contract writes a reference "with
+  the record that holds it"; `blobs.commit` takes no holder). A tab that dies, or a call that
+  fails, between the two leaves a complete blob nobody holds: an orphan. Nothing reads it, and
+  `blobs.collect` removes it once nobody has touched it for 24 hours (the commit touched it last, so
+  the record has a day to arrive). It is the one place where bytes and the record that names them
+  are not one atomic step; it is the contract's, the same for every backend, and the grace is what
+  covers it.
 - **Notices.** A tab tells the others what it committed on a `BroadcastChannel` named
   `dudko-agent-store:<database>`: the notice's kind, operation and key, never a value, and only
   after the transaction completed. A failed or empty call tells nobody.
