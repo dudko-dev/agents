@@ -2,7 +2,7 @@
 
 ## 0.1.0
 
-_Unreleased_
+_2026-12-21_
 
 - The first version: the agent's storage ports (`packages/agent-protocol/storage`, contract version
   1) over IndexedDB for Dart on the web - chats and their messages (one row per message, the merge
