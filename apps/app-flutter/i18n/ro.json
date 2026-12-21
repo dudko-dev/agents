@@ -287,5 +287,7 @@
   "fl.storage.quit": "Ieșire",
   "fl.storage.waiting": "Este deschisă o altă fereastră a aplicației. Aceasta așteaptă să se închidă, apoi actualizează stocarea.",
   "fl.storage.deleteFailedTitle": "Nu s-a șters tot",
-  "fl.storage.deleteFailed": "O parte din date nu a putut fi ștearsă: {error}. Încerci din nou?"
+  "fl.storage.deleteFailed": "O parte din date nu a putut fi ștearsă: {error}. Încerci din nou?",
+  "fl.storage.folder": "Fișierele de date sunt în acest folder: {folder}",
+  "fl.storage.exportTooLarge": "Datele sunt prea mari pentru a fi salvate într-o singură copie. Copiază acest folder manual: {folder}"
 }

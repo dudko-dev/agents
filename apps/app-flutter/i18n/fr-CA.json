@@ -287,5 +287,7 @@
   "fl.storage.quit": "Quitter",
   "fl.storage.waiting": "Une autre fenêtre de l’application est ouverte. Celle-ci attend sa fermeture, puis met à jour le stockage.",
   "fl.storage.deleteFailedTitle": "Tout n’a pas été supprimé",
-  "fl.storage.deleteFailed": "Une partie des données n’a pas pu être supprimée : {error}. Réessayer ?"
+  "fl.storage.deleteFailed": "Une partie des données n’a pas pu être supprimée : {error}. Réessayer ?",
+  "fl.storage.folder": "Les fichiers de données se trouvent dans ce dossier : {folder}",
+  "fl.storage.exportTooLarge": "Les données sont trop volumineuses pour tenir dans une seule copie. Copiez ce dossier à la main : {folder}"
 }

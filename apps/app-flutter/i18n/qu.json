@@ -280,5 +280,7 @@
   "fl.storage.quit": "Lluqsiy",
   "fl.storage.waiting": "Huk ventana aplicacionmanta kichasqam kachkan. Kayqa wichqakunankama suyan, chaymantataq waqaychanata musuqchan.",
   "fl.storage.deleteFailedTitle": "Manam llapanchu qichusqa karqan",
-  "fl.storage.deleteFailed": "Wakin willakuykunaqa manam qichuyta atirqanchu: {error}. Huk kutita ruwasunchu?"
+  "fl.storage.deleteFailed": "Wakin willakuykunaqa manam qichuyta atirqanchu: {error}. Huk kutita ruwasunchu?",
+  "fl.storage.folder": "Willakuy archivokunaqa kay carpetapi kachkan: {folder}",
+  "fl.storage.exportTooLarge": "Willakuykunaqa hatunmi huk kopiallapi waqaychanapaq. Kay carpetata makiykiwan kopiay: {folder}"
 }

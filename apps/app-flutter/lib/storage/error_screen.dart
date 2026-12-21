@@ -62,7 +62,10 @@ class _StorageErrorScreenState extends State<StorageErrorScreen> {
       setState(() {
         _exporting = false;
         _exportFailed = true;
-        _exported = tr('fl.storage.exportFailed', {'error': '$e'});
+        // Too much for one copy: the folder is the way (its path is on this screen too).
+        _exported = e is StorageCopyTooLarge
+            ? tr('fl.storage.exportTooLarge', {'folder': e.folder})
+            : tr('fl.storage.exportFailed', {'error': '$e'});
       });
     }
   }
@@ -114,6 +117,14 @@ class _StorageErrorScreenState extends State<StorageErrorScreen> {
                         key: const ValueKey('storage-error-detail'),
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
+                      if (problem.folder != null) ...[
+                        const SizedBox(height: 12),
+                        SelectableText(
+                          tr('fl.storage.folder', {'folder': problem.folder!}),
+                          key: const ValueKey('storage-folder'),
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
                       const SizedBox(height: 24),
                       Wrap(
                         spacing: 12,

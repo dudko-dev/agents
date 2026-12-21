@@ -28,6 +28,7 @@ class Defaults {
   final openOld = io.openOld;
   final openNew = io.openNew;
   final markComplete = io.markComplete;
+  final copyLimit = io.copyLimit;
   final removePath = io.removePath;
 }
 
@@ -41,6 +42,7 @@ void useLaunchDir() {
     io.openOld = defaults.openOld;
     io.openNew = defaults.openNew;
     io.markComplete = defaults.markComplete;
+    io.copyLimit = defaults.copyLimit;
     io.removePath = defaults.removePath;
   }
 
@@ -84,12 +86,13 @@ Future<Run> launch({
   Future<void> Function(StorageBlocked problem)? onBlocked,
   StorageSaveFile? save,
   Watch? watch,
+  String? supportPath,
 }) async {
   final w = watch ?? Watch();
   final start = await startStorage(
     databaseName: dbName,
     options: StorageStartOptions(
-      supportPath: dir.path,
+      supportPath: supportPath ?? dir.path,
       onUpdating: () => w.updating++,
       onProgress: w.fractions.add,
       onWaiting: w.waits.add,

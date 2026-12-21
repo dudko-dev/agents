@@ -280,5 +280,7 @@
   "fl.storage.quit": "Avsluta",
   "fl.storage.waiting": "Ett annat fönster i appen är öppet. Det här väntar tills det har stängts och uppdaterar sedan lagringen.",
   "fl.storage.deleteFailedTitle": "Allt raderades inte",
-  "fl.storage.deleteFailed": "En del av data kunde inte raderas: {error}. Försöka igen?"
+  "fl.storage.deleteFailed": "En del av data kunde inte raderas: {error}. Försöka igen?",
+  "fl.storage.folder": "Datafilerna finns i den här mappen: {folder}",
+  "fl.storage.exportTooLarge": "Datan är för stor för att sparas som en enda kopia. Kopiera den här mappen manuellt: {folder}"
 }

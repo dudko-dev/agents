@@ -280,5 +280,7 @@
   "fl.storage.quit": "Lopeta",
   "fl.storage.waiting": "Sovelluksen toinen ikkuna on auki. Tämä odottaa, kunnes se suljetaan, ja päivittää sitten tallennustilan.",
   "fl.storage.deleteFailedTitle": "Kaikkea ei poistettu",
-  "fl.storage.deleteFailed": "Osaa tiedoista ei voitu poistaa: {error}. Yritetäänkö uudelleen?"
+  "fl.storage.deleteFailed": "Osaa tiedoista ei voitu poistaa: {error}. Yritetäänkö uudelleen?",
+  "fl.storage.folder": "Datatiedostot ovat tässä kansiossa: {folder}",
+  "fl.storage.exportTooLarge": "Tiedot ovat liian suuret tallennettavaksi yhtenä kopiona. Kopioi tämä kansio käsin: {folder}"
 }

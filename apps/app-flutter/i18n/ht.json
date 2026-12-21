@@ -280,5 +280,7 @@
   "fl.storage.quit": "Kite",
   "fl.storage.waiting": "Gen yon lòt fenèt aplikasyon an ki louvri. Sa a ap tann li fèmen, apre sa li mete depo a ajou.",
   "fl.storage.deleteFailedTitle": "Se pa tout bagay ki efase",
-  "fl.storage.deleteFailed": "Pa t ka efase yon pati nan done yo: {error}. Eseye ankò?"
+  "fl.storage.deleteFailed": "Pa t ka efase yon pati nan done yo: {error}. Eseye ankò?",
+  "fl.storage.folder": "Dosye done yo nan dosye sa a: {folder}",
+  "fl.storage.exportTooLarge": "Done yo twò gwo pou anrejistre yo nan yon sèl kopi. Kopye dosye sa a ak men: {folder}"
 }

@@ -280,5 +280,7 @@
   "fl.storage.quit": "Kilépés",
   "fl.storage.waiting": "Az alkalmazás egy másik ablaka nyitva van. Ez megvárja, amíg bezárják, aztán frissíti a tárhelyet.",
   "fl.storage.deleteFailedTitle": "Nem minden lett törölve",
-  "fl.storage.deleteFailed": "Az adatok egy részét nem sikerült törölni: {error}. Megpróbálod újra?"
+  "fl.storage.deleteFailed": "Az adatok egy részét nem sikerült törölni: {error}. Megpróbálod újra?",
+  "fl.storage.folder": "Az adatfájlok ebben a mappában vannak: {folder}",
+  "fl.storage.exportTooLarge": "Az adatok túl nagyok ahhoz, hogy egyetlen másolatként el lehessen menteni őket. Másold át ezt a mappát kézzel: {folder}"
 }

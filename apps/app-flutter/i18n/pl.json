@@ -294,5 +294,7 @@
   "fl.storage.quit": "Zakończ",
   "fl.storage.waiting": "Otwarte jest inne okno aplikacji. To okno poczeka, aż tamto się zamknie, a potem zaktualizuje magazyn.",
   "fl.storage.deleteFailedTitle": "Nie wszystko zostało usunięte",
-  "fl.storage.deleteFailed": "Nie udało się usunąć części danych: {error}. Spróbować ponownie?"
+  "fl.storage.deleteFailed": "Nie udało się usunąć części danych: {error}. Spróbować ponownie?",
+  "fl.storage.folder": "Pliki danych znajdują się w tym folderze: {folder}",
+  "fl.storage.exportTooLarge": "Danych jest za dużo, aby zapisać je jako jedną kopię. Skopiuj ten folder ręcznie: {folder}"
 }

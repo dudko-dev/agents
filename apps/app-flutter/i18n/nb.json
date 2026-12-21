@@ -280,5 +280,7 @@
   "fl.storage.quit": "Avslutt",
   "fl.storage.waiting": "Et annet vindu i appen er åpent. Dette venter til det er lukket, og oppdaterer deretter lagringen.",
   "fl.storage.deleteFailedTitle": "Ikke alt ble slettet",
-  "fl.storage.deleteFailed": "Noen av dataene kunne ikke slettes: {error}. Prøve igjen?"
+  "fl.storage.deleteFailed": "Noen av dataene kunne ikke slettes: {error}. Prøve igjen?",
+  "fl.storage.folder": "Datafilene ligger i denne mappen: {folder}",
+  "fl.storage.exportTooLarge": "Dataene er for store til å lagres som én kopi. Kopier denne mappen manuelt: {folder}"
 }

@@ -511,6 +511,254 @@ void main() {
     });
   });
 
+  group('whatever goes wrong, the person gets the screen and a way to try again', () {
+    test('a lock that cannot be taken: blocked once, nothing opened, and a retry that works goes '
+        'on', () async {
+      await writeOldDatabase(oldPath);
+      // The opener of the lock file fails (a full disk fails the same way).
+      Directory('$oldPath.migrate.lock').createSync();
+      final opened = countOpens();
+      final watch = Watch();
+      final run = await launch(
+        watch: watch,
+        onBlocked: (b) async {
+          expect(b.detail, isNotEmpty);
+          Directory('$oldPath.migrate.lock').deleteSync();
+        },
+      );
+      expect(watch.blocked, hasLength(1));
+      expect(opened, isEmpty, reason: 'sembast is not opened over a store that is there');
+      expect(run.start.failed, isFalse);
+      expect(run.storage.onPorts, isTrue);
+      expect([for (final c in await run.storage.chats.list()) c.id], ['chat-1']);
+    });
+
+    test('without a way to ask: StorageUnavailable, not a start that never ends', () async {
+      await writeOldDatabase(oldPath);
+      Directory('$oldPath.migrate.lock').createSync();
+      await expectLater(launch(), throwsA(isA<StorageUnavailable>()));
+    });
+
+    test(
+      'the folder that cannot be made: blocked with nothing to copy, and a retry goes on',
+      () async {
+        final blocker = File('${dir.path}/in-the-way')..writeAsStringSync('a file');
+        final inside = '${blocker.path}/data';
+        final watch = Watch();
+        final run = await launch(
+          supportPath: inside,
+          watch: watch,
+          save: (_, _) async => true,
+          onBlocked: (b) async {
+            expect(b.folder, isNull, reason: 'no files to name');
+            expect(b.export, isNull, reason: 'nothing to copy');
+            blocker.deleteSync();
+          },
+        );
+        expect(watch.blocked, hasLength(1));
+        expect(run.storage.onPorts, isTrue);
+        expect(File('$inside/dudko-agent-demo.sqlite').existsSync(), isTrue);
+      },
+    );
+
+    test('the support directory that cannot be found: the same', () async {
+      final watch = Watch();
+      await expectLater(
+        startStorage(
+          databaseName: dbName,
+          options: StorageStartOptions(
+            onBlocked: (b) async {
+              watch.blocked.add(b);
+              throw _GaveUp();
+            },
+            log: watch.log.add,
+          ),
+        ),
+        throwsA(isA<_GaveUp>()),
+      );
+      expect(watch.blocked.single.folder, isNull);
+      expect(watch.blocked.single.export, isNull);
+    });
+
+    test(
+      'a compaction that was cut short is put back under the lock: a window waits for it',
+      () async {
+        await writeOldDatabase(oldPath);
+        File(oldPath).renameSync(oldTempPath);
+        final held = await MigrationLock.beside(oldPath).acquire();
+        final watch = Watch();
+        final done = launch(watch: watch);
+        for (var i = 0; i < 200 && !watch.waits.contains(true); i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        }
+        expect(watch.waits, [true], reason: 'it says it waits');
+        expect(File(oldTempPath).existsSync(), isTrue, reason: 'nothing was renamed meanwhile');
+        await held.release();
+        final run = await done.timeout(const Duration(seconds: 60));
+        expect(watch.waits, [true, false]);
+        expect([for (final c in await run.storage.chats.list()) c.id], ['chat-1']);
+        expect(File(oldTempPath).existsSync(), isFalse);
+      },
+    );
+
+    test('a lock that cannot be taken while the compaction is put back: blocked too', () async {
+      await writeOldDatabase(oldPath);
+      File(oldPath).renameSync(oldTempPath);
+      Directory('$oldPath.migrate.lock').createSync();
+      final watch = Watch();
+      final run = await launch(
+        watch: watch,
+        onBlocked: (_) async => Directory('$oldPath.migrate.lock').deleteSync(),
+      );
+      expect(watch.blocked, hasLength(1));
+      expect([for (final c in await run.storage.chats.list()) c.id], ['chat-1']);
+    });
+  });
+
+  group('a new store that the opener could not finish (its own file, made by this attempt)', () {
+    // The opener makes the file before it can fail: the log of the file system that refuses what
+    // it needs (here: the shared-memory file is a folder) leaves a file of one page, no schema.
+    void breakShm() => Directory('$newPath-shm').createSync();
+
+    test('is removed, and the launch runs on the old database - at every start', () async {
+      await writeOldDatabase(oldPath);
+      for (var start = 0; start < 2; start++) {
+        breakShm();
+        final run = await launch();
+        expect(run.start.failed, isTrue, reason: 'start $start: the old database is the data');
+        expect(run.storage.onPorts, isFalse);
+        expect([for (final c in await run.storage.chats.list()) c.id], ['chat-1']);
+        for (final f in [newPath, '$newPath-wal', '$newPath-shm', '$newPath-blobs']) {
+          expect(FileSystemEntity.typeSync(f), FileSystemEntityType.notFound, reason: '$start $f');
+        }
+        await stop();
+      }
+    });
+
+    test('a store that was there before the attempt is never removed', () async {
+      await writeOldDatabase(oldPath);
+      File(newPath).writeAsBytesSync([]);
+      breakShm();
+      final watch = Watch();
+      await expectLater(launch(watch: watch, onBlocked: giveUp), throwsA(isA<_GaveUp>()));
+      expect(watch.blocked, hasLength(1));
+      expect(File(newPath).existsSync(), isTrue);
+      expect(Directory('$newPath-shm').existsSync(), isTrue, reason: 'nothing was removed');
+    });
+
+    test('with committed data in its log, or blobs beside it, is not removed', () async {
+      await writeOldDatabase(oldPath);
+      final removed = <String>[];
+      io.removePath = (path) {
+        removed.add(path);
+        return defaults.removePath(path);
+      };
+      for (final which in ['log', 'blobs']) {
+        io.openNew = (sqlite, blobs) async {
+          File(sqlite).writeAsBytesSync([]);
+          if (which == 'log') {
+            File('$sqlite-wal').writeAsBytesSync(List.filled(64, 1));
+          } else {
+            Directory('$blobs/ab').createSync(recursive: true);
+            File('$blobs/ab/part').writeAsStringSync('bytes');
+          }
+          throw StateError('no room');
+        };
+        final watch = Watch();
+        await expectLater(launch(watch: watch, onBlocked: giveUp), throwsA(isA<_GaveUp>()));
+        expect(removed, isEmpty, reason: which);
+        expect(File(newPath).existsSync(), isTrue, reason: which);
+        for (final f in [newPath, '$newPath-wal']) {
+          if (File(f).existsSync()) File(f).deleteSync();
+        }
+        if (Directory('$newPath-blobs').existsSync()) {
+          Directory('$newPath-blobs').deleteSync(recursive: true);
+        }
+        removed.clear();
+      }
+    });
+
+    test('with a version stamped in its header (another window made it) is not removed', () async {
+      await writeOldDatabase(oldPath);
+      var tries = 0;
+      final removed = <String>[];
+      io.removePath = (path) {
+        removed.add(path);
+        return defaults.removePath(path);
+      };
+      io.openNew = (sqlite, blobs) async {
+        if (tries++ == 0) {
+          await (await defaults.openNew(sqlite, blobs)).close();
+          throw StateError('busy');
+        }
+        return defaults.openNew(sqlite, blobs);
+      };
+      final run = await launch();
+      expect(removed, isEmpty);
+      expect(run.start.failed, isFalse);
+      expect(run.storage.onPorts, isTrue);
+    });
+  });
+
+  group('the copy of a blocked start', () {
+    test('that is more than one copy holds says so and names the folder', () async {
+      await writeOldDatabase(oldPath);
+      await launch();
+      await stop();
+      spoil();
+      io.copyLimit = 100;
+      var saved = false;
+      StorageBlocked? seen;
+      await expectLater(
+        launch(
+          save: (_, _) async => saved = true,
+          onBlocked: (b) async {
+            seen = b;
+            await expectLater(
+              b.export!(),
+              throwsA(isA<StorageCopyTooLarge>().having((e) => e.folder, 'folder', dir.path)),
+            );
+            throw _GaveUp();
+          },
+        ),
+        throwsA(isA<_GaveUp>()),
+      );
+      expect(saved, isFalse);
+      expect(seen!.folder, dir.path);
+    });
+  });
+
+  group('a storage that cannot be opened again after "delete everything"', () {
+    test('is lost, not left closed under the page; a second go makes it', () async {
+      await writeOldDatabase(oldPath);
+      final run = await launch();
+      var fails = true;
+      io.openNew = (sqlite, blobs) async {
+        if (fails) throw StateError('no room');
+        return defaults.openNew(sqlite, blobs);
+      };
+      await expectLater(
+        run.storage.deleteEverything(),
+        throwsA(isA<StorageLost>().having((e) => '${e.cause}', 'cause', contains('no room'))),
+      );
+      await expectLater(run.storage.chats.list(), throwsA(anything), reason: 'nothing is open');
+
+      fails = false;
+      final again = await run.storage.deleteEverything();
+      expect(identical(again, run.storage), isTrue);
+      expect(await again.chats.list(), isEmpty);
+      expect(await isMigrationComplete((again as PortStorage).backend), isTrue);
+    });
+
+    test('a store that cannot be marked after the erase is lost too, and closed', () async {
+      final run = await launch();
+      io.markComplete = (_) async => throw StateError('read-only');
+      await expectLater(run.storage.deleteEverything(), throwsA(isA<StorageLost>()));
+      io.markComplete = defaults.markComplete;
+      expect(await (await run.storage.deleteEverything()).chats.list(), isEmpty);
+    });
+  });
+
   group('"delete everything" on a launch that ran on the old database', () {
     Future<Run> fallback() async {
       await writeOldDatabase(oldPath);
@@ -525,8 +773,7 @@ void main() {
     test('goes on with an empty new store marked complete: the old file and what is beside it are '
         'gone, none is made again', () async {
       final run = await fallback();
-      // What a move leaves beside the old database, and what the failed one began in the new store.
-      File('$oldPath.migrate.owner').writeAsStringSync('left');
+      // What sembast's compaction leaves, and what the failed move began in the new store.
       File(oldTempPath).writeAsStringSync('left');
       Directory('$newPath-blobs/ab').createSync(recursive: true);
       File('$newPath-blobs/ab/blob').writeAsStringSync('half a move');
@@ -536,9 +783,17 @@ void main() {
       expect(identical(next, run.storage), isFalse);
       expect(next.onPorts, isTrue, reason: 'never on a sembast file the next launch does not read');
       expect(File(oldPath).existsSync(), isFalse);
-      for (final f in ['$oldPath.migrate.lock', '$oldPath.migrate.owner', oldTempPath]) {
-        expect(File(f).existsSync(), isFalse, reason: f);
-      }
+      expect(File(oldTempPath).existsSync(), isFalse);
+      expect(
+        File('$oldPath.migrate.lock').existsSync(),
+        isTrue,
+        reason: 'the lock file stays where it is',
+      );
+      expect(
+        File('$oldPath.migrate.owner').existsSync(),
+        isFalse,
+        reason: 'its release removes it',
+      );
       expect(File('$newPath-blobs/ab/blob').existsSync(), isFalse);
       expect(await next.chats.list(), isEmpty);
       expect(await isMigrationComplete((next as PortStorage).backend), isTrue);
@@ -565,25 +820,95 @@ void main() {
       expect(File(oldPath).existsSync(), isFalse, reason: 'no old database is made');
     });
 
-    test('lets go of the lock before the files beside the old database go', () async {
+    test('keeps the lock until the new store is made, the old files are gone and it is let go '
+        'after', () async {
       final run = await fallback();
+      final seen = <String>[];
+      io.removePath = (path) async {
+        seen.add(path);
+        if (path == oldPath) {
+          // Nobody else may take the old database while it is being removed.
+          await expectLater(
+            MigrationLock.beside(oldPath).acquire(timeout: const Duration(milliseconds: 200)),
+            throwsA(isA<TimeoutException>()),
+          );
+        }
+        await defaults.removePath(path);
+      };
       await run.storage.deleteEverything();
-      expect(await tryLock(oldPath), 'got');
-      // (The file lock goes with the file on a system that allows removing it; the queue of this
-      // process, and a system that does not allow it, need the lease let go.)
+      expect(seen, contains(oldPath));
+      expect(
+        seen.any((f) => f.contains('.migrate.')),
+        isFalse,
+        reason: 'its files are not removed',
+      );
+      expect(await tryLock(oldPath), 'got', reason: 'let go after');
       final lease = await MigrationLock.beside(
         oldPath,
       ).acquire(timeout: const Duration(seconds: 2));
       await lease.release();
     });
 
+    test('a window that waited for the lock ends on the new empty store, not on the blocked '
+        'screen', () async {
+      final a = await fallback();
+      final watch = Watch();
+      final b = launch(watch: watch, onBlocked: giveUp);
+      for (var i = 0; i < 200 && !watch.waits.contains(true); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      expect(watch.waits, [true]);
+
+      await a.storage.deleteEverything();
+
+      final run = await b.timeout(const Duration(seconds: 60));
+      expect(watch.waits, [true, false]);
+      expect(watch.blocked, isEmpty);
+      expect(run.start.failed, isFalse);
+      expect(run.storage.onPorts, isTrue);
+      expect(await run.storage.chats.list(), isEmpty);
+      expect(File(oldPath).existsSync(), isFalse);
+      expect(await newStoreComplete(), isTrue);
+    });
+
+    test('a new store that cannot be made leaves the page on the old database, intact', () async {
+      final run = await fallback();
+      var fails = true;
+      io.openNew = (sqlite, blobs) async {
+        if (fails) throw StateError('no room');
+        return defaults.openNew(sqlite, blobs);
+      };
+      await expectLater(run.storage.deleteEverything(), throwsA(isA<StateError>()));
+      // Not closed, not emptied, not lost: the page goes on.
+      expect([for (final c in await run.storage.chats.list()) c.id], ['chat-1']);
+      expect(File(oldPath).existsSync(), isTrue);
+      expect(await tryLock(oldPath), 'busy', reason: 'still on the old database');
+
+      fails = false;
+      final next = await run.storage.deleteEverything();
+      expect(next.onPorts, isTrue);
+      expect(File(oldPath).existsSync(), isFalse);
+    });
+
+    test('a new store that cannot be marked: the same, and nothing is left open', () async {
+      final run = await fallback();
+      io.markComplete = (_) async => throw StateError('read-only');
+      await expectLater(run.storage.deleteEverything(), throwsA(isA<StateError>()));
+      expect([for (final c in await run.storage.chats.list()) c.id], ['chat-1']);
+      expect(File(oldPath).existsSync(), isTrue);
+      io.markComplete = defaults.markComplete;
+      final next = await run.storage.deleteEverything();
+      expect(next.onPorts, isTrue);
+      expect(await newStoreComplete(), isTrue);
+    });
+
     test('a removal that fails is told, with the storage to go on with; a second go removes what '
         'is left', () async {
       final run = await fallback();
-      File('$oldPath.migrate.owner').writeAsStringSync('left');
+      File(oldTempPath).writeAsStringSync('left');
       var failing = true;
       io.removePath = (path) async {
-        if (failing && path.endsWith('.migrate.owner')) {
+        if (failing && path == oldTempPath) {
           throw FileSystemException('permission denied', path);
         }
         await defaults.removePath(path);
@@ -598,13 +923,14 @@ void main() {
       expect(failed.cause, isA<FileSystemException>());
       expect(failed.next.onPorts, isTrue);
       expect(File(oldPath).existsSync(), isFalse, reason: 'the rest was removed all the same');
-      expect(File('$oldPath.migrate.owner').existsSync(), isTrue, reason: 'the one that failed');
+      expect(File(oldTempPath).existsSync(), isTrue, reason: 'the one that failed');
       expect(await failed.next.chats.list(), isEmpty);
+      expect(await tryLock(oldPath), 'got', reason: 'the lock is let go all the same');
 
       failing = false;
       final again = await run.storage.deleteEverything();
       expect(identical(again, failed.next), isTrue, reason: 'the same store: not opened twice');
-      expect(File('$oldPath.migrate.owner').existsSync(), isFalse);
+      expect(File(oldTempPath).existsSync(), isFalse);
     });
   });
 
@@ -612,9 +938,9 @@ void main() {
     test('of several that fail, the first (in the order of the removal) is the one told', () async {
       await writeOldDatabase(oldPath);
       final run = await launch();
-      File('$oldPath.migrate.owner').writeAsStringSync('left');
+      File(oldTempPath).writeAsStringSync('left');
       io.removePath = (path) async {
-        if (path.endsWith('.migrate.owner') || path == oldPath) {
+        if (path == oldTempPath || path == oldPath) {
           throw FileSystemException('permission denied', path);
         }
         await defaults.removePath(path);
@@ -626,7 +952,7 @@ void main() {
         thrown = e;
       }
       final cause = (thrown as StorageEraseFailed).cause as FileSystemException;
-      expect(cause.path, '$oldPath.migrate.owner');
+      expect(cause.path, oldTempPath);
     });
 
     test('the first failure is thrown after the rest were tried; the store goes on, and a second '
@@ -634,7 +960,7 @@ void main() {
       await writeOldDatabase(oldPath);
       final run = await launch();
       final s = run.storage;
-      File('$oldPath.migrate.owner').writeAsStringSync('left');
+      File(oldTempPath).writeAsStringSync('left');
       Directory('$newPath-blobs').createSync(recursive: true);
       File('$newPath-blobs/blob').writeAsStringSync('bytes');
       var failing = true;
@@ -653,7 +979,7 @@ void main() {
       expect(identical(failed.next, s), isTrue);
       expect(failed.cause, isA<FileSystemException>());
       expect(File(oldPath).existsSync(), isTrue, reason: 'the one that failed is still there');
-      expect(File('$oldPath.migrate.owner').existsSync(), isFalse, reason: 'the rest went');
+      expect(File(oldTempPath).existsSync(), isFalse, reason: 'the rest went');
       expect(File('$newPath-blobs/blob').existsSync(), isFalse);
       // The store goes on, empty and complete: the old file that stayed is not moved into it.
       expect(await s.chats.list(), isEmpty);

@@ -287,5 +287,7 @@
   "fl.storage.quit": "Sair",
   "fl.storage.waiting": "Outra janela do app está aberta. Esta espera até que ela seja fechada e depois atualiza o armazenamento.",
   "fl.storage.deleteFailedTitle": "Nem tudo foi excluído",
-  "fl.storage.deleteFailed": "Não foi possível excluir parte dos dados: {error}. Tentar novamente?"
+  "fl.storage.deleteFailed": "Não foi possível excluir parte dos dados: {error}. Tentar novamente?",
+  "fl.storage.folder": "Os arquivos de dados estão nesta pasta: {folder}",
+  "fl.storage.exportTooLarge": "Os dados são grandes demais para salvar em uma única cópia. Copie esta pasta manualmente: {folder}"
 }

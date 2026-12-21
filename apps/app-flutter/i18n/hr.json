@@ -287,5 +287,7 @@
   "fl.storage.quit": "Izađi",
   "fl.storage.waiting": "Otvoren je drugi prozor aplikacije. Ovaj čeka da se zatvori, a zatim ažurira pohranu.",
   "fl.storage.deleteFailedTitle": "Nije sve izbrisano",
-  "fl.storage.deleteFailed": "Dio podataka nije bilo moguće izbrisati: {error}. Pokušati ponovno?"
+  "fl.storage.deleteFailed": "Dio podataka nije bilo moguće izbrisati: {error}. Pokušati ponovno?",
+  "fl.storage.folder": "Datoteke s podacima nalaze se u ovoj mapi: {folder}",
+  "fl.storage.exportTooLarge": "Podataka je previše da bi se spremili u jednu kopiju. Kopirajte ovu mapu ručno: {folder}"
 }

@@ -280,5 +280,7 @@
   "fl.storage.quit": "Dil",
   "fl.storage.waiting": "Një dritare tjetër e aplikacionit është e hapur. Kjo pret derisa ajo të mbyllet, pastaj përditëson ruajtjen.",
   "fl.storage.deleteFailedTitle": "Jo gjithçka u fshi",
-  "fl.storage.deleteFailed": "Një pjesë e të dhënave nuk u fshi dot: {error}. Të provohet përsëri?"
+  "fl.storage.deleteFailed": "Një pjesë e të dhënave nuk u fshi dot: {error}. Të provohet përsëri?",
+  "fl.storage.folder": "Skedarët e të dhënave ndodhen në këtë dosje: {folder}",
+  "fl.storage.exportTooLarge": "Të dhënat janë shumë të mëdha për t’u ruajtur si një kopje e vetme. Kopjo këtë dosje me dorë: {folder}"
 }

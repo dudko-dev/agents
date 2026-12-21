@@ -287,5 +287,7 @@
   "fl.storage.quit": "Surt",
   "fl.storage.waiting": "Hi ha una altra finestra de l’aplicació oberta. Aquesta espera que es tanqui i després actualitza l’emmagatzematge.",
   "fl.storage.deleteFailedTitle": "No s’ha suprimit tot",
-  "fl.storage.deleteFailed": "No s’han pogut suprimir algunes dades: {error}. Voleu tornar-ho a provar?"
+  "fl.storage.deleteFailed": "No s’han pogut suprimir algunes dades: {error}. Voleu tornar-ho a provar?",
+  "fl.storage.folder": "Els fitxers de dades són en aquesta carpeta: {folder}",
+  "fl.storage.exportTooLarge": "Les dades són massa grans per desar-les en una sola còpia. Copieu aquesta carpeta a mà: {folder}"
 }

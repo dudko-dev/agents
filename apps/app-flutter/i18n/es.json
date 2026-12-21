@@ -287,5 +287,7 @@
   "fl.storage.quit": "Salir",
   "fl.storage.waiting": "Hay otra ventana de la aplicación abierta. Esta espera a que se cierre y después actualiza el almacenamiento.",
   "fl.storage.deleteFailedTitle": "No se eliminó todo",
-  "fl.storage.deleteFailed": "No se pudieron eliminar algunos datos: {error}. ¿Reintentar?"
+  "fl.storage.deleteFailed": "No se pudieron eliminar algunos datos: {error}. ¿Reintentar?",
+  "fl.storage.folder": "Los archivos de datos están en esta carpeta: {folder}",
+  "fl.storage.exportTooLarge": "Los datos son demasiado grandes para guardarlos en una sola copia. Copia esta carpeta a mano: {folder}"
 }

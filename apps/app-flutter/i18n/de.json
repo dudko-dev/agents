@@ -280,5 +280,7 @@
   "fl.storage.quit": "Beenden",
   "fl.storage.waiting": "Ein anderes Fenster der App ist geöffnet. Dieses wartet, bis es geschlossen ist, und aktualisiert dann den Speicher.",
   "fl.storage.deleteFailedTitle": "Nicht alles wurde gelöscht",
-  "fl.storage.deleteFailed": "Ein Teil der Daten konnte nicht gelöscht werden: {error}. Erneut versuchen?"
+  "fl.storage.deleteFailed": "Ein Teil der Daten konnte nicht gelöscht werden: {error}. Erneut versuchen?",
+  "fl.storage.folder": "Die Datendateien liegen in diesem Ordner: {folder}",
+  "fl.storage.exportTooLarge": "Die Daten sind zu groß für eine einzelne Kopie. Kopieren Sie diesen Ordner von Hand: {folder}"
 }

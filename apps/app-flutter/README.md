@@ -257,13 +257,29 @@ Where the old database is and is not the data (`lib/storage/start_io.dart`; the 
   a complete move the old file holds older data than the new store, and working in it would lose
   that work at the next good launch.
 - That launch shows a blocking screen instead (`lib/storage/error_screen.dart`, `fl.storage.*` in
-  all 33 languages): what the store said, **Try again**, **Save a copy of the data**, and **Quit**
-  on a computer. The copy is a zip made through the app's save dialog (the same one the backups
-  use): the old database, the new file with its `-wal` and `-shm`, and the blobs directory. Nothing
-  is changed by the screen, and "Try again" opens the store again from the files as they are.
+  all 33 languages): what the store said, **the folder the data files are in** (`fl.storage.folder`,
+  to copy by hand), **Try again**, **Save a copy of the data**, and **Quit** on a computer. The copy
+  is a zip made through the app's save dialog (the same one the backups use): the old database, the
+  new file with its `-wal` and `-shm`, and the blobs directory. A copy over the size one zip holds
+  (`ZipLimits.maxTotalBytes`, 512 MB) is not made: the screen says it is too large and names the
+  folder (`fl.storage.exportTooLarge`). Nothing is changed by the screen, and "Try again" opens the
+  store again from the files as they are.
+- **Nothing a launch hits ends in a hang.** `startStorage` catches every failure that is not "start
+  the attempt again" - a lock file that cannot be opened, a full disk on the owner file, a rename
+  that fails, the support directory that cannot be made or found - and turns it into the same
+  blocking screen with the cause as its words (with no folder or copy where the files are not
+  known). The person can always press Try again, and `startStorage` without a way to ask throws
+  `StorageUnavailable`.
 - The old file is opened only where it is (`DatabaseMode.existing`): it is never created. A
   fresh-install check also looks at sembast's compacting file, `~dudko-agent-demo.db`, and puts it
-  back if it is all that is left of a compaction that was cut short.
+  back - under the move's lock, so that no window renames it under another - if it is all that is
+  left of a compaction that was cut short.
+- **A new store that this attempt made and could not finish is removed.** The SQLite opener creates
+  the file before it can fail (the log refused, the schema not made), and a half-made file would
+  block every later launch. Under the lock, a file that did not exist before the attempt is removed
+  with its `-wal`, `-shm`, `-journal` and blobs directory, and the launch falls back to the old
+  database. Never a file that was there before the attempt, one with a schema version stamped in
+  its header (another window made it), a non-empty log or blobs: those block, as above.
 
 **When the move cannot be done** (a mismatch the report shows, a full disk - any error with a new
 store that opens): this launch stays on the old sembast database exactly as every earlier release
@@ -275,18 +291,29 @@ resumable and re-checked against the old database at every try.
 file lock, with a heartbeat), and a launch that stays on the old database **keeps that lock for
 its whole session**. A second window of the app on a desktop cannot then complete the move under
 it and leave the first writing sembast; it waits on its "Updating storage" screen, which says
-why (`fl.storage.waiting`: another window of the app is open), and goes on when the first is
-closed. The lock is let go when the launch ends or lands on the new store.
+why (`fl.storage.waiting`: another window of the app is open). When the lock is let go the waiting
+window **starts its attempt over from the files as they are then** (it closed its own store
+before it waited, so that no file is held open under the other window): the first window may have
+moved, or deleted everything, in between. The lock is let go when the launch ends or, after
+"Delete everything", when the fresh store is made.
 
 **Delete everything on this device** empties what the app keeps, in this order: the page lets go of
 the agent (a run in flight cannot save its chat into what is being erased), the stored data goes,
-and only then the keys and the MCP servers. On a device the database is closed and the old
-database file *and what is beside it* (`.migrate.lock`, `.migrate.owner`, `~<name>`), the new
-files and the blobs directory are removed, and an empty store marked complete is opened - **from a
-launch that stayed on the old database too**, which lands on the new store (the page is built
-again on it), never on a sembast file the next launch does not read. A file that cannot be removed
-does not end it silently: the app says what failed (`fl.storage.deleteFailed`) and offers **Try
-again**; the keys are untouched until the data is gone. On the web the sembast stores are dropped.
+and only then the keys and the MCP servers. On a device the new files and the blobs directory (and
+sembast's `~<name>` compacting file, and the old database file) are removed, and an empty store
+marked complete is opened - **from a launch that stayed on the old database too**, which lands on
+the new store (the page is built again on it), never on a sembast file the next launch does not
+read. That launch **makes the fresh store first, while sembast is still open, and holds the move's
+lock until the fresh store is marked**: a window that waits for the lock then finds the new store
+complete, not a half-erased state; and if the fresh store cannot be made the page stays on the old
+database, intact. The lock file and the owner file (`.migrate.lock`, `.migrate.owner`) are never
+removed by an erase: they are the mutex other windows wait on. A file that cannot be removed does
+not end it silently: the app says what failed (`fl.storage.deleteFailed`) and offers **Try again**;
+the keys are untouched until the data is gone. If the files are gone and **no new store would
+open** (`StorageLost`), nothing is left open under the page: **Try again** erases again, and
+leaving the dialog starts the storage again through the start screens (`DemoRoot`'s
+`restartStorage`: the same path as the first start, including the blocking screen). On the web the
+sembast stores are dropped.
 
 **Backup and restore** read and write the same shared format on either place
 (`lib/backup/io.dart` over `AppStorage`): a backup made on sembast restores on the ports and the

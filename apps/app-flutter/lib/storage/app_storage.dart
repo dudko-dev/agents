@@ -45,6 +45,18 @@ class StorageEraseFailed implements Exception {
   String toString() => 'StorageEraseFailed: $cause';
 }
 
+/// "Delete everything" removed the files of the storage and no new ones would open: this storage
+/// cannot be used any more. The app starts the storage again (its start screens ask the person).
+class StorageLost implements Exception {
+  StorageLost(this.cause);
+
+  /// Why the new store could not be opened, as the store said it.
+  final Object cause;
+
+  @override
+  String toString() => 'StorageLost: $cause';
+}
+
 abstract class AppStorage {
   /// The saved chats. One instance for the app's life (a new one is a new history to the chat).
   ChatHistory get chats;
@@ -147,15 +159,30 @@ class PortStorage extends AppStorage {
     await chats.get(record.id);
   }
 
+  /// True after [StorageLost]: its files are gone and nothing is open, until an erase makes a
+  /// new store.
+  bool _lost = false;
+
   @override
   Future<AppStorage> deleteEverything() async {
-    // What this store knows of the chats it saw goes first; then the whole database.
-    await chats.clear();
+    // What this store knows of the chats it saw goes first; then the whole database. (A storage
+    // that was lost has no store to ask: it is told what it knows after the new one is made.)
+    final wasLost = _lost;
+    if (!wasLost) await chats.clear();
+    Object? failure;
+    StackTrace? at;
     try {
       await _erase();
+    } on StorageLost {
+      _lost = true;
+      rethrow;
     } catch (e, st) {
-      Error.throwWithStackTrace(StorageEraseFailed(this, e), st);
+      failure = e;
+      at = st;
     }
+    _lost = false;
+    if (wasLost) await chats.clear();
+    if (failure != null) Error.throwWithStackTrace(StorageEraseFailed(this, failure), at!);
     return this;
   }
 
@@ -166,15 +193,19 @@ class PortStorage extends AppStorage {
 /// The sembast database.
 class SembastStorage extends AppStorage {
   /// [land] is the way off the old database on a device whose move did not finish
-  /// (`start_io.dart`): "Delete everything" there removes the old file and the new store's, and
-  /// the app goes on with the new, empty one. The web has none: its stores are dropped.
+  /// (`start_io.dart`): "Delete everything" there makes the new, empty store first, then closes
+  /// this database (it is handed [land] to close), removes the old files, and the app goes on with
+  /// the new store. The web has none: its stores are dropped.
   /// [onClose] lets go of what the launch holds besides the database (the move's lock).
-  SembastStorage(this.db, {Future<AppStorage> Function()? land, Future<void> Function()? onClose})
-    : _land = land,
-      _onClose = onClose;
+  SembastStorage(
+    this.db, {
+    Future<AppStorage> Function(Future<void> Function() closeOld)? land,
+    Future<void> Function()? onClose,
+  }) : _land = land,
+       _onClose = onClose;
 
   final Database db;
-  final Future<AppStorage> Function()? _land;
+  final Future<AppStorage> Function(Future<void> Function() closeOld)? _land;
   final Future<void> Function()? _onClose;
 
   /// The store this one landed on, once "Delete everything" has (a second call goes on there).
@@ -231,9 +262,8 @@ class SembastStorage extends AppStorage {
     // not read.)
     final landed = _landed;
     if (landed != null) return landed.deleteEverything();
-    await db.close();
     try {
-      return _landed = await land();
+      return _landed = await land(db.close);
     } on StorageEraseFailed catch (e) {
       _landed = e.next;
       rethrow;

@@ -287,5 +287,7 @@
   "fl.storage.quit": "Esci",
   "fl.storage.waiting": "È aperta un’altra finestra dell’app. Questa attende che si chiuda, poi aggiorna l’archivio.",
   "fl.storage.deleteFailedTitle": "Non è stato eliminato tutto",
-  "fl.storage.deleteFailed": "Non è stato possibile eliminare una parte dei dati: {error}. Riprovare?"
+  "fl.storage.deleteFailed": "Non è stato possibile eliminare una parte dei dati: {error}. Riprovare?",
+  "fl.storage.folder": "I file di dati si trovano in questa cartella: {folder}",
+  "fl.storage.exportTooLarge": "I dati sono troppo grandi per essere salvati in un’unica copia. Copia questa cartella a mano: {folder}"
 }

@@ -294,5 +294,7 @@
   "fl.storage.quit": "Выйсці",
   "fl.storage.waiting": "Адкрыта іншае акно праграмы. Гэтае акно пачакае, пакуль яно закрыецца, а потым абновіць сховішча.",
   "fl.storage.deleteFailedTitle": "Выдалена не ўсё",
-  "fl.storage.deleteFailed": "Частку даных выдаліць не ўдалося: {error}. Паўтарыць?"
+  "fl.storage.deleteFailed": "Частку даных выдаліць не ўдалося: {error}. Паўтарыць?",
+  "fl.storage.folder": "Файлы даных ляжаць у гэтай тэчцы: {folder}",
+  "fl.storage.exportTooLarge": "Даных занадта шмат, каб захаваць іх адной копіяй. Скапіруйце гэтую тэчку ўручную: {folder}"
 }

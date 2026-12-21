@@ -262,6 +262,73 @@ void main() {
       expect(h.vault.raw, isEmpty);
     });
 
+    group('when the new store cannot be made again', () {
+      // A store whose erase says the files are gone and no new store opened, [lost] times.
+      Future<({PortStorage storage, List<int> erased})> losing(
+        WidgetTester tester, {
+        int lost = 1,
+      }) async {
+        final backend = SqliteBackend.open();
+        addTearDown(backend.dispose);
+        final erased = <int>[];
+        final storage = PortStorage(
+          backend,
+          erase: () async {
+            erased.add(erased.length);
+            if (erased.length <= lost) throw StorageLost(StateError('no room'));
+          },
+        );
+        return (storage: storage, erased: erased);
+      }
+
+      testWidgets('says what failed; Try again finishes it, and the page is on the store', (
+        tester,
+      ) async {
+        final f = await losing(tester);
+        final h = await harness(tester, storage: f.storage);
+        var restarted = 0;
+        await pumpApp(tester, h, root: true, restartStorage: () async => restarted++);
+
+        await deleteAll(tester);
+
+        expect(f.erased, [0]);
+        expect(find.text(tr('fl.storage.deleteFailedTitle')), findsOneWidget);
+        expect(
+          find.textContaining('no room'),
+          findsOneWidget,
+          reason: 'the cause, not the wrapper',
+        );
+        expect(h.vault.raw, isNotEmpty, reason: 'the keys stay while the data is not made again');
+
+        await tap(tester, find.byKey(const ValueKey('confirm-yes')));
+        await settle(tester);
+
+        expect(f.erased, [0, 1]);
+        expect(restarted, 0, reason: 'the second go worked: the storage is not started again');
+        expect(h.vault.raw, isEmpty);
+        expect(find.byKey(const ValueKey('start-screen')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('the person leaves it: the storage is started again, not left closed', (
+        tester,
+      ) async {
+        final f = await losing(tester);
+        final h = await harness(tester, storage: f.storage);
+        var restarted = 0;
+        await pumpApp(tester, h, root: true, restartStorage: () async => restarted++);
+        await deleteAll(tester);
+        expect(find.text(tr('fl.storage.deleteFailedTitle')), findsOneWidget);
+
+        await tap(tester, find.text(tr('common.cancel')));
+        await settle(tester);
+
+        expect(f.erased, [0], reason: 'not tried again');
+        expect(restarted, 1, reason: 'the start screens take the app from here');
+        expect(tester.takeException(), isNull);
+      });
+    });
+
     group('on a launch that ran on the old database', () {
       Future<({SembastStorage old, PortStorage landed})> fallback(
         WidgetTester tester, {
@@ -273,7 +340,7 @@ void main() {
           ),
         ))!;
         final landed = await portStorage(tester);
-        final old = SembastStorage(db, land: () => land(landed));
+        final old = SembastStorage(db, land: (_) => land(landed));
         await tester.runAsync(
           () => old.putChat(
             const ChatRecord(
@@ -516,6 +583,41 @@ void main() {
         find.textContaining('The copy couldn’t be saved: Bad state: disk full'),
         findsOneWidget,
       );
+    });
+
+    testWidgets('names the folder of the data files, when it is known', (tester) async {
+      await tester.pumpWidget(
+        StorageErrorScreen(
+          problem: StorageBlocked(detail: 'x', folder: '/data/app'),
+          onRetry: () {},
+        ),
+      );
+      expect(find.text('The data files are in this folder: /data/app'), findsOneWidget);
+      await tester.pumpWidget(StorageErrorScreen(problem: problem(), onRetry: () {}));
+      expect(key('storage-folder'), findsNothing, reason: 'nothing to name');
+    });
+
+    testWidgets('a copy that is too large says so and names the folder to copy by hand', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        StorageErrorScreen(
+          problem: StorageBlocked(
+            detail: 'x',
+            folder: '/data/app',
+            export: () async => throw const StorageCopyTooLarge('/data/app'),
+          ),
+          onRetry: () {},
+        ),
+      );
+      await tester.tap(key('storage-export'));
+      await tester.pump();
+      await tester.pump();
+      expect(
+        find.text('The data is too large to save as one copy. Copy this folder by hand: /data/app'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('couldn’t be saved'), findsNothing);
     });
 
     testWidgets('Quit is there when the app can quit, and quits', (tester) async {

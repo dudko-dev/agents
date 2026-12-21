@@ -280,5 +280,7 @@
   "fl.storage.quit": "Quit",
   "fl.storage.waiting": "Another window of the app is open. This one waits until it is closed, then updates the storage.",
   "fl.storage.deleteFailedTitle": "Not everything was deleted",
-  "fl.storage.deleteFailed": "Some of the data couldn’t be deleted: {error}. Try again?"
+  "fl.storage.deleteFailed": "Some of the data couldn’t be deleted: {error}. Try again?",
+  "fl.storage.folder": "The data files are in this folder: {folder}",
+  "fl.storage.exportTooLarge": "The data is too large to save as one copy. Copy this folder by hand: {folder}"
 }

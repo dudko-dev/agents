@@ -294,5 +294,7 @@
   "fl.storage.quit": "Выйти",
   "fl.storage.waiting": "Открыто другое окно приложения. Это окно подождёт, пока то закроется, и затем обновит хранилище.",
   "fl.storage.deleteFailedTitle": "Удалено не всё",
-  "fl.storage.deleteFailed": "Часть данных удалить не удалось: {error}. Повторить?"
+  "fl.storage.deleteFailed": "Часть данных удалить не удалось: {error}. Повторить?",
+  "fl.storage.folder": "Файлы данных лежат в этой папке: {folder}",
+  "fl.storage.exportTooLarge": "Данных слишком много, чтобы сохранить их одной копией. Скопируйте эту папку вручную: {folder}"
 }

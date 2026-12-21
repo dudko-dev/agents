@@ -294,5 +294,7 @@
   "fl.storage.quit": "Вийти",
   "fl.storage.waiting": "Відкрито інше вікно застосунку. Це вікно зачекає, доки те закриється, а потім оновить сховище.",
   "fl.storage.deleteFailedTitle": "Видалено не все",
-  "fl.storage.deleteFailed": "Частину даних видалити не вдалося: {error}. Повторити?"
+  "fl.storage.deleteFailed": "Частину даних видалити не вдалося: {error}. Повторити?",
+  "fl.storage.folder": "Файли даних лежать у цій теці: {folder}",
+  "fl.storage.exportTooLarge": "Даних забагато, щоб зберегти їх однією копією. Скопіюйте цю теку вручну: {folder}"
 }

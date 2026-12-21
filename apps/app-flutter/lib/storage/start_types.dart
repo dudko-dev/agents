@@ -34,10 +34,14 @@ class StorageStart {
 /// database would give the person old data to work on, and lose that work at the next good launch.
 /// The app shows a screen that names it and offers what can be done.
 class StorageBlocked {
-  const StorageBlocked({required this.detail, this.export, this.quit});
+  const StorageBlocked({required this.detail, this.folder, this.export, this.quit});
 
   /// What went wrong, as the store said it (not translated: it is for a person who reports it).
   final String detail;
+
+  /// The folder the store's files are in, for a person who copies it by hand (null when it is not
+  /// known: the support directory could not even be found).
+  final String? folder;
 
   /// Saves a copy of the store's files (the database, its log, the folder of blobs, the old
   /// database) where the person picks: true when it was saved, false when the person cancelled,
@@ -46,6 +50,17 @@ class StorageBlocked {
 
   /// Ends the app (a computer; a phone's app is left by the person).
   final void Function()? quit;
+}
+
+/// The copy of the store's files is more than one file can hold: the person copies [folder] by hand
+/// (what [StorageBlocked.export] throws).
+class StorageCopyTooLarge implements Exception {
+  const StorageCopyTooLarge(this.folder);
+
+  final String folder;
+
+  @override
+  String toString() => 'StorageCopyTooLarge: $folder';
 }
 
 /// [startStorage] could not open the storage, and was not told how to ask the person

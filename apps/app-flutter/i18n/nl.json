@@ -280,5 +280,7 @@
   "fl.storage.quit": "Afsluiten",
   "fl.storage.waiting": "Er is nog een ander venster van de app open. Dit venster wacht tot dat is gesloten en werkt dan de opslag bij.",
   "fl.storage.deleteFailedTitle": "Niet alles is verwijderd",
-  "fl.storage.deleteFailed": "Een deel van de gegevens kon niet worden verwijderd: {error}. Opnieuw proberen?"
+  "fl.storage.deleteFailed": "Een deel van de gegevens kon niet worden verwijderd: {error}. Opnieuw proberen?",
+  "fl.storage.folder": "De gegevensbestanden staan in deze map: {folder}",
+  "fl.storage.exportTooLarge": "De gegevens zijn te groot om als één kopie te bewaren. Kopieer deze map met de hand: {folder}"
 }

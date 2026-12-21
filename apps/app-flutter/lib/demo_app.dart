@@ -242,12 +242,16 @@ class DemoDeps {
 }
 
 class DemoApp extends StatefulWidget {
-  const DemoApp({super.key, required this.deps, this.onStorage});
+  const DemoApp({super.key, required this.deps, this.onStorage, this.onStorageLost});
   final DemoDeps deps;
 
   /// "Delete everything" ended on another storage than the one the page was built on (a launch
   /// that ran on the old database goes on with the new store): the page is built again on it.
   final void Function(AppStorage next)? onStorage;
+
+  /// "Delete everything" removed the files of the storage and could not open new ones: this
+  /// storage cannot be used any more, and the app starts it again (its start screens).
+  final Future<void> Function()? onStorageLost;
   @override
   State<DemoApp> createState() => DemoAppState();
 }
@@ -255,8 +259,11 @@ class DemoApp extends StatefulWidget {
 /// The page, and the storage it is built on: built again on another one when [DemoApp.onStorage]
 /// says so (every store of the page is made once, from the storage it is given).
 class DemoRoot extends StatefulWidget {
-  const DemoRoot({super.key, required this.deps});
+  const DemoRoot({super.key, required this.deps, this.restartStorage});
   final DemoDeps deps;
+
+  /// Starts the storage again (the app's start, with its screens) and builds the page on it.
+  final Future<void> Function()? restartStorage;
   @override
   State<DemoRoot> createState() => _DemoRootState();
 }
@@ -268,6 +275,7 @@ class _DemoRootState extends State<DemoRoot> {
   Widget build(BuildContext context) => DemoApp(
     key: ValueKey(_built),
     deps: widget.deps,
+    onStorageLost: widget.restartStorage,
     onStorage: (next) => setState(() {
       widget.deps
         ..storage = next
@@ -2203,7 +2211,11 @@ class DemoAppState extends State<DemoApp> {
       } catch (e, st) {
         developer.log('Delete everything did not finish: $e', name: 'storage', stackTrace: st);
         if (e is StorageEraseFailed) next = e.next;
-        final cause = e is StorageEraseFailed ? e.cause : e;
+        final cause = switch (e) {
+          StorageEraseFailed() => e.cause,
+          StorageLost() => e.cause,
+          _ => e,
+        };
         final again =
             context.mounted &&
             await confirmDialog(
@@ -2213,6 +2225,11 @@ class DemoAppState extends State<DemoApp> {
               confirm: tr('fl.storage.retry'),
             );
         if (again && mounted) continue;
+        if (e is StorageLost) {
+          // Its files are gone and no new ones opened: there is nothing to go on with here.
+          await widget.onStorageLost?.call();
+          return;
+        }
         // Left as it is: the page goes on with what there is (on the new store, when the old
         // database was left for it).
         if (!identical(next, _deps.storage)) {

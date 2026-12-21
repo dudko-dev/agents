@@ -294,5 +294,7 @@
   "fl.storage.quit": "Ukončiť",
   "fl.storage.waiting": "Je otvorené iné okno aplikácie. Toto okno počká, kým sa zatvorí, a potom úložisko aktualizuje.",
   "fl.storage.deleteFailedTitle": "Nebolo odstránené všetko",
-  "fl.storage.deleteFailed": "Časť dát sa nepodarilo odstrániť: {error}. Skúsiť znova?"
+  "fl.storage.deleteFailed": "Časť dát sa nepodarilo odstrániť: {error}. Skúsiť znova?",
+  "fl.storage.folder": "Dátové súbory sú v tomto priečinku: {folder}",
+  "fl.storage.exportTooLarge": "Dát je príliš veľa na uloženie do jednej kópie. Skopírujte tento priečinok ručne: {folder}"
 }

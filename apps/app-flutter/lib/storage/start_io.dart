@@ -16,6 +16,12 @@
 //   database (it may hold the only copy of the work since the move): the start is blocked, the
 //   person is told what can be done (try again, save a copy, quit), and nothing else is touched.
 // - The old file is opened only where it exists (`DatabaseMode.existing`): it is never made.
+// - Nothing that goes wrong leaves the person on the "updating" screen for ever: any failure of an
+//   attempt that is not "look again" is a blocked start (the screen with Try again).
+// - A window that had to wait for the lock starts its attempt again once it has it: what it saw
+//   before is not what it finds (the other window may have moved, or erased, everything).
+// - The lock and owner files beside the old database are never removed by an erase: whoever holds
+//   them is held up by them, and the lock's release removes the owner file.
 
 import 'dart:async';
 import 'dart:developer' as developer;
@@ -52,10 +58,6 @@ class StorageFiles {
   /// The file sembast compacts into (`~<name>`): it replaces the database when a compaction is
   /// cut short after the database was removed.
   String get oldTemp => p.join(p.dirname(old), '~${p.basename(old)}');
-
-  /// What is beside the old database: its migration's lock and owner files, and the file sembast
-  /// compacts into.
-  List<String> get oldSidecars => ['$old.migrate.lock', '$old.migrate.owner', oldTemp];
 
   /// The files of the new store: the database, its write-ahead log, and the blobs' directory is
   /// [blobs].
@@ -96,6 +98,10 @@ Future<SqliteStorage> _openNew(String sqlite, String blobs) =>
 /// How a store of a launch with nothing to move is marked complete (a test makes it fail).
 @visibleForTesting
 Future<void> Function(StorageBackend backend) markComplete = markMigrationComplete;
+
+/// The most the copy of a blocked start holds (a test makes it small).
+@visibleForTesting
+int copyLimit = ZipLimits.maxTotalBytes;
 
 /// How a file or a directory is removed (a test makes it fail: a permission cannot be relied on).
 @visibleForTesting
@@ -171,15 +177,18 @@ Future<StorageStart> startStorage({
   required String databaseName,
   StorageStartOptions options = const StorageStartOptions(),
 }) async {
-  final dir = options.supportPath ?? (await getApplicationSupportDirectory()).path;
-  await Directory(dir).create(recursive: true);
-  final files = StorageFiles(dir, databaseName);
+  StorageFiles? files;
   while (true) {
     try {
+      files ??= await _prepare(databaseName, options);
       return await _attempt(files, options);
     } on _Again {
       continue;
-    } on _Blocked catch (b) {
+    } catch (e, st) {
+      // Whatever it was - a file that cannot be made, a lock that cannot be taken, a disk that is
+      // full - the person gets the screen and a way to try again, never a screen that waits for
+      // ever.
+      final b = e is _Blocked ? e : _Blocked(e, st);
       _say(
         options,
         'The storage cannot be opened, the old database is not used: ${b.cause}\n${b.stack}',
@@ -191,8 +200,14 @@ Future<StorageStart> startStorage({
   }
 }
 
+Future<StorageFiles> _prepare(String databaseName, StorageStartOptions options) async {
+  final dir = options.supportPath ?? (await getApplicationSupportDirectory()).path;
+  await Directory(dir).create(recursive: true);
+  return StorageFiles(dir, databaseName);
+}
+
 Future<StorageStart> _attempt(StorageFiles files, StorageStartOptions o) async {
-  await _recoverOld(files);
+  await _recoverOld(files, o);
   final oldHere = await File(files.old).exists();
   final newHere = await _there(files.sqlite);
   final session = _Session();
@@ -207,7 +222,7 @@ Future<StorageStart> _attempt(StorageFiles files, StorageStartOptions o) async {
       // The file is not there and cannot be made (a full disk): nothing of the move can be
       // complete, and the old database is the data.
       _say(o, 'The new store could not be made, staying on the old one: $e\n$st');
-      return await _fallback(files, o, session, null);
+      return await _fallback(files, o, session, null, newHere: newHere);
     }
     try {
       await _settle(store, files, oldHere, o, session);
@@ -218,7 +233,7 @@ Future<StorageStart> _attempt(StorageFiles files, StorageStartOptions o) async {
       );
       // Another window may have finished it while this one failed at it.
       final done = await _isComplete(store);
-      if (!done) return await _fallback(files, o, session, store);
+      if (!done) return await _fallback(files, o, session, store, newHere: newHere);
     }
     return await _ports(store, files, o, session);
   } catch (_) {
@@ -229,11 +244,20 @@ Future<StorageStart> _attempt(StorageFiles files, StorageStartOptions o) async {
 }
 
 /// A database that a compaction cut short is the file `~<name>` alone: sembast puts it back when
-/// it opens the database, and is not asked to here (the old file is only opened where it is).
-Future<void> _recoverOld(StorageFiles files) async {
+/// it opens the database, and is not asked to here (the old file is only opened where it is). A
+/// rename is a write to the old database's files, so it is made under the lock: another window
+/// may be at the same files.
+Future<void> _recoverOld(StorageFiles files, StorageStartOptions o) async {
   if (await _there(files.old)) return;
   if (!await File(files.oldTemp).exists()) return;
-  await File(files.oldTemp).rename(files.old);
+  final lease = await _lease(files, o);
+  try {
+    if (!await _there(files.old) && await File(files.oldTemp).exists()) {
+      await File(files.oldTemp).rename(files.old);
+    }
+  } finally {
+    await lease.release();
+  }
 }
 
 Future<bool> _isComplete(SqliteStorage store) async {
@@ -265,6 +289,8 @@ Future<void> _settle(
   }
   try {
     await _move(store, files, o, session);
+  } on _Again {
+    rethrow;
   } catch (e, st) {
     throw _MoveFailed(e, st);
   }
@@ -281,13 +307,9 @@ Future<void> _move(
 ) async {
   await o.onUpdating?.call();
   o.onProgress?.call(0);
-  session.lease = await _lease(files, o);
-  // Another window may have finished the move while this one waited.
-  if (await isMigrationComplete(store)) {
-    await session.release();
-    o.onProgress?.call(1);
-    return;
-  }
+  // A wait for another window ends the attempt (`_Again`): it starts over, with the store opened
+  // afresh and the files looked at again. Nothing that was seen before the wait is used after it.
+  session.lease = await _lease(files, o, beforeWait: () => _closeQuietly(store));
   final legacy = await openLegacyDatabase(files.old);
   try {
     final report = await migrateOld(
@@ -315,35 +337,53 @@ Future<void> _move(
   o.onProgress?.call(1);
 }
 
-/// The lock beside the old database: at once when nobody holds it, else after the window that does
-/// has ended (the person is told that this one waits, and why).
-Future<MigrationLease> _lease(StorageFiles files, StorageStartOptions o) async {
+/// The lock beside the old database: at once when nobody holds it. When another window does, the
+/// person is told that this one waits, and why ([beforeWait] lets go of what it has open first);
+/// after the wait the lock is given back and the attempt starts over (`_Again`).
+Future<MigrationLease> _lease(
+  StorageFiles files,
+  StorageStartOptions o, {
+  Future<void> Function()? beforeWait,
+}) async {
   final lock = MigrationLock.beside(files.old);
   try {
     return await lock.acquire(timeout: const Duration(milliseconds: 400));
   } on TimeoutException {
+    await beforeWait?.call();
     await o.onWaiting?.call(true);
+    final MigrationLease lease;
     try {
-      return await lock.acquire();
+      lease = await lock.acquire();
     } finally {
       await o.onWaiting?.call(false);
     }
+    await lease.release();
+    throw const _Again();
   }
 }
 
 /// The launch that runs on the old database: opened where it is, held by this launch alone until
-/// it ends. Throws [_Blocked] when it cannot be opened.
+/// it ends. Throws [_Blocked] when it cannot be opened. [newHere] is whether the new store's file
+/// was there before this attempt.
 Future<StorageStart> _fallback(
   StorageFiles files,
   StorageStartOptions o,
   _Session session,
-  SqliteStorage? store,
-) async {
+  SqliteStorage? store, {
+  required bool newHere,
+}) async {
   if (session.lease == null) {
-    // The move was not tried (the store could not be made): the lock is taken now. Another window
-    // that made the store meanwhile has the say.
-    session.lease = await _lease(files, o);
-    if (await _there(files.sqlite)) throw const _Again();
+    // The move was not tried (the store could not be made, or the lock could not be had): the
+    // lock is taken now.
+    session.lease = await _lease(files, o, beforeWait: () => _closeQuietly(store));
+    if (await _there(files.sqlite)) {
+      // Another window that made the store meanwhile has the say. Or it is this attempt's own
+      // failed open that made the file: the opener creates it before it can fail (a file system
+      // that refuses WAL, a migrator that fails) - a stub with no store in it, which is removed,
+      // or the launch would find a store that does not open and be blocked at every start.
+      final stub = store == null && !newHere && await _removeStub(files);
+      if (!stub) throw const _Again();
+    }
   }
   await _closeQuietly(store);
   final Database db;
@@ -355,10 +395,46 @@ Future<StorageStart> _fallback(
   final lease = session.take()!;
   final storage = SembastStorage(
     db,
-    land: () => _land(files, lease.release),
+    land: (closeOld) => _land(files, closeOld, lease.release),
     onClose: lease.release,
   );
   return StorageStart(storage, failed: true);
+}
+
+/// Removes the new store's file that a failed open of THIS attempt left, with its log, its shared
+/// memory and an empty folder of blobs - and only that: never a file with a schema version in its
+/// header, with committed data in its log, or with blobs beside it. False when it is not removed.
+Future<bool> _removeStub(StorageFiles files) async {
+  try {
+    if (await FileSystemEntity.type(files.sqlite, followLinks: false) !=
+        FileSystemEntityType.file) {
+      return false;
+    }
+    final raf = await File(files.sqlite).open();
+    final Uint8List head;
+    try {
+      head = await raf.read(100);
+    } finally {
+      await raf.close();
+    }
+    // What this code makes of a store stamps its schema version in the header (`user_version`,
+    // four bytes at 60) together with the `meta` row.
+    if (head.length >= 64 && ByteData.sublistView(head).getInt32(60) != 0) return false;
+    final log = File('${files.sqlite}-wal');
+    if (await log.exists() && await log.length() > 0) return false;
+    final blobs = Directory(files.blobs);
+    if (await blobs.exists() && !await blobs.list().isEmpty) return false;
+    await _remove([
+      files.sqlite,
+      '${files.sqlite}-wal',
+      '${files.sqlite}-shm',
+      '${files.sqlite}-journal',
+      files.blobs,
+    ]);
+    return true;
+  } catch (_) {
+    return false;
+  }
 }
 
 /// The new store is the data: the ports, over a backend that can be replaced.
@@ -427,9 +503,12 @@ Future<void> _remove(Iterable<String> paths) async {
   if (first != null) Error.throwWithStackTrace(first, at!);
 }
 
-/// Everything the app made on a device, the new store's files and the old database's.
+/// Everything the app made on a device, the new store's files and the old database's - but the
+/// lock and owner files beside it (`<old>.migrate.lock`, `.migrate.owner`): whoever holds them is
+/// held up by them (a lock file removed while it is held is a lock nobody else can see), and the
+/// owner file goes with the lock's release.
 List<String> _everything(StorageFiles files) => [
-  ...files.oldSidecars,
+  files.oldTemp,
   files.old,
   ...files.newFiles,
   files.blobs,
@@ -438,7 +517,8 @@ List<String> _everything(StorageFiles files) => [
 /// "Delete everything on this device", on the ports: the contract has no call that removes what
 /// it cannot list (a session of a chat that is gone, a namespace a migration carried), so the
 /// new store's files go - the old database too (it holds the same data, kept only until the
-/// releases that move it are behind us) - and an empty store is opened in their place.
+/// releases that move it are behind us) - and an empty store is opened in their place. When that
+/// cannot be done the storage is lost ([StorageLost]): its files are gone and nothing is open.
 Future<void> _erase(SwappableBackend backend, StorageFiles files) async {
   Object? failure;
   StackTrace? at;
@@ -451,31 +531,74 @@ Future<void> _erase(SwappableBackend backend, StorageFiles files) async {
       failure = e;
       at = st;
     }
-    final fresh = await openNew(files.sqlite, files.blobs);
-    // Nothing of the old database is to be moved into it, whatever turns up there later.
-    await markMigrationComplete(fresh);
-    return fresh;
+    return _openEmpty(files);
   });
   final failed = failure;
   if (failed != null) Error.throwWithStackTrace(failed, at!);
 }
 
-/// "Delete everything" on a launch that ran on the old database: the old database is closed and
-/// removed with what is beside it, the new store's files too, and the app goes on with a new,
-/// empty store marked complete - never on a sembast file that the next launch does not read.
-Future<AppStorage> _land(StorageFiles files, Future<void> Function() letGo) async {
-  // The lock is a file beside the old database: let go of it before it is removed.
-  await letGo();
+/// A new store, empty, marked complete (nothing of the old database is to be moved into it,
+/// whatever turns up there later). [StorageLost] when it cannot be had.
+Future<SqliteStorage> _openEmpty(StorageFiles files) async {
+  final SqliteStorage fresh;
+  try {
+    fresh = await openNew(files.sqlite, files.blobs);
+  } catch (e, st) {
+    Error.throwWithStackTrace(StorageLost(e), st);
+  }
+  try {
+    await markComplete(fresh);
+  } catch (e, st) {
+    await _closeQuietly(fresh);
+    Error.throwWithStackTrace(StorageLost(e), st);
+  }
+  return fresh;
+}
+
+/// "Delete everything" on a launch that ran on the old database: the app goes on with a new,
+/// empty store marked complete - never on a sembast file that the next launch does not read. The
+/// new store is made FIRST, while the old database is still the page's (if it cannot be made
+/// there is somewhere to go on); then the old database is closed and removed. The lock beside it
+/// is kept until all that is done, so that a window that waits for it finds the end, not the
+/// middle.
+Future<AppStorage> _land(
+  StorageFiles files,
+  Future<void> Function() closeOld,
+  Future<void> Function() letGo,
+) async {
   Object? failure;
   StackTrace? at;
   try {
-    await _remove(_everything(files));
+    await _remove([...files.newFiles, files.blobs]);
   } catch (e, st) {
     failure = e;
     at = st;
   }
-  final fresh = await openNew(files.sqlite, files.blobs);
-  await markMigrationComplete(fresh);
+  final SqliteStorage fresh;
+  try {
+    fresh = await _openEmpty(files);
+  } on StorageLost catch (lost, st) {
+    // Nothing is lost: the old database is untouched and open, and this launch goes on with it.
+    Error.throwWithStackTrace(lost.cause, st);
+  }
+  try {
+    await closeOld();
+  } catch (_) {
+    await _closeQuietly(fresh);
+    rethrow;
+  }
+  try {
+    await _remove([files.oldTemp, files.old]);
+  } catch (e, st) {
+    failure ??= e;
+    at ??= st;
+  }
+  try {
+    await letGo();
+  } catch (e, st) {
+    failure ??= e;
+    at ??= st;
+  }
   final next = _portsOver(fresh, files);
   if (failure != null) Error.throwWithStackTrace(StorageEraseFailed(next, failure), at!);
   return next;
@@ -484,28 +607,28 @@ Future<AppStorage> _land(StorageFiles files, Future<void> Function() letGo) asyn
 // ---------------------------------------------------------------------------------------------
 // A blocked start
 
-StorageBlocked _describe(StorageFiles files, StorageStartOptions o, _Blocked b) {
+StorageBlocked _describe(StorageFiles? files, StorageStartOptions o, _Blocked b) {
   final save = o.save;
   return StorageBlocked(
     detail: '${b.cause}',
-    export: save == null ? null : () => _exportCopy(files, save),
+    folder: files == null ? null : p.dirname(files.sqlite),
+    export: save == null || files == null ? null : () => _exportCopy(files, save),
     quit: Platform.isLinux || Platform.isMacOS || Platform.isWindows ? () => exit(0) : null,
   );
 }
 
 /// A copy of what the store is made of, in one ZIP the person saves where they want: the new
 /// store's database, its log, its folder of blobs, and the old database that is still beside it.
-/// False when the person cancelled; throws when there is nothing to copy or it cannot be read.
+/// False when the person cancelled; throws when there is nothing to copy, it cannot be read, or it
+/// is more than one copy holds ([StorageCopyTooLarge]: the folder is then copied by hand).
 Future<bool> _exportCopy(StorageFiles files, StorageSaveFile save) async {
+  final folder = p.dirname(files.sqlite);
   final entries = <(String, Uint8List)>[];
   var total = 0;
   Future<void> add(String path, String name) async {
-    final bytes = await File(path).readAsBytes();
-    total += bytes.length;
-    if (total > ZipLimits.maxTotalBytes) {
-      throw const ZipWriteError('too-large', 'more data than one copy can hold');
-    }
-    entries.add((name, bytes));
+    total += await File(path).length();
+    if (total > copyLimit) throw StorageCopyTooLarge(folder);
+    entries.add((name, await File(path).readAsBytes()));
   }
 
   for (final path in [files.old, files.sqlite, '${files.sqlite}-wal', '${files.sqlite}-shm']) {
@@ -524,5 +647,12 @@ Future<bool> _exportCopy(StorageFiles files, StorageSaveFile save) async {
   final now = DateTime.now();
   String two(int n) => n.toString().padLeft(2, '0');
   final name = 'agent-data-${now.year}${two(now.month)}${two(now.day)}.zip';
-  return save(name, writeZip(entries));
+  final Uint8List zip;
+  try {
+    zip = writeZip(entries);
+  } on ZipWriteError {
+    // Too many files, or a name or a size the format cannot hold.
+    throw StorageCopyTooLarge(folder);
+  }
+  return save(name, zip);
 }

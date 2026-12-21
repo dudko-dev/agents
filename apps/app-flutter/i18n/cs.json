@@ -294,5 +294,7 @@
   "fl.storage.quit": "Ukončit",
   "fl.storage.waiting": "Je otevřené jiné okno aplikace. Toto okno počká, až se zavře, a pak úložiště aktualizuje.",
   "fl.storage.deleteFailedTitle": "Nebylo smazáno všechno",
-  "fl.storage.deleteFailed": "Část dat se nepodařilo smazat: {error}. Zkusit znovu?"
+  "fl.storage.deleteFailed": "Část dat se nepodařilo smazat: {error}. Zkusit znovu?",
+  "fl.storage.folder": "Datové soubory jsou v této složce: {folder}",
+  "fl.storage.exportTooLarge": "Dat je příliš mnoho, než aby se dala uložit jako jedna kopie. Zkopírujte tuto složku ručně: {folder}"
 }

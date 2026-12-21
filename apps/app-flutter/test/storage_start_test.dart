@@ -294,15 +294,17 @@ void main() {
       final s = run.storage;
       expect(await s.chats.list(), isNotEmpty);
       expect(blobFiles(), greaterThan(0), reason: 'the test holds bytes beside the database');
-      // What a move leaves beside the old database: its lock, its owner, sembast's compacting file.
-      final sidecars = ['$oldPath.migrate.lock', '$oldPath.migrate.owner', oldTempPath];
-      for (final f in sidecars) {
+      // What a move leaves beside the old database: its lock and owner (never removed: whoever
+      // holds them is held up by them) and sembast's compacting file.
+      final coordination = ['$oldPath.migrate.lock', '$oldPath.migrate.owner'];
+      for (final f in [...coordination, oldTempPath]) {
         File(f).writeAsStringSync('left by a move');
       }
       await s.deleteEverything();
       expect(blobFiles(), 0, reason: 'no byte of what was deleted is left');
-      for (final f in sidecars) {
-        expect(File(f).existsSync(), isFalse, reason: f);
+      expect(File(oldTempPath).existsSync(), isFalse);
+      for (final f in coordination) {
+        expect(File(f).existsSync(), isTrue, reason: '$f is not for an erase to remove');
       }
 
       expect(await s.chats.list(), isEmpty);

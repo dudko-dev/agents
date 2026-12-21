@@ -205,6 +205,8 @@ Future<DemoAppState> pumpApp(
   bool storageFailed = false,
   // Under the root that builds the page again on another storage (`DemoRoot`), as the app runs.
   bool root = false,
+  // What the root does when the storage was lost (only under [root]).
+  Future<void> Function()? restartStorage,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -255,7 +257,9 @@ Future<DemoAppState> pumpApp(
     },
   );
   await tester.pumpWidget(
-    root ? DemoRoot(key: UniqueKey(), deps: deps) : DemoApp(key: UniqueKey(), deps: deps),
+    root
+        ? DemoRoot(key: UniqueKey(), deps: deps, restartStorage: restartStorage)
+        : DemoApp(key: UniqueKey(), deps: deps),
   );
   await settle(tester);
   return tester.state<DemoAppState>(find.byType(DemoApp));

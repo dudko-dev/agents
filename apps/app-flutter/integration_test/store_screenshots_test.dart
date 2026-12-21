@@ -55,7 +55,14 @@ const _openAiKey = 'sk-demo-not-a-real-key-000000000000000000';
 Future<void> _removeDatabase(String name) async {
   final dir = (await getApplicationSupportDirectory()).path;
   final files = StorageFiles(dir, name);
-  for (final path in [...files.oldSidecars, files.old, ...files.newFiles, files.blobs]) {
+  for (final path in [
+    '${files.old}.migrate.lock',
+    '${files.old}.migrate.owner',
+    files.oldTemp,
+    files.old,
+    ...files.newFiles,
+    files.blobs,
+  ]) {
     try {
       final type = await FileSystemEntity.type(path);
       if (type == FileSystemEntityType.directory) {

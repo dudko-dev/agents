@@ -280,5 +280,7 @@
   "fl.storage.quit": "Çık",
   "fl.storage.waiting": "Uygulamanın başka bir penceresi açık. Bu pencere onun kapanmasını bekler, sonra depolamayı günceller.",
   "fl.storage.deleteFailedTitle": "Her şey silinmedi",
-  "fl.storage.deleteFailed": "Verilerin bir kısmı silinemedi: {error}. Tekrar denensin mi?"
+  "fl.storage.deleteFailed": "Verilerin bir kısmı silinemedi: {error}. Tekrar denensin mi?",
+  "fl.storage.folder": "Veri dosyaları şu klasörde: {folder}",
+  "fl.storage.exportTooLarge": "Veriler tek bir kopya olarak kaydedilemeyecek kadar büyük. Bu klasörü elle kopyalayın: {folder}"
 }
