@@ -33,6 +33,7 @@ import 'search/device/platform.dart';
 import 'speech/stt_model.dart';
 import 'speech/stt_platform.dart';
 import 'storage/start.dart';
+import 'storage/taken.dart';
 import 'storage/error_screen.dart';
 import 'storage/update_screen.dart';
 import 'tts/tts_assets.dart';
@@ -118,9 +119,9 @@ Future<void> runAgentApp({
   // What this device offers pictures (the browser's graphics chip, or a computer), asked while
   // the database opens - never a download.
   final pictures = deviceRuntimeOffered() ? picturePlatform() : null;
-  // Where the app keeps its data (`storage/start.dart`): on a device the storage ports over SQLite,
-  // with the old database moved to it once - behind a screen of its own, before any store of the
-  // app exists; on the web sembast, as it has always been.
+  // Where the app keeps its data (`storage/start.dart`): the storage ports over SQLite on a device
+  // and over IndexedDB on the web, the old database moved to them once - behind a screen of its
+  // own, before any store of the app exists.
   final moving = ValueNotifier<double?>(null);
   final waiting = ValueNotifier<bool>(false);
   Future<StorageStart> begin() => startStorage(
@@ -165,6 +166,7 @@ Future<void> runAgentApp({
   final deps = DemoDeps(
     storage: start.storage,
     storageFailed: start.failed,
+    storageStopped: start.stopped,
     vault: vault ?? defaultVault(namespace: 'dudko-agent-demo'),
     // An attached PDF's text: pdfrx on PDFium, off the UI isolate (`engines/pdf_engine.dart`).
     pdf: PdfrxTextEngine(),
@@ -283,6 +285,13 @@ Future<void> runAgentApp({
     }
   }
 
+  // The database was taken from under this launch (the web: another window deleted or upgraded
+  // it, or the browser closed it): the screen with Try again, at once, instead of a failure on the
+  // next save. Try again closes the storage the app is on now (not the launch's first one: after
+  // "Delete everything" on a launch that ran on the old database it is another) and starts it
+  // again (`storage/taken.dart`).
+  late final StorageTaken taken;
+
   // The storage could not be opened again after "Delete everything" (its files are removed and
   // the new ones would not open): the start goes through its screens again - a blocked one asks
   // what to do - and the page is built again on what it opens.
@@ -290,11 +299,24 @@ Future<void> runAgentApp({
     final again = await begin();
     deps
       ..storage = again.storage
-      ..storageFailed = again.failed;
+      ..storageFailed = again.failed
+      ..storageStopped = again.stopped;
     runApp(DemoRoot(key: UniqueKey(), deps: deps, restartStorage: restartStorage));
     lookLater(again);
+    taken.watch(again);
   }
+
+  taken = StorageTaken(
+    current: () => deps.storage,
+    show: (problem, retry) async {
+      await words;
+      setAppLanguage(startLanguage);
+      runApp(StorageErrorScreen(problem: problem, onRetry: retry));
+    },
+    restart: restartStorage,
+  );
 
   runApp(DemoRoot(deps: deps, restartStorage: restartStorage));
   lookLater(start);
+  taken.watch(start);
 }
