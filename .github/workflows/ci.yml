@@ -473,6 +473,31 @@ jobs:
         run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && pnpm --filter @dudko.dev/agent-web-react exec playwright install --with-deps chromium
       - run: pnpm nx run-many -t dart:analyze dart:format-check dart:test dart:test-wasm -p agent-store-indexeddb-dart --parallel=1
 
+  # The IndexedDB store in TypeScript (packages/agent-store-indexeddb: the storage contract in the
+  # browser, the backend of the web app). Its pure parts run in the Checks job; this one has the
+  # browser: the engine's own tests (key order, atomicity, blobs of 1-4 MB in parts, Web Locks,
+  # versionchange / blocked / detach, notices between tabs) and the contract's 25 scenarios plus the
+  # chat-merge cases through the contract's Node runner, with Playwright's Chromium behind the
+  # harness. Its own job on the browser image: it needs a browser.
+  store-web:
+    name: Browser (storage on IndexedDB)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Chromium
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && pnpm --filter @dudko.dev/agent-store-indexeddb exec playwright install --with-deps chromium
+      - run: pnpm --filter @dudko.dev/agent-store-indexeddb run schema:check
+      - run: pnpm nx run @dudko.dev/agent-store-indexeddb:test:e2e
+
   # The Rust port of the core (packages/agent-rust: the crate `dudko-agent`): clippy with warnings
   # as errors, rustfmt, the licences of every crate in Cargo.lock, its unit and end-to-end tests (a
   # scripted OpenAI-compatible endpoint on loopback, no key; the shared gateway store's against a
