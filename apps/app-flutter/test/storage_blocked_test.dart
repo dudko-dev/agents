@@ -446,6 +446,7 @@ void main() {
       }
       expect(watch.waits, [true], reason: 'it says it waits');
       expect(watch.updating, 1, reason: 'on the "updating" screen');
+      expect(watch.screens, ['updating', 'waiting']);
       await Future<void>.delayed(const Duration(milliseconds: 600));
       expect(finished, isFalse, reason: 'it moves nothing while the other holds the old database');
       expect(blobFiles(), 0);
@@ -454,6 +455,11 @@ void main() {
       await holder.saw('released');
       final run = await done.timeout(const Duration(seconds: 60));
       expect(watch.waits, [true, false]);
+      expect(watch.screens, [
+        'updating',
+        'waiting',
+        'resumed',
+      ], reason: 'put up once: the move after the wait does not put it up again');
       expect(run.start.failed, isFalse);
       expect(run.storage.onPorts, isTrue);
       expect([for (final c in await run.storage.chats.list()) c.id], ['chat-1']);
@@ -609,14 +615,59 @@ void main() {
           await Future<void>.delayed(const Duration(milliseconds: 50));
         }
         expect(watch.waits, [true], reason: 'it says it waits');
+        expect(watch.screens, [
+          'updating',
+          'waiting',
+        ], reason: 'nothing is moving yet, and the waiting line has a screen to be on');
         expect(File(oldTempPath).existsSync(), isTrue, reason: 'nothing was renamed meanwhile');
         await held.release();
         final run = await done.timeout(const Duration(seconds: 60));
         expect(watch.waits, [true, false]);
+        expect(watch.screens, [
+          'updating',
+          'waiting',
+          'resumed',
+        ], reason: 'put up once: the move after the wait does not put it up again');
         expect([for (final c in await run.storage.chats.list()) c.id], ['chat-1']);
         expect(File(oldTempPath).existsSync(), isFalse);
       },
     );
+
+    test('a window that waits because its own store cannot be made, and another window runs on '
+        'the old database, shows the screen that says so', () async {
+      await writeOldDatabase(oldPath);
+      final held = await MigrationLock.beside(oldPath).acquire();
+      io.openNew = (_, _) async => throw StateError('no room');
+      final watch = Watch();
+      final done = launch(watch: watch, onBlocked: giveUp);
+      for (var i = 0; i < 200 && !watch.waits.contains(true); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      expect(watch.waits, [true], reason: 'it says it waits');
+      expect(watch.screens, [
+        'updating',
+        'waiting',
+      ], reason: 'no move was tried: the screen is put up for the wait');
+
+      await held.release();
+      final run = await done.timeout(const Duration(seconds: 60));
+      expect(watch.screens, ['updating', 'waiting', 'resumed']);
+      expect(watch.blocked, isEmpty);
+      expect(run.start.failed, isTrue, reason: 'it runs on the old database');
+      expect(run.storage.onPorts, isFalse);
+    });
+
+    test('the screen that asks what to do takes the place of the "updating" one: after a retry it '
+        'is put up again', () async {
+      await writeOldDatabase(oldPath);
+      Directory('$oldPath.migrate.lock').createSync();
+      final watch = Watch();
+      await launch(
+        watch: watch,
+        onBlocked: (b) async => Directory('$oldPath.migrate.lock').deleteSync(),
+      );
+      expect(watch.screens, ['updating', 'blocked', 'updating']);
+    });
 
     test('a window that waits has let go of its store first: nothing is held open under the '
         'other', () async {
@@ -1108,17 +1159,210 @@ void main() {
       expect(cause.path, oldTempPath);
     });
 
-    test('the first failure is thrown after the rest were tried; the store goes on, and a second '
-        'go removes what is left', () async {
+    test('the old database goes first: when it cannot be removed nothing else is - the store stays '
+        'open, complete and as it was - and a second go removes everything', () async {
       await writeOldDatabase(oldPath);
       final run = await launch();
-      final s = run.storage;
+      final s = run.storage as PortStorage;
       File(oldTempPath).writeAsStringSync('left');
+      Directory('$newPath-blobs').createSync(recursive: true);
+      File('$newPath-blobs/blob').writeAsStringSync('bytes');
+      final removed = <String>[];
+      var opens = 0;
+      var failing = true;
+      io.removePath = (path) async {
+        if (failing && path == oldPath) throw FileSystemException('permission denied', path);
+        removed.add(path);
+        await defaults.removePath(path);
+      };
+      io.openNew = (sqlite, blobs) {
+        opens++;
+        return defaults.openNew(sqlite, blobs);
+      };
+
+      Object? thrown;
+      try {
+        await s.deleteEverything();
+      } catch (e) {
+        thrown = e;
+      }
+      final failed = thrown as StorageEraseFailed;
+      expect(identical(failed.next, s), isTrue);
+      expect((failed.cause as FileSystemException).path, oldPath);
+      expect(File(oldPath).existsSync(), isTrue, reason: 'the one that failed is still there');
+      expect(File(oldTempPath).existsSync(), isFalse, reason: 'its compacting file went');
+      expect(removed, [oldTempPath], reason: 'nothing of the new store was removed');
+      expect(File(newPath).existsSync(), isTrue);
+      expect(File('$newPath-blobs/blob').existsSync(), isTrue);
+      expect(opens, 0, reason: 'the store was not closed and made again');
+      // The store goes on as it was: complete (the old file that stayed is never moved into it).
+      expect(await isMigrationComplete(s.backend), isTrue);
+      await s.putChat(
+        const ChatRecord(
+          id: 'after',
+          title: 'After',
+          createdAt: 1,
+          updatedAt: 2,
+          messages: [
+            {'id': 'm', 'role': 'user', 'content': 'written after'},
+          ],
+        ),
+      );
+      expect([for (final c in await s.chats.list()) c.id], ['after']);
+
+      failing = false;
+      final again = await s.deleteEverything();
+      expect(identical(again, s), isTrue);
+      expect(File(oldPath).existsSync(), isFalse);
+      expect(File('$newPath-blobs/blob').existsSync(), isFalse);
+      expect(await s.chats.list(), isEmpty);
+      await stop();
+      final restarted = await launch();
+      expect(restarted.updating, 0, reason: 'nothing is moved into the empty store');
+      expect(await restarted.storage.chats.list(), isEmpty);
+    });
+
+    test(
+      'an old file that cannot be removed and a new store that cannot be opened: the erase '
+      'stops at the first, and a restart brings back none of the chats that were deleted',
+      () async {
+        await writeOldDatabase(oldPath);
+        final run = await launch();
+        final s = run.storage;
+        expect([for (final c in await s.chats.list()) c.id], ['chat-1']);
+        var opens = 0;
+        io.removePath = (path) async {
+          if (path == oldPath) throw FileSystemException('in use', path);
+          await defaults.removePath(path);
+        };
+        io.openNew = (sqlite, blobs) async {
+          opens++;
+          throw StateError('no room');
+        };
+
+        Object? thrown;
+        try {
+          await s.deleteEverything();
+        } catch (e) {
+          thrown = e;
+        }
+        // Not "the storage is lost": the new store was never touched.
+        expect(thrown, isA<StorageEraseFailed>());
+        expect(identical((thrown as StorageEraseFailed).next, s), isTrue);
+        expect(opens, 0);
+        expect(File(newPath).existsSync(), isTrue, reason: 'the complete store is still there');
+        expect(File(oldPath).existsSync(), isTrue);
+        expect(await isMigrationComplete((s as PortStorage).backend), isTrue);
+        expect(await s.chats.list(), isEmpty);
+
+        // The restart: the disk is as it was found, and the old data is not moved again.
+        await stop();
+        io.removePath = defaults.removePath;
+        io.openNew = defaults.openNew;
+        var moves = 0;
+        io.migrateOld = ({required legacy, required backend, options = const MigrationOptions()}) {
+          moves++;
+          return migrateFromSembast(legacy: legacy, backend: backend, options: options);
+        };
+        final again = await launch();
+        expect(moves, 0, reason: 'the store is complete: the old file is not moved');
+        expect(again.updating, 0);
+        expect(again.start.failed, isFalse);
+        expect(await again.storage.chats.list(), isEmpty, reason: 'chat-1 did not come back');
+        expect(File(oldPath).existsSync(), isTrue, reason: 'left for the person to try again');
+      },
+    );
+
+    test('a storage that is lost has removed the old database before: a restart finds nothing to '
+        'move', () async {
+      await writeOldDatabase(oldPath);
+      final run = await launch();
+      var fails = true;
+      io.openNew = (sqlite, blobs) async {
+        if (fails) throw StateError('no room');
+        return defaults.openNew(sqlite, blobs);
+      };
+      await expectLater(run.storage.deleteEverything(), throwsA(isA<StorageLost>()));
+      expect(File(oldPath).existsSync(), isFalse, reason: 'it went first');
+      expect(File(newPath).existsSync(), isFalse);
+
+      await stop();
+      fails = false;
+      final again = await launch();
+      expect(again.updating, 0, reason: 'a fresh install: nothing to move');
+      expect(again.start.failed, isFalse);
+      expect(await again.storage.chats.list(), isEmpty);
+    });
+
+    test('a storage that is lost and tried again goes on to a new store even where the old file '
+        'cannot be removed: marked complete, it is never moved into', () async {
+      await writeOldDatabase(oldPath);
+      final run = await launch();
+      final s = run.storage as PortStorage;
+      var fails = true;
+      io.openNew = (sqlite, blobs) async {
+        if (fails) throw StateError('no room');
+        return defaults.openNew(sqlite, blobs);
+      };
+      await expectLater(s.deleteEverything(), throwsA(isA<StorageLost>()));
+      // An old database turns up again, and cannot be removed: nothing is open to keep.
+      await writeOldDatabase(oldPath);
+      io.removePath = (path) async {
+        if (path == oldPath) throw FileSystemException('in use', path);
+        await defaults.removePath(path);
+      };
+      fails = false;
+      var opens = 0;
+      io.openNew = (sqlite, blobs) {
+        opens++;
+        return defaults.openNew(sqlite, blobs);
+      };
+
+      Object? thrown;
+      try {
+        await s.deleteEverything();
+      } catch (e) {
+        thrown = e;
+      }
+      final failed = thrown as StorageEraseFailed;
+      expect((failed.cause as FileSystemException).path, oldPath);
+      expect(identical(failed.next, s), isTrue);
+      expect(
+        await s.chats.list(),
+        isEmpty,
+        reason: 'a new store is open: this storage is not lost',
+      );
+      expect(await isMigrationComplete(s.backend), isTrue);
+      expect(opens, 1);
+
+      // It is not lost any more: there is a store to keep, and the old file that stays stops the
+      // erase before that store is touched.
+      await expectLater(s.deleteEverything(), throwsA(isA<StorageEraseFailed>()));
+      expect(opens, 1, reason: 'the store was not closed and made again');
+      expect(await isMigrationComplete(s.backend), isTrue);
+
+      await stop();
+      io.removePath = defaults.removePath;
+      var moves = 0;
+      io.migrateOld = ({required legacy, required backend, options = const MigrationOptions()}) {
+        moves++;
+        return migrateFromSembast(legacy: legacy, backend: backend, options: options);
+      };
+      final again = await launch();
+      expect(moves, 0);
+      expect(await again.storage.chats.list(), isEmpty);
+    });
+
+    test('a new store that cannot be removed after the old database went: the store goes on, '
+        'empty and complete, and a second go removes what is left', () async {
+      await writeOldDatabase(oldPath);
+      final run = await launch();
+      final s = run.storage as PortStorage;
       Directory('$newPath-blobs').createSync(recursive: true);
       File('$newPath-blobs/blob').writeAsStringSync('bytes');
       var failing = true;
       io.removePath = (path) async {
-        if (failing && path == oldPath) throw FileSystemException('permission denied', path);
+        if (failing && path == '$newPath-blobs') throw FileSystemException('in use', path);
         await defaults.removePath(path);
       };
 
@@ -1130,17 +1374,14 @@ void main() {
       }
       final failed = thrown as StorageEraseFailed;
       expect(identical(failed.next, s), isTrue);
-      expect(failed.cause, isA<FileSystemException>());
-      expect(File(oldPath).existsSync(), isTrue, reason: 'the one that failed is still there');
-      expect(File(oldTempPath).existsSync(), isFalse, reason: 'the rest went');
-      expect(File('$newPath-blobs/blob').existsSync(), isFalse);
-      // The store goes on, empty and complete: the old file that stayed is not moved into it.
+      expect(File(oldPath).existsSync(), isFalse, reason: 'it went first');
+      expect(File('$newPath-blobs/blob').existsSync(), isTrue, reason: 'the one that failed');
       expect(await s.chats.list(), isEmpty);
-      expect(await isMigrationComplete((s as PortStorage).backend), isTrue);
+      expect(await isMigrationComplete(s.backend), isTrue);
 
       failing = false;
       await s.deleteEverything();
-      expect(File(oldPath).existsSync(), isFalse);
+      expect(File('$newPath-blobs/blob').existsSync(), isFalse);
       await stop();
       final again = await launch();
       expect(again.updating, 0, reason: 'nothing is moved into the empty store');

@@ -291,22 +291,30 @@ resumable and re-checked against the old database at every try.
 file lock, with a heartbeat), and a launch that stays on the old database **keeps that lock for
 its whole session**. A second window of the app on a desktop cannot then complete the move under
 it and leave the first writing sembast; it waits on its "Updating storage" screen, which says
-why (`fl.storage.waiting`: another window of the app is open). When the lock is let go the waiting
-window **starts its attempt over from the files as they are then** (it closed its own store
-before it waited, so that no file is held open under the other window): the first window may have
-moved, or deleted everything, in between. The lock is let go when the launch ends or, after
+why (`fl.storage.waiting`: another window of the app is open) - whatever it waits at: the move,
+a compaction put back (`~<name>`), or the old database because its own new store could not be
+made (the screen is put up for the wait if the move did not already). When the lock is let go the
+waiting window **starts its attempt over from the files as they are then** (it closed its own
+store before it waited, so that no file is held open under the other window): the first window may
+have moved, or deleted everything, in between. The lock is let go when the launch ends or, after
 "Delete everything", when the fresh store is made.
 
 **Delete everything on this device** empties what the app keeps, in this order: the page lets go of
 the agent (a run in flight cannot save its chat into what is being erased), the stored data goes,
 and only then the keys and the MCP servers. On a device the new files and the blobs directory (and
 sembast's `~<name>` compacting file, and the old database file) are removed, and an empty store
-marked complete is opened - **from a launch that stayed on the old database too**, which lands on
-the new store (the page is built again on it), never on a sembast file the next launch does not
-read. That launch **makes the fresh store first, while sembast is still open, and holds the move's
-lock until the fresh store is marked**: a window that waits for the lock then finds the new store
-complete, not a half-erased state; and if the fresh store cannot be made the page stays on the old
-database, intact. The lock file and the owner file (`.migrate.lock`, `.migrate.owner`) are never
+marked complete is opened. **The old database goes first**, while the new store is still open,
+complete and untouched: if it cannot be removed (it is in use) the erase stops there and tells so
+(`fl.storage.deleteFailed`), and nothing else is removed - the complete store is never moved
+into, so a restart cannot bring the deleted chats back from the old file; only then are the new
+files removed and a new store made, and if that cannot be done (`StorageLost`) there is no old
+database left to move. A **try after `StorageLost`** has no store to keep, so an old file that
+cannot be removed does not stop it: it goes on to a new store, marked complete, and tells the
+failure after. **A launch that stayed on the old database** lands on the new store (the page is
+built again on it), never on a sembast file the next launch does not read: it **makes the fresh
+store first, while sembast is still open, and holds the move's lock until the fresh store is
+marked**: a window that waits for the lock then finds the new store complete, not a half-erased
+state; and if the fresh store cannot be made the page stays on the old database, intact. The lock file and the owner file (`.migrate.lock`, `.migrate.owner`) are never
 removed by an erase: they are the mutex other windows wait on. A file that cannot be removed does
 not end it silently: the app says what failed (`fl.storage.deleteFailed`) and offers **Try again**;
 the keys are untouched until the data is gone. If the files are gone and **no new store would

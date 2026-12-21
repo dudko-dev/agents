@@ -79,6 +79,11 @@ class Watch {
   final log = <String>[];
   final waits = <bool>[];
   final blocked = <StorageBlocked>[];
+
+  /// What the person was shown, in order: `updating` (the screen is put up), `waiting` (it says
+  /// that this window waits for another), `resumed` (it is let in), `blocked` (the screen that
+  /// asks what to do).
+  final screens = <String>[];
 }
 
 /// A launch over [dir]. [watch] gets what the callbacks say as it goes.
@@ -93,13 +98,20 @@ Future<Run> launch({
     databaseName: dbName,
     options: StorageStartOptions(
       supportPath: supportPath ?? dir.path,
-      onUpdating: () => w.updating++,
+      onUpdating: () {
+        w.updating++;
+        w.screens.add('updating');
+      },
       onProgress: w.fractions.add,
-      onWaiting: w.waits.add,
+      onWaiting: (waits) {
+        w.waits.add(waits);
+        w.screens.add(waits ? 'waiting' : 'resumed');
+      },
       onBlocked: onBlocked == null
           ? null
           : (b) {
               w.blocked.add(b);
+              w.screens.add('blocked');
               return onBlocked(b);
             },
       save: save,
