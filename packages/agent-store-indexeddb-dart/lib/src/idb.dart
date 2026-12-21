@@ -162,11 +162,17 @@ final class CursorReader {
 
 /// Opens (creating, upgrading) the database [name] at [version]. [upgrade] runs in the
 /// `versionchange` transaction with the version the database had (0: new).
+///
+/// [blocked] is told when another connection (a tab of an older release, which does not close at
+/// `versionchange`) keeps an upgrade waiting. The open is not failed, and no time limit is put on
+/// it: it goes through the moment that connection closes, so what a host does with the call is its
+/// own (tell the person to close the other windows, and go on waiting).
 Future<IDBDatabase> openDatabase(
   String name,
   int version,
-  void Function(IDBDatabase db, IDBTransaction tx, int oldVersion) upgrade,
-) {
+  void Function(IDBDatabase db, IDBTransaction tx, int oldVersion) upgrade, {
+  void Function()? blocked,
+}) {
   final done = Completer<IDBDatabase>();
   final IDBOpenDBRequest req;
   try {
@@ -188,6 +194,9 @@ Future<IDBDatabase> openDatabase(
       }
     }
   }).toJS;
+  req.onblocked = ((Event _) {
+    if (!done.isCompleted) blocked?.call();
+  }).toJS;
   req.onsuccess = ((Event _) {
     if (!done.isCompleted) done.complete(req.result as IDBDatabase);
   }).toJS;
@@ -199,10 +208,31 @@ Future<IDBDatabase> openDatabase(
   return done.future;
 }
 
+/// The browser cannot list its databases: `indexedDB.databases()` is missing (Firefox before 126,
+/// the ESR 115) or failed. It says nothing about whether a database is there.
+final class DatabaseListUnavailable implements Exception {
+  const DatabaseListUnavailable(this.cause);
+
+  final Object cause;
+
+  @override
+  String toString() => 'the browser cannot list its databases: $cause';
+}
+
 /// The version of an existing database (the newer one a refused opening found), or null if there
-/// is none. Opens without a version, so it never creates or upgrades anything it did not find.
+/// is none. Asks the browser for its list of databases, so it never creates or upgrades anything.
+///
+/// Throws [DatabaseListUnavailable] where the browser cannot list: "I cannot tell" is not "there
+/// is none", and a caller that treats the two alike takes a database it could not see for one it
+/// is free to make.
 Future<int?> versionOf(String name) async {
-  final names = await idbFactory().databases().toDart;
+  final factory = idbFactory();
+  final JSArray<IDBDatabaseInfo> names;
+  try {
+    names = await factory.databases().toDart;
+  } catch (e) {
+    throw DatabaseListUnavailable(e);
+  }
   for (final info in names.toDart) {
     if (info.name == name) return info.version;
   }

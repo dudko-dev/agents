@@ -9,6 +9,7 @@ import 'package:dudko_agent_store/ports.dart';
 import 'package:web/web.dart';
 
 import 'core.dart';
+import 'detached.dart';
 import 'idb.dart' as idb;
 
 /// A change another tab or window told this one of (see [IndexedDbStorage.remoteNotices]).
@@ -20,6 +21,20 @@ final class RemoteNotice {
   final StorageNotice notice;
 }
 
+/// Whether a database is there, as far as the browser can say.
+enum Existence {
+  /// The browser's list of databases has it.
+  yes,
+
+  /// The browser listed its databases and it is not among them.
+  no,
+
+  /// The browser cannot list them (`indexedDB.databases()` is missing in Firefox before 126, the ESR
+  /// 115, or failed), so the answer is not "no". The way to find out is to open it and look at what
+  /// is in it; what must not be done is to take it for absent.
+  unknown,
+}
+
 /// The store: an IndexedDB database behind the ports.
 ///
 /// Many tabs, windows and instances may open one database: a call is one transaction, and
@@ -28,6 +43,7 @@ final class RemoteNotice {
 final class IndexedDbStorage implements StorageBackend {
   IndexedDbStorage._(this._core, this.databaseName, this.instanceId, this._channel) {
     _core.onNotices = _committed;
+    _core.onDetached = _gone;
     final ch = _channel;
     if (ch != null) {
       ch.onmessage = ((MessageEvent e) => _heard(e.data)).toJS;
@@ -40,13 +56,27 @@ final class IndexedDbStorage implements StorageBackend {
   /// [broadcast] says whether this instance tells other tabs of its commits and hears theirs (on a
   /// BroadcastChannel named `dudko-agent-store:<databaseName>`); [clock] is the clock of
   /// `updatedAt` and of the blob grace (milliseconds; tests set their own).
+  ///
+  /// [onBlocked] is told when the opening has to wait because a tab of an OLDER release holds the
+  /// database open and does not close it (it ignores `versionchange`): the host says "close the
+  /// other windows of the app". It is a signal, not a failure: the opening is not given a time limit
+  /// and goes through the moment that tab lets go. It is only ever told when this code has to
+  /// upgrade the database, which the current schema (version 1) never does; it is here for the
+  /// release that does.
+  ///
+  /// [idbVersion] is for tests: the IndexedDB version to open at, above the schema's.
   static Future<IndexedDbStorage> open(
     String databaseName, {
     int Function()? clock,
     bool broadcast = true,
     String? instanceId,
+    void Function()? onBlocked,
+    int? idbVersion,
   }) async {
-    final core = await StoreCore.open(databaseName, StoreOptions(clock: clock));
+    final core = await StoreCore.open(
+      databaseName,
+      StoreOptions(clock: clock, onBlocked: onBlocked, idbVersion: idbVersion),
+    );
     return IndexedDbStorage._(
       core,
       databaseName,
@@ -61,13 +91,16 @@ final class IndexedDbStorage implements StorageBackend {
   static Future<void> deleteDatabase(String databaseName, {void Function()? blocked}) =>
       idb.deleteDatabase(databaseName, blocked: blocked);
 
-  /// Whether a database named [databaseName] exists (`indexedDB.databases()`: a browser that has
-  /// not got it answers false).
-  static Future<bool> exists(String databaseName) async {
+  /// Whether a database named [databaseName] exists, by the browser's list of databases
+  /// (`indexedDB.databases()`). A browser that cannot list them (Firefox before 126, the ESR 115)
+  /// answers [Existence.unknown], never [Existence.no]: a caller that has to decide on "it is not
+  /// there" (a fresh install) opens it and looks at what is in it instead.
+  static Future<Existence> exists(String databaseName) async {
     try {
-      return await idb.versionOf(databaseName) != null;
+      return await idb.versionOf(databaseName) != null ? Existence.yes : Existence.no;
     } catch (_) {
-      return false;
+      // No list (idb.DatabaseListUnavailable), or no IndexedDB at all: nothing was seen.
+      return Existence.unknown;
     }
   }
 
@@ -80,6 +113,7 @@ final class IndexedDbStorage implements StorageBackend {
   /// This instance's id on the channel: what [RemoteNotice.from] names in other instances.
   final String instanceId;
 
+  final StreamController<StoreDetached> _detached = StreamController.broadcast();
   final StreamController<StorageNotice> _own = StreamController.broadcast(sync: true);
   final StreamController<RemoteNotice> _remote = StreamController.broadcast(sync: true);
   bool _closed = false;
@@ -93,6 +127,11 @@ final class IndexedDbStorage implements StorageBackend {
   static BroadcastChannel? _openChannel(String databaseName) {
     if (!globalContext.has('BroadcastChannel')) return null;
     return BroadcastChannel('dudko-agent-store:$databaseName');
+  }
+
+  void _gone(StoreDetached d) {
+    if (_closed) return;
+    _detached.add(d);
   }
 
   void _committed(List<StorageNotice> notices) {
@@ -137,6 +176,19 @@ final class IndexedDbStorage implements StorageBackend {
     }
   }
 
+  /// Told once when the database is taken from under this instance: another tab or window is
+  /// upgrading it (a newer release), or deleting it ("Delete everything"), the browser closed the
+  /// connection, or a write found a newer schema in it. The instance's connection is closed and
+  /// every call after fails with [StoreDetached.code]. A host shows its reload screen on this at
+  /// once, instead of failing on the next save.
+  ///
+  /// A broadcast stream: a listener added after the event does not get it, and reads [detached].
+  Stream<StoreDetached> get onDetached => _detached.stream;
+
+  /// Why this instance cannot be used any more, or null while it can. Set the moment
+  /// [onDetached] fires.
+  StoreDetached? get detached => _core.detached;
+
   /// The changes this instance committed, one per notice of a call that wrote.
   @override
   Stream<StorageNotice> get notices => _own.stream;
@@ -159,5 +211,6 @@ final class IndexedDbStorage implements StorageBackend {
     await _core.close();
     await _own.close();
     await _remote.close();
+    await _detached.close();
   }
 }

@@ -22,6 +22,13 @@ _Unreleased_
   with the collector, row and parts together, once nobody has touched it for 24 hours.
 - Change notices: `notices` (this instance's commits) and `remoteNotices` (those other tabs
   committed, on a BroadcastChannel; kind, operation and key, never a value).
+- What the host is told: `IndexedDbStorage.exists` answers yes, no or **unknown** (`Existence`; a
+  browser with no `indexedDB.databases()` - Firefox before 126 - cannot tell, and "cannot tell" is
+  not "none"); `IndexedDbStorage.open(onBlocked: ...)` is told when an opening waits for a tab of an
+  older release that does not close, without failing it or giving it a time limit;
+  `IndexedDbStorage.onDetached` / `detached` tell the host, once, when the database is taken from
+  under an instance (upgraded or deleted by another tab, closed by the browser, a newer schema
+  stamped meanwhile).
 - `withWebLock`: the Web Locks API as a function, for what must run in one tab at a time.
 - `package:dudko_agent_store_indexeddb/conformance.dart`: the test hooks of the contract (a manual
   clock, `dump`, `load`, `crashAfter`), kept out of the production API.
