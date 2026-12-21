@@ -2,11 +2,10 @@
 // browser says is free: the move writes them all again in the new store, while the old database
 // stays (for three releases), so a move needs about twice what the old database holds.
 //
-// An estimate, not an account: the records as the JSON they are written as (a blob by its bytes).
+// An estimate, not an account: the records as the JSON they are written as (a blob by its bytes),
+// counted without writing them out, so that a database of megabytes is not copied to be measured.
 // IndexedDB's own overhead is not in it, and the factor the start asks for ([oldRoomFactor]) is
 // what covers it.
-
-import 'dart:convert';
 
 import 'package:sembast/blob.dart' show Blob;
 import 'package:sembast/sembast.dart';
@@ -30,16 +29,33 @@ Future<int> oldDatabaseSize(Database db) async {
 }
 
 int _size(Object? value) {
-  try {
-    return jsonEncode(value, toEncodable: _encode).length;
-  } catch (_) {
-    // Something JSON has no word for: its text is a stand-in that is not far off.
-    return '$value'.length;
+  switch (value) {
+    case null:
+      return 4;
+    case bool b:
+      return b ? 4 : 5;
+    case num n:
+      return '$n'.length;
+    case String s:
+      return s.length + 2;
+    case Blob b:
+      return b.bytes.length;
+    case Timestamp _:
+      return 30;
+    case List<Object?> l:
+      var total = 2 + (l.isEmpty ? 0 : l.length - 1);
+      for (final item in l) {
+        total += _size(item);
+      }
+      return total;
+    case Map<Object?, Object?> m:
+      var total = 2 + (m.isEmpty ? 0 : m.length - 1);
+      for (final entry in m.entries) {
+        total += _size(entry.key) + 1 + _size(entry.value);
+      }
+      return total;
+    default:
+      // Something JSON has no word for: its text is a stand-in that is not far off.
+      return '$value'.length;
   }
-}
-
-Object? _encode(Object? o) {
-  if (o is Blob) return o.bytes.length;
-  if (o is Timestamp) return o.toIso8601String();
-  return '$o';
 }

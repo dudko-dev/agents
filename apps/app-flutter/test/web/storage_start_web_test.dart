@@ -35,6 +35,12 @@ import 'package:web/web.dart' as web;
 
 import '../helpers/old_content.dart';
 
+/// An error that cannot be turned into text (what a raw error of the browser can be).
+class Unsayable {
+  @override
+  String toString() => throw StateError('it cannot say what it is');
+}
+
 final _stamp = DateTime.now().microsecondsSinceEpoch;
 var _count = 0;
 
@@ -1122,6 +1128,20 @@ void main() {
       final run = await launch(
         onBlocked: (b) async {
           expect(b.detail, contains('quota'));
+          web_start.startOld = defaults.startOld;
+        },
+      );
+      expect(run.watch.blocked, hasLength(1));
+      expect(await chatIds(run.storage), ['chat-1']);
+    });
+
+    test('an error that cannot say what it is is told all the same', () async {
+      await seedOld();
+      web_start.startOld = (path, {lockTimeout, writable = false, onFound, onBlocked}) async =>
+          throw Unsayable();
+      final run = await launch(
+        onBlocked: (b) async {
+          expect(b.detail, contains('cannot be put into words'));
           web_start.startOld = defaults.startOld;
         },
       );
