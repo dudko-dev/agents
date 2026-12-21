@@ -1,0 +1,27 @@
+# Changelog
+
+## 0.1.0
+
+_Unreleased_
+
+- The first version: the agent's storage ports (`packages/agent-protocol/storage`, contract version
+  1) over IndexedDB for Dart on the web - chats and their messages (one row per message, the merge
+  of a chat another tab saved too), the agent's session memory, runs and their journal, the files
+  catalogue, blobs, skills / lessons / memory facts, settings, the search index and vectors,
+  tombstones and the progress of a one-time import - 68 operations, all 25 scenarios of the
+  contract and its chat-merge cases passing in Chromium.
+- Schema version 1: one object store per table of the model, the keys of strings remapped so that
+  IndexedDB's UTF-16 order is the contract's code-point order, one counter per owner. A database of
+  a newer schema than the code is refused (`schema_too_new`, with the version) and left untouched;
+  a connection that hears another tab upgrade or delete the database closes itself and refuses
+  every call after.
+- One call is one transaction: several tabs on one database, a chat two of them save merged in the
+  one that runs second, a failed or crashed call changing nothing.
+- Blobs in parts, a part per transaction, committed whole by one more that checks the parts (no
+  gap, the sizes, the SHA-256) and writes the manifest of their lengths; a set nobody finishes goes
+  with the collector, row and parts together, once nobody has touched it for 24 hours.
+- Change notices: `notices` (this instance's commits) and `remoteNotices` (those other tabs
+  committed, on a BroadcastChannel; kind, operation and key, never a value).
+- `withWebLock`: the Web Locks API as a function, for what must run in one tab at a time.
+- `package:dudko_agent_store_indexeddb/conformance.dart`: the test hooks of the contract (a manual
+  clock, `dump`, `load`, `crashAfter`), kept out of the production API.

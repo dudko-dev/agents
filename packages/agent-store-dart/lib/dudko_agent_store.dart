@@ -4,9 +4,9 @@
 /// call's arguments against the contract (`ArgsValidator`).
 ///
 /// No `dart:io`, no `dart:ffi`, no native code: a backend for a device
-/// (`package:dudko_agent_store_sqlite`) or for a browser implements `StorageBackend` over this
-/// library, and a host (the Flutter package, an app, a web build) types its calls against it
-/// without knowing which one it gets.
+/// (`package:dudko_agent_store_sqlite`) or for a browser (`package:dudko_agent_store_indexeddb`)
+/// implements `StorageBackend` over this library, and a host (the Flutter package, an app, a web
+/// build) types its calls against it without knowing which one it gets.
 library;
 
 export 'json.dart';

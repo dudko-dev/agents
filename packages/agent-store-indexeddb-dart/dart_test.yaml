@@ -1,0 +1,6 @@
+# The VM runs the tests that read the contract and drive a browser through Node; Chrome runs the
+# tests of the engine itself (IndexedDB, Web Locks and BroadcastChannel are the browser's).
+# `@TestOn` says which; a file with none runs on both.
+platforms:
+  - vm
+  - chrome

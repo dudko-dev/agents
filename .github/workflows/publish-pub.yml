@@ -9,10 +9,12 @@ name: Publish to pub.dev
 #   dudko_agent_flutter_llamadart-v<version>  packages/agent-flutter-llamadart (llama.cpp runtime)
 #   dudko_agent_store-v<version>              packages/agent-store-dart        (the storage ports, pure Dart)
 #   dudko_agent_store_sqlite-v<version>       packages/agent-store-sqlite-dart (the storage ports on SQLite)
+#   dudko_agent_store_indexeddb-v<version>    packages/agent-store-indexeddb-dart (the storage ports on IndexedDB)
 #
 # A package goes after the ones it depends on, FROM pub.dev (the last job here): the four on the
-# core (the Flutter package, QuickJS, SQLite, llamadart) after the core, the SQLite store after
-# the ports, and the Flutter package after the ports and the SQLite store too (its tests use it).
+# core (the Flutter package, QuickJS, SQLite, llamadart) after the core, the SQLite and IndexedDB
+# stores after the ports, and the Flutter package after the ports and the SQLite store too (its
+# tests use it).
 # The core and the ports depend on no other package of this repository: each goes by its own tag,
 # at any time.
 #
@@ -36,7 +38,7 @@ name: Publish to pub.dev
 on:
   push:
     tags:
-      # pub.dev's tag patterns: `<package>-v{{version}}` for each of the seven packages above.
+      # pub.dev's tag patterns: `<package>-v{{version}}` for each of the eight packages above.
       # The second line of each pair is a pre-release (`-v1.0.0-beta.1`).
       - 'dudko_agent-v[0-9]+.[0-9]+.[0-9]+'
       - 'dudko_agent-v[0-9]+.[0-9]+.[0-9]+-*'
@@ -52,6 +54,8 @@ on:
       - 'dudko_agent_store-v[0-9]+.[0-9]+.[0-9]+-*'
       - 'dudko_agent_store_sqlite-v[0-9]+.[0-9]+.[0-9]+'
       - 'dudko_agent_store_sqlite-v[0-9]+.[0-9]+.[0-9]+-*'
+      - 'dudko_agent_store_indexeddb-v[0-9]+.[0-9]+.[0-9]+'
+      - 'dudko_agent_store_indexeddb-v[0-9]+.[0-9]+.[0-9]+-*'
   # Run it on a tag ("Use workflow from" a tag; `ref` = the tag over the API). Any other ref is
   # refused by the plan job. pub.dev accepts it only with "Enable publishing from
   # workflow_dispatch events" on, in each package's Admin tab.
@@ -99,8 +103,8 @@ jobs:
           # The longer names first: `dudko_agent-v*` never matches a `dudko_agent_flutter-v…` tag,
           # nor `dudko_agent_flutter-v*` a `dudko_agent_flutter_llamadart-v…` one, nor
           # `dudko_agent_sqlite-v*` a `dudko_agent_store_sqlite-v…` one, nor `dudko_agent_store-v*`
-          # a `dudko_agent_store_sqlite-v…` one, but the order keeps that true if a pattern is ever
-          # loosened. SDK: which tool publishes it.
+          # a `dudko_agent_store_sqlite-v…` or `dudko_agent_store_indexeddb-v…` one, but the order
+          # keeps that true if a pattern is ever loosened. SDK: which tool publishes it.
           case "$TAG" in
             dudko_agent_flutter_llamadart-v*)
               PACKAGE=dudko_agent_flutter_llamadart; DIR=packages/agent-flutter-llamadart; PROJECT=agent-flutter-llamadart; SDK=dart ;;
@@ -110,6 +114,8 @@ jobs:
               PACKAGE=dudko_agent_quickjs; DIR=packages/agent-dart-quickjs; PROJECT=agent-dart-quickjs; SDK=dart ;;
             dudko_agent_store_sqlite-v*)
               PACKAGE=dudko_agent_store_sqlite; DIR=packages/agent-store-sqlite-dart; PROJECT=agent-store-sqlite-dart; SDK=dart ;;
+            dudko_agent_store_indexeddb-v*)
+              PACKAGE=dudko_agent_store_indexeddb; DIR=packages/agent-store-indexeddb-dart; PROJECT=agent-store-indexeddb-dart; SDK=dart ;;
             dudko_agent_store-v*)
               PACKAGE=dudko_agent_store; DIR=packages/agent-store-dart; PROJECT=agent-store-dart; SDK=dart ;;
             dudko_agent_sqlite-v*)
@@ -176,7 +182,8 @@ jobs:
     name: Analyze and test ${{ needs.plan.outputs.package }}
     needs: plan
     if: needs.plan.outputs.publish == 'true'
-    runs-on: ubuntu-latest
+    # The IndexedDB store's tests run a browser: the image ci.yml's browser jobs use (see there).
+    runs-on: ${{ needs.plan.outputs.package == 'dudko_agent_store_indexeddb' && 'ubuntu-24.04' || 'ubuntu-latest' }}
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
@@ -193,8 +200,14 @@ jobs:
         uses: dart-lang/setup-dart@v1
         with:
           sdk: ${{ env.DART_VERSION }}
+      # The IndexedDB store's tests drive Chromium (Playwright's, the monorepo's) and Chrome (dart test).
+      - name: Install Chromium
+        if: needs.plan.outputs.package == 'dudko_agent_store_indexeddb'
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && pnpm --filter @dudko.dev/agent-web-react exec playwright install --with-deps chromium
       - if: needs.plan.outputs.sdk == 'dart'
         run: pnpm nx run-many -t dart:analyze dart:format-check dart:test -p ${{ needs.plan.outputs.project }} --parallel=1
+      - if: needs.plan.outputs.package == 'dudko_agent_store_indexeddb'
+        run: pnpm nx run agent-store-indexeddb-dart:dart:test-wasm
       - if: needs.plan.outputs.package == 'dudko_agent'
         run: pnpm nx run agent-dart:dart:conformance
       - if: needs.plan.outputs.package == 'dudko_agent_store'
@@ -355,6 +368,7 @@ jobs:
           # package directory dependencies (the packages of this repository it needs on pub.dev)
           for entry in \
             dudko_agent_store_sqlite:packages/agent-store-sqlite-dart:dudko_agent_store \
+            dudko_agent_store_indexeddb:packages/agent-store-indexeddb-dart:dudko_agent_store \
             dudko_agent_flutter:packages/agent-flutter:dudko_agent,dudko_agent_store,dudko_agent_store_sqlite \
             dudko_agent_quickjs:packages/agent-dart-quickjs:dudko_agent \
             dudko_agent_sqlite:packages/agent-dart-sqlite:dudko_agent \

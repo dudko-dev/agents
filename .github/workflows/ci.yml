@@ -446,6 +446,32 @@ jobs:
       - run: pnpm nx run-many -t dart:analyze dart:format-check dart:test -p agent-store-dart agent-store-sqlite-dart --parallel=1
       - run: pnpm nx run agent-store-dart:dart:schema-check
 
+  # The IndexedDB store (packages/agent-store-indexeddb-dart: the storage contract in the browser).
+  # Analyze and format, then its tests: the engine's own in Chrome (`dart test -p chrome`, as
+  # JavaScript and as WebAssembly) and the 25 scenarios of agent-protocol/storage plus the chat-merge
+  # cases through the contract's Node runner, with Playwright's Chromium behind the harness (the
+  # tests compile the page with dart2js). Its own job on the browser image: it needs a browser.
+  dart-store-web:
+    name: Dart storage on IndexedDB
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: pnpm
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: 3.14.3
+      - run: pnpm install --frozen-lockfile
+      - name: Install Chromium
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && pnpm --filter @dudko.dev/agent-web-react exec playwright install --with-deps chromium
+      - run: pnpm nx run-many -t dart:analyze dart:format-check dart:test dart:test-wasm -p agent-store-indexeddb-dart --parallel=1
+
   # The Rust port of the core (packages/agent-rust: the crate `dudko-agent`): clippy with warnings
   # as errors, rustfmt, the licences of every crate in Cargo.lock, its unit and end-to-end tests (a
   # scripted OpenAI-compatible endpoint on loopback, no key; the shared gateway store's against a

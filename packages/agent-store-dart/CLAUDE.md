@@ -4,7 +4,7 @@ On pub.dev under the publisher `dudko.dev`, published only by `publish-pub.yml` 
 `dudko_agent_store-v<version>` tag (its first version by the owner, by hand) -
 `../agent-dart/PUBLISHING.md`. It is the storage contract in pure Dart, with NO backend and NO
 native code: the seam between a host (`dudko_agent_flutter`, an app) and a backend
-(`dudko_agent_store_sqlite`; a browser one is stage 2a). A host depends on THIS package and takes
+(`dudko_agent_store_sqlite`, `dudko_agent_store_indexeddb` for a browser). A host depends on THIS package and takes
 the backend as an argument; only the app depends on a backend. Never add a dependency on a backend
 (or on `sqlite3`) here, and never one to `dudko_agent`.
 

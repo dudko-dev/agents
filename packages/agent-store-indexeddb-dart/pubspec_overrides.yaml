@@ -1,0 +1,7 @@
+# Inside the monorepo the storage ports are the local copy, not the one on pub.dev. pub never puts
+# this file in a published archive, and it is read only when this package is the root of the
+# resolution: a package that depends on dudko_agent_store_indexeddb from pub.dev gets the hosted
+# dudko_agent_store that pubspec.yaml asks for.
+dependency_overrides:
+  dudko_agent_store:
+    path: ../agent-store-dart

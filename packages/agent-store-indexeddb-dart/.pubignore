@@ -1,0 +1,15 @@
+# What stays out of the archive on pub.dev. A .pubignore replaces the .gitignore of its directory,
+# so the build output is named again.
+.dart_tool/
+build/
+pubspec.lock
+
+# The monorepo's own files: the nx project, the instructions for coding agents.
+project.json
+CLAUDE.md
+
+# Held to the monorepo: the tests read the storage contract (`packages/agent-protocol/storage`) and
+# run its Node runner in a browser; `web/` is the page they load, `tool/` the bridge to it.
+test/
+web/
+tool/

@@ -1,9 +1,10 @@
 # Publishing to pub.dev
 
-For the maintainers of the seven Dart packages of this repository: `dudko_agent` (this package), the
-four on it, and the storage pair: `dudko_agent_store` (the ports, pure Dart, which depends on none of
-them) and `dudko_agent_store_sqlite` (the SQLite backend, on the ports). This file ships in no
-archive on pub.dev (`.pubignore`).
+For the maintainers of the eight Dart packages of this repository: `dudko_agent` (this package), the
+four on it, and the storage packages: `dudko_agent_store` (the ports, pure Dart, which depends on
+none of them), `dudko_agent_store_sqlite` (the SQLite backend, on the ports) and
+`dudko_agent_store_indexeddb` (the IndexedDB backend for the web, on the ports). This file ships in
+no archive on pub.dev (`.pubignore`).
 
 The packages belong to the verified publisher `dudko.dev`. A release is published by
 `.github/workflows/publish-pub.yml`, started ONLY by a tag:
@@ -17,13 +18,14 @@ The packages belong to the verified publisher `dudko.dev`. A release is publishe
 | `dudko_agent_flutter_llamadart` | `packages/agent-flutter-llamadart` | `dudko_agent_flutter_llamadart-v<version>` |
 | `dudko_agent_store`             | `packages/agent-store-dart`        | `dudko_agent_store-v<version>`             |
 | `dudko_agent_store_sqlite`      | `packages/agent-store-sqlite-dart` | `dudko_agent_store_sqlite-v<version>`      |
+| `dudko_agent_store_indexeddb`   | `packages/agent-store-indexeddb-dart` | `dudko_agent_store_indexeddb-v<version>` |
 
 The four on the core depend on `dudko_agent` from pub.dev, so the core is always published before
 them. `dudko_agent_store` depends on nothing of this repository (only `crypto` from pub.dev): it
-goes by its own tag at any time, and **before** `dudko_agent_store_sqlite` (which depends on it)
-and `dudko_agent_flutter` (which depends on it, and on `dudko_agent_store_sqlite` in its tests). A
+goes by its own tag at any time, and **before** `dudko_agent_store_sqlite` and
+`dudko_agent_store_indexeddb` (which depend on it) and `dudko_agent_flutter` (which depends on it, and on `dudko_agent_store_sqlite` in its tests). A
 release that publishes several of them goes in the order of what depends on what: the core and the
-ports, then the SQLite store and the packages on the core, the Flutter package last - the
+ports, then the two backends and the packages on the core, the Flutter package last - the
 workflows start each one when the packages it depends on are listed on pub.dev.
 
 Nothing else publishes them: not a push to `main`, not CI, not `release.yml` (npm only). No token
@@ -35,10 +37,10 @@ pub.dev enables automated publishing only for a package that already exists, so 
 version of each package is published from a maintainer's machine. The Dart core first: the other
 four depend on it from pub.dev. `dudko_agent` and `dudko_agent_flutter` are on pub.dev already
 (steps 1-5); `dudko_agent_quickjs`, `dudko_agent_sqlite`, `dudko_agent_flutter_llamadart`,
-`dudko_agent_store` and `dudko_agent_store_sqlite` are not yet - their first versions are steps 6
-and 7. **The storage pair goes in order: `dudko_agent_store` first (step 7), then
-`dudko_agent_store_sqlite` (step 7b), and only then the next release of `dudko_agent_flutter`**
-(it depends on both).
+`dudko_agent_store`, `dudko_agent_store_sqlite` and `dudko_agent_store_indexeddb` are not yet -
+their first versions are steps 6 and 7. **The storage packages go in order: `dudko_agent_store`
+first (step 7), then the backends (steps 7b and 7c), and only then the next release of
+`dudko_agent_flutter`** (it depends on the ports and on the SQLite one).
 
 Publishing is permanent: a version can be retracted, never deleted or replaced, and a package's
 name is taken for good.
@@ -152,13 +154,32 @@ name is taken for good.
    Then the same as steps 2 and 3 at https://pub.dev/packages/dudko_agent_store_sqlite/admin, tag
    pattern `dudko_agent_store_sqlite-v{{version}}`.
 
+   7c. The IndexedDB backend (`dudko_agent_store_indexeddb` `0.1.0`), AFTER 7 (it asks for
+   `dudko_agent_store` from pub.dev). Its tests run a browser: `pnpm install` first, and a Chromium
+   for Playwright and a Chrome for `dart test` (`pnpm --filter @dudko.dev/agent-web-react exec
+   playwright install chromium`).
+
+   ```bash
+   pnpm install --frozen-lockfile
+   cd packages/agent-store-indexeddb-dart
+   # Against the ports on pub.dev, without the monorepo's override - what its users get:
+   mv pubspec_overrides.yaml /tmp/ && dart pub get && dart analyze --fatal-infos
+   mv /tmp/pubspec_overrides.yaml . && git checkout pubspec.lock && dart pub get
+   dart test --concurrency=1    # the VM tests drive Chromium; the browser tests run in Chrome
+   dart pub publish --dry-run   # 0 warnings; one hint, about pubspec_overrides.yaml (below)
+   dart pub publish
+   ```
+
+   Then the same as steps 2 and 3 at https://pub.dev/packages/dudko_agent_store_indexeddb/admin,
+   tag pattern `dudko_agent_store_indexeddb-v{{version}}`.
+
 8. On GitHub, the repository's Settings → Environments → "New environment", named exactly
    `pub.dev` (it exists already for the first two packages). Recommended there: "Required
    reviewers" (a run then waits for an approval before it publishes) and "Deployment branches and
    tags" → "Selected branches and tags" with a tag rule per package: `dudko_agent-v*`,
    `dudko_agent_flutter-v*`, `dudko_agent_quickjs-v*`, `dudko_agent_sqlite-v*`,
-   `dudko_agent_flutter_llamadart-v*`, `dudko_agent_store-v*`, `dudko_agent_store_sqlite-v*`. Add the
-   last five to the existing environment.
+   `dudko_agent_flutter_llamadart-v*`, `dudko_agent_store-v*`, `dudko_agent_store_sqlite-v*`,
+   `dudko_agent_store_indexeddb-v*`. Add the last six to the existing environment.
 
 9. Tag what was published by hand, so the history has it: Actions → "Tag a pub.dev release" →
    "Run workflow" on `main`. It tags every version that has a changelog entry and no tag yet on
@@ -173,6 +194,7 @@ name is taken for good.
    git tag dudko_agent_flutter_llamadart-v0.1.0 <the published commit> && git push origin dudko_agent_flutter_llamadart-v0.1.0
    git tag dudko_agent_store-v0.1.0 <the published commit> && git push origin dudko_agent_store-v0.1.0
    git tag dudko_agent_store_sqlite-v0.1.0 <the published commit> && git push origin dudko_agent_store_sqlite-v0.1.0
+   git tag dudko_agent_store_indexeddb-v0.1.0 <the published commit> && git push origin dudko_agent_store_indexeddb-v0.1.0
    ```
 
 ## A release after that
@@ -248,6 +270,10 @@ output; `pub publish --dry-run` lists the rest. Native code:
   amalgamation and is read only when the package is the root of the build (its tests, the
   native check in CI); an app that depends on it ignores it. `.pubignore` also keeps out `bin/`
   (the contract's harness) and `tool/`.
+- `dudko_agent_store_indexeddb`: pure Dart on `package:web` (the Dart team's bindings, BSD-3-Clause)
+  and `crypto`; no native code, no archive of anything, nothing downloaded. It is for the web only
+  (`platforms: web:`). `.pubignore` keeps out `test/`, `web/` and `tool/` (they read the contract
+  and drive a browser).
 - `dudko_agent_flutter_llamadart`: no native code of its own. `llamadart` (MIT) is a dependency;
   ITS build hook downloads prebuilt llama.cpp (MIT) libraries from the GitHub releases of
   `leehack/llamadart-native`, each archive checked against a SHA-256 pinned in llamadart's
