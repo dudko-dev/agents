@@ -73,6 +73,8 @@ test('it holds the key statements', () => {
     'the site sets no cookies of its own and loads no analytics',
     'Backups are files you keep',
     'Delete everything on this device',
+    'in an SQLite database file and a folder of file contents',
+    'stays in that folder for three more releases',
     'Nothing of this goes to us',
     // What does reach a server of ours, said as it is.
     'support chat',
