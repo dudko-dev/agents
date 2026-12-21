@@ -11,6 +11,7 @@ import {
   unchangedSince,
   type AttachmentTexts,
   type ChatBase,
+  type ChatHistory,
   type ChatRecord,
   type ChatSummary,
 } from '@dudko.dev/agent-web-ui'
@@ -22,8 +23,8 @@ export { mergeChatRecord, saveChat, unchangedSince }
 export type { ChatBase }
 
 export interface UseChatHistoryOptions {
-  /** Where chats are saved (default: a ChatHistoryStore on IndexedDB). */
-  store?: ChatHistoryStore
+  /** Where chats are saved (default: a ChatHistoryStore on IndexedDB; or any `ChatHistory` of yours). */
+  store?: ChatHistory
   /** Switch the hook off (keeps hook order stable in components). Default true. */
   enabled?: boolean
   /** Open the most recent chat on mount (default true). */

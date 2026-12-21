@@ -6,6 +6,8 @@ import type { ContextStore, StoredMessage } from './store.js'
 export interface IndexedDBStoreOptions {
   /** Database name, forwarded to the shared IDB owner (default 'agent-web'). */
   dbName?: string
+  /** The schema version to open the database at (default: the package's own - see `AgentWebDBOptions`). */
+  version?: number
 }
 
 /**
@@ -20,21 +22,23 @@ export interface IndexedDBStoreOptions {
 export class IndexedDBStore implements ContextStore {
   /** The database it lives in - and the name its tabs share it under (`sessionLock`, notices). */
   readonly dbName: string
+  private readonly version?: number
   private readonly tab: Tab
 
   constructor(opts: IndexedDBStoreOptions = {}) {
     this.dbName = opts.dbName ?? 'agent-web'
+    this.version = opts.version
     this.tab = currentTab()
   }
 
   async load(sessionId: string): Promise<StoredMessage[]> {
-    const db = await openAgentWebDB({ dbName: this.dbName })
+    const db = await openAgentWebDB({ dbName: this.dbName, version: this.version })
     const value = (await db.get(SESSIONS_STORE, sessionId)) as StoredMessage[] | undefined
     return Array.isArray(value) ? value : []
   }
 
   async replace(sessionId: string, messages: StoredMessage[]): Promise<void> {
-    const db = await openAgentWebDB({ dbName: this.dbName })
+    const db = await openAgentWebDB({ dbName: this.dbName, version: this.version })
     // idb's write shortcut resolves once the transaction has COMMITTED: the notice comes after.
     await db.put(SESSIONS_STORE, messages, sessionId)
     postStorageChangeFrom(this.tab, this.dbName, { kind: 'session', op: 'put', key: sessionId })
@@ -47,7 +51,7 @@ export class IndexedDBStore implements ContextStore {
    * they were made.
    */
   async append(sessionId: string, message: StoredMessage): Promise<void> {
-    const db = await openAgentWebDB({ dbName: this.dbName })
+    const db = await openAgentWebDB({ dbName: this.dbName, version: this.version })
     const tx = db.transaction(SESSIONS_STORE, 'readwrite')
     const stored = (await tx.store.get(sessionId)) as StoredMessage[] | undefined
     await tx.store.put([...(Array.isArray(stored) ? stored : []), message], sessionId)
@@ -56,14 +60,14 @@ export class IndexedDBStore implements ContextStore {
   }
 
   async clear(sessionId: string): Promise<void> {
-    const db = await openAgentWebDB({ dbName: this.dbName })
+    const db = await openAgentWebDB({ dbName: this.dbName, version: this.version })
     await db.delete(SESSIONS_STORE, sessionId)
     postStorageChangeFrom(this.tab, this.dbName, { kind: 'session', op: 'delete', key: sessionId })
   }
 
   /** List all stored session ids. */
   async listSessions(): Promise<string[]> {
-    const db = await openAgentWebDB({ dbName: this.dbName })
+    const db = await openAgentWebDB({ dbName: this.dbName, version: this.version })
     return (await db.getAllKeys(SESSIONS_STORE)).map(String)
   }
 }

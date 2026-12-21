@@ -2172,7 +2172,12 @@ longer than `maxReadChars` stops at a whole line and ends with the line to read 
 line longer than the cap is cut, never left empty); a start past the end, an end before the start,
 or a number that is not a whole number from 1 is refused in words. The
 files live in the shared IndexedDB database (`files` store, schema v2 — an
-existing v1 database is upgraded in place). The other tabs of the site hear of every committed write
+existing v1 database is upgraded in place), or wherever `store` says: `new VirtualFileSystem({ store })`
+takes any `VfsStore` - `get(key)`, `put(key, file)`, `delete(key)` (a key that is not there is no error)
+and `all(prefix)`, over the key `<namespace>:<path>` - in place of IndexedDB (`dbName`, `version`) or
+memory (`memory`). A store does none of the file system's work (no path normalised, no size judged, no
+listener told); one that sets `dbName` is the one the tabs share, and the notices below go out under it.
+`MemoryVfsStore` and `IndexedDBVfsStore` are the two the package uses, exported. The other tabs of the site hear of every committed write
 or delete as a `files` notice (path and namespace, never the content): `vfs.dbName` / `vfs.namespace`
 say where to listen - see [Several tabs](#several-tabs).
 
@@ -2389,6 +2394,15 @@ itself (the site's data cleared) is let go too. What a store does when it is use
 | deleted | opens it again: a **new, empty database** at this version. Nothing of before is there - no vault key, no secret, no session, no checkpoint, no file, no lesson - and what is written now is written into it. The vault makes a new key there: a secret is always written under the key of the database it lands in, and one that was being encrypted while the database was deleted is refused once (the browser's `InvalidStateError`), never stored under a key the new database does not hold |
 | upgraded by a newer copy | the open fails with a `VersionError` (this copy does not know the newer layout) until the page is reloaded with that copy; nothing failed is cached, so each call asks again |
 | closed by the browser | opens it again, as it is |
+
+**The version is the host's to raise.** Every opener takes `version` (`openAgentWebDB({ dbName, version })`,
+and the same option on each store that opens the database): the default is the package's own, so a host
+that sets nothing is never moved to a layout it cannot go back from. A host that moves what the
+database held somewhere else raises it, so that a copy of the package that still opens at the old
+version gets a `VersionError` and cannot write what the host no longer keeps there. The stores are the
+same at any version (an upgrade only adds what is missing), and the host must raise it in every opener
+it has for that database: one connection per name is kept in a page, and a second version in the same
+page is refused.
 
 A tab that should not write again after another tab deleted everything - its state in memory is now
 older than the device - stops its own writers before that tab deletes, or on its notice (a host's

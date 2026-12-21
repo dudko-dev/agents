@@ -4,6 +4,8 @@ import { decryptJSON, encryptJSON, vaultKeyOf, type EncryptedBlob } from './cryp
 export interface VaultOptions {
   /** Database name, forwarded to the shared IDB owner (default 'agent-web'). */
   dbName?: string
+  /** The schema version to open the database at (default: the package's own - see `AgentWebDBOptions`). */
+  version?: number
 }
 
 /**
@@ -26,9 +28,11 @@ export interface VaultOptions {
  */
 export class IndexedDBVault {
   private readonly dbName?: string
+  private readonly version?: number
 
   constructor(opts: VaultOptions = {}) {
     this.dbName = opts.dbName
+    this.version = opts.version
   }
 
   /** Encrypt and store a secret string under `id`. */
@@ -37,26 +41,26 @@ export class IndexedDBVault {
     // database it lands in. A database deleted by another tab while this encrypts closes this
     // connection, and the write then fails (the browser's InvalidStateError) - never a secret in
     // the new database under a key it does not hold. The next call opens the new one.
-    const db = await openAgentWebDB({ dbName: this.dbName })
+    const db = await openAgentWebDB({ dbName: this.dbName, version: this.version })
     const blob = await encryptJSON(await vaultKeyOf(db), value)
     await db.put(SECRETS_STORE, blob, id)
   }
 
   /** Fetch and decrypt a secret, or undefined if absent. */
   async getSecret(id: string): Promise<string | undefined> {
-    const db = await openAgentWebDB({ dbName: this.dbName })
+    const db = await openAgentWebDB({ dbName: this.dbName, version: this.version })
     const blob = (await db.get(SECRETS_STORE, id)) as EncryptedBlob | undefined
     if (!blob) return undefined
     return decryptJSON<string>(await vaultKeyOf(db), blob)
   }
 
   async deleteSecret(id: string): Promise<void> {
-    const db = await openAgentWebDB({ dbName: this.dbName })
+    const db = await openAgentWebDB({ dbName: this.dbName, version: this.version })
     await db.delete(SECRETS_STORE, id)
   }
 
   async listSecretIds(): Promise<string[]> {
-    const db = await openAgentWebDB({ dbName: this.dbName })
+    const db = await openAgentWebDB({ dbName: this.dbName, version: this.version })
     return (await db.getAllKeys(SECRETS_STORE)).map(String)
   }
 }

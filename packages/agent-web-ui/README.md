@@ -33,7 +33,7 @@ any framework on it - a web component, Vue, Angular, Svelte, plain DOM - or use 
   consent queue, the question queues, image downscaling, file kinds, formatting.
 - **Voice** - recording over `getUserMedia` + `MediaRecorder` (every track stopped when it ends),
   a recording as a speech recognizer, reading aloud with the device's voices or a provider's.
-- **Saved chats** - `ChatHistoryStore` (IndexedDB, memory fallback) and the merge of two tabs'
+- **Saved chats** - `ChatHistoryStore` (IndexedDB, memory fallback; any `ChatHistory` of your own takes its place) and the merge of two tabs'
   saves of one chat. A new chat's id (`newChatId()`) is a UUID in lower case; ids of earlier
   versions (`chat-<time>-<random>`) stay valid. The list is ordered by each record's own times
   (`byRecency`: updated, then created), never by its id. `createChatBinding` binds the chat shown

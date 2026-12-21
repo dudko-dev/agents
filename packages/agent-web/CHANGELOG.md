@@ -1,3 +1,9 @@
+# Unreleased
+
+### :tada: Enhancements
+- `version` is an option of every opener of the shared IndexedDB database: `openAgentWebDB({ dbName, version })`, and `version` on `IndexedDBVault`, `VaultCredentialStore`, `VaultOAuthStorage`, `IndexedDBStore`, `IndexedDBRunStore` and `VirtualFileSystem`, and a second argument of `getOrCreateVaultKey(dbName, version)`. The default is unchanged (the package's own, 3): a host that does not set it opens, and upgrades, the database exactly as before. A host that moves its data out of the database sets a higher one, so that a copy of the package that still opens at 3 gets `VersionError` and cannot write what the host no longer keeps there. The stores are the same at any version (an upgrade only adds what is missing). A version that is not a whole number of at least 1 is a `RangeError`; asking for another version than the database is already open at in the page is refused (one connection per name)
+- `VfsStore`, `MemoryVfsStore` and `IndexedDBVfsStore`: where a `VirtualFileSystem` keeps its files, as a seam - `new VirtualFileSystem({ store })` takes any object with `get` / `put` / `delete` / `all` over the key `<namespace>:<path>`, in place of IndexedDB (`dbName`, `version`) or memory (`memory`). A store that sets `dbName` is the one the other tabs share: the file system sends its `files` change notices under that name. The two shipped stores are what the file system used inside, now exported
+
 # 1.9.1 / 2026-12-18
 
 ### :memo: Documentation

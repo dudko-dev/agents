@@ -76,6 +76,8 @@ export class MemoryRunStore implements RunPersistence {
 export interface IndexedDBRunStoreOptions extends RunStoreOptions {
   /** Database name, forwarded to the shared IDB owner (default 'agent-web'). */
   dbName?: string
+  /** The schema version to open the database at (default: the package's own - see `AgentWebDBOptions`). */
+  version?: number
 }
 
 /** A JSON round trip: what is left when a tool's output is not structured-cloneable. */
@@ -101,17 +103,19 @@ const jsonSafe = <T>(value: T): T =>
 export class IndexedDBRunStore implements RunPersistence {
   /** The database it lives in, and the name its change notices (`runs`) go out under. */
   readonly dbName: string
+  private readonly version?: number
   private readonly keepCompleted: boolean
   private readonly tab: Tab
 
   constructor(opts: IndexedDBRunStoreOptions = {}) {
     this.dbName = opts.dbName ?? 'agent-web'
+    this.version = opts.version
     this.keepCompleted = opts.keepCompleted ?? false
     this.tab = currentTab()
   }
 
   private async put(snapshot: RunSnapshot): Promise<void> {
-    const db = await openAgentWebDB({ dbName: this.dbName })
+    const db = await openAgentWebDB({ dbName: this.dbName, version: this.version })
     try {
       await db.put(RUNS_STORE, snapshot, snapshot.runId)
     } catch (err) {
@@ -145,13 +149,13 @@ export class IndexedDBRunStore implements RunPersistence {
   }
 
   async loadRun(runId: string): Promise<RunSnapshot | null> {
-    const db = await openAgentWebDB({ dbName: this.dbName })
+    const db = await openAgentWebDB({ dbName: this.dbName, version: this.version })
     return ((await db.get(RUNS_STORE, runId)) as RunSnapshot | undefined) ?? null
   }
 
   /** Runs that can still be resumed (executing, stopped or failed), newest first. */
   async resumable(sessionId?: string): Promise<RunSnapshot[]> {
-    const db = await openAgentWebDB({ dbName: this.dbName })
+    const db = await openAgentWebDB({ dbName: this.dbName, version: this.version })
     return resumableOf((await db.getAll(RUNS_STORE)) as RunSnapshot[], sessionId)
   }
 
@@ -161,13 +165,13 @@ export class IndexedDBRunStore implements RunPersistence {
   }
 
   async delete(runId: string): Promise<void> {
-    const db = await openAgentWebDB({ dbName: this.dbName })
+    const db = await openAgentWebDB({ dbName: this.dbName, version: this.version })
     await db.delete(RUNS_STORE, runId)
     postStorageChangeFrom(this.tab, this.dbName, { kind: 'runs', op: 'delete', key: runId })
   }
 
   async clear(): Promise<void> {
-    const db = await openAgentWebDB({ dbName: this.dbName })
+    const db = await openAgentWebDB({ dbName: this.dbName, version: this.version })
     await db.clear(RUNS_STORE)
     postStorageChangeFrom(this.tab, this.dbName, { kind: 'runs', op: 'clear' })
   }

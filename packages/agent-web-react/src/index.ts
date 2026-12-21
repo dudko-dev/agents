@@ -116,6 +116,7 @@ export {
   createChatBinding,
   isChatId,
 } from '@dudko.dev/agent-web-ui'
+export { isChatHistory } from '@dudko.dev/agent-web-ui'
 export type {
   AttachmentTexts,
   ChatBinding,
@@ -124,6 +125,7 @@ export type {
   ChatBindingView,
   ChatChange,
   ChatChangeCause,
+  ChatHistory,
   ChatRecord,
   ChatSummary,
   ChatHistoryStoreOptions,

@@ -1,3 +1,8 @@
+# Unreleased
+
+### :tada: Enhancements
+- `useChatHistory({ store })` and `<AgentChat history>` take any `ChatHistory` (a store of the host's own), not only a `ChatHistoryStore`; the default is unchanged. `ChatHistory` and `isChatHistory` are exported from the package
+
 # 1.10.1 / 2026-12-18
 
 ### :memo: Documentation

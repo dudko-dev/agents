@@ -337,7 +337,7 @@ export interface ElementInputs {
   options?: unknown
   /** `composer`: `false` hides it; an object gives its options ({@link COMPOSER_OPTION_KEYS}). */
   composer?: unknown
-  /** `history`: `true` / `false` / a `ChatHistoryStore`. Default true: saved chats. */
+  /** `history`: `true` / `false` / a `ChatHistoryStore` (or any `ChatHistory`). Default true: saved chats. */
   history?: unknown
   /** `files`: the core's `VirtualFileSystem` (the files panel, the chips, attachments). */
   files?: unknown
