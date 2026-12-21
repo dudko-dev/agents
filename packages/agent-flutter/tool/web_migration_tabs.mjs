@@ -262,9 +262,14 @@ await scenario(
     check(same(await t2.events(), ['lock?']), 'window 2 waits for the lock')
     await t1.page.close()
     await sleep(1000)
+    // The browser gave the lock to window 2 (it holds it, whatever it has told yet: its look at the
+    // old database is queued behind the closed window's request until the old tab lets go).
+    const held = await t2.page.evaluate(async () =>
+      (await navigator.locks.query()).held.map((l) => l.name),
+    )
     check(
-      (await t2.events()).includes('lock held'),
-      'the lock went to window 2 when window 1 was closed',
+      held.includes(`dudko-agent:migrate:${old}`),
+      `the lock went to window 2 when window 1 was closed: ${held}`,
     )
     await a.call('close')
     await sleep(2500)

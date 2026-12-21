@@ -19,3 +19,12 @@ Future<({int size, int modified})?> statOf(String path) async {
   final stat = await file.stat();
   return (size: stat.size, modified: stat.modified.millisecondsSinceEpoch);
 }
+
+/// A look at the old file (its size and time) needs no lock.
+const bool lookNeedsLock = false;
+
+/// The app's own database factory: the one a launch that runs on the old database writes through.
+Future<Database> openWritable(String path, {void Function()? onBlocked}) =>
+    databaseFactoryIo.openDatabase(path, mode: DatabaseMode.existing);
+
+Future<void> delete(String path) => databaseFactoryIo.deleteDatabase(path);

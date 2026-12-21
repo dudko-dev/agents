@@ -18,6 +18,7 @@ import '../port_util.dart';
 import 'fingerprint.dart';
 import 'item.dart' show Target;
 import 'legacy_open.dart';
+import 'start_move.dart';
 import 'targets.dart';
 
 /// The `kv` namespace of the snapshots. No namespace of a carried store is this one (those are
@@ -336,12 +337,35 @@ class MigrationStatus {
 /// one that was moved. The file's size and time are looked at first (no database opened when they
 /// are as they were); when they are not, the database is opened read only and its content
 /// compared, so a file only touched or compacted is not a change.
-Future<MigrationStatus> migrationStatus(StorageBackend backend, {String? legacyPath}) async {
+///
+/// In a browser there is no file to take a size and time of, and the open is a version bump that
+/// waits for other windows: the look is [startMove] (the move's lock, then the look, then the open),
+/// and [lockTimeout] is how long it waits for the lock (a [TimeoutException] after it; null waits).
+/// A look that cannot be finished is an error, never "there is no old database".
+Future<MigrationStatus> migrationStatus(
+  StorageBackend backend, {
+  String? legacyPath,
+  Duration? lockTimeout,
+}) async {
   final done = await readCompleted(backend);
   if (done == null) return const MigrationStatus(complete: false);
   if (legacyPath == null) return const MigrationStatus(complete: true);
-  // A browser has no file to take a size and time of (the stat is null whether the database is
-  // there or not): it is told by `legacyExists`, and compared by what it holds.
+  if (legacyLookNeedsLock) {
+    final start = await startMove(legacyPath, lockTimeout: lockTimeout);
+    try {
+      final db = start.database;
+      if (db == null) {
+        return MigrationStatus(
+          complete: true,
+          note: done.none ? null : 'there is no old database any more',
+        );
+      }
+      final why = await legacyChangeNote(db, done);
+      return MigrationStatus(complete: true, legacyChanged: why != null, note: why);
+    } finally {
+      await start.release();
+    }
+  }
   final stat = await legacyStat(legacyPath);
   if (stat == null && !await legacyExists(legacyPath)) {
     return MigrationStatus(

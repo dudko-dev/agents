@@ -12,3 +12,12 @@ Future<Database> openReadOnly(String path, {void Function()? onBlocked}) =>
 Future<({int size, int modified})?> statOf(String path) async => null;
 
 Future<bool> exists(String path) => sembastDatabaseExists(path);
+
+/// Opening the old database is a version bump here, which shuts the tabs of the previous release
+/// out and waits for them: a look at it is the move's first steps, under the move's lock.
+const bool lookNeedsLock = true;
+
+Future<Database> openWritable(String path, {void Function()? onBlocked}) =>
+    openFenced(path, onBlocked: onBlocked, writable: true);
+
+Future<void> delete(String path) => deleteFenced(path);

@@ -815,9 +815,15 @@ things are different:
 - **The lock is a Web Lock** (`MigrationLock.beside(name)`): one holder across every tab and window of
   the origin, given back by the browser when a tab is closed or crashes. Where there are no Web
   Locks (an insecure page, an old browser) taking it throws an `UnsupportedError`, and the move is not
-  made without it. Take the lock first, then open the old database (the open may wait for the other
-  windows: only the window that holds the lock waits), then move under the lock you hold
-  (`MigrationOptions(lock: MigrationLock.inIsolate(...))`).
+  made without it. **`startMove(name, onFound:, onBlocked:)` takes the steps in the one safe order:**
+  the lock, then the look at whether the old database is there (under the lock: what was seen before
+  a wait is not what is there after it), then the open (which may wait for the other windows: only
+  the window that holds the lock waits). It returns a `MigrationStart` holding the lock and the
+  database (`database` is null where there is none); move under the lock you hold
+  (`MigrationOptions(lock: MigrationLock.inIsolate(...))`), and `release()` when done. A launch whose
+  move did not finish keeps the start for as long as it runs and calls `openForWriting()` on it. Do
+  not open the old database any other way: a look or an open before the lock is a window that bumps
+  the version under the one that moves.
 - **Read only is enforced at the IndexedDB level.** sembast's `DatabaseMode.readOnly` is not read only
   on the web: it refuses a write after the write reached IndexedDB (the record is kept, the call
   throws), so the connection `openLegacyDatabase` opens refuses every transaction that could write.
@@ -825,12 +831,26 @@ things are different:
   `test/web/migration_web_test.dart` checks), and it gives way to a delete (another window's
   "Delete everything").
 
+A launch whose move did not finish **runs on the old database** (it is the data until the move is
+complete): `openLegacyDatabaseForWriting(name, onBlocked: ...)` opens it at the same version 3, with
+sembast's own writable connection (sembast_web's own factory asks for 2 and cannot open it any
+more), and the launch holds the move's lock until it ends. `deleteLegacyDatabase(name)` is what
+"Delete everything" removes it with: it waits for the connections that are open, and throws a
+`TimeoutException` after 10 seconds of being held up by a window that does not close.
+
 `legacyExists(name)` asks whether the old database is there without making it (opening an IndexedDB
 database that is not there makes it, and sembast's own check does exactly that). It does not use
 `indexedDB.databases()`, which Firefox before 126 (the ESR 115) does not have: it opens the database
 and aborts the upgrade that would make it, so the answer is the same on every browser, and "the
 browser cannot list databases" is never read as "there is no old database" (a fresh install, marked
-complete) or as "nothing to move". `test/web/migration_web_test.dart` runs the look, the open and the
+complete) or as "nothing to move". **"No" is only said of what holds nothing** (no such database, no
+object store in it, or sembast's stores with neither a meta record nor an entry): a look that cannot
+be finished (the open is refused, a read fails, the transaction throws or is aborted) and a database
+that is there but is not read as sembast's (stores that are not its own, a meta record that does not
+say `sembast: <number>`, entries and no meta record) throw a `StateError`. The host shows its
+blocking screen for it; "no" is a fresh install, and a database that may hold the person's work must
+not be taken for absent. `test/web/migration_web_test.dart` has a test for each case, and one that
+opens a database frozen as the releases before the ports wrote it (`test/web/fixtures`). `test/web/migration_web_test.dart` runs the look, the open and the
 whole move with that method hidden.
 
 ### A chat in your app's routes

@@ -34,6 +34,28 @@ Future<Database> openLegacyDatabase(String path, {void Function()? onBlocked}) a
   return db;
 }
 
+/// Open the old database at [path] for WRITING, for a launch that runs on it because the move did
+/// not finish (the old database is the data until it does). Nothing is made: it must be there.
+///
+/// On a device that is sembast's own factory, as the app has always opened it. In a browser it is
+/// the same fence as [openLegacyDatabase] - IndexedDB version 3, so that no tab of the previous
+/// release can open it or write to it - with sembast's own, writable connection (the old
+/// database is at version 3 after a move that started, and `databaseFactoryWeb` asks for 2: it
+/// cannot open it any more). [onBlocked] is as there. Hold the move's lock for as long as the
+/// database is open: one window writes it.
+Future<Database> openLegacyDatabaseForWriting(String path, {void Function()? onBlocked}) =>
+    platform.openWritable(path, onBlocked: onBlocked);
+
+/// Delete the old database at [path] ("Delete everything"): its file on a device, the IndexedDB
+/// database in a browser, where it waits for the connections that are open to close and throws a
+/// `TimeoutException` after a few seconds of being held up by a window that does not (the delete
+/// then happens the moment it does). Nothing is deleted that is not the old database's.
+Future<void> deleteLegacyDatabase(String path) => platform.delete(path);
+
+/// Whether a look at the old database is its open, which in a browser is a version bump that waits
+/// for other windows: the look then goes through [startMove] (lock, look, open), not on its own.
+bool get legacyLookNeedsLock => platform.lookNeedsLock;
+
 /// Whether the old database is there: its file on a device, the IndexedDB database in a browser
 /// (and nothing is made by the question).
 Future<bool> legacyExists(String path) => platform.exists(path);

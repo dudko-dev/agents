@@ -14,6 +14,29 @@
   asks whether the old database is there without making it, by opening it (not by
   `indexedDB.databases()`, which Firefox before 126 does not have). Adds `idb_shim` and `path` as direct
   dependencies (both already in the resolution through sembast_web).
+- **`startMove(path, ...)`: the first steps of a move, in the only safe order** - the move's lock,
+  then the look at whether the old database is there (under the lock: another window may have
+  deleted, moved or made it while this one waited), then the open (the fenced one, read only or
+  writable). Returns a `MigrationStart` that holds the lock and the database (`database` is null
+  where there is none: nothing to move, the lock still held), reopens the database for writing under
+  the same lock (`openForWriting`: a launch that runs on the old data because the move did not
+  finish) and lets go of both (`release`). A failure after the lock was taken lets go of it first.
+  `migrationStatus` in a browser is `startMove` too (`lockTimeout` says how long it waits for the
+  lock). Nothing else is to open the old database for a move or a launch.
+- **`legacyExists` says "not there" only of a database that holds nothing.** In a browser a look that
+  cannot be finished - the open is refused, a read fails, the transaction throws or is aborted - and
+  a database that is there but not read as sembast's (object stores that are not its own, a meta
+  record that does not say `sembast: <number>`, entries and no meta record) is a `StateError`, never
+  "no": "no" is a fresh install (marked complete, the old data never moved). No object store at all,
+  or sembast's stores with neither a meta record nor an entry, is "no".
+- **A launch that runs on the old database, and "Delete everything", on the web**:
+  `openLegacyDatabaseForWriting(name, onBlocked: ...)` opens the old database for a launch whose move
+  did not finish (the old database is the data until it does): the same fence as
+  `openLegacyDatabase` - version 3, the previous release shut out - with sembast's own, writable
+  connection, where `databaseFactoryWeb` could not open it any more (it asks for 2). On a device it
+  is sembast's own factory in `existing` mode. `deleteLegacyDatabase(path)` removes the old database
+  (its file, or the IndexedDB database); in a browser it waits for the connections that are open to
+  close and throws a `TimeoutException` after 10 seconds of being held up by a window that does not.
 
 ## 0.5.0
 

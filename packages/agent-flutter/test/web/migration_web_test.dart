@@ -26,6 +26,8 @@ import 'package:sembast/sembast.dart';
 import 'package:sembast_web/sembast_web.dart' as sembast_web;
 import 'package:web/web.dart' as web;
 
+import 'fixtures/old_database.dart';
+
 final _stamp = DateTime.now().microsecondsSinceEpoch;
 var _count = 0;
 
@@ -224,6 +226,72 @@ Future<Future<void> Function()> otherWindowHolds(String path) async {
   };
 }
 
+/// A database made raw, at IndexedDB version 1: [stores] maps a store's name to its rows (a null
+/// key for the rows of a store with generated keys; `entry` has them, as sembast's does).
+Future<void> rawMake(String name, Map<String, List<(Object?, Object?)>> stores) async {
+  final made = Completer<void>();
+  final request = web.window.indexedDB.open(name, 1);
+  request.onupgradeneeded = ((web.Event _) {
+    final db = request.result as web.IDBDatabase;
+    for (final MapEntry(key: store, value: rows) in stores.entries) {
+      final os = db.createObjectStore(
+        store,
+        web.IDBObjectStoreParameters(autoIncrement: store == 'entry'),
+      );
+      for (final (key, value) in rows) {
+        if (key == null) {
+          os.put(value.jsify());
+        } else {
+          os.put(value.jsify(), key.jsify());
+        }
+      }
+    }
+  }).toJS;
+  request.onsuccess = ((web.Event _) {
+    (request.result as web.IDBDatabase).close();
+    made.complete();
+  }).toJS;
+  await made.future;
+}
+
+/// Runs [body] with a change to the browser's own objects, as JavaScript: [patch] is the body of a
+/// function that makes it and returns a function that puts it back.
+Future<T> withPatch<T>(String patch, Future<T> Function() body) async {
+  final restore = globalContext.callMethod<JSFunction>('eval'.toJS, '(() => { $patch })()'.toJS);
+  try {
+    return await body();
+  } finally {
+    restore.callAsFunction();
+  }
+}
+
+/// A read of the old database's meta record that fails (a request that says `error`).
+const readFails = '''
+  const proto = IDBObjectStore.prototype; const original = proto.get;
+  proto.get = function () {
+    const request = {};
+    queueMicrotask(() => request.onerror && request.onerror({ preventDefault() {} }));
+    return request;
+  };
+  return () => { proto.get = original; };
+''';
+
+/// A read that never answers and a transaction that is aborted under it (the browser gave the
+/// storage up, a quota, a crash): only the transaction's own `abort` tells.
+const readAborted = '''
+  const proto = IDBObjectStore.prototype; const get = proto.get; const count = proto.count;
+  proto.get = function () { const tx = this.transaction; queueMicrotask(() => tx.abort()); return {}; };
+  proto.count = function () { return {}; };
+  return () => { proto.get = get; proto.count = count; };
+''';
+
+/// A database that cannot start a transaction (it is closing, its stores are gone).
+const transactionThrows = '''
+  const proto = IDBDatabase.prototype; const original = proto.transaction;
+  proto.transaction = function () { throw new DOMException('the database is closing', 'InvalidStateError'); };
+  return () => { proto.transaction = original; };
+''';
+
 void main() {
   group('the old database is looked for, and made by nobody', () {
     test('absent: not there, not made by the question, not made by the open', () async {
@@ -252,37 +320,453 @@ void main() {
       expect(before!.version, sembastIdbVersion);
     });
 
-    test('an IndexedDB database that is not sembast\'s is not it, and is left alone', () async {
-      final name = fresh('other');
-      final made = Completer<void>();
-      final request = web.window.indexedDB.open(name, 1);
-      request.onupgradeneeded = ((web.Event _) {
-        (request.result as web.IDBDatabase).createObjectStore('something');
-      }).toJS;
-      request.onsuccess = ((web.Event _) {
-        (request.result as web.IDBDatabase).close();
-        made.complete();
-      }).toJS;
-      await made.future;
+    test('a database with no object store at all holds nothing: it is not there', () async {
+      final name = fresh('nostores');
+      await rawMake(name, {});
       expect(await legacyExists(name), isFalse);
+    });
+
+    test(
+      'sembast\'s stores with neither a meta record nor an entry hold nothing: not there',
+      () async {
+        final name = fresh('empty');
+        await rawMake(name, {'info': [], 'entry': []});
+        expect(await legacyExists(name), isFalse);
+      },
+    );
+
+    test('and with a real meta record they are there, whatever else is in them', () async {
+      final name = fresh('meta-only');
+      await rawMake(name, {
+        'info': [
+          ('meta', {'version': 1, 'sembast': 1}),
+        ],
+        'entry': [],
+      });
+      expect(await legacyExists(name), isTrue);
+    });
+  });
+
+  group('a look that cannot be finished is an error, never "not there"', () {
+    // "Not there" is a fresh install: the new store is marked complete and the old data is never
+    // moved. So only what is shown to hold nothing is "not there"; the rest is told, and the start
+    // shows its screen with Try again.
+    Future<void> isUnreadable(String name) => expectLater(
+      legacyExists(name).timeout(const Duration(seconds: 5)),
+      throwsA(isA<StateError>().having((e) => e.message, 'message', contains(name))),
+    );
+
+    test('object stores that are not sembast\'s', () async {
+      final name = fresh('other');
+      await rawMake(name, {'something': []});
+      await isUnreadable(name);
       expect((await rawState(name))!.version, 1, reason: 'asking made nothing of it');
     });
 
-    test('a database with sembast\'s stores and nothing of sembast\'s in them is not it', () async {
-      final name = fresh('empty');
+    test('one of sembast\'s two stores and not the other', () async {
+      final name = fresh('half');
+      await rawMake(name, {
+        'info': [
+          ('meta', {'version': 1, 'sembast': 1}),
+        ],
+      });
+      await isUnreadable(name);
+      final other = fresh('half-entry');
+      await rawMake(other, {'entry': []});
+      await isUnreadable(other);
+    });
+
+    test('a meta record that does not say sembast: a number', () async {
+      for (final (label, meta) in [
+        ('text', {'version': 1, 'sembast': 'one'}),
+        ('missing', {'version': 1}),
+        ('not a map', 'sembast'),
+        ('null field', {'sembast': null}),
+      ]) {
+        final name = fresh('meta-$label'.replaceAll(' ', '-'));
+        await rawMake(name, {
+          'info': [('meta', meta)],
+          'entry': [],
+        });
+        await isUnreadable(name);
+      }
+    });
+
+    test('entries and no meta record', () async {
+      final name = fresh('no-meta');
+      await rawMake(name, {
+        'info': [('revision', 3)],
+        'entry': [
+          (
+            null,
+            {
+              'store': 'chats',
+              'key': 'c1',
+              'value': {'id': 'c1'},
+            },
+          ),
+        ],
+      });
+      await isUnreadable(name);
+    });
+
+    test('a read that fails', () async {
+      final name = fresh('read-fails');
+      await seedOld(name);
+      await withPatch(readFails, () => isUnreadable(name));
+      await withPatch(
+        readFails,
+        () => expectLater(openLegacyDatabase(name), throwsA(isA<StateError>())),
+      );
+      expect(
+        (await rawState(name))!.version,
+        sembastIdbVersion,
+        reason: 'nothing was opened for it',
+      );
+      expect(await legacyExists(name), isTrue, reason: 'and once it reads, it is there');
+    });
+
+    test('a count that fails', () async {
+      final name = fresh('count-fails');
+      await seedOld(name);
+      await withPatch('''
+        const proto = IDBObjectStore.prototype; const original = proto.count;
+        proto.count = function () {
+          const request = {};
+          queueMicrotask(() => request.onerror && request.onerror({ preventDefault() {} }));
+          return request;
+        };
+        return () => { proto.count = original; };
+        ''', () => isUnreadable(name));
+      expect(await legacyExists(name), isTrue);
+    });
+
+    test(
+      'a transaction that is aborted: the look does not wait for an answer that is not coming',
+      () async {
+        final name = fresh('aborted');
+        await seedOld(name);
+        await withPatch(readAborted, () => isUnreadable(name));
+        expect(await legacyExists(name), isTrue);
+      },
+    );
+
+    test('a transaction that cannot be started', () async {
+      final name = fresh('throws');
+      await seedOld(name);
+      await withPatch(transactionThrows, () => isUnreadable(name));
+      expect(await legacyExists(name), isTrue);
+    });
+
+    test(
+      'a browser that refuses the open is an error too, and the look is not left open',
+      () async {
+        final name = fresh('refused');
+        await withPatch('''
+        const proto = IDBFactory.prototype; const original = proto.open;
+        proto.open = function () {
+          const request = {};
+          queueMicrotask(() => request.onerror && request.onerror({ preventDefault() {} }));
+          return request;
+        };
+        return () => { proto.open = original; };
+        ''', () => isUnreadable(name));
+      },
+    );
+  });
+
+  group('startMove: the lock, then the look, then the open', () {
+    test('the lock first: while another window holds it nothing is looked at or opened', () async {
+      final name = fresh('order');
+      await seedOld(name);
+      final release = await otherWindowHolds(name);
+      var looks = 0;
+      final look = lookBeforeOpening;
+      lookBeforeOpening = (n) {
+        looks++;
+        return look(n);
+      };
+      addTearDown(() => lookBeforeOpening = look);
+      await expectLater(
+        startMove(name, lockTimeout: const Duration(milliseconds: 300)),
+        throwsA(isA<TimeoutException>()),
+      );
+      expect(looks, 0, reason: 'no look without the lock');
+      expect((await rawState(name))!.version, sembastIdbVersion, reason: 'no open without it');
+      await release();
+      final start = await startMove(name, lockTimeout: const Duration(seconds: 5));
+      addTearDown(start.release);
+      expect(start.found, isTrue);
+      expect(looks, 1);
+      expect((await rawState(name))!.version, fencedIdbVersion);
+      expect(await storeOf('chats').count(start.database!), 2);
+    });
+
+    test(
+      'the look under the lock: a database that was gone while the window waited is not there',
+      () async {
+        final name = fresh('gone-while-waiting');
+        await seedOld(name);
+        final release = await otherWindowHolds(name);
+        final starting = startMove(name);
+        await pause(200);
+        await deleteLegacyDatabase(name);
+        await release();
+        final start = await starting;
+        addTearDown(start.release);
+        expect(start.found, isFalse);
+        expect(start.database, isNull);
+        expect(await idbHas(name), isFalse, reason: 'nothing was made');
+      },
+    );
+
+    test(
+      'where there is no old database the lock is still held: nobody else starts a move',
+      () async {
+        final name = fresh('none');
+        final start = await startMove(name);
+        expect(start.found, isFalse);
+        await expectLater(
+          MigrationLock.beside(name).acquire(timeout: const Duration(milliseconds: 300)),
+          throwsA(isA<TimeoutException>()),
+        );
+        await start.release();
+        await (await MigrationLock.beside(
+          name,
+        ).acquire(timeout: const Duration(seconds: 5))).release();
+      },
+    );
+
+    test('let go twice is let go once, and the database is closed', () async {
+      final name = fresh('release');
+      await seedOld(name);
+      final start = await startMove(name, writable: true);
+      await start.release();
+      await start.release();
+      await (await MigrationLock.beside(
+        name,
+      ).acquire(timeout: const Duration(seconds: 5))).release();
+      await deleteFenced(name, blockedFor: const Duration(seconds: 2));
+      expect(await idbHas(name), isFalse, reason: 'a connection left open would have held it');
+    });
+
+    test('a look that fails lets go of the lock before the error is told', () async {
+      final name = fresh('look-fails');
+      await seedOld(name);
+      await withPatch(readFails, () => expectLater(startMove(name), throwsA(isA<StateError>())));
+      await (await MigrationLock.beside(
+        name,
+      ).acquire(timeout: const Duration(seconds: 2))).release();
+    });
+
+    test('an open that fails lets go of the lock too', () async {
+      final name = fresh('open-fails');
+      await seedOld(name);
+      final look = lookBeforeOpening;
+      lookBeforeOpening = (_) async => false;
+      addTearDown(() => lookBeforeOpening = look);
+      await expectLater(startMove(name), throwsA(anything));
+      await (await MigrationLock.beside(
+        name,
+      ).acquire(timeout: const Duration(seconds: 2))).release();
+    });
+
+    test('onFound is told before the open, and only when the database is there', () async {
+      final name = fresh('found');
+      await seedOld(name);
+      final told = <int>[];
+      final start = await startMove(
+        name,
+        onFound: () async => told.add((await rawState(name))!.version),
+      );
+      addTearDown(start.release);
+      expect(told, [sembastIdbVersion], reason: 'before the version was bumped');
+      final none = fresh('found-none');
+      var calls = 0;
+      final empty = await startMove(none, onFound: () => calls++);
+      await empty.release();
+      expect(calls, 0);
+    });
+
+    test('a tab of the previous release holds the open back, and onBlocked says so', () async {
+      final name = fresh('blocked');
+      await seedOld(name);
+      final old = await openAgentDatabase(name: name);
+      var blocked = 0;
+      final starting = startMove(name, onBlocked: () => blocked++);
+      await pause(400);
+      expect(blocked, 1);
+      await old.close();
+      final start = await starting;
+      addTearDown(start.release);
+      expect(start.found, isTrue);
+    });
+
+    test('writable: the database is the launch\'s, and what it writes is kept', () async {
+      final name = fresh('writable-start');
+      await seedOld(name);
+      final start = await startMove(name, writable: true);
+      expect(start.writable, isTrue);
+      await storeOf('chats').record('late').put(start.database!, {'id': 'late'});
+      await start.release();
+      final read = await startMove(name);
+      addTearDown(read.release);
+      expect(await storeOf('chats').record('late').get(read.database!), isNotNull);
+    });
+
+    test(
+      'openForWriting: the move\'s read gives way to the launch that runs on the data',
+      () async {
+        final name = fresh('reopen');
+        await seedOld(name);
+        final start = await startMove(name);
+        addTearDown(start.release);
+        final read = start.database!;
+        expect(start.writable, isFalse);
+        final db = await start.openForWriting();
+        expect(identical(db, read), isFalse);
+        expect(start.writable, isTrue);
+        expect(identical(start.database, db), isTrue);
+        await storeOf('chats').record('late').put(db, {'id': 'late'});
+        expect(await storeOf('chats').count(db), 3);
+        // The lock was held all along: another window never had it between the two.
+        await expectLater(
+          MigrationLock.beside(name).acquire(timeout: const Duration(milliseconds: 300)),
+          throwsA(isA<TimeoutException>()),
+        );
+      },
+    );
+
+    test('openForWriting where there is no old database, or after let go, is an error', () async {
+      final none = await startMove(fresh('reopen-none'));
+      await expectLater(none.openForWriting(), throwsA(isA<StateError>()));
+      await none.release();
+      final name = fresh('reopen-released');
+      await seedOld(name);
+      final start = await startMove(name);
+      await start.release();
+      await expectLater(start.openForWriting(), throwsA(isA<StateError>()));
+    });
+
+    test('the status of a move that was made goes through it: the lock first', () async {
+      final oldName = fresh('status-old');
+      final newName = fresh('status-new');
+      await seedOld(oldName);
+      final store = await IndexedDbStorage.open(newName, broadcast: false);
+      addTearDown(store.close);
+      final move = await startMove(oldName);
+      final report = await migrateFromSembast(
+        legacy: move.database!,
+        backend: store,
+        options: MigrationOptions(lock: MigrationLock.inIsolate('status')),
+      );
+      await move.release();
+      expect(report.ok, isTrue);
+      final release = await otherWindowHolds(oldName);
+      await expectLater(
+        migrationStatus(store, legacyPath: oldName, lockTimeout: const Duration(milliseconds: 300)),
+        throwsA(isA<TimeoutException>()),
+      );
+      await release();
+      final status = await migrationStatus(store, legacyPath: oldName);
+      expect(status.complete, isTrue);
+      expect(status.legacyChanged, isFalse, reason: '${status.note}');
+    });
+  });
+
+  group('a database as the releases before the ports wrote it', () {
+    // The frozen raw contents of a database made by sembast 3.10.1 / sembast_web 2.4.7 (see the
+    // fixture): what a user's browser holds, which a newer sembast or idb_shim in this build did not
+    // write. It is rebuilt store by store, at IndexedDB version 2, and read through the fence.
+    Future<void> rebuild(String name) async {
+      final dump = jsonDecode(oldDatabaseFixture) as Map<String, Object?>;
       final made = Completer<void>();
-      final request = web.window.indexedDB.open(name, 1);
+      final request = web.window.indexedDB.open(name, dump['version'] as int);
       request.onupgradeneeded = ((web.Event _) {
         final db = request.result as web.IDBDatabase;
-        db.createObjectStore('info');
-        db.createObjectStore('entry', web.IDBObjectStoreParameters(autoIncrement: true));
+        for (final raw in dump['stores'] as List) {
+          final store = raw as Map<String, Object?>;
+          final os = db.createObjectStore(
+            store['name'] as String,
+            web.IDBObjectStoreParameters(
+              autoIncrement: store['autoIncrement'] as bool,
+              keyPath: (store['keyPath'] as String?)?.toJS,
+            ),
+          );
+          for (final ix in store['indexes'] as List) {
+            final index = ix as Map<String, Object?>;
+            os.createIndex(
+              index['name'] as String,
+              (index['keyPath'] is List
+                  ? (index['keyPath'] as List).jsify()
+                  : (index['keyPath'] as String).toJS)!,
+              web.IDBIndexParameters(
+                unique: index['unique'] as bool,
+                multiEntry: index['multiEntry'] as bool,
+              ),
+            );
+          }
+          for (final row in store['rows'] as List) {
+            final r = row as Map<String, Object?>;
+            os.put(r['value'].jsify(), (r['key'] as Object).jsify());
+          }
+        }
       }).toJS;
       request.onsuccess = ((web.Event _) {
         (request.result as web.IDBDatabase).close();
         made.complete();
       }).toJS;
       await made.future;
-      expect(await legacyExists(name), isFalse);
+    }
+
+    test('is found, opened through the fence, and read as it was written', () async {
+      final name = fresh('frozen');
+      await rebuild(name);
+      expect((await rawState(name))!.version, sembastIdbVersion);
+      expect(await legacyExists(name), isTrue);
+      final db = await openLegacyDatabase(name);
+      addTearDown(db.close);
+      expect((await rawState(name))!.version, fencedIdbVersion);
+      expect(await storeOf('chats').count(db), 1, reason: 'chat-1 was deleted');
+      final chat = await storeOf('chats').record('chat-0').get(db) as Map;
+      expect(chat['title'], 'Chat 0');
+      expect(((chat['messages'] as List).last as Map)['content'], 'hi there 0');
+      expect(await storeOf('chats').record('chat-1').get(db), isNull);
+      expect(await storeOf('memory').count(db), 2);
+      expect(await storeOf('skills').record('notes').get(db), isNotNull);
+      expect(await storeOf('files').count(db), 2);
+      expect(await storeOf('_main').record('settings').get(db), {
+        'theme': 'dark',
+        'language': 'en',
+      });
+      expect(await storeOf('extra').record('k').get(db), {'x': 1});
+      // And it is read only for real.
+      await expectLater(storeOf('chats').record('new').put(db, {'x': 1}), throwsA(anything));
+    });
+
+    test('is moved onto the ports, whole, and the previous release cannot open it after', () async {
+      final oldName = fresh('frozen-old');
+      final newName = fresh('frozen-new');
+      await rebuild(oldName);
+      final store = await IndexedDbStorage.open(newName, broadcast: false);
+      addTearDown(store.close);
+      final move = await startMove(oldName);
+      final report = await migrateFromSembast(
+        legacy: move.database!,
+        backend: store,
+        options: MigrationOptions(lock: MigrationLock.inIsolate('frozen')),
+      );
+      await move.release();
+      expect(report.ok, isTrue, reason: '$report');
+      final chats = await store.call('chats.list', {}) as Map;
+      expect([for (final c in chats['items'] as List) (c as Map)['id']], ['chat-0']);
+      final status = await migrationStatus(store, legacyPath: oldName);
+      expect(status.complete, isTrue);
+      expect(status.legacyChanged, isFalse, reason: '${status.note}');
+      await expectLater(
+        openAgentDatabase(name: oldName),
+        throwsA(predicate((e) => '$e'.contains('VersionError'), 'a VersionError')),
+      );
     });
   });
 
@@ -453,6 +937,138 @@ void main() {
       request.onerror = ((web.Event _) => gone.complete('error')).toJS;
       expect(await gone.future.timeout(const Duration(seconds: 10)), 'deleted');
       expect(await idbHas(name), isFalse);
+    });
+  });
+
+  group('the old database, for the launch that runs on it', () {
+    test('is opened at the fenced version, read and written as sembast does', () async {
+      final name = fresh('writable');
+      await seedOld(name, chats: 2);
+      final before = await rawState(name);
+      final db = await openLegacyDatabaseForWriting(name);
+      expect(await storeOf('chats').count(db), 2);
+      await storeOf('chats').record('chat-new').put(db, {'id': 'chat-new', 'title': 'Written'});
+      await storeOf('chats').record('chat-0').delete(db);
+      await db.close();
+      final after = await rawState(name);
+      expect(after!.version, fencedIdbVersion);
+      expect(after.revision, isNot(before!.revision), reason: 'what it wrote reached IndexedDB');
+      // And is what the next open of any kind reads.
+      final again = await openLegacyDatabase(name);
+      addTearDown(again.close);
+      expect(await storeOf('chats').record('chat-new').get(again), isNotNull);
+      expect(await storeOf('chats').record('chat-0').get(again), isNull);
+    });
+
+    test('shuts out the previous release as the read does (it asks for version 2)', () async {
+      final name = fresh('writable-fence');
+      await seedOld(name);
+      final db = await openLegacyDatabaseForWriting(name);
+      await expectLater(
+        openAgentDatabase(name: name),
+        throwsA(predicate((e) => '$e'.contains('VersionError'), 'a VersionError')),
+      );
+      await db.close();
+      await expectLater(
+        openAgentDatabase(name: name),
+        throwsA(predicate((e) => '$e'.contains('VersionError'), 'a VersionError')),
+      );
+    });
+
+    test('makes nothing where there is nothing', () async {
+      final name = fresh('writable-absent');
+      await expectLater(openLegacyDatabaseForWriting(name), throwsA(anything));
+      expect(await idbHas(name), isFalse);
+    });
+
+    test('waits for a tab of the previous release, and says so once', () async {
+      final name = fresh('writable-barrier');
+      await seedOld(name);
+      final old = await openAgentDatabase(name: name);
+      var blocked = 0;
+      Database? opened;
+      final opening = openLegacyDatabaseForWriting(
+        name,
+        onBlocked: () => blocked++,
+      ).then((d) => opened = d);
+      await pause(400);
+      expect(blocked, 1);
+      expect(opened, isNull);
+      await old.close();
+      final db = await opening;
+      addTearDown(db.close);
+      expect(blocked, 1);
+      expect(await storeOf('chats').count(db), 2);
+    });
+
+    test('does not give way to a delete: the launch that runs on it keeps it', () async {
+      // Unlike the read of the move (which can be started again), this connection is the
+      // launch's data: whoever deletes the database waits for it to close.
+      final name = fresh('writable-holds');
+      await seedOld(name);
+      final db = await openLegacyDatabaseForWriting(name);
+      final outcome = await deleteFenced(
+        name,
+        blockedFor: const Duration(milliseconds: 300),
+      ).then((_) => 'deleted', onError: (Object e) => e is TimeoutException ? 'held' : '$e');
+      expect(outcome, 'held');
+      expect(await idbHas(name), isTrue);
+      expect(await storeOf('chats').count(db), 2, reason: 'still readable');
+      await db.close();
+    });
+  });
+
+  group('the old database is deleted', () {
+    test('and is gone, whatever it held', () async {
+      final name = fresh('delete-old');
+      await seedOld(name);
+      expect(await legacyExists(name), isTrue);
+      await deleteLegacyDatabase(name);
+      expect(await idbHas(name), isFalse);
+      expect(await legacyExists(name), isFalse);
+    });
+
+    test('where it is not, it is not an error and nothing is made', () async {
+      final name = fresh('delete-absent');
+      await deleteLegacyDatabase(name);
+      expect(await idbHas(name), isFalse);
+    });
+
+    test('while the move\'s read of it is open: the read gives way', () async {
+      final name = fresh('delete-read');
+      await seedOld(name);
+      final db = await openLegacyDatabase(name);
+      addTearDown(db.close);
+      await deleteLegacyDatabase(name);
+      expect(await idbHas(name), isFalse);
+    });
+
+    test('while a tab of the previous release holds it: it waits, then says so, and goes '
+        'when the tab lets go', () async {
+      final name = fresh('delete-held');
+      await seedOld(name);
+      final old = await openAgentDatabase(name: name);
+      await expectLater(
+        deleteFenced(name, blockedFor: const Duration(milliseconds: 300)),
+        throwsA(isA<TimeoutException>()),
+      );
+      expect(await idbHas(name), isTrue, reason: 'held open by the tab');
+      await old.close();
+      // The request is still in the browser's queue: it is carried out the moment the tab lets go.
+      for (var i = 0; i < 50 && await idbHas(name); i++) {
+        await pause(50);
+      }
+      expect(await idbHas(name), isFalse);
+    });
+
+    test('and what is not the old database\'s is left alone', () async {
+      final name = fresh('delete-mine');
+      final other = fresh('delete-other');
+      await seedOld(name);
+      await seedOld(other);
+      await deleteLegacyDatabase(name);
+      expect(await idbHas(other), isTrue);
+      await deleteLegacyDatabase(other);
     });
   });
 
