@@ -31,7 +31,9 @@ changed THERE first, with its scenario; this package follows. `.pubignore` keeps
   `IndexedDbStorage` (the BroadcastChannel), `locks.dart` - Web Locks.
 - `web/storage_harness.dart` - the page the contract's runner drives; `tool/browser_harness.mjs` -
   its stdio bridge (Playwright's Chromium on a secure fake origin), `tool/merge_cases.ts` - the
-  contract's merge cases over the same bridge.
+  contract's merge cases over the same bridge. `web/tab_page.dart` + `tool/two_tabs.mjs` - the
+  tabs: pages of ONE browser context (one origin, one IndexedDB, one BroadcastChannel) on one
+  database, each a production `IndexedDbStorage`.
 
 ## Rules (each has a test; each was mutation-checked)
 
@@ -58,6 +60,12 @@ changed THERE first, with its scenario; this package follows. `.pubignore` keeps
   marks it complete and writes its manifest (the references are written by the holder's own call: commit
   and link are two transactions, as the contract has them; an orphan is the collector's after 24 hours).
   An unfinished set is collected.
+- **A chat two tabs save is merged in ONE transaction** (`messages.saveChat` reads the stored chat,
+  merges with `mergeChat` of `dudko_agent_store`, and writes in the same readwrite transaction), and
+  the header takes a fresh `change_seq` whenever ANY row was written, even when its own fields did
+  not change: that counter is what another tab's `base.changeSeq` is compared with. Never split the
+  read from the write, and never skip the header stamp (`tool/two_tabs.mjs` has a scenario whose
+  header does not change for exactly this).
 - **A cursor is bound** to its operation and to a hash of its owner and arguments.
 - **The counter is per owner** (`owner_state`); a refused or empty call takes none. Reading the
   counter and writing with it happen in the same transaction (never split them: two tabs would
@@ -94,6 +102,14 @@ dart test --concurrency=1          # the VM and Chrome (dart_test.yaml)
   (`pnpm --filter @dudko.dev/agent-web-react exec playwright install --with-deps chromium`). Set
   `DUDKO_STORE_CHROME` to a Chrome / Chromium executable to use that one, `DUDKO_STORE_PAGE` for a
   compiled page. It FAILS when `CI` is set and a prerequisite is missing; it skips locally.
+- `test/two_tabs_test.dart` (VM) compiles `web/tab_page.dart` and runs `tool/two_tabs.mjs`: two and
+  three tabs saving one chat at once, in lockstep and free running, with and without a header that
+  changes. It asserts that every run is in the chat exactly once, in order, with the usage summed,
+  that every tab lists the same chat and heard the others' commits, and that the tabs really raced
+  (some saves answered `merged: true`: a run with none proves nothing). The tabs' loop is
+  serialised into the page (`run.toString()`): no closures. A store that re-adds a view to itself
+  at every save doubles the chat each time, so the script stops a tab whose view outgrows what was
+  saved.
 - `test/*_test.dart` with `@TestOn('browser')` run in Chrome (`dart test -p chrome`; add
   `--compiler dart2wasm` to run them as WebAssembly): the engine itself - key order, atomicity,
   blobs, locks, versions, notices between two instances. `test/support/` has the helpers

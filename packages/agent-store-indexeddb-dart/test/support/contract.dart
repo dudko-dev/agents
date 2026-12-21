@@ -21,13 +21,13 @@ String? contractProblem() {
   return null;
 }
 
-/// Compiles the page the browser harness loads, into [dir]; returns the path of the script.
-Future<String> compileHarnessPage(Directory dir) async {
-  final out = '${dir.path}/harness.js';
+/// Compiles a page the Node scripts load (`web/<name>.dart`), into [dir]; returns the script's path.
+Future<String> compilePage(Directory dir, String name) async {
+  final out = '${dir.path}/$name.js';
   final r = await Process.run(Platform.resolvedExecutable, [
     'compile',
     'js',
-    'web/storage_harness.dart',
+    'web/$name.dart',
     '-o',
     out,
     '-O1',
@@ -35,3 +35,6 @@ Future<String> compileHarnessPage(Directory dir) async {
   if (r.exitCode != 0) throw StateError('dart compile js failed:\n${r.stdout}\n${r.stderr}');
   return out;
 }
+
+/// The page the contract's runner drives (`tool/browser_harness.mjs`).
+Future<String> compileHarnessPage(Directory dir) => compilePage(dir, 'storage_harness');
