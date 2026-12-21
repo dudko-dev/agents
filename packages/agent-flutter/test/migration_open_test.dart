@@ -3,6 +3,8 @@
 // Sharing it would hand the migration the app's writable database (and its close), and the app,
 // afterwards, a database that can only be read.
 
+import 'dart:io';
+
 import 'package:dudko_agent_flutter/migration.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sembast/sembast_io.dart';
@@ -59,5 +61,35 @@ void main() {
     final again = await databaseFactoryIo.openDatabase(app.path);
     addTearDown(again.close);
     expect(await StoreRef<Object, Object?>('chats').findKeys(again), ['c1']);
+  });
+
+  group('the old database, for a launch that runs on it', () {
+    test('is opened for writing as the app always opened it, and what it writes is kept', () async {
+      await app.closeWriter();
+      final db = await openLegacyDatabaseForWriting(app.path);
+      await StoreRef<Object, Object?>('chats').record('c2').put(db, {'id': 'c2', 'messages': []});
+      await db.close();
+      final read = await openLegacyDatabase(app.path);
+      addTearDown(read.close);
+      expect(await StoreRef<Object, Object?>('chats').findKeys(read), containsAll(['c1', 'c2']));
+    });
+
+    test('is never made: a path with no database is an error, and no file is left', () async {
+      final absent = '${app.path}-absent';
+      await expectLater(openLegacyDatabaseForWriting(absent), throwsA(anything));
+      expect(File(absent).existsSync(), isFalse);
+      expect(await legacyExists(absent), isFalse);
+    });
+  });
+
+  group('the old database, deleted', () {
+    test('is gone, and where it is not there is no error', () async {
+      await app.closeWriter();
+      expect(await legacyExists(app.path), isTrue);
+      await deleteLegacyDatabase(app.path);
+      expect(File(app.path).existsSync(), isFalse);
+      expect(await legacyExists(app.path), isFalse);
+      await deleteLegacyDatabase(app.path);
+    });
   });
 }

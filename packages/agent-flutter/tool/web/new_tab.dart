@@ -1,6 +1,6 @@
-// A tab of the NEW release, as the app's start-up uses the move (`apps/app-flutter/lib/storage`): the
-// lock first, then the old database (which waits for the tabs of the previous release), then the move
-// under the lock it holds. Compiled by `tool/web_migration_tabs.mjs`, which drives it from outside.
+// A tab of the NEW release, as the app's start-up uses the move (`apps/app-flutter/lib/storage`):
+// `startMove` (the lock, then the look, then the old database, which waits for the tabs of the
+// previous release), then the move under the lock it holds. Compiled by `tool/web_migration_tabs.mjs`, which drives it from outside.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:js_interop';
@@ -25,39 +25,37 @@ Future<Object?> _move(String oldName, String newName, {int checkpoint = 25}) asy
   final store = await IndexedDbStorage.open(newName, broadcast: false);
   try {
     _say('lock?');
-    final lease = await MigrationLock.beside(oldName).acquire();
-    _say('lock held');
+    // The lock, then the look, then the open: the one way the app starts a move.
+    final start = await startMove(
+      oldName,
+      onFound: () => _say('lock held'),
+      onBlocked: () => _say('waiting for the other windows'),
+    );
     try {
-      if (!await legacyExists(oldName)) {
+      final legacy = start.database;
+      if (legacy == null) {
+        _say('lock held');
         _say('no old database');
         await markMigrationComplete(store);
         return {'moved': false, 'none': true};
       }
-      final legacy = await openLegacyDatabase(
-        oldName,
-        onBlocked: () => _say('waiting for the other windows'),
-      );
       _say('old database open');
-      try {
-        final report = await migrateFromSembast(
-          legacy: legacy,
-          backend: store,
-          options: MigrationOptions(
-            lock: MigrationLock.inIsolate('held:$oldName'),
-            checkpointRecords: checkpoint,
-          ),
-        );
-        _say('moved');
-        return {
-          'moved': report.stores.any((s) => s.outcome == StoreOutcome.migrated),
-          'ok': report.ok,
-          'chats': report['chats']?.records,
-        };
-      } finally {
-        await legacy.close();
-      }
+      final report = await migrateFromSembast(
+        legacy: legacy,
+        backend: store,
+        options: MigrationOptions(
+          lock: MigrationLock.inIsolate('held:$oldName'),
+          checkpointRecords: checkpoint,
+        ),
+      );
+      _say('moved');
+      return {
+        'moved': report.stores.any((s) => s.outcome == StoreOutcome.migrated),
+        'ok': report.ok,
+        'chats': report['chats']?.records,
+      };
     } finally {
-      await lease.release();
+      await start.release();
       _say('lock released');
     }
   } finally {
@@ -67,9 +65,9 @@ Future<Object?> _move(String oldName, String newName, {int checkpoint = 25}) asy
 
 void main() {
   final tab = JSObject();
-  tab['move'] = ((JSString oldName, JSString newName) =>
-          _promise(() => _move(oldName.toDart, newName.toDart)))
-      .toJS;
+  tab['move'] = ((JSString oldName, JSString newName) => _promise(
+    () => _move(oldName.toDart, newName.toDart),
+  )).toJS;
   tab['events'] = (() => jsonEncode(_events).toJS).toJS;
   tab['chats'] = ((JSString newName) => _promise(() async {
     final store = await IndexedDbStorage.open(newName.toDart, broadcast: false);
@@ -81,7 +79,11 @@ void main() {
         final m = await store.call('messages.list', {'chatId': id}) as Map;
         messages['$id'] = (m['items'] as List).length;
       }
-      return {'chats': ids.length, 'messages': messages, 'complete': await isMigrationComplete(store)};
+      return {
+        'chats': ids.length,
+        'messages': messages,
+        'complete': await isMigrationComplete(store),
+      };
     } finally {
       await store.close();
     }

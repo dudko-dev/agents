@@ -708,7 +708,12 @@ void main() {
       expect(params('isMigrationComplete'), 'StorageBackend backend');
       expect(params('markMigrationComplete'), 'StorageBackend backend');
       expect(params('resetMigration'), 'StorageBackend backend');
-      expect(params('migrationStatus'), 'StorageBackend backend, {String? legacyPath}');
+      // A look on the web waits for the lock like a move does; how long is a duration, not a
+      // database: the list still has no way to name another one.
+      expect(
+        params('migrationStatus'),
+        'StorageBackend backend, { String? legacyPath, Duration? lockTimeout, }',
+      );
     });
   });
 }

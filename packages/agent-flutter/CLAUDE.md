@@ -217,7 +217,9 @@ avoided goes in the README.
   processes; in a browser `lock_web.dart`, a Web Lock named `dudko-agent:migrate:<name>`, which
   throws `UnsupportedError` without Web Locks - never a move without a lock), `legacy_open.dart`
   (`openLegacyDatabase`, `legacyExists`: sembast `readOnly` on a PRIVATE factory, never sembast's
-  shared instance of the path; in a browser `legacy_idb_web.dart`, below), `report.dart`.
+  shared instance of the path; `openLegacyDatabaseForWriting`, the old database as the data of a
+  launch whose move did not finish; `deleteLegacyDatabase`, for "Delete everything"; in a browser
+  `legacy_idb_web.dart`, below), `report.dart`.
   **The web's old database** (`legacy_idb_web.dart`, read its header): sembast_web opens at IndexedDB
   version 2 and does not handle `versionchange`, so an old tab never lets go and keeps writing; the
   move opens the database through a factory of its own that asks for version 3, a request the
@@ -225,6 +227,17 @@ avoided goes in the README.
   (`VersionError`) - the barrier that detaches the previous release's tabs. The connection refuses
   every read-write transaction (sembast's `readOnly` mode writes through on the web), closes on
   `versionchange`, and an absent database is never made (sembast's own existence check makes one).
+  **`start_move.dart` (`startMove`) is the only way to open the old database for a move, a launch or
+  a look** (`migrationStatus` on the web goes through it): the Web Lock, then `legacyExists` under
+  it, then the fenced open. Never a look or an open before the lock (another window bumps the version
+  under the one that moves), never a look outside it (what was seen before the wait is not what is
+  there after). `sembastDatabaseExists` answers "no" only for a database shown to hold nothing and
+  throws for anything it cannot read as sembast's: "no" is a fresh install, and a database that may
+  hold the person's work must not be taken for absent.
+  The writable open (`openFenced(writable: true)`) has the same fence and none of the other two: it
+  is the data of its launch, so it neither refuses a write nor gives way to a delete (a delete waits
+  for it: `deleteFenced` throws a `TimeoutException` after `blockedFor`, and the request stays in the
+  browser's queue).
   `test/web/migration_web_test.dart` (`flutter test --platform chrome`) and
   `tool/web_migration_tabs.mjs` (`flutter:test-tabs`: real tabs through Playwright) hold all of it;
   every guard there has a mutation check. The web has no file to stat: `legacyStat` is null and the
