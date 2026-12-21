@@ -16,7 +16,8 @@ _Unreleased_
   a connection that hears another tab upgrade or delete the database closes itself and refuses
   every call after.
 - One call is one transaction: several tabs on one database, a chat two of them save merged in the
-  one that runs second, a failed or crashed call changing nothing.
+  one that runs second (tested with two and three real tabs saving one chat at the same time: no run
+  is lost), a failed or crashed call changing nothing.
 - Blobs in parts, a part per transaction, committed whole by one more that checks the parts (no
   gap, the sizes, the SHA-256) and writes the manifest of their lengths; a set nobody finishes goes
   with the collector, row and parts together, once nobody has touched it for 24 hours.
