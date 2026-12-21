@@ -197,6 +197,18 @@ package, six private apps and private examples (with their shared package):
   (`tool/two_tabs.mjs`: no run lost), and its engine tests run in Chrome as JavaScript and WebAssembly. A rule has
   a test and a mutation check - its own `CLAUDE.md` lists them. Its nx targets are `dart:*` (and
   `dart:test-wasm`); its checks run in `ci.yml` (job "Dart storage on IndexedDB").
+- `packages/agent-store-indexeddb` — `@dudko.dev/agent-store-indexeddb` (private, never on npm, not in
+  `release-plan.mjs`; one dependency, `idb`): the same IndexedDB backend of the storage contract in TypeScript,
+  for the web app and the Chrome extension - the 68 ports over one database with the SAME layout as
+  `agent-store-indexeddb-dart` (the two can open one database): ONE transaction per call, a chat two tabs
+  save merged in it, keys remapped to the contract's code-point order, blobs in parts judged by their
+  manifest, notices to other tabs on a BroadcastChannel, `exists` that says yes, no or unknown, `onBlocked`
+  and `onDetached` signals, `withWebLock`. The arguments of every call are checked by an interpreter of
+  the contract's schema (generated, `schema:check`; no `ajv`, no `eval`). The contract's scenarios and
+  merge cases run against it in Chromium (Playwright) through the contract's Node runner, and its engine
+  tests run there too; the pure parts run in Node (`test`). A rule has a test and a mutation check - its
+  own `CLAUDE.md` lists them. Its checks run in `ci.yml` (job "Browser (storage on IndexedDB)") and the
+  Checks job.
 - `apps/app-flutter` — `app-flutter` (the Flutter app "AI Agent by dudko.dev" - short name "AI Agent",
   bundle id / applicationId `dev.dudko.agent` -, the Dart package `dudko_agent_app`, never on pub.dev;
   no `package.json`): the app on `agent-flutter` for Android, iOS, macOS, Linux, Windows and the
@@ -752,7 +764,7 @@ pnpm nx <target> <project>   # e.g. pnpm nx test @dudko.dev/agent-web
 
 Projects: `@dudko.dev/agent`, `@dudko.dev/agent-web`, `@dudko.dev/agent-web-ui`, `@dudko.dev/agent-web-react`,
 `@dudko.dev/agent-web-element`, `@dudko.dev/agent-web-vue`, `@dudko.dev/agent-web-angular`, `@dudko.dev/agent-web-svelte`,
-`@dudko.dev/test-servers`, `@dudko.dev/agent-protocol`, `agent-dart`, `agent-dart-quickjs`, `agent-dart-sqlite`, `agent-store-sqlite-dart`, `agent-store-indexeddb-dart`, `agent-rust`, `agent-flutter`, `agent-flutter-llamadart`, `app-flutter`, `demo`, `app`, `chrome`, `studio`, `site`, `worker`, `app-sandbox`, `vscode`, `swarm`,
+`@dudko.dev/test-servers`, `@dudko.dev/agent-protocol`, `agent-dart`, `agent-dart-quickjs`, `agent-dart-sqlite`, `agent-store-sqlite-dart`, `agent-store-indexeddb-dart`, `@dudko.dev/agent-store-indexeddb`, `agent-rust`, `agent-flutter`, `agent-flutter-llamadart`, `app-flutter`, `demo`, `app`, `chrome`, `studio`, `site`, `worker`, `app-sandbox`, `vscode`, `swarm`,
 `swarm-shared`, `swarm-cloudflare`, `swarm-gcp`, `swarm-aws`, `support-cloudflare`, `pipelines`.
 Targets come from each package's `scripts`: `typecheck`, `format:check`, `format`, `build`, `test`
 (and `test:e2e` in the React package, the element, the Angular package, the Svelte package, `app`, `chrome`, `studio`, `site` and `vscode`, `test:integration` in `vscode`, `test:integration` in `swarm`, `test:e2e` in `swarm-cloudflare`, `swarm-gcp`, `swarm-aws`, `support-cloudflare` and `pipelines` - not part of `pnpm check`;

@@ -1,0 +1,44 @@
+import { test as base, expect, type BrowserContext, type Page } from '@playwright/test'
+import { ORIGIN, serve } from '../tool/serve.ts'
+
+export { expect, ORIGIN }
+
+const open = async (context: BrowserContext, errors: string[]): Promise<Page> => {
+  const page = await context.newPage()
+  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(`console: ${m.text()}`)
+  })
+  await page.goto(`${ORIGIN}/`)
+  await page.waitForFunction(() => (globalThis as { __ready?: boolean }).__ready === true)
+  return page
+}
+
+interface Fixtures {
+  /** A page of a fresh browser context (a fresh IndexedDB) running the package's code. */
+  app: Page
+  /** Another page of the same context: another tab of the same origin. */
+  tab: () => Promise<Page>
+  /** Errors the pages raised that nothing handled: a test ends with none. */
+  pageErrors: string[]
+}
+
+export const test = base.extend<Fixtures>({
+  pageErrors: [
+    async ({}, use) => {
+      const errors: string[] = []
+      await use(errors)
+      // An unhandled rejection or a console error in a page is a bug of the code under test.
+      expect(errors, 'errors in the page').toEqual([])
+    },
+    { auto: true },
+  ],
+  app: async ({ context, pageErrors }, use) => {
+    await serve(context)
+    await use(await open(context, pageErrors))
+  },
+  tab: async ({ context, pageErrors, app }, use) => {
+    void app
+    await use(() => open(context, pageErrors))
+  },
+})
