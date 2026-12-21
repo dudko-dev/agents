@@ -13,7 +13,7 @@ final class ChatOps extends OpGroup {
   ChatOps(super.c);
 
   // A write of a message touches the chat's header and the references to blobs (and so the blobs).
-  static const List<String> _all = ['chats', 'messages', 'blob_refs', 'blobs'];
+  static const List<String> _all = ['chats', 'messages', 'blob_refs', 'blobs', 'blob_parts'];
 
   @override
   Map<String, Op> get ops => {

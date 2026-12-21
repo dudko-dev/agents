@@ -9,9 +9,11 @@ every scenario of the contract and every chat-merge case passes on it in a real 
 
 Private to the monorepo (never on npm), the TypeScript sibling of
 [`dudko_agent_store_indexeddb`](../agent-store-indexeddb-dart): the same operations, the same
-answers, the same errors, **the same database layout** - one object store per table, keyPath
-`_pk`, secondary indexes `_i_<name>`, schema version 1, keys remapped by `ck` - so the two can
-open one database.
+answers, the same errors, **the same layout** - one object store per table, keyPath `_pk`,
+secondary indexes `_i_<name>`, schema version 1, keys remapped by `ck`. It is one schema, not one
+database: each app keeps its data in a database of its own (the web app and the Chrome extension
+in `agent-app-store`, the Flutter web app in its own), nothing opens another app's database, and
+data moves between them through the backup, whose format is the contract's.
 
 It has no UI and no dependency on the agent itself. The only runtime dependency is
 [`idb`](https://github.com/jakearchibald/idb) 8 (ISC). No `ajv`, no `eval`: the arguments of
@@ -188,7 +190,8 @@ The browser tests serve a page bundle (`build/page.js`, made by `build:pages` wi
 fake secure origin `https://dudko-store.test` through Playwright's `page.route`, so IndexedDB, Web
 Locks and BroadcastChannel are the browser's own. `e2e/contract.spec.ts` runs the contract's
 runner with `tool/browser-harness.ts` as the harness (the 25 scenarios) and `tool/merge-cases.ts`
-(the chat-merge cases). The browser is Playwright's Chromium; set `DUDKO_STORE_CHROME` to use another
+(the chat-merge cases); `e2e/tabs.spec.ts` runs two and three real tabs of one browser saving one
+chat at the same time (no run is lost). The browser is Playwright's Chromium; set `DUDKO_STORE_CHROME` to use another
 executable.
 
 ## Known limits
@@ -203,5 +206,15 @@ executable.
   nothing of it writes meanwhile.
 - The origin's storage belongs to the browser: a private window may refuse a database
   (`store_unusable`), and a browser may evict an origin's data under pressure.
+- **A blob's commit holds everything up while it hashes.** `blobs.commit` (and `blobs.put`, which
+  commits in the same call) computes the SHA-256 of the whole blob synchronously inside the write
+  transaction: a transaction cannot wait for `crypto.subtle`, which would let it commit under the
+  hash. It costs about 0.8 s per 100 MB on a desktop (0.88 s measured in Chromium on a shared
+  Linux machine: 93 ms for 10 MB, 458 ms for 50 MB, 880 ms for 100 MB), and for that time **the
+  thread of the page that commits does not run** (no paint, no input), and **every writer of every
+  tab waits** for the transaction (a one-row `kv.put` from another connection waited the whole
+  commit: 878 ms behind a 100 MB one). Parts are uploaded one per transaction and do not block
+  anyone; only the commit does. A host that stores large blobs (a file of the person's, a clip)
+  does it from a worker, or accepts the pause, and tells the person what it is doing.
 
 MIT.

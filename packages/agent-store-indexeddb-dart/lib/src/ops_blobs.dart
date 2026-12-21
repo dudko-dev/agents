@@ -9,10 +9,13 @@
 // incomplete and invisible until the collector removes it, parts and row together, once nobody
 // has touched it for the grace.
 //
-// A complete blob is judged by its manifest, not only by its row: `intact` says the row's `lens`
-// (the lengths of the parts the commit saw) add up to the size the row declares. A row without one
-// (a database a test loaded, a bug) is never read as if it were whole: `get` answers
-// `blob_missing`, `has` says no, and a new `put` or `begin` of the same bytes heals it.
+// A complete blob is judged by its manifest and its parts, not only by its row: `intact` says the
+// row's `lens` (the lengths of the parts the commit saw) add up to the size the row declares, and
+// `wholeBlob` (core.dart) that the part rows are as many as the manifest lists. A row without a
+// manifest (a database a test loaded, a bug), or one that lost a part row, is never read as if it
+// were whole: `get` answers `blob_missing`, `has` says no, a reference to it is refused, and a new
+// `put` or `begin` of the same bytes heals it (`put`, which has the bytes, also compares the
+// length of every part).
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -29,7 +32,7 @@ final class BlobOps extends OpGroup {
   @override
   Map<String, Op> get ops => {
     'blobs.get': Op.read(['blobs', 'blob_parts'], _get),
-    'blobs.has': Op.read(['blobs'], _has),
+    'blobs.has': Op.read(['blobs', 'blob_parts'], _has),
     'blobs.begin': Op.write(['blobs', 'blob_parts'], _begin),
     'blobs.putPart': Op.write(['blobs', 'blob_parts'], _putPart),
     'blobs.commit': Op.write(['blobs', 'blob_parts'], _commit),
@@ -79,6 +82,27 @@ final class BlobOps extends OpGroup {
   Future<int> _partCount(Tx tx, String owner, String sha) =>
       tx.count(_parts, lower: [owner, sha], upper: [owner, sha, top]);
 
+  /// Whether the part rows are what the manifest [lens] lists, read one at a time (only lengths
+  /// kept).
+  Future<bool> _partsMatch(Tx tx, String owner, String sha, List<int> lens) async {
+    var i = 0;
+    var ok = true;
+    await tx.forEach(
+      _parts,
+      lower: [owner, sha],
+      upper: [owner, sha, top],
+      visit: (r) {
+        if (r['idx'] != i || (r['data']! as Uint8List).length != lens[i]) {
+          ok = false;
+          return false;
+        }
+        i++;
+        return true;
+      },
+    );
+    return ok && i == lens.length;
+  }
+
   Row _blobRow(
     String owner,
     String sha, {
@@ -109,9 +133,10 @@ final class BlobOps extends OpGroup {
         );
       }
       final complete = have['complete'] == 1;
-      if (complete && !intact(have)) {
-        // Complete on paper, and the parts are not what the row says: the set starts again, from
-        // nothing (what is left of it is not a part of the new upload).
+      if (complete && !await c.wholeBlob(tx, have)) {
+        // Complete on paper, and the parts are not what the row says (the manifest does not add
+        // up, or a part row is gone): the set starts again, from nothing (what is left of it is
+        // not a part of the new upload).
         tx.tick(await _partCount(tx, owner, sha) + 1);
         final at = c.now();
         have['complete'] = 0;
@@ -212,12 +237,17 @@ final class BlobOps extends OpGroup {
     final bytes = _bytes(a['data']! as String, 'data');
     final sha = sha256.convert(bytes).toString();
     final have = await _row(tx, owner, sha);
-    if (have != null && have['complete'] == 1 && intact(have)) {
+    // The bytes are in hand, so the parts that are there are checked against the manifest down to
+    // their lengths (a begin, which has no bytes, takes the cheaper word of the part count).
+    if (have != null &&
+        have['complete'] == 1 &&
+        await c.wholeBlob(tx, have) &&
+        await _partsMatch(tx, owner, sha, lensOf(have)!)) {
       await c.touchBlob(tx, owner, sha);
       return {'sha256': sha, 'size': bytes.length};
     }
-    // A set that is not complete, or whose manifest is not there, is made whole from these bytes:
-    // its parts are replaced by one.
+    // A set that is not complete, whose manifest is not there, or whose parts are not what it
+    // lists is made whole from these bytes: its parts are replaced by one.
     tx.tick(await _partCount(tx, owner, sha));
     tx.tick();
     final at = c.now();
@@ -249,7 +279,7 @@ final class BlobOps extends OpGroup {
     final have = await _row(tx, owner, sha);
     if (have == null || have['complete'] != 1) return null;
     final size = have['size']! as int;
-    if (!intact(have)) throw _gone(sha);
+    if (!await c.wholeBlob(tx, have)) throw _gone(sha);
     final lens = lensOf(have)!;
     final offset = (a['offset'] as num?)?.toInt() ?? 0;
     final from = offset < size ? offset : size;

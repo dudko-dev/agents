@@ -33,7 +33,7 @@ final class RecordOps extends OpGroup {
     'runs.journalAppend': Op.write(['run_journal'], _journalAppend),
     'files.get': Op.read(['files'], _fileGet),
     'files.list': Op.read(['files'], _fileList),
-    'files.put': Op.write(['files', 'blobs', 'blob_refs'], _filePut),
+    'files.put': Op.write(['files', 'blobs', 'blob_parts', 'blob_refs'], _filePut),
     'files.delete': Op.write(['files', 'blobs', 'blob_refs'], _fileDelete),
     'kv.get': Op.read(['kv'], _kvGet),
     'kv.list': Op.read(['kv'], _kvList),

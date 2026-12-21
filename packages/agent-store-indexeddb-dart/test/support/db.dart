@@ -3,9 +3,11 @@
 import 'dart:async';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
+import 'dart:typed_data';
 
 import 'package:dudko_agent_store_indexeddb/conformance.dart';
 import 'package:dudko_agent_store_indexeddb/dudko_agent_store_indexeddb.dart';
+import 'package:dudko_agent_store_indexeddb/src/keys.dart' show keyOfParts;
 import 'package:test/test.dart';
 import 'package:web/web.dart' as web;
 
@@ -86,6 +88,44 @@ Future<int> rowsIn(String name, String store) async {
   try {
     final n = await rawRequest(raw.transaction(store.toJS, 'readonly').objectStore(store).count());
     return (n.dartify()! as num).toInt();
+  } finally {
+    raw.close();
+  }
+}
+
+/// Deletes the row of [store] with the key [key] of the database [name], as another window's
+/// cleanup or a browser that lost a record would (a raw write: the store is not asked).
+Future<void> rawDeleteRow(String name, String store, List<Object> key) async {
+  final raw = await rawOpen(name, 1);
+  try {
+    final tx = raw.transaction(store.toJS, 'readwrite');
+    final done = Completer<void>();
+    tx.oncomplete = ((web.Event _) => done.complete()).toJS;
+    tx.onerror = ((web.Event _) => done.completeError(StateError('${tx.error?.name}'))).toJS;
+    tx.objectStore(store).delete(keyOfParts(key));
+    await done.future;
+  } finally {
+    raw.close();
+  }
+}
+
+/// Replaces the part [idx] of the blob [sha] with [data] (a part cut short, say), raw.
+Future<void> rawWritePart(String name, String sha, int idx, Uint8List data) async {
+  final raw = await rawOpen(name, 1);
+  try {
+    final tx = raw.transaction('blob_parts'.toJS, 'readwrite');
+    final done = Completer<void>();
+    tx.oncomplete = ((web.Event _) => done.complete()).toJS;
+    tx.onerror = ((web.Event _) => done.completeError(StateError('${tx.error?.name}'))).toJS;
+    final row = JSObject()
+      ..['owner_id'] = 'local'.toJS
+      ..['sha256'] = sha.toJS
+      ..['idx'] = idx.toJS
+      ..['data'] = data.toJS
+      // The key the store's own rows carry (`pkProperty` of tables.dart).
+      ..['_pk'] = keyOfParts(['local', sha, idx]);
+    tx.objectStore('blob_parts').put(row);
+    await done.future;
   } finally {
     raw.close();
   }

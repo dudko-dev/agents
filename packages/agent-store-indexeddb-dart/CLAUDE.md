@@ -54,8 +54,11 @@ changed THERE first, with its scenario; this package follows. `.pubignore` keeps
 - **The grace counts from `lastTouched`, strictly more than 24 h**; every operation that uses a
   blob and the RELEASE of a reference touches it, and `lastTouched` never goes back (max).
 - **A complete blob is judged by its parts** (`_lens`, the manifest of part lengths, adds up to
-  `size`). `get` answers `blob_missing`, `has` / `requireBlob` say no, `put` rewrites, `begin`
-  starts the set again. Never read the parts of a blob without that check.
+  `size`, AND the part rows are as many as it lists: `StoreCore.wholeBlob`). `get` answers
+  `blob_missing`, `has` / `requireBlob` say no, `put` rewrites (and compares every part's length),
+  `begin` starts the set again. Never read the parts of a blob without that check, and any
+  operation that calls `completeBlob` / `requireBlob` / `wholeBlob` lists `blob_parts` among its
+  tables.
 - **A blob is built in parts** (`complete = 0`, each part its own transaction); ONE transaction
   marks it complete and writes its manifest (the references are written by the holder's own call: commit
   and link are two transactions, as the contract has them; an orphan is the collector's after 24 hours).

@@ -2,9 +2,11 @@
 
 Private to the monorepo (never on npm, not in `release-plan.mjs`). It is the IndexedDB backend of
 the storage contract (`../agent-protocol/storage`) in TypeScript, the sibling of
-`../agent-store-indexeddb-dart` and the backend of `apps/app` and `apps/chrome`. The two open the
-SAME database layout (one object store per table, keyPath `_pk`, indexes `_i_<name>`, schema
-version 1, keys through `ck`): a change to the layout is a change to both, in one pull request.
+`../agent-store-indexeddb-dart` and the backend of `apps/app` and `apps/chrome`. The two have the
+SAME layout (one object store per table, keyPath `_pk`, indexes `_i_<name>`, schema version 1,
+keys through `ck`): a change to the layout is a change to both, in one pull request. One schema, not
+one database: each app has a database of its own and data crosses between apps only through the
+backup. Never write a test or a feature that opens the other package's database.
 
 The contract is the specification: `spec/ports.json` (68 operations), `spec/model.schema.json`,
 `scenarios/*.json`, `fixtures/**` and `reference/memory.ts` as the semantics in code. A rule is
@@ -17,7 +19,10 @@ changed THERE first, with its scenario; this package follows.
   `keys.ts`, `cursor.ts`, `sha256.ts` (synchronous, incremental), `merge.ts` (a copy of
   `reference/merge.ts` without its fault hooks, held to it by a differential test),
   `validate.ts` + `args-schema.gen.ts` (the arguments check: GENERATED from the contract by
-  `scripts/generate-schema.ts`, `schema:check` fails when it is stale).
+  `scripts/generate-schema.ts`, `schema:check` fails when it is stale, and ALSO when the contract
+  uses a JSON Schema keyword `validate.ts` does not enforce: `schema-keywords.ts` is the list, held
+  to `validate.ts`'s source by a test. A new keyword in the contract is handled in `validate.ts`
+  AND added to that list, with a test, or it does not build).
 - `src/idb.ts` - the only place that touches `idb` (open, delete, version listing, error mapping).
   `tables.ts` - every table's columns and indexes and the row <-> stored <-> model conversion.
   `core.ts` - `StoreCore` (opening, the upgrade, `call`, the per-op transaction, `Tx`, the
@@ -86,6 +91,14 @@ pnpm --filter @dudko.dev/agent-store-indexeddb build:pages && \
 - `tests/*.test.ts` run in Node (`node --test`): the pure parts. `e2e/*.spec.ts` run in Chromium
   (Playwright): `contract.spec.ts` is the contract's runner against `tool/browser-harness.ts`, the
   rest is the engine (keys, atomicity, blobs, locks, versions and signals, notices between tabs).
+  `tabs.spec.ts` is two and three pages of ONE browser context (one origin, one IndexedDB, one
+  BroadcastChannel) on one database, each a production `IndexedDbStorage`, saving one chat at
+  once with `messages.saveChat`, in lockstep and free running, with and without a header that
+  changes: every run of every tab is in the chat exactly once, in order, with the usage summed,
+  every tab lists the same chat and heard the others' commits, and some saves merged (a run with
+  none proves nothing). The tab's loop is serialised into the page (`run.toString()`): no
+  closures. A store that re-adds a view to itself at every save doubles the chat each time, so a
+  tab whose view outgrows what was saved is stopped.
   Rebuild the page (`build:pages`) after a change to `src/`, or the browser runs the old code.
 - Chromium is Playwright's (`/opt/pw-browsers/chromium` or `DUDKO_STORE_CHROME`); `--no-sandbox`
   is added when the process is root. On a shared machine run the browser tests under the shared

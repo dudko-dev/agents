@@ -476,9 +476,10 @@ jobs:
   # The IndexedDB store in TypeScript (packages/agent-store-indexeddb: the storage contract in the
   # browser, the backend of the web app). Its pure parts run in the Checks job; this one has the
   # browser: the engine's own tests (key order, atomicity, blobs of 1-4 MB in parts, Web Locks,
-  # versionchange / blocked / detach, notices between tabs) and the contract's 25 scenarios plus the
-  # chat-merge cases through the contract's Node runner, with Playwright's Chromium behind the
-  # harness. Its own job on the browser image: it needs a browser.
+  # versionchange / blocked / detach, notices between tabs), two and three real tabs of one browser
+  # saving one chat at once (no run lost), and the contract's 25 scenarios plus the chat-merge cases
+  # through the contract's Node runner, with Playwright's Chromium behind the harness. Its own job on
+  # the browser image: it needs a browser.
   store-web:
     name: Browser (storage on IndexedDB)
     needs: changes

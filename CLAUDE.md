@@ -200,12 +200,14 @@ package, six private apps and private examples (with their shared package):
 - `packages/agent-store-indexeddb` — `@dudko.dev/agent-store-indexeddb` (private, never on npm, not in
   `release-plan.mjs`; one dependency, `idb`): the same IndexedDB backend of the storage contract in TypeScript,
   for the web app and the Chrome extension - the 68 ports over one database with the SAME layout as
-  `agent-store-indexeddb-dart` (the two can open one database): ONE transaction per call, a chat two tabs
+  `agent-store-indexeddb-dart` (one schema; the apps keep separate databases and exchange data through the
+  backup): ONE transaction per call, a chat two tabs
   save merged in it, keys remapped to the contract's code-point order, blobs in parts judged by their
   manifest, notices to other tabs on a BroadcastChannel, `exists` that says yes, no or unknown, `onBlocked`
   and `onDetached` signals, `withWebLock`. The arguments of every call are checked by an interpreter of
   the contract's schema (generated, `schema:check`; no `ajv`, no `eval`). The contract's scenarios and
-  merge cases run against it in Chromium (Playwright) through the contract's Node runner, and its engine
+  merge cases run against it in Chromium (Playwright) through the contract's Node runner, two and three tabs of
+  one browser save one chat at the same time (`e2e/tabs.spec.ts`: no run lost), and its engine
   tests run there too; the pure parts run in Node (`test`). A rule has a test and a mutation check - its
   own `CLAUDE.md` lists them. Its checks run in `ci.yml` (job "Browser (storage on IndexedDB)") and the
   Checks job. Its `./move` subpath is the one-time move of the React app's nine IndexedDB databases and
