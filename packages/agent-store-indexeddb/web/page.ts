@@ -9,6 +9,7 @@ import { ConformanceStore } from '../src/conformance.ts'
 import { StoreCore } from '../src/core.ts'
 import * as idb from '../src/idb.ts'
 import * as lib from '../src/index.ts'
+import * as move from '../src/move/index.ts'
 import { base64ToBytes, bytesToBase64 } from '../src/ports.ts'
 import { Sha256 } from '../src/sha256.ts'
 import { PACKAGE_VERSION } from '../src/version.ts'
@@ -83,8 +84,222 @@ const t = {
   sleep: (ms: number) => new Promise<void>((r) => setTimeout(r, ms)),
 }
 
+/** What the move's tests read back of the new store, through the ports, without what differs per run. */
+const VOLATILE = new Set(['changeSeq', 'updatedAt', 'lastTouched', 'stamp'])
+const stable = (v: unknown): unknown =>
+  Array.isArray(v)
+    ? v.map(stable)
+    : typeof v === 'object' && v !== null
+      ? Object.fromEntries(
+          Object.entries(v)
+            .filter(([k]) => !VOLATILE.has(k))
+            // What a row holds in `json` / `snapshot` is the app's data: a field of it that is called
+            // `updatedAt` is that data's, not a stamp.
+            .map(([k, x]) => [k, k === 'json' || k === 'snapshot' ? x : stable(x)]),
+        )
+      : v
+
+const pages = async (
+  backend: lib.StorageBackend,
+  op: string,
+  args: Record<string, unknown>,
+): Promise<Record<string, unknown>[]> => {
+  const out: Record<string, unknown>[] = []
+  let cursor: string | undefined
+  do {
+    const page = (await backend.call(op, {
+      ...args,
+      limit: 500,
+      ...(cursor ? { cursor } : {}),
+    })) as {
+      items: Record<string, unknown>[]
+      next?: string
+    }
+    out.push(...page.items)
+    cursor = page.next
+  } while (cursor)
+  return out
+}
+
+/** Everything the move writes, as the ports read it back (volatile stamps dropped). */
+const snapshot = async (
+  backend: lib.StorageBackend,
+  want: { sessions: string[]; runs: string[]; kv: string[]; files: string[] },
+): Promise<unknown> => {
+  const chats: Record<string, unknown> = {}
+  for (const c of await pages(backend, 'chats.list', {})) {
+    chats[String(c.id)] = {
+      head: c,
+      messages: await pages(backend, 'messages.list', { chatId: c.id }),
+    }
+  }
+  const sessions: Record<string, unknown> = {}
+  for (const id of want.sessions)
+    sessions[id] = await pages(backend, 'session.read', { sessionId: id })
+  const runs: Record<string, unknown> = {}
+  for (const runId of want.runs) runs[runId] = await backend.call('runs.get', { runId })
+  const kv: Record<string, unknown> = {}
+  for (const ns of want.kv) {
+    const rows = await pages(backend, 'kv.list', { ns })
+    if (rows.length > 0) kv[ns] = rows
+  }
+  const files: Record<string, unknown> = {}
+  for (const ns of want.files) {
+    const rows = []
+    for (const f of await pages(backend, 'files.list', { ns })) {
+      rows.push(await backend.call('files.get', { ns, path: f.path }))
+    }
+    if (rows.length > 0) files[ns] = rows
+  }
+  return stable({
+    chats,
+    sessions,
+    runs,
+    kv,
+    files,
+    lessons: await pages(backend, 'lessons.list', {}),
+    skills: await pages(backend, 'skills.list', {}),
+    memory: await pages(backend, 'memory.list', {}),
+    vectors: {
+      model: await backend.call('vectors.model', {}),
+      items: await pages(backend, 'vectors.list', {}),
+    },
+  })
+}
+
+/** Wraps `backend` so that its `n`-th call and every one after it fails: a crash at that point. */
+const crashAfter = (backend: lib.StorageBackend, n: number): lib.StorageBackend => {
+  let calls = 0
+  return {
+    call: async (op, args) => {
+      calls += 1
+      if (calls > n) throw new Error(`injected failure at call ${calls} (${op})`)
+      return backend.call(op, args)
+    },
+  }
+}
+
+/**
+ * Wraps `backend` so that the first `times` calls of `op` (all of them when `times` is null) do not
+ * do what was asked: they write a changed `json` (a row that does not read back as it was sent), or,
+ * given `drop`, write nothing at all (a row that is not there).
+ */
+const tamper = (
+  backend: lib.StorageBackend,
+  op: string,
+  times: number | null,
+  drop = false,
+): lib.StorageBackend => {
+  let done = 0
+  return {
+    call: async (o, args) => {
+      if (o === op && (times === null || done < times)) {
+        done += 1
+        if (drop) return {}
+        const a = args as { json?: Record<string, unknown> }
+        return backend.call(o, { ...a, json: { ...a.json, '@tampered': true } })
+      }
+      return backend.call(o, args)
+    },
+  }
+}
+
+/**
+ * Wraps `backend` so that the first call that `when` accepts is made, and then held: `reached`
+ * settles, and the call answers only after `release()`. The test does what "another tab" does in
+ * between.
+ */
+const gate = (
+  backend: lib.StorageBackend,
+  when: (op: string, args: any) => boolean,
+): { backend: lib.StorageBackend; reached: Promise<void>; release: () => void } => {
+  let release!: () => void
+  const open = new Promise<void>((resolve) => (release = resolve))
+  let reach!: () => void
+  const reached = new Promise<void>((resolve) => (reach = resolve))
+  let fired = false
+  return {
+    backend: {
+      call: async (op, args) => {
+        const out = await backend.call(op, args)
+        if (!fired && when(op, args)) {
+          fired = true
+          reach()
+          await open
+        }
+        return out
+      },
+    },
+    reached,
+    release,
+  }
+}
+
+/** Wraps `backend` and counts the calls made through it, by operation. */
+const count = (
+  backend: lib.StorageBackend,
+): { backend: lib.StorageBackend; calls: Record<string, number> } => {
+  const calls: Record<string, number> = {}
+  return {
+    backend: {
+      call: async (op, args) => {
+        calls[op] = (calls[op] ?? 0) + 1
+        return backend.call(op, args)
+      },
+    },
+    calls,
+  }
+}
+
+/** Counts what the page asks IndexedDB for: which databases are opened, which stores read. */
+const spy = (() => {
+  const log = { opens: [] as string[], stores: [] as string[] }
+  let installed = false
+  return {
+    log,
+    install: (): void => {
+      if (installed) return
+      installed = true
+      const open = IDBFactory.prototype.open
+      IDBFactory.prototype.open = function (this: IDBFactory, name: string, version?: number) {
+        log.opens.push(`${name}@${version ?? ''}`)
+        return open.call(this, name, version)
+      } as typeof open
+      const tx = IDBDatabase.prototype.transaction
+      IDBDatabase.prototype.transaction = function (
+        this: IDBDatabase,
+        stores: string | string[],
+        mode?: IDBTransactionMode,
+        options?: IDBTransactionOptions,
+      ) {
+        log.stores.push(`${this.name}:${[stores].flat().join(',')}`)
+        return tx.call(this, stores, mode, options)
+      } as typeof tx
+    },
+    clear: (): void => {
+      log.opens.length = 0
+      log.stores.length = 0
+    },
+  }
+})()
+
 Object.assign(globalThis, {
-  __lib: { ...lib, ConformanceStore, StoreCore, Sha256, idb, harness, t },
+  __lib: {
+    ...lib,
+    move,
+    ConformanceStore,
+    StoreCore,
+    Sha256,
+    idb,
+    harness,
+    t,
+    snapshot,
+    crashAfter,
+    tamper,
+    gate,
+    count,
+    spy,
+  },
   __version: PACKAGE_VERSION,
   __ready: true,
 })

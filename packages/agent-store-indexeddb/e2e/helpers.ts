@@ -3,13 +3,13 @@ import { ORIGIN, serve } from '../tool/serve.ts'
 
 export { expect, ORIGIN }
 
-const open = async (context: BrowserContext, errors: string[]): Promise<Page> => {
+const open = async (context: BrowserContext, errors: string[], path = '/'): Promise<Page> => {
   const page = await context.newPage()
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(`console: ${m.text()}`)
   })
-  await page.goto(`${ORIGIN}/`)
+  await page.goto(`${ORIGIN}${path}`)
   await page.waitForFunction(() => (globalThis as { __ready?: boolean }).__ready === true)
   return page
 }
@@ -21,6 +21,13 @@ interface Fixtures {
   tab: () => Promise<Page>
   /** Errors the pages raised that nothing handled: a test ends with none. */
   pageErrors: string[]
+  /**
+   * A page that also runs the PREVIOUS release's storage code (`__old`) and the NEXT release's
+   * (`__next`) beside the package's own (`web/legacy/entry.ts`): the move's tests.
+   */
+  lab: Page
+  /** Another page of the lab's context. */
+  labTab: () => Promise<Page>
 }
 
 export const test = base.extend<Fixtures>({
@@ -40,5 +47,13 @@ export const test = base.extend<Fixtures>({
   tab: async ({ context, pageErrors, app }, use) => {
     void app
     await use(() => open(context, pageErrors))
+  },
+  lab: async ({ context, pageErrors }, use) => {
+    await serve(context)
+    await use(await open(context, pageErrors, '/move.html'))
+  },
+  labTab: async ({ context, pageErrors, lab }, use) => {
+    void lab
+    await use(() => open(context, pageErrors, '/move.html'))
   },
 })

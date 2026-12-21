@@ -208,7 +208,9 @@ package, six private apps and private examples (with their shared package):
   merge cases run against it in Chromium (Playwright) through the contract's Node runner, and its engine
   tests run there too; the pure parts run in Node (`test`). A rule has a test and a mutation check - its
   own `CLAUDE.md` lists them. Its checks run in `ci.yml` (job "Browser (storage on IndexedDB)") and the
-  Checks job.
+  Checks job. Its `./move` subpath is the one-time move of the React app's nine IndexedDB databases and
+  `localStorage` keys into the store (the vault in `agent-app` stays and is never read; the previous
+  release is shut out by a version bump; roll forward only): nothing calls it until the app switch.
 - `apps/app-flutter` — `app-flutter` (the Flutter app "AI Agent by dudko.dev" - short name "AI Agent",
   bundle id / applicationId `dev.dudko.agent` -, the Dart package `dudko_agent_app`, never on pub.dev;
   no `package.json`): the app on `agent-flutter` for Android, iOS, macOS, Linux, Windows and the

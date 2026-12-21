@@ -96,6 +96,84 @@ need it: a call is one transaction. `./conformance` has `ConformanceStore`, the 
   of the page, a crash of the machine may lose the last moments. An app that cannot afford an
   eviction asks `navigator.storage.persist()`.
 
+## Moving the previous release's data (`./move`)
+
+The React app, and the Chrome extension built from it, kept their data in nine IndexedDB databases
+and two `localStorage` keys. `moveFromIdb` copies it once into the store of this package. Nothing
+calls it yet: the app switch is a later change, and this one is behaviour-inert.
+
+```ts
+import { moveFromIdb } from '@dudko.dev/agent-store-indexeddb/move'
+
+const report = await moveFromIdb({
+  backend: storage,
+  parseSkill, // the app's own parser of a SKILL.md (the core's `parseSkillMarkdown`): injected, so
+  //             this package, which is private, does not depend on the agent packages
+  freezeOldTabs: () => tellOtherTabs('wiped'), // old tabs that keep data in localStorage stop
+  hooks: { onWaiting, onBlocked, onDetached, onProgress },
+})
+```
+
+| Old | New |
+| --- | --- |
+| `agent-app-chats` / `chats` | `chats` + `messages` (a message with no id gets the contract's `legacy-...` id, a repeated one `~k`; `ord` 1..n; `contentAt` = the old `updatedAt`; `usage` = `totalUsage`) |
+| `agent-app` / `sessions` | `session` (the agent's transcript of a chat, in 1 MiB chunks) |
+| `agent-app` / `runs` | `runs` |
+| `agent-app-files` / `files` | `files`, namespace `workspace` |
+| `agent-app` / `files` | `files`, namespace `core` |
+| `agent-app-skills` / `files` | `skills` (a skill and the text files beside it, as one row) |
+| `agent-app-lessons` / `files` | `lessons` (`SKILL.md` + `.origin.json` as one row); `/undo/<name>.json` in `kv` namespace `lesson-undo` |
+| `agent-app-memory` / `facts` | `memory` |
+| `agent-app-models` / `models` | `kv` namespace `models`, one key per provider |
+| `agent-app-voices` / `clips` | `files`, namespace `voices` (the clip is a blob) |
+| `agent-app-knowledge` / `vectors` + `meta` | `vectors` (the index's model first); `docs` and `chunks` are not moved: the index is built again |
+| `localStorage` `agent-app:settings`, `agent-app:last-backup` | `kv` namespace `settings`, keys `app` and `last-backup` |
+| `agent-app` / `keys`, `secrets` | **stay**, never read (the vault) |
+| `localStorage` `agent-app:mcp-servers`, the service keys | **stay** |
+
+What each rule stands on (every one has a test in `e2e/move.spec.ts` or `tests/move-*.test.ts`, and a
+mutation check):
+
+- **The old side is read only.** Every old database is opened at the version the NEXT release opens it
+  at (`OLD_DATABASES`: one above `PREVIOUS_VERSIONS`), which is what shuts the previous release out:
+  its `indexedDB.open(name, previous)` fails with `VersionError`. A database that was not there is
+  created empty at that version, so that no old tab can create it later. A connection the browser or
+  another tab takes away (`versionchange`, `close`) stops the move (`MoveDetached`); `onblocked` is
+  surfaced (`hooks.onBlocked`), never a failure.
+- **The keystore stays in use.** `agent-app` is not an old database after the move: the vault of the
+  next release opens it at the bumped version and reads and writes `keys` and `secrets` (the
+  provider keys, MCP headers and OAuth tokens) as before. The move never opens those two stores
+  (`NEVER_READ`; the tests record every transaction the move makes), and a move that failed after the
+  bump leaves them readable and writable by the next release's code too.
+- **One store at a time, in key order, resumable.** Each store keeps its place (`importState`, places
+  `idb:<db>.<store>`) and a fingerprint of the old store (count and a sum of SHA-256 digests); a
+  store that is done is looked at again and moved again if the old store changed. The move runs under
+  its own Web Lock (`agent-app-move`): a second tab waits (`hooks.onWaiting`) and finds it done.
+- **Reconciled, not trusted.** After a store is written every record is planned again, read back
+  through the ports and compared by canonical-JSON digest; a row that does not read back is written
+  again, and one that still does not stops the move (`MoveMismatch`) with nothing marked done.
+  `@complete` is written last, only after the last look at whether another run finished first.
+- **A record the old store lost since** (a chat the person deleted while the move was stopped) is
+  removed from the new store, using the snapshot the move keeps of what it wrote (`move~state`): the
+  rows the move wrote, never a row of the app's own.
+- **Nothing is chosen for the person.** Settings are copied as the JSON that was stored: no default
+  filled in (the approval mode the person never chose stays unchosen), no migration of an old
+  version, no row for a key that was not set; a value that is not JSON, not an object, or a
+  `last-backup` that is not a time is kept whole beside, never used.
+- **What the ports have no place for is carried, not dropped**: `kv` namespace `legacy.<db>.<store>`
+  holds a chat's unknown fields (`@ids`, `@nulls`, `@messages`), the old modified time of a file, a
+  voice's `savedAt`, and the records the old reader skipped (a skill that is not named as its folder,
+  a stray file, a lesson whose origin is not JSON). "Delete everything" deletes the whole database,
+  so they go with it.
+- **A file's modified time.** The ports take no time on `files.put` (the backend stamps the move's
+  own), so a moved file has the day of the move as its time. The old time is kept in the file's
+  leftover row (`legacy.<db>.<store>`, `updatedAt`) beside `@moved: { size, sha256 }`, what the file
+  was at the move, so that a later restore of the dates can tell a file changed since. Files are
+  written in the order of their old times, so that "newest first" lists stay sensible.
+- **Roll forward only.** After the first successful start of the release that calls the move, the
+  previous release can no longer open its databases, and the new release must not be rolled back to
+  it: those people would see a blank page. A fault is mended by a newer release.
+
 ## Tests
 
 ```bash
@@ -118,6 +196,11 @@ executable.
 - Verified in Chromium only. Firefox and Safari are not in the repository's CI.
 - It runs on a page's main thread or a worker with IndexedDB; Web Locks is optional
   (`webLocksAvailable()`).
+- The move of a big file blocks other connections to the new store while the browser commits it:
+  measured in Chromium with a second tab writing one row every 4 ms during the move - a file of
+  10 MB (the app's own limit for a file) delays one write by up to 85 ms (idle: 2.5 ms), 50 MB by up
+  to 437 ms; the 99th percentile stays under 10 ms. The app shows a waiting screen while it moves, so
+  nothing of it writes meanwhile.
 - The origin's storage belongs to the browser: a private window may refuse a database
   (`store_unusable`), and a browser may evict an origin's data under pressure.
 

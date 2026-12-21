@@ -1,0 +1,122 @@
+// What a move tells its host: per old store, how many records it had, where each went, and whether
+// the new store reads back what the old one held.
+
+/** How one old store ended up. */
+export type StoreOutcome =
+  /** Moved (now, or finished now after an earlier run was cut short) and checked. */
+  | 'migrated'
+  /** An earlier run finished this store: nothing was done. */
+  | 'alreadyDone'
+
+/**
+ * The rows of one port (a `kv` or `files` namespace is a port of its own here) the old store's
+ * records should have made, and the rows the new store lists there - counted apart from what the
+ * records read back as, so a row that is missing shows.
+ */
+export interface RowCount {
+  /** The rows the old store's records make. */
+  expected: number
+  /** Of those, the rows the port lists. */
+  found: number
+  /** The rows the port lists that the records do not make: the app's own. Told, never touched. */
+  others: number
+}
+
+/** One old store, as the move left it. */
+export interface StoreReport {
+  /** The step's name: `<database>.<store>`. */
+  store: string
+  outcome: StoreOutcome
+  /** Records the old store holds. */
+  records: number
+  /** Records the ports hold as what they are (a chat as a chat, a file as a file). */
+  migrated: number
+  /** Records the ports have no place for, held whole in `kv` (`legacy.<store>`): nothing is dropped. */
+  carried: number
+  /** Records left in the old database only, each with a note (`notes`). */
+  kept: number
+  /** Records the check compared, as the old store holds them and as the new one reads them back. */
+  sourceCount: number
+  targetCount: number
+  /** The hash of what the check compared on each side: equal when every record reads back as it was. */
+  sourceHash: string
+  targetHash: string
+  /** Records the check found written wrong or not at all, and wrote again. */
+  rewritten: number
+  /** Rows an earlier run of this move wrote for a record the old database has lost since, removed. */
+  removed: number
+  /** The rows each port lists, against the rows the old store's records should have made. */
+  rows: Record<string, RowCount>
+  /** What the move did that a person would want told: a record carried or kept, an id made different. */
+  notes: string[]
+}
+
+export const alreadyDone = (store: string, notes: string[] = []): StoreReport => ({
+  store,
+  outcome: 'alreadyDone',
+  records: 0,
+  migrated: 0,
+  carried: 0,
+  kept: 0,
+  sourceCount: 0,
+  targetCount: 0,
+  sourceHash: '',
+  targetHash: '',
+  rewritten: 0,
+  removed: 0,
+  rows: {},
+  notes,
+})
+
+/** Every record that was moved reads back equal. */
+export const reconciled = (s: StoreReport): boolean =>
+  s.outcome === 'alreadyDone' ||
+  (s.sourceCount === s.targetCount &&
+    s.sourceHash === s.targetHash &&
+    s.sourceCount === s.migrated + s.carried &&
+    Object.values(s.rows).every((r) => r.expected === r.found))
+
+/** The whole move. */
+export interface MoveReport {
+  /** One entry per old store, in the order they were moved. */
+  stores: StoreReport[]
+  /** The move was complete before this call: the old data was not opened. */
+  alreadyComplete: boolean
+  /** Old databases that were not there and were made empty (the shut-out of the previous release). */
+  createdDatabases: string[]
+}
+
+export const reportOk = (r: MoveReport): boolean => r.stores.every(reconciled)
+
+/** Every note of every store, `store: note`. */
+export const reportNotes = (r: MoveReport): string[] =>
+  r.stores.flatMap((s) => s.notes.map((n) => `${s.store}: ${n}`))
+
+/**
+ * A store whose records do not read back as they were, after the move wrote them again once: the
+ * store is NOT marked done (the next start checks it again), and the old data is untouched.
+ */
+export class MoveMismatch extends Error {
+  readonly report: MoveReport
+  constructor(report: MoveReport) {
+    super(
+      `the new store does not read back what the old one held:\n${report.stores
+        .filter((s) => !reconciled(s))
+        .map(
+          (s) =>
+            `${s.store}: ${s.sourceCount} vs ${s.targetCount} (${s.sourceHash} vs ${s.targetHash})`,
+        )
+        .join('\n')}`,
+    )
+    this.name = 'MoveMismatch'
+    this.report = report
+  }
+}
+
+/** The move cannot run here (no Web Locks): the app stays on the old data. */
+export class MoveUnavailable extends Error {
+  constructor(why: string) {
+    super(why)
+    this.name = 'MoveUnavailable'
+  }
+}
