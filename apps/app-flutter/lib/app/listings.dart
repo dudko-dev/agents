@@ -1,6 +1,7 @@
 // The providers' own model listings and the person's model per role - the app's `models/store.ts`
-// and `settings.roleModels` / `autoAcross` / `chatModel` (the one model chosen in the chat's menu): only the listing and the choices are kept (sembast, the
-// store `model_listings`), the picks are made again from them each time (the Dart core's
+// and `settings.roleModels` / `autoAcross` / `chatModel` (the one model chosen in the chat's menu): only
+// the listing and the choices are kept (`AppStorage.listings`: the settings port's `model_listings`
+// namespace on a device, sembast's store of that name on the web), the picks are made again from them each time (the Dart core's
 // `resolveRoles`), so a better table helps an old install too. A listing is read with the
 // provider's own key, bound to its endpoint in the vault (`ProviderCredentialStore.keyFor`), and
 // nothing else: no key is ever in the store, in a log or in a widget's state.
@@ -11,8 +12,8 @@ import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-import 'package:sembast/sembast.dart';
 
+import '../storage/records.dart' show Records;
 import 'tuning.dart';
 
 /// The demo's providers whose roles come from a listing (the app's cloud providers).
@@ -33,14 +34,13 @@ class _BoundKeys implements CredentialStore {
 }
 
 class ModelListings extends ChangeNotifier {
-  ModelListings(this.db, {this.client});
+  ModelListings(this.records, {this.client});
 
-  final Database db;
+  /// `AppStorage.listings`: the `model_listings` namespace of the settings port, or sembast's store.
+  final Records records;
 
   /// The HTTP client of the listings (a test's; null: the platform's).
   final http.Client? client;
-
-  final _store = StoreRef<String, Object?>('model_listings');
 
   final Map<String, Listing> _listings = {};
   Map<String, RoleModel> _choices = const {};
@@ -83,9 +83,8 @@ class ModelListings extends ChangeNotifier {
     await _saveTunings();
   }
 
-  Future<void> _saveTunings() => _store.record(_tuningsKey).put(db, {
-    for (final e in _tunings.entries) e.key: e.value.toJson(),
-  });
+  Future<void> _saveTunings() =>
+      records.put(_tuningsKey, {for (final e in _tunings.entries) e.key: e.value.toJson()});
 
   bool isReading(String provider) => _reading.contains(provider);
   ProviderError? errorOf(String provider) => _errors[provider];
@@ -97,9 +96,9 @@ class ModelListings extends ChangeNotifier {
   ];
 
   Future<void> load() async {
-    final records = await _store.find(db);
+    final all = await records.all();
     _listings.clear();
-    for (final r in records) {
+    for (final r in all) {
       if (r.key == _choicesKey) {
         _readChoices(r.value);
         continue;
@@ -142,7 +141,7 @@ class ModelListings extends ChangeNotifier {
         : null;
   }
 
-  Future<void> _saveChoices() => _store.record(_choicesKey).put(db, {
+  Future<void> _saveChoices() => records.put(_choicesKey, {
     'roles': {
       for (final e in _choices.entries) e.key: {'provider': e.value.provider, 'id': e.value.id},
     },
@@ -227,7 +226,7 @@ class ModelListings extends ChangeNotifier {
     _listings[listing.provider] = listing;
     _errors.remove(listing.provider);
     notifyListeners();
-    await _store.record(listing.provider).put(db, listing.toJson());
+    await records.put(listing.provider, listing.toJson());
   }
 
   /// A provider's key was removed: its listing goes with it (its choices stay - Auto says so).
@@ -235,7 +234,7 @@ class ModelListings extends ChangeNotifier {
     _listings.remove(provider);
     _errors.remove(provider);
     notifyListeners();
-    await _store.record(provider).delete(db);
+    await records.delete(provider);
   }
 
   /// "Delete everything": the store was dropped; nothing stays in memory either.

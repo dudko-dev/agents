@@ -274,5 +274,20 @@
   "fl.pick.why.webOnly": "samo veb verzija",
   "fl.pick.why.desktopOnly": "samo računari",
   "fl.img.webOnly": "{model} radi samo u veb verziji ove aplikacije, na grafičkom čipu pregledača (WebGPU): ova verzija nema okruženje za njegovo izvršavanje. Izaberite drugi model.",
-  "fl.img.desktopOnly": "{model} radi samo na računarima (macOS, Linux, Windows), na procesoru: dok radi potrebno mu je oko {memory} memorije, više nego što telefon daje jednoj aplikaciji."
+  "fl.img.desktopOnly": "{model} radi samo na računarima (macOS, Linux, Windows), na procesoru: dok radi potrebno mu je oko {memory} memorije, više nego što telefon daje jednoj aplikaciji.",
+  "fl.storage.title": "Ažuriranje skladišta",
+  "fl.storage.body": "Vaša ćaskanja, beleške i podešavanja se premeštaju u novo skladište na ovom uređaju. Ovo se dešava samo jednom; ostavite aplikaciju otvorenom.",
+  "fl.storage.failed": "Skladište nije moglo da se ažurira. Vaši podaci su takvi kakvi su bili; aplikacija će pokušati ponovo pri sledećem pokretanju.",
+  "fl.storage.errorTitle": "Podaci se ne mogu otvoriti",
+  "fl.storage.errorBody": "Vaša ćaskanja i podešavanja su i dalje na ovom uređaju i ništa nije promenjeno, ali aplikacija trenutno ne može da otvori svoje podatke. Pokušajte ponovo ili sačuvajte kopiju datoteka sa podacima pre nego što uradite bilo šta drugo.",
+  "fl.storage.retry": "Pokušajte ponovo",
+  "fl.storage.export": "Sačuvaj kopiju podataka",
+  "fl.storage.exported": "Kopija je sačuvana.",
+  "fl.storage.exportFailed": "Kopiju nije bilo moguće sačuvati: {error}",
+  "fl.storage.quit": "Izađi",
+  "fl.storage.waiting": "Otvoren je još jedan prozor aplikacije. Ovaj čeka da se zatvori, a zatim ažurira skladište.",
+  "fl.storage.deleteFailedTitle": "Nije sve obrisano",
+  "fl.storage.deleteFailed": "Deo podataka nije bilo moguće obrisati: {error}. Pokušati ponovo?",
+  "fl.storage.folder": "Datoteke sa podacima nalaze se u ovom folderu: {folder}",
+  "fl.storage.exportTooLarge": "Podataka je previše da bi se sačuvali u jednoj kopiji. Kopirajte ovaj folder ručno: {folder}"
 }

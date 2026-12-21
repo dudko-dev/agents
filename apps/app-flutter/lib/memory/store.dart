@@ -1,12 +1,13 @@
-// The assistant's notes on this device (apps/app's `memory/store.ts`): one sembast store of the
-// demo's database, one record per note. Every change is ONE transaction that reads what is
-// stored, checks the change against it (`checkFact`: the caps, a note kept twice) and writes - so
-// two saves at the same moment cannot both take the last place, or keep one note twice. What is
-// read back is checked again (`factOf`): a record is somebody's bytes.
+// The assistant's notes on this device (apps/app's `memory/store.ts`): one store of the demo's
+// database (`AppStorage.facts`: the `memory` port, or sembast's `memory_facts`), one record per
+// note. Every change is ONE transaction that reads what is stored, checks the change against it
+// (`checkFact`: the caps, a note kept twice) and writes - so two saves at the same moment cannot
+// both take the last place, or keep one note twice. What is read back is checked again
+// (`factOf`): a record is somebody's bytes.
 
 import 'package:flutter/foundation.dart';
-import 'package:sembast/sembast.dart';
 
+import '../storage/records.dart' show Records;
 import 'facts.dart';
 
 /// What a change did: the note as kept (and the one before, for an edit), or why not.
@@ -59,12 +60,11 @@ List<Fact> _factsOf(Iterable<Object?> values) {
 typedef _Plan<T> = ({List<Fact> put, List<String> remove, T result}) Function(List<Fact> facts);
 
 class FactsStore extends ChangeNotifier {
-  FactsStore(this._db, {int Function()? now})
+  FactsStore(this._records, {int Function()? now})
     : _now = now ?? (() => DateTime.now().millisecondsSinceEpoch);
 
-  final Database _db;
+  final Records _records;
   final int Function() _now;
-  static final _store = StoreRef<String, Object?>('memory_facts');
 
   List<Fact> _facts = const [];
   bool _loaded = false;
@@ -91,20 +91,20 @@ class FactsStore extends ChangeNotifier {
   Future<void> load() => _loading ??= reload();
 
   Future<void> reload() async {
-    final records = await _store.find(_db);
+    final records = await _records.all();
     _publish(_factsOf(records.map((r) => r.value)));
   }
 
   Future<T> _change<T>(_Plan<T> plan) async {
     await load();
-    final (:result, :facts, :changed) = await _db.transaction((t) async {
-      final stored = _factsOf((await _store.find(t)).map((r) => r.value));
+    final (:result, :facts, :changed) = await _records.transaction((t) async {
+      final stored = _factsOf((await t.all()).map((r) => r.value));
       final p = plan(stored);
       for (final id in p.remove) {
-        await _store.record(id).delete(t);
+        await t.delete(id);
       }
       for (final f in p.put) {
-        await _store.record(f.id).put(t, f.toJson());
+        await t.put(f.id, f.toJson());
       }
       final changed = p.put.isNotEmpty || p.remove.isNotEmpty;
       final after = [

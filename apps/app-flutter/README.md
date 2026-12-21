@@ -207,9 +207,124 @@ has (the app's Voice is not here yet):
   differently opens the same keys); on the web the key derivation runs on the page's thread
   (the dialog says "Working…" for a second or two).
 
-The settings and the chosen model are kept in the app's database on the device (sembast) and
-come back at the next start (the record is versioned: an older one is read with the new switches
-on, a newer one is not guessed at); a key never is - keys are only in the vault.
+The settings and the chosen model are kept in the app's database on the device (see "Storage",
+below) and come back at the next start (the record is versioned: an older one is read with the
+new switches on, a newer one is not guessed at); a key never is - keys are only in the vault.
+
+## Storage
+
+What the app keeps - the chats and their messages, the assistant's session memory and lessons,
+the files, the notes, your skills, the settings, the consents, the model listings, the search
+vectors, when the last backup was made - is on the device (never sent anywhere by the app; keys
+are in the vault, not here), in two places.
+
+**On a device (Android, iOS, macOS, Linux, Windows):** the storage ports (`dudko_agent_store`)
+over SQLite (`dudko_agent_store_sqlite`): one file in the app's support directory,
+`dudko-agent-demo.sqlite` (`<databaseName>.sqlite`; with the write-ahead log `-wal`, `-shm`), and
+a directory of blobs beside it (`dudko-agent-demo.sqlite-blobs`) for what is too big to sit in
+the file. The database runs in an isolate of its own. `lib/storage/start_io.dart` opens it.
+
+**On the web:** sembast over IndexedDB, as before. A browser has no backend of the ports yet
+(`lib/storage/start_web.dart`; it imports neither SQLite nor the migration, and
+`test/storage_start_test.dart` checks it). The web build behaves exactly as it did.
+
+**The move of an old database (once, on a device).** Every release before this one kept
+everything in a sembast file, `dudko-agent-demo.db` in the same directory (`runAgentApp`'s
+`databaseName`). At start, on the main isolate and before any store of the app exists:
+
+1. No old file (a fresh install): the new store is marked complete (`markMigrationComplete`) and
+   nothing is moved.
+2. An old file and the new store not complete: the app shows a small "Updating storage" screen
+   with a bar (`lib/storage/update_screen.dart`, its words through `tr('fl.storage.*')` in all 33
+   languages) while `migrateFromSembast` moves what the file holds. Nothing writes sembast
+   meanwhile, and no store of the app is open yet.
+3. Complete: the app opens its stores on the new database and **never writes sembast again**.
+   The old file is not touched (not even its modification time; `test/storage_start_test.dart`
+   keeps the bytes and the time) and is kept for three releases; it is only read. If it changed
+   after the move (an old build ran on this device in between), the log says so once
+   (`migrationStatus().legacyChanged`), and it is never moved again over the new store. That look
+   is a read of the whole old file, so it is not on the way to the first screen: it runs after the
+   first frame, once, and its answer is a note in the new store (`app` / `legacy-check`, which the
+   next launches find and skip).
+
+Where the old database is and is not the data (`lib/storage/start_io.dart`; the tests are
+`test/storage_blocked_test.dart` and `test/storage_start_test.dart`):
+
+- **The old database is the data only while the move is not complete.** A launch falls back to it
+  only when the new file does not exist (it could not be made) or when it opens and is not marked
+  complete (the move was cut short). A launch whose new file *exists* and cannot be opened or
+  checked never opens sembast, whatever the reason and whether or not the move had finished: after
+  a complete move the old file holds older data than the new store, and working in it would lose
+  that work at the next good launch.
+- That launch shows a blocking screen instead (`lib/storage/error_screen.dart`, `fl.storage.*` in
+  all 33 languages): what the store said, **the folder the data files are in** (`fl.storage.folder`,
+  to copy by hand), **Try again**, **Save a copy of the data**, and **Quit** on a computer. The copy
+  is a zip made through the app's save dialog (the same one the backups use): the old database, the
+  new file with its `-wal` and `-shm`, and the blobs directory. A copy over the size one zip holds
+  (`ZipLimits.maxTotalBytes`, 512 MB) is not made: the screen says it is too large and names the
+  folder (`fl.storage.exportTooLarge`). Nothing is changed by the screen, and "Try again" opens the
+  store again from the files as they are.
+- **Nothing a launch hits ends in a hang.** `startStorage` catches every failure that is not "start
+  the attempt again" - a lock file that cannot be opened, a full disk on the owner file, a rename
+  that fails, the support directory that cannot be made or found - and turns it into the same
+  blocking screen with the cause as its words (with no folder or copy where the files are not
+  known). The person can always press Try again, and `startStorage` without a way to ask throws
+  `StorageUnavailable`.
+- The old file is opened only where it is (`DatabaseMode.existing`): it is never created. A
+  fresh-install check also looks at sembast's compacting file, `~dudko-agent-demo.db`, and puts it
+  back - under the move's lock, so that no window renames it under another - if it is all that is
+  left of a compaction that was cut short.
+- **A new store that this attempt made and could not finish is removed.** The SQLite opener creates
+  the file before it can fail (the log refused, the schema not made), and a half-made file would
+  block every later launch. Under the lock, a file that did not exist before the attempt is removed
+  with its `-wal`, `-shm`, `-journal` and blobs directory, and the launch falls back to the old
+  database. Never a file that was there before the attempt, one with a schema version stamped in
+  its header (another window made it), a non-empty log or blobs: those block, as above.
+
+**When the move cannot be done** (a mismatch the report shows, a full disk - any error with a new
+store that opens): this launch stays on the old sembast database exactly as every earlier release
+ran, nothing is written to the new store, a notice says so once (a snackbar, `fl.storage.failed`,
+not blocking), and the report goes to the log. The next launch tries again; what the move wrote is
+resumable and re-checked against the old database at every try.
+
+**One window moves, the others wait.** The move holds `MigrationLock.beside(<old file>)` (an OS
+file lock, with a heartbeat), and a launch that stays on the old database **keeps that lock for
+its whole session**. A second window of the app on a desktop cannot then complete the move under
+it and leave the first writing sembast; it waits on its "Updating storage" screen, which says
+why (`fl.storage.waiting`: another window of the app is open). When the lock is let go the waiting
+window **starts its attempt over from the files as they are then** (it closed its own store
+before it waited, so that no file is held open under the other window): the first window may have
+moved, or deleted everything, in between. The lock is let go when the launch ends or, after
+"Delete everything", when the fresh store is made.
+
+**Delete everything on this device** empties what the app keeps, in this order: the page lets go of
+the agent (a run in flight cannot save its chat into what is being erased), the stored data goes,
+and only then the keys and the MCP servers. On a device the new files and the blobs directory (and
+sembast's `~<name>` compacting file, and the old database file) are removed, and an empty store
+marked complete is opened - **from a launch that stayed on the old database too**, which lands on
+the new store (the page is built again on it), never on a sembast file the next launch does not
+read. That launch **makes the fresh store first, while sembast is still open, and holds the move's
+lock until the fresh store is marked**: a window that waits for the lock then finds the new store
+complete, not a half-erased state; and if the fresh store cannot be made the page stays on the old
+database, intact. The lock file and the owner file (`.migrate.lock`, `.migrate.owner`) are never
+removed by an erase: they are the mutex other windows wait on. A file that cannot be removed does
+not end it silently: the app says what failed (`fl.storage.deleteFailed`) and offers **Try again**;
+the keys are untouched until the data is gone. If the files are gone and **no new store would
+open** (`StorageLost`), nothing is left open under the page: **Try again** erases again, and
+leaving the dialog starts the storage again through the start screens (`DemoRoot`'s
+`restartStorage`: the same path as the first start, including the blocking screen). On the web the
+sembast stores are dropped.
+
+**Backup and restore** read and write the same shared format on either place
+(`lib/backup/io.dart` over `AppStorage`): a backup made on sembast restores on the ports and the
+other way round, and backups from earlier releases still import (`test/backup_test.dart` runs its
+whole suite on both).
+
+The code is in `lib/storage/`: `AppStorage` (what the app keeps, `PortStorage` or
+`SembastStorage`), `Records` (the app's keyed records over `kv`, `skills`, `memory` or a sembast
+store; the ports have no transaction, so a change that reads and then writes goes through a
+`ChangeLock`), `PortVectorStore`, `putChatRecord` (a restored chat is written as it was) and
+`SwappableBackend` (the backend the stores hold, replaceable for "Delete everything").
 
 ## Languages
 

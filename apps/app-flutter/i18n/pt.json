@@ -274,5 +274,20 @@
   "fl.pick.why.webOnly": "só a versão web",
   "fl.pick.why.desktopOnly": "só computadores",
   "fl.img.webOnly": "{model} só funciona na versão web desta aplicação, no chip gráfico do navegador (WebGPU): esta compilação não tem ambiente de execução para ele. Escolha outro modelo.",
-  "fl.img.desktopOnly": "{model} só funciona em computadores (macOS, Linux, Windows), no processador: enquanto trabalha precisa de cerca de {memory} de memória, mais do que um telemóvel dá a uma aplicação."
+  "fl.img.desktopOnly": "{model} só funciona em computadores (macOS, Linux, Windows), no processador: enquanto trabalha precisa de cerca de {memory} de memória, mais do que um telemóvel dá a uma aplicação.",
+  "fl.storage.title": "A atualizar o armazenamento",
+  "fl.storage.body": "As suas conversas, notas e definições estão a ser movidas para um novo armazenamento neste dispositivo. Acontece apenas uma vez; mantenha a aplicação aberta.",
+  "fl.storage.failed": "Não foi possível atualizar o armazenamento. Os seus dados estão como estavam; a aplicação volta a tentar no próximo arranque.",
+  "fl.storage.errorTitle": "Não é possível abrir os dados",
+  "fl.storage.errorBody": "As suas conversas e definições continuam neste dispositivo e nada foi alterado, mas a aplicação não consegue abrir os seus dados neste momento. Tente novamente ou guarde uma cópia dos ficheiros de dados antes de fazer qualquer outra coisa.",
+  "fl.storage.retry": "Tentar novamente",
+  "fl.storage.export": "Guardar uma cópia dos dados",
+  "fl.storage.exported": "A cópia foi guardada.",
+  "fl.storage.exportFailed": "Não foi possível guardar a cópia: {error}",
+  "fl.storage.quit": "Sair",
+  "fl.storage.waiting": "Está aberta outra janela da aplicação. Esta aguarda que seja fechada e depois atualiza o armazenamento.",
+  "fl.storage.deleteFailedTitle": "Nem tudo foi eliminado",
+  "fl.storage.deleteFailed": "Não foi possível eliminar parte dos dados: {error}. Tentar novamente?",
+  "fl.storage.folder": "Os ficheiros de dados estão nesta pasta: {folder}",
+  "fl.storage.exportTooLarge": "Os dados são demasiado grandes para guardar numa única cópia. Copie esta pasta manualmente: {folder}"
 }

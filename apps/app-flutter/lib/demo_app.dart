@@ -6,13 +6,12 @@
 // (between runs, the conversation kept); the consent mode and the thinking level are applied
 // live.
 
-// The app keeps its chats, memory, notebook and workspace in the sembast stores of
-// dudko_agent_flutter (deprecated: the storage ports replace them, and the app moves to them in
-// a later change).
-// ignore_for_file: deprecated_member_use
+// The app keeps its chats, memory, notebook, workspace and records in `AppStorage`
+// (`storage/app_storage.dart`): the storage ports over SQLite on a device, sembast on the web.
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:developer' as developer;
 
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
@@ -20,8 +19,6 @@ import 'package:dudko_agent_sqlite/sql_tools.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
-import 'package:sembast/sembast.dart' hide Field;
-import 'package:sembast/utils/database_utils.dart' show getNonEmptyStoreNames;
 
 import 'app/controls.dart';
 import 'app/empty_state.dart';
@@ -62,8 +59,8 @@ import 'mcp_apps.dart';
 import 'mcp_screen.dart';
 import 'page_context_option.dart';
 import 'search/embed.dart';
+import 'search/chats_source.dart';
 import 'search/index.dart';
-import 'search/semantic.dart';
 import 'search/semantic_ui.dart';
 import 'search/device/catalog.dart';
 import 'search/device/device_ui.dart';
@@ -93,6 +90,7 @@ import 'settings/models.dart';
 import 'skills/import.dart';
 import 'skills/skills_section.dart';
 import 'skills/store.dart';
+import 'storage/app_storage.dart';
 import 'speech/stt_model.dart';
 import 'speech/stt_ui.dart';
 import 'tts/tts_model.dart';
@@ -102,7 +100,8 @@ import 'app/i18n.dart';
 /// What the app is given by its platform (and a test by its fakes).
 class DemoDeps {
   DemoDeps({
-    required this.db,
+    required this.storage,
+    this.storageFailed = false,
     required this.vault,
     required this.mcp,
     this.device,
@@ -138,9 +137,14 @@ class DemoDeps {
   /// with MCP Apps off.
   final Distribution distribution;
 
-  /// The demo's database: saved chats, the core's memory, the notebook, the workspace - and
-  /// the settings.
-  final Database db;
+  /// Where the app keeps what it keeps: saved chats, the core's memory, the notebook, the
+  /// workspace - and the settings. Replaced (with [DemoRoot]) when "Delete everything" on a launch
+  /// that ran on the old database lands on the new store.
+  AppStorage storage;
+
+  /// The old database could not be moved to the new store on this launch (`storage/start_io.dart`):
+  /// the app runs on the old one and tells the person once.
+  bool storageFailed;
 
   /// Where the keys are kept.
   final SecretVault vault;
@@ -238,21 +242,58 @@ class DemoDeps {
 }
 
 class DemoApp extends StatefulWidget {
-  const DemoApp({super.key, required this.deps});
+  const DemoApp({super.key, required this.deps, this.onStorage, this.onStorageLost});
   final DemoDeps deps;
+
+  /// "Delete everything" ended on another storage than the one the page was built on (a launch
+  /// that ran on the old database goes on with the new store): the page is built again on it.
+  final void Function(AppStorage next)? onStorage;
+
+  /// "Delete everything" removed the files of the storage and could not open new ones: this
+  /// storage cannot be used any more, and the app starts it again (its start screens).
+  final Future<void> Function()? onStorageLost;
   @override
   State<DemoApp> createState() => DemoAppState();
+}
+
+/// The page, and the storage it is built on: built again on another one when [DemoApp.onStorage]
+/// says so (every store of the page is made once, from the storage it is given).
+class DemoRoot extends StatefulWidget {
+  const DemoRoot({super.key, required this.deps, this.restartStorage});
+  final DemoDeps deps;
+
+  /// Starts the storage again (the app's start, with its screens) and builds the page on it.
+  final Future<void> Function()? restartStorage;
+  @override
+  State<DemoRoot> createState() => _DemoRootState();
+}
+
+class _DemoRootState extends State<DemoRoot> {
+  var _built = 0;
+
+  @override
+  Widget build(BuildContext context) => DemoApp(
+    key: ValueKey(_built),
+    deps: widget.deps,
+    onStorageLost: widget.restartStorage,
+    onStorage: (next) => setState(() {
+      widget.deps
+        ..storage = next
+        ..storageFailed = false;
+      _built++;
+    }),
+  );
 }
 
 class DemoAppState extends State<DemoApp> {
   DemoDeps get _deps => widget.deps;
   late final _keys = ProviderCredentialStore(_deps.vault);
-  late final _store = SettingsStore(_deps.db);
+  late final _store = SettingsStore(_deps.storage.settings);
   // The saved chats: ONE store for the app's life. A new one in each build would be a new history
   // to the chat each frame (its list read and its chat bound again on every change while a run
   // streams).
-  late final _chats = ChatStore(_deps.db);
-  late final _listings = ModelListings(_deps.db, client: _deps.listingClient);
+  ChatHistory get _chats => _deps.storage.chats;
+  late final _listings = ModelListings(_deps.storage.listings, client: _deps.listingClient);
   // The page context of a chat embedded in a host page: off unless the start-up options turn it
   // on (the web build only; `page_context_option.dart`).
   late final _pageContext = appPageContextOptions(
@@ -262,7 +303,7 @@ class DemoAppState extends State<DemoApp> {
   );
   bool _showAll = false;
   late final VirtualFileSystem _files = VirtualFileSystem(
-    store: SembastVfsStore(_deps.db),
+    store: _deps.storage.files,
     namespace: 'demo',
   );
 
@@ -279,18 +320,14 @@ class DemoAppState extends State<DemoApp> {
             ? null
             : (size: f.size, updatedAt: f.updatedAt, content: f.content, encoding: f.encoding);
       },
-      listChats: () async => [for (final c in await _chats.list()) _searchChat(c)],
-      chat: (id) async {
-        final c = await _chats.get(id);
-        return c == null ? null : _searchChat(c);
-      },
+      listChats: _searchChats.list,
+      chat: _searchChats.one,
     ),
     // Search by meaning's vectors: in the demo's database, never in a backup.
-    vectorStore: SembastVectorStore(_deps.db),
+    vectorStore: _deps.storage.vectors,
   );
 
-  static SearchChatRecord _searchChat(ChatRecord c) =>
-      (id: c.id, title: c.title, updatedAt: c.updatedAt, messages: c.messages);
+  late final _searchChats = SearchableChats(_chats);
 
   /// SQL tables (`run_sql`, `sql_tables`, `sql_load_file` on the workspace): one in-memory
   /// database per run, ended when the run ends (the app's `SqlSessions.closeAll`).
@@ -305,6 +342,7 @@ class DemoAppState extends State<DemoApp> {
     server: _deps.distribution.serverMode,
   );
   final _navigator = GlobalKey<NavigatorState>();
+  final _messenger = GlobalKey<ScaffoldMessengerState>();
   final _screensKey = GlobalKey<NavigatorState>();
   final _unsaved = UnsavedInput();
 
@@ -350,10 +388,10 @@ class DemoAppState extends State<DemoApp> {
   String _built = '';
 
   /// The assistant's notes (Settings → Memory), in the demo's database.
-  late final FactsStore _facts = FactsStore(_deps.db);
+  late final FactsStore _facts = FactsStore(_deps.storage.facts);
 
   /// Who the person allowed to receive their messages (`privacy/consent.dart`).
-  late final ConsentStore _consent = ConsentStore(_deps.db);
+  late final ConsentStore _consent = ConsentStore(_deps.storage.settings);
 
   /// The consent in the send path: every run, resume and compaction waits for it.
   late final ConsentGate _gate = ConsentGate(
@@ -363,14 +401,14 @@ class DemoAppState extends State<DemoApp> {
   );
 
   /// The person's own skills (Settings → Skills), in the demo's database.
-  late final UserSkillsStore _skills = UserSkillsStore(_deps.db, [
+  late final UserSkillsStore _skills = UserSkillsStore(_deps.storage.skills, [
     for (final s in builtinSkills) s.name,
   ]);
 
   /// Settings → App and data → Backup: what it reads and writes, and how.
   late final BackupDeps _backup = BackupDeps(
     io: DemoBackupIo(
-      db: _deps.db,
+      storage: _deps.storage,
       vault: _deps.vault,
       mcpServers: _deps.mcp,
       factStore: _facts,
@@ -380,8 +418,8 @@ class DemoAppState extends State<DemoApp> {
     save: _deps.saveBackup,
     pick: _deps.pickBackup,
     builtinSkills: [for (final s in builtinSkills) s.name],
-    readLast: () => readLastBackup(_deps.db),
-    writeLast: (at) => writeLastBackup(_deps.db, at),
+    readLast: () => readLastBackup(_deps.storage.settings),
+    writeLast: (at) => writeLastBackup(_deps.storage.settings, at),
     onRestored: _restart,
     derive: _deps.backupDerive ?? pbkdf2Sha256,
   );
@@ -467,6 +505,7 @@ class DemoAppState extends State<DemoApp> {
       _loaded = true;
     });
     unawaited(_loadMcp());
+    if (_deps.storageFailed) WidgetsBinding.instance.addPostFrameCallback((_) => _tellStorage());
     if (backend != null) {
       _connectServer(backend, ask: o['ask']);
     } else {
@@ -860,7 +899,7 @@ class DemoAppState extends State<DemoApp> {
       base: AgentConfig(
         model: stage,
         credentials: _keys,
-        memory: SembastContextStore(_deps.db),
+        memory: _deps.storage.context,
         httpClient: _modelClient,
         // The workspace's tools: the agent reads what was attached and writes reports, pages
         // and data the person opens from the chat. Files off (Settings → App and data → Tools):
@@ -879,7 +918,7 @@ class DemoAppState extends State<DemoApp> {
       settings: _settings,
       effect: _effect,
       choice: _choice,
-      notebook: SembastSkillStore(_deps.db),
+      notebook: _deps.storage.notebook,
       onDevice: onDevice,
       userSkills: _skills.skills,
       deviceDecisionModel: _deps.decisionModel?.decisionModel(),
@@ -1624,6 +1663,15 @@ class DemoAppState extends State<DemoApp> {
     if (apply) _apply();
   }
 
+  /// The old database could not be moved to the new store on this launch: the app runs on the old
+  /// one, nothing is lost, and the next launch tries again. Said once, without blocking anything.
+  void _tellStorage() {
+    if (!mounted) return;
+    _messenger.currentState?.showSnackBar(
+      SnackBar(content: Text(tr('fl.storage.failed')), duration: const Duration(seconds: 12)),
+    );
+  }
+
   /// Every widget built again, keeping its state: the app's words are read while a widget
   /// builds (`tr`), and a const one would keep the language it was built in.
   void _rebuildAll() {
@@ -2124,6 +2172,12 @@ class DemoAppState extends State<DemoApp> {
 
   /// App and data → Delete everything on this device: the keys, the settings, the chats, the
   /// files, the notebook, the MCP servers.
+  ///
+  /// The stored data goes FIRST, the keys and the MCP servers after it: what can fail halfway is
+  /// the data (files that will not go), and a failure then leaves the keys where they are, the
+  /// page as it was, and a question - not a page that looks emptied over data that is not. The
+  /// agent is let go before anything is removed: a run that was going cannot save its chat again
+  /// into what was just emptied.
   Future<void> _deleteEverything(BuildContext context) async {
     final go = await confirmDialog(
       context,
@@ -2140,22 +2194,71 @@ class DemoAppState extends State<DemoApp> {
     );
     if (!go || !mounted) return;
     _disconnectServer();
+    // A frame, so that what the agent held up (the chat and its binding) is let go too.
+    await WidgetsBinding.instance.endOfFrame;
+    while (mounted) {
+      AppStorage next = _deps.storage;
+      try {
+        next = await _deps.storage.deleteEverything();
+        await _forgetKeys();
+        if (!identical(next, _deps.storage)) {
+          // The launch ran on the old database: the page goes on, built again, on the new store.
+          widget.onStorage?.call(next);
+          return;
+        }
+        await _afterDeleteEverything();
+        return;
+      } catch (e, st) {
+        developer.log('Delete everything did not finish: $e', name: 'storage', stackTrace: st);
+        if (e is StorageEraseFailed) next = e.next;
+        final cause = switch (e) {
+          StorageEraseFailed() => e.cause,
+          StorageLost() => e.cause,
+          _ => e,
+        };
+        final again =
+            context.mounted &&
+            await confirmDialog(
+              context,
+              title: tr('fl.storage.deleteFailedTitle'),
+              text: tr('fl.storage.deleteFailed', {'error': '$cause'}),
+              confirm: tr('fl.storage.retry'),
+            );
+        if (again && mounted) continue;
+        if (e is StorageLost) {
+          // Its files are gone and no new ones opened: there is nothing to go on with here.
+          await widget.onStorageLost?.call();
+          return;
+        }
+        // Left as it is: the page goes on with what there is (on the new store, when the old
+        // database was left for it).
+        if (!identical(next, _deps.storage)) {
+          widget.onStorage?.call(next);
+        } else if (mounted) {
+          await _restart();
+        }
+        return;
+      }
+    }
+  }
+
+  Future<void> _forgetKeys() async {
     for (final b in await _keys.bindings().catchError((Object _) => <CredentialBinding>[])) {
       await _keys.deleteKey(b.ref);
     }
     for (final s in [..._deps.mcp.servers]) {
       await _deps.mcp.remove(s.spec.name);
     }
-    for (final name in getNonEmptyStoreNames(_deps.db).toList()) {
-      await StoreRef<Object, Object?>(name).drop(_deps.db);
-    }
+  }
+
+  /// The page after everything was deleted: every store read again (empty), the settings back to
+  /// their defaults.
+  Future<void> _afterDeleteEverything() async {
     await _facts.reload();
     await _skills.reload();
     await _consent.load();
     if (!mounted) return;
     _listings.clear();
-    final old = _controller;
-    old?.removeListener(_controllerChanged);
     setState(() {
       _settings = DemoSettings();
       _choice = const ModelChoice();
@@ -2168,7 +2271,6 @@ class DemoAppState extends State<DemoApp> {
       _searchFailures.clear();
       _unavailable.clear();
     });
-    old?.dispose();
     await _store.save(_settings);
     await _keysChanged();
   }
@@ -2207,6 +2309,7 @@ class DemoAppState extends State<DemoApp> {
     if (!appLanguageLoaded(s.lang)) _readLanguage(s.lang);
     return MaterialApp(
       navigatorKey: _navigator,
+      scaffoldMessengerKey: _messenger,
       // The task switcher's name (Android), the page's title on the web.
       title: 'AI Agent by dudko.dev',
       debugShowCheckedModeBanner: false,
@@ -2817,7 +2920,7 @@ class DemoAppState extends State<DemoApp> {
       lessons: snapshot?.learned ?? const [],
       onForget: c is LocalAgentController ? c.forgetSkill : null,
       facts: remote ? null : _facts,
-      lessonDetails: remote ? null : () async => SembastSkillStore(_deps.db).list(),
+      lessonDetails: remote ? null : () async => _deps.storage.notebook.list(),
       remote: remote,
       onDevice: _model.runtime == ModelRuntime.device,
       userSkills: remote ? null : _skills,

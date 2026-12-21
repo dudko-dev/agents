@@ -14,6 +14,7 @@ import 'package:dudko_agent_app/distribution.dart';
 import 'package:dudko_agent_app/privacy/consent.dart';
 import 'package:dudko_agent_app/privacy/contact.dart';
 import 'package:dudko_agent_app/settings/demo_settings.dart';
+import 'package:dudko_agent_app/storage/records.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -220,7 +221,9 @@ void main() {
   group('ConsentGate', () {
     late ConsentStore consent;
     setUp(() async {
-      consent = ConsentStore(await databaseFactoryMemory.openDatabase('consent-${_n++}'));
+      consent = ConsentStore(
+        SembastRecords.main(await databaseFactoryMemory.openDatabase('consent-${_n++}')),
+      );
       await consent.load();
     });
 
@@ -284,7 +287,7 @@ void main() {
 
     test('kept across a restart; an address that is not http(s) is nobody', () async {
       await consent.grant(Recipient.provider('google', 'Google AI'));
-      final again = ConsentStore(consent.db);
+      final again = ConsentStore(consent.records);
       await again.load();
       expect(again.has(Recipient.provider('google', 'Google AI')), isTrue);
       expect(Recipient.mcp('x', 'ftp://files.example'), isNull);

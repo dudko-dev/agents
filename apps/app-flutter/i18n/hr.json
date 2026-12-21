@@ -274,5 +274,20 @@
   "fl.pick.why.webOnly": "samo web inačica",
   "fl.pick.why.desktopOnly": "samo računala",
   "fl.img.webOnly": "{model} radi samo u web inačici ove aplikacije, na grafičkom čipu preglednika (WebGPU): ova inačica nema okruženje za njegovo izvođenje. Odaberite drugi model.",
-  "fl.img.desktopOnly": "{model} radi samo na računalima (macOS, Linux, Windows), na procesoru: dok radi treba mu oko {memory} memorije, više nego što telefon daje jednoj aplikaciji."
+  "fl.img.desktopOnly": "{model} radi samo na računalima (macOS, Linux, Windows), na procesoru: dok radi treba mu oko {memory} memorije, više nego što telefon daje jednoj aplikaciji.",
+  "fl.storage.title": "Ažuriranje pohrane",
+  "fl.storage.body": "Vaši razgovori, bilješke i postavke prebacuju se u novu pohranu na ovom uređaju. To se događa samo jednom; ostavite aplikaciju otvorenom.",
+  "fl.storage.failed": "Pohranu nije bilo moguće ažurirati. Vaši podaci su onakvi kakvi su bili; aplikacija će pokušati ponovno pri sljedećem pokretanju.",
+  "fl.storage.errorTitle": "Podaci se ne mogu otvoriti",
+  "fl.storage.errorBody": "Vaši razgovori i postavke i dalje su na ovom uređaju i ništa nije promijenjeno, ali aplikacija trenutačno ne može otvoriti svoje podatke. Pokušajte ponovno ili spremite kopiju datoteka s podacima prije nego što učinite bilo što drugo.",
+  "fl.storage.retry": "Pokušajte ponovno",
+  "fl.storage.export": "Spremi kopiju podataka",
+  "fl.storage.exported": "Kopija je spremljena.",
+  "fl.storage.exportFailed": "Kopiju nije bilo moguće spremiti: {error}",
+  "fl.storage.quit": "Izađi",
+  "fl.storage.waiting": "Otvoren je drugi prozor aplikacije. Ovaj čeka da se zatvori, a zatim ažurira pohranu.",
+  "fl.storage.deleteFailedTitle": "Nije sve izbrisano",
+  "fl.storage.deleteFailed": "Dio podataka nije bilo moguće izbrisati: {error}. Pokušati ponovno?",
+  "fl.storage.folder": "Datoteke s podacima nalaze se u ovoj mapi: {folder}",
+  "fl.storage.exportTooLarge": "Podataka je previše da bi se spremili u jednu kopiju. Kopirajte ovu mapu ručno: {folder}"
 }

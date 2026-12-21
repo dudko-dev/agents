@@ -267,5 +267,20 @@
   "fl.pick.why.webOnly": "bare nettversjonen",
   "fl.pick.why.desktopOnly": "bare datamaskiner",
   "fl.img.webOnly": "{model} kjører bare i appens nettversjon, på nettleserens grafikkbrikke (WebGPU): denne versjonen har ingen kjøretid for den. Velg en annen modell.",
-  "fl.img.desktopOnly": "{model} kjører bare på datamaskiner (macOS, Linux, Windows), på prosessoren: mens den arbeider, trenger den omtrent {memory} minne - mer enn en telefon gir én app."
+  "fl.img.desktopOnly": "{model} kjører bare på datamaskiner (macOS, Linux, Windows), på prosessoren: mens den arbeider, trenger den omtrent {memory} minne - mer enn en telefon gir én app.",
+  "fl.storage.title": "Oppdaterer lagringen",
+  "fl.storage.body": "Chattene, notatene og innstillingene dine flyttes til et nytt lager på denne enheten. Dette skjer bare én gang; la appen være åpen.",
+  "fl.storage.failed": "Lagringen kunne ikke oppdateres. Dataene dine er som de var; appen prøver igjen neste gang den starter.",
+  "fl.storage.errorTitle": "Dataene kan ikke åpnes",
+  "fl.storage.errorBody": "Chattene og innstillingene dine ligger fortsatt på denne enheten, og ingenting er endret, men appen kan ikke åpne dataene sine akkurat nå. Prøv igjen, eller lagre en kopi av datafilene før du gjør noe annet.",
+  "fl.storage.retry": "Prøv igjen",
+  "fl.storage.export": "Lagre en kopi av dataene",
+  "fl.storage.exported": "Kopien ble lagret.",
+  "fl.storage.exportFailed": "Kopien kunne ikke lagres: {error}",
+  "fl.storage.quit": "Avslutt",
+  "fl.storage.waiting": "Et annet vindu i appen er åpent. Dette venter til det er lukket, og oppdaterer deretter lagringen.",
+  "fl.storage.deleteFailedTitle": "Ikke alt ble slettet",
+  "fl.storage.deleteFailed": "Noen av dataene kunne ikke slettes: {error}. Prøve igjen?",
+  "fl.storage.folder": "Datafilene ligger i denne mappen: {folder}",
+  "fl.storage.exportTooLarge": "Dataene er for store til å lagres som én kopi. Kopier denne mappen manuelt: {folder}"
 }

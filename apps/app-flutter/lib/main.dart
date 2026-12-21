@@ -17,11 +17,12 @@ import 'dart:async';
 
 import 'package:dudko_agent/dudko_agent.dart' show OnDeviceRuntime;
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
-import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, ValueNotifier, defaultTargetPlatform, kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import 'decisions/classifier.dart';
-import 'app/i18n.dart' show deviceLanguage, loadAppLanguage;
+import 'app/i18n.dart' show deviceLanguage, loadAppLanguage, setAppLanguage;
 import 'demo_app.dart';
 import 'ondevice/parts_platform.dart';
 import 'pictures/pictures.dart';
@@ -31,6 +32,9 @@ import 'search/device/model.dart';
 import 'search/device/platform.dart';
 import 'speech/stt_model.dart';
 import 'speech/stt_platform.dart';
+import 'storage/start.dart';
+import 'storage/error_screen.dart';
+import 'storage/update_screen.dart';
 import 'tts/tts_assets.dart';
 import 'tts/tts_model.dart';
 import 'tts/tts_platform.dart';
@@ -109,11 +113,40 @@ Future<void> runAgentApp({
   registerDeviceModelLicences();
   // The words of the language the app starts in (a link's, else the device's), read while the
   // database opens; one kept in the settings is read before the first screen (`DemoApp`).
-  final words = loadAppLanguage(options['lang'] ?? _option('lang') ?? deviceLanguage());
+  final startLanguage = options['lang'] ?? _option('lang') ?? deviceLanguage();
+  final words = loadAppLanguage(startLanguage);
   // What this device offers pictures (the browser's graphics chip, or a computer), asked while
   // the database opens - never a download.
   final pictures = deviceRuntimeOffered() ? picturePlatform() : null;
-  final db = await openAgentDatabase(name: databaseName);
+  // Where the app keeps its data (`storage/start.dart`): on a device the storage ports over SQLite,
+  // with the old database moved to it once - behind a screen of its own, before any store of the
+  // app exists; on the web sembast, as it has always been.
+  final moving = ValueNotifier<double?>(null);
+  final waiting = ValueNotifier<bool>(false);
+  Future<StorageStart> begin() => startStorage(
+    databaseName: databaseName,
+    options: StorageStartOptions(
+      onUpdating: () async {
+        await words;
+        setAppLanguage(startLanguage);
+        runApp(StorageUpdateScreen(progress: moving, waiting: waiting));
+        await WidgetsBinding.instance.endOfFrame;
+      },
+      onProgress: (fraction) => moving.value = fraction,
+      onWaiting: (waits) => waiting.value = waits,
+      // The new store is there and does not open: the old database is not used instead; the
+      // person is told, and chooses (try again, a copy of the files, quit).
+      onBlocked: (problem) async {
+        await words;
+        setAppLanguage(startLanguage);
+        final again = Completer<void>();
+        runApp(StorageErrorScreen(problem: problem, onRetry: again.complete));
+        await again.future;
+      },
+      save: saveBackupFile,
+    ),
+  );
+  final start = await begin();
   await words;
   final picturesHere = await pictures;
   // Where the MCP sign-in comes back (oauth_client.dart): the page's auth.html on the web, the
@@ -129,124 +162,139 @@ Future<void> runAgentApp({
   final OnDeviceRuntime? runtime = webLlm == null
       ? builtInRuntime
       : BrowserDeviceRuntime(builtIn: builtInRuntime, webLlm: WebLlmRuntime(webLlm));
-  runApp(
-    DemoApp(
-      deps: DemoDeps(
-        db: db,
-        vault: vault ?? defaultVault(namespace: 'dudko-agent-demo'),
-        // An attached PDF's text: pdfrx on PDFium, off the UI isolate (`engines/pdf_engine.dart`).
-        pdf: PdfrxTextEngine(),
-        mcp: McpServers(
-          vault: mcpVault ?? defaultVault(namespace: 'dudko-agent-demo-mcp'),
-          redirectUrl: signIn.redirect,
-          loopbackSignIn: signIn.loopback,
-          // iOS before 17.4: the loopback answer, the page in a sheet inside the app.
-          signInSheet: signIn.sheet ? AppSignInSheet() : null,
-          // Its own name to MCP servers (oauth_client.dart): its own client document on the
-          // site and in the native builds; elsewhere it registers under that name.
-          clientName: appClientName,
-          clientMetadata: appClientMetadata,
-          clientMetadataUrl: appClientMetadataUrlFor(signIn.redirect),
-          appsSupported: appMcpAppsSupported(Distribution.current),
-        ),
-        // A model ON this device. Off the web: llama.cpp with the picker of small models (a
-        // consent, then a download kept under the app's support directory) or the person's own
-        // file. On the web: the browser's built-in model, loaded after a tap.
-        models: host == null
-            ? null
-            : DeviceModelPicker(
-                host: host,
-                memory: nativeDeviceMemory(),
-                check: nativeModelCheck(),
-              ),
-        device: runtime == null
-            ? null
-            : LocalModelController(deviceModelId, createOnDeviceEngine(runtime)),
-        // Which model the browser has, and whether it is on this device (asking downloads nothing).
-        builtIn: builtInProbe(),
-        // WebLLM's catalogue: what WebGPU can run here, the consent, the download, Stop, Delete.
-        webChat: webChat == null || webLlm == null
-            ? null
-            : WebDeviceChat(openHost: webChat.openHost, client: webLlm),
-        // Dictation: the platform's own speech recognition where the plugin has one; null leaves
-        // the composer its default.
-        recognizer: pluginRecognizerFactory(),
-        // The microphone for a voice message and dictation through a provider: `record` on
-        // every platform (Linux through PulseAudio's parecord).
-        capture: pluginAudioCapture,
-        // Read aloud: the device's voices (the browser's speechSynthesis, flutter_tts, or
-        // speech-dispatcher's spd-say on Linux when it is installed) and a provider's voice
-        // played through audioplayers.
-        speechEngine: platformSpeechEngine(),
-        audioPlayer: platformAudioPlayer,
-        voiceWords: kIsWeb
-            ? browserVoiceWords
-            : defaultTargetPlatform == TargetPlatform.linux
-            ? linuxVoiceWords
-            : deviceVoiceWords,
-        options: {for (final name in _optionNames) name: ?_option(name), ...options},
-        pickSkillFile: pickSkillFile,
-        saveBackup: saveBackupFile,
-        pickBackup: pickBackupFile,
-        // Search by meaning on this device: multilingual-e5-small (its float16 weights on iOS /
-        // macOS, for CoreML; its 8-bit ones elsewhere), downloaded only on the person's yes (its
-        // size, its source, its licence), run by ONNX Runtime off the UI isolate (a worker on the
-        // web). None where this build has no runtime for it.
-        embeddingModel: deviceRuntimeOffered()
-            ? DeviceModelController(
-                model: deviceEmbeddingModelHere(),
-                store: openDeviceModelStore,
-                fetch: deviceModelFetch(),
-                engineOf: deviceEngine,
-              )
-            : null,
-        // Speech to text on this device: Whisper base / small and Moonshine base, downloaded only
-        // on the person's yes, run by the same ONNX Runtime off the UI isolate (a worker on the
-        // web). None where this build has no runtime for it.
-        speechModels: deviceRuntimeOffered()
-            ? DeviceSpeech.of(
-                store: openDeviceModelStore,
-                fetch: deviceModelFetch(),
-                engineOf: deviceSttEngine,
-              )
-            : null,
-        // Reading aloud on this device: Kokoro-82M, Kitten TTS 2 Mini and Phonon 31M (English),
-        // downloaded only on the person's yes, run by the same ONNX Runtime off the UI isolate (a
-        // worker on the web), played by the same player as a provider's voice. None where this
-        // build has no runtime for it.
-        voiceModels: deviceRuntimeOffered()
-            ? DeviceTts.of(
-                store: openDeviceModelStore,
-                fetch: deviceModelFetch(),
-                engineOf: deviceTtsEngine,
-                assets: loadG2pAssets,
-              )
-            : null,
-        // The Decisions role on this device: a classifier downloaded only on the person's yes,
-        // run by the same ONNX Runtime off the UI isolate (a worker on the web).
-        decisionModel: deviceRuntimeOffered()
-            ? DeviceDecisionController(
-                store: openDeviceModelStore,
-                fetch: deviceModelFetch(),
-                runtimeOf: devicePartsRuntime,
-              )
-            : null,
-        // Pictures on this device: the app's four models, each where it runs (`picture_catalog.dart`
-        // says where), downloaded only on the person's yes (its licence's restrictions said first),
-        // run by the same ONNX Runtime off the UI isolate - and in the web build the graphics
-        // chip's models by the web app's own code in the picture worker.
-        pictureModel: picturesHere == null
-            ? null
-            : DevicePictures.of(
-                platform: picturesHere,
-                store: openDeviceModelStore,
-                fetch: deviceModelFetch(),
-                runtimeOf: devicePartsRuntime,
-                gpu: deviceGpuPictures(),
-                rowsOf: deviceSanaRows(),
-                tokenize: deviceSanaTokenize(),
-              ),
-      ),
+  final deps = DemoDeps(
+    storage: start.storage,
+    storageFailed: start.failed,
+    vault: vault ?? defaultVault(namespace: 'dudko-agent-demo'),
+    // An attached PDF's text: pdfrx on PDFium, off the UI isolate (`engines/pdf_engine.dart`).
+    pdf: PdfrxTextEngine(),
+    mcp: McpServers(
+      vault: mcpVault ?? defaultVault(namespace: 'dudko-agent-demo-mcp'),
+      redirectUrl: signIn.redirect,
+      loopbackSignIn: signIn.loopback,
+      // iOS before 17.4: the loopback answer, the page in a sheet inside the app.
+      signInSheet: signIn.sheet ? AppSignInSheet() : null,
+      // Its own name to MCP servers (oauth_client.dart): its own client document on the
+      // site and in the native builds; elsewhere it registers under that name.
+      clientName: appClientName,
+      clientMetadata: appClientMetadata,
+      clientMetadataUrl: appClientMetadataUrlFor(signIn.redirect),
+      appsSupported: appMcpAppsSupported(Distribution.current),
     ),
+    // A model ON this device. Off the web: llama.cpp with the picker of small models (a
+    // consent, then a download kept under the app's support directory) or the person's own
+    // file. On the web: the browser's built-in model, loaded after a tap.
+    models: host == null
+        ? null
+        : DeviceModelPicker(host: host, memory: nativeDeviceMemory(), check: nativeModelCheck()),
+    device: runtime == null
+        ? null
+        : LocalModelController(deviceModelId, createOnDeviceEngine(runtime)),
+    // Which model the browser has, and whether it is on this device (asking downloads nothing).
+    builtIn: builtInProbe(),
+    // WebLLM's catalogue: what WebGPU can run here, the consent, the download, Stop, Delete.
+    webChat: webChat == null || webLlm == null
+        ? null
+        : WebDeviceChat(openHost: webChat.openHost, client: webLlm),
+    // Dictation: the platform's own speech recognition where the plugin has one; null leaves
+    // the composer its default.
+    recognizer: pluginRecognizerFactory(),
+    // The microphone for a voice message and dictation through a provider: `record` on
+    // every platform (Linux through PulseAudio's parecord).
+    capture: pluginAudioCapture,
+    // Read aloud: the device's voices (the browser's speechSynthesis, flutter_tts, or
+    // speech-dispatcher's spd-say on Linux when it is installed) and a provider's voice
+    // played through audioplayers.
+    speechEngine: platformSpeechEngine(),
+    audioPlayer: platformAudioPlayer,
+    voiceWords: kIsWeb
+        ? browserVoiceWords
+        : defaultTargetPlatform == TargetPlatform.linux
+        ? linuxVoiceWords
+        : deviceVoiceWords,
+    options: {for (final name in _optionNames) name: ?_option(name), ...options},
+    pickSkillFile: pickSkillFile,
+    saveBackup: saveBackupFile,
+    pickBackup: pickBackupFile,
+    // Search by meaning on this device: multilingual-e5-small (its float16 weights on iOS /
+    // macOS, for CoreML; its 8-bit ones elsewhere), downloaded only on the person's yes (its
+    // size, its source, its licence), run by ONNX Runtime off the UI isolate (a worker on the
+    // web). None where this build has no runtime for it.
+    embeddingModel: deviceRuntimeOffered()
+        ? DeviceModelController(
+            model: deviceEmbeddingModelHere(),
+            store: openDeviceModelStore,
+            fetch: deviceModelFetch(),
+            engineOf: deviceEngine,
+          )
+        : null,
+    // Speech to text on this device: Whisper base / small and Moonshine base, downloaded only
+    // on the person's yes, run by the same ONNX Runtime off the UI isolate (a worker on the
+    // web). None where this build has no runtime for it.
+    speechModels: deviceRuntimeOffered()
+        ? DeviceSpeech.of(
+            store: openDeviceModelStore,
+            fetch: deviceModelFetch(),
+            engineOf: deviceSttEngine,
+          )
+        : null,
+    // Reading aloud on this device: Kokoro-82M, Kitten TTS 2 Mini and Phonon 31M (English),
+    // downloaded only on the person's yes, run by the same ONNX Runtime off the UI isolate (a
+    // worker on the web), played by the same player as a provider's voice. None where this
+    // build has no runtime for it.
+    voiceModels: deviceRuntimeOffered()
+        ? DeviceTts.of(
+            store: openDeviceModelStore,
+            fetch: deviceModelFetch(),
+            engineOf: deviceTtsEngine,
+            assets: loadG2pAssets,
+          )
+        : null,
+    // The Decisions role on this device: a classifier downloaded only on the person's yes,
+    // run by the same ONNX Runtime off the UI isolate (a worker on the web).
+    decisionModel: deviceRuntimeOffered()
+        ? DeviceDecisionController(
+            store: openDeviceModelStore,
+            fetch: deviceModelFetch(),
+            runtimeOf: devicePartsRuntime,
+          )
+        : null,
+    // Pictures on this device: the app's four models, each where it runs (`picture_catalog.dart`
+    // says where), downloaded only on the person's yes (its licence's restrictions said first),
+    // run by the same ONNX Runtime off the UI isolate - and in the web build the graphics
+    // chip's models by the web app's own code in the picture worker.
+    pictureModel: picturesHere == null
+        ? null
+        : DevicePictures.of(
+            platform: picturesHere,
+            store: openDeviceModelStore,
+            fetch: deviceModelFetch(),
+            runtimeOf: devicePartsRuntime,
+            gpu: deviceGpuPictures(),
+            rowsOf: deviceSanaRows(),
+            tokenize: deviceSanaTokenize(),
+          ),
   );
+  // What may wait for the page (a look at the old database, told in a log): after the first frame.
+  void lookLater(StorageStart s) {
+    final later = s.afterFirstFrame;
+    if (later != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(later()));
+    }
+  }
+
+  // The storage could not be opened again after "Delete everything" (its files are removed and
+  // the new ones would not open): the start goes through its screens again - a blocked one asks
+  // what to do - and the page is built again on what it opens.
+  Future<void> restartStorage() async {
+    final again = await begin();
+    deps
+      ..storage = again.storage
+      ..storageFailed = again.failed;
+    runApp(DemoRoot(key: UniqueKey(), deps: deps, restartStorage: restartStorage));
+    lookLater(again);
+  }
+
+  runApp(DemoRoot(deps: deps, restartStorage: restartStorage));
+  lookLater(start);
 }

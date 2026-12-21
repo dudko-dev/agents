@@ -267,5 +267,20 @@
   "fl.pick.why.webOnly": "web versión añoite",
   "fl.pick.why.desktopOnly": "computadora-pe añoite",
   "fl.img.webOnly": "{model} omba’apo ko aplicación web versión-pe añoite, navegador chip gráfico-pe (WebGPU): ko compilación ndorekói hi’ára ojejapo hag̃ua. Eiporavo ambue modelo.",
-  "fl.img.desktopOnly": "{model} omba’apo computadora-pe añoite (macOS, Linux, Windows), procesador-pe: omba’apo aja oikotevẽ {memory} memoria rupi, hetave pe teléfono ome’ẽvagui peteĩ aplicación-pe."
+  "fl.img.desktopOnly": "{model} omba’apo computadora-pe añoite (macOS, Linux, Windows), procesador-pe: omba’apo aja oikotevẽ {memory} memoria rupi, hetave pe teléfono ome’ẽvagui peteĩ aplicación-pe.",
+  "fl.storage.title": "Ñongatuha oñemoĩporãve",
+  "fl.storage.body": "Ne ñomongeta, jehaipy ha ñemboheko oñemomýi ñongatuha pyahúpe ko aparato-pe. Péva oiko peteĩ jey; ejapo ne aplicación ijepe’áva.",
+  "fl.storage.failed": "Ndaikatúi oñemoĩ pyahu ñongatuha. Ne datos opyta ojeheguiete; pe aplicación oñeha’ãta jey oñepyrũ jey vove.",
+  "fl.storage.errorTitle": "Ndaikatúi ojepe’a pe marandu",
+  "fl.storage.errorBody": "Ne ñomongeta ha ñemboheko oĩ gueteri ko aparato-pe ha mba’eve ndojemoambue’ỹ, ha katu pe aplicación ndaikatúi ko’ág̃a ojepe’a hemimarandu. Eha’ã jey, térã eñongatu peteĩ kopia marandu rehegua ejapo mboyve ambue mba’e.",
+  "fl.storage.retry": "Eha’ã jey",
+  "fl.storage.export": "Eñongatu peteĩ kopia marandu rehegua",
+  "fl.storage.exported": "Oñeñongatu pe kopia.",
+  "fl.storage.exportFailed": "Ndaikatúi oñeñongatu pe kopia: {error}",
+  "fl.storage.quit": "Esẽ",
+  "fl.storage.waiting": "Oĩ ambue ventana aplicación-pe ijepe’áva. Ko ventana oha’arõ oñembotýva peve ha upéi omoambue ñongatuha.",
+  "fl.storage.deleteFailedTitle": "Ndaha’éi opa mba’e oñemboguepa",
+  "fl.storage.deleteFailed": "Peteĩ ñemoñe’ẽ marandu rehegua ndaikatúi oñemboguepa: {error}. Eha’ã jey?",
+  "fl.storage.folder": "Umi marandu rehegua archivo oĩ ko carpeta-pe: {folder}",
+  "fl.storage.exportTooLarge": "Pe marandu tuichave ojeñongatu hag̃ua peteĩ kopiápe. Emoñe’ẽ ko carpeta ne po rupi: {folder}"
 }
