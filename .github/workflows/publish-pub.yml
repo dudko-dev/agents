@@ -336,7 +336,7 @@ jobs:
   dependants-next:
     name: Then the packages on it
     needs: [plan, publish]
-    if: needs.plan.outputs.package == 'dudko_agent' || needs.plan.outputs.package == 'dudko_agent_store' || needs.plan.outputs.package == 'dudko_agent_store_sqlite'
+    if: needs.plan.outputs.package == 'dudko_agent' || needs.plan.outputs.package == 'dudko_agent_store' || needs.plan.outputs.package == 'dudko_agent_store_sqlite' || needs.plan.outputs.package == 'dudko_agent_store_indexeddb'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -358,6 +358,7 @@ jobs:
               dudko_agent) echo packages/agent-dart ;;
               dudko_agent_store) echo packages/agent-store-dart ;;
               dudko_agent_store_sqlite) echo packages/agent-store-sqlite-dart ;;
+              dudko_agent_store_indexeddb) echo packages/agent-store-indexeddb-dart ;;
               *) echo "::error::No directory for $1."; exit 1 ;;
             esac
           }
@@ -369,7 +370,7 @@ jobs:
           for entry in \
             dudko_agent_store_sqlite:packages/agent-store-sqlite-dart:dudko_agent_store \
             dudko_agent_store_indexeddb:packages/agent-store-indexeddb-dart:dudko_agent_store \
-            dudko_agent_flutter:packages/agent-flutter:dudko_agent,dudko_agent_store,dudko_agent_store_sqlite \
+            dudko_agent_flutter:packages/agent-flutter:dudko_agent,dudko_agent_store,dudko_agent_store_sqlite,dudko_agent_store_indexeddb \
             dudko_agent_quickjs:packages/agent-dart-quickjs:dudko_agent \
             dudko_agent_sqlite:packages/agent-dart-sqlite:dudko_agent \
             dudko_agent_flutter_llamadart:packages/agent-flutter-llamadart:dudko_agent; do

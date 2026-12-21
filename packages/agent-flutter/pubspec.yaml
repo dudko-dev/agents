@@ -43,6 +43,10 @@ dependencies:
   # deprecated: removed three releases after this one, with these two).
   sembast: ^3.10.1
   sembast_web: ^2.4.7
+  # The web's old database is sembast_web's IndexedDB database, opened for the move at a version of
+  # its own (`src/store/migration/legacy_idb_web.dart`): the factory interface it implements.
+  idb_shim: ^2.11.4
+  path: ^1.9.1
   path_provider: ^2.1.6
   web: ^1.1.2
   material_ui: ^1.13.0
@@ -68,3 +72,5 @@ dev_dependencies:
   # `sqlite3` package's own library (its build hook downloads it); an app that wants SQLite built
   # from source says so in ITS pubspec (`hooks.user_defines.sqlite3`).
   dudko_agent_store_sqlite: ^0.1.0
+  # The real backend the web tests run the move over (IndexedDB, in a browser).
+  dudko_agent_store_indexeddb: ^0.1.0

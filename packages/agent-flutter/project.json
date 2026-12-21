@@ -4,7 +4,12 @@
   "projectType": "library",
   "sourceRoot": "packages/agent-flutter/lib",
   "tags": ["lang:dart", "flutter"],
-  "implicitDependencies": ["agent-dart", "agent-store-dart", "agent-store-sqlite-dart"],
+  "implicitDependencies": [
+    "agent-dart",
+    "agent-store-dart",
+    "agent-store-sqlite-dart",
+    "agent-store-indexeddb-dart"
+  ],
   "targets": {
     "flutter:get": {
       "command": "flutter pub get",
@@ -42,6 +47,12 @@
     },
     "flutter:test-web": {
       "command": "flutter test --platform chrome test/web",
+      "options": { "cwd": "packages/agent-flutter" },
+      "dependsOn": ["flutter:get"],
+      "cache": false
+    },
+    "flutter:test-tabs": {
+      "command": "dart compile js -O1 tool/web/old_tab.dart -o build/old_tab.js && dart compile js -O1 tool/web/new_tab.dart -o build/new_tab.js && node tool/web_migration_tabs.mjs",
       "options": { "cwd": "packages/agent-flutter" },
       "dependsOn": ["flutter:get"],
       "cache": false

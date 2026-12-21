@@ -12,13 +12,20 @@
 //   PROCESSES: a process that dies - killed, crashed, power cut - frees it by dying, and an owner
 //   file is judged left behind only when the OS lock says its process is gone.
 //
+// In a browser the third is a Web Lock (`lock_web.dart`): one lock of the origin, held by one tab,
+// window or worker at a time, and given back by the browser when the tab that holds it is closed or
+// crashes - there are no files, no owner to be left behind, and no other process than the browser's.
+//
 // None of them is the only thing between two migrations and a lost write: the migration itself
 // looks, before each store and at every checkpoint, at whether another run finished what it is
 // doing (`engine.dart`). Even so, run it from ONE isolate.
 
 import 'dart:async';
 
-import 'lock_stub.dart' if (dart.library.io) 'lock_io.dart' as platform;
+import 'lock_stub.dart'
+    if (dart.library.io) 'lock_io.dart'
+    if (dart.library.js_interop) 'lock_web.dart'
+    as platform;
 
 /// What a held lock is given back with.
 abstract class MigrationLease {
@@ -30,8 +37,9 @@ abstract class MigrationLease {
 abstract class MigrationLock {
   const MigrationLock();
 
-  /// The lock for the database at [path] (the old one: files beside it on a device; in this
-  /// isolate only, where there is no file system).
+  /// The lock for the database at [path] (the old one: files beside it on a device; a Web Lock of
+  /// that name in a browser, which throws an [UnsupportedError] where there are no Web Locks - the
+  /// move is then not made, rather than made without a lock between the windows).
   ///
   /// The owner file's time is kept fresh every [heartbeat] by the migration that holds the lock;
   /// one that has not been touched for [staleAfter] and whose process is gone is left behind, and

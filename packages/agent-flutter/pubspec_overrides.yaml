@@ -10,3 +10,5 @@ dependency_overrides:
     path: ../agent-store-dart
   dudko_agent_store_sqlite:
     path: ../agent-store-sqlite-dart
+  dudko_agent_store_indexeddb:
+    path: ../agent-store-indexeddb-dart
