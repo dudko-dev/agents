@@ -478,6 +478,15 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
         cannot read your chat, your keys or your files.
       </p>
       <p>
+        <strong>The Flutter web build</strong> (the same app built with Flutter) keeps its data in
+        your browser, in IndexedDB for this site, on this device: chats, files, notes, lessons and
+        settings in one database. Your keys and MCP sign-in tokens stay encrypted, as described
+        above. Nothing is sent anywhere by keeping any of it. Data an earlier version kept in its
+        old browser database is copied into the new one when this version starts, and the old
+        database stays in your browser for three more releases. "Delete everything on this device"
+        removes both databases, and so does clearing this site's data in your browser.
+      </p>
+      <p>
         The live demo offers a sample MCP server of ours (<code>/mcp/demo</code> on this site) to
         try: if you connect to it, what the agent sends its tools reaches it; it keeps nothing
         between requests and logs no input. The demos' sign-in to an MCP server uses a public
