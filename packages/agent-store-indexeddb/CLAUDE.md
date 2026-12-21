@@ -2,9 +2,11 @@
 
 Private to the monorepo (never on npm, not in `release-plan.mjs`). It is the IndexedDB backend of
 the storage contract (`../agent-protocol/storage`) in TypeScript, the sibling of
-`../agent-store-indexeddb-dart` and the backend of `apps/app` and `apps/chrome`. The two open the
-SAME database layout (one object store per table, keyPath `_pk`, indexes `_i_<name>`, schema
-version 1, keys through `ck`): a change to the layout is a change to both, in one pull request.
+`../agent-store-indexeddb-dart` and the backend of `apps/app` and `apps/chrome`. The two have the
+SAME layout (one object store per table, keyPath `_pk`, indexes `_i_<name>`, schema version 1,
+keys through `ck`): a change to the layout is a change to both, in one pull request. One schema, not
+one database: each app has a database of its own and data crosses between apps only through the
+backup. Never write a test or a feature that opens the other package's database.
 
 The contract is the specification: `spec/ports.json` (68 operations), `spec/model.schema.json`,
 `scenarios/*.json`, `fixtures/**` and `reference/memory.ts` as the semantics in code. A rule is
@@ -17,7 +19,10 @@ changed THERE first, with its scenario; this package follows.
   `keys.ts`, `cursor.ts`, `sha256.ts` (synchronous, incremental), `merge.ts` (a copy of
   `reference/merge.ts` without its fault hooks, held to it by a differential test),
   `validate.ts` + `args-schema.gen.ts` (the arguments check: GENERATED from the contract by
-  `scripts/generate-schema.ts`, `schema:check` fails when it is stale).
+  `scripts/generate-schema.ts`, `schema:check` fails when it is stale, and ALSO when the contract
+  uses a JSON Schema keyword `validate.ts` does not enforce: `schema-keywords.ts` is the list, held
+  to `validate.ts`'s source by a test. A new keyword in the contract is handled in `validate.ts`
+  AND added to that list, with a test, or it does not build).
 - `src/idb.ts` - the only place that touches `idb` (open, delete, version listing, error mapping).
   `tables.ts` - every table's columns and indexes and the row <-> stored <-> model conversion.
   `core.ts` - `StoreCore` (opening, the upgrade, `call`, the per-op transaction, `Tx`, the
