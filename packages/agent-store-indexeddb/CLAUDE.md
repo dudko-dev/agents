@@ -1,0 +1,87 @@
+# @dudko.dev/agent-store-indexeddb - instructions for Claude
+
+Private to the monorepo (never on npm, not in `release-plan.mjs`). It is the IndexedDB backend of
+the storage contract (`../agent-protocol/storage`) in TypeScript, the sibling of
+`../agent-store-indexeddb-dart` and the backend of `apps/app` and `apps/chrome`. The two open the
+SAME database layout (one object store per table, keyPath `_pk`, indexes `_i_<name>`, schema
+version 1, keys through `ck`): a change to the layout is a change to both, in one pull request.
+
+The contract is the specification: `spec/ports.json` (68 operations), `spec/model.schema.json`,
+`scenarios/*.json`, `fixtures/**` and `reference/memory.ts` as the semantics in code. A rule is
+changed THERE first, with its scenario; this package follows.
+
+## Layout
+
+- `src/ports.ts` - the contract's constants, `StorageError`, `StorageNotice`, `StorageBackend`,
+  the id and base64 helpers. `order.ts` (`ck`, `prefixUpperBound`: PURE, Node tests load them),
+  `keys.ts`, `cursor.ts`, `sha256.ts` (synchronous, incremental), `merge.ts` (a copy of
+  `reference/merge.ts` without its fault hooks, held to it by a differential test),
+  `validate.ts` + `args-schema.gen.ts` (the arguments check: GENERATED from the contract by
+  `scripts/generate-schema.ts`, `schema:check` fails when it is stale).
+- `src/idb.ts` - the only place that touches `idb` (open, delete, version listing, error mapping).
+  `tables.ts` - every table's columns and indexes and the row <-> stored <-> model conversion.
+  `core.ts` - `StoreCore` (opening, the upgrade, `call`, the per-op transaction, `Tx`, the
+  counter, blob bookkeeping), `op.ts` (the operation type and helpers the groups share),
+  `ops-*.ts` - the operations by port, `store.ts` - `IndexedDbStorage` (the BroadcastChannel,
+  `exists`, `deleteDatabase`), `locks.ts` - Web Locks, `detached.ts`.
+- `src/conformance.ts` - `ConformanceStore`: the test hooks (`clock.*`, `conformance.*`). The
+  production store REFUSES them; never move them into it.
+- `web/page.ts` - the page bundle the browser tests load (`build:pages`, esbuild); `tool/serve.ts` +
+  `tool/browser-harness.ts` - the fake secure origin and the stdio bridge the contract's runner
+  drives; `tool/merge-cases.ts` - the merge cases over the same bridge.
+
+## Rules (each has a test; each was mutation-checked)
+
+- **One call = ONE transaction** over the stores the operation names (`Op.stores`: a store an
+  operation reaches that is not listed fails at run time with `NotFoundError`). Nothing inside it
+  awaits anything that is not an IndexedDB request (a timer, a fetch, a lock, `crypto.subtle`): the
+  browser commits a transaction with nothing queued.
+- **A notice goes out only after the transaction COMPLETED**, once per call, never for a failed or
+  empty call, never with a value.
+- **A failed call changes nothing**: an error inside the call aborts the transaction, whatever the
+  error. `Tx.tick()` counts rows as the sqlite store does, so `conformance.crashAfter` lands on the
+  same row.
+- **IndexedDB order IS the contract's order**: keys go through `ck`. The original string stays in
+  the row; every read uses the row's. A prefix list is a range (`prefixUpperBound`), never a scan
+  with a filter. Descending order is a stored negative number.
+- **The grace counts from `lastTouched`, strictly more than 24 h**; every operation that uses a
+  blob and the release of a reference touches it, and `lastTouched` never goes back.
+- **A complete blob is judged by its parts** (`StoreCore.wholeBlob`: the manifest `_lens` adds up
+  to `size`, and there are as many part rows). `get` answers `blob_missing`, `has` / `requireBlob`
+  say no, `put` rewrites, `begin` starts the set again. Never read the parts of a blob without it.
+- **A chat two tabs save is merged in ONE transaction** (`messages.saveChat` reads the stored
+  chat, merges with `mergeChat`, writes in the same readwrite transaction), and the header takes a
+  fresh `change_seq` whenever ANY row was written, even when its own fields did not change. Never
+  split the read from the write.
+- **A cursor is bound** to its operation and to a hash of its owner and arguments.
+- **The counter is per owner** (`owner_state`); a refused or empty call takes none; reading it and
+  writing with it are in the same transaction.
+- **A schema newer than the code is refused** (`schema_too_new`) and nothing is written. A
+  connection that hears `versionchange` or `close` goes through `StoreCore.#detach`, which tells the
+  host once (`onDetached`): a new way for the database to be taken from under a store must call it.
+- **"Cannot tell" is not "none"**: `exists` answers `unknown` where `indexedDB.databases()` is
+  missing or fails. `onBlocked` is a signal, never a failure or a time limit.
+- **The arguments of every call are checked** against the contract's schema, whatever the caller.
+
+## Tests
+
+```bash
+pnpm install --frozen-lockfile
+pnpm --filter @dudko.dev/agent-store-indexeddb typecheck
+pnpm --filter @dudko.dev/agent-store-indexeddb format:check
+pnpm --filter @dudko.dev/agent-store-indexeddb schema:check
+pnpm --filter @dudko.dev/agent-store-indexeddb test
+pnpm --filter @dudko.dev/agent-store-indexeddb build:pages && \
+  pnpm --filter @dudko.dev/agent-store-indexeddb test:e2e
+```
+
+- `tests/*.test.ts` run in Node (`node --test`): the pure parts. `e2e/*.spec.ts` run in Chromium
+  (Playwright): `contract.spec.ts` is the contract's runner against `tool/browser-harness.ts`, the
+  rest is the engine (keys, atomicity, blobs, locks, versions and signals, notices between tabs).
+  Rebuild the page (`build:pages`) after a change to `src/`, or the browser runs the old code.
+- Chromium is Playwright's (`/opt/pw-browsers/chromium` or `DUDKO_STORE_CHROME`); `--no-sandbox`
+  is added when the process is root. On a shared machine run the browser tests under the shared
+  `flock`.
+
+A change to a rule above needs its test and a mutation check: break the rule, watch a test fail,
+restore it (the pull request description lists what was broken).

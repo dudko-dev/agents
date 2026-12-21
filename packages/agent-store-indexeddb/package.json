@@ -1,0 +1,67 @@
+{
+  "name": "@dudko.dev/agent-store-indexeddb",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The storage contract (packages/agent-protocol/storage) on IndexedDB for the browser: the ports as call(op, args), one transaction per call, blobs in parts, chat merge between tabs, Web Locks. The backend of the web app and the Chrome extension. Not published.",
+  "license": "MIT",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./conformance": "./src/conformance.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "schema": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/generate-schema.ts",
+    "schema:check": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/generate-schema.ts --check",
+    "build:pages": "node scripts/build-pages.mjs",
+    "conformance": "node --experimental-strip-types --disable-warning=ExperimentalWarning ../agent-protocol/storage/src/cli.ts -- node --experimental-strip-types --disable-warning=ExperimentalWarning tool/browser-harness.ts",
+    "conformance:merge": "node --experimental-strip-types --disable-warning=ExperimentalWarning tool/merge-cases.ts",
+    "test": "node --test --test-concurrency=1 --experimental-strip-types --disable-warning=ExperimentalWarning tests/*.test.ts",
+    "test:e2e": "playwright test --trace off",
+    "format": "prettier --write \"src/**/*.ts\" \"scripts/**/*.{ts,mjs}\" \"tests/**/*.ts\" \"e2e/**/*.ts\" \"web/**/*.ts\" \"tool/**/*.ts\" playwright.config.ts",
+    "format:check": "prettier --check \"src/**/*.ts\" \"scripts/**/*.{ts,mjs}\" \"tests/**/*.ts\" \"e2e/**/*.ts\" \"web/**/*.ts\" \"tool/**/*.ts\" playwright.config.ts"
+  },
+  "nx": {
+    "targets": {
+      "test": {
+        "inputs": [
+          "default",
+          "^production",
+          "{workspaceRoot}/packages/agent-protocol/storage/**/*"
+        ]
+      },
+      "test:e2e": {
+        "dependsOn": [
+          "build:pages"
+        ],
+        "cache": false
+      },
+      "build:pages": {
+        "outputs": [
+          "{projectRoot}/build"
+        ],
+        "cache": true,
+        "inputs": [
+          "default"
+        ]
+      }
+    },
+    "implicitDependencies": [
+      "@dudko.dev/agent-protocol"
+    ]
+  },
+  "dependencies": {
+    "idb": "^8.0.4"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^22.9.0",
+    "esbuild": "^0.28.2",
+    "prettier": "^3.10.2",
+    "typescript": "^6.0.3"
+  },
+  "engines": {
+    "node": ">=22.6.0"
+  }
+}
