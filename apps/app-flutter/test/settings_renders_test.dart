@@ -22,6 +22,8 @@ import 'package:dudko_agent_app/settings/controls.dart' show SelectBox;
 import 'package:dudko_agent_app/settings/demo_settings.dart';
 import 'package:dudko_agent_app/settings/models.dart';
 import 'package:dudko_agent_app/speech/stt_model.dart';
+import 'package:dudko_agent_app/storage/records.dart';
+import 'package:dudko_agent_app/storage/app_storage.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -176,7 +178,7 @@ void main() {
           vault,
         ).saveKey(ref: 'google', providerType: 'google', apiKey: 'a-key-for-the-picture');
       }
-      final store = SettingsStore(db);
+      final store = SettingsStore(SembastRecords.main(db));
       await store.save(DemoSettings(settings));
       await store.saveModel(ModelChoice(id: model));
     });
@@ -186,7 +188,7 @@ void main() {
         child: DemoApp(
           key: UniqueKey(),
           deps: DemoDeps(
-            db: db,
+            storage: SembastStorage(db),
             vault: vault,
             mcp: McpServers(
               vault: MemoryVaultForTests(),

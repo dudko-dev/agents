@@ -274,5 +274,20 @@
   "fl.pick.why.webOnly": "solo la versione web",
   "fl.pick.why.desktopOnly": "solo computer",
   "fl.img.webOnly": "{model} funziona solo nella versione web di questa app, sul chip grafico del browser (WebGPU): questa build non ha un ambiente di esecuzione per lui. Scegli un altro modello.",
-  "fl.img.desktopOnly": "{model} funziona solo sui computer (macOS, Linux, Windows), sul processore: mentre lavora gli servono circa {memory} di memoria, più di quanto un telefono dia a una app."
+  "fl.img.desktopOnly": "{model} funziona solo sui computer (macOS, Linux, Windows), sul processore: mentre lavora gli servono circa {memory} di memoria, più di quanto un telefono dia a una app.",
+  "fl.storage.title": "Aggiornamento dell’archivio",
+  "fl.storage.body": "Le tue chat, note e impostazioni vengono spostate in un nuovo archivio su questo dispositivo. Succede una sola volta; tieni aperta l’app.",
+  "fl.storage.failed": "Impossibile aggiornare l’archivio. I tuoi dati sono come prima; l’app riproverà al prossimo avvio.",
+  "fl.storage.errorTitle": "Impossibile aprire i dati",
+  "fl.storage.errorBody": "Le tue chat e impostazioni sono ancora su questo dispositivo e non è stato modificato nulla, ma l’app al momento non riesce ad aprire i propri dati. Riprova, oppure salva una copia dei file di dati prima di fare qualsiasi altra cosa.",
+  "fl.storage.retry": "Riprova",
+  "fl.storage.export": "Salva una copia dei dati",
+  "fl.storage.exported": "La copia è stata salvata.",
+  "fl.storage.exportFailed": "Impossibile salvare la copia: {error}",
+  "fl.storage.quit": "Esci",
+  "fl.storage.waiting": "È aperta un’altra finestra dell’app. Questa attende che si chiuda, poi aggiorna l’archivio.",
+  "fl.storage.deleteFailedTitle": "Non è stato eliminato tutto",
+  "fl.storage.deleteFailed": "Non è stato possibile eliminare una parte dei dati: {error}. Riprovare?",
+  "fl.storage.folder": "I file di dati si trovano in questa cartella: {folder}",
+  "fl.storage.exportTooLarge": "I dati sono troppo grandi per essere salvati in un’unica copia. Copia questa cartella a mano: {folder}"
 }

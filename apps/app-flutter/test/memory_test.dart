@@ -6,6 +6,7 @@ import 'package:dudko_agent_app/memory/cards.dart';
 import 'package:dudko_agent_app/memory/facts.dart';
 import 'package:dudko_agent_app/memory/store.dart';
 import 'package:dudko_agent_app/memory/tools.dart';
+import 'package:dudko_agent_app/storage/records.dart';
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,7 +22,7 @@ final _fakeKey = 'sk-proj-${'Ab3x' * 10}';
 Future<FactsStore> _store() async {
   final db = await databaseFactoryMemory.openDatabase('memory-${_n++}');
   var t = 1000;
-  return FactsStore(db, now: () => t++);
+  return FactsStore(SembastRecords.named(db, 'memory_facts'), now: () => t++);
 }
 
 Future<Object?> _call(
@@ -159,7 +160,7 @@ void main() {
       await raw.record('bad').put(db, {'id': 'bad', 'text': 'no id', 'at': 1});
       await raw.record('flong01').put(db, {'id': 'flong01', 'text': 'a' * 301, 'at': 1});
       await raw.record('fneg001').put(db, {'id': 'fneg001', 'text': 'neg', 'at': -1});
-      final s = FactsStore(db);
+      final s = FactsStore(SembastRecords.named(db, 'memory_facts'));
       await s.load();
       expect([for (final f in s.list()) f.text], ['ok line']);
     });

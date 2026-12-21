@@ -49,6 +49,8 @@ import 'package:dudko_agent_app/engines/pdf_engine.dart';
 import 'package:dudko_agent_app/settings/demo_settings.dart';
 import 'package:dudko_agent_app/skills/skills_section.dart';
 import 'package:dudko_agent_app/speech/stt_model.dart' show DeviceSpeech;
+import 'package:dudko_agent_app/storage/records.dart';
+import 'package:dudko_agent_app/storage/app_storage.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -140,8 +142,11 @@ const ImageChoice nanoBanana = (
 );
 
 class Harness {
-  Harness(this.db, this.vault);
+  Harness(this.db, this.vault, {this.storage});
   final Database db;
+
+  /// Where the app keeps its data when it is not sembast over [db] (the storage ports).
+  final AppStorage? storage;
   final MemoryVaultForTests vault;
   final built = <AgentConfig>[];
   final logs = <String>[];
@@ -158,9 +163,9 @@ class Harness {
 
 var _dbs = 0;
 
-Future<Harness> harness(WidgetTester tester, {bool googleKey = true}) async {
+Future<Harness> harness(WidgetTester tester, {bool googleKey = true, AppStorage? storage}) async {
   final db = (await tester.runAsync(() => databaseFactoryMemory.openDatabase('app-${_dbs++}')))!;
-  final h = Harness(db, MemoryVaultForTests());
+  final h = Harness(db, MemoryVaultForTests(), storage: storage);
   if (googleKey) {
     await h.keys.saveKey(ref: 'google', providerType: 'google', apiKey: fakeKey);
   }
@@ -197,6 +202,11 @@ Future<DemoAppState> pumpApp(
   DeviceDecisionController? decisionModel,
   DevicePictures? pictureModel,
   DeriveKey? backupDerive,
+  bool storageFailed = false,
+  // Under the root that builds the page again on another storage (`DemoRoot`), as the app runs.
+  bool root = false,
+  // What the root does when the storage was lost (only under [root]).
+  Future<void> Function()? restartStorage,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -210,45 +220,46 @@ Future<DemoAppState> pumpApp(
   final print = debugPrint;
   debugPrint = (String? message, {int? wrapWidth}) => h.logs.add('$message');
   addTearDown(() => debugPrint = print);
+  final deps = DemoDeps(
+    storage: h.storage ?? SembastStorage(h.db),
+    storageFailed: storageFailed,
+    vault: h.vault,
+    mcp: mcp,
+    models: models,
+    device: device,
+    builtIn: builtIn,
+    webChat: webChat,
+    options: options,
+    pickSkillFile: pickSkillFile,
+    saveBackup: saveBackup,
+    pickBackup: pickBackup,
+    // One round of the key derivation (the real 600,000 run in `backup_test.dart`).
+    backupDerive: backupDerive ?? (p, salt, _) => pbkdf2Sha256(p, salt, 1),
+    remoteClient: remoteClient,
+    openLink: openLink ?? (_) async {},
+    distribution: distribution,
+    listingClient: h.listings.client,
+    modelClient: modelClient,
+    speechEngine: speechEngine,
+    audioPlayer: audioPlayer,
+    capture: capture,
+    voiceWords: voiceWords,
+    listOnOpen: listOnOpen,
+    pdf: pdf,
+    embeddingModel: embeddingModel,
+    speechModels: speechModels,
+    voiceModels: voiceModels,
+    decisionModel: decisionModel,
+    pictureModel: pictureModel,
+    createAgentWith: (config) {
+      h.built.add(config);
+      return createAgent(alter?.call(config) ?? config);
+    },
+  );
   await tester.pumpWidget(
-    DemoApp(
-      key: UniqueKey(),
-      deps: DemoDeps(
-        db: h.db,
-        vault: h.vault,
-        mcp: mcp,
-        models: models,
-        device: device,
-        builtIn: builtIn,
-        webChat: webChat,
-        options: options,
-        pickSkillFile: pickSkillFile,
-        saveBackup: saveBackup,
-        pickBackup: pickBackup,
-        // One round of the key derivation (the real 600,000 run in `backup_test.dart`).
-        backupDerive: backupDerive ?? (p, salt, _) => pbkdf2Sha256(p, salt, 1),
-        remoteClient: remoteClient,
-        openLink: openLink ?? (_) async {},
-        distribution: distribution,
-        listingClient: h.listings.client,
-        modelClient: modelClient,
-        speechEngine: speechEngine,
-        audioPlayer: audioPlayer,
-        capture: capture,
-        voiceWords: voiceWords,
-        listOnOpen: listOnOpen,
-        pdf: pdf,
-        embeddingModel: embeddingModel,
-        speechModels: speechModels,
-        voiceModels: voiceModels,
-        decisionModel: decisionModel,
-        pictureModel: pictureModel,
-        createAgentWith: (config) {
-          h.built.add(config);
-          return createAgent(alter?.call(config) ?? config);
-        },
-      ),
-    ),
+    root
+        ? DemoRoot(key: UniqueKey(), deps: deps, restartStorage: restartStorage)
+        : DemoApp(key: UniqueKey(), deps: deps),
   );
   await settle(tester);
   return tester.state<DemoAppState>(find.byType(DemoApp));
@@ -2076,7 +2087,7 @@ void main() {
     final h = await harness(tester);
     const url = 'https://agents.example/api';
     await tester.runAsync(
-      () => SettingsStore(h.db).saveModel(
+      () => SettingsStore(SembastRecords.main(h.db)).saveModel(
         const ModelChoice(id: serverModelOptionId, backend: url, sessions: {url: 'sess-1'}),
       ),
     );

@@ -267,5 +267,20 @@
   "fl.pick.why.webOnly": "csak a webes változat",
   "fl.pick.why.desktopOnly": "csak számítógépek",
   "fl.img.webOnly": "A(z) {model} csak az alkalmazás webes változatában fut, a böngésző grafikus chipjén (WebGPU): ebben a kiadásban nincs hozzá futtatókörnyezet. Válasszon másik modellt.",
-  "fl.img.desktopOnly": "A(z) {model} csak számítógépen fut (macOS, Linux, Windows), a processzoron: működés közben kb. {memory} memóriát igényel, többet, mint amennyit egy telefon egy alkalmazásnak ad."
+  "fl.img.desktopOnly": "A(z) {model} csak számítógépen fut (macOS, Linux, Windows), a processzoron: működés közben kb. {memory} memóriát igényel, többet, mint amennyit egy telefon egy alkalmazásnak ad.",
+  "fl.storage.title": "Tárhely frissítése",
+  "fl.storage.body": "A csevegéseid, jegyzeteid és beállításaid egy új tárhelyre kerülnek ezen az eszközön. Ez csak egyszer történik meg; tartsd nyitva az alkalmazást.",
+  "fl.storage.failed": "A tárhelyet nem sikerült frissíteni. Az adataid úgy maradtak, ahogy voltak; az alkalmazás a következő indításkor újra megpróbálja.",
+  "fl.storage.errorTitle": "Az adatok nem nyithatók meg",
+  "fl.storage.errorBody": "A csevegéseid és a beállításaid továbbra is ezen az eszközön vannak, és semmi sem változott, de az alkalmazás jelenleg nem tudja megnyitni az adatait. Próbáld újra, vagy mentsd el az adatfájlok másolatát, mielőtt bármi mást tennél.",
+  "fl.storage.retry": "Próbáld újra",
+  "fl.storage.export": "Az adatok másolatának mentése",
+  "fl.storage.exported": "A másolat elmentve.",
+  "fl.storage.exportFailed": "A másolatot nem sikerült elmenteni: {error}",
+  "fl.storage.quit": "Kilépés",
+  "fl.storage.waiting": "Az alkalmazás egy másik ablaka nyitva van. Ez megvárja, amíg bezárják, aztán frissíti a tárhelyet.",
+  "fl.storage.deleteFailedTitle": "Nem minden lett törölve",
+  "fl.storage.deleteFailed": "Az adatok egy részét nem sikerült törölni: {error}. Megpróbálod újra?",
+  "fl.storage.folder": "Az adatfájlok ebben a mappában vannak: {folder}",
+  "fl.storage.exportTooLarge": "Az adatok túl nagyok ahhoz, hogy egyetlen másolatként el lehessen menteni őket. Másold át ezt a mappát kézzel: {folder}"
 }

@@ -267,5 +267,20 @@
   "fl.pick.why.webOnly": "bara webbversionen",
   "fl.pick.why.desktopOnly": "bara datorer",
   "fl.img.webOnly": "{model} körs bara i appens webbversion, på webbläsarens grafikkrets (WebGPU): den här versionen har ingen körmiljö för den. Välj en annan modell.",
-  "fl.img.desktopOnly": "{model} körs bara på datorer (macOS, Linux, Windows), på processorn: medan den arbetar behöver den ungefär {memory} minne - mer än en telefon ger en app."
+  "fl.img.desktopOnly": "{model} körs bara på datorer (macOS, Linux, Windows), på processorn: medan den arbetar behöver den ungefär {memory} minne - mer än en telefon ger en app.",
+  "fl.storage.title": "Uppdaterar lagringen",
+  "fl.storage.body": "Dina chattar, anteckningar och inställningar flyttas till ett nytt lager på den här enheten. Det sker bara en gång; låt appen vara öppen.",
+  "fl.storage.failed": "Lagringen kunde inte uppdateras. Dina data är som de var; appen försöker igen nästa gång den startar.",
+  "fl.storage.errorTitle": "Data kan inte öppnas",
+  "fl.storage.errorBody": "Dina chattar och inställningar finns kvar på den här enheten och inget har ändrats, men appen kan inte öppna sin data just nu. Försök igen, eller spara en kopia av datafilerna innan du gör något annat.",
+  "fl.storage.retry": "Försök igen",
+  "fl.storage.export": "Spara en kopia av data",
+  "fl.storage.exported": "Kopian sparades.",
+  "fl.storage.exportFailed": "Kopian kunde inte sparas: {error}",
+  "fl.storage.quit": "Avsluta",
+  "fl.storage.waiting": "Ett annat fönster i appen är öppet. Det här väntar tills det har stängts och uppdaterar sedan lagringen.",
+  "fl.storage.deleteFailedTitle": "Allt raderades inte",
+  "fl.storage.deleteFailed": "En del av data kunde inte raderas: {error}. Försöka igen?",
+  "fl.storage.folder": "Datafilerna finns i den här mappen: {folder}",
+  "fl.storage.exportTooLarge": "Datan är för stor för att sparas som en enda kopia. Kopiera den här mappen manuellt: {folder}"
 }

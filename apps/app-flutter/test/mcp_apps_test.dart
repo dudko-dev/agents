@@ -14,6 +14,7 @@ import 'package:dudko_agent_app/distribution.dart';
 import 'package:dudko_agent_app/mcp_apps.dart';
 import 'package:dudko_agent_app/privacy/consent.dart';
 import 'package:dudko_agent_app/settings/demo_settings.dart' show baseSettings;
+import 'package:dudko_agent_app/storage/records.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -184,7 +185,9 @@ void main() {
   group('GUARD: an app waits for the consent', () {
     late ConsentStore consent;
     setUp(() async {
-      consent = ConsentStore(await databaseFactoryMemory.openDatabase('apps-consent'));
+      consent = ConsentStore(
+        SembastRecords.main(await databaseFactoryMemory.openDatabase('apps-consent')),
+      );
       await consent.load();
     });
 

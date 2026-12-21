@@ -267,5 +267,20 @@
   "fl.pick.why.webOnly": "yalnızca web sürümü",
   "fl.pick.why.desktopOnly": "yalnızca bilgisayarlar",
   "fl.img.webOnly": "{model} yalnızca bu uygulamanın web sürümünde, tarayıcının grafik yongasında (WebGPU) çalışır: bu derlemede onun için bir çalışma ortamı yok. Başka bir model seçin.",
-  "fl.img.desktopOnly": "{model} yalnızca bilgisayarlarda (macOS, Linux, Windows), işlemcide çalışır: çalışırken yaklaşık {memory} belleğe ihtiyaç duyar; bu, bir telefonun tek bir uygulamaya verdiğinden fazladır."
+  "fl.img.desktopOnly": "{model} yalnızca bilgisayarlarda (macOS, Linux, Windows), işlemcide çalışır: çalışırken yaklaşık {memory} belleğe ihtiyaç duyar; bu, bir telefonun tek bir uygulamaya verdiğinden fazladır.",
+  "fl.storage.title": "Depolama güncelleniyor",
+  "fl.storage.body": "Sohbetleriniz, notlarınız ve ayarlarınız bu cihazdaki yeni bir depoya taşınıyor. Bu yalnızca bir kez olur; uygulamayı açık tutun.",
+  "fl.storage.failed": "Depolama güncellenemedi. Verileriniz olduğu gibi duruyor; uygulama bir sonraki açılışta yeniden deneyecek.",
+  "fl.storage.errorTitle": "Veriler açılamıyor",
+  "fl.storage.errorBody": "Sohbetleriniz ve ayarlarınız hâlâ bu cihazda ve hiçbir şey değişmedi, ancak uygulama şu anda verilerini açamıyor. Tekrar deneyin ya da başka bir şey yapmadan önce veri dosyalarının bir kopyasını kaydedin.",
+  "fl.storage.retry": "Tekrar dene",
+  "fl.storage.export": "Verilerin bir kopyasını kaydet",
+  "fl.storage.exported": "Kopya kaydedildi.",
+  "fl.storage.exportFailed": "Kopya kaydedilemedi: {error}",
+  "fl.storage.quit": "Çık",
+  "fl.storage.waiting": "Uygulamanın başka bir penceresi açık. Bu pencere onun kapanmasını bekler, sonra depolamayı günceller.",
+  "fl.storage.deleteFailedTitle": "Her şey silinmedi",
+  "fl.storage.deleteFailed": "Verilerin bir kısmı silinemedi: {error}. Tekrar denensin mi?",
+  "fl.storage.folder": "Veri dosyaları şu klasörde: {folder}",
+  "fl.storage.exportTooLarge": "Veriler tek bir kopya olarak kaydedilemeyecek kadar büyük. Bu klasörü elle kopyalayın: {folder}"
 }

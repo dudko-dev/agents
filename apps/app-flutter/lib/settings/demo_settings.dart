@@ -1,7 +1,8 @@
 // Everything the settings panels control - a port of the web demo's `settings.ts`: the same
 // fields with the same meaning, the defaults, and what is kept on the device.
 //
-// Kept in the demo's database (sembast, the record `settings`): `{ v, set }`, where `set` holds
+// Kept in the demo's database (`AppStorage.settings`, the record `settings`: the settings port's
+// `main` namespace on a device, sembast's main store on the web): `{ v, set }`, where `set` holds
 // only what the person changed, so a later change of the defaults reaches a returning person by
 // itself. NEVER a key: keys are in the vault (`ProviderCredentialStore`). What is written is
 // built field by field from the known settings (`storableSettings`), and a text that looks like
@@ -10,7 +11,6 @@
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart'
     show agentLabelLocales, chatPresetIds, credentialOriginOf, thinkingChoices;
-import 'package:sembast/sembast.dart';
 
 import '../app/i18n.dart' show deviceLanguage;
 import '../app/images.dart' show imageProviderIds, pictureChoices;
@@ -18,6 +18,7 @@ import '../app/voice.dart' show sttProviderIds, ttsProviderIds;
 import '../distribution.dart';
 import '../pictures/picture_catalog.dart' show deviceImageModels;
 import '../speech/stt_catalog.dart' show deviceSpeechModels;
+import '../storage/records.dart' show Records;
 import '../tts/tts_catalog.dart' show deviceTtsModels;
 import 'models.dart';
 
@@ -617,23 +618,21 @@ String? storableAddress(String text) {
   return t;
 }
 
-/// The settings on the device (the demo's sembast database).
+/// The settings on the device (`AppStorage.settings`: the `main` namespace of the settings port,
+/// or sembast's main store).
 class SettingsStore {
-  SettingsStore(this.db);
-  final Database db;
-  final _records = StoreRef<String, Object?>.main();
+  SettingsStore(this.records);
+  final Records records;
 
   Future<DemoSettings> load() async {
-    final raw = await _records.record('settings').get(db);
+    final raw = await records.get('settings');
     final set = migrateSettings(raw);
     return set == null ? DemoSettings() : DemoSettings(set);
   }
 
-  Future<void> save(DemoSettings settings) =>
-      _records.record('settings').put(db, settings.toStored());
+  Future<void> save(DemoSettings settings) => records.put('settings', settings.toStored());
 
-  Future<ModelChoice> loadModel() async =>
-      ModelChoice.fromStored(await _records.record('model').get(db));
+  Future<ModelChoice> loadModel() async => ModelChoice.fromStored(await records.get('model'));
 
-  Future<void> saveModel(ModelChoice choice) => _records.record('model').put(db, choice.toStored());
+  Future<void> saveModel(ModelChoice choice) => records.put('model', choice.toStored());
 }
