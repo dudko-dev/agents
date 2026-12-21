@@ -19,7 +19,12 @@
 // - Nothing that goes wrong leaves the person on the "updating" screen for ever: any failure of an
 //   attempt that is not "look again" is a blocked start (the screen with Try again).
 // - A window that had to wait for the lock starts its attempt again once it has it: what it saw
-//   before is not what it finds (the other window may have moved, or erased, everything).
+//   before is not what it finds (the other window may have moved, or erased, everything). The
+//   "updating" screen says that it waits, whatever it waits at (the move, a compaction put back, a
+//   store that could not be made): the screen is shown by the first thing that needs it.
+// - "Delete everything" removes the old database FIRST, while the new store is open, complete and
+//   untouched: when the old file cannot be removed the erase stops there, and the store - which
+//   is marked complete - never moves it again. Only then are the new store's files removed.
 // - The lock and owner files beside the old database are never removed by an erase: whoever holds
 //   them is held up by them, and the lock's release removes the owner file.
 
@@ -155,8 +160,23 @@ class _Again implements Exception {
   const _Again();
 }
 
+/// Whether the "updating" screen is up: `onUpdating` was called and nothing took its place since.
+/// It is shown once, by whatever needs it first - the move, or a wait for another window.
+class _Screen {
+  bool up = false;
+
+  Future<void> show(StorageStartOptions o) async {
+    if (up) return;
+    await o.onUpdating?.call();
+    up = true;
+  }
+}
+
 /// The lock of the move that this launch holds, and what is to let it go.
 class _Session {
+  _Session(this.screen);
+
+  final _Screen screen;
   MigrationLease? lease;
 
   Future<void> release() async {
@@ -178,10 +198,11 @@ Future<StorageStart> startStorage({
   StorageStartOptions options = const StorageStartOptions(),
 }) async {
   StorageFiles? files;
+  final screen = _Screen();
   while (true) {
     try {
       files ??= await _prepare(databaseName, options);
-      return await _attempt(files, options);
+      return await _attempt(files, options, screen);
     } on _Again {
       continue;
     } catch (e, st) {
@@ -195,6 +216,8 @@ Future<StorageStart> startStorage({
       );
       final ask = options.onBlocked;
       if (ask == null) throw StorageUnavailable('${b.cause}');
+      // The screen that asks takes the place of the "updating" one.
+      screen.up = false;
       await ask(_describe(files, options, b));
     }
   }
@@ -206,11 +229,11 @@ Future<StorageFiles> _prepare(String databaseName, StorageStartOptions options) 
   return StorageFiles(dir, databaseName);
 }
 
-Future<StorageStart> _attempt(StorageFiles files, StorageStartOptions o) async {
-  await _recoverOld(files, o);
+Future<StorageStart> _attempt(StorageFiles files, StorageStartOptions o, _Screen screen) async {
+  await _recoverOld(files, o, screen);
   final oldHere = await File(files.old).exists();
   final newHere = await _there(files.sqlite);
-  final session = _Session();
+  final session = _Session(screen);
   SqliteStorage? store;
   try {
     try {
@@ -247,10 +270,10 @@ Future<StorageStart> _attempt(StorageFiles files, StorageStartOptions o) async {
 /// it opens the database, and is not asked to here (the old file is only opened where it is). A
 /// rename is a write to the old database's files, so it is made under the lock: another window
 /// may be at the same files.
-Future<void> _recoverOld(StorageFiles files, StorageStartOptions o) async {
+Future<void> _recoverOld(StorageFiles files, StorageStartOptions o, _Screen screen) async {
   if (await _there(files.old)) return;
   if (!await File(files.oldTemp).exists()) return;
-  final lease = await _lease(files, o);
+  final lease = await _lease(files, o, screen);
   try {
     if (!await _there(files.old) && await File(files.oldTemp).exists()) {
       await File(files.oldTemp).rename(files.old);
@@ -305,11 +328,11 @@ Future<void> _move(
   StorageStartOptions o,
   _Session session,
 ) async {
-  await o.onUpdating?.call();
+  await session.screen.show(o);
   o.onProgress?.call(0);
   // A wait for another window ends the attempt (`_Again`): it starts over, with the store opened
   // afresh and the files looked at again. Nothing that was seen before the wait is used after it.
-  session.lease = await _lease(files, o, beforeWait: () => _closeQuietly(store));
+  session.lease = await _lease(files, o, session.screen, beforeWait: () => _closeQuietly(store));
   final legacy = await openLegacyDatabase(files.old);
   try {
     final report = await migrateOld(
@@ -338,11 +361,13 @@ Future<void> _move(
 }
 
 /// The lock beside the old database: at once when nobody holds it. When another window does, the
-/// person is told that this one waits, and why ([beforeWait] lets go of what it has open first);
-/// after the wait the lock is given back and the attempt starts over (`_Again`).
+/// person is told that this one waits, and why ([beforeWait] lets go of what it has open first;
+/// the "updating" screen that says it is put up if no one has yet: a wait that comes before any
+/// move has none); after the wait the lock is given back and the attempt starts over (`_Again`).
 Future<MigrationLease> _lease(
   StorageFiles files,
-  StorageStartOptions o, {
+  StorageStartOptions o,
+  _Screen screen, {
   Future<void> Function()? beforeWait,
 }) async {
   final lock = MigrationLock.beside(files.old);
@@ -350,6 +375,7 @@ Future<MigrationLease> _lease(
     return await lock.acquire(timeout: const Duration(milliseconds: 400));
   } on TimeoutException {
     await beforeWait?.call();
+    await screen.show(o);
     await o.onWaiting?.call(true);
     final MigrationLease lease;
     try {
@@ -375,7 +401,7 @@ Future<StorageStart> _fallback(
   if (session.lease == null) {
     // The move was not tried (the store could not be made, or the lock could not be had): the
     // lock is taken now.
-    session.lease = await _lease(files, o, beforeWait: () => _closeQuietly(store));
+    session.lease = await _lease(files, o, session.screen, beforeWait: () => _closeQuietly(store));
     if (await _there(files.sqlite)) {
       // Another window that made the store meanwhile has the say. Or it is this attempt's own
       // failed open that made the file: the opener creates it before it can fail (a file system
@@ -451,7 +477,8 @@ Future<StorageStart> _ports(
 
 PortStorage _portsOver(SqliteStorage store, StorageFiles files) {
   final backend = SwappableBackend(store);
-  return PortStorage(backend, erase: () => _erase(backend, files));
+  final erasing = _Erasing();
+  return PortStorage(backend, erase: () => _erase(backend, files, erasing));
 }
 
 /// What the old database became since it was moved: looked at ONCE (the result is kept as a note
@@ -503,36 +530,65 @@ Future<void> _remove(Iterable<String> paths) async {
   if (first != null) Error.throwWithStackTrace(first, at!);
 }
 
-/// Everything the app made on a device, the new store's files and the old database's - but the
+/// What an erase removes of the old database: its file and sembast's compacting file - but not the
 /// lock and owner files beside it (`<old>.migrate.lock`, `.migrate.owner`): whoever holds them is
 /// held up by them (a lock file removed while it is held is a lock nobody else can see), and the
 /// owner file goes with the lock's release.
-List<String> _everything(StorageFiles files) => [
-  files.oldTemp,
-  files.old,
-  ...files.newFiles,
-  files.blobs,
-];
+List<String> _oldFiles(StorageFiles files) => [files.oldTemp, files.old];
+
+/// What an erase removes of the new store: its database, its log and the bytes of its blobs.
+List<String> _newFiles(StorageFiles files) => [...files.newFiles, files.blobs];
+
+/// What an erase of the ports knows from the one before.
+class _Erasing {
+  /// The last erase made no new store ([StorageLost]): nothing is open under the page.
+  bool lost = false;
+}
 
 /// "Delete everything on this device", on the ports: the contract has no call that removes what
 /// it cannot list (a session of a chat that is gone, a namespace a migration carried), so the
 /// new store's files go - the old database too (it holds the same data, kept only until the
-/// releases that move it are behind us) - and an empty store is opened in their place. When that
-/// cannot be done the storage is lost ([StorageLost]): its files are gone and nothing is open.
-Future<void> _erase(SwappableBackend backend, StorageFiles files) async {
+/// releases that move it are behind us) - and an empty store is opened in their place.
+///
+/// The ORDER is what keeps the deleted data deleted: the old database is the data of any launch
+/// whose new store is missing or not complete, so it goes FIRST, while the new store is open,
+/// complete and untouched. When the old file cannot be removed (it is in use) the erase stops
+/// there, with that failure: the store is as it was - complete, so that the old file is never
+/// moved into it - and a restart finds what it found. Only after the old files are gone are the
+/// new store's removed and an empty one made; if that cannot be done the storage is lost
+/// ([StorageLost]: its files are gone and nothing is open), and there is no old database left
+/// for a restart to move back.
+///
+/// The one case where there is no store to keep is a try after [StorageLost]: the old file that
+/// cannot be removed then does not stop it - the way out is a new store, marked complete (an old
+/// file that is left is never moved into it) - and the failure is told after.
+Future<void> _erase(SwappableBackend backend, StorageFiles files, _Erasing erasing) async {
   Object? failure;
   StackTrace? at;
+  try {
+    await _remove(_oldFiles(files));
+  } catch (e, st) {
+    if (!erasing.lost) rethrow;
+    failure = e;
+    at = st;
+  }
   await backend.swap((old) async {
     await old.close();
     try {
-      await _remove(_everything(files));
+      await _remove(_newFiles(files));
     } catch (e, st) {
       // Open the store that is there all the same (the app goes on); the failure is told below.
-      failure = e;
-      at = st;
+      failure ??= e;
+      at ??= st;
     }
-    return _openEmpty(files);
+    try {
+      return await _openEmpty(files);
+    } on StorageLost {
+      erasing.lost = true;
+      rethrow;
+    }
   });
+  erasing.lost = false;
   final failed = failure;
   if (failed != null) Error.throwWithStackTrace(failed, at!);
 }
@@ -561,6 +617,12 @@ Future<SqliteStorage> _openEmpty(StorageFiles files) async {
 /// there is somewhere to go on); then the old database is closed and removed. The lock beside it
 /// is kept until all that is done, so that a window that waits for it finds the end, not the
 /// middle.
+///
+/// Once the fresh store is made and marked complete there is no way back to the old database: a
+/// page that went on with it would write a file that the next launch does not read, under a store
+/// that hides it. So an old database that cannot be closed is a failure like a file that cannot be
+/// removed - told, with the fresh store to go on with - and the old files are removed all the same;
+/// one that stays is never moved into the complete store.
 Future<AppStorage> _land(
   StorageFiles files,
   Future<void> Function() closeOld,
@@ -569,7 +631,7 @@ Future<AppStorage> _land(
   Object? failure;
   StackTrace? at;
   try {
-    await _remove([...files.newFiles, files.blobs]);
+    await _remove(_newFiles(files));
   } catch (e, st) {
     failure = e;
     at = st;
@@ -583,12 +645,12 @@ Future<AppStorage> _land(
   }
   try {
     await closeOld();
-  } catch (_) {
-    await _closeQuietly(fresh);
-    rethrow;
+  } catch (e, st) {
+    failure ??= e;
+    at ??= st;
   }
   try {
-    await _remove([files.oldTemp, files.old]);
+    await _remove(_oldFiles(files));
   } catch (e, st) {
     failure ??= e;
     at ??= st;

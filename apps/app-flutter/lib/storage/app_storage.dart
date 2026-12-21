@@ -113,9 +113,11 @@ abstract class AppStorage {
 /// The storage ports.
 class PortStorage extends AppStorage {
   /// [backend] is the one every store here is over. [erase] makes it empty (a backend that can:
-  /// `start_io.dart` closes the database, removes its files and opens a new one) - the contract
-  /// has no call that removes what it cannot list (a session of a chat that is gone, a namespace
-  /// of what a migration carried).
+  /// `start_io.dart` removes the old database's files first, then closes the database, removes its
+  /// files and opens a new one) - the contract has no call that removes what it cannot list (a
+  /// session of a chat that is gone, a namespace of what a migration carried). It throws
+  /// [StorageLost] when it left nothing open; any other failure means a store is open to go on
+  /// with (when the old database's files could not be removed it is the one that was, untouched).
   PortStorage(this.backend, {required Future<void> Function() erase}) : _erase = erase;
 
   final StorageBackend backend;

@@ -89,16 +89,18 @@ class StorageStartOptions {
   /// The folder the databases are in (the app's support directory by default).
   final String? supportPath;
 
-  /// The old database is about to be moved: the app shows its "updating" screen. Awaited (the
-  /// screen is drawn before the work starts).
+  /// The old database is about to be moved, or this window has to wait for another that holds it
+  /// ([onWaiting]): the app shows its "updating" screen. Called once for the screen, by whichever
+  /// needs it first - and again only if another screen ([onBlocked]) took its place meanwhile.
+  /// Awaited (the screen is drawn before the work starts).
   final FutureOr<void> Function()? onUpdating;
 
   /// How far the move is, 0 to 1.
   final void Function(double fraction)? onProgress;
 
   /// Another window of the app holds the old database (it is moving it, or it runs on it): true
-  /// while this one waits for it - the "updating" screen says why it does not move -, false when
-  /// it is let in.
+  /// while this one waits for it - the "updating" screen, put up for the wait if it was not yet,
+  /// says why this window does not go on -, false when it is let in.
   final FutureOr<void> Function(bool waiting)? onWaiting;
 
   /// The start cannot go on and must not fall back to the old database ([StorageBlocked]): the
