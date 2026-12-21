@@ -367,8 +367,17 @@ differs is where the old data is and who else can touch it:
   something the person can free) and `noEstimate` (the browser would not say: nothing the person can
   do, and the log says so), against `failed` (the move was tried). The same is true of a move cut
   short by the browser after it began (the quota runs out while the new
-  store is written): the new store holds a part and is not complete, the old database is the data,
-  and the next launch resumes. After `@complete` the old database is never the data again.
+  store is written): the old database is the data, and the next launch moves again.
+  What the move wrote stays out of the way of that: a part of a move that was cut short for want of
+  room (a `QuotaExceededError` of the write, or a check of room that said "not enough") is removed
+  before the launch goes on the old data, because it keeps its room, and so would make every later
+  check answer "not enough" and leave the person's own saves less room. It is removed only under
+  the lock of the old database, only after `@complete` was read again and is absent (a store that
+  cannot be read, or that is complete, is never removed), and the room is estimated once more
+  afterwards: where it fits now, the move goes on in that very launch. A removal that fails or that
+  another window holds back is logged and the launch goes on the old data all the same. A move that
+  failed for any other reason keeps what it wrote, and the next launch resumes it. After
+  `@complete` the old database is never the data again.
 - **A second window waits, and says so.** While a launch runs on the old database (the move did
   not finish) it holds the lock for as long as it lasts; another window finds it held, and after
   400 ms puts up the "Updating storage" screen with the line that says another window is open
