@@ -4,11 +4,11 @@
 // Two places, one interface:
 //
 // - [PortStorage]: the storage ports (`dudko_agent_store`), over the backend the platform brought -
-//   SQLite on a device (`start_io.dart`). What every launch of a device uses once its old database
-//   is moved (`dudko_agent_flutter/migration.dart`).
+//   SQLite on a device (`start_io.dart`), IndexedDB on the web (`start_web.dart`). What every
+//   launch uses once its old database is moved (`dudko_agent_flutter/migration.dart`).
 // - [SembastStorage]: the sembast database the app has always had (deprecated, removed with
-//   sembast): the web, which has no backend of the ports yet, and a launch of a device whose
-//   migration did not finish (the old data is where it was, and the new store is not written).
+//   sembast): a launch whose migration did not finish (the old data is where it was, and the new
+//   store is not written), on a device or in a browser.
 //
 // The rule that keeps the two apart (README, "Storage"): the app writes the new stores only once
 // the migration is complete, and writes sembast only until then - never both in one launch, and
@@ -194,10 +194,10 @@ class PortStorage extends AppStorage {
 
 /// The sembast database.
 class SembastStorage extends AppStorage {
-  /// [land] is the way off the old database on a device whose move did not finish
-  /// (`start_io.dart`): "Delete everything" there makes the new, empty store first, then closes
-  /// this database (it is handed [land] to close), removes the old files, and the app goes on with
-  /// the new store. The web has none: its stores are dropped.
+  /// [land] is the way off the old database in a launch whose move did not finish
+  /// (`start_io.dart`, `start_web.dart`): "Delete everything" there makes the new, empty store
+  /// first, then closes this database (it is handed [land] to close), removes the old one, and the
+  /// app goes on with the new store. Without it the stores are dropped.
   /// [onClose] lets go of what the launch holds besides the database (the move's lock).
   SembastStorage(
     this.db, {

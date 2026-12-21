@@ -14,7 +14,7 @@ typedef StorageSaveFile = Future<bool> Function(String name, Uint8List bytes);
 
 /// What a start returns.
 class StorageStart {
-  const StorageStart(this.storage, {this.failed = false, this.afterFirstFrame});
+  const StorageStart(this.storage, {this.failed = false, this.afterFirstFrame, this.detached});
 
   /// Where the app keeps what it keeps for this launch.
   final AppStorage storage;
@@ -23,6 +23,11 @@ class StorageStart {
   /// complete, so the old one is the data), nothing is written to the new store, and the app
   /// tells the person (the next launch tries again).
   final bool failed;
+
+  /// Told when the database was taken from under this launch (the web: another window is deleting
+  /// or upgrading it, or the browser closed it): the app shows its screen with Try again at once,
+  /// instead of failing on the next save. Null where that cannot happen (a device's own file).
+  final Stream<StorageBlocked>? detached;
 
   /// What may wait for the first frame (a look at the old database that is only told in a log):
   /// the app runs it once the page is up, never before.

@@ -429,24 +429,52 @@ void main() {
     });
   });
 
-  test('the web start has no road to SQLite or to the move', () {
-    // The web build follows `start_web.dart` only (`start.dart`'s conditional export): nothing it
-    // reaches may import the SQLite backend or the migration.
+  test('each platform start reaches only its own backend', () {
+    // The web build follows `start_web.dart` only, a device build `start_io.dart` only
+    // (`start.dart`'s conditional export): the web start must not import the SQLite backend (FFI),
+    // `dart:io` or `path_provider`; the device start must not import the IndexedDB backend
+    // (`dart:js_interop`). Both move the old database, so both reach the migration.
     bool imports(String path, String what) => File(path).readAsStringSync().contains(what);
     expect(
       File('lib/storage/start.dart').readAsStringSync(),
       contains("export 'start_web.dart' if (dart.library.io) 'start_io.dart';"),
     );
-    for (final what in ['dudko_agent_store_sqlite', 'migration.dart', 'dart:io', 'path_provider']) {
+    for (final what in ['dudko_agent_store_sqlite', 'dart:io', 'path_provider']) {
       expect(imports('lib/storage/start_web.dart', what), isFalse, reason: what);
     }
-    final reachers = [
+    expect(imports('lib/storage/start_io.dart', 'dudko_agent_store_indexeddb'), isFalse);
+    List<String> reachers(String import) => [
       for (final f in Directory('lib').listSync(recursive: true).whereType<File>())
-        if (f.path.endsWith('.dart') &&
-            (imports(f.path, "import 'package:dudko_agent_store_sqlite") ||
-                imports(f.path, "import 'package:dudko_agent_flutter/migration.dart")))
+        if (f.path.endsWith('.dart') && imports(f.path, "import '$import"))
           f.path.replaceAll(r'\', '/'),
-    ];
-    expect(reachers, ['lib/storage/start_io.dart']);
+    ]..sort();
+    expect(reachers('package:dudko_agent_store_sqlite'), ['lib/storage/start_io.dart']);
+    expect(reachers('package:dudko_agent_store_indexeddb'), ['lib/storage/start_web.dart']);
+    expect(reachers('package:dudko_agent_flutter/migration.dart'), [
+      'lib/storage/start_io.dart',
+      'lib/storage/start_web.dart',
+    ]);
+  });
+
+  test('the web start touches the old database only through startMove', () {
+    // The lock, then the look, then the open, in that order, is `startMove`'s: a start that looks
+    // or opens on its own is a window that bumps the version under the one that moves.
+    final code = [
+      for (final line in File('lib/storage/start_web.dart').readAsLinesSync())
+        if (!line.trimLeft().startsWith('//')) line,
+    ].join('\n');
+    for (final what in [
+      'legacyExists(',
+      'openLegacyDatabase(',
+      'openLegacyDatabaseForWriting(',
+      'sembastDatabaseExists(',
+      'openFenced(',
+    ]) {
+      expect(code, isNot(contains(what)), reason: what);
+    }
+    expect(code, contains('= startMove;'));
+    expect(code, contains('start.openForWriting('));
+    expect(code, contains('deleteLegacyDatabase'));
+    expect(code, contains('migrationStatus('));
   });
 }

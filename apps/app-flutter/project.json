@@ -9,7 +9,8 @@
     "agent-flutter-llamadart",
     "agent-dart",
     "agent-store-dart",
-    "agent-store-sqlite-dart"
+    "agent-store-sqlite-dart",
+    "agent-store-indexeddb-dart"
   ],
   "targets": {
     "flutter:get": {

@@ -224,13 +224,17 @@ over SQLite (`dudko_agent_store_sqlite`): one file in the app's support director
 a directory of blobs beside it (`dudko-agent-demo.sqlite-blobs`) for what is too big to sit in
 the file. The database runs in an isolate of its own. `lib/storage/start_io.dart` opens it.
 
-**On the web:** sembast over IndexedDB, as before. A browser has no backend of the ports yet
-(`lib/storage/start_web.dart`; it imports neither SQLite nor the migration, and
-`test/storage_start_test.dart` checks it). The web build behaves exactly as it did.
+**On the web:** the same ports over IndexedDB (`dudko_agent_store_indexeddb`): a database of its
+own beside the old one, `dudko-agent-demo-store` (`<databaseName without its extension>-store`),
+with the blobs in it. `lib/storage/start_web.dart` opens it; it imports neither SQLite nor
+`dart:io` (`test/storage_start_test.dart` checks it, and that each platform's start reaches only its
+own backend). "On the web" below says what is the web's own; everything else in this section is
+both.
 
-**The move of an old database (once, on a device).** Every release before this one kept
-everything in a sembast file, `dudko-agent-demo.db` in the same directory (`runAgentApp`'s
-`databaseName`). At start, on the main isolate and before any store of the app exists:
+**The move of an old database (once).** Every release before this one kept everything in a sembast
+database, `dudko-agent-demo.db` (`runAgentApp`'s `databaseName`): a file in the app's support
+directory on a device, an IndexedDB database of that name in a browser. At start, on the main
+isolate and before any store of the app exists:
 
 1. No old file (a fresh install): the new store is marked complete (`markMigrationComplete`) and
    nothing is moved.
@@ -318,14 +322,76 @@ state; and if the fresh store cannot be made the page stays on the old database,
 is made there is no way back: an old database that cannot be closed is told like a file that
 cannot be removed (`fl.storage.deleteFailed`), the old files are removed all the same, the lock is
 let go, and the page goes on with the new store - never on sembast again, so nothing is written
-there; an old file that stays is never moved into the complete store. The lock file and the owner file (`.migrate.lock`, `.migrate.owner`) are never
-removed by an erase: they are the mutex other windows wait on. A file that cannot be removed does
+there; an old file that stays is never moved into the complete store. The lock file and the owner
+file (`.migrate.lock`, `.migrate.owner`) are never removed by an erase: they are the mutex other
+windows wait on. A file that cannot be removed does
 not end it silently: the app says what failed (`fl.storage.deleteFailed`) and offers **Try again**;
 the keys are untouched until the data is gone. If the files are gone and **no new store would
 open** (`StorageLost`), nothing is left open under the page: **Try again** erases again, and
 leaving the dialog starts the storage again through the start screens (`DemoRoot`'s
-`restartStorage`: the same path as the first start, including the blocking screen). On the web the
-sembast stores are dropped.
+`restartStorage`: the same path as the first start, including the blocking screen).
+
+**On the web** (`lib/storage/start_web.dart`; the tests are `test/web/storage_start_web_test.dart`,
+run in Chrome by `flutter:test-web`, and `dudko_agent_flutter`'s `test/web/migration_web_test.dart`
+and `tool/web_migration_tabs.mjs`, which uses real tabs). The rules above are the same; what
+differs is where the old data is and who else can touch it:
+
+- **There are no files.** Both databases are IndexedDB databases, by name. The old one is
+  sembast_web's, version 2, and the tabs of the *previous release* hold it open and do not let go
+  (sembast_web ignores `versionchange`; verified in Chromium). So **the move starts by shutting
+  them out**: it opens the old database at version 3, which waits until every such tab has closed
+  it - the "Updating storage" screen says why (`fl.storage.waiting`) - and after which the previous
+  release cannot open it at all (it asks for 2: `VersionError`, so its tab fails on the next open
+  rather than writing). A launch that falls back to the old database opens it the same way,
+  writable, under the same lock (`MigrationStart.openForWriting`). The browser's `blocked` event is
+  told to the person only if the open is still held up after 300 ms: it can fire for a few
+  milliseconds while a connection of this very page is closing. A look that has not answered in
+  1.5 s (it is queued behind a window of the previous release) is told the same way.
+- **The lock is a Web Lock** (`MigrationLock.beside`, one holder across every tab of the origin),
+  and **the old database is touched only through `startMove`**: the lock first, then the look at
+  whether the old database is there, then the open (`dudko_agent_flutter`'s
+  `src/store/migration/start_move.dart`). Nothing is looked at before the lock - what was seen
+  before it is not what is there once it is - and the store's own state is read again after it.
+  A launch whose store is complete never takes the lock and never opens the old database. A
+  browser without Web Locks cannot make the move or even tell a fresh install from an old one (the
+  start is blocked, with the screen and Try again), and one window moves while the others wait,
+  exactly as above.
+- **A move needs room, and does not start without it.** Before the first record is written the app
+  asks the browser (`navigator.storage.estimate()`) how much of the quota is free and holds it
+  against twice the size of what the old database holds (`lib/storage/old_size.dart`: its records
+  as JSON). Less than that, or a browser that will not say, is a move that did not finish: the
+  launch runs on the old data (the old database is already shut away from the previous release, and
+  is opened for writing under the lock), the person is told, and the next launch asks again. The
+  same is true of a move cut short by the browser after it began (the quota runs out while the new
+  store is written): the new store holds a part and is not complete, the old database is the data,
+  and the next launch resumes. After `@complete` the old database is never the data again.
+- **Whatever goes wrong shows a screen.** Any failure of the start - a lock that cannot be taken, a
+  browser that refuses storage, a database of a newer schema than this release knows
+  (`VersionError`), something thrown raw by the browser (a `DOMException` that cannot even be turned
+  into a string) - ends in the screen with the reason and Try again, never a blank page.
+- **The browser may not be able to say whether a database is there.** `indexedDB.databases()` is
+  missing before Firefox 126 and can throw. `IndexedDbStorage.exists` then says `unknown`, and the
+  start treats unknown as "may be there": a store that may be there and does not open is a blocked
+  start, never a launch on the old database. The old database is looked for by opening it (an
+  open that makes nothing), which needs no list.
+- **Another window can take the database from under this one**: a window that deletes the store
+  ("Delete everything"), a newer release that upgrades it, the person clearing the site's data. The
+  store tells it at once (`onDetached`) and the start passes it on (`StorageStart.detached`): the
+  app shows the blocking screen with Try again immediately, instead of failing on the next save.
+  Try again closes what is left of this launch and starts the storage again.
+- **What another window commits is told to this one** (the chat list reads what another tab saved):
+  the backend of the app merges the store's own notices with the ones other tabs broadcast.
+- **"Delete everything"** removes the old database first, as above, then the store's database (a
+  window that holds it and does not yield is waited for 10 s, then the storage counts as lost: the
+  delete is queued in the browser and an open would wait behind it) and opens an empty one marked
+  complete.
+- **The web app is never rolled back to an older build once this release is deployed.** A user whose
+  data has moved has a store the older builds do not know and an old database that is shut away
+  from them (`VersionError`): they would see a blank page. Roll forward only; a fault in this
+  release is mended by a newer release. This is in the release checklist (see Releasing).
+- **Not verified:** what a *reloaded* tab of the previous release loads under the app's service
+  worker (it may be served the old code from its cache, which would open the database at version 2
+  and fail with `VersionError`, which is the safe outcome, or be served the new code).
 
 **Backup and restore** read and write the same shared format on either place
 (`lib/backup/io.dart` over `AppStorage`): a backup made on sembast restores on the ports and the
@@ -1338,6 +1404,13 @@ builds what it can, keeps it as the run's artifact and says the upload was skipp
 | iOS | the signed `.ipa`, an artifact (unsigned build without the signing secrets) | App Store Connect (TestFlight) |
 | macOS | the signed `.pkg`, an artifact (unsigned build without the signing secrets) | App Store Connect (TestFlight) |
 | Linux, Windows | the release bundles, artifacts (not STORE) | - |
+
+**Release checklist (web).** Once the web release with the storage switch (the one whose
+`lib/storage/start_web.dart` opens the IndexedDB store) is deployed, **the web app must not be
+rolled back to an older build**: the people whose data has been moved would see a blank page (the
+older build asks for the old database at a version it can no longer open, and knows nothing of the
+new store). **Roll forward only.** A fault in a release is mended by the next one. The old
+database stays in the browser for three releases after the switch.
 
 The repository's secrets (Settings → Secrets and variables → Actions):
 
