@@ -33,10 +33,12 @@ import 'helpers/start_files.dart';
 class _GaveUp implements Exception {}
 
 /// A database that is only closed: all a launch that stays on the old database asks of it before
-/// "Delete everything" (the stores over it are made when they are used).
+/// "Delete everything" (the stores over it are made when they are used). Anything else asked of it
+/// is kept in [touched] (and fails).
 class _ClosableDb implements Database {
   var closed = 0;
   var failClose = false;
+  final touched = <String>[];
 
   @override
   Future<void> close() async {
@@ -45,7 +47,10 @@ class _ClosableDb implements Database {
   }
 
   @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+  dynamic noSuchMethod(Invocation invocation) {
+    touched.add('${invocation.memberName}');
+    return super.noSuchMethod(invocation);
+  }
 }
 
 /// The new store's file turned into what is not a database (and its log gone).
@@ -997,32 +1002,132 @@ void main() {
       );
     });
 
-    test('an old database that cannot be closed: the page stays on it, nothing is removed, and no '
-        'new store is left open', () async {
+    /// A launch on the old database (a fake that only closes), "Delete everything" asked of it
+    /// while it cannot be closed.
+    Future<({Run run, _ClosableDb fake, StorageEraseFailed failed})> closeFails() async {
       await writeOldDatabase(oldPath);
       final fake = _ClosableDb();
       io.openOld = (_) async => fake;
       io.migrateOld = ({required legacy, required backend, options = const MigrationOptions()}) =>
           throw StateError('cut short');
       final run = await launch();
-      final made = <SqliteStorage>[];
-      io.openNew = (sqlite, blobs) async {
-        final store = await defaults.openNew(sqlite, blobs);
-        made.add(store);
-        return store;
-      };
+      expect(run.start.failed, isTrue);
       fake.failClose = true;
+      Object? thrown;
+      try {
+        await run.storage.deleteEverything();
+      } catch (e) {
+        thrown = e;
+      }
+      final failed = thrown as StorageEraseFailed;
+      started.add(failed.next);
+      return (run: run, fake: fake, failed: failed);
+    }
 
-      await expectLater(
-        run.storage.deleteEverything(),
-        throwsA(isA<StateError>().having((e) => e.message, 'message', 'cannot close')),
+    const written = ChatRecord(
+      id: 'after',
+      title: 'After',
+      createdAt: 1,
+      updatedAt: 2,
+      messages: [
+        {'id': 'm', 'role': 'user', 'content': 'written after'},
+      ],
+    );
+
+    test('an old database that cannot be closed: it is told, the page lands on the new empty store '
+        'all the same, the old files go, and sembast is asked for nothing after', () async {
+      final (:run, :fake, :failed) = await closeFails();
+      final next = failed.next;
+
+      expect(
+        failed.cause,
+        isA<StateError>().having((e) => e.message, 'message', 'cannot close'),
+        reason: 'what it could not do is what is told',
       );
+      expect(fake.closed, 1, reason: 'asked once');
+      expect(identical(next, run.storage), isFalse);
+      expect(
+        next.onPorts,
+        isTrue,
+        reason: 'never on the sembast file the next launch does not read',
+      );
+      expect(File(oldPath).existsSync(), isFalse, reason: 'removed all the same');
+      expect(await tryLock(oldPath), 'got', reason: 'let go all the same');
+      expect(await next.chats.list(), isEmpty);
+      expect(await isMigrationComplete((next as PortStorage).backend), isTrue);
 
-      expect(File(oldPath).existsSync(), isTrue, reason: 'nothing of the old database is removed');
-      expect(made, hasLength(1));
-      await expectLater(isMigrationComplete(made.single), throwsA(anything), reason: 'closed');
+      // The page goes on there: what it writes is what the next launch reads.
+      await next.putChat(written);
+      expect(
+        identical(await run.storage.deleteEverything(), next),
+        isTrue,
+        reason: 'a second go is made on the new store, not on the database that did not close',
+      );
+      expect(await next.chats.list(), isEmpty);
+      await next.putChat(written);
+      expect(fake.touched, isEmpty, reason: 'nothing is read or written on sembast after');
+      expect(fake.closed, 1, reason: 'and it is not asked to close again');
+
       fake.failClose = false;
+      await stop();
+      var moves = 0;
+      io.migrateOld = ({required legacy, required backend, options = const MigrationOptions()}) {
+        moves++;
+        return migrateFromSembast(legacy: legacy, backend: backend, options: options);
+      };
+      final again = await launch();
+      expect(again.updating, 0);
+      expect(moves, 0);
+      expect([for (final c in await again.storage.chats.list()) c.id], ['after']);
+      expect(File(oldPath).existsSync(), isFalse);
     });
+
+    test(
+      'an old database that cannot be closed and whose file cannot be removed: the page lands on '
+      'the new store, and the old file that stays is never moved into it',
+      () async {
+        var failing = true;
+        io.removePath = (path) async {
+          if (failing && path == oldPath) throw FileSystemException('in use', path);
+          await defaults.removePath(path);
+        };
+        final (:run, :fake, :failed) = await closeFails();
+        final next = failed.next;
+
+        expect(
+          failed.cause,
+          isA<StateError>().having((e) => e.message, 'message', 'cannot close'),
+          reason: 'the first that failed',
+        );
+        expect(File(oldPath).existsSync(), isTrue, reason: 'the one that failed is still there');
+        expect(await tryLock(oldPath), 'got', reason: 'let go all the same');
+        expect(await next.chats.list(), isEmpty);
+        expect(await isMigrationComplete((next as PortStorage).backend), isTrue);
+        await next.putChat(written);
+        expect(fake.touched, isEmpty, reason: 'nothing is read or written on sembast after');
+
+        // The restart: the store is complete, so the old file is not moved into it.
+        fake.failClose = false;
+        await stop();
+        var moves = 0;
+        io.migrateOld = ({required legacy, required backend, options = const MigrationOptions()}) {
+          moves++;
+          return migrateFromSembast(legacy: legacy, backend: backend, options: options);
+        };
+        final again = await launch();
+        expect(moves, 0, reason: 'the old file is not moved over what the page wrote');
+        expect(again.updating, 0);
+        expect(again.start.failed, isFalse);
+        expect([for (final c in await again.storage.chats.list()) c.id], ['after']);
+        expect(File(oldPath).existsSync(), isTrue, reason: 'left for the person to try again');
+
+        // The retry removes it.
+        failing = false;
+        await again.storage.deleteEverything();
+        expect(File(oldPath).existsSync(), isFalse);
+        expect(await again.storage.chats.list(), isEmpty);
+      },
+    );
 
     test('keeps the lock until the new store is made, the old files are gone and it is let go '
         'after', () async {

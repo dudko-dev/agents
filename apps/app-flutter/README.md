@@ -314,7 +314,11 @@ failure after. **A launch that stayed on the old database** lands on the new sto
 built again on it), never on a sembast file the next launch does not read: it **makes the fresh
 store first, while sembast is still open, and holds the move's lock until the fresh store is
 marked**: a window that waits for the lock then finds the new store complete, not a half-erased
-state; and if the fresh store cannot be made the page stays on the old database, intact. The lock file and the owner file (`.migrate.lock`, `.migrate.owner`) are never
+state; and if the fresh store cannot be made the page stays on the old database, intact. Once it
+is made there is no way back: an old database that cannot be closed is told like a file that
+cannot be removed (`fl.storage.deleteFailed`), the old files are removed all the same, the lock is
+let go, and the page goes on with the new store - never on sembast again, so nothing is written
+there; an old file that stays is never moved into the complete store. The lock file and the owner file (`.migrate.lock`, `.migrate.owner`) are never
 removed by an erase: they are the mutex other windows wait on. A file that cannot be removed does
 not end it silently: the app says what failed (`fl.storage.deleteFailed`) and offers **Try again**;
 the keys are untouched until the data is gone. If the files are gone and **no new store would

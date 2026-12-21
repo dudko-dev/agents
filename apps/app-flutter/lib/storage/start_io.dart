@@ -617,6 +617,12 @@ Future<SqliteStorage> _openEmpty(StorageFiles files) async {
 /// there is somewhere to go on); then the old database is closed and removed. The lock beside it
 /// is kept until all that is done, so that a window that waits for it finds the end, not the
 /// middle.
+///
+/// Once the fresh store is made and marked complete there is no way back to the old database: a
+/// page that went on with it would write a file that the next launch does not read, under a store
+/// that hides it. So an old database that cannot be closed is a failure like a file that cannot be
+/// removed - told, with the fresh store to go on with - and the old files are removed all the same;
+/// one that stays is never moved into the complete store.
 Future<AppStorage> _land(
   StorageFiles files,
   Future<void> Function() closeOld,
@@ -639,9 +645,9 @@ Future<AppStorage> _land(
   }
   try {
     await closeOld();
-  } catch (_) {
-    await _closeQuietly(fresh);
-    rethrow;
+  } catch (e, st) {
+    failure ??= e;
+    at ??= st;
   }
   try {
     await _remove(_oldFiles(files));
