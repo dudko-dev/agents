@@ -695,6 +695,8 @@ void main() {
         expect(identical(db, read), isFalse);
         expect(start.writable, isTrue);
         expect(identical(start.database, db), isTrue);
+        // The connection of the move's read is closed, not left open beside the new one.
+        await expectLater(() async => storeOf('chats').count(read), throwsA(anything));
         await storeOf('chats').record('late').put(db, {'id': 'late'});
         expect(await storeOf('chats').count(db), 3);
         // The lock was held all along: another window never had it between the two.
@@ -713,7 +715,10 @@ void main() {
       await seedOld(name);
       final start = await startMove(name);
       await start.release();
-      await expectLater(start.openForWriting(), throwsA(isA<StateError>()));
+      await expectLater(
+        start.openForWriting(),
+        throwsA(isA<StateError>().having((e) => e.message, 'message', contains('let go'))),
+      );
     });
 
     test('the status of a move that was made goes through it: the lock first', () async {
