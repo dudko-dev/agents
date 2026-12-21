@@ -728,6 +728,32 @@ void main() {
     });
   });
 
+  group('a copy that the zip format cannot hold', () {
+    test('is told as too large too, with the folder', () async {
+      await writeOldDatabase(oldPath);
+      await launch();
+      await stop();
+      spoil();
+      // A name in the archive longer than the format takes (the folders are 200 bytes each).
+      final deep = Directory('$newPath-blobs/${List.filled(6, 'a' * 200).join('/')}')
+        ..createSync(recursive: true);
+      File('${deep.path}/part').writeAsStringSync('bytes');
+      await expectLater(
+        launch(
+          save: (_, _) async => true,
+          onBlocked: (b) async {
+            await expectLater(
+              b.export!(),
+              throwsA(isA<StorageCopyTooLarge>().having((e) => e.folder, 'folder', dir.path)),
+            );
+            throw _GaveUp();
+          },
+        ),
+        throwsA(isA<_GaveUp>()),
+      );
+    });
+  });
+
   group('a storage that cannot be opened again after "delete everything"', () {
     test('is lost, not left closed under the page; a second go makes it', () async {
       await writeOldDatabase(oldPath);
