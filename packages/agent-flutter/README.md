@@ -646,7 +646,7 @@ An app adds the backend itself:
 
 ```yaml
 dependencies:
-  dudko_agent_flutter: ^0.4.3   # the release after it (see CHANGELOG, "Unreleased")
+  dudko_agent_flutter: ^0.5.0
   dudko_agent_store_sqlite: ^0.1.0   # the SQLite backend: Android, iOS, macOS, Linux, Windows
 ```
 

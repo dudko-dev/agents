@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
+
+_2026-12-21_
 
 - The device's storage is the storage contract's ports (`packages/agent-protocol/storage`):
   `PortChatStore`, `PortContextStore`, `PortSkillStore`, `PortRunStore` and `PortVfsStore` take a
