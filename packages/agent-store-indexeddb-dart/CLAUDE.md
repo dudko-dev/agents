@@ -57,7 +57,9 @@ changed THERE first, with its scenario; this package follows. `.pubignore` keeps
   `size`). `get` answers `blob_missing`, `has` / `requireBlob` say no, `put` rewrites, `begin`
   starts the set again. Never read the parts of a blob without that check.
 - **A blob is built in parts** (`complete = 0`, each part its own transaction); ONE transaction
-  marks it complete and writes the catalogue and references. An unfinished set is collected.
+  marks it complete and writes its manifest (the references are written by the holder's own call: commit
+  and link are two transactions, as the contract has them; an orphan is the collector's after 24 hours).
+  An unfinished set is collected.
 - **A chat two tabs save is merged in ONE transaction** (`messages.saveChat` reads the stored chat,
   merges with `mergeChat` of `dudko_agent_store`, and writes in the same readwrite transaction), and
   the header takes a fresh `change_seq` whenever ANY row was written, even when its own fields did
@@ -72,7 +74,13 @@ changed THERE first, with its scenario; this package follows. `.pubignore` keeps
   is IndexedDB's own (`VersionError`, found through `indexedDB.databases()`). A refused store
   blocks every operation but `clock.*`, `conformance.*` and `store.reopen`. A connection that
   hears `versionchange` closes itself and marks the store refused (`schema_too_new`, or
-  `store_unusable` when the database was deleted); `onclose` marks it unusable.
+  `store_unusable` when the database was deleted); `onclose` marks it unusable. EVERY one of those
+  goes through `StoreCore._detach`, which also tells the host once (`onDetached`): a new way for
+  the database to be taken from under a store must call it, or the host finds out on the next save.
+- **"Cannot tell" is not "none"**: `versionOf` throws `DatabaseListUnavailable` where
+  `indexedDB.databases()` is missing or fails (Firefox before 126), and `exists` answers
+  `Existence.unknown`. Never turn it into `null` / `no`. A refusal without the version number is
+  still a refusal. `openDatabase` reports `blocked` and never fails or times out the wait.
 - **JS numbers**: on dart2wasm a JS number arrives as a `double`; every read of an integer column
   goes through `toDartDouble.toInt()` (`tables.dart`). Never cast a read value with `as int`.
 - **`withWebLock` completes after the browser released the lock**, with the body's value or error.

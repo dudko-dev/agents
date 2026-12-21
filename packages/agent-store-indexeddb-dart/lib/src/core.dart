@@ -19,6 +19,7 @@ import 'package:dudko_agent_store/validate.dart';
 import 'package:web/web.dart';
 
 import 'cursor.dart';
+import 'detached.dart';
 import 'idb.dart';
 import 'keys.dart';
 import 'ops_blobs.dart';
@@ -45,7 +46,16 @@ final class Op {
 
 /// How the engine is opened.
 final class StoreOptions {
-  StoreOptions({int Function()? clock, this.recordNotices = false}) : clock = clock ?? _wallClock;
+  StoreOptions({int Function()? clock, this.recordNotices = false, this.onBlocked, this.idbVersion})
+    : clock = clock ?? _wallClock;
+
+  /// Told when the opening has to wait for another connection that does not close (a tab of an
+  /// older release): see [openDatabase]. The opening is neither failed nor given a time limit.
+  final void Function()? onBlocked;
+
+  /// Tests only: the IndexedDB version to open at, above the schema's, which is what an upgrade
+  /// by a newer release looks like to the older one. Null: the schema's own.
+  final int? idbVersion;
 
   /// The backend's clock, whole milliseconds. `updatedAt`, `deletedAt` and the blob grace come
   /// from it; tests set their own.
@@ -252,6 +262,12 @@ final class StoreCore {
   /// Told the notices of every call that committed and wrote.
   void Function(List<StorageNotice> notices)? onNotices;
 
+  /// Told once, when the database is taken from under this store (until it is opened again).
+  void Function(StoreDetached detached)? onDetached;
+
+  /// Why this store cannot be used any more, or null while it can (or has never been).
+  StoreDetached? detached;
+
   /// Set when the database cannot be used (written by a newer release, or not a store this code
   /// can open): every call but the opening is refused, with [refusedCode].
   String? refused;
@@ -300,33 +316,52 @@ final class StoreCore {
   Future<void> _openDb() async {
     refused = null;
     refusedCode = StorageErrorCode.schemaTooNew;
+    detached = null;
     try {
       final IDBDatabase db;
       try {
-        db = await openDatabase(name, schemaVersion, _upgrade);
+        db = await openDatabase(
+          name,
+          options.idbVersion ?? schemaVersion,
+          _upgrade,
+          blocked: options.onBlocked,
+        );
       } on StorageError catch (e) {
         if (e.code != StorageErrorCode.schemaTooNew) rethrow;
         // The database is at a version above this code's: the browser refused to open it as an
-        // older one. Say which.
-        final found = await versionOf(name);
-        throw tooNew(found ?? schemaVersion + 1, schemaVersion);
+        // older one. Say which, if the browser can say (it cannot where it has no list of
+        // databases: the refusal stands without the number).
+        int? found;
+        try {
+          found = await versionOf(name);
+        } on DatabaseListUnavailable {
+          found = null;
+        }
+        throw tooNew(found, schemaVersion);
       }
       _db = db;
       db.onversionchange = ((IDBVersionChangeEvent e) {
         // Another tab or window wants to upgrade (or delete) the database: this connection gets out
         // of its way, and the store refuses everything until it is opened again.
         final to = e.newVersion;
-        refused = to == null
-            ? 'the database was deleted'
-            : 'the database is being upgraded to version $to by another tab or window';
-        refusedCode = to == null ? StorageErrorCode.storeUnusable : StorageErrorCode.schemaTooNew;
+        _detach(
+          to == null ? DetachReason.deleted : DetachReason.upgradedElsewhere,
+          to == null ? StorageErrorCode.storeUnusable : StorageErrorCode.schemaTooNew,
+          to == null
+              ? 'the database was deleted'
+              : 'the database is being upgraded to version $to by another tab or window',
+        );
         _closeDb();
       }).toJS;
       db.onclose = ((Event _) {
         // The browser closed the connection (the user cleared the site's data, the disk failed).
-        refused ??= 'the browser closed the database';
-        refusedCode = StorageErrorCode.storeUnusable;
-        _db = null;
+        _detach(
+          DetachReason.closedByBrowser,
+          StorageErrorCode.storeUnusable,
+          'the browser closed the database',
+        );
+        // Already closed by the browser; closing it again is harmless, and lets go of it here.
+        _closeDb();
       }).toJS;
       await _checkVersion();
     } on StorageError catch (e) {
@@ -335,6 +370,17 @@ final class StoreCore {
       if (!_keepRefused) _closeDb();
       rethrow;
     }
+  }
+
+  /// The database was taken from under this store: it refuses every call but the opening from now
+  /// on, with [code], and the host is told (once: the first cause stands).
+  void _detach(DetachReason reason, String code, String message) {
+    if (detached != null) return;
+    refused = message;
+    refusedCode = code;
+    final d = StoreDetached(reason, code, message);
+    detached = d;
+    onDetached?.call(d);
   }
 
   /// The migrator: brings the object stores to this code's version, in the `versionchange`
@@ -353,9 +399,11 @@ final class StoreCore {
   }
 
   /// The refusal of a store of a newer schema than [known].
-  static StorageError tooNew(int found, int known) => StorageError(
+  static StorageError tooNew(int? found, int known) => StorageError(
     StorageErrorCode.schemaTooNew,
-    'the store is at schema version $found; this code knows up to $known',
+    found == null
+        ? 'the store is at a schema version above this code\'s; this code knows up to $known'
+        : 'the store is at schema version $found; this code knows up to $known',
   );
 
   /// Reads `meta`: a newer version is refused, a missing one is a store with nothing in it (what a
@@ -406,6 +454,9 @@ final class StoreCore {
   Future<void> close() async => _closeDb();
 
   bool get isOpen => _db != null;
+
+  /// Tests only: the connection, to send it what the browser would (a `close` event).
+  IDBDatabase? get rawDatabase => _db;
 
   int now() => options.clock();
 
@@ -516,8 +567,7 @@ final class StoreCore {
     final v = await _version(tx);
     if (v != null && v > schemaVersion) {
       final e = tooNew(v, schemaVersion);
-      refused = e.message;
-      refusedCode = e.code;
+      _detach(DetachReason.newerSchema, e.code, e.message);
       throw e;
     }
   }
