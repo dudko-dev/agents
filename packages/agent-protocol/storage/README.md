@@ -17,6 +17,7 @@ calls the ports. A backend is done when every scenario below passes on it.
 | The reference backend (everything in memory) and its stdio harness | [`reference/memory.ts`](reference/memory.ts), [`reference/harness.ts`](reference/harness.ts) |
 | The ports in pure Dart (`StorageBackend`, the key rule, the merge, the argument check): what a host depends on | [`packages/agent-store-dart`](../../agent-store-dart) |
 | Backends other than the reference: Dart on SQLite (a stdio harness; the contract's own tests of it run in CI) | [`packages/agent-store-sqlite-dart`](../../agent-store-sqlite-dart) |
+| Dart on IndexedDB (a stdio harness over Node and Chromium; the contract's own tests of it run in CI) | [`packages/agent-store-indexeddb-dart`](../../agent-store-indexeddb-dart) |
 | A store written by schema version 1, frozen | [`fixtures/schema/v1.json`](fixtures/schema/v1.json) |
 | The ids of keys of an older store that break the rules of an id | [`fixtures/legacy/ids.json`](fixtures/legacy/ids.json) |
 | The rules of saving a chat that another window may have saved (pure functions) | [`reference/merge.ts`](reference/merge.ts) |

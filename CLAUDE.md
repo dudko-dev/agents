@@ -182,6 +182,20 @@ package, six private apps and private examples (with their shared package):
   sorts (data on disk, another process): a rule has a test and a mutation check - its own
   `CLAUDE.md` lists them. Its nx targets are `dart:*`; its checks run in `ci.yml` (job "Dart SQLite
   store") and, on macOS, Windows, iOS and Android, in `dart-store-platforms.yml` (not required).
+- `packages/agent-store-indexeddb-dart` — `agent-store-indexeddb-dart` (the Dart package `dudko_agent_store_indexeddb`; no
+  `package.json`, never on npm, not in `release-plan.mjs`; on pub.dev through `publish-pub.yml` only, on a
+  `dudko_agent_store_indexeddb-v<version>` tag, after `dudko_agent_store`, which it depends on): the IndexedDB
+  backend of the storage contract, for Dart on the web (`package:web` + `dart:js_interop`, dart2js and
+  dart2wasm; no `dart:io`) - the 68 ports over one database, ONE IndexedDB transaction per call (two tabs
+  saving one chat merge in it, so no run is lost), keys remapped so IndexedDB's UTF-16 order is the
+  contract's code-point order, blobs in parts (`complete` set with the catalogue in one transaction;
+  an unfinished set is collected), the 24 h grace from `lastTouched`, a newer schema refused
+  (`schema_too_new`), notices to other tabs on a BroadcastChannel (kind, operation, key - never a
+  value) and `withWebLock` (Web Locks) for what runs in one tab at a time. The contract's scenarios and
+  merge cases run against it in Chromium (Playwright) through the contract's Node runner
+  (`tool/browser_harness.mjs`), and its engine tests in Chrome as JavaScript and WebAssembly. A rule has
+  a test and a mutation check - its own `CLAUDE.md` lists them. Its nx targets are `dart:*` (and
+  `dart:test-wasm`); its checks run in `ci.yml` (job "Dart storage on IndexedDB").
 - `apps/app-flutter` — `app-flutter` (the Flutter app "AI Agent by dudko.dev" - short name "AI Agent",
   bundle id / applicationId `dev.dudko.agent` -, the Dart package `dudko_agent_app`, never on pub.dev;
   no `package.json`): the app on `agent-flutter` for Android, iOS, macOS, Linux, Windows and the
@@ -737,7 +751,7 @@ pnpm nx <target> <project>   # e.g. pnpm nx test @dudko.dev/agent-web
 
 Projects: `@dudko.dev/agent`, `@dudko.dev/agent-web`, `@dudko.dev/agent-web-ui`, `@dudko.dev/agent-web-react`,
 `@dudko.dev/agent-web-element`, `@dudko.dev/agent-web-vue`, `@dudko.dev/agent-web-angular`, `@dudko.dev/agent-web-svelte`,
-`@dudko.dev/test-servers`, `@dudko.dev/agent-protocol`, `agent-dart`, `agent-dart-quickjs`, `agent-dart-sqlite`, `agent-store-sqlite-dart`, `agent-rust`, `agent-flutter`, `agent-flutter-llamadart`, `app-flutter`, `demo`, `app`, `chrome`, `studio`, `site`, `worker`, `app-sandbox`, `vscode`, `swarm`,
+`@dudko.dev/test-servers`, `@dudko.dev/agent-protocol`, `agent-dart`, `agent-dart-quickjs`, `agent-dart-sqlite`, `agent-store-sqlite-dart`, `agent-store-indexeddb-dart`, `agent-rust`, `agent-flutter`, `agent-flutter-llamadart`, `app-flutter`, `demo`, `app`, `chrome`, `studio`, `site`, `worker`, `app-sandbox`, `vscode`, `swarm`,
 `swarm-shared`, `swarm-cloudflare`, `swarm-gcp`, `swarm-aws`, `support-cloudflare`, `pipelines`.
 Targets come from each package's `scripts`: `typecheck`, `format:check`, `format`, `build`, `test`
 (and `test:e2e` in the React package, the element, the Angular package, the Svelte package, `app`, `chrome`, `studio`, `site` and `vscode`, `test:integration` in `vscode`, `test:integration` in `swarm`, `test:e2e` in `swarm-cloudflare`, `swarm-gcp`, `swarm-aws`, `support-cloudflare` and `pipelines` - not part of `pnpm check`;
@@ -895,7 +909,7 @@ never on a screen. `/terms/` is a legal text and names what it must.
   both build it with `.github/actions/chrome-store-zip`); `tag-pub-release.yml` (a push to `main` that changes a Dart package's `pubspec.yaml`: tags a
   version that has a changelog entry and no tag yet, of a package pub.dev already has, and starts `publish-pub.yml` on the tag - the
   core first, the four packages on it after it, the storage package by itself; it publishes nothing itself); `publish-pub.yml` (ONLY on a
-  `dudko_agent-v<version>`, `dudko_agent_flutter-v<version>`, `dudko_agent_quickjs-v<version>`, `dudko_agent_sqlite-v<version>`, `dudko_agent_flutter_llamadart-v<version>` or `dudko_agent_store_sqlite-v<version>` tag, pushed or dispatched on: the one Dart package the tag
+  `dudko_agent-v<version>`, `dudko_agent_flutter-v<version>`, `dudko_agent_quickjs-v<version>`, `dudko_agent_sqlite-v<version>`, `dudko_agent_flutter_llamadart-v<version>`, `dudko_agent_store_sqlite-v<version>` or `dudko_agent_store_indexeddb-v<version>` tag, pushed or dispatched on: the one Dart package the tag
   names to pub.dev through GitHub OIDC, no stored token - the tag's version must be the pubspec's,
   on `main`, with a changelog entry; the package's analyze and tests, every package on the core also
   against the Dart core on pub.dev; pub.dev's Admin tab of each package names this repository, the

@@ -1,0 +1,163 @@
+// The public store: the engine ([StoreCore]) behind the ports, with the notices of its commits told
+// to the other tabs on a BroadcastChannel.
+import 'dart:async';
+import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
+import 'dart:math';
+
+import 'package:dudko_agent_store/ports.dart';
+import 'package:web/web.dart';
+
+import 'core.dart';
+import 'idb.dart' as idb;
+
+/// A change another tab or window told this one of (see [IndexedDbStorage.remoteNotices]).
+final class RemoteNotice {
+  const RemoteNotice(this.from, this.notice);
+
+  /// The instance that wrote it (an id of that [IndexedDbStorage], not of a person).
+  final String from;
+  final StorageNotice notice;
+}
+
+/// The store: an IndexedDB database behind the ports.
+///
+/// Many tabs, windows and instances may open one database: a call is one transaction, and
+/// IndexedDB runs the writers of overlapping stores one after the other. What one writes the
+/// others hear of on [remoteNotices] (kind, operation, key: never a value).
+final class IndexedDbStorage implements StorageBackend {
+  IndexedDbStorage._(this._core, this.databaseName, this.instanceId, this._channel) {
+    _core.onNotices = _committed;
+    final ch = _channel;
+    if (ch != null) {
+      ch.onmessage = ((MessageEvent e) => _heard(e.data)).toJS;
+    }
+  }
+
+  /// Opens (creating) the database [databaseName]. A database of a newer schema than this code is
+  /// `schema_too_new`; a database whose data this code cannot tell the schema of, `store_unusable`.
+  ///
+  /// [broadcast] says whether this instance tells other tabs of its commits and hears theirs (on a
+  /// BroadcastChannel named `dudko-agent-store:<databaseName>`); [clock] is the clock of
+  /// `updatedAt` and of the blob grace (milliseconds; tests set their own).
+  static Future<IndexedDbStorage> open(
+    String databaseName, {
+    int Function()? clock,
+    bool broadcast = true,
+    String? instanceId,
+  }) async {
+    final core = await StoreCore.open(databaseName, StoreOptions(clock: clock));
+    return IndexedDbStorage._(
+      core,
+      databaseName,
+      instanceId ?? _newInstanceId(),
+      broadcast ? _openChannel(databaseName) : null,
+    );
+  }
+
+  /// Deletes the database [databaseName] and everything in it. Every connection to it, in any tab,
+  /// closes (the instances of this page are refused from then on); the answer comes when the
+  /// browser has deleted it. [blocked] is told if something keeps it waiting.
+  static Future<void> deleteDatabase(String databaseName, {void Function()? blocked}) =>
+      idb.deleteDatabase(databaseName, blocked: blocked);
+
+  /// Whether a database named [databaseName] exists (`indexedDB.databases()`: a browser that has
+  /// not got it answers false).
+  static Future<bool> exists(String databaseName) async {
+    try {
+      return await idb.versionOf(databaseName) != null;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  final StoreCore _core;
+  final BroadcastChannel? _channel;
+
+  /// The IndexedDB database's name.
+  final String databaseName;
+
+  /// This instance's id on the channel: what [RemoteNotice.from] names in other instances.
+  final String instanceId;
+
+  final StreamController<StorageNotice> _own = StreamController.broadcast(sync: true);
+  final StreamController<RemoteNotice> _remote = StreamController.broadcast(sync: true);
+  bool _closed = false;
+
+  static String _newInstanceId() {
+    final r = Random();
+    return '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-'
+        '${r.nextInt(1 << 30).toRadixString(36)}';
+  }
+
+  static BroadcastChannel? _openChannel(String databaseName) {
+    if (!globalContext.has('BroadcastChannel')) return null;
+    return BroadcastChannel('dudko-agent-store:$databaseName');
+  }
+
+  void _committed(List<StorageNotice> notices) {
+    if (_closed) return;
+    for (final n in notices) {
+      _own.add(n);
+    }
+    final ch = _channel;
+    if (ch == null) return;
+    try {
+      ch.postMessage(
+        {
+          'v': 1,
+          'from': instanceId,
+          'notices': [for (final n in notices) n.toJson()],
+        }.jsify(),
+      );
+    } catch (_) {
+      // A closed channel: nobody to tell.
+    }
+  }
+
+  void _heard(JSAny? data) {
+    if (_closed) return;
+    final m = data.dartify();
+    if (m is! Map || m['v'] != 1 || m['from'] is! String || m['notices'] is! List) return;
+    final from = m['from'] as String;
+    if (from == instanceId) return;
+    for (final raw in m['notices'] as List) {
+      if (raw is! Map || raw['kind'] is! String || raw['op'] is! String) continue;
+      _remote.add(
+        RemoteNotice(
+          from,
+          StorageNotice(
+            raw['kind'] as String,
+            raw['op'] as String,
+            key: raw['key'] as String?,
+            namespace: raw['namespace'] as String?,
+          ),
+        ),
+      );
+    }
+  }
+
+  /// The changes this instance committed, one per notice of a call that wrote.
+  @override
+  Stream<StorageNotice> get notices => _own.stream;
+
+  /// The changes other instances committed (other tabs and windows of the origin, and other
+  /// instances in this page), as they were told on the channel.
+  Stream<RemoteNotice> get remoteNotices => _remote.stream;
+
+  @override
+  Future<Object?> call(String op, Map<String, Object?> args) {
+    if (_closed) return Future.error(StateError('the storage is closed'));
+    return _core.call(op, args);
+  }
+
+  @override
+  Future<void> close() async {
+    if (_closed) return;
+    _closed = true;
+    _channel?.close();
+    await _core.close();
+    await _own.close();
+    await _remote.close();
+  }
+}

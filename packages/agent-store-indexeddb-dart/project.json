@@ -1,0 +1,39 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "agent-store-indexeddb-dart",
+  "projectType": "library",
+  "sourceRoot": "packages/agent-store-indexeddb-dart/lib",
+  "tags": ["lang:dart"],
+  "implicitDependencies": ["@dudko.dev/agent-protocol", "agent-store-dart"],
+  "targets": {
+    "dart:get": {
+      "command": "dart pub get",
+      "options": { "cwd": "packages/agent-store-indexeddb-dart" }
+    },
+    "dart:analyze": {
+      "command": "dart analyze --fatal-infos",
+      "options": { "cwd": "packages/agent-store-indexeddb-dart" },
+      "dependsOn": ["dart:get"],
+      "cache": true,
+      "inputs": ["default"]
+    },
+    "dart:format-check": {
+      "command": "dart format --output=none --set-exit-if-changed lib test web tool example",
+      "options": { "cwd": "packages/agent-store-indexeddb-dart" },
+      "cache": true,
+      "inputs": ["default"]
+    },
+    "dart:test": {
+      "command": "dart test --concurrency=1",
+      "options": { "cwd": "packages/agent-store-indexeddb-dart" },
+      "dependsOn": ["dart:get"],
+      "cache": false
+    },
+    "dart:test-wasm": {
+      "command": "dart test -p chrome --compiler dart2wasm --concurrency=1",
+      "options": { "cwd": "packages/agent-store-indexeddb-dart" },
+      "dependsOn": ["dart:get"],
+      "cache": false
+    }
+  }
+}

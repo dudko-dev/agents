@@ -1,0 +1,90 @@
+// Helpers of the browser tests: a database of its own per test, a clock the test moves, a raw look
+// at IndexedDB (what another release or another tab would do to it).
+import 'dart:async';
+import 'dart:js_interop';
+
+import 'package:dudko_agent_store_indexeddb/conformance.dart';
+import 'package:dudko_agent_store_indexeddb/dudko_agent_store_indexeddb.dart';
+import 'package:test/test.dart';
+import 'package:web/web.dart' as web;
+
+int _n = 0;
+
+/// A database name nobody else uses (the page's origin is shared by every test of the file).
+String freshName([String hint = 'db']) =>
+    'test-$hint-${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-${_n++}';
+
+/// A store whose clock the test moves (`clock.advance` style, by `now`).
+final class Clock {
+  int now = 1000000;
+  int call() => now;
+}
+
+/// Opens a store and deletes its database when the test ends.
+Future<IndexedDbStorage> openStore(
+  String name, {
+  Clock? clock,
+  bool broadcast = true,
+  bool cleanup = true,
+}) async {
+  final s = await IndexedDbStorage.open(name, clock: clock?.call, broadcast: broadcast);
+  if (cleanup) {
+    addTearDown(() async {
+      await s.close();
+      await IndexedDbStorage.deleteDatabase(name);
+    });
+  }
+  return s;
+}
+
+Future<ConformanceStore> openConformance(String name) async {
+  final s = await ConformanceStore.open(name);
+  addTearDown(() async {
+    await s.close();
+    await IndexedDbStorage.deleteDatabase(name);
+  });
+  return s;
+}
+
+/// The answer of a request, or its failure.
+Future<JSAny?> rawRequest(web.IDBRequest r) {
+  final done = Completer<JSAny?>();
+  r.onsuccess = ((web.Event _) => done.complete(r.result)).toJS;
+  r.onerror = ((web.Event _) => done.completeError(StateError('${r.error?.name}'))).toJS;
+  return done.future;
+}
+
+/// Opens the database the way a newer release would: at [version], running [upgrade].
+Future<web.IDBDatabase> rawOpen(
+  String name,
+  int version, {
+  void Function(web.IDBDatabase db)? upgrade,
+  void Function()? blocked,
+}) {
+  final done = Completer<web.IDBDatabase>();
+  final req = web.window.indexedDB.open(name, version);
+  req.onupgradeneeded = ((web.Event _) => upgrade?.call(req.result as web.IDBDatabase)).toJS;
+  req.onblocked = ((web.Event _) => blocked?.call()).toJS;
+  req.onsuccess = ((web.Event _) => done.complete(req.result as web.IDBDatabase)).toJS;
+  req.onerror = ((web.Event _) => done.completeError(StateError('${req.error?.name}'))).toJS;
+  return done.future;
+}
+
+/// How many rows the object store [store] of the database [name] holds (a raw look: what the
+/// store says about itself is not what a test of its cleaning up must trust).
+Future<int> rowsIn(String name, String store) async {
+  final raw = await rawOpen(name, 1);
+  try {
+    final n = await rawRequest(raw.transaction(store.toJS, 'readonly').objectStore(store).count());
+    return (n.dartify()! as num).toInt();
+  } finally {
+    raw.close();
+  }
+}
+
+/// What a call is expected to fail with.
+Matcher storageError(String code, [Pattern? message]) => isA<StorageError>()
+    .having((e) => e.code, 'code', code)
+    .having((e) => e.message, 'message', message == null ? anything : contains(message));
+
+Future<void> flush() => Future<void>.delayed(const Duration(milliseconds: 30));

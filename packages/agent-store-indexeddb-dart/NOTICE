@@ -1,0 +1,11 @@
+dudko_agent_store_indexeddb
+Copyright (c) 2026 Siarhei Dudko - MIT (LICENSE).
+
+This package ships no third-party source or binary. It depends on, and an app that uses it carries:
+
+  - dudko_agent_store (https://pub.dev/packages/dudko_agent_store), MIT: the ports and the merge.
+  - crypto (https://pub.dev/packages/crypto), BSD-3-Clause: the SHA-256 of a blob.
+  - web (https://pub.dev/packages/web), BSD-3-Clause: the bindings of IndexedDB, Web Locks and
+    BroadcastChannel (maintained by the Dart team).
+
+IndexedDB, Web Locks and BroadcastChannel are the browser's own: nothing of them is bundled.

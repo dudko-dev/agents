@@ -1,0 +1,111 @@
+# dudko_agent_store_indexeddb
+
+The agent's storage in a browser, as the shared storage contract defines it: **chats and their
+messages, the agent's own session memory, runs and their journal, files, blobs, skills, lessons,
+memory facts, settings, the search index** - over one IndexedDB database, for Dart on the web
+(dart2js and dart2wasm). It implements the ports of the contract
+([`packages/agent-protocol/storage`](https://github.com/dudko-dev/agents/tree/main/packages/agent-protocol/storage),
+version 1): 68 operations, and every scenario of the contract passes on it in a real browser.
+
+It has no UI and no dependency on the agent itself - a host (the Flutter package, an app) calls the
+ports. It is the web sibling of
+[`dudko_agent_store_sqlite`](https://pub.dev/packages/dudko_agent_store_sqlite): the same
+operations, the same answers, the same errors.
+
+## Using it
+
+```yaml
+dependencies:
+  dudko_agent_store_indexeddb: ^0.1.0
+```
+
+```dart
+import 'package:dudko_agent_store_indexeddb/dudko_agent_store_indexeddb.dart';
+
+final storage = await IndexedDbStorage.open('dudko-agent-store');
+
+await storage.call('chats.put', {'id': 'c1', 'title': 'Hello', 'createdAt': now, 'contentAt': now});
+final page = await storage.call('chats.list', {'limit': 20});
+
+// What this tab committed (one notice per call that COMMITTED, never a value) ...
+storage.notices.listen((n) => print(n));
+// ... and what other tabs of the origin committed, told on a BroadcastChannel.
+storage.remoteNotices.listen((r) => print('${r.from}: ${r.notice}'));
+await storage.close();
+```
+
+A call takes the operation's name from
+[`spec/ports.json`](https://github.com/dudko-dev/agents/blob/main/packages/agent-protocol/storage/spec/ports.json)
+and its arguments as plain JSON; the answer is plain JSON. A refused call throws a `StorageError`
+with one of the contract's codes (`invalid_argument`, `invalid_cursor`, `not_found`,
+`blob_missing`, `blob_mismatch`, `inline_too_large`, `schema_too_new`). Every call's arguments are
+checked against the contract's schema, whatever the caller is. Two codes are this package's own
+(`IdbErrorCode`): `quota_exceeded` (the browser refused a write for lack of space; nothing was
+written) and `internal` (IndexedDB failed in a way the contract has no word for). Opening can fail
+with `store_unusable` (no IndexedDB in this context, a database whose schema this code cannot
+tell, a database another tab deleted).
+
+`package:dudko_agent_store_indexeddb/ports.dart` re-exports `package:dudko_agent_store/ports.dart`
+(pure Dart): the constants, `StorageError`, `StorageNotice`, the `StorageBackend` interface, the key
+rule and the contract's id and ordering helpers. A host that only types its calls against the ports
+depends on [`dudko_agent_store`](https://pub.dev/packages/dudko_agent_store) and takes the backend
+as an argument; the app adds this package and passes it in.
+
+Also public: `IndexedDbStorage.exists(name)` and `IndexedDbStorage.deleteDatabase(name)` (what a
+migration and a "delete everything" need), and `withWebLock(name, body)` - the Web Locks API as a
+function, for what must run in one tab at a time (the move of an older store's data, a session's
+run). The operations themselves never need it: a call is one transaction.
+
+## What the database is
+
+- **One call, one transaction.** Every operation runs in a single IndexedDB transaction over the
+  object stores it names: it changes everything or nothing. IndexedDB runs two writers whose stores
+  overlap one after the other, so the read-merge-write of `messages.saveChat` from two tabs cannot
+  interleave and **no run is lost**: the second save merges what the first stored, by the
+  contract's rules (a port of `reference/merge.ts`, held to the same fixtures; the merge is in
+  `dudko_agent_store`). Nothing inside a transaction waits for anything that is not an IndexedDB
+  request, or the browser commits it early.
+- **Schema version 1 = IndexedDB version 1.** One object store per table of the contract, the SQL
+  column names as the row's properties, JSON as text, booleans as 0 and 1, bytes as `Uint8Array`,
+  one change counter per owner (`owner_state`), `legacy_key` for ids an older store had. A database
+  of a NEWER version than this code knows is refused on opening (`schema_too_new`, with the version
+  found) and left as it is; a tab that hears another one upgrade the database closes its
+  connection and is refused from then on, rather than holding the upgrade back.
+- **Strings sort by code point.** IndexedDB compares keys by UTF-16 code unit, the contract by code
+  point, and the two differ for characters outside the Basic Multilingual Plane. Keys are remapped
+  (the surrogate range moves above the one after it) so that IndexedDB's order IS the contract's;
+  the original strings stay in the row. Lone surrogates are stored as they are.
+- **Blobs in parts.** Bytes are stored as part rows, each written by `blobs.putPart` in a
+  transaction of its own; `blobs.commit` checks them in one cursor pass (no gap, the size, the SHA-256) and
+  in ONE transaction marks the blob complete and writes its catalogue and references. A set that
+  was never committed is not a blob: it is swept by `blobs.collect`. A blob nobody holds is kept
+  for 24 hours from the last time it was used (`lastTouched`, which never goes back), then
+  collected. `blobs.get` reads only the parts that overlap the range asked for, and a damaged blob
+  (a part gone) answers `blob_missing` rather than short bytes; a new `blobs.put` heals it.
+- **Notices.** A tab tells the others what it committed on a `BroadcastChannel` named
+  `dudko-agent-store:<database>`: the notice's kind, operation and key, never a value, and only
+  after the transaction completed. A failed or empty call tells nobody.
+- **Hashing.** SHA-256 is pure Dart (`package:crypto`, in chunks so the page stays responsive): a
+  `blobs.put` of 32 MB takes about 0.75 s in headless Chromium (dart2js, `-O1`; the figure
+  includes decoding the base64 and the write). The hashing runs on the page's thread, between
+  the transactions' requests; a host that moves large files should send them in parts.
+- **Durability.** Transactions use the browser's default durability (relaxed in Chromium): a
+  committed call survives a crash of the page, and a crash of the machine may lose the last
+  moments. A browser that evicts the origin's storage takes the database with it; an app that
+  cannot afford that asks for persistent storage (`navigator.storage.persist()`).
+
+## Known limits
+
+- Verified in Chromium only: every scenario of the contract and the merge cases run against the
+  dart2js build, and the package's own browser tests run under dart2js and dart2wasm. Firefox and
+  Safari are not in the repository's CI. The one thing this package leans on that engines could
+  differ in is the lifetime of a transaction across a microtask (a request issued from a `Future`
+  continuation after the previous request's callback). The specification fixes it; this package
+  has not been run on another engine to confirm it.
+- It runs on a page's main thread (`window.navigator.locks`); a worker is not supported yet.
+- The origin's storage belongs to the browser: a private window may refuse a database
+  (`store_unusable`), and a browser may evict an origin's data under pressure.
+- The test hooks (`clock.*`, `conformance.*`) are not in the production store: they are refused.
+  They live in `package:dudko_agent_store_indexeddb/conformance.dart` for tests.
+
+MIT. See `NOTICE`.

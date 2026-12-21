@@ -1,0 +1,96 @@
+# dudko_agent_store_indexeddb - instructions for Claude
+
+On pub.dev under the publisher `dudko.dev`, published only by `publish-pub.yml` on a
+`dudko_agent_store_indexeddb-v<version>` tag (its first version by the owner, by hand) -
+`../agent-dart/PUBLISHING.md` - AFTER `dudko_agent_store`, which it depends on. It does not depend on
+`dudko_agent`: it is the IndexedDB backend of the storage contract (`../agent-protocol/storage`), the
+web sibling of `../agent-store-sqlite-dart`. Do not bump `version`; a release is its own pull request.
+
+The contract is the specification: `spec/ports.json` (68 operations), `spec/model.schema.json`,
+`scenarios/*.json`, `fixtures/**`, and `reference/memory.ts` as the semantics in code. A rule is
+changed THERE first, with its scenario; this package follows. `.pubignore` keeps `test/`, `web/` and
+`tool/` out of the archive (they read the contract from the monorepo).
+
+## Layout
+
+- The ports, the merge and the argument check are NOT here: they are `../agent-store-dart`
+  (`dudko_agent_store`, pure Dart). This package IMPLEMENTS them over IndexedDB and depends on that
+  one. Change a port, the merge or a schema there.
+- `lib/ports.dart` - a re-export of `package:dudko_agent_store/ports.dart`. Do not add code to it.
+- `lib/dudko_agent_store_indexeddb.dart` - the public entry: `ports.dart`, `IndexedDbStorage`,
+  `RemoteNotice`, `IdbErrorCode`, `withWebLock`, `webLocksAvailable`.
+- `lib/conformance.dart` - `ConformanceStore`: the test hooks (`clock.*`, `conformance.*`). The
+  production store REFUSES them; never move them into it.
+- `lib/src/order.dart` - PURE Dart (the VM tests load it): `ck` (the key remap), the range bound,
+  the comparison tests use. `keys.dart` - the same as IndexedDB keys (`Top`, `keyOfParts`).
+- `lib/src/idb.dart` - the only place that touches `package:web`'s IndexedDB: requests as futures,
+  `IdbTx`, cursors, open / delete / version, error mapping. `tables.dart` - every table's columns,
+  indexes and the row <-> JS <-> model conversion. `core.dart` - `StoreCore` (opening, the upgrade,
+  `call`, the per-op transaction, `Tx`, the counter, blob bookkeeping), `ops_*.dart` - the
+  operations by port, `cursor.dart` - keyset cursors bound to the call, `store.dart` -
+  `IndexedDbStorage` (the BroadcastChannel), `locks.dart` - Web Locks.
+- `web/storage_harness.dart` - the page the contract's runner drives; `tool/browser_harness.mjs` -
+  its stdio bridge (Playwright's Chromium on a secure fake origin), `tool/merge_cases.ts` - the
+  contract's merge cases over the same bridge.
+
+## Rules (each has a test; each was mutation-checked)
+
+- **One call = ONE transaction**, over the object stores the operation names (`Op.stores`; a write
+  adds `meta` and `owner_state`). Nothing inside it awaits anything that is not an IndexedDB
+  request (a timer, a fetch, a lock): the browser commits a transaction with nothing queued, and
+  what follows would run on a finished transaction. Pure Dart work between requests (hashing in
+  chunks) is fine - it only needs microtasks.
+- **A notice goes out only after the transaction COMPLETED**, once per call, never for a failed or
+  empty call. Remote notices carry kind, operation and key: never a value.
+- **A failed call changes nothing**: an error inside the call aborts the transaction (`IdbTx`),
+  whatever the error. `Tx.tick()` counts rows as the sqlite store does, so `conformance.crashAfter`
+  lands on the same row.
+- **IndexedDB order IS the contract's order**: keys go through `ck` (UTF-16 units D800-DFFF up by
+  0x2000, E000-FFFF down by 0x800), so a string's key sorts by code point. The original string
+  stays in the row; every read uses the row's, never the key's. A prefix list is a range
+  (`prefixUpperBound`), never a scan with a filter. Descending order is a stored negative number.
+- **The grace counts from `lastTouched`, strictly more than 24 h**; every operation that uses a
+  blob and the RELEASE of a reference touches it, and `lastTouched` never goes back (max).
+- **A complete blob is judged by its parts** (`_lens`, the manifest of part lengths, adds up to
+  `size`). `get` answers `blob_missing`, `has` / `requireBlob` say no, `put` rewrites, `begin`
+  starts the set again. Never read the parts of a blob without that check.
+- **A blob is built in parts** (`complete = 0`, each part its own transaction); ONE transaction
+  marks it complete and writes the catalogue and references. An unfinished set is collected.
+- **A cursor is bound** to its operation and to a hash of its owner and arguments.
+- **The counter is per owner** (`owner_state`); a refused or empty call takes none. Reading the
+  counter and writing with it happen in the same transaction (never split them: two tabs would
+  take the same number).
+- **A schema newer than the code is refused** (`schema_too_new`) and nothing is written. Version
+  is IndexedDB's own (`VersionError`, found through `indexedDB.databases()`). A refused store
+  blocks every operation but `clock.*`, `conformance.*` and `store.reopen`. A connection that
+  hears `versionchange` closes itself and marks the store refused (`schema_too_new`, or
+  `store_unusable` when the database was deleted); `onclose` marks it unusable.
+- **JS numbers**: on dart2wasm a JS number arrives as a `double`; every read of an integer column
+  goes through `toDartDouble.toInt()` (`tables.dart`). Never cast a read value with `as int`.
+- **`withWebLock` completes after the browser released the lock**, with the body's value or error.
+  A lock request must not be made from inside a transaction.
+
+## Tests
+
+```bash
+dart pub get
+dart analyze --fatal-infos
+dart format --output=none --set-exit-if-changed lib test web tool example
+dart test --concurrency=1          # the VM and Chrome (dart_test.yaml)
+```
+
+- `test/conformance_test.dart` (VM) compiles `web/storage_harness.dart` (`dart compile js -O1`) and
+  runs the contract's Node runner with `node tool/browser_harness.mjs` as the harness, once per
+  scenario, then the merge cases. It needs the monorepo's `pnpm install` (the runner is
+  TypeScript, and Playwright is `packages/agent-web-react`'s) and a Chromium
+  (`pnpm --filter @dudko.dev/agent-web-react exec playwright install --with-deps chromium`). Set
+  `DUDKO_STORE_CHROME` to a Chrome / Chromium executable to use that one, `DUDKO_STORE_PAGE` for a
+  compiled page. It FAILS when `CI` is set and a prerequisite is missing; it skips locally.
+- `test/*_test.dart` with `@TestOn('browser')` run in Chrome (`dart test -p chrome`; add
+  `--compiler dart2wasm` to run them as WebAssembly): the engine itself - key order, atomicity,
+  blobs, locks, versions, notices between two instances. `test/support/` has the helpers
+  (`freshName` gives every test a database of its own).
+- On a shared machine run the browser tests under the shared `flock`.
+
+A change to a rule above needs its test and a mutation check: break the rule, watch the test fail,
+restore it (the pull request description lists what was broken).

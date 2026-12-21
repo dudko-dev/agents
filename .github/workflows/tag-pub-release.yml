@@ -10,14 +10,15 @@ name: Tag a pub.dev release
 #   packages/agent-flutter-llamadart  dudko_agent_flutter_llamadart-v<version>
 #   packages/agent-store-dart         dudko_agent_store-v<version>
 #   packages/agent-store-sqlite-dart  dudko_agent_store_sqlite-v<version>
+#   packages/agent-store-indexeddb-dart  dudko_agent_store_indexeddb-v<version>
 #
 # A push to main that changes a package's pubspec.yaml (a release pull request, merged) is looked
 # at: a version that has a changelog entry and no tag yet is tagged on that commit. A tag made
 # with the workflow token starts no workflow, so publish-pub.yml is started here, on the tag
 # (`workflow_dispatch`). The core and the storage ports (`dudko_agent_store`) depend on no other
 # package here: their publishes start at once. The others wait for what they depend on when it is
-# being published in the same release - four on the core, the SQLite store on the ports, the
-# Flutter package on the core, the ports and the SQLite store - because each is checked against
+# being published in the same release - four on the core, the SQLite and IndexedDB stores on the
+# ports, the Flutter package on the core, the ports and the SQLite store - because each is checked against
 # them ON pub.dev (publish-pub.yml's last job starts the waiting ones, the last dependency to
 # finish starts each).
 #
@@ -35,6 +36,7 @@ on:
       - 'packages/agent-flutter-llamadart/pubspec.yaml'
       - 'packages/agent-store-dart/pubspec.yaml'
       - 'packages/agent-store-sqlite-dart/pubspec.yaml'
+      - 'packages/agent-store-indexeddb-dart/pubspec.yaml'
   # By hand (on main): tags whatever version is not tagged yet, e.g. one published by hand.
   workflow_dispatch:
 
@@ -150,9 +152,11 @@ jobs:
           tag_package dudko_agent_store packages/agent-store-dart
           start_or_wait dudko_agent_store packages/agent-store-dart
 
-          # On the ports: the SQLite store.
+          # On the ports: the SQLite store and the IndexedDB store.
           tag_package dudko_agent_store_sqlite packages/agent-store-sqlite-dart
           start_or_wait dudko_agent_store_sqlite packages/agent-store-sqlite-dart dudko_agent_store
+          tag_package dudko_agent_store_indexeddb packages/agent-store-indexeddb-dart
+          start_or_wait dudko_agent_store_indexeddb packages/agent-store-indexeddb-dart dudko_agent_store
 
           # On the core: QuickJS, SQLite, llamadart.
           for entry in \

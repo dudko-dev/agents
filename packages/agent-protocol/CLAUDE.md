@@ -37,13 +37,14 @@ keep it out until the owner decides to publish. Not synced to the site's docs.
   export / import over the ports `storage/reference/backup-ports.ts`, the archives
   `storage/fixtures/backup/**` written by `storage/scripts/backup-fixtures.ts` from the cases in
   `storage/src/zip-cases.ts` and `storage/src/backup-cases.ts`). Its own `storage/README.md` is the
-  guide. The first backend
-  other than the reference is `packages/agent-store-sqlite-dart` (Dart on SQLite: its test runs the
-  runner over its stdio harness). The ports it implements - `reference/merge.ts` ported, the key
+  guide. The backends
+  other than the reference are `packages/agent-store-sqlite-dart` (Dart on SQLite: its test runs the
+  runner over its stdio harness) and `packages/agent-store-indexeddb-dart` (Dart on IndexedDB, in a
+  real browser: its test runs the runner over a Node bridge to Chromium, `tool/browser_harness.mjs`). The ports it implements - `reference/merge.ts` ported, the key
   rule (`fixtures/legacy/ids.json`) and the argument schema generated from `spec/*.json`, so a
   change to those files regenerates and re-tests it - are `packages/agent-store-dart`
-  (`dudko_agent_store`, pure Dart: what a host such as `agent-flutter` depends on; a future
-  IndexedDB backend implements the same ports). `agent-flutter`'s stores run over them; the app
+  (`dudko_agent_store`, pure Dart: what a host such as `agent-flutter` depends on; the SQLite and
+  the IndexedDB backends implement the same ports). `agent-flutter`'s stores run over them; the app
   does not yet.
 
 ## Rules
