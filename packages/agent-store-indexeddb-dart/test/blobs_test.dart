@@ -271,6 +271,91 @@ void main() {
     expect(utf8.decode(base64Decode(got['data']! as String)), png);
   });
 
+  test(
+    'a complete blob that lost a part row is never read as whole, and putting the bytes again heals it',
+    () async {
+      // Another window's cleanup, a bug, a browser that lost a record: the middle part is gone, the
+      // manifest still adds up to the size.
+      final data = bytesOf(3000, 11);
+      final sha = shaOf(data);
+      await upload(s, data, 1000);
+      await s.call('blobs.commit', {'sha256': sha});
+      await rawDeleteRow(dbName, 'blob_parts', ['local', sha, 1]);
+
+      await expectLater(
+        s.call('blobs.get', {'sha256': sha}),
+        throwsA(storageError('blob_missing')),
+      );
+      // The first part is still there, but the set is judged as a whole, not part by part.
+      await expectLater(
+        s.call('blobs.get', {'sha256': sha, 'offset': 0, 'length': 10}),
+        throwsA(storageError('blob_missing')),
+      );
+      await expectLater(
+        s.call('blobs.get', {'sha256': sha, 'offset': 1001, 'length': 10}),
+        throwsA(storageError('blob_missing')),
+      );
+      expect(asMap(await s.call('blobs.has', {'sha256': sha}))['exists'], isFalse);
+      // Nothing may hold a reference to bytes that are not there.
+      await expectLater(
+        s.call('files.put', {'ns': 'f', 'path': 'other', 'sha256': sha}),
+        throwsA(storageError('blob_missing')),
+      );
+      await s.call('chats.put', {'id': 'c', 'title': 't', 'createdAt': 1, 'contentAt': 1});
+      await expectLater(
+        s.call('messages.put', {
+          'chatId': 'c',
+          'msgId': 'm',
+          'ord': 1,
+          'json': {'role': 'user'},
+          'contentAt': 1,
+          'blobRefs': [sha],
+        }),
+        throwsA(storageError('blob_missing')),
+      );
+
+      // Begin again: the set starts from nothing; putting the same bytes heals it.
+      expect(await s.call('blobs.begin', {'sha256': sha, 'size': data.length}), {
+        'state': 'new',
+        'parts': 0,
+      });
+      expect(asMap(await s.call('blobs.has', {'sha256': sha}))['exists'], isFalse);
+      await s.call('blobs.put', {'data': base64Encode(data)});
+      expect(await download(s, sha), data);
+    },
+  );
+
+  test('a complete blob with a part row more than its manifest lists is not whole either', () async {
+    final data = bytesOf(3000, 12);
+    final sha = shaOf(data);
+    await upload(s, data, 1000);
+    await s.call('blobs.commit', {'sha256': sha});
+    expect(await download(s, sha), data);
+    // A part of an older, longer set under the same name: the rows are not what the manifest says.
+    await rawWritePart(dbName, sha, 3, Uint8List.fromList([1, 2, 3]));
+
+    expect(asMap(await s.call('blobs.has', {'sha256': sha}))['exists'], isFalse);
+    await expectLater(s.call('blobs.get', {'sha256': sha}), throwsA(storageError('blob_missing')));
+    await s.call('blobs.put', {'data': base64Encode(data)});
+    expect(await download(s, sha), data);
+    expect(await rowsIn(dbName, 'blob_parts'), 1, reason: 'the healed set is one part');
+  });
+
+  test('a part cut short after the commit is never read as bytes, and a put heals it', () async {
+    final data = bytesOf(300000, 5);
+    final sha = shaOf(data);
+    await s.call('blobs.put', {'data': base64Encode(data)});
+    await rawWritePart(dbName, sha, 0, Uint8List.sublistView(data, 0, data.length - 1));
+
+    await expectLater(s.call('blobs.get', {'sha256': sha}), throwsA(storageError('blob_missing')));
+    await expectLater(
+      s.call('blobs.get', {'sha256': sha, 'offset': 0, 'length': 10}),
+      throwsA(storageError('blob_missing')),
+    );
+    await s.call('blobs.put', {'data': base64Encode(data)});
+    expect(await download(s, sha), data);
+  });
+
   test('an empty blob is a blob', () async {
     final sha = shaOf(const <int>[]);
     await s.call('blobs.begin', {'sha256': sha, 'size': 0});

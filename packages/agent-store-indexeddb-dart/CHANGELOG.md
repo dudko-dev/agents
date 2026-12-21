@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- A complete blob is judged by its part rows as well as by its manifest. A blob whose manifest still
+  added up to the size but which had lost a part row (another window's cleanup, a bug, a browser
+  that lost a record) was read as whole: `blobs.has` said yes, a message or a file could take a
+  reference to it, and `blobs.get` served the bytes that were left or failed half way. Now the part
+  rows must be as many as the manifest lists: such a blob is missing (`blobs.has` says no,
+  `blobs.get` and a reference answer `blob_missing`), `blobs.begin` starts its set again from
+  nothing, and `blobs.put` of the same bytes replaces the parts (it also compares the length of
+  every part, so a part that was cut short is healed). The operations that check a reference
+  (`files.put`, `messages.put`, `messages.saveChat`, `chats.delete`, `messages.delete`) and
+  `blobs.has` now read the part table, so a database opened by this code needs no new schema
+  version (the table was there).
+
 ## 0.1.0
 
 _2026-12-21_

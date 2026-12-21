@@ -610,10 +610,23 @@ final class StoreCore {
   }
 
   /// A complete blob: its row says complete and its parts are what the row says (see
-  /// [BlobOps.intact]).
+  /// [wholeBlob]).
   Future<bool> completeBlob(Tx tx, String owner, String sha) async {
     final r = await tx.get(table('blobs'), [owner, sha]);
-    return r != null && r['complete'] == 1 && BlobOps.intact(r);
+    return r != null && r['complete'] == 1 && await wholeBlob(tx, r);
+  }
+
+  /// Whether the parts of the complete blob [r] are what its manifest lists: the manifest adds up
+  /// to the size ([BlobOps.intact]) AND there are as many part rows as it lists. A part row that
+  /// went (another window's cleanup, a bug, a browser that lost a record) leaves a manifest that
+  /// still adds up, so the manifest alone would call the blob whole. The tables of the caller's
+  /// transaction must include `blob_parts`.
+  Future<bool> wholeBlob(Tx tx, Row r) async {
+    if (!BlobOps.intact(r)) return false;
+    final owner = r['owner_id']! as String;
+    final sha = r['sha256']! as String;
+    final n = await tx.count(table('blob_parts'), lower: [owner, sha], upper: [owner, sha, top]);
+    return n == BlobOps.lensOf(r)!.length;
   }
 
   Future<void> requireBlob(Tx tx, String owner, String sha) async {

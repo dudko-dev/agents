@@ -110,7 +110,8 @@ found on the next save:
   was never committed is not a blob: it is swept by `blobs.collect`. A blob nobody holds is kept
   for 24 hours from the last time it was used (`lastTouched`, which never goes back), then
   collected. `blobs.get` reads only the parts that overlap the range asked for, and a damaged blob
-  (a part gone) answers `blob_missing` rather than short bytes; a new `blobs.put` heals it.
+  (a part row gone or cut short, or one too many) answers `blob_missing` rather than short bytes; a
+  new `blobs.put` heals it.
 - **A large blob goes through `blobs.begin` / `blobs.putPart` / `blobs.commit`; `blobs.put` writes
   ONE part.** `blobs.put` is the contract's "begin, one part, commit" in one call: the whole bytes
   cross as one base64 string, are hashed on the page's thread and are stored as one IndexedDB value
