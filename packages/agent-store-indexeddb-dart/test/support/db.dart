@@ -2,6 +2,7 @@
 // at IndexedDB (what another release or another tab would do to it).
 import 'dart:async';
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 
 import 'package:dudko_agent_store_indexeddb/conformance.dart';
 import 'package:dudko_agent_store_indexeddb/dudko_agent_store_indexeddb.dart';
@@ -26,8 +27,16 @@ Future<IndexedDbStorage> openStore(
   Clock? clock,
   bool broadcast = true,
   bool cleanup = true,
+  void Function()? onBlocked,
+  int? idbVersion,
 }) async {
-  final s = await IndexedDbStorage.open(name, clock: clock?.call, broadcast: broadcast);
+  final s = await IndexedDbStorage.open(
+    name,
+    clock: clock?.call,
+    broadcast: broadcast,
+    onBlocked: onBlocked,
+    idbVersion: idbVersion,
+  );
   if (cleanup) {
     addTearDown(() async {
       await s.close();
@@ -88,3 +97,27 @@ Matcher storageError(String code, [Pattern? message]) => isA<StorageError>()
     .having((e) => e.message, 'message', message == null ? anything : contains(message));
 
 Future<void> flush() => Future<void>.delayed(const Duration(milliseconds: 30));
+
+/// Runs [body] on a browser whose `indexedDB.databases()` is [source] (the body of a JS function:
+/// one that throws, one that returns a rejected promise) or, with no [source], missing, as in
+/// Firefox before 126 (the ESR 115). The method is put back after.
+Future<T> withDatabasesList<T>(Future<T> Function() body, {String? source}) async {
+  final factory = web.window.indexedDB as JSObject;
+  final object = globalContext.getProperty<JSObject>('Object'.toJS);
+  final replacement = JSObject()
+    ..['value'] = source == null
+        ? null
+        : globalContext
+              .getProperty<JSFunction>('Function'.toJS)
+              .callAsConstructor<JSFunction>(source.toJS)
+    ..['configurable'] = true.toJS
+    ..['writable'] = true.toJS;
+  object.callMethod('defineProperty'.toJS, factory, 'databases'.toJS, replacement);
+  try {
+    return await body();
+  } finally {
+    globalContext
+        .getProperty<JSObject>('Reflect'.toJS)
+        .callMethod('deleteProperty'.toJS, factory, 'databases'.toJS);
+  }
+}

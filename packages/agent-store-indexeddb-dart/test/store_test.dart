@@ -328,9 +328,9 @@ void main() {
 
     test('exists tells a database from none', () async {
       final name = freshName('exists');
-      expect(await IndexedDbStorage.exists(name), isFalse);
+      expect(await IndexedDbStorage.exists(name), Existence.no);
       await openStore(name);
-      expect(await IndexedDbStorage.exists(name), isTrue);
+      expect(await IndexedDbStorage.exists(name), Existence.yes);
     });
 
     test('a write finds out that the store was stamped with a newer schema meanwhile', () async {
