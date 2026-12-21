@@ -362,9 +362,18 @@ differs is where the old data is and who else can touch it:
   as JSON). Less than that, or a browser that will not say, is a move that did not finish: the
   launch runs on the old data (the old database is already shut away from the previous release, and
   is opened for writing under the lock), the person is told, and the next launch asks again. The
-  same is true of a move cut short by the browser after it began (the quota runs out while the new
+  two are told apart, in the log and in the state the app reports (`StorageStart.stopped`,
+  `DemoDeps.storageStopped`, a `MoveStopped`): `noRoom` (the browser said, and it is not enough:
+  something the person can free) and `noEstimate` (the browser would not say: nothing the person can
+  do, and the log says so), against `failed` (the move was tried). The same is true of a move cut
+  short by the browser after it began (the quota runs out while the new
   store is written): the new store holds a part and is not complete, the old database is the data,
   and the next launch resumes. After `@complete` the old database is never the data again.
+- **A second window waits, and says so.** While a launch runs on the old database (the move did
+  not finish) it holds the lock for as long as it lasts; another window finds it held, and after
+  400 ms puts up the "Updating storage" screen with the line that says another window is open
+  (`fl.storage.waiting`). It waits without a limit (the other window may be open for hours) and
+  starts over when the lock is let go.
 - **Whatever goes wrong shows a screen.** Any failure of the start - a lock that cannot be taken, a
   browser that refuses storage, a database of a newer schema than this release knows
   (`VersionError`), something thrown raw by the browser (a `DOMException` that cannot even be turned
@@ -1411,6 +1420,14 @@ rolled back to an older build**: the people whose data has been moved would see 
 older build asks for the old database at a version it can no longer open, and knows nothing of the
 new store). **Roll forward only.** A fault in a release is mended by the next one. The old
 database stays in the browser for three releases after the switch.
+
+By hand, after the deploy: **reload the app under its service worker.** In a browser that already
+has the previous build installed (its service worker and its cache), reload the tab twice - the
+first reload may still be served by the previous worker from its cache, the second runs the new
+build - and check that the app starts on its data (the chats are there), that a tab of the previous
+release that was open meanwhile fails with its message instead of writing (`VersionError` in the
+console), and that no tab is left on a blank page. No automated test runs this: what a reloaded
+old tab loads under the service worker is not verified here.
 
 The repository's secrets (Settings → Secrets and variables → Actions):
 

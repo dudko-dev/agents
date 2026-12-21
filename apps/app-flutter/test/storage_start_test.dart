@@ -15,6 +15,7 @@ import 'package:dudko_agent_app/privacy/consent.dart';
 import 'package:dudko_agent_app/settings/demo_settings.dart';
 import 'package:dudko_agent_app/storage/app_storage.dart';
 import 'package:dudko_agent_app/storage/start_io.dart' as io;
+import 'package:dudko_agent_app/storage/start_types.dart';
 import 'package:dudko_agent_app/storage/swappable_backend.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:dudko_agent_flutter/migration.dart';
@@ -236,6 +237,11 @@ void main() {
       final run = await launch();
       final s = run.storage;
       expect(run.start.failed, isTrue, reason: 'the person is told');
+      expect(
+        run.start.stopped,
+        MoveStopped.failed,
+        reason: 'a move that failed, not a want of room',
+      );
       expect(s.onPorts, isFalse);
       expect(run.log.join('\n'), contains('staying on the old one'));
       // The old data is there, and the app writes where it always did.

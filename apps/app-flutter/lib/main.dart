@@ -33,6 +33,7 @@ import 'search/device/platform.dart';
 import 'speech/stt_model.dart';
 import 'speech/stt_platform.dart';
 import 'storage/start.dart';
+import 'storage/taken.dart';
 import 'storage/error_screen.dart';
 import 'storage/update_screen.dart';
 import 'tts/tts_assets.dart';
@@ -165,6 +166,7 @@ Future<void> runAgentApp({
   final deps = DemoDeps(
     storage: start.storage,
     storageFailed: start.failed,
+    storageStopped: start.stopped,
     vault: vault ?? defaultVault(namespace: 'dudko-agent-demo'),
     // An attached PDF's text: pdfrx on PDFium, off the UI isolate (`engines/pdf_engine.dart`).
     pdf: PdfrxTextEngine(),
@@ -285,9 +287,10 @@ Future<void> runAgentApp({
 
   // The database was taken from under this launch (the web: another window deleted or upgraded
   // it, or the browser closed it): the screen with Try again, at once, instead of a failure on the
-  // next save. Try again closes what is left of this launch's storage and starts it again. Set
-  // below, after the restart it leads to (each refers to the other).
-  late void Function(StorageStart) watchTaken;
+  // next save. Try again closes the storage the app is on now (not the launch's first one: after
+  // "Delete everything" on a launch that ran on the old database it is another) and starts it
+  // again (`storage/taken.dart`).
+  late final StorageTaken taken;
 
   // The storage could not be opened again after "Delete everything" (its files are removed and
   // the new ones would not open): the start goes through its screens again - a blocked one asks
@@ -296,39 +299,24 @@ Future<void> runAgentApp({
     final again = await begin();
     deps
       ..storage = again.storage
-      ..storageFailed = again.failed;
+      ..storageFailed = again.failed
+      ..storageStopped = again.stopped;
     runApp(DemoRoot(key: UniqueKey(), deps: deps, restartStorage: restartStorage));
     lookLater(again);
-    watchTaken(again);
+    taken.watch(again);
   }
 
-  StreamSubscription<StorageBlocked>? taken;
-  watchTaken = (StorageStart s) {
-    unawaited(taken?.cancel());
-    taken = null;
-    final stream = s.detached;
-    if (stream == null) return;
-    final storage = s.storage;
-    taken = stream.listen((problem) async {
+  taken = StorageTaken(
+    current: () => deps.storage,
+    show: (problem, retry) async {
       await words;
       setAppLanguage(startLanguage);
-      runApp(
-        StorageErrorScreen(
-          problem: problem,
-          onRetry: () async {
-            try {
-              await storage.close();
-            } catch (_) {
-              // What is closed, or taken, is closed.
-            }
-            await restartStorage();
-          },
-        ),
-      );
-    });
-  };
+      runApp(StorageErrorScreen(problem: problem, onRetry: retry));
+    },
+    restart: restartStorage,
+  );
 
   runApp(DemoRoot(deps: deps, restartStorage: restartStorage));
   lookLater(start);
-  watchTaken(start);
+  taken.watch(start);
 }

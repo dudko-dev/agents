@@ -23,6 +23,7 @@ import 'package:dudko_agent_app/settings/demo_settings.dart';
 import 'package:dudko_agent_app/storage/app_storage.dart';
 import 'package:dudko_agent_app/storage/start_types.dart';
 import 'package:dudko_agent_app/storage/start_web.dart' as web_start;
+import 'package:dudko_agent_app/storage/taken.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart'
     show ChatRecord, ChatStore, openAgentDatabase;
 import 'package:dudko_agent_flutter/migration.dart';
@@ -751,6 +752,11 @@ void main() {
       expect(run.storage.onPorts, isFalse);
       expect(moves, 0, reason: 'not a single record was written to the new store');
       expect(run.watch.log.join('\n'), contains('there is not room'));
+      // Not enough room is not "no estimate": the state the app reports says which, and so does the
+      // log.
+      expect(run.start.stopped, MoveStopped.noRoom);
+      expect(run.watch.log.join('\n'), contains('not enough room'));
+      expect(run.watch.log.join('\n'), isNot(contains('no estimate')));
       expect(await chatIds(run.storage), ['chat-1']);
       expect((await newStore()).chats, isEmpty);
       await stop();
@@ -761,6 +767,26 @@ void main() {
       expect(next.start.failed, isFalse);
       expect(moves, 1);
       expect(await chatIds(next.storage), ['chat-1']);
+    });
+
+    test('a move that fails is neither: its own reason, with the trace in the log', () async {
+      await seedOld();
+      web_start.migrateOld =
+          ({required legacy, required backend, options = const MigrationOptions()}) =>
+              throw StateError('cut short');
+      final run = await launch();
+      expect(run.start.failed, isTrue);
+      expect(run.start.stopped, MoveStopped.failed);
+      final log = run.watch.log.join('\n');
+      expect(log, contains('could not be moved'));
+      expect(log, isNot(contains('no estimate')));
+      expect(log, isNot(contains('not enough room')));
+      await stop();
+      // A launch that is not on the old database has no reason to give.
+      web_start.migrateOld = defaults.migrateOld;
+      final next = await launch();
+      expect(next.start.failed, isFalse);
+      expect(next.start.stopped, isNull);
     });
 
     test('a browser that will not say how much room there is: not moved either', () async {
@@ -776,6 +802,10 @@ void main() {
       expect(run.start.failed, isTrue);
       expect(moves, 0);
       expect(run.watch.log.join('\n'), contains('would not say'));
+      // No estimate is not "not enough room": the app can tell the two apart, and so can the log.
+      expect(run.start.stopped, MoveStopped.noEstimate);
+      expect(run.watch.log.join('\n'), contains('no estimate'));
+      expect(run.watch.log.join('\n'), isNot(contains('not enough room')));
       expect(await chatIds(run.storage), ['chat-1']);
       await stop();
 
@@ -803,6 +833,7 @@ void main() {
           await seedOld();
           final run = await launch();
           expect(run.start.failed, isTrue, reason: 'no estimate, no move');
+          expect(run.start.stopped, MoveStopped.noEstimate);
         },
       );
     });
@@ -1248,6 +1279,38 @@ void main() {
       final run = await starting;
       expect(run.start.failed, isFalse);
       expect(run.storage.onPorts, isTrue);
+      expect(await chatIds(run.storage), ['chat-1']);
+    });
+
+    test('a second window behind a launch that runs on the old database is told within a few '
+        'seconds that it waits, and goes on waiting as long as that launch lasts', () async {
+      await seedOld();
+      web_start.migrateOld =
+          ({required legacy, required backend, options = const MigrationOptions()}) =>
+              throw StateError('cut short');
+      final first = await launch();
+      expect(first.start.failed, isTrue);
+      web_start.migrateOld = defaults.migrateOld;
+      final w = Watch();
+      final clock = Stopwatch()..start();
+      final starting = launch(watch: w);
+      await until(() => w.waits.contains(true), seconds: 5);
+      expect(clock.elapsed, lessThan(const Duration(seconds: 5)));
+      // The screen that says what the window is doing, then the line that says why it waits.
+      expect(w.screens, ['updating', 'waiting']);
+      // It is not a failure that ends the wait: the launch it waits for may be open for hours.
+      await Future<void>.delayed(const Duration(seconds: 2));
+      expect(w.screens, ['updating', 'waiting']);
+      expect(w.blocked, isEmpty);
+      var started = false;
+      unawaited(starting.then((_) => started = true));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(started, isFalse, reason: 'not let in while the other window runs on the old data');
+
+      await first.storage.close();
+      final run = await starting;
+      expect(w.screens, ['updating', 'waiting', 'resumed']);
+      expect(run.start.failed, isFalse);
       expect(await chatIds(run.storage), ['chat-1']);
     });
 
@@ -1713,6 +1776,45 @@ void main() {
       await IndexedDbStorage.deleteDatabase(storeName).timeout(const Duration(seconds: 10));
       await until(() => seen.isNotEmpty);
       expect(seen.single.detail, contains('another window'));
+    });
+
+    test('Try again closes the storage the app is on: after "Delete everything" on a launch that '
+        'ran on the old database that is the new store, not the old database the launch began '
+        'with', () async {
+      await seedOld();
+      web_start.migrateOld =
+          ({required legacy, required backend, options = const MigrationOptions()}) =>
+              throw StateError('cut short');
+      final run = await launch();
+      expect(run.start.failed, isTrue);
+      // What the app holds: the launch's storage, then the one it goes on with (`DemoDeps.storage`).
+      AppStorage current = run.start.storage;
+      final retries = <Future<void> Function()>[];
+      var restarts = 0;
+      final taken = StorageTaken(
+        current: () => current,
+        show: (problem, retry) async => retries.add(retry),
+        restart: () async => restarts++,
+      );
+      taken.watch(run.start);
+      current = await run.storage.deleteEverything();
+      expect(identical(current, run.start.storage), isFalse);
+      expect(current.onPorts, isTrue);
+
+      // Another window takes the new store from under the app.
+      await IndexedDbStorage.deleteDatabase(storeName).timeout(const Duration(seconds: 10));
+      await until(() => retries.isNotEmpty);
+      // A store the browser took away is detached, not closed: only Try again closes it.
+      await expectLater(
+        (current as PortStorage).backend.call('kv.get', {'ns': 'main', 'key': 'k'}),
+        throwsA(isA<Object>().having((e) => '$e', 'text', isNot(contains('is closed')))),
+      );
+      await retries.first();
+      expect(restarts, 1);
+      await expectLater(
+        current.backend.call('kv.get', {'ns': 'main', 'key': 'k'}),
+        throwsA(isA<StateError>().having((e) => e.message, 'message', contains('is closed'))),
+      );
     });
 
     test('a launch on the old database is told too', () async {

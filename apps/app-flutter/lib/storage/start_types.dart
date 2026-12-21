@@ -12,9 +12,32 @@ typedef StorageLog = void Function(String line);
 /// false when the person cancelled.
 typedef StorageSaveFile = Future<bool> Function(String name, Uint8List bytes);
 
+/// Why a launch is on the old database although its move was due ([StorageStart.stopped]).
+enum MoveStopped {
+  /// The move was tried and failed, or ended without completing, or the new store could not be
+  /// made.
+  failed,
+
+  /// The browser said how much room there is, and it is not enough for the copy of the old
+  /// database (the free quota against twice its size). Nothing of the move was written.
+  noRoom,
+
+  /// The browser would not say how much room there is (no `navigator.storage.estimate()`, or it
+  /// refused or answered nothing usable): the move is not started on a guess. Nothing of it was
+  /// written. Told apart from [noRoom] because the remedy differs - there is nothing the person
+  /// can free to make a browser answer.
+  noEstimate,
+}
+
 /// What a start returns.
 class StorageStart {
-  const StorageStart(this.storage, {this.failed = false, this.afterFirstFrame, this.detached});
+  const StorageStart(
+    this.storage, {
+    this.failed = false,
+    MoveStopped? stopped,
+    this.afterFirstFrame,
+    this.detached,
+  }) : stopped = stopped ?? (failed ? MoveStopped.failed : null);
 
   /// Where the app keeps what it keeps for this launch.
   final AppStorage storage;
@@ -23,6 +46,10 @@ class StorageStart {
   /// complete, so the old one is the data), nothing is written to the new store, and the app
   /// tells the person (the next launch tries again).
   final bool failed;
+
+  /// Why, when [failed]: the move failed, or it was not started for want of room or of an answer
+  /// about room. Null when the launch is not on the old database.
+  final MoveStopped? stopped;
 
   /// Told when the database was taken from under this launch (the web: another window is deleting
   /// or upgrading it, or the browser closed it): the app shows its screen with Try again at once,

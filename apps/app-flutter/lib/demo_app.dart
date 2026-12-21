@@ -91,6 +91,7 @@ import 'skills/import.dart';
 import 'skills/skills_section.dart';
 import 'skills/store.dart';
 import 'storage/app_storage.dart';
+import 'storage/start_types.dart' show MoveStopped;
 import 'speech/stt_model.dart';
 import 'speech/stt_ui.dart';
 import 'tts/tts_model.dart';
@@ -102,6 +103,7 @@ class DemoDeps {
   DemoDeps({
     required this.storage,
     this.storageFailed = false,
+    this.storageStopped,
     required this.vault,
     required this.mcp,
     this.device,
@@ -145,6 +147,11 @@ class DemoDeps {
   /// The old database could not be moved to the new store on this launch (`storage/start_io.dart`):
   /// the app runs on the old one and tells the person once.
   bool storageFailed;
+
+  /// Why, when [storageFailed]: the move failed, or it was not started for want of room, or because
+  /// the browser would not say how much room there is (`MoveStopped`). The app logs it; null when
+  /// the launch is on the new store.
+  MoveStopped? storageStopped;
 
   /// Where the keys are kept.
   final SecretVault vault;
@@ -279,7 +286,8 @@ class _DemoRootState extends State<DemoRoot> {
     onStorage: (next) => setState(() {
       widget.deps
         ..storage = next
-        ..storageFailed = false;
+        ..storageFailed = false
+        ..storageStopped = null;
       _built++;
     }),
   );
@@ -1667,6 +1675,10 @@ class DemoAppState extends State<DemoApp> {
   /// one, nothing is lost, and the next launch tries again. Said once, without blocking anything.
   void _tellStorage() {
     if (!mounted) return;
+    developer.log(
+      'The storage stayed on the old database: ${_deps.storageStopped?.name ?? 'failed'}',
+      name: 'storage',
+    );
     _messenger.currentState?.showSnackBar(
       SnackBar(content: Text(tr('fl.storage.failed')), duration: const Duration(seconds: 12)),
     );

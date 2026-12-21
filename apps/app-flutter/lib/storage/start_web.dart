@@ -242,6 +242,17 @@ class _MoveFailed implements Exception {
   final StackTrace stack;
 }
 
+/// The move was not started, and not because anything failed: the browser has not room for the copy
+/// of the old database, or will not say whether it has ([MoveStopped.noRoom], [MoveStopped.noEstimate]).
+class _HeldBack implements Exception {
+  _HeldBack(this.stopped, this.message);
+  final MoveStopped stopped;
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
 /// Another window made the new store while this one could not: look again.
 class _Again implements Exception {
   const _Again();
@@ -439,13 +450,21 @@ Future<StorageStart> _attempt(StorageNames names, StorageStartOptions o, _Screen
     try {
       await _settle(current, names, o, session);
     } on _MoveFailed catch (f) {
-      _say(
-        o,
-        'The old database could not be moved, staying on the old one: ${_describe(f.cause)}\n${_trace(f.stack)}',
-      );
+      final cause = f.cause;
+      final stopped = cause is _HeldBack ? cause.stopped : MoveStopped.failed;
+      _say(o, switch (stopped) {
+        MoveStopped.noEstimate =>
+          'The old database was not moved: no estimate of the room there is (the browser would '
+              'not give one), staying on the old one: ${_describe(cause)}',
+        MoveStopped.noRoom =>
+          'The old database was not moved: not enough room, staying on the old one: '
+              '${_describe(cause)}',
+        MoveStopped.failed =>
+          'The old database could not be moved, staying on the old one: ${_describe(cause)}\n${_trace(f.stack)}',
+      });
       // Another window may have finished it while this one failed at it.
       final done = await _isComplete(current);
-      if (!done) return await _fallback(names, o, session, current, detach);
+      if (!done) return await _fallback(names, o, session, current, detach, stopped: stopped);
     }
     return await _ports(current, names, o, session, detach);
   } catch (_) {
@@ -587,14 +606,16 @@ Future<void> _checkRoom(Database old) async {
   final size = await measureOld(old);
   final room = await storageEstimate();
   if (room == null) {
-    throw StateError(
+    throw _HeldBack(
+      MoveStopped.noEstimate,
       'the browser would not say how much room there is for the copy of the old database '
       '($size bytes): not moved',
     );
   }
   final free = room.quota - room.usage;
   if (free < size * oldRoomFactor) {
-    throw StateError(
+    throw _HeldBack(
+      MoveStopped.noRoom,
       'there is not room for the copy of the old database: it is $size bytes and $free are free '
       '(${room.usage} of ${room.quota} used); not moved',
     );
@@ -611,6 +632,7 @@ Future<StorageStart> _fallback(
   IndexedDbStorage? store,
   _Detach detach, {
   _Blocked? cannotMake,
+  MoveStopped stopped = MoveStopped.failed,
 }) async {
   var start = session.start;
   if (start == null) {
@@ -638,7 +660,7 @@ Future<StorageStart> _fallback(
     land: (closeOld) => _land(names, closeOld, held.release, detach),
     onClose: held.release,
   );
-  return StorageStart(storage, failed: true, detached: detach.stream);
+  return StorageStart(storage, failed: true, stopped: stopped, detached: detach.stream);
 }
 
 /// The new store is the data: the ports, over a backend that can be replaced.
