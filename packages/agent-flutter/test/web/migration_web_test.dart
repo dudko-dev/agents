@@ -351,15 +351,21 @@ void main() {
     // "Not there" is a fresh install: the new store is marked complete and the old data is never
     // moved. So only what is shown to hold nothing is "not there"; the rest is told, and the start
     // shows its screen with Try again.
-    Future<void> isUnreadable(String name) => expectLater(
+    Future<void> isUnreadable(String name, {String? why}) => expectLater(
       legacyExists(name).timeout(const Duration(seconds: 5)),
-      throwsA(isA<StateError>().having((e) => e.message, 'message', contains(name))),
+      throwsA(
+        isA<StateError>().having(
+          (e) => e.message,
+          'message',
+          allOf(contains(name), contains(why ?? '')),
+        ),
+      ),
     );
 
     test('object stores that are not sembast\'s', () async {
       final name = fresh('other');
       await rawMake(name, {'something': []});
-      await isUnreadable(name);
+      await isUnreadable(name, why: "not sembast's");
       expect((await rawState(name))!.version, 1, reason: 'asking made nothing of it');
     });
 
@@ -370,10 +376,10 @@ void main() {
           ('meta', {'version': 1, 'sembast': 1}),
         ],
       });
-      await isUnreadable(name);
+      await isUnreadable(name, why: "not sembast's");
       final other = fresh('half-entry');
       await rawMake(other, {'entry': []});
-      await isUnreadable(other);
+      await isUnreadable(other, why: "not sembast's");
     });
 
     test('a meta record that does not say sembast: a number', () async {
@@ -424,6 +430,68 @@ void main() {
         reason: 'nothing was opened for it',
       );
       expect(await legacyExists(name), isTrue, reason: 'and once it reads, it is there');
+    });
+
+    test('a read that fails where there is a meta record and nothing else', () async {
+      // Without the request's own error the answer would be "no entries, so nothing there".
+      final name = fresh('read-fails-empty');
+      await rawMake(name, {
+        'info': [
+          ('meta', {'version': 1, 'sembast': 1}),
+        ],
+        'entry': [],
+      });
+      expect(await legacyExists(name), isTrue);
+      await withPatch(readFails, () => isUnreadable(name));
+    });
+
+    test('a transaction that reports an error of its own', () async {
+      final name = fresh('tx-error');
+      await seedOld(name);
+      await withPatch('''
+        const proto = IDBDatabase.prototype; const original = proto.transaction;
+        proto.transaction = function (...args) {
+          const tx = original.apply(this, args);
+          queueMicrotask(() => tx.onerror && tx.onerror({ preventDefault() {} }));
+          return tx;
+        };
+        return () => { proto.transaction = original; };
+        ''', () => isUnreadable(name));
+      expect(await legacyExists(name), isTrue);
+    });
+
+    test('a count that answers with something that is not a number', () async {
+      final name = fresh('count-garbage');
+      await rawMake(name, {'info': [], 'entry': []});
+      expect(await legacyExists(name), isFalse, reason: 'as it is: sembast\'s stores, empty');
+      await withPatch('''
+        const proto = IDBObjectStore.prototype; const original = proto.count;
+        proto.count = function () { return { result: 'not a number' }; };
+        return () => { proto.count = original; };
+        ''', () => isUnreadable(name));
+    });
+
+    test('a look that failed leaves nothing open: the database can be deleted at once', () async {
+      final name = fresh('left-open');
+      await seedOld(name);
+      await withPatch(readFails, () => isUnreadable(name));
+      await deleteFenced(name, blockedFor: const Duration(seconds: 2));
+      expect(await idbHas(name), isFalse);
+    });
+
+    test('a delete that the browser refuses is told, and the database is as it was', () async {
+      final name = fresh('delete-refused');
+      await seedOld(name);
+      await withPatch('''
+        const proto = IDBFactory.prototype; const original = proto.deleteDatabase;
+        proto.deleteDatabase = function () {
+          const request = {};
+          queueMicrotask(() => request.onerror && request.onerror({}));
+          return request;
+        };
+        return () => { proto.deleteDatabase = original; };
+        ''', () => expectLater(deleteFenced(name), throwsA(isA<StateError>())));
+      expect(await idbHas(name), isTrue);
     });
 
     test('a count that fails', () async {
