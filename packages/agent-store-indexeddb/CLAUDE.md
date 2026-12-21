@@ -78,6 +78,14 @@ pnpm --filter @dudko.dev/agent-store-indexeddb build:pages && \
 - `tests/*.test.ts` run in Node (`node --test`): the pure parts. `e2e/*.spec.ts` run in Chromium
   (Playwright): `contract.spec.ts` is the contract's runner against `tool/browser-harness.ts`, the
   rest is the engine (keys, atomicity, blobs, locks, versions and signals, notices between tabs).
+  `tabs.spec.ts` is two and three pages of ONE browser context (one origin, one IndexedDB, one
+  BroadcastChannel) on one database, each a production `IndexedDbStorage`, saving one chat at
+  once with `messages.saveChat`, in lockstep and free running, with and without a header that
+  changes: every run of every tab is in the chat exactly once, in order, with the usage summed,
+  every tab lists the same chat and heard the others' commits, and some saves merged (a run with
+  none proves nothing). The tab's loop is serialised into the page (`run.toString()`): no
+  closures. A store that re-adds a view to itself at every save doubles the chat each time, so a
+  tab whose view outgrows what was saved is stopped.
   Rebuild the page (`build:pages`) after a change to `src/`, or the browser runs the old code.
 - Chromium is Playwright's (`/opt/pw-browsers/chromium` or `DUDKO_STORE_CHROME`); `--no-sandbox`
   is added when the process is root. On a shared machine run the browser tests under the shared
