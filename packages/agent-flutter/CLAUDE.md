@@ -214,8 +214,21 @@ avoided goes in the README.
   old chat), `canonical.dart` (sembast values to plain JSON, SHA-256 sums that do not depend on
   order), `lock.dart` (`MigrationLock`: an in-isolate queue + `lock_io.dart`'s owner file
   `<db>.migrate.owner` for isolates of one process + the OS lock `<db>.migrate.lock` for other
-  processes), `legacy_open.dart` (`openLegacyDatabase`: sembast `readOnly` on a PRIVATE factory,
-  never sembast's shared instance of the path), `report.dart`.
+  processes; in a browser `lock_web.dart`, a Web Lock named `dudko-agent:migrate:<name>`, which
+  throws `UnsupportedError` without Web Locks - never a move without a lock), `legacy_open.dart`
+  (`openLegacyDatabase`, `legacyExists`: sembast `readOnly` on a PRIVATE factory, never sembast's
+  shared instance of the path; in a browser `legacy_idb_web.dart`, below), `report.dart`.
+  **The web's old database** (`legacy_idb_web.dart`, read its header): sembast_web opens at IndexedDB
+  version 2 and does not handle `versionchange`, so an old tab never lets go and keeps writing; the
+  move opens the database through a factory of its own that asks for version 3, a request the
+  browser holds until every old connection is closed and that sembast_web cannot open afterwards
+  (`VersionError`) - the barrier that detaches the previous release's tabs. The connection refuses
+  every read-write transaction (sembast's `readOnly` mode writes through on the web), closes on
+  `versionchange`, and an absent database is never made (sembast's own existence check makes one).
+  `test/web/migration_web_test.dart` (`flutter test --platform chrome`) and
+  `tool/web_migration_tabs.mjs` (`flutter:test-tabs`: real tabs through Playwright) hold all of it;
+  every guard there has a mutation check. The web has no file to stat: `legacyStat` is null and the
+  old database is compared by what it holds.
   **The hard rule (README): the app never writes the new stores before `@complete`, and never writes
   sembast after it.** Until `@complete` the migration removes a row only when IT wrote it (the
   snapshot in `kv` `sembast~migration`, kept for EVERY row the records make, in two slots

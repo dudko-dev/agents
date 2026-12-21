@@ -788,7 +788,50 @@ its chat would be replaced by the old one. (The app's
 switch to the ports waits for `isMigrationComplete`: the reference app, `apps/app-flutter`, moves
 once at start-up behind an "Updating storage" screen, stays on the old database for a launch where
 the move cannot be done, and writes sembast never again once it is complete - see its README,
-"Storage".) The web has no SQLite backend here: there is no move on the web.
+"Storage".)
+
+#### On the web
+
+The old database is sembast_web's IndexedDB database, and the move is the same one, onto
+`dudko_agent_store_indexeddb`'s `IndexedDbStorage` (the app adds that package, as it adds the SQLite
+one on a device). `path` is the IndexedDB database's name (`openAgentDatabase(name:)`), and three
+things are different:
+
+- **Closing the other windows.** `openLegacyDatabase(name, onBlocked: ...)` is also what detaches the
+  tabs of the previous release from the old data, and it can wait for them. sembast_web does not
+  close its connection when another tab asks for a newer version of the database, and an old tab
+  that stays open goes on writing into it: those writes would be lost after the move. So the open
+  asks for IndexedDB version 3 where sembast_web asks for 2 (the stores are the same). The browser
+  holds that request until every connection to the database is closed, and tabs of the previous
+  release that open meanwhile are queued behind it; once it is through, sembast_web cannot open the
+  database at all (`VersionError`: it asks for 2), so nothing of the previous release can write to it
+  again. `onBlocked` is called once when it has to wait: tell the person to close the other windows
+  of the app. (`tool/web_migration_tabs.mjs` runs this with real tabs; the whole account is in
+  `src/store/migration/legacy_idb_web.dart`.) **Not checked: what a reloaded tab loads under the
+  app's service worker.** If the service worker still serves the old build to it, that build is the
+  previous release again, and by the above it gets the `VersionError` (it asks for version 2): its
+  error, not a write. That a Flutter service worker does or does not serve the old build for one more
+  load is not something these tests run.
+- **The lock is a Web Lock** (`MigrationLock.beside(name)`): one holder across every tab and window of
+  the origin, given back by the browser when a tab is closed or crashes. Where there are no Web
+  Locks (an insecure page, an old browser) taking it throws an `UnsupportedError`, and the move is not
+  made without it. Take the lock first, then open the old database (the open may wait for the other
+  windows: only the window that holds the lock waits), then move under the lock you hold
+  (`MigrationOptions(lock: MigrationLock.inIsolate(...))`).
+- **Read only is enforced at the IndexedDB level.** sembast's `DatabaseMode.readOnly` is not read only
+  on the web: it refuses a write after the write reached IndexedDB (the record is kept, the call
+  throws), so the connection `openLegacyDatabase` opens refuses every transaction that could write.
+  The old database is not changed by the move (its revision and entries are the same after it, which
+  `test/web/migration_web_test.dart` checks), and it gives way to a delete (another window's
+  "Delete everything").
+
+`legacyExists(name)` asks whether the old database is there without making it (opening an IndexedDB
+database that is not there makes it, and sembast's own check does exactly that). It does not use
+`indexedDB.databases()`, which Firefox before 126 (the ESR 115) does not have: it opens the database
+and aborts the upgrade that would make it, so the answer is the same on every browser, and "the
+browser cannot list databases" is never read as "there is no old database" (a fresh install, marked
+complete) or as "nothing to move". `test/web/migration_web_test.dart` runs the look, the open and the
+whole move with that method hidden.
 
 ### A chat in your app's routes
 

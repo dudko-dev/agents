@@ -143,6 +143,13 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  dudko_agent_store_indexeddb:
+    dependency: "direct dev"
+    description:
+      path: "../agent-store-indexeddb-dart"
+      relative: true
+    source: path
+    version: "0.1.0"
   dudko_agent_store_sqlite:
     dependency: "direct dev"
     description:
@@ -355,7 +362,7 @@ packages:
     source: hosted
     version: "4.1.2"
   idb_shim:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: idb_shim
       sha256: "44f89bcbb253ac60c91d1827987c3f5967a3bccb89a0187c837f926e83ca1baa"
@@ -523,7 +530,7 @@ packages:
     source: hosted
     version: "0.6.2"
   path:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: path
       sha256: "75cca69d1490965be98c73ceaea117e8a04dd21217b37b292c9ddbec0d955bc5"

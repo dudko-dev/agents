@@ -1,9 +1,10 @@
-// The one-time move from the old sembast database to the storage ports, on a device.
+// The one-time move from the old sembast database to the storage ports, on a device or in a browser.
 //
 // - READ ONLY on the old side: the database is only read (open it with `openLegacyDatabase`, which
 //   is sembast's `readOnly` mode on a factory of its own: nothing is compacted, every write throws,
-//   and the app's own instance of the same file is neither shared nor closed). It is never
-//   changed, and stays as it was for three releases.
+//   and the app's own instance of the same file is neither shared nor closed; in a browser every
+//   read-write transaction is refused underneath, and it detaches the tabs of the previous release
+//   first - `legacy_idb_web.dart`). It is never changed, and stays as it was for three releases.
 // - ONE STORE AT A TIME, in key order, a record at a time: sembast holds the whole database in
 //   memory, so the migration adds as little as it can to that - one record's copy, a call of at
 //   most a few megabytes, and the keys of the store being moved. Nothing is read twice at once.

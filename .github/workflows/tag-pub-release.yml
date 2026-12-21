@@ -168,6 +168,6 @@ jobs:
             start_or_wait "$package" "$dir" dudko_agent
           done
 
-          # On the core, the ports and the SQLite store (its tests use it): the Flutter package.
+          # On the core, the ports and the SQLite and IndexedDB stores (its tests use them): the Flutter package.
           tag_package dudko_agent_flutter packages/agent-flutter
-          start_or_wait dudko_agent_flutter packages/agent-flutter dudko_agent dudko_agent_store dudko_agent_store_sqlite
+          start_or_wait dudko_agent_flutter packages/agent-flutter dudko_agent dudko_agent_store dudko_agent_store_sqlite dudko_agent_store_indexeddb

@@ -552,6 +552,11 @@ jobs:
       - run: pnpm nx run app-flutter:flutter:gen-check
       - run: pnpm nx run agent-flutter:flutter:test
       - run: pnpm nx run agent-flutter:flutter:test-web
+      # The move of the old web database with real tabs (Playwright's Chromium, as the browser
+      # jobs have it): a tab of the previous release open and writing, tabs of this one moving it.
+      - name: Install Chromium
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && pnpm --filter @dudko.dev/agent-web-react exec playwright install --with-deps chromium
+      - run: pnpm nx run agent-flutter:flutter:test-tabs
       - run: pnpm nx run app-flutter:flutter:test
       # The store build (`--dart-define=STORE=true`, lib/distribution.dart): its guards as built.
       - run: pnpm nx run app-flutter:flutter:test-store

@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- **The move of the old database works on the web**: `migrateFromSembast` moves sembast_web's
+  IndexedDB database onto `dudko_agent_store_indexeddb`'s `IndexedDbStorage`, with the same engine,
+  fingerprints, snapshots and resume as on a device. `openLegacyDatabase(name, onBlocked: ...)` also
+  detaches the tabs of the previous release: sembast_web does not close its connection when another
+  tab asks for a newer version, so the open asks for version 3 (the stores are the same) and waits for
+  them to close; afterwards sembast_web cannot open the database (`VersionError`), so nothing of the
+  previous release writes to it again. The connection is read only for real (sembast's own read-only
+  mode writes through on the web). `MigrationLock.beside(name)` is a Web Lock there (it throws
+  `UnsupportedError` where there are none: no move without a lock). New: `legacyExists(path)`, which
+  asks whether the old database is there without making it, by opening it (not by
+  `indexedDB.databases()`, which Firefox before 126 does not have). Adds `idb_shim` and `path` as direct
+  dependencies (both already in the resolution through sembast_web).
+
 ## 0.5.0
 
 _2026-12-21_

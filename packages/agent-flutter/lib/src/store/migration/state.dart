@@ -340,14 +340,16 @@ Future<MigrationStatus> migrationStatus(StorageBackend backend, {String? legacyP
   final done = await readCompleted(backend);
   if (done == null) return const MigrationStatus(complete: false);
   if (legacyPath == null) return const MigrationStatus(complete: true);
+  // A browser has no file to take a size and time of (the stat is null whether the database is
+  // there or not): it is told by `legacyExists`, and compared by what it holds.
   final stat = await legacyStat(legacyPath);
-  if (stat == null) {
+  if (stat == null && !await legacyExists(legacyPath)) {
     return MigrationStatus(
       complete: true,
       note: done.none ? null : 'there is no old database any more',
     );
   }
-  if (!done.none && stat.size == done.size && stat.modified == done.modified) {
+  if (stat != null && !done.none && stat.size == done.size && stat.modified == done.modified) {
     return const MigrationStatus(complete: true);
   }
   final db = await openLegacyDatabase(legacyPath);
