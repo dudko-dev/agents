@@ -75,6 +75,8 @@ test('it holds the key statements', () => {
     'Delete everything on this device',
     'in an SQLite database file and a folder of file contents',
     'stays in that folder for three more releases',
+    'in IndexedDB for this site',
+    'stays in your browser for three more releases',
     'Nothing of this goes to us',
     // What does reach a server of ours, said as it is.
     'support chat',
