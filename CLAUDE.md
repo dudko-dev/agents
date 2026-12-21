@@ -206,7 +206,8 @@ package, six private apps and private examples (with their shared package):
   manifest, notices to other tabs on a BroadcastChannel, `exists` that says yes, no or unknown, `onBlocked`
   and `onDetached` signals, `withWebLock`. The arguments of every call are checked by an interpreter of
   the contract's schema (generated, `schema:check`; no `ajv`, no `eval`). The contract's scenarios and
-  merge cases run against it in Chromium (Playwright) through the contract's Node runner, and its engine
+  merge cases run against it in Chromium (Playwright) through the contract's Node runner, two and three tabs of
+  one browser save one chat at the same time (`e2e/tabs.spec.ts`: no run lost), and its engine
   tests run there too; the pure parts run in Node (`test`). A rule has a test and a mutation check - its
   own `CLAUDE.md` lists them. Its checks run in `ci.yml` (job "Browser (storage on IndexedDB)") and the
   Checks job.

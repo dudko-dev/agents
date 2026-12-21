@@ -112,7 +112,8 @@ The browser tests serve a page bundle (`build/page.js`, made by `build:pages` wi
 fake secure origin `https://dudko-store.test` through Playwright's `page.route`, so IndexedDB, Web
 Locks and BroadcastChannel are the browser's own. `e2e/contract.spec.ts` runs the contract's
 runner with `tool/browser-harness.ts` as the harness (the 25 scenarios) and `tool/merge-cases.ts`
-(the chat-merge cases). The browser is Playwright's Chromium; set `DUDKO_STORE_CHROME` to use another
+(the chat-merge cases); `e2e/tabs.spec.ts` runs two and three real tabs of one browser saving one
+chat at the same time (no run is lost). The browser is Playwright's Chromium; set `DUDKO_STORE_CHROME` to use another
 executable.
 
 ## Known limits
