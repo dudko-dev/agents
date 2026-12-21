@@ -88,8 +88,11 @@ found on the next save:
   overlap one after the other, so the read-merge-write of `messages.saveChat` from two tabs cannot
   interleave and **no run is lost**: the second save merges what the first stored, by the
   contract's rules (a port of `reference/merge.ts`, held to the same fixtures; the merge is in
-  `dudko_agent_store`). Nothing inside a transaction waits for anything that is not an IndexedDB
-  request, or the browser commits it early.
+  `dudko_agent_store`). The repository's tests run this for real: two and three pages of one
+  browser on one database, each saving the same chat at the same time (in lockstep and free
+  running), and every run of every tab is in the chat exactly once, in the order of its turn.
+  Nothing inside a transaction waits for anything that is not an IndexedDB request, or the
+  browser commits it early.
 - **Schema version 1 = IndexedDB version 1.** One object store per table of the contract, the SQL
   column names as the row's properties, JSON as text, booleans as 0 and 1, bytes as `Uint8Array`,
   one change counter per owner (`owner_state`), `legacy_key` for ids an older store had. A database

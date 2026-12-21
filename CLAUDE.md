@@ -193,7 +193,8 @@ package, six private apps and private examples (with their shared package):
   (`schema_too_new`), notices to other tabs on a BroadcastChannel (kind, operation, key - never a
   value) and `withWebLock` (Web Locks) for what runs in one tab at a time. The contract's scenarios and
   merge cases run against it in Chromium (Playwright) through the contract's Node runner
-  (`tool/browser_harness.mjs`), and its engine tests in Chrome as JavaScript and WebAssembly. A rule has
+  (`tool/browser_harness.mjs`), two and three tabs of one browser save one chat at the same time
+  (`tool/two_tabs.mjs`: no run lost), and its engine tests run in Chrome as JavaScript and WebAssembly. A rule has
   a test and a mutation check - its own `CLAUDE.md` lists them. Its nx targets are `dart:*` (and
   `dart:test-wasm`); its checks run in `ci.yml` (job "Dart storage on IndexedDB").
 - `apps/app-flutter` — `app-flutter` (the Flutter app "AI Agent by dudko.dev" - short name "AI Agent",

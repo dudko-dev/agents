@@ -448,9 +448,10 @@ jobs:
 
   # The IndexedDB store (packages/agent-store-indexeddb-dart: the storage contract in the browser).
   # Analyze and format, then its tests: the engine's own in Chrome (`dart test -p chrome`, as
-  # JavaScript and as WebAssembly) and the 25 scenarios of agent-protocol/storage plus the chat-merge
+  # JavaScript and as WebAssembly), the 25 scenarios of agent-protocol/storage plus the chat-merge
   # cases through the contract's Node runner, with Playwright's Chromium behind the harness (the
-  # tests compile the page with dart2js). Its own job on the browser image: it needs a browser.
+  # tests compile the page with dart2js), and two and three tabs of one browser saving one chat at
+  # once (tool/two_tabs.mjs). Its own job on the browser image: it needs a browser.
   dart-store-web:
     name: Dart storage on IndexedDB
     needs: changes
