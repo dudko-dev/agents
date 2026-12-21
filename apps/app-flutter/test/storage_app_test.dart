@@ -66,6 +66,31 @@ void main() {
     await tester.pump(const Duration(minutes: 3));
   });
 
+  test('delete everything after a storage that was lost goes back to the chats first', () async {
+    final backend = SqliteBackend.open();
+    addTearDown(backend.dispose);
+    final seen = <int>[];
+    late final PortStorage s;
+    s = PortStorage(
+      backend,
+      erase: () async {
+        seen.add((await s.chats.list()).length);
+        if (seen.length == 1) throw StorageLost(StateError('no room'));
+      },
+    );
+    Future<void> save(String id) => s.chats.save(id, [
+      {'id': 'msg-0', 'role': 'user', 'content': 'mine'},
+    ], now: () => 1000);
+    await save('c1');
+
+    await expectLater(s.deleteEverything(), throwsA(isA<StorageLost>()));
+    await s.deleteEverything();
+    await save('c2');
+    await s.deleteEverything();
+
+    expect(seen, [0, 0, 0], reason: 'a store that was lost once is a store like the others');
+  });
+
   testWidgets('delete everything empties the store the page holds, once', (tester) async {
     var erased = 0;
     final s = await portStorage(tester, onErase: () => erased++);
@@ -294,7 +319,7 @@ void main() {
         expect(f.erased, [0]);
         expect(find.text(tr('fl.storage.deleteFailedTitle')), findsOneWidget);
         expect(
-          find.textContaining('no room'),
+          find.text(tr('fl.storage.deleteFailed', {'error': 'Bad state: no room'})),
           findsOneWidget,
           reason: 'the cause, not the wrapper',
         );

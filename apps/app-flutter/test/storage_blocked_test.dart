@@ -24,12 +24,29 @@ import 'package:dudko_agent_flutter/dudko_agent_flutter.dart' show ChatRecord, V
 import 'package:dudko_agent_flutter/migration.dart';
 import 'package:dudko_agent_store_sqlite/dudko_agent_store_sqlite.dart' show SqliteStorage;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sembast/sembast.dart' show Database;
 
 import 'helpers/child.dart';
 import 'helpers/old_database.dart';
 import 'helpers/start_files.dart';
 
 class _GaveUp implements Exception {}
+
+/// A database that is only closed: all a launch that stays on the old database asks of it before
+/// "Delete everything" (the stores over it are made when they are used).
+class _ClosableDb implements Database {
+  var closed = 0;
+  var failClose = false;
+
+  @override
+  Future<void> close() async {
+    closed++;
+    if (failClose) throw StateError('cannot close');
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 /// The new store's file turned into what is not a database (and its log gone).
 void spoil() {
@@ -601,6 +618,31 @@ void main() {
       },
     );
 
+    test('a window that waits has let go of its store first: nothing is held open under the '
+        'other', () async {
+      await writeOldDatabase(oldPath);
+      final held = await MigrationLock.beside(oldPath).acquire();
+      final made = <SqliteStorage>[];
+      io.openNew = (sqlite, blobs) async {
+        final store = await defaults.openNew(sqlite, blobs);
+        made.add(store);
+        return store;
+      };
+      final watch = Watch();
+      final done = launch(watch: watch);
+      for (var i = 0; i < 200 && !watch.waits.contains(true); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      expect(watch.waits, [true]);
+      expect(made, hasLength(1));
+      await expectLater(isMigrationComplete(made.single), throwsA(anything), reason: 'closed');
+
+      await held.release();
+      final run = await done.timeout(const Duration(seconds: 60));
+      expect(made, hasLength(2), reason: 'the attempt began over, with a store of its own');
+      expect([for (final c in await run.storage.chats.list()) c.id], ['chat-1']);
+    });
+
     test('a lock that cannot be taken while the compaction is put back: blocked too', () async {
       await writeOldDatabase(oldPath);
       File(oldPath).renameSync(oldTempPath);
@@ -633,6 +675,20 @@ void main() {
         }
         await stop();
       }
+    });
+
+    test('with an empty folder of blobs beside it: the folder goes too', () async {
+      await writeOldDatabase(oldPath);
+      io.openNew = (sqlite, blobs) async {
+        File(sqlite).writeAsBytesSync([]);
+        Directory(blobs).createSync(recursive: true);
+        throw StateError('no room');
+      };
+      final run = await launch();
+      expect(run.start.failed, isTrue);
+      expect(FileSystemEntity.typeSync(newPath), FileSystemEntityType.notFound);
+      expect(FileSystemEntity.typeSync('$newPath-blobs'), FileSystemEntityType.notFound);
+      expect([for (final c in await run.storage.chats.list()) c.id], ['chat-1']);
     });
 
     test('a store that was there before the attempt is never removed', () async {
@@ -778,8 +834,16 @@ void main() {
 
     test('a store that cannot be marked after the erase is lost too, and closed', () async {
       final run = await launch();
+      final made = <SqliteStorage>[];
+      io.openNew = (sqlite, blobs) async {
+        final store = await defaults.openNew(sqlite, blobs);
+        made.add(store);
+        return store;
+      };
       io.markComplete = (_) async => throw StateError('read-only');
       await expectLater(run.storage.deleteEverything(), throwsA(isA<StorageLost>()));
+      expect(made, hasLength(1));
+      await expectLater(isMigrationComplete(made.single), throwsA(anything), reason: 'closed');
       io.markComplete = defaults.markComplete;
       expect(await (await run.storage.deleteEverything()).chats.list(), isEmpty);
     });
@@ -844,6 +908,69 @@ void main() {
       expect(again.start.failed, isFalse);
       expect([for (final c in await again.storage.chats.list()) c.id], ['after']);
       expect(File(oldPath).existsSync(), isFalse, reason: 'no old database is made');
+    });
+
+    test('closes the old database before it removes its file, and removes what the move began in '
+        'the new store', () async {
+      await writeOldDatabase(oldPath);
+      final fake = _ClosableDb();
+      io.openOld = (_) async => fake;
+      io.migrateOld =
+          ({required legacy, required backend, options = const MigrationOptions()}) async {
+            // What a move that was cut short left in the new store.
+            await backend.call('kv.put', {
+              'ns': 'main',
+              'key': 'settings',
+              'json': {'half': true},
+            });
+            throw StateError('cut short');
+          };
+      final run = await launch();
+      expect(run.start.failed, isTrue);
+      expect(newStore().settings, isTrue, reason: 'the move wrote that much');
+      final closedAtRemoval = <int>[];
+      io.removePath = (path) async {
+        if (path == oldPath) closedAtRemoval.add(fake.closed);
+        await defaults.removePath(path);
+      };
+
+      final landed = await run.storage.deleteEverything();
+      started.add(landed);
+
+      expect(closedAtRemoval, [1], reason: 'closed once, before the file goes');
+      expect(File(oldPath).existsSync(), isFalse);
+      expect(await landed.chats.list(), isEmpty);
+      expect(
+        await (landed as PortStorage).backend.call('kv.get', {'ns': 'main', 'key': 'settings'}),
+        isNull,
+      );
+    });
+
+    test('an old database that cannot be closed: the page stays on it, nothing is removed, and no '
+        'new store is left open', () async {
+      await writeOldDatabase(oldPath);
+      final fake = _ClosableDb();
+      io.openOld = (_) async => fake;
+      io.migrateOld = ({required legacy, required backend, options = const MigrationOptions()}) =>
+          throw StateError('cut short');
+      final run = await launch();
+      final made = <SqliteStorage>[];
+      io.openNew = (sqlite, blobs) async {
+        final store = await defaults.openNew(sqlite, blobs);
+        made.add(store);
+        return store;
+      };
+      fake.failClose = true;
+
+      await expectLater(
+        run.storage.deleteEverything(),
+        throwsA(isA<StateError>().having((e) => e.message, 'message', 'cannot close')),
+      );
+
+      expect(File(oldPath).existsSync(), isTrue, reason: 'nothing of the old database is removed');
+      expect(made, hasLength(1));
+      await expectLater(isMigrationComplete(made.single), throwsA(anything), reason: 'closed');
+      fake.failClose = false;
     });
 
     test('keeps the lock until the new store is made, the old files are gone and it is let go '
