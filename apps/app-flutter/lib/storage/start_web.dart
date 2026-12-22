@@ -60,7 +60,14 @@ import 'dart:js_interop_unsafe';
 
 import 'package:dudko_agent_flutter/migration.dart';
 import 'package:dudko_agent_store_indexeddb/dudko_agent_store_indexeddb.dart'
-    show Existence, IndexedDbStorage, RemoteNotice, StorageBackend, StorageNotice;
+    show
+        Existence,
+        IdbErrorCode,
+        IndexedDbStorage,
+        RemoteNotice,
+        StorageBackend,
+        StorageError,
+        StorageNotice;
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:sembast/sembast.dart' show Database;
 import 'package:web/web.dart' as web;
@@ -222,6 +229,21 @@ String _describe(Object? error) {
   return 'an error of the browser that cannot be put into words';
 }
 
+/// Whether [error] is the browser saying that the origin has no room left: the store's own code
+/// for it, or the browser's `QuotaExceededError` as it came (a write that threw it).
+@visibleForTesting
+bool isQuotaFailure(Object? error) {
+  if (error is StorageError) return error.code == IdbErrorCode.quotaExceeded;
+  try {
+    if (error.isA<JSObject>()) {
+      return (error as JSObject)['name'].dartify() == 'QuotaExceededError';
+    }
+  } catch (_) {
+    // Nothing of it can be read.
+  }
+  return false;
+}
+
 /// The note kept in the new store once the old database was looked at after its move.
 const _checkNs = 'app';
 const _checkKey = 'legacy-check';
@@ -251,6 +273,12 @@ class _HeldBack implements Exception {
 
   @override
   String toString() => message;
+}
+
+/// Whether the room that a removal of the incomplete store gave back was already tried once for
+/// this start: the start goes again on it once, not for ever.
+class _RoomRetry {
+  bool used = false;
 }
 
 /// Another window made the new store while this one could not: look again.
@@ -314,9 +342,10 @@ Future<StorageStart> startStorage({
 }) async {
   final names = StorageNames(databaseName);
   final screen = _Screen();
+  final retry = _RoomRetry();
   while (true) {
     try {
-      return await _attempt(names, options, screen);
+      return await _attempt(names, options, screen, retry);
     } on _Again {
       continue;
     } catch (e, st) {
@@ -422,7 +451,12 @@ Future<T> _waiting<T>(
   }
 }
 
-Future<StorageStart> _attempt(StorageNames names, StorageStartOptions o, _Screen screen) async {
+Future<StorageStart> _attempt(
+  StorageNames names,
+  StorageStartOptions o,
+  _Screen screen,
+  _RoomRetry retry,
+) async {
   // Not "no" is "there": a browser that cannot list its databases says unknown, and a store that
   // may be there is never answered with the old database.
   final newHere = await IndexedDbStorage.exists(names.store) != Existence.no;
@@ -462,9 +496,17 @@ Future<StorageStart> _attempt(StorageNames names, StorageStartOptions o, _Screen
         MoveStopped.failed =>
           'The old database could not be moved, staying on the old one: ${_describe(cause)}\n${_trace(f.stack)}',
       });
-      // Another window may have finished it while this one failed at it.
+      // Another window may have finished it while this one failed at it. (A marker that cannot be
+      // read is the blocking screen, as ever: nothing is taken away from a store that may be
+      // complete.)
       final done = await _isComplete(current);
-      if (!done) return await _fallback(names, o, session, current, detach, stopped: stopped);
+      if (!done) {
+        // The part of the move that is in the new store keeps its room. When the move stopped for
+        // want of room, that room is what the person's own saves on the old data need.
+        final startOver = await _freeIncomplete(names, o, session, current, stopped, cause, retry);
+        if (startOver) throw const _Again();
+        return await _fallback(names, o, session, current, detach, stopped: stopped);
+      }
     }
     return await _ports(current, names, o, session, detach);
   } catch (_) {
@@ -472,6 +514,62 @@ Future<StorageStart> _attempt(StorageNames names, StorageStartOptions o, _Screen
     await _closeQuietly(store);
     rethrow;
   }
+}
+
+/// The new store of a move that stopped for want of room is removed before the launch goes on the
+/// old data: what the move wrote keeps its room, so every later check of room would answer "none",
+/// the move would never be tried again, and the person's saves on the old data would have less.
+///
+/// Only a store that is not complete ([_isComplete] was read again just before, and says so: a store
+/// that cannot be read is never got here), only under the lock of the old database that this launch
+/// holds (nobody else is moving into it, or completing it), and only for want of room: a move that
+/// failed for another reason keeps what it wrote and resumes at the next launch. A removal that
+/// fails, or that a window holds back, is told and nothing more: the launch goes on the old data.
+///
+/// When the check of room refused, the room is estimated once more with the store gone (once for a
+/// start): where it fits now, the start goes again and the move is made.
+Future<bool> _freeIncomplete(
+  StorageNames names,
+  StorageStartOptions o,
+  _Session session,
+  IndexedDbStorage store,
+  MoveStopped stopped,
+  Object cause,
+  _RoomRetry retry,
+) async {
+  final shortOfRoom =
+      stopped == MoveStopped.noRoom || (stopped == MoveStopped.failed && isQuotaFailure(cause));
+  if (!shortOfRoom) return false;
+  final held = session.start;
+  if (held == null) {
+    _say(o, 'The incomplete new store was kept: the lock of the old database is not held.');
+    return false;
+  }
+  // Closed on purpose: a store that is deleted under its own connection reports itself as taken
+  // from under the app (`onDetached`, "the database was deleted"), and this is not that.
+  await _closeQuietly(store);
+  try {
+    await removeNew(names.store);
+  } catch (e, st) {
+    _say(
+      o,
+      'The incomplete new store could not be removed, staying on the old data with it: '
+      '${_describe(e)}\n${_trace(st)}',
+    );
+    return false;
+  }
+  _say(o, 'The incomplete new store was removed to give its room back.');
+  final old = held.database;
+  if (stopped != MoveStopped.noRoom || retry.used || old == null) return false;
+  try {
+    if (await _roomVerdict(old) != null) return false;
+  } catch (_) {
+    // Whatever it was, the launch is on the old data and the next one asks again.
+    return false;
+  }
+  retry.used = true;
+  _say(o, 'There is room for the move now: starting again.');
+  return true;
 }
 
 Future<bool> _isComplete(StorageBackend store) async {
@@ -603,10 +701,16 @@ Future<void> _move(
 /// launch then runs on the old data, as for any move that does not finish, and asks again at the
 /// next one.
 Future<void> _checkRoom(Database old) async {
+  final refused = await _roomVerdict(old);
+  if (refused != null) throw refused;
+}
+
+/// Null when the browser says there is room for the copy of [old]; else why not.
+Future<_HeldBack?> _roomVerdict(Database old) async {
   final size = await measureOld(old);
   final room = await storageEstimate();
   if (room == null) {
-    throw _HeldBack(
+    return _HeldBack(
       MoveStopped.noEstimate,
       'the browser would not say how much room there is for the copy of the old database '
       '($size bytes): not moved',
@@ -614,12 +718,13 @@ Future<void> _checkRoom(Database old) async {
   }
   final free = room.quota - room.usage;
   if (free < size * oldRoomFactor) {
-    throw _HeldBack(
+    return _HeldBack(
       MoveStopped.noRoom,
       'there is not room for the copy of the old database: it is $size bytes and $free are free '
       '(${room.usage} of ${room.quota} used); not moved',
     );
   }
+  return null;
 }
 
 /// The launch that runs on the old database: opened for writing under the lock this launch holds,

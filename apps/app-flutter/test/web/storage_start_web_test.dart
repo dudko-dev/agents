@@ -30,7 +30,7 @@ import 'package:dudko_agent_flutter/migration.dart';
 import 'package:dudko_agent_flutter/src/store/migration/legacy_idb_web.dart'
     show deleteFenced, fencedIdbVersion;
 import 'package:dudko_agent_store_indexeddb/dudko_agent_store_indexeddb.dart'
-    show IndexedDbStorage, StorageNotice;
+    show IdbErrorCode, IndexedDbStorage, StorageError, StorageNotice;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:web/web.dart' as web;
 
@@ -216,12 +216,18 @@ OldCalls countOld() {
 /// Runs [body] with a change to the browser's own objects, as JavaScript: [patch] is the body of a
 /// function that makes it and returns a function that puts it back.
 Future<T> withPatch<T>(String patch, Future<T> Function() body) async {
-  final restore = globalContext.callMethod<JSFunction>('eval'.toJS, '(() => { $patch })()'.toJS);
+  final restore = installPatch(patch);
   try {
     return await body();
   } finally {
-    restore.callAsFunction();
+    restore();
   }
+}
+
+/// The change [patch] makes (see [withPatch]), left in place until the function it returns is called.
+void Function() installPatch(String patch) {
+  final restore = globalContext.callMethod<JSFunction>('eval'.toJS, '(() => { $patch })()'.toJS);
+  return () => restore.callAsFunction();
 }
 
 /// The browser gives up on a write to [database], after [after] writes to it: the transaction that
@@ -241,6 +247,40 @@ String quotaRunsOut(String database, {int after = 1}) =>
   };
   proto.put = guard(put); proto.add = guard(add);
   return () => { proto.put = put; proto.add = add; };
+''';
+
+/// The browser refuses a write to [database], after [after] writes to it, as it does when the
+/// origin's quota is used up: the write throws a `QuotaExceededError` (what was written before
+/// stays).
+String quotaExceeded(String database, {int after = 1}) =>
+    '''
+  const proto = IDBObjectStore.prototype; const put = proto.put; const add = proto.add;
+  let writes = 0;
+  const guard = (original) => function (...args) {
+    if (this.transaction.db.name === '$database' && ++writes > $after) {
+      throw new DOMException('the quota is used up', 'QuotaExceededError');
+    }
+    return original.apply(this, args);
+  };
+  proto.put = guard(put); proto.add = guard(add);
+  return () => { proto.put = put; proto.add = add; };
+''';
+
+/// Every read of [database] fails (a store that cannot be read: its marker cannot be either).
+String readsFail(String database) =>
+    '''
+  const proto = IDBObjectStore.prototype;
+  const names = ['get', 'getAll', 'getAllKeys', 'openCursor', 'openKeyCursor', 'count'];
+  const originals = names.map((n) => proto[n]);
+  names.forEach((n, i) => {
+    proto[n] = function (...args) {
+      if (this.transaction.db.name === '$database') {
+        throw new DOMException('cannot read', 'UnknownError');
+      }
+      return originals[i].apply(this, args);
+    };
+  });
+  return () => { names.forEach((n, i) => { proto[n] = originals[i]; }); };
 ''';
 
 /// An IndexedDB database [name] at [version] with nothing in it (what a release that knows a newer
@@ -758,7 +798,7 @@ void main() {
       expect(run.watch.log.join('\n'), contains('not enough room'));
       expect(run.watch.log.join('\n'), isNot(contains('no estimate')));
       expect(await chatIds(run.storage), ['chat-1']);
-      expect((await newStore()).chats, isEmpty);
+      expect(await idbHas(storeName), isFalse, reason: 'the store this launch made is not kept');
       await stop();
 
       // Twice as much as it holds is enough.
@@ -1062,6 +1102,339 @@ void main() {
       expect(run.watch.blocked, hasLength(1));
       expect(run.start.failed, isFalse);
       expect(await idbHas(oldName), isFalse, reason: 'no old database is made');
+    });
+  });
+
+  group('a move that ran out of room frees what it wrote', () {
+    /// The move writes one record and is then refused by the browser for want of room.
+    void runOutOfRoom() {
+      web_start.migrateOld =
+          ({required legacy, required backend, options = const MigrationOptions()}) => withPatch(
+            quotaExceeded(storeName),
+            () => migrateFromSembast(legacy: legacy, backend: backend, options: options),
+          );
+    }
+
+    /// What was asked to be removed of the new store.
+    List<String> watchRemovals() {
+      final removed = <String>[];
+      web_start.removeNew = (name) {
+        removed.add(name);
+        return defaults.removeNew(name);
+      };
+      return removed;
+    }
+
+    test('the incomplete store is removed before the launch goes on the old data, and the next '
+        'launch moves from scratch', () async {
+      await seedOld();
+      final removed = watchRemovals();
+      runOutOfRoom();
+      final run = await launch();
+      web_start.migrateOld = defaults.migrateOld;
+      expect(run.start.failed, isTrue);
+      expect(run.start.stopped, MoveStopped.failed);
+      expect(run.storage.onPorts, isFalse);
+      expect(await chatIds(run.storage), ['chat-1']);
+      expect(removed, [storeName]);
+      expect(await idbHas(storeName), isFalse, reason: 'what the move wrote keeps room: gone');
+      expect(run.watch.log.join('\n'), contains('incomplete new store was removed'));
+      await stop();
+
+      final next = await launch();
+      expect(next.start.failed, isFalse);
+      expect(next.storage.onPorts, isTrue);
+      expect(await chatIds(next.storage), ['chat-1']);
+      expect((await newStore()).complete, isTrue);
+    });
+
+    test('a store removed is removed under the lock of the old database, which the launch '
+        'goes on to hold', () async {
+      await seedOld();
+      var lockedDuring = false;
+      web_start.removeNew = (name) async {
+        await expectLater(
+          MigrationLock.beside(oldName).acquire(timeout: const Duration(milliseconds: 200)),
+          throwsA(isA<TimeoutException>()),
+        );
+        lockedDuring = true;
+        return defaults.removeNew(name);
+      };
+      runOutOfRoom();
+      final run = await launch();
+      expect(run.start.failed, isTrue);
+      expect(lockedDuring, isTrue);
+      await expectLater(
+        MigrationLock.beside(oldName).acquire(timeout: const Duration(milliseconds: 200)),
+        throwsA(isA<TimeoutException>()),
+      );
+    });
+
+    test(
+      'a move that fails for another reason keeps what it wrote: the next launch resumes it',
+      () async {
+        await seedOld();
+        final removed = watchRemovals();
+        // The browser aborts the write (not for want of room): what was written stays.
+        web_start.migrateOld =
+            ({required legacy, required backend, options = const MigrationOptions()}) => withPatch(
+              quotaRunsOut(storeName),
+              () => migrateFromSembast(legacy: legacy, backend: backend, options: options),
+            );
+        final run = await launch();
+        web_start.migrateOld = defaults.migrateOld;
+        expect(run.start.failed, isTrue);
+        expect(removed, isEmpty);
+        expect(await idbHas(storeName), isTrue);
+        expect((await newStore()).complete, isFalse);
+        await stop();
+
+        final next = await launch();
+        expect(next.start.failed, isFalse);
+        expect(await chatIds(next.storage), ['chat-1']);
+        expect(removed, isEmpty);
+      },
+    );
+
+    test('a plain failure of the move is not one of room either', () async {
+      await seedOld();
+      final removed = watchRemovals();
+      web_start.migrateOld =
+          ({required legacy, required backend, options = const MigrationOptions()}) =>
+              throw StateError('cut short');
+      final run = await launch();
+      expect(run.start.failed, isTrue);
+      expect(removed, isEmpty);
+      expect(await idbHas(storeName), isTrue);
+    });
+
+    test('a store that another window completed meanwhile is never removed', () async {
+      await seedOld();
+      final removed = watchRemovals();
+      web_start.migrateOld =
+          ({required legacy, required backend, options = const MigrationOptions()}) async {
+            await markMigrationComplete(backend);
+            throw StorageError(IdbErrorCode.quotaExceeded, 'no room');
+          };
+      final run = await launch();
+      expect(run.start.failed, isFalse);
+      expect(run.storage.onPorts, isTrue);
+      expect(removed, isEmpty);
+      expect((await newStore()).complete, isTrue);
+    });
+
+    test('a store whose marker cannot be read is not removed: the person is asked, and a '
+        'retry goes on', () async {
+      await seedOld();
+      final removed = watchRemovals();
+      late void Function() unpatch;
+      web_start.migrateOld =
+          ({required legacy, required backend, options = const MigrationOptions()}) async {
+            unpatch = installPatch(readsFail(storeName));
+            throw StorageError(IdbErrorCode.quotaExceeded, 'no room');
+          };
+      final run = await launch(
+        onBlocked: (b) async {
+          unpatch();
+          web_start.migrateOld = defaults.migrateOld;
+          expect(removed, isEmpty, reason: 'what cannot be read is not taken for incomplete');
+          expect(await idbHas(storeName), isTrue);
+        },
+      );
+      expect(run.watch.blocked, hasLength(1));
+      expect(removed, isEmpty);
+      expect(run.start.failed, isFalse, reason: 'the retry moved');
+      expect(await chatIds(run.storage), ['chat-1']);
+    });
+
+    test(
+      'a removal that fails is told, and the launch goes on the old data all the same',
+      () async {
+        await seedOld();
+        web_start.removeNew = (name) async => throw StateError('the browser refuses');
+        runOutOfRoom();
+        final run = await launch();
+        expect(run.start.failed, isTrue);
+        expect(await chatIds(run.storage), ['chat-1']);
+        expect(run.watch.log.join('\n'), contains('could not be removed'));
+        expect(await idbHas(storeName), isTrue, reason: 'nothing was taken away');
+      },
+    );
+
+    test(
+      'a removal that a window holds back is given up on, and the launch goes on the old data',
+      () async {
+        await seedOld();
+        web_start.deleteWait = const Duration(milliseconds: 300);
+        web_start.migrateOld =
+            ({required legacy, required backend, options = const MigrationOptions()}) async {
+              // A window that does not let go of the store (no `versionchange` handler).
+              final held = Completer<web.IDBDatabase>();
+              final open = web.window.indexedDB.open(storeName);
+              open.onsuccess = ((web.Event _) => held.complete(
+                open.result as web.IDBDatabase,
+              )).toJS;
+              final db = await held.future;
+              holds.add(() async => db.close());
+              return withPatch(
+                quotaExceeded(storeName),
+                () => migrateFromSembast(legacy: legacy, backend: backend, options: options),
+              );
+            };
+        final run = await launch();
+        expect(run.start.failed, isTrue);
+        expect(await chatIds(run.storage), ['chat-1']);
+        expect(run.watch.log.join('\n'), contains('could not be removed'));
+      },
+    );
+
+    test('too little room with an incomplete store: it is removed, room is estimated once more, '
+        'and the move goes on in the same launch', () async {
+      await seedOld();
+      // A first launch leaves a part of the move in the new store.
+      web_start.migrateOld =
+          ({required legacy, required backend, options = const MigrationOptions()}) => withPatch(
+            quotaRunsOut(storeName),
+            () => migrateFromSembast(legacy: legacy, backend: backend, options: options),
+          );
+      await launch();
+      await stop();
+      expect(await idbHas(storeName), isTrue);
+
+      // What the part holds is what leaves too little room; without it there is enough.
+      final removed = watchRemovals();
+      var estimates = 0;
+      var moves = 0;
+      web_start.measureOld = (_) async => 1000;
+      web_start.storageEstimate = () async {
+        estimates++;
+        return (quota: 10000, usage: removed.isEmpty ? 8500 : 1000);
+      };
+      web_start.migrateOld =
+          ({required legacy, required backend, options = const MigrationOptions()}) {
+            moves++;
+            return migrateFromSembast(legacy: legacy, backend: backend, options: options);
+          };
+      final run = await launch();
+      expect(run.start.failed, isFalse);
+      expect(run.storage.onPorts, isTrue);
+      expect(await chatIds(run.storage), ['chat-1']);
+      expect(removed, [storeName]);
+      expect(run.watch.log.join('\n'), contains('starting again'));
+      expect(estimates, 3, reason: 'refused, once more after the removal, then the move\'s own');
+      expect(moves, 1);
+      expect((await newStore()).complete, isTrue);
+    });
+
+    test('and when there is still too little room: removed all the same, the old data is '
+        'the data, and nothing starts over', () async {
+      await seedOld();
+      final removed = watchRemovals();
+      var estimates = 0;
+      web_start.measureOld = (_) async => 1000;
+      web_start.storageEstimate = () async {
+        estimates++;
+        return (quota: 10000, usage: 9500);
+      };
+      final run = await launch();
+      expect(run.start.failed, isTrue);
+      expect(run.start.stopped, MoveStopped.noRoom);
+      expect(await chatIds(run.storage), ['chat-1']);
+      expect(removed, [storeName]);
+      expect(estimates, 2);
+      expect(await idbHas(storeName), isFalse);
+      await stop();
+
+      // Room again: the next launch moves.
+      web_start.storageEstimate = defaults.storageEstimate;
+      final next = await launch();
+      expect(next.start.failed, isFalse);
+      expect(await chatIds(next.storage), ['chat-1']);
+    });
+
+    test('an estimate that cannot be made after the removal is no reason to go again', () async {
+      await seedOld();
+      final old = countOld();
+      var measures = 0;
+      web_start.measureOld = (_) async {
+        if (++measures > 1) throw StateError('it cannot be measured now');
+        return 1000;
+      };
+      web_start.storageEstimate = () async => (quota: 10000, usage: 9500);
+      final run = await launch();
+      expect(run.start.failed, isTrue);
+      expect(run.start.stopped, MoveStopped.noRoom);
+      expect(measures, 2);
+      expect(old.starts, 1, reason: 'the start was not made again');
+      expect(await chatIds(run.storage), ['chat-1']);
+    });
+
+    test('an estimate that fits and then refuses is not followed for ever: one new go', () async {
+      await seedOld();
+      final removed = watchRemovals();
+      var estimates = 0;
+      web_start.measureOld = (_) async => 1000;
+      // Refused, fits (after the removal), refused again (the move's own), then the same again.
+      web_start.storageEstimate = () async {
+        estimates++;
+        return (quota: 10000, usage: estimates.isEven ? 1000 : 9500);
+      };
+      final run = await launch();
+      expect(run.start.failed, isTrue);
+      expect(run.start.stopped, MoveStopped.noRoom);
+      expect(estimates, lessThan(8));
+      expect(removed.length, lessThan(4));
+      expect(await chatIds(run.storage), ['chat-1']);
+    });
+
+    test('a browser that will not say how much room there is: nothing is removed', () async {
+      await seedOld();
+      web_start.migrateOld =
+          ({required legacy, required backend, options = const MigrationOptions()}) =>
+              throw StateError('cut short');
+      await launch();
+      await stop();
+      final removed = watchRemovals();
+      web_start.storageEstimate = () async => null;
+      final run = await launch();
+      expect(run.start.stopped, MoveStopped.noEstimate);
+      expect(removed, isEmpty);
+      expect(await idbHas(storeName), isTrue);
+    });
+
+    test('on the old data (the fallback) a save the browser refuses for want of room is an error '
+        'to whoever saved, nothing is half written, and the next save goes through', () async {
+      await seedOld();
+      web_start.migrateOld =
+          ({required legacy, required backend, options = const MigrationOptions()}) =>
+              throw StateError('cut short');
+      final run = await launch();
+      expect(run.start.failed, isTrue);
+      final chats = run.storage.chats as ChatStore;
+      Future<void> save(String id) => chats.save(id, [
+        {'id': 'msg-0', 'role': 'user', 'content': 'written on the old data'},
+      ]);
+      await withPatch(quotaExceeded(oldName, after: 0), () async {
+        await expectLater(save('chat-2'), throwsA(anything));
+      });
+      expect(await chatIds(run.storage), ['chat-1'], reason: 'the refused save wrote nothing');
+      await save('chat-2');
+      expect(await chatIds(run.storage), ['chat-1', 'chat-2']);
+    });
+
+    test('what is a failure of room: the contract\'s code and the browser\'s own error, and '
+        'nothing else', () {
+      expect(web_start.isQuotaFailure(StorageError(IdbErrorCode.quotaExceeded, 'x')), isTrue);
+      expect(web_start.isQuotaFailure(StorageError(IdbErrorCode.internal, 'x')), isFalse);
+      expect(web_start.isQuotaFailure(StateError('QuotaExceededError')), isFalse);
+      expect(web_start.isQuotaFailure('QuotaExceededError'), isFalse);
+      expect(web_start.isQuotaFailure(null), isFalse);
+      JSAny? raw(String name) => globalContext.callMethod<JSAny?>(
+        'eval'.toJS,
+        "(() => { try { throw new DOMException('x', '$name'); } catch (e) { return e; } })()".toJS,
+      );
+      expect(web_start.isQuotaFailure(raw('QuotaExceededError')), isTrue);
+      expect(web_start.isQuotaFailure(raw('AbortError')), isFalse);
     });
   });
 
