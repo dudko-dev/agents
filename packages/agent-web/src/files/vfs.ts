@@ -31,6 +31,8 @@ export interface VirtualFileSystemOptions {
   dbName?: string
   /** The schema version of that database (see `AgentWebDBOptions.version`). */
   version?: number
+  /** Told when an upgrade is held back (see `AgentWebDBOptions.onBlocked`). */
+  onBlocked?: () => void
   /** Isolates several file systems in one database (default 'default'). */
   namespace?: string
   /** Refuse a single file larger than this many bytes (default 10 MB). */
@@ -38,7 +40,8 @@ export interface VirtualFileSystemOptions {
   /**
    * Where the files are kept (`VfsStore`), in place of IndexedDB or memory. The other tabs hear of
    * a change under the store's own `dbName`, when it has one. It takes the place of `memory`,
-   * `dbName` and `version`: giving it together with one of them is a `TypeError`.
+   * `dbName`, `version` and `onBlocked`: giving it together with one of them (`memory: false` is
+   * not one) is a `TypeError`.
    */
   store?: VfsStore
 }
@@ -102,8 +105,9 @@ const byteLength = (content: string, encoding: VirtualFile['encoding']): number 
 
 // Where a file system keeps its store. A symbol, not a name: a subclass may have a member called
 // `store`; and not a `#` private, which a view made over an instance (`Object.create(vfs)`, a
-// proxy) could not read - hosts make such views to override one method.
-const STORE: unique symbol = Symbol('VirtualFileSystem.store')
+// proxy) could not read - hosts make such views to override one method. `Symbol.for`, so that two
+// copies of this package on one page read each other's instances.
+const STORE: unique symbol = Symbol.for('@dudko.dev/agent-web/vfs-store')
 
 /** Base64 of bytes, chunked so a large file can't blow the call stack. */
 export const bytesToBase64 = (bytes: Uint8Array): string => {
@@ -130,7 +134,10 @@ export class VirtualFileSystem {
   private readonly tab: Tab
 
   constructor(opts: VirtualFileSystemOptions = {}) {
-    const ignored = (['memory', 'dbName', 'version'] as const).filter((o) => opts[o] !== undefined)
+    const ignored = [
+      ...(opts.memory ? ['memory'] : []),
+      ...(['dbName', 'version', 'onBlocked'] as const).filter((o) => opts[o] !== undefined),
+    ]
     if (opts.store && ignored.length > 0) {
       throw new TypeError(
         `VirtualFileSystem: \`store\` is given with \`${ignored.join('`, `')}\`, which it takes the place of`,
@@ -140,7 +147,11 @@ export class VirtualFileSystem {
       opts.store ??
       (opts.memory
         ? new MemoryVfsStore()
-        : new IndexedDBVfsStore({ dbName: opts.dbName ?? 'agent-web', version: opts.version }))
+        : new IndexedDBVfsStore({
+            dbName: opts.dbName ?? 'agent-web',
+            version: opts.version,
+            onBlocked: opts.onBlocked,
+          }))
     this.dbName = this[STORE].dbName
     this.ns = opts.namespace ?? 'default'
     this.namespace = this.ns

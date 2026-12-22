@@ -9,6 +9,8 @@ export interface IndexedDBStoreOptions {
   dbName?: string
   /** The schema version to open the database at (see `AgentWebDBOptions.version`). */
   version?: number
+  /** Told when an upgrade is held back (see `AgentWebDBOptions.onBlocked`). */
+  onBlocked?: () => void
 }
 
 /**
@@ -24,17 +26,20 @@ export class IndexedDBStore implements ContextStore {
   /** The database it lives in - and the name its tabs share it under (`sessionLock`, notices). */
   readonly dbName: string
   private readonly version?: number
+  private readonly onBlocked?: () => void
   private readonly tab: Tab
 
   constructor(opts: IndexedDBStoreOptions = {}) {
     this.dbName = opts.dbName ?? 'agent-web'
     this.version = opts.version
+    this.onBlocked = opts.onBlocked
     this.tab = currentTab()
   }
 
   /** One operation on the database (`withAgentWebDB`). */
   private use<T>(f: (db: IDBPDatabase) => Promise<T>): Promise<T> {
-    return withAgentWebDB({ dbName: this.dbName, version: this.version }, f)
+    const { dbName, version, onBlocked } = this
+    return withAgentWebDB({ dbName, version, onBlocked }, f)
   }
 
   async load(sessionId: string): Promise<StoredMessage[]> {

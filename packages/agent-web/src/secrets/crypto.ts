@@ -70,8 +70,8 @@ export const vaultKeyOf = (db: IDBPDatabase): Promise<CryptoKey> => {
  */
 export const getOrCreateVaultKey = async (
   dbName?: string,
-  { version }: { version?: number } = {},
-): Promise<CryptoKey> => withAgentWebDB({ dbName, version }, vaultKeyOf)
+  { version, onBlocked }: { version?: number; onBlocked?: () => void } = {},
+): Promise<CryptoKey> => withAgentWebDB({ dbName, version, onBlocked }, vaultKeyOf)
 
 export interface EncryptedBlob {
   /** 96-bit random IV, fresh per write. */

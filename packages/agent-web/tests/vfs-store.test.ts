@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
 import {
   IndexedDBVfsStore,
   MemoryVfsStore,
@@ -249,11 +250,33 @@ test('a view made over a file system reads and writes the same files: Object.cre
   }
 })
 
+test('store: memory: false beside it is "not given"', async () => {
+  const store = new MemoryVfsStore()
+  const vfs = new VirtualFileSystem({ store, memory: false })
+  await vfs.write('/a.txt', 'a')
+  assert.equal((await store.get('default:/a.txt'))?.content, 'a')
+})
+
+test('two copies of the package in one page read each other’s file systems', async () => {
+  // The CommonJS build beside the ES one: two instances of the package, as a page can end up with.
+  const copy = createRequire(import.meta.url)(
+    '../dist/index.cjs',
+  ) as typeof import('../dist/index.js')
+  assert.notEqual(copy.VirtualFileSystem, VirtualFileSystem)
+  const vfs = new VirtualFileSystem({ memory: true })
+  await vfs.write('/a.txt', 'a')
+  // A method of the other copy, on this copy's instance.
+  const theirs = copy.VirtualFileSystem.prototype
+  assert.equal((await theirs.read.call(vfs as never, '/a.txt'))?.content, 'a')
+  await theirs.write.call(vfs as never, '/b.txt', 'b')
+  assert.equal((await vfs.read('/b.txt'))?.content, 'b')
+})
+
 test('store: given together with memory, dbName or version it is a TypeError naming them', () => {
   const store = new MemoryVfsStore()
   for (const [opts, named] of [
     [{ memory: true }, 'memory'],
-    [{ memory: false }, 'memory'],
+    [{ onBlocked: () => {} }, 'onBlocked'],
     [{ dbName: 'x' }, 'dbName'],
     [{ version: 4 }, 'version'],
     [{ dbName: 'x', version: 4 }, 'dbName`, `version'],

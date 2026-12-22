@@ -7,6 +7,8 @@ export interface VaultOptions {
   dbName?: string
   /** The schema version to open the database at (see `AgentWebDBOptions.version`). */
   version?: number
+  /** Told when an upgrade is held back (see `AgentWebDBOptions.onBlocked`). */
+  onBlocked?: () => void
 }
 
 /**
@@ -30,15 +32,18 @@ export interface VaultOptions {
 export class IndexedDBVault {
   private readonly dbName?: string
   private readonly version?: number
+  private readonly onBlocked?: () => void
 
   constructor(opts: VaultOptions = {}) {
     this.dbName = opts.dbName
     this.version = opts.version
+    this.onBlocked = opts.onBlocked
   }
 
   /** One operation on the database (`withAgentWebDB`). */
   private use<T>(f: (db: IDBPDatabase) => Promise<T>): Promise<T> {
-    return withAgentWebDB({ dbName: this.dbName, version: this.version }, f)
+    const { dbName, version, onBlocked } = this
+    return withAgentWebDB({ dbName, version, onBlocked }, f)
   }
 
   /** Encrypt and store a secret string under `id`. */

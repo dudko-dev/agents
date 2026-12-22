@@ -2408,8 +2408,14 @@ it does not matter which opener of the page comes first: those that name none us
 the database was deleted or its connection closed, so it does not come back at 3 - and a connection
 that was opened without one at a lower version is closed, after the package's operations on it, and
 the database opened again at the version asked. A second, different, version of one name in the same
-page is refused. A handle from `openAgentWebDB` can be closed this way, as by another tab: take it
-again for each operation rather than keeping it across awaits.
+page is refused. A version the database is already above is refused too: the connection the page holds
+stays, and a version that did not open is not remembered. A handle from `openAgentWebDB` can be closed
+by the move, as by another tab: take it again for each operation rather than keeping it across awaits.
+
+An upgrade waits for connections that do not close when asked to (`versionchange`) - a tab still
+running something older, or other code on the same database - and every call on the database waits
+with it. `onBlocked`, an option next to `version`, is called when that happens (once for each wait),
+so a page can say "close the other windows"; the calls go on as soon as the other connection closes.
 
 A tab that should not write again after another tab deleted everything - its state in memory is now
 older than the device - stops its own writers before that tab deletes, or on its notice (a host's

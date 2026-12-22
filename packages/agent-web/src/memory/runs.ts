@@ -79,6 +79,8 @@ export interface IndexedDBRunStoreOptions extends RunStoreOptions {
   dbName?: string
   /** The schema version to open the database at (see `AgentWebDBOptions.version`). */
   version?: number
+  /** Told when an upgrade is held back (see `AgentWebDBOptions.onBlocked`). */
+  onBlocked?: () => void
 }
 
 /** A JSON round trip: what is left when a tool's output is not structured-cloneable. */
@@ -105,19 +107,22 @@ export class IndexedDBRunStore implements RunPersistence {
   /** The database it lives in, and the name its change notices (`runs`) go out under. */
   readonly dbName: string
   private readonly version?: number
+  private readonly onBlocked?: () => void
   private readonly keepCompleted: boolean
   private readonly tab: Tab
 
   constructor(opts: IndexedDBRunStoreOptions = {}) {
     this.dbName = opts.dbName ?? 'agent-web'
     this.version = opts.version
+    this.onBlocked = opts.onBlocked
     this.keepCompleted = opts.keepCompleted ?? false
     this.tab = currentTab()
   }
 
   /** One operation on the database (`withAgentWebDB`). */
   private use<T>(f: (db: IDBPDatabase) => Promise<T>): Promise<T> {
-    return withAgentWebDB({ dbName: this.dbName, version: this.version }, f)
+    const { dbName, version, onBlocked } = this
+    return withAgentWebDB({ dbName, version, onBlocked }, f)
   }
 
   private async put(snapshot: RunSnapshot): Promise<void> {

@@ -70,6 +70,12 @@ export interface ChatHistoryStoreOptions {
    * fails with `VersionError`.
    */
   version?: number
+  /**
+   * Called when the upgrade to `version` is held back by another connection that does not close on
+   * `versionchange`. The open goes on waiting and finishes once that connection closes; a page can
+   * say "close the other windows" meanwhile.
+   */
+  onBlocked?: () => void
   /** Object store (default 'chats'). */
   storeName?: string
   /** Keep chats in memory only (tests, private mode; also the fallback without IndexedDB). */
@@ -107,6 +113,7 @@ export class ChatHistoryStore implements ChatRecordStore {
   private readonly name: string
   private readonly storeName: string
   private readonly version: number
+  private readonly onBlocked?: () => void
   private readonly memory?: Map<string, ChatRecord>
   private db?: Promise<IDBDatabase>
 
@@ -114,6 +121,7 @@ export class ChatHistoryStore implements ChatRecordStore {
     this.name = opts.dbName ?? 'agent-web-react'
     this.storeName = opts.storeName ?? 'chats'
     this.version = opts.version ?? DB_VERSION
+    this.onBlocked = opts.onBlocked
     if (opts.memory || typeof indexedDB === 'undefined') this.memory = new Map()
     this.dbName = this.memory ? undefined : this.name
   }
@@ -159,6 +167,14 @@ export class ChatHistoryStore implements ChatRecordStore {
         resolve(db)
       }
       r.onerror = () => reject(r.error)
+      r.onblocked = () => {
+        // The host's own: what it throws is not the open's.
+        try {
+          this.onBlocked?.()
+        } catch (err) {
+          console.warn('[agent-web-ui] onBlocked threw:', err)
+        }
+      }
     }).catch((err: unknown) => {
       if (this.db === opening) this.db = undefined
       throw err

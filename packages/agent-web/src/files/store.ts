@@ -60,6 +60,8 @@ export interface IndexedDBVfsStoreOptions {
   dbName?: string
   /** The schema version to open the database at (see `AgentWebDBOptions.version`). */
   version?: number
+  /** Told when an upgrade is held back (see `AgentWebDBOptions.onBlocked`). */
+  onBlocked?: () => void
 }
 
 /**
@@ -69,15 +71,18 @@ export interface IndexedDBVfsStoreOptions {
 export class IndexedDBVfsStore implements VfsStore {
   readonly dbName: string
   private readonly version?: number
+  private readonly onBlocked?: () => void
 
   constructor(opts: IndexedDBVfsStoreOptions = {}) {
     this.dbName = opts.dbName ?? 'agent-web'
     this.version = opts.version
+    this.onBlocked = opts.onBlocked
   }
 
   /** One operation on the database (`withAgentWebDB`). */
   private use<T>(f: (db: IDBPDatabase) => Promise<T>): Promise<T> {
-    return withAgentWebDB({ dbName: this.dbName, version: this.version }, f)
+    const { dbName, version, onBlocked } = this
+    return withAgentWebDB({ dbName, version, onBlocked }, f)
   }
 
   async get(key: string): Promise<VirtualFile | undefined> {

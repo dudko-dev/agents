@@ -99,33 +99,52 @@ const run = (runId: string, over: object = {}): RunSnapshot =>
     ...over,
   }) as unknown as RunSnapshot
 
-/** One operation of every store, with a version or without one. */
-const OPERATIONS: Record<string, (dbName: string, version?: number) => Promise<unknown>> = {
-  'vault set': (dbName, version) => new IndexedDBVault({ dbName, version }).setSecret('k', 'v'),
-  'vault get': (dbName, version) => new IndexedDBVault({ dbName, version }).getSecret('k'),
-  'vault delete': (dbName, version) => new IndexedDBVault({ dbName, version }).deleteSecret('k'),
-  'vault list': (dbName, version) => new IndexedDBVault({ dbName, version }).listSecretIds(),
-  'vault key': (dbName, version) => getOrCreateVaultKey(dbName, { version }),
-  'credentials set': (dbName, version) =>
-    new VaultCredentialStore({ dbName, version }).setApiKey('openai', 'sk'),
-  'session load': (dbName, version) => new IndexedDBStore({ dbName, version }).load('s'),
-  'session append': (dbName, version) =>
-    new IndexedDBStore({ dbName, version }).append('s', { role: 'user', content: 'x' }),
-  'session replace': (dbName, version) => new IndexedDBStore({ dbName, version }).replace('s', []),
-  'session clear': (dbName, version) => new IndexedDBStore({ dbName, version }).clear('s'),
-  'session list': (dbName, version) => new IndexedDBStore({ dbName, version }).listSessions(),
-  'run save': (dbName, version) =>
-    new IndexedDBRunStore({ dbName, version }).onStepComplete(run('r')),
-  'run save of what a clone cannot hold': (dbName, version) =>
-    new IndexedDBRunStore({ dbName, version }).onStepComplete(run('r', { extra: () => 1 })),
-  'run load': (dbName, version) => new IndexedDBRunStore({ dbName, version }).loadRun('r'),
-  'run resumable': (dbName, version) => new IndexedDBRunStore({ dbName, version }).resumable(),
-  'run delete': (dbName, version) => new IndexedDBRunStore({ dbName, version }).delete('r'),
-  'run clear': (dbName, version) => new IndexedDBRunStore({ dbName, version }).clear(),
-  'file write': (dbName, version) => new VirtualFileSystem({ dbName, version }).write('/a', 'a'),
-  'file read': (dbName, version) => new VirtualFileSystem({ dbName, version }).read('/a'),
-  'file list': (dbName, version) => new VirtualFileSystem({ dbName, version }).list(),
-  'file delete': (dbName, version) => new VirtualFileSystem({ dbName, version }).delete('/a'),
+/** One operation of every store, with a version or without one (and who to tell of a wait). */
+type Operation = (dbName: string, version?: number, onBlocked?: () => void) => Promise<unknown>
+const OPERATIONS: Record<string, Operation> = {
+  'vault set': (dbName, version, onBlocked) =>
+    new IndexedDBVault({ dbName, version, onBlocked }).setSecret('k', 'v'),
+  'vault get': (dbName, version, onBlocked) =>
+    new IndexedDBVault({ dbName, version, onBlocked }).getSecret('k'),
+  'vault delete': (dbName, version, onBlocked) =>
+    new IndexedDBVault({ dbName, version, onBlocked }).deleteSecret('k'),
+  'vault list': (dbName, version, onBlocked) =>
+    new IndexedDBVault({ dbName, version, onBlocked }).listSecretIds(),
+  'vault key': (dbName, version, onBlocked) => getOrCreateVaultKey(dbName, { version, onBlocked }),
+  'credentials set': (dbName, version, onBlocked) =>
+    new VaultCredentialStore({ dbName, version, onBlocked }).setApiKey('openai', 'sk'),
+  'session load': (dbName, version, onBlocked) =>
+    new IndexedDBStore({ dbName, version, onBlocked }).load('s'),
+  'session append': (dbName, version, onBlocked) =>
+    new IndexedDBStore({ dbName, version, onBlocked }).append('s', { role: 'user', content: 'x' }),
+  'session replace': (dbName, version, onBlocked) =>
+    new IndexedDBStore({ dbName, version, onBlocked }).replace('s', []),
+  'session clear': (dbName, version, onBlocked) =>
+    new IndexedDBStore({ dbName, version, onBlocked }).clear('s'),
+  'session list': (dbName, version, onBlocked) =>
+    new IndexedDBStore({ dbName, version, onBlocked }).listSessions(),
+  'run save': (dbName, version, onBlocked) =>
+    new IndexedDBRunStore({ dbName, version, onBlocked }).onStepComplete(run('r')),
+  'run save of what a clone cannot hold': (dbName, version, onBlocked) =>
+    new IndexedDBRunStore({ dbName, version, onBlocked }).onStepComplete(
+      run('r', { extra: () => 1 }),
+    ),
+  'run load': (dbName, version, onBlocked) =>
+    new IndexedDBRunStore({ dbName, version, onBlocked }).loadRun('r'),
+  'run resumable': (dbName, version, onBlocked) =>
+    new IndexedDBRunStore({ dbName, version, onBlocked }).resumable(),
+  'run delete': (dbName, version, onBlocked) =>
+    new IndexedDBRunStore({ dbName, version, onBlocked }).delete('r'),
+  'run clear': (dbName, version, onBlocked) =>
+    new IndexedDBRunStore({ dbName, version, onBlocked }).clear(),
+  'file write': (dbName, version, onBlocked) =>
+    new VirtualFileSystem({ dbName, version, onBlocked }).write('/a', 'a'),
+  'file read': (dbName, version, onBlocked) =>
+    new VirtualFileSystem({ dbName, version, onBlocked }).read('/a'),
+  'file list': (dbName, version, onBlocked) =>
+    new VirtualFileSystem({ dbName, version, onBlocked }).list(),
+  'file delete': (dbName, version, onBlocked) =>
+    new VirtualFileSystem({ dbName, version, onBlocked }).delete('/a'),
 }
 
 // ── No version: the database as it is ─────────────────────────────────────────
@@ -205,6 +224,18 @@ test('no version: deleted between the two opens of a higher database, it is made
 
 // ── Every order ───────────────────────────────────────────────────────────────
 
+/** How many connections to `name` are made until `stop`. */
+const connections = (name: string) => {
+  const open = indexedDB.open.bind(indexedDB)
+  let count = 0
+  indexedDB.open = ((db: string, version?: number) => {
+    const r = version === undefined ? open(db) : open(db, version)
+    r.addEventListener('success', () => void (count += db === name ? 1 : 0))
+    return r
+  }) as typeof indexedDB.open
+  return { count: () => count, stop: () => void (indexedDB.open = open) }
+}
+
 /** The two openers of a page, in each order and in the same tick or one after the other. */
 const ORDERS: Record<
   string,
@@ -254,17 +285,22 @@ for (const [order, open] of Object.entries(ORDERS)) {
     })
   }
 
-  test(`order: ${order}, database at 5: the page asked for 4, so neither opens - in every order`, async () => {
+  test(`order: ${order}, database at 5: 4 is refused, and who names none gets it as it is - in every order`, async () => {
     const name = fresh()
     await make(name, 5, ALL)
-    const [a, b] = await open(name)
+    const made = connections(name)
+    const [a, b] = await open(name).finally(made.stop)
     assert.equal((b as PromiseRejectedResult).reason?.name, 'VersionError', '4')
-    // An opener that named none before the page named one got the database as it was.
-    if (order !== 'none then 4, one after the other') {
-      assert.equal((a as PromiseRejectedResult).reason?.name, 'VersionError', 'none')
-    }
-    await assert.rejects(openAgentWebDB({ dbName: name }), { name: 'VersionError' })
-    await assert.rejects(new IndexedDBStore({ dbName: name }).load('s'), { name: 'VersionError' })
+    assert.equal(a.status, 'fulfilled', String((a as PromiseRejectedResult).reason))
+    // The refusal cost the page nothing: one connection was made, none closed for it.
+    assert.equal(made.count(), 1)
+    const held = (a as PromiseFulfilledResult<IDBPDatabase>).value
+    assert.equal(held.version, 5)
+    // The version that did not open is not the page's: later calls work as before.
+    assert.equal(await openAgentWebDB({ dbName: name }), held)
+    await assert.rejects(openAgentWebDB({ dbName: name, version: 4 }), { name: 'VersionError' })
+    await held.put(SECRETS_STORE, 'still open', 'k')
+    assert.equal(await openAgentWebDB({ dbName: name }), held)
     assert.equal((await look(name)).version, 5)
   })
 }
@@ -286,6 +322,151 @@ for (const [first, second] of [
     }
   })
 }
+
+test('version below the one the page holds: refused, the connection kept, nothing remembered', async () => {
+  const name = fresh()
+  await make(name, 5, ALL)
+  const held = await openAgentWebDB({ dbName: name })
+  await assert.rejects(openAgentWebDB({ dbName: name, version: 4 }), {
+    name: 'VersionError',
+    message: new RegExp(`"${name}" is open at version 5, above the version 4 asked for`),
+  })
+  await held.put(SECRETS_STORE, 'v', 'k')
+  assert.equal(await openAgentWebDB({ dbName: name }), held)
+  // 4 is not the page's version: another one can be asked for.
+  assert.equal((await openAgentWebDB({ dbName: name, version: 6 })).version, 6)
+})
+
+test('version: one whose open failed is not remembered', async () => {
+  const name = fresh()
+  const open = indexedDB.open.bind(indexedDB)
+  indexedDB.open = ((db: string, version?: number) => {
+    if (db === name && version === 4) throw new DOMException('no room', 'QuotaExceededError')
+    return version === undefined ? open(db) : open(db, version)
+  }) as typeof indexedDB.open
+  try {
+    const four = openAgentWebDB({ dbName: name, version: 4 })
+    // Asked in the same tick: it named none, so it is not the failure's.
+    const none = new IndexedDBStore({ dbName: name }).load('s')
+    await assert.rejects(four, { name: 'QuotaExceededError' })
+    await none
+    assert.equal((await openAgentWebDB({ dbName: name })).version, 3)
+    await assert.rejects(openAgentWebDB({ dbName: name, version: 4 }), {
+      name: 'QuotaExceededError',
+    })
+    assert.equal((await openAgentWebDB({ dbName: name })).version, 3)
+  } finally {
+    indexedDB.open = open
+  }
+  assert.equal((await openAgentWebDB({ dbName: name, version: 4 })).version, 4)
+})
+
+test('version: a move whose upgrade fails leaves the page working, at the version it was', async () => {
+  const name = fresh()
+  await openAgentWebDB({ dbName: name })
+  const open = indexedDB.open.bind(indexedDB)
+  indexedDB.open = ((db: string, version?: number) => {
+    if (db === name && version === 4) throw new DOMException('no room', 'QuotaExceededError')
+    return version === undefined ? open(db) : open(db, version)
+  }) as typeof indexedDB.open
+  try {
+    await assert.rejects(openAgentWebDB({ dbName: name, version: 4 }), {
+      name: 'QuotaExceededError',
+    })
+  } finally {
+    indexedDB.open = open
+  }
+  await new IndexedDBStore({ dbName: name }).append('s', { role: 'user', content: 'x' })
+  assert.equal((await openAgentWebDB({ dbName: name })).version, 3)
+})
+
+// ── A held-back upgrade ──────────────────────────────────────────────────────
+
+/** A connection that does not close when asked to: what holds an upgrade back. */
+const stubborn = async (name: string, version: number) => {
+  const db = await raw(name, version, ALL)
+  db.onversionchange = null
+  return db
+}
+
+const until = async (what: () => boolean, label = ''): Promise<void> => {
+  for (let i = 0; i < 200 && !what(); i += 1) await new Promise((done) => setTimeout(done, 5))
+  assert.ok(what(), label)
+}
+
+const pause = () => new Promise((done) => setTimeout(done, 30))
+
+test('onBlocked: told once, the calls wait, and they end when the other connection closes', async () => {
+  const name = fresh()
+  const other = await stubborn(name, 3)
+  let told = 0
+  const onBlocked = () => void (told += 1)
+  let ended = 0
+  const count = <T>(p: Promise<T>) => p.then(() => void (ended += 1))
+  // Two callers with one listener, and one with none.
+  const calls = [
+    count(openAgentWebDB({ dbName: name, version: 4, onBlocked })),
+    count(new IndexedDBStore({ dbName: name, onBlocked }).load('s')),
+    count(new IndexedDBStore({ dbName: name }).load('s')),
+  ]
+  await until(() => told > 0)
+  // One that comes while it waits hears at once.
+  let late = 0
+  calls.push(
+    count(new IndexedDBVault({ dbName: name, onBlocked: () => void (late += 1) }).listSecretIds()),
+  )
+  assert.equal(late, 1)
+  // One that waits with a listener that was already told: not told twice.
+  calls.push(count(new IndexedDBStore({ dbName: name, onBlocked }).load('s')))
+  await pause()
+  assert.deepEqual([told, ended], [1, 0])
+  other.close()
+  await Promise.all(calls)
+  assert.deepEqual([told, late, ended], [1, 1, 5])
+})
+
+test('onBlocked: a move to a version that another connection holds back says so', async () => {
+  const name = fresh()
+  const other = await stubborn(name, 3)
+  await openAgentWebDB({ dbName: name })
+  let told = 0
+  const moved = openAgentWebDB({ dbName: name, version: 4, onBlocked: () => void (told += 1) })
+  await until(() => told === 1)
+  other.close()
+  assert.equal((await moved).version, 4)
+})
+
+test('onBlocked: not called when nothing holds the upgrade back, and what it throws is its own', async (t) => {
+  let told = 0
+  await openAgentWebDB({ dbName: fresh(), version: 4, onBlocked: () => void (told += 1) })
+  assert.equal(told, 0)
+
+  const warned = t.mock.method(console, 'warn', () => {})
+  const name = fresh()
+  const other = await stubborn(name, 3)
+  const moved = openAgentWebDB({
+    dbName: name,
+    version: 4,
+    onBlocked: () => {
+      throw new Error('the host’s own bug')
+    },
+  })
+  await until(() => warned.mock.callCount() === 1)
+  other.close()
+  assert.equal((await moved).version, 4)
+})
+
+test('onBlocked: every store passes it to the open', async () => {
+  for (const [name, op] of Object.entries(OPERATIONS)) {
+    const db = fresh()
+    const other = await stubborn(db, 3)
+    let told = 0
+    const running = op(db, 4, () => void (told += 1))
+    await until(() => told === 1, name)
+    other.close()
+    await running
+  }
+})
 
 test('version: not a whole number of at least 3 is a RangeError naming it, and asks for nothing', async () => {
   const shown: [unknown, string][] = [

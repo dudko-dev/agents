@@ -1236,7 +1236,8 @@ await watch.stop()
 - **A deletion or an upgrade in another tab is never held up**: the one connection per database
   closes on `versionchange`; the next use opens a new, empty database after a deletion (the vault
   makes a new key there), and the database at its new version after an upgrade - unless the page asked
-  for a lower one (`version`), which gets `VersionError` until a reload.
+  for a lower one (`version`), which gets `VersionError` until a reload. An upgrade waits for a
+  connection that does not close (`onBlocked`, next to `version`, says so).
 - **The vault without the agent**: `@dudko.dev/agent-web/secrets` (`IndexedDBVault`,
   `VaultCredentialStore`, `MemoryCredentialStore`, `getOrCreateVaultKey`, `encryptJSON`,
   `decryptJSON`) loads `idb` and the vault only - for a page that stores or lists keys before (or

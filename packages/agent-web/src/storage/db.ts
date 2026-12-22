@@ -18,9 +18,20 @@ export interface AgentWebDBOptions {
    * connection closed, so what comes back is not left at `3`. A connection opened without one at a
    * lower version is closed (the package's operations on it finish first) and the database opened
    * again at this one. A second, different, version of one name is refused. A version the database
-   * is already above fails with `VersionError`.
+   * is already above fails with `VersionError`; the connection the page holds is left as it is, and
+   * a version that did not open is not remembered.
+   *
+   * The move closes the connection a handle from `openAgentWebDB` was taken on: a handle kept
+   * across awaits is dead after it - take it again for each operation.
    */
   version?: number
+  /**
+   * Called when the upgrade an open needs is held back: another connection to the database - a tab
+   * still running something that does not close on `versionchange` - is in the way. The open goes
+   * on waiting and finishes once that connection closes; meanwhile every call on the database
+   * waits, and a page can say "close the other windows". Once for each wait.
+   */
+  onBlocked?: () => void
 }
 
 export const KEYS_STORE = 'keys'
@@ -47,31 +58,70 @@ interface Connection {
 }
 
 let cache = new Map<string, Connection>()
-/** The version the page asked for, by name: kept for its life, whatever becomes of a connection. */
-let asked = new Map<string, number>()
+/**
+ * The version the page asked for, by name: once it has been had (`opened`), kept for the life of
+ * the page, whatever becomes of a connection. One that did not open is forgotten.
+ */
+let asked = new Map<string, { readonly version: number; opened: boolean }>()
+/** The `onBlocked` of the openers now waiting, by name (how many wait with each). */
+let listeners = new Map<string, Map<() => void, number>>()
+/** The names whose open is held back at the moment. */
+let heldBack = new Set<string>()
 /** Databases closed under us (another tab's delete or upgrade, the browser): not used again. */
 const lost = new WeakSet<IDBPDatabase>()
+
+/** A listener of a host's: what it throws is its own, never the open's. */
+const tell = (listener: () => void): void => {
+  try {
+    listener()
+  } catch (err) {
+    console.warn('[agent-web] onBlocked threw:', err)
+  }
+}
+
+/** `listener` hears of a held-back open of `name` while its opener waits - at once, if one is. */
+const listen = (name: string, listener: () => void): (() => void) => {
+  const of = listeners.get(name) ?? new Map<() => void, number>()
+  listeners.set(name, of)
+  const waiting = of.get(listener) ?? 0
+  of.set(listener, waiting + 1)
+  if (waiting === 0 && heldBack.has(name)) tell(listener)
+  return () => {
+    const left = (of.get(listener) ?? 1) - 1
+    if (left > 0) of.set(listener, left)
+    else of.delete(listener)
+  }
+}
 
 /** Open `name` at `version` (none: as it is) with every store of this package, or fail. */
 const openAt = async (name: string, version: number | undefined): Promise<IDBPDatabase> => {
   let db: IDBPDatabase | undefined
-  db = await openDB(name, version, {
-    upgrade(upgrading) {
-      // Idempotent by store: an existing v1 database gains only what it lacks.
-      for (const store of STORES) {
-        if (!upgrading.objectStoreNames.contains(store)) upgrading.createObjectStore(store)
-      }
-    },
-    // Another connection (another tab, or this one) deletes or upgrades the database: let it.
-    blocking(_current, _next, event) {
-      if (db) lost.add(db)
-      ;(event.target as IDBDatabase).close()
-    },
-    // Closed by the browser, not by us.
-    terminated() {
-      if (db) lost.add(db)
-    },
-  })
+  try {
+    db = await openDB(name, version, {
+      upgrade(upgrading) {
+        // Idempotent by store: an existing v1 database gains only what it lacks.
+        for (const store of STORES) {
+          if (!upgrading.objectStoreNames.contains(store)) upgrading.createObjectStore(store)
+        }
+      },
+      // A connection of another's does not close: the upgrade waits for it.
+      blocked() {
+        heldBack.add(name)
+        for (const listener of [...(listeners.get(name)?.keys() ?? [])]) tell(listener)
+      },
+      // Another connection (another tab, or this one) deletes or upgrades the database: let it.
+      blocking(_current, _next, event) {
+        if (db) lost.add(db)
+        ;(event.target as IDBDatabase).close()
+      },
+      // Closed by the browser, not by us.
+      terminated() {
+        if (db) lost.add(db)
+      },
+    })
+  } finally {
+    heldBack.delete(name)
+  }
   const missing = STORES.filter((store) => !db.objectStoreNames.contains(store))
   if (missing.length > 0) {
     db.close()
@@ -111,6 +161,13 @@ const release = (c: Connection): void => {
   if (c.users === 0) for (const done of c.waiting.splice(0)) done()
 }
 
+/** As IndexedDB refuses a version below the database's, for one the page can see is below. */
+const above = (name: string, open: number, asked: number): DOMException =>
+  new DOMException(
+    `"${name}" is open at version ${open}, above the version ${asked} asked for`,
+    'VersionError',
+  )
+
 /**
  * The page now has a version for a database it holds a connection to that was opened without one:
  * that very connection when the database is at that version; else it is closed - once this
@@ -121,7 +178,9 @@ const move = async (name: string, from: Connection, version: number): Promise<ID
   const db = await from.db.catch(() => undefined)
   if (db && !lost.has(db)) {
     if (db.version === version) return db
+    if (db.version > version) throw above(name, db.version, version)
     await idle(from)
+    lost.add(db)
     db.close()
   }
   return openVersion(name, version)
@@ -129,29 +188,42 @@ const move = async (name: string, from: Connection, version: number): Promise<ID
 
 /** The connection an opener of `name` that asks for `version` (or none) is to use. */
 const connectionFor = (name: string, version: number | undefined): Connection => {
+  let held = cache.get(name)
+  if (held?.open && lost.has(held.open)) held = undefined
   if (version !== undefined) {
-    const earlier = asked.get(name)
-    if (earlier !== undefined && earlier !== version) {
+    const pin = asked.get(name)
+    if (pin && pin.version !== version) {
       throw new Error(
-        `this page asked for version ${earlier} of "${name}", not ${version}: ` +
+        `this page asked for version ${pin.version} of "${name}", not ${version}: ` +
           'a page uses one version of a database',
       )
     }
-    asked.set(name, version)
+    // The page already has the database above it: refused, and nothing of the page changes.
+    if (held?.open && held.open.version > version) throw above(name, held.open.version, version)
+    if (!pin) asked.set(name, { version, opened: false })
   }
-  const wanted = asked.get(name)
-  let held = cache.get(name)
-  if (held?.open && lost.has(held.open)) held = undefined
+  const wanted = asked.get(name)?.version
   if (held && held.version === wanted) return held
+  const from = held
   const opening =
-    held && wanted !== undefined ? move(name, held, wanted) : openVersion(name, wanted)
+    from && wanted !== undefined ? move(name, from, wanted) : openVersion(name, wanted)
   const c: Connection = { version: wanted, users: 0, waiting: [], db: opening }
-  c.db = opening.then((db) => (c.open = db))
+  c.db = opening.then((db) => {
+    const pin = asked.get(name)
+    if (pin && pin.version === wanted) pin.opened = true
+    return (c.open = db)
+  })
   cache.set(name, c)
   // A failed open (private mode, storage denied) must not stay cached, or
   // every later call would replay the same rejection forever.
   c.db.catch(() => {
-    if (cache.get(name) === c) cache.delete(name)
+    // Nor is a version that never opened the page's.
+    const pin = asked.get(name)
+    if (pin && pin.version === wanted && !pin.opened) asked.delete(name)
+    if (cache.get(name) !== c) return
+    // What a move started from is still the page's, unless the move closed it.
+    if (from?.open && !lost.has(from.open)) cache.set(name, from)
+    else cache.delete(name)
   })
   return c
 }
@@ -172,23 +244,35 @@ const checked = (name: string, version: number | undefined): number | undefined 
  */
 const acquire = async (opts: AgentWebDBOptions): Promise<[Connection, IDBPDatabase]> => {
   const name = opts.dbName ?? 'agent-web'
-  let c = connectionFor(name, checked(name, opts.version))
-  for (;;) {
-    let db: IDBPDatabase | undefined
-    let failure: unknown
-    try {
-      db = await c.db
-    } catch (err) {
-      failure = err
+  const version = checked(name, opts.version)
+  const unlisten = opts.onBlocked ? listen(name, opts.onBlocked) : undefined
+  try {
+    let c = connectionFor(name, version)
+    for (;;) {
+      let db: IDBPDatabase
+      try {
+        db = await c.db
+      } catch (err) {
+        // The failure of a version the caller asked for is its own. One that asked for none goes on
+        // with what the page has now: another opener's version that did not open is forgotten.
+        const now = cache.get(name)
+        const forgotten = c.version !== undefined && asked.get(name)?.version !== c.version
+        if (version === undefined && ((now && now !== c) || forgotten)) {
+          c = connectionFor(name, undefined)
+          continue
+        }
+        throw err
+      }
+      const now = cache.get(name)
+      if (now && now !== c) {
+        c = now
+        continue
+      }
+      c.users += 1
+      return [c, db]
     }
-    const now = cache.get(name)
-    if (now && now !== c) {
-      c = now
-      continue
-    }
-    if (!db) throw failure
-    c.users += 1
-    return [c, db]
+  } finally {
+    unlisten?.()
   }
 }
 
@@ -240,4 +324,6 @@ export const withAgentWebDB = async <T>(
 export const _resetDBCache = (): void => {
   cache = new Map()
   asked = new Map()
+  listeners = new Map()
+  heldBack = new Set()
 }

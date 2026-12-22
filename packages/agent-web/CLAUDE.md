@@ -56,7 +56,9 @@ behind every decision.
   upgraded only below `DB_VERSION` (3) - never raise the default for a host's sake, a host that does
   not ask must never be moved to a version it cannot go back from; a higher one without the stores is
   an error, never a write. A `version` a page asked for is remembered per name for its life and used
-  by every opener of the page; an unversioned connection below it is moved (closed, reopened). Every
+  by every opener of the page (one that did not open is forgotten; one below the connection the page
+  holds is refused without closing it); an unversioned connection below it is moved (closed,
+  reopened). `onBlocked` says an upgrade is held back and goes wherever `version` goes. Every
   store of the package runs its operation through `withAgentWebDB`, which the move waits for: a new
   store operation must use it too, not hold a handle from `openAgentWebDB` across an await.
 - `src/llm/` — `generate`/`stream`/`generateStructured` (`generateText` with `Output.object`: AI

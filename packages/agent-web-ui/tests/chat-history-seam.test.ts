@@ -234,6 +234,37 @@ test('version: the object store of another name is made at the new version too',
   assert.equal((await s.get('c'))?.id, 'c')
 })
 
+test('version: an upgrade another connection holds back is told to onBlocked, and ends when it closes', async (t) => {
+  const db = `chats-blocked-${Math.random()}`
+  // A connection that ignores `versionchange`: what holds the upgrade back.
+  const other = await new Promise<IDBDatabase>((resolve, reject) => {
+    const r = indexedDB.open(db, 1)
+    r.onupgradeneeded = () => void r.result.createObjectStore('chats', { keyPath: 'id' })
+    r.onsuccess = () => resolve(r.result)
+    r.onerror = () => reject(r.error)
+  })
+  const warned = t.mock.method(console, 'warn', () => {})
+  let told = 0
+  let listed = false
+  const store = new ChatHistoryStore({
+    dbName: db,
+    version: 2,
+    onBlocked: () => {
+      told += 1
+      throw new Error('the host’s own bug')
+    },
+  })
+  const list = store.list().then((chats) => {
+    listed = true
+    return chats
+  })
+  for (let i = 0; i < 200 && told === 0; i += 1) await new Promise((r) => setTimeout(r, 5))
+  assert.deepEqual([told, listed, warned.mock.callCount()], [1, false, 1])
+  other.close()
+  assert.deepEqual(await list, [])
+  assert.equal(await versionOf(db), 2)
+})
+
 test('version: not a whole number of at least 1 is a RangeError naming it, and nothing is opened', async () => {
   for (const [bad, shown] of [
     [0, '0'],
