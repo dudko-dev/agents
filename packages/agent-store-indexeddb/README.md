@@ -175,6 +175,8 @@ mutation check):
   `idb:<db>.<store>`) and a fingerprint of the old store (count and a sum of SHA-256 digests); a
   store that is done is looked at again and moved again if the old store changed. The move runs under
   its own Web Lock (`agent-app-move`): a second tab waits (`hooks.onWaiting`) and finds it done.
+  Beside the fingerprint the move keeps the same count and sum over the records it could read whole,
+  and the keys of the others (`move~state`): what a later removal of the old data is held to.
 - **Reconciled, not trusted.** After a store is written every record is planned again, read back
   through the ports and compared by canonical-JSON digest; a row that does not read back is written
   again, and one that still does not stops the move (`MoveMismatch`) with nothing marked done.
@@ -190,10 +192,8 @@ mutation check):
   between the last look and the marker is not seen; the old databases are never deleted, so it is
   kept there. That window runs from the moment the last look read each store to the marker, and it
   grows with the data (the look reads store by store, and the stores after it are read later than
-  the ones before). One thing the move does not do yet: when the index's vectors are dropped after
-  the move saw them, the new store keeps the index's model NAME with no vector (`vectors.keep`
-  takes the vectors only; `vectors.forget` would take the name too); the same name changes nothing
-  when the setting goes on again, another clears it.
+  the ones before). When the index's vectors are dropped after the move saw them, the next look
+  takes them out of the new store, and the model's name with them (`vectors.forget`).
 - **Room, checked before anything is changed.** The new store is a copy, so the data is there twice.
   Before the old databases are bumped, under the lock, the move measures what it will read (each
   old database opened as it is, never at a version: nothing is created or upgraded; the vault is not

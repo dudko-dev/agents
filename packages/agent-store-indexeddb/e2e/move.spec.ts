@@ -1283,6 +1283,79 @@ test.describe('the search index and the new store that has a model already', () 
     expect(out.report.migrated).toBe(0)
     expect(out.report.notes.join('\n')).toMatch(/another model/)
   })
+
+  // A run that dies on the very last write (everything moved, `@complete` not written), then
+  // "Search by meaning" turned off in an old tab, then the move again.
+  const droppedAfterMove = (
+    lab: import('@playwright/test').Page,
+    o: { own?: boolean; old?: boolean },
+  ) =>
+    lab.evaluate(async ({ own, old }) => {
+      await __old.seed()
+      const backend = await __lib.IndexedDbStorage.open('dropped', { broadcast: false })
+      // A backend without the optional operation, as the contract says it.
+      const given = {
+        call: (op: string, a: any) =>
+          old && op === 'vectors.forget'
+            ? Promise.reject(
+                Object.assign(new Error('not implemented: vectors.forget'), {
+                  code: 'invalid_argument',
+                }),
+              )
+            : backend.call(op, a),
+      }
+      await __lib.move
+        .moveFromIdb({
+          backend: {
+            call: (op: string, a: any) =>
+              op === 'importState.set' && a.store === 'idb:@complete'
+                ? Promise.reject(new Error('crash'))
+                : backend.call(op, a),
+          },
+          parseSkill: __old.parseSkillMarkdown,
+        })
+        .catch(() => {})
+      const midway = await backend.call('vectors.model', {})
+      if (own) {
+        await backend.call('vectors.put', {
+          model: 'embed-small',
+          items: [{ textHash: 'own', dim: 1, vec: 'AACAPw==' }],
+        })
+      }
+      await __old.oldTab.dropVectors()
+      await __lib.move.moveFromIdb({ backend: given, parseSkill: __old.parseSkillMarkdown })
+      return {
+        midway,
+        complete: await __lib.move.isMoveComplete(backend),
+        model: await backend.call('vectors.model', {}),
+        hashes: ((await backend.call('vectors.list', {})) as any).items.map((v: any) => v.textHash),
+      }
+    }, o)
+
+  test('the old index dropped after the move saw it: the vectors go, and the model’s name with them', async ({
+    lab,
+  }) => {
+    const out = await droppedAfterMove(lab, {})
+    expect(out.midway).toEqual({ model: 'embed-small' })
+    expect(out.complete).toBe(true)
+    expect(out.model).toEqual({ model: null })
+    expect(out.hashes).toEqual([])
+  })
+
+  test('a vector the move did not write keeps the name, and stays', async ({ lab }) => {
+    const out = await droppedAfterMove(lab, { own: true })
+    expect(out.model).toEqual({ model: 'embed-small' })
+    expect(out.hashes).toEqual(['own'])
+  })
+
+  test('a backend without `vectors.forget` keeps the name, and the move completes', async ({
+    lab,
+  }) => {
+    const out = await droppedAfterMove(lab, { old: true })
+    expect(out.complete).toBe(true)
+    expect(out.model).toEqual({ model: 'embed-small' })
+    expect(out.hashes).toEqual([])
+  })
 })
 
 test.describe('what is left of the old stores in the new one', () => {

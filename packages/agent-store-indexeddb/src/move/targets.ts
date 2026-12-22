@@ -4,7 +4,7 @@
 // row is ever removed: the ports are shared with the app, and a row nobody here wrote is none of
 // this move's to remove.
 import type { StorageBackend } from '../ports.ts'
-import { forEachPage } from './backend.ts'
+import { asObject, forEachPage } from './backend.ts'
 import { Target } from './item.ts'
 
 /**
@@ -86,6 +86,33 @@ export const removeTarget = async (backend: StorageBackend, t: Target): Promise<
       break
     default:
       break
+  }
+}
+
+/** A backend's refusal of an operation it does not have (`core.ts`, `validate.ts`). */
+const unknownOp = (e: unknown, op: string): boolean => {
+  const { code, message } = (e ?? {}) as { code?: unknown; message?: unknown }
+  if (code !== 'invalid_argument') return false
+  return message === `not implemented: ${op}` || message === `no such operation: ${op}`
+}
+
+/**
+ * Forget the vectors' model this move set (`name`), once no vector of it is left: the port's
+ * optional `vectors.forget`. A backend without it keeps the name, which changes nothing until the
+ * vectors of another model are put (and they set their own).
+ */
+export const forgetModel = async (backend: StorageBackend, name: string): Promise<void> => {
+  const now = asObject(await backend.call('vectors.model', {}))
+  if (now?.model !== name) return
+  let left = false
+  await listGroup(backend, 'vectors', () => {
+    left = true
+  })
+  if (left) return
+  try {
+    await backend.call('vectors.forget', {})
+  } catch (e) {
+    if (!unknownOp(e, 'vectors.forget')) throw e
   }
 }
 

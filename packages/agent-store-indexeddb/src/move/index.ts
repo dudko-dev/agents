@@ -24,5 +24,12 @@ export {
 export { MoveDetached } from './source.ts'
 export { MoveNoRoom, checkRoom, measureOldData, sizeOf } from './room.ts'
 export type { NoRoomReason, StorageEstimateLike } from './room.ts'
-export { MOVE_NAME, isMoveComplete, markMoveComplete, readCompleted } from './state.ts'
+export {
+  MOVE_NAME,
+  isMoveComplete,
+  markMoveComplete,
+  readCompleted,
+  readVerified,
+} from './state.ts'
+export type { Verified } from './state.ts'
 export type { ParseSkill } from './handlers.ts'
