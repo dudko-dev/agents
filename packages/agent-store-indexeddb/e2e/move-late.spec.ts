@@ -121,10 +121,11 @@ test.describe('a previous-release tab writes after a store was moved', () => {
       expect(out.first.complete.fingerprint).toBe(out.clean.complete.fingerprint)
       if (step === 'agent-app-knowledge.vectors') {
         // The one thing a clean move gives and this does not: the index's model NAME. The old
-        // index forgot its model when the vectors were dropped; the contract has no call that
-        // unsets one (`vectors.setModel` takes a name, `vectors.clear` keeps it), so the new store
-        // holds the name with no vector. The app sets the model again when the setting goes on:
-        // the same name keeps the (no) vectors, another clears them. Everything else is equal.
+        // index forgot its model when the vectors were dropped; the move does not call
+        // `vectors.forget` yet (`vectors.setModel` takes a name, `vectors.clear` keeps it), so the
+        // new store holds the name with no vector. The app sets the model again when the setting
+        // goes on: the same name keeps the (no) vectors, another clears them. Everything else is
+        // equal.
         expect(out.first.snap.vectors.items).toEqual([])
         expect(out.first.snap.vectors.model).toEqual({ model: 'embed-small' })
         expect(out.clean.snap.vectors.model).toEqual({ model: null })
@@ -180,7 +181,7 @@ test.describe('a previous-release tab writes after a store was moved', () => {
     })
     expect(after.complete).toBe(true)
     expect(after.items).toBe(0)
-    // The name stays (the contract has no call that unsets it); with no vector it changes nothing.
+    // The name stays (the move does not unset it yet); with no vector it changes nothing.
     expect(after.model).toEqual({ model: 'embed-small' })
   })
 })

@@ -71,11 +71,33 @@ test('the reference passes every scenario over the stdio harness too', async () 
 })
 
 test('a scenario of an optional operation is skipped by a backend without it, and only then', async () => {
-  const patch = withFixtures.filter((s) => s.optional !== undefined)
+  const optional = withFixtures.filter((s) => s.optional !== undefined)
   assert.deepEqual(
-    patch.map((s) => [s.name, s.optional]),
-    [['chat-patch', 'messages.patchChat']],
+    optional.map((s) => [s.name, s.optional]),
+    [
+      ['chat-patch', 'messages.patchChat'],
+      ['vectors-by-hash', 'vectors.forget'],
+    ],
   )
+  // A backend without any of the three vectors operations skips at the first.
+  const [vectors] = await runStorageScenarios(() => {
+    const backend = createMemoryBackend()
+    return {
+      name: 'refusing',
+      call: (op: string, args: Record<string, unknown>) =>
+        /^vectors\.(forget|get|delete)$/.test(op)
+          ? Promise.reject(new StorageError('invalid_argument', `not implemented: ${op}`))
+          : backend.call(op, args),
+    }
+  }, optional.slice(1))
+  assert.deepEqual(vectors, {
+    scenario: 'vectors-by-hash',
+    ok: true,
+    steps: 2,
+    failures: [],
+    skipped: 'vectors.forget',
+  })
+  const patch = optional.slice(0, 1)
   const refusing = (message: string) => () => {
     const backend = createMemoryBackend()
     return {

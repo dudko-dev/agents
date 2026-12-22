@@ -768,6 +768,77 @@ describe('kept up to date: written, renamed, deleted; chats saved and deleted', 
   })
 })
 
+describe('the end of a pass over every document: a store that keeps vectors apart is told', () => {
+  const run = async () => {
+    const told: string[][] = []
+    const store = new MemoryKnowledgeStore()
+    Object.assign(store, {
+      keepIndexed: async (all: readonly string[]) => {
+        told.push([...all].sort())
+        return true
+      },
+    })
+    const worker = inPage(store)
+    const files = new Workspace({ memory: true })
+    const service = new KnowledgeService({
+      worker: worker.make,
+      files,
+      chats: chatsOf([chat('c1', 1, 'hello there')]),
+      settleMs: 0,
+      startDelayMs: 0,
+    })
+    return { told, store, files, service }
+  }
+
+  test('once, with the documents in the index, files and chats', async () => {
+    const { told, files, service } = await run()
+    await files.write('/a.md', 'alpha')
+    service.setEnabled(true)
+    await service.idle()
+    assert.deepEqual(told, [['chat:c1', 'file:/a.md']])
+    // A pass over the files alone is over every document too.
+    await files.delete('/a.md')
+    await service.idle()
+    assert.deepEqual(told.at(-1), ['chat:c1'])
+    assert.equal(told.length, 2)
+    service.stop()
+  })
+
+  test('not after a pass with a document it could not read', async () => {
+    const { told, files, service } = await run()
+    const read = files.read.bind(files)
+    let broken = true
+    files.read = async (p) => {
+      if (broken && p === '/b.md') throw new Error('lost')
+      return read(p)
+    }
+    await files.write('/a.md', 'alpha')
+    await files.write('/b.md', 'beta')
+    service.setEnabled(true)
+    await service.idle()
+    assert.deepEqual(told, [])
+    broken = false
+    await files.write('/c.md', 'gamma')
+    await service.idle()
+    assert.deepEqual(told, [['chat:c1', 'file:/a.md', 'file:/b.md', 'file:/c.md']])
+    service.stop()
+  })
+
+  test('not after a pass that stopped at a document it could not put', async () => {
+    const { told, store, files, service } = await run()
+    const replace = store.replace.bind(store)
+    store.replace = async (doc, chunks) => {
+      if (doc.key === 'file:/a.md') throw new Error('full')
+      return replace(doc, chunks)
+    }
+    await files.write('/a.md', 'alpha')
+    service.setEnabled(true)
+    await service.idle()
+    assert.deepEqual(told, [])
+    service.stop()
+  })
+})
+
 describe('the index format: a changed tokenizer or format is built again', () => {
   const doc: KnowledgeDoc = {
     kind: 'file',
@@ -1091,6 +1162,11 @@ describe('the storage namespace and the network', () => {
     assert.match(drop, /db\.onversionchange = \(\) => db\.close\(\)/)
     assert.match(read('knowledge/db.ts'), /const DB = STORAGE\.knowledge/)
     assert.equal(STORAGE.knowledge, 'agent-app-knowledge')
+    // The one other name it may be given: the index's own on the storage ports.
+    assert.match(
+      read('knowledge/db.ts'),
+      /type Database = typeof STORAGE\.knowledge \| typeof STORAGE\.search/,
+    )
     assert.match(
       read('knowledge/app.ts'),
       /new URL\('\.\/knowledge\.worker\.ts', import\.meta\.url\), \{ type: 'module' \}/,

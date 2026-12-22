@@ -15,7 +15,7 @@ import 'support/contract.dart';
 
 /// The optional operations of the contract this backend does not have: their scenarios are
 /// skipped, and named as skipped.
-const _notHere = {'messages.patchChat'};
+const _notHere = {'messages.patchChat', 'vectors.forget'};
 
 final bool _ci = Platform.environment['CI'] != null;
 

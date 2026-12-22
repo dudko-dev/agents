@@ -8,7 +8,7 @@ native code: the seam between a host (`dudko_agent_flutter`, an app) and a backe
 the backend as an argument; only the app depends on a backend. Never add a dependency on a backend
 (or on `sqlite3`) here, and never one to `dudko_agent`.
 
-The contract is the specification: `../agent-protocol/storage` (`spec/ports.json` - 69 operations,
+The contract is the specification: `../agent-protocol/storage` (`spec/ports.json` - 72 operations,
 `spec/model.schema.json`, `scenarios/*.json`, `fixtures/**`, `reference/merge.ts`). A rule is changed
 THERE first, with its scenario or fixture; this package follows. `.pubignore` keeps `test/` and
 `tool/` out of the archive (they read the contract from the monorepo).

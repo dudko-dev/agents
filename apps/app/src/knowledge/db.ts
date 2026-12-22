@@ -10,6 +10,9 @@ import {
 import { EMBEDDING_LIMITS } from './limits.ts'
 import type { StoredVector } from './vectors.ts'
 
+/** The two names an index may have (`STORAGE`). */
+type Database = typeof STORAGE.knowledge | typeof STORAGE.search
+
 /**
  * The index on disk: the reserved database `STORAGE.knowledge`, opened in the index's Web Worker
  * (and by the page only to clear the vectors when "Search by meaning" is turned off: `drop.ts`). Four stores - `meta` (the format and the tokenizer; the model of the vectors), `docs` (what
@@ -71,14 +74,17 @@ export class IdbKnowledgeStore implements KnowledgeStore {
   private readonly onBlocked = new Set<() => void>()
   private closed = false
   private readonly onClosed: () => void
+  private readonly database: Database
 
-  constructor(onClosed: () => void) {
+  /** `database`: on the storage ports the documents and chunks have one of their own. */
+  constructor(onClosed: () => void, database: Database = DB) {
     this.onClosed = onClosed
+    this.database = database
   }
 
   private openRequest(): Promise<IDBDatabase> {
     return new Promise<IDBDatabase>((resolve, reject) => {
-      const req = indexedDB.open(DB, VERSION)
+      const req = indexedDB.open(this.database, VERSION)
       req.onupgradeneeded = () => {
         const db = req.result
         if (!db.objectStoreNames.contains(META)) db.createObjectStore(META)

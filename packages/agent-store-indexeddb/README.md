@@ -190,10 +190,10 @@ mutation check):
   between the last look and the marker is not seen; the old databases are never deleted, so it is
   kept there. That window runs from the moment the last look read each store to the marker, and it
   grows with the data (the look reads store by store, and the stores after it are read later than
-  the ones before). One thing the ports cannot do: when the index's vectors are
-  dropped after the move saw them, the new store keeps the index's model NAME with no vector
-  (`vectors.setModel` takes a name, `vectors.clear` keeps it); the same name changes nothing when the
-  setting goes on again, another clears it.
+  the ones before). One thing the move does not do yet: when the index's vectors are dropped after
+  the move saw them, the new store keeps the index's model NAME with no vector (`vectors.keep`
+  takes the vectors only; `vectors.forget` would take the name too); the same name changes nothing
+  when the setting goes on again, another clears it.
 - **Room, checked before anything is changed.** The new store is a copy, so the data is there twice.
   Before the old databases are bumped, under the lock, the move measures what it will read (each
   old database opened as it is, never at a version: nothing is created or upgraded; the vault is not
