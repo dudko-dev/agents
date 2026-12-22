@@ -10,7 +10,10 @@
 //  - notes are one change at a time across tabs by a Web Lock, not by the database;
 //  - notes that cannot be read do not become notes of this page alone: what is held stays, a
 //    change fails;
-//  - settings are held in memory: `load` once before the first `read`.
+//  - settings are held in memory: `load` once before the first `read`;
+//  - a setting that could not be written stays for the visit, and goes with the next write;
+//  - the whole settings are not written before they were read;
+//  - "forget everything" also removes what does not read as a note.
 import { expect, test } from './helpers.ts'
 
 /** The same calls on a notes store; ids, which are random, by the order they were first seen. */
@@ -442,5 +445,267 @@ test.describe('notes, models, settings: where the two differ on purpose', () => 
       left: 2,
       kept: 1,
     })
+  })
+
+  test('settings: a change that could not be written stays, and goes with the next one', async ({
+    adapters,
+  }) => {
+    const out = await adapters.evaluate(async () => {
+      const said: any = {}
+
+      // The old functions, on a localStorage that takes no more: the next read has lost it.
+      const o = __ad.oldSettings
+      o.updateSettings({ language: 'de' })
+      const set = Storage.prototype.setItem
+      Storage.prototype.setItem = () => {
+        throw new DOMException('full', 'QuotaExceededError')
+      }
+      const chosen = o.updateSettings({ approvalMode: 'read-only' }).approvalMode
+      said.old = [chosen, o.readSettings().approvalMode]
+      Storage.prototype.setItem = set
+
+      const backend = await __ad.IndexedDbStorage.open('store-unwritten', { broadcast: false })
+      let fail: 'put' | 'get' | 'answer' | '' = ''
+      const flaky = {
+        call: async (op: string, args: any) => {
+          if (fail === 'put' && op === 'kv.put') throw new Error('no put')
+          if (fail === 'get' && op === 'kv.get') throw new Error('no get')
+          const answer = await backend.call(op, args)
+          if (fail === 'answer' && op === 'kv.put') throw new Error('no answer')
+          return answer
+        },
+      }
+      const here = new __ad.PortSettings(flaky)
+      const there = new __ad.PortSettings(backend)
+      let told = 0
+      here.onFailed(() => (told += 1))
+      await here.load()
+      await there.load()
+      const stored = async () => {
+        const s = new __ad.PortSettings(backend)
+        await s.load()
+        return s.read()
+      }
+      const pin = (id: string) => (s: any) => ({
+        pinnedModels: (s.pinnedModels ?? []).some((m: any) => m.id === id)
+          ? s.pinnedModels.filter((m: any) => m.id !== id)
+          : [...(s.pinnedModels ?? []), { provider: 'openai', id }],
+      })
+      const see = (s: any) => [
+        s.language,
+        s.approvalMode,
+        (s.pinnedModels ?? []).map((m: any) => m.id).join(),
+      ]
+      const fails = async (how: typeof fail, patch: any) => {
+        fail = how
+        here.update(patch)
+        await here.flush()
+        fail = ''
+      }
+
+      await fails('put', { approvalMode: 'read-only' })
+      await fails('put', pin('mine'))
+      said.held = see(here.read())
+      said.stored = see(await stored())
+      // Another tab chooses other things, and this one reads them.
+      there.update({ language: 'de' })
+      there.update(pin('theirs'))
+      await there.flush()
+      await here.load()
+      said.laidOver = see(here.read())
+      here.update({ appearance: 'paper' })
+      await here.flush()
+      said.written = see(await stored())
+
+      // A single value chosen elsewhere after ours failed is the later choice.
+      await fails('put', { language: 'fr' })
+      there.update({ language: 'ru' })
+      await there.flush()
+      await here.load()
+      said.later = here.read().language
+      there.update({ language: 'de' })
+      await there.flush()
+      await here.load()
+      said.notBack = here.read().language
+
+      // What was stored could not be read either: ours over what is read first.
+      there.update({ approvalMode: 'ask-all' })
+      await there.flush()
+      await fails('get', { approvalMode: 'read-only' })
+      await here.load()
+      said.unread = here.read().approvalMode
+      there.update({ approvalMode: 'autopilot' })
+      await there.flush()
+      await here.load()
+      said.afterUnread = here.read().approvalMode
+
+      // Written, but the answer was lost: not made twice (a pin would be undone).
+      await fails('answer', pin('once'))
+      await here.load()
+      said.lostAnswer = see(here.read())[2]
+      here.update({ appearance: 'glass' })
+      await here.flush()
+      said.lostAnswerStored = see(await stored())[2]
+      said.told = told
+
+      // Read the moment the lock is let go, the change stored and the write not yet over: a
+      // change still counted as waiting would be made twice.
+      const seen: string[] = []
+      const request = navigator.locks.request.bind(navigator.locks) as any
+      ;(navigator.locks as any).request = (...args: any[]) =>
+        request(...args).then((v: unknown) => {
+          seen.push(see(here.read())[2]!)
+          return v
+        })
+      here.update(pin('steady'))
+      await here.flush()
+      ;(navigator.locks as any).request = request
+      said.during = seen
+      return said
+    })
+    expect(out).toEqual({
+      old: ['read-only', 'ask-writes'],
+      held: ['auto', 'read-only', 'mine'],
+      stored: ['auto', 'ask-writes', ''],
+      laidOver: ['de', 'read-only', 'theirs,mine'],
+      written: ['de', 'read-only', 'theirs,mine'],
+      later: 'ru',
+      notBack: 'de',
+      unread: 'read-only',
+      afterUnread: 'autopilot',
+      lostAnswer: 'theirs,mine,once',
+      lostAnswerStored: 'theirs,mine,once',
+      told: 5,
+      during: ['theirs,mine,once,steady'],
+    })
+  })
+
+  test('settings: the whole is not written before it was read', async ({ adapters }) => {
+    const out = await adapters.evaluate(async () => {
+      const backend = await __ad.IndexedDbStorage.open('store-unread', { broadcast: false })
+      const first = new __ad.PortSettings(backend)
+      first.update({ language: 'de', approvalMode: 'read-only' })
+      await first.flush()
+      let fail = true
+      const flaky = {
+        call: (op: string, args: any) =>
+          fail && op === 'kv.get' ? Promise.reject(new Error('no get')) : backend.call(op, args),
+      }
+      const s = new __ad.PortSettings(flaky)
+      const write = () => __ad.outcome(() => s.write({ ...s.read(), appearance: 'paper' }))
+      const stored = async () => {
+        await s.flush()
+        const other = new __ad.PortSettings(backend)
+        await other.load()
+        const x = other.read()
+        return [x.language, x.approvalMode, x.appearance]
+      }
+      const said: any = {}
+      said.before = [await write(), await stored()]
+      said.loaded = await s.load()
+      said.failedLoad = [await write(), await stored()]
+      fail = false
+      said.again = await s.load()
+      said.after = [await write(), await stored()]
+      return said
+    })
+    const refused = [{ error: 'Error' }, ['de', 'read-only', 'standard']]
+    expect(out).toEqual({
+      before: refused,
+      loaded: false,
+      failedLoad: refused,
+      again: true,
+      after: [{ ok: null }, ['de', 'read-only', 'paper']],
+    })
+  })
+
+  test('settings: the last backup time is read though a change was made meanwhile', async ({
+    adapters,
+  }) => {
+    const out = await adapters.evaluate(async () => {
+      localStorage.setItem('agent-app:last-backup', '1234')
+      __ad.oldSettings.updateSettings({ language: 'de' })
+      const old = Number(localStorage.getItem('agent-app:last-backup'))
+      const backend = await __ad.IndexedDbStorage.open('store-last', { broadcast: false })
+      await backend.call('kv.put', { ns: 'settings', key: 'last-backup', json: 1234 })
+      const a = new __ad.PortSettings(backend)
+      const loading = a.load()
+      a.update({ language: 'de' })
+      await loading
+      // A backup made while the load is on its way is the later one.
+      const b = new __ad.PortSettings(backend)
+      const again = b.load()
+      b.writeLastBackup(5678)
+      await again
+      const during = b.readLastBackup()
+      await b.flush()
+      await b.load()
+      return { old, port: a.readLastBackup(), during, after: b.readLastBackup() }
+    })
+    expect(out).toEqual({ old: 1234, port: 1234, during: 5678, after: 5678 })
+  })
+
+  test('notes: forget everything also removes what does not read as a note', async ({
+    adapters,
+    adaptersTab,
+  }) => {
+    const other = await adaptersTab()
+    await other.evaluate(() => __ad.hear('port-forget'))
+    const out = await adapters.evaluate(async () => {
+      // One record that is no note, one of a newer form, and more than the cap.
+      const records = [
+        { id: 'broken', text: 7 },
+        { id: 'fnewerform', text: ['a', 'list'], at: 1, by: 'person' },
+        ...Array.from({ length: 103 }, (_, i) => ({
+          id: `f${String(i).padStart(9, '0')}`,
+          text: `note number ${i}`,
+          at: i + 1,
+          by: 'person',
+        })),
+      ]
+      const facts = new __ad.FactsStore()
+      await facts.load()
+      await new Promise<void>((resolve, reject) => {
+        const req = indexedDB.open('agent-app-memory', 1)
+        req.onsuccess = () => {
+          const t = req.result.transaction('facts', 'readwrite')
+          for (const r of records) t.objectStore('facts').put(r)
+          t.oncomplete = () => {
+            req.result.close()
+            resolve()
+          }
+          t.onerror = () => reject(t.error)
+        }
+      })
+      const backend = await __ad.IndexedDbStorage.open('store-forget', { broadcast: false })
+      for (const r of records) await backend.call('memory.put', { id: r.id, json: r })
+      const port = new __ad.PortFactsStore(backend, { dbName: 'port-forget' })
+      const left = () =>
+        new Promise<number>((resolve) => {
+          const req = indexedDB.open('agent-app-memory', 1)
+          req.onsuccess = () => {
+            const count = req.result.transaction('facts').objectStore('facts').count()
+            count.onsuccess = () => {
+              req.result.close()
+              resolve(count.result)
+            }
+          }
+        })
+      const answered = { old: await facts.clear(), port: await port.clear() }
+      const rows = (await backend.call('memory.list', { limit: 500 })) as any
+      await facts.reload()
+      return {
+        answered,
+        left: { old: await left(), port: rows.items.length },
+        shown: { old: facts.list().length, port: port.list().length },
+      }
+    })
+    // The old class forgets the hundred it shows: the rest stays, and those past the cap return.
+    expect(out).toEqual({
+      answered: { old: 100, port: 100 },
+      left: { old: 5, port: 0 },
+      shown: { old: 3, port: 0 },
+    })
+    await expect.poll(() => other.evaluate(() => __ad.heardOf('port-forget').length)).toBe(1)
   })
 })
