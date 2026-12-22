@@ -56,27 +56,30 @@ export class PortFactsStore extends FactsStore {
 
   /**
    * One change at a time across the tabs (a Web Lock; without them, across this page). `job`
-   * answers the notes as they are now, and whether it wrote.
+   * answers the notes as they are now, and whether it wrote; it calls `writing` before it does.
    */
   private async alone<T>(
-    job: () => Promise<{ facts: Fact[]; wrote: boolean; result: T }>,
+    job: (writing: () => void) => Promise<{ facts: Fact[]; wrote: boolean; result: T }>,
   ): Promise<T> {
     if (isFrozen()) throw new Error('frozen')
+    let writing = false
+    const tell = () => {
+      const { namespace } = HOST_NOTICES.memory
+      tellStoreChange(this.dbName, { kind: 'host', op: 'put', namespace })
+    }
     try {
       return await this.turn.write(() =>
         locked(`agent-store:${this.dbName ?? ''}:memory`, async () => {
-          const { facts, wrote, result } = await job()
+          const { facts, wrote, result } = await job(() => (writing = true))
           if (!this.getSnapshot().loaded || JSON.stringify(facts) !== JSON.stringify(this.list()))
             this.publish(facts)
-          if (wrote) {
-            const { namespace } = HOST_NOTICES.memory
-            tellStoreChange(this.dbName, { kind: 'host', op: 'put', namespace })
-          }
+          if (wrote) tell()
           return result
         }),
       )
     } catch (e) {
-      // Part of a change of several notes may have been written.
+      // Part of a change of several notes may have been written: read again here and elsewhere.
+      if (writing) tell()
       await this.reload()
       throw e
     }
@@ -84,9 +87,10 @@ export class PortFactsStore extends FactsStore {
 
   /** What is stored is read, the change is checked against it and written. */
   protected override change<T>(plan: Plan<T>): Promise<T> {
-    return this.alone(async () => {
+    return this.alone(async (writing) => {
       const stored = await this.stored()
       const { put = [], remove = [], result } = plan(stored)
+      if (put.length + remove.length > 0) writing()
       for (const id of remove) await this.backend.call('memory.delete', { id: keyOf(id).id })
       for (const fact of put) {
         await this.backend.call('memory.put', {
@@ -108,8 +112,9 @@ export class PortFactsStore extends FactsStore {
    * notes there were, as the old class does.
    */
   override clear(): Promise<number> {
-    return this.alone(async () => {
+    return this.alone(async (writing) => {
       const rows = await this.rows()
+      if (rows.length > 0) writing()
       for (const row of rows) await this.backend.call('memory.delete', { id: row.id })
       return { facts: [], wrote: rows.length > 0, result: factsOf(rows.map(valueOf)).length }
     })

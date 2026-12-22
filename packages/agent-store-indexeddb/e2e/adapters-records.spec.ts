@@ -447,7 +447,7 @@ test.describe('notes, models, settings: where the two differ on purpose', () => 
     })
   })
 
-  test('settings: a change that could not be written stays, and goes with the next one', async ({
+  test('settings: a change that could not be written, on IndexedDB, with another tab', async ({
     adapters,
   }) => {
     const out = await adapters.evaluate(async () => {
@@ -507,12 +507,12 @@ test.describe('notes, models, settings: where the two differ on purpose', () => 
       await fails('put', pin('mine'))
       said.held = see(here.read())
       said.stored = see(await stored())
-      // Another tab chooses other things, and this one reads them.
+      // Another tab chooses other things: ours are given up, but for the stricter permission.
       there.update({ language: 'de' })
       there.update(pin('theirs'))
       await there.flush()
       await here.load()
-      said.laidOver = see(here.read())
+      said.dropped = see(here.read())
       here.update({ appearance: 'paper' })
       await here.flush()
       said.written = see(await stored())
@@ -528,7 +528,7 @@ test.describe('notes, models, settings: where the two differ on purpose', () => 
       await here.load()
       said.notBack = here.read().language
 
-      // What was stored could not be read either: ours over what is read first.
+      // What was stored could not be read either: only what is stricter stays.
       there.update({ approvalMode: 'ask-all' })
       await there.flush()
       await fails('get', { approvalMode: 'read-only' })
@@ -567,16 +567,18 @@ test.describe('notes, models, settings: where the two differ on purpose', () => 
       old: ['read-only', 'ask-writes'],
       held: ['auto', 'read-only', 'mine'],
       stored: ['auto', 'ask-writes', ''],
-      laidOver: ['de', 'read-only', 'theirs,mine'],
-      written: ['de', 'read-only', 'theirs,mine'],
+      dropped: ['de', 'read-only', 'theirs'],
+      // Not written over the other tab's choice.
+      written: ['de', 'ask-writes', 'theirs'],
       later: 'ru',
       notBack: 'de',
       unread: 'read-only',
-      afterUnread: 'autopilot',
-      lostAnswer: 'theirs,mine,once',
-      lostAnswerStored: 'theirs,mine,once',
-      told: 5,
-      during: ['theirs,mine,once,steady'],
+      afterUnread: 'read-only',
+      lostAnswer: 'theirs,once',
+      lostAnswerStored: 'theirs,once',
+      // A failed write, and again when it is given up; where no row was read, once.
+      told: 6,
+      during: ['theirs,once,steady'],
     })
   })
 
@@ -683,6 +685,57 @@ test.describe('notes, models, settings: where the two differ on purpose', () => 
     expect(out.before).toEqual({ lessons: 6, undo: 2, skills: 1 })
     expect(out.after).toEqual({ lessons: 0, undo: 0, skills: 1 })
     expect(out.shown).toBe(0)
+  })
+
+  test('forget everything that fails part way: what is left is read again, here and there', async ({
+    adapters,
+    adaptersTab,
+  }) => {
+    const other = await adaptersTab()
+    await other.evaluate(() => {
+      __ad.hear('part-notes')
+      __ad.hear('part-lessons')
+    })
+    const out = await adapters.evaluate(async () => {
+      const backend = await __ad.IndexedDbStorage.open('store-part', { broadcast: false })
+      let fails = ''
+      let left = 0
+      const flaky = {
+        call: async (op: string, args: any) => {
+          if (op === fails && left-- <= 0) throw new Error('disk')
+          return backend.call(op, args)
+        },
+      }
+      const notes = new __ad.PortFactsStore(flaky, { dbName: 'part-notes' })
+      for (const t of ['one', 'two', 'three']) await notes.add(t, 'person')
+      fails = 'memory.delete'
+      left = 1
+      const said: any = {}
+      const clearNotes = await __ad.outcome(() => notes.clear())
+      said.notes = [clearNotes, notes.list().length]
+
+      const port = new __ad.PortLessonFiles(flaky, { dbName: 'part-lessons' })
+      const files = new __ad.VirtualFileSystem({ store: port })
+      const lessons = new __ad.LessonsStore(files, () => port.clear())
+      fails = ''
+      for (const n of ['one', 'two', 'three']) await lessons.save(__ad.lessonOf(n))
+      fails = 'lessons.delete'
+      left = 1
+      const clearLessons = await __ad.outcome(() => lessons.clear())
+      said.lessons = [clearLessons, lessons.getSnapshot().lessons.length]
+      return said
+    })
+    expect(out.notes).toEqual([{ error: 'Error' }, 2])
+    expect(out.lessons).toEqual([{ error: 'Error' }, 2])
+    // Three adds and the part of a clear; three saves, one removal and the part of a clear.
+    await expect.poll(() => other.evaluate(() => __ad.heardOf('part-notes').length)).toBe(4)
+    await expect
+      .poll(() =>
+        other.evaluate(() =>
+          __ad.heardOf('part-lessons').filter((n: any) => n.kind === 'skills' && !n.key),
+        ),
+      )
+      .toHaveLength(1)
   })
 
   test('notes: forget everything also removes what does not read as a note', async ({
