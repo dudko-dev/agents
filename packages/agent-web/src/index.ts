@@ -205,6 +205,8 @@ export type {
   VirtualFileSystemOptions,
   VfsListener,
 } from './files/vfs.js'
+export { IndexedDBVfsStore, MemoryVfsStore } from './files/store.js'
+export type { IndexedDBVfsStoreOptions, VfsStore } from './files/store.js'
 export { createFileTools, fileToolBindingOf } from './files/tools.js'
 export type { FileToolBinding, FileToolsOptions } from './files/tools.js'
 // Sandbox (`config.sandbox`, the run_js tool): types only - its code is loaded when it is

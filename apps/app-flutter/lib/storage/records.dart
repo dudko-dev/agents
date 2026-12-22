@@ -12,6 +12,8 @@ import 'package:dudko_agent_flutter/dudko_agent_flutter.dart'
     show StorageBackend, StorageError, StorageErrorCode, keyBack, keyOf;
 import 'package:sembast/sembast.dart';
 
+import 'full.dart';
+
 /// Records of one store, a JSON value under each text key.
 abstract interface class Records {
   /// The value under [key], or null.
@@ -55,12 +57,12 @@ class SembastRecords implements Records {
 
   @override
   Future<void> put(String key, Object? value) async {
-    await store.record(key).put(_on, value);
+    await told(() => store.record(key).put(_on, value));
   }
 
   @override
   Future<void> delete(String key) async {
-    await store.record(key).delete(_on);
+    await told(() => store.record(key).delete(_on));
   }
 
   @override
@@ -70,7 +72,7 @@ class SembastRecords implements Records {
 
   @override
   Future<T> transaction<T>(Future<T> Function(Records records) body) =>
-      db.transaction((txn) => body(SembastRecords._(db, store, txn)));
+      told(() => db.transaction((txn) => body(SembastRecords._(db, store, txn))));
 }
 
 // ---------------------------------------------------------------------------------------------

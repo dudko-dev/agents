@@ -1,6 +1,6 @@
-import { FILES_STORE, openAgentWebDB } from '../storage/db.js'
 import { postStorageChangeFrom } from '../sync/notices.js'
 import { currentTab, type Tab } from '../sync/tab.js'
+import { IndexedDBVfsStore, MemoryVfsStore, takeFromMemory, type VfsStore } from './store.js'
 
 /**
  * A small virtual file system for the browser — the agent's (and the user's)
@@ -29,10 +29,21 @@ export interface VirtualFileSystemOptions {
   memory?: boolean
   /** IndexedDB database name, forwarded to the shared owner (default 'agent-web'). */
   dbName?: string
+  /** The schema version of that database (see `AgentWebDBOptions.version`). */
+  version?: number
+  /** Told when an upgrade is held back (see `AgentWebDBOptions.onBlocked`). */
+  onBlocked?: () => void
   /** Isolates several file systems in one database (default 'default'). */
   namespace?: string
   /** Refuse a single file larger than this many bytes (default 10 MB). */
   maxFileBytes?: number
+  /**
+   * Where the files are kept (`VfsStore`), in place of IndexedDB or memory. The other tabs hear of
+   * a change under the store's own `dbName`, when it has one. It takes the place of `memory`,
+   * `dbName`, `version` and `onBlocked`: giving it together with one of them (`memory: false` is
+   * not one) is a `TypeError`.
+   */
+  store?: VfsStore
 }
 
 export type VfsListener = (change: { type: 'write' | 'delete'; path: string }) => void
@@ -92,6 +103,12 @@ const byteLength = (content: string, encoding: VirtualFile['encoding']): number 
     ? Math.floor((content.replace(/(?<!=)=+$/, '').length * 3) / 4)
     : new TextEncoder().encode(content).length
 
+// Where a file system keeps its store. A symbol, not a name: a subclass may have a member called
+// `store`; and not a `#` private, which a view made over an instance (`Object.create(vfs)`, a
+// proxy) could not read - hosts make such views to override one method. `Symbol.for`, so that two
+// copies of this package on one page read each other's instances.
+const STORE: unique symbol = Symbol.for('@dudko.dev/agent-web/vfs-store')
+
 /** Base64 of bytes, chunked so a large file can't blow the call stack. */
 export const bytesToBase64 = (bytes: Uint8Array): string => {
   let bin = ''
@@ -110,15 +127,32 @@ export class VirtualFileSystem {
   readonly dbName: string | undefined
   /** Isolates several file systems in one database: a `files` notice carries it. */
   readonly namespace: string
-  private readonly memory?: Map<string, VirtualFile>
+  private readonly [STORE]: VfsStore
   private readonly ns: string
   private readonly maxFileBytes: number
   private readonly listeners = new Set<VfsListener>()
   private readonly tab: Tab
 
   constructor(opts: VirtualFileSystemOptions = {}) {
-    if (opts.memory) this.memory = new Map()
-    this.dbName = opts.memory ? undefined : (opts.dbName ?? 'agent-web')
+    const ignored = [
+      ...(opts.memory ? ['memory'] : []),
+      ...(['dbName', 'version', 'onBlocked'] as const).filter((o) => opts[o] !== undefined),
+    ]
+    if (opts.store && ignored.length > 0) {
+      throw new TypeError(
+        `VirtualFileSystem: \`store\` is given with \`${ignored.join('`, `')}\`, which it takes the place of`,
+      )
+    }
+    this[STORE] =
+      opts.store ??
+      (opts.memory
+        ? new MemoryVfsStore()
+        : new IndexedDBVfsStore({
+            dbName: opts.dbName ?? 'agent-web',
+            version: opts.version,
+            onBlocked: opts.onBlocked,
+          }))
+    this.dbName = this[STORE].dbName
     this.ns = opts.namespace ?? 'default'
     this.namespace = this.ns
     this.maxFileBytes = opts.maxFileBytes ?? 10 * 1024 * 1024
@@ -180,12 +214,8 @@ export class VirtualFileSystem {
       size,
       updatedAt: Date.now(),
     }
-    if (this.memory) this.memory.set(p, file)
-    else {
-      const db = await openAgentWebDB({ dbName: this.dbName })
-      await db.put(FILES_STORE, file, this.key(p))
-      this.announce('put', p)
-    }
+    await this[STORE].put(this.key(p), file)
+    this.announce('put', p)
     this.notify('write', p)
     const { content: _drop, ...info } = file
     return info
@@ -202,10 +232,7 @@ export class VirtualFileSystem {
   }
 
   async read(path: string): Promise<VirtualFile | undefined> {
-    const p = normalizePath(path)
-    if (this.memory) return this.memory.get(p)
-    const db = await openAgentWebDB({ dbName: this.dbName })
-    return (await db.get(FILES_STORE, this.key(p))) as VirtualFile | undefined
+    return this[STORE].get(this.key(normalizePath(path)))
   }
 
   /** The file as a data URL (for <img src>, downloads). */
@@ -219,28 +246,28 @@ export class VirtualFileSystem {
 
   async delete(path: string): Promise<boolean> {
     const p = normalizePath(path)
+    const key = this.key(p)
+    const store = this[STORE]
     let existed: boolean
-    if (this.memory) existed = this.memory.delete(p)
-    else {
-      const db = await openAgentWebDB({ dbName: this.dbName })
-      existed = (await db.get(FILES_STORE, this.key(p))) !== undefined
-      await db.delete(FILES_STORE, this.key(p))
-      if (existed) this.announce('delete', p)
+    // The shipped memory store says it in one step: of two deletes made at once, one deleted. (A
+    // subclass of it has its own `get` / `delete`: it is a store like any other.)
+    if (Object.getPrototypeOf(store) === MemoryVfsStore.prototype) {
+      existed = takeFromMemory(store as MemoryVfsStore, key)
+    } else {
+      existed = (await store.get(key)) !== undefined
+      await store.delete(key)
     }
-    if (existed) this.notify('delete', p)
+    if (existed) {
+      this.announce('delete', p)
+      this.notify('delete', p)
+    }
     return existed
   }
 
   /** Files under a prefix ("/" = all), sorted by path. */
   async list(prefix = '/'): Promise<VirtualFileInfo[]> {
     const dir = prefix === '/' ? '/' : `${normalizePath(prefix)}/`
-    let files: VirtualFile[]
-    if (this.memory) files = [...this.memory.values()]
-    else {
-      const db = await openAgentWebDB({ dbName: this.dbName })
-      const range = IDBKeyRange.bound(`${this.ns}:`, `${this.ns}:￿`)
-      files = (await db.getAll(FILES_STORE, range)) as VirtualFile[]
-    }
+    const files = await this[STORE].all(`${this.ns}:`)
     return files
       .filter((f) => dir === '/' || f.path.startsWith(dir))
       .map(({ content: _drop, ...info }) => info)

@@ -278,6 +278,7 @@
   "fl.storage.title": "Se actualizează stocarea",
   "fl.storage.body": "Conversațiile, notițele și setările tale sunt mutate într-o stocare nouă pe acest dispozitiv. Se întâmplă o singură dată; ține aplicația deschisă.",
   "fl.storage.failed": "Stocarea nu a putut fi actualizată. Datele tale sunt așa cum au fost; aplicația va încerca din nou la următoarea pornire.",
+  "fl.storage.full": "Stocarea este plină, așa că ultimele modificări nu au fost salvate. Eliberează spațiu sau exportă o copie de rezervă.",
   "fl.storage.errorTitle": "Datele nu pot fi deschise",
   "fl.storage.errorBody": "Conversațiile și setările tale sunt încă pe acest dispozitiv și nimic nu a fost modificat, dar aplicația nu își poate deschide datele acum. Încearcă din nou sau salvează o copie a fișierelor de date înainte de a face orice altceva.",
   "fl.storage.retry": "Încearcă din nou",

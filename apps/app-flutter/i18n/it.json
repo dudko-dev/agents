@@ -278,6 +278,7 @@
   "fl.storage.title": "Aggiornamento dell’archivio",
   "fl.storage.body": "Le tue chat, note e impostazioni vengono spostate in un nuovo archivio su questo dispositivo. Succede una sola volta; tieni aperta l’app.",
   "fl.storage.failed": "Impossibile aggiornare l’archivio. I tuoi dati sono come prima; l’app riproverà al prossimo avvio.",
+  "fl.storage.full": "L’archivio è pieno, quindi le tue ultime modifiche non sono state salvate. Libera spazio o esporta un backup.",
   "fl.storage.errorTitle": "Impossibile aprire i dati",
   "fl.storage.errorBody": "Le tue chat e impostazioni sono ancora su questo dispositivo e non è stato modificato nulla, ma l’app al momento non riesce ad aprire i propri dati. Riprova, oppure salva una copia dei file di dati prima di fare qualsiasi altra cosa.",
   "fl.storage.retry": "Riprova",

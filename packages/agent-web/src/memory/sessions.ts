@@ -1,4 +1,5 @@
-import { openAgentWebDB, SESSIONS_STORE } from '../storage/db.js'
+import type { IDBPDatabase } from 'idb'
+import { SESSIONS_STORE, withAgentWebDB } from '../storage/db.js'
 import { postStorageChangeFrom } from '../sync/notices.js'
 import { currentTab, type Tab } from '../sync/tab.js'
 import type { ContextStore, StoredMessage } from './store.js'
@@ -6,6 +7,10 @@ import type { ContextStore, StoredMessage } from './store.js'
 export interface IndexedDBStoreOptions {
   /** Database name, forwarded to the shared IDB owner (default 'agent-web'). */
   dbName?: string
+  /** The schema version to open the database at (see `AgentWebDBOptions.version`). */
+  version?: number
+  /** Told when an upgrade is held back (see `AgentWebDBOptions.onBlocked`). */
+  onBlocked?: () => void
 }
 
 /**
@@ -20,23 +25,32 @@ export interface IndexedDBStoreOptions {
 export class IndexedDBStore implements ContextStore {
   /** The database it lives in - and the name its tabs share it under (`sessionLock`, notices). */
   readonly dbName: string
+  private readonly version?: number
+  private readonly onBlocked?: () => void
   private readonly tab: Tab
 
   constructor(opts: IndexedDBStoreOptions = {}) {
     this.dbName = opts.dbName ?? 'agent-web'
+    this.version = opts.version
+    this.onBlocked = opts.onBlocked
     this.tab = currentTab()
   }
 
+  /** One operation on the database (`withAgentWebDB`). */
+  private use<T>(f: (db: IDBPDatabase) => Promise<T>): Promise<T> {
+    const { dbName, version, onBlocked } = this
+    return withAgentWebDB({ dbName, version, onBlocked }, f)
+  }
+
   async load(sessionId: string): Promise<StoredMessage[]> {
-    const db = await openAgentWebDB({ dbName: this.dbName })
-    const value = (await db.get(SESSIONS_STORE, sessionId)) as StoredMessage[] | undefined
+    const value = (await this.use((db) => db.get(SESSIONS_STORE, sessionId))) as
+      StoredMessage[] | undefined
     return Array.isArray(value) ? value : []
   }
 
   async replace(sessionId: string, messages: StoredMessage[]): Promise<void> {
-    const db = await openAgentWebDB({ dbName: this.dbName })
     // idb's write shortcut resolves once the transaction has COMMITTED: the notice comes after.
-    await db.put(SESSIONS_STORE, messages, sessionId)
+    await this.use((db) => db.put(SESSIONS_STORE, messages, sessionId))
     postStorageChangeFrom(this.tab, this.dbName, { kind: 'session', op: 'put', key: sessionId })
   }
 
@@ -47,23 +61,22 @@ export class IndexedDBStore implements ContextStore {
    * they were made.
    */
   async append(sessionId: string, message: StoredMessage): Promise<void> {
-    const db = await openAgentWebDB({ dbName: this.dbName })
-    const tx = db.transaction(SESSIONS_STORE, 'readwrite')
-    const stored = (await tx.store.get(sessionId)) as StoredMessage[] | undefined
-    await tx.store.put([...(Array.isArray(stored) ? stored : []), message], sessionId)
-    await tx.done
+    await this.use(async (db) => {
+      const tx = db.transaction(SESSIONS_STORE, 'readwrite')
+      const stored = (await tx.store.get(sessionId)) as StoredMessage[] | undefined
+      await tx.store.put([...(Array.isArray(stored) ? stored : []), message], sessionId)
+      await tx.done
+    })
     postStorageChangeFrom(this.tab, this.dbName, { kind: 'session', op: 'put', key: sessionId })
   }
 
   async clear(sessionId: string): Promise<void> {
-    const db = await openAgentWebDB({ dbName: this.dbName })
-    await db.delete(SESSIONS_STORE, sessionId)
+    await this.use((db) => db.delete(SESSIONS_STORE, sessionId))
     postStorageChangeFrom(this.tab, this.dbName, { kind: 'session', op: 'delete', key: sessionId })
   }
 
   /** List all stored session ids. */
   async listSessions(): Promise<string[]> {
-    const db = await openAgentWebDB({ dbName: this.dbName })
-    return (await db.getAllKeys(SESSIONS_STORE)).map(String)
+    return this.use(async (db) => (await db.getAllKeys(SESSIONS_STORE)).map(String))
   }
 }

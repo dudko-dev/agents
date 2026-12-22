@@ -278,6 +278,7 @@
   "fl.storage.title": "Ažuriranje skladišta",
   "fl.storage.body": "Vaša ćaskanja, beleške i podešavanja se premeštaju u novo skladište na ovom uređaju. Ovo se dešava samo jednom; ostavite aplikaciju otvorenom.",
   "fl.storage.failed": "Skladište nije moglo da se ažurira. Vaši podaci su takvi kakvi su bili; aplikacija će pokušati ponovo pri sledećem pokretanju.",
+  "fl.storage.full": "Skladište je puno, pa poslednje izmene nisu sačuvane. Oslobodite prostor ili izvezite rezervnu kopiju.",
   "fl.storage.errorTitle": "Podaci se ne mogu otvoriti",
   "fl.storage.errorBody": "Vaša ćaskanja i podešavanja su i dalje na ovom uređaju i ništa nije promenjeno, ali aplikacija trenutno ne može da otvori svoje podatke. Pokušajte ponovo ili sačuvajte kopiju datoteka sa podacima pre nego što uradite bilo šta drugo.",
   "fl.storage.retry": "Pokušajte ponovo",

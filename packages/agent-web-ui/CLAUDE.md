@@ -208,7 +208,10 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
   form's pure half held to the core's own validator). No SDK, no core `./mcp`.
 - `src/mcp-types.ts` — structural types of the core's OPTIONAL `./mcp` subpath (types only:
   `ConnectedMcp`, `McpHttpServerConfig`, `McpAppsConnectionLike`, …). Never a value import of it.
-- `src/chat-history.ts` — `ChatHistoryStore` (raw IndexedDB, memory fallback; the connection
+- `src/chat-history.ts` — `ChatRecordStore` (the interface a store of chats implements: the hook and the
+  chat take it, `isChatRecordStore` tells one from a hook's result; `tests/chat-history-seam.test.ts`)
+  and `ChatHistoryStore` (raw IndexedDB, memory fallback; `version` is an option, default 1 - never
+  raise the default for a host's sake; the connection
   closed on `versionchange`, let go on `close`: another tab's deletion or upgrade is never held
   up), `chatTitle`, and the merge of two tabs' saves (`mergeChatRecord`, `saveChat` - one
   readwrite transaction, `putMerged` -, `unchangedSince`, `ownUnsaved`): this tab's new messages by

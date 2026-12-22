@@ -271,6 +271,7 @@
   "fl.storage.title": "Ñongatuha oñemoĩporãve",
   "fl.storage.body": "Ne ñomongeta, jehaipy ha ñemboheko oñemomýi ñongatuha pyahúpe ko aparato-pe. Péva oiko peteĩ jey; ejapo ne aplicación ijepe’áva.",
   "fl.storage.failed": "Ndaikatúi oñemoĩ pyahu ñongatuha. Ne datos opyta ojeheguiete; pe aplicación oñeha’ãta jey oñepyrũ jey vove.",
+  "fl.storage.full": "Pe ñongatuha henyhẽma, upévare ne ñemoambue ipahaitéva noñongatúi. Embogue mba’e ñongatuha-gui térã emondo peteĩ copia de seguridad.",
   "fl.storage.errorTitle": "Ndaikatúi ojepe’a pe marandu",
   "fl.storage.errorBody": "Ne ñomongeta ha ñemboheko oĩ gueteri ko aparato-pe ha mba’eve ndojemoambue’ỹ, ha katu pe aplicación ndaikatúi ko’ág̃a ojepe’a hemimarandu. Eha’ã jey, térã eñongatu peteĩ kopia marandu rehegua ejapo mboyve ambue mba’e.",
   "fl.storage.retry": "Eha’ã jey",

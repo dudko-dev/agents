@@ -271,6 +271,7 @@
   "fl.storage.title": "Waqaychanata musuqchaspa",
   "fl.storage.body": "Rimanakuykikuna, willakuykuna, kamachinakunapas kay aparatopi musuq waqaychanaman astasqa kachkan. Kayqa huk kutillam; aplicacionta kichasqa saqiy.",
   "fl.storage.failed": "Manam waqaychanata musuqchayta atirqanchu. Willakuyniykikunaqa ñawpaqnintam kachkan; aplicacionqa qatiq qallarisqanpi huk kutita ruwayta munanqa.",
+  "fl.storage.full": "Waqaychanaqa hunt’asqañam, chayraykum qhipa tikrayniykikuna manam waqaychasqachu karqan. Ch’usaqyachiy utaq huk copia de seguridadta apachiy.",
   "fl.storage.errorTitle": "Willakuykuna manam kichakunmanchu",
   "fl.storage.errorBody": "Rimanakuykikuna, kamachinakunapas kay aparatopi kachkallanmi, mana imapas tikrasqachu, ichaqa aplicacionqa kunan manam kichayta atinchu willakuyninkunata. Huk kutita ruway, utaq imatapas ruwanaykita manaraq, willakuykuna archivokunamanta huk kopiata waqaychay.",
   "fl.storage.retry": "Huk kutita ruway",

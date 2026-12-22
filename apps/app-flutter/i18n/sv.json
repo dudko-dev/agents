@@ -271,6 +271,7 @@
   "fl.storage.title": "Uppdaterar lagringen",
   "fl.storage.body": "Dina chattar, anteckningar och inställningar flyttas till ett nytt lager på den här enheten. Det sker bara en gång; låt appen vara öppen.",
   "fl.storage.failed": "Lagringen kunde inte uppdateras. Dina data är som de var; appen försöker igen nästa gång den startar.",
+  "fl.storage.full": "Lagringen är full, så dina senaste ändringar sparades inte. Frigör utrymme eller exportera en säkerhetskopia.",
   "fl.storage.errorTitle": "Data kan inte öppnas",
   "fl.storage.errorBody": "Dina chattar och inställningar finns kvar på den här enheten och inget har ändrats, men appen kan inte öppna sin data just nu. Försök igen, eller spara en kopia av datafilerna innan du gör något annat.",
   "fl.storage.retry": "Försök igen",

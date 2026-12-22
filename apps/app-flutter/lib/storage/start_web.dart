@@ -60,20 +60,14 @@ import 'dart:js_interop_unsafe';
 
 import 'package:dudko_agent_flutter/migration.dart';
 import 'package:dudko_agent_store_indexeddb/dudko_agent_store_indexeddb.dart'
-    show
-        Existence,
-        IdbErrorCode,
-        IndexedDbStorage,
-        RemoteNotice,
-        StorageBackend,
-        StorageError,
-        StorageNotice;
+    show Existence, IndexedDbStorage, RemoteNotice, StorageBackend, StorageNotice;
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:sembast/sembast.dart' show Database;
 import 'package:web/web.dart' as web;
 
 import 'app_storage.dart';
 import 'old_size.dart';
+import 'quota.dart';
 import 'start_types.dart';
 import 'swappable_backend.dart';
 
@@ -227,21 +221,6 @@ String _describe(Object? error) {
     // Nothing of it can be read.
   }
   return 'an error of the browser that cannot be put into words';
-}
-
-/// Whether [error] is the browser saying that the origin has no room left: the store's own code
-/// for it, or the browser's `QuotaExceededError` as it came (a write that threw it).
-@visibleForTesting
-bool isQuotaFailure(Object? error) {
-  if (error is StorageError) return error.code == IdbErrorCode.quotaExceeded;
-  try {
-    if (error.isA<JSObject>()) {
-      return (error as JSObject)['name'].dartify() == 'QuotaExceededError';
-    }
-  } catch (_) {
-    // Nothing of it can be read.
-  }
-  return false;
 }
 
 /// The note kept in the new store once the old database was looked at after its move.

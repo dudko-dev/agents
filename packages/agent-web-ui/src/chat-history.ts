@@ -21,9 +21,61 @@ export interface ChatRecord {
 /** A list entry (no messages). */
 export type ChatSummary = Omit<ChatRecord, 'messages'> & { messageCount: number }
 
+/**
+ * Where saved chats live - the seam `useChatHistory` and `<AgentChat history>` take. The
+ * IndexedDB `ChatHistoryStore` (the default) implements it, and so can a store of your own (a
+ * server, another database): pass it as `store` / `history`.
+ *
+ * What a store owes its callers:
+ * - `list` is ordered by `byRecency` and holds no messages (`messageCount` instead); `get` answers
+ *   the whole record or `undefined`;
+ * - `save` is the one write of a chat open in a window: it reads what is stored and writes the
+ *   merge (`mergeChatRecord`) as ONE step, so that two windows saving at once lose no turn, and
+ *   resolves once the write is durable;
+ * - once a write is durable, the other tabs of the origin hear which chat changed - a `chats`
+ *   notice, `postStorageChange(dbName, { kind: 'chats', op, key })` of the core - when the store
+ *   is one they share (`dbName` set); never a message, never a title.
+ *
+ * These four are all the chat UI asks of a store. (`ChatHistoryStore` has more - `put`, a record
+ * written as it is, and `clear` - which the app's backup uses on that class.)
+ */
+export interface ChatRecordStore {
+  /**
+   * The database the tabs share: the name the `chats` notices go out under (and
+   * `useChatHistory` listens under). Absent for a store nothing of which is shared (memory).
+   */
+  readonly dbName?: string
+  list(): Promise<ChatSummary[]>
+  get(id: string): Promise<ChatRecord | undefined>
+  /**
+   * Save the chat as a window shows it, merged with what another window saved since `base`
+   * (`mergeChatRecord`: the rules, `merged` says whether the stored chat was the truth). Resolves
+   * with the record as written.
+   */
+  save(
+    view: ChatRecord,
+    base: ChatBase | undefined,
+    texts?: AttachmentTexts,
+  ): Promise<{ record: ChatRecord; merged: boolean }>
+  delete(id: string): Promise<void>
+}
+
 export interface ChatHistoryStoreOptions {
   /** IndexedDB database (default 'agent-web-react'). */
   dbName?: string
+  /**
+   * The schema version to open the database at (default 1: the package's own). A version above
+   * it only shuts out older copies of the package, whose store the database is no longer for; the
+   * store's one object store is the same at any version. A version the database is already above
+   * fails with `VersionError`.
+   */
+  version?: number
+  /**
+   * Called when the upgrade to `version` is held back by another connection that does not close on
+   * `versionchange`. The open goes on waiting and finishes once that connection closes; a page can
+   * say "close the other windows" meanwhile.
+   */
+  onBlocked?: () => void
   /** Object store (default 'chats'). */
   storeName?: string
   /** Keep chats in memory only (tests, private mode; also the fallback without IndexedDB). */
@@ -55,17 +107,21 @@ const committed = (tx: IDBTransaction, r: IDBRequest): Promise<void> =>
  * notice from the core's `postStorageChange` - the id, never a message), and `useChatHistory`
  * there refreshes.
  */
-export class ChatHistoryStore {
+export class ChatHistoryStore implements ChatRecordStore {
   /** The IndexedDB database (undefined in memory): the name its `chats` notices go out under. */
   readonly dbName: string | undefined
   private readonly name: string
   private readonly storeName: string
+  private readonly version: number
+  private readonly onBlocked?: () => void
   private readonly memory?: Map<string, ChatRecord>
   private db?: Promise<IDBDatabase>
 
   constructor(opts: ChatHistoryStoreOptions = {}) {
     this.name = opts.dbName ?? 'agent-web-react'
     this.storeName = opts.storeName ?? 'chats'
+    this.version = opts.version ?? DB_VERSION
+    this.onBlocked = opts.onBlocked
     if (opts.memory || typeof indexedDB === 'undefined') this.memory = new Map()
     this.dbName = this.memory ? undefined : this.name
   }
@@ -81,8 +137,16 @@ export class ChatHistoryStore {
    */
   private open(): Promise<IDBDatabase> {
     if (this.db) return this.db
+    if (!(Number.isSafeInteger(this.version) && this.version >= DB_VERSION)) {
+      return Promise.reject(
+        new RangeError(
+          `the version of "${this.name}" must be a whole number of at least ${DB_VERSION}, ` +
+            `not ${JSON.stringify(this.version) ?? String(this.version)}`,
+        ),
+      )
+    }
     const opening: Promise<IDBDatabase> = new Promise<IDBDatabase>((resolve, reject) => {
-      const r = indexedDB.open(this.name, DB_VERSION)
+      const r = indexedDB.open(this.name, this.version)
       r.onupgradeneeded = () => {
         if (!r.result.objectStoreNames.contains(this.storeName)) {
           r.result.createObjectStore(this.storeName, { keyPath: 'id' })
@@ -103,6 +167,14 @@ export class ChatHistoryStore {
         resolve(db)
       }
       r.onerror = () => reject(r.error)
+      r.onblocked = () => {
+        // The host's own: what it throws is not the open's.
+        try {
+          this.onBlocked?.()
+        } catch (err) {
+          console.warn('[agent-web-ui] onBlocked threw:', err)
+        }
+      }
     }).catch((err: unknown) => {
       if (this.db === opening) this.db = undefined
       throw err
@@ -177,6 +249,21 @@ export class ChatHistoryStore {
     if (!written) throw new Error('the chat could not be saved')
     this.announce({ op: 'put', key: id })
     return written
+  }
+
+  /** `ChatRecordStore.save`: `mergeChatRecord` inside one readwrite transaction (`putMerged`). */
+  async save(
+    view: ChatRecord,
+    base: ChatBase | undefined,
+    texts?: AttachmentTexts,
+  ): Promise<{ record: ChatRecord; merged: boolean }> {
+    let merged = false
+    const record = await this.putMerged(view.id, (stored) => {
+      const out = mergeChatRecord(view, stored, base, texts)
+      merged = out.merged
+      return out.record
+    })
+    return { record, merged }
   }
 
   async list(): Promise<ChatSummary[]> {
@@ -401,21 +488,26 @@ export const mergeChatRecord = (
 }
 
 /**
- * What `useChatHistory` does to save the open chat: the stored record is read and the merged one
- * written in ONE readwrite transaction (`ChatHistoryStore.putMerged`), so another tab's save
- * cannot land between the two.
+ * What `useChatHistory` does to save the open chat: the store's `save` - on `ChatHistoryStore` the
+ * stored record is read and the merged one written in ONE readwrite transaction
+ * (`putMerged`), so another tab's save cannot land between the two.
  */
 export const saveChat = async (
-  store: ChatHistoryStore,
+  store: ChatRecordStore,
   view: ChatRecord,
   base: ChatBase | undefined,
   texts?: AttachmentTexts,
-): Promise<{ record: ChatRecord; merged: boolean }> => {
-  let merged = false
-  const record = await store.putMerged(view.id, (stored) => {
-    const out = mergeChatRecord(view, stored, base, texts)
-    merged = out.merged
-    return out.record
-  })
-  return { record, merged }
+): Promise<{ record: ChatRecord; merged: boolean }> => store.save(view, base, texts)
+
+/** `value` is a store of chats (`ChatRecordStore`) - what `<AgentChat history>` is told from a hook's result. */
+export const isChatRecordStore = (value: unknown): value is ChatRecordStore => {
+  const v = value as Partial<Record<keyof ChatRecordStore, unknown>> | null | undefined
+  return (
+    typeof v === 'object' &&
+    v !== null &&
+    typeof v.list === 'function' &&
+    typeof v.get === 'function' &&
+    typeof v.save === 'function' &&
+    typeof v.delete === 'function'
+  )
 }
