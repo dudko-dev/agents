@@ -8,6 +8,12 @@
   number from 1 (or none yet). The port-backed run store (`PortRunStore`), the move of the old
   database and the sembast store the app used before (`SembastRunStore.interrupted`) all use it, so
   that a run offered to resume is never one that is refused when it is resumed.
+- **A workspace file whose base64 has no padding is kept.** The move of the old database reads a
+  file as the core does (`VirtualFile.bytes`), so one it used to set aside as "the content is not
+  base64" (no `=` at its end, or line breaks in it) is moved and listed; what really is not base64
+  is still set aside. It takes a `dudko_agent` newer than 0.2.3, with which `PortVfsStore` stores
+  such a file too. A file that a move has already set aside stays in the settings store
+  (`sembast.files`).
 
 ## 0.6.0
 

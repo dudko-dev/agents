@@ -5,12 +5,12 @@
 // the virtual file system and the result is a path. The shared rules are `media_shared.dart`.
 
 import 'dart:async';
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
 import '../abort.dart';
+import '../base64_lenient.dart';
 import '../events.dart';
 import '../files/tools.dart' show fileToolBindingOf;
 import '../files/vfs.dart';
@@ -177,7 +177,7 @@ Uint8List _fromBase64(String b64, String what, [int max = mediaMaxAudioInputByte
     throw MediaError('$what is larger than the limit ($max bytes)');
   }
   try {
-    return base64Decode(b64.replaceAll(RegExp(r'\s+'), ''));
+    return base64DecodeLenient(b64.replaceAll(RegExp(r'\s+'), ''));
   } on FormatException {
     throw MediaError('$what is not valid base64');
   }

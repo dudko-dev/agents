@@ -760,6 +760,49 @@ void main() {
       expect(left['json'], {'updatedAt': 555});
     });
 
+    test('a file whose base64 has no padding is moved as a file, and opens', () async {
+      final big = bytesOf(70000, 5);
+      final m = await Moved.make((l) async {
+        Future<void> put(String path, String content, int size) =>
+            l.put('files', 'workspace:$path', {
+              'path': path,
+              'content': content,
+              'encoding': 'base64',
+              'mimeType': 'application/octet-stream',
+              'size': size,
+              'updatedAt': 555,
+            });
+        await put('/hello.bin', 'aGVsbG8', 5);
+        await put('/lines.bin', 'aGVs\nbG8=\n', 5);
+        await put('/url.bin', '-_8', 2);
+        await put('/big.bin', base64Encode(big).replaceAll('=', ''), big.length);
+        await put('/broken.bin', 'aGVsbG8!', 5);
+        await put('/short.bin', 'a', 1);
+      });
+      final report = await m.migrate();
+      expectOk(report);
+      expect(report['files']!.migrated, 4);
+      expect(report['files']!.carried, 2);
+      final store = PortVfsStore(m.backend);
+      expect((await store.get('workspace:/hello.bin'))!.bytes, utf8.encode('hello'));
+      expect((await store.get('workspace:/lines.bin'))!.bytes, utf8.encode('hello'));
+      expect((await store.get('workspace:/url.bin'))!.bytes, [251, 255]);
+      expect((await store.get('workspace:/big.bin'))!.bytes, big);
+      expect(await store.get('workspace:/broken.bin'), isNull);
+      expect(await store.get('workspace:/short.bin'), isNull);
+      // Nothing of a moved file's own words is left over to be carried beside it.
+      final left = await m.call('kv.get', {
+        'ns': 'sembast.files',
+        'key': 'leftover:s:workspace:/hello.bin',
+      });
+      expect(left['json'], {'updatedAt': 555});
+      final broken = await m.call('kv.get', {
+        'ns': 'sembast.files',
+        'key': 'value:s:workspace:/broken.bin',
+      });
+      expect((broken['json'] as Map)['content'], 'aGVsbG8!');
+    });
+
     test('a key with no namespace, or a record that is no file, is carried whole', () async {
       final m = await Moved.make((l) async {
         await l.put('files', 'no-namespace', {'path': 'no-namespace', 'content': 'x'});
