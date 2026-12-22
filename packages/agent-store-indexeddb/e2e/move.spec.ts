@@ -884,22 +884,16 @@ test.describe('resuming, and one move at a time', () => {
     await lab.evaluate(() => __old.seed())
     const out = await lab.evaluate(async (want) => {
       const backend = await __lib.IndexedDbStorage.open('agent-app-store', { broadcast: false })
-      // A run that dies on the very last call: everything moved, `@complete` not written.
-      const total = await (async () => {
-        const probe = await __lib.IndexedDbStorage.open('probe', { broadcast: false })
-        let calls = 0
-        await __lib.move.moveFromIdb({
-          backend: { call: (op: string, a: any) => (calls++, probe.call(op, a)) },
-          parseSkill: __old.parseSkillMarkdown,
-        })
-        await __lib.IndexedDbStorage.deleteDatabase('probe')
-        return calls
-      })()
-      // (the probe completed the move for ITS store; the old data is as it was)
+      // A run that dies on the very last write: everything moved, `@complete` not written.
       let died = false
       try {
         await __lib.move.moveFromIdb({
-          backend: __lib.crashAfter(backend, total - 1),
+          backend: {
+            call: (op: string, a: any) =>
+              op === 'importState.set' && a.store === 'idb:@complete'
+                ? Promise.reject(new Error('crash'))
+                : backend.call(op, a),
+          },
           parseSkill: __old.parseSkillMarkdown,
         })
       } catch {
@@ -1156,6 +1150,44 @@ test.describe('resuming, and one move at a time', () => {
       })
       await held.reached
       await __lib.move.markMoveComplete(backend)
+      // From here on the old data must not be opened or read: the last look is a look at it too.
+      __lib.spy.install()
+      __lib.spy.clear()
+      held.release()
+      const report = await running
+      const touched = __lib.spy.log.stores.map((t: string) => t.split(':')[0])
+      return { report, complete: await __lib.move.readCompleted(backend), touched }
+    })
+    expect(
+      out.touched.filter((n: string) => n.startsWith('agent-app') && n !== 'agent-app-store'),
+    ).toEqual([])
+    expect(out.complete).toEqual({ none: true })
+    expect(out.report.stores.flatMap((s: any) => s.notes).join('\n')).toMatch(
+      /another move completed/,
+    )
+  })
+
+  test('another move completed while the last look read the old data: the marker of the other stays', async ({
+    lab,
+  }) => {
+    await lab.evaluate(() => __old.seed())
+    const out = await lab.evaluate(async () => {
+      const backend = await __lib.IndexedDbStorage.open('agent-app-store', { broadcast: false })
+      // Held right after the first guard of the last look has read "not complete": the look then
+      // reads the old data, and the guard that follows it (the one before the marker) is the only
+      // one that can see the other move.
+      let armed = false
+      const held = __lib.gate(backend, (op: string, a: any) => {
+        if (op === 'importState.set' && a.store === 'idb:localStorage.settings' && a.done === true)
+          armed = true
+        return armed && op === 'importState.get' && String(a.store).endsWith(':@complete')
+      })
+      const running = __lib.move.moveFromIdb({
+        backend: held.backend,
+        parseSkill: __old.parseSkillMarkdown,
+      })
+      await held.reached
+      await __lib.move.markMoveComplete(backend)
       held.release()
       const report = await running
       return { report, complete: await __lib.move.readCompleted(backend) }
@@ -1166,7 +1198,9 @@ test.describe('resuming, and one move at a time', () => {
     )
   })
 
-  test('a store another move finished is not moved by this one', async ({ lab }) => {
+  test('a store another move finished is not moved by this one, and the call never answers as if complete', async ({
+    lab,
+  }) => {
     await lab.evaluate(() => __old.seed())
     const out = await lab.evaluate(async () => {
       const backend = await __lib.IndexedDbStorage.open('agent-app-store', { broadcast: false })
@@ -1183,17 +1217,22 @@ test.describe('resuming, and one move at a time', () => {
         done: true,
       })
       held.release()
-      const report = await running
+      // The other move finished a store, not the whole: this one stops, and says it is not complete.
+      let thrown: any = null
+      try {
+        await running
+      } catch (e: any) {
+        thrown = { name: e.name, notes: e.report.stores.flatMap((s: any) => s.notes) }
+      }
       const models = (await backend.call('kv.list', { ns: 'models' })) as any
       return {
-        report,
+        thrown,
         models: models.items.length,
         complete: await __lib.move.readCompleted(backend),
       }
     })
-    expect(out.report.stores.flatMap((s: any) => s.notes).join('\n')).toMatch(
-      /another move finished "agent-app-memory.facts"/,
-    )
+    expect(out.thrown.name).toBe('MoveIncomplete')
+    expect(out.thrown.notes.join('\n')).toMatch(/another move finished "agent-app-memory.facts"/)
     expect(out.models).toBe(0)
     expect(out.complete).toBeNull()
   })
@@ -1283,5 +1322,55 @@ test.describe('what is left of the old stores in the new one', () => {
     expect(out.before.state).toBeGreaterThan(0)
     // The store is a new, empty one: nothing carried, and the move is not complete in it.
     expect(out.after).toEqual({ chats: 0, files: 0, complete: false })
+  })
+})
+
+test.describe('a run is resumable as the core resumes it', () => {
+  // The flag the move writes (`runs.listInterrupted` offers what it says) must be the rule the
+  // core applies when a resume STARTS (`resolveResume`): not complete, a plan, a trace, steps left or
+  // an Orchestrator run, and an attempt that is a whole number from 1 (or none). A run offered and
+  // then refused is what a person must never meet.
+  const CASES: [string, string, boolean][] = [
+    ['a run with steps left', '(s) => {}', true],
+    [
+      'an Orchestrator run with none left',
+      '(s) => { s.remaining = []; s.orchestrator = {} }',
+      true,
+    ],
+    ['no steps left and no Orchestrator', '(s) => { s.remaining = [] }', false],
+    ['a failed run with steps left', "(s) => { s.status = 'failed' }", true],
+    ['a complete run', "(s) => { s.status = 'complete' }", false],
+    ['an attempt of 0', '(s) => { s.attempt = 0 }', false],
+    ['an attempt that is not a whole number', '(s) => { s.attempt = 1.5 }', false],
+    ['an attempt of 2', '(s) => { s.attempt = 2 }', true],
+    ['no plan', '(s) => { delete s.plan }', false],
+    ['no trace', '(s) => { delete s.trace }', false],
+    ['remaining that is not a list', '(s) => { s.remaining = 5 }', false],
+  ]
+  test('every case is what resolveResume says', async ({ lab }) => {
+    const out = await lab.evaluate(
+      async (cases) => {
+        for (const [i, [, change]] of cases.entries()) {
+          await __old.mutate.putRun(`case-${i}`, new Function(`return (${change})`)())
+        }
+        const backend = await __lib.IndexedDbStorage.open('agent-app-store', { broadcast: false })
+        await __lib.move.moveFromIdb({ backend, parseSkill: __old.parseSkillMarkdown })
+        const flags: boolean[] = []
+        for (const i of cases.keys()) {
+          const run = (await backend.call('runs.get', { runId: `case-${i}` })) as any
+          flags.push(run.resumable)
+        }
+        const offered = ((await backend.call('runs.listInterrupted', {})) as any).items.map(
+          (r: any) => r.runId,
+        )
+        return { flags, offered }
+      },
+      CASES.map(([name, change, want]) => [name, change, want] as [string, string, boolean]),
+    )
+    CASES.forEach(([name, , want], i) => expect(out.flags[i], name).toBe(want))
+    // ...and the port offers the same ones, nothing else of the seeded.
+    expect([...out.offered].sort()).toEqual(
+      CASES.flatMap(([, , want], i) => (want ? [`case-${i}`] : [])).sort(),
+    )
   })
 })

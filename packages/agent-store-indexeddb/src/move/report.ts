@@ -35,6 +35,12 @@ export interface StoreReport {
   carried: number
   /** Records left in the old database only, each with a note (`notes`). */
   kept: number
+  /**
+   * Of `carried`: records with a `Blob` whose bytes the browser could not read (twice). Each is held
+   * under `unreadable:<key>` with the error; none of them stops the move. The old database keeps
+   * the record as it is.
+   */
+  unreadable: number
   /** Records the check compared, as the old store holds them and as the new one reads them back. */
   sourceCount: number
   targetCount: number
@@ -58,6 +64,7 @@ export const alreadyDone = (store: string, notes: string[] = []): StoreReport =>
   migrated: 0,
   carried: 0,
   kept: 0,
+  unreadable: 0,
   sourceCount: 0,
   targetCount: 0,
   sourceHash: '',
@@ -109,6 +116,40 @@ export class MoveMismatch extends Error {
         .join('\n')}`,
     )
     this.name = 'MoveMismatch'
+    this.report = report
+  }
+}
+
+/**
+ * The old data was still being changed when the move gave up looking at it: every look found a
+ * store that was not what had been moved a moment before (something of the previous release, or
+ * a tab that is not shut out, writes to it). The move is NOT complete and writes no marker; what
+ * it moved stands, the old data is untouched, and calling it again goes on.
+ */
+export class MoveUnsettled extends Error {
+  readonly report: MoveReport
+  /** The stores the last look found changed. */
+  readonly changed: string[]
+  constructor(report: MoveReport, changed: string[], looks: number) {
+    super(
+      `the old data kept changing: ${looks} looks, and the last still found "${changed.join('", "')}" ` +
+        'changed since it was moved; the move is not complete',
+    )
+    this.name = 'MoveUnsettled'
+    this.report = report
+    this.changed = changed
+  }
+}
+
+/**
+ * The run ended because another move finished a store it was at, but the move as a whole is not
+ * complete (no marker): `moveFromIdb` never answers as if it were. Call it again.
+ */
+export class MoveIncomplete extends Error {
+  readonly report: MoveReport
+  constructor(report: MoveReport) {
+    super('the move is not complete: another move was at the same stores; call it again')
+    this.name = 'MoveIncomplete'
     this.report = report
   }
 }

@@ -29,7 +29,8 @@
         "inputs": [
           "default",
           "^production",
-          "{workspaceRoot}/packages/agent-protocol/storage/**/*"
+          "{workspaceRoot}/packages/agent-protocol/storage/**/*",
+          "{workspaceRoot}/apps/app/src/**/*"
         ]
       },
       "test:e2e": {
@@ -46,7 +47,9 @@
         "inputs": [
           "default",
           "{workspaceRoot}/packages/agent-web/src/**/*",
-          "{workspaceRoot}/packages/agent-web-ui/src/**/*"
+          "{workspaceRoot}/packages/agent-web-ui/src/**/*",
+          "{workspaceRoot}/apps/app/src/knowledge/**/*",
+          "{workspaceRoot}/apps/app/src/state/**/*"
         ]
       }
     },

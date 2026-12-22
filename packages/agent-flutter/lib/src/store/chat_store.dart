@@ -30,6 +30,7 @@ import 'package:sembast/sembast.dart';
 import '../state/json.dart';
 import 'chat_history.dart';
 import 'database_platform.dart' as platform;
+import 'run_resume.dart';
 
 /// Open the app's database (a file in the app's support directory; IndexedDB on the web).
 Future<Database> openAgentDatabase({String name = 'dudko-agent.db'}) =>
@@ -300,15 +301,15 @@ class SembastRunStore {
     }
   }
 
-  /// Runs a resume can continue: not complete, with steps left. [sessionId]: of that session
-  /// only. Newest first.
+  /// Runs a resume can continue (`runCanResume`: not complete, with steps left or an Orchestrator
+  /// run, a usable attempt). [sessionId]: of that session only. Newest first.
   Future<List<RunSnapshot>> interrupted({String? sessionId}) async {
     final rows = await _store.find(db);
     final out = <RunSnapshot>[];
     for (final r in rows) {
       try {
         final s = RunSnapshot.fromJson(r.value);
-        if (s.status == 'complete' || s.remaining.isEmpty) continue;
+        if (!runCanResume(s)) continue;
         if (sessionId != null && s.sessionId != sessionId) continue;
         out.add(s);
       } on FormatException {

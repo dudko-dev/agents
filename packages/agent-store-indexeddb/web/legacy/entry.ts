@@ -28,6 +28,10 @@ import { VaultCredentialStore } from '../../../agent-web/src/secrets/store.ts'
 import { parseSkillMarkdown } from '../../../agent-web/src/skills.ts'
 import { openAgentWebDB } from '../../../agent-web/src/storage/db.ts'
 import { ChatHistoryStore } from '../../../agent-web-ui/src/chat-history.ts'
+// The app's OWN modules that write to the old data, as the previous release has them (their imports
+// reach the core only for the change notices: `core-shim.ts`).
+import { dropKnowledgeVectors } from '../../../../apps/app/src/knowledge/drop.ts'
+import { updateSettings } from '../../../../apps/app/src/state/settings.ts'
 
 /** The versions this bundle opens each database at (read from the bundle's own code). */
 declare const __VERSIONS__: {
@@ -102,6 +106,38 @@ const APP_OWN = {
 
 const vec = (...n: number[]): Float32Array => new Float32Array(n)
 
+/** About `mb` MB of base64 text of random bytes (a length that is a multiple of 4). */
+const randomText = (mb: number): string => {
+  const parts: string[] = []
+  // One call of `getRandomValues` gives at most 65,536 bytes; a multiple of 3 keeps each piece whole base64.
+  const bytes = new Uint8Array(3 * 21_845)
+  let length = 0
+  const want = Math.round(mb * 1024 * 1024)
+  while (length < want) {
+    crypto.getRandomValues(bytes)
+    const text = btoa(String.fromCharCode(...bytes))
+    parts.push(text)
+    length += text.length
+  }
+  return parts.join('').slice(0, Math.floor(want / 4) * 4)
+}
+
+/** A run checkpoint as the run store keeps it. */
+const runSnapshot = (runId: string, status: string, remaining: unknown[]) => ({
+  runId,
+  startedAt: 10,
+  status,
+  goal: 'g',
+  sessionId: 'chat-1',
+  plan: { steps: [] },
+  remaining,
+  trace: [],
+  done: [],
+  findings: [],
+  usage: {},
+  iterations: 1,
+})
+
 /** What the previous release has written when the move starts: a little of everything. */
 export const seed = async (): Promise<void> => {
   const v = __VERSIONS__
@@ -154,23 +190,8 @@ export const seed = async (): Promise<void> => {
   await sessions.replace('empty', [])
 
   const runs = new IndexedDBRunStore({ dbName: DATABASES.core, keepCompleted: true })
-  const snapshot = (runId: string, status: string, remaining: unknown[]) =>
-    ({
-      runId,
-      startedAt: 10,
-      status,
-      goal: 'g',
-      sessionId: 'chat-1',
-      plan: { steps: [] },
-      remaining,
-      trace: [],
-      done: [],
-      findings: [],
-      usage: {},
-      iterations: 1,
-    }) as never
-  await runs.onRunStart(snapshot('run-live', 'executing', [{ id: 's1' }]))
-  await runs.onRunStart(snapshot('run-done', 'complete', []))
+  await runs.onRunStart(runSnapshot('run-live', 'executing', [{ id: 's1' }]) as never)
+  await runs.onRunStart(runSnapshot('run-done', 'complete', []) as never)
 
   // The workspace, with modified times of their own (written under the file system's own key).
   const work = new VirtualFileSystem({ dbName: DATABASES.files })
@@ -476,6 +497,59 @@ export const mutate = {
     )
     db.close()
   },
+  /**
+   * A chat of about `mb` MB of text that does not compress (the browser compresses what it stores:
+   * a megabyte of one letter takes a few kilobytes), saved by the code of THIS bundle - the app
+   * saving a chat.
+   */
+  addBigChat: async (id: string, mb: number): Promise<void> => {
+    await new ChatHistoryStore({ dbName: DATABASES.chats }).put({
+      id,
+      title: 'Big',
+      createdAt: 1,
+      updatedAt: 2,
+      messages: [{ id: 'b1', role: 'user', content: randomText(mb), pending: false }],
+    } as never)
+  },
+  /** A workspace file of about `mb` MB of bytes that do not compress (base64 of random bytes). */
+  addRandomFile: async (path: string, mb: number): Promise<void> => {
+    const db = await openAgentWebDB({ dbName: DATABASES.files })
+    const content = randomText(mb)
+    await db.put(
+      'files',
+      {
+        path,
+        content,
+        encoding: 'base64',
+        mimeType: 'application/octet-stream',
+        size: (content.length / 4) * 3,
+        updatedAt: 500,
+      },
+      `default:${path}`,
+    )
+    db.close()
+  },
+  /** A run checkpoint written as it is given (a field changed or taken away: what a store may hold). */
+  putRun: async (
+    runId: string,
+    change: (snapshot: Record<string, unknown>) => void,
+  ): Promise<void> => {
+    const snapshot = runSnapshot(runId, 'executing', [{ id: 's1' }]) as Record<string, unknown>
+    change(snapshot)
+    const db = await openAgentWebDB({ dbName: DATABASES.core })
+    // The core's connection is a shared one (`openAgentWebDB`): left open, as the stores do.
+    await db.put('runs', snapshot, runId)
+  },
+  /** A voice clip of 4 bytes of the given MIME type (a test makes the browser unable to read one type). */
+  addClip: async (name: string, type: string): Promise<void> => {
+    const db = await rawOpen(DATABASES.voices, __VERSIONS__.voices, [...APP_OWN.voices])
+    await rawPut(db, 'clips', {
+      name,
+      clip: new Blob([new Uint8Array([4, 3, 2, 1])], { type }),
+      savedAt: 66,
+    })
+    db.close()
+  },
   /** A fact changed or (given null) removed, as a person editing the memory would. */
   changeFact: async (id: string, text: string | null): Promise<void> => {
     const db = await rawOpen(DATABASES.memory, __VERSIONS__.memory, [...APP_OWN.memory])
@@ -484,6 +558,136 @@ export const mutate = {
     else t.objectStore('facts').put({ id, text, at: 999, by: 'person' })
     await done(t)
     db.close()
+  },
+}
+
+/**
+ * What a previous-release tab that is NOT shut out can still do to the old data once the move has
+ * bumped the databases (the bump shuts out only what opens WITH a version: `indexedDB.open(name)`
+ * opens whatever version there is, and localStorage has no version at all).
+ *
+ * - `dropVectors`: the app's own `dropKnowledgeVectors` ("Search by meaning" turned off), the real
+ *   module - the one unversioned open of the app's code that writes;
+ * - `changeSettings`: the app's own `updateSettings`, the real module, writing localStorage;
+ * - `write(store, n)`: ONE valid write to the old store the step `store` moves, through an open with
+ *   no version - what any unversioned open of an old tab would do to that store (`n` makes it a new
+ *   record each time).
+ */
+export const oldTab = {
+  dropVectors: (): Promise<void> => dropKnowledgeVectors(),
+  changeSettings: (patch: Record<string, unknown>): void => {
+    updateSettings(patch as never)
+  },
+  write: async (step: string, n = 0): Promise<void> => {
+    const put = async (
+      database: string,
+      store: string,
+      value: unknown,
+      key?: IDBValidKey,
+    ): Promise<void> => {
+      const db: IDBDatabase = await new Promise((resolve, reject) => {
+        const r = indexedDB.open(database) // no version: the one there is
+        r.onsuccess = () => resolve(r.result)
+        r.onerror = () => reject(r.error)
+      })
+      try {
+        await rawPut(db, store, value, key)
+      } finally {
+        db.close()
+      }
+    }
+    const skill = (name: string) =>
+      `---\nname: ${name}\ndescription: "Late ${n}"\n---\n\nbody ${n}\n`
+    const file = (path: string, content: string, mimeType = 'text/markdown') => ({
+      path,
+      content,
+      encoding: 'utf8',
+      mimeType,
+      size: content.length,
+      updatedAt: 9_000 + n,
+    })
+    switch (step) {
+      case 'agent-app-chats.chats':
+        return put(DATABASES.chats, 'chats', {
+          id: `late-${n}`,
+          title: `Late ${n}`,
+          createdAt: 7_000 + n,
+          updatedAt: 8_000 + n,
+          messages: [{ id: `l${n}`, role: 'user', content: 'written late', pending: false }],
+        })
+      case 'agent-app.sessions':
+        return put(
+          DATABASES.core,
+          'sessions',
+          [{ role: 'user', content: `late ${n}`, ts: 90 + n }],
+          `late-${n}`,
+        )
+      case 'agent-app.runs':
+        return put(
+          DATABASES.core,
+          'runs',
+          runSnapshot(`run-late-${n}`, 'executing', [{ id: 's1' }]),
+          `run-late-${n}`,
+        )
+      case 'agent-app-files.files':
+        return put(
+          DATABASES.files,
+          'files',
+          file(`/late-${n}.md`, `late ${n}`),
+          `default:/late-${n}.md`,
+        )
+      case 'agent-app.files':
+        return put(
+          DATABASES.core,
+          'files',
+          file(`/late-${n}.md`, `late ${n}`),
+          `default:/late-${n}.md`,
+        )
+      case 'agent-app-skills.files':
+        return put(
+          DATABASES.skills,
+          'files',
+          file(`/late-${n}/SKILL.md`, skill(`late-${n}`)),
+          `default:/late-${n}/SKILL.md`,
+        )
+      case 'agent-app-lessons.files':
+        return put(
+          DATABASES.lessons,
+          'files',
+          file(`/lessons/late-${n}/SKILL.md`, skill(`late-${n}`)),
+          `default:/lessons/late-${n}/SKILL.md`,
+        )
+      case 'agent-app-memory.facts':
+        return put(DATABASES.memory, 'facts', {
+          id: `late_${n}`,
+          text: `written late ${n}`,
+          at: 300 + n,
+          by: 'person',
+        })
+      case 'agent-app-models.models':
+        return put(DATABASES.models, 'models', {
+          provider: 'openai',
+          listing: { at: 9 + n, models: [{ id: 'gpt' }, { id: `late-${n}` }] },
+          overrides: { fast: 'gpt-mini' },
+          imageModel: 'img-1',
+        })
+      case 'agent-app-voices.clips':
+        return put(DATABASES.voices, 'clips', {
+          name: `Late voice ${n}`,
+          clip: new Blob([new Uint8Array([9, 8, 7, n])], { type: 'audio/webm' }),
+          savedAt: 70 + n,
+        })
+      case 'agent-app-knowledge.vectors':
+        return put(DATABASES.knowledge, 'vectors', {
+          id: `late:${n}`,
+          doc: 'late',
+          model: 'embed-small',
+          hash: `h-late-${n}`,
+          v: vec(n, 1, 2),
+        })
+      default:
+        throw new Error(`no late write for ${step}`)
+    }
   },
 }
 

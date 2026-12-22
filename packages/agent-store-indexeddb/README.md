@@ -113,8 +113,16 @@ const report = await moveFromIdb({
   //             this package, which is private, does not depend on the agent packages
   freezeOldTabs: () => tellOtherTabs('wiped'), // old tabs that keep data in localStorage stop
   hooks: { onWaiting, onBlocked, onDetached, onProgress },
+  estimate, // default: `navigator.storage.estimate()`; replaced in tests
+  discard: () => deleteTheNewDatabase(), // optional: given back when the move runs out of room
 })
 ```
+
+It returns only when the move IS complete (the marker is written). Everything else is an error that
+can be called again: `MoveMismatch` (a store did not read back as planned), `MoveUnsettled` (the old
+data kept changing: see the last look), `MoveIncomplete` (another move finished some stores and not
+the whole), `MoveNoRoom` (see room), `MoveDetached` (a connection to an old database was lost),
+`MoveUnavailable` (no Web Locks).
 
 | Old                                                          | New                                                                                                                                                                         |
 | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -154,7 +162,39 @@ mutation check):
 - **Reconciled, not trusted.** After a store is written every record is planned again, read back
   through the ports and compared by canonical-JSON digest; a row that does not read back is written
   again, and one that still does not stops the move (`MoveMismatch`) with nothing marked done.
-  `@complete` is written last, only after the last look at whether another run finished first.
+  `@complete` is written last, after the last look at whether another run finished first (and after
+  the look at the old data, next).
+- **The last look: the bump does not shut everything out.** It shuts the previous release out of
+  what it opens WITH a version (`VersionError`); it does not shut it out of an `indexedDB.open(name)`
+  with none - the app's `dropKnowledgeVectors` ("Search by meaning" turned off) is one, and opens the
+  bumped database as it is - nor of `localStorage`, which has no version. So before `@complete` every
+  old store and both keys are fingerprinted once more, under the lock; what is not what was moved is
+  moved again, and the look is repeated, at most `MOVE_LOOKS` (4) times. A move that is still seeing
+  changes is `MoveUnsettled`: no marker, never "complete over data it has not seen". What is written
+  between the last look and the marker (the time the look took) is not seen; the old databases are
+  never deleted, so it is kept there. One thing the ports cannot do: when the index's vectors are
+  dropped after the move saw them, the new store keeps the index's model NAME with no vector
+  (`vectors.setModel` takes a name, `vectors.clear` keeps it); the same name changes nothing when the
+  setting goes on again, another clears it.
+- **Room, checked before anything is changed.** The new store is a copy, so the data is there twice.
+  Before the old databases are bumped, under the lock, the move measures what it will read (each
+  old database opened as it is, never at a version: nothing is created or upgraded; the vault is not
+  measured) and asks `navigator.storage.estimate()`: at least twice the measured size must be free.
+  `MoveNoRoom` has a reason of its own for "not enough room" (`noRoom`, with the numbers) and for
+  "the browser cannot say" (`noEstimate`: never taken for room); both leave the old data and the
+  previous release exactly as they were. Nothing is measured when there is nothing to move. The
+  estimate is an estimate: a write that still fails for lack of room (`ranOut`) gives the space back
+  when the host passes `discard` (the new database is deleted, the move starts clean next time,
+  `discarded: true`); without it what was moved stays and the move is resumable
+  (`discarded: false`).
+- **One unreadable record does not block the move for good.** A `Blob` of a record whose bytes the
+  browser cannot read (`NotReadableError`, `NotFoundError`: the file under it is gone) is read again
+  once; when it still fails, what is left of the record - every field, and the Blob as what the
+  browser still says of it (`{"@Unreadable": {error, size, type}}`) - is carried as `unreadable:<key>`
+  in `legacy.<db>.<store>`, counted in the report (`StoreReport.unreadable`), and the move goes on.
+  Only a single record's own bytes: a failing transaction, store or database (any other error)
+  still stops the move. The old record stays in the old database. When the bytes are readable at a
+  later look, the record moves as it was and the carried row goes.
 - **A record the old store lost since** (a chat the person deleted while the move was stopped) is
   removed from the new store, using the snapshot the move keeps of what it wrote (`move~state`): the
   rows the move wrote, never a row of the app's own.
@@ -165,11 +205,14 @@ mutation check):
 - **What the ports have no place for is carried, not dropped**: `kv` namespace `legacy.<db>.<store>`
   holds a chat's unknown fields (`@ids`, `@nulls`, `@messages`), the old modified time of a file, a
   voice's `savedAt`, and the records the old reader skipped (a skill that is not named as its folder,
-  a stray file, a lesson whose origin is not JSON). "Delete everything" deletes the whole database,
-  so they go with it.
+  a stray file, a lesson whose origin is not JSON), and - as `unreadable:<key>` - a record whose
+  Blob could not be read. The files themselves are NOT carried: they are moved to the `files` port.
+  "Delete everything" deletes the whole database, so they go with it.
 - **A file's modified time.** The ports take no time on `files.put` (the backend stamps the move's
   own), so a moved file has the day of the move as its time. The old time is kept in the file's
-  leftover row (`legacy.<db>.<store>`, `updatedAt`) beside `@moved: { size, sha256 }`, what the file
+  leftover row - key `leftover:s:default:<path>` (`default` is the old file system's own namespace,
+  not the port's `workspace` or `core`) in `legacy.agent-app-files.files` (workspace) or
+  `legacy.agent-app.files` (core) - as `updatedAt`, beside `@moved: { size, sha256 }`, what the file
   was at the move, so that a later restore of the dates can tell a file changed since. Files are
   written in the order of their old times, so that "newest first" lists stay sensible.
 - **Roll forward only.** After the first successful start of the release that calls the move, the
@@ -198,7 +241,15 @@ executable.
 (`web/legacy/entry.ts`: the core's file system and vault, the chat history, the app's own databases,
 bundled by `build:pages` from the sources of `agent-web` and `agent-web-ui` into `build/legacy.js` and
 `build/next.js`, each with its release's `DB_VERSION`s): the previous release writes the old data, and
-the next one must still read and write the keys after the move.
+the next one must still read and write the keys after the move. `web/legacy/entry.ts` also holds the
+app's OWN modules that can write to the old data after the bump (`dropKnowledgeVectors`,
+`updateSettings`): `e2e/move-late.spec.ts` runs them after each store was moved.
+`e2e/move-room.spec.ts` (the estimate, `discard`) and `e2e/move-quota.spec.ts` (a real quota, lowered
+with the DevTools protocol, in a persistent context: the default one keeps IndexedDB in memory and
+does not enforce it) cover the room; `e2e/move-unreadable.spec.ts` the Blobs that cannot be read;
+`tests/move-versions.test.ts` reads the version constants out of the sources and compares them with
+`PREVIOUS_VERSIONS` and `OLD_DATABASES`, and `tests/move-resumable.test.ts` holds the run flag to the
+core's `resolveResume`.
 
 ## Known limits
 

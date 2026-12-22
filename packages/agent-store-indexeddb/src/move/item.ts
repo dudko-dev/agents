@@ -10,7 +10,7 @@ import type { StorageBackend } from '../ports.ts'
 export type Where =
   /** The ports hold it as what it is. */
   | 'migrated'
-  /** The ports have no place for it: held whole in the settings port (`kv`), `legacy.<store>`. */
+  /** The ports have no place for it: held whole in the settings port (`kv`), `legacy.<db>.<store>`. */
   | 'carried'
   /** Left in the old database only (said in the notes). */
   | 'kept'
@@ -67,12 +67,19 @@ export class Item {
   readonly notes: string[]
   /** About how much the old record weighs: the move saves its place at least every few megabytes. */
   readonly bytes: number
+  /** The record has a `Blob` whose bytes could not be read: carried whole, marked (`carryUnreadable`). */
+  readonly unreadable: boolean
 
-  constructor(where: Where, parts: Part[], o: { notes?: string[]; bytes?: number } = {}) {
+  constructor(
+    where: Where,
+    parts: Part[],
+    o: { notes?: string[]; bytes?: number; unreadable?: boolean } = {},
+  ) {
     this.where = where
     this.parts = parts
     this.notes = o.notes ?? []
     this.bytes = o.bytes ?? 0
+    this.unreadable = o.unreadable ?? false
   }
 
   /** A record that stays in the old database, `note` says why. */
@@ -105,7 +112,7 @@ export class Item {
 
 /**
  * The namespace the records of `store` that the ports have no place for are carried in:
- * `legacy.<store>`, with the characters a namespace cannot have (a colon, a control character) and
+ * `legacy.<db>.<store>`, with the characters a namespace cannot have (a colon, a control character) and
  * `%` written as `%XX`; at most 256 characters (a cut, and a hash of the whole name).
  */
 export const carryNamespace = (store: string): string => {
@@ -178,8 +185,32 @@ export const carryWhole = (
   })
 
 /**
+ * A record with a `Blob` whose bytes the browser cannot read: what is left of it - every field, and
+ * the `@Unreadable` mark (the error, the size and the type) in the Blob's place - held under
+ * `unreadable:s:<old key>` in `legacy.<db>.<store>`, counted in the report. It is not moved as what it was
+ * (a file without its bytes is no file): the old database keeps the record, and so what is left.
+ */
+export const carryUnreadable = (
+  backend: StorageBackend,
+  store: string,
+  key: unknown,
+  value: unknown,
+  error: string,
+): Item =>
+  new Item(
+    'carried',
+    [kvPart(backend, carryNamespace(store), carryKey(key, 'unreadable'), plain(value))],
+    {
+      notes: [
+        `the bytes of a Blob of this record could not be read (${error}): what is left of the record is carried as "unreadable:${typeof key === 'string' ? key : JSON.stringify(plain(key as never))}"`,
+      ],
+      unreadable: true,
+    },
+  )
+
+/**
  * The fields of a record the ports have no place for (a chat's unknown field, a file's time), held
- * beside the record: `leftover:<key>` in `legacy.<store>`.
+ * beside the record: `leftover:s:<old key>` in `legacy.<db>.<store>`.
  */
 export const leftoverPart = (
   backend: StorageBackend,

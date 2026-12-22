@@ -3,12 +3,14 @@
 //
 // Not exported from the package's main entry: a host that does not move anything does not carry it
 // (`@dudko.dev/agent-store-indexeddb/move`).
-export { MOVE_LOCK, moveFromIdb } from './engine.ts'
+export { MOVE_LOCK, MOVE_LOOKS, moveFromIdb } from './engine.ts'
 export type { MoveHooks, MoveOptions, MoveProgress } from './engine.ts'
 export { LOCAL_DATABASE, NEVER_READ, OLD_DATABASES, PREVIOUS_VERSIONS, STEPS } from './plan.ts'
 export {
+  MoveIncomplete,
   MoveMismatch,
   MoveUnavailable,
+  MoveUnsettled,
   reconciled,
   reportNotes,
   reportOk,
@@ -17,5 +19,7 @@ export {
   type StoreReport,
 } from './report.ts'
 export { MoveDetached } from './source.ts'
+export { MoveNoRoom, checkRoom, measureOldData, sizeOf } from './room.ts'
+export type { NoRoomReason, StorageEstimateLike } from './room.ts'
 export { MOVE_NAME, isMoveComplete, markMoveComplete, readCompleted } from './state.ts'
 export type { ParseSkill } from './handlers.ts'

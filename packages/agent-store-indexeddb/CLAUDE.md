@@ -109,10 +109,17 @@ pnpm --filter @dudko.dev/agent-store-indexeddb build:pages && \
 - **The vault is never read**: `NEVER_READ` (`agent-app`: `keys`, `secrets`) names no step; a test
   holds every step to it and the e2e test records the transactions. `agent-app` is not a read-only
   old database after the move: the next release opens it at the bumped version and writes to it.
-- **`OLD_DATABASES` is one above `PREVIOUS_VERSIONS`**, and the release that calls the move changes
-  `DB_VERSION` of agent-web (3 to 4), agent-web-ui's chat history (1 to 2) and the app's own databases
-  (models, memory, voices 1 to 2, knowledge 2 to 3; their `onupgradeneeded` made idempotent) in the SAME
-  pull request: a move that bumps to a version its own app does not open locks the app out of its keys.
+- **`OLD_DATABASES` is one above `PREVIOUS_VERSIONS`**, and the release that calls the move opens the
+  core's databases (3 to 4) and the chat history (1 to 2) at the bumped version through the `version`
+  OPTION of their openers - the published packages' default `DB_VERSION`s stay (3 and 1: a host that
+  does not call the move is not bumped) - and the app's own databases (models, memory, voices 1 to 2,
+  knowledge 2 to 3; their `onupgradeneeded` made idempotent), in the SAME pull request: a move that
+  bumps to a version its own app does not open locks the app out of its keys.
+  `tests/move-versions.test.ts` reads the real constants out of the sources and fails on a mixed state.
+- **Before `@complete`, a last look at every old store** (`MOVE_LOOKS` rounds, then `MoveUnsettled`): an
+  open with no version, and `localStorage`, are not shut out by the bump. **Room is checked before the
+  bump** (`room.ts`: twice the measured size free; no estimate is no room). **One record's unreadable
+  Blob is carried as `unreadable:<key>`**, never blocks the move; every other error still does.
 - **Nothing is chosen for the person**: settings verbatim, no default, no migration, no row for what
   was not set. `tests` for it are the `consent:` group of `e2e/move.spec.ts`.
 - **A store is done only after its read-back matched**; `@complete` only after every store and one

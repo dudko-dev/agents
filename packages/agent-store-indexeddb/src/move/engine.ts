@@ -21,6 +21,14 @@
 //   against the rows the records should have made. A record that does not read back as it was is
 //   written once more; if it still does not, the move fails with `MoveMismatch` and the store is
 //   not marked done.
+// - THE LAST LOOK: the version bump shuts the previous release out of every database it opens at
+//   a version, but not out of what it opens WITHOUT one (`indexedDB.open(name)` opens whatever
+//   version there is - the bumped one) nor out of the localStorage keys. So before `@complete` every
+//   old store and both keys are fingerprinted once more, under the lock; a store that is not what
+//   was moved is moved again, and the look is repeated, at most `MOVE_LOOKS` times. A move that is
+//   still being changed then is NOT complete (`MoveUnsettled`): it is never marked complete over
+//   data it has not seen. What is written after the last look and before the marker (the time the
+//   look took) is not seen: it stays in the old databases, which are never deleted.
 // - COMPLETE ONCE: the last thing written is `@complete`. After it the old data is not opened at
 //   all (the host asks `isMoveComplete` first, and so does `moveFromIdb`): what the old databases
 //   hold from then on is nobody's to move, and a previous-release tab that wrote there is shut out.
@@ -32,13 +40,15 @@ import { webLocksAvailable, withWebLock } from '../locks.ts'
 import { sha256Hex } from '../sha256.ts'
 import type { StorageBackend } from '../ports.ts'
 import { asObject } from './backend.ts'
-import { Tally, plain, sourceDigest } from './canonical.ts'
+import { Tally, plain, sourceDigest, unreadableIn } from './canonical.ts'
 import type { Env, Handler, ParseSkill, Sources } from './handlers.ts'
-import { Target, type Where } from './item.ts'
+import { Target, type Item, type Where } from './item.ts'
 import { LOCAL_DATABASE, OLD_DATABASES, STEPS, type Step } from './plan.ts'
 import {
+  MoveIncomplete,
   MoveMismatch,
   MoveUnavailable,
+  MoveUnsettled,
   alreadyDone,
   reconciled,
   type MoveReport,
@@ -56,9 +66,19 @@ import {
   type StoreMeta,
 } from './state.ts'
 import { listGroup, listable, removeTarget, removeVectors } from './targets.ts'
+import {
+  MoveNoRoom,
+  checkRoom,
+  isOutOfRoom,
+  measureOldData,
+  type StorageEstimateLike,
+} from './room.ts'
 
 /** The Web Lock the whole move holds. */
 export const MOVE_LOCK = 'agent-app-move'
+
+/** How many times the last look may be made before the move gives up on a store that keeps changing. */
+export const MOVE_LOOKS = 4
 
 /** What the move tells a host while it goes. */
 export interface MoveProgress {
@@ -98,6 +118,24 @@ export interface MoveOptions {
   lockName?: string
   checkpointRecords?: number
   checkpointBytes?: number
+  /** Test knob: how many times the last look may be made (`MOVE_LOOKS`). */
+  looks?: number
+  /**
+   * What the browser says is free (default `navigator.storage.estimate()`): before the old databases
+   * are bumped, at least twice what they hold must be (`room.ts`), or the move does not start
+   * (`MoveNoRoom`: `noRoom`, and `noEstimate` where the browser cannot say).
+   */
+  estimate?: () => Promise<StorageEstimateLike | undefined>
+  /**
+   * Remove the whole new store - close it and delete its database - for a move that ran out of room
+   * part way: the copy is half there, and its space must go back to the device so that the app, on
+   * the old data it falls back to, can save. Called once, after the move stopped, before
+   * `MoveNoRoom` (`ranOut`, `discarded: true`) is thrown; `backend` is not used after it. Without
+   * it the move keeps what it moved, and a later call goes on from there (`discarded: false`).
+   * Only a host that has written nothing of its own to the new store (the move is not complete:
+   * the app does not write there) may give it.
+   */
+  discard?: () => Promise<void>
 }
 
 /**
@@ -109,9 +147,12 @@ export interface MoveOptions {
  * a record being moved is replaced by the record; any other row is left and told), and must not
  * write the old data after it.
  *
- * Throws `MoveMismatch` when a store does not read back as it was (nothing is marked done for it),
- * `MoveDetached` when a connection to an old database was lost, `MoveUnavailable` where the browser
- * has no Web Locks, and whatever the backend throws; all are resumable by calling it again.
+ * Returns only when the move IS complete (the marker is written - by this run or by another): it
+ * throws `MoveMismatch` when a store does not read back as it was (nothing is marked done for it),
+ * `MoveUnsettled` when the old data was still changing at the last look, `MoveIncomplete` when
+ * another move was at the same stores and left the whole unfinished, `MoveDetached` when a
+ * connection to an old database was lost, `MoveUnavailable` where the browser has no Web Locks, and
+ * whatever the backend throws; all are resumable by calling it again.
  */
 export const moveFromIdb = async (options: MoveOptions): Promise<MoveReport> => {
   const complete = await readCompleted(options.backend)
@@ -126,6 +167,11 @@ export const moveFromIdb = async (options: MoveOptions): Promise<MoveReport> => 
     options.hooks?.onWaiting?.()
     report = await withWebLock(name, body)
   }
+  // Never an answer as if complete when it is not (another move finished a store this one was at,
+  // and no marker is there).
+  if (!report!.alreadyComplete && (await readCompleted(options.backend)) === null) {
+    throw new MoveIncomplete(report!)
+  }
   return report!
 }
 
@@ -138,6 +184,8 @@ const completeReport = (): MoveReport => ({
 const locked = async (o: MoveOptions): Promise<MoveReport> => {
   // Another tab may have finished while this one waited for the lock.
   if ((await readCompleted(o.backend)) !== null) return completeReport()
+  // Room for the copy - BEFORE anything is changed, the freeze and the bump included.
+  const measured = await checkRoom({ estimate: o.estimate })
   await o.freezeOldTabs?.()
   const source = await IdbSource.open(o.versions ?? OLD_DATABASES, {
     blocked: (db) => o.hooks?.onBlocked?.(db),
@@ -157,6 +205,20 @@ const locked = async (o: MoveOptions): Promise<MoveReport> => {
           : source.store(database, store),
     }
     return await new Run(o, { backend: o.backend, sources, parseSkill: o.parseSkill }, source).run()
+  } catch (e) {
+    if (!isOutOfRoom(e)) throw e
+    // Out of room part way: what was moved takes space the app will need on the old data.
+    source.close()
+    let discarded = false
+    if (o.discard) {
+      try {
+        await o.discard()
+        discarded = true
+      } catch {
+        // not removed: said so (`discarded: false`), and the move stays resumable
+      }
+    }
+    throw new MoveNoRoom('ranOut', { measured, discarded, cause: e })
   } finally {
     source.close()
   }
@@ -211,6 +273,7 @@ class Check {
   migrated = 0
   carried = 0
   kept = 0
+  unreadable = 0
 }
 
 const combineFingerprints = (fingerprints: Record<string, string>): string =>
@@ -244,30 +307,69 @@ class Run {
   #state = (step: Step): string => `${MOVE_NAME}:${step.name}`
 
   async run(): Promise<MoveReport> {
-    const reports: StoreReport[] = []
+    const reports = new Map<string, StoreReport>()
     const fingerprints: Record<string, string> = {}
+    // What has been reported so far, in the order of the steps.
+    const soFar = (): StoreReport[] =>
+      STEPS.flatMap((step) => {
+        const r = reports.get(step.name)
+        return r ? [r] : []
+      })
+    const made = (): MoveReport => ({
+      stores: soFar(),
+      alreadyComplete: false,
+      createdDatabases: [...this.#source.created],
+    })
     try {
-      for (const step of STEPS) reports.push(await this.#store(step, reports, fingerprints))
+      for (const step of STEPS)
+        reports.set(step.name, await this.#store(step, soFar(), fingerprints))
+      // The last look (see the top): the old data as it is NOW, against what was moved.
+      const looks = this.#o.looks ?? MOVE_LOOKS
+      for (let look = 1; ; look += 1) {
+        await this.#guard(null)
+        const changed = await this.#changed(fingerprints)
+        if (changed.length === 0) break
+        if (look >= looks) {
+          throw new MoveUnsettled(
+            made(),
+            changed.map((s) => s.name),
+            look,
+          )
+        }
+        for (const step of changed) {
+          const again = await this.#store(step, soFar(), fingerprints)
+          reports.set(step.name, again)
+        }
+      }
       await this.#guard(null)
     } catch (e) {
       // Another run finished: it wrote what there is to write, and so does not this one.
       if (!(e instanceof Superseded)) throw e
-      const rest = STEPS.slice(reports.length).map((s, i) =>
-        alreadyDone(s.name, i === 0 ? [e.message] : []),
-      )
+      const left = STEPS.filter((s) => !reports.has(s.name))
+      const rest = left.map((s, i) => alreadyDone(s.name, i === 0 ? [e.message] : []))
       // Every store was done: it was the last look before the marker that found the other one.
-      if (rest.length === 0 && reports.length > 0) {
-        const last = reports[reports.length - 1]!
-        reports[reports.length - 1] = { ...last, notes: [...last.notes, e.message] }
+      if (rest.length === 0 && reports.size > 0) {
+        const lastStep = STEPS[STEPS.length - 1]!
+        const last = reports.get(lastStep.name)!
+        reports.set(lastStep.name, { ...last, notes: [...last.notes, e.message] })
       }
-      return {
-        stores: [...reports, ...rest],
-        alreadyComplete: false,
-        createdDatabases: [...this.#source.created],
-      }
+      const byStep = (name: string): StoreReport =>
+        reports.get(name) ?? rest.find((r) => r.store === name)!
+      return { ...made(), stores: STEPS.map((s) => byStep(s.name)) }
     }
     await writeCompleted(this.#backend, { fingerprint: combineFingerprints(fingerprints) })
-    return { stores: reports, alreadyComplete: false, createdDatabases: [...this.#source.created] }
+    return made()
+  }
+
+  /** The steps whose old store is not what it was when the step was moved (or last looked at). */
+  async #changed(fingerprints: Record<string, string>): Promise<Step[]> {
+    const changed: Step[] = []
+    for (const step of STEPS) {
+      const { reader } = step.make(this.#env)
+      const keys = reader === null ? [] : await reader.keys()
+      if ((await this.#fingerprintOf(reader, keys)) !== fingerprints[step.name]) changed.push(step)
+    }
+    return changed
   }
 
   /**
@@ -375,6 +477,7 @@ class Run {
       migrated: check.migrated,
       carried: check.carried,
       kept: check.kept,
+      unreadable: check.unreadable,
       sourceCount: check.planned.count,
       targetCount: check.target.count,
       sourceHash: check.planned.hash,
@@ -409,13 +512,23 @@ class Run {
     return report
   }
 
+  /**
+   * The plan of one record: the handler's - except for a record with a `Blob` whose bytes could not
+   * be read (`materialize`), which only carrying keeps whole (`unreadable:<key>`). One record's own
+   * bytes are all this ever covers: a failing transaction, store or database still fails the move.
+   */
+  async #plan(handler: Handler, key: IDBValidKey, value: unknown): Promise<Item> {
+    const error = unreadableIn(value)
+    return error === null ? handler.plan(key, value) : handler.carryUnreadable(key, value, error)
+  }
+
   /** Plan every record: the fingerprint of the old store and the rows its records make. */
   async #scan(reader: OldStore | null, keys: IDBValidKey[], handler: Handler): Promise<Scan> {
     const scan = new Scan()
     for (const key of keys) {
       const value = await reader!.get(key)
       scan.fingerprint.addDigest(sourceDigest(key, value))
-      const item = await handler.plan(key, value)
+      const item = await this.#plan(handler, key, value)
       for (const part of item.parts) if (part.target) scan.add(part.target)
       scan.ranks.push(handler.order?.(key, value))
     }
@@ -485,7 +598,7 @@ class Run {
     for (const i of indexes) {
       if (n === 0) await this.#guard(step)
       const key = keys[i]!
-      const item = await handler.plan(key, await reader!.get(key))
+      const item = await this.#plan(handler, key, await reader!.get(key))
       await item.apply()
       last = key
       n += 1
@@ -510,7 +623,7 @@ class Run {
     let moreNotes = 0
     for (let i = 0; i < keys.length; i += 1) {
       const key = keys[i]!
-      const item = await handler.plan(key, await reader!.get(key))
+      const item = await this.#plan(handler, key, await reader!.get(key))
       for (const n of item.notes) {
         if (check.notes.length < 20) {
           if (!check.notes.includes(n)) check.notes.push(n)
@@ -525,6 +638,7 @@ class Run {
       }
       if (where === 'migrated') check.migrated += 1
       else check.carried += 1
+      if (item.unreadable) check.unreadable += 1
       const planned = item.digest
       check.planned.addDigest(planned)
       const back = await item.read()

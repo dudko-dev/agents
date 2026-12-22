@@ -17,7 +17,15 @@ import { sha256Hex } from '../sha256.ts'
 import { asObject, putBlob, readAllPages, INLINE_MAX_BYTES } from './backend.ts'
 import { digestOf, plain, type Plain } from './canonical.ts'
 import { breaksIdRules, generatedMessageId, keyOf, uniqueMessageIds } from './ids.ts'
-import { Item, carryWhole, kvPart, leftoverPart, Target, type Part } from './item.ts'
+import {
+  Item,
+  carryUnreadable,
+  carryWhole,
+  kvPart,
+  leftoverPart,
+  Target,
+  type Part,
+} from './item.ts'
 import type { OldStore } from './source.ts'
 import { legacyId } from '../ports.ts'
 
@@ -80,6 +88,11 @@ export abstract class Handler {
   /** A record the ports have no place for, held whole in `kv` (`legacy.<step>`). */
   carry(key: IDBValidKey, value: unknown, why: string): Item {
     return carryWhole(this.backend, this.step, key, value, why)
+  }
+
+  /** A record with a `Blob` that cannot be read: what is left, as `unreadable:<key>` (`item.ts`). */
+  carryUnreadable(key: IDBValidKey, value: unknown, error: string): Item {
+    return carryUnreadable(this.backend, this.step, key, value, error)
   }
 }
 
@@ -351,20 +364,34 @@ export class SessionsHandler extends Handler {
 // ---------------------------------------------------------------------------------------------
 // agent-app / runs: the run checkpoints (`runs.*`)
 
+/**
+ * A run a resume can continue: what the core's `resolveResume` takes (`agent-web/src/agent/
+ * persistence.ts`) - not complete, with a plan, a trace and steps left, a run of the Orchestrator
+ * mode (`orchestrator` set) with none left too, and an attempt that is a whole number from 1.
+ */
+export const canResume = (snapshot: PlainObject): boolean =>
+  snapshot.status !== 'complete' &&
+  Boolean(snapshot.plan) &&
+  Array.isArray(snapshot.remaining) &&
+  Array.isArray(snapshot.trace) &&
+  (snapshot.remaining.length > 0 || Boolean(snapshot.orchestrator)) &&
+  (snapshot.attempt === undefined ||
+    (typeof snapshot.attempt === 'number' &&
+      Number.isSafeInteger(snapshot.attempt) &&
+      snapshot.attempt >= 1))
+
 export class RunsHandler extends Handler {
   async plan(key: IDBValidKey, value: unknown): Promise<Item> {
     if (typeof key !== 'string') return this.carry(key, value, 'the key is not text')
     const snapshot = plain(value)
     if (!isObject(snapshot)) return this.carry(key, value, 'the record is not a run')
     const k = keyOf(key)
-    // What the old reader makes of the record: it lists a run whose status is not `complete` as one
-    // that can be resumed, and keeps what `remaining` says; a record it cannot read (no status, say)
-    // is moved as it is, as a run that is not resumable.
+    // What the old reader makes of the record: a run whose status is not `complete` is listed as one
+    // that can be resumed (`resumableOf`), and `resume` takes it when `resolveResume` does; a record
+    // it cannot read (no status, say) is moved as it is, as a run that is not resumable.
     const readable = typeof snapshot.status === 'string'
     const status = readable ? (snapshot.status as string) : 'unknown'
-    const remaining = snapshot.remaining
-    const resumable =
-      readable && status !== 'complete' && Array.isArray(remaining) && remaining.length > 0
+    const resumable = readable && canResume(snapshot)
     const sessionId =
       typeof snapshot.sessionId === 'string' && snapshot.sessionId !== ''
         ? keyOf(snapshot.sessionId).id

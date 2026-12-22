@@ -91,10 +91,59 @@ export const plain = (v: unknown, seen: WeakSet<object> = new WeakSet()): Plain 
   return out
 }
 
+/** A `Blob` whose bytes the browser cannot read (the file under it is gone, or locked). */
+const unreadable = (e: unknown): e is DOMException =>
+  typeof DOMException !== 'undefined' &&
+  e instanceof DOMException &&
+  (e.name === 'NotReadableError' || e.name === 'NotFoundError')
+
+const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** The bytes of `b`, read again once when the first read fails the way a lost file does. */
+const readBytes = async (b: Blob): Promise<Uint8Array | DOMException> => {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return new Uint8Array(await b.arrayBuffer())
+    } catch (e) {
+      // Only what says THIS blob's bytes are not there: any other failure is the read's, not the record's.
+      if (!unreadable(e)) throw e
+      if (attempt > 0) return e
+      await pause(50)
+    }
+  }
+}
+
+/** The key a `Blob` whose bytes cannot be read is written under (`materialize`): what is left of it. */
+export const UNREADABLE = '@Unreadable'
+
+/**
+ * The first `Blob` of `v` (read by `materialize`) that could not be read, as the error said it, or
+ * null: the record is one the move can only carry, never move as what it was.
+ */
+export const unreadableIn = (v: unknown, seen: WeakSet<object> = new WeakSet()): string | null => {
+  if (typeof v !== 'object' || v === null || seen.has(v)) return null
+  seen.add(v)
+  if (!Array.isArray(v) && UNREADABLE in v) {
+    const mark = (v as Record<string, unknown>)[UNREADABLE]
+    const error = (mark as { error?: unknown } | null)?.error
+    return typeof error === 'string' ? error : 'the bytes could not be read'
+  }
+  for (const x of Array.isArray(v) ? v : Object.values(v)) {
+    const found = unreadableIn(x, seen)
+    if (found !== null) return found
+  }
+  return null
+}
+
 /**
  * `v` with every `Blob` in it read into `{"@Blob": base64, "type": mime}` (a `File` too, with its
  * `name` and `lastModified`): the one asynchronous step of reading an old record, done once where
  * the record is read, so that everything after it is plain.
+ *
+ * A `Blob` whose bytes cannot be read (`NotReadableError`, `NotFoundError`: the browser lost the
+ * file under it) after a second try is NOT a failure of the record's read: it is written as
+ * `{"@Unreadable": {error, size, type, ...}}` - what the browser still says of it - and the move
+ * carries the record whole with that mark (`unreadableIn`). Anything else a read throws fails.
  */
 export const materialize = async (
   v: unknown,
@@ -102,10 +151,16 @@ export const materialize = async (
 ): Promise<unknown> => {
   if (typeof v !== 'object' || v === null) return v
   if (typeof Blob !== 'undefined' && v instanceof Blob) {
-    const out: { [key: string]: Plain } = {
-      '@Blob': bytesToBase64(new Uint8Array(await v.arrayBuffer())),
-      type: v.type,
-    }
+    const bytes = await readBytes(v)
+    const out: { [key: string]: Plain } =
+      bytes instanceof Uint8Array
+        ? { '@Blob': bytesToBase64(bytes), type: v.type }
+        : {
+            // The error's NAME only: it is part of what the store is fingerprinted by, and a
+            // message the browser words differently from one read to the next would make the old
+            // store look changed every time it is looked at.
+            [UNREADABLE]: { error: bytes.name, size: v.size, type: v.type },
+          }
     if (typeof File !== 'undefined' && v instanceof File) {
       out.name = v.name
       out.lastModified = v.lastModified
