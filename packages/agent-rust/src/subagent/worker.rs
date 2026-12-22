@@ -29,6 +29,7 @@ use futures::future::BoxFuture;
 use futures::stream::FuturesUnordered;
 use serde_json::Value;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
 use tokio_util::sync::CancellationToken;
@@ -36,6 +37,9 @@ use tokio_util::sync::CancellationToken;
 /// How long a stopped child gets to unwind before its call gives up on it (the Node core's 1 s
 /// before it terminates the worker).
 const ABORT_GRACE_MS: u64 = 1_000;
+
+/// How many turns the ends of the child's calls get before its runtime stops (`ends_told`).
+const ENDS_TURNS: usize = 256;
 
 fn function_field(path: &str) -> Error {
     Error::Config(format!(
@@ -183,13 +187,17 @@ enum Failure {
 }
 
 /// The calling run's `shared_limits`, asked over the channel.
-struct ProxiedLimits(mpsc::UnboundedSender<ToParent>);
+struct ProxiedLimits {
+    to_parent: mpsc::UnboundedSender<ToParent>,
+    /// The calls allowed whose end was not told yet.
+    open: Arc<AtomicUsize>,
+}
 
 #[async_trait::async_trait]
 impl SharedLimits for ProxiedLimits {
     async fn before_model_call(&self, call: &ModelCall, cancel: &CancellationToken) -> Result<()> {
         let (reply, answer) = oneshot::channel();
-        self.0
+        self.to_parent
             .send(ToParent::ModelCall {
                 call: Box::new(call.clone()),
                 reply,
@@ -198,7 +206,10 @@ impl SharedLimits for ProxiedLimits {
         tokio::select! {
             _ = cancel.cancelled() => Err(Error::aborted()),
             r = answer => match r {
-                Ok(Ok(())) => Ok(()),
+                Ok(Ok(())) => {
+                    self.open.fetch_add(1, Ordering::SeqCst);
+                    Ok(())
+                }
                 Ok(Err(e)) => Err(Error::msg(e)),
                 Err(_) => Err(Error::msg("the calling run is gone")),
             },
@@ -206,12 +217,26 @@ impl SharedLimits for ProxiedLimits {
     }
 
     async fn after_model_call(&self, call: &ModelCall, usage: &Usage, ok: bool) -> Result<()> {
-        let _ = self.0.send(ToParent::ModelCallEnd {
+        let _ = self.to_parent.send(ToParent::ModelCallEnd {
             call: Box::new(call.clone()),
             usage: Box::new(*usage),
             ok,
         });
+        self.open.fetch_sub(1, Ordering::SeqCst);
         Ok(())
+    }
+}
+
+/// Let the ends of the child's calls be told before its runtime stops: each is a task of that
+/// runtime, ready to run, and one that did not get its turn would be dropped with it - the calling
+/// run's limits would never hear what the call used. Bounded: a call cut off before it was sent has
+/// no end to tell.
+async fn ends_told(open: &AtomicUsize) {
+    for _ in 0..ENDS_TURNS {
+        if open.load(Ordering::SeqCst) == 0 {
+            return;
+        }
+        tokio::task::yield_now().await;
     }
 }
 
@@ -360,8 +385,12 @@ pub(crate) async fn run_in_worker(
     }
     config.run_lease = None;
     config.outer_run = None;
+    let open = Arc::new(AtomicUsize::new(0));
     if limits.is_some() {
-        config.shared_limits = Some(Arc::new(ProxiedLimits(to_parent.clone())));
+        config.shared_limits = Some(Arc::new(ProxiedLimits {
+            to_parent: to_parent.clone(),
+            open: open.clone(),
+        }));
     }
     let (child_name, child_task, child_cancel) =
         (name.to_string(), task.to_string(), cancel.clone());
@@ -387,7 +416,10 @@ pub(crate) async fn run_in_worker(
                             }
                         }
                     });
-                    child_run(child_name, config, child_task, child_cancel, to_parent).await
+                    let outcome =
+                        child_run(child_name, config, child_task, child_cancel, to_parent).await;
+                    ends_told(&open).await;
+                    outcome
                 })
             }));
             let outcome = outcome.unwrap_or_else(|panic| {
@@ -451,7 +483,9 @@ pub(crate) async fn run_in_worker(
                         if let Some((hooks, root)) = limits.clone() {
                             call.run_id = Some(root);
                             let run = run.clone();
-                            calls.push(Box::pin(async move {
+                            // Not one of `calls`: those are dropped when the child is done, and
+                            // its last call ends right before that.
+                            tokio::spawn(async move {
                                 if let Err(e) = hooks.after_model_call(&call, &usage, ok).await
                                     && let Some(run) = &run
                                 {
@@ -463,7 +497,7 @@ pub(crate) async fn run_in_worker(
                                         ),
                                     });
                                 }
-                            }));
+                            });
                         }
                     }
                     ToParent::Done(Ok(text)) => return Ok(text),

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A worker subagent's last model call is always told to `shared_limits.after_model_call`: its end could be lost when the child finished right after it, so the calling run's limits counted less than was used. A hook that takes its time is no longer cut off when the child is done.
+
 ## 0.3.2
 
 _2026-12-18_

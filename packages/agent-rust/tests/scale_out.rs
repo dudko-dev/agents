@@ -910,3 +910,64 @@ async fn guard_a_worker_subagents_call_the_calling_runs_limits_refuse_is_never_s
         "{events:?}"
     );
 }
+
+/// A hook that takes its time, as one that writes to a database does.
+struct SlowEnds(std::sync::Mutex<(usize, usize)>);
+
+#[async_trait::async_trait]
+impl SharedLimits for SlowEnds {
+    async fn before_model_call(
+        &self,
+        call: &ModelCall,
+        _cancel: &CancellationToken,
+    ) -> dudko_agent::Result<()> {
+        if call.model_id == "child-model" {
+            self.0.lock().unwrap().0 += 1;
+        }
+        Ok(())
+    }
+
+    async fn after_model_call(
+        &self,
+        call: &ModelCall,
+        _usage: &Usage,
+        _ok: bool,
+    ) -> dudko_agent::Result<()> {
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        if call.model_id == "child-model" {
+            self.0.lock().unwrap().1 += 1;
+        }
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn guard_the_end_of_a_worker_subagents_last_call_is_told_after_the_child_is_done() {
+    for _ in 0..10 {
+        let (parent, child) = (delegating_server().await, plain_server().await);
+        let limits = Arc::new(SlowEnds(Default::default()));
+        let mut child_config = config_on(&child);
+        child_config.model = spec(&child, "child-model").into();
+        let tool = create_subagent_tool(SubagentToolOptions::worker(
+            "researcher",
+            "Looks things up.",
+            child_config,
+        ))
+        .unwrap();
+        let mut config = config_on(&parent);
+        config.shared_limits = Some(limits.clone());
+        config.tools.insert("researcher".into(), tool);
+        let agent = create_agent(config).await.unwrap();
+        run_logged(&agent, RunOptions::default()).await.0.unwrap();
+        let mut seen = (0, 0);
+        for _ in 0..100 {
+            seen = *limits.0.lock().unwrap();
+            if seen.0 > 0 && seen.0 == seen.1 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        assert!(seen.0 > 0);
+        assert_eq!(seen.0, seen.1, "asked, told");
+    }
+}
