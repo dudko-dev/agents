@@ -3,27 +3,38 @@
 // they are (`knowledge/db.ts`, the database of their own) and the vectors behind the ports, where
 // they are kept by the hash of the text they were made of, not by chunk.
 //
-// Two writes where the old store has one: what leaves the index loses its vectors FIRST, then its
-// text. A death between the two leaves a chunk whose vector is made again, never a vector of text
-// that is gone.
+// Nothing is removed as text leaves the index: another document may hold the same text, and one
+// worker does not know what another wrote, or what a rebuild has not reached yet. The vectors of
+// text no document holds go at the end of a pass over every document (`keepIndexed`), by the text
+// as it is stored then, under a lock that a write of vectors takes too.
 //
 // A vector belongs to its text and the model, not to the index: clearing the index to build it
 // again (another format or tokenizer; the first start after the move) keeps them all, and no
-// unchanged text is embedded - and paid for - again. They go when the text leaves a document,
-// when the model changes, when the person turns the search off, and by `keepIndexed`.
-import { base64ToBytes, bytesToBase64 } from '@dudko.dev/agent-store-indexeddb'
+// unchanged text is embedded - and paid for - again. They also all go when the model changes and
+// when the person turns the search off.
+import {
+  base64ToBytes,
+  bytesToBase64,
+  webLocksAvailable,
+  withWebLock,
+} from '@dudko.dev/agent-store-indexeddb'
 import type { IndexMeta, KnowledgeStore, StoredChunk, StoredDoc } from '../knowledge/engine.ts'
 import { textHash, type StoredVector } from '../knowledge/vectors.ts'
 import { asObject, unknownOp, type PlainObject, type PortBackend } from './ports.ts'
 
-/** The most hashes one `vectors.get` or `vectors.delete` takes (the contract's cap). */
+/** The most hashes one `vectors.get` takes (the contract's cap). */
 const BATCH = 500
 
-/** An owner that keeps nothing: the calls that ask what a backend can do change nothing. */
+/** An owner that keeps nothing: the calls that ask what a backend can do leave no row behind. */
 const PROBE = 'vectors-probe'
 
+/** One sweep or write of vectors at a time, across the workers of all tabs. */
+const SWEEP_LOCK = 'agent-app-vectors'
+const sweeping = <T>(job: () => Promise<T>): Promise<T> =>
+  webLocksAvailable() ? (withWebLock(SWEEP_LOCK, job) as Promise<T>) : job()
+
 /** Why "Search by meaning" cannot work on a backend that lacks what it needs. */
-export const NO_VECTORS = 'this storage cannot forget, read or remove single vectors'
+export const NO_VECTORS = 'this storage cannot forget its vectors or read single ones'
 
 /** A vector as the ports hold it: its numbers as little-endian float32. */
 const encode = (v: Float32Array): string => {
@@ -63,11 +74,6 @@ export const forgetVectors = async (backend: PortBackend): Promise<void> => {
   }
 }
 
-/** The index's store, and what one document's chunks are in it now (`db.ts` has it). */
-export type KnowledgeDisk = KnowledgeStore & {
-  chunksOf(doc: string): Promise<StoredChunk[]>
-}
-
 interface Held {
   id: string
   doc: string
@@ -75,18 +81,18 @@ interface Held {
 }
 
 export class PortKnowledgeStore implements KnowledgeStore {
-  private readonly disk: KnowledgeDisk
+  private readonly disk: KnowledgeStore
   private readonly backend: PortBackend
   /** The chunks of each document as this worker knows them: the hash of each one's text. */
   private readonly docsHeld = new Map<string, Map<string, string>>()
-  /** The documents that hold each hash, as this worker knows them. */
-  private readonly holders = new Map<string, Set<string>>()
   /** The document of each chunk held. */
   private readonly docOf = new Map<string, string>()
   private listed = false
+  /** Text may have left the index since the last sweep (at first: unknown). */
+  private loose = true
   private probe: Promise<boolean> | undefined
 
-  constructor(disk: KnowledgeDisk, backend: PortBackend) {
+  constructor(disk: KnowledgeStore, backend: PortBackend) {
     this.disk = disk
     this.backend = backend
   }
@@ -103,12 +109,15 @@ export class PortKnowledgeStore implements KnowledgeStore {
     }))
   }
 
-  /** All three or none: each asked with nothing to do. */
+  /**
+   * Both of the optional operations used, or neither: each asked with nothing to do, under an owner
+   * that keeps nothing - no row is made for it. (A refusal of bad arguments would not say: a
+   * backend checks the arguments before it looks whether it has the operation.)
+   */
   private async ask(): Promise<boolean> {
     const owner = PROBE
     const calls: [string, Record<string, unknown>][] = [
       ['vectors.get', { owner, model: '-', hashes: [] }],
-      ['vectors.delete', { owner, hashes: [] }],
       ['vectors.forget', { owner }],
     ]
     for (const [op, args] of calls) {
@@ -126,39 +135,12 @@ export class PortKnowledgeStore implements KnowledgeStore {
     this.release(doc)
     if (chunks.size === 0) return
     this.docsHeld.set(doc, chunks)
-    for (const [id, hash] of chunks) {
-      this.docOf.set(id, doc)
-      const docs = this.holders.get(hash)
-      if (docs) docs.add(doc)
-      else this.holders.set(hash, new Set([doc]))
-    }
+    for (const id of chunks.keys()) this.docOf.set(id, doc)
   }
 
   private release(doc: string): void {
-    for (const [id, hash] of this.docsHeld.get(doc) ?? []) {
-      this.docOf.delete(id)
-      const docs = this.holders.get(hash)
-      docs?.delete(doc)
-      if (docs?.size === 0) this.holders.delete(hash)
-    }
+    for (const id of this.docsHeld.get(doc)?.keys() ?? []) this.docOf.delete(id)
     this.docsHeld.delete(doc)
-  }
-
-  /**
-   * Removes the vectors of the text that leaves with `docs`: not in `next`, and in no other
-   * document. What the documents hold is read from the disk, as another tab's worker writes the
-   * same ones; which OTHER documents hold a text is what this worker knows - one it does not know
-   * of has its vector made again.
-   */
-  private async drop(docs: ReadonlySet<string>, next: ReadonlySet<string>): Promise<void> {
-    if (!(await this.supported())) return
-    const leaving = new Set<string>()
-    const chunks = await Promise.all([...docs].map((doc) => this.disk.chunksOf(doc)))
-    for (const chunk of chunks.flat()) leaving.add(textHash(chunk.text))
-    const gone = [...leaving].filter(
-      (hash) => !next.has(hash) && [...(this.holders.get(hash) ?? [])].every((d) => docs.has(d)),
-    )
-    for (const hashes of batches(gone)) await this.backend.call('vectors.delete', { hashes })
   }
 
   meta(): Promise<IndexMeta | undefined> {
@@ -167,7 +149,6 @@ export class PortKnowledgeStore implements KnowledgeStore {
 
   private clearHeld(): void {
     this.docsHeld.clear()
-    this.holders.clear()
     this.docOf.clear()
   }
 
@@ -176,6 +157,7 @@ export class PortKnowledgeStore implements KnowledgeStore {
     await this.disk.reset(meta)
     this.clearHeld()
     this.listed = true
+    this.loose = true
   }
 
   docs(): Promise<StoredDoc[]> {
@@ -206,15 +188,16 @@ export class PortKnowledgeStore implements KnowledgeStore {
   async replace(doc: StoredDoc, chunks: StoredChunk[]): Promise<void> {
     await this.list()
     const next = new Map(chunks.map((c) => [c.id, textHash(c.text)]))
-    await this.drop(new Set([doc.key]), new Set(next.values()))
+    const texts = new Set(next.values())
+    if ([...(this.docsHeld.get(doc.key)?.values() ?? [])].some((h) => !texts.has(h)))
+      this.loose = true
     await this.disk.replace(doc, chunks)
     this.hold(doc.key, next)
   }
 
   async remove(keys: readonly string[]): Promise<void> {
     if (!keys.length) return
-    await this.list()
-    await this.drop(new Set(keys), new Set())
+    this.loose = true
     await this.disk.remove(keys)
     for (const key of keys) this.release(key)
   }
@@ -280,18 +263,23 @@ export class PortKnowledgeStore implements KnowledgeStore {
   }
 
   /**
-   * The vectors of text no document holds are removed - only where the index has EVERY document
-   * in `all` (all there is to index): before a rebuild has seen them all, their vectors would go
-   * and be paid for again. False: nothing removed.
+   * The end of a pass over every document there is to index (`all`): the vectors of text no
+   * document holds are removed. Only where the index has every one of them - before a rebuild has
+   * seen them all their vectors would go, and be paid for again - and only when text may have left
+   * since the last time. The text is read as stored now, another tab's writes too. False: not done.
    */
   async keepIndexed(all: readonly string[]): Promise<boolean> {
+    if (!this.loose) return true
     if (!(await this.supported())) return false
-    const indexed = new Set((await this.disk.docs()).map((doc) => doc.key))
-    if (!all.every((key) => indexed.has(key))) return false
-    // As stored now, another tab's writes too.
-    await this.eachChunk(() => {})
-    await this.backend.call('vectors.keep', { hashes: [...this.holders.keys()] })
-    return true
+    return sweeping(async () => {
+      const indexed = new Set((await this.disk.docs()).map((doc) => doc.key))
+      if (!all.every((key) => indexed.has(key))) return false
+      await this.eachChunk(() => {})
+      const texts = new Set([...this.docsHeld.values()].flatMap((held) => [...held.values()]))
+      await this.backend.call('vectors.keep', { hashes: [...texts] })
+      this.loose = false
+      return true
+    })
   }
 
   async putVectors(model: string, vectors: readonly StoredVector[]): Promise<boolean> {
@@ -304,7 +292,7 @@ export class PortKnowledgeStore implements KnowledgeStore {
       vec: encode(v.v),
     }))
     try {
-      await this.backend.call('vectors.put', { model, items })
+      await sweeping(() => this.backend.call('vectors.put', { model, items }))
       return true
     } catch (e) {
       // Turned off, or another model, since: by any tab.

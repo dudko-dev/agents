@@ -145,7 +145,7 @@ describe('PortKnowledgeStore', () => {
     assert.deepEqual(ports, own)
   })
 
-  test('a text in two places has one vector, kept until the last of them goes', async () => {
+  test('a text in two places has one vector, kept until a pass ends with neither', async () => {
     const backend = createMemoryBackend()
     const store = new PortKnowledgeStore(new MemoryKnowledgeStore(), backend)
     const engine = new KnowledgeEngine(store)
@@ -155,73 +155,107 @@ describe('PortKnowledgeStore', () => {
     await embedAll(engine)
     assert.deepEqual((await held(backend)).sort(), hashes(PIPES, GARDEN))
     assert.equal(engine.vectorStatus().embedded, 3)
-    await engine.remove(['file:/copy.md', 'file:/copy.md'])
+    await engine.passed(['file:/a.md', 'file:/copy.md', 'file:/garden.md'])
+    await engine.remove(['file:/copy.md'])
+    await engine.passed(['file:/a.md', 'file:/garden.md'])
     assert.deepEqual((await held(backend)).sort(), hashes(PIPES, GARDEN))
+    // Nothing goes as the text leaves, only when the pass is over.
     await engine.remove(['file:/a.md'])
+    assert.deepEqual((await held(backend)).sort(), hashes(PIPES, GARDEN))
+    await engine.passed(['file:/garden.md'])
     assert.deepEqual(await held(backend), hashes(GARDEN))
+    // A text changed is a text gone.
     await engine.put(fileDoc('/garden.md', 'Changed.', 2))
+    await engine.passed(['file:/garden.md'])
     assert.deepEqual(await held(backend), [])
   })
 
-  test('what leaves is read from the disk: another worker wrote the same document since', async () => {
-    const backend = createMemoryBackend()
-    const disk = new MemoryKnowledgeStore()
-    const mine = new KnowledgeEngine(new PortKnowledgeStore(disk, backend))
-    await mine.put(fileDoc('/a.md', PIPES))
-    await embedAll(mine)
-    // Another tab's worker reads the index, and writes the file's next text and its vector.
-    const other = new KnowledgeEngine(new PortKnowledgeStore(disk, backend))
-    await other.put(fileDoc('/a.md', GARDEN, 2))
-    await embedAll(other)
-    assert.deepEqual(await held(backend), hashes(GARDEN))
-    await mine.remove(['file:/a.md'])
-    assert.deepEqual(await held(backend), [])
-  })
-
-  test('a later visit knows what each chunk holds before it removes anything', async () => {
+  test('two documents of one text during a rebuild: one changed before the other is back', async () => {
     const backend = createMemoryBackend()
     const disk = new MemoryKnowledgeStore()
     const first = new KnowledgeEngine(new PortKnowledgeStore(disk, backend))
     await first.put(fileDoc('/a.md', PIPES))
     await first.put(fileDoc('/copy.md', PIPES))
+    await embedAll(first)
+    const rebuilt = new KnowledgeEngine(new PortKnowledgeStore(disk, backend), { tokenizer: 'new' })
+    await rebuilt.put(fileDoc('/a.md', PIPES))
+    await rebuilt.put(fileDoc('/a.md', GARDEN, 2))
+    // Neither the change nor a pass that has not seen the other document takes its vector.
+    await rebuilt.passed(['file:/a.md', 'file:/copy.md'])
+    assert.deepEqual(await held(backend), hashes(PIPES))
+    await rebuilt.put(fileDoc('/copy.md', PIPES))
+    assert.equal(await embedAll(rebuilt), 1, 'the changed text only')
+    await rebuilt.passed(['file:/a.md', 'file:/copy.md'])
+    assert.deepEqual((await held(backend)).sort(), hashes(PIPES, GARDEN))
+  })
+
+  test('two documents of one text in two tabs: the one this tab never read holds it', async () => {
+    const backend = createMemoryBackend()
+    const disk = new MemoryKnowledgeStore()
+    const mine = new KnowledgeEngine(new PortKnowledgeStore(disk, backend))
+    await mine.put(fileDoc('/a.md', PIPES))
+    await embedAll(mine)
+    // Another tab's worker writes the same text as a second document.
+    const theirs = new KnowledgeEngine(new PortKnowledgeStore(disk, backend))
+    await theirs.put(fileDoc('/copy.md', PIPES))
+    await mine.remove(['file:/a.md'])
+    assert.deepEqual(await held(backend), hashes(PIPES))
+    await mine.passed([])
+    assert.deepEqual(await held(backend), hashes(PIPES))
+    assert.equal(await embedAll(theirs), 0)
+    // Gone there too: the tab that removed it sweeps it.
+    await theirs.remove(['file:/copy.md'])
+    await theirs.passed([])
+    assert.deepEqual(await held(backend), [])
+  })
+
+  test('what a tab left behind goes with the first pass of the next visit', async () => {
+    const backend = createMemoryBackend()
+    const disk = new MemoryKnowledgeStore()
+    const first = new KnowledgeEngine(new PortKnowledgeStore(disk, backend))
+    await first.put(fileDoc('/a.md', PIPES))
     await first.put(fileDoc('/garden.md', GARDEN))
     await embedAll(first)
-    // The store itself, with nothing read yet.
-    const next = new PortKnowledgeStore(disk, backend)
-    await next.remove(['file:/copy.md', 'file:/garden.md'])
+    await first.remove(['file:/garden.md'])
+    const next = new KnowledgeEngine(new PortKnowledgeStore(disk, backend))
+    await next.passed(['file:/a.md'])
     assert.deepEqual(await held(backend), hashes(PIPES))
   })
 
-  test('the vectors go before the text: a failure between leaves no vector without it', async () => {
+  test('a sweep that failed is made again; none where nothing has left', async () => {
+    let sweeps = 0
+    let fail = true
     const backend = createMemoryBackend()
-    const disk = new MemoryKnowledgeStore()
-    let fail = ''
     const store = new PortKnowledgeStore(
-      disk,
+      new MemoryKnowledgeStore(),
       watched(backend, (op) => {
-        if (op === fail) throw new Error('lost')
+        if (op !== 'vectors.keep') return
+        sweeps += 1
+        if (fail) throw new Error('lost')
       }),
     )
     const engine = new KnowledgeEngine(store)
     await engine.put(fileDoc('/a.md', PIPES))
     await embedAll(engine)
-    fail = 'vectors.delete'
-    await assert.rejects(engine.remove(['file:/a.md']), /lost/)
-    await assert.rejects(engine.put(fileDoc('/a.md', GARDEN, 2)), /lost/)
-    assert.equal([...disk.chunksById.values()][0]!.text, PIPES)
-    fail = ''
-    const replace = disk.replace.bind(disk)
-    disk.replace = async () => {
-      throw new Error('full')
-    }
-    await assert.rejects(engine.put(fileDoc('/a.md', GARDEN, 2)), /full/)
+    await engine.remove(['file:/a.md'])
+    await assert.rejects(engine.passed([]), /lost/)
+    fail = false
+    await engine.passed([])
     assert.deepEqual(await held(backend), [])
-    // The text stayed: it is embedded again.
-    disk.replace = replace
-    assert.equal(await embedAll(new KnowledgeEngine(store)), 1)
+    await engine.passed([])
+    await engine.put(fileDoc('/b.md', GARDEN))
+    await engine.put(fileDoc('/b.md', GARDEN, 2))
+    await engine.passed(['file:/b.md'])
+    assert.equal(sweeps, 2)
+    await engine.put(fileDoc('/b.md', 'Changed.', 3))
+    await engine.passed(['file:/b.md'])
+    assert.equal(sweeps, 3)
+    await engine.remove(['file:/b.md'])
+    await engine.passed([])
+    assert.equal(sweeps, 4)
   })
 
-  test('more chunks than one call takes are read and removed in batches', async () => {
+  test('more chunks than one call takes are read in batches and swept in one call', async () => {
     const calls: [string, number][] = []
     const memory = createMemoryBackend()
     const backend: PortBackend = {
@@ -248,9 +282,13 @@ describe('PortKnowledgeStore', () => {
     assert.equal((await all(store)).length, 1201)
     assert.equal((await store.vectorsOf(chunks.map((c) => c.id))).length, 1201)
     await store.remove([doc.key])
+    assert.equal(await store.keepIndexed([]), true)
     assert.deepEqual(
       calls.map(([op, n]) => `${op} ${n}`),
-      ['get', 'get', 'delete'].flatMap((op) => [500, 500, 201].map((n) => `vectors.${op} ${n}`)),
+      [
+        ...['get', 'get'].flatMap((op) => [500, 500, 201].map((n) => `vectors.${op} ${n}`)),
+        'vectors.keep 0',
+      ],
     )
     assert.deepEqual(await held(memory), [])
   })
@@ -395,6 +433,7 @@ describe('PortKnowledgeStore', () => {
     await engine.put(fileDoc('/a.md', PIPES))
     assert.equal((await engine.search({ kind: 'file', query: 'payment', limit: 8 })).length, 1)
     assert.equal(await store.keepIndexed([]), false)
+    await engine.passed([])
     // None of the calls it does have is made instead: nothing is listed, cleared or written.
     assert.deepEqual(
       calls.filter((op) => op.startsWith('vectors.')),
@@ -406,14 +445,22 @@ describe('PortKnowledgeStore', () => {
     assert.deepEqual(await held(memory), [])
   })
 
-  test('all three or none: one of them missing is no search by meaning', async () => {
-    for (const op of ['vectors.get', 'vectors.delete', 'vectors.forget']) {
+  test('both or neither: one of them missing is no search by meaning', async () => {
+    for (const op of ['vectors.get', 'vectors.forget']) {
       const store = new PortKnowledgeStore(
         new MemoryKnowledgeStore(),
         without(createMemoryBackend(), op),
       )
       assert.equal(await store.unsupported(), NO_VECTORS, op)
     }
+  })
+
+  test('removing single vectors is not used, so not asked for', async () => {
+    const store = new PortKnowledgeStore(
+      new MemoryKnowledgeStore(),
+      without(createMemoryBackend(), 'vectors.delete'),
+    )
+    assert.equal(await store.unsupported(), undefined)
   })
 
   test('asking what a backend can do changes nothing in it', async () => {

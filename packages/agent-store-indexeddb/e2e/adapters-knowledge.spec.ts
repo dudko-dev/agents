@@ -8,7 +8,7 @@
 //  - vectors are kept by the hash of a chunk's text, one for a text in several places;
 //  - the model already current keeps its vectors when it is set again (the old store cleared them);
 //  - an index built again keeps its vectors (the old store's went with their chunks);
-//  - the vectors go in a write of their own, before the text they were made of.
+//  - vectors of text no document holds go at the end of a pass over every document, not with the text.
 import type { Page } from '@playwright/test'
 import { expect, test } from './helpers.ts'
 
@@ -171,8 +171,17 @@ test.describe('the first start on the ports, after the move', () => {
         const status = k.engine.vectorStatus()
         const again = await k.embedAll(MODEL)
         const vectors = await k.read()
+        const keys = docs.map(([path]) => `file:${path}`)
+        const held = async () => (await k.backend.call('vectors.list', { limit: 500 })).items.length
+        // The end of the pass takes nothing the documents hold.
+        await k.engine.passed(keys)
+        const swept = [await held()]
         await k.engine.put(k.doc('/d7.md', '# Note 7\n\nCompost instead.\n', 2))
-        return { old, status, again, vectors, changed: await k.embedAll(MODEL) }
+        const changed = await k.embedAll(MODEL)
+        swept.push(await held())
+        await k.engine.passed(keys)
+        swept.push(await held())
+        return { old, status, again, vectors, changed, swept }
       },
       { docs, MODEL },
     )
@@ -182,6 +191,114 @@ test.describe('the first start on the ports, after the move', () => {
     // The very vectors, of the very chunks.
     expect(after.vectors).toEqual(before.vectors)
     expect(after.changed).toBe(1)
+    // The text the change left behind goes with the pass it was part of.
+    expect(after.swept).toEqual([40, 41, 40])
+  })
+})
+
+test.describe('the vectors of text that left', () => {
+  test('a second document of the same text, written by another tab, keeps the vector', async ({
+    adapters,
+    adaptersTab,
+  }) => {
+    await wipe(adapters)
+    await setup(adapters, 'port')
+    await adapters.evaluate(async (MODEL) => {
+      const k = (globalThis as any).__k
+      await k.engine.put(k.doc('/a.md', 'A pipe payment.'))
+      await k.embedAll(MODEL)
+    }, MODEL)
+    const other = await adaptersTab()
+    await setup(other, 'port')
+    await other.evaluate(async () => {
+      const k = (globalThis as any).__k
+      await k.engine.put(k.doc('/copy.md', 'A pipe payment.'))
+    })
+    await adapters.evaluate(async () => {
+      const k = (globalThis as any).__k
+      await k.engine.remove(['file:/a.md'])
+      await k.engine.passed([])
+    })
+    expect(await holds(adapters)).toMatchObject({ vectors: 1 })
+    expect(await other.evaluate((MODEL) => (globalThis as any).__k.embedAll(MODEL), MODEL)).toBe(0)
+    await other.evaluate(async () => {
+      const k = (globalThis as any).__k
+      await k.engine.remove(['file:/copy.md'])
+      await k.engine.passed([])
+    })
+    expect(await holds(adapters)).toMatchObject({ vectors: 0 })
+    await other.close()
+  })
+
+  test('a vector written while another tab sweeps is not swept', async ({ adapters }) => {
+    await wipe(adapters)
+    await setup(adapters, 'port')
+    const left = await adapters.evaluate(async (model) => {
+      const k = (globalThis as any).__k
+      await k.engine.put(k.doc('/a.md', 'A pipe payment.'))
+      await k.embedAll(model)
+      // A sweep that has read the chunks and is held before it removes anything.
+      let read!: () => void
+      let go!: () => void
+      const hasRead = new Promise<void>((resolve) => (read = resolve))
+      const mayGo = new Promise<void>((resolve) => (go = resolve))
+      const sweeper = new __ad.PortKnowledgeStore(
+        new __ad.IdbKnowledgeStore(() => {}, 'agent-app-search'),
+        {
+          call: async (op: string, args: Record<string, unknown>) => {
+            if (op === 'vectors.keep') {
+              read()
+              await mayGo
+            }
+            return k.backend.call(op, args)
+          },
+        },
+      )
+      const sweep = sweeper.keepIndexed(['file:/a.md'])
+      await hasRead
+      // Another worker: a new document and its vector, meanwhile.
+      const writer = new __ad.KnowledgeEngine(
+        new __ad.PortKnowledgeStore(
+          new __ad.IdbKnowledgeStore(() => {}, 'agent-app-search'),
+          k.backend,
+        ),
+      )
+      await writer.put(k.doc('/b.md', 'Compost and beds.'))
+      const [item] = await writer.pending(model, 8)
+      const stored = writer.putVectors(model, [
+        { id: item.id, hash: item.hash, vector: k.toy(item.text) },
+      ])
+      await new Promise((r) => setTimeout(r, 200))
+      go()
+      await Promise.all([sweep, stored])
+      return (await k.backend.call('vectors.list', { limit: 10 })).items.length
+    }, MODEL)
+    expect(left).toBe(2)
+  })
+
+  test('asking the store what it can do leaves no row in it', async ({ adapters }) => {
+    const out = await adapters.evaluate(async (model) => {
+      // A store of its own, fresh, whose whole contents can be read.
+      const backend = await __ad.ConformanceStore.open('store-probe')
+      const dump = async () => JSON.stringify(await backend.call('conformance.dump', {}))
+      const asked = async () => {
+        const before = await dump()
+        const store = new __ad.PortKnowledgeStore(
+          new __ad.IdbKnowledgeStore(() => {}, 'agent-app-search'),
+          backend,
+        )
+        const why = await store.unsupported()
+        return { why: why ?? null, same: before === (await dump()) }
+      }
+      const empty = await asked()
+      await backend.call('vectors.setModel', { model })
+      await backend.call('vectors.put', {
+        model,
+        items: [{ textHash: 'h', dim: 1, vec: 'AACAPw==' }],
+      })
+      return { empty, full: await asked() }
+    }, MODEL)
+    expect(out).toEqual({ empty: { why: null, same: true }, full: { why: null, same: true } })
   })
 })
 

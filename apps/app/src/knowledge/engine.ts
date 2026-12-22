@@ -122,6 +122,11 @@ export interface KnowledgeStore {
    * transaction (another tab may have turned it off or changed it since). False: nothing written.
    */
   putVectors(model: string, vectors: readonly StoredVector[]): Promise<boolean>
+  /**
+   * Only a store that keeps vectors apart from the chunks has it: a pass over every document there
+   * is to index (`all`) has ended, and the vectors no document holds can go. False: not done.
+   */
+  keepIndexed?(all: readonly string[]): Promise<boolean>
 }
 
 /**
@@ -165,9 +170,6 @@ export class MemoryKnowledgeStore implements KnowledgeStore {
   }
   async chunk(id: string) {
     return this.chunksById.get(id)
-  }
-  async chunksOf(doc: string) {
-    return [...this.chunksById.values()].filter((c) => c.doc === doc)
   }
   async replace(doc: StoredDoc, chunks: StoredChunk[]) {
     const old = [...this.vectorsById.values()].filter((v) => v.doc === doc.key)
@@ -391,6 +393,15 @@ export class KnowledgeEngine {
       chars: d.chars,
       ...(d.partial ? { partial: true } : {}),
     }))
+  }
+
+  /**
+   * The page's pass over every document there is to index has ended with none unread; `all`: the
+   * documents it put or found unchanged.
+   */
+  async passed(all: readonly string[]): Promise<void> {
+    await this.open()
+    await this.store.keepIndexed?.(all)
   }
 
   /** Index one document (its old chunks replaced). */
@@ -747,6 +758,7 @@ export type KnowledgeRequest =
   | { id: number; op: 'open' }
   | { id: number; op: 'put'; doc: KnowledgeDoc }
   | { id: number; op: 'remove'; keys: string[] }
+  | { id: number; op: 'passed'; keys: string[] }
   | { id: number; op: 'search'; request: SearchRequest }
   | { id: number; op: 'vectorModel'; model?: string }
   | { id: number; op: 'vectorStatus' }
@@ -763,6 +775,7 @@ export type KnowledgeResponse =
   | { id: number; op: 'opened'; manifest: ManifestEntry[]; rebuilt: boolean }
   | { id: number; op: 'put'; chars: number; chunks: number }
   | { id: number; op: 'removed' }
+  | { id: number; op: 'passed' }
   | { id: number; op: 'search'; hits: SearchHit[] }
   | {
       id: number
@@ -793,6 +806,9 @@ export const answerKnowledge = async (
       case 'remove':
         await engine.remove(req.keys)
         return { id: req.id, op: 'removed' }
+      case 'passed':
+        await engine.passed(req.keys)
+        return { id: req.id, op: 'passed' }
       case 'search':
         return { id: req.id, op: 'search', hits: await engine.search(req.request) }
       case 'vectorModel':

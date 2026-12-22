@@ -14,6 +14,7 @@ import { onStorageChange } from '../../../agent-web/src/sync/notices.ts'
 import { VirtualFileSystem } from '../../../agent-web/src/files/vfs.ts'
 import { VfsSkillStore } from '../../../agent-web/src/learning.ts'
 import { IndexedDbStorage } from '../../src/index.ts'
+import { ConformanceStore } from '../../src/conformance.ts'
 import { moveFromIdb } from '../../src/move/index.ts'
 import { PortChatHistory } from '../../../../apps/app/src/storage/chats.ts'
 import { Workspace } from '../../../../apps/app/src/files/workspace.ts'
@@ -43,6 +44,8 @@ export { moveFromIdb, parseSkillMarkdown }
 export { LessonsStore, PortVfsStore, PortLessonFiles, PortSkillFiles, SkillsStore, VfsSkillStore }
 export { VirtualFileSystem, Workspace, oldClips, portClips }
 export { IdbKnowledgeStore, KnowledgeEngine, PortKnowledgeStore }
+/** The store with its whole contents readable (`conformance.dump`). */
+export { ConformanceStore }
 export { dropKnowledgeVectors, forgetVectors }
 
 /** What a call answered, or the name of what it threw: both sides' answers are compared as data. */
