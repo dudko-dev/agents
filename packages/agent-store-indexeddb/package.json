@@ -16,7 +16,7 @@
     "schema": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/generate-schema.ts",
     "schema:check": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/generate-schema.ts --check",
     "build:pages": "node scripts/build-pages.mjs",
-    "conformance": "node --experimental-strip-types --disable-warning=ExperimentalWarning ../agent-protocol/storage/src/cli.ts -- node --experimental-strip-types --disable-warning=ExperimentalWarning tool/browser-harness.ts",
+    "conformance": "node --experimental-strip-types --disable-warning=ExperimentalWarning ../agent-protocol/storage/src/cli.ts --require-all -- node --experimental-strip-types --disable-warning=ExperimentalWarning tool/browser-harness.ts",
     "conformance:merge": "node --experimental-strip-types --disable-warning=ExperimentalWarning tool/merge-cases.ts",
     "test": "node --test --test-concurrency=1 --experimental-strip-types --disable-warning=ExperimentalWarning tests/*.test.ts",
     "test:e2e": "playwright test --trace off",

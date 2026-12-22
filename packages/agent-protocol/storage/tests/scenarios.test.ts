@@ -8,6 +8,7 @@ import { STORAGE_PROTOCOL_VERSION } from '../src/contract.ts'
 import { SCENARIOS_DIR, STORAGE_ROOT, loadStorageScenarios } from '../src/paths.ts'
 import { mergeCaseScenarios } from '../src/merge-cases.ts'
 import { createProcessBackend } from '../src/process-backend.ts'
+import { StorageError } from '../src/contract.ts'
 import { runStorageScenarios } from '../src/runner.ts'
 import { createStorageContract } from '../src/validate.ts'
 
@@ -48,6 +49,11 @@ test('the reference implementation passes every scenario', async () => {
   const reports = await runStorageScenarios(() => createMemoryBackend(), withFixtures)
   assert.equal(reports.length, withFixtures.length)
   for (const r of reports) assert.deepEqual(r.failures, [], r.scenario)
+  assert.deepEqual(
+    reports.filter((r) => r.skipped),
+    [],
+    'the reference has every operation',
+  )
 })
 
 test('the reference passes every scenario over the stdio harness too', async () => {
@@ -62,6 +68,32 @@ test('the reference passes every scenario over the stdio harness too', async () 
     withFixtures,
   )
   for (const r of reports) assert.deepEqual(r.failures, [], r.scenario)
+})
+
+test('a scenario of an optional operation is skipped by a backend without it, and only then', async () => {
+  const patch = withFixtures.filter((s) => s.optional !== undefined)
+  assert.deepEqual(
+    patch.map((s) => [s.name, s.optional]),
+    [['chat-patch', 'messages.patchChat']],
+  )
+  const refusing = (message: string) => () => {
+    const backend = createMemoryBackend()
+    return {
+      name: 'refusing',
+      call: (op: string, args: Record<string, unknown>) =>
+        op === 'messages.patchChat'
+          ? Promise.reject(new StorageError('invalid_argument', message))
+          : backend.call(op, args),
+    }
+  }
+  const without = await runStorageScenarios(refusing('not implemented: messages.patchChat'), patch)
+  assert.deepEqual(without, [
+    { scenario: 'chat-patch', ok: true, steps: 2, failures: [], skipped: 'messages.patchChat' },
+  ])
+  // Any other refusal is a failure.
+  const broken = await runStorageScenarios(refusing('not implemented: messages.patch'), patch)
+  assert.equal(broken[0]!.ok, false)
+  assert.equal(broken[0]!.skipped, undefined)
 })
 
 test('a harness that is not one is reported, not waited for', async () => {

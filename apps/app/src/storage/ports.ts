@@ -29,6 +29,16 @@ export const asObject = (v: unknown): PlainObject | null =>
   typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as PlainObject) : null
 
 /**
+ * Whether a call failed because the backend does not know the operation: the contract it was built
+ * with has none of that name (`validate`), or has it and the backend did not write it.
+ */
+export const unknownOp = (e: unknown, op: string): boolean => {
+  const { code, message } = (e ?? {}) as { code?: unknown; message?: unknown }
+  if (code !== 'invalid_argument') return false
+  return message === `not implemented: ${op}` || message === `no such operation: ${op}`
+}
+
+/**
  * The key rule: the id a backend holds for the key the host uses (`legacyId`: the key itself when
  * it is a valid id, else a deterministic one), and the key itself as `legacyKey` where the two
  * differ - the rule the move of the previous release's data (`.../move/ids.ts`) uses too, so a

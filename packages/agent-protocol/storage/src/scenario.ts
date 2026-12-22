@@ -32,5 +32,9 @@ export interface IStorageScenario {
   protocolVersion: string
   name: string
   description: string
+  // An operation a backend may not have: when the backend answers one of its steps with
+  // `invalid_argument` "not implemented: <op>", the scenario is reported as skipped, not failed.
+  // The scenario's first call of it comes before anything only a backend with it would answer.
+  optional?: string
   steps: IStorageStep[]
 }

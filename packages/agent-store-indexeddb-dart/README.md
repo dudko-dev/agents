@@ -5,7 +5,8 @@ messages, the agent's own session memory, runs and their journal, files, blobs, 
 memory facts, settings, the search index** - over one IndexedDB database, for Dart on the web
 (dart2js and dart2wasm). It implements the ports of the contract
 ([`packages/agent-protocol/storage`](https://github.com/dudko-dev/agents/tree/main/packages/agent-protocol/storage),
-version 1): 68 operations, and every scenario of the contract passes on it in a real browser.
+version 1): every operation but the optional `messages.patchChat`, and every scenario of the
+contract but the one of that operation passes on it in a real browser.
 
 It has no UI and no dependency on the agent itself - a host (the Flutter package, an app) calls the
 ports. It is the web sibling of

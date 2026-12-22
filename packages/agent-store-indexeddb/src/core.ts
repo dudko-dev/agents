@@ -96,6 +96,47 @@ const rangeOf = (o: RangeOpts): IDBKeyRange | null => {
   }
 }
 
+/** The most chats whose number of messages is remembered. */
+export const COUNTS_MAX = 256
+
+/**
+ * How many live messages a chat had at a `changeSeq`. Every write of a message moves its chat's
+ * counter, and a counter does not come round while the database is open: a header read with the
+ * same number is the same state. In memory, for one connection; the least lately asked goes first.
+ * A call puts here only what it knows once it has committed: a number of a transaction that was
+ * rolled back is given to another state.
+ */
+export class Counts {
+  readonly max = COUNTS_MAX
+  readonly #held = new Map<string, { changeSeq: number; count: number }>()
+
+  get size(): number {
+    return this.#held.size
+  }
+
+  get(chat: string, changeSeq: number): number | undefined {
+    const had = this.#held.get(chat)
+    if (had?.changeSeq !== changeSeq) return undefined
+    this.#held.delete(chat)
+    this.#held.set(chat, had)
+    return had.count
+  }
+
+  set(chat: string, changeSeq: number, count: number): void {
+    this.#held.delete(chat)
+    this.#held.set(chat, { changeSeq, count })
+    if (this.#held.size > this.max) this.#held.delete(this.#held.keys().next().value!)
+  }
+
+  delete(chat: string): void {
+    this.#held.delete(chat)
+  }
+
+  clear(): void {
+    this.#held.clear()
+  }
+}
+
 /**
  * One call's transaction: the rows it reads and writes, the rows it counts (a test can arm a crash
  * at a row), and the notices it will send once it has completed.
@@ -104,6 +145,8 @@ export class Tx {
   writes = 0
   fired = false
   readonly pending: StorageNotice[] = []
+  /** Run once the transaction has committed, and only then. */
+  readonly committed: (() => void)[] = []
   readonly raw: RawTx
   readonly #crashAt: number | null
 
@@ -289,6 +332,9 @@ export class StoreCore {
 
   readonly #ops = new Map<string, Op>()
 
+  /** What this connection knows of the chats' numbers of messages. */
+  readonly counts = new Counts()
+
   private constructor(name: string, options: StoreOptions) {
     this.name = name
     this.options = options
@@ -338,6 +384,8 @@ export class StoreCore {
   // ---- opening
 
   async #openDb(): Promise<void> {
+    // Another database may be behind the name by now, its counters begun again.
+    this.counts.clear()
     this.refused = null
     this.refusedCode = ErrorCode.schemaTooNew
     this.detached = null
@@ -557,6 +605,7 @@ export class StoreCore {
       } catch (e) {
         throw idbError(e, 'the transaction aborted')
       }
+      for (const then of tx.committed) then()
       if (write && tx.writes > 0 && tx.pending.length > 0) {
         // The call has committed: nothing that fails from here on may make it look failed.
         if (this.options.recordNotices) this.notices.push(...tx.pending)
@@ -617,6 +666,25 @@ export class StoreCore {
     const seq = ((row?.change_seq as number | null | undefined) ?? 0) + 1
     await tx.put(t, { owner_id: owner, change_seq: seq, vectors_model: row?.vectors_model ?? null })
     return seq
+  }
+
+  /**
+   * `stamp` for many rows of one call: the counter is read once and written once, by `save`, which
+   * the call must make when it has stamped its rows - and before anything else stamps.
+   */
+  async sequence(tx: Tx, owner: string) {
+    const t = table('owner_state')
+    const row = await tx.get(t, [owner])
+    const start = (row?.change_seq as number | null | undefined) ?? 0
+    let seq = start
+    return {
+      stamp: (): { seq: number; at: number } => ({ seq: (seq += 1), at: this.now() }),
+      save: async (): Promise<void> => {
+        if (seq === start) return
+        const vectors_model = row?.vectors_model ?? null
+        await tx.put(t, { owner_id: owner, change_seq: seq, vectors_model })
+      },
+    }
   }
 
   /** What a write stamps on a synced row. */

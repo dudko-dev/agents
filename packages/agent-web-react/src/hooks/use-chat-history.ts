@@ -11,6 +11,7 @@ import {
   unchangedSince,
   type AttachmentTexts,
   type ChatBase,
+  type ChatMark,
   type ChatRecordStore,
   type ChatRecord,
   type ChatSummary,
@@ -75,7 +76,10 @@ export const useChatHistory = (
   // The title words, read at each save (a new language is used from the next save on).
   const textsRef = useRef(options.labels)
   textsRef.current = options.labels
-  const store = useMemo(() => options.store ?? new ChatHistoryStore(), [options.store])
+  const store = useMemo<ChatRecordStore>(
+    () => options.store ?? new ChatHistoryStore(),
+    [options.store],
+  )
   const [chats, setChats] = useState<ChatSummary[]>([])
   const [loading, setLoading] = useState(enabled)
   const createdRef = useRef(new Map<string, number>())
@@ -117,13 +121,17 @@ export const useChatHistory = (
     agentRef.current.loadChat({ sessionId: newChatId(), messages: [] })
   }, [])
 
-  /** Show a record read or written here (the very objects: showing them is no change). */
-  const show = useCallback((record: ChatRecord) => {
+  /**
+   * Show a record read or written here (the very objects: showing them is no change). `mark`: what
+   * the store handed out with it, given back with the next save (`ChatBase.mark`).
+   */
+  const show = useCallback((record: ChatRecord, mark: ChatMark | undefined) => {
     createdRef.current.set(record.id, record.createdAt)
     baseRef.current = {
       id: record.id,
       known: new Set(record.messages),
       updatedAt: record.updatedAt,
+      mark,
     }
     loadingRef.current ??= agentRef.current.messages
     agentRef.current.loadChat({
@@ -164,15 +172,16 @@ export const useChatHistory = (
         totalUsage,
       }
       // Another tab may have saved this chat since (it ran a turn while this one waited).
-      const { record, merged } = await saveChat(store, view, base, textsRef.current)
+      const { record, merged, mark } = await saveChat(store, view, base, textsRef.current)
       baseRef.current = {
         id,
         known: new Set(merged ? record.messages : messages),
         updatedAt: record.updatedAt,
+        mark,
       }
       await refresh()
       // What was saved holds the other tab's turn too: show that.
-      if (merged && agentRef.current.sessionId === id) show(record)
+      if (merged && agentRef.current.sessionId === id) show(record, mark)
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [store, show],
@@ -201,7 +210,7 @@ export const useChatHistory = (
         // While it was read, a turn of this tab's may have settled here: saved, not replaced.
         if (!record || !settled()) return
         if (unsavedHere(agentRef.current.messages, id)) return saveOpen(id)
-        show(record)
+        show(record, record.mark)
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [store, serially, saveOpen, show],
@@ -211,7 +220,7 @@ export const useChatHistory = (
     (id: string) =>
       serially(async () => {
         const record = await store.get(id).catch(() => undefined)
-        if (record) show(record)
+        if (record) show(record, record.mark)
         return Boolean(record)
       }),
     [store, serially, show],
@@ -246,7 +255,7 @@ export const useChatHistory = (
         await serially(async () => {
           const record = await store.get(id).catch(() => undefined)
           // Read while a message was sent: kept, not replaced.
-          if (record && !begun()) show(record)
+          if (record && !begun()) show(record, record.mark)
         })
       }
       if (!active) return

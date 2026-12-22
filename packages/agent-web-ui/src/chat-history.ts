@@ -22,6 +22,12 @@ export interface ChatRecord {
 export type ChatSummary = Omit<ChatRecord, 'messages'> & { messageCount: number }
 
 /**
+ * A store's name for what a caller now has of a chat, answered by `get` and `save` and handed
+ * back in `ChatBase.mark`. Opaque; a store without any answers none.
+ */
+export type ChatMark = string
+
+/**
  * Where saved chats live - the seam `useChatHistory` and `<AgentChat history>` take. The
  * IndexedDB `ChatHistoryStore` (the default) implements it, and so can a store of your own (a
  * server, another database): pass it as `store` / `history`.
@@ -32,6 +38,9 @@ export type ChatSummary = Omit<ChatRecord, 'messages'> & { messageCount: number 
  * - `save` is the one write of a chat open in a window: it reads what is stored and writes the
  *   merge (`mergeChatRecord`) as ONE step, so that two windows saving at once lose no turn, and
  *   resolves once the write is durable;
+ * - a store may answer a `mark` with what `get` or `save` hands out, to tell its callers' views
+ *   of a chat apart: the caller hands it back in the `ChatBase` of its next save. A store must
+ *   save rightly without one, or with one it no longer knows;
  * - once a write is durable, the other tabs of the origin hear which chat changed - a `chats`
  *   notice, `postStorageChange(dbName, { kind: 'chats', op, key })` of the core - when the store
  *   is one they share (`dbName` set); never a message, never a title.
@@ -46,7 +55,7 @@ export interface ChatRecordStore {
    */
   readonly dbName?: string
   list(): Promise<ChatSummary[]>
-  get(id: string): Promise<ChatRecord | undefined>
+  get(id: string): Promise<(ChatRecord & { mark?: ChatMark }) | undefined>
   /**
    * Save the chat as a window shows it, merged with what another window saved since `base`
    * (`mergeChatRecord`: the rules, `merged` says whether the stored chat was the truth). Resolves
@@ -56,7 +65,7 @@ export interface ChatRecordStore {
     view: ChatRecord,
     base: ChatBase | undefined,
     texts?: AttachmentTexts,
-  ): Promise<{ record: ChatRecord; merged: boolean }>
+  ): Promise<{ record: ChatRecord; merged: boolean; mark?: ChatMark }>
   delete(id: string): Promise<void>
 }
 
@@ -438,6 +447,8 @@ export interface ChatBase {
   /** The messages as read or written (by identity: an edit, a reset or a trim is not "known"). */
   known: ReadonlySet<ChatMessage>
   updatedAt: number
+  /** The `mark` the store answered with them, if it did. */
+  mark?: ChatMark
 }
 
 /** This tab's view holds a message of its own (not another tab's, relayed) it never read or wrote. */
@@ -497,7 +508,8 @@ export const saveChat = async (
   view: ChatRecord,
   base: ChatBase | undefined,
   texts?: AttachmentTexts,
-): Promise<{ record: ChatRecord; merged: boolean }> => store.save(view, base, texts)
+): Promise<{ record: ChatRecord; merged: boolean; mark?: ChatMark }> =>
+  store.save(view, base, texts)
 
 /** `value` is a store of chats (`ChatRecordStore`) - what `<AgentChat history>` is told from a hook's result. */
 export const isChatRecordStore = (value: unknown): value is ChatRecordStore => {

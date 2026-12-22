@@ -1,6 +1,7 @@
 # Unreleased
 
 ### :tada: Enhancements
+- `ChatRecordStore`: `get` and `save` may answer a `mark` (`ChatMark`) of what the caller now has, which comes back as `ChatBase.mark` with the next save, so that a store can tell its callers' views apart. Optional: a store and a host without it work as before
 - `ChatRecordStore`: the interface of where saved chats live (`list`, `get`, `save`, `delete`, and an optional `dbName`). `ChatHistoryStore` (IndexedDB or memory) implements it and stays the default; `saveChat(store, ...)` takes any `ChatRecordStore` and calls its `save`, which is on `ChatHistoryStore` what `saveChat` did (the stored record read and the merged one written in one transaction). `isChatRecordStore(value)`. A host that keeps chats elsewhere passes its own store
 - `ChatHistoryStore` gained `save`, the method of that interface: a subclass that has a `save` of its own must rename it
 - `ChatHistoryStoreOptions.version`: the schema version of the chat database (default 1, unchanged). A host that moves its chats out of the database sets a higher one, so that a copy of the package that still opens at 1 gets `VersionError`. A version the database is already above fails with `VersionError` too; one that is not a whole number of at least 1 is a `RangeError`. `ChatHistoryStoreOptions.onBlocked` is called when that upgrade is held back by a connection that does not close on `versionchange`; the store goes on waiting
