@@ -839,7 +839,7 @@ export default function MemorySection({
                   void Promise.allSettled([memory.clear(), notebook.clear()]).then((done) => {
                     setBusy(false)
                     if (done.every((d) => d.status === 'fulfilled')) setAsking(false)
-                    else setForgetProblem(t('mem.err.failed'))
+                    else setForgetProblem(t('mem.err.forget'))
                   })
                 }}
               >

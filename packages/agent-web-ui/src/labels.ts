@@ -238,6 +238,18 @@ export interface AgentLabels {
   /** Reload an out-of-date page. */
   chatPageReload: string
   chatNotDeleted: (title: string) => string
+  /** Several chats have changes that were not saved. */
+  chatUnsavedMany: (count: number) => string
+  /** Under the line of chats not on screen, on a page that is out of date. */
+  chatReloadLoses: string
+  /** "Try again" did not save: said with the reason (`chatSaveReasons`). */
+  chatStillUnsaved: string
+  /** Why a save failed, in a few words. */
+  chatSaveReasons: Record<'full' | 'outdated' | 'other', string>
+  /** The clipboard refused: the chat went to a file instead. */
+  chatCopiedFile: (name: string) => string
+  /** The name of that file. */
+  chatFileName: string
   deleteChat: string
   messagesCount: (n: number) => string
 
@@ -995,6 +1007,16 @@ export const defaultLabels: AgentLabels = {
   chatSaveRetry: 'Try again',
   chatPageReload: 'Reload',
   chatNotDeleted: (title) => `“${title}” could not be deleted.`,
+  chatUnsavedMany: (count) => `Chats with changes that weren’t saved: ${count}.`,
+  chatReloadLoses: 'Reloading the page loses them: copy what you want to keep first.',
+  chatStillUnsaved: 'Still not saved.',
+  chatSaveReasons: {
+    full: 'The storage is full.',
+    outdated: 'This page is out of date.',
+    other: 'The save failed.',
+  },
+  chatCopiedFile: (name) => `The chat was saved to the file ${name}.`,
+  chatFileName: 'chat.txt',
   deleteChat: 'Delete chat',
   messagesCount: (n) => plural(n, 'message', 'messages'),
 
@@ -1462,6 +1484,7 @@ export type AgentLabelsOverride = Partial<
     | 'deviceModels'
     | 'chatUnsaved'
     | 'chatCopySpeakers'
+    | 'chatSaveReasons'
   >
 > & {
   status?: Partial<AgentLabels['status']>
@@ -1483,6 +1506,7 @@ export type AgentLabelsOverride = Partial<
   deviceModels?: Partial<AgentLabels['deviceModels']>
   chatUnsaved?: Partial<AgentLabels['chatUnsaved']>
   chatCopySpeakers?: Partial<AgentLabels['chatCopySpeakers']>
+  chatSaveReasons?: Partial<AgentLabels['chatSaveReasons']>
 }
 
 const NESTED = [
@@ -1504,6 +1528,7 @@ const NESTED = [
   'appSandboxReasons',
   'chatUnsaved',
   'chatCopySpeakers',
+  'chatSaveReasons',
   'deviceModels',
 ] as const
 

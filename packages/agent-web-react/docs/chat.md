@@ -1717,12 +1717,43 @@ use. See [Several tabs](#several-tabs).
 A save can fail: the storage is full, a newer version of your page owns the database now, or the
 store of your own refused. The chat says so for as long as it lasts, above the composer: why, "Copy
 chat" (the text, to the clipboard - a `chat.txt` download where the clipboard refuses), and "Try
-again", or "Reload" for a page that is out of date. `showUnsaved={false}` hides the line.
+again", or "Reload" for a page that is out of date. A "Try again" that fails says "Still not
+saved" and why. With several such chats the line says how many, with a copy of each and the way
+back to it. `showUnsaved={false}` hides the line.
 
-The hook keeps the chat and tries again on its next change, once by itself 5 s after a failure, and
-after any other chat was saved - never in a loop. A chat left for another one is kept too: the line
-names it, and opening it shows what this window has, not the older saved copy. All of this is in
-the window's memory: closing or reloading the page loses what was not saved.
+What could not be saved is held with the **store object**, not with the component: a chat screen
+that is left and opened again with the same store has it, and two views of one store show the same.
+The hook tries again on the chat's next change, once by itself 5 s after a failure, when it is
+mounted, and after any other chat was saved - never in a loop. Opening such a chat shows what this
+window has, not the older saved copy.
+
+**Keep the store stable.** A store made anew on each render (`store: new ChatHistoryStore()`
+inside a component) has nothing held for the one before: make it once, outside the component or
+with `useState`.
+
+A delete wins over what is held: a chat deleted with `remove`, or in another tab, is dropped, not
+written back - also a held one that had been saved and is gone when its write is tried. The open
+chat deleted in another tab stays on screen, and its next change saves it again. A window that
+deletes or replaces chats itself (a `clear`, a restore from a backup, "delete everything") says so
+with `forgetUnsavedChats(store)`.
+
+All of it is in the window's memory: closing or reloading the page loses what was not saved. The
+package asks nothing on leaving; `watchUnsavedChats` is for a page that does, whatever screen it
+shows:
+
+```ts
+let off: (() => void) | undefined
+const ask = (event: BeforeUnloadEvent) => event.preventDefault()
+watchUnsavedChats(store, (unsaved) => {
+  if (unsaved.length > 0 && !off) {
+    window.addEventListener('beforeunload', ask)
+    off = () => window.removeEventListener('beforeunload', ask)
+  } else if (unsaved.length === 0) {
+    off?.()
+    off = undefined
+  }
+})
+```
 
 ```ts
 const chats = useChatHistory(agent, {
@@ -1730,9 +1761,9 @@ const chats = useChatHistory(agent, {
   onSaveError: (error, chatId) => report(error), // every attempt that fails
   onDeleteError: (error, chatId) => report(error),
 })
-chats.unsaved      // [{ chatId, title, messages, error }], empty when all is saved
-chats.retrySave()  // try them again now
-chats.notDeleted   // the last chat that could not be deleted
+chats.unsaved        // [{ chatId, title, messages, error }], empty when all is saved
+chats.retrySave?.()  // try them again now; resolves false while any is unsaved
+chats.notDeleted     // the last chat that could not be deleted
 ```
 
 `saveFailureReason(error)` reads `'full'`, `'outdated'` or `'other'` from a failure, and
@@ -2619,7 +2650,9 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
   `attachments`, `planned`, `replanned` *(fn: mode, reason)*, `failed`, `toolCostTitle`.
 - **A chat that could not be saved:** `chatUnsaved` *(map by `full` / `outdated` / `other`)*,
   `chatUnsavedElsewhere` *(fn: title)*, `chatUnsavedOpen`, `chatCopy`, `chatCopied`,
-  `chatCopySpeakers` *(map by role)*, `chatSaveRetry`, `chatPageReload`, `chatNotDeleted` *(fn: title)*.
+  `chatCopySpeakers` *(map by role)*, `chatSaveRetry`, `chatPageReload`, `chatNotDeleted` *(fn: title)*,
+  `chatUnsavedMany` *(fn: count)*, `chatReloadLoses`, `chatStillUnsaved`, `chatSaveReasons` *(map by
+  `full` / `outdated` / `other`)*, `chatCopiedFile` *(fn: name)*, `chatFileName`.
 - **Model tiers:** `tierNames` *(map by tier: `light` / `standard` / `strong`)*, `tierReasons` *(map by
   `planned` / `default` / `fallback`)*, `escalationReasons` *(map by `blocked` / `empty-result` /
   `tool-arguments` / `output-cut` / `error`)*, `escalated` *(fn: from, to, reason)*,

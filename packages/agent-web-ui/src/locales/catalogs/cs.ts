@@ -186,6 +186,15 @@ export const catalog: AgentLabelCatalog = {
   chatSaveRetry: 'Zkusit znovu',
   chatPageReload: 'Načíst znovu',
   chatNotDeleted: 'Chat „{title}“ se nepodařilo smazat.',
+  chatUnsavedMany: 'Chaty s neuloženými změnami: {count}.',
+  chatReloadLoses:
+    'Po opětovném načtení stránky se ztratí: nejdřív si zkopírujte, co chcete zachovat.',
+  chatStillUnsaved: 'Stále neuloženo.',
+  'chatSaveReasons.full': 'Úložiště je plné.',
+  'chatSaveReasons.outdated': 'Tato stránka je zastaralá.',
+  'chatSaveReasons.other': 'Uložení se nezdařilo.',
+  chatCopiedFile: 'Chat byl uložen do souboru {name}.',
+  chatFileName: 'chat.txt',
   deleteChat: 'Smazat chat',
   messagesCount: {
     one: '{count} zpráva',

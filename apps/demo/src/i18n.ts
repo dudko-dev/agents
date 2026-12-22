@@ -264,6 +264,16 @@ export const ES_LABELS: AgentLabels = {
   chatSaveRetry: 'Reintentar',
   chatPageReload: 'Recargar',
   chatNotDeleted: (title) => `No se pudo eliminar «${title}».`,
+  chatUnsavedMany: (count) => `Chats con cambios sin guardar: ${count}.`,
+  chatReloadLoses: 'Al recargar la página se pierden: copia antes lo que quieras conservar.',
+  chatStillUnsaved: 'Sigue sin guardarse.',
+  chatSaveReasons: {
+    full: 'El almacenamiento está lleno.',
+    outdated: 'Esta página está desactualizada.',
+    other: 'No se pudo guardar.',
+  },
+  chatCopiedFile: (name) => `El chat se guardó en el archivo ${name}.`,
+  chatFileName: 'chat.txt',
   deleteChat: 'Eliminar chat',
   messagesCount: (n) => count(n, 'mensaje', 'mensajes'),
 
@@ -910,6 +920,17 @@ export const DE_LABELS: AgentLabels = {
   chatSaveRetry: 'Erneut versuchen',
   chatPageReload: 'Neu laden',
   chatNotDeleted: (title) => `„${title}“ konnte nicht gelöscht werden.`,
+  chatUnsavedMany: (count) => `Chats mit nicht gespeicherten Änderungen: ${count}.`,
+  chatReloadLoses:
+    'Beim Neuladen der Seite gehen sie verloren: Kopieren Sie vorher, was Sie behalten möchten.',
+  chatStillUnsaved: 'Immer noch nicht gespeichert.',
+  chatSaveReasons: {
+    full: 'Der Speicher ist voll.',
+    outdated: 'Diese Seite ist veraltet.',
+    other: 'Das Speichern ist fehlgeschlagen.',
+  },
+  chatCopiedFile: (name) => `Der Chat wurde in der Datei ${name} gespeichert.`,
+  chatFileName: 'chat.txt',
   deleteChat: 'Chat löschen',
   messagesCount: (n) => count(n, 'Nachricht', 'Nachrichten'),
 

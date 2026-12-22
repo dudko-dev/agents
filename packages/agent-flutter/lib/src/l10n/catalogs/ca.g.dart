@@ -186,6 +186,15 @@ const Map<String, Object> catalogCa = {
   'chatSaveRetry': 'Torna-ho a provar',
   'chatPageReload': 'Torna a carregar',
   'chatNotDeleted': 'No s\'ha pogut suprimir «{title}».',
+  'chatUnsavedMany': 'Xats amb canvis sense desar: {count}.',
+  'chatReloadLoses':
+      'Si torneu a carregar la pàgina es perden: copieu primer el que vulgueu conservar.',
+  'chatStillUnsaved': 'Encara no s’ha desat.',
+  'chatSaveReasons.full': 'L’emmagatzematge és ple.',
+  'chatSaveReasons.outdated': 'Aquesta pàgina està desactualitzada.',
+  'chatSaveReasons.other': 'No s’ha pogut desar.',
+  'chatCopiedFile': 'El xat s’ha desat al fitxer {name}.',
+  'chatFileName': 'xat.txt',
   'deleteChat': 'Suprimeix el xat',
   'messagesCount': {
     'one': '{count} missatge',

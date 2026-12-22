@@ -831,6 +831,7 @@ const pl: Catalog = {
   'mem.err.full': 'Notatki są pełne. Usuń jedną, aby zrobić miejsce.',
   'mem.err.missing': 'Tej notatki nie ma już w pamięci.',
   'mem.err.failed': 'Nie udało się zapisać. Spróbuj ponownie.',
+  'mem.err.forget': 'Nie udało się usunąć. Spróbuj ponownie.',
   'mem.err.lessonsFull': 'Lekcje są pełne. Usuń jedną, aby zrobić miejsce.',
   'mem.err.lessonChanged': 'Ta lekcja zmieniła się od tego czasu: nic nie zostało cofnięte.',
   'ks.title': 'Indeks pamięci: Twoje pliki i czaty',

@@ -847,6 +847,7 @@ const de: Catalog = {
   'mem.err.full': 'Die Notizen sind voll. Lösche eine, um Platz zu schaffen.',
   'mem.err.missing': 'Diese Notiz ist nicht mehr im Gedächtnis.',
   'mem.err.failed': 'Das ließ sich nicht speichern. Versuch es noch einmal.',
+  'mem.err.forget': 'Das ließ sich nicht löschen. Versuch es noch einmal.',
   'mem.err.lessonsFull': 'Die Lektionen sind voll. Lösche eine, um Platz zu schaffen.',
   'mem.err.lessonChanged':
     'Diese Lektion hat sich seitdem geändert: Nichts wurde rückgängig gemacht.',

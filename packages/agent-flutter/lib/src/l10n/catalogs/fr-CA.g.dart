@@ -188,6 +188,15 @@ const Map<String, Object> catalogFrCA = {
   'chatSaveRetry': 'Réessayer',
   'chatPageReload': 'Recharger',
   'chatNotDeleted': 'Impossible de supprimer « {title} ».',
+  'chatUnsavedMany': 'Discussions avec des modifications non enregistrées : {count}.',
+  'chatReloadLoses':
+      'Recharger la page les fait perdre : copiez d’abord ce que vous voulez garder.',
+  'chatStillUnsaved': 'Toujours pas enregistré.',
+  'chatSaveReasons.full': 'Le stockage est plein.',
+  'chatSaveReasons.outdated': 'Cette page n’est plus à jour.',
+  'chatSaveReasons.other': 'L’enregistrement a échoué.',
+  'chatCopiedFile': 'La discussion a été enregistrée dans le fichier {name}.',
+  'chatFileName': 'discussion.txt',
   'deleteChat': 'Supprimer la discussion',
   'messagesCount': {
     'one': '{count} message',

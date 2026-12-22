@@ -842,6 +842,7 @@ const pt: Catalog = {
   'mem.err.full': 'As notas estão cheias. Elimine uma para libertar espaço.',
   'mem.err.missing': 'Esta nota já não está na memória.',
   'mem.err.failed': 'Não foi possível guardar. Tente novamente.',
+  'mem.err.forget': 'Não foi possível eliminar. Tente novamente.',
   'mem.err.lessonsFull': 'As lições estão cheias. Elimine uma para libertar espaço.',
   'mem.err.lessonChanged': 'Esta lição mudou desde então: nada foi anulado.',
   'ks.title': 'O índice da memória: os seus ficheiros e conversas',

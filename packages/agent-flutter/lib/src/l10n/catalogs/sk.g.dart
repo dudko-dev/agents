@@ -189,6 +189,15 @@ const Map<String, Object> catalogSk = {
   'chatSaveRetry': 'Skúsiť znova',
   'chatPageReload': 'Načítať znova',
   'chatNotDeleted': 'Chat „{title}“ sa nepodarilo odstrániť.',
+  'chatUnsavedMany': 'Chaty s neuloženými zmenami: {count}.',
+  'chatReloadLoses':
+      'Po opätovnom načítaní stránky sa stratia: najprv si skopírujte, čo si chcete ponechať.',
+  'chatStillUnsaved': 'Stále neuložené.',
+  'chatSaveReasons.full': 'Úložisko je plné.',
+  'chatSaveReasons.outdated': 'Táto stránka je zastaraná.',
+  'chatSaveReasons.other': 'Uloženie sa nepodarilo.',
+  'chatCopiedFile': 'Chat sa uložil do súboru {name}.',
+  'chatFileName': 'chat.txt',
   'deleteChat': 'Odstrániť chat',
   'messagesCount': {
     'one': '{count} správa',

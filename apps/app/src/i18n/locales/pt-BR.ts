@@ -837,6 +837,7 @@ const ptBR: Catalog = {
   'mem.err.full': 'As notas estão cheias. Exclua uma para abrir espaço.',
   'mem.err.missing': 'Esta nota não está mais na memória.',
   'mem.err.failed': 'Não foi possível salvar. Tente de novo.',
+  'mem.err.forget': 'Não foi possível excluir. Tente de novo.',
   'mem.err.lessonsFull': 'As lições estão cheias. Exclua uma para abrir espaço.',
   'mem.err.lessonChanged': 'Esta lição mudou desde então: nada foi desfeito.',
   'ks.title': 'O índice da memória: seus arquivos e conversas',

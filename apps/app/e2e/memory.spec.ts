@@ -396,7 +396,7 @@ test('"Forget everything" that fails says so and keeps the dialog', async ({ pag
   await page.getByRole('button', { name: 'Forget everything' }).click()
   const dialog = page.getByTestId('forget-dialog')
   await dialog.getByRole('button', { name: 'Forget everything' }).click()
-  await expect(dialog.getByRole('alert')).toHaveText('This could not be saved. Try again.')
+  await expect(dialog.getByRole('alert')).toHaveText('This could not be deleted. Try again.')
   await expect(facts(page)).toHaveCount(1)
   await page.evaluate(() => Object.assign(window, { refuseForget: false }))
   await dialog.getByRole('button', { name: 'Forget everything' }).click()

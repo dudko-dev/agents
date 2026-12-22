@@ -9,6 +9,8 @@ import {
   AgentChat,
   agentStateReducer,
   chatAsText,
+  forgetUnsavedChats,
+  watchUnsavedChats,
   createInitialAgentState,
   ChatHistoryStore,
   mergeChatRecord,
@@ -299,7 +301,7 @@ test('a delete that fails is told and the chat stays; a delete that works forget
   assert.equal(store.chats.has(id), false, 'a deleted chat never comes back')
 })
 
-test('a hook switched off says nothing and writes nothing later', async (t) => {
+test('a hook switched off writes nothing later, and still says what only the window has', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const store = new FailingStore()
   const { a, now, say, later } = await mount(t, store)
@@ -307,12 +309,508 @@ test('a hook switched off says nothing and writes nothing later', async (t) => {
   await say('first job', 'First.')
   await a.commit({ enabled: false })
   await a.settle()
-  assert.deepEqual(now().history.unsaved, [])
+  assert.equal(now().history.unsaved?.length, 1)
+  assert.equal(now().history.retrySave, undefined)
   store.failSave = undefined
   await later()
-  await now().history.retrySave?.()
   assert.equal(store.saves, 1)
   assert.equal(store.chats.size, 0)
+})
+
+/** A chat saved once, then changed with no room, then left for a new one. */
+const leftUnsaved = async (t: TestContext, store: FailingStore) => {
+  const view = await mount(t, store)
+  const { a, now, say } = view
+  const id = now().agent.sessionId
+  await say('first job', 'First.')
+  store.failSave = full()
+  await say('second job', 'Second.')
+  now().history.newChat()
+  await a.settle(() => now().agent.sessionId !== id, 'a new chat')
+  return { ...view, id }
+}
+
+test('a held chat deleted elsewhere is not written back, by the retry or by Try again', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new FailingStore()
+  const { a, now, later, id } = await leftUnsaved(t, store)
+  store.chats.delete(id)
+  store.failSave = undefined
+  await later()
+  await a.settle()
+  assert.equal(store.chats.has(id), false)
+  assert.deepEqual(now().history.unsaved, [])
+  assert.equal(await now().history.retrySave?.(), true)
+  assert.equal(await now().history.select(id), false)
+  assert.equal(store.chats.has(id), false)
+})
+
+test('the open chat deleted elsewhere: no retry brings it back, its next change saves it, as before', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new FailingStore()
+  const { now, say, later } = await mount(t, store)
+  const id = now().agent.sessionId
+  await say('first job', 'First.')
+  store.failSave = full()
+  await say('second job', 'Second.')
+  store.chats.delete(id)
+  store.failSave = undefined
+  await later()
+  assert.equal(store.chats.has(id), false)
+  assert.deepEqual(now().history.unsaved, [])
+  assert.equal(now().agent.messages.length, 4, 'still on screen')
+  await say('third job', 'Third.')
+  assert.equal(store.contents(id)?.length, 6)
+})
+
+test('a chat that was never saved is written when there is room', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new FailingStore()
+  const { a, now, say, later } = await mount(t, store)
+  const id = now().agent.sessionId
+  store.failSave = full()
+  await say('first job', 'First.')
+  now().history.newChat()
+  await a.settle(() => now().agent.sessionId !== id, 'a new chat')
+  store.failSave = undefined
+  await later()
+  assert.deepEqual(store.contents(id), ['first job', 'First.'])
+})
+
+test('ChatHistoryStore: the check and the write of a held chat are one transaction', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new ChatHistoryStore({ dbName: 'unsaved-gone' })
+  const put = store.putMerged.bind(store)
+  let refuse = false
+  let merges = 0
+  store.putMerged = (id, merge) => {
+    if (refuse) return Promise.reject(full())
+    merges += 1
+    return put(id, merge)
+  }
+  let reads = 0
+  const get = store.get.bind(store)
+  store.get = (id) => {
+    reads += 1
+    return get(id)
+  }
+  const a = renderHook(() => {
+    const agent = useFakeAgent()
+    return { agent, history: useChatHistory(agent, { store }) }
+  })
+  t.after(() => a.unmount())
+  const now = () => a.result.current
+  await a.settle(() => !now().history.loading, 'ready')
+  const id = now().agent.sessionId
+  now().agent.dispatch(turnOf('first job', 'First.'))
+  await a.settle(() => now().history.chats.length === 1, 'saved')
+  refuse = true
+  now().agent.dispatch(turnOf('second job', 'Second.'))
+  await a.settle(() => now().history.unsaved?.length === 1, 'held')
+  now().history.newChat()
+  await a.settle(() => now().agent.sessionId !== id, 'a new chat')
+  await store.delete(id)
+  refuse = false
+  reads = 0
+  merges = 0
+  t.mock.timers.tick(5000)
+  await a.settle(() => now().history.unsaved?.length === 0, 'dropped')
+  assert.equal(merges, 1, 'asked inside the write')
+  assert.equal(reads, 0, 'not by a read before it')
+  assert.equal(await get(id), undefined)
+})
+
+/** Another tab's notice about the chats of `dbName`. */
+const otherTab = (t: TestContext, dbName: string) => {
+  const channel = new BroadcastChannel(`@dudko.dev/agent-web/storage:${dbName}`)
+  t.after(() => channel.close())
+  return (op: 'delete' | 'clear', key?: string) =>
+    channel.postMessage({ v: 1, t: 'change', from: 'otherTab1', kind: 'chats', op, key })
+}
+
+const turns = async (n = 30) => {
+  for (let i = 0; i < n; i += 1) await new Promise((resolve) => setImmediate(resolve))
+}
+
+class TabbedStore extends FailingStore {
+  override readonly dbName: string
+  constructor(dbName: string) {
+    super()
+    this.dbName = dbName
+  }
+}
+
+test('another tab’s delete drops the held chat at once, also with no view of the store left', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new TabbedStore('unsaved-notice')
+  const { a, id } = await leftUnsaved(t, store)
+  const seen: number[] = []
+  t.after(watchUnsavedChats(store, (unsaved) => seen.push(unsaved.length)))
+  a.unmount()
+  await turns()
+  otherTab(t, 'unsaved-notice')('delete', id)
+  for (let i = 0; i < 50 && seen.at(-1) !== 0; i += 1) await turns()
+  assert.deepEqual(seen, [1, 0])
+})
+
+test('“clear all” in another tab drops what had been saved, not a chat that never was', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new TabbedStore('unsaved-clear')
+  const { a, now, say, id } = await leftUnsaved(t, store)
+  const fresh = now().agent.sessionId
+  await say('new job', 'New.')
+  await a.settle(() => now().history.unsaved?.length === 2, 'both held')
+  await turns()
+  otherTab(t, 'unsaved-clear')('clear')
+  await a.settle(() => now().history.unsaved?.length === 1, 'one dropped')
+  assert.equal(now().history.unsaved?.[0]?.chatId, fresh)
+  assert.notEqual(fresh, id)
+})
+
+test('a save that fails after the store was changed is held for its own store', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const one = new FailingStore()
+  const two = new FailingStore()
+  let reject!: (error: unknown) => void
+  const save = one.save.bind(one)
+  one.save = () => {
+    one.saves += 1
+    return new Promise((_, no) => (reject = no))
+  }
+  const a = renderHook(
+    (props: { store: ChatRecordStore }) => {
+      const agent = useFakeAgent()
+      return { agent, history: useChatHistory(agent, { store: props.store }) }
+    },
+    { store: one as ChatRecordStore },
+  )
+  t.after(() => a.unmount())
+  const now = () => a.result.current
+  await a.settle(() => !now().history.loading, 'ready')
+  const id = now().agent.sessionId
+  now().agent.dispatch(turnOf('job on one', 'Answer.'))
+  await a.settle(() => one.saves > 0, 'the save under way')
+  await a.commit({ store: two })
+  await a.settle()
+  reject(full())
+  await a.settle()
+  await a.settle()
+  assert.deepEqual(now().history.unsaved, [], 'nothing is said of the other store')
+  const held: string[] = []
+  t.after(watchUnsavedChats(one, (unsaved) => held.push(...unsaved.map((c) => c.chatId))))
+  assert.deepEqual(held, [id])
+  // No timer of this view writes it into the other store.
+  const before = two.saves
+  t.mock.timers.tick(5000)
+  await a.settle()
+  assert.equal(two.saves, before)
+  one.save = save
+})
+
+test('mounted, a chat held but not shown is tried once', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new FailingStore()
+  const first = await leftUnsaved(t, store)
+  first.a.unmount()
+  await turns()
+  store.failSave = undefined
+  const second = await mount(t, store, { resumeLatest: false })
+  await second.a.settle(() => second.now().history.unsaved?.length === 0, 'saved')
+  assert.deepEqual(store.contents(first.id), ['first job', 'First.', 'second job', 'Second.'])
+  assert.notEqual(second.now().agent.sessionId, first.id)
+})
+
+test('a view left during a save: a late failure is held, nothing is written later, the next view has it', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new FailingStore()
+  const first = await mount(t, store)
+  const id = first.now().agent.sessionId
+  let reject!: (error: unknown) => void
+  const save = store.save.bind(store)
+  store.save = () => {
+    store.saves += 1
+    return new Promise((_, no) => (reject = no))
+  }
+  first.now().agent.dispatch(turnOf('job', 'Answer.'))
+  await first.a.settle(() => store.saves === 1, 'the save under way')
+  first.a.unmount()
+  reject(full())
+  await turns()
+  store.save = save
+  t.mock.timers.tick(5000)
+  await turns()
+  assert.equal(store.saves, 1, 'no write by the view that was left')
+
+  const second = await mount(t, store)
+  await second.a.settle(() => second.now().agent.messages.length === 2, 'the chat shown')
+  await second.a.settle(() => store.chats.has(id), 'saved')
+  await second.a.settle()
+  assert.equal(second.now().agent.sessionId, id)
+  assert.deepEqual(store.contents(id), ['job', 'Answer.'])
+  assert.deepEqual(second.now().history.unsaved, [])
+})
+
+test('a view left during a save that works: the next view waits for it and shows it once', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new FailingStore()
+  const first = await mount(t, store)
+  const id = first.now().agent.sessionId
+  let go!: () => void
+  const save = store.save.bind(store)
+  store.save = async (view, base) => {
+    await new Promise<void>((resolve) => (go = resolve))
+    return save(view, base)
+  }
+  first.now().agent.dispatch(turnOf('job', 'Answer.'))
+  await first.a.settle(() => Boolean(go), 'the save under way')
+  first.a.unmount()
+
+  let second: Awaited<ReturnType<typeof mount>> | undefined
+  const mounting = mount(t, store).then((view) => (second = view))
+  await turns()
+  assert.equal(second, undefined, 'it waits for the write under way')
+  store.save = save
+  go()
+  await mounting
+  await second!.a.settle(() => second!.now().agent.messages.length === 2, 'the chat shown')
+  assert.equal(second!.now().agent.sessionId, id)
+  assert.deepEqual(store.contents(id), ['job', 'Answer.'])
+})
+
+test('two views of one store hold the same and write a held chat one at a time', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new FailingStore()
+  const one = await leftUnsaved(t, store)
+  const two = await mount(t, store)
+  await two.a.settle(() => two.now().history.unsaved?.length === 1, 'the second has it')
+  assert.equal(two.now().history.unsaved?.[0]?.chatId, one.id)
+  await turns()
+  const save = store.save.bind(store)
+  let writing = 0
+  let most = 0
+  store.failSave = undefined
+  store.save = async (view, base) => {
+    writing += 1
+    most = Math.max(most, writing)
+    await turns(3)
+    writing -= 1
+    return save(view, base)
+  }
+  const both = Promise.all([one.now().history.retrySave?.(), two.now().history.retrySave?.()])
+  await one.a.settle()
+  await two.a.settle()
+  await both
+  assert.equal(most, 1)
+  await one.a.settle(() => one.now().history.unsaved?.length === 0, 'the first cleared')
+  await two.a.settle(() => two.now().history.unsaved?.length === 0, 'and the second')
+  assert.deepEqual(store.contents(one.id), ['first job', 'First.', 'second job', 'Second.'])
+})
+
+test('under StrictMode (mounted twice) a failure is held once and tried once by itself', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new FailingStore()
+  const a = renderHook(
+    () => {
+      const agent = useFakeAgent()
+      return { agent, history: useChatHistory(agent, { store }) }
+    },
+    undefined,
+    { strict: true },
+  )
+  t.after(() => a.unmount())
+  const now = () => a.result.current
+  await a.settle(() => !now().history.loading, 'ready')
+  const id = now().agent.sessionId
+  store.failSave = full()
+  now().agent.dispatch(turnOf('job', 'Answer.'))
+  await a.settle(() => now().history.unsaved?.length === 1, 'held')
+  await a.settle()
+  const saves = store.saves
+  t.mock.timers.tick(5000)
+  await a.settle(() => store.saves > saves, 'the try by itself')
+  await a.settle()
+  t.mock.timers.tick(60_000)
+  await a.settle()
+  assert.equal(store.saves, saves + 1)
+  store.failSave = undefined
+  const trying = now().history.retrySave!()
+  await a.settle()
+  assert.equal(await trying, true)
+  assert.deepEqual(store.contents(id), ['job', 'Answer.'])
+})
+
+test('a delete does not wait for a save that never ends, and takes back what it writes late', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new FailingStore()
+  const { a, now, say } = await mount(t, store)
+  const id = now().agent.sessionId
+  await say('first job', 'First.')
+  let go!: () => void
+  const save = store.save.bind(store)
+  store.save = async (view, base) => {
+    store.saves += 1
+    await new Promise<void>((resolve) => (go = resolve))
+    return save(view, base)
+  }
+  now().agent.dispatch(turnOf('second job', 'Second.'))
+  await a.settle(() => Boolean(go), 'the save that hangs')
+  let deleted = false
+  const removing = now()
+    .history.remove(id)
+    .then(() => (deleted = true))
+  await turns()
+  assert.equal(deleted, false, 'the write under way is given a while')
+  t.mock.timers.tick(4000)
+  await removing
+  assert.equal(store.chats.has(id), false)
+  store.save = save
+  go()
+  await turns()
+  await a.settle()
+  assert.equal(store.chats.has(id), false, 'taken back')
+  assert.deepEqual(now().history.unsaved, [])
+})
+
+test('a save that fails after its chat was deleted is not held: nothing to write back', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new FailingStore()
+  const { a, now, say, later } = await mount(t, store)
+  const id = now().agent.sessionId
+  await say('first job', 'First.')
+  let reject!: (error: unknown) => void
+  const save = store.save.bind(store)
+  store.save = () => {
+    store.saves += 1
+    return new Promise((_, no) => (reject = no))
+  }
+  const before = store.saves
+  now().agent.dispatch(turnOf('second job', 'Second.'))
+  await a.settle(() => store.saves > before, 'the save that hangs')
+  const removing = now().history.remove(id)
+  await turns()
+  t.mock.timers.tick(4000)
+  await removing
+  reject(full())
+  await turns()
+  await a.settle()
+  assert.deepEqual(now().history.unsaved, [])
+  store.save = save
+  await later()
+  assert.equal(store.chats.has(id), false)
+})
+
+test('a delete that fails takes nothing from a save still under way', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new FailingStore()
+  const { a, now, say } = await mount(t, store)
+  const id = now().agent.sessionId
+  await say('first job', 'First.')
+  let reject!: (error: unknown) => void
+  const save = store.save.bind(store)
+  store.save = () => {
+    store.saves += 1
+    return new Promise((_, no) => (reject = no))
+  }
+  const before = store.saves
+  now().agent.dispatch(turnOf('second job', 'Second.'))
+  await a.settle(() => store.saves > before, 'the save that hangs')
+  store.failDelete = new Error('no')
+  const removing = now().history.remove(id)
+  await turns()
+  t.mock.timers.tick(4000)
+  await removing
+  reject(full())
+  await a.settle(() => now().history.unsaved?.length === 1, 'held after all')
+  assert.equal(store.chats.has(id), true)
+  store.save = save
+  const trying = now().history.retrySave!()
+  await a.settle()
+  assert.equal(await trying, true)
+  assert.equal(store.contents(id)?.length, 4)
+})
+
+test('a turn that settles while its chat is being deleted does not write it back', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new FailingStore()
+  const { a, now, say } = await mount(t, store)
+  const id = now().agent.sessionId
+  await say('first job', 'First.')
+  let gate!: () => void
+  const asked = new Promise<void>((resolve) => (gate = resolve))
+  let land!: () => void
+  const later = new Promise<void>((resolve) => (land = resolve))
+  const del = store.delete.bind(store)
+  store.delete = async (chat) => {
+    await asked
+    return del(chat)
+  }
+  const save = store.save.bind(store)
+  let writing = 0
+  store.save = async (view, base) => {
+    writing += 1
+    await later
+    return save(view, base)
+  }
+  const removing = now().history.remove(id)
+  await turns()
+  now().agent.dispatch(turnOf('second job', 'Second.'))
+  await a.settle(() => writing === 1, 'a save asked while the delete is under way')
+  // The store does them in the order asked: the delete, then this write.
+  store.delete = del
+  gate()
+  await removing
+  land()
+  await turns()
+  await a.settle()
+  assert.equal(store.chats.has(id), false)
+})
+
+test('forgetUnsavedChats: what was held is not written, and what fails late is not held', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new FailingStore()
+  const { a, now, later } = await leftUnsaved(t, store)
+  let reject!: (error: unknown) => void
+  const save = store.save.bind(store)
+  store.save = () => {
+    store.saves += 1
+    return new Promise((_, no) => (reject = no))
+  }
+  const trying = now().history.retrySave!()
+  await turns()
+  forgetUnsavedChats(store)
+  reject(full())
+  await trying
+  await a.settle()
+  assert.deepEqual(now().history.unsaved, [])
+  store.save = save
+  store.failSave = undefined
+  const saves = store.saves
+  await later()
+  assert.equal(store.saves, saves)
+})
+
+test('Try again says whether everything is saved now, also when the write never ends', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new FailingStore()
+  const { a, now, say } = await mount(t, store)
+  store.failSave = full()
+  await say('first job', 'First.')
+  assert.equal(await now().history.retrySave?.(), false)
+  const save = store.save.bind(store)
+  let go!: () => void
+  store.save = async (view, base) => {
+    await new Promise<void>((resolve) => (go = resolve))
+    return save(view, base)
+  }
+  const trying = now().history.retrySave!()
+  await turns()
+  t.mock.timers.tick(4000)
+  assert.equal(await trying, false)
+  store.failSave = undefined
+  store.save = save
+  go()
+  await a.settle(() => now().history.unsaved?.length === 0, 'saved')
+  assert.equal(await now().history.retrySave?.(), true)
 })
 
 test('a page a newer copy has overtaken is told as out of date (ChatHistoryStore)', async (t) => {
@@ -413,6 +911,7 @@ const panel = (state: Partial<UseChatHistoryReturn>, props: Record<string, unkno
         select: async () => true,
         newChat: () => {},
         remove: async () => {},
+        retrySave: async () => true,
         ...state,
       } as unknown as UseChatHistoryReturn,
       ...props,
@@ -423,26 +922,46 @@ const held = (chatId: string, error: unknown) => ({ chatId, title: 'Trip', messa
 test('the panel says why, for the open chat and for one left behind', () => {
   assert.doesNotMatch(panel({ unsaved: [] }), /awr-unsaved/)
   const open = panel({ unsaved: [held('a', full())] })
-  assert.match(open, /role="alert" data-reason="full"/)
+  assert.match(open, /data-reason="full"/)
+  assert.match(open, /role="alert"/)
   assert.match(open, /The storage is full/)
   assert.match(open, />Copy chat<.*>Try again</)
-  assert.doesNotMatch(open, />Open<|>Reload</)
+  assert.match(open, /role="status"><\/p>/, 'nothing said before a press')
+  assert.doesNotMatch(open, />Open<|>Reload<|Reloading the page/)
   const outdated = panel({ unsaved: [held('a', new DOMException('old', 'VersionError'))] })
   assert.match(outdated, /This page is out of date/)
-  assert.match(outdated, />Reload</)
-  assert.doesNotMatch(outdated, />Try again</)
+  assert.match(outdated, />Copy chat<.*>Reload</)
+  assert.doesNotMatch(outdated, />Try again<|Reloading the page/)
   const elsewhere = panel({ unsaved: [held('b', new Error('x'))] })
   assert.match(elsewhere, /“Trip” has changes that weren’t saved\./)
-  assert.match(elsewhere, />Open<.*>Copy chat</)
-  // The open chat comes first.
-  assert.match(
-    panel({ unsaved: [held('b', full()), held('a', new Error('x'))] }),
-    /data-reason="other"/,
-  )
+  assert.match(elsewhere, />Open<.*>Copy chat<.*>Try again</)
+  assert.doesNotMatch(elsewhere, /Reloading the page/)
+  // Left, on a page that is out of date: a reload loses it, and the copy is offered first.
+  const left = panel({ unsaved: [held('b', new DOMException('old', 'VersionError'))] })
+  assert.match(left, /Reloading the page loses them/)
+  assert.match(left, />Open<.*>Copy chat<.*>Reload</)
   assert.match(
     panel({ notDeleted: { chatId: 'b', title: 'Trip', error: new Error('x') } }),
     /“Trip” could not be deleted\./,
   )
+})
+
+test('several held chats: how many, and each with its own copy and way back', () => {
+  const two = panel({ unsaved: [held('b', full()), held('a', new Error('x'))] })
+  assert.match(two, /data-reason="full"/)
+  assert.match(two, /Chats with changes that weren’t saved: 2\./)
+  assert.match(two, /The storage is full\./)
+  assert.equal(two.match(/>Copy chat</g)?.length, 2)
+  // The open one has no way back to itself.
+  assert.equal(two.match(/>Open</g)?.length, 1)
+  assert.equal(two.match(/>Try again</g)?.length, 1)
+  const stale = panel({
+    unsaved: [held('b', full()), held('c', new DOMException('old', 'VersionError'))],
+  })
+  assert.match(stale, /data-reason="outdated"/)
+  assert.match(stale, /Reloading the page loses them/)
+  assert.match(stale, />Reload</)
+  assert.doesNotMatch(stale, />Try again</)
 })
 
 test('the panel’s line can be hidden (showUnsaved) and relabelled', () => {

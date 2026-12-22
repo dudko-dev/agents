@@ -829,6 +829,7 @@ const sk: Catalog = {
   'mem.err.full': 'Poznámky sú plné. Vymažte jednu, aby bolo miesto.',
   'mem.err.missing': 'Táto poznámka už v pamäti nie je.',
   'mem.err.failed': 'Nepodarilo sa uložiť. Skúste to znova.',
+  'mem.err.forget': 'Nepodarilo sa vymazať. Skúste to znova.',
   'mem.err.lessonsFull': 'Lekcie sú plné. Vymažte jednu, aby bolo miesto.',
   'mem.err.lessonChanged': 'Táto lekcia sa odvtedy zmenila: nič sa nevrátilo.',
   'ks.title': 'Index pamäte: vaše súbory a čety',

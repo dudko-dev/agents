@@ -816,6 +816,7 @@ const da: Catalog = {
   'mem.err.full': 'Noterne er fulde. Slet en for at gøre plads.',
   'mem.err.missing': 'Denne note er ikke længere i hukommelsen.',
   'mem.err.failed': 'Det kunne ikke gemmes. Prøv igen.',
+  'mem.err.forget': 'Det kunne ikke slettes. Prøv igen.',
   'mem.err.lessonsFull': 'Lektionerne er fulde. Slet en for at gøre plads.',
   'mem.err.lessonChanged': 'Denne lektion er ændret siden: intet blev fortrudt.',
   'ks.title': 'Hukommelsens indeks: dine filer og chats',

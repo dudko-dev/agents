@@ -829,6 +829,7 @@ const hr: Catalog = {
   'mem.err.full': 'Bilješke su pune. Izbrišite jednu da oslobodite mjesto.',
   'mem.err.missing': 'Ove bilješke više nema u memoriji.',
   'mem.err.failed': 'Spremanje nije uspjelo. Pokušajte ponovno.',
+  'mem.err.forget': 'Brisanje nije uspjelo. Pokušajte ponovno.',
   'mem.err.lessonsFull': 'Lekcije su pune. Izbrišite jednu da oslobodite mjesto.',
   'mem.err.lessonChanged': 'Ova se lekcija od tada promijenila: ništa nije poništeno.',
   'ks.title': 'Indeks memorije: vaše datoteke i razgovori',

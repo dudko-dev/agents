@@ -26,6 +26,7 @@ export type {
   UseChatHistoryOptions,
   UseChatHistoryReturn,
 } from './hooks/use-chat-history.js'
+export { forgetUnsavedChats, watchUnsavedChats } from './unsaved-chats.js'
 export { useChatBinding } from './hooks/use-chat-binding.js'
 export type { UseChatBindingOptions, UseChatBindingReturn } from './hooks/use-chat-binding.js'
 export { useVirtualFiles } from './hooks/use-virtual-files.js'

@@ -29,6 +29,7 @@ import { formatBytes, formatDateTime } from '../../i18n/format.ts'
 import { useI18n } from '../../i18n/react.tsx'
 import { BUILTIN_SKILLS } from '../../skills/index.ts'
 import { getSkillsStore } from '../../skills/store.ts'
+import { forgetRestoredOver } from '../../state/unsaved-chats.ts'
 import { tellOtherTabs } from '../../storage.ts'
 import { Dialog } from '../Dialog.tsx'
 import { RevealButton } from '../KeyForm.tsx'
@@ -460,6 +461,9 @@ export const RestoreDialog = ({ onClose }: { onClose: () => void }) => {
       { ...chosen, replaceSkills, ...(keys ? { keys } : {}) },
       appRestoreTarget(),
     )
+    // What this window could not save is of the chats before the restore: not written over them,
+    // and nothing to ask about when the page starts again.
+    if (result.chats?.ok) forgetRestoredOver()
     // Every other tab of the app holds what it read before: told, it starts again (this one does
     // when the dialog closes) - so none writes its older copy over what was restored.
     tellOtherTabs('restored')

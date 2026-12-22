@@ -822,6 +822,7 @@ const tr: Catalog = {
   'mem.err.full': 'Notlar doldu. Yer açmak için birini sil.',
   'mem.err.missing': 'Bu not artık bellekte değil.',
   'mem.err.failed': 'Kaydedilemedi. Yeniden dene.',
+  'mem.err.forget': 'Silinemedi. Yeniden dene.',
   'mem.err.lessonsFull': 'Dersler doldu. Yer açmak için birini sil.',
   'mem.err.lessonChanged': 'Bu ders o zamandan beri değişti: hiçbir şey geri alınmadı.',
   'ks.title': 'Belleğin dizini: dosyaların ve sohbetlerin',
