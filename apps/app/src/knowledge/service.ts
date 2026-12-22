@@ -449,11 +449,21 @@ export class KnowledgeService {
         overCap++
         continue
       }
-      const doc = await readCandidate(c, files, chats).catch(() => {
+      const doc = await readCandidate(c, files, chats).catch(() => undefined)
+      if (doc === undefined) {
+        // Not read says nothing about the document: what is indexed of it stays, and nothing is
+        // swept at this pass.
         unread = true
-        return undefined
-      })
-      if (!doc) continue
+        if (!known) continue
+        if (total + known.chars > cap) {
+          overCap++
+          continue
+        }
+        total += known.chars
+        keep.add(c.key)
+        continue
+      }
+      if (doc === null) continue
       const chars = docChars(doc)
       if (total + chars > cap) {
         overCap++
