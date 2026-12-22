@@ -22,6 +22,8 @@ export {
   refId,
 } from './ports.ts'
 export type { Json, StorageBackend, StorageNotice } from './ports.ts'
+export { base64ToBytes, bytesToBase64 } from './ports.ts'
+export { putBlob } from './put-blob.ts'
 export { canResume } from './resumable.ts'
 export { encodeCopy, encodeStored, plain, unplain } from './encoding.ts'
 export type { Plain } from './encoding.ts'
