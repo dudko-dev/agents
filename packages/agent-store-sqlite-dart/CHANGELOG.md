@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Several processes that open the same new database at the same moment no longer fail with
+  "database is locked": the change to WAL, which SQLite refuses at once while another process
+  writes, is tried again for as long as the busy timeout.
+
 ## 0.1.0
 
 _2026-12-19_
