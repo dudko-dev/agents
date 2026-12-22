@@ -8,12 +8,15 @@
 // their own settings).
 import { IndexedDBRunStore } from '../../../agent-web/src/memory/runs.ts'
 import { IndexedDBStore } from '../../../agent-web/src/memory/sessions.ts'
+import { parseSkillMarkdown } from '../../../agent-web/src/skills.ts'
 import { onStorageChange } from '../../../agent-web/src/sync/notices.ts'
 import { IndexedDbStorage } from '../../src/index.ts'
+import { moveFromIdb } from '../../src/move/index.ts'
 import { PortRunStore } from '../../../../apps/app/src/storage/runs.ts'
 import { PortSessionStore } from '../../../../apps/app/src/storage/sessions.ts'
 
 export { IndexedDBRunStore, IndexedDBStore, IndexedDbStorage, PortRunStore, PortSessionStore }
+export { moveFromIdb, parseSkillMarkdown }
 
 /** What a call answered, or the name of what it threw: both sides' answers are compared as data. */
 export const outcome = async (f: () => unknown): Promise<unknown> => {
@@ -206,4 +209,128 @@ export const runScript = async (store: Runs): Promise<unknown[]> => {
   await step('start r2 again', () => store.onRunStart(snapshot('r2', { startedAt: 10 })))
   await step('resumable', () => store.resumable())
   return out
+}
+
+// ---- Values JSON has no word for
+
+/**
+ * `v` as data that keeps what `toEqual` over JSON would lose: every value's kind, the order of the
+ * keys, a cycle, the bytes of binary data, what a Blob and a File hold.
+ */
+export const describeValue = async (v: unknown, path: object[] = []): Promise<unknown> => {
+  if (typeof v === 'number') {
+    if (Object.is(v, -0)) return ['number', '-0']
+    return Number.isFinite(v) ? v : ['number', String(v)]
+  }
+  if (typeof v === 'bigint') return ['bigint', String(v)]
+  if (v === undefined) return ['undefined']
+  if (typeof v !== 'object' || v === null) return v
+  const at = path.lastIndexOf(v)
+  if (at >= 0) return ['cycle', path.length - at]
+  const kind = Object.prototype.toString.call(v).slice(8, -1)
+  if (v instanceof Date) return ['Date', String(v.getTime())]
+  if (v instanceof RegExp) return ['RegExp', v.source, v.flags]
+  if (v instanceof ArrayBuffer) return [kind, [...new Uint8Array(v)]]
+  if (ArrayBuffer.isView(v)) {
+    return [kind, [...new Uint8Array(v.buffer, v.byteOffset, v.byteLength)]]
+  }
+  if (v instanceof Blob) {
+    const bytes = [...new Uint8Array(await v.arrayBuffer())]
+    return v instanceof File
+      ? ['File', v.name, v.type, v.lastModified, bytes]
+      : ['Blob', v.type, bytes]
+  }
+  path.push(v)
+  try {
+    const out: unknown[] = []
+    if (Array.isArray(v)) {
+      for (const x of v) out.push(await describeValue(x, path))
+      return ['list', ...out]
+    }
+    if (v instanceof Map) {
+      for (const [k, x] of v) {
+        out.push([await describeValue(k, path), await describeValue(x, path)])
+      }
+      return ['Map', ...out]
+    }
+    if (v instanceof Set) {
+      for (const x of v) out.push(await describeValue(x, path))
+      return ['Set', ...out]
+    }
+    if (v instanceof Error) {
+      return [
+        'Error',
+        Object.getPrototypeOf(v).constructor.name,
+        v.name,
+        v.message,
+        v.stack ?? null,
+        v.cause === undefined ? null : await describeValue(v.cause, path),
+      ]
+    }
+    for (const [k, x] of Object.entries(v)) out.push([k, await describeValue(x, path)])
+    return [kind, ...out]
+  } finally {
+    path.pop()
+  }
+}
+
+/**
+ * A transcript with a value of every kind a structured clone holds and JSON does not, and objects
+ * of a person's own that look like the encoding's tags.
+ */
+export const exoticMessages = (): Record<string, unknown>[] => {
+  const cyclic: Record<string, unknown> = { role: 'tool', content: 'round' }
+  cyclic.self = cyclic
+  cyclic.in = [{ back: cyclic }]
+  // Stacks of their own: the two sides make the values at different places of a test.
+  const cause = new RangeError('why')
+  cause.stack = 'RangeError: why, there'
+  const broke = new TypeError('broke', { cause })
+  broke.stack = 'TypeError: broke, here'
+  return [
+    {
+      role: 'user',
+      content: [
+        { type: 'image', image: new Uint8Array([137, 80, 78, 71]), mediaType: 'image/png' },
+        { type: 'file', data: new Uint8Array([1, 2, 3]).buffer, mediaType: 'a/b' },
+        { type: 'file', data: new Blob(['blob bytes'], { type: 'text/plain' }) },
+        { type: 'file', data: new File(['file bytes'], 'n.txt', { type: 't/x', lastModified: 7 }) },
+      ],
+      at: new Date(1_700_000_000_000),
+      never: new Date(Number.NaN),
+    },
+    {
+      role: 'assistant',
+      content: [
+        {
+          type: 'tool-call',
+          input: {
+            '@Date': 'not a date',
+            '@bytes': 'AQID',
+            '@kind': 'Uint8Array',
+            '@@at': 1,
+            '@': 2,
+            nested: [{ '@Date': '2026-01-01T00:00:00.000Z' }, { '@cycle': 1 }, { '@Blob': 'AQID' }],
+            proto: JSON.parse('{"__proto__": {"a": 1}}'),
+          },
+        },
+      ],
+      numbers: [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, 2 ** 60],
+      big: 10n ** 20n,
+    },
+    {
+      role: 'tool',
+      content: [],
+      map: new Map<unknown, unknown>([
+        [1, { at: new Date(0) }],
+        [{ k: 'v' }, new Set([new Uint16Array([1, 65535])])],
+      ]),
+      re: /a+b/giu,
+      error: broke,
+      floats: new Float32Array([1.5, Number.NaN]),
+      view: new DataView(new Uint8Array([9, 8]).buffer),
+      part: new Uint8Array([0, 1, 2, 3, 4]).subarray(1, 4),
+    },
+    cyclic,
+  ]
 }

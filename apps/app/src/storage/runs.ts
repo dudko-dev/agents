@@ -9,11 +9,11 @@
 //
 // What is different is listed in the pull request. In short: a run is "resumable" by the ONE rule
 // of the move of the previous release's runs and of the core's `resolveResume` (`canResume`), not
-// "any status but complete" - a run that would be refused when resumed is not offered; the
-// snapshot is JSON; there is no `clear()` (the ports list the resumable runs, not every run).
-import { canResume } from '@dudko.dev/agent-store-indexeddb'
+// "any status but complete" - a run that would be refused when resumed is not offered; there is no
+// `clear()` (the ports list the resumable runs, not every run).
+import { canResume, encodeCopy, unplain } from '@dudko.dev/agent-store-indexeddb'
 import type { RunPersistence, RunSnapshot } from '@dudko.dev/agent-web'
-import { announce, asObject, jsonSafe, keyOf, readAllPages, type PortBackend } from './ports.ts'
+import { announce, asObject, inOrder, keyOf, readAllPages, type PortBackend } from './ports.ts'
 
 export interface PortRunStoreOptions {
   /** The name the tabs share the store under (the core's change channel). Absent: no notices. */
@@ -25,10 +25,33 @@ export interface PortRunStoreOptions {
   keepCompleted?: boolean
 }
 
+/** A JSON round trip: the core run store's fallback when a tool's output cannot be cloned. */
+const jsonSafe = <T>(value: T): T =>
+  JSON.parse(
+    JSON.stringify(value, (_k, v: unknown) =>
+      v instanceof Error ? v.message : typeof v === 'bigint' ? v.toString() : v,
+    ),
+  ) as T
+
+/**
+ * The snapshot as the core's store would keep it, taken now: the structured clone of a put, and -
+ * where a tool's output holds what cannot be cloned (a function, a DOM node) - its JSON form.
+ * Losing a checkpoint over it would lose the run.
+ */
+const kept = (snapshot: RunSnapshot): RunSnapshot => {
+  try {
+    return structuredClone(snapshot)
+  } catch (err) {
+    if ((err as { name?: string })?.name !== 'DataCloneError') throw err
+    return jsonSafe(snapshot)
+  }
+}
+
 export class PortRunStore implements RunPersistence {
   readonly dbName?: string
   private readonly backend: PortBackend
   private readonly keepCompleted: boolean
+  private readonly turn = inOrder()
 
   constructor(backend: PortBackend, options: PortRunStoreOptions = {}) {
     this.backend = backend
@@ -37,21 +60,24 @@ export class PortRunStore implements RunPersistence {
   }
 
   private async put(snapshot: RunSnapshot): Promise<void> {
-    // JSON, always: the ports hold JSON, and a tool's output can hold what a clone cannot.
-    const json = jsonSafe(snapshot)
-    const key = keyOf(snapshot.runId)
-    await this.backend.call('runs.save', {
-      runId: key.id,
-      sessionId:
-        typeof json.sessionId === 'string' && json.sessionId !== ''
-          ? keyOf(json.sessionId).id
-          : null,
-      status: typeof json.status === 'string' ? json.status : 'unknown',
-      resumable: canResume(json),
-      snapshot: json,
-      ...(key.legacyKey === undefined ? {} : { legacyKey: key.legacyKey }),
+    const copy = kept(snapshot)
+    const encoded = encodeCopy(copy)
+    encoded.catch(() => undefined)
+    const key = keyOf(copy.runId)
+    await this.turn(async () => {
+      await this.backend.call('runs.save', {
+        runId: key.id,
+        sessionId:
+          typeof copy.sessionId === 'string' && copy.sessionId !== ''
+            ? keyOf(copy.sessionId).id
+            : null,
+        status: typeof copy.status === 'string' ? copy.status : 'unknown',
+        resumable: canResume(copy),
+        snapshot: await encoded,
+        ...(key.legacyKey === undefined ? {} : { legacyKey: key.legacyKey }),
+      })
+      announce(this.dbName, 'runs', 'put', copy.runId)
     })
-    announce(this.dbName, 'runs', 'put', snapshot.runId)
   }
 
   onRunStart(snapshot: RunSnapshot): Promise<void> {
@@ -75,34 +101,39 @@ export class PortRunStore implements RunPersistence {
     await this.put(snapshot)
   }
 
-  async loadRun(runId: string): Promise<RunSnapshot | null> {
-    const run = asObject(await this.backend.call('runs.get', { runId: keyOf(runId).id }))
-    return (asObject(run?.snapshot) as RunSnapshot | null) ?? null
+  loadRun(runId: string): Promise<RunSnapshot | null> {
+    return this.turn(() => this.stored(keyOf(runId).id))
+  }
+
+  private async stored(runId: string): Promise<RunSnapshot | null> {
+    const run = asObject(await this.backend.call('runs.get', { runId }))
+    return run ? ((unplain(run.snapshot) as RunSnapshot | null) ?? null) : null
   }
 
   /**
    * Runs that can still be resumed (`canResume`), newest start first (`startedAt`; runs that
    * started at the same time by id). `sessionId` narrows to one conversation.
    */
-  async resumable(sessionId?: string): Promise<RunSnapshot[]> {
-    // A run of no session ("" is none: `put`) is not found by the backend's session filter.
-    const narrow = sessionId !== undefined && sessionId !== ''
-    const briefs = await readAllPages(this.backend, 'runs.listInterrupted', {
-      ...(narrow ? { sessionId: keyOf(sessionId).id } : {}),
+  resumable(sessionId?: string): Promise<RunSnapshot[]> {
+    return this.turn(async () => {
+      // A run of no session ("" is none: `put`) is not found by the backend's session filter.
+      const narrow = sessionId !== undefined && sessionId !== ''
+      const briefs = await readAllPages(this.backend, 'runs.listInterrupted', {
+        ...(narrow ? { sessionId: keyOf(sessionId).id } : {}),
+      })
+      const out: RunSnapshot[] = []
+      for (const brief of briefs) {
+        if (typeof brief.runId !== 'string') continue
+        const snapshot = await this.stored(brief.runId)
+        // Gone since it was listed (another tab completed it), or not what was listed.
+        if (snapshot === null || !canResume(snapshot)) continue
+        if (sessionId !== undefined && snapshot.sessionId !== sessionId) continue
+        out.push(snapshot)
+      }
+      return out.sort(
+        (a, b) => b.startedAt - a.startedAt || (a.runId < b.runId ? -1 : a.runId > b.runId ? 1 : 0),
+      )
     })
-    const out: RunSnapshot[] = []
-    for (const brief of briefs) {
-      if (typeof brief.runId !== 'string') continue
-      const run = asObject(await this.backend.call('runs.get', { runId: brief.runId }))
-      const snapshot = asObject(run?.snapshot) as RunSnapshot | null
-      // Gone since it was listed (another tab completed it), or not what was listed.
-      if (snapshot === null || !canResume(snapshot)) continue
-      if (sessionId !== undefined && snapshot.sessionId !== sessionId) continue
-      out.push(snapshot)
-    }
-    return out.sort(
-      (a, b) => b.startedAt - a.startedAt || (a.runId < b.runId ? -1 : a.runId > b.runId ? 1 : 0),
-    )
   }
 
   /** The most recent run that can be resumed - what to offer after a reload. */
@@ -110,8 +141,10 @@ export class PortRunStore implements RunPersistence {
     return (await this.resumable(sessionId))[0]
   }
 
-  async delete(runId: string): Promise<void> {
-    await this.backend.call('runs.delete', { runId: keyOf(runId).id })
-    announce(this.dbName, 'runs', 'delete', runId)
+  delete(runId: string): Promise<void> {
+    return this.turn(async () => {
+      await this.backend.call('runs.delete', { runId: keyOf(runId).id })
+      announce(this.dbName, 'runs', 'delete', runId)
+    })
   }
 }

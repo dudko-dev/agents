@@ -8,6 +8,10 @@
 // The one thing they depend on is the structural backend: `call(op, args)`, an operation of
 // `spec/ports.json` and its arguments. Any backend of the contract is one (the IndexedDB store, the
 // reference in memory, a test double that fails when it is told to).
+//
+// A value goes into a JSON column in ONE encoding, the move's (`encodeStored` to write, `unplain`
+// to read: `@dudko.dev/agent-store-indexeddb`), so that what was moved and what these stores write
+// read back alike: a `Date`, a `Map`, binary data, a `Blob` come back as what they were.
 import { legacyId } from '@dudko.dev/agent-store-indexeddb'
 import { tellStoreChange } from '../storage.ts'
 
@@ -36,17 +40,18 @@ export const keyOf = (key: string): { id: string; legacyKey?: string } => {
 }
 
 /**
- * What is left of `value` when it is JSON: the ports hold JSON, the old stores held what
- * IndexedDB's structured clone does (an `undefined` field, a `Date`, a `Map`). A function or a DOM
- * node of a tool's output is dropped as JSON drops it, an `Error` is its message, a bigint its
- * digits (as the core's run store does when a clone fails).
+ * The calls of one store in the order they were made. Encoding a value can wait for a Blob's bytes,
+ * so a later call must not overtake an earlier one on its way to the backend: IndexedDB kept them
+ * in order (a put clones at once, a read after it sees it), and so does this.
  */
-export const jsonSafe = <T>(value: T): T =>
-  JSON.parse(
-    JSON.stringify(value, (_k, v: unknown) =>
-      v instanceof Error ? v.message : typeof v === 'bigint' ? v.toString() : v,
-    ),
-  ) as T
+export const inOrder = (): (<T>(job: () => Promise<T>) => Promise<T>) => {
+  let last: Promise<unknown> = Promise.resolve()
+  return <T>(job: () => Promise<T>): Promise<T> => {
+    const out = last.then(job)
+    last = out.catch(() => undefined)
+    return out
+  }
+}
 
 /** Every item of a listing, a page at a time. */
 export const readAllPages = async (

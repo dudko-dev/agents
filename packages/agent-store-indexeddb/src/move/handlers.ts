@@ -496,7 +496,8 @@ export const LOCAL_KEYS = {
 
 /**
  * The settings, copied VERBATIM: the text of the stored settings parsed as JSON and written as it
- * is - no default filled in, no migration of an old version, no field added. A key that is not
+ * is (in the store's encoding: a key that starts with `@` gets one more, `encoding.ts`) - no default
+ * filled in, no migration of an old version, no field added. A key that is not
  * set gives no row. What the app does with a missing field (a default, its migration) it does when
  * it reads, as it did before: this move decides nothing for the person. In particular the approval
  * mode: what the person never chose stays unchosen.

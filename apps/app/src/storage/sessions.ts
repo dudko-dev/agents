@@ -9,9 +9,10 @@
 // which session changed once the write COMMITTED (`dbName`, as the old store did).
 //
 // What is different is listed in the pull request: no `listSessions` (the ports have no listing
-// of sessions, and nothing calls it); the messages are JSON.
+// of sessions, and nothing calls it); a transcript longer than a page is read twice.
+import { encodeStored, unplain } from '@dudko.dev/agent-store-indexeddb'
 import type { ContextStore, StoredMessage } from '@dudko.dev/agent-web'
-import { PAGE, announce, asObject, jsonSafe, keyOf, type PortBackend } from './ports.ts'
+import { PAGE, announce, asObject, inOrder, keyOf, type PortBackend } from './ports.ts'
 
 export interface PortSessionStoreOptions {
   /**
@@ -22,12 +23,17 @@ export interface PortSessionStoreOptions {
   dbName?: string
 }
 
-/** How many times a read of a session that kept being replaced is started over. */
+/** How many times a long transcript that kept changing is read again before the read fails. */
 const TRIES = 3
+
+/** Whether `rows` begins with every one of `head`: nothing of what was read has changed. */
+const startsWith = (rows: unknown[], head: unknown[]): boolean =>
+  head.length <= rows.length && head.every((x, i) => JSON.stringify(rows[i]) === JSON.stringify(x))
 
 export class PortSessionStore implements ContextStore {
   readonly dbName?: string
   private readonly backend: PortBackend
+  private readonly turn = inOrder()
 
   constructor(backend: PortBackend, options: PortSessionStoreOptions = {}) {
     this.backend = backend
@@ -37,65 +43,77 @@ export class PortSessionStore implements ContextStore {
   /**
    * The whole transcript. A session of up to a page is one read of the backend (one
    * transaction); a longer one is read a page at a time, and the pages can be from different
-   * moments: another tab's `replace` (a compaction) between two of them would give the first
-   * half of the old transcript and the second half of the new. So after the last page the first one
-   * is read again, and a first page that is not what it was means the session was replaced
-   * meanwhile: the read starts over (an append does not matter - it only adds to the end).
+   * moments: another tab's `replace` (a compaction) between two of them would give a mix of the old
+   * transcript and the new, and it can change any of the pages. So a long one is read again, whole,
+   * until what was read is still the beginning of what is there (an append does not matter - it
+   * only adds to the end); after a few tries the read fails ("kept changing while it was read")
+   * rather than hand out a transcript that never was.
    */
-  async load(sessionId: string): Promise<StoredMessage[]> {
-    const id = keyOf(sessionId).id
-    for (let attempt = 0; attempt < TRIES; attempt += 1) {
-      const first = await this.page(id, undefined)
-      const items = [...first.items]
-      let next = first.next
-      while (next !== undefined) {
-        const page = await this.page(id, next)
-        items.push(...page.items)
-        next = page.next
+  load(sessionId: string): Promise<StoredMessage[]> {
+    return this.turn(async () => {
+      const id = keyOf(sessionId).id
+      let seen = await this.readAll(id)
+      for (let attempt = 0; seen.pages > 1; attempt += 1) {
+        if (attempt === TRIES) {
+          throw new Error(`the session "${sessionId}" kept changing while it was read`)
+        }
+        const again = await this.readAll(id)
+        if (startsWith(again.items, seen.items)) break
+        seen = again
       }
-      if (first.next === undefined) return items
-      const again = await this.page(id, undefined)
-      if (JSON.stringify(again.items) === JSON.stringify(first.items)) return items
-    }
-    throw new Error(`the session "${sessionId}" kept changing while it was read`)
-  }
-
-  private async page(
-    sessionId: string,
-    cursor: string | undefined,
-  ): Promise<{ items: StoredMessage[]; next: string | undefined }> {
-    const answer = asObject(
-      await this.backend.call('session.read', {
-        sessionId,
-        limit: PAGE,
-        ...(cursor === undefined ? {} : { cursor }),
-      }),
-    )
-    const rows = Array.isArray(answer?.items) ? (answer.items as unknown[]) : []
-    return {
-      items: rows.map((row) => asObject(row)?.json as StoredMessage),
-      next: typeof answer?.next === 'string' ? answer.next : undefined,
-    }
-  }
-
-  async append(sessionId: string, message: StoredMessage): Promise<void> {
-    await this.backend.call('session.append', {
-      sessionId: keyOf(sessionId).id,
-      items: [jsonSafe(message)],
+      return seen.items.map((json) => unplain(json) as StoredMessage)
     })
-    announce(this.dbName, 'session', 'put', sessionId)
   }
 
-  async replace(sessionId: string, messages: StoredMessage[]): Promise<void> {
-    await this.backend.call('session.replace', {
-      sessionId: keyOf(sessionId).id,
-      items: messages.map((m) => jsonSafe(m)),
+  private async readAll(sessionId: string): Promise<{ items: unknown[]; pages: number }> {
+    const items: unknown[] = []
+    let pages = 0
+    let cursor: string | undefined
+    do {
+      const answer = asObject(
+        await this.backend.call('session.read', {
+          sessionId,
+          limit: PAGE,
+          ...(cursor === undefined ? {} : { cursor }),
+        }),
+      )
+      const rows = Array.isArray(answer?.items) ? (answer.items as unknown[]) : []
+      for (const row of rows) items.push(asObject(row)?.json)
+      cursor = typeof answer?.next === 'string' ? answer.next : undefined
+      pages += 1
+    } while (cursor !== undefined)
+    return { items, pages }
+  }
+
+  append(sessionId: string, message: StoredMessage): Promise<void> {
+    // Taken now, as a put takes it; a message a put would refuse fails the call.
+    const item = encodeStored(message)
+    item.catch(() => undefined)
+    return this.turn(async () => {
+      await this.backend.call('session.append', {
+        sessionId: keyOf(sessionId).id,
+        items: [await item],
+      })
+      announce(this.dbName, 'session', 'put', sessionId)
     })
-    announce(this.dbName, 'session', 'put', sessionId)
   }
 
-  async clear(sessionId: string): Promise<void> {
-    await this.backend.call('session.delete', { sessionId: keyOf(sessionId).id })
-    announce(this.dbName, 'session', 'delete', sessionId)
+  replace(sessionId: string, messages: StoredMessage[]): Promise<void> {
+    const items = encodeStored(messages)
+    items.catch(() => undefined)
+    return this.turn(async () => {
+      await this.backend.call('session.replace', {
+        sessionId: keyOf(sessionId).id,
+        items: await items,
+      })
+      announce(this.dbName, 'session', 'put', sessionId)
+    })
+  }
+
+  clear(sessionId: string): Promise<void> {
+    return this.turn(async () => {
+      await this.backend.call('session.delete', { sessionId: keyOf(sessionId).id })
+      announce(this.dbName, 'session', 'delete', sessionId)
+    })
   }
 }

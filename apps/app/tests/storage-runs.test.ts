@@ -1,6 +1,6 @@
 // The run store on the storage ports (`src/storage/runs.ts`) over the reference backend of the
-// contract: the rules it keeps on its own (the one rule of "resumable", the key rule, JSON). What it
-// does the SAME as the core's IndexedDB run store is held by the differential test in
+// contract: the rules it keeps on its own (the one rule of "resumable", the key rule, encoding). What
+// it does the SAME as the core's IndexedDB run store is held by the differential test in
 // `packages/agent-store-indexeddb/e2e/adapters-sessions-runs.spec.ts`.
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
@@ -138,16 +138,94 @@ describe('PortRunStore', () => {
     assert.deepEqual(ids(await store.resumable()), ['r2'])
   })
 
-  test('a snapshot is JSON: a tool output a clone cannot hold does not lose the checkpoint', async () => {
+  test('a snapshot comes back as it was: a tool output of any kind, keys that look like tags', async () => {
+    const backend = createMemoryBackend()
+    const store = new PortRunStore(backend)
+    const odd = {
+      at: new Date(5),
+      seen: new Map([['k', new Set([1])]]),
+      bytes: new Float32Array([1.5]),
+      none: Number.NaN,
+      big: 12n,
+      failed: new TypeError('boom', { cause: 'why' }),
+      like: { '@Date': 'x', '@bytes': 'AQID', '@kind': 'Uint8Array', '@@': [{ '@type': 'ld' }] },
+      clip: new Blob(['hi'], { type: 'a/b' }),
+    }
+    const given = run('r1', { findings: ['ok'], trace: [{ output: odd }] })
+    const saved = store.onStepComplete(given)
+    // Taken at the call, as a put takes it.
+    odd.big = 13n
+    await saved
+    const [{ output: back }] = (await store.loadRun('r1'))!.trace as unknown as {
+      output: typeof odd
+    }[]
+    assert.equal(await back.clip.text(), 'hi')
+    assert.equal(back.clip.type, 'a/b')
+    assert.deepStrictEqual({ ...back, clip: odd.clip }, { ...odd, big: 12n })
+    assert.equal(back.failed.cause as string, 'why')
+    assert.deepStrictEqual((await store.resumable())[0]!.trace.length, 1)
+    // In the backend it is plain JSON, and a key that looks like a tag is written with one more @.
+    const row = (await backend.call('runs.get', { runId: 'r1' })) as { snapshot: unknown }
+    assert.match(JSON.stringify(row.snapshot), /"@Date":"1970-01-01T00:00:00.005Z"/)
+    assert.match(JSON.stringify(row.snapshot), /"@@Date":"x"/)
+  })
+
+  test('a tool output a clone cannot hold does not lose the checkpoint: its JSON form, as the old store kept it', async () => {
     const store = new PortRunStore(createMemoryBackend())
     await store.onStepComplete(
       run('r1', {
         findings: ['ok'],
-        extra: { fn: () => 1, err: new Error('boom'), big: 12n, gone: undefined, n: 1 },
+        extra: {
+          fn: () => 1,
+          err: new Error('boom'),
+          big: 12n,
+          gone: undefined,
+          n: 1,
+          at: new Date(0),
+          like: { '@Map': 1 },
+        },
       }),
     )
     const back = (await store.loadRun('r1')) as unknown as { extra: Record<string, unknown> }
-    assert.deepEqual(back.extra, { err: 'boom', big: '12', n: 1 })
+    assert.deepStrictEqual(back.extra, {
+      err: 'boom',
+      big: '12',
+      n: 1,
+      at: '1970-01-01T00:00:00.000Z',
+      like: { '@Map': 1 },
+    })
+  })
+
+  test('calls land in the order they were made, though a Blob is read before its write', async () => {
+    const backend = createMemoryBackend()
+    const store = new PortRunStore(backend)
+    const calls = Promise.all([
+      store.onStepComplete(run('r1', { findings: [new Blob(['x'.repeat(100_000)])] })),
+      store.onStepComplete(run('r1', { iterations: 2 })),
+    ])
+    // Read right after, without waiting: what was written before is there.
+    assert.equal((await store.loadRun('r1'))?.iterations, 2)
+    await calls
+    const done = store.onRunComplete(run('r1', { status: 'complete', remaining: [] }))
+    assert.equal(await store.loadRun('r1'), null)
+    await done
+  })
+
+  test('a save that fails does not stop the ones after it', async () => {
+    const inner = createMemoryBackend()
+    let fail = true
+    const store = new PortRunStore({
+      call: async (op, args) => {
+        if (op === 'runs.save' && fail) {
+          fail = false
+          throw Object.assign(new Error('no room'), { code: 'quota_exceeded' })
+        }
+        return inner.call(op, args)
+      },
+    } satisfies PortBackend)
+    await assert.rejects(store.onRunStart(run('r1')), { code: 'quota_exceeded' })
+    await store.onRunStart(run('r2'))
+    assert.deepEqual(ids(await store.resumable()), ['r2'])
   })
 
   test('a run that is gone when the list is read is not an error', async () => {

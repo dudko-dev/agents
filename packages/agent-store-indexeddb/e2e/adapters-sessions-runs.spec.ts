@@ -5,8 +5,8 @@
 // differ ON PURPOSE, the difference has a test of its own, so that it is listed and cannot grow.
 //
 // The intended differences (each is a test below, and a line of the pull request):
-//  - messages and snapshots are JSON: an `undefined` field is gone, a function is dropped, where
-//    IndexedDB's clone kept the one and failed on the other;
+//  - messages and snapshots are stored as JSON with the store's own encoding (`encoding.ts`): an
+//    `undefined` field is gone and `-0` is `0`; everything else a clone holds comes back;
 //  - the ports have no listing of sessions (`listSessions`) and none of all runs (`clear`);
 //  - a run is listed as resumable by the one rule of the core's `resolveResume` (`canResume`), not
 //    "any status but complete";
@@ -224,7 +224,7 @@ test.describe('transcripts: the same calls, the same answers', () => {
 })
 
 test.describe('transcripts: where the two differ on purpose', () => {
-  test('messages are JSON: an undefined field is gone, a function is dropped (the clone failed on it)', async ({
+  test('an undefined field is gone, where the clone kept it; a function is refused by both', async ({
     adapters,
   }) => {
     const out = await adapters.evaluate(async () => {
@@ -232,19 +232,19 @@ test.describe('transcripts: where the two differ on purpose', () => {
       await p.old.append('s', { role: 'user', content: 'x', ts: undefined })
       await p.port.append('s', { role: 'user', content: 'x', ts: undefined })
       const withFunction = { role: 'user', content: 'y', note: () => 1 }
-      const oldFunction = await __ad.outcome(() => p.old.append('t', withFunction))
-      await p.port.append('t', withFunction)
       return {
         oldKeys: Object.keys((await p.old.load('s'))[0]),
         portKeys: Object.keys((await p.port.load('s'))[0]),
-        oldFunction,
-        portFunction: (await p.port.load('t'))[0],
+        oldFunction: await __ad.outcome(() => p.old.append('t', withFunction)),
+        portFunction: await __ad.outcome(() => p.port.append('t', withFunction)),
+        kept: [await p.old.load('t'), await p.port.load('t')],
       }
     })
     expect(out.oldKeys).toEqual(['role', 'content', 'ts'])
     expect(out.portKeys).toEqual(['role', 'content'])
     expect(out.oldFunction).toEqual({ error: 'DataCloneError' })
-    expect(out.portFunction).toEqual({ role: 'user', content: 'y' })
+    expect(out.portFunction).toEqual(out.oldFunction)
+    expect(out.kept).toEqual([[], []])
   })
 
   test('the ports have no listing of sessions: the old store lists them, the new one has no such method', async ({
@@ -408,7 +408,7 @@ test.describe('runs: where the two differ on purpose', () => {
     expect(out.loadable).toEqual([true, true, true, true, true, true])
   })
 
-  test('a snapshot is JSON: a Date is its text and an undefined field is gone; what a clone cannot hold is kept alike', async ({
+  test('a snapshot keeps its Date and loses an undefined field; what a clone cannot hold is kept alike', async ({
     adapters,
   }) => {
     const out = await adapters.evaluate(async () => {
@@ -425,7 +425,7 @@ test.describe('runs: where the two differ on purpose', () => {
       const port1: any = await p.port.loadRun('r1')
       return {
         oldAtIsDate: old1.extra.at instanceof Date,
-        portAt: port1.extra.at,
+        portAtIsDate: port1.extra.at instanceof Date,
         oldKeys: Object.keys(old1.extra),
         portKeys: Object.keys(port1.extra),
         oldUnclonable: ((await p.old.loadRun('r2')) as any).extra,
@@ -433,10 +433,10 @@ test.describe('runs: where the two differ on purpose', () => {
       }
     })
     expect(out.oldAtIsDate).toBe(true)
-    expect(out.portAt).toBe('1970-01-01T00:00:00.000Z')
+    expect(out.portAtIsDate).toBe(true)
     expect(out.oldKeys).toEqual(['at', 'gone', 'n'])
     expect(out.portKeys).toEqual(['at', 'n'])
-    // The old store falls back to JSON for what a clone cannot hold; the new one always writes it.
+    // A snapshot a clone cannot hold falls back to JSON, on both.
     expect(out.portUnclonable).toEqual(out.oldUnclonable)
     expect(out.portUnclonable).toEqual({ err: 'boom', big: '12' })
   })
@@ -449,5 +449,122 @@ test.describe('runs: where the two differ on purpose', () => {
       return { old: typeof p.old.clear, port: typeof (p.port as any).clear }
     })
     expect(out).toEqual({ old: 'function', port: 'undefined' })
+  })
+})
+
+// What JSON has no word for (dates, bytes, maps, blobs, cycles, ...): written by the port-backed
+// stores, or by the previous release and moved, it reads back as the old class reads its own.
+test.describe('values JSON has no word for', () => {
+  test('written through each store, they read back the same: every kind, and keys that look like tags', async ({
+    adapters,
+  }) => {
+    const out = await adapters.evaluate(async () => {
+      const read = async (side: 'old' | 'port') => {
+        const p = await __ad.sessionPair('exotic')
+        const messages = __ad.exoticMessages()
+        await p[side].replace('r', messages)
+        for (const m of messages) await p[side].append('a', m)
+        const runs = await __ad.runPair('exotic')
+        await runs[side].onStepComplete(__ad.snapshot('r1', { trace: __ad.exoticMessages() }))
+        return __ad.describeValue({
+          replaced: await p[side].load('r'),
+          appended: await p[side].load('a'),
+          run: await runs[side].loadRun('r1'),
+          listed: await runs[side].resumable(),
+        })
+      }
+      return {
+        old: await read('old'),
+        port: await read('port'),
+        written: await __ad.describeValue(__ad.exoticMessages()),
+      }
+    })
+    expect(out.port).toEqual(out.old)
+    // What was compared holds the values, not husks of them: the old store gave back what it was
+    // given.
+    const text = (v: unknown) => JSON.stringify(v)
+    const replaced = (out.old as any).find((e: any) => e[0] === 'replaced')[1]
+    expect(text(replaced)).toBe(text(out.written))
+    for (const kind of [
+      'Date',
+      'Blob',
+      'File',
+      'Map',
+      'Set',
+      'RegExp',
+      'Error',
+      'cycle',
+      'bigint',
+    ]) {
+      expect(text(out.port), kind).toContain(`["${kind}",`)
+    }
+  })
+
+  test('the previous release wrote them and the move carried them: the port-backed stores read what the old ones did', async ({
+    adapters,
+  }) => {
+    const out = await adapters.evaluate(async () => {
+      // The previous release's stores, in the app's own database.
+      const sessions = new __ad.IndexedDBStore({ dbName: 'agent-app' })
+      const runs = new __ad.IndexedDBRunStore({ dbName: 'agent-app' })
+      await sessions.replace('chat-x', __ad.exoticMessages())
+      await runs.onStepComplete(
+        __ad.snapshot('run-x', { sessionId: 'chat-x', trace: __ad.exoticMessages() }),
+      )
+      const before = await __ad.describeValue({
+        session: await sessions.load('chat-x'),
+        run: await runs.loadRun('run-x'),
+        listed: await runs.resumable(),
+      })
+
+      const backend = await __ad.IndexedDbStorage.open('agent-app-store', { broadcast: false })
+      const report = await __ad.moveFromIdb({ backend, parseSkill: __ad.parseSkillMarkdown })
+
+      const port = new __ad.PortSessionStore(backend)
+      const portRuns = new __ad.PortRunStore(backend)
+      const after = await __ad.describeValue({
+        session: await port.load('chat-x'),
+        run: await portRuns.loadRun('run-x'),
+        listed: await portRuns.resumable(),
+      })
+      // And what is added after the move sits beside what was moved.
+      await port.append('chat-x', __ad.message(1))
+      const appended = await port.load('chat-x')
+      return {
+        before,
+        after,
+        unreadable: report.unreadable.total,
+        appended: appended.length,
+        last: appended.at(-1),
+      }
+    })
+    expect(out.after).toEqual(out.before)
+    expect(out.unreadable).toBe(0)
+    expect(out.appended).toBe(5)
+    expect(out.last).toEqual({ role: 'user', content: 'message 1', ts: 1 })
+  })
+
+  test('the two that differ: an undefined field is gone and -0 is 0, moved or written', async ({
+    adapters,
+  }) => {
+    const out = await adapters.evaluate(async () => {
+      const odd = () => ({ role: 'user', content: 'x', gone: undefined, zero: -0 })
+      const sessions = new __ad.IndexedDBStore({ dbName: 'agent-app' })
+      await sessions.append('moved', odd())
+      const old = await __ad.describeValue((await sessions.load('moved'))[0])
+      const backend = await __ad.IndexedDbStorage.open('agent-app-store', { broadcast: false })
+      await __ad.moveFromIdb({ backend, parseSkill: __ad.parseSkillMarkdown })
+      const port = new __ad.PortSessionStore(backend)
+      await port.append('written', odd())
+      return {
+        old,
+        moved: await __ad.describeValue((await port.load('moved'))[0]),
+        written: await __ad.describeValue((await port.load('written'))[0]),
+      }
+    })
+    const json = ['Object', ['role', 'user'], ['content', 'x']]
+    expect(out.old).toEqual([...json, ['gone', ['undefined']], ['zero', ['number', '-0']]])
+    expect(out.moved).toEqual([...json, ['zero', 0]])
+    expect(out.written).toEqual(out.moved)
   })
 })

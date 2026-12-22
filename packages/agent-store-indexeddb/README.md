@@ -233,6 +233,15 @@ mutation check):
 - **A record the old store lost since** (a chat the person deleted while the move was stopped) is
   removed from the new store, using the snapshot the move keeps of what it wrote (`move~state`): the
   rows the move wrote, never a row of the app's own.
+- **One encoding for what JSON has no word for** (`src/encoding.ts`: `plain`, `unplain`,
+  `encodeStored`). The old databases hold dates, binary data, maps, blobs and more; the ports hold
+  JSON. Such a value is written as a tag (`{"@Date": ...}`, `{"@bytes": base64, "@kind": ...}`,
+  `{"@Blob": base64, "type": ...}`), and a key of a person's own that starts with `@` is written with
+  one more (`@cf/model` is `@@cf/model`), so no object of theirs is read as a tag. Every reader of a
+  JSON column reads through `unplain`, and every writer of a value through `encodeStored`: the move
+  and the app's stores on the ports use the one pair. What does not come back: an `undefined` field
+  (absent, `null` in a list), `-0` (`0`), and a platform object other than a Blob or a File
+  (`@unsupported`); an object referenced twice comes back as two.
 - **Nothing is chosen for the person.** Settings are copied as the JSON that was stored: no default
   filled in (the approval mode the person never chose stays unchosen), no migration of an old
   version, no row for a key that was not set; a value that is not JSON, not an object, or a
