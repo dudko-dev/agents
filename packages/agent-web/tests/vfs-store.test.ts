@@ -227,6 +227,28 @@ test('store: a subclass of the file system may have members of its own called `s
   assert.equal(vfs.store, 'mine')
 })
 
+test('a view made over a file system reads and writes the same files: Object.create and a proxy', async () => {
+  for (const opts of [{ memory: true }, { dbName: 'vfs-views' }]) {
+    const vfs = new VirtualFileSystem(opts)
+    await vfs.write('/a.txt', 'a')
+    // What a host does to override one method and leave the rest (the app's composer view).
+    const inherited = Object.create(vfs) as VirtualFileSystem
+    const proxied = new Proxy(vfs, {})
+    for (const [name, view] of [
+      ['Object.create', inherited],
+      ['Proxy', proxied],
+    ] as const) {
+      assert.equal((await view.read('/a.txt'))?.content, 'a', name)
+      assert.ok((await view.readDataUrl('/a.txt'))?.startsWith('data:'), name)
+      await view.write(`/${name}.txt`, name)
+      assert.equal((await vfs.read(`/${name}.txt`))?.content, name)
+      assert.ok((await view.list()).some((f) => f.path === `/${name}.txt`))
+      assert.equal(await view.delete(`/${name}.txt`), true, name)
+      assert.equal(await vfs.read(`/${name}.txt`), undefined, name)
+    }
+  }
+})
+
 test('store: given together with memory, dbName or version it is a TypeError naming them', () => {
   const store = new MemoryVfsStore()
   for (const [opts, named] of [

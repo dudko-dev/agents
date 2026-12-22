@@ -100,6 +100,11 @@ const byteLength = (content: string, encoding: VirtualFile['encoding']): number 
     ? Math.floor((content.replace(/(?<!=)=+$/, '').length * 3) / 4)
     : new TextEncoder().encode(content).length
 
+// Where a file system keeps its store. A symbol, not a name: a subclass may have a member called
+// `store`; and not a `#` private, which a view made over an instance (`Object.create(vfs)`, a
+// proxy) could not read - hosts make such views to override one method.
+const STORE: unique symbol = Symbol('VirtualFileSystem.store')
+
 /** Base64 of bytes, chunked so a large file can't blow the call stack. */
 export const bytesToBase64 = (bytes: Uint8Array): string => {
   let bin = ''
@@ -118,7 +123,7 @@ export class VirtualFileSystem {
   readonly dbName: string | undefined
   /** Isolates several file systems in one database: a `files` notice carries it. */
   readonly namespace: string
-  readonly #store: VfsStore
+  private readonly [STORE]: VfsStore
   private readonly ns: string
   private readonly maxFileBytes: number
   private readonly listeners = new Set<VfsListener>()
@@ -131,12 +136,12 @@ export class VirtualFileSystem {
         `VirtualFileSystem: \`store\` is given with \`${ignored.join('`, `')}\`, which it takes the place of`,
       )
     }
-    this.#store =
+    this[STORE] =
       opts.store ??
       (opts.memory
         ? new MemoryVfsStore()
         : new IndexedDBVfsStore({ dbName: opts.dbName ?? 'agent-web', version: opts.version }))
-    this.dbName = this.#store.dbName
+    this.dbName = this[STORE].dbName
     this.ns = opts.namespace ?? 'default'
     this.namespace = this.ns
     this.maxFileBytes = opts.maxFileBytes ?? 10 * 1024 * 1024
@@ -198,7 +203,7 @@ export class VirtualFileSystem {
       size,
       updatedAt: Date.now(),
     }
-    await this.#store.put(this.key(p), file)
+    await this[STORE].put(this.key(p), file)
     this.announce('put', p)
     this.notify('write', p)
     const { content: _drop, ...info } = file
@@ -216,7 +221,7 @@ export class VirtualFileSystem {
   }
 
   async read(path: string): Promise<VirtualFile | undefined> {
-    return this.#store.get(this.key(normalizePath(path)))
+    return this[STORE].get(this.key(normalizePath(path)))
   }
 
   /** The file as a data URL (for <img src>, downloads). */
@@ -231,7 +236,7 @@ export class VirtualFileSystem {
   async delete(path: string): Promise<boolean> {
     const p = normalizePath(path)
     const key = this.key(p)
-    const store = this.#store
+    const store = this[STORE]
     let existed: boolean
     // The shipped memory store says it in one step: of two deletes made at once, one deleted. (A
     // subclass of it has its own `get` / `delete`: it is a store like any other.)
@@ -251,7 +256,7 @@ export class VirtualFileSystem {
   /** Files under a prefix ("/" = all), sorted by path. */
   async list(prefix = '/'): Promise<VirtualFileInfo[]> {
     const dir = prefix === '/' ? '/' : `${normalizePath(prefix)}/`
-    const files = await this.#store.all(`${this.ns}:`)
+    const files = await this[STORE].all(`${this.ns}:`)
     return files
       .filter((f) => dir === '/' || f.path.startsWith(dir))
       .map(({ content: _drop, ...info }) => info)
