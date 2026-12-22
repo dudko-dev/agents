@@ -135,8 +135,11 @@ fn make_dir(path: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Write a file whole: to a temporary name, then renamed. The name is this write's own: with one
+/// name for a path, two writers of it - a gateway opened on the directory while the last one still
+/// writes what it interrupted - took each other's file away, and one failed.
 async fn write_whole(path: &Path, text: &str) -> Result<()> {
-    let tmp = path.with_extension("tmp");
+    let tmp = path.with_extension(format!("{}.tmp", uuid::Uuid::new_v4().simple()));
     let (tmp2, path2, text) = (tmp.clone(), path.to_path_buf(), text.to_string());
     tokio::task::spawn_blocking(move || -> std::io::Result<()> {
         use std::io::Write;
@@ -147,10 +150,17 @@ async fn write_whole(path: &Path, text: &str) -> Result<()> {
             use std::os::unix::fs::OpenOptionsExt;
             options.mode(0o600);
         }
-        let mut file = options.open(&tmp2)?;
-        file.write_all(text.as_bytes())?;
-        file.sync_all()?;
-        std::fs::rename(&tmp2, &path2)
+        let written = (|| {
+            let mut file = options.open(&tmp2)?;
+            file.write_all(text.as_bytes())?;
+            file.sync_all()?;
+            drop(file);
+            std::fs::rename(&tmp2, &path2)
+        })();
+        if written.is_err() {
+            let _ = std::fs::remove_file(&tmp2);
+        }
+        written
     })
     .await
     .map_err(|e| Error::msg(format!("gateway store: {e}")))?
@@ -588,5 +598,26 @@ mod tests {
             assert_eq!(mode(&s1.join("item-1.jsonl")), 0o600);
         }
         std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn guard_two_writers_of_one_file_do_not_take_each_others_away() {
+        let dir = std::env::temp_dir().join(format!(
+            "dudko-agent-write-{}",
+            uuid::Uuid::new_v4().simple()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("run.json");
+        for _ in 0..20 {
+            let texts: Vec<String> = (0..8).map(|n| n.to_string().repeat(20_000)).collect();
+            for r in futures::future::join_all(texts.iter().map(|t| write_whole(&path, t))).await {
+                r.unwrap();
+            }
+            // One of them, whole.
+            assert!(texts.contains(&std::fs::read_to_string(&path).unwrap()));
+        }
+        // Nothing is left beside it.
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `FileGatewayStore`: a gateway opened on the directory while the last one still wrote the run it interrupted could end that turn as failed (`cannot write ... .tmp: No such file or directory`) instead of going on with it. Each write has a temporary file of its own now.
 - A worker subagent's last model call is always told to `shared_limits.after_model_call`: its end could be lost when the child finished right after it, so the calling run's limits counted less than was used. A hook that takes its time is no longer cut off when the child is done.
 
 ## 0.3.2

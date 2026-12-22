@@ -297,8 +297,8 @@ fn with_note(config: &mut AgentConfig, notes: &Arc<AtomicU32>) {
 /// The same gateway after a restart: this one closed, its writes done, another opened on the
 /// same store and model.
 async fn restarted(s: Served, setup: Setup) -> Served {
-    s.gateway.close();
-    s.gateway.flush().await;
+    // As `serve` ends: what runs has stopped and is written before the next one opens the store.
+    s.gateway.shutdown().await;
     s.shutdown.cancel();
     let (model, hold, notes) = (s.model.clone(), s.hold.clone(), s.notes.clone());
     drop(s);
@@ -1406,7 +1406,8 @@ async fn a_turn_a_shutdown_interrupts_goes_on_after_the_restart_not_stopped() {
     let last = events.last().unwrap();
     assert_eq!(
         (&last["status"], &last["text"]),
-        (&json!("completed"), &json!("hello"))
+        (&json!("completed"), &json!("hello")),
+        "{last}"
     );
     // One turn: not a stopped one and a second.
     assert_eq!(events.iter().filter(|e| ended(e)).count(), 1);
