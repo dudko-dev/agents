@@ -278,6 +278,7 @@
   "fl.storage.title": "Actualizando el almacenamiento",
   "fl.storage.body": "Tus chats, notas y ajustes se están moviendo a un nuevo almacenamiento de este dispositivo. Sucede una sola vez; mantén la app abierta.",
   "fl.storage.failed": "No se pudo actualizar el almacenamiento. Tus datos están como estaban; la app lo intentará de nuevo la próxima vez que se inicie.",
+  "fl.storage.full": "El almacenamiento está lleno, así que tus últimos cambios no se guardaron. Libera espacio o exporta una copia de seguridad.",
   "fl.storage.errorTitle": "No se pueden abrir los datos",
   "fl.storage.errorBody": "Tus chats y ajustes siguen en este dispositivo y no se cambió nada, pero la app no puede abrir sus datos en este momento. Inténtalo de nuevo o guarda una copia de los archivos de datos antes de hacer cualquier otra cosa.",
   "fl.storage.retry": "Reintentar",

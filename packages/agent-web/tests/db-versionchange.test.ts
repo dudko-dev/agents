@@ -248,14 +248,24 @@ test('versionchange: a secret being encrypted while the database is deleted is r
   assert.equal(await vault.getSecret('late'), 'value')
 })
 
-test('versionchange: an upgrade by another connection (a newer copy) is not held up either; this copy then cannot open it, saying so', async () => {
+test('versionchange: an upgrade by another connection is not held up either; the next use opens the database at its new version', async () => {
   const dbName = freshName()
   const memory = new IndexedDBStore({ dbName })
   await memory.replace('s', [{ role: 'user', content: 'hi' }])
   assert.equal(await upgradeFromAnotherConnection(dbName, 99), 'upgraded')
+  // No version was asked for: the database as it is, with what it holds.
+  assert.deepEqual(await memory.load('s'), [{ role: 'user', content: 'hi' }])
+  assert.equal((await openAgentWebDB({ dbName })).version, 99)
+})
+
+test('versionchange: after an upgrade a page that asked for a version cannot open it, saying so', async () => {
+  const dbName = freshName()
+  const memory = new IndexedDBStore({ dbName, version: 3 })
+  await memory.replace('s', [{ role: 'user', content: 'hi' }])
+  assert.equal(await upgradeFromAnotherConnection(dbName, 99), 'upgraded')
   await assert.rejects(memory.load('s'), { name: 'VersionError' })
-  // Each call asks again (nothing failed is kept): once the database is back to what this copy
-  // knows - deleted here - it opens again.
+  // Each call asks again (nothing failed is kept): once the database is back to what this page
+  // asked for - deleted here - it opens again.
   assert.equal(await deleteFromAnotherConnection(dbName), 'deleted')
   assert.deepEqual(await memory.load('s'), [])
 })

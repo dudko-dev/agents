@@ -1,3 +1,8 @@
+# Unreleased
+
+### :tada: Enhancements
+- The `history` property takes any `ChatRecordStore` (a store of the host's own), not only a `ChatHistoryStore`; the default is unchanged. `ChatRecordStore` is exported from the element
+
 # 1.10.1 / 2026-12-18
 
 ### :memo: Documentation

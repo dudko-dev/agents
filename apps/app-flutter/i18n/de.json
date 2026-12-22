@@ -271,6 +271,7 @@
   "fl.storage.title": "Speicher wird aktualisiert",
   "fl.storage.body": "Ihre Chats, Notizen und Einstellungen werden in einen neuen Speicher auf diesem Gerät verschoben. Das passiert nur einmal; lassen Sie die App geöffnet.",
   "fl.storage.failed": "Der Speicher konnte nicht aktualisiert werden. Ihre Daten sind unverändert; die App versucht es beim nächsten Start erneut.",
+  "fl.storage.full": "Der Speicher ist voll, daher wurden Ihre letzten Änderungen nicht gespeichert. Geben Sie Speicherplatz frei oder exportieren Sie eine Sicherung.",
   "fl.storage.errorTitle": "Die Daten lassen sich nicht öffnen",
   "fl.storage.errorBody": "Ihre Chats und Einstellungen sind weiterhin auf diesem Gerät und nichts wurde verändert, aber die App kann ihre Daten im Moment nicht öffnen. Versuchen Sie es erneut, oder speichern Sie eine Kopie der Datendateien, bevor Sie sonst etwas tun.",
   "fl.storage.retry": "Erneut versuchen",

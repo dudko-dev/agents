@@ -271,6 +271,7 @@
   "fl.storage.title": "Opslag wordt bijgewerkt",
   "fl.storage.body": "Je chats, notities en instellingen worden verplaatst naar een nieuw opslag op dit apparaat. Dit gebeurt maar één keer; laat de app open.",
   "fl.storage.failed": "Het opslag kon niet worden bijgewerkt. Je gegevens zijn zoals ze waren; de app probeert het bij de volgende start opnieuw.",
+  "fl.storage.full": "De opslag is vol, dus je laatste wijzigingen zijn niet opgeslagen. Maak ruimte vrij of exporteer een back-up.",
   "fl.storage.errorTitle": "De gegevens kunnen niet worden geopend",
   "fl.storage.errorBody": "Je chats en instellingen staan nog op dit apparaat en er is niets gewijzigd, maar de app kan haar gegevens nu niet openen. Probeer het opnieuw, of bewaar een kopie van de gegevensbestanden voordat je iets anders doet.",
   "fl.storage.retry": "Opnieuw proberen",

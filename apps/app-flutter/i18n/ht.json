@@ -271,6 +271,7 @@
   "fl.storage.title": "Mizajou depo a",
   "fl.storage.body": "Chat, nòt ak paramèt ou yo ap deplase nan yon nouvo depo sou aparèy sa a. Sa rive yon sèl fwa; kkite aplikasyon an louvri.",
   "fl.storage.failed": "Nou pa t kapab mete depo a ajou. Done ou yo rete jan yo te ye a; aplikasyon an ap eseye ankò pwochen fwa l ap demare.",
+  "fl.storage.full": "Depo a plen, kidonk dènye chanjman ou yo pa t anrejistre. Libere kèk espas oswa ekspòte yon kopi sekirite.",
   "fl.storage.errorTitle": "Pa ka louvri done yo",
   "fl.storage.errorBody": "Chat ak paramèt ou yo toujou sou aparèy sa a epi anyen pa chanje, men aplikasyon an pa ka louvri done li yo kounye a. Eseye ankò, oswa anrejistre yon kopi dosye done yo anvan ou fè nenpòt lòt bagay.",
   "fl.storage.retry": "Eseye ankò",

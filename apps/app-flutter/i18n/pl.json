@@ -285,6 +285,7 @@
   "fl.storage.title": "Aktualizacja magazynu",
   "fl.storage.body": "Twoje czaty, notatki i ustawienia są przenoszone do nowego magazynu na tym urządzeniu. Dzieje się to tylko raz; zostaw aplikację otwartą.",
   "fl.storage.failed": "Nie udało się zaktualizować magazynu. Twoje dane są takie, jakie były; aplikacja spróbuje ponownie przy następnym uruchomieniu.",
+  "fl.storage.full": "Magazyn jest pełny, więc ostatnie zmiany nie zostały zapisane. Zwolnij miejsce lub wyeksportuj kopię zapasową.",
   "fl.storage.errorTitle": "Nie można otworzyć danych",
   "fl.storage.errorBody": "Twoje czaty i ustawienia nadal są na tym urządzeniu i nic nie zostało zmienione, ale aplikacja nie może teraz otworzyć swoich danych. Spróbuj ponownie albo zapisz kopię plików danych, zanim zrobisz cokolwiek innego.",
   "fl.storage.retry": "Spróbuj ponownie",

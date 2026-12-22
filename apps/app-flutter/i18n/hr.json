@@ -278,6 +278,7 @@
   "fl.storage.title": "Ažuriranje pohrane",
   "fl.storage.body": "Vaši razgovori, bilješke i postavke prebacuju se u novu pohranu na ovom uređaju. To se događa samo jednom; ostavite aplikaciju otvorenom.",
   "fl.storage.failed": "Pohranu nije bilo moguće ažurirati. Vaši podaci su onakvi kakvi su bili; aplikacija će pokušati ponovno pri sljedećem pokretanju.",
+  "fl.storage.full": "Pohrana je puna pa posljednje promjene nisu spremljene. Oslobodite prostor ili izvezite sigurnosnu kopiju.",
   "fl.storage.errorTitle": "Podaci se ne mogu otvoriti",
   "fl.storage.errorBody": "Vaši razgovori i postavke i dalje su na ovom uređaju i ništa nije promijenjeno, ali aplikacija trenutačno ne može otvoriti svoje podatke. Pokušajte ponovno ili spremite kopiju datoteka s podacima prije nego što učinite bilo što drugo.",
   "fl.storage.retry": "Pokušajte ponovno",
