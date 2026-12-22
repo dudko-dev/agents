@@ -3,14 +3,13 @@ library;
 
 // A device that has used the app for a long time has a large database, and sembast holds all of it
 // in memory once it is open: the migration must add to that what one record costs, never what the
-// whole database does. Here a database of ~50 MB (and, to see what grows, one three times the
-// size in records) is made and moved in processes of their own - a process has a memory of its own
-// to read off the operating system, and the test's does not carry what an earlier test held - and a
-// process killed in the middle of it is started again.
+// whole database does. Here a database of ~50 MB (and, to see what grows, one with twice the
+// records) is made and moved in processes of their own - so that what a move holds can be read off
+// a heap with nothing else in it - and a process killed in the middle of it is started again.
 
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math' show min;
+import 'dart:math' show max;
 
 import 'package:crypto/crypto.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart' show Json, PortVfsStore;
@@ -46,7 +45,11 @@ class _Moved {
   List<Json> get stores => [for (final s in report['stores'] as List) (s as Map).cast()];
   Json store(String name) => stores.firstWhere((s) => s['store'] == name);
   int get calls => result['calls'] as int;
-  int get growth => (result['rssPeak'] as int) - (result['rssOpened'] as int);
+
+  /// The live heap the move held, above the opened old database, at fixed points of it.
+  List<(String point, String store, int bytes)> get held => [
+    for (final p in result['held'] as List) ((p as List)[0] as String, p[1] as String, p[2] as int),
+  ];
 }
 
 final _dirs = <Directory>[];
@@ -62,7 +65,7 @@ Future<_Old> _make(int scale) async {
   return _Old(dir, await _run('test/support/make_large.dart', ['${dir.path}/db', '$scale']));
 }
 
-Future<_Moved> _move(_Old old, {Directory? into, int? dieAt}) async {
+Future<_Moved> _move(_Old old, {Directory? into, int? dieAt, bool measured = false}) async {
   final dir = into ?? _temp('new');
   final result = File('${dir.path}.result.json');
   if (result.existsSync()) result.deleteSync();
@@ -73,6 +76,7 @@ Future<_Moved> _move(_Old old, {Directory? into, int? dieAt}) async {
     dir.path,
     result.path,
     ?(dieAt == null ? null : '$dieAt'),
+    if (measured) '--held',
   ]);
   if (dieAt != null) {
     expect(r.exitCode, 137, reason: 'it was killed at call $dieAt: ${r.stderr}');
@@ -87,11 +91,11 @@ Future<_Moved> _move(_Old old, {Directory? into, int? dieAt}) async {
 // Each is made and moved once, when a test first asks: the tests share them.
 final _small = _Cached(() async {
   final old = await _make(1);
-  return (old, await _move(old));
+  return (old, await _move(old, measured: true));
 });
 final _big = _Cached(() async {
-  final old = await _make(3);
-  return (old, await _move(old));
+  final old = await _make(2);
+  return (old, await _move(old, measured: true));
 });
 
 class _Cached<T> {
@@ -137,44 +141,45 @@ void main() {
     },
   );
 
-  test(
-    'memory does not grow with the number of records: three times as many cost no more at the top',
-    () async {
-      final (smallOld, small) = await _small.value;
-      final (bigOld, big) = await _big.value;
-      expect(bigOld.bytes, greaterThan(smallOld.bytes + 30 * _mib));
-      expect(big.report['ok'], isTrue);
-      final extraRecords =
-          (bigOld.counts['chats'] as int) -
-          (smallOld.counts['chats'] as int) +
-          (bigOld.counts['search_vectors'] as int) -
-          (smallOld.counts['search_vectors'] as int);
-      expect(extraRecords, greaterThan(24000));
-      // What the move adds on top of the opened database (the old store's own memory): the same,
-      // within what the allocator and the garbage collector's timing move.
-      // One run's top can be far above what the move needs (a collection that came late), never
-      // below it: over the limit, both are moved again, and the lowest top of each is its cost. A
-      // move that keeps what it read is over it every time (the lowest tops of the two are some
-      // 8 MiB apart as it is, and 25 or more when every record read is kept).
-      const limit = 20 * _mib;
-      final smallGrowths = [small.growth];
-      final bigGrowths = [big.growth];
-      int grew() => bigGrowths.reduce(min) - smallGrowths.reduce(min);
-      for (var again = 0; again < 3 && grew() >= limit; again++) {
-        smallGrowths.add((await _move(smallOld)).growth);
-        bigGrowths.add((await _move(bigOld)).growth);
-      }
-      List<int> inMib(List<int> all) => [for (final g in all) g ~/ _mib];
+  // What the move keeps of a record is the id of its row and, while the vectors are checked, a
+  // digest of each one read back: about 400 B a vector, let go with the store. A move that kept
+  // what it made of every record would keep more than 1 KiB a record. (This used to read the
+  // resident set, which is mostly what the collector had not got to yet: 17 to 105 MiB for the
+  // same code, and the floors of the two databases 23 MiB apart.)
+  test('the move holds little of what it read: under 1 KiB a record more, and next to nothing once '
+      'a store is done', () async {
+    final (smallOld, small) = await _small.value;
+    final (bigOld, big) = await _big.value;
+    expect(bigOld.bytes, greaterThan(smallOld.bytes + 15 * _mib));
+    expect(big.report['ok'], isTrue);
+    int records(_Old old) => old.counts.values.fold(0, (n, c) => n + (c! as int));
+    final extra = records(bigOld) - records(smallOld);
+    expect(extra, greaterThan(13000));
+
+    int most(_Moved m) => m.held.map((p) => p.$3).reduce(max);
+    String mib(int bytes) => (bytes / _mib).toStringAsFixed(1);
+    expect(
+      (most(big) - most(small)) / extra,
+      lessThan(1024),
+      reason:
+          'at most ${mib(most(small))} MiB held, and ${mib(most(big))} MiB with $extra more '
+          'records',
+    );
+    // Once a store is done, what was held for it is let go: with twice the records, no more.
+    Map<String, int> after(_Moved m) => {
+      for (final (point, store, bytes) in m.held)
+        if (point == 'after') store: bytes,
+    };
+    final (smallAfter, bigAfter) = (after(small), after(big));
+    expect(bigAfter.keys, containsAll(['chats', 'files', 'search_vectors', 'extra']));
+    for (final MapEntry(key: store, value: bytes) in bigAfter.entries) {
       expect(
-        grew(),
-        lessThan(limit),
-        reason:
-            'small ${inMib(smallGrowths)} MiB, big ${inMib(bigGrowths)} MiB over the opened '
-            'database ($extraRecords more records, ${(bigOld.bytes - smallOld.bytes) ~/ _mib} MiB '
-            'more data)',
+        bytes - smallAfter[store]!,
+        lessThan(3 * _mib),
+        reason: 'after "$store": ${mib(smallAfter[store]!)} and ${mib(bytes)} MiB held',
       );
-    },
-  );
+    }
+  });
 
   test('what is in the new store is what was in the old one', () async {
     final (old, moved) = await _small.value;
