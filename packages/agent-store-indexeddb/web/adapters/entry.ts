@@ -25,6 +25,12 @@ import { PortLessonFiles, PortSkillFiles } from '../../../../apps/app/src/storag
 import { portClips } from '../../../../apps/app/src/storage/voices.ts'
 import { PortRunStore } from '../../../../apps/app/src/storage/runs.ts'
 import { PortSessionStore } from '../../../../apps/app/src/storage/sessions.ts'
+import { FactsStore } from '../../../../apps/app/src/memory/store.ts'
+import * as oldModels from '../../../../apps/app/src/state/models-db.ts'
+import * as oldSettings from '../../../../apps/app/src/state/settings.ts'
+import { PortFactsStore } from '../../../../apps/app/src/storage/memory.ts'
+import { portModels } from '../../../../apps/app/src/storage/models.ts'
+import { PortSettings } from '../../../../apps/app/src/storage/settings.ts'
 
 export {
   ChatHistoryStore,
@@ -38,6 +44,7 @@ export {
 export { moveFromIdb, parseSkillMarkdown }
 export { LessonsStore, PortVfsStore, PortLessonFiles, PortSkillFiles, SkillsStore, VfsSkillStore }
 export { VirtualFileSystem, Workspace, oldClips, portClips }
+export { FactsStore, PortFactsStore, PortSettings, oldModels, oldSettings, portModels }
 
 /** What a call answered, or the name of what it threw: both sides' answers are compared as data. */
 export const outcome = async (f: () => unknown): Promise<unknown> => {

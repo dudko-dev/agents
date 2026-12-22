@@ -626,6 +626,175 @@ test.describe('chats: the same calls, the same answers', () => {
   })
 })
 
+// What a host that keeps no mark does with what it was given: the old class and the port answer alike.
+test.describe('chats: a save with no mark', () => {
+  test('of a copy of a record, where no message is one the store knows: as the old class', async ({
+    adapters,
+  }) => {
+    const out = await adapters.evaluate(async () => {
+      const m = (n: number, over: object = {}) => ({
+        id: `m${n}`,
+        role: 'user' as const,
+        content: `c${n}`,
+        pending: false,
+        startedAt: n,
+        ...over,
+      })
+      const view = (messages: any[], updatedAt: number) => ({
+        id: 'c',
+        title: 't',
+        createdAt: 1,
+        updatedAt,
+        messages,
+      })
+      const copies = {
+        structuredClone: (v: any) => structuredClone(v),
+        json: (v: any) => JSON.parse(JSON.stringify(v)),
+      }
+      const run = async (store: any, copy: (v: any) => any, between: boolean) => {
+        await store.save(view([m(0), m(1), m(2)], 10), undefined)
+        const g = copy(await store.get('c'))
+        if (between) {
+          const theirs = await store.get('c')
+          await store.save(view([...theirs.messages, m(5, { content: 'theirs' })], 15), {
+            known: new Set(theirs.messages),
+            updatedAt: theirs.updatedAt,
+          })
+        }
+        // A message removed and one edited; then a turn on what that save answered.
+        const messages = [g.messages[0], { ...g.messages[2], content: 'EDIT' }]
+        const first = await store.save(view(messages, 20), {
+          known: new Set(g.messages),
+          updatedAt: g.updatedAt,
+        })
+        const took = first.merged ? first.record.messages : messages
+        const second = await store.save(view([...took, m(4)], 30), {
+          known: new Set(took),
+          updatedAt: first.record.updatedAt,
+        })
+        const stored = (await store.get('c')).messages.map((x: any) => x.content)
+        return { merged: [first.merged, second.merged], stored: stored.join() }
+      }
+      const said: Record<string, unknown> = {}
+      let n = 0
+      for (const [how, copy] of Object.entries(copies)) {
+        for (const between of [false, true]) {
+          n += 1
+          const backend = await __ad.IndexedDbStorage.open(`copy-${n}`, { broadcast: false })
+          said[`${how} ${between}`] = {
+            old: await run(new __ad.ChatHistoryStore({ dbName: `copy-old-${n}` }), copy, between),
+            port: await run(new __ad.PortChatHistory(backend), copy, between),
+          }
+        }
+      }
+      return said
+    })
+    for (const [name, { old, port }] of Object.entries(out) as any) {
+      expect(port.merged, name).toEqual(old.merged)
+      if (name.endsWith('false')) {
+        expect(port, name).toEqual(old)
+        expect(old.stored, name).toBe('c0,EDIT,c4')
+      } else {
+        // Another window's turn in between: merged by both, and kept by both.
+        expect(port.merged[0], name).toBe(true)
+        expect(port.stored.split(',').includes('theirs'), name).toBe(true)
+        expect(old.stored.split(',').includes('theirs'), name).toBe(true)
+      }
+    }
+  })
+
+  test('one base for two views that build on what was read: as the old class', async ({
+    adapters,
+  }) => {
+    const out = await adapters.evaluate(async () => {
+      const m = (n: number, content: string) => ({
+        id: `m${n}`,
+        role: 'user' as const,
+        content,
+        pending: false,
+        startedAt: n,
+      })
+      const run = async (store: any) => {
+        const view = (messages: any[], updatedAt: number) => ({
+          id: 'c',
+          title: 't',
+          createdAt: 1,
+          updatedAt,
+          messages,
+        })
+        await store.save(view([m(0, 'c0')], 10), undefined)
+        const g = await store.get('c')
+        const base = { known: new Set(g.messages), updatedAt: g.updatedAt }
+        const merged: boolean[] = []
+        for (let k = 1; k <= 3; k += 1) {
+          const out = await store.save(view([...g.messages, m(k, `turn ${k}`)], 10 + k), base)
+          merged.push(out.merged)
+        }
+        const stored = (await store.get('c')).messages.map((x: any) => x.content)
+        return { merged, stored: stored.join() }
+      }
+      const backend = await __ad.IndexedDbStorage.open('one-base', { broadcast: false })
+      return {
+        old: await run(new __ad.ChatHistoryStore({ dbName: 'one-base-old' })),
+        port: await run(new __ad.PortChatHistory(backend)),
+      }
+    })
+    expect(out.port).toEqual(out.old)
+    expect(out.old.stored).toBe('c0,turn 1,turn 2,turn 3')
+  })
+
+  test('of two views that share messages, one base used again: as the old class', async ({
+    adapters,
+  }) => {
+    const out = await adapters.evaluate(async () => {
+      const m = (n: number, content: string) => ({
+        id: `m${n}`,
+        role: 'user' as const,
+        content,
+        pending: false,
+        startedAt: n,
+      })
+      const run = async (store: any, times: number[]) => {
+        const view = (messages: any[], updatedAt: number) => ({
+          id: 'c',
+          title: 't',
+          createdAt: 1,
+          updatedAt,
+          messages,
+        })
+        await store.save(view([m(0, 'c0')], 10), undefined)
+        const g = await store.get('c')
+        const one = { known: new Set(g.messages), updatedAt: g.updatedAt }
+        const two = { known: new Set(g.messages), updatedAt: g.updatedAt }
+        const a = await store.save(view([...g.messages], times[0]!), two)
+        const b = await store.save(view([...g.messages, m(1, 'of one')], times[1]!), one)
+        const c = await store.save(view([...g.messages, m(2, 'of two')], times[2]!), two)
+        const stored = (await store.get('c')).messages.map((x: any) => x.content)
+        return { merged: [a.merged, b.merged, c.merged], stored: stored.join() }
+      }
+      const said: unknown[] = []
+      let n = 0
+      for (const times of [
+        [11, 12, 13],
+        [10, 12, 13],
+        [10, 11, 11],
+      ]) {
+        n += 1
+        const backend = await __ad.IndexedDbStorage.open(`reused-${n}`, { broadcast: false })
+        said.push({
+          old: await run(new __ad.ChatHistoryStore({ dbName: `reused-old-${n}` }), times),
+          port: await run(new __ad.PortChatHistory(backend), times),
+        })
+      }
+      return said
+    })
+    for (const { old, port } of out as any) {
+      expect(port).toEqual(old)
+      expect(old.stored).toBe('c0,of one,of two')
+    }
+  })
+})
+
 test.describe('chats: where the two differ on purpose', () => {
   test('a clock that is behind, and two saves of one millisecond: the old store loses a turn, the ports none', async ({
     adapters,
