@@ -281,19 +281,6 @@ class _RoomRetry {
   bool used = false;
 }
 
-/// What came of [_freeIncomplete].
-enum _Freed {
-  /// The store is where it was (the move did not stop for want of room, or it could not be
-  /// removed).
-  kept,
-
-  /// The store is gone, and there is not room for the move yet.
-  removed,
-
-  /// The store is gone, and the browser now says there is room: the start goes again.
-  fitsNow,
-}
-
 /// Another window made the new store while this one could not: look again.
 class _Again implements Exception {
   const _Again();
@@ -355,10 +342,10 @@ Future<StorageStart> startStorage({
 }) async {
   final names = StorageNames(databaseName);
   final screen = _Screen();
-  final again = _RoomRetry();
+  final retry = _RoomRetry();
   while (true) {
     try {
-      return await _attempt(names, options, screen, again);
+      return await _attempt(names, options, screen, retry);
     } on _Again {
       continue;
     } catch (e, st) {
@@ -468,7 +455,7 @@ Future<StorageStart> _attempt(
   StorageNames names,
   StorageStartOptions o,
   _Screen screen,
-  _RoomRetry again,
+  _RoomRetry retry,
 ) async {
   // Not "no" is "there": a browser that cannot list its databases says unknown, and a store that
   // may be there is never answered with the old database.
@@ -516,8 +503,8 @@ Future<StorageStart> _attempt(
       if (!done) {
         // The part of the move that is in the new store keeps its room. When the move stopped for
         // want of room, that room is what the person's own saves on the old data need.
-        final freed = await _freeIncomplete(names, o, session, current, stopped, cause, again);
-        if (freed == _Freed.fitsNow) throw const _Again();
+        final startOver = await _freeIncomplete(names, o, session, current, stopped, cause, retry);
+        if (startOver) throw const _Again();
         return await _fallback(names, o, session, current, detach, stopped: stopped);
       }
     }
@@ -541,24 +528,25 @@ Future<StorageStart> _attempt(
 ///
 /// When the check of room refused, the room is estimated once more with the store gone (once for a
 /// start): where it fits now, the start goes again and the move is made.
-Future<_Freed> _freeIncomplete(
+Future<bool> _freeIncomplete(
   StorageNames names,
   StorageStartOptions o,
   _Session session,
   IndexedDbStorage store,
   MoveStopped stopped,
   Object cause,
-  _RoomRetry again,
+  _RoomRetry retry,
 ) async {
   final shortOfRoom =
       stopped == MoveStopped.noRoom || (stopped == MoveStopped.failed && isQuotaFailure(cause));
-  if (!shortOfRoom) return _Freed.kept;
+  if (!shortOfRoom) return false;
   final held = session.start;
   if (held == null) {
     _say(o, 'The incomplete new store was kept: the lock of the old database is not held.');
-    return _Freed.kept;
+    return false;
   }
-  // This launch's own connection would hold the delete back.
+  // Closed on purpose: a store that is deleted under its own connection reports itself as taken
+  // from under the app (`onDetached`, "the database was deleted"), and this is not that.
   await _closeQuietly(store);
   try {
     await removeNew(names.store);
@@ -568,20 +556,20 @@ Future<_Freed> _freeIncomplete(
       'The incomplete new store could not be removed, staying on the old data with it: '
       '${_describe(e)}\n${_trace(st)}',
     );
-    return _Freed.kept;
+    return false;
   }
   _say(o, 'The incomplete new store was removed to give its room back.');
   final old = held.database;
-  if (stopped != MoveStopped.noRoom || again.used || old == null) return _Freed.removed;
+  if (stopped != MoveStopped.noRoom || retry.used || old == null) return false;
   try {
-    if (await _roomVerdict(old) != null) return _Freed.removed;
+    if (await _roomVerdict(old) != null) return false;
   } catch (_) {
     // Whatever it was, the launch is on the old data and the next one asks again.
-    return _Freed.removed;
+    return false;
   }
-  again.used = true;
+  retry.used = true;
   _say(o, 'There is room for the move now: starting again.');
-  return _Freed.fitsNow;
+  return true;
 }
 
 Future<bool> _isComplete(StorageBackend store) async {

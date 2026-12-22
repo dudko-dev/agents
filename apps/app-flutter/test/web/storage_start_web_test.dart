@@ -1320,6 +1320,7 @@ void main() {
       expect(run.storage.onPorts, isTrue);
       expect(await chatIds(run.storage), ['chat-1']);
       expect(removed, [storeName]);
+      expect(run.watch.log.join('\n'), contains('starting again'));
       expect(estimates, 3, reason: 'refused, once more after the removal, then the move\'s own');
       expect(moves, 1);
       expect((await newStore()).complete, isTrue);
@@ -1349,6 +1350,23 @@ void main() {
       final next = await launch();
       expect(next.start.failed, isFalse);
       expect(await chatIds(next.storage), ['chat-1']);
+    });
+
+    test('an estimate that cannot be made after the removal is no reason to go again', () async {
+      await seedOld();
+      final old = countOld();
+      var measures = 0;
+      web_start.measureOld = (_) async {
+        if (++measures > 1) throw StateError('it cannot be measured now');
+        return 1000;
+      };
+      web_start.storageEstimate = () async => (quota: 10000, usage: 9500);
+      final run = await launch();
+      expect(run.start.failed, isTrue);
+      expect(run.start.stopped, MoveStopped.noRoom);
+      expect(measures, 2);
+      expect(old.starts, 1, reason: 'the start was not made again');
+      expect(await chatIds(run.storage), ['chat-1']);
     });
 
     test('an estimate that fits and then refuses is not followed for ever: one new go', () async {
