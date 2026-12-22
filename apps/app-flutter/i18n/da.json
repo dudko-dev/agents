@@ -271,6 +271,7 @@
   "fl.storage.title": "Opdaterer lageret",
   "fl.storage.body": "Dine chats, noter og indstillinger flyttes til et nyt lager på denne enhed. Det sker kun én gang; lad appen være åben.",
   "fl.storage.failed": "Lageret kunne ikke opdateres. Dine data er, som de var; appen prøver igen næste gang, den starter.",
+  "fl.storage.full": "Lageret er fuldt, så dine seneste ændringer blev ikke gemt. Frigør plads eller eksportér en sikkerhedskopi.",
   "fl.storage.errorTitle": "Dataene kan ikke åbnes",
   "fl.storage.errorBody": "Dine chats og indstillinger ligger stadig på denne enhed, og intet er ændret, men appen kan ikke åbne sine data lige nu. Prøv igen, eller gem en kopi af datafilerne, før du gør andet.",
   "fl.storage.retry": "Prøv igen",

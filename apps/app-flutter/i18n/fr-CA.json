@@ -278,6 +278,7 @@
   "fl.storage.title": "Mise à jour du stockage",
   "fl.storage.body": "Vos conversations, notes et paramètres sont déplacés vers un nouveau stockage sur cet appareil. Cela ne se produit qu’une fois ; gardez l’application ouverte.",
   "fl.storage.failed": "Impossible de mettre à jour le stockage. Vos données sont inchangées ; l’application réessaiera au prochain démarrage.",
+  "fl.storage.full": "Le stockage est plein : vos dernières modifications n’ont pas été enregistrées. Libérez de l’espace ou exportez une sauvegarde.",
   "fl.storage.errorTitle": "Impossible d’ouvrir les données",
   "fl.storage.errorBody": "Vos conversations et paramètres sont toujours sur cet appareil et rien n’a été modifié, mais l’application ne peut pas ouvrir ses données pour le moment. Réessayez, ou enregistrez une copie des fichiers de données avant de faire quoi que ce soit d’autre.",
   "fl.storage.retry": "Réessayer",

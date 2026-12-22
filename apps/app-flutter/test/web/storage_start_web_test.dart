@@ -35,6 +35,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:web/web.dart' as web;
 
 import '../helpers/old_content.dart';
+import 'patch.dart';
 
 /// An error that cannot be turned into text (what a raw error of the browser can be).
 class Unsayable {
@@ -213,23 +214,6 @@ OldCalls countOld() {
   return calls;
 }
 
-/// Runs [body] with a change to the browser's own objects, as JavaScript: [patch] is the body of a
-/// function that makes it and returns a function that puts it back.
-Future<T> withPatch<T>(String patch, Future<T> Function() body) async {
-  final restore = installPatch(patch);
-  try {
-    return await body();
-  } finally {
-    restore();
-  }
-}
-
-/// The change [patch] makes (see [withPatch]), left in place until the function it returns is called.
-void Function() installPatch(String patch) {
-  final restore = globalContext.callMethod<JSFunction>('eval'.toJS, '(() => { $patch })()'.toJS);
-  return () => restore.callAsFunction();
-}
-
 /// The browser gives up on a write to [database], after [after] writes to it: the transaction that
 /// holds the write is aborted (what a browser does when its quota is used up, or the page is
 /// short of storage).
@@ -244,23 +228,6 @@ String quotaRunsOut(String database, {int after = 1}) =>
       queueMicrotask(() => { try { tx.abort(); } catch (_) {} });
     }
     return request;
-  };
-  proto.put = guard(put); proto.add = guard(add);
-  return () => { proto.put = put; proto.add = add; };
-''';
-
-/// The browser refuses a write to [database], after [after] writes to it, as it does when the
-/// origin's quota is used up: the write throws a `QuotaExceededError` (what was written before
-/// stays).
-String quotaExceeded(String database, {int after = 1}) =>
-    '''
-  const proto = IDBObjectStore.prototype; const put = proto.put; const add = proto.add;
-  let writes = 0;
-  const guard = (original) => function (...args) {
-    if (this.transaction.db.name === '$database' && ++writes > $after) {
-      throw new DOMException('the quota is used up', 'QuotaExceededError');
-    }
-    return original.apply(this, args);
   };
   proto.put = guard(put); proto.add = guard(add);
   return () => { proto.put = put; proto.add = add; };
@@ -1420,21 +1387,6 @@ void main() {
       expect(await chatIds(run.storage), ['chat-1'], reason: 'the refused save wrote nothing');
       await save('chat-2');
       expect(await chatIds(run.storage), ['chat-1', 'chat-2']);
-    });
-
-    test('what is a failure of room: the contract\'s code and the browser\'s own error, and '
-        'nothing else', () {
-      expect(web_start.isQuotaFailure(StorageError(IdbErrorCode.quotaExceeded, 'x')), isTrue);
-      expect(web_start.isQuotaFailure(StorageError(IdbErrorCode.internal, 'x')), isFalse);
-      expect(web_start.isQuotaFailure(StateError('QuotaExceededError')), isFalse);
-      expect(web_start.isQuotaFailure('QuotaExceededError'), isFalse);
-      expect(web_start.isQuotaFailure(null), isFalse);
-      JSAny? raw(String name) => globalContext.callMethod<JSAny?>(
-        'eval'.toJS,
-        "(() => { try { throw new DOMException('x', '$name'); } catch (e) { return e; } })()".toJS,
-      );
-      expect(web_start.isQuotaFailure(raw('QuotaExceededError')), isTrue);
-      expect(web_start.isQuotaFailure(raw('AbortError')), isFalse);
     });
   });
 

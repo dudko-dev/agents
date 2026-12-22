@@ -271,6 +271,7 @@
   "fl.storage.title": "Updating storage",
   "fl.storage.body": "Your chats, notes and settings are being moved to a new store on this device. This happens once; please keep the app open.",
   "fl.storage.failed": "Couldn’t update the storage. Your data is as it was; the app will try again the next time it starts.",
+  "fl.storage.full": "The storage is full, so your latest changes weren’t saved. Free some space or export a backup.",
   "fl.storage.errorTitle": "The data can’t be opened",
   "fl.storage.errorBody": "Your chats and settings are still on this device and nothing has been changed, but the app can’t open its data right now. Try again, or save a copy of the data files before you do anything else.",
   "fl.storage.retry": "Try again",

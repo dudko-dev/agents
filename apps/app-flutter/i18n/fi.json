@@ -271,6 +271,7 @@
   "fl.storage.title": "Päivitetään tallennustilaa",
   "fl.storage.body": "Keskustelusi, muistiinpanosi ja asetuksesi siirretään uuteen tallennustilaan tällä laitteella. Tämä tapahtuu vain kerran; pidä sovellus auki.",
   "fl.storage.failed": "Tallennustilaa ei voitu päivittää. Tietosi ovat ennallaan; sovellus yrittää uudelleen seuraavalla käynnistyskerralla.",
+  "fl.storage.full": "Tallennustila on täynnä, joten viimeisimpiä muutoksia ei tallennettu. Vapauta tilaa tai vie varmuuskopio.",
   "fl.storage.errorTitle": "Tietoja ei voi avata",
   "fl.storage.errorBody": "Keskustelusi ja asetuksesi ovat edelleen tällä laitteella eikä mitään ole muutettu, mutta sovellus ei tällä hetkellä voi avata tietojaan. Yritä uudelleen tai tallenna kopio datatiedostoista, ennen kuin teet mitään muuta.",
   "fl.storage.retry": "Yritä uudelleen",

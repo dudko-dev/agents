@@ -291,6 +291,22 @@ ran, nothing is written to the new store, a notice says so once (a snackbar, `fl
 not blocking), and the report goes to the log. The next launch tries again; what the move wrote is
 resumable and re-checked against the old database at every try.
 
+**A save the storage has no room for is told to the person, once per run.** A write the browser
+refuses for want of room is not a thing the person can see happen: the chat on the screen is as it
+was, the saved copy is not. `StorageFull.report` (`lib/storage/full.dart`) is told of every error
+that passes the two handlers (`FlutterError.onError` and `PlatformDispatcher.instance.onError`,
+chained by `watchStorageFull`, which hand every error on to the handler that was there, as before)
+and of every write the stores of the app refuse (`ToldBackend` under `PortStorage`, the fallback's
+`SembastRecords`, a search vector that could not be stored), whoever dropped the error: the browser
+build never calls `PlatformDispatcher.instance.onError` (flutter/flutter#100277), so an unawaited
+save would otherwise reach nothing but the console. A quota failure (`isQuotaFailure`,
+`lib/storage/quota.dart`: the store's `quota_exceeded`, a browser's `QuotaExceededError`, and the
+text idb_shim gives it on the fallback's database) shows a snackbar through the same messenger as
+the notice above (`fl.storage.full`, in all 33 languages), once. Not recognised: a device's full
+disk (SQLite's "database or disk is full" reaches the port as `internal` with the engine's text,
+which is not matched) and a fallback transaction the browser aborted at commit (the cause is lost
+on the way). Tests: `test/storage_full_test.dart`, `test/web/storage_full_web_test.dart`.
+
 **One window moves, the others wait.** The move holds `MigrationLock.beside(<old file>)` (an OS
 file lock, with a heartbeat), and a launch that stays on the old database **keeps that lock for
 its whole session**. A second window of the app on a desktop cannot then complete the move under

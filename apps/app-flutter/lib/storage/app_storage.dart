@@ -27,6 +27,7 @@ import 'package:sembast/utils/database_utils.dart' show getNonEmptyStoreNames;
 
 import '../search/semantic.dart';
 import 'port_chat.dart';
+import 'full.dart';
 import 'port_vectors.dart';
 import 'records.dart';
 
@@ -124,39 +125,43 @@ class PortStorage extends AppStorage {
   final Future<void> Function() _erase;
   final _lock = ChangeLock();
 
-  @override
-  late final PortChatStore chats = PortChatStore(backend);
+  /// What every store of the app is over: [backend], reporting a write the device refused for want
+  /// of room (`full.dart`) whoever dropped the error.
+  late final StorageBackend _told = ToldBackend(backend);
 
   @override
-  late final context = PortContextStore(backend);
+  late final PortChatStore chats = PortChatStore(_told);
 
   @override
-  late final notebook = PortSkillStore(backend);
+  late final context = PortContextStore(_told);
 
   @override
-  late final files = PortVfsStore(backend);
+  late final notebook = PortSkillStore(_told);
 
   @override
-  late final vectors = PortVectorStore(backend);
+  late final files = PortVfsStore(_told);
 
   @override
-  late final settings = KvRecords(backend, 'main', _lock);
+  late final vectors = PortVectorStore(_told);
 
   @override
-  late final listings = KvRecords(backend, 'model_listings', _lock);
+  late final settings = KvRecords(_told, 'main', _lock);
 
   @override
-  late final skills = PortRecords(backend, 'skills', _lock);
+  late final listings = KvRecords(_told, 'model_listings', _lock);
 
   @override
-  late final facts = PortRecords(backend, 'memory', _lock);
+  late final skills = PortRecords(_told, 'skills', _lock);
+
+  @override
+  late final facts = PortRecords(_told, 'memory', _lock);
 
   @override
   bool get onPorts => true;
 
   @override
   Future<void> putChat(ChatRecord record) async {
-    await putChatRecord(backend, record);
+    await putChatRecord(_told, record);
     // What this store read of the chat is not what is there now: read again.
     await chats.get(record.id);
   }
