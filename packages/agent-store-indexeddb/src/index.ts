@@ -26,5 +26,7 @@ export { base64ToBytes, bytesToBase64 } from './ports.ts'
 export { putBlob } from './put-blob.ts'
 export { canResume } from './resumable.ts'
 export { encodeCopy, encodeStored, plain, unplain } from './encoding.ts'
+// The rule for the ids of a chat's messages, for whatever saves a chat as the move wrote it.
+export { breaksIdRules, generatedMessageId, uniqueMessageIds } from './move/ids.ts'
 export type { Plain } from './encoding.ts'
 export { PACKAGE_VERSION } from './version.ts'

@@ -11,7 +11,8 @@
 //    field is gone and `-0` is `0`; everything else a clone holds comes back;
 //  - a turn followed from another window (`remote`) is not written, also by `put`;
 //  - a field a record has beyond `ChatRecord`'s (and `source`) is not kept;
-//  - a message id the contract refuses (empty, a NUL) comes back as its encoding;
+//  - a message id the contract refuses (empty, a NUL) comes back as its encoding, a message with no
+//    id comes back with `legacy-…`, a repeated one as `<id>~2`;
 //  - times are whole numbers from 0.
 import { expect, test } from './helpers.ts'
 
@@ -481,6 +482,79 @@ test.describe('chats: where the two differ on purpose', () => {
     const both = { source: 'kept', content: 'message 0' }
     expect(out.old).toEqual({ ...both, pinned: true, times: [1.5, 2.5], idKept: true })
     expect(out.port).toEqual({ ...both, pinned: null, times: [1, 2], idKept: false })
+  })
+})
+
+test.describe('chats: what the ports cannot hold as it is', () => {
+  test('messages with no id, an empty or a repeated one are saved by both, under the ids the move gives', async ({
+    adapters,
+  }) => {
+    const out = await adapters.evaluate(async () => {
+      const messages = () => [
+        __ad.said(0, 1, { id: undefined }),
+        __ad.said(1, 2, { id: '' }),
+        __ad.said(2, 3, { id: '' }),
+        __ad.said(3, 4, { id: 'x' }),
+        __ad.said(4, 5, { id: 'x' }),
+        __ad.said(5, 6, { id: 'a\u0000b' }),
+        __ad.said(6, 7, { id: 'p%q', usage: null, attachments: null }),
+      ]
+      const p = await __ad.chatPair('odd-ids')
+      const ids = async (backend: any) =>
+        ((await backend.call('messages.list', { chatId: 'c' })) as any).items.map(
+          (r: any) => r.msgId,
+        )
+      const out: any = {}
+      for (const side of ['old', 'port'] as const) {
+        const w = __ad.chatWindow(p[side], 'c')
+        await w.save(messages(), 10)
+        // The same view again, then a turn more: nothing is doubled.
+        await w.save([...w.messages], 11)
+        await w.save([...w.messages, __ad.said(8, 9)], 12)
+        const got = (await p[side].get('c'))!
+        out[side] = got.messages.map((m: any) => [m.content, m.usage, m.attachments])
+      }
+      out.saved = await ids(p.backend)
+
+      // The same record as the previous release wrote it, moved.
+      const old = new __ad.ChatHistoryStore({ dbName: 'agent-app-chats' })
+      await old.put({
+        id: 'c',
+        title: 't',
+        createdAt: 1,
+        updatedAt: 2,
+        messages: [...messages(), __ad.said(8, 9)] as never,
+      })
+      const backend = await __ad.IndexedDbStorage.open('agent-app-store', { broadcast: false })
+      await __ad.moveFromIdb({ backend, parseSkill: __ad.parseSkillMarkdown })
+      out.moved = await ids(backend)
+      // What was moved, read and saved back: the same messages, and nothing written but the row
+      // whose `null` fields the save cannot take as they are (once).
+      const port = new __ad.PortChatHistory(backend)
+      const rows = async () =>
+        ((await backend.call('messages.list', { chatId: 'c' })) as any).items as any[]
+      const turn = async () => {
+        const read = (await port.get('c'))!
+        const shown = read.messages.map((m: any) => [m.id, m.content, m.usage, m.attachments])
+        await port.save(read, { known: new Set(read.messages), updatedAt: read.updatedAt })
+        return { shown: JSON.stringify(shown), rows: await rows() }
+      }
+      const before = await rows()
+      const once = await turn()
+      const twice = await turn()
+      const changed = (from: any[], to: any[]) =>
+        to.filter((r, i) => r.changeSeq !== from[i]!.changeSeq).map((r) => r.msgId)
+      out.rewritten = [changed(before, once.rows), changed(once.rows, twice.rows)]
+      out.same = once.shown === twice.shown
+      return out
+    })
+    expect(out.port).toEqual(out.old)
+    expect(out.old).toHaveLength(8)
+    expect(out.saved).toEqual(out.moved)
+    expect(out.saved.slice(1)).toEqual(['%', '%~2', 'x', 'x~2', 'a%00b', 'p%q', 'msg-8'])
+    expect(out.saved[0]).toMatch(/^legacy-[a-z2-7]{52}$/)
+    expect(out.rewritten).toEqual([['p%q'], []])
+    expect(out.same).toBe(true)
   })
 })
 
