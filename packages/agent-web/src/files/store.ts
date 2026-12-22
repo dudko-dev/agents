@@ -1,11 +1,11 @@
 import type { IDBPDatabase } from 'idb'
 import { FILES_STORE, withAgentWebDB } from '../storage/db.js'
-import type { VirtualFile } from './vfs.js'
+import type { VirtualFile, VirtualFileInfo } from './vfs.js'
 
 /**
  * Where a file system keeps its files: one record per key, `<namespace>:<path>` (the file system
  * builds the key; a store treats it as an opaque string). The Dart and Rust cores have the same
- * four-method seam (`VfsStore`), and the same key.
+ * four-method seam (`VfsStore`), and the same key; `infos` is this package's alone.
  *
  * A store does no work of the file system's: no path is normalized, no size judged, no listener
  * told. `get` answers the file as it was written, or `undefined`; `delete` of a key that is not
@@ -24,6 +24,13 @@ export interface VfsStore {
   delete(key: string): Promise<void>
   /** Every file whose key starts with `prefix` (`<namespace>:<path prefix>`). */
   all(prefix: string): Promise<VirtualFile[]>
+  /**
+   * Optional: `all` without the contents, for a store that can list its files without reading
+   * them. The same files, in no order, each as `all` answers it less `content`.
+   * `VirtualFileSystem.list` asks this when it is there, and `all` otherwise. The shipped stores
+   * do not have it (a subclass that changes `all` is still the one asked).
+   */
+  infos?(prefix: string): Promise<VirtualFileInfo[]>
 }
 
 /**

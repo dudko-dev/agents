@@ -63,6 +63,39 @@ test('store: every call carries the key <namespace>:<path>, and the file system 
   assert.deepEqual(calls, ['get ws:/notes/a.md', 'delete ws:/notes/a.md'])
 })
 
+test('store: one that can list without contents is asked that, and never for every file', async () => {
+  const { store, calls, files } = logging()
+  const listing: VfsStore = {
+    ...store,
+    async infos(prefix) {
+      calls.push(`infos ${prefix}`)
+      // In no order; a field too many is not the listing's.
+      return [...files]
+        .filter(([k]) => k.startsWith(prefix))
+        .map(([, f]) => ({ ...f }))
+        .reverse()
+    },
+  }
+  const plain = new VirtualFileSystem({ store, namespace: 'ws' })
+  const vfs = new VirtualFileSystem({ store: listing, namespace: 'ws' })
+  for (const path of ['/a/2.md', '/b.md', '/a/1.md', '/ab.md']) await vfs.write(path, path)
+  await new VirtualFileSystem({ store, namespace: 'other' }).write('/a/3.md', 'theirs')
+  for (const prefix of ['/', '/a', '/a/', '/none']) {
+    calls.length = 0
+    const listed = await vfs.list(prefix)
+    assert.deepEqual(calls, ['infos ws:'], prefix)
+    assert.deepEqual(listed, await plain.list(prefix), prefix)
+    assert.ok(
+      listed.every((f) => !('content' in f)),
+      prefix,
+    )
+  }
+  calls.length = 0
+  await vfs.clear()
+  assert.equal(calls.filter((c) => c.startsWith('all ')).length, 0)
+  assert.deepEqual([...files.keys()], ['other:/a/3.md'])
+})
+
 test('store: a path is normalized before the key is made; the stored file holds the normalized path', async () => {
   const { store, files } = logging()
   const vfs = new VirtualFileSystem({ store })

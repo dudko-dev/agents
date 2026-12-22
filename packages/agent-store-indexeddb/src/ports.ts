@@ -234,3 +234,23 @@ export const base64ToBytes = (s: string): Uint8Array | null => {
   }
   return out
 }
+
+/**
+ * The bytes of a file's base64 content as the previous release read it: exactly what `atob` takes
+ * (padding may be left out, ASCII white space is skipped, spare bits are dropped); null when it
+ * refuses. For content that was stored unchecked - a backend's own arguments and answers are
+ * strict (`base64ToBytes`).
+ */
+export const storedBase64ToBytes = (s: string): Uint8Array | null => {
+  const strict = base64ToBytes(s)
+  if (strict) return strict
+  let binary: string
+  try {
+    binary = atob(s)
+  } catch {
+    return null
+  }
+  const out = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i += 1) out[i] = binary.charCodeAt(i)
+  return out
+}

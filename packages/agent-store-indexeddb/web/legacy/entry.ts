@@ -451,6 +451,14 @@ export const keys = {
   },
 }
 
+/** The workspace as this bundle's own file system writes and reads it. */
+export const workspace = {
+  write: async (path: string, content: string, encoding: 'utf8' | 'base64'): Promise<void> => {
+    await new VirtualFileSystem({ dbName: DATABASES.files }).write(path, content, { encoding })
+  },
+  read: (path: string) => new VirtualFileSystem({ dbName: DATABASES.files }).read(path),
+}
+
 /** What this bundle's code reads of the OLD data (the fallback after a move that did not complete). */
 export const readOldData = async () => {
   const chats = new ChatHistoryStore({ dbName: DATABASES.chats })
