@@ -250,6 +250,20 @@ export const ES_LABELS: AgentLabels = {
   historyEmpty: 'Aún no hay chats guardados.',
   chatNotHere:
     'Este chat no está en este dispositivo. Los chats se guardan en el navegador donde se crearon: un enlace a un chat solo lo abre allí.',
+  chatUnsaved: {
+    full: 'El almacenamiento está lleno, así que los últimos cambios de este chat no se guardaron. Libera espacio o copia el chat para conservarlo.',
+    outdated:
+      'Esta página está desactualizada, así que los últimos cambios de este chat no se guardaron. Copia lo que quieras conservar y luego recarga.',
+    other: 'Los últimos cambios de este chat no se guardaron. Copia el chat para conservarlos.',
+  },
+  chatUnsavedElsewhere: (title) => `«${title}» tiene cambios sin guardar.`,
+  chatUnsavedOpen: 'Abrir',
+  chatCopy: 'Copiar el chat',
+  chatCopied: 'Copiado',
+  chatCopySpeakers: { user: 'Tú', assistant: 'Asistente' },
+  chatSaveRetry: 'Reintentar',
+  chatPageReload: 'Recargar',
+  chatNotDeleted: (title) => `No se pudo eliminar «${title}».`,
   deleteChat: 'Eliminar chat',
   messagesCount: (n) => count(n, 'mensaje', 'mensajes'),
 
@@ -882,6 +896,20 @@ export const DE_LABELS: AgentLabels = {
   historyEmpty: 'Noch keine gespeicherten Chats.',
   chatNotHere:
     'Dieser Chat ist nicht auf diesem Gerät. Chats bleiben in dem Browser, in dem sie entstanden sind: Ein Link zu einem Chat öffnet ihn nur dort.',
+  chatUnsaved: {
+    full: 'Der Speicher ist voll, daher wurden die letzten Änderungen an diesem Chat nicht gespeichert. Geben Sie Speicherplatz frei oder kopieren Sie den Chat, um ihn zu behalten.',
+    outdated:
+      'Diese Seite ist veraltet, daher wurden die letzten Änderungen an diesem Chat nicht gespeichert. Kopieren Sie, was Sie behalten möchten, und laden Sie dann neu.',
+    other: 'Die letzten Änderungen an diesem Chat wurden nicht gespeichert. Kopieren Sie den Chat, um sie zu behalten.',
+  },
+  chatUnsavedElsewhere: (title) => `„${title}“ hat nicht gespeicherte Änderungen.`,
+  chatUnsavedOpen: 'Öffnen',
+  chatCopy: 'Chat kopieren',
+  chatCopied: 'Kopiert',
+  chatCopySpeakers: { user: 'Sie', assistant: 'Assistent' },
+  chatSaveRetry: 'Erneut versuchen',
+  chatPageReload: 'Neu laden',
+  chatNotDeleted: (title) => `„${title}“ konnte nicht gelöscht werden.`,
   deleteChat: 'Chat löschen',
   messagesCount: (n) => count(n, 'Nachricht', 'Nachrichten'),
 
