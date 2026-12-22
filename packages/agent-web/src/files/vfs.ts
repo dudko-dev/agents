@@ -267,7 +267,11 @@ export class VirtualFileSystem {
   /** Files under a prefix ("/" = all), sorted by path. */
   async list(prefix = '/'): Promise<VirtualFileInfo[]> {
     const dir = prefix === '/' ? '/' : `${normalizePath(prefix)}/`
-    const files = await this[STORE].all(`${this.ns}:`)
+    const store = this[STORE]
+    const key = `${this.ns}:`
+    const files: (VirtualFileInfo & { content?: string })[] = store.infos
+      ? await store.infos(key)
+      : await store.all(key)
     return files
       .filter((f) => dir === '/' || f.path.startsWith(dir))
       .map(({ content: _drop, ...info }) => info)

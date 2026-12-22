@@ -12,7 +12,7 @@
 // The Dart move (`packages/agent-flutter/lib/src/store/migration/handlers.dart`) is the template;
 // the differences are the old formats (IndexedDB records of the React app, not sembast) and the
 // places listed in `plan.ts`.
-import { base64ToBytes, bytesToBase64, type StorageBackend } from '../ports.ts'
+import { base64ToBytes, bytesToBase64, storedBase64ToBytes, type StorageBackend } from '../ports.ts'
 import { sha256Hex } from '../sha256.ts'
 import { asObject, putBlob, readAllPages, INLINE_MAX_BYTES } from './backend.ts'
 import { digestOf, plain, type Plain } from './canonical.ts'
@@ -597,9 +597,10 @@ export class VfsFilesHandler extends Handler {
     }
     const file = vfsFile(value)
     if (file === null) return this.carry(key, value, 'the record is not a file')
+    // What the old reader could open arrives, byte for byte; what it could not is set aside.
     const bytes =
       file.encoding === 'base64'
-        ? base64ToBytes(file.content)
+        ? storedBase64ToBytes(file.content)
         : new TextEncoder().encode(file.content)
     if (bytes === null) return this.carry(key, value, 'the content is not base64')
     const rest = file.rest

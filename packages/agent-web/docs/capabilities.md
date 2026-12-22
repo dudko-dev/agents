@@ -2174,7 +2174,8 @@ or a number that is not a whole number from 1 is refused in words. The
 files live in the shared IndexedDB database (`files` store, schema v2 — an
 existing v1 database is upgraded in place), or wherever `store` says: `new VirtualFileSystem({ store })`
 takes any `VfsStore` - `get(key)`, `put(key, file)`, `delete(key)` (a key that is not there is no error)
-and `all(prefix)`, over the key `<namespace>:<path>` - in place of IndexedDB (`dbName`, `version`) or
+and `all(prefix)`, over the key `<namespace>:<path>`, and if it can list its files without reading
+them, `infos(prefix)`: `all` without the contents, which `list` then asks instead - in place of IndexedDB (`dbName`, `version`) or
 memory (`memory`). A store does none of the file system's work (no path normalised, no size judged, no
 listener told); one that sets `dbName` is the one the tabs share, and the notices below go out under it.
 `MemoryVfsStore` and `IndexedDBVfsStore` are the two the package uses, exported. The other tabs of the site hear of every committed write

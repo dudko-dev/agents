@@ -20,6 +20,7 @@ export {
   compareCodePoints,
   legacyId,
   refId,
+  storedBase64ToBytes,
 } from './ports.ts'
 export type { Json, StorageBackend, StorageNotice } from './ports.ts'
 export { base64ToBytes, bytesToBase64 } from './ports.ts'

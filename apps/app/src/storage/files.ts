@@ -8,13 +8,19 @@
 // the entry names. Text is stored as UTF-8, base64 content as the bytes it stands for.
 //
 // What is different is listed in the pull request.
-import { mimeFromPath, type VfsStore, type VirtualFile } from '@dudko.dev/agent-web'
+import {
+  mimeFromPath,
+  type VfsStore,
+  type VirtualFile,
+  type VirtualFileInfo,
+} from '@dudko.dev/agent-web'
 import {
   ErrorCode,
   INLINE_MAX_BYTES,
   base64ToBytes,
   bytesToBase64,
   putBlob,
+  storedBase64ToBytes,
 } from '@dudko.dev/agent-store-indexeddb'
 import {
   asObject,
@@ -51,13 +57,8 @@ const asDom = (e: unknown): never => {
 /** The bytes a file's content stands for. Throws on base64 that is none. */
 const bytesOf = (content: string, encoding: VirtualFile['encoding']): Uint8Array => {
   if (encoding !== 'base64') return new TextEncoder().encode(content)
-  const strict = base64ToBytes(content)
-  if (strict) return strict
-  // Unpadded, or with spaces in it: read as the browser reads it, which throws on anything else.
-  const binary = atob(content)
-  const bytes = new Uint8Array(binary.length)
-  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i)
-  return bytes
+  // Read as the browser reads it (unpadded, with spaces in it), which throws on anything else.
+  return storedBase64ToBytes(content) ?? Uint8Array.from(atob(content), (c) => c.charCodeAt(0))
 }
 
 /** Write an entry: its bytes in it, or in a blob it names. */
@@ -116,20 +117,27 @@ export const readEntry = async (
   return data === null ? null : { entry, data }
 }
 
-const fileOf = (entry: PlainObject, data: string): VirtualFile => {
+/** What an entry says of its file: all of it but the content. */
+const infoOf = (entry: PlainObject): VirtualFileInfo => {
   const path = pathOf(entry)
-  const encoding = entry.encoding === 'base64' ? 'base64' : 'utf8'
   return {
     path,
-    content:
-      encoding === 'base64'
-        ? data
-        : // A byte order mark is a character of the text that was written.
-          new TextDecoder('utf-8', { ignoreBOM: true }).decode(base64ToBytes(data)!),
-    encoding,
+    encoding: entry.encoding === 'base64' ? 'base64' : 'utf8',
     mimeType: typeof entry.mime === 'string' ? entry.mime : mimeFromPath(path),
     size: Number(entry.size),
     updatedAt: Number(entry.updatedAt),
+  }
+}
+
+const fileOf = (entry: PlainObject, data: string): VirtualFile => {
+  const info = infoOf(entry)
+  return {
+    ...info,
+    content:
+      info.encoding === 'base64'
+        ? data
+        : // A byte order mark is a character of the text that was written.
+          new TextDecoder('utf-8', { ignoreBOM: true }).decode(base64ToBytes(data)!),
   }
 }
 
@@ -192,6 +200,27 @@ export class PortVfsStore implements VfsStore {
     })
   }
 
+  /** The entries of a namespace whose path starts with `path`, without their bytes. */
+  private async headers(ns: string, path: string): Promise<PlainObject[]> {
+    // Filtered here, by the paths as they were written: the ports' prefix is over their ids.
+    return (await readAllPages(this.backend, 'files.list', { ns })).filter((h) =>
+      pathOf(h).startsWith(path),
+    )
+  }
+
+  /**
+   * Every file whose key starts with `prefix`, without its content (`VfsStore.infos`): the listing
+   * of the ports says all of it, so no file and no blob is read. A file whose blob is gone is
+   * here, and not in `all`.
+   */
+  async infos(prefix: string): Promise<VirtualFileInfo[]> {
+    const at = splitKey(prefix)
+    if (!at) return []
+    return turnsOf(this.backend).read(async () =>
+      (await this.headers(this.nsOf(at.vfs), at.path)).map(infoOf),
+    )
+  }
+
   /**
    * Every file whose key starts with `prefix`, with its content (`VfsStore.all`). A listing of the
    * ports holds no content, so each file is read by a call of its own, a few at a time.
@@ -201,10 +230,7 @@ export class PortVfsStore implements VfsStore {
     if (!at) return []
     const ns = this.nsOf(at.vfs)
     return turnsOf(this.backend).read(async () => {
-      // Filtered here, by the paths as they were written: the ports' prefix is over their ids.
-      const headers = (await readAllPages(this.backend, 'files.list', { ns })).filter((h) =>
-        pathOf(h).startsWith(at.path),
-      )
+      const headers = await this.headers(ns, at.path)
       const out: (VirtualFile | undefined)[] = new Array(headers.length)
       let next = 0
       const reader = async () => {

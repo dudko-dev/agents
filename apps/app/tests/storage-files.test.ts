@@ -183,7 +183,39 @@ describe('PortVfsStore', () => {
     await store.delete('no namespace')
   })
 
-  test('base64 that is none is refused; a file whose blob is gone is not there', async () => {
+  test('a listing reads no file: it asks for the headers, and says what a full read says', async () => {
+    const memory = createMemoryBackend()
+    const calls: string[] = []
+    const store = new PortVfsStore(
+      {
+        call: (op, args) => {
+          calls.push(op)
+          return memory.call(op, args)
+        },
+      },
+      { ns: NS },
+    )
+    const files = new VirtualFileSystem({ store })
+    await files.write('/large', bytes(100_000))
+    await files.write('/small.txt', 'text, ünï')
+    await files.write(`/long/${'x'.repeat(1100)}`, 'a long path')
+    calls.length = 0
+    const listed = await files.list()
+    assert.deepEqual(calls, ['files.list'])
+    assert.deepEqual(
+      listed,
+      (await store.all('default:'))
+        .map(({ content: _, ...info }) => info)
+        .sort((a, b) => a.path.localeCompare(b.path)),
+    )
+    assert.deepEqual(
+      (await store.infos('default:/lo')).map((f) => f.path),
+      [`/long/${'x'.repeat(1100)}`],
+    )
+    assert.deepEqual(await store.infos('no namespace'), [])
+  })
+
+  test('base64 that is none is refused; a file whose blob is gone is listed and not read', async () => {
     const memory = createMemoryBackend()
     let gone = false
     const backend: PortBackend = {
@@ -200,6 +232,13 @@ describe('PortVfsStore', () => {
     await files.write('/small', 'x')
     gone = true
     assert.equal(await files.read('/large'), undefined)
+    // The listing is the entries', which hold no bytes: it names the file a read does not give.
+    assert.deepEqual(
+      (await files.list()).map((f) => f.path),
+      ['/large', '/small'],
+    )
+    // It can still be removed.
+    await files.delete('/large')
     assert.deepEqual(
       (await files.list()).map((f) => f.path),
       ['/small'],
