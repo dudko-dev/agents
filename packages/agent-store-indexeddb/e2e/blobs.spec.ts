@@ -321,3 +321,98 @@ test('a referenced blob is not collected, and is once nothing references it', as
   expect(out.justReleased).toEqual([])
   expect(out.released).toEqual([out.sha256])
 })
+
+test('a save of a chat reads what its messages reference at once: unchanged ones are not rewritten, under any ids', async ({
+  app,
+}) => {
+  const out = await app.evaluate(async () => {
+    const s = await __lib.ConformanceStore.open('chat-refs')
+    const t = __lib.t
+    const put = async (seed: number) => {
+      const bytes: Uint8Array = t.bytes(64, seed)
+      return (await s.call('blobs.put', { data: t.b64(bytes) })).sha256 as string
+    }
+    const [one, two] = [await put(1), await put(2)]
+    // Message ids at both ends of what a reference id can begin with, and chats whose ids begin
+    // alike: `c`, `c0` and `c.` are each other's neighbours in the index.
+    const ids = ['%09', '0', 'z', '~last']
+    const messages = (refs: string[]) =>
+      ids.map((id) => ({ json: { id, role: 'user', content: id }, blobRefs: refs }))
+    // A tab that has seen the chat as it was last saved: it is written, not merged into.
+    const seen = new Map<string, number>()
+    const save = async (id: string, refs: string[]) => {
+      const changeSeq = seen.get(id)
+      const answer = await s.call('messages.saveChat', {
+        id,
+        title: id,
+        createdAt: 1,
+        contentAt: 1,
+        messages: messages(refs),
+        ...(changeSeq === undefined
+          ? {}
+          : { base: { contentAt: 1, changeSeq, known: ids.map((_, i) => i) } }),
+      })
+      seen.set(id, answer.chat.changeSeq)
+      return answer
+    }
+    const counters = (answer: any) => answer.messages.map((m: any) => m.changeSeq)
+    const held = async () =>
+      (await s.call('conformance.dump', { tables: ['blob_refs'] })).tables.blob_refs
+        .map((r: any) => `${r.refId} ${r.sha256 === one ? 'one' : 'two'}`)
+        .sort()
+
+    for (const id of ['c0', 'c.']) await save(id, [two])
+    const first = counters(await save('c', [one, two]))
+    const again = counters(await save('c', [one, two]))
+    const afterSame = await held()
+    const changed = counters(await save('c', [two]))
+    const none = counters(await save('c', []))
+    const afterNone = await held()
+    const stillNone = counters(await save('c', []))
+    await s.close()
+    return { first, again, afterSame, changed, none, stillNone, afterNone }
+  })
+  expect(out.again).toEqual(out.first)
+  expect(out.afterSame.filter((r: string) => r.startsWith('c/')).length).toBe(8)
+  expect(out.changed.every((n: number, i: number) => n > out.first[i])).toBe(true)
+  expect(out.none.every((n: number, i: number) => n > out.changed[i])).toBe(true)
+  expect(out.stillNone).toEqual(out.none)
+  // Released by the chat that was saved, and by it only.
+  expect(out.afterNone.length).toBe(8)
+  expect(out.afterNone.every((r: string) => /^(c0|c\.)\/.* two$/.test(r))).toBe(true)
+})
+
+test('a message that left a chat and is saved in it again keeps the key it had before', async ({
+  app,
+}) => {
+  const out = await app.evaluate(async () => {
+    const s = await __lib.ConformanceStore.open('chat-legacy')
+    await s.call('chats.put', { id: 'c', title: 't', createdAt: 1, contentAt: 1 })
+    await s.call('messages.put', {
+      chatId: 'c',
+      msgId: 'x%09',
+      legacyKey: 'x\t',
+      ord: 1,
+      json: { id: 'x%09', role: 'user', content: 'kept' },
+      contentAt: 1,
+    })
+    const save = async (ids: string[]) => {
+      const head = await s.call('chats.get', { id: 'c' })
+      return s.call('messages.saveChat', {
+        id: 'c',
+        title: 't',
+        createdAt: 1,
+        contentAt: 1,
+        messages: ids.map((id) => ({ json: { id, role: 'user', content: id } })),
+        base: { contentAt: 1, changeSeq: head.changeSeq, known: ids.map((_, i) => i) },
+      })
+    }
+    await save(['y'])
+    const gone = await s.call('messages.get', { chatId: 'c', msgId: 'x%09' })
+    const back = (await save(['y', 'x%09'])).messages[1]
+    const stored = await s.call('messages.get', { chatId: 'c', msgId: 'x%09' })
+    await s.close()
+    return { gone, back: back.legacyKey, stored: stored.legacyKey }
+  })
+  expect(out).toEqual({ gone: null, back: 'x\t', stored: 'x\t' })
+})

@@ -332,27 +332,34 @@ export const opsOfChats = (c: StoreCore): Record<string, Op> => {
       await c.dropRefs(tx, owner, 'message', refId(id, msgId))
       wrote = true
     }
+    // The rows of the result as they end up, and what the chat's messages reference: both in one
+    // read each, not one a message - a save of one more turn of a long chat is bounded by that turn.
+    const rows = new Map<string, Row>(liveIds)
+    const refs = await c.refsUnder(tx, owner, 'message', refId(id, ''))
     for (let i = 0; i < fin.length; i += 1) {
       const f = fin[i]!
       const prev = liveIds.get(f.msgId)
-      const have = await c.holderRefs(tx, owner, 'message', refId(id, f.msgId))
+      const have = refs.get(refId(id, f.msgId)) ?? []
       const sameRefs =
         f.refs === null || (f.refs.length === have.length && f.refs.every((s) => have.includes(s)))
       if (prev && jsonEquals(dec(prev.json), f.json) && prev.ord === ords[i] && sameRefs) continue
       const s = await c.stamp(tx, owner)
       tx.tick()
-      const old = await messageRow(tx, owner, id, f.msgId)
-      await tx.put(
-        messages,
-        messageOf(owner, id, f.msgId, {
-          ord: ords[i],
-          json: f.json,
-          legacy: old?.legacy_key,
-          seq: s.seq,
-          at: s.at,
-        }),
-      )
-      if (f.refs !== null) await c.setRefs(tx, owner, 'message', refId(id, f.msgId), f.refs)
+      // A row that is not live can be a deleted one, whose key the new row keeps.
+      const old = prev ?? (await messageRow(tx, owner, id, f.msgId))
+      const row = messageOf(owner, id, f.msgId, {
+        ord: ords[i],
+        json: f.json,
+        legacy: old?.legacy_key,
+        seq: s.seq,
+        at: s.at,
+      })
+      await tx.put(messages, row)
+      rows.set(f.msgId, row)
+      // With nothing held and nothing wanted there is nothing to set.
+      if (f.refs !== null && (f.refs.length > 0 || have.length > 0)) {
+        await c.setRefs(tx, owner, 'message', refId(id, f.msgId), f.refs)
+      }
       wrote = true
     }
     const rec = out.record
@@ -383,7 +390,7 @@ export const opsOfChats = (c: StoreCore): Record<string, Op> => {
     if (tx.writes > 0) tx.notice({ kind: 'chats', op: 'put', key: id })
     const header0 = await chatRow(tx, owner, id)
     const outMessages: unknown[] = []
-    for (const f of fin) outMessages.push(messageOut((await messageRow(tx, owner, id, f.msgId))!))
+    for (const f of fin) outMessages.push(messageOut(rows.get(f.msgId)!))
     return { merged: out.merged, chat: header(header0!), messages: outMessages }
   }
 

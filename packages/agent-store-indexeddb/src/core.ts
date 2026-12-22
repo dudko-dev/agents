@@ -712,6 +712,37 @@ export class StoreCore {
     return rows.map((r) => r.sha256 as string)
   }
 
+  /**
+   * The hashes each holder whose id starts with `prefix` references, by holder, in one read: for an
+   * operation that asks about many holders at once (the messages of a chat).
+   */
+  async refsUnder(
+    tx: Tx,
+    owner: string,
+    kind: string,
+    prefix: string,
+  ): Promise<Map<string, string[]>> {
+    const rows = await tx.scan(table('blob_refs'), {
+      index: 'holder',
+      lower: [owner, kind, prefix],
+      // The first string past every one that starts with `prefix`.
+      upper: [
+        owner,
+        kind,
+        prefix.slice(0, -1) + String.fromCharCode(prefix.charCodeAt(prefix.length - 1) + 1),
+      ],
+      upperOpen: true,
+    })
+    const out = new Map<string, string[]>()
+    for (const r of rows) {
+      const holder = r.ref_id as string
+      const held = out.get(holder)
+      if (held) held.push(r.sha256 as string)
+      else out.set(holder, [r.sha256 as string])
+    }
+    return out
+  }
+
   /** Releases every reference `holder` held. */
   async dropRefs(tx: Tx, owner: string, kind: string, holder: string): Promise<void> {
     for (const sha of await this.holderRefs(tx, owner, kind, holder)) {
