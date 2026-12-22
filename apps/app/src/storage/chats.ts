@@ -17,7 +17,18 @@
 // Messages are JSON in the store's one encoding (`encodeStored` to write, `unplain` to read): an
 // attachment is a data URL, as the contract has it, and a `Blob`, a `File`, a date or binary data in
 // a message come back as what they were. What is different is listed in the pull request.
-import { encodeStored, legacyId, unplain } from '@dudko.dev/agent-store-indexeddb'
+//
+// A person's chat is never refused. Ids the contract cannot hold (none, empty, repeated) are given
+// by the move's rule, and a field the contract names with a value it does not take is kept aside
+// (`setAside`) and put back when the message is read.
+import {
+  breaksIdRules,
+  encodeStored,
+  generatedMessageId,
+  legacyId,
+  uniqueMessageIds,
+  unplain,
+} from '@dudko.dev/agent-store-indexeddb'
 import {
   byRecency,
   type AttachmentTexts,
@@ -262,12 +273,16 @@ export class PortChatHistory implements ChatRecordStore {
       }),
     )
     const head = asObject(answer?.chat)
-    if (!answer || !head) throw new Error('the chat could not be saved')
-    return {
-      merged: answer.merged === true,
-      head,
-      rows: Array.isArray(answer.messages) ? (answer.messages as PlainObject[]) : [],
+    if (!answer || !head || !Array.isArray(answer.messages)) {
+      throw new Error('the chat could not be saved')
     }
+    const rows = answer.messages as PlainObject[]
+    // The answer holds every message the chat has at this counter: the list need not count them.
+    this.state.counts.set(String(head.id), {
+      changeSeq: Number(head.changeSeq),
+      count: rows.length,
+    })
+    return { merged: answer.merged === true, head, rows }
   }
 
   /**
@@ -357,7 +372,9 @@ const headerOf = (head: PlainObject): Omit<Sourced, 'messages'> => ({
 
 /** `record` as it is now (the clone a put would take), its messages and usage in the store's form. */
 const take = (record: Sourced): Taken => {
-  const messages = Promise.all(record.messages.filter((m) => !m.remote).map(jsonOf))
+  const local = record.messages.filter((m) => !m.remote)
+  const ids = messageIds(record.id, local)
+  const messages = Promise.all(local.map((m, i) => jsonOf(m, ids[i]!)))
   const usage =
     record.totalUsage === undefined ? Promise.resolve(undefined) : encodeStored(record.totalUsage)
   // Awaited by the write, when its turn comes: not unhandled until then.
@@ -365,24 +382,99 @@ const take = (record: Sourced): Taken => {
   usage.catch(() => undefined)
   return {
     id: record.id,
-    title: record.title,
+    title: typeof record.title === 'string' ? record.title : 'New chat',
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
-    ...(record.source === undefined ? {} : { source: record.source }),
+    ...(typeof record.source === 'string' ? { source: record.source } : {}),
     usage,
     messages,
   }
 }
 
-/** A message as the store keeps it: the store's encoding, an id the contract takes. */
-const jsonOf = async (message: ChatMessage): Promise<PlainObject> => {
+/**
+ * The ids the messages of a chat are stored under, by the rule of the move: `legacy-<hash of the
+ * chat and the place>` for a message with none, the encoding of an id that breaks the rules of one,
+ * `<id>~<k>` for a repeated one. The same view gives the same ids, so saving it again adds nothing.
+ */
+const messageIds = (chatId: string, messages: readonly ChatMessage[]): string[] =>
+  uniqueMessageIds(
+    messages.map((m, i) => {
+      const id: unknown = m.id
+      if (typeof id !== 'string') return generatedMessageId(chatId, i)
+      return breaksIdRules(id) ? legacyId(id) : id
+    }),
+  )
+
+/** Where a message keeps the fields set aside: no field of a message is stored under this key. */
+const ASIDE = '@aside'
+
+const isText = (v: unknown) => typeof v === 'string'
+
+/** An object whose `fields`, where it has them, are all what `is` says. */
+const holds = (v: unknown, fields: string[], is: (x: unknown) => boolean): boolean => {
+  const o = asObject(v)
+  return o !== null && fields.every((f) => !(f in o) || is(o[f]))
+}
+
+const isListOf = (v: unknown, fields: string[]) =>
+  Array.isArray(v) && v.every((x) => holds(x, fields, isText))
+
+/** What the contract's `ChatMessage` takes in each field it names (`startedAt`: anything). */
+const TAKES: Record<string, (v: unknown) => boolean> = {
+  role: isText,
+  content: isText,
+  remote: (v) => typeof v === 'boolean',
+  usage: (v) =>
+    holds(
+      v,
+      [
+        'inputTokens',
+        'outputTokens',
+        'totalTokens',
+        'reasoningTokens',
+        'cachedInputTokens',
+        'cacheWriteTokens',
+      ],
+      (n) => typeof n === 'number',
+    ),
+  attachments: (v) => isListOf(v, ['name', 'mediaType']),
+  transcripts: (v) => isListOf(v, ['source', 'text']),
+}
+
+/**
+ * A field the contract would refuse the whole chat for (`usage: null`, a count that is not a
+ * number) is kept under `@aside`: to the contract and to a merge it is absent. `role` it requires,
+ * so an empty one stands in.
+ */
+const setAside = (json: PlainObject): void => {
+  const aside: Record<string, unknown[]> = {}
+  for (const [field, takes] of Object.entries(TAKES)) {
+    const has = field in json
+    if (has ? takes(json[field]) : field !== 'role') continue
+    aside[field] = has ? [json[field]] : []
+    if (field === 'role') json.role = ''
+    else delete json[field]
+  }
+  if (Object.keys(aside).length > 0) json[ASIDE] = aside
+}
+
+/** A message as the store keeps it: the store's encoding, under the id it is given. */
+const jsonOf = async (message: ChatMessage, id: string): Promise<PlainObject> => {
   const json = (await encodeStored(message)) as PlainObject
-  if (typeof json.id === 'string') json.id = legacyId(json.id)
+  json.id = id
+  setAside(json)
   return json
 }
 
 /** A stored row as a message: the key it had wins over its encoding. */
-const messageOf = (row: PlainObject): ChatMessage => ({
-  ...(unplain(row.json) as ChatMessage),
-  id: typeof row.legacyKey === 'string' ? row.legacyKey : String(row.msgId),
-})
+const messageOf = (row: PlainObject): ChatMessage => {
+  const { [ASIDE]: aside, ...json } = row.json as PlainObject
+  for (const [field, kept] of Object.entries((aside ?? {}) as Record<string, unknown[]>)) {
+    if (kept.length > 0) json[field] = kept[0]
+    else delete json[field]
+  }
+  return {
+    ...(unplain(json) as ChatMessage),
+    id: typeof row.legacyKey === 'string' ? row.legacyKey : String(row.msgId),
+  }
+}

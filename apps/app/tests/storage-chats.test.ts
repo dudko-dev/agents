@@ -372,24 +372,124 @@ describe('PortChatHistory', () => {
     assert.deepEqual((await store.get('empty'))!.messages, [])
   })
 
-  test('the messages of a chat are counted once for every change of it', async () => {
+  test('a list after a save reads no messages; a change made elsewhere is counted once', async () => {
     const backend = between(createMemoryBackend())
     const store = new PortChatHistory(backend)
-    const view = record(many(1001))
-    await store.save(view, undefined)
     const counted = () => backend.calls.filter((op) => op === 'messages.list').length
-    assert.equal((await store.list())[0]!.messageCount, 1001)
-    assert.equal(counted(), 3)
-    assert.equal((await new PortChatHistory(backend).list())[0]!.messageCount, 1001)
-    assert.equal(counted(), 3, 'not counted again')
+    const listed = async () => (await store.list())[0]!.messageCount
+    await store.save(record(many(1001)), undefined)
+    assert.equal(await listed(), 1001)
     const read = (await store.get('chat'))!
     await store.save(record([...read.messages, msg(1001)]), baseOf(read))
     backend.calls.length = 0
-    assert.equal((await store.list())[0]!.messageCount, 1002)
-    assert.equal(counted(), 3)
-    await store.delete('chat')
-    await store.put(record([msg(0)]))
-    assert.equal((await store.list())[0]!.messageCount, 1)
+    assert.equal(await listed(), 1002)
+    assert.equal(counted(), 0, 'the save answered what the chat has')
+    // A save that merges, and a record written as it is, answer it too.
+    await store.save(record([msg(5000)]), undefined)
+    assert.equal(await listed(), 1003)
+    await store.put(record([msg(0), msg(1)], { updatedAt: 2000 }))
+    assert.equal(await listed(), 2)
+    assert.equal(counted(), 0)
+    // Another tab's write is found by the header's counter.
+    await backend.call('messages.put', {
+      chatId: 'chat',
+      msgId: 'theirs',
+      ord: 100,
+      json: msg(2, { id: 'theirs' }),
+      contentAt: 2000,
+    })
+    assert.equal(await listed(), 3)
+    assert.equal(counted(), 1)
+    assert.equal((await new PortChatHistory(backend).list())[0]!.messageCount, 3)
+    assert.equal(counted(), 1, 'not counted again')
+  })
+
+  test('messages with no id, an empty one or a repeated one are saved under the move’s ids', async () => {
+    const { generatedMessageId } = await import('@dudko.dev/agent-store-indexeddb')
+    const backend = between(createMemoryBackend())
+    const store = new PortChatHistory(backend)
+    const none = (n: number) => msg(n, { id: undefined as never })
+    const view = record([
+      none(0),
+      msg(1, { id: '' }),
+      msg(2, { id: '' }),
+      msg(3, { id: 'x' }),
+      msg(4, { id: 'x' }),
+      msg(5, { id: 'x~2' }),
+      msg(6, { id: 'p%q' }),
+      msg(7, { id: 7 as never }),
+    ])
+    const ids = [
+      generatedMessageId('chat', 0),
+      '%',
+      '%~2',
+      'x',
+      'x~3',
+      'x~2',
+      'p%q',
+      generatedMessageId('chat', 7),
+    ]
+    const first = await store.save(view, undefined)
+    const read = (await store.get('chat'))!
+    assert.deepEqual(
+      read.messages.map((m) => m.id),
+      ids,
+    )
+    assert.deepEqual(said(read), said(view))
+    const rows = async () => (await backend.call('messages.list', { chatId: 'chat' })) as unknown
+    const stored = await rows()
+    // The same view again, on what the window took as its base: nothing is added or rewritten.
+    await store.save(view, baseOf(first.record))
+    assert.deepEqual(await rows(), stored)
+    // What was read, saved back: the ids do not drift.
+    const next = await store.get('chat')
+    await store.save(record(next!.messages), baseOf(next!))
+    assert.deepEqual(await rows(), stored)
+    // And written as they are, the same.
+    await store.put(view)
+    assert.deepEqual(await rows(), stored)
+    await store.putMerged('chat', () => view)
+    assert.deepEqual(await rows(), stored)
+    // On a base that another tab's save made old, only the window's new turn is added.
+    const mine = await store.save(view, baseOf(first.record))
+    await new PortChatHistory(backend).save(record([...read.messages, msg(8)]), baseOf(read))
+    await store.save(record([...view.messages, none(9)]), baseOf(mine.record))
+    const all = (await store.get('chat'))!.messages
+    assert.equal(all.length, ids.length + 2)
+    assert.equal(new Set(all.map((m) => m.id)).size, all.length)
+  })
+
+  test('a field the contract would refuse is kept aside and comes back; no chat is refused', async () => {
+    const backend = createMemoryBackend()
+    const store = new PortChatHistory(backend)
+    const odd = [
+      msg(0, { usage: { inputTokens: NaN, outputTokens: 1 } as never }),
+      msg(1, { usage: null as never }),
+      msg(2, { content: null as never }),
+      msg(3, { role: undefined as never }),
+      msg(4, { attachments: [{ name: null, mediaType: 7 }] as never }),
+      msg(5, { attachments: {} as never }),
+      msg(6, { transcripts: [{ source: 1 }] as never }),
+      msg(7, { remote: 0 as never }),
+      msg(8, { '@aside': 'a field of that name', '@@more': 1 } as never),
+    ]
+    // (A clone would hold an `undefined` role; JSON does not.)
+    const kept = odd.map((m) =>
+      Object.fromEntries(Object.entries(m).filter(([, v]) => v !== undefined)),
+    )
+    const view = record(odd, { title: undefined as never, source: 3 as never } as never)
+    await store.save(view, undefined)
+    const read = (await store.get('chat'))!
+    assert.deepEqual(read.messages, kept)
+    assert.equal(read.title, 'New chat')
+    assert.equal('source' in read, false)
+    // A merge takes such a field for absent and keeps it.
+    const other = (await store.get('chat'))!
+    await new PortChatHistory(backend).save(record([...other.messages, msg(9)]), baseOf(other))
+    const merged = await store.save(record([...read.messages, msg(10)]), baseOf(read))
+    assert.equal(merged.merged, true)
+    assert.deepEqual(merged.record.messages.slice(0, odd.length), kept)
+    assert.equal(merged.record.messages.length, odd.length + 2)
   })
 
   test('a very long chat: a save of one more turn writes that turn, not the chat', async () => {
