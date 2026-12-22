@@ -2,7 +2,7 @@
 // imports, so a test can serve it from any origin it likes. `idb` is bundled in, as it is in an
 // app's own build.
 import { build } from 'esbuild'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -19,3 +19,55 @@ await build({
   logLevel: 'warning',
 })
 process.stdout.write('build/page.js\n')
+
+// The previous release's storage code and the next release's (see web/legacy/entry.ts), for the tests
+// of the move: the same sources twice, each with the version constants of its release pinned (the
+// sources carry the NEXT release's once the app switch changes them, and the previous release's
+// must stay what it was). The replacement must find its constant: a source that no longer has one
+// fails the build, rather than testing one number twice.
+const constant = (file, name, version) => ({
+  name: `${name}-${version}`,
+  setup(b) {
+    b.onLoad({ filter: file }, (args) => {
+      const text = readFileSync(args.path, 'utf8')
+      const pattern = new RegExp(`const ${name} = \\d+`)
+      if (!pattern.test(text)) throw new Error(`${args.path}: no "const ${name} = <n>"`)
+      return { contents: text.replace(pattern, `const ${name} = ${version}`), loader: 'ts' }
+    })
+  },
+})
+const bundle = (globalName, outfile, versions) =>
+  build({
+    entryPoints: [join(root, 'web', 'legacy', 'entry.ts')],
+    outfile: join(root, 'build', outfile),
+    bundle: true,
+    format: 'iife',
+    globalName,
+    target: 'es2022',
+    platform: 'browser',
+    legalComments: 'none',
+    logLevel: 'warning',
+    alias: { '@dudko.dev/agent-web': join(root, 'web', 'legacy', 'core-shim.ts') },
+    define: { __VERSIONS__: JSON.stringify(versions), 'process.env.NODE_ENV': '"production"' },
+    plugins: [
+      constant(/agent-web[\\/]src[\\/]storage[\\/]db\.ts$/, 'DB_VERSION', versions.core),
+      constant(/agent-web-ui[\\/]src[\\/]chat-history\.ts$/, 'DB_VERSION', versions.chats),
+    ],
+  })
+await bundle('__old', 'legacy.js', {
+  core: 3,
+  chats: 1,
+  models: 1,
+  memory: 1,
+  voices: 1,
+  knowledge: 2,
+})
+await bundle('__next', 'next.js', {
+  core: 4,
+  chats: 2,
+  models: 2,
+  memory: 2,
+  voices: 2,
+  knowledge: 3,
+})
+process.stdout.write('build/legacy.js build/next.js\n')

@@ -17,6 +17,7 @@ import 'package:dudko_agent/dudko_agent.dart' show RunSnapshot, mimeFromPath;
 import 'package:dudko_agent_store/ports.dart';
 
 import '../port_util.dart';
+import '../run_resume.dart';
 import 'canonical.dart';
 import 'item.dart';
 import 'message_ids.dart';
@@ -459,7 +460,7 @@ class RunsHandler extends Handler {
         : snapshot['status'] is String
         ? snapshot['status'] as String
         : 'unknown';
-    final resumable = live != null && live.status != 'complete' && live.remaining.isNotEmpty;
+    final resumable = live != null && runCanResume(live);
     final String? sessionId;
     if (live != null) {
       sessionId = live.sessionId.isEmpty ? null : keyOf(live.sessionId).id;

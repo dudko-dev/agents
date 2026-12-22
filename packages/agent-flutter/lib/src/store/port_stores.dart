@@ -27,6 +27,7 @@ import 'package:dudko_agent_store/ports.dart';
 
 import '../state/json.dart';
 import 'port_util.dart';
+import 'run_resume.dart';
 
 /// The core's `ContextStore` on the storage ports: the agent's own transcript per session.
 ///
@@ -182,8 +183,8 @@ class PortRunStore {
   /// Where the app's other instances hear of a checkpoint (`runs` notices).
   final SyncScope? sync;
 
-  // A run a resume can continue: not complete, with steps left.
-  static bool _resumable(RunSnapshot s) => s.status != 'complete' && s.remaining.isNotEmpty;
+  // A run a resume can continue: what `resolveResume` takes (see `run_resume.dart`).
+  static bool _resumable(RunSnapshot s) => runCanResume(s);
 
   Future<void> _put(RunSnapshot s) async {
     final run = keyOf(s.runId);

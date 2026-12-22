@@ -10,6 +10,7 @@ const here = dirname(fileURLToPath(import.meta.url))
 
 export const ORIGIN = 'https://dudko-store.test'
 export const PAGE_BUNDLE = process.env.DUDKO_STORE_PAGE ?? join(here, '..', 'build', 'page.js')
+const BUILD = join(here, '..', 'build')
 
 /** The Chromium to launch: `DUDKO_STORE_CHROME`, else the one a sandbox preinstalls, else the download. */
 export const chromiumOptions = (): LaunchOptions => {
@@ -22,7 +23,8 @@ export const chromiumOptions = (): LaunchOptions => {
   }
 }
 
-/** Routes `ORIGIN` on a context (or page): the page's HTML and its one script. */
+/** Routes `ORIGIN` on a context (or page): the page's HTML and its script; `/move.html` also loads
+ * the previous and the next release's storage code (`web/legacy/entry.ts`) for the move's tests. */
 export const serve = async (target: BrowserContext | Page): Promise<void> => {
   await target.route(`${ORIGIN}/**`, (route) => {
     const url = new URL(route.request().url())
@@ -33,10 +35,21 @@ export const serve = async (target: BrowserContext | Page): Promise<void> => {
         body: readFileSync(PAGE_BUNDLE),
       })
     }
+    if (url.pathname === '/legacy.js' || url.pathname === '/next.js') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'text/javascript',
+        body: readFileSync(join(BUILD, url.pathname.slice(1))),
+      })
+    }
+    const scripts =
+      url.pathname === '/move.html'
+        ? '<script src="/page.js"></script><script src="/legacy.js"></script><script src="/next.js"></script>'
+        : '<script src="/page.js"></script>'
     return route.fulfill({
       status: 200,
       contentType: 'text/html',
-      body: '<!doctype html><meta charset="utf-8"><script src="/page.js"></script>',
+      body: `<!doctype html><meta charset="utf-8">${scripts}`,
     })
   })
 }

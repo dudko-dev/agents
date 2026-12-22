@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **A run is resumable by one rule everywhere** (`runCanResume`, `lib/src/store/run_resume.dart`):
+  the one the core applies when a resume starts (`resolveResume`): not complete, with steps left -
+  or an Orchestrator run, whose graph carries on with none left - and an attempt that is a whole
+  number from 1 (or none yet). The port-backed run store (`PortRunStore`), the move of the old
+  database and the sembast store the app used before (`SembastRunStore.interrupted`) all use it, so
+  that a run offered to resume is never one that is refused when it is resumed.
+
 ## 0.6.0
 
 _2026-12-21_

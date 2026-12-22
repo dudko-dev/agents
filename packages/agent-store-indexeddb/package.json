@@ -8,7 +8,8 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
-    "./conformance": "./src/conformance.ts"
+    "./conformance": "./src/conformance.ts",
+    "./move": "./src/move/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -28,7 +29,8 @@
         "inputs": [
           "default",
           "^production",
-          "{workspaceRoot}/packages/agent-protocol/storage/**/*"
+          "{workspaceRoot}/packages/agent-protocol/storage/**/*",
+          "{workspaceRoot}/apps/app/src/**/*"
         ]
       },
       "test:e2e": {
@@ -43,12 +45,18 @@
         ],
         "cache": true,
         "inputs": [
-          "default"
+          "default",
+          "{workspaceRoot}/packages/agent-web/src/**/*",
+          "{workspaceRoot}/packages/agent-web-ui/src/**/*",
+          "{workspaceRoot}/apps/app/src/knowledge/**/*",
+          "{workspaceRoot}/apps/app/src/state/**/*"
         ]
       }
     },
     "implicitDependencies": [
-      "@dudko.dev/agent-protocol"
+      "@dudko.dev/agent-protocol",
+      "@dudko.dev/agent-web",
+      "@dudko.dev/agent-web-ui"
     ]
   },
   "dependencies": {
