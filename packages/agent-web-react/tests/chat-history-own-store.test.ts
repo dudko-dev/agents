@@ -7,12 +7,12 @@ import { useCallback, useReducer, useState } from 'react'
 import {
   agentStateReducer,
   createInitialAgentState,
-  isChatHistory,
+  isChatRecordStore,
   mergeChatRecord,
   type AgentAction,
   type AgentUiState,
   type ChatBase,
-  type ChatHistory,
+  type ChatRecordStore,
   type ChatRecord,
   type ChatSummary,
   type UseAgentReturn,
@@ -30,7 +30,7 @@ const msg = (id: string, role: 'user' | 'assistant', content: string) => ({
   pending: false,
 })
 
-class OwnStore implements ChatHistory {
+class OwnStore implements ChatRecordStore {
   readonly dbName = undefined
   readonly chats = new Map<string, ChatRecord>()
   readonly calls: string[] = []
@@ -44,10 +44,6 @@ class OwnStore implements ChatHistory {
     this.calls.push(`get ${id}`)
     return this.chats.get(id)
   }
-  async put(record: ChatRecord) {
-    this.calls.push(`put ${record.id}`)
-    this.chats.set(record.id, record)
-  }
   async save(view: ChatRecord, base: ChatBase | undefined) {
     this.calls.push(`save ${view.id}`)
     const out = mergeChatRecord(view, this.chats.get(view.id), base)
@@ -57,10 +53,6 @@ class OwnStore implements ChatHistory {
   async delete(id: string) {
     this.calls.push(`delete ${id}`)
     this.chats.delete(id)
-  }
-  async clear() {
-    this.calls.push('clear')
-    this.chats.clear()
   }
 }
 
@@ -92,9 +84,9 @@ const run = (goal: string, answer: string, runId: string, at: number): AgentActi
   { type: 'event', event: { type: 'final', text: answer }, at: at + 2 },
 ]
 
-test('own store: it is a ChatHistory, and the hook opens the latest chat from it', async (t) => {
+test('own store: it is a ChatRecordStore, and the hook opens the latest chat from it', async (t) => {
   const own = new OwnStore()
-  assert.equal(isChatHistory(own), true)
+  assert.equal(isChatRecordStore(own), true)
   own.chats.set('old', {
     id: 'old',
     title: 'older',

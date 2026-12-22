@@ -1,8 +1,9 @@
 # Unreleased
 
 ### :tada: Enhancements
-- `ChatHistory`: the interface of where saved chats live (`list`, `get`, `put`, `save`, `delete`, `clear`, `dbName`). `ChatHistoryStore` (IndexedDB or memory) implements it and stays the default; `saveChat(store, ...)` takes any `ChatHistory` and calls its `save`, which is on `ChatHistoryStore` what `saveChat` did (the stored record read and the merged one written in one transaction). `isChatHistory(value)`. A host that keeps chats elsewhere passes its own store
-- `ChatHistoryStoreOptions.version`: the schema version of the chat database (default 1, unchanged). A host that moves its chats out of the database sets a higher one, so that a copy of the package that still opens at 1 gets `VersionError`. A version the database is already above fails with `VersionError` too
+- `ChatRecordStore`: the interface of where saved chats live (`list`, `get`, `save`, `delete`, and an optional `dbName`). `ChatHistoryStore` (IndexedDB or memory) implements it and stays the default; `saveChat(store, ...)` takes any `ChatRecordStore` and calls its `save`, which is on `ChatHistoryStore` what `saveChat` did (the stored record read and the merged one written in one transaction). `isChatRecordStore(value)`. A host that keeps chats elsewhere passes its own store
+- `ChatHistoryStore` gained `save`, the method of that interface: a subclass that has a `save` of its own must rename it
+- `ChatHistoryStoreOptions.version`: the schema version of the chat database (default 1, unchanged). A host that moves its chats out of the database sets a higher one, so that a copy of the package that still opens at 1 gets `VersionError`. A version the database is already above fails with `VersionError` too; one that is not a whole number of at least 1 is a `RangeError`
 
 # 1.11.1 / 2026-12-18
 

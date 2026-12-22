@@ -3,17 +3,17 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   ChatHistoryStore,
-  isChatHistory,
+  isChatRecordStore,
   mergeChatRecord,
   saveChat,
   type AttachmentTexts,
   type ChatBase,
-  type ChatHistory,
+  type ChatRecordStore,
   type ChatRecord,
   type ChatSummary,
 } from '../dist/index.js'
 
-// `ChatHistory` is the seam between the chat UI and where chats are kept: `useChatHistory`,
+// `ChatRecordStore` is the seam between the chat UI and where chats are kept: `useChatHistory`,
 // `<AgentChat history>` and the element's `history` take any object that has it. `ChatHistoryStore`
 // (IndexedDB, or memory) is the one that ships.
 
@@ -35,7 +35,7 @@ const chat = (id: string, updatedAt: number, ...contents: string[]): ChatRecord 
 })
 
 /** A store of chats in a Map, that records what it was asked: any host's own store looks so. */
-class OwnStore implements ChatHistory {
+class OwnStore implements ChatRecordStore {
   readonly dbName: string | undefined
   readonly chats = new Map<string, ChatRecord>()
   readonly calls: string[] = []
@@ -52,10 +52,6 @@ class OwnStore implements ChatHistory {
     this.calls.push(`get ${id}`)
     return this.chats.get(id)
   }
-  async put(record: ChatRecord) {
-    this.calls.push(`put ${record.id}`)
-    this.chats.set(record.id, record)
-  }
   texts: unknown[] = []
   async save(view: ChatRecord, base: ChatBase | undefined, texts?: AttachmentTexts) {
     this.calls.push(`save ${view.id}`)
@@ -67,10 +63,6 @@ class OwnStore implements ChatHistory {
   async delete(id: string) {
     this.calls.push(`delete ${id}`)
     this.chats.delete(id)
-  }
-  async clear() {
-    this.calls.push('clear')
-    this.chats.clear()
   }
 }
 
@@ -137,11 +129,11 @@ test('seam: ChatHistoryStore.save hands the words of a title on to the merge', a
   assert.equal(out.record.title, 'Voz')
 })
 
-test('seam: ChatHistoryStore has every member of ChatHistory, in memory and on IndexedDB', async () => {
+test('seam: ChatHistoryStore has every member of ChatRecordStore, in memory and on IndexedDB', async () => {
   for (const store of [
     new ChatHistoryStore({ memory: true }),
     new ChatHistoryStore({ dbName: freshDb() }),
-  ] satisfies ChatHistory[]) {
+  ] satisfies ChatRecordStore[]) {
     await store.put(chat('a', 1, 'one'))
     await store.save(chat('b', 2, 'two'), undefined)
     assert.deepEqual(
@@ -162,13 +154,13 @@ test('seam: dbName is the shared database, and undefined for memory', () => {
   assert.equal(new ChatHistoryStore().dbName, 'agent-web-react')
 })
 
-test('isChatHistory: a store of chats is one - the shipped one and any with the members', () => {
-  assert.equal(isChatHistory(new ChatHistoryStore({ memory: true })), true)
-  assert.equal(isChatHistory(new OwnStore()), true)
-  assert.equal(isChatHistory({ list() {}, get() {}, save() {}, delete() {} }), true)
+test('isChatRecordStore: a store of chats is one - the shipped one and any with the members', () => {
+  assert.equal(isChatRecordStore(new ChatHistoryStore({ memory: true })), true)
+  assert.equal(isChatRecordStore(new OwnStore()), true)
+  assert.equal(isChatRecordStore({ list() {}, get() {}, save() {}, delete() {} }), true)
 })
 
-test('isChatHistory: nothing else is - a flag, nothing, a hook’s result, a partial store', () => {
+test('isChatRecordStore: nothing else is - a flag, nothing, a hook’s result, a partial store', () => {
   for (const not of [
     true,
     false,
@@ -185,7 +177,7 @@ test('isChatHistory: nothing else is - a flag, nothing, a hook’s result, a par
     { list() {}, get() {}, save() {} },
     { list: 1, get: 1, save: 1, delete: 1 },
   ]) {
-    assert.equal(isChatHistory(not), false, JSON.stringify(not))
+    assert.equal(isChatRecordStore(not), false, JSON.stringify(not))
   }
 })
 
@@ -240,4 +232,22 @@ test('version: the object store of another name is made at the new version too',
   await s.put(chat('c', 1, 'a'))
   assert.equal(await versionOf(db), 3)
   assert.equal((await s.get('c'))?.id, 'c')
+})
+
+test('version: not a whole number of at least 1 is a RangeError naming it, and nothing is opened', async () => {
+  for (const [bad, shown] of [
+    [0, '0'],
+    [1.5, '1.5'],
+    ['2', '"2"'],
+    [1e300, '1e+300'],
+  ] as const) {
+    const db = freshDb()
+    const store = new ChatHistoryStore({ dbName: db, version: bad as number })
+    await assert.rejects(
+      store.list(),
+      (e: Error) => e instanceof RangeError && e.message.endsWith(`, not ${shown}`),
+      String(bad),
+    )
+    assert.ok(!(await indexedDB.databases()).some((d) => d.name === db), String(bad))
+  }
 })

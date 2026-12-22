@@ -161,7 +161,7 @@ against its production build.
 - `agent-web-ui/src/approval-queue.ts` — `createApprovalQueue`, the consent queue behind the controller's (`useAgent`'s)
   `approve` / `deny` (the core's `onRequest`): a request whose `signal` aborts (the core's
   `timeoutMs`, a stop) leaves it, so no stale resolver is kept. `tests/approval-queue.test.ts`.
-- `agent-web-ui/src/chat-history.ts` — `ChatHistory` (the seam `useChatHistory` and `<AgentChat history>`
+- `agent-web-ui/src/chat-history.ts` — `ChatRecordStore` (the seam `useChatHistory` and `<AgentChat history>`
   take: any store of the host's own, `tests/chat-history-own-store.test.ts`) and `ChatHistoryStore`
   (raw IndexedDB, memory fallback). Its connection is
   closed on `versionchange` and let go on the browser's `close` (listeners, not the `on*`

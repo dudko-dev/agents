@@ -62,11 +62,11 @@ import { adoptShadowStyles, adoptStyles } from './styles.js'
 
 export * from './events.js'
 // The saved chats' store, for the `history` property (`new ChatHistoryStore({ dbName })`, or a
-// `ChatHistory` of your own): from the element, so a page on the browser build needs no second
+// `ChatRecordStore` of your own): from the element, so a page on the browser build needs no second
 // import.
 export {
   ChatHistoryStore,
-  type ChatHistory,
+  type ChatRecordStore,
   type ChatHistoryStoreOptions,
 } from '@dudko.dev/agent-web-ui'
 // The chat-id rule and `#chat=<id>` (the `chat` attribute / property; a page's own binding).
@@ -413,7 +413,7 @@ export class AgentChatElement extends Base {
 
   /**
    * Saved chats: `true` (the default: IndexedDB, with the Chats panel), `false` (none), or a
-   * `ChatHistoryStore` of `@dudko.dev/agent-web-ui` (any `ChatHistory` takes its place).
+   * `ChatHistoryStore` of `@dudko.dev/agent-web-ui` (any `ChatRecordStore` takes its place).
    */
   get history(): unknown {
     return this.#history

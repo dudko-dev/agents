@@ -1,4 +1,5 @@
-import { FILES_STORE, openAgentWebDB } from '../storage/db.js'
+import type { IDBPDatabase } from 'idb'
+import { FILES_STORE, withAgentWebDB } from '../storage/db.js'
 import type { VirtualFile } from './vfs.js'
 
 /**
@@ -25,9 +26,20 @@ export interface VfsStore {
   all(prefix: string): Promise<VirtualFile[]>
 }
 
+/**
+ * `delete` of the shipped memory store that says whether the entry was there, in one step: not
+ * part of `VfsStore` (whose `delete` answers nothing, as in the Dart and Rust cores) and not
+ * exported from the package.
+ */
+export let takeFromMemory: (store: MemoryVfsStore, key: string) => boolean
+
 /** Files in memory (tests, private mode): what `VirtualFileSystem({ memory: true })` uses. */
 export class MemoryVfsStore implements VfsStore {
   private readonly files = new Map<string, VirtualFile>()
+
+  static {
+    takeFromMemory = (store, key) => store.files.delete(key)
+  }
 
   async get(key: string): Promise<VirtualFile | undefined> {
     return this.files.get(key)
@@ -46,7 +58,7 @@ export class MemoryVfsStore implements VfsStore {
 export interface IndexedDBVfsStoreOptions {
   /** IndexedDB database name, forwarded to the shared owner (default 'agent-web'). */
   dbName?: string
-  /** The schema version to open the database at (default: the package's own - see `AgentWebDBOptions`). */
+  /** The schema version to open the database at (see `AgentWebDBOptions.version`). */
   version?: number
 }
 
@@ -63,30 +75,25 @@ export class IndexedDBVfsStore implements VfsStore {
     this.version = opts.version
   }
 
-  private open() {
-    return openAgentWebDB({ dbName: this.dbName, version: this.version })
+  /** One operation on the database (`withAgentWebDB`). */
+  private use<T>(f: (db: IDBPDatabase) => Promise<T>): Promise<T> {
+    return withAgentWebDB({ dbName: this.dbName, version: this.version }, f)
   }
 
   async get(key: string): Promise<VirtualFile | undefined> {
-    const db = await this.open()
-    return (await db.get(FILES_STORE, key)) as VirtualFile | undefined
+    return (await this.use((db) => db.get(FILES_STORE, key))) as VirtualFile | undefined
   }
 
   async put(key: string, file: VirtualFile): Promise<void> {
-    const db = await this.open()
-    await db.put(FILES_STORE, file, key)
+    await this.use((db) => db.put(FILES_STORE, file, key))
   }
 
   async delete(key: string): Promise<void> {
-    const db = await this.open()
-    await db.delete(FILES_STORE, key)
+    await this.use((db) => db.delete(FILES_STORE, key))
   }
 
   async all(prefix: string): Promise<VirtualFile[]> {
-    const db = await this.open()
-    return (await db.getAll(
-      FILES_STORE,
-      IDBKeyRange.bound(prefix, `${prefix}\uffff`),
-    )) as VirtualFile[]
+    const range = IDBKeyRange.bound(prefix, `${prefix}\uffff`)
+    return (await this.use((db) => db.getAll(FILES_STORE, range))) as VirtualFile[]
   }
 }

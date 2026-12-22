@@ -50,12 +50,15 @@ behind every decision.
 - `src/storage/db.ts` — the single IndexedDB owner (keys/secrets/sessions): one connection per
   database, closed on `versionchange` (another tab's deletion or upgrade is never held up) and let
   go when the browser closes it; the next use opens it again - a new, empty database after a
-  deletion, a `VersionError` after an upgrade by a newer copy. `tests/db-versionchange.test.ts`
-  (every store; each part has a mutation check). The schema version is an OPTION of the opener
-  (`AgentWebDBOptions.version`, forwarded by every store); the default stays `DB_VERSION` (3) - a
-  host that does not ask is never moved to a version it cannot go back from, so never raise the
-  default for a host's sake (`tests/db-version-option.test.ts`). The page keeps one connection per
-  name: a second, different version is refused.
+  deletion, the database at its new version after an upgrade. `tests/db-versionchange.test.ts`
+  (every store; each part has a mutation check). **The version rule** (`tests/db-version-page.test.ts`,
+  every order, same tick, two tabs): with no `version` asked, the database is opened as it is and
+  upgraded only below `DB_VERSION` (3) - never raise the default for a host's sake, a host that does
+  not ask must never be moved to a version it cannot go back from; a higher one without the stores is
+  an error, never a write. A `version` a page asked for is remembered per name for its life and used
+  by every opener of the page; an unversioned connection below it is moved (closed, reopened). Every
+  store of the package runs its operation through `withAgentWebDB`, which the move waits for: a new
+  store operation must use it too, not hold a handle from `openAgentWebDB` across an await.
 - `src/llm/` — `generate`/`stream`/`generateStructured` (`generateText` with `Output.object`: AI
   SDK v7 deprecates `generateObject` / `streamObject`, do not bring them back; the helper keeps a
   failed attempt a `NoObjectGeneratedError` with `usage` and `finishReason`), `tool-loop`, `context-editing`

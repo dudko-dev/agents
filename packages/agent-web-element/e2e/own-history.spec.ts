@@ -4,7 +4,7 @@ import { answers, openPage, send } from './helpers.ts'
 import { startPageServer, type IPageServer } from './page-server.ts'
 
 /**
- * `history` takes any `ChatHistory`, not only the IndexedDB `ChatHistoryStore`: a page whose chats
+ * `history` takes any `ChatRecordStore`, not only the IndexedDB `ChatHistoryStore`: a page whose chats
  * live somewhere else hands the element its own store. Here a store in the page's memory that
  * records every call it gets; the element lists its chats, opens one, saves a turn through its
  * `save`, and makes no IndexedDB database of its own for it.
@@ -36,10 +36,8 @@ const OWN = `
         .sort((a, b) => b.updatedAt - a.updatedAt)
     },
     async get(id) { calls.push('get ' + id); return chats.get(id) },
-    async put(record) { calls.push('put ' + record.id); chats.set(record.id, record) },
     async save(view) { calls.push('save'); chats.set(view.id, view); return { record: view, merged: false } },
     async delete(id) { calls.push('delete ' + id); chats.delete(id) },
-    async clear() { calls.push('clear'); chats.clear() },
   }
   window.chats = chats
   document.getElementById('chat').history = window.own

@@ -35,17 +35,18 @@ export type ChatSummary = Omit<ChatRecord, 'messages'> & { messageCount: number 
  * - once a write is durable, the other tabs of the origin hear which chat changed - a `chats`
  *   notice, `postStorageChange(dbName, { kind: 'chats', op, key })` of the core - when the store
  *   is one they share (`dbName` set); never a message, never a title.
+ *
+ * These four are all the chat UI asks of a store. (`ChatHistoryStore` has more - `put`, a record
+ * written as it is, and `clear` - which the app's backup uses on that class.)
  */
-export interface ChatHistory {
+export interface ChatRecordStore {
   /**
    * The database the tabs share: the name the `chats` notices go out under (and
-   * `useChatHistory` listens under). `undefined` for a store nothing of which is shared (memory).
+   * `useChatHistory` listens under). Absent for a store nothing of which is shared (memory).
    */
-  readonly dbName: string | undefined
+  readonly dbName?: string
   list(): Promise<ChatSummary[]>
   get(id: string): Promise<ChatRecord | undefined>
-  /** Store a record as it is (a restore, an import): no merge. */
-  put(record: ChatRecord): Promise<void>
   /**
    * Save the chat as a window shows it, merged with what another window saved since `base`
    * (`mergeChatRecord`: the rules, `merged` says whether the stored chat was the truth). Resolves
@@ -57,7 +58,6 @@ export interface ChatHistory {
     texts?: AttachmentTexts,
   ): Promise<{ record: ChatRecord; merged: boolean }>
   delete(id: string): Promise<void>
-  clear(): Promise<void>
 }
 
 export interface ChatHistoryStoreOptions {
@@ -101,7 +101,7 @@ const committed = (tx: IDBTransaction, r: IDBRequest): Promise<void> =>
  * notice from the core's `postStorageChange` - the id, never a message), and `useChatHistory`
  * there refreshes.
  */
-export class ChatHistoryStore implements ChatHistory {
+export class ChatHistoryStore implements ChatRecordStore {
   /** The IndexedDB database (undefined in memory): the name its `chats` notices go out under. */
   readonly dbName: string | undefined
   private readonly name: string
@@ -129,6 +129,14 @@ export class ChatHistoryStore implements ChatHistory {
    */
   private open(): Promise<IDBDatabase> {
     if (this.db) return this.db
+    if (!(Number.isSafeInteger(this.version) && this.version >= DB_VERSION)) {
+      return Promise.reject(
+        new RangeError(
+          `the version of "${this.name}" must be a whole number of at least ${DB_VERSION}, ` +
+            `not ${JSON.stringify(this.version) ?? String(this.version)}`,
+        ),
+      )
+    }
     const opening: Promise<IDBDatabase> = new Promise<IDBDatabase>((resolve, reject) => {
       const r = indexedDB.open(this.name, this.version)
       r.onupgradeneeded = () => {
@@ -227,7 +235,7 @@ export class ChatHistoryStore implements ChatHistory {
     return written
   }
 
-  /** `ChatHistory.save`: `mergeChatRecord` inside one readwrite transaction (`putMerged`). */
+  /** `ChatRecordStore.save`: `mergeChatRecord` inside one readwrite transaction (`putMerged`). */
   async save(
     view: ChatRecord,
     base: ChatBase | undefined,
@@ -469,15 +477,15 @@ export const mergeChatRecord = (
  * (`putMerged`), so another tab's save cannot land between the two.
  */
 export const saveChat = async (
-  store: ChatHistory,
+  store: ChatRecordStore,
   view: ChatRecord,
   base: ChatBase | undefined,
   texts?: AttachmentTexts,
 ): Promise<{ record: ChatRecord; merged: boolean }> => store.save(view, base, texts)
 
-/** `value` is a store of chats (`ChatHistory`) - what `<AgentChat history>` is told from a hook's result. */
-export const isChatHistory = (value: unknown): value is ChatHistory => {
-  const v = value as Partial<Record<keyof ChatHistory, unknown>> | null | undefined
+/** `value` is a store of chats (`ChatRecordStore`) - what `<AgentChat history>` is told from a hook's result. */
+export const isChatRecordStore = (value: unknown): value is ChatRecordStore => {
+  const v = value as Partial<Record<keyof ChatRecordStore, unknown>> | null | undefined
   return (
     typeof v === 'object' &&
     v !== null &&

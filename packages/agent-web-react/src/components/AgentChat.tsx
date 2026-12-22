@@ -6,8 +6,8 @@ import type { VirtualFileSystem } from '@dudko.dev/agent-web'
 import {
   activeElementOf,
   ChatHistoryStore,
-  isChatHistory,
-  type ChatHistory,
+  isChatRecordStore,
+  type ChatRecordStore,
   type ChatChange,
   chatPresetIdOf,
   chatPresetLook,
@@ -216,10 +216,10 @@ export interface AgentChatProps {
   // ── features ───────────────────────────────────────────────────────────────
   /**
    * Saved conversations in IndexedDB with a sidebar to switch between them:
-   * `true` (default store), your own `ChatHistoryStore` (or any `ChatHistory`: a store of
+   * `true` (default store), your own `ChatHistoryStore` (or any `ChatRecordStore`: a store of
    * your own), or the result of your own `useChatHistory()` (e.g. to render the list elsewhere).
    */
-  history?: boolean | ChatHistory | UseChatHistoryReturn
+  history?: boolean | ChatRecordStore | UseChatHistoryReturn
   /**
    * Sidebar open at first (default: on a wide panel yes; on a narrow one —
    * under `narrowWidth` — it starts closed and opens over the chat).
@@ -683,7 +683,7 @@ const AgentChatInner = ({
 
   // History: an external hook result, or our own over the given / default store.
   const external = isHistoryHook(history) ? history : undefined
-  const [ownStore] = useState(() => (isChatHistory(history) ? history : new ChatHistoryStore()))
+  const [ownStore] = useState(() => (isChatRecordStore(history) ? history : new ChatHistoryStore()))
   // A chat named by the host at mount opens instead of the latest one.
   const [named] = useState(() => chatId !== undefined)
   const own = useChatHistory(agent, {

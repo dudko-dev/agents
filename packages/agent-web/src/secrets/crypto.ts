@@ -1,5 +1,5 @@
 import type { IDBPDatabase } from 'idb'
-import { KEYS_STORE, openAgentWebDB } from '../storage/db.js'
+import { KEYS_STORE, withAgentWebDB } from '../storage/db.js'
 
 const KEY_ID = 'vault-key-v1'
 
@@ -68,8 +68,10 @@ export const vaultKeyOf = (db: IDBPDatabase): Promise<CryptoKey> => {
  * end up encrypting under different keys. It is the key of the database as it is NOW: after
  * another tab deleted it, the key of the new one.
  */
-export const getOrCreateVaultKey = async (dbName?: string, version?: number): Promise<CryptoKey> =>
-  vaultKeyOf(await openAgentWebDB({ dbName, version }))
+export const getOrCreateVaultKey = async (
+  dbName?: string,
+  { version }: { version?: number } = {},
+): Promise<CryptoKey> => withAgentWebDB({ dbName, version }, vaultKeyOf)
 
 export interface EncryptedBlob {
   /** 96-bit random IV, fresh per write. */

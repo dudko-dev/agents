@@ -106,15 +106,6 @@ test('store: a namespace that contains a colon overlaps the namespace before the
   assert.equal(await a.read('/x.txt'), undefined)
 })
 
-test('store: it takes the place of memory, dbName and version, which are then not read', async () => {
-  const { store, files } = logging()
-  const vfs = new VirtualFileSystem({ store, memory: true, dbName: 'never-opened', version: 99 })
-  await vfs.write('/a.txt', 'a')
-  assert.equal(files.size, 1)
-  const names = (await indexedDB.databases()).map((d) => d.name)
-  assert.ok(!names.includes('never-opened'))
-})
-
 test('store: with no dbName nothing is announced, and the file system has none', async () => {
   const { store } = logging()
   const vfs = new VirtualFileSystem({ store })
@@ -187,20 +178,72 @@ test('store: deleting a file that is not there is false, tells nobody and is not
   assert.deepEqual(calls, ['get default:/nope.txt', 'delete default:/nope.txt'])
 })
 
-test('store: two deletes of one file at the same time both say it was there - as on IndexedDB always', async () => {
-  // The file system asks whether the file is there, then deletes it: two calls that start together
-  // both ask first. This was the case on IndexedDB; in memory it is new (the old in-memory file
-  // system deleted from its map in one step), and nothing in this repository deletes one path twice
-  // at once. Listed so a port-backed store's answer (the one that deleted says true) is a known,
-  // intended difference.
+test('store: of two deletes of one file at once, in memory one says it was there, and one is told', async () => {
+  for (const vfs of [
+    new VirtualFileSystem({ memory: true }),
+    new VirtualFileSystem({ store: new MemoryVfsStore() }),
+  ]) {
+    await vfs.write('/a.txt', 'a')
+    const told: string[] = []
+    vfs.onChange((c) => told.push(c.type))
+    const both = await Promise.all([vfs.delete('/a.txt'), vfs.delete('/a.txt')])
+    assert.deepEqual(both, [true, false])
+    assert.deepEqual(told, ['delete'])
+    assert.equal(await vfs.read('/a.txt'), undefined)
+  }
+})
+
+test('store: any other store is asked, then told to delete - two deletes at once both say true', async () => {
+  // `VfsStore.delete` answers nothing (the shape the Dart and Rust cores have too), so the file
+  // system asks first: two calls that start together both ask before either deletes. So it has
+  // always been on IndexedDB.
   const { store } = logging()
   const vfs = new VirtualFileSystem({ store })
   await vfs.write('/a.txt', 'a')
-  const told: string[] = []
-  vfs.onChange((c) => told.push(c.type))
-  const both = await Promise.all([vfs.delete('/a.txt'), vfs.delete('/a.txt')])
-  assert.deepEqual(both, [true, true])
-  assert.deepEqual(told, ['delete', 'delete'])
+  assert.deepEqual(await Promise.all([vfs.delete('/a.txt'), vfs.delete('/a.txt')]), [true, true])
+})
+
+test('store: a subclass of the memory store is a store like any other: its own delete runs', async () => {
+  const deleted: string[] = []
+  class Kept extends MemoryVfsStore {
+    override async delete(key: string): Promise<void> {
+      deleted.push(key)
+      await super.delete(key)
+    }
+  }
+  const vfs = new VirtualFileSystem({ store: new Kept() })
+  await vfs.write('/a.txt', 'a')
+  assert.equal(await vfs.delete('/a.txt'), true)
+  assert.deepEqual(deleted, ['default:/a.txt'])
+})
+
+test('store: a subclass of the file system may have members of its own called `store`', async () => {
+  class Workspace extends VirtualFileSystem {
+    store = 'mine'
+  }
+  const vfs = new Workspace({ memory: true })
+  await vfs.write('/a.txt', 'a')
+  assert.equal((await vfs.read('/a.txt'))?.content, 'a')
+  assert.equal(vfs.store, 'mine')
+})
+
+test('store: given together with memory, dbName or version it is a TypeError naming them', () => {
+  const store = new MemoryVfsStore()
+  for (const [opts, named] of [
+    [{ memory: true }, 'memory'],
+    [{ memory: false }, 'memory'],
+    [{ dbName: 'x' }, 'dbName'],
+    [{ version: 4 }, 'version'],
+    [{ dbName: 'x', version: 4 }, 'dbName`, `version'],
+  ] as const) {
+    assert.throws(
+      () => new VirtualFileSystem({ store, ...opts }),
+      (e: Error) => e instanceof TypeError && e.message.includes(`with \`${named}\``),
+      JSON.stringify(opts),
+    )
+  }
+  // `namespace` and `maxFileBytes` are the file system's own, not the store's.
+  new VirtualFileSystem({ store, namespace: 'n', maxFileBytes: 1, memory: undefined })
 })
 
 test('store: onChange listeners hear a write and a delete of this file system', async () => {

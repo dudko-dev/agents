@@ -125,7 +125,7 @@ const WAYS: Record<string, (dbName: string) => Promise<unknown>> = {
     new IndexedDBVault({ dbName: d, version: 4 }).deleteSecret('k'),
   'IndexedDBVault.listSecretIds': (d) =>
     new IndexedDBVault({ dbName: d, version: 4 }).listSecretIds(),
-  getOrCreateVaultKey: (d) => getOrCreateVaultKey(d, 4),
+  getOrCreateVaultKey: (d) => getOrCreateVaultKey(d, { version: 4 }),
   'IndexedDBStore.load': (d) => new IndexedDBStore({ dbName: d, version: 4 }).load('c'),
   'IndexedDBStore.replace': (d) =>
     new IndexedDBStore({ dbName: d, version: 4 }).replace('c', [{ role: 'user', content: 'hi' }]),
@@ -174,39 +174,6 @@ test('version: the same version again reuses the one connection', async () => {
   const a = await openAgentWebDB({ dbName: name, version: 4 })
   const b = await openAgentWebDB({ dbName: name, version: 4 })
   assert.equal(a, b)
-})
-
-test('version: asking for another version than the open one is refused, not upgraded under its users', async () => {
-  const name = fresh()
-  await openAgentWebDB({ dbName: name, version: 4 })
-  await assert.rejects(openAgentWebDB({ dbName: name, version: 5 }), /already open .* version 4/)
-  assert.equal(await versionOf(name), 4)
-})
-
-test('version: an opener that names none uses the open connection, whatever its version', async () => {
-  const name = fresh()
-  const a = await openAgentWebDB({ dbName: name, version: 4 })
-  const b = await openAgentWebDB({ dbName: name })
-  assert.equal(a, b)
-  assert.equal(b.version, 4)
-})
-
-test('version: a version the database is already above fails with VersionError, and is not cached', async () => {
-  const name = fresh()
-  forceCloseDatabase(unwrap(await openAgentWebDB({ dbName: name, version: 4 })))
-  await assert.rejects(openAgentWebDB({ dbName: name, version: 3 }), { name: 'VersionError' })
-  // The failed open stays no cached rejection: asking for the right version works.
-  const db = await openAgentWebDB({ dbName: name, version: 4 })
-  assert.equal(db.version, 4)
-})
-
-test('version: not a whole number of at least 1 is a RangeError, and nothing is opened', async () => {
-  for (const bad of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
-    const name = fresh()
-    await assert.rejects(openAgentWebDB({ dbName: name, version: bad }), RangeError, String(bad))
-    const names = (await indexedDB.databases()).map((d) => d.name)
-    assert.ok(!names.includes(name), `${bad}: a database was made`)
-  }
 })
 
 test('version: databases of other names are independent', async () => {
