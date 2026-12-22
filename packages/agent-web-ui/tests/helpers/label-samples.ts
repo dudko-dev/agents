@@ -54,6 +54,8 @@ const TEXT_KEYS = [
   'recording',
   'audioAttachment',
   'transcriptOf',
+  'chatUnsavedElsewhere',
+  'chatNotDeleted',
   'elicitationLead',
   'elicitationLeadHelper',
   'elicitationFrom',
