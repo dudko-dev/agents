@@ -13,7 +13,7 @@
 //  - settings are held in memory: `load` once before the first `read`;
 //  - a setting that could not be written stays for the visit, and goes with the next write;
 //  - the whole settings are not written before they were read;
-//  - "forget everything" also removes what does not read as a note.
+//  - "forget everything" also removes what does not read as a note, or as a lesson.
 import { expect, test } from './helpers.ts'
 
 /** The same calls on a notes store; ids, which are random, by the order they were first seen. */
@@ -643,6 +643,46 @@ test.describe('notes, models, settings: where the two differ on purpose', () => 
       return { old, port: a.readLastBackup(), during, after: b.readLastBackup() }
     })
     expect(out).toEqual({ old: 1234, port: 1234, during: 5678, after: 5678 })
+  })
+
+  test('lessons: forget everything leaves no lesson row, whatever it reads as; skills stay', async ({
+    adapters,
+  }) => {
+    const out = await adapters.evaluate(async () => {
+      const backend = await __ad.IndexedDbStorage.open('forget-lessons', { broadcast: false })
+      const port = new __ad.PortLessonFiles(backend)
+      const files = new __ad.VirtualFileSystem({ store: port })
+      const lessons = new __ad.LessonsStore(files, () => port.clear())
+      await lessons.save(__ad.lessonOf('one'))
+      await lessons.save(__ad.lessonOf('one', { content: __ad.CHANGED }))
+      const rows = {
+        empty: {},
+        origin: { origin: { kind: 'learned', at: 1, revision: 1 } },
+        textless: { name: 'textless' },
+        other: 'not an object',
+      }
+      for (const [id, json] of Object.entries(rows)) await backend.call('lessons.put', { id, json })
+      // Names no file path can carry back to their row.
+      const slashed = { name: 'slashed', description: 'd', content: 'c' }
+      await backend.call('lessons.put', { id: 'a/b', json: slashed })
+      await backend.call('kv.put', { ns: 'lesson-undo', key: 'x/y', json: { name: 'x' } })
+      const skill = { name: 'mine', description: 'd', content: 'c' }
+      await backend.call('skills.put', { id: 'mine', json: skill })
+
+      const count = async (op: string, args = {}) =>
+        ((await backend.call(op, args)) as { items: unknown[] }).items.length
+      const all = async () => ({
+        lessons: await count('lessons.list'),
+        undo: await count('kv.list', { ns: 'lesson-undo' }),
+        skills: await count('skills.list'),
+      })
+      const before = await all()
+      await lessons.clear()
+      return { before, after: await all(), shown: lessons.getSnapshot().lessons.length }
+    })
+    expect(out.before).toEqual({ lessons: 6, undo: 2, skills: 1 })
+    expect(out.after).toEqual({ lessons: 0, undo: 0, skills: 1 })
+    expect(out.shown).toBe(0)
   })
 
   test('notes: forget everything also removes what does not read as a note', async ({

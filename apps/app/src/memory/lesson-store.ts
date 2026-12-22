@@ -59,8 +59,11 @@ export class LessonsStore implements SkillStore {
   private rev = 0
   private snapshot: LessonsSnapshot = { lessons: [], before: {}, loaded: false, rev: 0 }
   private readonly listeners = new Set<() => void>()
+  private readonly wipe: (() => Promise<void>) | undefined
 
-  constructor(files: VirtualFileSystem) {
+  /** `wipe`: also called by `clear`, for a store that can hold what reads as no file. */
+  constructor(files: VirtualFileSystem, wipe?: () => Promise<void>) {
+    this.wipe = wipe
     this.files = files
     this.inner = new VfsSkillStore(files, DIR)
   }
@@ -224,6 +227,7 @@ export class LessonsStore implements SkillStore {
     // Through the core's store first (its `skills` notice: the other tabs' agents drop them),
     // then whatever else is left in the two folders.
     for (const lesson of stored) await this.inner.remove(lesson.name)
+    await this.wipe?.()
     for (const dir of [DIR, UNDO])
       for (const info of await this.files.list(dir)) await this.files.delete(info.path)
     await this.reload()

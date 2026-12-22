@@ -101,6 +101,11 @@ abstract class RowFiles implements VfsStore {
     return []
   }
 
+  /** The Web Lock the changes of one row take turns by. */
+  protected lockOf(id: string): string {
+    return `agent-store:${this.dbName ?? ''}:${this.table}:${id}`
+  }
+
   private at(path: string): { folder: string; file: string } | undefined {
     if (!path.startsWith(`${this.dir}/`)) return undefined
     const rest = path.slice(this.dir.length + 1)
@@ -152,7 +157,7 @@ abstract class RowFiles implements VfsStore {
       throw new Error(`not a file of ${this.table}: ${path}`)
     }
     const key = keyOf(at.folder)
-    await locked(`agent-store:${this.dbName ?? ''}:${this.table}:${key.id}`, async () => {
+    await locked(this.lockOf(key.id), async () => {
       const row = await this.row(at.folder)
       if (content === undefined && !row) return
       const entry = this.change(row?.entry, at.folder, at.file, content)
@@ -203,8 +208,9 @@ const parsed = (folder: string, content: string) => {
   return { name: skill.name, description: skill.description, content: skill.content }
 }
 
+// A row with no text to write makes no `SKILL.md`: a damaged one must not fail every listing.
 const skillMd = (e: Entry) =>
-  e.name === undefined
+  e.name === undefined || typeof e.content !== 'string'
     ? []
     : [
         {
@@ -254,6 +260,23 @@ const UNDO = 'lesson-undo'
 export class PortLessonFiles extends RowFiles {
   constructor(backend: PortBackend, options: PortNotebookOptions = {}) {
     super(backend, 'lessons', '/lessons', options)
+  }
+
+  /**
+   * Every lesson's row and every Undo record, by listing them: a row that makes no file (damaged,
+   * or written by something else) is in no listing of files, and "Forget everything" means it too.
+   * Skills are not touched.
+   */
+  async clear(): Promise<void> {
+    await turnsOf(this.backend).write(async () => {
+      for (const record of await readAllPages(this.backend, 'lessons.list', {})) {
+        const id = String(record.id)
+        await locked(this.lockOf(id), () => this.backend.call('lessons.delete', { id }))
+      }
+      for (const item of await readAllPages(this.backend, 'kv.list', { ns: UNDO })) {
+        await this.backend.call('kv.delete', { ns: UNDO, key: item.key })
+      }
+    })
   }
 
   protected filesOf(entry: Entry) {
