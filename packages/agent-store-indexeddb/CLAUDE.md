@@ -15,7 +15,8 @@ changed THERE first, with its scenario; this package follows.
 ## Layout
 
 - `src/ports.ts` - the contract's constants, `StorageError`, `StorageNotice`, `StorageBackend`,
-  the id and base64 helpers. `order.ts` (`ck`, `prefixUpperBound`: PURE, Node tests load them),
+  the id and base64 helpers. `put-blob.ts` (`putBlob`: bytes put in as a blob in parts; the move
+  and the app's file adapters share it). `order.ts` (`ck`, `prefixUpperBound`: PURE, Node tests load them),
   `keys.ts`, `cursor.ts`, `sha256.ts` (synchronous, incremental), `merge.ts` (a copy of
   `reference/merge.ts` without its fault hooks, held to it by a differential test),
   `validate.ts` + `args-schema.gen.ts` (the arguments check: GENERATED from the contract by

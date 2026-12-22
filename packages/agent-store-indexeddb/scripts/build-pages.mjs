@@ -73,9 +73,10 @@ await bundle('__next', 'next.js', {
 process.stdout.write('build/legacy.js build/next.js\n')
 
 // The app's stores on the ports beside the core's own stores they stand for (web/adapters/entry.ts),
-// for the differential tests of apps/app/src/storage. The core is the shim again: the adapters reach
-// it only for the change notices. The UI package is taken from its source (the chat history and the
-// order it gives chats), so no package has to be built before the pages are.
+// for the differential tests of apps/app/src/storage. The core is a shim of its own sources: the
+// names the adapters and the app's classes on them use. The UI package is taken from its source
+// (the chat history and the order it gives chats), so no package has to be built before the pages
+// are.
 await build({
   entryPoints: [join(root, 'web', 'adapters', 'entry.ts')],
   outfile: join(root, 'build', 'adapters.js'),
@@ -87,7 +88,7 @@ await build({
   legalComments: 'none',
   logLevel: 'warning',
   alias: {
-    '@dudko.dev/agent-web': join(root, 'web', 'legacy', 'core-shim.ts'),
+    '@dudko.dev/agent-web': join(root, 'web', 'adapters', 'core-shim.ts'),
     '@dudko.dev/agent-web-ui': join(root, '..', 'agent-web-ui', 'src', 'chat-history.ts'),
   },
   define: { 'process.env.NODE_ENV': '"production"' },

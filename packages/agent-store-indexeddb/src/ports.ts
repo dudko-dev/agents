@@ -170,21 +170,30 @@ export const jsonEquals = (a: unknown, b: unknown): boolean => {
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
 
 export const bytesToBase64 = (bytes: Uint8Array): string => {
-  const parts: string[] = []
-  const CHUNK = 0x6000 // a multiple of 3: no padding inside a chunk
-  for (let at = 0; at < bytes.length; at += CHUNK) {
-    let s = ''
-    const end = Math.min(at + CHUNK, bytes.length)
-    for (let i = at; i < end; i += 3) {
-      const n = (bytes[i]! << 16) | ((bytes[i + 1] ?? 0) << 8) | (bytes[i + 2] ?? 0)
-      s += B64[(n >> 18) & 63]! + B64[(n >> 12) & 63]!
-      s += i + 1 < bytes.length ? B64[(n >> 6) & 63]! : '='
-      s += i + 2 < bytes.length ? B64[n & 63]! : '='
-    }
-    parts.push(s)
+  // The character codes, then one decode: adding a file's characters to a string one by one takes
+  // most of a second for a few megabytes.
+  const out = new Uint8Array(Math.ceil(bytes.length / 3) * 4)
+  const whole = bytes.length - (bytes.length % 3)
+  let o = 0
+  for (let i = 0; i < whole; i += 3) {
+    const n = (bytes[i]! << 16) | (bytes[i + 1]! << 8) | bytes[i + 2]!
+    out[o++] = B64_CODES[n >> 18]!
+    out[o++] = B64_CODES[(n >> 12) & 63]!
+    out[o++] = B64_CODES[(n >> 6) & 63]!
+    out[o++] = B64_CODES[n & 63]!
   }
-  return parts.join('')
+  if (whole < bytes.length) {
+    const two = bytes.length - whole === 2
+    const n = (bytes[whole]! << 16) | (two ? bytes[whole + 1]! << 8 : 0)
+    out[o++] = B64_CODES[n >> 18]!
+    out[o++] = B64_CODES[(n >> 12) & 63]!
+    out[o++] = two ? B64_CODES[(n >> 6) & 63]! : 0x3d
+    out[o] = 0x3d
+  }
+  return new TextDecoder().decode(out)
 }
+
+const B64_CODES = new TextEncoder().encode(B64)
 
 const B64_INDEX = (() => {
   const t = new Int16Array(128).fill(-1)
