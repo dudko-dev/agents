@@ -1091,6 +1091,11 @@ describe('the storage namespace and the network', () => {
     assert.match(drop, /db\.onversionchange = \(\) => db\.close\(\)/)
     assert.match(read('knowledge/db.ts'), /const DB = STORAGE\.knowledge/)
     assert.equal(STORAGE.knowledge, 'agent-app-knowledge')
+    // The one other name it may be given: the index's own on the storage ports.
+    assert.match(
+      read('knowledge/db.ts'),
+      /type Database = typeof STORAGE\.knowledge \| typeof STORAGE\.search/,
+    )
     assert.match(
       read('knowledge/app.ts'),
       /new URL\('\.\/knowledge\.worker\.ts', import\.meta\.url\), \{ type: 'module' \}/,

@@ -1,12 +1,13 @@
 // The search index with its vectors on the storage ports (`apps/app/src/storage/vectors.ts`)
 // against the index's own database (`IdbKnowledgeStore`), in a real browser: the same calls go to
 // the engine over each, and what it answers - hits, counts, the vectors read back, what one tab
-// makes of what another did - is compared. The documents and chunks are in the same database on
-// both sides; only where the vectors are differs.
+// makes of what another did - is compared. Over the ports the documents and chunks have a
+// database of their own (`agent-app-search`), as the move shuts the old one for good.
 //
 // The intended differences (each a line of the pull request; the unit tests of the app have them):
 //  - vectors are kept by the hash of a chunk's text, one for a text in several places;
 //  - the model already current keeps its vectors when it is set again (the old store cleared them);
+//  - an index built again keeps its vectors (the old store's went with their chunks);
 //  - the vectors go in a write of their own, before the text they were made of.
 import type { Page } from '@playwright/test'
 import { expect, test } from './helpers.ts'
@@ -18,7 +19,10 @@ type Side = 'old' | 'port'
 /** A tab's index: the engine over one side, with a toy embedder, as `globalThis.__k`. */
 const setup = (page: Page, side: Side) =>
   page.evaluate(async (side) => {
-    const disk = new __ad.IdbKnowledgeStore(() => {})
+    const disk =
+      side === 'port'
+        ? new __ad.IdbKnowledgeStore(() => {}, 'agent-app-search')
+        : new __ad.IdbKnowledgeStore(() => {})
     const backend =
       side === 'port'
         ? await __ad.IndexedDbStorage.open('store-k', { broadcast: false })
@@ -65,7 +69,7 @@ const setup = (page: Page, side: Side) =>
 /** The databases of the side before, gone: each side starts from nothing. */
 const wipe = (page: Page) =>
   page.evaluate(async () => {
-    for (const name of ['agent-app-knowledge', 'store-k'])
+    for (const name of ['agent-app-knowledge', 'agent-app-search', 'store-k'])
       await new Promise((resolve, reject) => {
         const request = indexedDB.deleteDatabase(name)
         request.onsuccess = resolve
@@ -128,6 +132,56 @@ test.describe('the index: the same calls, the same answers', () => {
     // The script means something: vectors were read back, and a hit was found by meaning.
     expect(JSON.stringify(old)).toContain(`file:/a.md#0 ${MODEL} `)
     expect(JSON.stringify(old)).toContain('"match":"meaning"')
+  })
+})
+
+test.describe('the first start on the ports, after the move', () => {
+  test('the index is built again and no unchanged text is embedded again', async ({ adapters }) => {
+    const docs = Array.from(
+      { length: 40 },
+      (_, i) => [`/d${i}.md`, `# Note ${i}\n\nA pipe payment, number ${i}.\n`] as const,
+    )
+    await wipe(adapters)
+    await setup(adapters, 'old')
+    const before = await adapters.evaluate(
+      async ({ docs, MODEL }) => {
+        const k = (globalThis as any).__k
+        for (const [path, text] of docs) await k.engine.put(k.doc(path, text))
+        return { sent: await k.embedAll(MODEL), vectors: await k.read() }
+      },
+      { docs, MODEL },
+    )
+    expect(before.sent).toBe(40)
+    // The previous release's page goes before the move, as it does in the app.
+    await adapters.reload()
+    await adapters.waitForFunction(() => (globalThis as any).__ready === true)
+    await adapters.evaluate(async () => {
+      const backend = await __ad.IndexedDbStorage.open('store-k', { broadcast: false })
+      await __ad.moveFromIdb({ backend, parseSkill: __ad.parseSkillMarkdown })
+      await backend.close()
+    })
+    await setup(adapters, 'port')
+    const after = await adapters.evaluate(
+      async ({ docs, MODEL }) => {
+        const k = (globalThis as any).__k
+        const old = await __ad.outcome(() => new __ad.IdbKnowledgeStore(() => {}).docs())
+        // As the service: the model told when the index opens, then every document again.
+        await k.engine.vectorModel(MODEL)
+        for (const [path, text] of docs) await k.engine.put(k.doc(path, text))
+        const status = k.engine.vectorStatus()
+        const again = await k.embedAll(MODEL)
+        const vectors = await k.read()
+        await k.engine.put(k.doc('/d7.md', '# Note 7\n\nCompost instead.\n', 2))
+        return { old, status, again, vectors, changed: await k.embedAll(MODEL) }
+      },
+      { docs, MODEL },
+    )
+    expect(after.old).toEqual({ error: 'VersionError' })
+    expect(after.status).toMatchObject({ embedded: 40, chunks: 40, pending: 0 })
+    expect(after.again).toBe(0)
+    // The very vectors, of the very chunks.
+    expect(after.vectors).toEqual(before.vectors)
+    expect(after.changed).toBe(1)
   })
 })
 

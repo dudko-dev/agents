@@ -24,6 +24,12 @@ export const STORAGE = {
    */
   knowledge: 'agent-app-knowledge',
   /**
+   * The documents and chunks of the same index once the app keeps its data on the storage ports
+   * (their vectors are then behind the ports: `storage/vectors.ts`): a database of its own, not
+   * opened yet - `knowledge` is shut out for good by the move.
+   */
+  search: 'agent-app-search',
+  /**
    * The assistant's own notes, kept from one chat to the next (Settings → Memory,
    * `memory/store.ts`): about the person, their work and projects, decisions, preferences. A
    * database of its own: "Forget everything" there clears this one and the lessons and nothing
@@ -80,6 +86,7 @@ export const DATABASES = [
   STORAGE.models,
   STORAGE.files,
   STORAGE.knowledge,
+  STORAGE.search,
   STORAGE.skills,
   STORAGE.memory,
   STORAGE.lessons,

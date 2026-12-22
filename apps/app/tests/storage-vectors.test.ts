@@ -18,6 +18,7 @@ import type { PortBackend } from '../src/storage/ports.ts'
 import { NO_VECTORS, PortKnowledgeStore, forgetVectors } from '../src/storage/vectors.ts'
 
 const MODEL = 'google|gemini-embedding-001|768'
+const OLD = 'old'
 const OTHER = 'openai|text-embedding-3-small|768'
 const PIPES = 'Payment for the pipe repair, settled on Friday.'
 const GARDEN = 'Compost and raised beds by the shed.'
@@ -286,15 +287,82 @@ describe('PortKnowledgeStore', () => {
     assert.deepEqual(await held(backend), hashes(PIPES))
   })
 
-  test('an index built anew forgets the vectors', async () => {
+  test('an index built anew keeps the vectors: only a changed text is embedded again', async () => {
+    // With the model told before the documents come back, as the service does, or after.
+    for (const told of ['before', 'after']) {
+      const backend = createMemoryBackend()
+      const disk = new MemoryKnowledgeStore()
+      const engine = new KnowledgeEngine(new PortKnowledgeStore(disk, backend))
+      await engine.put(fileDoc('/a.md', PIPES))
+      await engine.put(fileDoc('/garden.md', GARDEN))
+      await embedAll(engine)
+      const rebuilt = new KnowledgeEngine(new PortKnowledgeStore(disk, backend), {
+        tokenizer: 'new',
+      })
+      assert.deepEqual(await rebuilt.open(), { rebuilt: true })
+      assert.equal(disk.chunksById.size, 0)
+      assert.deepEqual((await held(backend)).sort(), hashes(PIPES, GARDEN))
+      if (told === 'before') await rebuilt.vectorModel(MODEL)
+      await rebuilt.put(fileDoc('/a.md', PIPES))
+      await rebuilt.put(fileDoc('/garden.md', 'Changed.', 2))
+      if (told === 'after') await rebuilt.vectorModel(MODEL)
+      else assert.equal(rebuilt.vectorStatus().pending, 1, 'told before: known at once')
+      assert.equal(await embedAll(rebuilt), 1, told)
+      assert.equal(rebuilt.vectorStatus().pending, 0)
+    }
+  })
+
+  test('turned off after a rebuild, with none read here yet, they are forgotten', async () => {
     const backend = createMemoryBackend()
     const disk = new MemoryKnowledgeStore()
     const engine = new KnowledgeEngine(new PortKnowledgeStore(disk, backend))
     await engine.put(fileDoc('/a.md', PIPES))
     await embedAll(engine)
-    await new KnowledgeEngine(new PortKnowledgeStore(disk, backend), { tokenizer: 'new' }).open()
+    const rebuilt = new KnowledgeEngine(new PortKnowledgeStore(disk, backend), { tokenizer: 'new' })
+    await rebuilt.open()
+    await rebuilt.vectorModel(undefined)
     assert.deepEqual(await held(backend), [])
     assert.deepEqual(await backend.call('vectors.model', {}), { model: null })
+  })
+
+  test('another model after a rebuild empties them, the same one keeps them', async () => {
+    const backend = createMemoryBackend()
+    const disk = new MemoryKnowledgeStore()
+    const engine = new KnowledgeEngine(new PortKnowledgeStore(disk, backend))
+    await engine.put(fileDoc('/a.md', PIPES))
+    await embedAll(engine)
+    const rebuilt = new KnowledgeEngine(new PortKnowledgeStore(disk, backend), { tokenizer: 'new' })
+    await rebuilt.vectorModel(MODEL)
+    assert.deepEqual(await held(backend), hashes(PIPES))
+    await rebuilt.vectorModel(OTHER)
+    assert.deepEqual(await held(backend), [])
+  })
+
+  test('text no document holds is removed only once every document is in the index', async () => {
+    const backend = createMemoryBackend()
+    const disk = new MemoryKnowledgeStore()
+    const first = new KnowledgeEngine(new PortKnowledgeStore(disk, backend))
+    await first.put(fileDoc('/a.md', PIPES))
+    await first.put(fileDoc('/garden.md', GARDEN))
+    await first.put(fileDoc('/gone.md', 'Deleted since.'))
+    await embedAll(first)
+    const store = new PortKnowledgeStore(disk, backend)
+    const engine = new KnowledgeEngine(store, { tokenizer: 'new' })
+    const all = ['file:/a.md', 'file:/garden.md']
+    await engine.put(fileDoc('/a.md', PIPES))
+    assert.equal(await store.keepIndexed(all), false)
+    assert.equal((await held(backend)).length, 3)
+    await engine.put(fileDoc('/garden.md', GARDEN))
+    // A document with no text at all is in the index all the same.
+    await engine.put(fileDoc('/empty.md', ''))
+    assert.equal(await store.keepIndexed([...all, 'file:/empty.md']), true)
+    assert.deepEqual((await held(backend)).sort(), hashes(PIPES, GARDEN))
+    // What another worker put since is held too.
+    const other = new KnowledgeEngine(new PortKnowledgeStore(disk, backend), { tokenizer: 'new' })
+    await other.put(fileDoc('/theirs.md', 'Put by the other tab.'))
+    await embedAll(other)
+    assert.equal(await store.keepIndexed(all), true)
+    assert.deepEqual((await held(backend)).sort(), hashes(PIPES, GARDEN, 'Put by the other tab.'))
   })
 
   test('a backend without the three: no search by meaning, with a reason; words as ever', async () => {
@@ -303,7 +371,7 @@ describe('PortKnowledgeStore', () => {
     await memory.call('vectors.setModel', { model: MODEL })
     await memory.call('vectors.put', {
       model: MODEL,
-      items: [{ textHash: 'old', dim: 1, vec: 'AACAPw==' }],
+      items: [{ textHash: OLD, dim: 1, vec: 'AACAPw==' }],
     })
     const calls: string[] = []
     const backend = lacking(watched(memory, (op) => calls.push(op)))
@@ -326,13 +394,35 @@ describe('PortKnowledgeStore', () => {
     assert.equal((await engine.search({ kind: 'file', query: 'payment', limit: 8 })).length, 0)
     await engine.put(fileDoc('/a.md', PIPES))
     assert.equal((await engine.search({ kind: 'file', query: 'payment', limit: 8 })).length, 1)
-    // Both from the index being built anew (`reset`, then `resetVectors`); nothing else reaches it.
+    assert.equal(await store.keepIndexed([]), false)
+    // None of the calls it does have is made instead: nothing is listed, cleared or written.
     assert.deepEqual(
       calls.filter((op) => op.startsWith('vectors.')),
-      ['vectors.clear', 'vectors.clear'],
+      [],
     )
-    // Turned off: what there was is cleared (the name cannot be forgotten there).
+    // Turned off by the page: what there was is cleared (the name cannot be forgotten there).
+    assert.deepEqual(await held(memory), [OLD])
+    await forgetVectors(backend)
     assert.deepEqual(await held(memory), [])
+  })
+
+  test('all three or none: one of them missing is no search by meaning', async () => {
+    for (const op of ['vectors.get', 'vectors.delete', 'vectors.forget']) {
+      const store = new PortKnowledgeStore(
+        new MemoryKnowledgeStore(),
+        without(createMemoryBackend(), op),
+      )
+      assert.equal(await store.unsupported(), NO_VECTORS, op)
+    }
+  })
+
+  test('asking what a backend can do changes nothing in it', async () => {
+    const backend = createMemoryBackend()
+    await backend.call('vectors.setModel', { model: MODEL })
+    const before = await backend.call('conformance.dump', {})
+    const store = new PortKnowledgeStore(new MemoryKnowledgeStore(), backend)
+    assert.equal(await store.unsupported(), undefined)
+    assert.deepEqual(await backend.call('conformance.dump', {}), before)
   })
 
   test('a probe that failed for another reason is made again', async () => {

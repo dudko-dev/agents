@@ -50,6 +50,8 @@ test('every store the app opens is named by src/storage.ts', () => {
           /^(DB|KEY|RELOADED|CACHE|STORE)\b/.test(arg) ||
           // A file system in this page's memory opens no store (the lessons without IndexedDB).
           (/^\{\s*memory:\s*true\s*\}$/.test(arg) && /new\s+VirtualFileSystem/.test(m[0])) ||
+          // The search index's, one of two STORAGE names by its type (tests/knowledge.test.ts).
+          (arg === 'this.database' && path === 'knowledge/db.ts') ||
           // A name the service worker took from ownCaches() (the app's prefix only).
           (arg === 'own' && text.includes('for (const own of ownCaches(')) ||
           // The models' cache, which the service worker only looks at (written out there: it
@@ -107,6 +109,7 @@ test('the files, knowledge, memory and lessons databases are named apart from th
     STORAGE.models,
     STORAGE.files,
     STORAGE.knowledge,
+    STORAGE.search,
     STORAGE.skills,
     STORAGE.memory,
     STORAGE.lessons,
