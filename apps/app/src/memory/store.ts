@@ -62,7 +62,7 @@ export const factOf = (value: unknown): Fact | undefined => {
 }
 
 /** The facts of a list of records, at most the cap (the oldest kept): never more than it takes. */
-const factsOf = (values: unknown[]): Fact[] => {
+export const factsOf = (values: unknown[]): Fact[] => {
   const seen = new Set<string>()
   const out: Fact[] = []
   for (const value of values) {
@@ -78,7 +78,7 @@ const factsOf = (values: unknown[]): Fact[] => {
  * One change: given the facts as stored NOW, what to write (`put`) and delete (`remove`), and what
  * to answer. Pure, so the same plan runs inside a transaction or over the page's memory.
  */
-type Plan<T> = (facts: Fact[]) => { put?: Fact[]; remove?: string[]; result: T }
+export type Plan<T> = (facts: Fact[]) => { put?: Fact[]; remove?: string[]; result: T }
 
 const checked = (
   check: FactCheck,
@@ -102,7 +102,7 @@ const checked = (
 export class FactsStore {
   private facts: Fact[] = []
   private loaded = false
-  private loading: Promise<void> | undefined
+  protected loading: Promise<void> | undefined
   private rev = 0
   private snapshot: MemorySnapshot = { facts: [], loaded: false, rev: 0 }
   private readonly listeners = new Set<() => void>()
@@ -122,7 +122,7 @@ export class FactsStore {
 
   getSnapshot = (): MemorySnapshot => this.snapshot
 
-  private publish(facts: Fact[]): void {
+  protected publish(facts: Fact[]): void {
     this.facts = facts
     if (this.loaded) this.rev += 1
     this.loaded = true
@@ -182,7 +182,7 @@ export class FactsStore {
   }
 
   /** Run a change in ONE readwrite transaction (or over the page's memory), then tell the tabs. */
-  private async change<T>(plan: Plan<T>): Promise<T> {
+  protected async change<T>(plan: Plan<T>): Promise<T> {
     if (isFrozen()) throw new Error('frozen')
     await this.load()
     if (this.memoryOnly) {

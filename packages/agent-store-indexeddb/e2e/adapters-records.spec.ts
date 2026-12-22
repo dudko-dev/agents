@@ -1,0 +1,446 @@
+// The app's notes, model records and settings on the storage ports (`apps/app/src/storage`:
+// `memory.ts`, `models.ts`, `settings.ts`) against what they stand for - `memory/store.ts` and
+// `state/models-db.ts` over databases of their own, `state/settings.ts` over localStorage - in a
+// real browser: the same calls go to both, and what each answers and what other tabs hear is
+// compared.
+//
+// The intended differences (each is a test below, and a line of the pull request):
+//  - "forget everything" is one call a note, not one transaction: a failure part way through
+//    reaches the caller, and what is left is read again;
+//  - notes are one change at a time across tabs by a Web Lock, not by the database;
+//  - notes that cannot be read do not become notes of this page alone: what is held stays, a
+//    change fails;
+//  - settings are held in memory: `load` once before the first `read`.
+import { expect, test } from './helpers.ts'
+
+/** The same calls on a notes store; ids, which are random, by the order they were first seen. */
+const notes = `async (store) => {
+  const seen = []
+  const named = (v) =>
+    JSON.parse(JSON.stringify(v ?? null), (k, x) => {
+      if (typeof x !== 'string' || !/^f[a-z0-9]{9}$/.test(x)) return x
+      if (!seen.includes(x)) seen.push(x)
+      return 'id' + seen.indexOf(x)
+    })
+  const out = []
+  const step = async (label, f) => {
+    try {
+      out.push([label, named(await f()), named(store.getSnapshot())])
+    } catch (e) {
+      out.push([label, 'threw ' + e.message])
+    }
+  }
+  await step('load', () => store.load())
+  await step('add', () => store.add('My name is Ada', 'person'))
+  await step('the same again', () => store.add('my name is ada.', 'assistant'))
+  await step('empty', () => store.add('  ', 'person'))
+  await step('a secret', () => store.add('the key is AKIAIOSFODNN7EXAMPLE', 'person'))
+  await step('a card', () => store.add('card 4111 1111 1111 1111', 'person'))
+  await step('too long', () => store.add('x'.repeat(301), 'person'))
+  await step('another', () => store.add('Lives in Lisbon', 'assistant'))
+  const id = (text) => store.list().find((f) => f.text === text)?.id
+  const ada = id('My name is Ada')
+  await step('update', () => store.update(ada, 'My name is Ada L.'))
+  await step('update to itself', () => store.update(ada, 'My name is Ada L.'))
+  await step('update to another one', () => store.update(ada, 'lives in lisbon'))
+  await step('update what is not there', () => store.update('fnothing00', 'x'))
+  let gone
+  await step('remove', async () => (gone = await store.remove(ada)))
+  await step('remove again', () => store.remove(ada))
+  await step('put back', () => store.putBack(gone))
+  await step('put back over a taken id', () => store.putBack({ id: ada, text: 'Third', at: 5 }))
+  await step('put back from the future', () => store.putBack({ text: 'Fourth', at: 1e15 }))
+  for (let i = 0; i < 96; i += 1) await store.add('note number ' + i, 'person')
+  await step('one more than fits', () => store.add('one too many', 'person'))
+  await step('clear', () => store.clear())
+  await step('clear again', () => store.clear())
+  return out
+}`
+
+test.describe('notes, models, settings: the same calls, the same answers', () => {
+  test('notes: every change and every refusal', async ({ adapters }) => {
+    const out = await adapters.evaluate(async (script) => {
+      const run = eval(script)
+      const clock = () => {
+        let t = 1000
+        return () => (t += 1)
+      }
+      const backend = await __ad.IndexedDbStorage.open('store-notes', { broadcast: false })
+      return {
+        old: await run(new __ad.FactsStore({ now: clock() })),
+        port: await run(new __ad.PortFactsStore(backend, { now: clock(), dbName: 'port-notes' })),
+      }
+    }, notes)
+    expect(out.port).toEqual(out.old)
+    const said = Object.fromEntries(out.old.map((s: any) => [s[0], s[1]]))
+    expect(said['a secret'].problem).toBe('secret')
+    expect(said['one more than fits'].problem).toBe('full')
+    expect(said.clear).toBe(100)
+  })
+
+  test('notes: two tabs at once take the last place once, and keep one note once', async ({
+    adapters,
+    adaptersTab,
+  }) => {
+    const other = await adaptersTab()
+    const open = async () => {
+      const g = globalThis as any
+      const backend = await __ad.IndexedDbStorage.open('store-race', { broadcast: false })
+      g.pair = {
+        old: new __ad.FactsStore(),
+        port: new __ad.PortFactsStore(backend, { dbName: 'port-race' }),
+      }
+      await g.pair.old.load()
+      await g.pair.port.load()
+    }
+    await adapters.evaluate(open)
+    await adapters.evaluate(async () => {
+      for (const s of Object.values((globalThis as any).pair) as any[]) {
+        for (let i = 0; i < 99; i += 1) await s.add(`note number ${i}`, 'person')
+      }
+    })
+    await other.evaluate(open)
+    for (const side of ['old', 'port']) {
+      for (const round of [
+        ['the last place, taken here', 'the last place, taken there'],
+        ['the very same note', 'the very same note'],
+      ]) {
+        // Room for one.
+        await adapters.evaluate(
+          async ([side]) => {
+            const s = (globalThis as any).pair[side!]
+            await s.reload()
+            if (s.list().length === 100) await s.remove(s.list()[0].id)
+          },
+          [side],
+        )
+        const add = async ([side, text, at]: any[]) => {
+          await new Promise((r) => setTimeout(r, at - Date.now()))
+          return (globalThis as any).pair[side].add(text, 'person')
+        }
+        const at = Date.now() + 200
+        const both = await Promise.all([
+          adapters.evaluate(add, [side, round[0], at]),
+          other.evaluate(add, [side, round[1], at]),
+        ])
+        const problems = both.map((r: any) => (r.ok ? 'ok' : r.problem)).sort()
+        const count = await adapters.evaluate(async (side) => {
+          const s = (globalThis as any).pair[side]
+          await s.reload()
+          return s.list().length
+        }, side)
+        const refused = round[0] === round[1] ? 'duplicate' : 'full'
+        expect([side, problems, count]).toEqual([side, ['ok', refused].sort(), 100])
+      }
+    }
+  })
+
+  test('notes and models: the other tabs hear the same', async ({ adapters, adaptersTab }) => {
+    const other = await adaptersTab()
+    await other.evaluate(async () => {
+      for (const name of ['agent-app-memory', 'agent-app-models', 'port-memory', 'port-models']) {
+        __ad.hear(name)
+      }
+    })
+    await adapters.evaluate(async () => {
+      const backend = await __ad.IndexedDbStorage.open('store-hear', { broadcast: false })
+      const stores = [
+        new __ad.FactsStore(),
+        new __ad.PortFactsStore(backend, { dbName: 'port-memory' }),
+      ]
+      for (const s of stores) {
+        const { fact } = (await s.add('a note', 'person')) as any
+        await s.add('a note', 'person')
+        await s.update(fact.id, 'another')
+        await s.remove(fact.id)
+        await s.remove(fact.id)
+        await s.clear()
+      }
+      const record = { provider: 'openai', listing: { at: 1, models: [] }, overrides: {} }
+      for (const m of [__ad.oldModels, __ad.portModels(backend, { dbName: 'port-models' })]) {
+        await m.putModels(record)
+        await m.deleteModels('openai')
+        await m.deleteRemovedModels()
+      }
+    })
+    await other.waitForTimeout(500)
+    const heard = await other.evaluate(async () => ({
+      notes: [__ad.heardOf('agent-app-memory'), __ad.heardOf('port-memory')],
+      models: [__ad.heardOf('agent-app-models'), __ad.heardOf('port-models')],
+    }))
+    expect(heard.notes[1]).toEqual(heard.notes[0])
+    expect(heard.notes[0].length).toBe(3)
+    expect(heard.models[1]).toEqual(heard.models[0])
+    expect(heard.models[0].length).toBe(2)
+  })
+
+  test('models: what is put is read, and what is deleted is not', async ({ adapters }) => {
+    const out = await adapters.evaluate(async () => {
+      const backend = await __ad.IndexedDbStorage.open('store-models', { broadcast: false })
+      const run = async (m: typeof __ad.oldModels) => {
+        const said: unknown[] = []
+        const get = async (p: string) => said.push(await __ad.outcome(() => m.getModels(p)))
+        const record = (provider: string, n: number) => ({
+          provider,
+          listing: { at: n, models: [{ id: `model-${n}`, '@at': n }] },
+          overrides: { fast: `model-${n}` },
+          imageModel: n > 1 ? 'img' : undefined,
+        })
+        await get('openai')
+        await m.putModels(record('openai', 1))
+        await m.putModels(record('google', 2))
+        await get('openai')
+        await m.putModels(record('openai', 3))
+        await get('openai')
+        await m.deleteModels('openai')
+        await m.deleteModels('openai')
+        await get('openai')
+        await m.putModels(record('cloudflare', 4))
+        await m.deleteRemovedModels()
+        await get('cloudflare')
+        await get('google')
+        return said
+      }
+      return { old: await run(__ad.oldModels), port: await run(__ad.portModels(backend)) }
+    })
+    expect(out.port).toEqual(out.old)
+    expect((out.old.at(-1) as any).ok.imageModel).toBe('img')
+  })
+
+  test('settings: changes, a whole write, another tab, and who hears of it', async ({
+    adapters,
+    adaptersTab,
+  }) => {
+    const other = await adaptersTab()
+    const open = async () => {
+      const g = globalThis as any
+      const backend = await __ad.IndexedDbStorage.open('store-settings', { broadcast: false })
+      const port = new __ad.PortSettings(backend, { dbName: 'port-settings' })
+      await port.load()
+      const o = __ad.oldSettings
+      g.sides = {
+        old: {
+          read: o.readSettings,
+          write: o.writeSettings,
+          update: o.updateSettings,
+          onWritten: o.onSettingsWritten,
+          follow: o.followSettings,
+          flush: async () => undefined,
+        },
+        port: {
+          read: () => port.read(),
+          write: (s: any) => port.write(s),
+          update: (p: any) => port.update(p),
+          onWritten: (l: any) => port.onWritten(l),
+          follow: (a: any) => port.follow(a),
+          flush: () => port.flush(),
+        },
+      }
+      g.followed = { old: [], port: [] }
+      for (const side of ['old', 'port']) {
+        g.sides[side].follow((s: any) => g.followed[side].push(s.language + ' ' + s.approvalMode))
+      }
+    }
+    await adapters.evaluate(open)
+    await other.evaluate(open)
+    const first = await adapters.evaluate(async () => {
+      const out: any = {}
+      for (const [side, s] of Object.entries((globalThis as any).sides) as any[]) {
+        const written: string[] = []
+        s.onWritten((x: any) => written.push(x.language))
+        const said = [s.read()]
+        said.push(s.update({ language: 'de' }))
+        said.push(s.update((now: any) => ({ roles: { ...now.roles, chat: 'openai' } })))
+        said.push(s.read())
+        s.write({ ...s.read(), appearance: 'paper' })
+        said.push(s.read())
+        await s.flush()
+        out[side] = { said, written }
+      }
+      return out
+    })
+    expect(first.port).toEqual(first.old)
+    expect(first.old.said.at(-1)).toMatchObject({ language: 'de', appearance: 'paper' })
+    await expect
+      .poll(() => other.evaluate(() => (globalThis as any).followed.port.at(-1)))
+      .toBe(await other.evaluate(() => (globalThis as any).followed.old.at(-1)))
+    // The other tab chooses something, and this one - which has not looked yet - something else.
+    const second = await Promise.all(
+      [other, adapters].map((tab, i) =>
+        tab.evaluate(async (i) => {
+          const out: any = {}
+          await new Promise((r) => setTimeout(r, i * 300))
+          for (const [side, s] of Object.entries((globalThis as any).sides) as any[]) {
+            s.update(i === 0 ? { approvalMode: 'autopilot' } : { language: 'fr' })
+            await s.flush()
+            out[side] = s.read()
+          }
+          return out
+        }, i),
+      ),
+    )
+    const after = second[1]!
+    expect(after.port).toEqual(after.old)
+    expect(after.old).toMatchObject({
+      language: 'fr',
+      approvalMode: 'autopilot',
+      appearance: 'paper',
+    })
+    for (const tab of [adapters, other]) {
+      await expect
+        .poll(() =>
+          tab.evaluate(() => {
+            const g = globalThis as any
+            return [g.sides.old.read(), g.sides.port.read()].map(
+              (s) => `${s.language} ${s.approvalMode}`,
+            )
+          }),
+        )
+        .toEqual(['fr autopilot', 'fr autopilot'])
+    }
+  })
+
+  test('what the previous release kept is read the same after the move', async ({ adapters }) => {
+    const before = await adapters.evaluate(async () => {
+      const facts = new __ad.FactsStore()
+      await facts.add('My name is Ada', 'person')
+      await facts.add('Lives in Lisbon', 'assistant')
+      await __ad.oldModels.putModels({
+        provider: 'openai',
+        listing: { at: 7, models: [{ id: 'm' }] },
+        overrides: { fast: 'm' },
+      } as any)
+      __ad.oldSettings.updateSettings({ language: 'de', roles: { chat: 'openai' } })
+      localStorage.setItem('agent-app:last-backup', '1234')
+      return JSON.stringify({
+        notes: facts.list(),
+        models: await __ad.oldModels.getModels('openai'),
+        settings: __ad.oldSettings.readSettings(),
+        last: 1234,
+      })
+    })
+    // The previous release's page goes before the move, as it does in the app.
+    await adapters.reload()
+    await adapters.waitForFunction(() => (globalThis as any).__ready === true)
+    const out = await adapters.evaluate(async () => {
+      const backend = await __ad.IndexedDbStorage.open('agent-app-store', { broadcast: false })
+      const report = await __ad.moveFromIdb({ backend, parseSkill: __ad.parseSkillMarkdown })
+      const notes = new __ad.PortFactsStore(backend)
+      await notes.load()
+      const settings = new __ad.PortSettings(backend)
+      const unloaded = settings.read().language
+      await settings.load()
+      const after = {
+        notes: notes.list(),
+        models: await __ad.portModels(backend).getModels('openai'),
+        settings: settings.read(),
+        last: settings.readLastBackup(),
+      }
+      return { after: JSON.stringify(after), unreadable: report.unreadable.total, unloaded }
+    })
+    expect(out.unreadable).toBe(0)
+    expect(JSON.parse(out.after)).toEqual(JSON.parse(before))
+    expect(out.unloaded).toBe('auto')
+  })
+})
+
+test.describe('notes, models, settings: where the two differ on purpose', () => {
+  test('settings: a change is held at once and goes over what is stored then', async ({
+    adapters,
+  }) => {
+    const out = await adapters.evaluate(async () => {
+      const backend = await __ad.IndexedDbStorage.open('store-held', { broadcast: false })
+      let hold: Promise<void> | undefined
+      let puts = 0
+      const slow = {
+        call: async (op: string, args: any) => {
+          // The second write waits until it is let go.
+          if (op === 'kv.put' && ++puts === 2) await hold
+          return backend.call(op, args)
+        },
+      }
+      // Neither follows the other: what one has not looked at must still stay.
+      const here = new __ad.PortSettings(slow)
+      const there = new __ad.PortSettings(backend)
+      await here.load()
+      await there.load()
+      const said: any = {}
+      // A load asked for before a change does not undo it.
+      const loading = here.load()
+      here.update({ language: 'de' })
+      await loading
+      said.afterLoad = here.read().language
+      await here.flush()
+      there.update({ approvalMode: 'autopilot' })
+      await there.flush()
+      puts = 0
+      let go = () => {}
+      hold = new Promise<void>((r) => (go = r))
+      here.update({ appearance: 'paper' })
+      here.update({ language: 'fr' })
+      // The first of the two is written, the second is not yet.
+      while (puts < 2) await new Promise((r) => setTimeout(r, 10))
+      said.between = [here.read().language, here.read().appearance]
+      go()
+      await here.flush()
+      const stored = new __ad.PortSettings(backend)
+      await stored.load()
+      const pick = (s: any) => [s.language, s.approvalMode, s.appearance]
+      said.here = pick(here.read())
+      said.stored = pick(stored.read())
+      return said
+    })
+    expect(out).toEqual({
+      afterLoad: 'de',
+      between: ['fr', 'paper'],
+      here: ['fr', 'autopilot', 'paper'],
+      stored: ['fr', 'autopilot', 'paper'],
+    })
+  })
+
+  test('a store that fails: the change fails, the notes held stay, and it is asked again', async ({
+    adapters,
+  }) => {
+    const out = await adapters.evaluate(async () => {
+      const backend = await __ad.IndexedDbStorage.open('store-fails', { broadcast: false })
+      let fail: string[] = []
+      let after = 0
+      const flaky = {
+        call: (op: string, args: any) => {
+          if (fail.includes(op) && after-- <= 0) return Promise.reject(new Error(`no ${op}`))
+          return backend.call(op, args)
+        },
+      }
+      const notes = new __ad.PortFactsStore(flaky)
+      const models = __ad.portModels(flaky)
+      const texts = () => notes.list().map((f: any) => f.text)
+      const said: any = {}
+      fail = ['memory.list']
+      await notes.load()
+      said.unread = notes.getSnapshot().loaded
+      said.add = await __ad.outcome(() => notes.add('one', 'person'))
+      fail = []
+      await notes.load()
+      said.read = notes.getSnapshot().loaded
+      for (const t of ['one', 'two', 'three']) await notes.add(t, 'person')
+      fail = ['memory.delete']
+      after = 1
+      said.clear = await __ad.outcome(() => notes.clear())
+      said.left = texts().length
+      fail = ['kv.put', 'kv.get']
+      after = 0
+      const record = { provider: 'openai', listing: { at: 1, models: [] }, overrides: {} }
+      await models.putModels(record as any)
+      said.kept = (await models.getModels('openai'))?.listing.at
+      return said
+    })
+    expect(out).toEqual({
+      unread: false,
+      add: { error: 'Error' },
+      read: true,
+      clear: { error: 'Error' },
+      left: 2,
+      kept: 1,
+    })
+  })
+})

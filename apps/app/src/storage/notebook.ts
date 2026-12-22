@@ -9,14 +9,16 @@
 // description and content, `.origin.json` from its origin. Only the files a skill or a lesson is
 // made of can be written; what is different is listed in the pull request.
 import { parseSkillMarkdown, type VfsStore, type VirtualFile } from '@dudko.dev/agent-web'
-import {
-  encodeStored,
-  unplain,
-  webLocksAvailable,
-  withWebLock,
-} from '@dudko.dev/agent-store-indexeddb'
+import { encodeStored, unplain } from '@dudko.dev/agent-store-indexeddb'
 import { splitKey, turnsOf } from './files.ts'
-import { asObject, keyOf, readAllPages, type PlainObject, type PortBackend } from './ports.ts'
+import {
+  asObject,
+  keyOf,
+  locked,
+  readAllPages,
+  type PlainObject,
+  type PortBackend,
+} from './ports.ts'
 
 export interface PortNotebookOptions {
   /** The name the tabs share the store under: of the `files` and `skills` notices, and the locks. */
@@ -55,10 +57,6 @@ const textFile = (
   size: new TextEncoder().encode(content).length,
   updatedAt,
 })
-
-/** One section of a row's file system at a time, across the tabs: a file is a part of a row. */
-const locked = async <T>(name: string, job: () => Promise<T>): Promise<T> =>
-  webLocksAvailable() ? ((await withWebLock(name, job)) as T) : job()
 
 abstract class RowFiles implements VfsStore {
   readonly dbName?: string

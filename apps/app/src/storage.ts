@@ -258,3 +258,13 @@ export const tellOtherTabs = (
  */
 export const tellStoreChange = (dbName: string | undefined, change: StorageChange): void =>
   postStorageChange(dbName, change)
+
+/** The `host` notice of the settings a store on the ports keeps (`storage/settings.ts`). */
+export const tellStoreSettings = (dbName: string | undefined): void =>
+  tellStoreChange(dbName, { kind: 'host', op: 'put', namespace: 'settings' })
+
+/** Another tab changed the settings kept under `dbName`. Returns the unsubscribe. */
+export const onStoreSettings = (dbName: string, listener: () => void): (() => void) =>
+  onStorageChange(dbName, (change) => {
+    if (change.kind === 'host' && change.namespace === 'settings') listener()
+  })
