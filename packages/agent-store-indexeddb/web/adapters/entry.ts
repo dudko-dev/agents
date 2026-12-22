@@ -11,9 +11,18 @@ import { IndexedDBRunStore } from '../../../agent-web/src/memory/runs.ts'
 import { IndexedDBStore } from '../../../agent-web/src/memory/sessions.ts'
 import { parseSkillMarkdown } from '../../../agent-web/src/skills.ts'
 import { onStorageChange } from '../../../agent-web/src/sync/notices.ts'
+import { VirtualFileSystem } from '../../../agent-web/src/files/vfs.ts'
+import { VfsSkillStore } from '../../../agent-web/src/learning.ts'
 import { IndexedDbStorage } from '../../src/index.ts'
 import { moveFromIdb } from '../../src/move/index.ts'
 import { PortChatHistory } from '../../../../apps/app/src/storage/chats.ts'
+import { Workspace } from '../../../../apps/app/src/files/workspace.ts'
+import { LessonsStore } from '../../../../apps/app/src/memory/lesson-store.ts'
+import { SkillsStore } from '../../../../apps/app/src/skills/store.ts'
+import * as oldClips from '../../../../apps/app/src/voice-clone/clips.ts'
+import { PortVfsStore } from '../../../../apps/app/src/storage/files.ts'
+import { PortLessonFiles, PortSkillFiles } from '../../../../apps/app/src/storage/notebook.ts'
+import { portClips } from '../../../../apps/app/src/storage/voices.ts'
 import { PortRunStore } from '../../../../apps/app/src/storage/runs.ts'
 import { PortSessionStore } from '../../../../apps/app/src/storage/sessions.ts'
 
@@ -27,6 +36,8 @@ export {
   PortSessionStore,
 }
 export { moveFromIdb, parseSkillMarkdown }
+export { LessonsStore, PortVfsStore, PortLessonFiles, PortSkillFiles, SkillsStore, VfsSkillStore }
+export { VirtualFileSystem, Workspace, oldClips, portClips }
 
 /** What a call answered, or the name of what it threw: both sides' answers are compared as data. */
 export const outcome = async (f: () => unknown): Promise<unknown> => {
@@ -486,3 +497,176 @@ export const chatScript = async (store: any): Promise<unknown[]> => {
   await step('list at the end', () => store.list())
   return out
 }
+
+// ---- files, skills, lessons, voices -----------------------------------------------------------
+
+/** `n` bytes that differ by `seed`. */
+export const filled = (n: number, seed = 1): Uint8Array =>
+  Uint8Array.from({ length: n }, (_, i) => (i * 31 + seed) % 256)
+
+/** A sum of bytes or text, for comparing what is too long to print. */
+export const sumOf = async (v: string | Blob | Uint8Array): Promise<string> => {
+  const bytes = new Uint8Array(await new Blob([v as BlobPart]).arrayBuffer())
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
+  return `${bytes.length}:${[...hash.slice(0, 8)].map((b) => b.toString(16).padStart(2, '0')).join('')}`
+}
+
+/** A workspace in a database of its own, and one on the ports over a store of its own. */
+export const filePair = async (n: string) => {
+  const db = names(n)
+  const backend = await IndexedDbStorage.open(db.store, { broadcast: false })
+  const maxFileBytes = 10 * 1024 * 1024
+  return {
+    old: new Workspace({ dbName: db.old, maxFileBytes }),
+    port: new Workspace({
+      store: new PortVfsStore(backend, { ns: 'workspace', dbName: db.port }),
+      maxFileBytes,
+    }),
+    backend,
+    db,
+  }
+}
+
+/** The file system of skills or lessons, old and on the ports. */
+export const bookPair = async (n: string, kind: 'skills' | 'lessons') => {
+  const db = names(n)
+  const backend = await IndexedDbStorage.open(db.store, { broadcast: false })
+  const Books = kind === 'skills' ? PortSkillFiles : PortLessonFiles
+  return {
+    old: () => new VirtualFileSystem({ dbName: db.old }),
+    port: () => new VirtualFileSystem({ store: new Books(backend, { dbName: db.port }) }),
+    backend,
+    db,
+  }
+}
+
+/** Every file of a file system: what it says of each, and a sum of its content; no times. */
+export const filesOf = async (files: InstanceType<typeof VirtualFileSystem>) => {
+  const out = []
+  for (const { updatedAt, ...info } of await files.list()) {
+    const file = (await files.read(info.path))!
+    out.push({ ...info, at: typeof updatedAt, sum: await sumOf(file.content) })
+  }
+  return out
+}
+
+export const fileScript = async (files: InstanceType<typeof Workspace>) => {
+  const said: [string, unknown][] = []
+  const events: unknown[] = []
+  const failures: unknown[] = []
+  files.onChange((c) => events.push(c))
+  files.onWriteFailure((f) => failures.push(f))
+  const say = async (label: string, f: () => Promise<unknown>) => {
+    try {
+      let value = await f()
+      if (value && typeof value === 'object' && 'updatedAt' in value) {
+        const { updatedAt: _at, content, ...info } = value as Record<string, unknown>
+        value = {
+          ...info,
+          ...(content === undefined ? {} : { sum: await sumOf(content as string) }),
+        }
+      }
+      said.push([label, value === undefined ? null : value])
+    } catch (e) {
+      said.push([label, { error: (e as Error).name, message: (e as Error).message }])
+    }
+  }
+  await say('text', () => files.write('/notes/a.md', 'alpha'))
+  await say('a mark', () => files.write('b.txt', '\ufeffwith a mark, ünï and 🎉'))
+  await say('small', () => files.write('/img/small.png', filled(100)))
+  await say('edge', () => files.write('/img/edge.bin', filled(65_536, 2)))
+  await say('over the edge', () => files.write('/img/over.bin', filled(65_537, 2)))
+  await say('large', () => files.write('/img/large.bin', filled(3_000_000, 3)))
+  await say('empty', () => files.write('/empty', ''))
+  await say('data url', () =>
+    files.writeDataUrl('/u.gif', 'data:image/gif;base64,R0lGODlhAQABAAAAACw='),
+  )
+  await say('long path', () => files.write(`/long/${'x'.repeat(1100)}`, 'a long path'))
+  await say('again', () => files.write('/notes/a.md', 'alpha, again', { mimeType: 'text/x-a' }))
+  await say('too large', () => files.write('/huge', filled(10 * 1024 * 1024 + 1)))
+  await say('read', () => files.read('/notes/a.md'))
+  await say('read the mark', () => files.read('/b.txt'))
+  await say('read large', () => files.read('/img/large.bin'))
+  await say('read nothing', () => files.read('/nothing'))
+  await say('read a url', () => files.readDataUrl('/u.gif'))
+  await say('list a folder', async () => (await files.list('/img')).map((f) => f.path))
+  await say('delete', () => files.delete('/img/small.png'))
+  await say('delete again', () => files.delete('/img/small.png'))
+  await say('everything', () => filesOf(files))
+  await say('clear', () => files.clear())
+  await say('after', () => files.list())
+  return { said, events, failures }
+}
+
+const draft = (name: string, over: Record<string, unknown> = {}) => ({
+  name,
+  description: `what "${name}" is: quoted, with \\ and ünï`,
+  content: `\n# ${name}\n\nDo this.\n---\nnot a frontmatter\n`,
+  files: [
+    { path: 'ref/a.md', content: 'a' },
+    { path: 'z.txt', content: 'z'.repeat(100_000) },
+  ],
+  ...over,
+})
+
+export const skillScript = async (files: () => InstanceType<typeof VirtualFileSystem>) => {
+  const store = new SkillsStore(files(), ['built-in'])
+  const said: unknown[] = []
+  const snap = () => structuredClone(store.getSnapshot().skills)
+  said.push((await store.save(draft('one'))) ?? null, snap())
+  said.push((await store.save(draft('two', { files: [] }))) ?? null, snap())
+  said.push(await store.save(draft('one')), await store.save(draft('built-in')))
+  said.push((await store.save(draft('one', { files: [] }), { replace: true })) ?? null, snap())
+  const again = new SkillsStore(files(), ['built-in'])
+  await again.load()
+  said.push(again.getSnapshot().skills)
+  said.push((await files().list()).map((f) => [f.path, f.encoding, f.mimeType]))
+  await store.remove('two')
+  said.push(snap())
+  return said
+}
+
+const lesson = (name: string, over: Record<string, unknown> = {}) => ({
+  name,
+  description: `how to ${name}: "quoted"`,
+  content: `The steps of ${name}: first look, then decide, and only after that change it.`,
+  origin: { kind: 'learned' as const, at: 1000, revision: 1, sources: ['a chat'] },
+  ...over,
+})
+const CHANGED = 'The changed steps: look twice, ask when unsure, and then change one thing.'
+
+export const lessonScript = async (files: () => InstanceType<typeof VirtualFileSystem>) => {
+  const store = new LessonsStore(files())
+  const said: unknown[] = []
+  const snap = () => {
+    const { lessons, before } = store.getSnapshot()
+    return structuredClone({ lessons, before })
+  }
+  await store.save(lesson('one'))
+  await store.save(lesson('two', { origin: { kind: 'learned', at: 2000, revision: 1 } }))
+  said.push(snap())
+  await store.save(lesson('one', { content: CHANGED }))
+  said.push(snap(), await store.beforeOf('one'))
+  said.push(await store.remove('two'), await store.remove('two'), snap())
+  said.push(await store.putBack(store.getSnapshot().before.two!), snap())
+  said.push(await new LessonsStore(files()).list())
+  said.push(await new VfsSkillStore(files(), '/lessons').list())
+  const texts = []
+  for (const f of await files().list()) texts.push([f.path, (await files().read(f.path))!.content])
+  said.push(texts)
+  return said
+}
+
+/** A store of the lessons or the skills, and what it says, for the move's test. */
+export const lessonsSaid = async (files: InstanceType<typeof VirtualFileSystem>) => {
+  const store = new LessonsStore(files)
+  await store.load()
+  const { lessons, before } = store.getSnapshot()
+  return structuredClone({ lessons, before })
+}
+export const skillsSaid = async (files: InstanceType<typeof VirtualFileSystem>) => {
+  const store = new SkillsStore(files, [])
+  await store.load()
+  return structuredClone(store.getSnapshot().skills)
+}
+export { draft as skillDraft, lesson as lessonOf, CHANGED }

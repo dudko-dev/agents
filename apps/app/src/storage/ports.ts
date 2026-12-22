@@ -53,6 +53,18 @@ export const inOrder = (): (<T>(job: () => Promise<T>) => Promise<T>) => {
   }
 }
 
+/**
+ * The order of a store whose reads need not wait for each other: writes one after the other in the
+ * order they were made, a read after the writes made before it.
+ */
+export const turns = () => {
+  const write = inOrder()
+  return {
+    write,
+    read: <T>(job: () => Promise<T>): Promise<T> => write(async () => undefined).then(job),
+  }
+}
+
 /** Every item of a listing, a page at a time. */
 export const readAllPages = async (
   backend: PortBackend,

@@ -1292,7 +1292,12 @@ its own.
   `ContextStore`), `runs` (`PortRunStore`, a `RunPersistence`; resumable is the store package's
   `canResume`), `chats` (`PortChatHistory`, a `ChatRecordStore`: writes in the order they were
   made, "saved since" is the store's `changeSeq` kept beside the message objects a window was
-  handed). Each has unit tests (`tests/storage-*.test.ts`, on the contract's reference
+  handed), `files` (`PortVfsStore`, a `VfsStore` of the core: the workspace's `store`; the same
+  namespaces as the move; small files in their entry, large ones in blobs), `notebook`
+  (`PortSkillFiles`, `PortLessonFiles`: `VfsStore`s that show the `skills` / `lessons` rows and the
+  `lesson-undo` values as the files `SkillsStore` and `LessonsStore` write, so those classes stay
+  as they are; a write of one file is a read and a write of the row under a Web Lock), `voices`
+  (`portClips`, the three functions of `voice-clone/clips.ts`). Each has unit tests (`tests/storage-*.test.ts`, on the contract's reference
   backend) and a differential test against the class it stands for, in Chromium:
   `packages/agent-store-indexeddb/e2e/adapters-*.spec.ts` (`web/adapters/entry.ts`). A new
   difference from the old class gets a test there.
