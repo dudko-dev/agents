@@ -114,7 +114,13 @@ const report = await moveFromIdb({
   freezeOldTabs: () => tellOtherTabs('wiped'), // old tabs that keep data in localStorage stop
   hooks: { onWaiting, onBlocked, onDetached, onProgress },
   estimate, // default: `navigator.storage.estimate()`; replaced in tests
-  discard: () => deleteTheNewDatabase(), // optional: given back when the move runs out of room
+  discard: async (why) => {
+    // optional: an incomplete copy is in the way (`why`: 'ranOut' | 'noRoom'): delete the new database
+    await storage.close()
+    await IndexedDbStorage.deleteDatabase(name)
+    return IndexedDbStorage.open(name) // 'noRoom' only: a fresh backend, to go on with in the same call
+  },
+  discardTimeoutMs: 10_000, // `discard` runs under the move's lock: it is given this long
 })
 ```
 
@@ -123,6 +129,16 @@ can be called again: `MoveMismatch` (a store did not read back as planned), `Mov
 data kept changing: see the last look), `MoveIncomplete` (another move finished some stores and not
 the whole), `MoveNoRoom` (see room), `MoveDetached` (a connection to an old database was lost),
 `MoveUnavailable` (no Web Locks).
+
+The report of the call that completed the move also says what the host should **tell the person**:
+`report.unreadable` (`{ total, keys: [{ store, key, error }] }`) lists the records whose bytes the
+browser could not read (see below) - they were carried, not moved as what they were, and a
+recording that cannot be read is a recording the person loses when the old databases are cleaned
+up. The total is whole; the keys are listed up to `UNREADABLE_LISTED` (100) for each store. The
+report of a call that finds the move already complete (`alreadyComplete`) has none: the old data
+is not opened again, nothing is retried, and the carried rows (`unreadable:<key>` in
+`legacy.<db>.<store>`) are the list that stays. `report.restarted` is true when this call removed
+an incomplete copy of an earlier one and moved everything again (see room).
 
 | Old                                                          | New                                                                                                                                                                         |
 | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -171,8 +187,10 @@ mutation check):
   old store and both keys are fingerprinted once more, under the lock; what is not what was moved is
   moved again, and the look is repeated, at most `MOVE_LOOKS` (4) times. A move that is still seeing
   changes is `MoveUnsettled`: no marker, never "complete over data it has not seen". What is written
-  between the last look and the marker (the time the look took) is not seen; the old databases are
-  never deleted, so it is kept there. One thing the ports cannot do: when the index's vectors are
+  between the last look and the marker is not seen; the old databases are never deleted, so it is
+  kept there. That window runs from the moment the last look read each store to the marker, and it
+  grows with the data (the look reads store by store, and the stores after it are read later than
+  the ones before). One thing the ports cannot do: when the index's vectors are
   dropped after the move saw them, the new store keeps the index's model NAME with no vector
   (`vectors.setModel` takes a name, `vectors.clear` keeps it); the same name changes nothing when the
   setting goes on again, another clears it.
@@ -187,6 +205,23 @@ mutation check):
   when the host passes `discard` (the new database is deleted, the move starts clean next time,
   `discarded: true`); without it what was moved stays and the move is resumable
   (`discarded: false`).
+  - **A resumed move asks for what is left.** The part already copied is in `usage`, so wanting twice
+    the whole again on top would refuse for ever a move that has little left to write. On a resume
+    the need is twice what is still to move: the steps not saved as done (a step half done counts
+    whole). If even that is refused and an incomplete copy exists, the host's `discard` is called
+    (once for the call), the room is estimated once more against the whole, and where it fits the
+    move goes on in the same call from nothing (`report.restarted`; `discard` answers the new
+    backend to go on with, or nothing - then the call ends with `noRoom`, `discarded: true`, and
+    the next one starts clean). Still refused: `noRoom` with `discarded: true`, no loop. Without
+    `discard` the copy stays.
+  - **`discard` is held to what makes it safe.** It is never called when `@complete` is there or
+    cannot be read - the marker is read again right before - and it runs under the move's lock, so
+    it is given `discardTimeoutMs` (10 s); when it does not finish in time or throws, the move says
+    `discarded: false` and the copy stays. Only a host that has written nothing of its own to the
+    new store may give it.
+  - **Where this does not help.** A browser with no `navigator.storage.estimate` is `noEstimate`:
+    the move is never attempted there and the app stays on the old data (no copy, no risk, no
+    move).
 - **One unreadable record does not block the move for good.** A `Blob` of a record whose bytes the
   browser cannot read (`NotReadableError`, `NotFoundError`: the file under it is gone) is read again
   once; when it still fails, what is left of the record - every field, and the Blob as what the

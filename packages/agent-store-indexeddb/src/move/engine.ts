@@ -49,11 +49,14 @@ import {
   MoveMismatch,
   MoveUnavailable,
   MoveUnsettled,
+  UNREADABLE_LISTED,
   alreadyDone,
   reconciled,
+  unreadableOf,
   type MoveReport,
   type RowCount,
   type StoreReport,
+  type UnreadableKey,
 } from './report.ts'
 import { IdbSource, LocalOldStore, type OldStore } from './source.ts'
 import {
@@ -127,15 +130,30 @@ export interface MoveOptions {
    */
   estimate?: () => Promise<StorageEstimateLike | undefined>
   /**
-   * Remove the whole new store - close it and delete its database - for a move that ran out of room
-   * part way: the copy is half there, and its space must go back to the device so that the app, on
-   * the old data it falls back to, can save. Called once, after the move stopped, before
-   * `MoveNoRoom` (`ranOut`, `discarded: true`) is thrown; `backend` is not used after it. Without
-   * it the move keeps what it moved, and a later call goes on from there (`discarded: false`).
+   * Remove the whole new store - close it and delete its database - when its incomplete copy is in
+   * the way: the space it takes must go back to the device so that a move can fit, or so that the
+   * app, on the old data it falls back to, can save. Called (at most once for each of the two
+   * cases, and never when `@complete` is there or cannot be read, which is looked at again right
+   * before) in two cases:
+   *
+   * - a move that RAN OUT of room part way (`discard('ranOut')`): called after it stopped, before
+   *   `MoveNoRoom` (`ranOut`, `discarded: true`) is thrown; what it answers is not used: the call ends;
+   * - a RESUMED move whose check of room refused (`noRoom`) while a copy is there (`discard('noRoom')`): called, and then
+   *   the room is estimated once more against the whole old data (the copy is gone). Where it fits,
+   *   the move goes on in the same call from nothing - if `discard` answered the new, empty
+   *   backend to move into (`MoveReport.restarted`); an answer of nothing ends the call with
+   *   `MoveNoRoom` (`noRoom`, `discarded: true`) and the host calls again. Where it still does not
+   *   fit, the same error.
+   *
+   * It runs under the move's Web Lock, so it is given `discardTimeoutMs` (10 s) to finish: after
+   * that the call fails as if there were no `discard` (`discarded: false`) and the copy stays.
+   * Without `discard` the move keeps what it moved and a later call goes on from there.
    * Only a host that has written nothing of its own to the new store (the move is not complete:
    * the app does not write there) may give it.
    */
-  discard?: () => Promise<void>
+  discard?: (why: 'noRoom' | 'ranOut') => Promise<StorageBackend | void>
+  /** How long `discard` may take (default 10 000 ms). */
+  discardTimeoutMs?: number
 }
 
 /**
@@ -154,7 +172,9 @@ export interface MoveOptions {
  * connection to an old database was lost, `MoveUnavailable` where the browser has no Web Locks, and
  * whatever the backend throws; all are resumable by calling it again.
  */
-export const moveFromIdb = async (options: MoveOptions): Promise<MoveReport> => {
+export const moveFromIdb = async (given: MoveOptions): Promise<MoveReport> => {
+  // `backend` may be replaced for the rest of the call (a `discard` that answers a fresh one).
+  const options: MoveOptions = { ...given }
   const complete = await readCompleted(options.backend)
   if (complete !== null) return completeReport()
   if (!webLocksAvailable()) {
@@ -178,14 +198,112 @@ export const moveFromIdb = async (options: MoveOptions): Promise<MoveReport> => 
 const completeReport = (): MoveReport => ({
   stores: STEPS.map((s) => alreadyDone(s.name)),
   alreadyComplete: true,
+  restarted: false,
   createdDatabases: [],
+  unreadable: { total: 0, keys: [] },
 })
+
+/** How long `discard` has, by default. */
+const DISCARD_MS = 10_000
+
+/**
+ * What a move has already done to the new store, from its own places: which steps are saved as done
+ * (what `Run.#store` trusts), and whether any step was started at all - a copy is there.
+ */
+const progressOf = async (backend: StorageBackend): Promise<{ started: boolean; left: Step[] }> => {
+  let started = false
+  const left: Step[] = []
+  for (const step of STEPS) {
+    const saved = asObject(
+      await backend.call('importState.get', { store: `${MOVE_NAME}:${step.name}` }),
+    )
+    const meta = await readMeta(backend, step.name)
+    if (saved !== null || meta !== null) started = true
+    if (!(saved?.done === true && meta !== null)) left.push(step)
+  }
+  return { started, left }
+}
+
+/**
+ * Remove the incomplete copy by the host's `discard`: null when it was not removed (none given, the
+ * marker is there or cannot be read - looked at again right before, a store that may be complete is
+ * never removed -, it threw, or it did not finish in time); else what it answered (the new backend
+ * to go on with, or nothing).
+ */
+const discardCopy = async (
+  o: MoveOptions,
+  why: 'noRoom' | 'ranOut',
+): Promise<{ backend?: StorageBackend } | null> => {
+  if (!o.discard) return null
+  try {
+    if ((await readCompleted(o.backend)) !== null) return null
+  } catch {
+    return null
+  }
+  const limit = o.discardTimeoutMs ?? DISCARD_MS
+  const discard = o.discard
+  const running = (async () => discard(why))()
+  // A discard that outlives its time is left to end (or fail) by itself: nothing waits for it.
+  running.catch(() => {})
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<'late'>((resolve) => {
+    timer = setTimeout(() => resolve('late'), limit)
+  })
+  try {
+    const out = await Promise.race([running, late])
+    if (out === 'late') return null
+    const fresh = out as { call?: unknown } | undefined
+    return typeof fresh?.call === 'function' ? { backend: fresh as StorageBackend } : {}
+  } catch {
+    return null
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/** The same refusal, said after the incomplete copy was removed. */
+const afterDiscard = (e: MoveNoRoom): MoveNoRoom =>
+  new MoveNoRoom(e.reason, {
+    measured: e.measured,
+    ...(e.needed === null ? {} : { needed: e.needed }),
+    ...(e.free === null ? {} : { free: e.free }),
+    discarded: true,
+    cause: e.cause,
+  })
 
 const locked = async (o: MoveOptions): Promise<MoveReport> => {
   // Another tab may have finished while this one waited for the lock.
   if ((await readCompleted(o.backend)) !== null) return completeReport()
   // Room for the copy - BEFORE anything is changed, the freeze and the bump included.
-  const measured = await checkRoom({ estimate: o.estimate })
+  let measured: number
+  let restarted = false
+  try {
+    measured = await checkRoom({ estimate: o.estimate })
+  } catch (refused) {
+    if (!(refused instanceof MoveNoRoom) || refused.reason !== 'noRoom') throw refused
+    // Refused for the whole. A move that is RESUMED needs twice what is still to move, not the whole
+    // again: what it moved is in `usage` already. (Read only now: a move that fits asks no more.)
+    const progress = await progressOf(o.backend)
+    if (!progress.started) throw refused
+    try {
+      measured = await checkRoom({ estimate: o.estimate, steps: progress.left })
+    } catch (still) {
+      if (!(still instanceof MoveNoRoom) || still.reason !== 'noRoom') throw still
+      // Refused even so, with a copy in the way: remove it (once for this call), and ask again for
+      // the whole.
+      const gone = await discardCopy(o, 'noRoom')
+      if (gone === null) throw still
+      // Nothing to go on with (the host answered no new backend): the next call starts clean.
+      if (gone.backend === undefined) throw afterDiscard(still)
+      o.backend = gone.backend
+      try {
+        measured = await checkRoom({ estimate: o.estimate })
+      } catch (again) {
+        throw again instanceof MoveNoRoom ? afterDiscard(again) : again
+      }
+      restarted = true
+    }
+  }
   await o.freezeOldTabs?.()
   const source = await IdbSource.open(o.versions ?? OLD_DATABASES, {
     blocked: (db) => o.hooks?.onBlocked?.(db),
@@ -204,20 +322,19 @@ const locked = async (o: MoveOptions): Promise<MoveReport> => {
             : null
           : source.store(database, store),
     }
-    return await new Run(o, { backend: o.backend, sources, parseSkill: o.parseSkill }, source).run()
+    const report = await new Run(
+      o,
+      { backend: o.backend, sources, parseSkill: o.parseSkill },
+      source,
+    ).run()
+    return restarted ? { ...report, restarted } : report
   } catch (e) {
     if (!isOutOfRoom(e)) throw e
     // Out of room part way: what was moved takes space the app will need on the old data.
     source.close()
-    let discarded = false
-    if (o.discard) {
-      try {
-        await o.discard()
-        discarded = true
-      } catch {
-        // not removed: said so (`discarded: false`), and the move stays resumable
-      }
-    }
+    // Not removed (none given, held back, failed, too slow): said so (`discarded: false`), and the
+    // move stays resumable.
+    const discarded = (await discardCopy(o, 'ranOut')) !== null
     throw new MoveNoRoom('ranOut', { measured, discarded, cause: e })
   } finally {
     source.close()
@@ -274,6 +391,7 @@ class Check {
   carried = 0
   kept = 0
   unreadable = 0
+  readonly unreadableKeys: UnreadableKey[] = []
 }
 
 const combineFingerprints = (fingerprints: Record<string, string>): string =>
@@ -318,7 +436,9 @@ class Run {
     const made = (): MoveReport => ({
       stores: soFar(),
       alreadyComplete: false,
+      restarted: false,
       createdDatabases: [...this.#source.created],
+      unreadable: unreadableOf(soFar()),
     })
     try {
       for (const step of STEPS)
@@ -478,6 +598,7 @@ class Run {
       carried: check.carried,
       kept: check.kept,
       unreadable: check.unreadable,
+      unreadableKeys: check.unreadableKeys,
       sourceCount: check.planned.count,
       targetCount: check.target.count,
       sourceHash: check.planned.hash,
@@ -497,10 +618,13 @@ class Run {
       ],
     }
     if (!reconciled(report)) {
+      const stores = [...before, report]
       throw new MoveMismatch({
-        stores: [...before, report],
+        stores,
         alreadyComplete: false,
+        restarted: false,
         createdDatabases: [...this.#source.created],
+        unreadable: unreadableOf(stores),
       })
     }
     await this.#guard(step)
@@ -623,7 +747,8 @@ class Run {
     let moreNotes = 0
     for (let i = 0; i < keys.length; i += 1) {
       const key = keys[i]!
-      const item = await this.#plan(handler, key, await reader!.get(key))
+      const value = await reader!.get(key)
+      const item = await this.#plan(handler, key, value)
       for (const n of item.notes) {
         if (check.notes.length < 20) {
           if (!check.notes.includes(n)) check.notes.push(n)
@@ -638,7 +763,15 @@ class Run {
       }
       if (where === 'migrated') check.migrated += 1
       else check.carried += 1
-      if (item.unreadable) check.unreadable += 1
+      if (item.unreadable) {
+        check.unreadable += 1
+        if (check.unreadableKeys.length < UNREADABLE_LISTED) {
+          check.unreadableKeys.push({
+            key: typeof key === 'string' ? key : JSON.stringify(plain(key as never)),
+            error: unreadableIn(value) ?? 'unreadable',
+          })
+        }
+      }
       const planned = item.digest
       check.planned.addDigest(planned)
       const back = await item.read()

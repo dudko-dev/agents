@@ -16,9 +16,15 @@
 // Both leave the old data - and the previous release - exactly as they were. Nothing is measured
 // when there is nothing to move (no old record: a fresh install is never held up by this).
 //
+// A RESUMED move asks for twice what is still to move, not twice the whole: the copy already made
+// is part of `usage` (it takes its room), and wanting the whole again on top would refuse a move
+// that has little left to write for ever. The steps saved as done are not counted; a step half done
+// counts whole (`engine.ts` says which are which). If even that is refused and the host gave
+// `discard`, the incomplete copy is removed and the room is estimated once more against the whole.
+//
 // A move can still run out of room after this (the estimate is an estimate): see `engine.ts`
 // (`MoveNoRoom` with `ranOut`).
-import { STEPS } from './plan.ts'
+import { STEPS, type Step } from './plan.ts'
 
 /** What `navigator.storage.estimate()` answers (the parts the check reads). */
 export interface StorageEstimateLike {
@@ -42,7 +48,11 @@ export class MoveNoRoom extends Error {
   /** Bytes the check wanted free (twice `measured`), and the bytes the browser said were. */
   readonly needed: number | null
   readonly free: number | null
-  /** `ranOut` only: the partial new store was removed. */
+  /**
+   * The partial new store was removed (`discard` was given and finished): for `ranOut` because the
+   * write that ran out of room left it half made; for `noRoom` because a resumed move was refused
+   * with a copy in the way, and was then refused again without it.
+   */
   readonly discarded: boolean
 
   constructor(
@@ -52,7 +62,7 @@ export class MoveNoRoom extends Error {
     const mb = (n: number): string => `${(n / 1_048_576).toFixed(1)} MB`
     super(
       reason === 'noRoom'
-        ? `there is not enough room to move the data: ${mb(o.needed ?? 0)} wanted free, ${mb(o.free ?? 0)} is`
+        ? `there is not enough room to move the data: ${mb(o.needed ?? 0)} wanted free, ${mb(o.free ?? 0)} is${o.discarded ? '; what was moved before is removed' : ''}`
         : reason === 'noEstimate'
           ? 'the browser cannot say how much room is left: the data is not moved'
           : o.discarded
@@ -142,9 +152,9 @@ const measureStore = (db: IDBDatabase, store: string): Promise<number> =>
  * How many bytes the old stores the move reads hold. Opens each database as it is (never at a
  * version of its own: nothing is upgraded or made), and only the stores `STEPS` name.
  */
-export const measureOldData = async (): Promise<number> => {
+export const measureOldData = async (steps: readonly Step[] = STEPS): Promise<number> => {
   const wanted = new Map<string, Set<string>>()
-  for (const step of STEPS) {
+  for (const step of steps) {
     if (step.database === 'localStorage') continue
     const stores = wanted.get(step.database) ?? new Set<string>()
     stores.add(step.store)
@@ -170,6 +180,8 @@ export const measureOldData = async (): Promise<number> => {
 export interface RoomOptions {
   /** `navigator.storage.estimate`: replaced in tests. */
   estimate?: () => Promise<StorageEstimateLike | undefined>
+  /** The steps still to move (default: all). A resumed move leaves out the ones saved as done. */
+  steps?: readonly Step[]
 }
 
 /** What the browser says is free, or null when it cannot say. */
@@ -189,9 +201,12 @@ const freeRoom = async (estimate: RoomOptions['estimate']): Promise<number | nul
   }
 }
 
-/** Twice what the old stores hold, free - or `MoveNoRoom`. Touches nothing. Answers what it measured. */
+/**
+ * Twice what the old stores still to move hold, free - or `MoveNoRoom`. Touches nothing. Answers
+ * what it measured.
+ */
 export const checkRoom = async (o: RoomOptions = {}): Promise<number> => {
-  const measured = await measureOldData()
+  const measured = await measureOldData(o.steps)
   // Nothing to move: nothing to fit.
   if (measured === 0) return 0
   const needed = 2 * measured

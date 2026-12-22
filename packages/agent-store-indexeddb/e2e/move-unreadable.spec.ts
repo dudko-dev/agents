@@ -59,6 +59,7 @@ test.describe('a record whose bytes cannot be read', () => {
       const report = await __lib.move.moveFromIdb({ backend, parseSkill: __old.parseSkillMarkdown })
       return {
         voices: report.stores.find((s: any) => s.store === 'agent-app-voices.clips'),
+        unreadable: report.unreadable,
         snap: await __lib.snapshot(backend, want),
         complete: await __lib.move.isMoveComplete(backend),
         reads: (globalThis as any).__breaks.count,
@@ -66,6 +67,8 @@ test.describe('a record whose bytes cannot be read', () => {
     }, WANT)
     expect(out.complete).toBe(true)
     expect(out.voices).toMatchObject({ records: 2, migrated: 2, carried: 0, unreadable: 0 })
+    // Nothing to tell the person.
+    expect(out.unreadable).toEqual({ total: 0, keys: [] })
     // Only the leftover field of each clip (`savedAt`, which the port has no place for) is carried.
     expect(carriedKeys(out.snap)).toEqual(['leftover:s:Broken voice', 'leftover:s:My voice'])
     expect(out.snap.files.voices).toHaveLength(2)
@@ -93,6 +96,11 @@ test.describe('a record whose bytes cannot be read', () => {
         }
       }, WANT)
       expect(out.complete).toBe(true)
+      // The report of the call that completed the move says which, for the host to tell the person.
+      expect(out.report.unreadable).toEqual({
+        total: 1,
+        keys: [{ store: 'agent-app-voices.clips', key: 'Broken voice', error: name }],
+      })
       const voices = out.report.stores.find((s: any) => s.store === 'agent-app-voices.clips')
       // The good clip is moved; the broken one is carried, counted, and the store still reconciles.
       expect(voices).toMatchObject({ records: 2, migrated: 1, carried: 1, unreadable: 1 })
@@ -117,6 +125,54 @@ test.describe('a record whose bytes cannot be read', () => {
       }
     })
   }
+
+  test('the total is whole and the keys are listed up to a limit; the old database is not read again once complete', async ({
+    lab,
+  }) => {
+    await lab.evaluate(() => __old.seed())
+    const many = await lab.evaluate(async () => {
+      await __old.mutate.addClips(
+        Array.from({ length: 101 }, (_, i) => `Broken ${String(i).padStart(3, '0')}`),
+        'audio/x-broken',
+      )
+      return __lib.move.UNREADABLE_LISTED
+    })
+    expect(many).toBe(100)
+    await breakBytes(lab, 'always')
+    const out = await lab.evaluate(async (want) => {
+      const backend = await __lib.IndexedDbStorage.open('agent-app-store', { broadcast: false })
+      const first = await __lib.move.moveFromIdb({ backend, parseSkill: __old.parseSkillMarkdown })
+      const g = globalThis as any
+      const readsAfterFirst = g.__breaks.count
+      // The bytes come back after the move completed: nothing is read again, nothing is retried.
+      g.__breaks.mode = 'never'
+      const second = await __lib.move.moveFromIdb({ backend, parseSkill: __old.parseSkillMarkdown })
+      const snap: any = await __lib.snapshot(backend, want)
+      return {
+        total: first.unreadable.total,
+        listed: first.unreadable.keys.length,
+        first: first.unreadable.keys[0],
+        voices: first.stores.find((s: any) => s.store === 'agent-app-voices.clips').unreadable,
+        voicesListed: first.stores.find((s: any) => s.store === 'agent-app-voices.clips')
+          .unreadableKeys.length,
+        second: { alreadyComplete: second.alreadyComplete, unreadable: second.unreadable },
+        readsAfterFirst,
+        readsAfterSecond: g.__breaks.count,
+        carried: (snap.kv['legacy.agent-app-voices.clips'] as any[]).filter((r) =>
+          r.key.startsWith('unreadable:'),
+        ).length,
+      }
+    }, WANT)
+    expect(out.total).toBe(101)
+    expect(out.voices).toBe(101)
+    expect(out.listed).toBe(100)
+    expect(out.voicesListed).toBe(100)
+    expect(out.first).toMatchObject({ store: 'agent-app-voices.clips', error: 'NotReadableError' })
+    expect(out.second).toEqual({ alreadyComplete: true, unreadable: { total: 0, keys: [] } })
+    expect(out.readsAfterSecond).toBe(out.readsAfterFirst)
+    // The durable list is the carried rows, all of them.
+    expect(out.carried).toBe(101)
+  })
 
   test("any other failure of the read is not the record's: the move stops, and nothing is marked complete", async ({
     lab,

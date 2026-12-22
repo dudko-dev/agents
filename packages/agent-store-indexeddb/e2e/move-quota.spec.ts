@@ -160,4 +160,69 @@ test.describe('the quota runs out while the data is moved', () => {
       expect(freed).toBeLessThanOrEqual(before + 512 * 1024)
     })
   })
+  test('a move cut after its biggest store goes on at the next call: the room asked for is what is left', async () => {
+    await withDevice(seedBig, async ({ page, usage, limit }) => {
+      const before = await settle(usage, (n) => n > 6 * MB)
+      const measured = await page.evaluate(() => __lib.move.measureOldData())
+      // Room for the whole move and a little over (2.3 times what the old data holds, measured the
+      // way the move measures it): a device that has just enough for one copy.
+      const quota = before + Math.round(2.3 * measured)
+      await limit(quota)
+
+      // The first call dies right after the workspace files are done (the biggest store).
+      const cut = await page.evaluate(async () => {
+        const backend = await __lib.IndexedDbStorage.open('agent-app-store', { broadcast: false })
+        let hit = false
+        const wrapped = {
+          call: async (op: string, args: any) => {
+            if (hit) throw new Error('injected stop')
+            const out = await backend.call(op, args)
+            if (
+              op === 'importState.set' &&
+              args.store === 'idb:agent-app-files.files' &&
+              args.done === true
+            ) {
+              hit = true
+            }
+            return out
+          },
+        }
+        const failed = await __lib.t.attempt(() =>
+          __lib.move.moveFromIdb({
+            backend: wrapped,
+            parseSkill: __old.parseSkillMarkdown,
+            estimate: async () => ({ usage: 0, quota: 1e12 }),
+          }),
+        )
+        return { message: failed.error?.message }
+      })
+      expect(cut.message).toMatch(/injected stop/)
+      // The copy is in the usage now (the browser's accounting is not instant).
+      const during = await settle(usage, (n) => n > before + 4 * MB)
+      expect(during, `before ${before} measured ${measured} during ${during}`).toBeGreaterThan(
+        before + 4 * MB,
+      )
+      // Asked for the whole again on top, the move would be refused for ever: free is less than twice.
+      expect(quota - during).toBeLessThan(2 * measured)
+
+      // The second call, with the room this device really has (the usage the browser counts now).
+      const out = await page.evaluate(
+        async ({ used, quota }) => {
+          const backend = await __lib.IndexedDbStorage.open('agent-app-store', { broadcast: false })
+          const report = await __lib.move.moveFromIdb({
+            backend,
+            parseSkill: __old.parseSkillMarkdown,
+            estimate: async () => ({ usage: used, quota }),
+          })
+          return {
+            restarted: report.restarted,
+            complete: await __lib.move.isMoveComplete(backend),
+            files: report.stores.find((s: any) => s.store === 'agent-app-files.files')?.outcome,
+          }
+        },
+        { used: during, quota },
+      )
+      expect(out).toEqual({ restarted: false, complete: true, files: 'alreadyDone' })
+    })
+  })
 })

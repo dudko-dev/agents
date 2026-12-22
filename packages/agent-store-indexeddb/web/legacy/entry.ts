@@ -550,6 +550,18 @@ export const mutate = {
     })
     db.close()
   },
+  /** `names.length` voice clips like `addClip`, in one connection. */
+  addClips: async (names: string[], type: string): Promise<void> => {
+    const db = await rawOpen(DATABASES.voices, __VERSIONS__.voices, [...APP_OWN.voices])
+    for (const name of names) {
+      await rawPut(db, 'clips', {
+        name,
+        clip: new Blob([new Uint8Array([4, 3, 2, 1])], { type }),
+        savedAt: 66,
+      })
+    }
+    db.close()
+  },
   /** A fact changed or (given null) removed, as a person editing the memory would. */
   changeFact: async (id: string, text: string | null): Promise<void> => {
     const db = await rawOpen(DATABASES.memory, __VERSIONS__.memory, [...APP_OWN.memory])

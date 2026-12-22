@@ -11,12 +11,15 @@ export {
   MoveMismatch,
   MoveUnavailable,
   MoveUnsettled,
+  UNREADABLE_LISTED,
   reconciled,
   reportNotes,
   reportOk,
+  unreadableOf,
   type MoveReport,
   type RowCount,
   type StoreReport,
+  type UnreadableKey,
 } from './report.ts'
 export { MoveDetached } from './source.ts'
 export { MoveNoRoom, checkRoom, measureOldData, sizeOf } from './room.ts'

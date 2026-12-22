@@ -22,6 +22,15 @@ export interface RowCount {
   others: number
 }
 
+/** A record whose bytes could not be read: its key (as text) and the error the browser gave. */
+export interface UnreadableKey {
+  key: string
+  error: string
+}
+
+/** How many unreadable records a store's report lists (the count is always whole). */
+export const UNREADABLE_LISTED = 100
+
 /** One old store, as the move left it. */
 export interface StoreReport {
   /** The step's name: `<database>.<store>`. */
@@ -41,6 +50,8 @@ export interface StoreReport {
    * the record as it is.
    */
   unreadable: number
+  /** Of `unreadable`: the records, by key and the error (at most `UNREADABLE_LISTED`; `unreadable` is the count). */
+  unreadableKeys: UnreadableKey[]
   /** Records the check compared, as the old store holds them and as the new one reads them back. */
   sourceCount: number
   targetCount: number
@@ -65,6 +76,7 @@ export const alreadyDone = (store: string, notes: string[] = []): StoreReport =>
   carried: 0,
   kept: 0,
   unreadable: 0,
+  unreadableKeys: [],
   sourceCount: 0,
   targetCount: 0,
   sourceHash: '',
@@ -89,9 +101,29 @@ export interface MoveReport {
   stores: StoreReport[]
   /** The move was complete before this call: the old data was not opened. */
   alreadyComplete: boolean
+  /**
+   * The incomplete copy of an earlier call was removed for room (`MoveOptions.discard`) and this
+   * call moved everything again from nothing.
+   */
+  restarted: boolean
+  /**
+   * Records whose bytes the browser could not read, in every store, carried instead of moved
+   * (`unreadable:<key>` in `legacy.<db>.<store>`) and still in the old database. **The host should
+   * tell the person** (a recording that cannot be read is a recording lost when the old databases
+   * are cleaned up): the move completes, and the old data is never opened again afterwards, so this
+   * report - of the call that completed it - is where the list is; the carried rows stay in `kv`
+   * for a later look. `total` is whole, `keys` lists at most `UNREADABLE_LISTED` for each store.
+   */
+  unreadable: { total: number; keys: { store: string; key: string; error: string }[] }
   /** Old databases that were not there and were made empty (the shut-out of the previous release). */
   createdDatabases: string[]
 }
+
+/** What a report says about the unreadable records of its stores. */
+export const unreadableOf = (stores: readonly StoreReport[]): MoveReport['unreadable'] => ({
+  total: stores.reduce((n, s) => n + s.unreadable, 0),
+  keys: stores.flatMap((s) => s.unreadableKeys.map((k) => ({ store: s.store, ...k }))),
+})
 
 export const reportOk = (r: MoveReport): boolean => r.stores.every(reconciled)
 
