@@ -19,10 +19,11 @@ import {
   type RunSnapshot,
 } from '../dist/index.js'
 
-// One version of a database per page. What an opener gets must not depend on who asked first: the
-// app asks for a version (to shut older copies out), a default store of the same page asks for
-// none - in either order, in the same tick, after the database was deleted or the connection was
-// closed, and with another tab beside it.
+// One version of a database per page. What an opener gets in a page that asks for a version must
+// not depend on who asked first: the app asks for a version (to shut older copies out), a default
+// store of the same page asks for none - in either order, in the same tick, after the database was
+// deleted or the connection was closed, and with another tab beside it. A copy that asks for none
+// anywhere is shut out of a newer database.
 
 const ALL = [KEYS_STORE, SECRETS_STORE, SESSIONS_STORE, FILES_STORE, RUNS_STORE]
 
@@ -147,24 +148,44 @@ const OPERATIONS: Record<string, Operation> = {
     new VirtualFileSystem({ dbName, version, onBlocked }).delete('/a'),
 }
 
-// ── No version: the database as it is ─────────────────────────────────────────
+// ── No version: the package's own, and nothing above it ──────────────────────
 
-test('no version: a database above the package’s own is opened as it is, by every store', async () => {
+test('no version anywhere: a copy is refused by a newer database, by every store, and writes nothing', async () => {
   for (const [name, op] of Object.entries(OPERATIONS)) {
     const db = fresh()
     await make(db, 4, ALL)
-    await op(db)
+    const made = connections(db)
+    await assert.rejects(op(db), { name: 'VersionError' }, name)
+    // Each call asks again (nothing failed is kept), and is refused again.
+    await assert.rejects(op(db), { name: 'VersionError' }, name)
+    made.stop()
+    assert.equal(made.count(), 0, name)
     assert.deepEqual(await look(db), { version: 4, stores: [...ALL].sort() }, name)
   }
 })
 
-test('no version first, then the app’s version: both work (the database was already at it)', async () => {
+test('no version anywhere: a copy that held a connection at 3 is shut out by the upgrade that closed it', async () => {
+  for (const [name, op] of Object.entries(OPERATIONS)) {
+    const db = fresh()
+    await op(db)
+    assert.equal((await look(db)).version, 3, name)
+    const newer = await otherTab()
+    const theirs = await newer.openAgentWebDB({ dbName: db, version: 4 })
+    const written = await Promise.all(ALL.map((store) => theirs.getAll(store)))
+    await assert.rejects(op(db), { name: 'VersionError' }, name)
+    assert.deepEqual(await Promise.all(ALL.map((store) => theirs.getAll(store))), written, name)
+    theirs.close()
+  }
+})
+
+test('no version first, on a database at 4: refused; the app’s version opens it, then those that name none use it', async () => {
   const name = fresh()
   await make(name, 4, ALL)
-  await new VaultCredentialStore({ dbName: name }).setApiKey('openai', 'sk-one')
-  const held = await openAgentWebDB({ dbName: name })
+  const store = new VaultCredentialStore({ dbName: name })
+  await assert.rejects(store.setApiKey('openai', 'sk-one'), { name: 'VersionError' })
   const asked = await openAgentWebDB({ dbName: name, version: 4 })
-  assert.equal(asked, held, 'the very connection: nothing to close and open again')
+  await store.setApiKey('openai', 'sk-one')
+  assert.equal(await openAgentWebDB({ dbName: name }), asked)
   assert.equal(
     await new VaultCredentialStore({ dbName: name, version: 4 }).getApiKey('openai'),
     'sk-one',
@@ -174,12 +195,13 @@ test('no version first, then the app’s version: both work (the database was al
   assert.equal((await openAgentWebDB({ dbName: name })).version, 4)
 })
 
-test('no version: a higher database without the package’s stores is an error, never a write', async () => {
+test('a higher database without the package’s stores is an error, never a write', async () => {
   const name = fresh()
   await make(name, 5, [KEYS_STORE, SECRETS_STORE, SESSIONS_STORE])
   const clear = /version 5 without the object stores this package needs \(files, runs\)/
-  await assert.rejects(openAgentWebDB({ dbName: name }), clear)
-  await assert.rejects(new IndexedDBStore({ dbName: name }).append('s', msg), clear)
+  await assert.rejects(openAgentWebDB({ dbName: name, version: 5 }), clear)
+  await assert.rejects(new IndexedDBStore({ dbName: name, version: 5 }).append('s', msg), clear)
+  await assert.rejects(openAgentWebDB({ dbName: name }), { name: 'VersionError' })
   assert.deepEqual(await look(name), {
     version: 5,
     stores: [KEYS_STORE, SECRETS_STORE, SESSIONS_STORE].sort(),
@@ -199,27 +221,6 @@ test('no version: a database below the package’s own is upgraded to it, what i
   old.close()
   assert.deepEqual(await new IndexedDBStore({ dbName: name }).load('s'), [msg])
   assert.deepEqual(await look(name), { version: 3, stores: [...ALL].sort() })
-})
-
-test('no version: deleted between the two opens of a higher database, it is made at 3, not left at 1', async () => {
-  const name = fresh()
-  await make(name, 4, ALL)
-  const open = indexedDB.open.bind(indexedDB)
-  let dropped = false
-  indexedDB.open = ((db: string, version?: number) => {
-    // The open that names no version, after the open at 3 failed: a deletion gets in first.
-    if (db === name && version === undefined && !dropped) {
-      dropped = true
-      indexedDB.deleteDatabase(name)
-    }
-    return version === undefined ? open(db) : open(db, version)
-  }) as typeof indexedDB.open
-  try {
-    assert.equal((await openAgentWebDB({ dbName: name })).version, 3)
-  } finally {
-    indexedDB.open = open
-  }
-  assert.equal(dropped, true)
 })
 
 // ── Every order ───────────────────────────────────────────────────────────────
@@ -271,11 +272,15 @@ for (const [order, open] of Object.entries(ORDERS)) {
     'at 3': (name: string) => make(name, 3, ALL),
     'at 4': (name: string) => make(name, 4, ALL),
   })) {
-    test(`order: ${order}, database ${state}: both open, and the page is at 4`, async () => {
+    // Only an opener that names none and is alone when it opens a database already above 3.
+    const early = order === 'none then 4, one after the other' && state === 'at 4'
+    const what = early ? 'who names none first is refused' : 'both open'
+    test(`order: ${order}, database ${state}: ${what}, and the page is at 4`, async () => {
       const name = fresh()
       await prepare(name)
       const [a, b] = await open(name)
-      assert.equal(a.status, 'fulfilled')
+      assert.equal(a.status, early ? 'rejected' : 'fulfilled')
+      if (early) assert.equal((a as PromiseRejectedResult).reason?.name, 'VersionError')
       assert.equal(b.status, 'fulfilled')
       const now = await openAgentWebDB({ dbName: name })
       assert.equal(now.version, 4)
@@ -285,23 +290,17 @@ for (const [order, open] of Object.entries(ORDERS)) {
     })
   }
 
-  test(`order: ${order}, database at 5: 4 is refused, and who names none gets it as it is - in every order`, async () => {
+  test(`order: ${order}, database at 5: 4 is refused, and so is who names none - in every order`, async () => {
     const name = fresh()
     await make(name, 5, ALL)
     const made = connections(name)
     const [a, b] = await open(name).finally(made.stop)
+    assert.equal((a as PromiseRejectedResult).reason?.name, 'VersionError', 'none')
     assert.equal((b as PromiseRejectedResult).reason?.name, 'VersionError', '4')
-    assert.equal(a.status, 'fulfilled', String((a as PromiseRejectedResult).reason))
-    // The refusal cost the page nothing: one connection was made, none closed for it.
-    assert.equal(made.count(), 1)
-    const held = (a as PromiseFulfilledResult<IDBPDatabase>).value
-    assert.equal(held.version, 5)
-    // The version that did not open is not the page's: later calls work as before.
-    assert.equal(await openAgentWebDB({ dbName: name }), held)
-    await assert.rejects(openAgentWebDB({ dbName: name, version: 4 }), { name: 'VersionError' })
-    await held.put(SECRETS_STORE, 'still open', 'k')
-    assert.equal(await openAgentWebDB({ dbName: name }), held)
-    assert.equal((await look(name)).version, 5)
+    assert.equal(made.count(), 0)
+    // The version that did not open is not the page's: another one can be asked for.
+    assert.equal((await openAgentWebDB({ dbName: name, version: 5 })).version, 5)
+    assert.equal((await openAgentWebDB({ dbName: name })).version, 5)
   })
 }
 
@@ -323,16 +322,11 @@ for (const [first, second] of [
   })
 }
 
-test('version below the one the page holds: refused, the connection kept, nothing remembered', async () => {
+test('version below the database’s: refused, and nothing is remembered', async () => {
   const name = fresh()
   await make(name, 5, ALL)
-  const held = await openAgentWebDB({ dbName: name })
-  await assert.rejects(openAgentWebDB({ dbName: name, version: 4 }), {
-    name: 'VersionError',
-    message: new RegExp(`"${name}" is open at version 5, above the version 4 asked for`),
-  })
-  await held.put(SECRETS_STORE, 'v', 'k')
-  assert.equal(await openAgentWebDB({ dbName: name }), held)
+  await assert.rejects(openAgentWebDB({ dbName: name, version: 4 }), { name: 'VersionError' })
+  assert.deepEqual(await look(name), { version: 5, stores: [...ALL].sort() })
   // 4 is not the page's version: another one can be asked for.
   assert.equal((await openAgentWebDB({ dbName: name, version: 6 })).version, 6)
 })
@@ -590,15 +584,16 @@ test('in flight: no operation of any store is broken by the move, at whatever mo
 
 // ── Two tabs ──────────────────────────────────────────────────────────────────
 
-test('two tabs: one asks for a version - it is not held up, and the other carries on at it', async () => {
+test('two tabs: one asks for a version - it is not held up, and the other is shut out until it asks too', async () => {
   const name = fresh()
   const tab = await otherTab()
   const mine = new IndexedDBStore({ dbName: name })
   await mine.replace('s', [msg])
   assert.equal((await tab.openAgentWebDB({ dbName: name, version: 4 })).version, 4)
+  await assert.rejects(mine.append('s', msg), { name: 'VersionError' })
+  await openAgentWebDB({ dbName: name, version: 4 })
   await mine.append('s', msg)
   assert.deepEqual(await mine.load('s'), [msg, msg])
-  assert.equal((await openAgentWebDB({ dbName: name })).version, 4)
 })
 
 test('two tabs: after one deletes everything, the one that asked for a version brings it back to it', async () => {
@@ -609,12 +604,13 @@ test('two tabs: after one deletes everything, the one that asked for a version b
   // This page never asked: it makes the database at the package's own version ...
   await new IndexedDBStore({ dbName: name }).append('s', msg)
   assert.equal((await look(name)).version, 3)
-  // ... and the other page moves it up again, what was written kept; this one carries on.
+  // ... and the other page moves it up again, what was written kept; this one is shut out again.
   const theirs = await tab.openAgentWebDB({ dbName: name })
   assert.equal(theirs.version, 4)
   assert.deepEqual(await theirs.get(SESSIONS_STORE, 's'), [msg])
-  await new IndexedDBStore({ dbName: name }).append('s', msg)
-  assert.equal((await openAgentWebDB({ dbName: name })).version, 4)
+  await assert.rejects(new IndexedDBStore({ dbName: name }).append('s', msg), {
+    name: 'VersionError',
+  })
 })
 
 test('two tabs: two versions - the higher shuts the lower out', async () => {
@@ -626,7 +622,7 @@ test('two tabs: two versions - the higher shuts the lower out', async () => {
   assert.equal((await tab.openAgentWebDB({ dbName: name })).version, 5)
 })
 
-test('two tabs: a write in flight when ANOTHER tab upgrades fails, as before; the next one works', async () => {
+test('two tabs: a write in flight when ANOTHER tab upgrades fails, as before; the next one is refused', async () => {
   const name = fresh()
   const tab = await otherTab()
   const vault = new IndexedDBVault({ dbName: name })
@@ -641,6 +637,8 @@ test('two tabs: a write in flight when ANOTHER tab upgrades fails, as before; th
     { name: 'InvalidStateError' },
   )
   assert.equal((await theirs!).version, 4)
+  await assert.rejects(vault.setSecret('k', 'v'), { name: 'VersionError' })
+  await openAgentWebDB({ dbName: name, version: 4 })
   await vault.setSecret('k', 'v')
   assert.equal(await vault.getSecret('k'), 'v')
 })
