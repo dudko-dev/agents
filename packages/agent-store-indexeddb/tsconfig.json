@@ -16,5 +16,6 @@
     "types": ["node"],
     "ignoreDeprecations": "6.0"
   },
-  "include": ["src/**/*", "scripts/**/*", "tests/**/*", "e2e/**/*", "web/**/*", "tool/**/*", "playwright.config.ts"]
+  "include": ["src/**/*", "scripts/**/*", "tests/**/*", "e2e/**/*", "web/**/*", "tool/**/*", "playwright.config.ts"],
+  "exclude": ["web/legacy"]
 }

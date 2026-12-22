@@ -31,6 +31,14 @@ changed THERE first, with its scenario; this package follows.
   `exists`, `deleteDatabase`), `locks.ts` - Web Locks, `detached.ts`.
 - `src/conformance.ts` - `ConformanceStore`: the test hooks (`clock.*`, `conformance.*`). The
   production store REFUSES them; never move them into it.
+- `src/move/` (the `./move` subpath) - the one-time move of the previous release's nine IndexedDB
+  databases and two `localStorage` keys into the store (see the README). `engine.ts` (`moveFromIdb`:
+  the Web Lock, resume, the reconcile, `@complete`), `plan.ts` (the steps, `OLD_DATABASES`,
+  `NEVER_READ`), `source.ts` (the old side: read only, opened at the bumped versions), `handlers*.ts`
+  (what each old store becomes), `canonical.ts` (the digests), `state.ts` (`importState` places,
+  the snapshot, `@complete`). `web/legacy/` holds the previous and the next release's own storage
+  code (bundled by `build:pages` into `build/legacy.js` and `build/next.js`), which writes the old
+  data and must still read the keys after the move.
 - `web/page.ts` - the page bundle the browser tests load (`build:pages`, esbuild); `tool/serve.ts` +
   `tool/browser-harness.ts` - the fake secure origin and the stdio bridge the contract's runner
   drives; `tool/merge-cases.ts` - the merge cases over the same bridge.
@@ -95,6 +103,31 @@ pnpm --filter @dudko.dev/agent-store-indexeddb build:pages && \
 - Chromium is Playwright's (`/opt/pw-browsers/chromium` or `DUDKO_STORE_CHROME`); `--no-sandbox`
   is added when the process is root. On a shared machine run the browser tests under the shared
   `flock`.
+
+## Rules of the move (`src/move`)
+
+- **The vault is never read**: `NEVER_READ` (`agent-app`: `keys`, `secrets`) names no step; a test
+  holds every step to it and the e2e test records the transactions. `agent-app` is not a read-only
+  old database after the move: the next release opens it at the bumped version and writes to it.
+- **`OLD_DATABASES` is one above `PREVIOUS_VERSIONS`**, and the release that calls the move opens the
+  core's databases (3 to 4) and the chat history (1 to 2) at the bumped version through the `version`
+  OPTION of their openers - the published packages' default `DB_VERSION`s stay (3 and 1: a host that
+  does not call the move is not bumped) - and the app's own databases (models, memory, voices 1 to 2,
+  knowledge 2 to 3; their `onupgradeneeded` made idempotent), in the SAME pull request: a move that
+  bumps to a version its own app does not open locks the app out of its keys.
+  `tests/move-versions.test.ts` reads the real constants out of the sources and fails on a mixed state.
+- **Before `@complete`, a last look at every old store** (`MOVE_LOOKS` rounds, then `MoveUnsettled`): an
+  open with no version, and `localStorage`, are not shut out by the bump. **Room is checked before the
+  bump** (`room.ts`: twice the measured size free; no estimate is no room). **One record's unreadable
+  Blob is carried as `unreadable:<key>`**, never blocks the move; every other error still does.
+- **Nothing is chosen for the person**: settings verbatim, no default, no migration, no row for what
+  was not set. `tests` for it are the `consent:` group of `e2e/move.spec.ts`.
+- **A store is done only after its read-back matched**; `@complete` only after every store and one
+  last look at whether another run finished first; after `@complete` the old data is never opened.
+- **Only the move's own rows are removed as stale**, and only those the snapshot names.
+- **Never write the old data**; never write the new store before `@complete` except the move itself.
+- A change to the old-store reading is a change to `web/legacy/entry.ts` (its seed) and the e2e
+  expectations (`WANT`, the carried rows) in the same pull request.
 
 A change to a rule above needs its test and a mutation check: break the rule, watch a test fail,
 restore it (the pull request description lists what was broken).

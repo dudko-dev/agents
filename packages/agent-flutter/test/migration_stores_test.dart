@@ -600,6 +600,52 @@ void main() {
       expect((await PortRunStore(m.backend).load('run-2'))!.status, 'complete');
     });
 
+    test('a run is resumable as the core resumes it: an Orchestrator run with no steps is', () async {
+      RunSnapshot orchestrated(String id, {int? attempt}) {
+        final base = _snapshot(id, status: 'executing', steps: false);
+        return RunSnapshot(
+          runId: base.runId,
+          startedAt: base.startedAt,
+          status: base.status,
+          goal: base.goal,
+          sessionId: base.sessionId,
+          plan: base.plan,
+          remaining: const [],
+          trace: const [],
+          done: const [],
+          findings: const [],
+          usage: base.usage,
+          iterations: 0,
+          revisions: 0,
+          toolCalls: 0,
+          applied: 0,
+          attempt: attempt,
+          orchestrator: const {
+            'graph': {'nodes': []},
+            'definition': {},
+            'visits': [],
+          },
+        );
+      }
+
+      final m = await Moved.make((l) async {
+        await l.put('runs', 'orch', orchestrated('orch', attempt: 1).toJson());
+        await l.put('runs', 'orch-fresh', orchestrated('orch-fresh').toJson());
+        // An attempt that is not a whole number from 1: the resume refuses it, so it is not offered.
+        await l.put('runs', 'orch-zero', orchestrated('orch-zero', attempt: 0).toJson());
+        final zero = _snapshot('zero', status: 'executing', steps: true).toJson()..['attempt'] = 0;
+        await l.put('runs', 'zero', zero);
+      });
+      expectOk(await m.migrate());
+      expect((await m.call('runs.get', {'runId': 'orch'}))['resumable'], isTrue);
+      expect((await m.call('runs.get', {'runId': 'orch-fresh'}))['resumable'], isTrue);
+      expect((await m.call('runs.get', {'runId': 'orch-zero'}))['resumable'], isFalse);
+      expect((await m.call('runs.get', {'runId': 'zero'}))['resumable'], isFalse);
+      // The live store offers the same two.
+      final open = await PortRunStore(m.backend).interrupted();
+      expect([for (final s in open) s.runId]..sort(), ['orch', 'orch-fresh']);
+    });
+
     test('a run is what the live reader makes of it: no session is the default session', () async {
       final m = await Moved.make((l) async {
         final json = _snapshot('r', status: 'executing', steps: true).toJson()..remove('sessionId');
