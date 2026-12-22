@@ -71,7 +71,8 @@ changed THERE first, with its scenario; this package follows.
 - **A chat two tabs save is merged in ONE transaction** (`messages.saveChat` reads the stored
   chat, merges with `mergeChat`, writes in the same readwrite transaction), and the header takes a
   fresh `change_seq` whenever ANY row was written, even when its own fields did not change. Never
-  split the read from the write.
+  split the read from the write. A save reads the chat's rows and references once each
+  (`StoreCore.refsUnder`), never one read a message: one more turn of a long chat costs that turn.
 - **A cursor is bound** to its operation and to a hash of its owner and arguments.
 - **The counter is per owner** (`owner_state`); a refused or empty call takes none; reading it and
   writing with it are in the same transaction.
