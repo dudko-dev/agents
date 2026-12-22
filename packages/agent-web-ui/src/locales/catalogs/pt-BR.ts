@@ -167,6 +167,21 @@ export const catalog: AgentLabelCatalog = {
   historyEmpty: 'Nenhum chat salvo ainda.',
   chatNotHere:
     'Esta conversa não está neste dispositivo. As conversas ficam no navegador em que foram criadas: um link para uma conversa só a abre lá.',
+  'chatUnsaved.full':
+    'O armazenamento está cheio, por isso as últimas alterações desta conversa não foram salvas. Libere espaço ou copie a conversa para mantê-la.',
+  'chatUnsaved.outdated':
+    'Esta página está desatualizada, por isso as últimas alterações desta conversa não foram salvas. Copie o que quiser manter e depois recarregue.',
+  'chatUnsaved.other':
+    'As últimas alterações desta conversa não foram salvas. Copie a conversa para mantê-las.',
+  chatUnsavedElsewhere: '“{title}” tem alterações não salvas.',
+  chatUnsavedOpen: 'Abrir',
+  chatCopy: 'Copiar a conversa',
+  chatCopied: 'Copiado',
+  'chatCopySpeakers.user': 'Você',
+  'chatCopySpeakers.assistant': 'Assistente',
+  chatSaveRetry: 'Tentar novamente',
+  chatPageReload: 'Recarregar',
+  chatNotDeleted: 'Não foi possível excluir “{title}”.',
   deleteChat: 'Excluir o chat',
   messagesCount: {
     one: '{count} mensagem',

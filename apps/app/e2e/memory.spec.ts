@@ -378,6 +378,32 @@ test('Settings → Memory: add, newest first, edit, delete, refusals in words, a
   await expect(facts(page)).toHaveCount(0)
 })
 
+test('"Forget everything" that fails says so and keeps the dialog', async ({ page }) => {
+  await page.addInitScript(() => {
+    const real = IDBObjectStore.prototype.delete
+    IDBObjectStore.prototype.delete = function (this: IDBObjectStore, key) {
+      const refuse = (window as unknown as { refuseForget?: boolean }).refuseForget
+      if (refuse && this.transaction.db.name === 'agent-app-memory')
+        throw new DOMException('refused by the test', 'QuotaExceededError')
+      return real.call(this, key)
+    }
+  })
+  await start(page)
+  await openMemory(page)
+  await addFact(page, 'Prefers metric units')
+  await expect(facts(page)).toHaveCount(1)
+  await page.evaluate(() => Object.assign(window, { refuseForget: true }))
+  await page.getByRole('button', { name: 'Forget everything' }).click()
+  const dialog = page.getByTestId('forget-dialog')
+  await dialog.getByRole('button', { name: 'Forget everything' }).click()
+  await expect(dialog.getByRole('alert')).toHaveText('This could not be saved. Try again.')
+  await expect(facts(page)).toHaveCount(1)
+  await page.evaluate(() => Object.assign(window, { refuseForget: false }))
+  await dialog.getByRole('button', { name: 'Forget everything' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(facts(page)).toHaveCount(0)
+})
+
 test('a fact typed while the one before is still being saved is kept in the box, not wiped', async ({
   page,
 }) => {

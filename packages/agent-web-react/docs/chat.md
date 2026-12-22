@@ -153,6 +153,7 @@ page that can move is moved, header and composer with it. For a transcript of yo
 | `chatId` | none | the saved chat to show, named by YOUR page (with `history`): opened when it is saved in this browser, "not on this device" said in words when it is not - nothing created; only a chat id is taken (`isChatId`), anything else is ignored; `undefined` after an id is a new chat; given at mount it opens instead of the latest. See [Link a conversation to your page's address](#link-a-conversation-to-your-pages-address) |
 | `onChatChange` | none | `(chatId \| undefined, { cause })`: the saved chat shown changed - `pick`, `new` (`undefined`: not saved yet), `delete`, `saved` (a new chat's first save), `latest`, `not-here`, `other`. Not called back for what `chatId` asked |
 | `showChatNotHere` | `true` | the "This chat is not on this device" notice (`labels.chatNotHere`, dismissible) |
+| `showUnsaved` | `true` | the line above the composer while a saved chat [could not be saved or deleted](#a-chat-that-could-not-be-saved) (`labels.chatUnsaved` and the labels beside it) |
 | `showFilesPanel` | `true` | the Files panel and its header button; off, `files` still feeds the transcript (pictures, chips) - pass `composer={{ files: undefined }}` too so attachments are not saved |
 | `defaultFilesOpen` | `false` | whether the Files panel starts open |
 | `narrowWidth` | `760` | below this width (px) the side panels overlay the chat; a tap on the shaded chat beside an open one, or Esc, closes it |
@@ -1711,6 +1712,32 @@ chat another tab saved is read again - after this tab's own unsaved turn, if it 
 one: the store closes its connection on `versionchange` and opens a new, empty database on its next
 use. See [Several tabs](#several-tabs).
 
+### A chat that could not be saved
+
+A save can fail: the storage is full, a newer version of your page owns the database now, or the
+store of your own refused. The chat says so for as long as it lasts, above the composer: why, "Copy
+chat" (the text, to the clipboard - a `chat.txt` download where the clipboard refuses), and "Try
+again", or "Reload" for a page that is out of date. `showUnsaved={false}` hides the line.
+
+The hook keeps the chat and tries again on its next change, once by itself 5 s after a failure, and
+after any other chat was saved - never in a loop. A chat left for another one is kept too: the line
+names it, and opening it shows what this window has, not the older saved copy. All of this is in
+the window's memory: closing or reloading the page loses what was not saved.
+
+```ts
+const chats = useChatHistory(agent, {
+  store,
+  onSaveError: (error, chatId) => report(error), // every attempt that fails
+  onDeleteError: (error, chatId) => report(error),
+})
+chats.unsaved      // [{ chatId, title, messages, error }], empty when all is saved
+chats.retrySave()  // try them again now
+chats.notDeleted   // the last chat that could not be deleted
+```
+
+`saveFailureReason(error)` reads `'full'`, `'outdated'` or `'other'` from a failure, and
+`chatAsText(messages, speakers)` is the text "Copy chat" copies.
+
 `<ChatHistoryList>` (the sidebar, usable on its own) also takes `renderChat(chat, active, fallback)`
 to draw a row yourself, `formatTime(ms)` for the timestamps and `headerEnd` (a node at the end of
 its header row, after "New chat").
@@ -2590,6 +2617,9 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
   `subagents` *(fn: n)*, `skillsUsed` *(fn: names)*, `answerThoughts`, `answerStopped` (in place of
   the answer of a run stopped before it wrote any), `stepThoughts`, `usageTitle`,
   `attachments`, `planned`, `replanned` *(fn: mode, reason)*, `failed`, `toolCostTitle`.
+- **A chat that could not be saved:** `chatUnsaved` *(map by `full` / `outdated` / `other`)*,
+  `chatUnsavedElsewhere` *(fn: title)*, `chatUnsavedOpen`, `chatCopy`, `chatCopied`,
+  `chatCopySpeakers` *(map by role)*, `chatSaveRetry`, `chatPageReload`, `chatNotDeleted` *(fn: title)*.
 - **Model tiers:** `tierNames` *(map by tier: `light` / `standard` / `strong`)*, `tierReasons` *(map by
   `planned` / `default` / `fallback`)*, `escalationReasons` *(map by `blocked` / `empty-result` /
   `tool-arguments` / `output-cut` / `error`)*, `escalated` *(fn: from, to, reason)*,

@@ -171,6 +171,21 @@ const Map<String, Object> catalogRo = {
   'historyEmpty': 'Nicio conversație salvată încă.',
   'chatNotHere':
       'Această conversație nu este pe acest dispozitiv. Conversațiile rămân în browserul în care au fost create: un link către o conversație o deschide doar acolo.',
+  'chatUnsaved.full':
+      'Spațiul de stocare este plin, așa că ultimele modificări ale acestei conversații nu au fost salvate. Eliberați spațiu sau copiați conversația pentru a o păstra.',
+  'chatUnsaved.outdated':
+      'Această pagină este învechită, așa că ultimele modificări ale acestei conversații nu au fost salvate. Copiați ce doriți să păstrați, apoi reîncărcați.',
+  'chatUnsaved.other':
+      'Ultimele modificări ale acestei conversații nu au fost salvate. Copiați conversația pentru a le păstra.',
+  'chatUnsavedElsewhere': '„{title}” are modificări nesalvate.',
+  'chatUnsavedOpen': 'Deschideți',
+  'chatCopy': 'Copiați conversația',
+  'chatCopied': 'Copiat',
+  'chatCopySpeakers.user': 'Dvs.',
+  'chatCopySpeakers.assistant': 'Asistent',
+  'chatSaveRetry': 'Încercați din nou',
+  'chatPageReload': 'Reîncărcați',
+  'chatNotDeleted': '„{title}” nu a putut fi ștearsă.',
   'deleteChat': 'Ștergeți conversația',
   'messagesCount': {'one': '{count} mesaj', 'few': '{count} mesaje', 'other': '{count} de mesaje'},
   'approvalLead': 'Asistentul vrea să ruleze',

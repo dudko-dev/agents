@@ -1729,6 +1729,28 @@
   margin: 0;
 }
 
+/* ── A saved chat that could not be saved, or deleted ─────────────────────── */
+.awr-unsaved {
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+  padding: 6px 10px;
+}
+.awr-unsaved__text {
+  flex: 1 1 220px;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.awr-unsaved__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.awr-unsaved__actions .awr-btn {
+  min-height: 28px;
+  font-size: 12px;
+}
+
 /* ── Side panels: history + files ─────────────────────────────────────────── */
 .awr-panel__head {
   display: flex;

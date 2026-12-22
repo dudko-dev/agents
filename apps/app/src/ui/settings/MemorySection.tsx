@@ -737,6 +737,7 @@ export default function MemorySection({
   useEffect(() => void notebook.load().catch(() => {}), [notebook])
   const [busy, setBusy] = useState(false)
   const [asking, setAsking] = useState(false)
+  const [forgetProblem, setForgetProblem] = useState<string | undefined>()
   const full = facts.length >= MEMORY_LIMITS.maxFacts
   const lessons = learned.lessons
 
@@ -800,7 +801,14 @@ export default function MemorySection({
 
         {(facts.length > 0 || lessons.length > 0) && (
           <div className="prow__actions">
-            <button type="button" className="btn btn--danger" onClick={() => setAsking(true)}>
+            <button
+              type="button"
+              className="btn btn--danger"
+              onClick={() => {
+                setForgetProblem(undefined)
+                setAsking(true)
+              }}
+            >
               {t('mem.forgetAll')}
             </button>
           </div>
@@ -814,6 +822,11 @@ export default function MemorySection({
             testId="forget-dialog"
           >
             <p>{t('mem.forgetAllConfirm')}</p>
+            {forgetProblem && (
+              <p className="note" role="alert">
+                {forgetProblem}
+              </p>
+            )}
             <div className="prow__actions dialog__actions">
               <button
                 type="button"
@@ -821,12 +834,12 @@ export default function MemorySection({
                 disabled={busy}
                 onClick={() => {
                   setBusy(true)
-                  void Promise.all([
-                    memory.clear().catch(() => 0),
-                    notebook.clear().catch(() => 0),
-                  ]).finally(() => {
+                  setForgetProblem(undefined)
+                  // Both are tried; the dialog stays, and says so, when either could not.
+                  void Promise.allSettled([memory.clear(), notebook.clear()]).then((done) => {
                     setBusy(false)
-                    setAsking(false)
+                    if (done.every((d) => d.status === 'fulfilled')) setAsking(false)
+                    else setForgetProblem(t('mem.err.failed'))
                   })
                 }}
               >

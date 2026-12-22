@@ -21,6 +21,8 @@ export {
 } from './hooks/use-chat-history.js'
 export type {
   ChatBase,
+  UndeletedChat,
+  UnsavedChat,
   UseChatHistoryOptions,
   UseChatHistoryReturn,
 } from './hooks/use-chat-history.js'
@@ -108,6 +110,8 @@ export type {
 
 // ── Chat history, labels (i18n), composer helpers, images ────────────────────
 export { ChatHistoryStore, attachmentsText, chatTitle, newChatId } from '@dudko.dev/agent-web-ui'
+export { chatAsText, saveFailureReason } from '@dudko.dev/agent-web-ui'
+export type { SaveFailureReason } from '@dudko.dev/agent-web-ui'
 // A saved chat bound to the host (`<AgentChat chatId onChatChange>`): the id rule, the fragment.
 export {
   chatFragment,

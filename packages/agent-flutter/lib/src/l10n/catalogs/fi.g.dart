@@ -166,6 +166,21 @@ const Map<String, Object> catalogFi = {
   'historyEmpty': 'Ei vielä tallennettuja keskusteluja.',
   'chatNotHere':
       'Tätä keskustelua ei ole tällä laitteella. Keskustelut säilyvät selaimessa, jossa ne aloitettiin: linkki keskusteluun avaa sen vain siellä.',
+  'chatUnsaved.full':
+      'Tallennustila on täynnä, joten tämän keskustelun viimeisimpiä muutoksia ei tallennettu. Vapauta tilaa tai kopioi keskustelu, jotta se säilyy.',
+  'chatUnsaved.outdated':
+      'Tämä sivu on vanhentunut, joten tämän keskustelun viimeisimpiä muutoksia ei tallennettu. Kopioi, mitä haluat säilyttää, ja lataa sivu sitten uudelleen.',
+  'chatUnsaved.other':
+      'Tämän keskustelun viimeisimpiä muutoksia ei tallennettu. Kopioi keskustelu, jotta ne säilyvät.',
+  'chatUnsavedElsewhere': 'Keskustelussa ”{title}” on tallentamattomia muutoksia.',
+  'chatUnsavedOpen': 'Avaa',
+  'chatCopy': 'Kopioi keskustelu',
+  'chatCopied': 'Kopioitu',
+  'chatCopySpeakers.user': 'Sinä',
+  'chatCopySpeakers.assistant': 'Avustaja',
+  'chatSaveRetry': 'Yritä uudelleen',
+  'chatPageReload': 'Lataa uudelleen',
+  'chatNotDeleted': 'Keskustelua ”{title}” ei voitu poistaa.',
   'deleteChat': 'Poista keskustelu',
   'messagesCount': {'one': '{count} viesti', 'other': '{count} viestiä'},
   'approvalLead': 'Avustaja haluaa ajaa',

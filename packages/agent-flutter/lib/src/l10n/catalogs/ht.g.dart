@@ -162,6 +162,21 @@ const Map<String, Object> catalogHt = {
   'historyEmpty': 'Pa gen chat ki anrejistre ankò.',
   'chatNotHere':
       'Konvèsasyon sa a pa sou aparèy sa a. Konvèsasyon yo rete nan navigatè kote yo te kreye yo: yon lyen pou youn louvri l sèlman la.',
+  'chatUnsaved.full':
+      'Espas depo a plen, kidonk dènye chanjman yo nan konvèsasyon sa a pa anrejistre. Libere espas oswa kopye chat la pou kenbe l.',
+  'chatUnsaved.outdated':
+      'Paj sa a pa ajou, kidonk dènye chanjman yo nan konvèsasyon sa a pa anrejistre. Kopye sa ou vle kenbe, epi rechaje.',
+  'chatUnsaved.other':
+      'Dènye chanjman yo nan konvèsasyon sa a pa anrejistre. Kopye chat la pou kenbe yo.',
+  'chatUnsavedElsewhere': '“{title}” gen chanjman ki pa anrejistre.',
+  'chatUnsavedOpen': 'Louvri',
+  'chatCopy': 'Kopye chat la',
+  'chatCopied': 'Kopye',
+  'chatCopySpeakers.user': 'Ou',
+  'chatCopySpeakers.assistant': 'Asistan',
+  'chatSaveRetry': 'Eseye ankò',
+  'chatPageReload': 'Rechaje',
+  'chatNotDeleted': 'Nou pa t kapab efase “{title}”.',
   'deleteChat': 'Efase chat la',
   'messagesCount': {'one': '{count} mesaj', 'other': '{count} mesaj'},
   'approvalLead': 'Asistan an vle lanse',

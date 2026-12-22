@@ -222,6 +222,22 @@ export interface AgentLabels {
    * nothing is opened or created.
    */
   chatNotHere: string
+  /** The latest changes of the open chat were not saved, by why (`saveFailureReason`). */
+  chatUnsaved: Record<'full' | 'outdated' | 'other', string>
+  /** A chat left for another one has changes that were not saved. */
+  chatUnsavedElsewhere: (title: string) => string
+  /** Go back to that chat. */
+  chatUnsavedOpen: string
+  /** Copy the unsaved chat as text, to keep it; `chatCopied` once done. */
+  chatCopy: string
+  chatCopied: string
+  /** Who said what in the copied text. */
+  chatCopySpeakers: { user: string; assistant: string }
+  /** Try the save again. */
+  chatSaveRetry: string
+  /** Reload an out-of-date page. */
+  chatPageReload: string
+  chatNotDeleted: (title: string) => string
   deleteChat: string
   messagesCount: (n: number) => string
 
@@ -965,6 +981,20 @@ export const defaultLabels: AgentLabels = {
   historyEmpty: 'No saved chats yet.',
   chatNotHere:
     'This chat is not on this device. Chats are kept in the browser they were made in: a link to one opens it only there.',
+  chatUnsaved: {
+    full: 'The storage is full, so the latest changes to this chat weren’t saved. Free some space, or copy the chat to keep it.',
+    outdated:
+      'This page is out of date, so the latest changes to this chat weren’t saved. Copy what you want to keep, then reload.',
+    other: 'The latest changes to this chat weren’t saved. Copy the chat to keep them.',
+  },
+  chatUnsavedElsewhere: (title) => `“${title}” has changes that weren’t saved.`,
+  chatUnsavedOpen: 'Open',
+  chatCopy: 'Copy chat',
+  chatCopied: 'Copied',
+  chatCopySpeakers: { user: 'You', assistant: 'Assistant' },
+  chatSaveRetry: 'Try again',
+  chatPageReload: 'Reload',
+  chatNotDeleted: (title) => `“${title}” could not be deleted.`,
   deleteChat: 'Delete chat',
   messagesCount: (n) => plural(n, 'message', 'messages'),
 
@@ -1430,6 +1460,8 @@ export type AgentLabelsOverride = Partial<
     | 'fileKinds'
     | 'appSandboxReasons'
     | 'deviceModels'
+    | 'chatUnsaved'
+    | 'chatCopySpeakers'
   >
 > & {
   status?: Partial<AgentLabels['status']>
@@ -1449,6 +1481,8 @@ export type AgentLabelsOverride = Partial<
   fileKinds?: Partial<AgentLabels['fileKinds']>
   appSandboxReasons?: Partial<AgentLabels['appSandboxReasons']>
   deviceModels?: Partial<AgentLabels['deviceModels']>
+  chatUnsaved?: Partial<AgentLabels['chatUnsaved']>
+  chatCopySpeakers?: Partial<AgentLabels['chatCopySpeakers']>
 }
 
 const NESTED = [
@@ -1468,6 +1502,8 @@ const NESTED = [
   'questionReasons',
   'fileKinds',
   'appSandboxReasons',
+  'chatUnsaved',
+  'chatCopySpeakers',
   'deviceModels',
 ] as const
 

@@ -165,6 +165,21 @@ const Map<String, Object> catalogSv = {
   'historyEmpty': 'Inga sparade chattar ännu.',
   'chatNotHere':
       'Den här chatten finns inte på den här enheten. Chattar sparas i webbläsaren där de skapades: en länk till en chatt öppnar den bara där.',
+  'chatUnsaved.full':
+      'Lagringsutrymmet är fullt, så de senaste ändringarna i den här chatten sparades inte. Frigör utrymme eller kopiera chatten för att behålla den.',
+  'chatUnsaved.outdated':
+      'Den här sidan är inaktuell, så de senaste ändringarna i den här chatten sparades inte. Kopiera det du vill behålla och läs sedan in sidan igen.',
+  'chatUnsaved.other':
+      'De senaste ändringarna i den här chatten sparades inte. Kopiera chatten för att behålla dem.',
+  'chatUnsavedElsewhere': '”{title}” har ändringar som inte har sparats.',
+  'chatUnsavedOpen': 'Öppna',
+  'chatCopy': 'Kopiera chatten',
+  'chatCopied': 'Kopierat',
+  'chatCopySpeakers.user': 'Du',
+  'chatCopySpeakers.assistant': 'Assistenten',
+  'chatSaveRetry': 'Försök igen',
+  'chatPageReload': 'Läs in igen',
+  'chatNotDeleted': 'Det gick inte att radera ”{title}”.',
   'deleteChat': 'Radera chatten',
   'messagesCount': {'one': '{count} meddelande', 'other': '{count} meddelanden'},
   'approvalLead': 'Assistenten vill köra',

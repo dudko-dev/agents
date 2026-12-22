@@ -166,6 +166,21 @@ export const catalog: AgentLabelCatalog = {
   historyEmpty: 'Aún no hay chats guardados.',
   chatNotHere:
     'Este chat no está en este dispositivo. Los chats se guardan en el navegador donde se crearon: un enlace a un chat solo lo abre allí.',
+  'chatUnsaved.full':
+    'El almacenamiento está lleno, así que los últimos cambios de este chat no se guardaron. Libera espacio o copia el chat para conservarlo.',
+  'chatUnsaved.outdated':
+    'Esta página está desactualizada, así que los últimos cambios de este chat no se guardaron. Copia lo que quieras conservar y luego recarga.',
+  'chatUnsaved.other':
+    'Los últimos cambios de este chat no se guardaron. Copia el chat para conservarlos.',
+  chatUnsavedElsewhere: '«{title}» tiene cambios sin guardar.',
+  chatUnsavedOpen: 'Abrir',
+  chatCopy: 'Copiar el chat',
+  chatCopied: 'Copiado',
+  'chatCopySpeakers.user': 'Tú',
+  'chatCopySpeakers.assistant': 'Asistente',
+  chatSaveRetry: 'Reintentar',
+  chatPageReload: 'Recargar',
+  chatNotDeleted: 'No se pudo eliminar «{title}».',
   deleteChat: 'Eliminar el chat',
   messagesCount: { one: '{count} mensaje', many: '{count} de mensajes', other: '{count} mensajes' },
   approvalLead: 'El asistente quiere ejecutar',

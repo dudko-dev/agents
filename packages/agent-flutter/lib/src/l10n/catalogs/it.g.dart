@@ -170,6 +170,21 @@ const Map<String, Object> catalogIt = {
   'historyEmpty': 'Ancora nessuna chat salvata.',
   'chatNotHere':
       'Questa chat non è su questo dispositivo. Le chat restano nel browser in cui sono state create: un link a una chat la apre solo lì.',
+  'chatUnsaved.full':
+      'L’archiviazione è piena, quindi le ultime modifiche di questa chat non sono state salvate. Libera spazio o copia la chat per conservarla.',
+  'chatUnsaved.outdated':
+      'Questa pagina non è aggiornata, quindi le ultime modifiche di questa chat non sono state salvate. Copia ciò che vuoi conservare, poi ricarica.',
+  'chatUnsaved.other':
+      'Le ultime modifiche di questa chat non sono state salvate. Copia la chat per conservarle.',
+  'chatUnsavedElsewhere': '«{title}» ha modifiche non salvate.',
+  'chatUnsavedOpen': 'Apri',
+  'chatCopy': 'Copia la chat',
+  'chatCopied': 'Copiato',
+  'chatCopySpeakers.user': 'Tu',
+  'chatCopySpeakers.assistant': 'Assistente',
+  'chatSaveRetry': 'Riprova',
+  'chatPageReload': 'Ricarica',
+  'chatNotDeleted': 'Impossibile eliminare «{title}».',
   'deleteChat': 'Elimina la chat',
   'messagesCount': {
     'one': '{count} messaggio',

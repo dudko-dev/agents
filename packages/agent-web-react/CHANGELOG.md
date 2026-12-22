@@ -1,6 +1,7 @@
 # Unreleased
 
 ### :tada: Enhancements
+- **A chat that could not be saved is said.** `useChatHistory` holds it (`unsaved`, `retrySave`, `onSaveError`), tries again on the next change and once by itself after 5 s, and keeps it when another chat is opened; a delete that fails is told too (`notDeleted`, `onDeleteError`). `<AgentChat>` shows a line above the composer with the reason, "Copy chat" and "Try again" or "Reload" (`showUnsaved`, default true)
 - `useChatHistory` keeps the `mark` a store answers with `get` or `save` and gives it back with the next save (`ChatBase.mark`); `ChatMark` is exported
 - `useChatHistory({ store })` and `<AgentChat history>` take any `ChatRecordStore` (a store of the host's own), not only a `ChatHistoryStore`; the default is unchanged. `ChatRecordStore` and `isChatRecordStore` are exported from the package. `UseChatHistoryOptions.store` and `AgentChat`'s `history` are typed as the interface (code that reads them back as a `ChatHistoryStore` must check: `instanceof ChatHistoryStore`)
 

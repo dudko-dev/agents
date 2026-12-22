@@ -168,6 +168,21 @@ const Map<String, Object> catalogSq = {
   'historyEmpty': 'Ende nuk ka biseda të ruajtura.',
   'chatNotHere':
       'Kjo bisedë nuk është në këtë pajisje. Bisedat ruhen në shfletuesin ku u krijuan: një lidhje drejt një bisede e hap atë vetëm atje.',
+  'chatUnsaved.full':
+      'Hapësira e ruajtjes është plot, prandaj ndryshimet e fundit të kësaj bisede nuk u ruajtën. Lironi hapësirë ose kopjojeni bisedën për ta mbajtur.',
+  'chatUnsaved.outdated':
+      'Kjo faqe është e vjetruar, prandaj ndryshimet e fundit të kësaj bisede nuk u ruajtën. Kopjoni çfarë doni të mbani, pastaj ringarkojeni.',
+  'chatUnsaved.other':
+      'Ndryshimet e fundit të kësaj bisede nuk u ruajtën. Kopjojeni bisedën për t’i mbajtur.',
+  'chatUnsavedElsewhere': '“{title}” ka ndryshime të paruajtura.',
+  'chatUnsavedOpen': 'Hap',
+  'chatCopy': 'Kopjo bisedën',
+  'chatCopied': 'U kopjua',
+  'chatCopySpeakers.user': 'Ju',
+  'chatCopySpeakers.assistant': 'Asistenti',
+  'chatSaveRetry': 'Provo përsëri',
+  'chatPageReload': 'Ringarko',
+  'chatNotDeleted': '“{title}” nuk mund të fshihej.',
   'deleteChat': 'Fshi bisedën',
   'messagesCount': {'one': '{count} mesazh', 'other': '{count} mesazhe'},
   'approvalLead': 'Asistenti dëshiron të ekzekutojë',

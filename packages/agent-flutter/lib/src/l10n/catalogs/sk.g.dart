@@ -174,6 +174,21 @@ const Map<String, Object> catalogSk = {
   'historyEmpty': 'Zatiaľ žiadne uložené chaty.',
   'chatNotHere':
       'Tento chat na tomto zariadení nie je. Chaty sa ukladajú v prehliadači, v ktorom vznikli: odkaz na chat ho otvorí len tam.',
+  'chatUnsaved.full':
+      'Úložisko je plné, takže posledné zmeny v tomto chate sa neuložili. Uvoľnite miesto alebo si chat skopírujte, aby ste oň neprišli.',
+  'chatUnsaved.outdated':
+      'Táto stránka je zastaraná, takže posledné zmeny v tomto chate sa neuložili. Skopírujte, čo chcete zachovať, a potom ju načítajte znova.',
+  'chatUnsaved.other':
+      'Posledné zmeny v tomto chate sa neuložili. Skopírujte si chat, aby ste o ne neprišli.',
+  'chatUnsavedElsewhere': 'V chate „{title}“ sú neuložené zmeny.',
+  'chatUnsavedOpen': 'Otvoriť',
+  'chatCopy': 'Skopírovať chat',
+  'chatCopied': 'Skopírované',
+  'chatCopySpeakers.user': 'Vy',
+  'chatCopySpeakers.assistant': 'Asistent',
+  'chatSaveRetry': 'Skúsiť znova',
+  'chatPageReload': 'Načítať znova',
+  'chatNotDeleted': 'Chat „{title}“ sa nepodarilo odstrániť.',
   'deleteChat': 'Odstrániť chat',
   'messagesCount': {
     'one': '{count} správa',

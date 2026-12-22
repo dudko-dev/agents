@@ -165,6 +165,21 @@ export const catalog: AgentLabelCatalog = {
   historyEmpty: 'Ndaipóri gueteri chat oñeñongatúva.',
   chatNotHere:
     "Ko ñomongeta ndaipóri ko mba'e'ápe. Ñomongeta oñeñongatu kundahárape oñemoheñói haguépe: peteĩ juajuha ombojuruja chupe upépe añoite.",
+  'chatUnsaved.full':
+    'Pe ñongatuha henyhẽ, upévare ko ñomongeta ñemoambue paha noñeñongatúi. Emosã tenda térã emonguatia ko chat eñongatu hag̃ua.',
+  'chatUnsaved.outdated':
+    'Ko kuatiarogue itujáma, upévare ko ñomongeta ñemoambue paha noñeñongatúi. Emonguatia eñongatuséva ha upéi emyanyhẽjey.',
+  'chatUnsaved.other':
+    'Ko ñomongeta ñemoambue paha noñeñongatúi. Emonguatia ko chat eñongatu hag̃ua.',
+  chatUnsavedElsewhere: '“{title}” oguereko ñemoambue noñeñongatúiva.',
+  chatUnsavedOpen: 'Embojuruja',
+  chatCopy: 'Emonguatia chat',
+  chatCopied: 'Oñemonguatiáma',
+  'chatCopySpeakers.user': 'Nde',
+  'chatCopySpeakers.assistant': 'Pytyvõhára',
+  chatSaveRetry: 'Eha’ã jey',
+  chatPageReload: 'Emyanyhẽjey',
+  chatNotDeleted: 'Ndaikatúi oñembogue “{title}”.',
   deleteChat: 'Embogue chat',
   messagesCount: { one: '{count} marandu', other: '{count} marandu' },
   approvalLead: 'Pytyvõhára omomba’apose',

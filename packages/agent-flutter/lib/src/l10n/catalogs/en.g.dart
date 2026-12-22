@@ -162,6 +162,20 @@ const Map<String, Object> catalogEn = {
   'historyEmpty': 'No saved chats yet.',
   'chatNotHere':
       'This chat is not on this device. Chats are kept in the browser they were made in: a link to one opens it only there.',
+  'chatUnsaved.full':
+      'The storage is full, so the latest changes to this chat weren’t saved. Free some space, or copy the chat to keep it.',
+  'chatUnsaved.outdated':
+      'This page is out of date, so the latest changes to this chat weren’t saved. Copy what you want to keep, then reload.',
+  'chatUnsaved.other': 'The latest changes to this chat weren’t saved. Copy the chat to keep them.',
+  'chatUnsavedElsewhere': '“{title}” has changes that weren’t saved.',
+  'chatUnsavedOpen': 'Open',
+  'chatCopy': 'Copy chat',
+  'chatCopied': 'Copied',
+  'chatCopySpeakers.user': 'You',
+  'chatCopySpeakers.assistant': 'Assistant',
+  'chatSaveRetry': 'Try again',
+  'chatPageReload': 'Reload',
+  'chatNotDeleted': '“{title}” could not be deleted.',
   'deleteChat': 'Delete the chat',
   'messagesCount': {'one': '{count} message', 'other': '{count} messages'},
   'approvalLead': 'The assistant wants to run',

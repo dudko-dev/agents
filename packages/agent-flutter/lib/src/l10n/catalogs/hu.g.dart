@@ -166,6 +166,21 @@ const Map<String, Object> catalogHu = {
   'historyEmpty': 'Még nincs mentett csevegés.',
   'chatNotHere':
       'Ez a beszélgetés nincs ezen az eszközön. A beszélgetések abban a böngészőben maradnak, ahol létrejöttek: egy beszélgetésre mutató hivatkozás csak ott nyitja meg.',
+  'chatUnsaved.full':
+      'A tárhely megtelt, ezért a beszélgetés legutóbbi változásai nem lettek elmentve. Szabadítson fel helyet, vagy másolja ki a beszélgetést, hogy megmaradjon.',
+  'chatUnsaved.outdated':
+      'Ez az oldal elavult, ezért a beszélgetés legutóbbi változásai nem lettek elmentve. Másolja ki, amit meg akar tartani, majd töltse újra.',
+  'chatUnsaved.other':
+      'A beszélgetés legutóbbi változásai nem lettek elmentve. Másolja ki a beszélgetést, hogy megmaradjanak.',
+  'chatUnsavedElsewhere': 'A(z) „{title}” nem mentett változásokat tartalmaz.',
+  'chatUnsavedOpen': 'Megnyitás',
+  'chatCopy': 'Csevegés másolása',
+  'chatCopied': 'Másolva',
+  'chatCopySpeakers.user': 'Ön',
+  'chatCopySpeakers.assistant': 'Asszisztens',
+  'chatSaveRetry': 'Újra',
+  'chatPageReload': 'Újratöltés',
+  'chatNotDeleted': 'A(z) „{title}” törlése nem sikerült.',
   'deleteChat': 'Csevegés törlése',
   'messagesCount': {'one': '{count} üzenet', 'other': '{count} üzenet'},
   'approvalLead': 'Az asszisztens futtatni szeretné:',

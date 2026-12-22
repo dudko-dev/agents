@@ -169,6 +169,21 @@ const Map<String, Object> catalogSrLatn = {
   'historyEmpty': 'Još nema sačuvanih razgovora.',
   'chatNotHere':
       'Ovog razgovora nema na ovom uređaju. Razgovori se čuvaju u pregledaču u kom su nastali: veza ka razgovoru otvara ga samo tamo.',
+  'chatUnsaved.full':
+      'Skladište je puno, pa poslednje izmene ovog razgovora nisu sačuvane. Oslobodite prostor ili kopirajte razgovor da biste ga zadržali.',
+  'chatUnsaved.outdated':
+      'Ova stranica je zastarela, pa poslednje izmene ovog razgovora nisu sačuvane. Kopirajte ono što želite da zadržite, pa ponovo učitajte.',
+  'chatUnsaved.other':
+      'Poslednje izmene ovog razgovora nisu sačuvane. Kopirajte razgovor da biste ih zadržali.',
+  'chatUnsavedElsewhere': '„{title}“ ima nesačuvane izmene.',
+  'chatUnsavedOpen': 'Otvori',
+  'chatCopy': 'Kopiraj razgovor',
+  'chatCopied': 'Kopirano',
+  'chatCopySpeakers.user': 'Vi',
+  'chatCopySpeakers.assistant': 'Asistent',
+  'chatSaveRetry': 'Pokušaj ponovo',
+  'chatPageReload': 'Ponovo učitaj',
+  'chatNotDeleted': 'Nije moguće izbrisati „{title}“.',
   'deleteChat': 'Izbriši razgovor',
   'messagesCount': {'one': '{count} poruka', 'few': '{count} poruke', 'other': '{count} poruka'},
   'approvalLead': 'Asistent želi da pokrene',

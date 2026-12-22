@@ -165,6 +165,21 @@ const Map<String, Object> catalogTr = {
   'historyEmpty': 'Henüz kayıtlı sohbet yok.',
   'chatNotHere':
       'Bu sohbet bu cihazda yok. Sohbetler oluşturuldukları tarayıcıda saklanır: bir sohbetin bağlantısı onu yalnızca orada açar.',
+  'chatUnsaved.full':
+      'Depolama alanı dolu olduğu için bu sohbetteki son değişiklikler kaydedilmedi. Yer açın veya sohbeti saklamak için kopyalayın.',
+  'chatUnsaved.outdated':
+      'Bu sayfa güncel olmadığı için bu sohbetteki son değişiklikler kaydedilmedi. Saklamak istediklerinizi kopyalayın, sonra yeniden yükleyin.',
+  'chatUnsaved.other':
+      'Bu sohbetteki son değişiklikler kaydedilmedi. Saklamak için sohbeti kopyalayın.',
+  'chatUnsavedElsewhere': '“{title}” sohbetinde kaydedilmemiş değişiklikler var.',
+  'chatUnsavedOpen': 'Aç',
+  'chatCopy': 'Sohbeti kopyala',
+  'chatCopied': 'Kopyalandı',
+  'chatCopySpeakers.user': 'Siz',
+  'chatCopySpeakers.assistant': 'Asistan',
+  'chatSaveRetry': 'Yeniden dene',
+  'chatPageReload': 'Yeniden yükle',
+  'chatNotDeleted': '“{title}” silinemedi.',
   'deleteChat': 'Sohbeti sil',
   'messagesCount': {'one': '{count} mesaj', 'other': '{count} mesaj'},
   'approvalLead': 'Asistan şunu çalıştırmak istiyor:',

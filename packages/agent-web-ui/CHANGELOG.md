@@ -1,6 +1,8 @@
 # Unreleased
 
 ### :tada: Enhancements
+- `saveFailureReason(error)` (`'full'`, `'outdated'`, `'other'`) and `chatAsText(messages, speakers)`, for a chat that could not be saved
+- Labels for such a chat (`chatUnsaved`, `chatUnsavedElsewhere`, `chatUnsavedOpen`, `chatCopy`, `chatCopied`, `chatCopySpeakers`, `chatSaveRetry`, `chatPageReload`, `chatNotDeleted`), in every language
 - `ChatRecordStore`: `get` and `save` may answer a `mark` (`ChatMark`) of what the caller now has, which comes back as `ChatBase.mark` with the next save, so that a store can tell its callers' views apart. Optional: a store and a host without it work as before
 - `ChatRecordStore`: the interface of where saved chats live (`list`, `get`, `save`, `delete`, and an optional `dbName`). `ChatHistoryStore` (IndexedDB or memory) implements it and stays the default; `saveChat(store, ...)` takes any `ChatRecordStore` and calls its `save`, which is on `ChatHistoryStore` what `saveChat` did (the stored record read and the merged one written in one transaction). `isChatRecordStore(value)`. A host that keeps chats elsewhere passes its own store
 - `ChatHistoryStore` gained `save`, the method of that interface: a subclass that has a `save` of its own must rename it

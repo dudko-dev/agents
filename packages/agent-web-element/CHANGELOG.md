@@ -1,6 +1,7 @@
 # Unreleased
 
 ### :tada: Enhancements
+- **A chat that could not be saved is said**: a line above the message box with the reason, a copy of the text and "Try again" or "Reload" (`showUnsaved`, default true)
 - The `history` property takes any `ChatRecordStore` (a store of the host's own), not only a `ChatHistoryStore`; the default is unchanged. `ChatRecordStore` is exported from the element
 
 # 1.10.1 / 2026-12-18

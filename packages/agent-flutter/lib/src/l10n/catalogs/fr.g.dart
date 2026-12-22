@@ -173,6 +173,21 @@ const Map<String, Object> catalogFr = {
   'historyEmpty': 'Aucune discussion enregistrée pour l’instant.',
   'chatNotHere':
       'Cette conversation n\'est pas sur cet appareil. Les conversations restent dans le navigateur où elles ont été créées : un lien vers l\'une d\'elles ne l\'ouvre que là.',
+  'chatUnsaved.full':
+      'Le stockage est plein : les dernières modifications de cette discussion n’ont pas été enregistrées. Libérez de l’espace ou copiez la discussion pour la garder.',
+  'chatUnsaved.outdated':
+      'Cette page n’est plus à jour : les dernières modifications de cette discussion n’ont pas été enregistrées. Copiez ce que vous voulez garder, puis rechargez.',
+  'chatUnsaved.other':
+      'Les dernières modifications de cette discussion n’ont pas été enregistrées. Copiez la discussion pour les garder.',
+  'chatUnsavedElsewhere': '« {title} » contient des modifications non enregistrées.',
+  'chatUnsavedOpen': 'Ouvrir',
+  'chatCopy': 'Copier la discussion',
+  'chatCopied': 'Copié',
+  'chatCopySpeakers.user': 'Vous',
+  'chatCopySpeakers.assistant': 'Assistant',
+  'chatSaveRetry': 'Réessayer',
+  'chatPageReload': 'Recharger',
+  'chatNotDeleted': 'Impossible de supprimer « {title} ».',
   'deleteChat': 'Supprimer la discussion',
   'messagesCount': {
     'one': '{count} message',

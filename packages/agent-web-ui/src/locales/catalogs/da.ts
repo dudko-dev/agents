@@ -162,6 +162,21 @@ export const catalog: AgentLabelCatalog = {
   historyEmpty: 'Ingen gemte chats endnu.',
   chatNotHere:
     'Denne chat findes ikke på denne enhed. Chats gemmes i den browser, de blev oprettet i: et link til en chat åbner den kun dér.',
+  'chatUnsaved.full':
+    'Lageret er fuldt, så de seneste ændringer i denne chat blev ikke gemt. Frigør plads, eller kopiér chatten for at beholde den.',
+  'chatUnsaved.outdated':
+    'Denne side er forældet, så de seneste ændringer i denne chat blev ikke gemt. Kopiér det, du vil beholde, og genindlæs derefter.',
+  'chatUnsaved.other':
+    'De seneste ændringer i denne chat blev ikke gemt. Kopiér chatten for at beholde dem.',
+  chatUnsavedElsewhere: '“{title}” har ændringer, der ikke er gemt.',
+  chatUnsavedOpen: 'Åbn',
+  chatCopy: 'Kopiér chatten',
+  chatCopied: 'Kopieret',
+  'chatCopySpeakers.user': 'Du',
+  'chatCopySpeakers.assistant': 'Assistent',
+  chatSaveRetry: 'Prøv igen',
+  chatPageReload: 'Genindlæs',
+  chatNotDeleted: '“{title}” kunne ikke slettes.',
   deleteChat: 'Slet chatten',
   messagesCount: { one: '{count} besked', other: '{count} beskeder' },
   approvalLead: 'Assistenten vil køre',

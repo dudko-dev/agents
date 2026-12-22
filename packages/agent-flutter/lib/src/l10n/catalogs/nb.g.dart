@@ -165,6 +165,21 @@ const Map<String, Object> catalogNb = {
   'historyEmpty': 'Ingen lagrede chatter ennå.',
   'chatNotHere':
       'Denne samtalen finnes ikke på denne enheten. Samtaler lagres i nettleseren der de ble laget: en lenke til en samtale åpner den bare der.',
+  'chatUnsaved.full':
+      'Lagringsplassen er full, så de siste endringene i denne samtalen ble ikke lagret. Frigjør plass, eller kopier chatten for å beholde den.',
+  'chatUnsaved.outdated':
+      'Denne siden er utdatert, så de siste endringene i denne samtalen ble ikke lagret. Kopier det du vil beholde, og last inn på nytt.',
+  'chatUnsaved.other':
+      'De siste endringene i denne samtalen ble ikke lagret. Kopier chatten for å beholde dem.',
+  'chatUnsavedElsewhere': '«{title}» har endringer som ikke er lagret.',
+  'chatUnsavedOpen': 'Åpne',
+  'chatCopy': 'Kopier chatten',
+  'chatCopied': 'Kopiert',
+  'chatCopySpeakers.user': 'Du',
+  'chatCopySpeakers.assistant': 'Assistent',
+  'chatSaveRetry': 'Prøv igjen',
+  'chatPageReload': 'Last inn på nytt',
+  'chatNotDeleted': '«{title}» kunne ikke slettes.',
   'deleteChat': 'Slett chatten',
   'messagesCount': {'one': '{count} melding', 'other': '{count} meldinger'},
   'approvalLead': 'Assistenten vil kjøre',

@@ -57,6 +57,7 @@ import { QuestionPrompt, type QuestionPromptProps } from './QuestionPrompt.js'
 import { decisionNote, type RenderToolCall } from './StepList.js'
 import type { RenderSubagent } from './SubagentTree.js'
 import { ToolApprovalPrompt, type ToolApprovalPromptProps } from './ToolApprovalPrompt.js'
+import { UnsavedChatNotice } from './UnsavedChatNotice.js'
 import { UsageBadge } from './UsageBadge.js'
 import { useExitGhosts, usePresence } from './presence.js'
 
@@ -212,6 +213,12 @@ export interface AgentChatProps {
    * closed mid-run, or this tab's message waits for the other run to finish.
    */
   showOtherTabs?: boolean
+  /**
+   * The line above the composer while a saved chat could not be saved or deleted (default true):
+   * why, a copy of the text, "Try again" or "Reload". A history of your own (`history` as a hook
+   * result) says it through `unsaved` / `notDeleted`.
+   */
+  showUnsaved?: boolean
 
   // ── features ───────────────────────────────────────────────────────────────
   /**
@@ -601,6 +608,7 @@ const AgentChatInner = ({
   textOnly = false,
   allowRemember,
   showOtherTabs = true,
+  showUnsaved = true,
   elicitations,
   onElicitationAnswer,
   renderElicitation,
@@ -1316,6 +1324,9 @@ const AgentChatInner = ({
                 </p>
               ))}
             </div>
+          )}
+          {showUnsaved && chats && (
+            <UnsavedChatNotice history={chats} messages={agent.messages} labels={L} />
           )}
           {showContext !== false && (
             <ContextMeter

@@ -170,6 +170,21 @@ export const catalog: AgentLabelCatalog = {
   historyEmpty: 'Manaraq waqaychasqa chatkuna kanchu.',
   chatNotHere:
     'Kay rimanakuyqa manam kay antachapichu kachkan. Rimanakuykunaqa paqarisqan maskanapim waqaychasqa kachkan: huk tinkiqa chaypi chullallam kicharin.',
+  'chatUnsaved.full':
+    'Waqaychanaqa huntasqam, chaymi kay rimanakuypa qhipa tikrayninkuna mana waqaychasqachu. Campota kacharichiy utaq chatta copiay mana chinkananpaq.',
+  'chatUnsaved.outdated':
+    'Kay paginaqa machuyasqam, chaymi kay rimanakuypa qhipa tikrayninkuna mana waqaychasqachu. Waqaychayta munasqaykita copiay, chaymanta musuqmanta kargay.',
+  'chatUnsaved.other':
+    'Kay rimanakuypa qhipa tikrayninkuna mana waqaychasqachu. Chatta copiay mana chinkananpaq.',
+  chatUnsavedElsewhere: '“{title}” nisqapi mana waqaychasqa tikraykuna kachkan.',
+  chatUnsavedOpen: 'Kichay',
+  chatCopy: 'Chatta copiay',
+  chatCopied: 'Copiasqa',
+  'chatCopySpeakers.user': 'Qam',
+  'chatCopySpeakers.assistant': 'Yanapaq',
+  chatSaveRetry: 'Musuqmanta ruway',
+  chatPageReload: 'Musuqmanta kargay',
+  chatNotDeleted: 'Manam atikurqanchu “{title}” nisqata pichay.',
   deleteChat: 'Chatta pichay',
   messagesCount: { one: '{count} willakuy', other: '{count} willakuykuna' },
   approvalLead: 'Yanapaqqa purichiyta munan',

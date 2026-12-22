@@ -172,6 +172,21 @@ const Map<String, Object> catalogHr = {
   'historyEmpty': 'Još nema spremljenih razgovora.',
   'chatNotHere':
       'Ovaj razgovor nije na ovom uređaju. Razgovori se čuvaju u pregledniku u kojem su nastali: poveznica na razgovor otvara ga samo ondje.',
+  'chatUnsaved.full':
+      'Pohrana je puna pa posljednje promjene ovog razgovora nisu spremljene. Oslobodite prostor ili kopirajte razgovor da ga sačuvate.',
+  'chatUnsaved.outdated':
+      'Ova je stranica zastarjela pa posljednje promjene ovog razgovora nisu spremljene. Kopirajte ono što želite sačuvati, a zatim ponovno učitajte.',
+  'chatUnsaved.other':
+      'Posljednje promjene ovog razgovora nisu spremljene. Kopirajte razgovor da ih sačuvate.',
+  'chatUnsavedElsewhere': '„{title}“ ima nespremljene promjene.',
+  'chatUnsavedOpen': 'Otvori',
+  'chatCopy': 'Kopiraj razgovor',
+  'chatCopied': 'Kopirano',
+  'chatCopySpeakers.user': 'Vi',
+  'chatCopySpeakers.assistant': 'Asistent',
+  'chatSaveRetry': 'Pokušaj ponovno',
+  'chatPageReload': 'Ponovno učitaj',
+  'chatNotDeleted': '„{title}“ nije moguće izbrisati.',
   'deleteChat': 'Izbriši razgovor',
   'messagesCount': {'one': '{count} poruka', 'few': '{count} poruke', 'other': '{count} poruka'},
   'approvalLead': 'Asistent želi pokrenuti',
