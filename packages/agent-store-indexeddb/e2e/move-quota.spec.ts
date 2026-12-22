@@ -129,9 +129,11 @@ test.describe('the quota runs out while the data is moved', () => {
       expect(after, `usage ${after} after, ${before} before`).toBeLessThanOrEqual(
         before + 512 * 1024,
       )
-      // ...so the app, on the old data the next release falls back to, can save a 2 MB chat.
+      // ...so the app, on the old data the next release falls back to, can save a 1 MB chat: the
+      // line above leaves at least 1.5 MB of room. (A 2 MB one needed more than that and failed
+      // whenever the browser had not compacted the old data below its size before the move.)
       const saved = await page.evaluate(() =>
-        __lib.t.attempt(() => __next.mutate.addBigChat('after-failure', 2)),
+        __lib.t.attempt(() => __next.mutate.addBigChat('after-failure', 1)),
       )
       expect(saved.error, JSON.stringify(saved)).toBeUndefined()
     })
