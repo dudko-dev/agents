@@ -4,22 +4,27 @@ export interface AgentWebDBOptions {
   /** Database name (default 'agent-web'). Use a distinct name to isolate apps. */
   dbName?: string
   /**
-   * The schema version to open the database at, at least this package's own (`3`). Without it the
-   * database is opened at the version it is at, and upgraded only when it is below `3` or does not
-   * exist: a host that never sets it is never moved to a version it cannot go back from.
+   * The schema version to open the database at, at least this package's own (`3`). Without it (and
+   * when the page has asked for none) the database is opened at `3`, upgraded to it when it is below
+   * or does not exist, and a database ABOVE `3` is refused with `VersionError`: a copy of the
+   * package that knows nothing of a newer database is shut out of it. A host that never sets it is
+   * never moved above `3`.
    *
    * For an app that moves its data out of the database and wants every older copy of itself shut
-   * out of what it left (an older copy opens at its own, lower, version and gets `VersionError`):
-   * the stores of this package are the same at every version from `3`, an upgrade only adds what
-   * is missing.
+   * out of what it left: it names a higher version, and a copy that names none, or a lower one, gets
+   * `VersionError`. The stores of this package are the same at every version from `3`, an upgrade
+   * only adds what is missing.
    *
    * The version a page asks for is the version of the page, for each name, until it is reloaded:
    * the openers of that page that name none use it too - also after the database was deleted or the
-   * connection closed, so what comes back is not left at `3`. A connection opened without one at a
-   * lower version is closed (the package's operations on it finish first) and the database opened
-   * again at this one. A second, different, version of one name is refused. A version the database
-   * is already above fails with `VersionError`; the connection the page holds is left as it is, and
-   * a version that did not open is not remembered.
+   * connection closed, so what comes back is not left at `3`. A connection opened without one is
+   * closed (the package's operations on it finish first) and the database opened again at this
+   * version. A second, different, version of one name is refused. A version the database is already
+   * above fails with `VersionError`, and a version that did not open is not remembered.
+   *
+   * An opener that names none and runs before anything in the page named the version gets
+   * `VersionError` on a database above `3`: an app that uses `version` names it on its first open -
+   * on every store it constructs, and in every worker, which is a page of its own here.
    *
    * The move closes the connection a handle from `openAgentWebDB` was taken on: a handle kept
    * across awaits is dead after it - take it again for each operation.
@@ -47,7 +52,7 @@ const STORES = [KEYS_STORE, SECRETS_STORE, SESSIONS_STORE, FILES_STORE, RUNS_STO
 
 /** A connection of the page to one database. */
 interface Connection {
-  /** The version it was opened for; none: whatever the database is at. */
+  /** The version it was opened for; none: the package's own. */
   readonly version: number | undefined
   db: Promise<IDBPDatabase>
   /** The open database, once it is. */
@@ -93,8 +98,11 @@ const listen = (name: string, listener: () => void): (() => void) => {
   }
 }
 
-/** Open `name` at `version` (none: as it is) with every store of this package, or fail. */
-const openAt = async (name: string, version: number | undefined): Promise<IDBPDatabase> => {
+/**
+ * Open `name` at `version` with every store of this package, or fail: with `VersionError` when the
+ * database is above it.
+ */
+const openAt = async (name: string, version: number): Promise<IDBPDatabase> => {
   let db: IDBPDatabase | undefined
   try {
     db = await openDB(name, version, {
@@ -133,25 +141,6 @@ const openAt = async (name: string, version: number | undefined): Promise<IDBPDa
   return db
 }
 
-/**
- * `name` at `version`; with none, at the version it is at - this package's own when it is below
- * that or absent. A database above it is opened as it is: never upgraded, never written.
- */
-const openVersion = async (name: string, version: number | undefined): Promise<IDBPDatabase> => {
-  if (version !== undefined) return openAt(name, version)
-  for (;;) {
-    try {
-      return await openAt(name, DB_VERSION)
-    } catch (err) {
-      if ((err as { name?: string }).name !== 'VersionError') throw err
-    }
-    const db = await openAt(name, undefined)
-    if (db.version >= DB_VERSION) return db
-    // Deleted between the two opens, and made again (at 1) by the second: once more.
-    db.close()
-  }
-}
-
 /** When no operation of this package is using `c`. */
 const idle = (c: Connection): Promise<void> =>
   c.users === 0 ? Promise.resolve() : new Promise((done) => c.waiting.push(done))
@@ -161,29 +150,21 @@ const release = (c: Connection): void => {
   if (c.users === 0) for (const done of c.waiting.splice(0)) done()
 }
 
-/** As IndexedDB refuses a version below the database's, for one the page can see is below. */
-const above = (name: string, open: number, asked: number): DOMException =>
-  new DOMException(
-    `"${name}" is open at version ${open}, above the version ${asked} asked for`,
-    'VersionError',
-  )
-
 /**
- * The page now has a version for a database it holds a connection to that was opened without one:
- * that very connection when the database is at that version; else it is closed - once this
- * package's operations on it are done; its transactions finish before the upgrade starts - and the
- * database opened at the version.
+ * The page now has a version for a database it holds a connection to that was opened without one
+ * (at the package's own): that very connection when the database is at that version; else it is
+ * closed - once this package's operations on it are done; its transactions finish before the
+ * upgrade starts - and the database opened at the version.
  */
 const move = async (name: string, from: Connection, version: number): Promise<IDBPDatabase> => {
   const db = await from.db.catch(() => undefined)
   if (db && !lost.has(db)) {
     if (db.version === version) return db
-    if (db.version > version) throw above(name, db.version, version)
     await idle(from)
     lost.add(db)
     db.close()
   }
-  return openVersion(name, version)
+  return openAt(name, version)
 }
 
 /** The connection an opener of `name` that asks for `version` (or none) is to use. */
@@ -198,15 +179,13 @@ const connectionFor = (name: string, version: number | undefined): Connection =>
           'a page uses one version of a database',
       )
     }
-    // The page already has the database above it: refused, and nothing of the page changes.
-    if (held?.open && held.open.version > version) throw above(name, held.open.version, version)
     if (!pin) asked.set(name, { version, opened: false })
   }
   const wanted = asked.get(name)?.version
   if (held && held.version === wanted) return held
   const from = held
   const opening =
-    from && wanted !== undefined ? move(name, from, wanted) : openVersion(name, wanted)
+    from && wanted !== undefined ? move(name, from, wanted) : openAt(name, wanted ?? DB_VERSION)
   const c: Connection = { version: wanted, users: 0, waiting: [], db: opening }
   c.db = opening.then((db) => {
     const pin = asked.get(name)
@@ -290,9 +269,9 @@ const acquire = async (opts: AgentWebDBOptions): Promise<[Connection, IDBPDataba
  * transactions already under way finish first. A connection the browser closed by itself (site
  * data cleared, storage gone) is let go too. Either way the next use opens the database again:
  * after a deletion that is a NEW, EMPTY database (every store of this package starts from
- * nothing - no key, no secret, no session, no file); after an upgrade, the database at its new
- * version - unless the page asked for one (`version`), which a newer database refuses
- * (`VersionError`) until the page is reloaded with a copy that asks for more.
+ * nothing - no key, no secret, no session, no file); after an upgrade above the page's version
+ * (`3` when it asked for none), `VersionError` until the page is reloaded with a copy that knows
+ * the new one.
  *
  * Take the handle again for each operation: one kept across awaits can be closed - by another
  * tab's delete or upgrade, or by this page moving to a `version`.
