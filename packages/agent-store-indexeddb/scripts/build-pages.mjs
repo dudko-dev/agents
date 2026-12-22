@@ -71,3 +71,21 @@ await bundle('__next', 'next.js', {
   knowledge: 3,
 })
 process.stdout.write('build/legacy.js build/next.js\n')
+
+// The app's stores on the ports beside the core's own stores they stand for (web/adapters/entry.ts),
+// for the differential tests of apps/app/src/storage. The core is the shim again: the adapters reach
+// it only for the change notices.
+await build({
+  entryPoints: [join(root, 'web', 'adapters', 'entry.ts')],
+  outfile: join(root, 'build', 'adapters.js'),
+  bundle: true,
+  format: 'iife',
+  globalName: '__ad',
+  target: 'es2022',
+  platform: 'browser',
+  legalComments: 'none',
+  logLevel: 'warning',
+  alias: { '@dudko.dev/agent-web': join(root, 'web', 'legacy', 'core-shim.ts') },
+  define: { 'process.env.NODE_ENV': '"production"' },
+})
+process.stdout.write('build/adapters.js\n')

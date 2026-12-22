@@ -24,7 +24,8 @@ export const chromiumOptions = (): LaunchOptions => {
 }
 
 /** Routes `ORIGIN` on a context (or page): the page's HTML and its script; `/move.html` also loads
- * the previous and the next release's storage code (`web/legacy/entry.ts`) for the move's tests. */
+ * the previous and the next release's storage code (`web/legacy/entry.ts`) for the move's tests, and
+ * `/adapters.html` the app's stores on the ports beside the core's own (`web/adapters/entry.ts`). */
 export const serve = async (target: BrowserContext | Page): Promise<void> => {
   await target.route(`${ORIGIN}/**`, (route) => {
     const url = new URL(route.request().url())
@@ -35,7 +36,11 @@ export const serve = async (target: BrowserContext | Page): Promise<void> => {
         body: readFileSync(PAGE_BUNDLE),
       })
     }
-    if (url.pathname === '/legacy.js' || url.pathname === '/next.js') {
+    if (
+      url.pathname === '/legacy.js' ||
+      url.pathname === '/next.js' ||
+      url.pathname === '/adapters.js'
+    ) {
       return route.fulfill({
         status: 200,
         contentType: 'text/javascript',
@@ -45,7 +50,9 @@ export const serve = async (target: BrowserContext | Page): Promise<void> => {
     const scripts =
       url.pathname === '/move.html'
         ? '<script src="/page.js"></script><script src="/legacy.js"></script><script src="/next.js"></script>'
-        : '<script src="/page.js"></script>'
+        : url.pathname === '/adapters.html'
+          ? '<script src="/page.js"></script><script src="/adapters.js"></script>'
+          : '<script src="/page.js"></script>'
     return route.fulfill({
       status: 200,
       contentType: 'text/html',

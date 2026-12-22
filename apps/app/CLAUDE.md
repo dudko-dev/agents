@@ -1282,6 +1282,16 @@ its own.
   `onOtherTabChange` (what each `SharedScope` hears; the listener is told THAT, nothing else; a
   burst is one call, `SETTLE_MS`) and `tellOtherTabs` (`credentials`, `models`, `memory`, `wiped`,
   `restored`) - see "Several tabs".
+- `src/storage/` — the app's stores on the storage ports (`packages/agent-protocol/storage`, the
+  browser's backend is `@dudko.dev/agent-store-indexeddb`): counterparts of the stores of the core
+  and of the chat history, on the structural `call(op, args)` of `ports.ts`. UNWIRED: nothing
+  imports it (the switch is stage 4b). `ports` (the backend type, `keyOf` - the move's id rule -,
+  `jsonSafe`, paged listings, the change notices), `sessions` (`PortSessionStore`, a
+  `ContextStore`), `runs` (`PortRunStore`, a `RunPersistence`; resumable is the store package's
+  `canResume`). Each has unit tests (`tests/storage-*.test.ts`, on the contract's reference
+  backend) and a differential test against the class it stands for, in Chromium:
+  `packages/agent-store-indexeddb/e2e/adapters-*.spec.ts` (`web/adapters/entry.ts`). A new
+  difference from the old class gets a test there.
 - `src/files/` — `workspace` (`Workspace`: the core's `VirtualFileSystem` on `STORAGE.files`, plus
   `onWriteFailure` - a write that failed is said in the chat -, `place`: a NEW file of the
   person's never replaces another - a free name beside it, or the very file when the bytes are

@@ -3,3 +3,4 @@
 declare const __lib: any
 declare const __old: any
 declare const __next: any
+declare const __ad: any

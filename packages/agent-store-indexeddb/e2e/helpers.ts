@@ -28,6 +28,13 @@ interface Fixtures {
   lab: Page
   /** Another page of the lab's context. */
   labTab: () => Promise<Page>
+  /**
+   * A page that runs the app's stores on the ports (`apps/app/src/storage`) beside the core's own
+   * stores they stand for (`web/adapters/entry.ts`, `__ad`): the differential tests.
+   */
+  adapters: Page
+  /** Another page (tab) of the adapters' context. */
+  adaptersTab: () => Promise<Page>
 }
 
 export const test = base.extend<Fixtures>({
@@ -55,5 +62,13 @@ export const test = base.extend<Fixtures>({
   labTab: async ({ context, pageErrors, lab }, use) => {
     void lab
     await use(() => open(context, pageErrors, '/move.html'))
+  },
+  adapters: async ({ context, pageErrors }, use) => {
+    await serve(context)
+    await use(await open(context, pageErrors, '/adapters.html'))
+  },
+  adaptersTab: async ({ context, pageErrors, adapters }, use) => {
+    void adapters
+    await use(() => open(context, pageErrors, '/adapters.html'))
   },
 })

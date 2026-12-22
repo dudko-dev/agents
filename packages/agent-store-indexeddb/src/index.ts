@@ -22,4 +22,5 @@ export {
   refId,
 } from './ports.ts'
 export type { Json, StorageBackend, StorageNotice } from './ports.ts'
+export { canResume } from './resumable.ts'
 export { PACKAGE_VERSION } from './version.ts'
