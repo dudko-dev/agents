@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { isFrozen, startAgain } from '../state/other-tabs.ts'
-import { STORAGE, onOtherTabChange, tellOtherTabs } from '../storage.ts'
+import { OPEN_AT, STORAGE, onOtherTabChange, tellOtherTabs } from '../storage.ts'
 import {
   FACT_ID,
   MEMORY_LIMITS,
@@ -137,8 +137,11 @@ export class FactsStore {
 
   private open(): Promise<IDBDatabase> {
     this.opened ??= new Promise((resolve, reject) => {
-      const req = indexedDB.open(DB, 1)
-      req.onupgradeneeded = () => req.result.createObjectStore(STORE, { keyPath: 'id' })
+      const req = indexedDB.open(DB, OPEN_AT.memory)
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains(STORE))
+          req.result.createObjectStore(STORE, { keyPath: 'id' })
+      }
       req.onsuccess = () => {
         const db = req.result
         // Another tab deletes this database ("Delete everything": `newVersion` null) or a newer

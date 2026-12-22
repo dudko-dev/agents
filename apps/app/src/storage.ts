@@ -30,6 +30,11 @@ export const STORAGE = {
    */
   search: 'agent-app-search',
   /**
+   * The app's data behind the storage ports (`@dudko.dev/agent-store-indexeddb`), where the move
+   * takes what the databases above hold - not opened yet.
+   */
+  store: 'agent-app-store',
+  /**
    * The assistant's own notes, kept from one chat to the next (Settings → Memory,
    * `memory/store.ts`): about the person, their work and projects, decisions, preferences. A
    * database of its own: "Forget everything" there clears this one and the lessons and nothing
@@ -91,7 +96,16 @@ export const DATABASES = [
   STORAGE.memory,
   STORAGE.lessons,
   STORAGE.voices,
+  STORAGE.store,
 ] as const
+
+/**
+ * The version each of the app's own openers opens its database at (`state/models-db.ts`,
+ * `memory/store.ts`, `voice-clone/clips.ts`, `knowledge/db.ts`). The move raises these databases:
+ * a start that finds one raised says so here before anything is opened. An upgrade creates only
+ * what is not there, so any higher version opens the data as it is.
+ */
+export const OPEN_AT = { models: 1, memory: 1, voices: 1, knowledge: 2 }
 
 /** A localStorage / sessionStorage key of the app. */
 export const storageKey = (name: string): string => `${STORAGE.prefix}${name}`
