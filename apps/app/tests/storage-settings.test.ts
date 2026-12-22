@@ -9,7 +9,9 @@ import { describe, test } from 'node:test'
 import { createMemoryBackend } from '../../../packages/agent-protocol/storage/reference/memory.ts'
 import type { PortBackend } from '../src/storage/ports.ts'
 import { PortSettings } from '../src/storage/settings.ts'
-import { STRICTER, type Tighten } from '../src/storage/stricter.ts'
+import { BUDGETED, STRICTER, type Tighten } from '../src/storage/stricter.ts'
+import { HELPER_LIMITS } from '../src/agent/helpers.ts'
+import { BOUNDS, type AgentPrefs, type ModelTunings } from '../src/agent/tuning.ts'
 import { DEFAULT_SETTINGS, type AppSettings } from '../src/state/settings.ts'
 
 /** How a tab's next calls go. `blind`: and the row cannot be read again after the put. */
@@ -108,9 +110,13 @@ describe('which permission is the stricter', () => {
       readAloudEngine: ['provider', 'device'],
       decisionRole: [{ engine: 'provider', model }, { engine: 'device' }, undefined],
       pictures: ['generate', 'ask', 'draw'],
+      dictationEngine: ['browser', 'provider'],
       skillsOff: [[], ['one'], ['one', 'two']],
     }
-    const rules = Object.entries(STRICTER).filter(([, rule]) => rule !== null)
+    // The fields of several limits have their own tests below.
+    const rules = Object.entries(STRICTER).filter(
+      ([field, rule]) => rule !== null && !BUDGETED.has(field as keyof AppSettings),
+    )
     assert.deepEqual(Object.keys(order).sort(), rules.map(([k]) => k).sort())
     for (const [field, rule] of rules) {
       const values = order[field as keyof AppSettings] as unknown[]
@@ -123,6 +129,74 @@ describe('which permission is the stricter', () => {
     }
     // Two lists, neither within the other: both switched off stay off.
     assert.deepEqual(STRICTER.skillsOff!(['one'], ['two']), ['one', 'two'])
+  })
+
+  test('each budget is stricter lower, by what unset means for it', () => {
+    const tighten = STRICTER.agentPrefs!
+    // Loosest first; undefined: unset.
+    const order = {
+      maxPlanSteps: [30, 9, undefined, 7, 1],
+      maxIterations: [50, 9, undefined, 7, 1],
+      helpersPerRun: [10, 5, undefined, 3, 0],
+      maxToolCalls: [undefined, 500, 1],
+      maxTotalTokens: [undefined, 100_000_000, 10_000],
+    }
+    const of = (field: string, value: number | undefined): AgentPrefs | undefined =>
+      value === undefined ? undefined : { [field]: value }
+    for (const [field, values] of Object.entries(order))
+      for (const [i, loose] of values.entries())
+        for (const strict of values.slice(i + 1)) {
+          const chosen = of(field, strict)
+          assert.deepEqual(tighten(of(field, loose), chosen), chosen, `${field} ${loose} ${strict}`)
+          assert.equal(tighten(chosen, of(field, loose)), chosen, `${field} ${strict} stored`)
+        }
+    // One by one, and nothing else of the preferences.
+    assert.deepEqual(
+      tighten(
+        { maxToolCalls: 5, maxPlanSteps: 20, compaction: false },
+        { maxToolCalls: 50, maxPlanSteps: 4, threshold: 60 },
+      ),
+      { maxToolCalls: 5, maxPlanSteps: 4, compaction: false },
+    )
+    // No limit of answers, of time or of compaction is in the table.
+    const stored = { maxRevisions: 5, stepTimeoutSec: 600 }
+    assert.equal(
+      tighten(stored, { maxRevisions: 0, stepTimeoutSec: 30, compaction: false }),
+      stored,
+    )
+  })
+
+  test('unset means in the table what it means where the budget is kept', () => {
+    const core = readFileSync(
+      new URL('../../../packages/agent-web/src/config.ts', import.meta.url),
+      'utf8',
+    )
+    for (const field of ['maxPlanSteps', 'maxIterations', 'maxToolCalls'] as const)
+      assert.match(core, new RegExp(`${field}: c\\.${field} \\?\\? ${BOUNDS[field].auto},`), field)
+    assert.equal(BOUNDS.helpersPerRun.auto, HELPER_LIMITS.perRun)
+    // A token cap of 0 or none is no cap (the core's `over`).
+    const limits = readFileSync(
+      new URL('../../../packages/agent-web/src/limits.ts', import.meta.url),
+      'utf8',
+    )
+    assert.match(limits, /typeof cap === 'number' && cap > 0 &&/)
+    assert.equal(BOUNDS.maxTotalTokens.auto, 0)
+  })
+
+  test('the output cap: the lower of two numbers, and against unset neither', () => {
+    const tighten = STRICTER.modelTuning!
+    const at = (outputCap?: number, window = 8000): ModelTunings => ({
+      'openai|m': { window, ...(outputCap ? { outputCap } : {}) },
+    })
+    assert.deepEqual(tighten(at(2000), at(1000, 9000)), at(1000))
+    for (const [stored, chosen] of [
+      [at(1000), at(2000)],
+      [at(undefined), at(1000)],
+      [at(1000), at(undefined)],
+      [at(1000), undefined],
+      [undefined, at(1000)],
+    ])
+      assert.equal(tighten(stored, chosen), stored)
   })
 })
 
@@ -260,6 +334,57 @@ describe('a change that could not be written', () => {
       [a.read().approvalMode, now.approvalMode, pins(now)],
       ['ask-writes', 'ask-writes', []],
     )
+  })
+
+  test('a lower budget holds in this page, as a permission does', async () => {
+    const { a, b, stored } = await two()
+    await b.update({
+      agentPrefs: { maxToolCalls: 40 },
+      modelTuning: { 'openai|m': { outputCap: 4000 } },
+    })
+    await a.load()
+    await a.update(
+      {
+        agentPrefs: { maxToolCalls: 10, maxPlanSteps: 20 },
+        modelTuning: { 'openai|m': { outputCap: 1000 } },
+        dictationEngine: 'provider',
+      },
+      'put',
+    )
+    await b.update({
+      agentPrefs: { maxToolCalls: 100, maxTotalTokens: 50_000 },
+      modelTuning: { 'openai|m': { outputCap: 8000 } },
+      dictationEngine: 'browser',
+    })
+    await a.load()
+    const read = a.read()
+    assert.deepEqual(read.agentPrefs, { maxToolCalls: 10, maxTotalTokens: 50_000 })
+    assert.deepEqual(read.modelTuning, { 'openai|m': { outputCap: 1000 } })
+    assert.equal(read.dictationEngine, 'provider')
+    await a.update({ appearance: 'paper' })
+    const now = await stored()
+    assert.deepEqual(
+      [now.agentPrefs?.maxToolCalls, now.modelTuning?.['openai|m']?.outputCap, now.dictationEngine],
+      [100, 8000, 'browser'],
+    )
+  })
+
+  test('an older lower budget still waits when a later change found no row', async () => {
+    const { a, stored } = await two()
+    await a.update({ agentPrefs: { maxToolCalls: 10, compaction: false } }, 'put')
+    await a.update({ agentPrefs: { maxToolCalls: 50, maxPlanSteps: 2, threshold: 60 } }, 'get')
+    // The page: the lower of each, its own failed choices.
+    assert.deepEqual(a.read().agentPrefs, { maxToolCalls: 10, maxPlanSteps: 2 })
+    await a.update({ appearance: 'paper' })
+    assert.deepEqual((await stored()).agentPrefs, { maxToolCalls: 10 })
+
+    // Nothing older that is stricter than what is stored: it does not come back.
+    const other = await two()
+    await other.a.update({ agentPrefs: { compaction: false, maxToolCalls: 10 } })
+    await other.a.update({ agentPrefs: { maxToolCalls: 90 } }, 'put')
+    await other.a.update({ agentPrefs: { threshold: 60, maxToolCalls: 200 } }, 'get')
+    await other.a.update({ appearance: 'paper' })
+    assert.deepEqual((await other.stored()).agentPrefs, { compaction: false, maxToolCalls: 10 })
   })
 
   test('a whole write that failed, and a last backup time', async () => {

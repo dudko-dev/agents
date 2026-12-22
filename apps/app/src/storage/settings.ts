@@ -22,7 +22,7 @@ import {
 } from '../state/settings.ts'
 import { onStoreSettings, tellStoreSettings } from '../storage.ts'
 import { asObject, locked, turns, type PortBackend } from './ports.ts'
-import { STRICTER, type Tighten } from './stricter.ts'
+import { BUDGETED, STRICTER, type Tighten } from './stricter.ts'
 
 const NS = 'settings'
 
@@ -133,10 +133,17 @@ export class PortSettings {
    */
   private unmade(values: Fields): void {
     const kept = this.kept?.values as Record<string, unknown> | undefined
+    const now = parseSettings(this.row.raw)
     for (const [k, value] of Object.entries(values)) {
       if (!kept || !(k in kept)) continue
-      const tighten = STRICTER[k as keyof AppSettings] as Tighten<unknown> | null
-      if (!tighten || tighten(kept[k], value) !== kept[k]) delete kept[k]
+      const field = k as keyof AppSettings
+      const tighten = STRICTER[field] as Tighten<unknown> | null
+      if (tighten && BUDGETED.has(field)) {
+        // Limit by limit: the older stricter ones stay, over what is stored; nothing else of it.
+        const stays = tighten(now[field], kept[k])
+        if (stays === now[field]) delete kept[k]
+        else kept[k] = stays
+      } else if (!tighten || tighten(kept[k], value) !== kept[k]) delete kept[k]
     }
     this.drop(values)
   }
