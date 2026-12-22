@@ -163,7 +163,7 @@ final class StoreCore {
       d.execute('PRAGMA busy_timeout = ${options.busyTimeoutMs}');
       final migrator = Migrator();
       migrator.refuseNewer(d);
-      final mode = d.select('PRAGMA journal_mode = WAL').single.columnAt(0);
+      final mode = _setWal(d);
       if (mode.toString().toLowerCase() != 'wal') {
         // The rules of the engine (several processes, readers beside a writer) hold only in WAL.
         throw StorageError(
@@ -181,6 +181,24 @@ final class StoreCore {
         _db!.execute('PRAGMA busy_timeout = ${options.busyTimeoutMs}');
       }
       rethrow;
+    }
+  }
+
+  /// Puts the database in WAL mode and answers the mode it is in. The change of a new file takes
+  /// its read lock up to an exclusive one, and SQLite refuses that at once (`SQLITE_BUSY`, without
+  /// the busy timeout: waiting there could be a deadlock) when another process is writing to it,
+  /// as one that opens the same new store at the same moment is. So the wait is here, with no lock
+  /// held between two tries, for as long as the busy timeout.
+  Object? _setWal(Database d) {
+    final waited = Stopwatch()..start();
+    while (true) {
+      try {
+        return d.select('PRAGMA journal_mode = WAL').single.columnAt(0);
+      } on SqliteException catch (e) {
+        if (e.resultCode != SqlError.SQLITE_BUSY) rethrow;
+        if (waited.elapsedMilliseconds >= options.busyTimeoutMs) rethrow;
+        sleep(const Duration(milliseconds: 10));
+      }
     }
   }
 
