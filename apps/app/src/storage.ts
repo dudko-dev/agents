@@ -250,3 +250,11 @@ export const tellOtherTabs = (
     namespace: notice.namespace,
   })
 }
+
+/**
+ * The notice a store on the storage ports (`src/storage/`) posts once a write committed: the one
+ * the store it stands for posted - the core's `session`, `runs` or `chats` - under the name the
+ * tabs share the store by. Without a name nothing is sent.
+ */
+export const tellStoreChange = (dbName: string | undefined, change: StorageChange): void =>
+  postStorageChange(dbName, change)

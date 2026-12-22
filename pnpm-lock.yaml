@@ -42,6 +42,9 @@ importers:
       '@browser-ai/web-llm':
         specifier: ^3.0.4
         version: 3.0.4(@mlc-ai/web-llm@0.2.89)(ai@7.1.5(zod@4.6.7))
+      '@dudko.dev/agent-store-indexeddb':
+        specifier: workspace:*
+        version: link:../../packages/agent-store-indexeddb
       '@dudko.dev/agent-web':
         specifier: workspace:*
         version: link:../../packages/agent-web

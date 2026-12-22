@@ -29,6 +29,12 @@ changed THERE first, with its scenario; this package follows.
   counter, blob bookkeeping), `op.ts` (the operation type and helpers the groups share),
   `ops-*.ts` - the operations by port, `store.ts` - `IndexedDbStorage` (the BroadcastChannel,
   `exists`, `deleteDatabase`), `locks.ts` - Web Locks, `detached.ts`.
+- `src/encoding.ts` - the ONE encoding of what JSON has no word for, shared by the move and the
+  app's stores on the ports (`plain` / `unplain` / `materialize` / `encodeStored`; see the README).
+  Every reader of a JSON column reads through `unplain`, every writer of a value through
+  `encodeStored`; no second encoding, and no change of the format once a release has written it
+  without a migration of what it wrote. `tests/encoding.test.ts` holds the round trip over generated
+  values with keys that look like tags.
 - `src/conformance.ts` - `ConformanceStore`: the test hooks (`clock.*`, `conformance.*`). The
   production store REFUSES them; never move them into it.
 - `src/move/` (the `./move` subpath) - the one-time move of the previous release's nine IndexedDB

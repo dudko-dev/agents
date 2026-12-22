@@ -26,6 +26,7 @@
     "@ai-sdk/openai": "^4.0.134",
     "@ai-sdk/openai-compatible": "^3.0.105",
     "@browser-ai/web-llm": "^3.0.4",
+    "@dudko.dev/agent-store-indexeddb": "workspace:*",
     "@dudko.dev/agent-web": "workspace:*",
     "@dudko.dev/pdf-to-md-core": "^0.3.6",
     "@dudko.dev/vectorize-core": "^0.7.1",

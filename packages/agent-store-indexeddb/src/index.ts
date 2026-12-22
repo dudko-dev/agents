@@ -22,4 +22,7 @@ export {
   refId,
 } from './ports.ts'
 export type { Json, StorageBackend, StorageNotice } from './ports.ts'
+export { canResume } from './resumable.ts'
+export { encodeCopy, encodeStored, plain, unplain } from './encoding.ts'
+export type { Plain } from './encoding.ts'
 export { PACKAGE_VERSION } from './version.ts'

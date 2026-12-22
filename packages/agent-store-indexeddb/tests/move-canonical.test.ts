@@ -35,9 +35,18 @@ test('what JSON has no word for is written out, never dropped and never invented
   assert.deepEqual(plain(undefined), null)
   assert.deepEqual(plain({ a: undefined, b: 1 }), { b: 1 })
   assert.deepEqual(plain([undefined]), [null])
+  // A hole is an item: what is written and what is read back have the same number of them.
+  // eslint-disable-next-line no-sparse-arrays
+  assert.deepStrictEqual(plain([1, , 3]), [1, null, 3])
+  // A person's key that looks like a tag is told from one.
+  assert.deepStrictEqual(plain({ '@Date': 'x', '@@a': 1, a: 2 }), {
+    '@@Date': 'x',
+    '@@@a': 1,
+    a: 2,
+  })
   const loop: { self?: unknown } = {}
   loop.self = loop
-  assert.deepEqual(plain(loop), { self: { '@cycle': true } })
+  assert.deepEqual(plain(loop), { self: { '@cycle': 1 } })
 })
 
 test('a view that differs by anything differs in its digest', () => {

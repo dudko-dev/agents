@@ -49,7 +49,8 @@
           "{workspaceRoot}/packages/agent-web/src/**/*",
           "{workspaceRoot}/packages/agent-web-ui/src/**/*",
           "{workspaceRoot}/apps/app/src/knowledge/**/*",
-          "{workspaceRoot}/apps/app/src/state/**/*"
+          "{workspaceRoot}/apps/app/src/state/**/*",
+          "{workspaceRoot}/apps/app/src/storage/**/*"
         ]
       }
     },

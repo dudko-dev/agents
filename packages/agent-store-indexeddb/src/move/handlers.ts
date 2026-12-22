@@ -28,6 +28,7 @@ import {
 } from './item.ts'
 import type { OldStore } from './source.ts'
 import { legacyId } from '../ports.ts'
+import { canResume } from '../resumable.ts'
 
 /** Plain JSON that is an object. */
 export type PlainObject = { [key: string]: Plain }
@@ -364,21 +365,9 @@ export class SessionsHandler extends Handler {
 // ---------------------------------------------------------------------------------------------
 // agent-app / runs: the run checkpoints (`runs.*`)
 
-/**
- * A run a resume can continue: what the core's `resolveResume` takes (`agent-web/src/agent/
- * persistence.ts`) - not complete, with a plan, a trace and steps left, a run of the Orchestrator
- * mode (`orchestrator` set) with none left too, and an attempt that is a whole number from 1.
- */
-export const canResume = (snapshot: PlainObject): boolean =>
-  snapshot.status !== 'complete' &&
-  Boolean(snapshot.plan) &&
-  Array.isArray(snapshot.remaining) &&
-  Array.isArray(snapshot.trace) &&
-  (snapshot.remaining.length > 0 || Boolean(snapshot.orchestrator)) &&
-  (snapshot.attempt === undefined ||
-    (typeof snapshot.attempt === 'number' &&
-      Number.isSafeInteger(snapshot.attempt) &&
-      snapshot.attempt >= 1))
+// The rule of "a run a resume can continue" is one: `resumable.ts` (the port-backed run store of the
+// app uses it too). Kept exported here for the tests that name it by this path.
+export { canResume } from '../resumable.ts'
 
 export class RunsHandler extends Handler {
   async plan(key: IDBValidKey, value: unknown): Promise<Item> {
@@ -507,7 +496,8 @@ export const LOCAL_KEYS = {
 
 /**
  * The settings, copied VERBATIM: the text of the stored settings parsed as JSON and written as it
- * is - no default filled in, no migration of an old version, no field added. A key that is not
+ * is (in the store's encoding: a key that starts with `@` gets one more, `encoding.ts`) - no default
+ * filled in, no migration of an old version, no field added. A key that is not
  * set gives no row. What the app does with a missing field (a default, its migration) it does when
  * it reads, as it did before: this move decides nothing for the person. In particular the approval
  * mode: what the person never chose stays unchosen.
