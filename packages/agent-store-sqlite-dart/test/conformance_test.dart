@@ -6,11 +6,16 @@
 // The harness is built once (`dart build cli`: a native bundle with the SQLite library, which
 // starts in milliseconds - the runner starts it once per scenario). CI builds it itself and names
 // it in DUDKO_STORE_HARNESS.
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:test/test.dart';
 
 import 'support/contract.dart';
+
+/// The optional operations of the contract this backend does not have: their scenarios are
+/// skipped, and named as skipped.
+const _notHere = {'messages.patchChat'};
 
 final bool _ci = Platform.environment['CI'] != null;
 
@@ -56,11 +61,28 @@ void main() {
     ], workingDirectory: protocol.path);
     final out = '${r.stdout}${r.stderr}';
     expect(r.exitCode, 0, reason: out);
-    final scenarios = Directory(
-      '${protocol.path}/storage/scenarios',
-    ).listSync().where((f) => f.path.endsWith('.json')).length;
-    expect(scenarios, greaterThanOrEqualTo(25));
-    expect(out, contains('$scenarios/$scenarios scenarios passed'));
+    final scenarios = Directory('${protocol.path}/storage/scenarios')
+        .listSync()
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.json'))
+        .toList();
+    expect(scenarios.length, greaterThanOrEqualTo(26));
+    var ran = 0;
+    final skipped = <String>[];
+    for (final file in scenarios..sort((a, b) => a.path.compareTo(b.path))) {
+      final scenario = jsonDecode(file.readAsStringSync()) as Map<String, Object?>;
+      if (!_notHere.contains(scenario['optional'])) {
+        ran += 1;
+        continue;
+      }
+      skipped.add(scenario['name']! as String);
+      expect(
+        out,
+        contains('skip ${scenario['name']} (${scenario['optional']} is not implemented)'),
+      );
+    }
+    final rest = skipped.isEmpty ? '' : ', ${skipped.length} skipped: ${skipped.join(', ')}';
+    expect(out, contains('$ran/$ran scenarios passed$rest'));
     expect(RegExp(r'^FAIL', multiLine: true).hasMatch(out), isFalse, reason: out);
   }, timeout: const Timeout(Duration(minutes: 10)));
 }

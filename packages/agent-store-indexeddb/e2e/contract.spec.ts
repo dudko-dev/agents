@@ -20,14 +20,17 @@ const run = (args: string[]): Promise<{ code: number | null; out: string }> =>
 
 test('every scenario of the contract passes on IndexedDB', async () => {
   test.setTimeout(15 * 60_000)
+  // `--require-all`: this backend has every operation, the optional ones too.
   const r = await run([
     '../agent-protocol/storage/src/cli.ts',
+    '--require-all',
     '--',
     process.execPath,
     ...NODE,
     'tool/browser-harness.ts',
   ])
-  expect(r.out).toMatch(/25\/25 scenarios passed/)
+  expect(r.out).toMatch(/26\/26 scenarios passed/)
+  expect(r.out).not.toMatch(/^skip/m)
   expect(r.out).not.toMatch(/^FAIL/m)
   expect(r.code).toBe(0)
 })

@@ -104,6 +104,8 @@ export class ConformanceStore {
     return this.#core.inTx(
       ALL,
       async (tx: Tx) => {
+        // What is loaded may carry any counters.
+        tx.committed.push(() => this.#core.counts.clear())
         for (const t of tableDefs) await tx.clear(t)
         // The lengths of the parts of each blob, from the parts loaded: the manifest of a complete
         // blob (only a set 0..n-1 with no gap has one).

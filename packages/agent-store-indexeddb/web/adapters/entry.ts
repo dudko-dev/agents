@@ -51,6 +51,39 @@ export const outcome = async (f: () => unknown): Promise<unknown> => {
   }
 }
 
+/**
+ * A backend behind a real `MessagePort`, as a host that keeps its store in a worker has it: the
+ * arguments are cloned there and the answer is cloned back.
+ */
+export const behindPort = (backend: {
+  call(op: string, args: Record<string, unknown>): Promise<unknown>
+}) => {
+  const { port1, port2 } = new MessageChannel()
+  port2.onmessage = async ({ data }) => {
+    try {
+      port2.postMessage({ n: data.n, ok: await backend.call(data.op, data.args) })
+    } catch (e) {
+      const { code, message } = e as { code?: string; message?: string }
+      port2.postMessage({ n: data.n, error: { code, message } })
+    }
+  }
+  const waiting = new Map<number, [(v: unknown) => void, (e: unknown) => void]>()
+  port1.onmessage = ({ data }) => {
+    const [resolve, reject] = waiting.get(data.n)!
+    waiting.delete(data.n)
+    if (data.error) reject(Object.assign(new Error(data.error.message), { code: data.error.code }))
+    else resolve(data.ok)
+  }
+  let n = 0
+  return {
+    call: (op: string, args: Record<string, unknown>): Promise<unknown> =>
+      new Promise((resolve, reject) => {
+        waiting.set((n += 1), [resolve, reject])
+        port1.postMessage({ n, op, args })
+      }),
+  }
+}
+
 /** The names of the two databases a pair of stores lives in. */
 export const names = (n: string) => ({ old: `old-${n}`, port: `port-${n}`, store: `store-${n}` })
 

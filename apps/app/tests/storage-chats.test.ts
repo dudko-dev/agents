@@ -33,6 +33,24 @@ const baseOf = (r: ChatRecord): ChatBase => ({
 })
 const said = (r: ChatRecord | undefined) => r?.messages.map((m) => m.content)
 
+/** A backend whose headers do not say how many messages a chat has, as the contract lets one. */
+const uncounted = (backend: PortBackend): PortBackend => {
+  const bare = (v: unknown): unknown => {
+    if (Array.isArray(v)) return v.map(bare)
+    if (typeof v !== 'object' || v === null) return v
+    const { messageCount: _, ...rest } = v as Record<string, unknown>
+    return 'items' in rest ? { ...rest, items: bare(rest.items) } : rest
+  }
+  return {
+    call: async (op, args) => {
+      const out = await backend.call(op, args)
+      if (op.startsWith('chats.')) return bare(out)
+      const chat = (out as { chat?: unknown } | null)?.chat
+      return chat ? { ...(out as object), chat: bare(chat) } : out
+    },
+  }
+}
+
 /** A backend that runs `hook` before a call, to put another tab's write between two of a store's. */
 const between = (backend: PortBackend) => {
   const calls: string[] = []
@@ -372,8 +390,25 @@ describe('PortChatHistory', () => {
     assert.deepEqual((await store.get('empty'))!.messages, [])
   })
 
-  test('a list after a save reads no messages; a change made elsewhere is counted once', async () => {
+  test('a list counts no messages of a backend whose headers say how many there are', async () => {
     const backend = between(createMemoryBackend())
+    const store = new PortChatHistory(backend)
+    await store.save(record(many(1001)), undefined)
+    await backend.call('messages.put', {
+      chatId: 'chat',
+      msgId: 'theirs',
+      ord: 2000,
+      json: msg(2, { id: 'theirs' }),
+      contentAt: 2000,
+    })
+    backend.calls.length = 0
+    assert.equal((await store.list())[0]!.messageCount, 1002)
+    assert.deepEqual(backend.calls, ['chats.list'])
+  })
+
+  test('a list after a save reads no messages; a change made elsewhere is counted once', async () => {
+    // A backend may leave the count out of a header.
+    const backend = between(uncounted(createMemoryBackend()))
     const store = new PortChatHistory(backend)
     const counted = () => backend.calls.filter((op) => op === 'messages.list').length
     const listed = async () => (await store.list())[0]!.messageCount
@@ -419,10 +454,11 @@ describe('PortChatHistory', () => {
       msg(6, { id: 'p%q' }),
       msg(7, { id: 7 as never }),
     ])
+    // An id the contract does not take is stored under its encoding and read back as it was.
     const ids = [
       generatedMessageId('chat', 0),
-      '%',
-      '%~2',
+      '',
+      '',
       'x',
       'x~3',
       'x~2',
@@ -456,7 +492,8 @@ describe('PortChatHistory', () => {
     await store.save(record([...view.messages, none(9)]), baseOf(mine.record))
     const all = (await store.get('chat'))!.messages
     assert.equal(all.length, ids.length + 2)
-    assert.equal(new Set(all.map((m) => m.id)).size, all.length)
+    const kept = (await rows()) as { items: { msgId: string }[] }
+    assert.equal(new Set(kept.items.map((r) => r.msgId)).size, all.length)
   })
 
   test('a field the contract would refuse is kept aside and comes back; no chat is refused', async () => {
@@ -649,10 +686,11 @@ describe('PortChatHistory', () => {
     assert.deepEqual(said(await store.get(id)), ['message 0'])
     await store.delete(id)
     assert.equal(await store.get(id), undefined)
-    // A message whose id the contract refuses is stored under its encoding.
+    // A message whose id the contract refuses is stored under its encoding, and read as it was.
     await store.save(record([msg(0, { id: '' })]), undefined)
     const odd = (await store.get('chat'))!
-    assert.notEqual(odd.messages[0]!.id, '')
+    assert.equal(odd.messages[0]!.id, '')
+    assert.ok(await backend.call('messages.get', { chatId: 'chat', msgId: '%' }))
     await store.save(record([...odd.messages, msg(1)]), baseOf(odd))
     assert.equal((await store.get('chat'))!.messages.length, 2)
   })
@@ -717,5 +755,361 @@ describe('PortChatHistory', () => {
     await new PortChatHistory(backend).delete(id)
     await a.save(record([...seen.messages, msg(2)], { id }), baseOf(seen))
     assert.deepEqual(said(await a.get(id)), ['message 0', 'message 1', 'message 2'])
+  })
+})
+
+/** The ids and texts a chat holds, whoever saved them. */
+const held = async (backend: PortBackend) => said(await new PortChatHistory(backend).get('chat'))
+/** A window that read the chat: what it shows and the base it saves from. */
+const windowOn = async (store: PortChatHistory) => {
+  const read = (await store.get('chat'))!
+  return { messages: read.messages, base: baseOf(read) }
+}
+const lost = () => Object.assign(new Error('the answer was lost'), { code: 'internal' })
+
+/** A backend that commits the next call of `op` and loses its answer, or fails before it. */
+const lossy = (backend: PortBackend) => {
+  const calls: string[] = []
+  const self = {
+    calls,
+    lose: undefined as 'after' | 'before' | undefined,
+    async call(op: string, args: Record<string, unknown>) {
+      calls.push(op)
+      const fail = /^messages\.(saveChat|patchChat)$/.test(op) ? self.lose : undefined
+      if (fail) self.lose = undefined
+      if (fail === 'before') throw lost()
+      const out = await backend.call(op, args)
+      if (fail) throw lost()
+      return out
+    },
+  }
+  return self
+}
+
+describe('PortChatHistory: a turn by what changed', () => {
+  test('a further turn sends what is new and the last few, not the chat', async () => {
+    const sent: { op: string; args: Record<string, any> }[] = []
+    const memory = createMemoryBackend()
+    const store = new PortChatHistory({
+      call: (op, args) => {
+        sent.push({ op, args })
+        return memory.call(op, args)
+      },
+    })
+    await store.save(record(many(500)), undefined)
+    const view = await windowOn(store)
+    sent.length = 0
+    const next = [...view.messages, msg(500), msg(501)]
+    next[3] = { ...next[3]!, content: 'edited' }
+    next.splice(7, 1)
+    const out = await store.save(record(next, { updatedAt: 1001 }), view.base)
+    assert.deepEqual(
+      sent.map((c) => c.op),
+      ['messages.patchChat'],
+    )
+    assert.deepEqual(
+      sent[0]!.args.put.map((p: any) => [p.json.id, p.after]),
+      [
+        ['msg-3', 'msg-2'],
+        ['msg-498', 'msg-497'],
+        ['msg-499', 'msg-498'],
+        ['msg-500', 'msg-499'],
+        ['msg-501', 'msg-500'],
+      ],
+    )
+    assert.deepEqual(sent[0]!.args.remove, ['msg-7'])
+    assert.deepEqual(out.merged, false)
+    assert.equal(out.record.messages.length, 501)
+    assert.deepEqual(await held(memory), said(record(next)))
+  })
+
+  test('a field written in place, and a message still being written, are sent', async () => {
+    const memory = createMemoryBackend()
+    const store = new PortChatHistory(memory)
+    const messages = many(20)
+    messages[2] = msg(2, { pending: true })
+    await store.save(record(messages), undefined)
+    // Against the rule of a new object for every change: caught by the fields all the same.
+    messages[5]!.content = 'written in place'
+    const view = await windowOn(store)
+    view.messages[6]!.content = 'read, then written in place'
+    await store.save(record(view.messages, { updatedAt: 1001 }), view.base)
+    const now = (await held(memory))!
+    assert.equal(now[6], 'read, then written in place')
+  })
+
+  test('messages put in another order are saved in that order: a patch cannot say a move', async () => {
+    const memory = createMemoryBackend()
+    const store = new PortChatHistory(memory)
+    await store.save(record(many(10)), undefined)
+    const view = await windowOn(store)
+    const moved = [...view.messages]
+    ;[moved[1], moved[2]] = [moved[2]!, moved[1]!]
+    await store.save(record(moved, { updatedAt: 1001 }), view.base)
+    assert.deepEqual(await held(memory), said(record(moved)))
+  })
+
+  test('a chat saved since is saved whole, and merged', async () => {
+    const memory = createMemoryBackend()
+    const backend = between(memory)
+    const store = new PortChatHistory(backend)
+    await store.save(record(many(2)), undefined)
+    const a = await windowOn(store)
+    // Another tab: its own store over the same database.
+    const other = new PortChatHistory({ call: (op, args) => memory.call(op, args) })
+    const b = await windowOn(other)
+    await other.save(record([...b.messages, msg(2)], { updatedAt: 1001 }), b.base)
+    backend.calls.length = 0
+    const out = await store.save(record([...a.messages, msg(3)], { updatedAt: 1002 }), a.base)
+    assert.equal(out.merged, true)
+    assert.deepEqual(backend.calls, ['messages.patchChat', 'messages.saveChat'])
+    assert.deepEqual(await held(memory), ['message 0', 'message 1', 'message 2', 'message 3'])
+  })
+
+  test('a backend without the patch is asked once; any other refusal reaches the caller', async () => {
+    const memory = createMemoryBackend()
+    let answer = 'not implemented: messages.patchChat'
+    const calls: string[] = []
+    const backend: PortBackend = {
+      call: (op, args) => {
+        calls.push(op)
+        if (op !== 'messages.patchChat') return memory.call(op, args)
+        return Promise.reject(Object.assign(new Error(answer), { code: 'invalid_argument' }))
+      },
+    }
+    const store = new PortChatHistory(backend)
+    await store.save(record(many(2)), undefined)
+    let view = await windowOn(store)
+    calls.length = 0
+    for (let n = 2; n < 4; n += 1) {
+      const out = await store.save(
+        record([...view.messages, msg(n)], { updatedAt: 1000 + n }),
+        view.base,
+      )
+      view = { messages: out.record.messages, base: baseOf(out.record) }
+    }
+    assert.deepEqual(calls, ['messages.patchChat', 'messages.saveChat', 'messages.saveChat'])
+    assert.equal((await held(memory))!.length, 4)
+
+    // Another store's backend object, so nothing is remembered of this one.
+    answer = 'remove: not an array'
+    const second = new PortChatHistory({ call: (op, args) => backend.call(op, args) })
+    const window = await windowOn(second)
+    calls.length = 0
+    await assert.rejects(
+      second.save(record([...window.messages, msg(4)], { updatedAt: 1004 }), window.base),
+      /remove: not an array/,
+    )
+    assert.deepEqual(calls, ['messages.patchChat'])
+    assert.equal((await held(memory))!.length, 4)
+  })
+
+  for (const when of ['after', 'before'] as const) {
+    const committed = when === 'after' ? 'was written' : 'never was'
+
+    test(`a turn whose answer did not come and that ${committed} is saved once`, async () => {
+      const memory = createMemoryBackend()
+      const backend = lossy(memory)
+      const store = new PortChatHistory(backend)
+      await store.save(record(many(2)), undefined)
+      const view = await windowOn(store)
+      backend.lose = when
+      const turn = [...view.messages, msg(2), msg(3)]
+      await assert.rejects(store.save(record(turn, { updatedAt: 1001 }), view.base), /lost/)
+      // The window goes on, on the same base.
+      const out = await store.save(record([...turn, msg(4)], { updatedAt: 1002 }), view.base)
+      assert.equal(out.merged, false)
+      assert.deepEqual(await held(memory), said(record([...turn, msg(4)])))
+    })
+
+    test(`an answer lost and then taken back, on a save that ${committed}`, async () => {
+      const memory = createMemoryBackend()
+      const backend = lossy(memory)
+      const store = new PortChatHistory(backend)
+      await store.save(record(many(2)), undefined)
+      const view = await windowOn(store)
+      backend.lose = when
+      await assert.rejects(
+        store.save(record([...view.messages, msg(2), msg(3)], { updatedAt: 1001 }), view.base),
+        /lost/,
+      )
+      // The answer is made again: the last message is another one.
+      const again = [...view.messages, msg(2), msg(3, { content: 'again', startedAt: 500 })]
+      await store.save(record(again, { updatedAt: 1002 }), view.base)
+      assert.deepEqual(await held(memory), ['message 0', 'message 1', 'message 2', 'again'])
+    })
+
+    test(`another tab writes between a lost answer (${committed}) and the next save`, async () => {
+      const memory = createMemoryBackend()
+      const backend = lossy(memory)
+      const store = new PortChatHistory(backend)
+      await store.save(record(many(2)), undefined)
+      const view = await windowOn(store)
+      backend.lose = when
+      const turn = [...view.messages, msg(2), msg(3)]
+      await assert.rejects(store.save(record(turn, { updatedAt: 1001 }), view.base), /lost/)
+      const other = new PortChatHistory({ call: (op, args) => memory.call(op, args) })
+      const theirs = await windowOn(other)
+      await other.save(
+        record([...theirs.messages, msg(9, { startedAt: 900 })], { updatedAt: 1002 }),
+        theirs.base,
+      )
+      const out = await store.save(record([...turn, msg(4)], { updatedAt: 1003 }), view.base)
+      assert.equal(out.merged, true)
+      assert.deepEqual([...(await held(memory))!].sort(), [
+        'message 0',
+        'message 1',
+        'message 2',
+        'message 3',
+        'message 4',
+        'message 9',
+      ])
+    })
+
+    test(`two saves not waited for, the first one's answer lost and it ${committed}`, async () => {
+      const memory = createMemoryBackend()
+      const backend = lossy(memory)
+      const store = new PortChatHistory(backend)
+      await store.save(record(many(2)), undefined)
+      const view = await windowOn(store)
+      backend.lose = when
+      const turn = [...view.messages, msg(2)]
+      const more = [...turn, msg(3)]
+      const first = store.save(record(turn, { updatedAt: 1001 }), view.base)
+      const second = store.save(record(more, { updatedAt: 1002 }), view.base)
+      await assert.rejects(first, /lost/)
+      await second
+      assert.deepEqual(await held(memory), said(record(more)))
+    })
+
+    test(`a first save whose answer did not come and that ${committed} is saved once`, async () => {
+      const memory = createMemoryBackend()
+      const backend = lossy(memory)
+      const store = new PortChatHistory(backend)
+      const first = [msg(0), msg(1)]
+      backend.lose = when
+      await assert.rejects(store.save(record(first), undefined), /lost/)
+      await store.save(record([...first, msg(2)], { updatedAt: 1001 }), undefined)
+      assert.deepEqual(await held(memory), ['message 0', 'message 1', 'message 2'])
+    })
+  }
+
+  test('a list right after a turn says what a fresh count says, with no count in the headers', async () => {
+    const memory = createMemoryBackend()
+    const backend = uncounted(memory)
+    const calls: string[] = []
+    const store = new PortChatHistory({
+      call: (op, args) => {
+        calls.push(op)
+        return backend.call(op, args)
+      },
+    })
+    await store.save(record(many(12)), undefined)
+    const view = await windowOn(store)
+    // Three go, one comes, and one of another window that is not stored.
+    const next = [...view.messages, msg(12), msg(13, { remote: true })]
+    next.splice(2, 3)
+    calls.length = 0
+    await store.save(record(next, { updatedAt: 1001 }), view.base)
+    const listed = (await store.list())[0]!.messageCount
+    // The store's own number: nothing was read for it.
+    assert.deepEqual(calls, ['messages.patchChat', 'chats.list'])
+    const fresh = await new PortChatHistory(uncounted(memory)).list()
+    assert.deepEqual([listed, fresh[0]!.messageCount], [10, 10])
+  })
+
+  test('a list says as many messages as a read gives: after a merge, after another tab trims', async () => {
+    const memory = createMemoryBackend()
+    const store = new PortChatHistory(memory)
+    const other = new PortChatHistory({ call: (op, args) => memory.call(op, args) })
+    const counts = async () => [
+      (await store.list())[0]!.messageCount,
+      (await store.get('chat'))!.messages.length,
+    ]
+    await store.save(record(many(3)), undefined)
+    const a = await windowOn(store)
+    const b = await windowOn(other)
+    await other.save(record([...b.messages, msg(3)], { updatedAt: 1001 }), b.base)
+    assert.deepEqual(await counts(), [4, 4])
+    const out = await store.save(record([...a.messages, msg(4)], { updatedAt: 1002 }), a.base)
+    assert.equal(out.merged, true)
+    assert.deepEqual(await counts(), [5, 5])
+    const c = await windowOn(other)
+    await other.save(record(c.messages.slice(0, 2), { updatedAt: 1003 }), c.base)
+    assert.deepEqual(await counts(), [2, 2])
+  })
+
+  test('a turn that says what one already stored says is not taken for it', async () => {
+    const memory = createMemoryBackend()
+    const backend = lossy(memory)
+    const store = new PortChatHistory(backend)
+    const twin = { content: 'yes', role: 'user' as const, startedAt: 100 }
+    await store.save(record([msg(0, twin)]), undefined)
+    const view = await windowOn(store)
+    backend.lose = 'before'
+    const turn = [...view.messages, msg(1, twin)]
+    await assert.rejects(store.save(record(turn, { updatedAt: 1001 }), view.base), /lost/)
+    await store.save(record(turn, { updatedAt: 1002 }), view.base)
+    assert.deepEqual(await held(memory), ['yes', 'yes'])
+  })
+
+  for (const patchless of [false, true]) {
+    test(`two views of one page that share messages lose no turn (patch: ${!patchless})`, async () => {
+      const memory = createMemoryBackend()
+      const store = new PortChatHistory({
+        call: (op, args) =>
+          patchless && op === 'messages.patchChat'
+            ? Promise.reject(
+                Object.assign(new Error(`not implemented: ${op}`), { code: 'invalid_argument' }),
+              )
+            : memory.call(op, args),
+      })
+      await store.save(record(many(2)), undefined)
+      const a = await windowOn(store)
+      // The second view shows the very objects of the first, under a base of its own.
+      const b = {
+        messages: a.messages,
+        base: { known: new Set(a.base.known), updatedAt: a.base.updatedAt },
+      }
+      const fromA = msg(2, { content: 'from A', startedAt: 300 })
+      await store.save(record([...a.messages, fromA], { updatedAt: 1001 }), a.base)
+      const fromB = msg(2, { content: 'from B', startedAt: 400 })
+      const out = await store.save(record([...b.messages, fromB], { updatedAt: 1002 }), b.base)
+      assert.equal(out.merged, true)
+      assert.deepEqual(await held(memory), ['message 0', 'message 1', 'from A', 'from B'])
+    })
+  }
+
+  test('a valid id is not renamed for one that had to be encoded, and both come back', async () => {
+    const memory = createMemoryBackend()
+    const store = new PortChatHistory(memory)
+    const ids = ['%', '', 'a\u0001', 'a%01', 'x', 'x~2', 'x']
+    await store.save(record(ids.map((id, i) => msg(i, { id }))), undefined)
+    const back = ['%', '', 'a\u0001', 'a%01', 'x', 'x~2', 'x~3']
+    const view = await windowOn(store)
+    assert.deepEqual(
+      view.messages.map((m) => m.id),
+      back,
+    )
+    await store.save(record([...view.messages, msg(7)], { updatedAt: 1001 }), view.base)
+    assert.deepEqual(
+      (await store.get('chat'))!.messages.map((m) => m.id),
+      [...back, 'msg-7'],
+    )
+  })
+
+  test('a message without an id is numbered by its place in the whole list, as the move does', async () => {
+    const { generatedMessageId } = await import('@dudko.dev/agent-store-indexeddb')
+    const memory = createMemoryBackend()
+    const store = new PortChatHistory(memory)
+    const none = { id: undefined as never }
+    await store.save(
+      record([msg(0, { remote: true }), msg(1, none), msg(2, { remote: true }), msg(3, none)]),
+      undefined,
+    )
+    assert.deepEqual(
+      (await store.get('chat'))!.messages.map((m) => m.id),
+      [generatedMessageId('chat', 1), generatedMessageId('chat', 3)],
+    )
   })
 })

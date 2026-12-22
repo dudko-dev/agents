@@ -12,11 +12,16 @@ library;
 // The page is compiled once. CI installs the browser (`playwright install chromium`); set
 // DUDKO_STORE_CHROME to use a Chrome you have. Without the monorepo's `pnpm install` the test is
 // skipped on a machine of yours and FAILS when CI is set.
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:test/test.dart';
 
 import 'support/contract.dart';
+
+/// The optional operations of the contract this backend does not have: their scenarios are
+/// skipped, and named as skipped.
+const _notHere = {'messages.patchChat'};
 
 void main() {
   late Directory scratch;
@@ -52,11 +57,28 @@ void main() {
     final r = await node(['storage/src/cli.ts', '--', 'node', harness], cwd: protocolDir.path);
     final out = '${r.stdout}${r.stderr}';
     expect(r.exitCode, 0, reason: out);
-    final scenarios = Directory(
-      '${contractDir.path}/scenarios',
-    ).listSync().where((f) => f.path.endsWith('.json')).length;
-    expect(scenarios, greaterThanOrEqualTo(25));
-    expect(out, contains('$scenarios/$scenarios scenarios passed'));
+    final scenarios = Directory('${contractDir.path}/scenarios')
+        .listSync()
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.json'))
+        .toList();
+    expect(scenarios.length, greaterThanOrEqualTo(26));
+    var ran = 0;
+    final skipped = <String>[];
+    for (final file in scenarios..sort((a, b) => a.path.compareTo(b.path))) {
+      final scenario = jsonDecode(file.readAsStringSync()) as Map<String, Object?>;
+      if (!_notHere.contains(scenario['optional'])) {
+        ran += 1;
+        continue;
+      }
+      skipped.add(scenario['name']! as String);
+      expect(
+        out,
+        contains('skip ${scenario['name']} (${scenario['optional']} is not implemented)'),
+      );
+    }
+    final rest = skipped.isEmpty ? '' : ', ${skipped.length} skipped: ${skipped.join(', ')}';
+    expect(out, contains('$ran/$ran scenarios passed$rest'));
     expect(RegExp(r'^FAIL', multiLine: true).hasMatch(out), isFalse, reason: out);
   });
 
