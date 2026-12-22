@@ -1629,8 +1629,8 @@ is - and the agent reads on with its file tools when the answer needs it.
 ## Saved chats (IndexedDB)
 
 `history` on `<AgentChat>`: `true` (a default `ChatHistoryStore`), your own
-`ChatHistoryStore`, or the result of your own `useChatHistory()` (to render the
-list elsewhere). Each chat stores the transcript **with** its tool calls, usage
+`ChatHistoryStore` - or any `ChatRecordStore`, a store of your own (see below) -, or the
+result of your own `useChatHistory()` (to render the list elsewhere). Each chat stores the transcript **with** its tool calls, usage
 and image attachments, and its id becomes the agent's memory session — use a
 persistent `memory` (`IndexedDBStore`) and a reopened chat continues with the
 model's context intact.
@@ -1674,6 +1674,17 @@ chats.select(id) // open one
 chats.newChat()  // start fresh
 chats.remove(id)
 ```
+
+**A store of your own.** `ChatRecordStore` is the interface the hook and the chat take, and these are
+all they ask of it: `list()` (newest first, no messages), `get(id)`, `save(view, base, texts?)` (the
+save of a chat open in a window: read what is stored and write the merge - `mergeChatRecord` - as one
+step, so that two windows saving at once lose no turn; resolves `{ record, merged }` once durable)
+and `delete(id)`. Set `dbName` (the database the tabs share) on a store they share, and post a `chats`
+notice with `postStorageChange(dbName, { kind: 'chats', op, key })` once a write is durable; leave it
+out for a store nothing of which is shared. `ChatHistoryStore` is the one that ships and implements
+it (it has `put` and `clear` besides), and takes `version` too (default 1) for a host that moves its
+chats out of the database and wants the older copies of itself shut out of it.
+`isChatRecordStore(value)` tells a store from a hook's result.
 
 A new chat's id (`newChatId()`) is a UUID in lower case (`crypto.randomUUID()`), so it can be
 part of an address (`/chat/<id>`). Chats saved by earlier versions keep their ids
@@ -2532,10 +2543,10 @@ shadow root as well as in the light DOM (the package's `e2e/` runs its specs of 
 | --- | --- |
 | `useAgent` | the agent, its UI state, `run(goal, { images, files, attachments, label })`, `send` / `stopSubagent` (steer a running agent), `forgetSkill` (the notebook), consent, the model's questions (`pendingQuestions`, `answerQuestion`), `compact`, `sessionId`, `loadChat` |
 | `createAgentController` (`@dudko.dev/agent-web-ui/controller`) | what `useAgent` is made of, without React: a store (`getSnapshot` - frozen, a new object on every change -, `subscribe`, the same methods, `update(config, { options, rebuild })`, `dispose()`); `useAgent` is this controller and `useSyncExternalStore`. For a front end of another framework, or none (the ui package's README, "Controller") |
-| `useChatHistory` | saved chats over a `ChatHistoryStore` (follows the other tabs' saves; [several tabs](#several-tabs)); `labels: { voiceMessage }` - the title of a chat begun by attachments only (`chatTitle`, `attachmentsText`); `select(id)` resolves `false` when no chat of that id is saved here |
+| `useChatHistory` | saved chats over a `ChatHistoryStore` or any `ChatRecordStore` (follows the other tabs' saves; [several tabs](#several-tabs)); `labels: { voiceMessage }` - the title of a chat begun by attachments only (`chatTitle`, `attachmentsText`); `select(id)` resolves `false` when no chat of that id is saved here |
 | `useChatBinding` / `createChatBinding`, `isChatId`, `chatIdOf`, `chatIdOfFragment`, `chatFragment` | the saved chat bound to your page ([above](#link-a-conversation-to-your-pages-address)): `<AgentChat chatId onChatChange>` is this hook; the chat-id rule and `#chat=<id>` |
 | `mergeChatRecord(view, stored, base)` | what `useChatHistory` saves when another tab saved the chat since this tab read it: the stored record, with this tab's own new messages - those not in `base.known`, by identity - after it, each one before a stored turn that began later (`ChatMessage.startedAt`; a stored message without a time is never passed) (pure; `base: ChatBase` = `{ known: Set<ChatMessage>, updatedAt }`) |
-| `saveChat(store, view, base)` | the save `useChatHistory` does: `mergeChatRecord` inside one readwrite transaction (`ChatHistoryStore.putMerged(id, merge)`) |
+| `saveChat(store, view, base)` | the save `useChatHistory` does: the store's `save` - on `ChatHistoryStore`, `mergeChatRecord` inside one readwrite transaction (`putMerged(id, merge)`) |
 | `unchangedSince(messages, base)` | the transcript is the very messages read or written - nothing to save |
 | `lessonsOf` | the agent's own skills (`agent.listLearnedSkills()`) as `LessonView[]` - what the hook seeds the notebook with |
 | `useVirtualFiles` | a live listing of a `VirtualFileSystem` + upload / remove / read (re-read on another tab's `files` notice too) |
