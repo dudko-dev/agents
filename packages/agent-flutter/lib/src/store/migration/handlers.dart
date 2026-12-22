@@ -13,7 +13,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
-import 'package:dudko_agent/dudko_agent.dart' show RunSnapshot, mimeFromPath;
+import 'package:dudko_agent/dudko_agent.dart' show RunSnapshot, VirtualFile, mimeFromPath;
 import 'package:dudko_agent_store/ports.dart';
 
 import '../port_util.dart';
@@ -546,9 +546,16 @@ class FilesHandler extends Handler {
     if (rest['encoding'] == 'base64' || rest['encoding'] == 'utf8') rest.remove('encoding');
     Uint8List bytes;
     try {
-      bytes = encoding == 'base64'
-          ? base64Decode(content)
-          : Uint8List.fromList(utf8.encode(content));
+      // The core's own reading of a file (`VirtualFile.bytes`): what the workspace opens - base64
+      // with no padding too - is what is moved.
+      bytes = VirtualFile(
+        path: path,
+        content: content,
+        encoding: encoding,
+        mimeType: '',
+        size: 0,
+        updatedAt: 0,
+      ).bytes;
     } on FormatException {
       return carry(key, value, 'the content is not base64');
     }

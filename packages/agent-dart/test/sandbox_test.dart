@@ -436,6 +436,9 @@ void main() {
         if (name == files.write) throw StateError('denied');
       });
       expect(await host('readFile', ['/note.txt']), 'hello');
+      await vfs.write('/bare.txt', 'aGk', encoding: 'base64');
+      expect(await host('readFile', ['/bare.txt']), 'hi');
+      asked.removeLast();
       await expectLater(host('writeFile', ['/out.txt', 'x']), throwsStateError);
       expect(await vfs.read('/out.txt'), isNull, reason: 'a denied write writes nothing');
       expect(asked, ['${files.read} true', '${files.write} false']);

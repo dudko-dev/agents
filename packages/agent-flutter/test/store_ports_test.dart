@@ -916,6 +916,33 @@ void main() {
       expect([for (final f in await again.list()) f.path], ['/p.png']);
     });
 
+    test('a file written in base64 without padding is stored, and comes back padded', () async {
+      final workspace = VirtualFileSystem(store: PortVfsStore(backend), namespace: 'a');
+      // A model's `fs_write` and a data URL, both without the `=` `atob` can do without.
+      await workspace.write('/hello.bin', 'aGVsbG8', encoding: 'base64');
+      await workspace.writeDataUrl('/p.png', 'data:image/png;base64,iVBORw0KGgo');
+      expect(
+        [for (final f in await workspace.list()) '${f.path} ${f.size}'],
+        ['/hello.bin 5', '/p.png 8'],
+      );
+      final hello = (await workspace.read('/hello.bin'))!;
+      expect(hello.content, 'aGVsbG8=');
+      expect(hello.bytes, utf8.encode('hello'));
+      expect((await workspace.read('/p.png'))!.content, 'iVBORw0KGgo=');
+      // Past what an entry holds: the blob is the decoded bytes too.
+      final big = Uint8List.fromList([for (var i = 0; i < 70000; i++) (i * 7 + 1) & 255]);
+      final bare = base64Encode(big).replaceAll('=', '');
+      expect(bare.length % 4, isNot(0));
+      await workspace.write('/big.bin', bare, encoding: 'base64');
+      expect((await workspace.read('/big.bin'))!.bytes, big);
+      // What is not base64 is refused as before, and what was there stays.
+      await expectLater(
+        workspace.write('/hello.bin', 'not base64!', encoding: 'base64'),
+        throwsFormatException,
+      );
+      expect((await workspace.read('/hello.bin'))!.content, 'aGVsbG8=');
+    });
+
     test('a file past what an entry holds is a blob, and comes back byte for byte', () async {
       final store = PortVfsStore(backend);
       final big = Uint8List.fromList([for (var i = 0; i < 2500000; i++) (i * 31 + i ~/ 7) & 255]);
