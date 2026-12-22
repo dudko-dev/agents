@@ -61,11 +61,9 @@ void main() {
     ], workingDirectory: protocol.path);
     final out = '${r.stdout}${r.stderr}';
     expect(r.exitCode, 0, reason: out);
-    final scenarios = Directory('${protocol.path}/storage/scenarios')
-        .listSync()
-        .whereType<File>()
-        .where((f) => f.path.endsWith('.json'))
-        .toList();
+    final scenarios = Directory(
+      '${protocol.path}/storage/scenarios',
+    ).listSync().whereType<File>().where((f) => f.path.endsWith('.json')).toList();
     expect(scenarios.length, greaterThanOrEqualTo(26));
     var ran = 0;
     final skipped = <String>[];
