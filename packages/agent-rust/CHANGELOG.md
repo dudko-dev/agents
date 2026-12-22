@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `FileGatewayStore`: a gateway opened on the directory while the last one still wrote the run it interrupted could end that turn as failed (`cannot write ... .tmp: No such file or directory`) instead of going on with it. Each write has a temporary file of its own now.
+
 ## 0.3.2
 
 _2026-12-18_
