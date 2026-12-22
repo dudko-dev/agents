@@ -10,6 +10,7 @@ library;
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' show min;
 
 import 'package:crypto/crypto.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart' show Json, PortVfsStore;
@@ -151,12 +152,24 @@ void main() {
       expect(extraRecords, greaterThan(24000));
       // What the move adds on top of the opened database (the old store's own memory): the same,
       // within what the allocator and the garbage collector's timing move.
-      final grew = big.growth - small.growth;
+      // One run's top can be far above what the move needs (a collection that came late), never
+      // below it: over the limit, both are moved again, and the lowest top of each is its cost. A
+      // move that keeps what it read is over it every time (the lowest tops of the two are some
+      // 8 MiB apart as it is, and 25 or more when every record read is kept).
+      const limit = 20 * _mib;
+      final smallGrowths = [small.growth];
+      final bigGrowths = [big.growth];
+      int grew() => bigGrowths.reduce(min) - smallGrowths.reduce(min);
+      for (var again = 0; again < 3 && grew() >= limit; again++) {
+        smallGrowths.add((await _move(smallOld)).growth);
+        bigGrowths.add((await _move(bigOld)).growth);
+      }
+      List<int> inMib(List<int> all) => [for (final g in all) g ~/ _mib];
       expect(
-        grew,
-        lessThan(30 * _mib),
+        grew(),
+        lessThan(limit),
         reason:
-            'small ${small.growth ~/ _mib} MiB, big ${big.growth ~/ _mib} MiB over the opened '
+            'small ${inMib(smallGrowths)} MiB, big ${inMib(bigGrowths)} MiB over the opened '
             'database ($extraRecords more records, ${(bigOld.bytes - smallOld.bytes) ~/ _mib} MiB '
             'more data)',
       );
