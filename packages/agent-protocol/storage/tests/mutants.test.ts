@@ -80,14 +80,15 @@ const CAUGHT_BY: Record<MemoryFault, string> = {
 test('every deliberately wrong variant of the reference is caught by the scenario that guards the rule', async () => {
   const scenarios = [...loadStorageScenarios(), ...mergeCaseScenarios()]
   for (const [fault, scenario] of Object.entries(CAUGHT_BY) as [MemoryFault, string][]) {
+    // Only the scenario named (each has a backend of its own): all of them for every fault takes a
+    // slow runner longer than a test is given.
     const reports = await runStorageScenarios(
       () => createMemoryBackend({ faults: [fault] }),
-      scenarios,
+      scenarios.filter((s) => s.name === scenario),
     )
-    const failed = reports.filter((r) => !r.ok).map((r) => r.scenario)
     assert.ok(
-      failed.includes(scenario),
-      `${fault}: expected ${scenario} to fail, failed: ${failed.join(', ') || 'none'}`,
+      reports.some((r) => r.scenario === scenario && !r.ok),
+      `${fault}: expected ${scenario} to fail`,
     )
   }
 })
