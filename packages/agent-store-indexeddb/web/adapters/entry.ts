@@ -432,12 +432,14 @@ export const said = (n: number, at = 100 + n, over: Record<string, unknown> = {}
 
 /**
  * One window on one chat, saving as `useChatHistory` does: what it read or wrote is its base (the
- * very objects), and a merged answer becomes what it shows.
+ * very objects, and the mark the store handed out with them), and a merged answer becomes what it
+ * shows. `marks: false`: a host that keeps no mark.
  */
-export const chatWindow = (store: any, id: string) => {
+export const chatWindow = (store: any, id: string, options: { marks?: boolean } = {}) => {
   let messages: Said[] = []
-  let base: { known: Set<Said>; updatedAt: number } | undefined
+  let base: { known: Set<Said>; updatedAt: number; mark?: string } | undefined
   let createdAt: number | undefined
+  const marked = (mark: string | undefined) => (options.marks === false ? {} : { mark })
   return {
     get messages() {
       return messages
@@ -447,19 +449,25 @@ export const chatWindow = (store: any, id: string) => {
       if (record) {
         messages = record.messages
         createdAt = record.createdAt
-        base = { known: new Set(record.messages), updatedAt: record.updatedAt }
+        base = {
+          known: new Set(record.messages),
+          updatedAt: record.updatedAt,
+          ...marked(record.mark),
+        }
       }
       return record
     },
     /** Show `next` and save it, at the time `at` of this window's clock. */
-    async save(next: Said[], at: number) {
+    async save(next: Said[], at: number, totalUsage?: Record<string, number>) {
       messages = next
       createdAt ??= at
-      const view = { id, title: chatTitle(next as never), createdAt, updatedAt: at, messages }
-      const { record, merged } = await store.save(view, base)
+      const title = chatTitle(next as never)
+      const view = { id, title, createdAt, updatedAt: at, messages, totalUsage }
+      const { record, merged, mark } = await store.save(view, base)
       base = {
         known: new Set(merged ? record.messages : messages),
         updatedAt: record.updatedAt,
+        ...marked(mark),
       }
       if (merged) messages = record.messages
       return { merged, record }

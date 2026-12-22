@@ -126,6 +126,7 @@ export type {
   ChatChange,
   ChatChangeCause,
   ChatRecordStore,
+  ChatMark,
   ChatRecord,
   ChatSummary,
   ChatHistoryStoreOptions,

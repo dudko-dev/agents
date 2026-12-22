@@ -1686,6 +1686,12 @@ it (it has `put` and `clear` besides), and takes `version` too (default 1) for a
 chats out of the database and wants the older copies of itself shut out of it.
 `isChatRecordStore(value)` tells a store from a hook's result.
 
+A store that keeps track of what each view has seen may answer a `mark` (an opaque string) with the
+record of `get` and in the result of `save`. The hook keeps it with that view's base and gives it
+back as `base.mark` in the next save. It is optional on both sides: save rightly without one, and
+with one you no longer know. Never tell views apart by their messages or their times - two views
+may share both. A host of your own that calls `save` itself does the same, or passes no mark.
+
 A new chat's id (`newChatId()`) is a UUID in lower case (`crypto.randomUUID()`), so it can be
 part of an address (`/chat/<id>`). Chats saved by earlier versions keep their ids
 (`chat-<time>-<random>`) and open as before; nothing reads a time out of an id - the list is

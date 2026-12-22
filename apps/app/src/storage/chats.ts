@@ -9,15 +9,19 @@
 // is taken as it is at the call, writes land in the order they were made and a read sees those made
 // before it. Each write tells the other tabs which chat changed once it committed.
 //
-// "Saved since" is the store's counter (`changeSeq`), never a clock. The `ChatBase` a host hands
-// back carries no counter, so this store keeps what each view read or wrote (`Seen`: the very
-// objects, the ids and the counter) and finds the one a base stands for: the same objects, at the
-// same time. It belongs to the view's base, never to a message: two views may share message
-// objects, and what one of them saved says nothing of what the other has seen. A base this store
-// does not know counts as "saved since" - the merge, which deletes nothing.
+// "Saved since" is the store's counter (`changeSeq`), not a clock. The `ChatBase` a host hands back
+// carries no counter, so `get` and `save` hand out a mark of what the caller now has (`ChatMark`,
+// a new one each time), the host gives it back in its base, and this store keeps what each mark
+// stands for (`Seen`: the very objects, the ids and the counter). A view is told by its mark
+// alone, never by its messages or its time: two views may share both.
 //
-// A turn costs by what changed. A save on a base this store knows sends only the messages that are
-// not the ones the base read or wrote, the last few and those still being written
+// With no mark, or one not known here (a host that keeps none, another store, one longest unused),
+// the counter is the oldest at which a message the base knows was read or written - none: the
+// merge, which deletes nothing - and the chat is merged also when it holds newer content than the
+// base, as the old history does it. Such a save sends the whole view.
+//
+// A turn costs by what changed. A save on a base with a mark known here sends only the messages
+// that are not the ones the mark stands for, the last few and those still being written
 // (`messages.patchChat`); the store applies them only when the chat is still at that counter and
 // answers `stale` otherwise, and then - as with a backend that has no `patchChat` - the whole view
 // goes to `messages.saveChat`. A save whose answer did not come may have been written: the next
@@ -42,6 +46,7 @@ import {
   byRecency,
   type AttachmentTexts,
   type ChatBase,
+  type ChatMark,
   type ChatMessage,
   type ChatRecord,
   type ChatRecordStore,
@@ -54,6 +59,7 @@ import {
   inOrder,
   keyOf,
   readAllPages,
+  unknownOp,
   type PlainObject,
   type PortBackend,
 } from './ports.ts'
@@ -91,7 +97,6 @@ interface Taken {
 interface Seen {
   chatId: string
   changeSeq: number
-  contentAt: number
   /** The stored ids, in reading order. */
   ids: string[]
   /** The very objects read or written, in the same order. */
@@ -115,10 +120,12 @@ interface Unanswered {
 interface Shared {
   /** The writes of the stores over the backend, one after the other in the order they were made. */
   turn: ReturnType<typeof inOrder>
-  /** What the views read or wrote, by chat: the newest last. */
-  seen: Map<string, Seen[]>
+  /** What a view read or wrote, by chat and the mark handed out with it: the last used last. */
+  marks: Map<string, Map<ChatMark, Seen>>
   /** What the last save made from a base wrote: a later save from that very base goes on there. */
-  from: WeakMap<ChatBase, Seen>
+  from: WeakMap<ChatBase, { mark: ChatMark | undefined; seen: Seen }>
+  /** The header's `changeSeq` a message object was last read or written at: for a base with no mark. */
+  stamps: WeakMap<ChatMessage, number>
   /** By chat, the newest last. */
   unanswered: Map<string, Unanswered[]>
   /** The chat of a message read from a row that keeps its key: its id needs no other keeping. */
@@ -131,7 +138,7 @@ interface Shared {
 
 const shared = new WeakMap<PortBackend, Shared>()
 
-/** The most views of a chat remembered, and the most chats; past them the oldest goes. */
+/** The most marks of a chat remembered, and the most chats; past them the one longest unused goes. */
 const VIEWS = 8
 const CHATS = 8
 /** The most saves of a chat without an answer remembered. */
@@ -164,8 +171,9 @@ export class PortChatHistory implements ChatRecordStore {
     if (options.dbName !== undefined) this.dbName = options.dbName
     this.state = shared.get(backend) ?? {
       turn: inOrder(),
-      seen: new Map(),
+      marks: new Map(),
       from: new WeakMap(),
+      stamps: new WeakMap(),
       unanswered: new Map(),
       keyed: new WeakMap(),
       counts: new Map(),
@@ -190,15 +198,22 @@ export class PortChatHistory implements ChatRecordStore {
     })
   }
 
-  get(id: string): Promise<ChatRecord | undefined> {
-    return this.afterWrites(async () => (await this.read(id))?.record)
+  /**
+   * A chat and the mark of what was read, for the `ChatBase` of the window that takes it. The mark
+   * is not enumerable: it is in no copy of the record, a backup's for one.
+   */
+  get(id: string): Promise<(ChatRecord & { mark?: ChatMark }) | undefined> {
+    return this.afterWrites(async () => {
+      const read = await this.read(id)
+      return read && Object.defineProperty(read.record, 'mark', { value: this.mark(read.seen) })
+    })
   }
 
   save(
     view: ChatRecord,
     base: ChatBase | undefined,
     texts?: AttachmentTexts,
-  ): Promise<{ record: ChatRecord; merged: boolean }> {
+  ): Promise<{ record: ChatRecord; merged: boolean; mark: ChatMark }> {
     const taken = take(view, this.state.keyed, base)
     const shown = { ...view, messages: [...view.messages] }
     return this.state.turn(async () => {
@@ -210,6 +225,13 @@ export class PortChatHistory implements ChatRecordStore {
         if (head) return this.saved(taken, head, base, shown)
       }
       let from = base && this.baseOf(base, seen, taken)
+      // A view this store cannot tell: merged also when the chat holds newer content than the base,
+      // as the old history merges - the counters of objects alone miss a save made by a view that
+      // shares them. Not for a base a save was already made from (saves not waited for).
+      if (from && !seen && !this.state.from.has(base!)) {
+        const head = await this.head(key.id)
+        if (head && Number(head.contentAt) > from.contentAt) from.changeSeq = 0
+      }
       if (key.legacyKey !== undefined && !(await this.head(key.id))) {
         // `saveChat` cannot give a chat the key it has (`legacyKey`): the header goes first. Should
         // the chat hold messages now (another tab made it meanwhile), the view is merged into them.
@@ -220,7 +242,8 @@ export class PortChatHistory implements ChatRecordStore {
       const answer = await this.saveChat(taken, base, from, texts)
       announce(this.dbName, 'chats', 'put', taken.id)
       if (!answer.merged) return this.saved(taken, answer.head, base, shown, answer.rows)
-      return { record: this.recordOf(answer.head, answer.rows), merged: true }
+      const { record, seen: now } = this.recordOf(answer.head, answer.rows)
+      return { record, merged: true, mark: this.mark(now) }
     })
   }
 
@@ -231,19 +254,20 @@ export class PortChatHistory implements ChatRecordStore {
     base: ChatBase | undefined,
     shown: ChatRecord,
     rows?: PlainObject[],
-  ): { record: ChatRecord; merged: false } {
-    const seen = this.remember({
+  ): { record: ChatRecord; merged: false; mark: ChatMark } {
+    const seen: Seen = {
       chatId: String(head.id),
       changeSeq: Number(head.changeSeq),
-      contentAt: Number(head.contentAt),
       ids: taken.ids,
       objects: taken.objects,
       shots: taken.shots,
       ordered: rows === undefined || grows(rows),
-    })
-    if (base) this.state.from.set(base, seen)
+    }
+    for (const m of seen.objects) this.state.stamps.set(m, seen.changeSeq)
+    if (base) this.state.from.set(base, { mark: base.mark, seen })
     const messages = shown.messages.filter((m) => !m.remote)
-    return { record: { ...shown, messages, updatedAt: seen.contentAt }, merged: false }
+    const record = { ...shown, messages, updatedAt: Number(head.contentAt) }
+    return { record, merged: false, mark: this.mark(seen) }
   }
 
   /**
@@ -299,7 +323,7 @@ export class PortChatHistory implements ChatRecordStore {
         }),
       )
     } catch (e) {
-      if (noPatch(e)) {
+      if (unknownOp(e, 'messages.patchChat')) {
         this.state.whole = true
         return null
       }
@@ -360,7 +384,6 @@ export class PortChatHistory implements ChatRecordStore {
       const key = keyOf(id).id
       await this.backend.call('chats.delete', { id: key })
       this.state.counts.delete(key)
-      this.state.seen.delete(key)
       this.state.unanswered.delete(key)
       announce(this.dbName, 'chats', 'delete', id)
     })
@@ -383,80 +406,99 @@ export class PortChatHistory implements ChatRecordStore {
    * counter), and after a few tries taken as they are: reading a chat does not fail because another
    * tab is busy with it.
    */
-  private async read(id: string): Promise<{ record: ChatRecord; head: PlainObject } | undefined> {
+  private async read(
+    id: string,
+  ): Promise<{ record: ChatRecord; head: PlainObject; seen: Seen } | undefined> {
     const chatId = keyOf(id).id
     for (let attempt = 1; ; attempt += 1) {
       const head = await this.head(chatId)
       if (!head) return undefined
       const rows = await readAllPages(this.backend, 'messages.list', { chatId })
-      if (rows.length > 0 && rows.length < PAGE) return { record: this.recordOf(head, rows), head }
+      if (rows.length > 0 && rows.length < PAGE) return { ...this.recordOf(head, rows), head }
       const after = await this.head(chatId)
       // No messages: also what a chat deleted meanwhile answers.
       if (after?.changeSeq === head.changeSeq || (after && attempt >= TRIES)) {
-        return { record: this.recordOf(head, rows), head }
+        return { ...this.recordOf(head, rows), head }
       }
     }
   }
 
-  /** The record of a header and its rows, remembered at the header's counter. */
-  private recordOf(head: PlainObject, rows: PlainObject[]): ChatRecord {
+  /** The record of a header and its rows, and what a view that takes it has seen. */
+  private recordOf(head: PlainObject, rows: PlainObject[]): { record: ChatRecord; seen: Seen } {
     // Once each, however the pages of a chat that was being written fell.
     const once = [...new Map(rows.map((r) => [r.msgId, r])).values()]
     const messages = once.map(messageOf)
     const chat = headerOf(head)
+    const changeSeq = Number(head.changeSeq)
     once.forEach((r, i) => {
       if (typeof r.legacyKey === 'string') this.state.keyed.set(messages[i]!, chat.id)
+      this.state.stamps.set(messages[i]!, changeSeq)
     })
-    this.remember({
+    const seen: Seen = {
       chatId: String(head.id),
-      changeSeq: Number(head.changeSeq),
-      contentAt: Number(head.contentAt),
+      changeSeq,
       ids: once.map((r) => String(r.msgId)),
       objects: messages,
       shots: messages.map((m) => ({ ...m })),
       ordered: grows(once),
-    })
-    return { ...chat, messages }
+    }
+    return { record: { ...chat, messages }, seen }
   }
 
-  private remember(seen: Seen): Seen {
-    const views = this.state.seen.get(seen.chatId) ?? []
-    views.push(seen)
-    if (views.length > VIEWS) views.shift()
-    // The chat last used goes to the end.
-    this.state.seen.delete(seen.chatId)
-    this.state.seen.set(seen.chatId, views)
-    if (this.state.seen.size > CHATS) this.state.seen.delete(this.state.seen.keys().next().value!)
+  /** A mark for what a view now has of a chat: a new one each time, for `ChatBase.mark`. */
+  private mark(seen: Seen): ChatMark {
+    const mark = crypto.randomUUID()
+    this.keep(mark, seen)
+    return mark
+  }
+
+  /** `seen` under `mark`, as the one used last. */
+  private keep(mark: ChatMark, seen: Seen): void {
+    const { marks } = this.state
+    const views = marks.get(seen.chatId) ?? new Map<ChatMark, Seen>()
+    views.delete(mark)
+    views.set(mark, seen)
+    if (views.size > VIEWS) views.delete(views.keys().next().value!)
+    marks.delete(seen.chatId)
+    marks.set(seen.chatId, views)
+    if (marks.size > CHATS) marks.delete(marks.keys().next().value!)
+  }
+
+  /**
+   * What the view of `base` last read or wrote: what its mark was handed out for, or what a save
+   * already made from this very base wrote, while the view still holds it (saves not waited for).
+   * A view is never told apart by its messages or its time: views may share them. No mark, or one
+   * not known here: nothing.
+   */
+  private seenBy(chatId: string, base: ChatBase, taken: Taken): Seen | undefined {
+    const { mark } = base
+    if (mark === undefined) return undefined
+    const wrote = this.state.from.get(base)
+    if (wrote?.mark === mark && wrote.seen.chatId === chatId) {
+      if (continues(taken, base, wrote.seen)) return wrote.seen
+    }
+    const seen = this.state.marks.get(chatId)?.get(mark)
+    if (seen) this.keep(mark, seen)
     return seen
   }
 
   /**
-   * What the view of `base` last read or wrote: the remembered chat whose objects are exactly those
-   * the base knows, at its time - the oldest, when two fit. A base a save was already made from
-   * goes on from what that save wrote, while the view still holds it (saves not waited for, or
-   * made again from a base that was not moved).
+   * The `base` of `messages.saveChat` for a window's `ChatBase`. Without `seen` (no mark, or one
+   * not known here) the counter is the oldest a message the base knows was read or written at, and
+   * 0 - merge - when none was.
    */
-  private seenBy(chatId: string, base: ChatBase, taken: Taken): Seen | undefined {
-    const wrote = this.state.from.get(base)
-    if (wrote?.chatId === chatId && continues(taken, base, wrote)) return wrote
-    let known = 0
-    for (const m of base.known) if (!m.remote) known += 1
-    const at = millis(base.updatedAt)
-    let found: Seen | undefined
-    for (const s of this.state.seen.get(chatId) ?? []) {
-      if (s.contentAt !== at || s.objects.length !== known) continue
-      if (found && found.changeSeq <= s.changeSeq) continue
-      if (s.objects.every((m) => base.known.has(m))) found = s
-    }
-    return found
-  }
-
-  /** The `base` of `messages.saveChat` for a window's `ChatBase`. */
   private baseOf(base: ChatBase, seen: Seen | undefined, taken: Taken): SaveBase {
     const had = new Set(seen?.objects)
+    let changeSeq = seen?.changeSeq
+    if (!seen) {
+      for (const m of base.known) {
+        const at = this.state.stamps.get(m)
+        if (at !== undefined && (changeSeq === undefined || at < changeSeq)) changeSeq = at
+      }
+    }
     return {
       contentAt: millis(base.updatedAt),
-      changeSeq: seen?.changeSeq ?? 0,
+      changeSeq: changeSeq ?? 0,
       known: taken.objects.flatMap((m, i) => (base.known.has(m) || had.has(m) ? [i] : [])),
     }
   }
@@ -749,12 +791,6 @@ const continues = (
   }
   const kept = new Set(wrote.ids)
   return taken.objects.every((m, i) => !base?.known.has(m) || kept.has(taken.ids[i]!))
-}
-
-/** The backend's way of saying it has no `messages.patchChat`. */
-const noPatch = (e: unknown): boolean => {
-  const { code, message } = (e ?? {}) as { code?: unknown; message?: unknown }
-  return code === 'invalid_argument' && message === 'not implemented: messages.patchChat'
 }
 
 /** Whether the positions of rows in reading order only grow. */
