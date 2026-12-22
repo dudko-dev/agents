@@ -1290,7 +1290,9 @@ its own.
   through the store package's `encodeStored` and comes out through `unplain`, never another way),
   `sessions` (`PortSessionStore`, a
   `ContextStore`), `runs` (`PortRunStore`, a `RunPersistence`; resumable is the store package's
-  `canResume`). Each has unit tests (`tests/storage-*.test.ts`, on the contract's reference
+  `canResume`), `chats` (`PortChatHistory`, a `ChatRecordStore`: writes in the order they were
+  made, "saved since" is the store's `changeSeq` kept beside the message objects a window was
+  handed). Each has unit tests (`tests/storage-*.test.ts`, on the contract's reference
   backend) and a differential test against the class it stands for, in Chromium:
   `packages/agent-store-indexeddb/e2e/adapters-*.spec.ts` (`web/adapters/entry.ts`). A new
   difference from the old class gets a test there.

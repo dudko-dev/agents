@@ -103,10 +103,10 @@ test.describe('chats: the same calls, the same answers', () => {
       await __ad.chatWindow(p.port, 'chat').save([__ad.said(0, 1, { content: 'first' })], 1)
     })
     await Promise.all([write(adapters, 'a'), write(other, 'b')])
-    const all = await adapters.evaluate(async () => {
+    const all: [string, string][] = await adapters.evaluate(async () => {
       const p = await __ad.chatPair('race')
       const record = await p.port.get('chat')
-      return record.messages.map((m: any) => [m.id, m.content] as [string, string])
+      return record!.messages.map((m: any) => [m.id, m.content] as [string, string])
     })
     expect(new Set(all.map(([id]) => id)).size).toBe(51)
     const contents = all.map(([, content]) => content)
@@ -339,7 +339,7 @@ test.describe('chats: the same calls, the same answers', () => {
           await w.save(next, 6000 + k)
           turns.push(performance.now() - from)
         }
-        t['a further turn'] = Math.round(turns.sort((a, b) => a - b)[2])
+        t['a further turn'] = Math.round(turns.sort((a, b) => a - b)[2]!)
         await timed('list, the first', () => store.list())
         await timed('list, again', () => store.list())
         const record = await store.get('chat')

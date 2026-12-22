@@ -188,6 +188,20 @@ describe('PortChatHistory', () => {
     assert.deepEqual(said(again.record), ['message 0'])
   })
 
+  test('a remote turn before a known one does not shift what the base knows', async () => {
+    const backend = createMemoryBackend()
+    const a = new PortChatHistory(backend)
+    const b = new PortChatHistory(backend)
+    await a.save(record([msg(0)]), undefined)
+    const seen = (await a.get('chat'))!
+    const theirs = (await b.get('chat'))!
+    await b.save(record([...theirs.messages, msg(1)], { updatedAt: 1001 }), baseOf(theirs))
+    const view = record([msg(9, { remote: true }), ...seen.messages, msg(2)], { updatedAt: 1002 })
+    const out = await a.save(view, baseOf(seen))
+    assert.equal(out.merged, true)
+    assert.deepEqual(said(out.record), ['message 0', 'message 1', 'message 2'])
+  })
+
   test('the source a record carries is kept, the words of a title given, a time made whole', async () => {
     const store = new PortChatHistory(createMemoryBackend())
     const sourced = { ...record([msg(0)], { updatedAt: 1000.9, createdAt: -5 }), source: 'app' }
@@ -464,6 +478,20 @@ describe('PortChatHistory', () => {
     assert.equal(await store.get('gone'), undefined)
   })
 
+  test('two saves made without waiting, on the one base, keep each message once', async () => {
+    const store = new PortChatHistory(createMemoryBackend())
+    await store.save(record([msg(0)]), undefined)
+    const read = (await store.get('chat'))!
+    const base = baseOf(read)
+    const next = [...read.messages, msg(1)]
+    const [first, second] = await Promise.all([
+      store.save(record(next, { updatedAt: 1001 }), base),
+      store.save(record([...next, msg(2)], { updatedAt: 1002 }), base),
+    ])
+    assert.deepEqual([first.merged, second.merged], [false, false])
+    assert.deepEqual(said(await store.get('chat')), ['message 0', 'message 1', 'message 2'])
+  })
+
   test('a message a put would refuse fails the call, writes nothing and holds nothing up', async () => {
     const store = new PortChatHistory(createMemoryBackend())
     const odd = msg(0, { note: () => 1 } as never)
@@ -475,6 +503,21 @@ describe('PortChatHistory', () => {
     )
     assert.equal(await store.get('chat'), undefined)
     await store.put(record([msg(1)]))
+    assert.deepEqual(said(await store.get('chat')), ['message 1'])
+  })
+
+  test('a refused message behind a write that takes its time fails its own call, and only then', async () => {
+    const backend = between(createMemoryBackend())
+    const store = new PortChatHistory(backend)
+    backend.hook = () => new Promise((resolve) => setTimeout(resolve, 20))
+    const first = store.put(record([msg(1)]))
+    const refused = assert.rejects(
+      store.save(record([msg(0, { note: () => 1 } as never)]), undefined),
+      {
+        name: 'DataCloneError',
+      },
+    )
+    await Promise.all([first, refused])
     assert.deepEqual(said(await store.get('chat')), ['message 1'])
   })
 
