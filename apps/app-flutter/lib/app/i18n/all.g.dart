@@ -804,6 +804,7 @@ const appWordKeys = <String>[
   'fl.storage.exported',
   'fl.storage.failed',
   'fl.storage.folder',
+  'fl.storage.full',
   'fl.storage.quit',
   'fl.storage.retry',
   'fl.storage.title',

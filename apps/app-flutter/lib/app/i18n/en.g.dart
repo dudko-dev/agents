@@ -722,6 +722,7 @@ const appWordsEn =
     'The copy was saved.\u0001'
     'Couldn’t update the storage. Your data is as it was; the app will try again the next time it starts.\u0001'
     'The data files are in this folder: {folder}\u0001'
+    'The storage is full, so your latest changes weren’t saved. Free some space or export a backup.\u0001'
     'Quit\u0001'
     'Try again\u0001'
     'Updating storage\u0001'

@@ -271,6 +271,7 @@
   "fl.storage.title": "Depolama güncelleniyor",
   "fl.storage.body": "Sohbetleriniz, notlarınız ve ayarlarınız bu cihazdaki yeni bir depoya taşınıyor. Bu yalnızca bir kez olur; uygulamayı açık tutun.",
   "fl.storage.failed": "Depolama güncellenemedi. Verileriniz olduğu gibi duruyor; uygulama bir sonraki açılışta yeniden deneyecek.",
+  "fl.storage.full": "Depolama dolu, bu yüzden son değişiklikleriniz kaydedilmedi. Yer açın veya bir yedeği dışa aktarın.",
   "fl.storage.errorTitle": "Veriler açılamıyor",
   "fl.storage.errorBody": "Sohbetleriniz ve ayarlarınız hâlâ bu cihazda ve hiçbir şey değişmedi, ancak uygulama şu anda verilerini açamıyor. Tekrar deneyin ya da başka bir şey yapmadan önce veri dosyalarının bir kopyasını kaydedin.",
   "fl.storage.retry": "Tekrar dene",

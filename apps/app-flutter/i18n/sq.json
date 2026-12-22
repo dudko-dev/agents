@@ -271,6 +271,7 @@
   "fl.storage.title": "Po përditësohet ruajtja",
   "fl.storage.body": "Bisedat, shënimet dhe cilësimet e tua po zhvendosen në një ruajtje të re në këtë pajisje. Ndodh vetëm një herë; mbaje aplikacionin të hapur.",
   "fl.storage.failed": "Ruajtja nuk u përditësua dot. Të dhënat e tua janë siç ishin; aplikacioni do të provojë sërish herën tjetër kur të nisë.",
+  "fl.storage.full": "Ruajtja është plot, ndaj ndryshimet e tua të fundit nuk u ruajtën. Liro pak vend ose eksporto një kopje rezervë.",
   "fl.storage.errorTitle": "Të dhënat nuk mund të hapen",
   "fl.storage.errorBody": "Bisedat dhe cilësimet e tua janë ende në këtë pajisje dhe asgjë nuk është ndryshuar, por aplikacioni nuk mund t’i hapë të dhënat e veta tani. Provo përsëri ose ruaj një kopje të skedarëve të të dhënave përpara se të bësh ndonjë gjë tjetër.",
   "fl.storage.retry": "Provo përsëri",
