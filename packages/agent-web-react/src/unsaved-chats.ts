@@ -44,6 +44,8 @@ export class UnsavedChats {
   private readonly turns = new Map<string, Promise<void>>()
   /** When each chat was deleted, and when all were dropped, on `clock`. */
   private readonly removed = new Map<string, number>()
+  /** The chats a delete asked from here is under way for. */
+  private readonly pending = new Set<string>()
   private cleared = 0
   private clock = 0
   private readonly listeners = new Set<() => void>()
@@ -83,14 +85,19 @@ export class UnsavedChats {
     return (this.clock += 1)
   }
 
-  /** The chat was deleted after `at`: what was asked then is not written, or is taken back. */
-  removedSince(id: string, at: number): boolean {
-    return (this.removed.get(id) ?? 0) > at
-  }
-
   /** Neither deleted nor dropped with all the others since `at`. */
   stands(id: string, at: number): boolean {
-    return !this.removedSince(id, at) && this.cleared <= at
+    return (this.removed.get(id) ?? 0) <= at && this.cleared <= at
+  }
+
+  /** A write asked at `at` may start: it stands, and no delete of the chat is under way. */
+  wanted(id: string, at: number): boolean {
+    return !this.pending.has(id) && this.stands(id, at)
+  }
+
+  /** The chat was stored again by someone: that it was deleted here says nothing any more. */
+  restored(id: string): void {
+    this.removed.delete(id)
   }
 
   hold(save: HeldSave): void {
@@ -103,22 +110,43 @@ export class UnsavedChats {
     if (this.held.delete(id)) this.changed()
   }
 
-  /** The chat is being deleted. Returns what takes that back, for a delete that failed. */
-  removing(id: string): () => void {
-    const before = this.removed.get(id)
-    this.removed.set(id, this.now())
-    return () => {
-      if (before === undefined) this.removed.delete(id)
-      else this.removed.set(id, before)
+  /**
+   * A delete asked from here, until it is over. Call what is returned with how it ended: a failed
+   * delete takes nothing. A delete that does not end stops the chat being saved only for `ms`.
+   */
+  deleting(id: string, ms: number): (deleted: boolean) => void {
+    this.pending.add(id)
+    const limit = setTimeout(() => this.pending.delete(id), ms)
+    return (deleted) => {
+      clearTimeout(limit)
+      this.pending.delete(id)
+      if (deleted) this.removed.set(id, this.now())
     }
   }
 
-  /** Every held chat goes: the store's chats were deleted or replaced from this window. */
-  forget(): void {
-    this.cleared = this.now()
-    if (this.held.size === 0) return
-    this.held.clear()
-    this.changed()
+  /**
+   * Every held chat goes, and what was asked before is not written: the store's chats are deleted
+   * or replaced from this window. Returns what takes that back, for a replacement that did not
+   * happen.
+   */
+  forget(): () => void {
+    const before = this.cleared
+    const dropped = [...this.held.values()]
+    const at = this.now()
+    this.cleared = at
+    if (dropped.length > 0) {
+      this.held.clear()
+      this.changed()
+    }
+    return () => {
+      // Dropped again since: nothing of an earlier time comes back over that.
+      if (this.cleared !== at) return
+      this.cleared = before
+      // A chat that failed again meanwhile is the newer one of the two.
+      const back = dropped.filter((save) => !this.held.has(save.view.id))
+      for (const save of back) this.held.set(save.view.id, save)
+      if (back.length > 0) this.changed()
+    }
   }
 
   /** One write of a chat at a time, whichever view of the store asks for it. */
@@ -176,7 +204,7 @@ export class UnsavedChats {
               : []
         for (const id of gone) {
           if (!this.held.has(id)) continue
-          this.removing(id)
+          this.removed.set(id, this.now())
           this.drop(id)
         }
         return false
@@ -206,10 +234,12 @@ export const unsavedChatsOf = (store: ChatRecordStore): UnsavedChats => {
 }
 
 /**
- * Call when this window itself deleted or replaced the chats of `store` (a `clear`, a restore, a
- * wipe of the device's data): what could not be saved goes with them instead of being written back.
+ * Call when this window itself deletes or replaces the chats of `store` (a `clear`, a restore, a
+ * wipe of the device's data), before it does: what could not be saved goes with them instead of
+ * being written back. Returns what gives it back, for a replacement that did not happen.
  */
-export const forgetUnsavedChats = (store: ChatRecordStore): void => registry.get(store)?.forget()
+export const forgetUnsavedChats = (store: ChatRecordStore): (() => void) =>
+  registry.get(store)?.forget() ?? (() => {})
 
 /**
  * Hear what `store` could not save - at once, then at each change - whether or not a chat is shown:

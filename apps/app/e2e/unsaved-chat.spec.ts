@@ -119,6 +119,39 @@ test('a chat there is no room for is said, copied, kept when left, and saved whe
   await expect(answers(page).last()).toContainText('About bravo.')
 })
 
+/**
+ * Make the chats store slow: what is asked of it from now on waits behind a transaction of the
+ * test's own, in the order asked, until the returned function lets go.
+ */
+const holdChats = async (page: Page) => {
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const r = indexedDB.open('agent-app-chats')
+      r.onsuccess = () => resolve(r.result)
+      r.onerror = () => reject(r.error)
+    })
+    const chats = db.transaction('chats', 'readwrite').objectStore('chats')
+    let held = true
+    Object.assign(window, {
+      letGo: () => {
+        held = false
+        db.close()
+      },
+    })
+    const again = () => {
+      if (held) chats.get('nothing').onsuccess = again
+    }
+    again()
+  })
+  return () => page.evaluate(() => (window as unknown as { letGo: () => void }).letGo())
+}
+
+const deleteAlpha = async (page: Page) => {
+  const remove = page.getByRole('button', { name: 'Delete the chat: Tell me about alpha' })
+  if (!(await remove.isVisible())) await page.getByRole('button', { name: 'Show chats' }).click()
+  await remove.click()
+}
+
 /** Another tab of the app, with its latest chat shown. */
 const secondTab = async (page: Page) => {
   const other = await page.context().newPage()
@@ -266,10 +299,9 @@ test('"Delete everything" takes what was held with it, and asks nothing', async 
 
 // With the chats restored, what was held goes; without them it is still the person's, and the
 // restart that would lose it asks.
-for (const withChats of [true, false]) {
-  test(`a restore ${withChats ? 'with' : 'without'} the chats, while one is held`, async ({
-    page,
-  }) => {
+// What is held goes before the restore writes chats, and comes back if it wrote none.
+for (const chats of ['written', 'unticked', 'refused'] as const) {
+  test(`a restore, the chats ${chats}, while one is held`, async ({ page }) => {
     await start(page)
     await send(page, 'alpha')
     await expect.poll(() => saved(page)).toHaveLength(1)
@@ -290,17 +322,17 @@ for (const withChats of [true, false]) {
     const dialogs = stayOnDialogs(page)
     await appData(page)
     // There is room again by now: the restore can write. Nothing here tries the held chat.
-    await refuse(page, 'refusePut', false)
+    if (chats !== 'refused') await refuse(page, 'refusePut', false)
     await page.getByRole('button', { name: 'Restore from a backup' }).click()
     const dialog = page.getByTestId('restore-dialog')
     await dialog
       .getByTestId('restore-file')
       .setInputFiles({ name: 'agent-backup.zip', mimeType: 'application/zip', buffer: bytes })
-    if (!withChats) await dialog.locator('[data-part="chats"] input').uncheck()
+    if (chats === 'unticked') await dialog.locator('[data-part="chats"] input').uncheck()
     await dialog.getByRole('button', { name: 'Restore', exact: true }).click()
     await expect(dialog.getByText('Restored. Restart the app to see everything.')).toBeVisible()
     const restart = dialog.getByRole('button', { name: 'Restart the app' })
-    if (withChats) {
+    if (chats === 'written') {
       await restart.click()
       // The page starts again, and was not asked whether to.
       await expect
@@ -337,6 +369,28 @@ test('a chat left unsaved and deleted in another tab does not come back', async 
   await page.waitForTimeout(6000)
   expect(await saved(page)).toEqual([])
 })
+
+// The browser's own order of transactions, with the app's store: a delete wins either way.
+for (const first of ['save', 'delete'] as const) {
+  test(`a slow save and a delete, the ${first} made first: the chat stays deleted`, async ({
+    page,
+  }) => {
+    await start(page)
+    await send(page, 'alpha')
+    await expect.poll(() => saved(page)).toHaveLength(1)
+    const letGo = await holdChats(page)
+    if (first === 'save') await send(page, 'bravo')
+    await deleteAlpha(page)
+    // A delete waits this long for a save under way, and holds new ones back no longer.
+    await page.waitForTimeout(4500)
+    if (first === 'delete') await send(page, 'bravo')
+    await letGo()
+    await expect(answers(page)).toHaveCount(0)
+    await page.waitForTimeout(1000)
+    expect(await saved(page)).toEqual([])
+    await expect(line(page)).toHaveCount(0)
+  })
+}
 
 test('a real full quota: the line, Settings and back, a file deleted, saved', async ({ page }) => {
   test.slow()

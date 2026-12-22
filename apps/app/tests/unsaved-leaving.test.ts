@@ -53,7 +53,11 @@ const heldChats = () => {
         listener(list)
         return () => void listeners.delete(listener)
       },
-      forget: () => set([]),
+      forget: () => {
+        const before = list
+        set([])
+        return () => set(before)
+      },
     },
   }
 }
@@ -121,9 +125,13 @@ describe('closing or reloading while a chat is unsaved', () => {
     const held = heldChats()
     const off = guardUnsavedChats(held.store, page, held.chats)
     held.hold()
-    forgetRestoredOver()
+    const back = forgetRestoredOver()
     assert.equal(held.count(), 0)
     assert.equal(asks(page), false)
+    back()
+    assert.equal(held.count(), 1, 'the chats were not written after all')
+    assert.equal(asks(page), true)
+    forgetRestoredOver()
     off()
     held.hold()
     forgetRestoredOver()

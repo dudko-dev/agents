@@ -424,7 +424,7 @@ test('ChatHistoryStore: the check and the write of a held chat are one transacti
 const otherTab = (t: TestContext, dbName: string) => {
   const channel = new BroadcastChannel(`@dudko.dev/agent-web/storage:${dbName}`)
   t.after(() => channel.close())
-  return (op: 'delete' | 'clear', key?: string) =>
+  return (op: 'put' | 'delete' | 'clear', key?: string) =>
     channel.postMessage({ v: 1, t: 'change', from: 'otherTab1', kind: 'chats', op, key })
 }
 
@@ -639,7 +639,7 @@ test('under StrictMode (mounted twice) a failure is held once and tried once by 
   assert.deepEqual(store.contents(id), ['job', 'Answer.'])
 })
 
-test('a delete does not wait for a save that never ends, and takes back what it writes late', async (t) => {
+test('a delete does not wait for a save that never ends; what a store of yours writes late is listed', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const store = new FailingStore()
   const { a, now, say } = await mount(t, store)
@@ -667,8 +667,15 @@ test('a delete does not wait for a save that never ends, and takes back what it 
   go()
   await turns()
   await a.settle()
-  assert.equal(store.chats.has(id), false, 'taken back')
+  // Nothing but the person's own delete deletes: the chat is back, listed, and can go again.
+  assert.equal(store.chats.has(id), true)
+  assert.deepEqual(
+    now().history.chats.map((c) => c.id),
+    [id],
+  )
   assert.deepEqual(now().history.unsaved, [])
+  await now().history.remove(id)
+  assert.equal(store.chats.has(id), false)
 })
 
 test('a save that fails after its chat was deleted is not held: nothing to write back', async (t) => {
@@ -707,7 +714,10 @@ test('a delete that fails takes nothing from a save still under way', async (t) 
   await say('first job', 'First.')
   let reject!: (error: unknown) => void
   const save = store.save.bind(store)
-  store.save = () => {
+  let first = true
+  store.save = (view, base) => {
+    if (!first) return save(view, base)
+    first = false
     store.saves += 1
     return new Promise((_, no) => (reject = no))
   }
@@ -720,49 +730,648 @@ test('a delete that fails takes nothing from a save still under way', async (t) 
   t.mock.timers.tick(4000)
   await removing
   reject(full())
-  await a.settle(() => now().history.unsaved?.length === 1, 'held after all')
-  assert.equal(store.chats.has(id), true)
-  store.save = save
+  await turns()
+  await a.settle(() => store.contents(id)?.length === 4, 'saved after all')
+  assert.deepEqual(now().history.unsaved, [])
+})
+
+/** The next `save` of `store` waits for what is returned; later ones go through. */
+const slowOnce = (store: FailingStore) => {
+  const save = store.save.bind(store)
+  let land!: () => void
+  const landed = new Promise<void>((resolve) => (land = resolve))
+  let taken = false
+  store.save = async (view, base) => {
+    if (taken) return save(view, base)
+    taken = true
+    store.saves += 1
+    await landed
+    return save(view, base)
+  }
+  return { land: () => land(), started: () => taken }
+}
+
+/** A promise, and what settles it. */
+const gate = () => {
+  let open!: () => void
+  const opened = new Promise<void>((resolve) => (open = resolve))
+  return { open, opened }
+}
+
+/** A chat of one saved turn whose second turn is being saved, slowly. */
+const saving = async (t: TestContext) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new FailingStore()
+  const view = await mount(t, store)
+  const id = view.now().agent.sessionId
+  await view.say('first job', 'First.')
+  const slow = slowOnce(store)
+  view.now().agent.dispatch(turnOf('second job', 'Second.'))
+  await view.a.settle(slow.started, 'a save under way')
+  return { ...view, store, id, slow }
+}
+
+/** Deleted while that save is under way: the delete waits its while and goes first. */
+const deletedFirst = async (t: TestContext) => {
+  const view = await saving(t)
+  const removing = view.now().history.remove(view.id)
+  await turns()
+  t.mock.timers.tick(4000)
+  await removing
+  assert.equal(view.store.chats.has(view.id), false)
+  return view
+}
+
+const stored = (id: string, words: string[]): ChatRecord => ({
+  id,
+  title: words[0]!,
+  createdAt: 1,
+  updatedAt: Date.now() + 10_000,
+  messages: words.map((content, i) => ({
+    id: `x${i}`,
+    role: i % 2 ? 'assistant' : 'user',
+    content,
+    createdAt: i,
+  })) as ChatRecord['messages'],
+})
+
+test('a chat restored over a deleted one is not taken away by a write that lands late', async (t) => {
+  const { a, store, id, slow } = await deletedFirst(t)
+  store.chats.set(id, stored(id, ['restored A', 'restored B']))
+  forgetUnsavedChats(store)
+  slow.land()
+  await turns()
+  await a.settle()
+  assert.deepEqual(store.contents(id)?.slice(0, 2), ['restored A', 'restored B'])
+})
+
+test('nor is what another tab saved under the id after the delete', async (t) => {
+  const { a, store, id, slow } = await deletedFirst(t)
+  store.chats.set(id, stored(id, ['tab B kept going', 'B.']))
+  slow.land()
+  await turns()
+  await a.settle()
+  assert.deepEqual(store.contents(id)?.slice(0, 2), ['tab B kept going', 'B.'])
+})
+
+test('a turn that settles while its chat is being deleted is not written', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new FailingStore()
+  const { a, now, say } = await mount(t, store)
+  const id = now().agent.sessionId
+  await say('first job', 'First.')
+  const asked = gate()
+  const del = store.delete.bind(store)
+  store.delete = async (chat) => {
+    await asked.opened
+    return del(chat)
+  }
+  const before = store.saves
+  const removing = now().history.remove(id)
+  await turns()
+  now().agent.dispatch(turnOf('second job', 'Second.'))
+  await a.settle()
+  await turns()
+  assert.equal(store.saves, before, 'not written before the delete is over')
+  asked.open()
+  await removing
+  await turns()
+  await a.settle()
+  assert.equal(store.saves, before)
+  assert.equal(store.chats.has(id), false)
+})
+
+test('a delete that does not end stops the chat being saved only for a while', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new FailingStore()
+  const { a, now, say } = await mount(t, store)
+  const id = now().agent.sessionId
+  await say('first job', 'First.')
+  store.delete = () => new Promise(() => {})
+  void now().history.remove(id)
+  await turns()
+  now().agent.dispatch(turnOf('second job', 'Second.'))
+  await a.settle()
+  await turns()
+  assert.equal(store.contents(id)?.length, 2)
+  t.mock.timers.tick(4000)
+  await say('third job', 'Third.')
+  assert.equal(store.contents(id)?.length, 6)
+})
+
+test('a delete that fails takes nothing: a save that lands beside it stays', async (t) => {
+  const { a, now, store, id, slow } = await saving(t)
+  const asked = gate()
+  let deletes = 0
+  const del = store.delete.bind(store)
+  store.delete = async (chat) => {
+    if ((deletes += 1) > 1) return del(chat)
+    await asked.opened
+    throw full()
+  }
+  const removing = now().history.remove(id)
+  await turns()
+  t.mock.timers.tick(4000)
+  await a.settle(() => deletes === 1, 'the delete asked')
+  slow.land()
+  await turns()
+  asked.open()
+  await removing
+  await turns()
+  await a.settle()
+  assert.equal(now().history.notDeleted?.chatId, id)
+  assert.deepEqual(store.contents(id), ['first job', 'First.', 'second job', 'Second.'])
+})
+
+test('a save that fails after a delete of its chat failed is held, also for a chat left behind', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new FailingStore()
+  const { a, now, say } = await mount(t, store)
+  const id = now().agent.sessionId
+  await say('first job', 'First.')
+  let reject!: (error: unknown) => void
+  const save = store.save.bind(store)
+  let first = true
+  store.save = (view, base) => {
+    if (!first) return save(view, base)
+    first = false
+    store.saves += 1
+    return new Promise((_, no) => (reject = no))
+  }
+  const before = store.saves
+  now().agent.dispatch(turnOf('second job', 'Second.'))
+  await a.settle(() => store.saves > before, 'the save that hangs')
+  now().history.newChat()
+  await a.settle(() => now().agent.sessionId !== id, 'a new chat')
+  store.failDelete = new Error('no')
+  const removing = now().history.remove(id)
+  await turns()
+  t.mock.timers.tick(4000)
+  await removing
+  reject(full())
+  await a.settle(() => now().history.unsaved?.length === 1, 'the words held')
+})
+
+test('a write that fails after another tab deleted the chat is not held again', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new TabbedStore('unsaved-late-notice')
+  const { a, now, id } = await leftUnsaved(t, store)
+  store.failSave = undefined
+  let reject!: (error: unknown) => void
+  let asked = false
+  store.save = () => {
+    asked = true
+    return new Promise((_, no) => (reject = no))
+  }
+  const trying = now().history.retrySave!()
+  await a.settle(() => asked, 'the retry writes')
+  otherTab(t, 'unsaved-late-notice')('delete', id)
+  await a.settle(() => now().history.unsaved?.length === 0, 'dropped')
+  reject(full())
+  await trying
+  await turns()
+  await a.settle()
+  assert.deepEqual(now().history.unsaved, [])
+})
+
+test('a save that was still queued when a delete failed is made after it', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new FailingStore()
+  const { a, now, say } = await mount(t, store)
+  const id = now().agent.sessionId
+  await say('first job', 'First.')
+  // The hook's own queue is busy with another chat being opened.
+  const slow = gate()
+  const get = store.get.bind(store)
+  store.get = async (chat) => {
+    if (chat === 'other') await slow.opened
+    return get(chat)
+  }
+  const selecting = now().history.select('other')
+  await turns()
+  now().agent.dispatch(turnOf('second job', 'Second.'))
+  await a.settle()
+  const asked = gate()
+  let deletes = 0
+  store.delete = async () => {
+    deletes += 1
+    await asked.opened
+    throw full()
+  }
+  const removing = now().history.remove(id)
+  await a.settle(() => deletes === 1, 'the delete asked')
+  slow.open()
+  await selecting
+  await turns()
+  asked.open()
+  await removing
+  await turns()
+  await a.settle()
+  assert.deepEqual(store.contents(id), ['first job', 'First.', 'second job', 'Second.'])
+})
+
+test('a held chat that is not open is tried again after a delete of it failed', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new FailingStore()
+  const { a, now, id } = await leftUnsaved(t, store)
+  store.failSave = undefined
+  store.failDelete = full()
+  await now().history.remove(id)
+  await turns()
+  await a.settle(() => now().history.unsaved?.length === 0, 'written')
+  assert.equal(store.contents(id)?.length, 4)
+})
+
+test('ChatHistoryStore is asked inside the write’s transaction: dropped before it runs, not written', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new ChatHistoryStore({ dbName: 'unsaved-in-tx' })
+  const { a, now } = await mount(t, store)
+  const id = now().agent.sessionId
+  now().agent.dispatch(turnOf('first job', 'First.'))
+  for (let i = 0; i < 50 && !(await store.get(id)); i += 1) await a.settle()
+  const put = store.putMerged.bind(store)
+  let asked = false
+  store.putMerged = (chat, merge) => {
+    const written = put(chat, merge)
+    asked = true
+    // The transaction is not made yet: what this window replaces is replaced first.
+    forgetUnsavedChats(store)
+    return written
+  }
+  now().agent.dispatch(turnOf('second job', 'Second.'))
+  await a.settle(() => asked, 'the write asked')
+  for (let i = 0; i < 5; i += 1) await turns()
+  await a.settle()
+  assert.equal((await store.get(id))?.messages.length, 2)
+  assert.deepEqual(now().history.unsaved, [])
+})
+
+test('a chat saved again by another tab is no longer taken for deleted', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new TabbedStore('unsaved-put')
+  const { a, now, id } = await leftUnsaved(t, store)
+  store.failSave = undefined
+  const read = gate()
+  const get = store.get.bind(store)
+  let reading = false
+  store.get = async (chat) => {
+    reading = true
+    await read.opened
+    return get(chat)
+  }
+  const trying = now().history.retrySave!()
+  await a.settle(() => reading, 'the retry reads the record')
+  const notice = otherTab(t, 'unsaved-put')
+  notice('delete', id)
+  await a.settle(() => now().history.unsaved?.length === 0, 'dropped')
+  notice('put', id)
+  for (let i = 0; i < 5; i += 1) await turns()
+  read.open()
+  await a.settle(() => store.contents(id)?.length === 4, 'the retry under way is made')
+  await trying
+})
+
+test('a write that never ends does not keep another chat from being opened', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new FailingStore()
+  const { a, now, say } = await mount(t, store)
+  const first = now().agent.sessionId
+  await say('first job', 'First.')
+  now().history.newChat()
+  await a.settle(() => now().agent.sessionId !== first, 'a new chat')
+  store.save = () => {
+    store.saves += 1
+    return new Promise(() => {})
+  }
+  await say('second job', 'Second.')
+  let selected = false
+  void now()
+    .history.select(first)
+    .then(() => (selected = true))
+  await turns()
+  t.mock.timers.tick(4000)
+  await a.settle(() => selected, 'the other chat opened')
+  assert.equal(now().agent.sessionId, first)
+})
+
+test('nor does it when its chat is opened again, with nothing new on screen', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new FailingStore()
+  const { a, now, say } = await mount(t, store)
+  const first = now().agent.sessionId
+  await say('first job', 'First.')
+  const slow = slowOnce(store)
+  now().agent.dispatch(turnOf('second job', 'Second.'))
+  await a.settle(slow.started, 'a save under way')
+  now().history.newChat()
+  await a.settle(() => now().agent.sessionId !== first, 'a new chat')
+  const other = now().agent.sessionId
+  // Opened again while its write is still under way: the stored copy shows.
+  const open = async (id: string) => {
+    let done = false
+    void now()
+      .history.select(id)
+      .then(() => (done = true))
+    for (let i = 0; i < 3 && !done; i += 1) {
+      await turns()
+      t.mock.timers.tick(4000)
+      await a.settle()
+    }
+    await a.settle(() => done, 'opened')
+  }
+  await open(first)
+  assert.equal(now().agent.sessionId, first)
+  await turns()
+  t.mock.timers.tick(4000)
+  await a.settle()
+  await open(other)
+})
+
+test('words no write has taken keep the screen: they are saved before another chat opens', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new FailingStore()
+  const { a, now, say } = await mount(t, store)
+  const first = now().agent.sessionId
+  await say('first job', 'First.')
+  now().history.newChat()
+  await a.settle(() => now().agent.sessionId !== first, 'a new chat')
+  const id = now().agent.sessionId
+  const slow = slowOnce(store)
+  now().agent.dispatch(turnOf('second job', 'Second.'))
+  await a.settle(slow.started, 'a save under way')
+  now().agent.dispatch(turnOf('third job', 'Third.'))
+  await a.settle()
+  let selected = false
+  void now()
+    .history.select(first)
+    .then(() => (selected = true))
+  for (let i = 0; i < 3; i += 1) {
+    await turns()
+    t.mock.timers.tick(4000)
+    await a.settle()
+  }
+  assert.equal(selected, false)
+  slow.land()
+  await a.settle(() => selected, 'the other chat opened')
+  assert.equal(store.contents(id)?.length, 4)
+})
+
+test('a failed save stays with its store: the open chat goes to another on its next change', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const one = new FailingStore()
+  const two = new FailingStore()
+  one.failSave = full()
+  const a = renderHook(
+    (props: { store: ChatRecordStore }) => {
+      const agent = useFakeAgent()
+      return { agent, history: useChatHistory(agent, { store: props.store }) }
+    },
+    { store: one as ChatRecordStore },
+  )
+  t.after(() => a.unmount())
+  const now = () => a.result.current
+  await a.settle(() => !now().history.loading, 'ready')
+  const id = now().agent.sessionId
+  now().agent.dispatch(turnOf('job on one', 'Answer.'))
+  await a.settle(() => now().history.unsaved?.length === 1, 'held by one')
+  await a.commit({ store: two })
+  await a.settle(() => !now().history.loading, 'ready on two')
+  await turns()
+  await a.settle()
+  assert.equal(two.saves, 0)
+  now().agent.dispatch(turnOf('next job', 'Next.'))
+  await a.settle(() => two.chats.has(id), 'saved by its next change')
+  assert.equal(two.contents(id)?.length, 4)
+})
+
+test('what forgetUnsavedChats dropped is given back when nothing was replaced', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new FailingStore()
+  const { a, now, id } = await leftUnsaved(t, store)
+  const back = forgetUnsavedChats(store)
+  await a.settle()
+  assert.deepEqual(now().history.unsaved, [])
+  back()
+  await a.settle(() => now().history.unsaved?.length === 1, 'held again')
+  store.failSave = undefined
   const trying = now().history.retrySave!()
   await a.settle()
   assert.equal(await trying, true)
   assert.equal(store.contents(id)?.length, 4)
 })
 
-test('a turn that settles while its chat is being deleted does not write it back', async (t) => {
+test('a write under way when the chats were dropped is made after all once they are given back', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new FailingStore()
+  const { a, now, id } = await leftUnsaved(t, store)
+  store.failSave = undefined
+  const read = gate()
+  const get = store.get.bind(store)
+  let reading = false
+  store.get = async (chat) => {
+    reading = true
+    await read.opened
+    return get(chat)
+  }
+  const trying = now().history.retrySave!()
+  await a.settle(() => reading, 'the retry reads the record')
+  const back = forgetUnsavedChats(store)
+  back()
+  read.open()
+  await a.settle(() => store.contents(id)?.length === 4, 'written')
+  await trying
+})
+
+test('a chat that failed again meanwhile is not replaced by what is given back', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new FailingStore()
+  const { a, now, say } = await mount(t, store)
+  await say('first job', 'First.')
+  store.failSave = full()
+  await say('second job', 'Second.')
+  const back = forgetUnsavedChats(store)
+  await say('third job', 'Third.')
+  back()
+  await a.settle()
+  assert.equal(now().history.unsaved?.[0]?.messages.length, 6)
+})
+
+test('a held chat whose words another tab’s run replaced on screen is written as held', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new FailingStore()
+  const { a, now, say, later } = await mount(t, store)
+  const id = now().agent.sessionId
+  await say('first job', 'First.')
+  store.failSave = full()
+  await say('second job', 'Second.')
+  store.failSave = undefined
+  now().agent.dispatch([
+    { type: 'load', messages: now().agent.messages.map((m) => ({ ...m, remote: true })) },
+    { type: 'remote', remote: { running: true, runId: 'r-other' } },
+  ])
+  await a.settle()
+  await later()
+  await a.settle(() => store.contents(id)?.length === 4, 'the held copy written')
+  assert.deepEqual(now().history.unsaved, [])
+})
+
+test('a late write of a chat opened anew as held adds nothing twice', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const store = new FailingStore()
   const { a, now, say } = await mount(t, store)
   const id = now().agent.sessionId
   await say('first job', 'First.')
-  let gate!: () => void
-  const asked = new Promise<void>((resolve) => (gate = resolve))
-  let land!: () => void
-  const later = new Promise<void>((resolve) => (land = resolve))
-  const del = store.delete.bind(store)
-  store.delete = async (chat) => {
-    await asked
-    return del(chat)
+  store.failSave = full()
+  await say('second job', 'Second.')
+  store.failSave = undefined
+  const slow = slowOnce(store)
+  now().agent.dispatch(turnOf('third job', 'Third.'))
+  await a.settle(slow.started, 'a save under way')
+  now().history.newChat()
+  await a.settle(() => now().agent.sessionId !== id, 'a new chat')
+  void now().history.select(id)
+  // The queue's limit, then the one of the retry `select` asks for.
+  for (let i = 0; i < 2; i += 1) {
+    await turns()
+    t.mock.timers.tick(4000)
+    await a.settle()
   }
-  const save = store.save.bind(store)
-  let writing = 0
-  store.save = async (view, base) => {
-    writing += 1
-    await later
-    return save(view, base)
-  }
-  const removing = now().history.remove(id)
-  await turns()
-  now().agent.dispatch(turnOf('second job', 'Second.'))
-  await a.settle(() => writing === 1, 'a save asked while the delete is under way')
-  // The store does them in the order asked: the delete, then this write.
-  store.delete = del
-  gate()
-  await removing
-  land()
+  await a.settle(() => now().agent.sessionId === id, 'opened as held')
+  assert.equal(now().agent.messages.length, 4)
+  slow.land()
   await turns()
   await a.settle()
-  assert.equal(store.chats.has(id), false)
+  await say('fourth job', 'Fourth.')
+  assert.deepEqual(
+    store.contents(id)?.filter((c) => c.endsWith('job')),
+    ['first job', 'second job', 'third job', 'fourth job'],
+  )
+})
+
+test('a late write that merged another tab’s turn does not show over words added since', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new FailingStore()
+  const { a, now, say } = await mount(t, store)
+  const id = now().agent.sessionId
+  await say('first job', 'First.')
+  const mine = store.chats.get(id)!
+  store.chats.set(id, {
+    ...mine,
+    updatedAt: Date.now() + 10_000,
+    messages: [...mine.messages, ...stored(id, ['tab B job', 'B.']).messages],
+  })
+  const slow = slowOnce(store)
+  now().agent.dispatch(turnOf('second job', 'Second.'))
+  await a.settle(slow.started, 'a save under way')
+  now().history.newChat()
+  await a.settle(() => now().agent.sessionId !== id, 'a new chat')
+  void now().history.select(id)
+  for (let i = 0; i < 2; i += 1) {
+    await turns()
+    t.mock.timers.tick(4000)
+    await a.settle()
+  }
+  await a.settle(() => now().agent.sessionId === id, 'opened as stored')
+  now().agent.dispatch(turnOf('third job', 'Third.'))
+  await a.settle()
+  slow.land()
+  await turns()
+  await a.settle(
+    () => store.contents(id)?.filter((c) => c.endsWith('job')).length === 4,
+    'every turn stored',
+  )
+  assert.ok(now().agent.messages.some((m) => m.content === 'third job'))
+})
+
+test('a late write does not take the base of the chat opened meanwhile', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new FailingStore()
+  const { a, now, say } = await mount(t, store)
+  const first = now().agent.sessionId
+  const slow = slowOnce(store)
+  now().agent.dispatch(turnOf('first job', 'First.'))
+  await a.settle(slow.started, 'a save under way')
+  now().history.newChat()
+  await a.settle(() => now().agent.sessionId !== first, 'a new chat')
+  const second = now().agent.sessionId
+  await turns()
+  t.mock.timers.tick(4000)
+  await say('second job', 'Second.')
+  slow.land()
+  await turns()
+  await a.settle(() => store.chats.has(first), 'the late write')
+  await say('third job', 'Third.')
+  assert.deepEqual(store.contents(second), ['second job', 'Second.', 'third job', 'Third.'])
+})
+
+test('a late write of a chat never saved before, opened anew as held, drops and doubles nothing', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new FailingStore()
+  const { a, now, say } = await mount(t, store)
+  const id = now().agent.sessionId
+  store.failSave = full()
+  await say('first job', 'First.')
+  store.failSave = undefined
+  const slow = slowOnce(store)
+  now().agent.dispatch(turnOf('second job', 'Second.'))
+  await a.settle(slow.started, 'a save under way')
+  now().history.newChat()
+  await a.settle(() => now().agent.sessionId !== id, 'a new chat')
+  void now().history.select(id)
+  for (let i = 0; i < 2; i += 1) {
+    await turns()
+    t.mock.timers.tick(4000)
+    await a.settle()
+  }
+  await a.settle(() => now().agent.sessionId === id, 'opened as held')
+  assert.equal(now().agent.messages.length, 2)
+  slow.land()
+  await turns()
+  await a.settle()
+  await say('third job', 'Third.')
+  assert.deepEqual(
+    store.contents(id)?.filter((c) => c.endsWith('job')),
+    ['first job', 'second job', 'third job'],
+  )
+})
+
+test('a turn added while a held chat was still being written is added once', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new FailingStore()
+  const { a, now, id } = await leftUnsaved(t, store)
+  store.failSave = undefined
+  const slow = slowOnce(store)
+  void now().history.retrySave!()
+  await a.settle(slow.started, 'the retry under way')
+  void now().history.select(id)
+  // The queue's limit, then the one of the retry `select` asks for.
+  for (let i = 0; i < 2; i += 1) {
+    await turns()
+    t.mock.timers.tick(4000)
+    await a.settle()
+  }
+  await a.settle(() => now().agent.sessionId === id, 'opened as held')
+  now().agent.dispatch(turnOf('third job', 'Third.'))
+  await a.settle()
+  slow.land()
+  await turns()
+  await a.settle(() => store.contents(id)?.length === 6, 'all three turns')
+  assert.deepEqual(
+    store.contents(id)?.filter((c) => c.endsWith('job')),
+    ['first job', 'second job', 'third job'],
+  )
+})
+
+test('what was dropped before a later drop is not given back over it', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new FailingStore()
+  const { a, now } = await leftUnsaved(t, store)
+  const back = forgetUnsavedChats(store)
+  forgetUnsavedChats(store)
+  back()
+  await turns()
+  await a.settle()
+  assert.deepEqual(now().history.unsaved, [])
 })
 
 test('forgetUnsavedChats: what was held is not written, and what fails late is not held', async (t) => {

@@ -18,7 +18,13 @@ import {
 } from '@dudko.dev/agent-web-ui'
 import type { ChatMessage } from '@dudko.dev/agent-web-ui'
 import type { UseAgentReturn } from './use-agent.js'
-import { unsavedChatsOf, within, type HeldSave, type UnsavedChat } from '../unsaved-chats.js'
+import {
+  unsavedChatsOf,
+  within,
+  type HeldSave,
+  type UnsavedChat,
+  type UnsavedChats,
+} from '../unsaved-chats.js'
 
 export type { UnsavedChat }
 
@@ -91,40 +97,51 @@ const WAIT_MS = 4000
 const NONE: UnsavedChat[] = []
 const none = () => NONE
 
-/** A held chat that the store no longer has. */
+/** A chat saved before that the store no longer has. */
 const GONE = Symbol('gone')
+/** A write that was overtaken: its chat deleted, or dropped with all the others. */
+const SKIPPED = Symbol('skipped')
+
+type Written = Awaited<ReturnType<typeof saveChat>>
 
 /**
- * Save a chat only if the store still has it: a chat that was saved once and is gone was deleted,
- * and is not brought back. `ChatHistoryStore` reads and writes in one transaction; a store of
- * another kind is asked right before the write.
+ * One write of a chat, asked at `at`; nothing here deletes. A record that was saved before and is
+ * not there any more was deleted by someone, and an `existing` one is not brought back.
+ *
+ * `ChatHistoryStore` is asked inside the write's own transaction. IndexedDB runs readwrite
+ * transactions on one store in the order they were made: a write made before a delete cannot land
+ * after it, and one made later sees that it was deleted. A store of another kind is asked right
+ * before the write; one under way when the chat is deleted may land all the same, and the chat is
+ * listed again.
  */
-const saveExisting = async (
+const writeChat = async (
   store: ChatRecordStore,
+  kept: UnsavedChats,
   view: ChatRecord,
   base: ChatBase | undefined,
   texts: AttachmentTexts | undefined,
-): Promise<Awaited<ReturnType<typeof saveChat>> | typeof GONE> => {
+  at: number,
+  existing: boolean,
+): Promise<Written | typeof GONE | typeof SKIPPED> => {
   if (store instanceof ChatHistoryStore && store.save === ChatHistoryStore.prototype.save) {
-    let gone = false
+    let not: typeof GONE | typeof SKIPPED | undefined
     let merged = false
     try {
       const record = await store.putMerged(view.id, (stored) => {
-        if (!stored) {
-          gone = true
-          throw new Error('the chat is gone')
-        }
+        not = !kept.stands(view.id, at) ? SKIPPED : existing && !stored ? GONE : undefined
+        if (not) throw new Error('not written')
         const out = mergeChatRecord(view, stored, base, texts)
         merged = out.merged
         return out.record
       })
       return { record, merged }
     } catch (error) {
-      if (gone) return GONE
+      if (not) return not
       throw error
     }
   }
-  if ((await store.get(view.id)) === undefined) return GONE
+  if (existing && (await store.get(view.id)) === undefined) return GONE
+  if (!kept.wanted(view.id, at)) return SKIPPED
   return saveChat(store, view, base, texts)
 }
 
@@ -197,6 +214,26 @@ export const useChatHistory = (
     return next
   }, [])
   const baseOf = (id: string) => (baseRef.current?.id === id ? baseRef.current : undefined)
+  // What the screen showed when it was last handed to a write, and to which store.
+  const handedRef = useRef<{ messages: ChatMessage[]; store: ChatRecordStore }>(undefined)
+  // How many times the screen was given a record here (`show`, `showHeld`).
+  const shownRef = useRef(0)
+  /**
+   * `view` was written after the screen was given its chat anew: what the write took is not new to
+   * the next save, and that one merges onto it rather than replacing it.
+   */
+  const took = (view: ChatRecord) => {
+    if (agentRef.current.sessionId !== view.id) return
+    const base = baseOf(view.id)
+    baseRef.current = {
+      id: view.id,
+      store,
+      mark: base?.mark,
+      known: new Set([...(base?.known ?? []), ...view.messages]),
+      updatedAt: Math.min(base?.updatedAt ?? view.updatedAt, view.updatedAt - 1),
+    }
+  }
+
   /** This tab's view of `id` holds messages of its own that are in no saved record yet. */
   const unsavedHere = (messages: ChatMessage[], id: string): boolean =>
     !loadingRef.current && ownUnsaved(messages, baseOf(id))
@@ -263,21 +300,6 @@ export const useChatHistory = (
     [kept, stopRetry],
   )
 
-  /**
-   * What a write asked at `at` came to nothing for: its chat was deleted meanwhile (then taken
-   * back - a person's delete wins), or all were dropped.
-   */
-  const overtaken = useCallback(
-    async (id: string, at: number): Promise<boolean> => {
-      if (kept.removedSince(id, at)) {
-        await store.delete(id).catch(() => {})
-        return true
-      }
-      return !kept.stands(id, at)
-    },
-    [kept, store],
-  )
-
   useEffect(() => {
     const timers = timersRef.current
     return () => {
@@ -306,6 +328,7 @@ export const useChatHistory = (
    * the store handed out with it, given back with the next save (`ChatBase.mark`).
    */
   const show = useCallback((record: ChatRecord, mark: ChatMark | undefined) => {
+    shownRef.current += 1
     createdRef.current.set(record.id, record.createdAt)
     baseRef.current = {
       id: record.id,
@@ -341,8 +364,10 @@ export const useChatHistory = (
       // of this tab's own that is not saved yet is saved all the same: this tab ran it and heard
       // that tab's run before its save began (a tab the browser froze, waking to what was posted).
       if (remote && !ownUnsaved(messages, base)) return
-      // Deleted, or dropped with all the others, since this was asked for.
-      if (!kept.stands(id, at)) return
+      // These very messages went to the store this hook had before: its failure stays with that
+      // one. The next change is saved here.
+      if (handedRef.current?.messages === messages && handedRef.current.store !== store) return
+      handedRef.current = { messages, store }
       const waiting = kept.get(id)
       // A write that only repeats what is held is a try of the hook's, not a change of the
       // person's: it brings back no chat that was deleted meanwhile.
@@ -360,36 +385,39 @@ export const useChatHistory = (
         totalUsage,
       }
       // Another tab may have saved this chat since (it ran a turn while this one waited).
-      let out: Awaited<ReturnType<typeof saveExisting>>
+      const shown = shownRef.current
+      let out: Awaited<ReturnType<typeof writeChat>>
       try {
-        out = await (again && existed ? saveExisting : saveChat)(
-          store,
-          view,
-          base,
-          textsRef.current,
-        )
+        out = await writeChat(store, kept, view, base, textsRef.current, at, again && existed)
       } catch (error) {
         if (kept.stands(id, at)) failed({ view, base, saved: existed, error }, again)
         return
       }
-      if (await overtaken(id, at)) return
+      if (out === SKIPPED) return
       // Deleted in another tab: the chat stays on screen, and its next change saves it again.
       if (out === GONE) return kept.drop(id)
       const { record, merged, mark } = out
-      baseRef.current = {
-        id,
-        store,
-        known: new Set(merged ? record.messages : messages),
-        updatedAt: record.updatedAt,
-        mark,
+      // A write may outlive the queue's limit: the screen may have been given a record since (this
+      // chat anew, or another), or shows a new chat that has its own base by now.
+      const moved = shownRef.current !== shown
+      const open = agentRef.current.sessionId
+      if (moved) took(view)
+      else if (open === id || baseRef.current?.id !== open) {
+        baseRef.current = {
+          id,
+          store,
+          known: new Set(merged ? record.messages : messages),
+          updatedAt: record.updatedAt,
+          mark,
+        }
       }
       saved(id, again)
       await refresh()
       // What was saved holds the other tab's turn too: show that.
-      if (merged && agentRef.current.sessionId === id) show(record, mark)
+      if (merged && !moved && agentRef.current.sessionId === id) show(record, mark)
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [store, kept, show, failed, saved, overtaken],
+    [store, kept, show, failed, saved],
   )
 
   /** Save the open chat, in its turn. `at`: when this was asked for. */
@@ -398,38 +426,67 @@ export const useChatHistory = (
     [kept, writeOpen],
   )
 
+  /**
+   * The open chat saved, as a step of the queue. A write that does not end holds the queue no
+   * longer than the limit, once it has what the screen shows; what no write has taken is only on
+   * the screen, and the queue stays until it is.
+   */
+  const saveStep = useCallback(
+    async (id: string, at?: number) => {
+      const saving = saveOpen(id, at)
+      await within(saving, WAIT_MS)
+      const screen = agentRef.current
+      if (screen.sessionId !== id || handedRef.current?.messages === screen.messages) return
+      if (unsavedHere(screen.messages, id)) await saving
+    },
+    [saveOpen],
+  )
+
   /** Try a held save once more (in the chat's turn). The open chat is saved as it shows now. */
   const retryHeld = async (id: string, at: number): Promise<void> => {
     const held = kept.get(id)
-    if (!held || !enabledRef.current || !kept.stands(id, at)) return
+    if (!held || !enabledRef.current) return
     const current = agentRef.current
     if (current.sessionId === id) {
-      // A run goes on here: its end saves. A record being loaded: the render that shows it does.
-      if (current.isRunning || loadingRef.current) return
-      if (current.messages.length > 0 && !unchangedSince(current.messages, baseOf(id))) {
-        return writeOpen(id, at, true)
+      // A record being loaded: the render that shows it saves.
+      if (loadingRef.current) return
+      // Another tab's run followed here, with nothing of this tab's beside it, is not this tab's
+      // to save: the held copy is written, as for a chat that is not open.
+      if (!current.remote || ownUnsaved(current.messages, baseOf(id))) {
+        // A run goes on here: its end saves.
+        if (current.isRunning) return
+        if (current.messages.length > 0 && !unchangedSince(current.messages, baseOf(id))) {
+          return writeOpen(id, at, true)
+        }
       }
     }
-    let out: Awaited<ReturnType<typeof saveExisting>>
+    let out: Awaited<ReturnType<typeof writeChat>>
     try {
-      const write = held.saved ? saveExisting : saveChat
-      out = await write(store, held.view, held.base, textsRef.current)
+      out = await writeChat(store, kept, held.view, held.base, textsRef.current, at, held.saved)
     } catch (error) {
       if (kept.stands(id, at)) failed({ ...held, error }, true)
       return
     }
-    if (await overtaken(id, at)) return
+    if (out === SKIPPED) return
     if (out === GONE) return kept.drop(id)
     saved(id, true)
     await refresh()
     const now = agentRef.current
-    if (now.sessionId === id && !now.isRunning) show(out.record, out.mark)
+    if (now.sessionId !== id || now.isRunning) return
+    // Show what was written, unless the screen has gone on from it.
+    if (now.messages.every((m) => held.view.messages.includes(m))) show(out.record, out.mark)
+    else took(held.view)
   }
   const retryHeldRef = useRef(retryHeld)
   retryHeldRef.current = retryHeld
   retryRef.current = (id) => {
     const at = kept.now()
-    return serially(() => kept.turn(id, () => retryHeld(id, at)))
+    return serially(() =>
+      within(
+        kept.turn(id, () => retryHeld(id, at)),
+        WAIT_MS,
+      ),
+    )
   }
 
   const retrySave = useCallback(async () => {
@@ -441,6 +498,7 @@ export const useChatHistory = (
 
   /** Open a chat whose save failed as this window has it (the stored one is older). */
   const showHeld = useCallback(({ view, base, saved }: HeldSave) => {
+    shownRef.current += 1
     createdRef.current.set(view.id, view.createdAt)
     baseRef.current = base
       ? { ...base, id: view.id, store: saved ? storeRef.current : undefined }
@@ -471,15 +529,15 @@ export const useChatHistory = (
           return true
         }
         if (!settled()) return
-        if (unsavedHere(agentRef.current.messages, id)) return saveOpen(id)
+        if (unsavedHere(agentRef.current.messages, id)) return saveStep(id)
         const record = await store.get(id).catch(() => undefined)
         // While it was read, a turn of this tab's may have settled here: saved, not replaced.
         if (!record || !settled()) return
-        if (unsavedHere(agentRef.current.messages, id)) return saveOpen(id)
+        if (unsavedHere(agentRef.current.messages, id)) return saveStep(id)
         show(record, record.mark)
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [store, serially, saveOpen, show],
+    [store, serially, saveStep, show],
   )
 
   const select = useCallback(
@@ -517,26 +575,29 @@ export const useChatHistory = (
         chatsRef.current.find((c) => c.id === id)?.title ?? kept.get(id)?.view.title ?? ''
       // A write of this chat under way ends first; one that never ends is not waited for.
       await kept.waited(id, WAIT_MS)
-      // From here on, what was asked for before is not written, and what lands late is taken back.
-      const undo = kept.removing(id)
+      // While it is under way no write of this chat starts; once deleted, none asked before is made.
+      const done = kept.deleting(id, WAIT_MS)
       try {
         await store.delete(id)
       } catch (error) {
-        undo()
+        done(false)
         setNotDeleted({ chatId: id, title, error })
         tell(onDeleteErrorRef.current, error, id)
+        // What was not written while it was under way is written now.
+        if (id === agentRef.current.sessionId) {
+          void serially(() => saveStep(id)).catch(() => {})
+        } else if (kept.get(id)) void retryRef.current(id).catch(() => {})
         await refresh()
         return
       }
-      // Again: what was asked while the delete was under way is taken back too.
-      kept.removing(id)
+      done(true)
       stopRetry(id)
       kept.drop(id)
       setNotDeleted((last) => (last?.chatId === id ? undefined : last))
       if (id === agentRef.current.sessionId) newChat()
       await refresh()
     },
-    [store, kept, stopRetry, newChat, refresh],
+    [store, kept, stopRetry, newChat, refresh, serially, saveStep],
   )
   const dismissNotDeleted = useCallback(() => setNotDeleted(undefined), [])
 
@@ -599,6 +660,7 @@ export const useChatHistory = (
       store.dbName,
       (change) => {
         if (change.kind !== 'chats') return false
+        if (change.op === 'put' && change.key !== undefined) keptRef.current.restored(change.key)
         if (change.op === 'put' && change.key === agentRef.current.sessionId) openSaved = change.key
         return true
       },
@@ -629,7 +691,7 @@ export const useChatHistory = (
     }
     if (messages.length === 0) return
     const at = keptRef.current.now()
-    void serially(() => saveOpen(sessionId, at)).catch(() => {})
+    void serially(() => saveStep(sessionId, at)).catch(() => {})
   }, [
     enabled,
     loading,
@@ -639,7 +701,7 @@ export const useChatHistory = (
     totalUsage,
     sessionId,
     serially,
-    saveOpen,
+    saveStep,
     reread,
   ])
 

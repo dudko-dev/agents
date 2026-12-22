@@ -1730,12 +1730,23 @@ window has, not the older saved copy.
 **Keep the store stable.** A store made anew on each render (`store: new ChatHistoryStore()`
 inside a component) has nothing held for the one before: make it once, outside the component or
 with `useState`.
+Two `ChatHistoryStore`s belong in two databases (`dbName`): a tab notice names the database, not
+the object store, so a `clear` of one would drop what the other holds.
 
 A delete wins over what is held: a chat deleted with `remove`, or in another tab, is dropped, not
 written back - also a held one that had been saved and is gone when its write is tried. The open
-chat deleted in another tab stays on screen, and its next change saves it again. A window that
-deletes or replaces chats itself (a `clear`, a restore from a backup, "delete everything") says so
-with `forgetUnsavedChats(store)`.
+chat deleted in another tab stays on screen, and its next change saves it again. The hook deletes
+nothing but what `remove` is asked to. With a `ChatHistoryStore` a save and a delete cannot cross:
+the save asks inside its own transaction whether the chat was deleted. With a store of your own it
+asks right before the write, so a write already under way when the chat is deleted may land after
+it: the chat is then back in the list, and can be deleted again.
+
+A window that deletes or replaces chats itself (a `clear`, a restore from a backup, "delete
+everything") says so with `forgetUnsavedChats(store)`, before it does. It returns a function that
+gives the held chats back, for when nothing was replaced after all.
+
+A save that does not end holds nothing up: after 4 s another chat can be opened or deleted. Only
+words that no save has taken yet keep the screen until one does.
 
 All of it is in the window's memory: closing or reloading the page loses what was not saved. The
 package asks nothing on leaving; `watchUnsavedChats` is for a page that does, whatever screen it

@@ -9,9 +9,14 @@ const HELD = { watch: watchUnsavedChats, forget: forgetUnsavedChats }
 /** What each guarded store's held chats are dropped with. */
 const guarded = new Map<ChatRecordStore, typeof HELD.forget>()
 
-/** Chats were restored over what is on the device: what could not be saved before goes. */
-export const forgetRestoredOver = (): void => {
-  for (const [store, forget] of guarded) forget(store)
+/**
+ * Chats are about to be restored over what is on the device: what could not be saved before goes,
+ * so that none of it is written over them. Returns what gives it back, for a restore that did not
+ * write them.
+ */
+export const forgetRestoredOver = (): (() => void) => {
+  const back = [...guarded].map(([store, forget]) => forget(store))
+  return () => back.forEach((give) => give())
 }
 
 /**
