@@ -1,0 +1,560 @@
+// The app's chat history on the storage ports (`apps/app/src/storage/chats.ts`) against the store it
+// stands for (`ChatHistoryStore` of `@dudko.dev/agent-web-ui`), in a real browser: the same calls go
+// to both, and what each answers (values, errors, the order), what other tabs hear (the change
+// notices) and what two tabs make of one chat is compared. Where the two differ ON PURPOSE, the
+// difference has a test of its own, so that it is listed and cannot grow.
+//
+// The intended differences (each is a test below, and a line of the pull request):
+//  - "saved since" is the store's counter, not the windows' clocks: a clock that is behind, or two
+//    saves of one millisecond, lose no turn;
+//  - messages are stored as JSON with the store's own encoding (`encoding.ts`): an `undefined`
+//    field is gone and `-0` is `0`; everything else a clone holds comes back;
+//  - a turn followed from another window (`remote`) is not written, also by `put`;
+//  - a field a record has beyond `ChatRecord`'s (and `source`) is not kept;
+//  - a message id the contract refuses (empty, a NUL) comes back as its encoding;
+//  - times are whole numbers from 0.
+import { expect, test } from './helpers.ts'
+
+test.describe('chats: the same calls, the same answers', () => {
+  test('chats begun, continued, edited, trimmed, listed, deleted and written back, under odd ids', async ({
+    adapters,
+  }) => {
+    const out = await adapters.evaluate(async () => {
+      const p = await __ad.chatPair('life')
+      return { old: await __ad.chatScript(p.old), port: await __ad.chatScript(p.port) }
+    })
+    expect(out.port).toEqual(out.old)
+    // The script means something.
+    expect(out.old.length).toBeGreaterThan(75)
+    expect(JSON.stringify(out.old)).toContain('edited')
+    const errors = out.old.filter(([, o]: any) => 'error' in o).map(([label]: any) => label)
+    expect(errors).toEqual(['putMerged whose function fails'])
+  })
+
+  test('two tabs, one chat: a turn saved on a stale view is merged in by when it began', async ({
+    adapters,
+    adaptersTab,
+  }) => {
+    const other = await adaptersTab()
+    const run = async (side: 'old' | 'port') => {
+      const open = (page: typeof adapters) =>
+        page.evaluate(async (side) => {
+          const p = await __ad.chatPair(`merge-${side}`)
+          ;(globalThis as any).w = __ad.chatWindow(p[side], 'chat')
+          ;(globalThis as any).store = p[side]
+          await (globalThis as any).w.read()
+        }, side)
+      const turn = (page: typeof adapters, n: number, startedAt: number, at: number) =>
+        page.evaluate(
+          async ({ n, startedAt, at }) => {
+            const w = (globalThis as any).w
+            const q = __ad.said(n, startedAt, { content: `question at ${startedAt}` })
+            const a = __ad.said(n + 1, startedAt, { content: `answer at ${startedAt}` })
+            const { merged, record } = await w.save([...w.messages, q, a], at)
+            return { merged, record }
+          },
+          { n, startedAt, at },
+        )
+      await open(adapters)
+      await turn(adapters, 0, 100, 1000)
+      await open(other)
+      await turn(adapters, 2, 300, 1001)
+      // The other tab's turn began before this one and is saved after it, from a view without it.
+      const late = await turn(other, 2, 200, 1002)
+      // Its merged record is what it shows now; it goes on from there.
+      const next = await turn(other, 6, 400, 1003)
+      // The first tab, still on its old view, saves once more.
+      const last = await turn(adapters, 4, 500, 1004)
+      const stored = await adapters.evaluate(async () => (globalThis as any).store.get('chat'))
+      return { late, next, last, stored }
+    }
+    const old = await run('old')
+    const port = await run('port')
+    expect(port).toEqual(old)
+    expect(old.late.merged).toBe(true)
+    expect(old.next.merged).toBe(false)
+    expect(old.last.merged).toBe(true)
+    expect(old.stored.messages.map((m: any) => m.startedAt)).toEqual([
+      100, 100, 200, 200, 300, 300, 400, 400, 500, 500,
+    ])
+    expect(new Set(old.stored.messages.map((m: any) => m.id)).size).toBe(10)
+  })
+
+  // Not differential: the old store orders saves by the windows' clocks, not by which was written
+  // first, and loses a turn in some runs of this (it did in one here) - the difference below.
+  test('two tabs save one chat at once, again and again: every turn of both is kept once', async ({
+    adapters,
+    adaptersTab,
+  }) => {
+    const other = await adaptersTab()
+    const write = (page: typeof adapters, tag: string) =>
+      page.evaluate(async (tag) => {
+        const p = await __ad.chatPair('race')
+        const w = __ad.chatWindow(p.port, 'chat')
+        await w.read()
+        for (let i = 0; i < 25; i += 1) {
+          const next = __ad.said(1000 + w.messages.length, 100 + i, { content: `${tag}${i}` })
+          await w.save([...w.messages, next], Date.now())
+        }
+      }, tag)
+    // One turn first, so that neither tab starts the chat over the other.
+    await adapters.evaluate(async () => {
+      const p = await __ad.chatPair('race')
+      await __ad.chatWindow(p.port, 'chat').save([__ad.said(0, 1, { content: 'first' })], 1)
+    })
+    await Promise.all([write(adapters, 'a'), write(other, 'b')])
+    const all = await adapters.evaluate(async () => {
+      const p = await __ad.chatPair('race')
+      const record = await p.port.get('chat')
+      return record.messages.map((m: any) => [m.id, m.content] as [string, string])
+    })
+    expect(new Set(all.map(([id]) => id)).size).toBe(51)
+    const contents = all.map(([, content]) => content)
+    expect(contents).toHaveLength(51)
+    for (const tag of ['a', 'b']) {
+      const mine = contents.filter((c) => c.startsWith(tag))
+      expect(mine, tag).toEqual(Array.from({ length: 25 }, (_, i) => `${tag}${i}`))
+    }
+  })
+
+  test('a chat deleted in one tab and saved again by a tab that still shows it is back, as that tab shows it', async ({
+    adapters,
+    adaptersTab,
+  }) => {
+    const other = await adaptersTab()
+    const run = async (side: 'old' | 'port') => {
+      await adapters.evaluate(async (side) => {
+        const p = await __ad.chatPair(`gone-${side}`)
+        const w = __ad.chatWindow(p[side], 'chat')
+        await w.save([__ad.said(0), __ad.said(1)], 1000)
+        ;(globalThis as any).w = w
+        ;(globalThis as any).store = p[side]
+      }, side)
+      const gone = await other.evaluate(async (side) => {
+        const p = await __ad.chatPair(`gone-${side}`)
+        await p[side].delete('chat')
+        return [(await p[side].get('chat')) ?? null, await p[side].list()]
+      }, side)
+      const back = await adapters.evaluate(async () => {
+        const w = (globalThis as any).w
+        const { merged } = await w.save([...w.messages, __ad.said(2)], 1001)
+        const store = (globalThis as any).store
+        return { merged, record: await store.get('chat'), list: await store.list() }
+      })
+      return { gone, back }
+    }
+    const old = await run('old')
+    const port = await run('port')
+    expect(port).toEqual(old)
+    expect(old.gone).toEqual([null, []])
+    expect(old.back.merged).toBe(false)
+    expect(old.back.record.messages).toHaveLength(3)
+  })
+
+  test('the other tabs hear the same notices: that a chat changed and which - never a message', async ({
+    adapters,
+    adaptersTab,
+  }) => {
+    const other = await adaptersTab()
+    await other.evaluate(() => {
+      __ad.hear('old-said')
+      __ad.hear('port-said')
+    })
+    await adapters.evaluate(async () => {
+      const p = await __ad.chatPair('said')
+      for (const store of [p.old, p.port]) {
+        const w = __ad.chatWindow(store, 'chat')
+        await w.save([__ad.said(0)], 1000)
+        await w.save([...w.messages, __ad.said(1)], 1001)
+        await store.get('chat')
+        await store.list()
+        await store.put({ id: 'p', title: 't', createdAt: 1, updatedAt: 2, messages: [] })
+        await store.putMerged('p', (stored: any) => stored)
+        await store
+          .putMerged('p', () => {
+            throw new Error('no')
+          })
+          .catch(() => {})
+        await store.delete('chat')
+        await store.delete('never-there')
+        await store.put({ id: 'last', title: 't', createdAt: 1, updatedAt: 2, messages: [] })
+      }
+    })
+    const last = (name: string) => __ad.heardOf(name).some((c: any) => c.key === 'last')
+    await other.waitForFunction(last, 'old-said')
+    await other.waitForFunction(last, 'port-said')
+    const heard = await other.evaluate(() => [__ad.heardOf('old-said'), __ad.heardOf('port-said')])
+    expect(heard[1]).toEqual(heard[0])
+    expect(heard[0]).toEqual([
+      { kind: 'chats', op: 'put', key: 'chat' },
+      { kind: 'chats', op: 'put', key: 'chat' },
+      { kind: 'chats', op: 'put', key: 'p' },
+      { kind: 'chats', op: 'put', key: 'p' },
+      { kind: 'chats', op: 'delete', key: 'chat' },
+      { kind: 'chats', op: 'delete', key: 'never-there' },
+      { kind: 'chats', op: 'put', key: 'last' },
+    ])
+  })
+
+  test('a save that fails is announced to nobody, and changes nothing', async ({
+    adapters,
+    adaptersTab,
+  }) => {
+    const other = await adaptersTab()
+    await other.evaluate(() => __ad.hear('chats-failing'))
+    const out = await adapters.evaluate(async () => {
+      const real = await __ad.IndexedDbStorage.open('store-chats-failing', { broadcast: false })
+      let fail = false
+      const backend = {
+        call: async (op: string, args: any) => {
+          if (fail && /put|save|delete/.test(op)) throw new Error('no room')
+          return real.call(op, args)
+        },
+      }
+      const store = new __ad.PortChatHistory(backend, { dbName: 'chats-failing' })
+      const w = __ad.chatWindow(store, 'chat')
+      await w.save([__ad.said(0)], 1000)
+      fail = true
+      const errors = []
+      for (const write of [
+        () => w.save([...w.messages, __ad.said(1)], 1001),
+        () => store.put({ id: 'chat', title: 't', createdAt: 1, updatedAt: 2, messages: [] }),
+        () => store.delete('chat'),
+      ]) {
+        errors.push(
+          await write().then(
+            () => 'none',
+            (e: Error) => e.message,
+          ),
+        )
+      }
+      fail = false
+      await store.put({ id: 'marker', title: 't', createdAt: 1, updatedAt: 2, messages: [] })
+      return { errors, chat: await store.get('chat') }
+    })
+    expect(out.errors).toEqual(['no room', 'no room', 'no room'])
+    expect(out.chat.messages).toHaveLength(1)
+    await other.waitForFunction(() =>
+      __ad.heardOf('chats-failing').some((c: any) => c.key === 'marker'),
+    )
+    expect(await other.evaluate(() => __ad.heardOf('chats-failing'))).toEqual([
+      { kind: 'chats', op: 'put', key: 'chat' },
+      { kind: 'chats', op: 'put', key: 'marker' },
+    ])
+  })
+
+  test('attachments: a data URL, a Blob and a File come back as they were, also to a page opened later', async ({
+    adapters,
+    adaptersTab,
+  }) => {
+    await adapters.evaluate(async () => {
+      const bytes = new Uint8Array(200_000).map((_, i) => (i * 31) % 256)
+      const attachments = [
+        {
+          name: 'pic.png',
+          mediaType: 'image/png',
+          dataUrl: `data:image/png;base64,${'A'.repeat(3e6)}`,
+        },
+        { name: 'clip', mediaType: 'audio/webm', blob: new Blob([bytes], { type: 'audio/webm' }) },
+        {
+          name: 'a.bin',
+          mediaType: 'application/x-a',
+          file: new File([bytes], 'a.bin', { type: 'application/x-a', lastModified: 7 }),
+        },
+      ]
+      const p = await __ad.chatPair('files')
+      for (const store of [p.old, p.port]) {
+        const w = __ad.chatWindow(store, 'chat')
+        await w.save([__ad.said(0, 100, { attachments })], 1000)
+        await w.read()
+        // A turn more, saved from the record that was read.
+        await w.save([...w.messages, __ad.said(1)], 1001)
+      }
+    })
+    const later = await adaptersTab()
+    const out = await later.evaluate(async () => {
+      const p = await __ad.chatPair('files')
+      const look = async (store: any) => {
+        const record = await store.get('chat')
+        const [url, blob, file] = record.messages[0].attachments
+        const sum = async (b: Blob) =>
+          new Uint8Array(await b.arrayBuffer()).reduce((n, x, i) => (n * 31 + x + i) % 1e9, 0)
+        return {
+          url: [url.dataUrl.length, url.dataUrl.slice(0, 30)],
+          blob: [blob.blob instanceof Blob, blob.blob.type, blob.blob.size, await sum(blob.blob)],
+          file: [
+            file.file instanceof File,
+            file.file.name,
+            file.file.type,
+            file.file.lastModified,
+            await sum(file.file),
+          ],
+          count: record.messages.length,
+        }
+      }
+      return { old: await look(p.old), port: await look(p.port) }
+    })
+    expect(out.port).toEqual(out.old)
+    expect(out.old.blob.slice(0, 3)).toEqual([true, 'audio/webm', 200_000])
+    expect(out.old.file.slice(0, 4)).toEqual([true, 'a.bin', 'application/x-a', 7])
+  })
+
+  test('a very long chat: read and saved alike; a further turn writes only that turn', async ({
+    adapters,
+  }, info) => {
+    const out = await adapters.evaluate(async () => {
+      const N = 3000
+      const long = Array.from({ length: N }, (_, i) =>
+        __ad.said(i, 100 + i, {
+          content: `message ${i} ${'lorem ipsum dolor sit amet '.repeat(12)}`,
+          ...(i % 2 === 0
+            ? {}
+            : {
+                steps: [{ id: `s${i}`, title: 'a step', status: 'done', toolCalls: [] }],
+                usage: { inputTokens: i, outputTokens: 10, totalTokens: i + 10 },
+              }),
+        }),
+      )
+      const p = await __ad.chatPair('very-long')
+      const times: Record<string, Record<string, number>> = {}
+      const reads: Record<string, unknown> = {}
+      for (const side of ['old', 'port'] as const) {
+        const store = p[side]
+        const t: Record<string, number> = {}
+        const timed = async <T>(name: string, f: () => Promise<T>): Promise<T> => {
+          const from = performance.now()
+          const value = await f()
+          t[name] = Math.round(performance.now() - from)
+          return value
+        }
+        const w = __ad.chatWindow(store, 'chat')
+        await timed('first save', () => w.save(long, 5000))
+        await timed('open', () => w.read())
+        const before = side === 'port' ? await counters() : []
+        // The median of five further turns.
+        const turns: number[] = []
+        for (let k = 0; k < 5; k += 1) {
+          const next = [...w.messages, __ad.said(N + 2 * k), __ad.said(N + 2 * k + 1)]
+          const from = performance.now()
+          await w.save(next, 6000 + k)
+          turns.push(performance.now() - from)
+        }
+        t['a further turn'] = Math.round(turns.sort((a, b) => a - b)[2])
+        await timed('list, the first', () => store.list())
+        await timed('list, again', () => store.list())
+        const record = await store.get('chat')
+        reads[side] = [record.messages.length, record.updatedAt, JSON.stringify(record.messages)]
+        if (side === 'port') {
+          const after = await counters()
+          reads.rows = {
+            before: before.length,
+            after: after.length,
+            rewritten: before.filter((n, i) => after[i] !== n).length,
+          }
+        }
+        times[side] = t
+      }
+      return { times, reads }
+
+      async function counters(): Promise<number[]> {
+        const out: number[] = []
+        let cursor: string | undefined
+        do {
+          const page: any = await p.backend.call('messages.list', {
+            chatId: 'chat',
+            limit: 500,
+            ...(cursor === undefined ? {} : { cursor }),
+          })
+          out.push(...page.items.map((r: any) => r.changeSeq))
+          cursor = page.next
+        } while (cursor !== undefined)
+        return out
+      }
+    })
+    const [old, port] = [out.reads.old as unknown[], out.reads.port as unknown[]]
+    expect(port).toEqual(old)
+    expect(old[0]).toBe(3010)
+    // Rows: the old store keeps the chat as one record; the ports a header and a row a message.
+    expect(out.reads.rows).toEqual({ before: 3000, after: 3010, rewritten: 0 })
+    console.log(`very long chat (3000 messages), ms: ${JSON.stringify(out.times)}`)
+    info.annotations.push({ type: 'times', description: JSON.stringify(out.times) })
+  })
+})
+
+test.describe('chats: where the two differ on purpose', () => {
+  test('a clock that is behind, and two saves of one millisecond: the old store loses a turn, the ports none', async ({
+    adapters,
+  }) => {
+    const out = await adapters.evaluate(async () => {
+      const p = await __ad.chatPair('clocks')
+      const run = async (store: any, id: string, aClock: number) => {
+        const b = __ad.chatWindow(store, id)
+        await b.save([__ad.said(0)], 500)
+        const a = __ad.chatWindow(store, id)
+        await a.read()
+        await b.save([...b.messages, __ad.said(1, 200, { content: 'B' })], 500)
+        // A saves from a view without B's turn, at a clock that is not later.
+        await a.save([...a.messages, __ad.said(1, 300, { content: 'A' })], aClock)
+        await b.save([...b.messages, __ad.said(2, 400, { content: 'B again' })], 500)
+        return (await store.get(id)).messages.map((m: any) => m.content)
+      }
+      return {
+        old: [await run(p.old, 'behind', 300), await run(p.old, 'same', 500)],
+        port: [await run(p.port, 'behind', 300), await run(p.port, 'same', 500)],
+      }
+    })
+    for (const all of out.port) expect(all).toEqual(['message 0', 'B', 'A', 'B again'])
+    for (const all of out.old) expect(all).not.toContain('A')
+  })
+
+  test('an undefined field is gone, where the clone kept it; a function is refused by both', async ({
+    adapters,
+  }) => {
+    const out = await adapters.evaluate(async () => {
+      const p = await __ad.chatPair('json')
+      const record = (over: object) => ({
+        id: 'c',
+        title: 't',
+        createdAt: 1,
+        updatedAt: 2,
+        messages: [__ad.said(0, 1, over)],
+      })
+      const out: any = {}
+      for (const side of ['old', 'port'] as const) {
+        const store = p[side]
+        await store.put(record({ skills: undefined }))
+        const undefinedKept = 'skills' in (await store.get('c')).messages[0]
+        const failed = await __ad.outcome(() => store.put(record({ note: () => 1 })))
+        out[side] = { undefinedKept, failed }
+      }
+      return out
+    })
+    const failed = { error: 'DataCloneError' }
+    expect(out.old).toEqual({ undefinedKept: true, failed })
+    expect(out.port).toEqual({ undefinedKept: false, failed })
+  })
+
+  test('a turn followed from another window: put wrote it, the ports do not', async ({
+    adapters,
+  }) => {
+    const out = await adapters.evaluate(async () => {
+      const p = await __ad.chatPair('remote')
+      const out: any = {}
+      for (const side of ['old', 'port'] as const) {
+        const messages = [__ad.said(0), __ad.said(1, 101, { remote: true })]
+        await p[side].put({ id: 'c', title: 't', createdAt: 1, updatedAt: 2, messages })
+        out[side] = (await p[side].get('c')).messages.map((m: any) => m.id)
+      }
+      return out
+    })
+    expect(out).toEqual({ old: ['msg-0', 'msg-1'], port: ['msg-0'] })
+  })
+
+  test('a field of a record beyond a chat’s is not kept; times are whole; a refused message id is encoded', async ({
+    adapters,
+  }) => {
+    const out = await adapters.evaluate(async () => {
+      const p = await __ad.chatPair('extra')
+      const record = {
+        id: 'c',
+        title: 't',
+        createdAt: 1.5,
+        updatedAt: 2.5,
+        pinned: true,
+        source: 'kept',
+        messages: [__ad.said(0, 1, { id: 'a\u0000b' })],
+      }
+      const out: any = {}
+      for (const side of ['old', 'port'] as const) {
+        await p[side].put(record)
+        const got = await p[side].get('c')
+        out[side] = {
+          pinned: got.pinned ?? null,
+          source: got.source,
+          times: [got.createdAt, got.updatedAt],
+          idKept: got.messages[0].id === 'a\u0000b',
+          content: got.messages[0].content,
+        }
+      }
+      return out
+    })
+    const both = { source: 'kept', content: 'message 0' }
+    expect(out.old).toEqual({ ...both, pinned: true, times: [1.5, 2.5], idKept: true })
+    expect(out.port).toEqual({ ...both, pinned: null, times: [1, 2], idKept: false })
+  })
+})
+
+test.describe('chats: values JSON has no word for', () => {
+  test('written through each store, they read back the same: every kind, and keys that look like tags', async ({
+    adapters,
+  }) => {
+    const out = await adapters.evaluate(async () => {
+      const p = await __ad.chatPair('exotic')
+      const messages = () => __ad.exoticChat() as any[]
+      const read = async (side: 'old' | 'port') => {
+        const record = { id: 'r', title: 't', createdAt: 1, updatedAt: 2, messages: messages() }
+        await p[side].put(record)
+        const w = __ad.chatWindow(p[side], 'w')
+        for (const m of messages()) await w.save([...w.messages, m], 3)
+        return __ad.describeValue({
+          put: (await p[side].get('r'))!.messages,
+          saved: (await p[side].get('w'))!.messages,
+        })
+      }
+      return {
+        old: await read('old'),
+        port: await read('port'),
+        written: await __ad.describeValue(messages()),
+      }
+    })
+    expect(out.port).toEqual(out.old)
+    // What was compared holds the values, not husks of them.
+    const text = (v: unknown) => JSON.stringify(v)
+    const put = (out.old as any).find((e: any) => e[0] === 'put')[1]
+    expect(text(put)).toBe(text(out.written))
+    for (const kind of ['Date', 'Blob', 'File', 'Map', 'Set', 'RegExp', 'Error', 'cycle']) {
+      expect(text(out.port), kind).toContain(`["${kind}",`)
+    }
+  })
+
+  test('the previous release wrote them and the move carried them: the port-backed history reads what the old one did', async ({
+    adapters,
+  }) => {
+    const out = await adapters.evaluate(async () => {
+      // The previous release's history, in the app's own database.
+      const old = new __ad.ChatHistoryStore({ dbName: 'agent-app-chats' })
+      const messages = __ad.exoticChat()
+      await old.put({
+        id: 'chat-x',
+        title: 't',
+        createdAt: 1,
+        updatedAt: 2,
+        messages: messages as never,
+      })
+      const before = await __ad.describeValue((await old.get('chat-x'))!.messages)
+
+      const backend = await __ad.IndexedDbStorage.open('agent-app-store', { broadcast: false })
+      const report = await __ad.moveFromIdb({ backend, parseSkill: __ad.parseSkillMarkdown })
+
+      const port = new __ad.PortChatHistory(backend)
+      const read = (await port.get('chat-x'))!
+      const after = await __ad.describeValue(read.messages)
+      // And a turn saved on what was read sits beside what was moved, which is not rewritten.
+      const saved = await port.save(
+        { ...read, updatedAt: 3, messages: [...read.messages, __ad.said(1) as never] },
+        { known: new Set(read.messages), updatedAt: read.updatedAt },
+      )
+      return {
+        before,
+        after,
+        unreadable: report.unreadable.total,
+        merged: saved.merged,
+        again: await __ad.describeValue((await port.get('chat-x'))!.messages.slice(0, -1)),
+        count: (await port.get('chat-x'))!.messages.length,
+      }
+    })
+    expect(out.after).toEqual(out.before)
+    expect(out.again).toEqual(out.before)
+    expect(out).toMatchObject({ unreadable: 0, merged: false, count: 5 })
+  })
+})

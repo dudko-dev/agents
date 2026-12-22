@@ -6,16 +6,26 @@
 // Test-only: bundled by `scripts/build-pages.mjs` to `build/adapters.js` (`globalThis.__ad`), never
 // shipped, not type-checked by the package's `tsc` (it compiles other packages' sources, which have
 // their own settings).
+import { ChatHistoryStore, chatTitle } from '../../../agent-web-ui/src/chat-history.ts'
 import { IndexedDBRunStore } from '../../../agent-web/src/memory/runs.ts'
 import { IndexedDBStore } from '../../../agent-web/src/memory/sessions.ts'
 import { parseSkillMarkdown } from '../../../agent-web/src/skills.ts'
 import { onStorageChange } from '../../../agent-web/src/sync/notices.ts'
 import { IndexedDbStorage } from '../../src/index.ts'
 import { moveFromIdb } from '../../src/move/index.ts'
+import { PortChatHistory } from '../../../../apps/app/src/storage/chats.ts'
 import { PortRunStore } from '../../../../apps/app/src/storage/runs.ts'
 import { PortSessionStore } from '../../../../apps/app/src/storage/sessions.ts'
 
-export { IndexedDBRunStore, IndexedDBStore, IndexedDbStorage, PortRunStore, PortSessionStore }
+export {
+  ChatHistoryStore,
+  IndexedDBRunStore,
+  IndexedDBStore,
+  IndexedDbStorage,
+  PortChatHistory,
+  PortRunStore,
+  PortSessionStore,
+}
 export { moveFromIdb, parseSkillMarkdown }
 
 /** What a call answered, or the name of what it threw: both sides' answers are compared as data. */
@@ -333,4 +343,146 @@ export const exoticMessages = (): Record<string, unknown>[] => {
     },
     cyclic,
   ]
+}
+
+/**
+ * Messages of a chat carrying those values: a chat message's `content` is text, so each of
+ * `exoticMessages` goes into a field of its own.
+ */
+export const exoticChat = () =>
+  exoticMessages().map((value, i) => ({
+    id: `e${i}`,
+    role: i % 2 === 0 ? 'user' : 'assistant',
+    content: `exotic ${i}`,
+    pending: false,
+    startedAt: i,
+    steps: [value],
+  }))
+
+/**
+ * A pair of chat stores: the UI's `ChatHistoryStore` in a database of its own, and the one on the
+ * ports over a store of its own. Both announce under their own name (`dbName`).
+ */
+export const chatPair = async (n: string) => {
+  const db = names(n)
+  const backend = await IndexedDbStorage.open(db.store, { broadcast: false })
+  return {
+    old: new ChatHistoryStore({ dbName: db.old }),
+    port: new PortChatHistory(backend, { dbName: db.port }),
+    backend,
+    db,
+  }
+}
+
+type Said = { id: string; role: string; content: string; [field: string]: unknown }
+
+/** A message of a chat's transcript. */
+export const said = (n: number, at = 100 + n, over: Record<string, unknown> = {}): Said => ({
+  id: `msg-${n}`,
+  role: n % 2 === 0 ? 'user' : 'assistant',
+  content: `message ${n}`,
+  pending: false,
+  startedAt: at,
+  ...over,
+})
+
+/**
+ * One window on one chat, saving as `useChatHistory` does: what it read or wrote is its base (the
+ * very objects), and a merged answer becomes what it shows.
+ */
+export const chatWindow = (store: any, id: string) => {
+  let messages: Said[] = []
+  let base: { known: Set<Said>; updatedAt: number } | undefined
+  let createdAt: number | undefined
+  return {
+    get messages() {
+      return messages
+    },
+    async read() {
+      const record = await store.get(id)
+      if (record) {
+        messages = record.messages
+        createdAt = record.createdAt
+        base = { known: new Set(record.messages), updatedAt: record.updatedAt }
+      }
+      return record
+    },
+    /** Show `next` and save it, at the time `at` of this window's clock. */
+    async save(next: Said[], at: number) {
+      messages = next
+      createdAt ??= at
+      const view = { id, title: chatTitle(next as never), createdAt, updatedAt: at, messages }
+      const { record, merged } = await store.save(view, base)
+      base = {
+        known: new Set(merged ? record.messages : messages),
+        updatedAt: record.updatedAt,
+      }
+      if (merged) messages = record.messages
+      return { merged, record }
+    },
+  }
+}
+
+/**
+ * The same calls on a chat store, as a person's day with it: chats begun, continued, edited,
+ * trimmed, listed, deleted, written back, under odd ids.
+ */
+export const chatScript = async (store: any): Promise<unknown[]> => {
+  const out: unknown[] = []
+  const step = async (label: string, f: () => unknown) => out.push([label, await outcome(f)])
+  await step('list of nothing', () => store.list())
+  await step('get of nothing', () => store.get('none'))
+  await step('delete of nothing', () => store.delete('none'))
+  const ids = ['chat-b', 'chat-a', '', 'x:y', 'p%q', 'ünï\u{1f600}', 'x'.repeat(1500)]
+  for (const id of ids) {
+    const at = (s: string) => `${s} ${JSON.stringify(id).slice(0, 24)}`
+    const w = chatWindow(store, id)
+    await step(at('first turn'), () => w.save([said(0), said(1)], 1000))
+    await step(at('get'), () => store.get(id))
+    await step(at('second turn'), () => w.save([...w.messages, said(2), said(3)], 1001))
+    await step(at('an edit'), () =>
+      w.save([...w.messages.slice(0, 3), { ...w.messages[3]!, content: 'edited' }], 1002),
+    )
+    await step(at('a trim'), () => w.save(w.messages.slice(0, 2), 1003))
+    await step(at('read again'), () => w.read())
+    await step(at('a turn after the read'), () => w.save([...w.messages, said(2)], 1004))
+    await step(at('nothing new'), () => w.save([...w.messages], 1004))
+    await step(at('get'), () => store.get(id))
+  }
+  await step('list: newest first, ties by id', () => store.list())
+  await step('delete', () => store.delete('chat-a'))
+  await step('get after a delete', () => store.get('chat-a'))
+  await step('delete again', () => store.delete('chat-a'))
+  await step('list after a delete', () => store.list())
+  const record = {
+    id: 'put',
+    title: 'written as it is',
+    createdAt: 5,
+    updatedAt: 9000,
+    messages: [said(0), said(1)],
+    totalUsage: { inputTokens: 1, outputTokens: 2, totalTokens: 3 },
+  }
+  await step('put a new chat', () => store.put(record))
+  await step('get it', () => store.get('put'))
+  await step('put over it: older, shorter, renamed', () =>
+    store.put({ ...record, title: 'before', updatedAt: 8, messages: [said(0)] }),
+  )
+  await step('get it', () => store.get('put'))
+  await step('putMerged keeps what is stored', () =>
+    store.putMerged('put', (stored: any) => stored),
+  )
+  await step('get it', () => store.get('put'))
+  await step('putMerged replaces it', () =>
+    store.putMerged('put', (stored: any) => ({ ...stored, updatedAt: 9500, title: 'merged' })),
+  )
+  await step('putMerged of a chat that is not there', () =>
+    store.putMerged('put-2', (stored: any) => stored ?? { ...record, id: 'put-2' }),
+  )
+  await step('putMerged whose function fails', () =>
+    store.putMerged('put', () => {
+      throw new TypeError('no')
+    }),
+  )
+  await step('list at the end', () => store.list())
+  return out
 }
