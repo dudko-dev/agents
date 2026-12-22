@@ -285,6 +285,7 @@
   "fl.storage.title": "Aktualizace úložiště",
   "fl.storage.body": "Vaše chaty, poznámky a nastavení se přesouvají do nového úložiště v tomto zařízení. Stane se to jen jednou; nechte aplikaci otevřenou.",
   "fl.storage.failed": "Úložiště se nepodařilo aktualizovat. Vaše data zůstala, jak byla; aplikace to zkusí znovu při dalším spuštění.",
+  "fl.storage.full": "Úložiště je plné, takže poslední změny nebyly uloženy. Uvolněte místo nebo exportujte zálohu.",
   "fl.storage.errorTitle": "Data se nepodařilo otevřít",
   "fl.storage.errorBody": "Vaše chaty a nastavení jsou stále v tomto zařízení a nic se nezměnilo, ale aplikace teď nemůže svá data otevřít. Zkuste to znovu, nebo si před čímkoli dalším uložte kopii datových souborů.",
   "fl.storage.retry": "Zkusit znovu",

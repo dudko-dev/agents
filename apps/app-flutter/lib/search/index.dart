@@ -26,6 +26,7 @@ import 'dart:typed_data';
 import 'package:dudko_agent/dudko_agent.dart' show AbortController, AbortSignal;
 import 'package:flutter/foundation.dart' show ValueNotifier;
 
+import '../storage/full.dart';
 import 'chunk.dart';
 import 'embed.dart';
 import 'limits.dart';
@@ -823,8 +824,10 @@ class LocalSearchIndex {
         }
         _failure = err.kind;
         break;
-      } catch (_) {
+      } catch (e) {
         if (controller.signal.aborted) break;
+        // A vector the store refused for want of room is the person's to hear of, not the index's.
+        StorageFull.report(e);
         _failure = 'failed';
         break;
       } finally {

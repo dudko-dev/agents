@@ -271,6 +271,7 @@
   "fl.storage.title": "Tárhely frissítése",
   "fl.storage.body": "A csevegéseid, jegyzeteid és beállításaid egy új tárhelyre kerülnek ezen az eszközön. Ez csak egyszer történik meg; tartsd nyitva az alkalmazást.",
   "fl.storage.failed": "A tárhelyet nem sikerült frissíteni. Az adataid úgy maradtak, ahogy voltak; az alkalmazás a következő indításkor újra megpróbálja.",
+  "fl.storage.full": "A tárhely megtelt, ezért a legutóbbi módosítások nem lettek mentve. Szabadíts fel helyet, vagy exportálj biztonsági mentést.",
   "fl.storage.errorTitle": "Az adatok nem nyithatók meg",
   "fl.storage.errorBody": "A csevegéseid és a beállításaid továbbra is ezen az eszközön vannak, és semmi sem változott, de az alkalmazás jelenleg nem tudja megnyitni az adatait. Próbáld újra, vagy mentsd el az adatfájlok másolatát, mielőtt bármi mást tennél.",
   "fl.storage.retry": "Próbáld újra",

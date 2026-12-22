@@ -393,6 +393,9 @@ void main() {
     final until = DateTime.now().add(const Duration(seconds: 10));
     while (!(await saved()).contains('Cheapest first.') && DateTime.now().isBefore(until)) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      // Not a wait alone: on a slow runner the database pauses (a timer) in the middle of the
+      // write, and the timers of a widget test go only when it pumps.
+      await tester.pump(const Duration(milliseconds: 1));
     }
     expect(await saved(), contains('Cheapest first.'), reason: 'the app left the screen');
     for (final back in [

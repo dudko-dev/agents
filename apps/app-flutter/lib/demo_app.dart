@@ -91,6 +91,7 @@ import 'skills/import.dart';
 import 'skills/skills_section.dart';
 import 'skills/store.dart';
 import 'storage/app_storage.dart';
+import 'storage/full.dart';
 import 'storage/start_types.dart' show MoveStopped;
 import 'speech/stt_model.dart';
 import 'speech/stt_ui.dart';
@@ -452,6 +453,7 @@ class DemoAppState extends State<DemoApp> {
   @override
   void initState() {
     super.initState();
+    _stopHearingStorageFull = StorageFull.listen(_tellStorageFull);
     _deps.mcp.addListener(_changed);
     _deps.device?.addListener(_changed);
     _deps.models?.addListener(_changed);
@@ -1684,6 +1686,20 @@ class DemoAppState extends State<DemoApp> {
     );
   }
 
+  void Function()? _stopHearingStorageFull;
+
+  /// A save was refused for want of room (`storage/full.dart` tells it once per run, from wherever
+  /// it was refused): the chat on the screen is as it was, the saved copy is not. Says whether it
+  /// was shown - a page that is not on the screen yet leaves it for the next refusal.
+  bool _tellStorageFull() {
+    final messenger = _messenger.currentState;
+    if (!mounted || messenger == null) return false;
+    messenger.showSnackBar(
+      SnackBar(content: Text(tr('fl.storage.full')), duration: const Duration(seconds: 12)),
+    );
+    return true;
+  }
+
   /// Every widget built again, keeping its state: the app's words are read while a widget
   /// builds (`tr`), and a const one would keep the language it was built in.
   void _rebuildAll() {
@@ -2019,6 +2035,7 @@ class DemoAppState extends State<DemoApp> {
 
   @override
   void dispose() {
+    _stopHearingStorageFull?.call();
     _searchIndex.dispose();
     _deps.mcp.removeListener(_changed);
     _deps.device?.removeListener(_changed);

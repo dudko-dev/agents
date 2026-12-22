@@ -32,6 +32,7 @@ import 'search/device/model.dart';
 import 'search/device/platform.dart';
 import 'speech/stt_model.dart';
 import 'speech/stt_platform.dart';
+import 'storage/full_watch.dart';
 import 'storage/start.dart';
 import 'storage/taken.dart';
 import 'storage/error_screen.dart';
@@ -104,6 +105,9 @@ Future<void> runAgentApp({
   Map<String, String> options = const {},
 }) async {
   WidgetsFlutterBinding.ensureInitialized();
+  // A save the storage refused for want of room is told to the person, once (`storage/full.dart`):
+  // the two handlers every error passes learn to see it, and hand every error on as they did.
+  watchStorageFull();
   // The native model engine's notices, in the app's licence page (nothing on the web).
   registerEngineLicences();
   registerSqlEngineLicences();

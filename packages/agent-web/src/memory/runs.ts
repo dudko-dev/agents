@@ -1,5 +1,6 @@
 import type { RunPersistence, RunSnapshot } from '../agent/persistence.js'
-import { openAgentWebDB, RUNS_STORE } from '../storage/db.js'
+import type { IDBPDatabase } from 'idb'
+import { RUNS_STORE, withAgentWebDB } from '../storage/db.js'
 import { postStorageChangeFrom } from '../sync/notices.js'
 import { currentTab, type Tab } from '../sync/tab.js'
 
@@ -76,6 +77,10 @@ export class MemoryRunStore implements RunPersistence {
 export interface IndexedDBRunStoreOptions extends RunStoreOptions {
   /** Database name, forwarded to the shared IDB owner (default 'agent-web'). */
   dbName?: string
+  /** The schema version to open the database at (see `AgentWebDBOptions.version`). */
+  version?: number
+  /** Told when an upgrade is held back (see `AgentWebDBOptions.onBlocked`). */
+  onBlocked?: () => void
 }
 
 /** A JSON round trip: what is left when a tool's output is not structured-cloneable. */
@@ -101,25 +106,36 @@ const jsonSafe = <T>(value: T): T =>
 export class IndexedDBRunStore implements RunPersistence {
   /** The database it lives in, and the name its change notices (`runs`) go out under. */
   readonly dbName: string
+  private readonly version?: number
+  private readonly onBlocked?: () => void
   private readonly keepCompleted: boolean
   private readonly tab: Tab
 
   constructor(opts: IndexedDBRunStoreOptions = {}) {
     this.dbName = opts.dbName ?? 'agent-web'
+    this.version = opts.version
+    this.onBlocked = opts.onBlocked
     this.keepCompleted = opts.keepCompleted ?? false
     this.tab = currentTab()
   }
 
+  /** One operation on the database (`withAgentWebDB`). */
+  private use<T>(f: (db: IDBPDatabase) => Promise<T>): Promise<T> {
+    const { dbName, version, onBlocked } = this
+    return withAgentWebDB({ dbName, version, onBlocked }, f)
+  }
+
   private async put(snapshot: RunSnapshot): Promise<void> {
-    const db = await openAgentWebDB({ dbName: this.dbName })
-    try {
-      await db.put(RUNS_STORE, snapshot, snapshot.runId)
-    } catch (err) {
-      // A tool output holding a function or a DOM node cannot be cloned into the
-      // store; its JSON form can. Losing a checkpoint over it would lose the run.
-      if ((err as { name?: string })?.name !== 'DataCloneError') throw err
-      await db.put(RUNS_STORE, jsonSafe(snapshot), snapshot.runId)
-    }
+    await this.use(async (db) => {
+      try {
+        await db.put(RUNS_STORE, snapshot, snapshot.runId)
+      } catch (err) {
+        // A tool output holding a function or a DOM node cannot be cloned into the
+        // store; its JSON form can. Losing a checkpoint over it would lose the run.
+        if ((err as { name?: string })?.name !== 'DataCloneError') throw err
+        await db.put(RUNS_STORE, jsonSafe(snapshot), snapshot.runId)
+      }
+    })
     postStorageChangeFrom(this.tab, this.dbName, { kind: 'runs', op: 'put', key: snapshot.runId })
   }
 
@@ -145,14 +161,14 @@ export class IndexedDBRunStore implements RunPersistence {
   }
 
   async loadRun(runId: string): Promise<RunSnapshot | null> {
-    const db = await openAgentWebDB({ dbName: this.dbName })
-    return ((await db.get(RUNS_STORE, runId)) as RunSnapshot | undefined) ?? null
+    const run = await this.use((db) => db.get(RUNS_STORE, runId))
+    return (run as RunSnapshot | undefined) ?? null
   }
 
   /** Runs that can still be resumed (executing, stopped or failed), newest first. */
   async resumable(sessionId?: string): Promise<RunSnapshot[]> {
-    const db = await openAgentWebDB({ dbName: this.dbName })
-    return resumableOf((await db.getAll(RUNS_STORE)) as RunSnapshot[], sessionId)
+    const all = await this.use((db) => db.getAll(RUNS_STORE))
+    return resumableOf(all as RunSnapshot[], sessionId)
   }
 
   /** The most recent run that can be resumed — what to offer after a reload. */
@@ -161,14 +177,12 @@ export class IndexedDBRunStore implements RunPersistence {
   }
 
   async delete(runId: string): Promise<void> {
-    const db = await openAgentWebDB({ dbName: this.dbName })
-    await db.delete(RUNS_STORE, runId)
+    await this.use((db) => db.delete(RUNS_STORE, runId))
     postStorageChangeFrom(this.tab, this.dbName, { kind: 'runs', op: 'delete', key: runId })
   }
 
   async clear(): Promise<void> {
-    const db = await openAgentWebDB({ dbName: this.dbName })
-    await db.clear(RUNS_STORE)
+    await this.use((db) => db.clear(RUNS_STORE))
     postStorageChangeFrom(this.tab, this.dbName, { kind: 'runs', op: 'clear' })
   }
 }

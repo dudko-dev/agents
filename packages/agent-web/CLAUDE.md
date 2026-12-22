@@ -50,8 +50,18 @@ behind every decision.
 - `src/storage/db.ts` — the single IndexedDB owner (keys/secrets/sessions): one connection per
   database, closed on `versionchange` (another tab's deletion or upgrade is never held up) and let
   go when the browser closes it; the next use opens it again - a new, empty database after a
-  deletion, a `VersionError` after an upgrade by a newer copy. `tests/db-versionchange.test.ts`
-  (every store; each part has a mutation check).
+  deletion, `VersionError` after an upgrade above the page's version. `tests/db-versionchange.test.ts`
+  (every store; each part has a mutation check). **The version rule** (`tests/db-version-page.test.ts`,
+  every order, same tick, two tabs): with no `version` asked anywhere in the page, the database is
+  opened at `DB_VERSION` (3) and a higher one is `VersionError` - a copy that knows nothing of a newer
+  database is shut out by default, never opened "as it is" (the app's move away from these databases
+  relies on it). Never raise the default for a host's sake: a host that does not ask must never be
+  moved to a version it cannot go back from. A database without the stores is an error, never a
+  write. A `version` a page asked for is remembered per name for its life and used by every opener of
+  the page (one that did not open is forgotten); a connection opened without one is moved to it
+  (closed, reopened). `onBlocked` says an upgrade is held back and goes wherever `version` goes. Every
+  store of the package runs its operation through `withAgentWebDB`, which the move waits for: a new
+  store operation must use it too, not hold a handle from `openAgentWebDB` across an await.
 - `src/llm/` — `generate`/`stream`/`generateStructured` (`generateText` with `Output.object`: AI
   SDK v7 deprecates `generateObject` / `streamObject`, do not bring them back; the helper keeps a
   failed attempt a `NoObjectGeneratedError` with `usage` and `finishReason`), `tool-loop`, `context-editing`
@@ -371,7 +381,9 @@ behind every decision.
 - `src/context-window.ts` — the model's real window (read from WebLLM models),
   compaction sized to it, tool search by definition size, the clear
   `ContextWindowExceededError`.
-- `src/files/` — `vfs` (VirtualFileSystem, IndexedDB `files` store) + `tools`
+- `src/files/` — `vfs` (VirtualFileSystem over a `VfsStore`: `store.ts` has the interface, the memory
+  store and the IndexedDB `files` store, key `<namespace>:<path>`; the Dart and Rust cores have the
+  same four-method seam; `tests/vfs-store.test.ts`) + `tools`
   (createFileTools). `fs_write` / `fs_delete` (and the sandbox's `fs.writeFile`, `sandbox/index.ts`)
   emit `file.written` / `file.deleted` through the tool's run context, AFTER the write succeeded:
   it is how a UI knows the files of a turn. `fs_read` takes an optional line range (`startLine` /

@@ -260,6 +260,18 @@ test('versionchange: an upgrade by another connection (a newer copy) is not held
   assert.deepEqual(await memory.load('s'), [])
 })
 
+test('versionchange: after an upgrade a page that asked for a version cannot open it, saying so', async () => {
+  const dbName = freshName()
+  const memory = new IndexedDBStore({ dbName, version: 3 })
+  await memory.replace('s', [{ role: 'user', content: 'hi' }])
+  assert.equal(await upgradeFromAnotherConnection(dbName, 99), 'upgraded')
+  await assert.rejects(memory.load('s'), { name: 'VersionError' })
+  // Each call asks again (nothing failed is kept): once the database is back to what this page
+  // asked for - deleted here - it opens again.
+  assert.equal(await deleteFromAnotherConnection(dbName), 'deleted')
+  assert.deepEqual(await memory.load('s'), [])
+})
+
 test('versionchange: a connection the browser closed by itself (site data cleared) is let go - the next use opens a new one', async () => {
   const dbName = freshName()
   const memory = new IndexedDBStore({ dbName })

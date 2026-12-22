@@ -278,6 +278,7 @@
   "fl.storage.title": "A atualizar o armazenamento",
   "fl.storage.body": "As suas conversas, notas e definições estão a ser movidas para um novo armazenamento neste dispositivo. Acontece apenas uma vez; mantenha a aplicação aberta.",
   "fl.storage.failed": "Não foi possível atualizar o armazenamento. Os seus dados estão como estavam; a aplicação volta a tentar no próximo arranque.",
+  "fl.storage.full": "O armazenamento está cheio, por isso as suas últimas alterações não foram guardadas. Liberte espaço ou exporte uma cópia de segurança.",
   "fl.storage.errorTitle": "Não é possível abrir os dados",
   "fl.storage.errorBody": "As suas conversas e definições continuam neste dispositivo e nada foi alterado, mas a aplicação não consegue abrir os seus dados neste momento. Tente novamente ou guarde uma cópia dos ficheiros de dados antes de fazer qualquer outra coisa.",
   "fl.storage.retry": "Tentar novamente",

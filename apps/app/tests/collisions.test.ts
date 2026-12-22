@@ -130,6 +130,19 @@ describe('uploads and attachments: nothing is replaced silently', () => {
     assert.ok(sameNameIgnoringCase('Report.PDF', 'report.pdf'))
     assert.equal(await textAt(files, '/uploads/Report.PDF'), 'one')
   })
+  test("the composer's view is the workspace for everything else: it reads, lists and removes the same files", async () => {
+    const files = make()
+    const composer = files.forComposer()
+    await files.write('/media/picture.txt', 'made by a tool')
+    assert.equal((await composer.read('/media/picture.txt'))?.content, 'made by a tool')
+    assert.ok(await composer.readDataUrl('/media/picture.txt'))
+    assert.deepEqual(
+      (await composer.list('/media')).map((f) => f.path),
+      ['/media/picture.txt'],
+    )
+    assert.equal(await composer.delete('/media/picture.txt'), true)
+    assert.equal(await files.read('/media/picture.txt'), undefined)
+  })
   test("the composer's view: attachments are placed, with where they landed noted; the agent's own writes are not touched", async () => {
     const files = make()
     const composer = files.forComposer()
