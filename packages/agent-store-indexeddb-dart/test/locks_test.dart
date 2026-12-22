@@ -3,12 +3,33 @@
 library;
 
 // Web Locks as a function: one holder at a time, freed when the body ends or fails.
+//
+// The browser grants and queues a lock in its own time, so no number of turns or delay proves that
+// a holder is in, or that another is kept out: the tests wait for what they are about - a body says
+// it is in, the browser says a request waits.
 import 'dart:async';
+import 'dart:js_interop';
 
 import 'package:dudko_agent_store_indexeddb/dudko_agent_store_indexeddb.dart';
 import 'package:test/test.dart';
+import 'package:web/web.dart';
 
 import 'support/db.dart';
+
+/// How many requests the browser keeps waiting for the lock [name].
+Future<int> waitingFor(String name) async {
+  final state = await window.navigator.locks.query().toDart;
+  return state.pending.toDart.where((lock) => lock.name == name).length;
+}
+
+/// Returns once [done] holds; fails the test, saying [what] did not happen, if it never does.
+Future<void> until(FutureOr<bool> Function() done, String what) async {
+  final watch = Stopwatch()..start();
+  while (!await done()) {
+    if (watch.elapsed > const Duration(seconds: 30)) fail('after 30 s still not: $what');
+    await Future<void>.delayed(const Duration(milliseconds: 1));
+  }
+}
 
 void main() {
   test('this browser has Web Locks', () {
@@ -18,22 +39,27 @@ void main() {
   test('two holders of one name run one after the other', () async {
     final name = freshName('lock');
     final log = <String>[];
-    final first = Completer<void>();
+    final aIn = Completer<void>();
+    final release = Completer<void>();
     final a = withWebLock(name, () async {
       log.add('a in');
-      await first.future;
+      aIn.complete();
+      await release.future;
       log.add('a out');
       return 'a';
     });
-    // Let `a` take the lock before `b` asks.
-    await flush();
+    await aIn.future;
     final b = withWebLock(name, () async {
       log.add('b in');
       return 'b';
     });
-    await flush();
+    // The browser has b's request: it waits, or - were the lock no lock - b is in.
+    await until(
+      () async => log.contains('b in') || await waitingFor(name) == 1,
+      'b waits or is in',
+    );
     expect(log, ['a in'], reason: 'b waits');
-    first.complete();
+    release.complete();
     expect(await a, 'a');
     expect(await b, 'b');
     expect(log, ['a in', 'a out', 'b in']);
@@ -41,9 +67,13 @@ void main() {
 
   test('ifAvailable does not wait, and does not run the body', () async {
     final name = freshName('lock');
+    final aIn = Completer<void>();
     final held = Completer<void>();
-    final a = withWebLock(name, () => held.future.then((_) => 1));
-    await flush();
+    final a = withWebLock(name, () {
+      aIn.complete();
+      return held.future.then((_) => 1);
+    });
+    await aIn.future;
     var ran = false;
     final got = await withWebLock(name, () async {
       ran = true;
@@ -70,11 +100,11 @@ void main() {
       return 1;
     }, shared: true).then((v) => v!);
     final readers = [reader(), reader(), reader()];
-    await flush();
+    await until(() => inside == 3, 'three readers in at once');
     expect(most, 3);
     var wrote = false;
     final writer = withWebLock(name, () async => wrote = true);
-    await flush();
+    await until(() async => wrote || await waitingFor(name) == 1, 'the writer waits or wrote');
     expect(wrote, isFalse);
     release.complete();
     await Future.wait(readers);
