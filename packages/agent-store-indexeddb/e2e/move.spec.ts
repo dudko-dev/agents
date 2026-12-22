@@ -1288,9 +1288,9 @@ test.describe('the search index and the new store that has a model already', () 
   // "Search by meaning" turned off in an old tab, then the move again.
   const droppedAfterMove = (
     lab: import('@playwright/test').Page,
-    o: { own?: boolean; old?: boolean },
+    o: { own?: boolean; old?: boolean; renamed?: boolean },
   ) =>
-    lab.evaluate(async ({ own, old }) => {
+    lab.evaluate(async ({ own, old, renamed }) => {
       await __old.seed()
       const backend = await __lib.IndexedDbStorage.open('dropped', { broadcast: false })
       // A backend without the optional operation, as the contract says it.
@@ -1322,6 +1322,8 @@ test.describe('the search index and the new store that has a model already', () 
           items: [{ textHash: 'own', dim: 1, vec: 'AACAPw==' }],
         })
       }
+      // The new store's vectors are another model's by now, and there is none of them.
+      if (renamed) await backend.call('vectors.setModel', { model: 'another' })
       await __old.oldTab.dropVectors()
       await __lib.move.moveFromIdb({ backend: given, parseSkill: __old.parseSkillMarkdown })
       return {
@@ -1346,6 +1348,12 @@ test.describe('the search index and the new store that has a model already', () 
     const out = await droppedAfterMove(lab, { own: true })
     expect(out.model).toEqual({ model: 'embed-small' })
     expect(out.hashes).toEqual(['own'])
+  })
+
+  test('a name the move did not set is left, with no vector under it', async ({ lab }) => {
+    const out = await droppedAfterMove(lab, { renamed: true })
+    expect(out.complete).toBe(true)
+    expect(out.model).toEqual({ model: 'another' })
   })
 
   test('a backend without `vectors.forget` keeps the name, and the move completes', async ({
