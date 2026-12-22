@@ -5,6 +5,7 @@
 // The page holds no logic of its own and is never shipped: it only hands the browser's IndexedDB,
 // BroadcastChannel and Web Locks to the code under test, and lets a test call it from outside
 // (`page.evaluate`).
+import { patchEquivalence } from '../../agent-protocol/storage/src/patch-equivalence.ts'
 import { ConformanceStore } from '../src/conformance.ts'
 import { StoreCore } from '../src/core.ts'
 import * as idb from '../src/idb.ts'
@@ -288,6 +289,7 @@ Object.assign(globalThis, {
     ...lib,
     move,
     ConformanceStore,
+    patchEquivalence,
     StoreCore,
     Sha256,
     idb,

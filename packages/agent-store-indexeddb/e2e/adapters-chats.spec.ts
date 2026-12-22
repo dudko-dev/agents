@@ -6,13 +6,14 @@
 //
 // The intended differences (each is a test below, and a line of the pull request):
 //  - "saved since" is the store's counter, not the windows' clocks: a clock that is behind, or two
-//    saves of one millisecond, lose no turn;
+//    saves of one millisecond, lose no turn - and in such a merge the messages the window moved
+//    stay in the order they are stored in;
 //  - messages are stored as JSON with the store's own encoding (`encoding.ts`): an `undefined`
 //    field is gone and `-0` is `0`; everything else a clone holds comes back;
 //  - a turn followed from another window (`remote`) is not written, also by `put`;
 //  - a field a record has beyond `ChatRecord`'s (and `source`) is not kept;
-//  - a message id the contract refuses (empty, a NUL) comes back as its encoding, a message with no
-//    id comes back with `legacy-…`, a repeated one as `<id>~2`;
+//  - a message with no id comes back with `legacy-…`, a repeated one as `<id>~2`; one whose id the
+//    contract refuses (empty, a NUL) is stored under its encoding and comes back with its own;
 //  - times are whole numbers from 0.
 import { expect, test } from './helpers.ts'
 
@@ -94,7 +95,8 @@ test.describe('chats: the same calls, the same answers', () => {
         const w = __ad.chatWindow(p.port, 'chat')
         await w.read()
         for (let i = 0; i < 25; i += 1) {
-          const next = __ad.said(1000 + w.messages.length, 100 + i, { content: `${tag}${i}` })
+          // A turn begins when it is made: after whatever its window shows.
+          const next = __ad.said(1000 + w.messages.length, Date.now(), { content: `${tag}${i}` })
           await w.save([...w.messages, next], Date.now())
         }
       }, tag)
@@ -116,6 +118,248 @@ test.describe('chats: the same calls, the same answers', () => {
       const mine = contents.filter((c) => c.startsWith(tag))
       expect(mine, tag).toEqual(Array.from({ length: 25 }, (_, i) => `${tag}${i}`))
     }
+  })
+
+  for (const marks of [true, false]) {
+    test(`two views of one page that share message objects: neither save takes the other’s turn (marks: ${marks})`, async ({
+      adapters,
+    }) => {
+      const out = await adapters.evaluate(async (marks) => {
+        const p = await __ad.chatPair(`views-${marks}`)
+        const out: any = {}
+        for (const side of ['old', 'port'] as const) {
+          const store = p[side]
+          await __ad.chatWindow(store, 'c').save([__ad.said(0), __ad.said(1)], 1000)
+          const read = (await store.get('c'))! as any
+          // Each view has its own base; the message objects, and the mark with them, are the same.
+          const base = () => ({
+            known: new Set(read.messages),
+            updatedAt: read.updatedAt,
+            ...(marks ? { mark: read.mark } : {}),
+          })
+          const save = (content: string, began: number, at: number) =>
+            store.save(
+              {
+                ...read,
+                updatedAt: at,
+                messages: [...read.messages, __ad.said(2, began, { content })],
+              },
+              base(),
+            )
+          await save('from A', 300, 1001)
+          const b = await save('from B', 400, 1002)
+          out[side] = {
+            merged: b.merged,
+            stored: (await store.get('c'))!.messages.map((m: any) => [m.id, m.content]),
+          }
+        }
+        return out
+      }, marks)
+      expect(out.port).toEqual(out.old)
+      expect(out.old.merged).toBe(true)
+      expect(out.old.stored.map((m: any) => m[1])).toEqual([
+        'message 0',
+        'message 1',
+        'from A',
+        'from B',
+      ])
+    })
+  }
+
+  // A save that changes the usage alone leaves the chat's time and its message objects as they
+  // were: nothing but the mark tells the view before it from the view after it.
+  for (const marks of [true, false]) {
+    test(`a turn finished or regenerated after a save that moved no time (marks: ${marks})`, async ({
+      adapters,
+    }) => {
+      const out = await adapters.evaluate(async (marks) => {
+        const out: any[] = []
+        const clocks = {
+          behind: [300, 250, 260],
+          'one millisecond': [300, 300, 300],
+          ahead: [300, 301, 302],
+        }
+        for (const [clock, [first, second, third]] of Object.entries(clocks)) {
+          for (const turn of ['finished', 'regenerated']) {
+            const p = await __ad.chatPair(`still-${marks}-${turn}-${first}-${second}`)
+            const sides: any = {}
+            for (const side of ['old', 'port'] as const) {
+              const w = __ad.chatWindow(p[side], 'c', { marks })
+              const answer = __ad.said(1, 101, { content: '', pending: true })
+              const shown = [__ad.said(0), answer]
+              await w.save(shown, first!)
+              await w.save(shown, second!, { inputTokens: 5, outputTokens: 1, totalTokens: 6 })
+              const last =
+                turn === 'finished'
+                  ? { ...answer, content: 'answer', pending: false }
+                  : __ad.said(3, 103, { content: 'again' })
+              const { merged } = await w.save([shown[0]!, last], third!)
+              const stored = (await p[side].get('c'))!.messages
+              sides[side] = { merged, stored: stored.map((m: any) => [m.id, m.content]) }
+            }
+            out.push({ clock, turn, ...sides })
+          }
+        }
+        return out
+      }, marks)
+      expect(out).toHaveLength(6)
+      for (const { clock, turn, old, port } of out) {
+        expect({ clock, turn, ...port }).toEqual({ clock, turn, ...old })
+        expect(old.merged).toBe(false)
+        expect(old.stored.map((m: any) => m[1])).toEqual([
+          'message 0',
+          turn === 'finished' ? 'answer' : 'again',
+        ])
+      }
+    })
+  }
+
+  // One window, whatever it does: a turn begun and finished, regenerated, edited, trimmed, the
+  // usage alone, read again - by a clock that often stands still or goes back.
+  test('one window at random, by a clock that stands still and goes back: as the old history after every step', async ({
+    adapters,
+  }) => {
+    test.setTimeout(180_000)
+    const out = await adapters.evaluate(async () => {
+      const run = async (side: 'old' | 'port', seed: number, marks: boolean) => {
+        const p = await __ad.chatPair(`still-${seed}-${marks}`)
+        let state = seed * 7919 + 1
+        const random = (n: number) => (state = (state * 48271) % 2147483647) % n
+        const w = __ad.chatWindow(p[side], 'c', { marks })
+        const log: unknown[] = []
+        let made = 0
+        let at = 1000
+        let used = 0
+        const turn = (over: Record<string, unknown> = {}) => {
+          made += 1
+          return __ad.said(made, 100 + made, { id: `n${made}`, content: `turn ${made}`, ...over })
+        }
+        const usage = () => ({ inputTokens: used, outputTokens: 0, totalTokens: used })
+        await w.save([turn(), turn()], at, usage())
+        for (let step = 0; step < 50; step += 1) {
+          at += [0, 0, 1, -5][random(4)]!
+          const kind = random(8)
+          if (kind === 0) {
+            await w.read()
+          } else {
+            const shown = [...w.messages]
+            const last = shown.length - 1
+            if (kind === 1 && last >= 0) {
+              shown[last] = { ...shown[last]!, content: `done ${step}`, pending: false }
+            } else if (kind === 2 && last >= 0) {
+              shown[last] = turn()
+            } else if (kind === 3 && last >= 0) {
+              const i = random(shown.length)
+              shown[i] = { ...shown[i]!, content: `edit ${step}` }
+            } else if (kind === 4 && shown.length > 1) {
+              shown.splice(random(shown.length), 1)
+            } else if (kind === 5) {
+              used += 1
+            } else {
+              shown.push(turn(), turn({ content: '', pending: true }))
+            }
+            const { merged } = await w.save(shown, at, usage())
+            log.push([step, kind, merged])
+          }
+          const record = (await p[side].get('c'))!
+          log.push([
+            record.messages.map((m: any) => [m.id, m.content, m.pending]),
+            record.totalUsage,
+          ])
+        }
+        return log
+      }
+      const differing: unknown[] = []
+      let saves = 0
+      for (let seed = 1; seed <= 6; seed += 1) {
+        for (const marks of [true, false]) {
+          const old = await run('old', seed, marks)
+          const port = await run('port', seed, marks)
+          saves += old.filter((e: any) => e.length === 3).length
+          const at = old.findIndex((e, i) => JSON.stringify(e) !== JSON.stringify(port[i]))
+          if (at >= 0 || old.length !== port.length) {
+            const around = (log: unknown[]) => log.slice(Math.max(0, at - 2), at + 1)
+            differing.push({ seed, marks, at, old: around(old), port: around(port) })
+          }
+        }
+      }
+      return { differing, saves }
+    })
+    expect(out.differing).toEqual([])
+    expect(out.saves).toBeGreaterThan(400)
+  })
+
+  // Deterministic, so that both stores see the same order of saves. Turn times are any: a turn
+  // may have begun before turns its window already shows.
+  test('two windows taking turns at random: turns, edits, trims and reads, the same after every step', async ({
+    adapters,
+  }) => {
+    test.setTimeout(120_000)
+    const out = await adapters.evaluate(async () => {
+      const run = async (side: 'old' | 'port', seed: number) => {
+        const p = await __ad.chatPair(`turns-${seed}`)
+        let state = seed * 7919 + 1
+        const random = (n: number) => (state = (state * 48271) % 2147483647) % n
+        const windows = [__ad.chatWindow(p[side], 'c'), __ad.chatWindow(p[side], 'c')]
+        const log: unknown[] = []
+        let made = 0
+        let at = 1000
+        const turn = (content?: string) => {
+          made += 1
+          return __ad.said(made, 100 + random(40), {
+            id: `n${made}`,
+            content: content ?? `turn ${made}`,
+          })
+        }
+        await windows[0]!.save([turn(), turn()], (at += 1))
+        await windows[1]!.read()
+        for (let step = 0; step < 40; step += 1) {
+          const which = random(3) === 0 ? 1 : 0
+          const w = windows[which]!
+          const kind = random(8)
+          if (kind === 0) {
+            await w.read()
+          } else {
+            const shown = [...w.messages]
+            if (kind === 1 && shown.length > 0) {
+              const i = random(shown.length)
+              shown[i] = { ...shown[i]!, content: `edit ${step}` }
+            } else if (kind === 2 && shown.length > 1) {
+              shown.splice(random(shown.length), 1)
+            } else if (kind === 3 && shown.length > 1) {
+              shown.pop()
+              shown.push(turn())
+            } else {
+              shown.push(turn(), ...(random(2) ? [turn()] : []))
+            }
+            const { merged } = await w.save(shown, (at += 1))
+            log.push([step, which, kind, merged])
+          }
+          const record = await p[side].get('c')
+          log.push(record!.messages.map((m: any) => [m.id, m.content, m.startedAt]))
+        }
+        return log
+      }
+      const differing: unknown[] = []
+      let merges = 0
+      for (let seed = 1; seed <= 12; seed += 1) {
+        const old = await run('old', seed)
+        const port = await run('port', seed)
+        merges += old.filter((e: any) => e.length === 4 && e[3] === true).length
+        const at = old.findIndex((e, i) => JSON.stringify(e) !== JSON.stringify(port[i]))
+        if (at >= 0 || old.length !== port.length) {
+          differing.push({
+            seed,
+            at,
+            old: old.slice(at - 1, at + 1),
+            port: port.slice(at - 1, at + 1),
+          })
+        }
+      }
+      return { differing, merges }
+    })
+    expect(out.differing).toEqual([])
+    expect(out.merges).toBeGreaterThan(40)
   })
 
   test('a chat deleted in one tab and saved again by a tab that still shows it is back, as that tab shows it', async ({
@@ -208,7 +452,7 @@ test.describe('chats: the same calls, the same answers', () => {
       let fail = false
       const backend = {
         call: async (op: string, args: any) => {
-          if (fail && /put|save|delete/.test(op)) throw new Error('no room')
+          if (fail && /put|save|patch|delete/.test(op)) throw new Error('no room')
           return real.call(op, args)
         },
       }
@@ -408,6 +652,29 @@ test.describe('chats: where the two differ on purpose', () => {
     for (const all of out.old) expect(all).not.toContain('A')
   })
 
+  // What follows from the difference above: where only the ports merge, the known messages stay in
+  // the order they are stored in, whatever order the window shows them in.
+  test('a window that moved messages, saving onto a turn its clock hides: the ports keep the order', async ({
+    adapters,
+  }) => {
+    const out = await adapters.evaluate(async () => {
+      const p = await __ad.chatPair('moved')
+      const run = async (store: any) => {
+        const a = __ad.chatWindow(store, 'c')
+        await a.save([__ad.said(0), __ad.said(1), __ad.said(2)], 500)
+        const b = __ad.chatWindow(store, 'c')
+        await b.read()
+        await b.save([...b.messages, __ad.said(3)], 500)
+        const [first, second, third] = a.messages
+        await a.save([first!, third!, second!], 500)
+        return (await store.get('c')).messages.map((m: any) => m.id)
+      }
+      return { old: await run(p.old), port: await run(p.port) }
+    })
+    expect(out.old).toEqual(['msg-0', 'msg-2', 'msg-1'])
+    expect(out.port).toEqual(['msg-0', 'msg-1', 'msg-2', 'msg-3'])
+  })
+
   test('an undefined field is gone, where the clone kept it; a function is refused by both', async ({
     adapters,
   }) => {
@@ -451,7 +718,7 @@ test.describe('chats: where the two differ on purpose', () => {
     expect(out).toEqual({ old: ['msg-0', 'msg-1'], port: ['msg-0'] })
   })
 
-  test('a field of a record beyond a chat’s is not kept; times are whole; a refused message id is encoded', async ({
+  test('a field of a record beyond a chat’s is not kept; times are whole; a refused message id comes back', async ({
     adapters,
   }) => {
     const out = await adapters.evaluate(async () => {
@@ -481,7 +748,7 @@ test.describe('chats: where the two differ on purpose', () => {
     })
     const both = { source: 'kept', content: 'message 0' }
     expect(out.old).toEqual({ ...both, pinned: true, times: [1.5, 2.5], idKept: true })
-    expect(out.port).toEqual({ ...both, pinned: null, times: [1, 2], idKept: false })
+    expect(out.port).toEqual({ ...both, pinned: null, times: [1, 2], idKept: true })
   })
 })
 

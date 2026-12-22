@@ -77,7 +77,7 @@ Future<String> readWorkspaceText(
     throw StateError('"$path" is a binary file (${f.mimeType}) and cannot be read as text');
   }
   // `atob`: each byte one character.
-  final text = f.encoding == 'base64' ? latin1.decode(base64Decode(f.content)) : f.content;
+  final text = f.encoding == 'base64' ? latin1.decode(f.bytes) : f.content;
   if (text.length > maxChars) {
     throw StateError('"$path" is ${text.length} characters; the sandbox reads at most $maxChars');
   }

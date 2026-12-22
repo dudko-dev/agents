@@ -94,6 +94,11 @@
         },
         "updatedAt": {
           "$ref": "model.schema.json#/$defs/Millis"
+        },
+        "messageCount": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The chat's live messages, counted in the transaction that read or wrote this header. A backend may leave it out."
         }
       },
       "required": [
@@ -646,6 +651,36 @@
         "json"
       ]
     },
+    "PatchChatMessage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "json": {
+          "$ref": "#/$defs/ChatMessage"
+        },
+        "blobRefs": {
+          "type": "array",
+          "items": {
+            "$ref": "model.schema.json#/$defs/Sha256"
+          },
+          "uniqueItems": true
+        },
+        "after": {
+          "anyOf": [
+            {
+              "$ref": "model.schema.json#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "json",
+        "after"
+      ]
+    },
     "LegacyKeyArg": {
       "type": "string",
       "description": "The key the record had in an older store, when it breaks the rules of an id and the key given is its encoding (`legacyId`, see the README \"Legacy keys\"): kept in the row as `legacyKey`, returned by reads and written back by a backup. Left as it is when absent. A key that is not the `legacyId` of this one is `invalid_argument`."
@@ -1073,6 +1108,98 @@
           "merged",
           "chat",
           "messages"
+        ]
+      },
+      "errors": [
+        "invalid_argument",
+        "blob_missing"
+      ],
+      "notice": {
+        "kind": "chats",
+        "op": "put",
+        "key": "id"
+      }
+    },
+    "messages.patchChat": {
+      "port": "records.messages",
+      "summary": "Save a chat by what changed in it since the window last read or wrote it: `messages.saveChat` of a view on a base that matches, without sending the rest of the view (README, \"Saving one turn\"). Applied only when the chat is live and its `changeSeq` is `since`; then the chat ends up exactly as `saveChat` with `base.changeSeq = since` would leave it, given the view made of the stored messages without those of `remove`, each message of `put` in its place (a stored id keeps its place; a new one comes right after `after`, or first when `after` is null), and every message not in `put` as it is stored, with its references. `put` is in reading order, and for every entry `after` is the id right before it in that view. Otherwise the answer is `stale` and nothing is written: the chat is not there, `changeSeq` differs, an id of `remove` is not a live message, an `after` is not where it says, or there is no room for a new message between two `ord`s (the caller saves the whole view with `saveChat`). The caller sends it for a chat whose `ord`s are strictly increasing, as `saveChat` leaves them. A backend may not have it: it answers `invalid_argument` \"not implemented\".",
+      "params": {
+        "properties": {
+          "id": {
+            "$ref": "model.schema.json#/$defs/Id"
+          },
+          "since": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "title": {
+            "type": "string"
+          },
+          "createdAt": {
+            "$ref": "model.schema.json#/$defs/Millis"
+          },
+          "contentAt": {
+            "$ref": "model.schema.json#/$defs/Millis"
+          },
+          "usage": {
+            "$ref": "model.schema.json#/$defs/Json"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "put": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/PatchChatMessage"
+            }
+          },
+          "remove": {
+            "type": "array",
+            "items": {
+              "$ref": "model.schema.json#/$defs/Id"
+            },
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "id",
+          "since",
+          "title",
+          "createdAt",
+          "contentAt",
+          "put",
+          "remove"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "`stale`: nothing was written and `chat` is null. Otherwise `chat` is the header now.",
+        "properties": {
+          "stale": {
+            "type": "boolean"
+          },
+          "chat": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ChatHeader"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "stale",
+          "chat"
         ]
       },
       "errors": [

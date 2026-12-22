@@ -4,7 +4,7 @@ The agent's storage in a browser, as the shared storage contract defines it: **c
 messages, the agent's own session memory, runs and their journal, files, blobs, skills, lessons,
 memory facts, settings, the search index** - over one IndexedDB database, for the web app, the
 Chrome extension and any TypeScript host. It implements the ports of the contract
-([`packages/agent-protocol/storage`](../agent-protocol/storage), version 1): 68 operations, and
+([`packages/agent-protocol/storage`](../agent-protocol/storage), version 1): 69 operations, and
 every scenario of the contract and every chat-merge case passes on it in a real browser.
 
 Private to the monorepo (never on npm), the TypeScript sibling of

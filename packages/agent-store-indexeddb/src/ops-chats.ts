@@ -15,6 +15,15 @@ import {
 } from './ports.ts'
 import { table, type Row } from './tables.ts'
 
+/** Above this many new rows of a save, the old rows are read in one go. */
+const MANY = 32
+
+/** A request asked for and awaited later: its failure is not unhandled until then. */
+const asked = <T>(p: Promise<T>): Promise<T> => {
+  p.catch(() => undefined)
+  return p
+}
+
 // A write of a message touches the chat's header and the references to blobs (and so the blobs).
 const ALL = ['chats', 'messages', 'blob_refs', 'blobs', 'blob_parts']
 
@@ -102,6 +111,30 @@ export const opsOfChats = (c: StoreCore): Record<string, Op> => {
   const chatRow = (tx: Tx, owner: string, id: string) => tx.get(chats, [owner, id])
   const messageRow = (tx: Tx, owner: string, chatId: string, msgId: string) =>
     tx.get(messages, [owner, chatId, msgId])
+  const countKey = (owner: string, chatId: unknown) => JSON.stringify([owner, chatId])
+  // A header with the number of the chat's live messages, counted in the same transaction: the
+  // index holds the live ones only, and a count reads no row. It still walks the range, so what was
+  // counted at the header's `changeSeq` is not counted again (`Counts`).
+  const counted = async <H extends { id: unknown; changeSeq: unknown }>(
+    tx: Tx,
+    owner: string,
+    head: H,
+  ) => {
+    const key = countKey(owner, head.id)
+    const changeSeq = head.changeSeq as number
+    let messageCount = c.counts.get(key, changeSeq)
+    if (messageCount === undefined) {
+      const counted = await tx.count(messages, {
+        index: 'order',
+        lower: [owner, head.id as string],
+        upper: [owner, head.id as string, top],
+      })
+      tx.committed.push(() => c.counts.set(key, changeSeq, counted))
+      messageCount = counted
+    }
+    return { ...head, messageCount }
+  }
+  const headerOf = (tx: Tx, owner: string, r: Row) => counted(tx, owner, header(r))
 
   // ---- chats
 
@@ -123,16 +156,16 @@ export const opsOfChats = (c: StoreCore): Record<string, Op> => {
     })
     await tx.put(chats, row)
     tx.notice({ kind: 'chats', op: 'put', key: id })
-    return header(row)
+    return headerOf(tx, owner, row)
   }
 
   const get: Op['run'] = async (tx, a, owner) => {
     const r = await chatRow(tx, owner, a.id)
-    return live(r) ? header(r!) : null
+    return live(r) ? headerOf(tx, owner, r!) : null
   }
 
-  const list: Op['run'] = (tx, a, owner) =>
-    c.page(tx, 'chats.list', a, owner, {
+  const list: Op['run'] = async (tx, a, owner) => {
+    const page = await c.page(tx, 'chats.list', a, owner, {
       types: 'nns',
       t: chats,
       index: 'recent',
@@ -143,6 +176,9 @@ export const opsOfChats = (c: StoreCore): Record<string, Op> => {
       item: header,
       keyOf: (r) => [r.content_at, r.created_at, r.id],
     })
+    const heads = page.items as ReturnType<typeof header>[]
+    return { ...page, items: await Promise.all(heads.map((h) => counted(tx, owner, h))) }
+  }
 
   const rename: Op['run'] = async (tx, a, owner) => {
     const id: string = a.id
@@ -155,7 +191,7 @@ export const opsOfChats = (c: StoreCore): Record<string, Op> => {
     row!.updated_at = s.at
     await tx.put(chats, row!)
     tx.notice({ kind: 'chats', op: 'put', key: id })
-    return header(row!)
+    return headerOf(tx, owner, row!)
   }
 
   const del: Op['run'] = async (tx, a, owner) => {
@@ -169,6 +205,7 @@ export const opsOfChats = (c: StoreCore): Record<string, Op> => {
       await c.dropRefs(tx, owner, 'message', refId(id, msgId))
     }
     await c.tombstone(tx, 'chats', [owner, id], owner)
+    tx.committed.push(() => c.counts.delete(countKey(owner, id)))
     tx.notice({ kind: 'chats', op: 'delete', key: id })
     return { deleted: true }
   }
@@ -336,6 +373,21 @@ export const opsOfChats = (c: StoreCore): Record<string, Op> => {
     // read each, not one a message - a save of one more turn of a long chat is bounded by that turn.
     const rows = new Map<string, Row>(liveIds)
     const refs = await c.refsUnder(tx, owner, 'message', refId(id, ''))
+    // A row that is not live can be a deleted one, whose key the new row keeps: asked for one by
+    // one, or all at once when many are new.
+    const fresh = fin.filter((f) => !liveIds.has(f.msgId))
+    const before = new Map<string, Row | null>()
+    if (fresh.length > MANY) {
+      for (const r of await tx.prefixRows(messages, [owner, id])) {
+        before.set(r.msg_id as string, r)
+      }
+    } else {
+      for (const f of fresh) before.set(f.msgId, await messageRow(tx, owner, id, f.msgId))
+    }
+    // Numbers for the rows of this save, the store's counter written once; and the rows' writes
+    // asked for without waiting for one another (they are written in the order asked).
+    const seqs = await c.sequence(tx, owner)
+    const writes: Promise<void>[] = []
     for (let i = 0; i < fin.length; i += 1) {
       const f = fin[i]!
       const prev = liveIds.get(f.msgId)
@@ -343,10 +395,9 @@ export const opsOfChats = (c: StoreCore): Record<string, Op> => {
       const sameRefs =
         f.refs === null || (f.refs.length === have.length && f.refs.every((s) => have.includes(s)))
       if (prev && jsonEquals(dec(prev.json), f.json) && prev.ord === ords[i] && sameRefs) continue
-      const s = await c.stamp(tx, owner)
+      const s = seqs.stamp()
       tx.tick()
-      // A row that is not live can be a deleted one, whose key the new row keeps.
-      const old = prev ?? (await messageRow(tx, owner, id, f.msgId))
+      const old = prev ?? before.get(f.msgId)
       const row = messageOf(owner, id, f.msgId, {
         ord: ords[i],
         json: f.json,
@@ -354,7 +405,7 @@ export const opsOfChats = (c: StoreCore): Record<string, Op> => {
         seq: s.seq,
         at: s.at,
       })
-      await tx.put(messages, row)
+      writes.push(asked(tx.put(messages, row)))
       rows.set(f.msgId, row)
       // With nothing held and nothing wanted there is nothing to set.
       if (f.refs !== null && (f.refs.length > 0 || have.length > 0)) {
@@ -362,6 +413,8 @@ export const opsOfChats = (c: StoreCore): Record<string, Op> => {
       }
       wrote = true
     }
+    await Promise.all(writes)
+    await seqs.save()
     const rec = out.record
     const unchanged =
       storedChat !== null &&
@@ -388,22 +441,196 @@ export const opsOfChats = (c: StoreCore): Record<string, Op> => {
       )
     }
     if (tx.writes > 0) tx.notice({ kind: 'chats', op: 'put', key: id })
-    const header0 = await chatRow(tx, owner, id)
+    const head = header((await chatRow(tx, owner, id))!)
     const outMessages: unknown[] = []
     for (const f of fin) outMessages.push(messageOut(rows.get(f.msgId)!))
-    return { merged: out.merged, chat: header(header0!), messages: outMessages }
+    // The answer holds the chat's messages: they need no count.
+    const messageCount = outMessages.length
+    tx.committed.push(() => c.counts.set(countKey(owner, id), head.changeSeq, messageCount))
+    return { merged: out.merged, chat: { ...head, messageCount }, messages: outMessages }
+  }
+
+  // ---- saving one turn
+
+  // `saveChat` of a view on a base that matches, the rest of the view not sent: only the rows
+  // `put` and `remove` name are read, and their neighbours in reading order.
+  const patchChat: Op['run'] = async (tx, a: Args, owner) => {
+    const id: string = a.id
+    const put: { json: any; blobRefs?: string[]; after: string | null }[] = a.put
+    const remove: string[] = a.remove
+    const invalid = (why: string) => new StorageError(ErrorCode.invalidArgument, why)
+    const given = new Set<string>()
+    for (const p of put) {
+      if (p.json.remote === true) throw invalid('a remote message cannot be put')
+      if (given.has(p.json.id)) throw invalid(`two messages have the id ${p.json.id}`)
+      given.add(p.json.id)
+    }
+    for (const m of remove) if (given.has(m)) throw invalid(`${m} is both put and removed`)
+
+    const stale = { stale: true, chat: null }
+    const chatR = await chatRow(tx, owner, id)
+    if (!live(chatR) || chatR!.change_seq !== asInt(a.since)) return stale
+    const read = async (ids: string[]) => {
+      const rows = await Promise.all(ids.map((m) => messageRow(tx, owner, id, m)))
+      return new Map(ids.map((m, i) => [m, rows[i]!]))
+    }
+    const gone = await read(remove)
+    if (remove.some((m) => !live(gone.get(m)!))) return stale
+    const prev = await read(put.map((p) => p.json.id as string))
+    const stored = new Set(put.map((p) => p.json.id as string).filter((m) => live(prev.get(m)!)))
+    const anchors = await read([
+      ...new Set(
+        put
+          .map((p) => p.after)
+          .filter((m): m is string => m !== null && !given.has(m) && !gone.has(m)),
+      ),
+    ])
+
+    // The nearest kept row before or after `from` in reading order (`from` null: from the start).
+    const beside = (from: Row | null, desc = false): Promise<Row | null> => {
+      const at = from === null ? [] : [from.ord as number, from.msg_id as string]
+      return tx.first(messages, {
+        index: 'order',
+        lower: desc || from === null ? [owner, id] : [owner, id, ...at],
+        upper: desc ? [owner, id, ...at] : [owner, id, top],
+        lowerOpen: !desc && from !== null,
+        desc,
+        ...(gone.size > 0 ? { where: (r: Row) => !gone.has(r.msg_id as string) } : {}),
+      })
+    }
+
+    // The new messages, as runs: each run after one stored message (or first), each of its
+    // messages right after the one before it.
+    const runs: { anchor: Row | null; ids: string[] }[] = []
+    const runOfTail = new Map<string, { anchor: Row | null; ids: string[] }>()
+    const anchored = new Set<string | null>()
+    for (const p of put) {
+      const mid = p.json.id as string
+      if (stored.has(mid)) continue
+      const chain = p.after === null ? undefined : runOfTail.get(p.after)
+      if (chain !== undefined) {
+        runOfTail.delete(p.after!)
+        chain.ids.push(mid)
+        runOfTail.set(mid, chain)
+        continue
+      }
+      // `after` is a stored message that stays, or nothing - and the only run there.
+      let anchor: Row | null = null
+      if (p.after !== null) {
+        anchor = (stored.has(p.after) ? prev : anchors).get(p.after) ?? null
+        if (!live(anchor)) return stale
+      }
+      if (anchored.has(p.after)) return stale
+      anchored.add(p.after)
+      const run = { anchor, ids: [mid] }
+      runs.push(run)
+      runOfTail.set(mid, run)
+    }
+    // Where each new one goes, by the rule of `saveChat` (`placeOrds`) between its neighbours.
+    const ords = new Map<string, number>()
+    const tailBefore = new Map<string, string>()
+    for (const run of runs) {
+      const next = await beside(run.anchor)
+      if (next !== null) tailBefore.set(next.msg_id as string, run.ids.at(-1)!)
+      const have = [
+        ...(run.anchor === null ? [] : [run.anchor.ord as number]),
+        ...run.ids.map(() => null),
+        ...(next === null ? [] : [next.ord as number]),
+      ]
+      const placed = placeOrds(have)
+      if (placed.renumbered) return stale
+      const first = run.anchor === null ? 0 : 1
+      run.ids.forEach((m, i) => ords.set(m, placed.ords[first + i]!))
+    }
+    // A stored one stays where it is: what is before it must be what `after` says.
+    for (const p of put) {
+      const mid = p.json.id as string
+      if (!stored.has(mid)) continue
+      const tail = tailBefore.get(mid)
+      const before =
+        tail ?? ((await beside(prev.get(mid)!, true))?.msg_id as string | undefined) ?? null
+      if (before !== p.after) return stale
+      ords.set(mid, prev.get(mid)!.ord as number)
+    }
+    for (const p of put) {
+      for (const sha of p.blobRefs ?? []) await c.requireBlob(tx, owner, sha)
+    }
+
+    // As `saveChat` writes: the removed first, by id; then in reading order; the header last.
+    let wrote = false
+    for (const msgId of [...remove].sort(compareCodePoints)) {
+      await c.tombstone(tx, 'messages', [owner, id, msgId], owner)
+      await c.dropRefs(tx, owner, 'message', refId(id, msgId))
+      wrote = true
+    }
+    const inOrder = [...put].sort((x, y) => ords.get(x.json.id)! - ords.get(y.json.id)!)
+    for (const p of inOrder) {
+      const msgId = p.json.id as string
+      const old = prev.get(msgId)!
+      const want = p.blobRefs ?? []
+      const have = await c.holderRefs(tx, owner, 'message', refId(id, msgId))
+      if (
+        live(old) &&
+        jsonEquals(dec(old!.json), p.json) &&
+        want.length === have.length &&
+        want.every((sha) => have.includes(sha))
+      ) {
+        continue
+      }
+      const s = await c.stamp(tx, owner)
+      tx.tick()
+      await tx.put(
+        messages,
+        messageOf(owner, id, msgId, {
+          ord: ords.get(msgId),
+          json: p.json,
+          legacy: old?.legacy_key,
+          seq: s.seq,
+          at: s.at,
+        }),
+      )
+      if (want.length > 0 || have.length > 0) {
+        await c.setRefs(tx, owner, 'message', refId(id, msgId), want)
+      }
+      wrote = true
+    }
+    const next = {
+      title: a.title as string,
+      createdAt: asInt(a.createdAt),
+      contentAt: Math.max(chatR!.content_at as number, asInt(a.contentAt)),
+      usage: (a.usage ?? null) as Json,
+      source: (a.source ?? null) as string | null,
+    }
+    const unchanged =
+      chatR!.title === next.title &&
+      chatR!.created_at === next.createdAt &&
+      chatR!.content_at === next.contentAt &&
+      jsonEquals(dec(chatR!.usage_json), next.usage) &&
+      (chatR!.source ?? null) === next.source
+    if (!unchanged || wrote) {
+      const s = await c.stamp(tx, owner)
+      tx.tick()
+      await tx.put(
+        chats,
+        chatOf(owner, id, { ...next, legacy: chatR!.legacy_key, seq: s.seq, at: s.at }),
+      )
+    }
+    if (tx.writes > 0) tx.notice({ kind: 'chats', op: 'put', key: id })
+    // No `messageCount`: counting the chat's messages costs what this save by what changed spares.
+    return { stale: false, chat: header((await chatRow(tx, owner, id))!) }
   }
 
   return {
-    'chats.get': readOp(['chats'], get),
-    'chats.list': readOp(['chats'], list),
+    'chats.get': readOp(['chats', 'messages'], get),
+    'chats.list': readOp(['chats', 'messages'], list),
     'messages.get': readOp(['messages'], messageGet),
     'messages.list': readOp(['messages'], messageList),
-    'chats.put': writeOp(['chats'], put),
-    'chats.rename': writeOp(['chats'], rename),
+    'chats.put': writeOp(['chats', 'messages'], put),
+    'chats.rename': writeOp(['chats', 'messages'], rename),
     'chats.delete': writeOp(ALL, del),
     'messages.put': writeOp(ALL, messagePut),
     'messages.delete': writeOp(ALL, messageDelete),
     'messages.saveChat': writeOp(ALL, saveChat),
+    'messages.patchChat': writeOp(ALL, patchChat),
   }
 }

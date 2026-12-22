@@ -72,6 +72,13 @@ export type MemoryFault =
   | 'saveHeaderAlways'
   | 'saveSkipsBlobCheck'
   | 'saveDropsLegacyKey'
+  // What `messages.patchChat` must not do, and the header's count.
+  | 'patchIgnoresSince'
+  | 'patchAfterUnchecked'
+  | 'patchKeepsRemoved'
+  | 'patchKeepsRefsOfRemoved'
+  | 'patchRewritesUnchanged'
+  | 'countsDeletedMessages'
   | 'contentAtOverwrites'
   | 'refusedStillWorks'
   | 'putDropsLegacyKey'
@@ -345,7 +352,7 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
 
   // ---- the shapes operations answer with
 
-  const chatHeader = (r: Row): Row => ({
+  const chatHeader = (tx: Tx, r: Row): Row => ({
     id: r.id,
     title: r.title,
     createdAt: r.createdAt,
@@ -355,6 +362,12 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
     legacyKey: r.legacyKey,
     changeSeq: r.changeSeq,
     updatedAt: r.updatedAt,
+    messageCount: rowsOf(
+      tx.s,
+      'messages',
+      r.ownerId,
+      (m) => m.chatId === r.id && (faults.has('countsDeletedMessages') || live(m)),
+    ).length,
   })
   const fileHeader = (r: Row): Row => ({
     ns: r.ns,
@@ -486,16 +499,16 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
     }
     tx.put('chats', key, row)
     tx.notice({ kind: 'chats', op: 'put', key: a.id })
-    return chatHeader(row)
+    return chatHeader(tx, row)
   }
   reads['chats.get'] = (tx, a, owner) => {
     const r = tx.s.tables.chats.get(k(owner, a.id))
-    return live(r) ? chatHeader(r) : null
+    return live(r) ? chatHeader(tx, r) : null
   }
   reads['chats.list'] = (tx, a, owner) =>
     page(
       'chats.list',
-      rowsOf(tx.s, 'chats', owner, live).map(chatHeader),
+      rowsOf(tx.s, 'chats', owner, live).map((r) => chatHeader(tx, r)),
       { types: 'nns', dirs: [-1, -1, 1], key: (h) => [h.contentAt, h.createdAt, h.id] },
       a,
     )
@@ -513,7 +526,7 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
     }
     tx.put('chats', key, row)
     tx.notice({ kind: 'chats', op: 'put', key: a.id })
-    return chatHeader(row)
+    return chatHeader(tx, row)
   }
   writes['chats.delete'] = (tx, a, owner) => {
     const key = k(owner, a.id)
@@ -762,9 +775,124 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
     if (tx.writes > 0) tx.notice({ kind: 'chats', op: 'put', key: a.id })
     return {
       merged: out.merged,
-      chat: chatHeader(tx.s.tables.chats.get(chatKey)!),
+      chat: chatHeader(tx, tx.s.tables.chats.get(chatKey)!),
       messages: final.map((f) => messageOut(tx.s.tables.messages.get(k(owner, a.id, f.msgId))!)),
     }
+  }
+
+  // A save by what changed: `saveChat` of a view on a base that matches, the rest of it not sent.
+  writes['messages.patchChat'] = (tx, a, owner) => {
+    const put: { json: Row; blobRefs?: string[]; after: string | null }[] = a.put
+    const remove: string[] = a.remove
+    const invalid = (why: string): never => {
+      throw new StorageError('invalid_argument', why)
+    }
+    const given = new Set<string>()
+    for (const p of put) {
+      if (p.json.remote === true) invalid('a remote message cannot be put')
+      if (given.has(p.json.id)) invalid(`two messages have the id ${p.json.id}`)
+      given.add(p.json.id)
+    }
+    for (const id of remove) if (given.has(id)) invalid(`${id} is both put and removed`)
+
+    const stale = { stale: true, chat: null }
+    const chatKey = k(owner, a.id)
+    const chatRow = tx.s.tables.chats.get(chatKey)
+    if (!live(chatRow)) return stale
+    if (chatRow.changeSeq !== a.since && !faults.has('patchIgnoresSince')) return stale
+    const storedRows = rowsOf(tx.s, 'messages', owner, (r) => r.chatId === a.id && live(r)).sort(
+      (x, y) => (x.ord < y.ord ? -1 : x.ord > y.ord ? 1 : cmpStr(x.msgId, y.msgId)),
+    )
+    const stored = new Map(storedRows.map((r) => [r.msgId as string, r]))
+    if (remove.some((id) => !stored.has(id))) return stale
+
+    // The view: what is stored without the removed, each new message right after its `after`.
+    const view = storedRows.map((r) => r.msgId as string).filter((id) => !remove.includes(id))
+    for (const p of put) {
+      if (view.includes(p.json.id)) continue
+      const at = p.after === null ? 0 : view.indexOf(p.after) + 1
+      if (p.after !== null && at === 0) return stale
+      view.splice(at, 0, p.json.id)
+    }
+    const misplaced = put.some((p) => {
+      const at = view.indexOf(p.json.id)
+      return (at > 0 ? view[at - 1] : null) !== p.after
+    })
+    if (misplaced && !faults.has('patchAfterUnchecked')) return stale
+    const { ords, renumbered } = placeOrds(
+      view.map((id) => stored.get(id)?.ord ?? null),
+      faults,
+    )
+    if (renumbered) return stale
+    for (const p of put) {
+      for (const sha of p.blobRefs ?? []) {
+        if (!completeBlob(tx.s, owner, sha))
+          throw new StorageError('blob_missing', `no complete blob ${sha}`)
+      }
+    }
+
+    // As `saveChat` writes: the removed first, by id; then in reading order; the header last.
+    let wrote = false
+    if (!faults.has('patchKeepsRemoved')) {
+      for (const id of [...remove].sort(cmpStr)) {
+        tombstone(tx, 'messages', k(owner, a.id, id), stored.get(id)!, owner)
+        if (!faults.has('patchKeepsRefsOfRemoved')) dropRefs(tx, owner, 'message', refId(a.id, id))
+        wrote = true
+      }
+    }
+    const byId = new Map(put.map((p) => [p.json.id as string, p]))
+    view.forEach((id, i) => {
+      const p = byId.get(id)
+      if (p === undefined) return
+      const key = k(owner, a.id, id)
+      const prev = stored.get(id)
+      const want = p.blobRefs ?? []
+      const have = rowsOf(
+        tx.s,
+        'blob_refs',
+        owner,
+        (r) => r.refKind === 'message' && r.refId === refId(a.id, id),
+      ).map((r) => r.sha256 as string)
+      if (
+        prev !== undefined &&
+        isDeepStrictEqual(prev.json, p.json) &&
+        want.length === have.length &&
+        want.every((sha) => have.includes(sha)) &&
+        !faults.has('patchRewritesUnchanged')
+      ) {
+        return
+      }
+      tx.put('messages', key, {
+        ownerId: owner,
+        chatId: a.id,
+        msgId: id,
+        ord: ords[i],
+        json: clone(p.json),
+        legacyKey: tx.s.tables.messages.get(key)?.legacyKey ?? null,
+        ...stamp(tx, owner),
+        deletedAt: null,
+      })
+      setRefs(tx, owner, 'message', refId(a.id, id), want)
+      wrote = true
+    })
+    const header: Row = {
+      ownerId: owner,
+      id: a.id,
+      title: a.title,
+      createdAt: a.createdAt,
+      contentAt: Math.max(chatRow.contentAt, a.contentAt),
+      usage: a.usage ?? null,
+      source: a.source ?? null,
+      legacyKey: chatRow.legacyKey ?? null,
+    }
+    const unchanged = (['title', 'createdAt', 'contentAt', 'usage', 'source'] as const).every((f) =>
+      isDeepStrictEqual(chatRow[f], header[f]),
+    )
+    if (!unchanged || wrote) {
+      tx.put('chats', chatKey, { ...header, ...stamp(tx, owner), deletedAt: null })
+    }
+    if (tx.writes > 0) tx.notice({ kind: 'chats', op: 'put', key: a.id })
+    return { stale: false, chat: chatHeader(tx, tx.s.tables.chats.get(chatKey)!) }
   }
 
   // session context

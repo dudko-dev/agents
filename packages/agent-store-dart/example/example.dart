@@ -10,7 +10,7 @@ import 'dart:io';
 import 'package:dudko_agent_store/dudko_agent_store.dart';
 
 /// A backend that holds one kind of record in a map - enough to show the key rule. A real one
-/// implements all 68 operations of the contract and passes its scenarios.
+/// implements 68 of the 69 operations of the contract and passes its scenarios.
 final class MemoryLessons implements StorageBackend {
   final _rows = <String, Map<String, Object?>>{};
   final _notices = StreamController<StorageNotice>.broadcast();

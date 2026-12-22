@@ -4,6 +4,7 @@
 // `file.written` / `file.deleted` events.
 
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:test/test.dart';
@@ -259,4 +260,96 @@ void main() {
       });
     },
   );
+
+  group('base64 as the browser reads it (`atob`)', () {
+    VirtualFile stored(String content) => VirtualFile(
+      path: '/a.bin',
+      content: content,
+      encoding: 'base64',
+      mimeType: 'application/octet-stream',
+      size: 0,
+      updatedAt: 0,
+    );
+
+    test('a file written without padding is listed and opens', () async {
+      final vfs = VirtualFileSystem();
+      // What a model's `fs_write` with `encoding: 'base64'` gives: "hello", no `=`.
+      await vfs.write('/a.bin', 'aGVsbG8', encoding: 'base64');
+      await vfs.writeDataUrl('/dot.png', png.replaceAll('=', ''));
+      expect(
+        [for (final f in await vfs.list()) '${f.path} ${f.size}'],
+        ['/a.bin 5', '/dot.png 70'],
+      );
+      expect((await vfs.read('/a.bin'))!.bytes, utf8.encode('hello'));
+      expect((await vfs.read('/a.bin'))!.text, 'hello');
+      expect((await vfs.read('/dot.png'))!.bytes, base64Decode(png.split(',').last));
+    });
+
+    test('padded or not, broken into lines, or in the url alphabet: the same bytes', () {
+      final random = Random(7);
+      for (var length = 0; length < 80; length++) {
+        final bytes = [for (var i = 0; i < length; i++) random.nextInt(256)];
+        for (final padded in [base64Encode(bytes), base64UrlEncode(bytes)]) {
+          final bare = padded.replaceAll('=', '');
+          final broken = StringBuffer(' ');
+          for (var i = 0; i < padded.length; i++) {
+            broken
+              ..write(padded[i])
+              ..write(const ['', '', ' ', '\n', '\r\n', '\t', '\f'][random.nextInt(7)]);
+          }
+          for (final text in [padded, bare, '$broken', '$bare\n']) {
+            expect(stored(text).bytes, bytes, reason: jsonEncode(text));
+          }
+        }
+      }
+    });
+
+    test('bits left over in the last character are dropped, as `atob` drops them', () {
+      for (final (text, bytes) in [
+        ('YR', 'a'),
+        ('YR==', 'a'),
+        ('Yf', 'a'),
+        ('YWJ', 'ab'),
+        ('YWJ=', 'ab'),
+        ('YWJjZB', 'abcd'),
+      ]) {
+        expect(stored(text).bytes, utf8.encode(bytes), reason: text);
+      }
+      // The url alphabet's two last characters too.
+      expect(stored('__').bytes, [255]);
+      expect(stored('-_-').bytes, [251, 255]);
+    });
+
+    test('what `base64Decode` took before is taken as before', () {
+      // Padding written as in a url: not `atob`'s, but it opened here.
+      expect(stored('YQ%3D%3D').bytes, utf8.encode('a'));
+      expect(stored('ab-_').bytes, base64Decode('ab+/'));
+    });
+
+    test('what is not base64 is still refused', () {
+      for (final text in [
+        '!!!',
+        'not base64 at all!',
+        'a',
+        'abcde',
+        'YQ=',
+        'ab=',
+        'YQ===',
+        'YWJj=',
+        'YWJj====',
+        '=',
+        '==',
+        '====',
+        'YQ==YQ==',
+        'Y=Q',
+        'Y!Q',
+        'YQ\u00a0',
+        'YQ\u000b',
+        'YQ,,',
+      ]) {
+        expect(() => stored(text).bytes, throwsFormatException, reason: jsonEncode(text));
+        expect(() => stored(text).text, throwsFormatException, reason: jsonEncode(text));
+      }
+    });
+  });
 }

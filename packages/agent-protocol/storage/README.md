@@ -31,6 +31,7 @@ calls the ports. A backend is done when every scenario below passes on it.
 pnpm --filter @dudko.dev/agent-protocol storage:conformance                        # the reference, in process
 pnpm --filter @dudko.dev/agent-protocol storage:conformance -- <your harness...>   # yours
 pnpm --filter @dudko.dev/agent-protocol storage:conformance --scenario cursors -- <your harness...>
+pnpm --filter @dudko.dev/agent-protocol storage:conformance --require-all -- <your harness...>   # no skips
 pnpm --filter @dudko.dev/agent-protocol storage:merge          # write fixtures/merge/cases.json
 pnpm --filter @dudko.dev/agent-protocol storage:merge:check    # fail when it is stale
 pnpm --filter @dudko.dev/agent-protocol storage:search         # write fixtures/search/*.json
@@ -212,6 +213,30 @@ differs from the web function on purpose, the case says `origin: "contract"`:
   fixture's `stored.changeSeq` / `base.changeSeq` say what the counter said (a generated case takes
   them from the times it was written with). A scenario cannot name a counter value, so it holds the
   chat's own (`$var`) or 0, older than any chat.
+
+## Saving one turn
+
+`messages.saveChat` takes the whole view and decodes every stored row, so a turn costs by the length of
+the chat. `messages.patchChat` is the same save said by what changed: `since` (the header's
+`changeSeq` the window's view was read or written at), the header fields, `put` (the messages that are
+new or may have changed, in reading order, each with `after`: the id of the live message it follows,
+or null for the first) and `remove` (ids that left the view).
+
+It is applied only when the live chat's `changeSeq` **equals** `since`; then it leaves exactly what
+`saveChat` with `base.changeSeq = since` would leave for the view "the stored messages, without
+`remove`, with `put` in their places" - rows, positions, tombstones, references, change log, header,
+counter values and notice - and answers `{ stale: false, chat }`. It reads the rows it was given and
+their neighbours, not the chat. Everything else answers `{ stale: true, chat: null }` with nothing
+written, and the caller saves the whole view with `saveChat`, which merges when it has to: the chat is
+gone or was saved since, an id of `remove` is not a live message, a stored message of `put` does not
+follow the one `after` names, or there is no number left between two positions. The caller's side of
+the bargain: the stored positions of the chat it read strictly increase (they do after any save), and
+the messages it did not send are the ones it read, unchanged.
+
+A backend may not have it (`invalid_argument` "not implemented: messages.patchChat", or whatever it
+answers to an unknown operation in that form): the caller then stays with `saveChat`. A header may
+carry `messageCount`, the live messages counted in the same transaction; a backend may leave it out,
+and the answer of `patchChat` need not have it (counting costs what the patch spares).
 
 ## Search
 
@@ -418,7 +443,9 @@ its part and every other part and section go on:
 
 ## Scenarios
 
-`scenarios/NN-name.json`: `{ protocolVersion, name, description, steps }`; a step is
+`scenarios/NN-name.json`: `{ protocolVersion, name, description, optional?, steps }`; `optional` names
+an operation a backend may not have: one that answers `invalid_argument` "not implemented: <op>" to it
+has the scenario skipped and named in the summary (`--require-all` turns a skip into a failure). A step is
 `{ op, args?, expect?, error?, capture?, raw?, note? }`. `expect` uses the package's matchers
 ([`../src/matchers.ts`](../src/matchers.ts): an object matches when every key it names does, an
 array must have the same length, `$present`, `$absent`, `$type`, `$oneOf`, `$contains`, `$var`,
@@ -447,6 +474,7 @@ file has its reference...).
 | `chat-merge-clocks` | "saved since" by the counter, never a clock: a slow clock and two saves in one millisecond lose no turn, `contentAt` is not moved back |
 | `chat-save-rows`, `chat-save-errors` | what a save writes (rows, tombstones, references, the header, nothing when nothing differs), renumbering, a refused or crashed save |
 | `merge-case-*` (generated) | every case of `fixtures/merge/cases.json`, run through `messages.saveChat` |
+| `chat-patch` (optional) | a save by what changed: applied only at the counter it names, the rows a whole save would write and no others, every reason it is stale, `messageCount` after each way a message comes and goes |
 | `legacy-keys` | the encoded id and the original key beside it |
 | `settings-and-records`, `search-index-vectors`, `import-state` | the rest of the ports |
 | `notices`, `errors-atomic` | the notices; every refusal leaves the store as it was |

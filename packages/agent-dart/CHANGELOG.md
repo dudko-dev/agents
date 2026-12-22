@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **A base64 file with no padding opens.** `VirtualFile.bytes` and `.text` read an
+  `encoding: 'base64'` file as the browser's `atob` does - no `=` needed, ASCII whitespace ignored,
+  the bits left over in the last character dropped - and still in the url alphabet. Before, such a
+  file was listed and could not be opened (a `FormatException`), and a store that decodes on write
+  refused it. Padded input gives the same bytes as before; what is not base64 is refused as before.
+  The sandbox's `readFile` and the media tools read files the same way.
+
 ## 0.2.3
 
 _2026-12-18_

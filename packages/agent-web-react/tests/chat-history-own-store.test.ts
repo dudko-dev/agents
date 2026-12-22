@@ -151,3 +151,84 @@ test('own store: a finished turn is saved through the store’s own save, and a 
   assert.ok(own.calls.includes(`delete ${id}`))
   assert.equal(own.chats.has(id), false)
 })
+
+/** A store that names every state it hands out, and remembers what each save gave back. */
+class MarkingStore extends OwnStore {
+  private marks = 0
+  /** `base.mark` of each save, and the mark it answered. */
+  readonly saved: { given: string | undefined; answered: string }[] = []
+  readonly read: string[] = []
+  /** The next save answers as a merge does. */
+  mergeNext = false
+  override async get(id: string) {
+    const record = await super.get(id)
+    if (!record) return record
+    const mark = `get-${(this.marks += 1)}`
+    this.read.push(mark)
+    return { ...record, mark }
+  }
+  override async save(view: ChatRecord, base: ChatBase | undefined) {
+    const out = await super.save(view, base)
+    const mark = `save-${(this.marks += 1)}`
+    this.saved.push({ given: base?.mark, answered: mark })
+    const merged = this.mergeNext || out.merged
+    this.mergeNext = false
+    return { ...out, merged, mark }
+  }
+}
+
+test('own store: the mark of what was read or saved comes back with the next save', async (t) => {
+  const own = new MarkingStore()
+  for (const [id, updatedAt] of [
+    ['old', 10],
+    ['new', 50],
+  ] as const) {
+    own.chats.set(id, {
+      id,
+      title: id,
+      createdAt: 1,
+      updatedAt,
+      messages: [msg(`${id}0`, 'user', id), msg(`${id}1`, 'assistant', 'reply')],
+    })
+  }
+  const a = renderHook(() => {
+    const agent = useFakeAgent()
+    const history = useChatHistory(agent, { store: own })
+    return { agent, history }
+  })
+  t.after(() => a.unmount())
+  await a.settle(
+    () => !a.result.current.history.loading && a.result.current.agent.messages.length === 2,
+    'the latest chat opened',
+  )
+  let turns = 0
+  const turn = async () => {
+    const n = (turns += 1)
+    const before = own.saved.length
+    a.result.current.agent.dispatch([
+      { type: 'status', status: 'running' },
+      ...run(`job ${n}`, `Done ${n}.`, `r${n}`, 100 * n),
+      { type: 'status', status: 'ready' },
+    ])
+    await a.settle(() => own.saved.length > before, `turn ${n} saved`)
+    await a.settle()
+    return own.saved.at(-1)!
+  }
+  // After the chat was opened on mount.
+  const first = await turn()
+  assert.equal(first.given, own.read.at(-1))
+  // After a save.
+  assert.equal((await turn()).given, first.answered)
+  // After another chat was chosen.
+  await a.result.current.history.select('old')
+  await a.settle(() => a.result.current.agent.sessionId === 'old', 'the other chat')
+  await a.settle()
+  const chosen = own.read.at(-1)
+  const third = await turn()
+  assert.equal(third.given, chosen)
+  // After a merge: what the store answered with the merged record.
+  own.mergeNext = true
+  const merged = await turn()
+  assert.equal(merged.given, third.answered)
+  assert.equal((await turn()).given, merged.answered)
+})

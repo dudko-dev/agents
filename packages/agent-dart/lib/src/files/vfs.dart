@@ -8,6 +8,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../base64_lenient.dart';
+
 /// A file of the workspace (`VirtualFile`).
 class VirtualFile {
   const VirtualFile({
@@ -41,13 +43,14 @@ class VirtualFile {
     updatedAt: updatedAt,
   );
 
-  /// The decoded bytes.
-  Uint8List get bytes =>
-      encoding == 'base64' ? base64Decode(content) : Uint8List.fromList(utf8.encode(content));
+  /// The decoded bytes. Base64 is read as the browser's `atob` reads it (no padding needed, ASCII
+  /// whitespace ignored), and in the url alphabet; a [FormatException] for what is not base64.
+  Uint8List get bytes => encoding == 'base64'
+      ? base64DecodeLenient(content)
+      : Uint8List.fromList(utf8.encode(content));
 
   /// The text (a base64 file decoded as UTF-8, malformed bytes replaced).
-  String get text =>
-      encoding == 'base64' ? utf8.decode(base64Decode(content), allowMalformed: true) : content;
+  String get text => encoding == 'base64' ? utf8.decode(bytes, allowMalformed: true) : content;
 
   Map<String, Object?> toJson() => {
     'path': path,

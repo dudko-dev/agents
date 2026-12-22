@@ -16,6 +16,8 @@ export interface IStorageReport {
   steps: number
   // What went wrong, each with the step it happened at (the first failure stops the scenario).
   failures: string[]
+  // The optional operation the backend does not have: the scenario was not run to its end.
+  skipped?: string
 }
 
 const errorOf = (e: unknown): { code: string; message: string } =>
@@ -84,6 +86,14 @@ export const runStorageScenario = async (
       result = await backend.call(step.op, args)
     } catch (e) {
       raised = errorOf(e)
+    }
+
+    if (
+      step.op === scenario.optional &&
+      raised?.code === 'invalid_argument' &&
+      raised.message === `not implemented: ${step.op}`
+    ) {
+      return { scenario: scenario.name, ok: true, steps: ran, failures, skipped: step.op }
     }
 
     if (step.error) {

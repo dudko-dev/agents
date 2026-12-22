@@ -634,6 +634,17 @@ void main() {
       expect(heard['text'], 'hello there');
       expect(heard['untrusted'], true);
       expect(spy.events.whereType<MediaTranscribedEvent>().single.source, 'tool');
+      // The same audio as a model writes it: base64 with no padding.
+      final bytes = (await vfs.read(spoken['path'] as String))!.bytes;
+      final bare = base64Encode(bytes).replaceAll('=', '');
+      expect(bare.length % 4, isNot(0), reason: 'the padding is what is missing');
+      await vfs.write('/bare.mp3', bare, encoding: 'base64');
+      final again =
+          await media.tools[transcribeAudioTool]!.execute!({
+                'path': '/bare.mp3',
+              }, runOptions(spy, id: 'c3'))
+              as Map;
+      expect(again['text'], 'hello there');
     });
   });
 
