@@ -30,6 +30,12 @@ import { IdbKnowledgeStore } from '../../../../apps/app/src/knowledge/db.ts'
 import { dropKnowledgeVectors } from '../../../../apps/app/src/knowledge/drop.ts'
 import { KnowledgeEngine } from '../../../../apps/app/src/knowledge/engine.ts'
 import { PortKnowledgeStore, forgetVectors } from '../../../../apps/app/src/storage/vectors.ts'
+import { FactsStore } from '../../../../apps/app/src/memory/store.ts'
+import * as oldModels from '../../../../apps/app/src/state/models-db.ts'
+import * as oldSettings from '../../../../apps/app/src/state/settings.ts'
+import { PortFactsStore } from '../../../../apps/app/src/storage/memory.ts'
+import { portModels } from '../../../../apps/app/src/storage/models.ts'
+import { PortSettings } from '../../../../apps/app/src/storage/settings.ts'
 
 export {
   ChatHistoryStore,
@@ -47,6 +53,7 @@ export { IdbKnowledgeStore, KnowledgeEngine, PortKnowledgeStore }
 /** The store with its whole contents readable (`conformance.dump`). */
 export { ConformanceStore }
 export { dropKnowledgeVectors, forgetVectors }
+export { FactsStore, PortFactsStore, PortSettings, oldModels, oldSettings, portModels }
 
 /** What a call answered, or the name of what it threw: both sides' answers are compared as data. */
 export const outcome = async (f: () => unknown): Promise<unknown> => {
