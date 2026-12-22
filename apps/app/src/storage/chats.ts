@@ -16,9 +16,11 @@
 // alone, never by its messages or its time: two views may share both.
 //
 // With no mark, or one not known here (a host that keeps none, another store, one longest unused),
-// the counter is the oldest at which a message the base knows was read or written - none: the
-// merge, which deletes nothing - and the chat is merged also when it holds newer content than the
-// base, as the old history does it. Such a save sends the whole view.
+// a save already made from the very base says what the view has seen, while the view still holds
+// what that save wrote. Else the counter is the oldest at which a message the base knows was read
+// or written, and the chat is merged also when it holds newer content than the base, as the old
+// history does it - which alone decides where no message is known (a copy of a record). Such a save
+// sends the whole view.
 //
 // A turn costs by what changed. A save on a base with a mark known here sends only the messages
 // that are not the ones the mark stands for, the last few and those still being written
@@ -205,7 +207,13 @@ export class PortChatHistory implements ChatRecordStore {
   get(id: string): Promise<(ChatRecord & { mark?: ChatMark }) | undefined> {
     return this.afterWrites(async () => {
       const read = await this.read(id)
-      return read && Object.defineProperty(read.record, 'mark', { value: this.mark(read.seen) })
+      if (!read) return undefined
+      const value = this.mark(read.seen)
+      return Object.defineProperty(read.record, 'mark', {
+        value,
+        writable: true,
+        configurable: true,
+      })
     })
   }
 
@@ -224,14 +232,8 @@ export class PortChatHistory implements ChatRecordStore {
         const head = await this.patch(taken, seen, base!)
         if (head) return this.saved(taken, head, base, shown)
       }
-      let from = base && this.baseOf(base, seen, taken)
-      // A view this store cannot tell: merged also when the chat holds newer content than the base,
-      // as the old history merges - the counters of objects alone miss a save made by a view that
-      // shares them. Not for a base a save was already made from (saves not waited for).
-      if (from && !seen && !this.state.from.has(base!)) {
-        const head = await this.head(key.id)
-        if (head && Number(head.contentAt) > from.contentAt) from.changeSeq = 0
-      }
+      let from =
+        base && (seen ? this.baseOf(base, seen, taken) : await this.unmarked(key.id, base, taken))
       if (key.legacyKey !== undefined && !(await this.head(key.id))) {
         // `saveChat` cannot give a chat the key it has (`legacyKey`): the header goes first. Should
         // the chat hold messages now (another tab made it meanwhile), the view is merged into them.
@@ -482,24 +484,41 @@ export class PortChatHistory implements ChatRecordStore {
     return seen
   }
 
-  /**
-   * The `base` of `messages.saveChat` for a window's `ChatBase`. Without `seen` (no mark, or one
-   * not known here) the counter is the oldest a message the base knows was read or written at, and
-   * 0 - merge - when none was.
-   */
-  private baseOf(base: ChatBase, seen: Seen | undefined, taken: Taken): SaveBase {
-    const had = new Set(seen?.objects)
-    let changeSeq = seen?.changeSeq
-    if (!seen) {
-      for (const m of base.known) {
-        const at = this.state.stamps.get(m)
-        if (at !== undefined && (changeSeq === undefined || at < changeSeq)) changeSeq = at
-      }
-    }
+  /** The `base` of `messages.saveChat` for a window's `ChatBase` that has seen `seen`. */
+  private baseOf(base: ChatBase, seen: Seen, taken: Taken): SaveBase {
+    const had = new Set(seen.objects)
     return {
       contentAt: millis(base.updatedAt),
-      changeSeq: changeSeq ?? 0,
+      changeSeq: seen.changeSeq,
       known: taken.objects.flatMap((m, i) => (base.known.has(m) || had.has(m) ? [i] : [])),
+    }
+  }
+
+  /**
+   * The base of a view with no mark known here. A save already made from this very base says what
+   * the view has seen, while it still holds what that save wrote. Else the counter is the oldest a
+   * message the base knows was read or written at, and the chat is merged - which deletes nothing -
+   * when it holds newer content than the base, as the old history merges: the counters of objects
+   * alone miss a save made by a view that shares them. With no message known at all, the content's
+   * time alone decides, as there.
+   */
+  private async unmarked(chatId: string, base: ChatBase, taken: Taken): Promise<SaveBase> {
+    const wrote = this.state.from.get(base)
+    if (wrote?.seen.chatId === chatId && continues(taken, base, wrote.seen)) {
+      return this.baseOf(base, wrote.seen, taken)
+    }
+    let at: number | undefined
+    for (const m of base.known) {
+      const stamp = this.state.stamps.get(m)
+      if (stamp !== undefined && (at === undefined || stamp < at)) at = stamp
+    }
+    const contentAt = millis(base.updatedAt)
+    const head = await this.head(chatId)
+    const newer = head !== null && Number(head.contentAt) > contentAt
+    return {
+      contentAt,
+      changeSeq: newer ? 0 : (at ?? Number(head?.changeSeq ?? 0)),
+      known: taken.objects.flatMap((m, i) => (base.known.has(m) ? [i] : [])),
     }
   }
 

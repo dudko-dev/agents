@@ -39,8 +39,9 @@ export type ChatMark = string
  *   merge (`mergeChatRecord`) as ONE step, so that two windows saving at once lose no turn, and
  *   resolves once the write is durable;
  * - a store may answer a `mark` with what `get` or `save` hands out, to tell its callers' views
- *   of a chat apart: the caller hands it back in the `ChatBase` of its next save. A store must
- *   save rightly without one, or with one it no longer knows;
+ *   of a chat apart: the caller hands back the mark of the LATEST answer it took in the
+ *   `ChatBase` of its next save (an older one stands for an older base). A store must save
+ *   rightly without one, or with one it no longer knows;
  * - once a write is durable, the other tabs of the origin hear which chat changed - a `chats`
  *   notice, `postStorageChange(dbName, { kind: 'chats', op, key })` of the core - when the store
  *   is one they share (`dbName` set); never a message, never a title.
