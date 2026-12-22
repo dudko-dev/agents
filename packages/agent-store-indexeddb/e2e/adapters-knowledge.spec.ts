@@ -1,0 +1,316 @@
+// The search index with its vectors on the storage ports (`apps/app/src/storage/vectors.ts`)
+// against the index's own database (`IdbKnowledgeStore`), in a real browser: the same calls go to
+// the engine over each, and what it answers - hits, counts, the vectors read back, what one tab
+// makes of what another did - is compared. The documents and chunks are in the same database on
+// both sides; only where the vectors are differs.
+//
+// The intended differences (each a line of the pull request; the unit tests of the app have them):
+//  - vectors are kept by the hash of a chunk's text, one for a text in several places;
+//  - the model already current keeps its vectors when it is set again (the old store cleared them);
+//  - the vectors go in a write of their own, before the text they were made of.
+import type { Page } from '@playwright/test'
+import { expect, test } from './helpers.ts'
+
+const MODEL = 'google|gemini-embedding-001|768'
+const OTHER = 'openai|text-embedding-3-small|768'
+type Side = 'old' | 'port'
+
+/** A tab's index: the engine over one side, with a toy embedder, as `globalThis.__k`. */
+const setup = (page: Page, side: Side) =>
+  page.evaluate(async (side) => {
+    const disk = new __ad.IdbKnowledgeStore(() => {})
+    const backend =
+      side === 'port'
+        ? await __ad.IndexedDbStorage.open('store-k', { broadcast: false })
+        : undefined
+    const store = backend ? new __ad.PortKnowledgeStore(disk, backend) : disk
+    const engine = new __ad.KnowledgeEngine(store, { random: () => 0 })
+    const toy = (text: string) =>
+      [/pipe|payment/i, /compost|beds/i].map((re) => +re.test(text) + 0.05)
+    const doc = (path: string, text: string, updatedAt = 1) => ({
+      kind: 'file',
+      key: `file:${path}`,
+      sig: `${text.length}:${updatedAt}`,
+      updatedAt,
+      path,
+      format: 'markdown',
+      text,
+    })
+    const send = (model: string, items: any[]) =>
+      engine.putVectors(
+        model,
+        items.map((i) => ({ id: i.id, hash: i.hash, vector: toy(i.text) })),
+      )
+    const embedAll = async (model: string) => {
+      await engine.vectorModel(model)
+      let sent = 0
+      for (;;) {
+        const items = await engine.pending(model, 32)
+        if (!items.length) return sent
+        sent += items.length
+        await send(model, items)
+      }
+    }
+    /** The vectors the store has, as the engine reads them. */
+    const read = async () => {
+      const out: string[] = []
+      await store.eachVector((v: any) => out.push(`${v.id} ${v.model} ${[...v.v].join()}`))
+      return out.sort()
+    }
+    /** "Search by meaning" turned off, as the page of this side does it. */
+    const off = () => (backend ? __ad.forgetVectors(backend) : __ad.dropKnowledgeVectors())
+    ;(globalThis as any).__k = { backend, store, engine, toy, doc, send, embedAll, read, off }
+  }, side)
+
+/** The databases of the side before, gone: each side starts from nothing. */
+const wipe = (page: Page) =>
+  page.evaluate(async () => {
+    for (const name of ['agent-app-knowledge', 'store-k'])
+      await new Promise((resolve, reject) => {
+        const request = indexedDB.deleteDatabase(name)
+        request.onsuccess = resolve
+        request.onerror = () => reject(request.error)
+      })
+  })
+
+/** What the ports hold (port side only): how many vectors, and of which model. */
+const holds = (page: Page) =>
+  page.evaluate(async () => {
+    const { backend } = (globalThis as any).__k
+    const list = await backend.call('vectors.list', { limit: 500 })
+    return { vectors: list.items.length, ...(await backend.call('vectors.model', {})) }
+  })
+
+test.describe('the index: the same calls, the same answers', () => {
+  test('embedding, searching, changing, removing, another model, off', async ({ adapters }) => {
+    const run = async (side: Side) => {
+      await wipe(adapters)
+      await setup(adapters, side)
+      return adapters.evaluate(
+        async ({ MODEL, OTHER }) => {
+          const k = (globalThis as any).__k
+          const said: unknown[] = []
+          const note = async (label: string) => {
+            const hits = await k.engine.search({
+              kind: 'file',
+              query: 'plumber invoice',
+              limit: 8,
+              semantic: { model: MODEL, vector: k.toy('pipe payment') },
+            })
+            // A second engine reads what is stored, as the next visit does.
+            const next = new __ad.KnowledgeEngine(k.store)
+            await next.open()
+            said.push([label, k.engine.vectorStatus(), hits, next.vectorStatus(), await k.read()])
+          }
+          await k.engine.put(k.doc('/a.md', '# One\n\nA pipe payment.\n\n# Two\n\nCompost.\n'))
+          await k.engine.put(k.doc('/b.md', 'Something else entirely.'))
+          await k.embedAll(MODEL)
+          await note('embedded')
+          await k.engine.put(k.doc('/a.md', '# One\n\nA pipe payment.\n\n# Two\n\nChanged.\n', 2))
+          await note('a part changed')
+          await k.embedAll(MODEL)
+          await k.engine.remove(['file:/b.md'])
+          await note('a document removed')
+          await k.engine.vectorModel(OTHER)
+          await note('another model')
+          await k.embedAll(OTHER)
+          await note('embedded again')
+          await k.engine.vectorModel(undefined)
+          await note('off')
+          return said
+        },
+        { MODEL, OTHER },
+      )
+    }
+    const old = await run('old')
+    const port = await run('port')
+    expect(port).toEqual(old)
+    // The script means something: vectors were read back, and a hit was found by meaning.
+    expect(JSON.stringify(old)).toContain(`file:/a.md#0 ${MODEL} `)
+    expect(JSON.stringify(old)).toContain('"match":"meaning"')
+  })
+})
+
+test.describe('the index in two tabs', () => {
+  /** A tab with two documents and both their chunks handed out, one vector stored. */
+  const batchOut = async (a: Page, side: Side) => {
+    await setup(a, side)
+    await a.evaluate(async (MODEL) => {
+      const k = (globalThis as any).__k
+      await k.engine.put(k.doc('/a.md', 'A pipe payment.'))
+      await k.engine.put(k.doc('/b.md', 'Compost and beds.'))
+      await k.engine.vectorModel(MODEL)
+      const [one, two] = await k.engine.pending(MODEL, 2)
+      await k.send(MODEL, [one])
+      ;(globalThis as any).__late = two
+    }, MODEL)
+  }
+  const late = (a: Page) =>
+    a.evaluate(async (MODEL) => {
+      const k = (globalThis as any).__k
+      const kept = await k.send(MODEL, [(globalThis as any).__late])
+      return {
+        kept,
+        status: k.engine.vectorStatus(),
+        pending: (await k.engine.pending(MODEL, 8)).length,
+        stored: (await k.read()).length,
+      }
+    }, MODEL)
+
+  for (const [what, act] of [
+    ['turned off', () => (globalThis as any).__k.off()],
+    [
+      'moved to another model',
+      async () => {
+        await (globalThis as any).__k.engine.vectorModel('openai|text-embedding-3-small|768')
+      },
+    ],
+  ] as const)
+    test(`${what} in one tab while another has a batch out: the batch is not stored`, async ({
+      adapters,
+      adaptersTab,
+    }) => {
+      const out: Record<string, unknown> = {}
+      for (const side of ['old', 'port'] as const) {
+        await wipe(adapters)
+        await batchOut(adapters, side)
+        const other = await adaptersTab()
+        await setup(other, side)
+        await other.evaluate(act)
+        out[side] = await late(adapters)
+        if (side === 'port') expect(await holds(adapters)).toMatchObject({ vectors: 0 })
+        await other.close()
+      }
+      expect(out.port).toEqual(out.old)
+      expect(out.port).toMatchObject({ kept: 0, stored: 0 })
+    })
+
+  test('what the other tab’s worker made is taken from the store, not sent again', async ({
+    adapters,
+    adaptersTab,
+  }) => {
+    const out: Record<string, unknown> = {}
+    for (const side of ['old', 'port'] as const) {
+      await wipe(adapters)
+      await setup(adapters, side)
+      await adapters.evaluate(async (MODEL) => {
+        const k = (globalThis as any).__k
+        await k.engine.put(k.doc('/a.md', 'A pipe payment.'))
+        await k.engine.put(k.doc('/b.md', 'Compost and beds.'))
+        await k.engine.vectorModel(MODEL)
+      }, MODEL)
+      const other = await adaptersTab()
+      await setup(other, side)
+      const sent = await other.evaluate((MODEL) => (globalThis as any).__k.embedAll(MODEL), MODEL)
+      expect(sent).toBe(2)
+      out[side] = await adapters.evaluate(async (MODEL) => {
+        const k = (globalThis as any).__k
+        return {
+          pending: (await k.engine.pending(MODEL, 8)).length,
+          status: k.engine.vectorStatus(),
+        }
+      }, MODEL)
+      await other.close()
+    }
+    expect(out.port).toEqual(out.old)
+    expect(out.port).toMatchObject({ pending: 0, status: { embedded: 2 } })
+  })
+
+  test('turned off while another tab keeps writing: nothing comes back', async ({
+    adapters,
+    adaptersTab,
+  }) => {
+    for (const side of ['old', 'port'] as const) {
+      await wipe(adapters)
+      await setup(adapters, side)
+      await adapters.evaluate(async (MODEL) => {
+        const k = (globalThis as any).__k
+        await k.engine.put(k.doc('/a.md', 'A pipe payment.'))
+        await k.engine.vectorModel(MODEL)
+      }, MODEL)
+      const other = await adaptersTab()
+      await setup(other, side)
+      // One vector after the other, until twenty were refused.
+      const writing = adapters.evaluate(async (MODEL) => {
+        const k = (globalThis as any).__k
+        let kept = 0
+        let refused = 0
+        for (let i = 0; refused < 20 && i < 20_000; i += 1) {
+          const vector = {
+            id: `file:/a.md#${i}`,
+            doc: 'file:/a.md',
+            model: MODEL,
+            hash: `h${i}`,
+            v: Float32Array.of(1, 0),
+          }
+          if (await k.store.putVectors(MODEL, [vector])) kept += 1
+          else refused += 1
+        }
+        return { kept, refused }
+      }, MODEL)
+      await other.evaluate(async () => {
+        const k = (globalThis as any).__k
+        for (;;) {
+          const written =
+            k.backend === undefined
+              ? (await k.store.vectorsOf(['file:/a.md#5'])).length
+              : (await k.backend.call('vectors.list', { limit: 10 })).items.length
+          if (written > 0) break
+          await new Promise((r) => setTimeout(r, 1))
+        }
+        await k.off()
+      })
+      const { kept, refused } = await writing
+      expect(refused, side).toBe(20)
+      expect(kept, side).toBeGreaterThan(0)
+      const left = await adapters.evaluate(async () => {
+        const k = (globalThis as any).__k
+        const ids = Array.from({ length: 2000 }, (_, i) => `file:/a.md#${i}`)
+        return {
+          model: (await k.store.vectorModel()) ?? null,
+          stored:
+            k.backend === undefined
+              ? (await k.store.vectorsOf(ids)).length
+              : (await k.backend.call('vectors.list', { limit: 500 })).items.length,
+        }
+      })
+      expect(left, side).toEqual({ model: null, stored: 0 })
+      await other.close()
+    }
+  })
+
+  test('forget against the same model set again from another connection: no vector survives', async ({
+    adapters,
+  }) => {
+    const out = await adapters.evaluate(async (model) => {
+      const open = () => __ad.IndexedDbStorage.open('store-k', { broadcast: false })
+      const [a, b] = [await open(), await open()]
+      const put = (hash: string) =>
+        a.call('vectors.put', { model, items: [{ textHash: hash, dim: 1, vec: 'AACAPw==' }] })
+      const seen = new Set<string | null>()
+      const wrong: unknown[] = []
+      for (let round = 0; round < 40; round += 1) {
+        await a.call('vectors.setModel', { model })
+        await put(`before-${round}`)
+        const acts = [() => __ad.forgetVectors(b), () => a.call('vectors.setModel', { model })]
+        if (round % 2) acts.reverse()
+        await Promise.all(acts.map((act) => act()))
+        const now = (await a.call('vectors.model', {})).model as string | null
+        seen.add(now)
+        const left = (await a.call('vectors.list', {})).items.length
+        // A write after both: taken when the model was set again after the forget, else refused.
+        const after = await put(`after-${round}`).then(
+          () => 'taken',
+          (e: { code?: string }) => e.code,
+        )
+        if (left !== 0 || after !== (now === null ? 'model_mismatch' : 'taken'))
+          wrong.push({ round, now, left, after })
+        await __ad.forgetVectors(a)
+      }
+      return { wrong, seen: [...seen].sort() }
+    }, MODEL)
+    expect(out.wrong).toEqual([])
+    // Both orders happened.
+    expect(out.seen).toEqual([MODEL, null].sort())
+  })
+})

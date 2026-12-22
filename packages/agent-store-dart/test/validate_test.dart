@@ -23,7 +23,7 @@ void main() {
   test('it knows every operation of the contract, and no other', () {
     final ops = ((readContractJson('spec/ports.json')! as Map)['ops']! as Map).keys.toSet();
     expect(validator.ops.toSet(), ops);
-    expect(ops.length, 69);
+    expect(ops.length, 72);
   });
 
   group('check', () {
@@ -43,6 +43,12 @@ void main() {
       expect(validator.check('chats.get', {'id': ''}), isNotEmpty);
       expect(validator.check('chats.get', {'id': 'y' * 1025}), isNotEmpty);
       expect(validator.check('chats.get', {'id': 'y' * 1024}), isEmpty);
+    });
+
+    test('a list past its cap is a complaint, one at the cap is not', () {
+      List<String> hashes(int n) => [for (var i = 0; i < n; i++) 'h$i'];
+      expect(validator.check('vectors.delete', {'hashes': hashes(500)}), isEmpty);
+      expect(validator.check('vectors.delete', {'hashes': hashes(501)}), isNotEmpty);
     });
 
     test('a legacy key is text', () {

@@ -3,8 +3,14 @@
 import type { StoreCore, Tx } from './core.ts'
 import { top } from './keys.ts'
 import { asInt, readOp, writeOp, type Op } from './op.ts'
-import { base64ToBytes, bytesToBase64, ErrorCode, StorageError } from './ports.ts'
-import { table } from './tables.ts'
+import {
+  base64ToBytes,
+  bytesToBase64,
+  compareCodePoints,
+  ErrorCode,
+  StorageError,
+} from './ports.ts'
+import { table, type Row } from './tables.ts'
 
 /** The synced tables, whose rows are tombstoned and later purged. */
 const SYNCED = ['chats', 'messages', 'runs', 'files', 'skills', 'lessons', 'memory_facts', 'kv']
@@ -136,6 +142,57 @@ export const opsOfSearch = (c: StoreCore): Record<string, Op> => {
     return { count: items.length }
   }
 
+  const item = (r: Row) => ({
+    textHash: r.text_hash,
+    dim: r.dim,
+    vec: bytesToBase64(r.vec as Uint8Array),
+  })
+
+  // Each hash once, in the contract's order.
+  const hashesOf = (hashes: string[]): string[] => [...new Set(hashes)].sort(compareCodePoints)
+
+  const vectorsGet: Op['run'] = async (tx, a, owner) => {
+    const want: string = a.model
+    if ((await current(tx, owner)) !== want) return { items: [] }
+    const items = []
+    for (const hash of hashesOf(a.hashes)) {
+      const row = await tx.get(vectors, [owner, want, hash])
+      if (row !== null) items.push(item(row))
+    }
+    return { items }
+  }
+
+  const vectorsDelete: Op['run'] = async (tx, a, owner) => {
+    // Vectors are of the current model only: setting another one empties them.
+    const m = await current(tx, owner)
+    let removed = 0
+    if (m !== null) {
+      for (const hash of hashesOf(a.hashes)) {
+        if ((await tx.get(vectors, [owner, m, hash])) === null) continue
+        tx.tick()
+        await tx.del(vectors, [owner, m, hash])
+        removed += 1
+      }
+    }
+    return { removed }
+  }
+
+  const vectorsForget: Op['run'] = async (tx, _a, owner) => {
+    const n = await tx.count(vectors, { lower: [owner], upper: [owner, top] })
+    tx.tick(n)
+    await tx.delPrefix(vectors, [owner])
+    const row = await tx.get(state, [owner])
+    if (row !== null && row.vectors_model != null) {
+      tx.tick()
+      await tx.put(state, {
+        owner_id: owner,
+        change_seq: row.change_seq as number,
+        vectors_model: null,
+      })
+    }
+    return { removed: n }
+  }
+
   const vectorsList: Op['run'] = async (tx, a, owner) => {
     const m = await current(tx, owner)
     return c.page(tx, 'vectors.list', a, owner, {
@@ -145,7 +202,7 @@ export const opsOfSearch = (c: StoreCore): Record<string, Op> => {
       lower: m === null ? [owner, top] : [owner, m],
       upper: m === null ? [owner, top] : [owner, m, top],
       seek: (after) => (m === null ? [owner, top] : [owner, m, after[0]!]),
-      item: (r) => ({ textHash: r.text_hash, dim: r.dim, vec: bytesToBase64(r.vec as Uint8Array) }),
+      item,
       keyOf: (r) => [r.text_hash],
     })
   }
@@ -209,6 +266,7 @@ export const opsOfSearch = (c: StoreCore): Record<string, Op> => {
     'search.chunks': readOp(['search_chunks'], chunks),
     'vectors.model': readOp(['owner_state'], model),
     'vectors.list': readOp(['vectors', 'owner_state'], vectorsList),
+    'vectors.get': readOp(['vectors', 'owner_state'], vectorsGet),
     'importState.get': readOp(['import_state'], importGet),
     'search.putDoc': writeOp(['search_docs', 'search_chunks'], putDoc),
     'search.deleteDoc': writeOp(['search_docs', 'search_chunks'], deleteDoc),
@@ -216,6 +274,8 @@ export const opsOfSearch = (c: StoreCore): Record<string, Op> => {
     'vectors.put': writeOp(['vectors'], vectorsPut),
     'vectors.keep': writeOp(['vectors'], vectorsKeep),
     'vectors.clear': writeOp(['vectors'], vectorsClear),
+    'vectors.delete': writeOp(['vectors'], vectorsDelete),
+    'vectors.forget': writeOp(['vectors'], vectorsForget),
     'importState.set': writeOp(['import_state'], importSet),
     'tombstones.purge': writeOp(SYNCED, purge),
   }

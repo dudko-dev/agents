@@ -195,6 +195,13 @@ export class IdbKnowledgeStore implements KnowledgeStore {
       StoredChunk | undefined
   }
 
+  /** The chunks of one document, as they are now. */
+  async chunksOf(doc: string): Promise<StoredChunk[]> {
+    const db = await this.db()
+    const index = db.transaction(CHUNKS).objectStore(CHUNKS).index('doc')
+    return (await result(index.getAll(IDBKeyRange.only(doc)))) as StoredChunk[]
+  }
+
   /** Delete the chunks and vectors of these documents (and the documents) inside `t`. */
   private dropIn(t: IDBTransaction, keys: readonly string[]): void {
     const chunks = t.objectStore(CHUNKS)

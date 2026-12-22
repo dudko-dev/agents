@@ -162,6 +162,9 @@ export class MemoryKnowledgeStore implements KnowledgeStore {
   async chunk(id: string) {
     return this.chunksById.get(id)
   }
+  async chunksOf(doc: string) {
+    return [...this.chunksById.values()].filter((c) => c.doc === doc)
+  }
   async replace(doc: StoredDoc, chunks: StoredChunk[]) {
     const old = [...this.vectorsById.values()].filter((v) => v.doc === doc.key)
     const keep = keptVectors(old, chunks)

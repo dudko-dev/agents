@@ -25,6 +25,10 @@ import { PortLessonFiles, PortSkillFiles } from '../../../../apps/app/src/storag
 import { portClips } from '../../../../apps/app/src/storage/voices.ts'
 import { PortRunStore } from '../../../../apps/app/src/storage/runs.ts'
 import { PortSessionStore } from '../../../../apps/app/src/storage/sessions.ts'
+import { IdbKnowledgeStore } from '../../../../apps/app/src/knowledge/db.ts'
+import { dropKnowledgeVectors } from '../../../../apps/app/src/knowledge/drop.ts'
+import { KnowledgeEngine } from '../../../../apps/app/src/knowledge/engine.ts'
+import { PortKnowledgeStore, forgetVectors } from '../../../../apps/app/src/storage/vectors.ts'
 
 export {
   ChatHistoryStore,
@@ -38,6 +42,8 @@ export {
 export { moveFromIdb, parseSkillMarkdown }
 export { LessonsStore, PortVfsStore, PortLessonFiles, PortSkillFiles, SkillsStore, VfsSkillStore }
 export { VirtualFileSystem, Workspace, oldClips, portClips }
+export { IdbKnowledgeStore, KnowledgeEngine, PortKnowledgeStore }
+export { dropKnowledgeVectors, forgetVectors }
 
 /** What a call answered, or the name of what it threw: both sides' answers are compared as data. */
 export const outcome = async (f: () => unknown): Promise<unknown> => {
