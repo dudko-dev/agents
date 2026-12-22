@@ -2392,25 +2392,30 @@ itself (the site's data cleared) is let go too. What a store does when it is use
 | What happened | The next use of any store on that database |
 | --- | --- |
 | deleted | opens it again: a **new, empty database**, at the version the page asked for (else the package's own). Nothing of before is there - no vault key, no secret, no session, no checkpoint, no file, no lesson - and what is written now is written into it. The vault makes a new key there: a secret is always written under the key of the database it lands in, and one that was being encrypted while the database was deleted is refused once (the browser's `InvalidStateError`), never stored under a key the new database does not hold |
-| upgraded | opens it at its new version - a page that asked for no `version` carries on; one that asked for a lower version gets `VersionError` until it is reloaded. A higher database that lacks an object store the package needs is an error, and nothing is written. Nothing failed is cached, so each call asks again. The one operation that was in flight when another tab upgraded fails once (`InvalidStateError`) |
-| closed by the browser | opens it again, as it is |
+| upgraded | `VersionError`, when the new version is above the page's - the one it asked for (`version`), or `3` when it asked for none - until the page is reloaded with a copy that knows the new one (or, in a page that asked for none, something in it names a high enough `version`). Nothing failed is cached, so each call asks again. The one operation that was in flight when another tab upgraded fails once (`InvalidStateError`) |
+| closed by the browser | opens it again, at the page's version |
 
 **The version is the host's to raise.** Every opener takes `version` (`openAgentWebDB({ dbName, version })`,
 the same option on each store that opens the database, and `getOrCreateVaultKey(dbName, { version })`).
-Without it a database is opened at the version it is at, and upgraded only when it is below the
-package's own (3): a host that sets nothing is never moved to a layout it cannot go back from. A host
-that moves what the database held somewhere else raises it, so that a copy of the package that still
-opens at 3 gets a `VersionError` and cannot write what the host no longer keeps there. The stores are
-the same at every version from 3 (an upgrade only adds what is missing).
+Without it - and when the page has asked for none - a database is opened at the package's own version
+(3): upgraded to it when it is below or does not exist, and refused with `VersionError` when it is
+above. So a copy of the package that knows nothing of a newer database is shut out of it, in every
+host, and a host that sets nothing is never moved above 3. A host that moves what the database held
+somewhere else raises the version, so that a copy that still opens at 3 cannot write what the host no
+longer keeps there. The stores are the same at every version from 3 (an upgrade only adds what is
+missing).
 
-The version a page asks for is the page's version of that database, by name, until it is reloaded, so
-it does not matter which opener of the page comes first: those that name none use it too - also after
-the database was deleted or its connection closed, so it does not come back at 3 - and a connection
-that was opened without one at a lower version is closed, after the package's operations on it, and
-the database opened again at the version asked. A second, different, version of one name in the same
-page is refused. A version the database is already above is refused too: the connection the page holds
-stays, and a version that did not open is not remembered. A handle from `openAgentWebDB` can be closed
-by the move, as by another tab: take it again for each operation rather than keeping it across awaits.
+The version a page asks for is the page's version of that database, by name, until it is reloaded:
+those that name none use it too - also after the database was deleted or its connection closed, so it
+does not come back at 3 - and a connection that was opened without one is closed, after the package's
+operations on it, and the database opened again at the version asked. A second, different, version of
+one name in the same page is refused. A version the database is already above is refused too, and a
+version that did not open is not remembered. An opener that names none and runs **before** anything
+in the page named the version gets `VersionError` on a database above 3: an app that uses `version`
+names it on its first open (on every store it constructs, and in every worker - each is a page of its
+own here). A handle from `openAgentWebDB` can be closed by the move, as by another tab: take it again
+for each operation rather than keeping it across awaits. A database that lacks an object store the
+package needs is an error, and nothing is written.
 
 An upgrade waits for connections that do not close when asked to (`versionchange`) - a tab still
 running something older, or other code on the same database - and every call on the database waits
