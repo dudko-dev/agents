@@ -3,8 +3,10 @@ import { renderHook } from './helpers/render-hook.ts'
 import 'fake-indexeddb/auto'
 import assert from 'node:assert/strict'
 import { test, type TestContext } from 'node:test'
-import { useCallback, useReducer, useState } from 'react'
+import { createElement, useCallback, useReducer, useState } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import {
+  AgentChat,
   agentStateReducer,
   chatAsText,
   createInitialAgentState,
@@ -20,6 +22,7 @@ import {
   type ChatSummary,
   type UseAgentReturn,
   type UseChatHistoryOptions,
+  type UseChatHistoryReturn,
 } from '../dist/index.js'
 
 // A chat that cannot be saved (or deleted) is said, held and tried again - never dropped silently.
@@ -388,4 +391,67 @@ test('a save under way ends before the delete: the deleted chat is not written b
   await removing
   await a.settle()
   assert.equal(store.chats.has(id), false)
+})
+
+/** The chat panel over a history that says `state`. */
+const panel = (state: Partial<UseChatHistoryReturn>, props: Record<string, unknown> = {}) =>
+  renderToStaticMarkup(
+    createElement(AgentChat, {
+      controller: {
+        ...createInitialAgentState(),
+        pendingApprovals: [],
+        approvalMode: 'autopilot',
+        isRunning: false,
+        isReady: true,
+        sessionId: 'a',
+        loadChat: () => {},
+      } as unknown as Parameters<typeof AgentChat>[0]['controller'],
+      history: {
+        chats: [],
+        currentId: 'a',
+        loading: false,
+        select: async () => true,
+        newChat: () => {},
+        remove: async () => {},
+        ...state,
+      } as unknown as UseChatHistoryReturn,
+      ...props,
+    }),
+  )
+const held = (chatId: string, error: unknown) => ({ chatId, title: 'Trip', messages: [], error })
+
+test('the panel says why, for the open chat and for one left behind', () => {
+  assert.doesNotMatch(panel({ unsaved: [] }), /awr-unsaved/)
+  const open = panel({ unsaved: [held('a', full())] })
+  assert.match(open, /role="alert" data-reason="full"/)
+  assert.match(open, /The storage is full/)
+  assert.match(open, />Copy chat<.*>Try again</)
+  assert.doesNotMatch(open, />Open<|>Reload</)
+  const outdated = panel({ unsaved: [held('a', new DOMException('old', 'VersionError'))] })
+  assert.match(outdated, /This page is out of date/)
+  assert.match(outdated, />Reload</)
+  assert.doesNotMatch(outdated, />Try again</)
+  const elsewhere = panel({ unsaved: [held('b', new Error('x'))] })
+  assert.match(elsewhere, /“Trip” has changes that weren’t saved\./)
+  assert.match(elsewhere, />Open<.*>Copy chat</)
+  // The open chat comes first.
+  assert.match(
+    panel({ unsaved: [held('b', full()), held('a', new Error('x'))] }),
+    /data-reason="other"/,
+  )
+  assert.match(
+    panel({ notDeleted: { chatId: 'b', title: 'Trip', error: new Error('x') } }),
+    /“Trip” could not be deleted\./,
+  )
+})
+
+test('the panel’s line can be hidden (showUnsaved) and relabelled', () => {
+  const state = {
+    unsaved: [held('a', full())],
+    notDeleted: { chatId: 'b', title: 'Trip', error: new Error('x') },
+  }
+  assert.doesNotMatch(panel(state, { showUnsaved: false }), /awr-unsaved/)
+  const own = panel(state, { labels: { chatUnsaved: { full: 'Нет места' }, chatCopy: 'Копия' } })
+  assert.match(own, /Нет места/)
+  assert.match(own, /Копия/)
 })
