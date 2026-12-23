@@ -16,6 +16,7 @@ export const catalog: AgentLabelCatalog = {
   toolCalls: { one: '{count} Werkzeugaufruf', other: '{count} Werkzeugaufrufe' },
   answerThoughts: 'Überlegungen zur Antwort',
   answerStopped: 'Angehalten.',
+  answerInterrupted: 'Unterbrochen, bevor die Antwort fertig war.',
   stepThoughts: 'Überlegungen',
   usageTitle: 'Für diese Antwort verbrauchte Token, nach Art',
   planned: 'Plan',
@@ -204,6 +205,7 @@ export const catalog: AgentLabelCatalog = {
   consentAllowed: 'erlaubt',
   consentDenied: 'abgelehnt',
   consentDeniedReason: 'abgelehnt: {reason}',
+  consentUnanswered: 'nicht beantwortet',
   questionLead: 'Der Assistent fragt Sie',
   questionSeveral: 'Wählen Sie eine oder mehrere aus, dann Senden.',
   questionOther: 'Andere…',
@@ -240,6 +242,7 @@ export const catalog: AgentLabelCatalog = {
   sessionBusyRun: 'Wartet, bis die andere Antwort in diesem Chat fertig ist…',
   fromAnotherTab: 'aus einem anderen Tab',
   failed: 'fehlgeschlagen',
+  toolUnfinished: 'nicht abgeschlossen',
   toolCostTitle:
     'Geschätzte Token der Argumente und des Ergebnisses, das das Modell gelesen hat, sowie die Dauer des Aufrufs',
   'tier.light': 'leicht',

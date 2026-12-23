@@ -396,12 +396,13 @@ jobs:
         env:
           APP_STORAGE_SWITCH: 'on'
       # The releases a window may still run when the switch is deployed, built from their commits:
-      # the live one, which says which build it is, and one from before pages could (#682), which
+      # the live one, which saves a turn while it is answered (#679: move.spec.ts moves one left
+      # unfinished) and says which build it is (#682), and one from before pages could say, which
       # is never loaded again. Move LIVE_RELEASE on to what is deployed before the switch is
       # turned on.
       - name: Build the releases before the switch
         env:
-          LIVE_RELEASE: 497c3303777b5b1df5d27ac4e20f2a1db4cdcfed
+          LIVE_RELEASE: 42b90438cf3d28dda6c7c1715ba92101bd8274dc
           SILENT_RELEASE: 4705b83b953f4ee66a8559be9378870624c73067
         run: |
           for release in "live:$LIVE_RELEASE" "silent:$SILENT_RELEASE"; do
@@ -454,7 +455,7 @@ jobs:
           APP_STORAGE_SWITCH: 'on'
       - name: Build the live release
         env:
-          LIVE_RELEASE: 497c3303777b5b1df5d27ac4e20f2a1db4cdcfed
+          LIVE_RELEASE: 42b90438cf3d28dda6c7c1715ba92101bd8274dc
         run: |
           git fetch --no-tags --depth=1 origin "$LIVE_RELEASE"
           git worktree add --detach "$RUNNER_TEMP/release-live" "$LIVE_RELEASE"

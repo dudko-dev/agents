@@ -63,6 +63,8 @@ export default function ChatRoute(props: {
   listings: readonly ProviderListing[]
   /** What a run uses: the three roles (Auto), or one model in all three. */
   picks: RolePicks | undefined
+  /** The listings are still being read: `picks` are not there yet. */
+  listing: boolean
   /** The roles as Auto has them, and as Auto across providers has them (with several providers). */
   autoPicks: RolePicks | undefined
   acrossPicks: RolePicks | undefined
@@ -193,6 +195,7 @@ export default function ChatRoute(props: {
     // With memory on, the agent is built once the facts were read: a first message sent at
     // once still has them.
     picks: props.memory && !kept.loaded ? undefined : props.picks,
+    reading: props.listing || (props.memory && !kept.loaded),
     listings: props.listings,
     image: props.image,
     transcription: props.voice.voiceMessages,
@@ -247,6 +250,8 @@ export default function ChatRoute(props: {
     resumeLatest: startAt.kind === 'home',
     enabled: !isFrozen(),
     labels: titleLabels,
+    // Saved while it is answered, whichever store the chats are in.
+    drafts: true,
   })
   // The chat the address named, being opened (the transcript says "restoring" meanwhile).
   const [opening, setOpening] = useState<string | undefined>(
@@ -279,9 +284,12 @@ export default function ChatRoute(props: {
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chats0.loading, opening])
+  // A move of the person's by Back / Forward, counted with the chat's own (`chats.moves`).
+  const [popped, setPopped] = useState(0)
   // Back / Forward between chats (the screens' entries are App's).
   useEffect(() => {
     const onPop = () => {
+      setPopped((n) => n + 1)
       const at = address.read()
       const c = chatsRef.current
       if (at.kind === 'chat') {
@@ -333,6 +341,7 @@ export default function ChatRoute(props: {
     () => ({
       ...chats0,
       loading: chats0.loading || opening !== undefined,
+      moves: (chats0.moves ?? 0) + popped,
       select: async (id: string) => {
         intent.current = id === chatsRef.current.currentId ? undefined : { to: id, how: 'push' }
         setNotHere(false)
@@ -348,10 +357,11 @@ export default function ChatRoute(props: {
         await chats0.remove(id)
       },
     }),
-    [chats0, opening],
+    [chats0, opening, popped],
   )
-  // A chat of this tab saved or deleted (the list is read again after each): the index looks.
-  useEffect(() => knowledge.changed('chats'), [knowledge, chats.chats])
+  // A chat of this tab saved or deleted (the list is read again after each, not after a draft):
+  // the index looks. A turn that was cut off is taken up at the next start.
+  useEffect(() => knowledge.changed('chats'), [knowledge, chats.revision])
   // A model the key cannot use: said in the chat, with the way to Models.
   // ... and an image the provider refused to make: said under that answer.
   const unavailable = useUnavailableRun({

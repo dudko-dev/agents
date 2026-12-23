@@ -21,6 +21,7 @@ const Map<String, Object> catalogCa = {
   },
   'answerThoughts': 'Raonament sobre la resposta',
   'answerStopped': 'Aturat.',
+  'answerInterrupted': 'S’ha interromput abans d’acabar la resposta.',
   'stepThoughts': 'Raonament',
   'usageTitle': 'Tokens fets servir en aquesta resposta, per tipus',
   'planned': 'Pla',
@@ -211,6 +212,7 @@ const Map<String, Object> catalogCa = {
   'consentAllowed': 'permès',
   'consentDenied': 'denegat',
   'consentDeniedReason': 'denegat: {reason}',
+  'consentUnanswered': 'sense resposta',
   'questionLead': 'L’assistent et pregunta',
   'questionSeveral': 'Tria’n un o més i prem «Envia».',
   'questionOther': 'Una altra…',
@@ -247,6 +249,7 @@ const Map<String, Object> catalogCa = {
   'sessionBusyRun': 'S’espera que acabi l’altra resposta d’aquest xat…',
   'fromAnotherTab': 'des d’una altra pestanya',
   'failed': 'error',
+  'toolUnfinished': 'sense acabar',
   'toolCostTitle':
       'Tokens estimats dels arguments i del resultat que va llegir el model, i la durada de la crida',
   'tier.light': 'lleuger',

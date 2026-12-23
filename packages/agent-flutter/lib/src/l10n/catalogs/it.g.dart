@@ -21,6 +21,7 @@ const Map<String, Object> catalogIt = {
   },
   'answerThoughts': 'Ragionamento sulla risposta',
   'answerStopped': 'Interrotto.',
+  'answerInterrupted': 'Interrotto prima che la risposta fosse completa.',
   'stepThoughts': 'Ragionamento',
   'usageTitle': 'Token usati per questa risposta, per tipo',
   'planned': 'Piano',
@@ -209,6 +210,7 @@ const Map<String, Object> catalogIt = {
   'consentAllowed': 'consentito',
   'consentDenied': 'negato',
   'consentDeniedReason': 'negato: {reason}',
+  'consentUnanswered': 'senza risposta',
   'questionLead': 'L’assistente ti chiede',
   'questionSeveral': 'Scegline una o più, poi Invia.',
   'questionOther': 'Altro…',
@@ -246,6 +248,7 @@ const Map<String, Object> catalogIt = {
   'sessionBusyRun': 'In attesa che finisca l’altra risposta di questa chat…',
   'fromAnotherTab': 'da un’altra scheda',
   'failed': 'non riuscita',
+  'toolUnfinished': 'non completata',
   'toolCostTitle':
       'Token stimati degli argomenti e del risultato letto dal modello, e durata della chiamata',
   'tier.light': 'leggero',

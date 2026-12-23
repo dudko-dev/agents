@@ -17,6 +17,7 @@ const Map<String, Object> catalogGn = {
   'toolCalls': {'one': '{count} herramienta ñehenói', 'other': '{count} herramienta ñehenói'},
   'answerThoughts': 'Jepy’amongeta mbohovái rehe',
   'answerStopped': 'Ojejoko.',
+  'answerInterrupted': 'Mbohovái oñekytĩ oñemohu’ã mboyve.',
   'stepThoughts': 'Jepy’amongeta',
   'usageTitle': 'Token ojeporúva ko mbohováipe, peteĩteĩ háicha',
   'planned': 'Plan',
@@ -201,6 +202,7 @@ const Map<String, Object> catalogGn = {
   'consentAllowed': 'oñemoneĩ',
   'consentDenied': 'ojejoko',
   'consentDeniedReason': 'ojejoko: {reason}',
+  'consentUnanswered': 'noñembohovái',
   'questionLead': 'Pytyvõhára oporandu ndéve',
   'questionSeveral': 'Eiporavo peteĩ térã hetave, upéi Emondo.',
   'questionOther': 'Ambue…',
@@ -233,6 +235,7 @@ const Map<String, Object> catalogGn = {
   'sessionBusyRun': 'Oha’arõ ko chat ambue mbohovái opa peve…',
   'fromAnotherTab': 'ambue tendágui',
   'failed': 'ojavy',
+  'toolUnfinished': 'noñemohu’ãi',
   'toolCostTitle':
       'Mboy token oguereko argumento ha resultado modelo omoñe’ẽva’ekue, ha mboy aravo opyta ñehenói',
   'tier.light': 'vevúi',

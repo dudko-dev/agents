@@ -89,6 +89,7 @@ export const ES_LABELS: AgentLabels = {
   fetchRefused: (reason) => `rechazada: ${reason}`,
   answerThoughts: 'Razonamiento sobre la respuesta',
   answerStopped: 'Detenido.',
+  answerInterrupted: 'Se interrumpió antes de terminar la respuesta.',
   stepThoughts: 'Razonamiento',
   usageTitle: 'Tokens gastados en esta respuesta, por tipo',
   attachments: 'Adjuntos',
@@ -286,6 +287,8 @@ export const ES_LABELS: AgentLabels = {
   consentWaiting: 'esperando su consentimiento',
   consentAllowed: 'permitido',
   consentDenied: (reason) => `denegado${reason ? ` — ${reason}` : ''}`,
+  consentUnanswered: 'sin respuesta',
+  toolUnfinished: 'sin terminar',
 
   placeholderBusy: 'Escriba algo al agente mientras trabaja…',
   steer: 'Enviar al agente',
@@ -750,6 +753,7 @@ export const DE_LABELS: AgentLabels = {
   fetchRefused: (reason) => `abgelehnt: ${reason}`,
   answerThoughts: 'Überlegungen zur Antwort',
   answerStopped: 'Angehalten.',
+  answerInterrupted: 'Unterbrochen, bevor die Antwort fertig war.',
   stepThoughts: 'Überlegungen',
   usageTitle: 'Tokenverbrauch dieser Antwort, nach Art',
   attachments: 'Anhänge',
@@ -943,6 +947,8 @@ export const DE_LABELS: AgentLabels = {
   consentWaiting: 'wartet auf Ihre Zustimmung',
   consentAllowed: 'erlaubt',
   consentDenied: (reason) => `abgelehnt${reason ? ` – ${reason}` : ''}`,
+  consentUnanswered: 'nicht beantwortet',
+  toolUnfinished: 'nicht abgeschlossen',
 
   placeholderBusy: 'Schreiben Sie dem Agenten, während er arbeitet…',
   steer: 'An den Agenten senden',

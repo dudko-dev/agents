@@ -1,10 +1,15 @@
 # Unreleased
 
 ### :tada: Enhancements
+- **The chat is saved while it is answered.** `useChatHistory` saves the message as it is sent, and at once what is sent while the run works and what the run asks; finished steps follow at least 3 s apart (`drafts`: `false`, `true` or `{ intervalMs }`; on for a `ChatHistoryStore`, off for a store of the host's own). After a reload the turn is shown as it was, with "Interrupted before the answer was finished." (`answerInterrupted`); a message that had not reached the model is offered as not delivered, a request reads as not answered, a call with no result as not finished. The run's end, a followed run and a run that waited replace that turn, never add to it. A draft reads no list of chats and does not move `revision`; a chat deleted elsewhere while it is answered stays deleted. `isDraft` and `CHAT_DRAFT_NOTICE` are exported
 - **A chat that could not be saved is said.** `useChatHistory` holds it with the store object (`unsaved`, `retrySave`, `onSaveError`), so it is there when the chat screen is opened again and in every view of the store; it tries again on the next change, once by itself after 5 s and when mounted, and a delete wins over it (also one made in another tab). A delete that fails is told too (`notDeleted`, `onDeleteError`). `<AgentChat>` shows a line above the composer with the reason, "Copy chat" and "Try again" or "Reload" (`showUnsaved`, default true). New: `forgetUnsavedChats(store)`, `watchUnsavedChats(store, listener)`
 - A save that does not end no longer keeps `select` waiting for good, and a failed save is no longer written into another store when `store` changes before the chat does
 - `useChatHistory` keeps the `mark` a store answers with `get` or `save` and gives it back with the next save (`ChatBase.mark`); `ChatMark` is exported
 - `useChatHistory({ store })` and `<AgentChat history>` take any `ChatRecordStore` (a store of the host's own), not only a `ChatHistoryStore`; the default is unchanged. `ChatRecordStore` and `isChatRecordStore` are exported from the package. `UseChatHistoryOptions.store` and `AgentChat`'s `history` are typed as the interface (code that reads them back as a `ChatHistoryStore` must check: `instanceof ChatHistoryStore`)
+- `<AgentComposer chatOpening>` and `useChatHistory().moves`: for a composer of your own over saved chats, see `docs/chat.md`
+
+### :bug: Fixes
+- **A send made while the agent was starting no longer goes with something else.** Editing or clearing the text, adding or removing a file, or going to another chat or a new one after the press takes the press back (before, whatever the box held when the agent was ready was sent). A send made while the saved chat is still being read at the start waits for it and goes into it (with a ready agent it began a new chat)
 
 # 1.10.1 / 2026-12-18
 

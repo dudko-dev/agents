@@ -13,6 +13,7 @@ import '../state/json.dart';
 import '../vault/vault.dart';
 import '../state/reducer.dart';
 import 'controller.dart';
+import 'ids.dart';
 import 'thinking.dart';
 import 'queues.dart';
 
@@ -290,7 +291,11 @@ class LocalAgentController extends AgentController {
     final shownAtAll =
         resumeFromRunId == null &&
         (shownGoal.trim().isNotEmpty || (attachments?.isNotEmpty ?? false));
-    if (shownAtAll) apply(SubmittedAction(shownGoal, attachments: attachments));
+    // Named before it begins, so that a chat saved while it waits already says whose turn it is.
+    final runId = resumeFromRunId == null ? newUuid() : null;
+    if (shownAtAll) {
+      apply(SubmittedAction(shownGoal, attachments: attachments, runId: runId));
+    }
     try {
       final result = await current.run(
         goal,
@@ -298,6 +303,7 @@ class LocalAgentController extends AgentController {
           signal: controller.signal,
           control: control,
           sessionId: resumeFromRunId == null ? _sessionId : null,
+          runId: runId,
           resumeFromRunId: resumeFromRunId,
           images: files == null || files.isEmpty ? null : files,
           mode: mode,
@@ -353,7 +359,7 @@ class LocalAgentController extends AgentController {
       }
       if (left.isNotEmpty) {
         if (!controller.signal.aborted && !stopped && followUp) {
-          apply(const UndeliveredAction([]));
+          apply(const UndeliveredAction([], settle: true));
           unawaited(run(left.join('\n\n')));
         } else {
           apply(UndeliveredAction(left));
@@ -524,7 +530,7 @@ class LocalAgentController extends AgentController {
   void sendUndelivered() {
     final texts = [for (final x in list(state, 'undelivered')) '$x'];
     if (disposed || texts.isEmpty) return;
-    apply(const UndeliveredAction([]));
+    apply(const UndeliveredAction([], settle: true));
     unawaited(run(texts.join('\n\n')));
   }
 

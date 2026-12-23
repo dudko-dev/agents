@@ -271,6 +271,65 @@ test('a backup of the moved app, everything deleted, restored: the chats are bac
   await shows(page, ['Tell me about alpha', 'About alpha.', 'About bravo.'])
 })
 
+/** Plans one step that asks for consent. */
+const asks = (c: GeminiCall) => {
+  if (c.stage === 'planner') return plan('Add them up')
+  if (c.stage === 'replanner') return { text: JSON.stringify({ decision: 'finish', reason: 'ok' }) }
+  return { call: { name: 'run_js', args: { code: '1 + 2' } } }
+}
+
+/**
+ * Asked for consent, then told something more while it waits: what the chat holds of that, when
+ * the page is reloaded with the request unanswered.
+ */
+const leftWaiting = async (page: Page, database: 'agent-app-chats' | 'agent-app-store') => {
+  await box(page).fill('Add one and two')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(page.locator('.awr-approval').first()).toContainText('run_js')
+  await box(page).fill('Only the even ones')
+  await page.getByRole('button', { name: 'Send to the assistant' }).click()
+  await saved(page, database, 'Only the even ones')
+  await saved(page, database, 'pending')
+}
+
+/** The turn as it reads once its run is gone. */
+const readsAsLeft = async (page: Page) => {
+  await expect(page.locator('.awr-msg__interrupted')).toHaveCount(1)
+  await expect(page.locator('.awr-approval')).toHaveCount(0)
+  await page.locator('.awr-activity__summary').last().click()
+  await expect(page.locator('.awr-tool--approval-unanswered')).toContainText('not answered')
+  await expect(page.locator('.awr-queued__item--undelivered')).toContainText('Only the even ones')
+  await expect(page.getByText('Only the even ones')).toHaveCount(1)
+}
+
+test('a turn left unfinished before the switch is moved, and reads the same', async ({ page }) => {
+  await mockGemini(page, asks)
+  await oldBuild(page)
+  await begin(page)
+  await leftWaiting(page, 'agent-app-chats')
+
+  await newBuild(page)
+  await page.reload()
+  await shows(page, ['Add one and two'])
+  await expect(page.getByTestId('storage-note')).toHaveCount(0)
+  expect((await device(page)).note).toBe('moved')
+  await readsAsLeft(page)
+})
+
+test('on the new store a turn is saved while it is answered, and reads the same', async ({
+  page,
+}) => {
+  await mockGemini(page, asks)
+  await begin(page)
+  await leftWaiting(page, 'agent-app-store')
+  await page.reload()
+  await shows(page, ['Add one and two'])
+  await readsAsLeft(page)
+  // Nothing of it went to the old database (there, raised and empty, or not at all).
+  if ((await device(page)).databases['agent-app-chats'] !== undefined)
+    expect(await everything(page, 'agent-app-chats')).not.toContain('Add one and two')
+})
+
 test('no room for a second copy: said, nothing raised, the app on its data; moved once there is room', async ({
   page,
 }) => {

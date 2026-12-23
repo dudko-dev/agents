@@ -1,8 +1,12 @@
 # Unreleased
 
 ### :tada: Enhancements
+- **The chat is saved while it is answered**: the message as it is sent, at once what is sent or asked while the run works, finished steps at least 3 s apart; after a reload the turn is shown as interrupted and a message that had not reached the model is offered to send again
 - **A chat that could not be saved is said**: a line above the message box with the reason, a copy of the text and "Try again" or "Reload" (`showUnsaved`, default true)
 - The `history` property takes any `ChatRecordStore` (a store of the host's own), not only a `ChatHistoryStore`; the default is unchanged. `ChatRecordStore` is exported from the element
+
+### :bug: Fixes
+- **A send made while the agent was starting no longer goes with something else.** Editing or clearing the text, adding or removing a file, or going to another chat or a new one after the press takes the press back (before, whatever the box held when the agent was ready was sent). A send made while the saved chat is still being read at the start waits for it and goes into it (with a ready agent it began a new chat)
 
 # 1.10.1 / 2026-12-18
 

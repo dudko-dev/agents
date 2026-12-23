@@ -73,6 +73,7 @@ import {
 import { decisionConfig, type DecisionChoice } from './decision.ts'
 import { DEVICE_DECISION_THRESHOLD, deviceDecisionModel } from '../device-models/decision.ts'
 import { searchConfig, type SearchChoice, type SearchFailure } from './search.ts'
+import { shownStatus } from './starting.ts'
 import { providerFetch } from '../providers/http.ts'
 import type { Fact } from '../memory/facts.ts'
 import { getFactsStore } from '../memory/store.ts'
@@ -257,6 +258,8 @@ export const useAppAgent = (options: {
    * consent rules and the instruction do not name it. Absent: all on.
    */
   features?: ToolFeatures
+  /** What `picks` are made of is still being read: the listings, the notes. */
+  reading?: boolean
 }) => {
   const { picks, image, transcription, listings, versions } = options
   const features = options.features ?? ALL_FEATURES
@@ -291,6 +294,8 @@ export const useAppAgent = (options: {
       ].join('|')
     : ''
   const [built, setBuilt] = useState<Built | undefined>()
+  // The models that could not be made (`key`), until the next try.
+  const [failed, setFailed] = useState<string | undefined>()
   // What the person said and picked in the run going on (the agent's events): the image policy's.
   const [ledger] = useState(createRunLedger)
   // The models that failed a run since the last `takeUnavailable`, by provider, id and why.
@@ -342,6 +347,7 @@ export const useAppAgent = (options: {
 
   useEffect(() => {
     let active = true
+    setFailed(undefined)
     if (!key || !picks) {
       setBuilt(undefined)
       return
@@ -412,7 +418,11 @@ export const useAppAgent = (options: {
           })),
         })
       },
-      () => active && setBuilt(undefined),
+      () => {
+        if (!active) return
+        setBuilt(undefined)
+        setFailed(key)
+      },
     )
     return () => {
       active = false
@@ -940,8 +950,15 @@ export const useAppAgent = (options: {
     return watchModel(await buildModel(provider, id, credential), provider, id, () => {})
   }, [])
 
+  const status = shownStatus(agent.status, {
+    running: agent.isRunning,
+    reading: options.reading ?? false,
+    key,
+    failed,
+  })
+
   return {
-    agent,
+    agent: status === agent.status ? agent : { ...agent, status },
     files,
     memory,
     buildOne,

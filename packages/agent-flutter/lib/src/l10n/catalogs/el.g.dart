@@ -17,6 +17,7 @@ const Map<String, Object> catalogEl = {
   'toolCalls': {'one': '{count} κλήση εργαλείου', 'other': '{count} κλήσεις εργαλείων'},
   'answerThoughts': 'Σκέψεις για την απάντηση',
   'answerStopped': 'Διακόπηκε.',
+  'answerInterrupted': 'Διακόπηκε πριν ολοκληρωθεί η απάντηση.',
   'stepThoughts': 'Σκέψεις',
   'usageTitle': 'Tokens που χρησιμοποιήθηκαν για αυτή την απάντηση, ανά είδος',
   'planned': 'Σχέδιο',
@@ -203,6 +204,7 @@ const Map<String, Object> catalogEl = {
   'consentAllowed': 'επιτράπηκε',
   'consentDenied': 'απορρίφθηκε',
   'consentDeniedReason': 'απορρίφθηκε: {reason}',
+  'consentUnanswered': 'χωρίς απάντηση',
   'questionLead': 'Ο βοηθός σας ρωτά',
   'questionSeveral': 'Επιλέξτε μία ή περισσότερες και μετά Αποστολή.',
   'questionOther': 'Άλλο…',
@@ -238,6 +240,7 @@ const Map<String, Object> catalogEl = {
   'sessionBusyRun': 'Αναμονή να ολοκληρωθεί η άλλη απάντηση σε αυτή τη συνομιλία…',
   'fromAnotherTab': 'από άλλη καρτέλα',
   'failed': 'απέτυχε',
+  'toolUnfinished': 'δεν ολοκληρώθηκε',
   'toolCostTitle':
       'Εκτίμηση των tokens των ορισμάτων και του αποτελέσματος που διάβασε το μοντέλο, και η διάρκεια της κλήσης',
   'tier.light': 'ελαφρύ',
