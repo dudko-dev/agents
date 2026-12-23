@@ -9,6 +9,7 @@
 - `<AgentComposer chatOpening>` and `useChatHistory().moves`: for a composer of your own over saved chats, see `docs/chat.md`
 
 ### :bug: Fixes
+- **A save no longer removes another window's turn when their clocks read the same, or one was set back** (`mergeChatRecord` in `agent-web-ui`). A clock set back while an answer is written no longer holds back the save of its steps
 - **A send made while the agent was starting no longer goes with something else.** Editing or clearing the text, adding or removing a file, or going to another chat or a new one after the press takes the press back (before, whatever the box held when the agent was ready was sent). A send made while the saved chat is still being read at the start waits for it and goes into it (with a ready agent it began a new chat)
 
 # 1.10.1 / 2026-12-18
