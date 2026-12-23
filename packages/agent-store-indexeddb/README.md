@@ -112,7 +112,7 @@ const report = await moveFromIdb({
   parseSkill, // the app's own parser of a SKILL.md (the core's `parseSkillMarkdown`): injected, so
   //             this package, which is private, does not depend on the agent packages
   freezeOldTabs: () => tellOtherTabs('wiped'), // old tabs that keep data in localStorage stop
-  hooks: { onWaiting, onBlocked, onDetached, onProgress },
+  hooks: { onWaiting, onBlocked, onDetached, onProgress, onWork }, // `onWork(0..1)`: for a bar
   estimate, // default: `navigator.storage.estimate()`; replaced in tests
   discard: async (why) => {
     // optional: an incomplete copy is in the way (`why`: 'ranOut' | 'noRoom'): delete the new database

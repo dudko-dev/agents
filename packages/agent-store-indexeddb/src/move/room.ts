@@ -25,6 +25,8 @@
 // A move can still run out of room after this (the estimate is an estimate): see `engine.ts`
 // (`MoveNoRoom` with `ranOut`).
 import { STEPS, type Step } from './plan.ts'
+import { place } from './state.ts'
+import { weightOf, type Weights } from './work.ts'
 
 /** What `navigator.storage.estimate()` answers (the parts the check reads). */
 export interface StorageEstimateLike {
@@ -130,16 +132,28 @@ const openAsItIs = (name: string): Promise<IDBDatabase | null> =>
     r.onerror = () => (r.error?.name === 'AbortError' ? resolve(null) : reject(r.error))
   })
 
-/** The bytes the values of `store` take, read with one cursor (no record is held). */
-const measureStore = (db: IDBDatabase, store: string): Promise<number> =>
+/**
+ * The bytes the values of `store` take, read with one cursor (no record is held). Each record's
+ * weight in the move is noted in `weights`, under `step`.
+ */
+const measureStore = (
+  db: IDBDatabase,
+  store: string,
+  step: string,
+  weights?: Weights,
+): Promise<number> =>
   new Promise((resolve, reject) => {
+    const records = new Map<string, number>()
+    weights?.set(step, records)
     let total = 0
     const t = db.transaction(store, 'readonly')
     const req = t.objectStore(store).openCursor()
     req.onsuccess = () => {
       const cursor = req.result
       if (cursor === null) return
-      total += sizeOf(cursor.value) + sizeOf(cursor.key)
+      const bytes = sizeOf(cursor.value) + sizeOf(cursor.key)
+      total += bytes
+      if (weights) records.set(place(cursor.primaryKey), weightOf(step, cursor.value, bytes))
       cursor.continue()
     }
     t.oncomplete = () => resolve(total)
@@ -151,7 +165,10 @@ const measureStore = (db: IDBDatabase, store: string): Promise<number> =>
  * How many bytes the old stores the move reads hold. Opens each database as it is (never at a
  * version of its own: nothing is upgraded or made), and only the stores `STEPS` name.
  */
-export const measureOldData = async (steps: readonly Step[] = STEPS): Promise<number> => {
+export const measureOldData = async (
+  steps: readonly Step[] = STEPS,
+  weights?: Weights,
+): Promise<number> => {
   const wanted = new Map<string, Set<string>>()
   for (const step of steps) {
     if (step.database === 'localStorage') continue
@@ -167,7 +184,9 @@ export const measureOldData = async (steps: readonly Step[] = STEPS): Promise<nu
     if (db === null) continue
     try {
       for (const store of stores) {
-        if (db.objectStoreNames.contains(store)) total += await measureStore(db, store)
+        if (db.objectStoreNames.contains(store)) {
+          total += await measureStore(db, store, `${name}.${store}`, weights)
+        }
       }
     } finally {
       db.close()
@@ -181,6 +200,8 @@ export interface RoomOptions {
   estimate?: () => Promise<StorageEstimateLike | undefined>
   /** The steps still to move (default: all). A resumed move leaves out the ones saved as done. */
   steps?: readonly Step[]
+  /** Filled with each record's weight, for the progress of the move (`work.ts`). */
+  weights?: Weights
 }
 
 /** What the browser says is free, or null when it cannot say. */
@@ -205,7 +226,7 @@ const freeRoom = async (estimate: RoomOptions['estimate']): Promise<number | nul
  * what it measured.
  */
 export const checkRoom = async (o: RoomOptions = {}): Promise<number> => {
-  const measured = await measureOldData(o.steps)
+  const measured = await measureOldData(o.steps, o.weights)
   // Nothing to move: nothing to fit.
   if (measured === 0) return 0
   const needed = 2 * measured

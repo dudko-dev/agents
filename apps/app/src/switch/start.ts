@@ -11,7 +11,6 @@ import {
   MoveUnavailable,
   OLD_DATABASES,
   type MoveOptions,
-  type MoveProgress,
 } from '@dudko.dev/agent-store-indexeddb/move'
 import { decide, type Flag, type Plan } from './decide.ts'
 import type { OldFound } from './probe.ts'
@@ -28,7 +27,8 @@ export type Why =
   | 'wontOpen'
 
 export type Screen =
-  | { kind: 'moving'; resumed: boolean; progress?: MoveProgress }
+  /** `done`: how much of the move is, 0 to 1. */
+  | { kind: 'moving'; resumed: boolean; done?: number }
   /**
    * Another tab of the app is moving the data, or answering a question about it. `notNow`: where
    * this page can go on with the data as it is (nothing is moving yet).
@@ -223,7 +223,8 @@ const move = async (
     let release: (() => void) | null = null
     let stopWaiting = () => {}
     try {
-      show(moving)
+      let done = 0
+      show({ ...moving, done })
       await env.move({
         backend: current,
         // Under the move's lock, after the room check and before anything is changed.
@@ -234,7 +235,7 @@ const move = async (
           release = await env.takeOldData()
           if (!release) throw new OtherTab()
           if (note) env.flag.write('moving')
-          show(moving)
+          show({ ...moving, done })
         },
         discard: async () => {
           await env.deleteStore()
@@ -246,8 +247,8 @@ const move = async (
             stopWaiting = behind(env, show, note)
           },
           onBlocked: () => show({ kind: 'close-tabs' }),
-          onUnblocked: () => show(moving),
-          onProgress: (progress) => show({ ...moving, progress }),
+          onUnblocked: () => show({ ...moving, done }),
+          onWork: (fraction) => show({ ...moving, done: (done = fraction) }),
         },
       })
       return newSide(env, current)

@@ -71,6 +71,7 @@ import {
 } from './state.ts'
 import { forgetModel, listGroup, listable, removeTarget, removeVectors } from './targets.ts'
 import { MoveNoRoom, checkRoom, isOutOfRoom, type StorageEstimateLike } from './room.ts'
+import { Work, type Weights } from './work.ts'
 
 /** The Web Lock the whole move holds. */
 export const MOVE_LOCK = 'agent-app-move'
@@ -97,6 +98,12 @@ export interface MoveHooks {
   /** A connection to an old database was closed from outside: the move stops (resumable). */
   onDetached?: (database: string) => void
   onProgress?: (progress: MoveProgress) => void
+  /**
+   * How much of the whole move's work is done, 0 to 1, over all its passes - for a progress bar
+   * (`onProgress` counts the records written of one store). It never goes back, and is 1 only once
+   * the move is complete.
+   */
+  onWork?: (fraction: number) => void
 }
 
 export interface MoveOptions {
@@ -274,8 +281,9 @@ const locked = async (o: MoveOptions): Promise<MoveReport> => {
   // Room for the copy - BEFORE anything is changed, the freeze and the bump included.
   let measured: number
   let restarted = false
+  const weights: Weights = new Map()
   try {
-    measured = await checkRoom({ estimate: o.estimate })
+    measured = await checkRoom({ estimate: o.estimate, weights })
   } catch (refused) {
     if (!(refused instanceof MoveNoRoom) || refused.reason !== 'noRoom') throw refused
     // Refused for the whole. A move that is RESUMED needs twice what is still to move, not the whole
@@ -324,6 +332,7 @@ const locked = async (o: MoveOptions): Promise<MoveReport> => {
       o,
       { backend: o.backend, sources, parseSkill: o.parseSkill },
       source,
+      new Work(weights, o.hooks?.onWork),
     ).run()
     return restarted ? { ...report, restarted } : report
   } catch (e) {
@@ -400,10 +409,12 @@ class Run {
   readonly #o: MoveOptions
   readonly #env: Env
   readonly #source: IdbSource
+  readonly #work: Work
   readonly #checkpointRecords: number
   readonly #checkpointBytes: number
 
-  constructor(o: MoveOptions, env: Env, source: IdbSource) {
+  constructor(o: MoveOptions, env: Env, source: IdbSource, work: Work) {
+    this.#work = work
     this.#o = o
     this.#env = env
     this.#source = source
@@ -471,6 +482,7 @@ class Run {
       return { ...made(), stores: STEPS.map((s) => byStep(s.name)) }
     }
     await writeCompleted(this.#backend, { fingerprint: combineFingerprints(fingerprints) })
+    this.#work.finished()
     return made()
   }
 
@@ -480,7 +492,10 @@ class Run {
     for (const step of STEPS) {
       const { reader } = step.make(this.#env)
       const keys = reader === null ? [] : await reader.keys()
-      if ((await this.#fingerprintOf(reader, keys)) !== fingerprints[step.name]) changed.push(step)
+      const now = await this.#fingerprintOf(reader, keys, (key) =>
+        this.#work.did(step.name, 'look', [key]),
+      )
+      if (now !== fingerprints[step.name]) changed.push(step)
     }
     return changed
   }
@@ -501,9 +516,16 @@ class Run {
     }
   }
 
-  async #fingerprintOf(reader: OldStore | null, keys: IDBValidKey[]): Promise<string> {
+  async #fingerprintOf(
+    reader: OldStore | null,
+    keys: IDBValidKey[],
+    did: (key: IDBValidKey) => void,
+  ): Promise<string> {
     const tally = new Tally()
-    for (const key of keys) tally.addDigest(await sourceDigest(key, await reader!.get(key)))
+    for (const key of keys) {
+      tally.addDigest(await sourceDigest(key, await reader!.get(key)))
+      did(key)
+    }
     return `${tally}`
   }
 
@@ -523,16 +545,20 @@ class Run {
     // A store that is done is the old store as it was when it was moved, or it is moved again.
     const notes: string[] = []
     if (saved?.done === true && meta !== null) {
-      const now = await this.#fingerprintOf(reader, keys)
+      const now = await this.#fingerprintOf(reader, keys, (key) =>
+        this.#work.did(step.name, 'plan', [key]),
+      )
       if (now === meta.fingerprint) {
         fingerprints[step.name] = now
+        this.#work.did(step.name, 'write', keys)
+        this.#work.did(step.name, 'check', keys)
         return alreadyDone(step.name)
       }
       notes.push('the old store changed after it was moved: moved again')
     }
 
     await handler.prepare()
-    const scan = await this.#scan(reader, keys, handler)
+    const scan = await this.#scan(step, reader, keys, handler)
     const fingerprint = `${scan.fingerprint}`
     fingerprints[step.name] = fingerprint
 
@@ -572,13 +598,16 @@ class Run {
       from = found < 0 ? 0 : found + 1
     }
 
+    this.#work.did(step.name, 'write', ordered.slice(0, from))
     await this.#write(step, reader, ordered, handler, range(from, ordered.length), {
       saveAs: state,
       progress: true,
     })
 
     // The check: every record planned again, read back, compared.
-    let check = await this.#reconcile(reader, ordered, handler)
+    let check = await this.#reconcile(reader, ordered, handler, (key) =>
+      this.#work.did(step.name, 'check', [key]),
+    )
     let rewritten = 0
     if (check.bad.length > 0) {
       rewritten = check.bad.length
@@ -645,7 +674,12 @@ class Run {
   }
 
   /** Plan every record: the fingerprint of the old store and the rows its records make. */
-  async #scan(reader: OldStore | null, keys: IDBValidKey[], handler: Handler): Promise<Scan> {
+  async #scan(
+    step: Step,
+    reader: OldStore | null,
+    keys: IDBValidKey[],
+    handler: Handler,
+  ): Promise<Scan> {
     const scan = new Scan()
     for (const key of keys) {
       const value = await reader!.get(key)
@@ -656,6 +690,7 @@ class Run {
       const item = await this.#plan(handler, key, value)
       for (const part of item.parts) if (part.target) scan.add(part.target)
       scan.ranks.push(handler.order?.(key, value))
+      this.#work.did(step.name, 'plan', [key])
     }
     return scan
   }
@@ -739,6 +774,7 @@ class Run {
       bytes += item.bytes
       if (o.progress) {
         this.#o.hooks?.onProgress?.({ store: step.name, done: n, total: indexes.length })
+        this.#work.did(step.name, 'write', [key])
       }
       if (since >= this.#checkpointRecords || bytes >= this.#checkpointBytes) {
         await checkpoint()
@@ -750,7 +786,12 @@ class Run {
   }
 
   /** Plan every record, read it back, compare. */
-  async #reconcile(reader: OldStore | null, keys: IDBValidKey[], handler: Handler): Promise<Check> {
+  async #reconcile(
+    reader: OldStore | null,
+    keys: IDBValidKey[],
+    handler: Handler,
+    did?: (key: IDBValidKey) => void,
+  ): Promise<Check> {
     await handler.prepareVerify()
     const check = new Check()
     let moreNotes = 0
@@ -758,6 +799,7 @@ class Run {
       const key = keys[i]!
       const value = await reader!.get(key)
       const item = await this.#plan(handler, key, value)
+      did?.(key)
       for (const n of item.notes) {
         if (check.notes.length < 20) {
           if (!check.notes.includes(n)) check.notes.push(n)

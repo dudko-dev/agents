@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { host } from '#app-host'
-import { moveFraction } from './progress.ts'
 import { formatDateTime } from '../i18n/format.ts'
 import { useI18n } from '../i18n/react.tsx'
 import { Mark } from '../ui/Mark.tsx'
@@ -52,7 +51,7 @@ export const SwitchScreen = ({ screen, texts }: { screen: Screen; texts: SwitchT
       title = say('moving.title')
       if (screen.resumed) lines.push(say('moving.resumed'))
       lines.push(say('moving.keep'))
-      done = screen.progress ? moveFraction(screen.progress) : 0
+      done = screen.done ?? 0
       break
     case 'waiting-tab':
       title = say('moving.title')

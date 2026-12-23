@@ -603,6 +603,28 @@ describe('the ways out, and what is never waited for inside the move', () => {
     assert.deepEqual(out.screens, ['moving', 'close-tabs', 'moving'])
   })
 
+  test("the screen is told how much of the move's work is done, and keeps it", async () => {
+    const said: (number | undefined)[] = []
+    await startWith(
+      device(),
+      (it) => {
+        const move = it.move
+        it.move = async (options) => {
+          options.hooks!.onWork!(0.25)
+          options.hooks!.onBlocked!('agent-app')
+          options.hooks!.onUnblocked!('agent-app')
+          options.hooks!.onWork!(0.5)
+          await move(options)
+        }
+      },
+      (screen) => {
+        if (screen.kind === 'moving') said.push(screen.done)
+      },
+    )
+    // What the fake move does after says `moving` once more: still at what was last told.
+    assert.deepEqual(said, [0, 0.25, 0.25, 0.5, 0.5])
+  })
+
   test('the old databases are slow to open while another tab moves them: said', async () => {
     for (const [moving, screens] of [
       [true, ['waiting-tab']],
