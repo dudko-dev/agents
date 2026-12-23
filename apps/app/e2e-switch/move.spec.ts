@@ -121,6 +121,20 @@ const moved = async (page: Page) => {
 
 /** Databases deleted from a page of the origin that holds none of them open. */
 const remove = async (page: Page, names: string[], note: 'keep' | 'forget' = 'keep') => {
+  // The app is being left. A change of address it has still to make (an effect of the screen just
+  // shown) is waited out and no further one is made: one during the next navigation cuts it short
+  // in Firefox (NS_BINDING_ABORTED).
+  await page.evaluate(
+    () =>
+      new Promise<void>((done) =>
+        requestAnimationFrame(() =>
+          setTimeout(() => {
+            history.pushState = history.replaceState = () => {}
+            done()
+          }),
+        ),
+      ),
+  )
   await page.goto('/app/favicon.svg')
   await page.evaluate(
     async ([which, forget]) => {
