@@ -96,6 +96,8 @@ class TabStore extends ChatHistoryStore {
   writes = 0
   drafts = 0
   lists = 0
+  /** The size of what was written, as JSON. */
+  bytes = 0
   hold: Promise<void> | undefined
   holdWrite: Promise<void> | undefined
   override async get(id: string): Promise<ChatRecord | undefined> {
@@ -112,9 +114,11 @@ class TabStore extends ChatHistoryStore {
   override async putMerged(
     id: string,
     merge: (stored: ChatRecord | undefined) => ChatRecord,
+    options?: { draft?: boolean },
   ): Promise<ChatRecord> {
     if (this.holdWrite) await this.holdWrite
-    const record = await super.putMerged(id, merge)
+    const record = await super.putMerged(id, merge, options)
+    this.bytes += JSON.stringify(record).length
     if (record.messages.some((m) => m.pending)) this.drafts += 1
     else this.writes += 1
     return record
@@ -140,7 +144,7 @@ interface Tabs {
 const twoTabs = async (
   t: TestContext,
   makeStore: (db: string) => TabStore = (db) => new TabStore({ dbName: db }),
-  options: { enabled?: boolean } = {},
+  options: { enabled?: boolean; drafts?: boolean | { intervalMs: number } } = {},
 ): Promise<Tabs> => {
   mock.timers.enable({ apis: ['setTimeout'] })
   const db = freshDb()
@@ -542,7 +546,8 @@ const toolTurn = (runId: string, at: number): AgentAction[] => {
 }
 
 test('chat history: a save while answering that merged keeps no mark - its answer is not on the screen', async (t) => {
-  const tabs = await twoTabs(t, (db) => new MarkStore({ dbName: db }))
+  // (`drafts`: a store with a `save` of its own saves none unless asked to.)
+  const tabs = await twoTabs(t, (db) => new MarkStore({ dbName: db }), { drafts: true })
   const { a, saveB, dispatchA, storeA } = tabs
   const store = storeA as MarkStore
   await saveB()
@@ -553,6 +558,8 @@ test('chat history: a save while answering that merged keeps no mark - its answe
   assert.equal(store.merged[0], true, 'merged over B’s turn')
   dispatchA(toolTurn('r1', 100).slice(1))
   await a.flush()
+  // What was answered is saved in its time.
+  inTab('A', () => mock.timers.tick(3000))
   await a.until(() => store.merged.length === 2, 'the tool call saved')
   await a.settle()
   assert.equal(store.bases[1]?.mark, undefined)
@@ -701,6 +708,13 @@ test('chat history: a tab that followed a run is not reloaded from the copy save
   ])
   await a.flush()
   await saveB([{ type: 'submitted', goal: 'second job', runId: 'r2' }])
+  // Then a notice of the whole chat while that copy is still unfinished.
+  await inTab('B', async () => {
+    const b = new ChatHistoryStore({ dbName: storeA.dbName! })
+    const heard = tabs.heard.length
+    await b.put((await b.get('c'))!)
+    await a.until(() => tabs.heard.length > heard, 'the second notice, in A')
+  })
   settleNotice()
   await a.settle()
   const reads = storeA.reads
@@ -735,4 +749,316 @@ test('chat history: switched off while a save of the running turn waits - it is 
     await turn()
   }
   assert.equal(storeA.drafts, 1, 'no write asked before the switch is made after it')
+})
+
+// ── what drafts cost ────────────────────────────────────────────────────────
+
+/** What a tab's store was asked: reads of all the chats, of one, and writes with their size. */
+const costOf = (store: TabStore) => ({
+  getAll: store.lists,
+  get: store.reads,
+  put: store.drafts + store.writes,
+  bytes: store.bytes,
+})
+
+/** A clock the test moves: `Date.now` and the timers together. */
+const clockOf = (t: TestContext) => {
+  let now = 1_000_000
+  t.mock.method(Date, 'now', () => now)
+  return {
+    // In tab A: a timer's callback runs as the tab of whoever moved the clock.
+    pass: (ms: number) => {
+      now += ms
+      inTab('A', () => mock.timers.tick(ms))
+    },
+    /** Time spent without any timer's turn (a slow write). */
+    spend: (ms: number) => {
+      now += ms
+    },
+  }
+}
+
+const rest = async (...tabs: { flush: () => Promise<void> }[]) => {
+  for (let i = 0; i < 40; i += 1) {
+    for (const tab of tabs) await tab.flush()
+    await turn()
+  }
+}
+
+const at = (event: Record<string, unknown>) =>
+  ({ type: 'event', event: event as unknown as AgentEvent, at: 100 }) as AgentAction
+
+const attached = 'x'.repeat(100_000)
+
+/** A run of `steps` steps of one tool call each, a second a step, in tab A with tab B looking. */
+const longRun = async (t: TestContext, steps: number) => {
+  const tabs = await twoTabs(t)
+  const { a, storeA, dispatchA } = tabs
+  const clock = clockOf(t)
+  const storeB = inTab('B', () => new TabStore({ dbName: storeA.dbName! }))
+  const b = renderHook(
+    () => {
+      const agent = useFakeAgent()
+      const history = useChatHistory(agent, { store: storeB })
+      return { agent, history }
+    },
+    undefined,
+    { within: (fn) => inTab('B', fn) },
+  )
+  t.after(() => b.unmount())
+  await b.settle(() => !b.result.current.history.loading, 'the chat opened in B')
+  await rest(a, b)
+  const tabCost = () => ({ a: costOf(storeA), b: costOf(storeB) })
+  const since = (from: ReturnType<typeof tabCost>) => {
+    const now = tabCost()
+    for (const tab of ['a', 'b'] as const) {
+      for (const k of ['getAll', 'get', 'put', 'bytes'] as const) now[tab][k] -= from[tab][k]
+    }
+    return now
+  }
+  const settle = async () => {
+    await rest(a, b)
+    // The other tab's notice is coalesced (it never writes, so whose timers these are is moot).
+    inTab('A', () => mock.timers.tick(100))
+    await rest(a, b)
+  }
+  // What the setting up said (the chat's first save, by B) has been heard.
+  await settle()
+  const start = tabCost()
+  const revision = a.result.current.history.revision
+  dispatchA([
+    running,
+    {
+      ...at({ type: 'run.start', goal: 'first job', runId: 'ra' }),
+      attachments: [{ name: 'a.bin', mediaType: 'application/octet-stream', data: attached }],
+    } as AgentAction,
+    at({ type: 'plan.created', plan: { thought: '', steps: [] } }),
+  ])
+  await settle()
+  for (let i = 1; i <= steps; i += 1) {
+    const step = { id: `s${i}`, description: `step ${i}` }
+    dispatchA(at({ type: 'step.start', step, index: i, total: steps }))
+    dispatchA(at({ type: 'step.tool-call', step, name: 'look', input: {} }))
+    await settle()
+    clock.pass(500)
+    const toolCalls = [{ name: 'look', input: {}, output: 'found', ok: true }]
+    dispatchA(at({ type: 'step.tool-result', step, name: 'look', output: 'found', ok: true }))
+    dispatchA(
+      at({ type: 'step.complete', step, result: { summary: '', blocked: false, toolCalls } }),
+    )
+    await settle()
+    clock.pass(500)
+    await settle()
+  }
+  const during = since(start)
+  // The other tab's list has the chat on top, with its new turn, without having read the list.
+  const line = b.result.current.history.chats[0]
+  assert.deepEqual([line?.id, line?.messageCount], ['c', 4])
+  assert.equal(a.result.current.history.revision, revision, 'nothing to read all chats again for')
+  const before = tabCost()
+  dispatchA([
+    at({ type: 'final.text-delta', delta: 'Done.' }),
+    at({ type: 'final', text: 'Done.' }),
+    ready,
+  ])
+  await settle()
+  await a.settle(() => storeA.writes > 0, 'A’s save at the end')
+  await settle()
+  const end = since(before)
+  assert.equal(a.result.current.history.revision, revision! + 1)
+  return { during, end }
+}
+
+for (const [steps, puts] of [
+  [6, 3],
+  [30, 11],
+] as const) {
+  test(`drafts: a run of ${steps} steps reads no list until it ends, here or in another tab`, async (t) => {
+    const { during, end } = await longRun(t, steps)
+    t.diagnostic(`during ${JSON.stringify(during)}`)
+    t.diagnostic(`at the end ${JSON.stringify(end)}`)
+    assert.deepEqual([during.a.getAll, during.b.getAll], [0, 0])
+    // As sent, then one in 3 s: not one a step.
+    assert.equal(during.a.put, puts)
+    // The other tab reads that one chat once.
+    assert.equal(during.b.get, 1)
+    assert.equal(during.b.put, 0)
+    assert.deepEqual([end.a.getAll, end.b.getAll, end.a.put], [1, 1, 1])
+  })
+}
+
+const approval = (id: string) => ({
+  type: 'tool.approval-requested',
+  id,
+  name: 'write',
+  input: {},
+  readOnly: false,
+})
+
+test('drafts: what the person says and what is asked of them is saved at once', async (t) => {
+  const tabs = await twoTabs(t)
+  const { a, storeA, dispatchA } = tabs
+  clockOf(t)
+  const stored = async () => (await storeA.get('c'))!.messages.at(-1)!
+  dispatchA([running, at({ type: 'run.start', goal: 'first job', runId: 'ra' })])
+  await rest(a)
+  assert.equal(storeA.drafts, 1, 'the message as it was sent')
+  // No time passes: each of these is saved all the same.
+  dispatchA(at({ type: 'message.queued', id: 'msg-1', text: 'and this too' }))
+  await rest(a)
+  assert.equal(storeA.drafts, 2)
+  assert.deepEqual(
+    (await stored()).queued?.map((q) => q.text),
+    ['and this too'],
+  )
+  dispatchA(at(approval('a1')))
+  await rest(a)
+  assert.equal(storeA.drafts, 3)
+  assert.deepEqual(
+    (await stored()).approvals?.map((x) => x.status),
+    ['pending'],
+  )
+  // What is only answered waits for its time.
+  dispatchA(at({ type: 'tool.approval-resolved', id: 'a1', approved: true }))
+  await rest(a)
+  assert.equal(storeA.drafts, 3)
+  assert.equal(storeA.writes, 0)
+})
+
+test('drafts: further apart after a slow write, and at most 30 s', async (t) => {
+  const tabs = await twoTabs(t)
+  const { a, storeA, dispatchA } = tabs
+  const clock = clockOf(t)
+  const step = (i: number) => ({ id: `s${i}`, description: `step ${i}` })
+  const done = (i: number) => [
+    at({ type: 'step.start', step: step(i), index: i, total: 9 }),
+    at({
+      type: 'step.complete',
+      step: step(i),
+      result: { summary: '', blocked: false, toolCalls: [] },
+    }),
+  ]
+  let takes = 500
+  const put = IDBObjectStore.prototype.put
+  t.mock.method(IDBObjectStore.prototype, 'put', function (this: IDBObjectStore, value: unknown) {
+    clock.spend(takes)
+    return put.call(this, value)
+  })
+  /** `ms` pass, and as many drafts are made as `drafts` says. */
+  const after = async (ms: number, drafts: number, why: string) => {
+    clock.pass(ms)
+    await rest(a)
+    assert.equal(storeA.drafts, drafts, why)
+  }
+  dispatchA([running, at({ type: 'run.start', goal: 'first job', runId: 'ra' })])
+  await after(0, 1, 'as sent')
+  dispatchA(done(1))
+  // 20 times the half second it took, counted from when it was asked.
+  await after(9000, 1, 'not yet')
+  takes = 5000
+  await after(600, 2, 'its time')
+  dispatchA(done(2))
+  await after(24_000, 2, 'not 100 s later, but 30')
+  await after(2000, 3, 'its time')
+})
+
+test('drafts: the interval is the host’s to set, and off', async (t) => {
+  for (const drafts of [false, { intervalMs: 60_000 }] as const) {
+    await t.test(JSON.stringify(drafts), async (t) => {
+      const tabs = await twoTabs(t, undefined, { drafts })
+      const { a, storeA, dispatchA } = tabs
+      const clock = clockOf(t)
+      dispatchA([running, at({ type: 'run.start', goal: 'first job', runId: 'ra' })])
+      await rest(a)
+      assert.equal(storeA.drafts, drafts === false ? 0 : 1)
+      const step = { id: 's1', description: 'step' }
+      dispatchA([
+        at({ type: 'step.start', step, index: 1, total: 2 }),
+        at({ type: 'step.complete', step, result: { summary: '', blocked: false, toolCalls: [] } }),
+      ])
+      await rest(a)
+      clock.pass(59_000)
+      await rest(a)
+      assert.equal(storeA.drafts, drafts === false ? 0 : 1)
+      clock.pass(1000)
+      await rest(a)
+      assert.equal(storeA.drafts, drafts === false ? 0 : 2)
+    })
+  }
+})
+
+test('drafts: two asked before the first is written are one write', async (t) => {
+  const tabs = await twoTabs(t)
+  const { a, storeA, dispatchA } = tabs
+  clockOf(t)
+  let release = () => {}
+  storeA.holdWrite = new Promise<void>((resolve) => (release = resolve))
+  // The message as sent is being written; the run begins, then its message is said to it.
+  dispatchA([running, { type: 'submitted', goal: 'first job', runId: 'ra' }])
+  await a.flush()
+  await turn()
+  dispatchA(at({ type: 'run.start', goal: 'first job', runId: 'ra' }))
+  await a.flush()
+  dispatchA(at({ type: 'message.queued', id: 'msg-1', text: 'and this' }))
+  await a.flush()
+  storeA.holdWrite = undefined
+  release()
+  await rest(a)
+  // The one under way, and one with all that had come by its turn.
+  assert.equal(storeA.drafts, 2)
+})
+
+test('drafts: none for a store with a save of its own, unless asked', async (t) => {
+  const tabs = await twoTabs(t, (db) => new MarkStore({ dbName: db }))
+  const { a, storeA, dispatchA } = tabs
+  clockOf(t)
+  dispatchA([running, at({ type: 'run.start', goal: 'first job', runId: 'ra' })])
+  await rest(a)
+  assert.equal((storeA as MarkStore).bases.length, 0, 'its `save` is not called while it answers')
+  assert.equal(storeA.drafts, 0)
+})
+
+test('drafts: a chat deleted in another tab while it is answered stays deleted', async (t) => {
+  for (const withDraft of [true, false]) {
+    await t.test(withDraft ? 'found by a draft' : 'found by the end', async (t) => {
+      const tabs = await twoTabs(t)
+      const { a, storeA, dispatchA } = tabs
+      const clock = clockOf(t)
+      const remove = () =>
+        inTab('B', () => new ChatHistoryStore({ dbName: storeA.dbName! }).delete('c'))
+      const step = { id: 's1', description: 'step' }
+      dispatchA([running, at({ type: 'run.start', goal: 'first job', runId: 'ra' })])
+      await rest(a)
+      await remove()
+      await rest(a)
+      if (withDraft) {
+        dispatchA([
+          at({ type: 'step.start', step, index: 1, total: 1 }),
+          at({
+            type: 'step.complete',
+            step,
+            result: { summary: '', blocked: false, toolCalls: [] },
+          }),
+        ])
+        await rest(a)
+        clock.pass(5000)
+        await rest(a)
+      }
+      dispatchA([at({ type: 'final', text: 'Done.' }), ready])
+      await rest(a)
+      // And what the app adds to the transcript afterwards is nothing the person said.
+      const usage = { inputTokens: 1, outputTokens: 1, totalTokens: 2 }
+      dispatchA(at({ type: 'usage', source: 'app', usage }))
+      await rest(a)
+      assert.equal(await storeA.get('c'), undefined)
+      assert.equal(a.result.current.history.unsaved.length, 0)
+      // Their next message brings it back, whole.
+      dispatchA([running, { type: 'submitted', goal: 'second job', runId: 'rb' }])
+      await rest(a)
+      dispatchA([at({ type: 'final', text: 'Done again.' }), ready])
+      await rest(a)
+      const texts = (await storeA.get('c'))!.messages.map((m) => m.content)
+      assert.deepEqual(texts.slice(-4), ['first job', 'Done.', 'second job', 'Done again.'])
+    })
+  }
 })

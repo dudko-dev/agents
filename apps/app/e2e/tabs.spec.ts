@@ -380,6 +380,7 @@ for (const waking of [
       await send(a, 'hello')
       await expect(answers(a).last()).toHaveText('Answer: hello')
       const b = await tab(context)
+      await tapChannels(b)
       const { calls: callsB } = await mockGemini(b, script)
       await openB(b)
       await expect(answers(b).last()).toHaveText('Answer: hello')
@@ -442,6 +443,13 @@ for (const waking of [
       await expect(users(a)).toHaveText(['hello', 'first job', 'second job'])
       await expect(users(b)).toHaveText(['hello', 'first job', 'second job'])
       expect(await savedTurns(b)).toEqual(inOrder)
+      // B saved its own turn once it was over (a copy saved while it ran is told as a draft), and
+      // never its copy of the turn it only followed (the page's wire, read before a reload starts
+      // it again).
+      const chatSaves = (await wireOf(b)).filter(
+        (m) => m.name.endsWith('storage:agent-app-chats') && m.data.includes('"kind":"chats"'),
+      )
+      expect(chatSaves).toHaveLength(1)
       for (const page of [a, b]) {
         await page.reload()
         await expect(users(page)).toHaveText(['hello', 'first job', 'second job'])

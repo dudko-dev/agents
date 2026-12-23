@@ -45,7 +45,9 @@ import {
   unplain,
 } from '@dudko.dev/agent-store-indexeddb'
 import {
+  CHAT_DRAFT_NOTICE,
   byRecency,
+  isDraft,
   mergeChatRecord,
   type AttachmentTexts,
   type ChatBase,
@@ -66,6 +68,13 @@ import {
   type PlainObject,
   type PortBackend,
 } from './ports.ts'
+import { tellStoreChange } from '../storage.ts'
+
+/** What a write of a chat tells the other tabs: a draft as one (`CHAT_DRAFT_NOTICE`). */
+const wrote = (dbName: string | undefined, id: string, draft: boolean): void =>
+  draft
+    ? tellStoreChange(dbName, { kind: 'host', op: 'put', namespace: CHAT_DRAFT_NOTICE, key: id })
+    : announce(dbName, 'chats', 'put', id)
 
 export interface PortChatHistoryOptions {
   /**
@@ -225,6 +234,7 @@ export class PortChatHistory implements ChatRecordStore {
   ): Promise<{ record: ChatRecord; merged: boolean; mark: ChatMark | undefined }> {
     const taken = take(view, this.state.keyed, base)
     const shown = { ...view, messages: [...view.messages] }
+    const draft = isDraft(shown)
     return this.state.turn(async () => {
       const key = keyOf(taken.id)
       // Asked here, not at the call: a save before this one may have moved what the base saw.
@@ -236,16 +246,17 @@ export class PortChatHistory implements ChatRecordStore {
       const drafted = !!base?.drafts?.size && (await this.savedSince(key.id, base, seen, taken))
       if (drafted || view.messages.some((m) => m.remote && m.runId)) {
         let merged = false
-        const record = await this.rewrite(taken.id, (stored) => {
+        const merge = (stored: ChatRecord | undefined) => {
           const since = drafted ? { ...base!, updatedAt: -1 } : base
           const out = mergeChatRecord(shown, stored, since, texts)
           merged = out.merged
           return out.record
-        })
+        }
+        const record = await this.rewrite(taken.id, merge, draft)
         return { record, merged, mark: undefined }
       }
       if (seen?.ordered && !this.state.whole) {
-        const head = await this.patch(taken, seen, base!)
+        const head = await this.patch(taken, seen, base!, draft)
         if (head) return this.saved(taken, head, base, shown)
       }
       let from =
@@ -258,7 +269,7 @@ export class PortChatHistory implements ChatRecordStore {
       const lost = this.state.unanswered.get(key.id)
       if (lost) from = await this.afterLost(taken, base, from, lost)
       const answer = await this.saveChat(taken, base, from, texts)
-      announce(this.dbName, 'chats', 'put', taken.id)
+      wrote(this.dbName, taken.id, draft)
       if (!answer.merged) return this.saved(taken, answer.head, base, shown, answer.rows)
       const { record, seen: now } = this.recordOf(answer.head, answer.rows)
       return { record, merged: true, mark: this.mark(now) }
@@ -293,7 +304,12 @@ export class PortChatHistory implements ChatRecordStore {
    * that counter (`stale`), a message moved, or the backend has no `patchChat`. Every other failure
    * is the caller's.
    */
-  private async patch(taken: Taken, seen: Seen, base: ChatBase): Promise<PlainObject | null> {
+  private async patch(
+    taken: Taken,
+    seen: Seen,
+    base: ChatBase,
+    draft: boolean,
+  ): Promise<PlainObject | null> {
     const at = new Map(seen.ids.map((id, j) => [id, j]))
     const n = taken.objects.length
     const changed: number[] = []
@@ -356,7 +372,7 @@ export class PortChatHistory implements ChatRecordStore {
     }
     this.answered(id, base)
     this.state.counts.set(id, { changeSeq: Number(head.changeSeq), count: n })
-    announce(this.dbName, 'chats', 'put', taken.id)
+    wrote(this.dbName, taken.id, draft)
     return head
   }
 
@@ -388,6 +404,7 @@ export class PortChatHistory implements ChatRecordStore {
   private async rewrite(
     id: string,
     merge: (stored: ChatRecord | undefined) => ChatRecord,
+    draft = false,
   ): Promise<ChatRecord> {
     for (let attempt = 0; attempt < TRIES; attempt += 1) {
       const read = await this.read(id)
@@ -396,7 +413,7 @@ export class PortChatHistory implements ChatRecordStore {
         next === read?.record ||
         (await this.write(take(next, this.state.keyed), read?.head ?? null))
       ) {
-        announce(this.dbName, 'chats', 'put', id)
+        wrote(this.dbName, id, draft)
         return next
       }
     }

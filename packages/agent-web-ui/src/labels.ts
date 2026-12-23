@@ -265,6 +265,8 @@ export interface AgentLabels {
   consentWaiting: string
   consentAllowed: string
   consentDenied: (reason?: string) => string
+  /** A request still waiting in a chat read again, its run gone (`ApprovalView.unanswered`). */
+  consentUnanswered: string
 
   // ── steering a run that is going ───────────────────────────────────────────
   /** Composer placeholder while the agent works (what you type is sent to it). */
@@ -322,6 +324,8 @@ export interface AgentLabels {
 
   // ── steps / tool calls ─────────────────────────────────────────────────────
   failed: string
+  /** A call with no result, in a chat read again (`ToolCallView.unfinished`). */
+  toolUnfinished: string
   toolCostTitle: string
 
   // ── model tiers and escalation ─────────────────────────────────────────────
@@ -1032,6 +1036,7 @@ export const defaultLabels: AgentLabels = {
   consentWaiting: 'waiting for your consent',
   consentAllowed: 'allowed',
   consentDenied: (reason) => `denied${reason ? ` — ${reason}` : ''}`,
+  consentUnanswered: 'not answered',
 
   placeholderBusy: 'Tell the agent something while it works…',
   steer: 'Send to the agent',
@@ -1070,6 +1075,7 @@ export const defaultLabels: AgentLabels = {
   fromAnotherTab: 'from another tab',
 
   failed: 'failed',
+  toolUnfinished: 'not finished',
   toolCostTitle:
     "Estimated tokens of the arguments and of the result fed back to the model (chars / 4), and the call's duration",
 

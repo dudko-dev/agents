@@ -227,6 +227,7 @@ export const labelsFromCatalog = (tag: string, catalog: AgentLabelCatalog): Agen
     consentWaiting: t('consentWaiting'),
     consentAllowed: t('consentAllowed'),
     consentDenied: (reason) => (reason ? t('consentDeniedReason', { reason }) : t('consentDenied')),
+    consentUnanswered: t('consentUnanswered'),
     // ── an MCP server's question to the person (elicitation; forms only - URL mode is not
     // declared, so its labels are not mounted). A helper cannot ask (the core's default).
     elicitationTitle: t('elicitTitle'),
@@ -389,6 +390,7 @@ export const labelsFromCatalog = (tag: string, catalog: AgentLabelCatalog): Agen
     sessionBusy: (heldBy) => (heldBy === 'this-tab' ? t('sessionBusyRun') : t('sessionBusyTab')),
     fromAnotherTab: t('fromAnotherTab'),
     failed: t('failed'),
+    toolUnfinished: t('toolUnfinished'),
     toolCostTitle: t('toolCostTitle'),
     tierNames: {
       light: t('tier.light'),

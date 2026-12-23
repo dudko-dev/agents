@@ -242,6 +242,8 @@ export default function ChatRoute(props: {
     resumeLatest: startAt.kind === 'home',
     enabled: !isFrozen(),
     labels: titleLabels,
+    // Saved while it is answered, whichever store the chats are in.
+    drafts: true,
   })
   // The chat the address named, being opened (the transcript says "restoring" meanwhile).
   const [opening, setOpening] = useState<string | undefined>(
@@ -345,8 +347,9 @@ export default function ChatRoute(props: {
     }),
     [chats0, opening],
   )
-  // A chat of this tab saved or deleted (the list is read again after each): the index looks.
-  useEffect(() => knowledge.changed('chats'), [knowledge, chats.chats])
+  // A chat of this tab saved or deleted (the list is read again after each, not after a draft):
+  // the index looks. A turn that was cut off is taken up at the next start.
+  useEffect(() => knowledge.changed('chats'), [knowledge, chats.revision])
   // A model the key cannot use: said in the chat, with the way to Models.
   // ... and an image the provider refused to make: said under that answer.
   const unavailable = useUnavailableRun({

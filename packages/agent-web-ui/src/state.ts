@@ -69,8 +69,10 @@ export type AgentAction =
    * The run is over and these messages never reached the model (`RunResult.undelivered`,
    * or what was still queued when it was stopped). Clears the queue. An empty list
    * clears `undelivered` too (the follow-up was sent, or the user discarded them).
+   * `settle`: they are dealt with - sent again, discarded, or taken by a follow-up run - and are no
+   * longer kept with the turn they were said to (`ChatMessage.queued`).
    */
-  | { type: 'undelivered'; texts: string[]; keepQueued?: boolean }
+  | { type: 'undelivered'; texts: string[]; keepQueued?: boolean; settle?: true }
   /**
    * `sendRemote`: the text went to the conversation's run in another tab, which has not answered
    * yet - shown in `queued`, marked `sentTo: 'another-tab'`, until `remote-answer` with this `id`
@@ -251,6 +253,33 @@ const withoutSkillBody = (a: ApprovalView): ApprovalView => {
   if (!a.skill || a.skill.body === undefined) return a
   const { body: _body, ...skill } = a.skill
   return { ...a, skill }
+}
+
+// A request still waiting is kept with its turn, without what `withoutSkillBody` takes out; the
+// same object for the same request, so that the turn changes only when the request does.
+const bodiless = new WeakMap<ApprovalView, ApprovalView>()
+const keptApproval = (a: ApprovalView): ApprovalView => {
+  if (!a.skill || a.skill.body === undefined) return a
+  let kept = bodiless.get(a)
+  if (!kept) bodiless.set(a, (kept = withoutSkillBody(a)))
+  return kept
+}
+
+/**
+ * The messages with what the person has dealt with - sent again, discarded, or taken by a follow-up
+ * run - no longer kept as waiting: all of the last run's, and elsewhere what was offered back.
+ */
+const withoutQueued = (state: AgentUiState): ChatMessage[] => {
+  const offered = new Set(state.undelivered)
+  return mapped(state.messages, (m) => {
+    if (!m.queued || m.remote) return m
+    const left =
+      m.id === state.runMessageId && !m.pending ? [] : m.queued.filter((q) => !offered.has(q.text))
+    if (left.length === m.queued.length) return m
+    const { queued: _settled, ...rest } = m
+    void _settled
+    return left.length ? { ...rest, queued: left } : rest
+  })
 }
 
 const patchApproval = (
@@ -869,32 +898,48 @@ const finalizeAssistant = (
   return messages
 }
 
+/** `list` through `fn`; the very list when nothing changed. */
+const mapped = <T>(list: T[], fn: (item: T) => T): T[] => {
+  const out = list.map(fn)
+  return out.some((item, i) => item !== list[i]) ? out : list
+}
+
+const settledCall = (c: ToolCallView): ToolCallView =>
+  c.status === 'calling' ? { ...c, status: 'done', ok: false, unfinished: true } : c
+
+const settledStep = (s: StepView): StepView => {
+  const toolCalls = s.toolCalls && mapped(s.toolCalls, settledCall)
+  const running = s.status === 'running'
+  if (!running && toolCalls === s.toolCalls) return s
+  return { ...s, toolCalls, ...(running ? { status: 'done' as const, blocked: true } : {}) }
+}
+
+const settledSubagent = (s: SubagentView): SubagentView =>
+  s.status === 'running' ? { ...s, status: 'stopped' } : s
+
+const settledApproval = (a: ApprovalView): ApprovalView =>
+  a.status === 'pending' ? { ...a, status: 'denied', automatic: true, unanswered: true } : a
+
 /**
- * A message as a saved chat is shown: an answer saved while it was being written was interrupted,
- * and nothing of its run goes on - a step still running did not finish, a helper was stopped. Any
- * other message as it is (the very object).
+ * A message as a saved chat is shown: nothing of its run goes on. An answer saved while it was
+ * being written was interrupted; a step still running did not finish, a helper was stopped, a tool
+ * call has no result and a request for consent was not answered. A message with nothing of that
+ * kind as it is (the very object).
  */
 export const asLoaded = (m: ChatMessage): ChatMessage => {
-  if (!m.pending) return m
-  if (m.role !== 'assistant') return { ...m, pending: false }
+  if (m.role !== 'assistant') return m.pending ? { ...m, pending: false } : m
+  const steps = m.steps && mapped(m.steps, settledStep)
+  const subagents = m.subagents && mapped(m.subagents, settledSubagent)
+  const approvals = m.approvals && mapped(m.approvals, settledApproval)
+  if (!m.pending && steps === m.steps && subagents === m.subagents && approvals === m.approvals) {
+    return m
+  }
   return {
     ...m,
-    pending: false,
-    interrupted: true,
-    ...(m.steps
-      ? {
-          steps: m.steps.map((s) =>
-            s.status === 'running' ? { ...s, status: 'done' as const, blocked: true } : s,
-          ),
-        }
-      : {}),
-    ...(m.subagents
-      ? {
-          subagents: m.subagents.map((s) =>
-            s.status === 'running' ? { ...s, status: 'stopped' as const } : s,
-          ),
-        }
-      : {}),
+    ...(m.pending ? { pending: false, interrupted: true as const } : {}),
+    ...(steps ? { steps } : {}),
+    ...(subagents ? { subagents } : {}),
+    ...(approvals ? { approvals } : {}),
   }
 }
 
@@ -1775,14 +1820,15 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
  * of the transcript keeps its own tool calls, thoughts, subagents and usage
  * after the next run starts. Only copies what changed (cheap on every event).
  */
-const syncRunMessage = (state: AgentUiState): AgentUiState => {
+const syncRunMessage = (state: AgentUiState, said = false): AgentUiState => {
   const id = state.runMessageId
   if (!id) return state
   const i = state.messages.findIndex((m) => m.id === id)
   if (i < 0) return state
   const m = state.messages[i]
-  // An app's requests are not the run's decisions: they are never kept on its message.
-  const decided = state.approvals.filter((a) => a.status !== 'pending' && !a.app)
+  // An app's requests are not the run's decisions: they are never kept on its message. A request
+  // still waiting is: a chat saved meanwhile says what was asked.
+  const asked = state.approvals.filter((a) => !a.app).map(keptApproval)
   const patch: Partial<ChatMessage> = {}
   if (m.steps !== state.steps) patch.steps = state.steps
   if (m.subagents !== state.subagents) patch.subagents = state.subagents
@@ -1801,15 +1847,22 @@ const syncRunMessage = (state: AgentUiState): AgentUiState => {
   if (state.apps && m.apps !== state.apps) patch.apps = state.apps
   if (state.graph && m.graph !== state.graph) patch.graph = state.graph
   if (state.decisions && m.decisions !== state.decisions) patch.decisions = state.decisions
-  if (
-    (m.approvals?.length ?? 0) !== decided.length ||
-    decided.some((a, k) => m.approvals?.[k] !== a)
-  ) {
-    patch.approvals = decided
+  if ((m.approvals?.length ?? 0) !== asked.length || asked.some((a, k) => m.approvals?.[k] !== a)) {
+    patch.approvals = asked
+  }
+  // What was said to the run and has not reached it: kept with the turn while the run goes (and
+  // when said as it ends), so that a chat saved meanwhile holds it.
+  if (m.pending || said) {
+    const waiting = state.queued.filter((q) => !q.sentTo && !q.session)
+    if ((m.queued?.length ?? 0) !== waiting.length || waiting.some((q, k) => m.queued?.[k] !== q)) {
+      patch.queued = waiting
+    }
   }
   if (Object.keys(patch).length === 0) return state
   const messages = state.messages.slice()
-  messages[i] = { ...m, ...patch }
+  const next = { ...m, ...patch }
+  if (next.queued?.length === 0) delete next.queued
+  messages[i] = next
   return { ...state, messages }
 }
 
@@ -1904,6 +1957,7 @@ export const agentStateReducer = (state: AgentUiState, action: AgentAction): Age
           ...(action.remote ? { remote: true } : {}),
           ...(action.goal ? { goal: action.goal } : {}),
         }),
+        event.type === 'message.queued',
       )
       const cap = action.maxEvents ?? 200
       const events = cap > 0 ? [...state.events, event].slice(-cap) : [...state.events, event]
@@ -1916,6 +1970,7 @@ export const agentStateReducer = (state: AgentUiState, action: AgentAction): Age
         ...state,
         queued: action.keepQueued ? state.queued : sentToOtherTab(state.queued),
         undelivered: action.texts,
+        ...(action.settle ? { messages: withoutQueued(state) } : {}),
       }
     case 'remote-send':
       return state.queued.some((q) => q.id === action.id)
@@ -1941,10 +1996,14 @@ export const agentStateReducer = (state: AgentUiState, action: AgentAction): Age
         const k = Number(/^msg-(\d+)$/.exec(m.id)?.[1] ?? -1)
         return Math.max(n, k + 1)
       }, state.seq)
+      const messages = action.messages.map(asLoaded)
+      // Said to the last turn's run, which never took it: offered back, as at that run's end.
+      const last = [...messages].reverse().find((m) => m.role === 'assistant' && !m.remote)
       return {
         ...createInitialAgentState(),
         status: state.status,
-        messages: action.messages.map(asLoaded),
+        messages,
+        undelivered: last?.queued?.map((q) => q.text) ?? [],
         totalUsage: action.totalUsage ?? emptyUsage(),
         seq: maxSeq,
         learned: state.learned,

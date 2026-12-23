@@ -211,6 +211,7 @@ export const catalog: AgentLabelCatalog = {
   consentAllowed: 'permès',
   consentDenied: 'denegat',
   consentDeniedReason: 'denegat: {reason}',
+  consentUnanswered: 'sense resposta',
   questionLead: 'L’assistent et pregunta',
   questionSeveral: 'Tria’n un o més i prem «Envia».',
   questionOther: 'Una altra…',
@@ -247,6 +248,7 @@ export const catalog: AgentLabelCatalog = {
   sessionBusyRun: 'S’espera que acabi l’altra resposta d’aquest xat…',
   fromAnotherTab: 'des d’una altra pestanya',
   failed: 'error',
+  toolUnfinished: 'sense acabar',
   toolCostTitle:
     'Tokens estimats dels arguments i del resultat que va llegir el model, i la durada de la crida',
   'tier.light': 'lleuger',

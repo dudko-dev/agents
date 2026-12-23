@@ -792,7 +792,7 @@ export const createAgentController = (
       if (left.length > 0) {
         if (!controller.signal.aborted && !stopped && options.followUp !== false) {
           // Said too late for this run: just send it next.
-          dispatch({ type: 'undelivered', texts: [] })
+          dispatch({ type: 'undelivered', texts: [], settle: true })
           void run(left.join('\n\n'))
         } else {
           dispatch({ type: 'undelivered', texts: left })
@@ -841,10 +841,10 @@ export const createAgentController = (
   const sendUndelivered = (): void => {
     const texts = state.undelivered
     if (disposed || texts.length === 0) return
-    dispatch({ type: 'undelivered', texts: [] })
+    dispatch({ type: 'undelivered', texts: [], settle: true })
     void run(texts.join('\n\n'))
   }
-  const discardUndelivered = (): void => dispatch({ type: 'undelivered', texts: [] })
+  const discardUndelivered = (): void => dispatch({ type: 'undelivered', texts: [], settle: true })
 
   const stop = (): void => {
     // The run's signal first: the core ends a question's wait as stopped, then nobody is asked.

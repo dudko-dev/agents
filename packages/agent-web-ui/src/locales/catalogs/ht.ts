@@ -199,6 +199,7 @@ export const catalog: AgentLabelCatalog = {
   consentAllowed: 'pèmèt',
   consentDenied: 'refize',
   consentDeniedReason: 'refize: {reason}',
+  consentUnanswered: 'san repons',
   questionLead: 'Asistan an ap mande w',
   questionSeveral: 'Chwazi youn oswa plizyè, epi Voye.',
   questionOther: 'Lòt…',
@@ -231,6 +232,7 @@ export const catalog: AgentLabelCatalog = {
   sessionBusyRun: 'N ap tann lòt repons nan chat sa a fini…',
   fromAnotherTab: 'soti nan yon lòt onglè',
   failed: 'echwe',
+  toolUnfinished: 'pa fini',
   toolCostTitle:
     'Kantite token estime nan agiman yo ak nan rezilta modèl la li, ak konbyen tan apèl la pran',
   'tier.light': 'lejè',

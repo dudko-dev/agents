@@ -428,10 +428,16 @@ test('a real full quota: the line, Settings and back, a file deleted, saved', as
   }
   await page.getByRole('button', { name: 'Show files' }).click()
   expect(await add('big.bin', 9_000_000)).toBe(true)
+  expect(await add('spare.bin', 300_000)).toBe(true)
   for (const size of [8_000_000, 2_000_000, 500_000, 100_000]) {
     let n = 0
     while (n < 8 && (await add(`fill-${size}-${n}.bin`, size))) n += 1
   }
+  // Room for the message as it is sent, never for the answer: full to the last byte, a write of
+  // a kilobyte goes in or not by when the browser last tidied its files.
+  await page.getByRole('button', { name: 'Delete /uploads/spare.bin' }).click()
+  files -= 1
+  await expect(rows).toHaveCount(files)
 
   await send(page, 'bravo')
   await expect(line(page)).toHaveAttribute('data-reason', 'full')

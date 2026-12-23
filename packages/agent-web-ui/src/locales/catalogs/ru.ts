@@ -210,6 +210,7 @@ export const catalog: AgentLabelCatalog = {
   consentAllowed: 'разрешено',
   consentDenied: 'отклонено',
   consentDeniedReason: 'отклонено: {reason}',
+  consentUnanswered: 'без ответа',
   questionLead: 'Ассистент спрашивает вас',
   questionSeveral: 'Выберите один или несколько вариантов и нажмите «Отправить».',
   questionOther: 'Другое…',
@@ -248,6 +249,7 @@ export const catalog: AgentLabelCatalog = {
   sessionBusyRun: 'Ждём, пока закончится другой ответ в этом чате…',
   fromAnotherTab: 'из другой вкладки',
   failed: 'ошибка',
+  toolUnfinished: 'не завершено',
   toolCostTitle:
     'Примерное число токенов в аргументах и в результате, который прочла модель, и длительность вызова',
   'tier.light': 'лёгкая',

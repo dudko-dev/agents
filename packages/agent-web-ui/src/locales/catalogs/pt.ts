@@ -210,6 +210,7 @@ export const catalog: AgentLabelCatalog = {
   consentAllowed: 'permitido',
   consentDenied: 'recusado',
   consentDeniedReason: 'recusado: {reason}',
+  consentUnanswered: 'sem resposta',
   questionLead: 'O assistente pergunta-lhe',
   questionSeveral: 'Escolha uma ou mais e depois Enviar.',
   questionOther: 'Outra…',
@@ -247,6 +248,7 @@ export const catalog: AgentLabelCatalog = {
   sessionBusyRun: 'À espera de que termine a outra resposta desta conversa…',
   fromAnotherTab: 'de outro separador',
   failed: 'falhou',
+  toolUnfinished: 'não concluído',
   toolCostTitle:
     'Tokens estimados dos argumentos e do resultado que o modelo leu, e a duração da chamada',
   'tier.light': 'leve',

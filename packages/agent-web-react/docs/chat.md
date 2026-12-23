@@ -2673,7 +2673,8 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
   `subagents` *(fn: n)*, `skillsUsed` *(fn: names)*, `answerThoughts`, `answerStopped` (in place of
   the answer of a run stopped before it wrote any), `answerInterrupted` (under an answer whose run
   was cut off while it was written), `stepThoughts`, `usageTitle`,
-  `attachments`, `planned`, `replanned` *(fn: mode, reason)*, `failed`, `toolCostTitle`.
+  `attachments`, `planned`, `replanned` *(fn: mode, reason)*, `failed`, `toolUnfinished` (a tool
+  call of such an answer that had no result), `toolCostTitle`.
 - **A chat that could not be saved:** `chatUnsaved` *(map by `full` / `outdated` / `other`)*,
   `chatUnsavedElsewhere` *(fn: title)*, `chatUnsavedOpen`, `chatCopy`, `chatCopied`,
   `chatCopySpeakers` *(map by role)*, `chatSaveRetry`, `chatPageReload`, `chatNotDeleted` *(fn: title)*,
@@ -2741,7 +2742,8 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
   `htmlScripts` *(fn: on)*, `htmlLinkedFiles` *(fn: names)*, `htmlTooLarge`, `htmlTaller`,
   `htmlShorter`, `htmlFrameName` *(fn: path)*.
 - **Consent:** `approvalLead`, `approve`, `alwaysAllow`, `deny`, `declinedReason`, `readOnlyTool`,
-  `consentWaiting`, `consentAllowed`, `consentDenied` *(fn: reason?)*.
+  `consentWaiting`, `consentAllowed`, `consentDenied` *(fn: reason?)*, `consentUnanswered` (a request
+  still waiting in a chat read again).
 - **An MCP server's skill (its consent card):** `skillConsentLead` *(fn: server, skill)*,
   `skillConsentSize` *(fn: bytes, files)*, `skillConsentByUri`, `skillConsentNested`
   *(fn: enclosing)*, `skillConsentDynamic` (a generated skill: no checksums, the copy read is

@@ -203,6 +203,7 @@ export const catalog: AgentLabelCatalog = {
   consentAllowed: 'επιτράπηκε',
   consentDenied: 'απορρίφθηκε',
   consentDeniedReason: 'απορρίφθηκε: {reason}',
+  consentUnanswered: 'χωρίς απάντηση',
   questionLead: 'Ο βοηθός σας ρωτά',
   questionSeveral: 'Επιλέξτε μία ή περισσότερες και μετά Αποστολή.',
   questionOther: 'Άλλο…',
@@ -238,6 +239,7 @@ export const catalog: AgentLabelCatalog = {
   sessionBusyRun: 'Αναμονή να ολοκληρωθεί η άλλη απάντηση σε αυτή τη συνομιλία…',
   fromAnotherTab: 'από άλλη καρτέλα',
   failed: 'απέτυχε',
+  toolUnfinished: 'δεν ολοκληρώθηκε',
   toolCostTitle:
     'Εκτίμηση των tokens των ορισμάτων και του αποτελέσματος που διάβασε το μοντέλο, και η διάρκεια της κλήσης',
   'tier.light': 'ελαφρύ',

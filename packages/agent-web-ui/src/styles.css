@@ -648,6 +648,9 @@
   font-size: 11px;
   flex: none;
 }
+.awr-tool--unfinished .awr-tool__badge {
+  color: var(--awr-muted);
+}
 
 /* ── Model-load bar ───────────────────────────────────────────────────────── */
 .awr-modelload {

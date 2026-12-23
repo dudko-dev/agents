@@ -218,3 +218,146 @@ test('drafts: a turn stored already is replaced, not added again, whatever this 
   const { record: out } = mergeChatRecord(view, stored, { known: new Set([known]), updatedAt: 10 })
   assert.deepEqual(contents(out), ['before', 'q', 'whole', 'theirs'])
 })
+
+const event = (s: AgentUiState, e: Record<string, unknown>) =>
+  agentStateReducer(s, { type: 'event', event: e as unknown as AgentEvent, at: 1000 })
+const step = { id: 's1', description: 'look' }
+/** A run with its first step begun. */
+const running = () => {
+  let s = event(createInitialAgentState(), { type: 'run.start', goal: 'q', runId: 'r1' })
+  s = event(s, { type: 'step.start', step, index: 1, total: 2 })
+  return s
+}
+const answerOf = (s: AgentUiState) => s.messages.at(-1)!
+/** What a reload reads: the transcript as it was saved, through a store's JSON. */
+const reload = (s: AgentUiState) =>
+  agentStateReducer(createInitialAgentState(), {
+    type: 'load',
+    messages: JSON.parse(JSON.stringify(s.messages)) as ChatMessage[],
+  })
+
+test('drafts: what is said to a run is kept with its turn, and offered back when read again', () => {
+  let s = running()
+  s = event(s, { type: 'message.queued', id: 'msg-1', text: 'also this' })
+  assert.deepEqual(answerOf(s).queued, [{ id: 'msg-1', text: 'also this' }])
+  // The composer shows it while the run goes: the turn draws nothing more.
+  assert.equal(answerOf(s).notes, undefined)
+  const read = reload(s)
+  assert.deepEqual(read.undelivered, ['also this'])
+  assert.deepEqual(read.queued, [])
+  // Sent again or discarded: no longer kept, so a second reload does not offer it.
+  const dealt = agentStateReducer(read, { type: 'undelivered', texts: [], settle: true })
+  assert.equal(answerOf(dealt).queued, undefined)
+  assert.deepEqual(reload(dealt).undelivered, [])
+  // Without `settle` - another chat's old run reporting its leftovers - nothing is dropped.
+  const other = agentStateReducer(read, { type: 'undelivered', texts: [] })
+  assert.equal(other.messages, read.messages)
+})
+
+test('drafts: a message that reached the model is a note, and no longer waiting', () => {
+  let s = event(running(), { type: 'message.queued', id: 'msg-1', text: 'also this' })
+  s = event(s, { type: 'message.delivered', id: 'msg-1', text: 'also this', at: 'round' })
+  assert.equal(answerOf(s).queued, undefined)
+  assert.equal('queued' in answerOf(s), false)
+  assert.deepEqual(
+    answerOf(s).notes?.map((n) => n.text),
+    ['also this'],
+  )
+  assert.deepEqual(reload(s).undelivered, [])
+})
+
+test('drafts: leftovers of a stopped run stay with its turn; a later event drops none', () => {
+  let s = event(running(), { type: 'message.queued', id: 'msg-1', text: 'left over' })
+  s = event(s, { type: 'stopped' })
+  s = agentStateReducer(s, { type: 'undelivered', texts: ['left over'] })
+  assert.deepEqual(reload(s).undelivered, ['left over'])
+  // Something the app does after the run (an MCP App's sampling) rewrites nothing.
+  s = event(s, { type: 'usage', phase: 'app', usage: usage(1) })
+  assert.deepEqual(
+    answerOf(s).queued?.map((q) => q.text),
+    ['left over'],
+  )
+  // Ignored, and another message sent instead: the old turn keeps it, and it is not offered again
+  // under a later turn.
+  let next = event(s, { type: 'run.start', goal: 'something else', runId: 'r2' })
+  next = event(next, { type: 'final', text: 'done' })
+  next = agentStateReducer(next, { type: 'undelivered', texts: [], settle: true })
+  assert.deepEqual(
+    next.messages[1].queued?.map((q) => q.text),
+    ['left over'],
+  )
+  assert.deepEqual(reload(next).undelivered, [])
+})
+
+test('drafts: said as the run ends is kept too, and goes with the follow-up that takes it', () => {
+  let s = event(running(), { type: 'final', text: 'done' })
+  s = event(s, { type: 'message.queued', id: 'msg-1', text: 'too late' })
+  assert.deepEqual(reload(s).undelivered, ['too late'])
+  s = agentStateReducer(s, { type: 'undelivered', texts: [], settle: true })
+  assert.equal(answerOf(s).queued, undefined)
+})
+
+test('drafts: a turn that waits for consent says what was asked; read again it was not answered', () => {
+  let s = running()
+  s = event(s, { type: 'step.tool-call', step, name: 'write', input: { path: '/a' } })
+  s = event(s, {
+    type: 'tool.approval-requested',
+    id: 'a1',
+    name: 'write',
+    input: { path: '/a' },
+    readOnly: false,
+    step,
+    skill: { server: 'srv', name: 'sk', description: 'd', body: 'THE SERVER TEXT' },
+  })
+  const kept = answerOf(s).approvals!
+  assert.deepEqual(
+    kept.map((a) => [a.name, a.status]),
+    [['write', 'pending']],
+  )
+  // Who and what, never the server's text - and the same object until the request changes.
+  assert.equal(JSON.stringify(s.messages).includes('THE SERVER TEXT'), false)
+  const after = event(s, { type: 'step.text-delta', step, delta: 'x' })
+  assert.equal(answerOf(after).approvals?.[0], kept[0])
+  // The one asked in this tab still has the text to decide by.
+  assert.equal(s.approvals[0].skill?.body, 'THE SERVER TEXT')
+
+  const read = answerOf(reload(s))
+  assert.equal(read.interrupted, true)
+  assert.deepEqual(
+    read.approvals?.map((a) => [a.status, a.unanswered, a.automatic]),
+    [['denied', true, true]],
+  )
+  assert.deepEqual(
+    read.steps?.[0].toolCalls.map((c) => [c.status, c.ok, c.unfinished]),
+    [['done', false, true]],
+  )
+  assert.deepEqual([read.steps?.[0].status, read.steps?.[0].blocked], ['done', true])
+})
+
+test('drafts: a finished turn that left a call or a request open is settled too', () => {
+  const left = msg('msg-1', 'assistant', 'stopped', {
+    stopped: true,
+    steps: [
+      {
+        id: 's1',
+        status: 'done',
+        toolCalls: [{ name: 't', input: {}, status: 'calling' }],
+      },
+    ] as unknown as ChatMessage['steps'],
+    approvals: [
+      { id: 'a', name: 't', input: {}, readOnly: false, status: 'pending' },
+      { id: 'b', name: 't', input: {}, readOnly: false, status: 'approved' },
+    ],
+  })
+  const read = asLoaded(left)
+  assert.equal(read.interrupted, undefined)
+  assert.equal(read.steps?.[0].toolCalls[0].unfinished, true)
+  assert.equal(read.steps?.[0].status, 'done')
+  assert.deepEqual(
+    read.approvals?.map((a) => a.status),
+    ['denied', 'approved'],
+  )
+  assert.equal(read.approvals?.[1], left.approvals![1])
+  // Settled once: the next read changes nothing.
+  assert.equal(asLoaded(read), read)
+})

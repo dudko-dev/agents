@@ -28,6 +28,22 @@ export type ChatSummary = Omit<ChatRecord, 'messages'> & { messageCount: number 
 export type ChatMark = string
 
 /**
+ * The `namespace` of the `host` notice that says a chat was saved while its answer is written (a
+ * draft, `key` = the chat id): a listener reads that one chat, or nothing - never the whole list.
+ */
+export const CHAT_DRAFT_NOTICE = 'chat-draft'
+
+/** `view` holds an answer of this window's that is still being written: its save is a draft. */
+export const isDraft = (view: Pick<ChatRecord, 'messages'>): boolean =>
+  view.messages.some((m) => m.pending && !m.remote)
+
+/** A record's line in the list. */
+export const summaryOf = ({ messages, ...rest }: ChatRecord): ChatSummary => ({
+  ...rest,
+  messageCount: messages.length,
+})
+
+/**
  * Where saved chats live - the seam `useChatHistory` and `<AgentChat history>` take. The
  * IndexedDB `ChatHistoryStore` (the default) implements it, and so can a store of your own (a
  * server, another database): pass it as `store` / `history`.
@@ -45,6 +61,17 @@ export type ChatMark = string
  * - once a write is durable, the other tabs of the origin hear which chat changed - a `chats`
  *   notice, `postStorageChange(dbName, { kind: 'chats', op, key })` of the core - when the store
  *   is one they share (`dbName` set); never a message, never a title.
+ *
+ * With drafts on (`useChatHistory`'s `drafts`: on for `ChatHistoryStore`, off unless asked for any
+ * other store), `save` is also called while an answer is written, and then it must also:
+ * - honour `ChatBase.drafts`, the stored messages this window saved while they were written (view
+ *   id to stored id): put the view's message in the stored one's place, and drop the stored one
+ *   when the view no longer has it - `mergeChatRecord` does both. A store that only appends what
+ *   is not `base.known` saves every turn twice;
+ * - keep what is stored of a run the view only follows from another tab (messages marked
+ *   `remote`): never write those messages, and never remove the stored ones of their run;
+ * - announce a draft (`isDraft(view)`) as `{ kind: 'host', namespace: CHAT_DRAFT_NOTICE,
+ *   op: 'put', key }`, not as `chats`, so that no tab reads every chat again for it.
  *
  * These four are all the chat UI asks of a store. (`ChatHistoryStore` has more - `put`, a record
  * written as it is, and `clear` - which the app's backup uses on that class.)
@@ -209,12 +236,17 @@ export class ChatHistoryStore implements ChatRecordStore {
     this.announce(notice)
   }
 
-  private announce(notice: { op: 'put' | 'delete' | 'clear'; key?: string }): void {
+  private announce(notice: { op: 'put' | 'delete' | 'clear'; key?: string }, draft = false): void {
     // The core loaded on the first write (never by a chat that saves nothing).
     loadAgentCore().then(
       (core) => {
         if (typeof core.postStorageChange === 'function') {
-          core.postStorageChange(this.dbName, { kind: 'chats', ...notice })
+          core.postStorageChange(
+            this.dbName,
+            draft
+              ? { kind: 'host', namespace: CHAT_DRAFT_NOTICE, ...notice }
+              : { kind: 'chats', ...notice },
+          )
         }
       },
       () => {},
@@ -225,10 +257,12 @@ export class ChatHistoryStore implements ChatRecordStore {
    * Read the stored record and write what `merge` makes of it in ONE readwrite transaction: no
    * other tab's save can land between the read and the write. `merge` is synchronous (a
    * transaction does not survive an await). Resolves with what was written, once committed.
+   * `draft`: saved while its answer is written - announced as such (`CHAT_DRAFT_NOTICE`).
    */
   async putMerged(
     id: string,
     merge: (stored: ChatRecord | undefined) => ChatRecord,
+    { draft = false }: { draft?: boolean } = {},
   ): Promise<ChatRecord> {
     if (this.memory) {
       const record = merge(this.memory.get(id))
@@ -257,7 +291,7 @@ export class ChatHistoryStore implements ChatRecordStore {
       throw failed ?? err
     }
     if (!written) throw new Error('the chat could not be saved')
-    this.announce({ op: 'put', key: id })
+    this.announce({ op: 'put', key: id }, draft)
     return written
   }
 
@@ -268,11 +302,15 @@ export class ChatHistoryStore implements ChatRecordStore {
     texts?: AttachmentTexts,
   ): Promise<{ record: ChatRecord; merged: boolean }> {
     let merged = false
-    const record = await this.putMerged(view.id, (stored) => {
-      const out = mergeChatRecord(view, stored, base, texts)
-      merged = out.merged
-      return out.record
-    })
+    const record = await this.putMerged(
+      view.id,
+      (stored) => {
+        const out = mergeChatRecord(view, stored, base, texts)
+        merged = out.merged
+        return out.record
+      },
+      { draft: isDraft(view) },
+    )
     return { record, merged }
   }
 
@@ -280,9 +318,7 @@ export class ChatHistoryStore implements ChatRecordStore {
     const all = this.memory
       ? [...this.memory.values()]
       : await req((await this.tx('readonly')).getAll() as IDBRequest<ChatRecord[]>)
-    return all
-      .map(({ messages, ...rest }) => ({ ...rest, messageCount: messages.length }))
-      .sort(byRecency)
+    return all.map(summaryOf).sort(byRecency)
   }
 
   async get(id: string): Promise<ChatRecord | undefined> {

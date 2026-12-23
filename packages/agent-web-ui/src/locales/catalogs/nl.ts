@@ -202,6 +202,7 @@ export const catalog: AgentLabelCatalog = {
   consentAllowed: 'toegestaan',
   consentDenied: 'geweigerd',
   consentDeniedReason: 'geweigerd: {reason}',
+  consentUnanswered: 'niet beantwoord',
   questionLead: 'De assistent vraagt je',
   questionSeveral: 'Kies er een of meer, dan Versturen.',
   questionOther: 'Anders…',
@@ -238,6 +239,7 @@ export const catalog: AgentLabelCatalog = {
   sessionBusyRun: 'Wachten tot het andere antwoord in deze chat klaar is…',
   fromAnotherTab: 'vanuit een ander tabblad',
   failed: 'mislukt',
+  toolUnfinished: 'niet voltooid',
   toolCostTitle:
     'Geschatte tokens van de argumenten en van het resultaat dat het model las, en hoe lang de aanroep duurde',
   'tier.light': 'licht',
