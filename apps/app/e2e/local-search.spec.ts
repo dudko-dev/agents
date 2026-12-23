@@ -206,6 +206,64 @@ test('another tab\'s new file is found; "Delete everything" drops the index', as
   await expect.poll(() => databases(a)).not.toContain('agent-app-knowledge')
 })
 
+test('with every database raised, turning search off deletes no index; "Delete everything" still does', async ({
+  page,
+}) => {
+  // A window that stays through the raise (as one that never heard of it): its connections close,
+  // and nothing starts it again.
+  await page.addInitScript(() => {
+    Object.defineProperty(IDBDatabase.prototype, 'onversionchange', {
+      configurable: true,
+      set(this: IDBDatabase) {
+        this.addEventListener('versionchange', () => this.close())
+      },
+    })
+  })
+  await start(page)
+  await openFiles(page)
+  await upload(page, 'note.md', 'Plan my week around the allotment.\n')
+  await expect.poll(() => indexed(page)).toContain('file:/uploads/note.md')
+
+  const versions = () =>
+    page.evaluate(async () =>
+      Object.fromEntries((await indexedDB.databases()).map((d) => [d.name!, d.version!])),
+    )
+  const before = await versions()
+  // Every database one up, as the switch leaves them.
+  await page.evaluate(async () => {
+    for (const { name, version } of await indexedDB.databases()) {
+      await new Promise<void>((ok, ko) => {
+        const r = indexedDB.open(name!, version! + 1)
+        r.onsuccess = () => {
+          r.result.close()
+          ok()
+        }
+        r.onerror = () => ko(r.error)
+      })
+    }
+  })
+  const raised = await versions()
+  expect(raised['agent-app-knowledge']).toBe(before['agent-app-knowledge']! + 1)
+
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('tab', { name: 'Memory' }).click()
+  await page.getByRole('switch', { name: 'Search my files and chats' }).uncheck()
+  await expect(page.getByTestId('local-search-off')).toBeVisible()
+  // Long enough for a deletion to have gone through.
+  await page.waitForTimeout(1500)
+  expect((await versions())['agent-app-knowledge']).toBe(raised['agent-app-knowledge'])
+  expect(await indexed(page)).toContain('file:/uploads/note.md')
+
+  await page.getByRole('tab', { name: 'App and data' }).click()
+  await page.getByRole('button', { name: 'Delete everything on this device' }).click()
+  await page
+    .getByTestId('delete-dialog')
+    .getByRole('button', { name: 'Delete everything', exact: true })
+    .click()
+  await expect(page.getByRole('heading', { name: 'Your assistant, in this browser' })).toBeVisible()
+  await expect.poll(() => databases(page)).not.toContain('agent-app-knowledge')
+})
+
 test('Settings → Memory: the switch is on by default; off, no search tools and the index is deleted - on again, it is back', async ({
   page,
 }) => {

@@ -30,6 +30,11 @@ export const STORAGE = {
    */
   search: 'agent-app-search',
   /**
+   * The app's data behind the storage ports (`@dudko.dev/agent-store-indexeddb`), where the move
+   * takes what the databases above hold - not opened yet.
+   */
+  store: 'agent-app-store',
+  /**
    * The assistant's own notes, kept from one chat to the next (Settings → Memory,
    * `memory/store.ts`): about the person, their work and projects, decisions, preferences. A
    * database of its own: "Forget everything" there clears this one and the lessons and nothing
@@ -91,7 +96,17 @@ export const DATABASES = [
   STORAGE.memory,
   STORAGE.lessons,
   STORAGE.voices,
+  STORAGE.store,
 ] as const
+
+/**
+ * The number the app opens each database at, where it opens it itself (`state/models-db.ts`,
+ * `memory/store.ts`, `voice-clone/clips.ts`, `knowledge/db.ts`, and `knowledge/drop.ts` before it
+ * deletes the index). Frozen: nothing assigns it. A
+ * database the move has raised refuses these (`VersionError`) - that is what shuts a window of
+ * this build out of the old data after the switch.
+ */
+export const OPEN_AT = Object.freeze({ models: 1, memory: 1, voices: 1, knowledge: 2 })
 
 /** A localStorage / sessionStorage key of the app. */
 export const storageKey = (name: string): string => `${STORAGE.prefix}${name}`

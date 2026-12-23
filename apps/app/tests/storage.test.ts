@@ -113,6 +113,7 @@ test('the files, knowledge, memory and lessons databases are named apart from th
     STORAGE.skills,
     STORAGE.memory,
     STORAGE.lessons,
+    STORAGE.store,
   ])
     assert.ok((DATABASES as readonly string[]).includes(name), name)
   // Every database of STORAGE is one "Delete everything" deletes (the caches and the Web Storage

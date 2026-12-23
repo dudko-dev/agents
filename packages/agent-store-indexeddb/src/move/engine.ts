@@ -63,12 +63,13 @@ import {
   MOVE_NAME,
   forEachSnapshotChunk,
   readCompleted,
+  place,
   readMeta,
   writeCompleted,
   writeSnapshot,
   type StoreMeta,
 } from './state.ts'
-import { listGroup, listable, removeTarget, removeVectors } from './targets.ts'
+import { forgetModel, listGroup, listable, removeTarget, removeVectors } from './targets.ts'
 import {
   MoveNoRoom,
   checkRoom,
@@ -343,14 +344,6 @@ const locked = async (o: MoveOptions): Promise<MoveReport> => {
 
 // ---------------------------------------------------------------------------------------------
 
-/** The place saved for a key: its kind and the key, so that no two keys share one. */
-const place = (key: IDBValidKey): string =>
-  typeof key === 'string'
-    ? `s:${key}`
-    : typeof key === 'number'
-      ? `n:${key}`
-      : `x:${JSON.stringify(plain(key))}`
-
 /** Another run finished what this one was doing. */
 class Superseded extends Error {
   constructor(why: string) {
@@ -362,6 +355,9 @@ class Superseded extends Error {
 /** What a store's records were planned and counted as, and the rows they stand for. */
 class Scan {
   readonly fingerprint = new Tally()
+  /** The records read whole, and the places of the others (`StoreMeta.whole`). */
+  readonly whole = new Tally()
+  readonly unread: string[] = []
   /** The rows the records make, by `Target.group`: each row as `Target.encode`. */
   readonly targets = new Map<string, Set<string>>()
   readonly ranks: (number | undefined)[] = []
@@ -562,7 +558,12 @@ class Run {
         await this.#backend.call('importState.set', { store: state, lastKey: null, done: false })
       }
       if (meta !== null) removed += await this.#removeStale(step, scan, meta)
-      await writeSnapshot(this.#backend, step.name, scan.all(), { fingerprint, previous: meta })
+      await writeSnapshot(this.#backend, step.name, scan.all(), {
+        fingerprint,
+        whole: `${scan.whole}`,
+        unread: scan.unread,
+        previous: meta,
+      })
     }
     await handler.begin()
 
@@ -651,7 +652,10 @@ class Run {
     const scan = new Scan()
     for (const key of keys) {
       const value = await reader!.get(key)
-      scan.fingerprint.addDigest(sourceDigest(key, value))
+      const digest = sourceDigest(key, value)
+      scan.fingerprint.addDigest(digest)
+      if (unreadableIn(value) === null) scan.whole.addDigest(digest)
+      else scan.unread.push(place(key))
       const item = await this.#plan(handler, key, value)
       for (const part of item.parts) if (part.target) scan.add(part.target)
       scan.ranks.push(handler.order?.(key, value))
@@ -668,6 +672,7 @@ class Run {
     let removed = 0
     let tried = 0
     const vectors = new Set<string>()
+    let model: string | undefined
     await forEachSnapshotChunk(this.#backend, step.name, meta, async (chunk) => {
       for (const encoded of chunk) {
         const t = Target.decode(encoded)
@@ -675,6 +680,8 @@ class Run {
         if (tried++ % this.#checkpointRecords === 0) await this.#guard(step)
         if (t.kind === 'vectors') {
           vectors.add(t.a)
+        } else if (t.kind === 'vectorsModel') {
+          model = t.a
         } else {
           await removeTarget(this.#backend, t)
           removed += 1
@@ -684,6 +691,11 @@ class Run {
     if (vectors.size > 0) {
       await this.#guard(step)
       removed += await removeVectors(this.#backend, vectors)
+    }
+    // After the vectors: the name goes only when none of them is left. It is no row: not counted.
+    if (model !== undefined) {
+      await this.#guard(step)
+      await forgetModel(this.#backend, model)
     }
     return removed
   }

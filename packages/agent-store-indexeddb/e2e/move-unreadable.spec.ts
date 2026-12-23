@@ -93,9 +93,19 @@ test.describe('a record whose bytes cannot be read', () => {
           report,
           snap: await __lib.snapshot(backend, want),
           complete: await __lib.move.isMoveComplete(backend),
+          verified: await Promise.all(
+            ['agent-app-voices.clips', 'agent-app-memory.facts'].map(async (store) => {
+              const v = await __lib.move.readVerified(backend, store)
+              return v && { count: v.whole.split(':')[0], unread: [...v.unread] }
+            }),
+          ),
         }
       }, WANT)
       expect(out.complete).toBe(true)
+      // Kept for a later look: the records read whole, and the keys of the others.
+      expect(out.verified[0]).toEqual({ count: '1', unread: ['s:Broken voice'] })
+      expect(out.verified[1]!.unread).toEqual([])
+      expect(out.verified[1]!.count).not.toBe('0')
       // The report of the call that completed the move says which, for the host to tell the person.
       expect(out.report.unreadable).toEqual({
         total: 1,

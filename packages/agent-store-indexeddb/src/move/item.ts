@@ -18,8 +18,8 @@ export type Where =
 /**
  * A row of the new store, named: what an old record became there, and so what is to go when the
  * old record goes. `kind` is the port (`chats`, `session`, `runs`, `lessons`, `skills`, `memory`,
- * `files`, `kv`, `vectors`); `a` is its id, or the namespace of a `kv` / `files` row, whose key /
- * path is `b`.
+ * `files`, `kv`, `vectors`) or `vectorsModel`, the name of the model the vectors are of; `a` is its
+ * id (the model's name), or the namespace of a `kv` / `files` row, whose key / path is `b`.
  */
 export class Target {
   readonly kind: string
@@ -53,7 +53,7 @@ export class Target {
  * writing it again changes nothing), and how to `read` it back as a digest (null: not there).
  */
 export interface Part {
-  /** The row this piece is (absent: it is not a row of its own, the vectors' model). */
+  /** What this piece is in the new store (absent: nothing the move takes back). */
   target?: Target
   digest: bigint
   apply: () => Promise<void>

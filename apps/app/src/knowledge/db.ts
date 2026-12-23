@@ -1,4 +1,4 @@
-import { STORAGE } from '../storage.ts'
+import { OPEN_AT, STORAGE } from '../storage.ts'
 import {
   BLOCKED,
   keptVectors,
@@ -41,7 +41,6 @@ const blocked = (): Error => {
 }
 
 const DB = STORAGE.knowledge
-const VERSION = 2
 const META = 'meta'
 const DOCS = 'docs'
 const CHUNKS = 'chunks'
@@ -84,7 +83,7 @@ export class IdbKnowledgeStore implements KnowledgeStore {
 
   private openRequest(): Promise<IDBDatabase> {
     return new Promise<IDBDatabase>((resolve, reject) => {
-      const req = indexedDB.open(this.database, VERSION)
+      const req = indexedDB.open(this.database, OPEN_AT.knowledge)
       req.onupgradeneeded = () => {
         const db = req.result
         if (!db.objectStoreNames.contains(META)) db.createObjectStore(META)

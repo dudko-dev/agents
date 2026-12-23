@@ -49,31 +49,40 @@ const opened = (): Record<keyof typeof PREVIOUS_VERSIONS, number> => {
   }
   const coreAt = asked('core') ?? core
   const chatsAt = asked('chats') ?? chats
+  // The app's own openers take their number from one place (`OPEN_AT`), each of them once.
+  const openAt = /export const OPEN_AT\s*=\s*Object\.freeze\(\{([^}]*)\}\)/.exec(storage)?.[1] ?? ''
+  const own = (key: string, file: string, use: RegExp): number => {
+    const uses = [...read(file).matchAll(new RegExp(use.source, 'g'))]
+    assert.equal(uses.length, 1, `${key}: ${uses.length} matches of ${use} in ${file}`)
+    const at = new RegExp(`\\b${key}:\\s*(\\d+)`).exec(openAt)
+    assert.ok(at, `${key}: no number in OPEN_AT`)
+    return Number(at[1])
+  }
   return {
     'agent-app': coreAt,
     'agent-app-files': coreAt,
     'agent-app-lessons': coreAt,
     'agent-app-skills': coreAt,
     'agent-app-chats': chatsAt,
-    'agent-app-models': number(
-      'apps/app/src/state/models-db.ts',
-      /indexedDB\.open\(DB, (\d+)\)/,
+    'agent-app-models': own(
       'models',
+      'apps/app/src/state/models-db.ts',
+      /indexedDB\.open\(DB, OPEN_AT\.models\)/,
     ),
-    'agent-app-memory': number(
-      'apps/app/src/memory/store.ts',
-      /indexedDB\.open\(DB, (\d+)\)/,
+    'agent-app-memory': own(
       'memory',
+      'apps/app/src/memory/store.ts',
+      /indexedDB\.open\(DB, OPEN_AT\.memory\)/,
     ),
-    'agent-app-voices': number(
-      'apps/app/src/voice-clone/clips.ts',
-      /indexedDB\.open\(STORAGE\.voices, (\d+)\)/,
+    'agent-app-voices': own(
       'voices',
+      'apps/app/src/voice-clone/clips.ts',
+      /indexedDB\.open\(STORAGE\.voices, OPEN_AT\.voices\)/,
     ),
-    'agent-app-knowledge': number(
-      'apps/app/src/knowledge/db.ts',
-      /const VERSION = (\d+)/,
+    'agent-app-knowledge': own(
       'knowledge',
+      'apps/app/src/knowledge/db.ts',
+      /indexedDB\.open\(this\.database, OPEN_AT\.knowledge\)/,
     ),
   }
 }

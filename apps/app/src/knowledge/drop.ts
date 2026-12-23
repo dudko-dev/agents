@@ -1,5 +1,5 @@
 import { isFrozen } from '../state/other-tabs.ts'
-import { STORAGE } from '../storage.ts'
+import { OPEN_AT, STORAGE } from '../storage.ts'
 
 /**
  * "Search my files and chats" turned off: the index is no longer kept on this device. This tab's
@@ -19,11 +19,36 @@ export const dropKnowledgeIndex = (): Promise<void> => {
   running?.stop()
   if (isFrozen() || typeof indexedDB === 'undefined') return Promise.resolve()
   return new Promise((resolve) => {
-    const req = indexedDB.deleteDatabase(STORAGE.knowledge)
-    req.onsuccess = () => resolve()
-    req.onerror = () => resolve()
-    // Another tab's connection closes on the deletion's `versionchange`; the deletion waits in line.
-    req.onblocked = () => resolve()
+    // A deletion needs no version, so it is asked first whether the database is still this build's:
+    // one the move has raised is left - deleted, it would be made again at this build's number,
+    // which this build could then open. ("Delete everything" does delete it.)
+    const remove = () => {
+      const req = indexedDB.deleteDatabase(STORAGE.knowledge)
+      req.onsuccess = () => resolve()
+      req.onerror = () => resolve()
+      // Another tab's connection closes on the deletion's `versionchange`; the deletion waits in line.
+      req.onblocked = () => resolve()
+    }
+    let open: IDBOpenDBRequest
+    try {
+      open = indexedDB.open(STORAGE.knowledge, OPEN_AT.knowledge)
+    } catch {
+      return remove()
+    }
+    // There was none, or an older one: not made or upgraded for this.
+    open.onupgradeneeded = () => open.transaction?.abort()
+    open.onsuccess = () => {
+      open.result.close()
+      remove()
+    }
+    open.onerror = (event) => {
+      event.preventDefault()
+      if (open.error?.name === 'VersionError') resolve()
+      // Any other refusal (a database that cannot be opened at all): deleted, as asked.
+      else remove()
+    }
+    // Held up by another tab: nothing waits for it here; the above runs when it is let through.
+    open.onblocked = () => resolve()
   })
 }
 

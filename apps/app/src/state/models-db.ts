@@ -1,6 +1,6 @@
 import type { Tier } from '../models/families.ts'
 import { REMOVED_PROVIDERS, type Listing, type ProviderId } from '../providers/types.ts'
-import { STORAGE, tellOtherTabs } from '../storage.ts'
+import { OPEN_AT, STORAGE, tellOtherTabs } from '../storage.ts'
 import { isFrozen, startAgain } from './other-tabs.ts'
 
 /** What is kept per provider: its listing (with the time it was read) and the user's own picks. */
@@ -20,8 +20,11 @@ const memory = new Map<ProviderId, ModelsRecord>()
 
 const open = (): Promise<IDBDatabase> => {
   opened ??= new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB, 1)
-    req.onupgradeneeded = () => req.result.createObjectStore(STORE, { keyPath: 'provider' })
+    const req = indexedDB.open(DB, OPEN_AT.models)
+    req.onupgradeneeded = () => {
+      if (!req.result.objectStoreNames.contains(STORE))
+        req.result.createObjectStore(STORE, { keyPath: 'provider' })
+    }
     req.onsuccess = () => {
       const db = req.result
       // Another tab deletes this database ("Delete everything": `newVersion` null) or a newer
