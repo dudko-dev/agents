@@ -19,9 +19,8 @@
 
 # The Flutter app (/app-flutter/, apps/app-flutter built by scripts/flutter-app.mjs). Flutter
 # names its files without a hash (main.dart.wasm, main.dart.js, canvaskit/skwasm.wasm, assets/...):
-# the same address holds another build after every deploy, so each is
-# kept by the browser and checked again before use (a conditional request, 304 while it has not
-# changed). No Cross-Origin-Opener-Policy / Cross-Origin-Embedder-Policy on purpose. They buy the
+# the same address holds another build after every deploy, so each is kept by the browser and
+# checked again before use (a conditional request, 304 while it has not changed). No Cross-Origin-Opener-Policy / Cross-Origin-Embedder-Policy on purpose. They buy the
 # engine's multi-threaded renderer (skwasm on SharedArrayBuffer) and, measured with them on, the
 # page's requests to other hosts (CORS) still work - but the MCP sign-in's pop-up loses
 # `window.opener` (auth.html's answer then arrives only through the plugin's localStorage

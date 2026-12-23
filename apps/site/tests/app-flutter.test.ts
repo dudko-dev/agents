@@ -174,9 +174,10 @@ test('guard: headers - Flutter’s unhashed files are revalidated, never immutab
   assert.doesNotMatch(rules.join('\n'), /Cross-Origin-(Opener|Embedder)-Policy/i)
 })
 
-test('guard: headers - nothing is cached for long by its path: a missing file’s 404 would be too', () => {
-  const rules = headers.split('\n').filter((l) => !l.trim().startsWith('#'))
-  assert.doesNotMatch(rules.join('\n'), /Cache-Control:.*(immutable|max-age=[1-9])/i)
+test('guard: headers - no rule for a whole path caches for long: the 404 of a missing file is kept too', () => {
+  const wide = headers.split('\n').filter((l) => /^\/.*\*/.test(l))
+  for (const rule of wide)
+    assert.doesNotMatch(block(rule.trim()), /Cache-Control:.*(immutable|max-age=[1-9])/i, rule)
   for (const rule of ['/_astro/*', '/demo/assets/*', '/app/assets/*', '/studio/assets/*'])
     assert.match(block(rule), /^\s+Cache-Control: public, max-age=0, must-revalidate$/m, rule)
 })
