@@ -514,7 +514,7 @@ export const chatScript = async (store: any): Promise<unknown[]> => {
     await step(at('a trim'), () => w.save(w.messages.slice(0, 2), 1003))
     await step(at('read again'), () => w.read())
     await step(at('a turn after the read'), () => w.save([...w.messages, said(2)], 1004))
-    await step(at('nothing new'), () => w.save([...w.messages], 1004))
+    await step(at('nothing new'), () => w.save([...w.messages], 1005))
     await step(at('get'), () => store.get(id))
   }
   await step('list: newest first, ties by id', () => store.list())

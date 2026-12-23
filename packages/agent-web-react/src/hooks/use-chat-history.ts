@@ -192,6 +192,9 @@ const writeChat = async (
   return saveChat(store, view, base, texts)
 }
 
+/** `ChatBase.updatedAt` of a view that stands for no stored record: the next save merges. */
+const MERGE = -1
+
 /**
  * How far the answer being written here has come. A new value is a new draft: a new `now` - the
  * turn, what the person said to it, a request for consent - at once; a new `later` - a step or a
@@ -376,7 +379,7 @@ export const useChatHistory = (
       store,
       mark: base?.mark,
       known: new Set([...(base?.known ?? []), ...view.messages]),
-      updatedAt: Math.min(base?.updatedAt ?? view.updatedAt, view.updatedAt - 1),
+      updatedAt: MERGE,
     }
   }
 
@@ -601,7 +604,7 @@ export const useChatHistory = (
           // Another window wrote meanwhile: the next save merges too, over these drafts. What the
           // store answered is not on the screen, so no mark stands for it: a store that writes
           // only what changed would take the other window's messages for removed.
-          updatedAt: merged ? (since?.updatedAt ?? 0) : record.updatedAt,
+          updatedAt: merged ? MERGE : record.updatedAt,
           ...(merged ? {} : { mark }),
           drafts: storedIds(record, drafts),
         }
@@ -698,7 +701,7 @@ export const useChatHistory = (
       if (moved) took(view)
       else if (open === id || baseRef.current?.id !== open) {
         baseRef.current = quiet
-          ? { id, store, known: base!.known, updatedAt: base!.updatedAt }
+          ? { id, store, known: base!.known, updatedAt: MERGE }
           : {
               id,
               store,
@@ -1032,7 +1035,8 @@ export const useChatHistory = (
     }
     const last = draftedRef.current
     const gap = Math.max(every, Math.min(DRAFT_MOST_MS, DRAFT_SLOWDOWN * last.took))
-    const wait = last.now === now ? last.at + gap - Date.now() : 0
+    // (At most the gap, also when the clock was set back meanwhile.)
+    const wait = last.now === now ? Math.min(gap, last.at + gap - Date.now()) : 0
     if (wait <= 0) return write()
     // The one that waits takes what has come by then: nothing is left unwritten after a pause.
     const timer = setTimeout(write, wait)

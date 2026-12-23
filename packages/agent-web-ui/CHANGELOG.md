@@ -10,6 +10,9 @@
 - `ChatHistoryStore` gained `save`, the method of that interface: a subclass that has a `save` of its own must rename it
 - `ChatHistoryStoreOptions.version`: the schema version of the chat database (default 1, unchanged). A host that moves its chats out of the database sets a higher one, so that a copy of the package that still opens at 1 gets `VersionError`. A version the database is already above fails with `VersionError` too; one that is not a whole number of at least 1 is a `RangeError`. `ChatHistoryStoreOptions.onBlocked` is called when that upgrade is held back by a connection that does not close on `versionchange`; the store goes on waiting
 
+### :bug: Fixes
+- **A window's save no longer removes another window's turn when their clocks read the same, or one was set back.** `mergeChatRecord` writes a record over a stored one with a later `updatedAt` than it, and takes any other time than `ChatBase.updatedAt` for a write since (before, only a later one). A store of your own must answer the `updatedAt` it keeps
+
 # 1.11.1 / 2026-12-18
 
 ### :memo: Documentation

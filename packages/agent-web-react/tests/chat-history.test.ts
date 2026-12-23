@@ -1077,3 +1077,213 @@ test('drafts: a chat deleted in another tab while it is answered stays deleted',
     })
   }
 })
+
+// A record's time is what tells a window that the chat was written since it last wrote it, and
+// two windows' writes can carry one time (a millisecond; a clock made coarse) or an earlier one (a
+// clock set back).
+for (const clock of ['held still', 'set back'] as const) {
+  for (const words of ['the same words', 'other words'] as const) {
+    for (const drafts of [true, false]) {
+      const name = `the clock ${clock}, ${words}, drafts ${drafts ? 'on' : 'off'}`
+      test(`chat history: two windows, ${name} - no turn of either is lost`, async (t) => {
+        let now = 1_000_000
+        t.mock.method(Date, 'now', () => now)
+        const tabs = await twoTabs(t, undefined, { drafts })
+        const { a, saveB, dispatchA, storeA } = tabs
+        const goal = (n: number) => (words === 'the same words' ? 'continue' : `job ${n}`)
+        const answer = (n: number) => (words === 'the same words' ? 'Done.' : `Did ${n}.`)
+        /** A turn of A's, saved as it is sent (with drafts) and at its end. */
+        const turnA = async (n: number) => {
+          const runId = `a${n}`
+          const before = storeA.writes
+          if (drafts) {
+            const sent = storeA.drafts
+            dispatchA([running, { type: 'submitted', goal: goal(n), runId }])
+            await a.flush()
+            await a.until(() => storeA.drafts > sent, 'saved as sent')
+            await a.settle()
+          } else {
+            dispatchA([running])
+          }
+          dispatchA([...run(goal(n), answer(n), runId, 100 * n), ready])
+          await a.flush()
+          await a.settle(() => storeA.writes > before, 'saved at its end')
+          await a.settle()
+        }
+        /** The other window's turn, saved over the chat as that window last saw it. */
+        const turnB = (n: number) => saveB(run(goal(n), answer(n), `b${n}`, 100 * n), now)
+
+        await turnA(1)
+        if (clock === 'set back') now -= 60_000
+        await turnB(2)
+        await turnA(3)
+        await turnB(4)
+        await turnA(5)
+
+        const runs = (await storeA.get('c'))!.messages.map((m) => m.runId).filter(Boolean)
+        assert.deepEqual([...runs].sort(), [
+          'a1',
+          'a1',
+          'a3',
+          'a3',
+          'a5',
+          'a5',
+          'b2',
+          'b2',
+          'b4',
+          'b4',
+        ])
+      })
+    }
+  }
+}
+
+test('chat history: a window of the release before writes an earlier time - its turn is kept', async (t) => {
+  let now = 1_000_000
+  t.mock.method(Date, 'now', () => now)
+  const tabs = await twoTabs(t, undefined, { drafts: false })
+  const { a, dispatchA, storeA } = tabs
+  dispatchA([running, ...T1, ready])
+  await a.flush()
+  await a.settle(() => storeA.writes > 0, 'A’s first turn saved')
+  await a.settle()
+  // That release stamps a record with its own clock and nothing else, here one that was set back.
+  const stored = (await storeA.get('c'))!
+  now -= 60_000
+  await storeA.put({
+    ...stored,
+    updatedAt: now,
+    messages: [
+      ...stored.messages,
+      msg('msg-8', 'user', 'theirs'),
+      msg('msg-9', 'assistant', 'Ok.'),
+    ],
+  })
+  const before = storeA.writes
+  dispatchA([running, ...T3, ready])
+  await a.flush()
+  await a.settle(() => storeA.writes > before, 'A’s next turn saved')
+  await a.settle()
+  assert.deepEqual(await tabs.stored(), [
+    'hello',
+    'Hi.',
+    'first job',
+    'First.',
+    'theirs',
+    'Ok.',
+    'third job',
+    'Third.',
+  ])
+})
+
+test('chat history: a window keeps the time its record was written with, not its own clock’s', async (t) => {
+  // Behind the chat's time (50): what is written says a later time than this clock.
+  t.mock.method(Date, 'now', () => 10)
+  const tabs = await twoTabs(t, undefined, { drafts: false })
+  const { a, dispatchA, storeA } = tabs
+  dispatchA([running, ...T1, ready])
+  await a.flush()
+  await a.settle(() => storeA.writes > 0, 'saved')
+  await a.settle()
+  // The turn is taken out of the view again: nobody else wrote, so it goes out of the store too.
+  const before = storeA.writes
+  dispatchA({ type: 'load', messages: a.result.current.agent.messages.slice(0, 2) })
+  await a.flush()
+  await a.settle(() => storeA.writes > before, 'saved without it')
+  await a.settle()
+  assert.deepEqual(await tabs.stored(), ['hello', 'Hi.'])
+})
+
+test('chat history: a clock set back does not hold back the save of what is answered', async (t) => {
+  let now = 1_000_000
+  t.mock.method(Date, 'now', () => now)
+  // Every wait the hook asks for, to see that none is longer than the time between two saves.
+  const waits: number[] = []
+  const tabs = await twoTabs(t, undefined, { drafts: { intervalMs: 3000 } })
+  const { a, dispatchA, storeA } = tabs
+  dispatchA([running, ...toolTurn('r1', 100).slice(0, 1)])
+  await a.flush()
+  await a.until(() => storeA.drafts > 0, 'the message saved as sent')
+  await a.settle()
+  now -= 3_600_000
+  const timeout = globalThis.setTimeout
+  t.mock.method(globalThis, 'setTimeout', ((fn: () => void, ms?: number) => {
+    waits.push(ms ?? 0)
+    return timeout(fn, ms)
+  }) as typeof setTimeout)
+  const before = storeA.drafts
+  dispatchA(toolTurn('r1', 100).slice(1))
+  await a.flush()
+  assert.ok(waits.includes(3000), `asked to wait ${waits.join(', ')}`)
+  assert.ok(Math.max(...waits) <= 3000, `asked to wait ${waits.join(', ')}`)
+  inTab('A', () => mock.timers.tick(3000))
+  await a.until(() => storeA.drafts > before, 'the tool call saved')
+})
+
+/**
+ * A's first turn is saved, the clock held still; `theirs` then writes a turn as a window of the
+ * release before does: after what is stored, at a time of its own clock - here just behind the
+ * stored one, so that the next write over it says the very time the chat said before theirs.
+ */
+const besideAnOlderWindow = async (t: TestContext) => {
+  t.mock.method(Date, 'now', () => 1_000_000)
+  const tabs = await twoTabs(t, undefined, { drafts: true })
+  const { a, dispatchA, storeA } = tabs
+  dispatchA([running, ...T1, ready])
+  await a.flush()
+  await a.settle(() => storeA.writes > 0, 'A’s first turn saved')
+  await a.settle()
+  const theirs = async () => {
+    const stored = (await storeA.get('c'))!
+    await storeA.put({
+      ...stored,
+      updatedAt: stored.updatedAt - 1,
+      messages: [
+        ...stored.messages,
+        msg('msg-8', 'user', 'theirs'),
+        msg('msg-9', 'assistant', 'Ok.'),
+      ],
+    })
+  }
+  return { ...tabs, theirs }
+}
+
+test('chat history: after a save that merged while answering, the next one merges too, whatever time it was written with', async (t) => {
+  const { a, dispatchA, storeA, stored, theirs } = await besideAnOlderWindow(t)
+  await theirs()
+  const sent = storeA.drafts
+  dispatchA([running, { type: 'submitted', goal: 'third job', runId: 'r3' }])
+  await a.flush()
+  await a.until(() => storeA.drafts > sent, 'saved as sent, merged')
+  await a.settle()
+  const before = storeA.writes
+  dispatchA([...T3, ready])
+  await a.flush()
+  await a.settle(() => storeA.writes > before, 'saved at its end')
+  await a.settle()
+  assert.ok((await stored())!.includes('theirs'), JSON.stringify(await stored()))
+  assert.ok((await stored())!.includes('Third.'))
+})
+
+test('chat history: after a message taken back from a chat written meanwhile, the next save merges', async (t) => {
+  const { a, dispatchA, storeA, stored, theirs } = await besideAnOlderWindow(t)
+  const sent = storeA.drafts
+  dispatchA([running, { type: 'submitted', goal: 'never mind', runId: 'r2' }])
+  await a.flush()
+  await a.until(() => storeA.drafts > sent, 'saved as sent')
+  await a.settle()
+  await theirs()
+  let before = storeA.writes + storeA.drafts
+  dispatchA([{ type: 'event', event: { type: 'stopped' } as AgentEvent }, ready])
+  await a.flush()
+  await a.settle(() => storeA.writes + storeA.drafts > before, 'the message taken back')
+  await a.settle()
+  before = storeA.writes
+  dispatchA([running, ...T3, ready])
+  await a.flush()
+  await a.settle(() => storeA.writes > before, 'the next turn saved')
+  await a.settle()
+  const now = (await stored())!
+  assert.ok(now.includes('theirs') && now.includes('Third.'), JSON.stringify(now))
+  assert.ok(!now.includes('never mind'), JSON.stringify(now))
+})
