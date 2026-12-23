@@ -10,6 +10,11 @@ import { existsSync } from 'node:fs'
 
 // Some sandboxes ship a Chromium that predates this Playwright's pinned build; the other packages'
 // configs do the same.
+// `STORE_BROWSER=firefox|webkit`: the specs in another engine (CI runs the move's there); Chromium
+// otherwise. A spec that needs the DevTools protocol, or measures, is Chromium's alone.
+const BROWSER = (process.env.STORE_BROWSER || 'chromium') as 'chromium' | 'firefox' | 'webkit'
+const CHROMIUM = BROWSER === 'chromium'
+
 const PREINSTALLED_CHROMIUM = '/opt/pw-browsers/chromium'
 const executablePath =
   process.env.DUDKO_STORE_CHROME ||
@@ -20,17 +25,20 @@ export default defineConfig({
   // red build - what fails twice is a failure.
   retries: process.env.CI ? 1 : 0,
   testDir: './e2e',
+  testIgnore: CHROMIUM ? [] : ['**/move-quota.spec.ts', '**/*-measure.spec.ts'],
   fullyParallel: false,
   workers: 1,
   timeout: 120_000,
   expect: { timeout: 10_000 },
   reporter: process.env.CI ? [['list'], ['github']] : [['list']],
   use: {
-    browserName: 'chromium',
+    browserName: BROWSER,
     trace: 'off',
-    launchOptions: {
-      ...(executablePath ? { executablePath } : {}),
-      args: process.getuid?.() === 0 ? ['--no-sandbox'] : [],
-    },
+    launchOptions: CHROMIUM
+      ? {
+          ...(executablePath ? { executablePath } : {}),
+          args: process.getuid?.() === 0 ? ['--no-sandbox'] : [],
+        }
+      : {},
   },
 })

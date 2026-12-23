@@ -593,7 +593,9 @@ test.describe('shutting the previous release out', () => {
   test('a connection the browser closes (site data cleared) stops the move as a lost connection', async ({
     lab,
     context,
+    browserName,
   }) => {
+    test.skip(browserName !== 'chromium', 'the database is taken away with the DevTools protocol')
     await lab.evaluate(() => __old.seed())
     await lab.evaluate(() => {
       const g = globalThis as any
