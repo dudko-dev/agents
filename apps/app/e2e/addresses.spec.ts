@@ -110,6 +110,26 @@ const savedIds = (page: Page) =>
       }),
   )
 
+/** The saved messages of the chat `id`, as text. */
+const savedText = (page: Page, id: string) =>
+  page.evaluate(
+    (chat) =>
+      new Promise<string>((resolve, reject) => {
+        const open = indexedDB.open('agent-app-chats')
+        open.onerror = () => reject(open.error)
+        open.onsuccess = () => {
+          const db = open.result
+          const r = db.transaction('chats').objectStore('chats').get(chat)
+          r.onsuccess = () => {
+            db.close()
+            resolve(JSON.stringify(r.result ?? null))
+          }
+          r.onerror = () => reject(r.error)
+        }
+      }),
+    id,
+  )
+
 test('a chat saved by an earlier version keeps its address: chat-<time>-<random> still opens', async ({
   page,
 }) => {
@@ -159,6 +179,8 @@ test('a chat saved by an earlier version keeps its address: chat-<time>-<random>
   // It goes on under its own id: a new turn is saved to it, the address stays, no copy is made.
   await send(page, 'Tell me about charlie')
   await expect(lastAnswer(page)).toContainText('About charlie.')
+  // Saved once the run is over, which is after the answer shows.
+  await expect.poll(() => savedText(page, LEGACY)).toContain('About charlie.')
   await page.reload()
   await expect(lastAnswer(page)).toContainText('About charlie.')
   expect(pathOf(page)).toBe(`/app/chat/${LEGACY}`)

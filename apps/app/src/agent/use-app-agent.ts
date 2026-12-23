@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { LanguageModel } from 'ai'
 import {
-  IndexedDBStore,
   createFileTools,
   createSubagentTool,
   fitReferenceInWorker,
@@ -38,7 +37,7 @@ import {
 import type { MediaMaker } from '../models/maker.ts'
 import { onFreeze } from '../state/other-tabs.ts'
 import { getCredential } from '../state/vault.ts'
-import { STORAGE } from '../storage.ts'
+import { getSessions } from '../state/stores.ts'
 import { buildKey, buildModels, slotKey, type ModelSlot } from './build.ts'
 import { FittingStore, overheadTokens } from './fit-history.ts'
 import { helpersPerRunOf, tuneConfig, type AgentPrefs, type ModelTunings } from './tuning.ts'
@@ -458,7 +457,7 @@ export const useAppAgent = (options: {
   )
   // The core's transcript, with the view `fit-history.ts` sets when the chat moves to a model
   // whose window cannot hold it (the whole transcript stays underneath).
-  const [memory] = useState(() => new FittingStore(new IndexedDBStore({ dbName: STORAGE.core })))
+  const [memory] = useState(() => new FittingStore(getSessions()))
   // The assistant's notes: its two tools, on the app's one store (`memory/`).
   const [memoryTools] = useState(() => createMemoryTools(getFactsStore()))
   // Its lessons: the core's notebook on the app's lesson store, with the app's caps (the core's

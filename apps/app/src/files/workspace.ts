@@ -1,4 +1,5 @@
 import { VirtualFileSystem, type VirtualFile, type VirtualFileInfo } from '@dudko.dev/agent-web'
+import { portSide } from '../state/side.ts'
 import { STORAGE } from '../storage.ts'
 import { fileProblemOf, type FileProblem } from './errors.ts'
 import { FILE_LIMITS } from './limits.ts'
@@ -202,8 +203,14 @@ export interface ComposerFiles {
 let workspace: Workspace | undefined
 
 /** The app's one workspace (IndexedDB is opened at the first read or write, not here). */
-export const getWorkspace = (): Workspace =>
-  (workspace ??= new Workspace({ dbName: STORAGE.files, maxFileBytes: FILE_LIMITS.maxFileBytes }))
+export const getWorkspace = (): Workspace => {
+  if (workspace) return workspace
+  const ports = portSide()
+  return (workspace = new Workspace({
+    ...(ports ? { store: ports.workspace } : { dbName: STORAGE.files }),
+    maxFileBytes: FILE_LIMITS.maxFileBytes,
+  }))
+}
 
 /** The bytes of a workspace file (text as UTF-8), or undefined when there is no such file. */
 export const readBytes = async (

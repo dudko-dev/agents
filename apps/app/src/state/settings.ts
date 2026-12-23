@@ -42,6 +42,7 @@ import {
   type ModelTunings,
 } from '../agent/tuning.ts'
 import { isFrozen } from './other-tabs.ts'
+import { portSide } from './side.ts'
 
 /**
  * What a provider can be chosen for. `chat`, `image`, `search`, `transcription` and `speech` are
@@ -663,7 +664,11 @@ export const parseSettings = (raw: string | null): AppSettings => {
 export const appearanceOf = (value: unknown): Appearance =>
   APPEARANCES.includes(value as Appearance) ? (value as Appearance) : 'standard'
 
-export const readSettings = (): AppSettings => {
+/**
+ * The settings as localStorage holds them, whichever store the app is on: without asking for the
+ * choice (`side.ts`), so it can come before it.
+ */
+export const readLocalSettings = (): AppSettings => {
   let settings: AppSettings
   try {
     settings = parseSettings(localStorage.getItem(KEY))
@@ -675,7 +680,11 @@ export const readSettings = (): AppSettings => {
   return settings
 }
 
+export const readSettings = (): AppSettings => portSide()?.settings.read() ?? readLocalSettings()
+
 export const writeSettings = (settings: AppSettings): void => {
+  const ports = portSide()
+  if (ports) return ports.settings.write(settings)
   // This tab is going away (it wipes the device, or another tab replaced it): nothing comes back.
   if (isFrozen()) return
   try {
@@ -694,13 +703,18 @@ export type SettingsPatch = Partial<AppSettings> | ((stored: AppSettings) => Par
  * storage) may have changed since. Returns what was written.
  */
 export const updateSettings = (patch: SettingsPatch): AppSettings => {
-  const stored = readSettings()
-  const next: AppSettings = {
-    ...stored,
-    ...(typeof patch === 'function' ? patch(stored) : patch),
-    v: SETTINGS_VERSION,
+  const ports = portSide()
+  let next: AppSettings
+  if (ports) next = ports.settings.update(patch)
+  else {
+    const stored = readSettings()
+    next = {
+      ...stored,
+      ...(typeof patch === 'function' ? patch(stored) : patch),
+      v: SETTINGS_VERSION,
+    }
+    writeSettings(next)
   }
-  writeSettings(next)
   setServers(next.servers)
   for (const listener of written) listener(next)
   return next
@@ -722,7 +736,7 @@ export const onSettingsWritten = (listener: (settings: AppSettings) => void): ((
  * checked as any read is (`parseSettings`) - never the other tab's text as it came.
  */
 export const followSettings = (apply: (settings: AppSettings) => void): (() => void) =>
-  onOtherTabChange('settings', () => apply(readSettings()))
+  portSide()?.settings.follow(apply) ?? onOtherTabChange('settings', () => apply(readSettings()))
 
 /**
  * The consent mode to store after the chat's render: the agent's - but only when the AGENT's mode
