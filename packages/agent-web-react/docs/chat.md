@@ -1746,6 +1746,10 @@ A window that deletes or replaces chats itself (a `clear`, a restore from a back
 everything") says so with `forgetUnsavedChats(store)`, before it does. It returns a function that
 gives the held chats back, for when nothing was replaced after all.
 
+A save that a delete or such a call overtook is not lost. While a delete is under way, the save waits
+for how it ends (at most 4 s): made if it failed or did not end. One overtaken by
+`forgetUnsavedChats` is made when what it returned is called.
+
 A save that does not end holds nothing up: after 4 s another chat can be opened or deleted. Only
 words that no save has taken yet keep the screen until one does.
 

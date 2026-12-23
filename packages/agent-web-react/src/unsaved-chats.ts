@@ -44,10 +44,15 @@ export class UnsavedChats {
   private readonly turns = new Map<string, Promise<void>>()
   /** When each chat was deleted, and when all were dropped, on `clock`. */
   private readonly removed = new Map<string, number>()
-  /** The chats a delete asked from here is under way for. */
-  private readonly pending = new Set<string>()
+  /** Deleted chats that a notice since says were stored: the record itself decides (`found`). */
+  private readonly back = new Set<string>()
+  /** The chats a delete asked from here is under way for; resolved when it holds them up no more. */
+  private readonly pending = new Map<string, Promise<void>>()
   private cleared = 0
+  /** The writes the latest `forget` overtook, in case it is given back. */
+  private late = new Map<string, { save: HeldSave; at: number }>()
   private clock = 0
+  private readonly retries = new Set<(id: string) => void>()
   private readonly listeners = new Set<() => void>()
   private unfollow: (() => void) | undefined
   private shown = NONE
@@ -95,9 +100,46 @@ export class UnsavedChats {
     return !this.pending.has(id) && this.stands(id, at)
   }
 
-  /** The chat was stored again by someone: that it was deleted here says nothing any more. */
+  /**
+   * A notice says the chat was stored. It may be older than the delete of it, so it decides
+   * nothing by itself: a write that finds the record does (`found`).
+   */
   restored(id: string): void {
-    this.removed.delete(id)
+    if (this.removed.has(id)) this.back.add(id)
+  }
+
+  /** A write found the chat's record: after such a notice it was stored again, and may be written. */
+  found(id: string): void {
+    if (this.back.delete(id)) this.removed.delete(id)
+  }
+
+  /** Resolves when no delete asked from here holds the chat up any more. */
+  async over(id: string): Promise<void> {
+    while (this.pending.has(id)) await this.pending.get(id)
+  }
+
+  /**
+   * A write asked at `at` was overtaken. Its chat deleted: that is the end of it. All the chats
+   * dropped: kept, for a replacement that does not happen. Neither any more (given back, or a delete
+   * that began under it): held, and tried again.
+   */
+  skipped(save: HeldSave, at: number): void {
+    const id = save.view.id
+    if ((this.removed.get(id) ?? 0) > at) return
+    if (this.cleared > at) {
+      this.late.set(id, { save, at })
+      return
+    }
+    if (!this.held.has(id)) this.hold(save)
+    this.retry(id)
+  }
+
+  /** `listener` is asked to try a held chat that nothing has tried. Returns the unsubscribe. */
+  onRetry(listener: (id: string) => void): () => void {
+    this.retries.add(listener)
+    return () => {
+      this.retries.delete(listener)
+    }
   }
 
   hold(save: HeldSave): void {
@@ -112,26 +154,34 @@ export class UnsavedChats {
 
   /**
    * A delete asked from here, until it is over. Call what is returned with how it ended: a failed
-   * delete takes nothing. A delete that does not end stops the chat being saved only for `ms`.
+   * delete takes nothing. A delete that does not end holds the chat's writes up only for `ms`.
    */
   deleting(id: string, ms: number): (deleted: boolean) => void {
-    this.pending.add(id)
-    const limit = setTimeout(() => this.pending.delete(id), ms)
+    let end!: () => void
+    const over = new Promise<void>((resolve) => (end = resolve))
+    this.pending.set(id, over)
+    const release = () => {
+      if (this.pending.get(id) === over) this.pending.delete(id)
+      end()
+    }
+    const limit = setTimeout(release, ms)
     return (deleted) => {
       clearTimeout(limit)
-      this.pending.delete(id)
-      if (deleted) this.removed.set(id, this.now())
+      if (deleted) this.remember(id)
+      release()
     }
   }
 
   /**
    * Every held chat goes, and what was asked before is not written: the store's chats are deleted
    * or replaced from this window. Returns what takes that back, for a replacement that did not
-   * happen.
+   * happen: what was held is held again, and what was overtaken is written after all.
    */
   forget(): () => void {
     const before = this.cleared
     const dropped = [...this.held.values()]
+    const late = new Map<string, { save: HeldSave; at: number }>()
+    this.late = late
     const at = this.now()
     this.cleared = at
     if (dropped.length > 0) {
@@ -142,11 +192,33 @@ export class UnsavedChats {
       // Dropped again since: nothing of an earlier time comes back over that.
       if (this.cleared !== at) return
       this.cleared = before
-      // A chat that failed again meanwhile is the newer one of the two.
-      const back = dropped.filter((save) => !this.held.has(save.view.id))
-      for (const save of back) this.held.set(save.view.id, save)
-      if (back.length > 0) this.changed()
+      // Not what was deleted by itself meanwhile.
+      const stays = (id: string) => (this.removed.get(id) ?? 0) <= at
+      const untried = [...late.values()].filter(
+        (write) => stays(write.save.view.id) && this.stands(write.save.view.id, write.at),
+      )
+      // Of one chat the overtaken write is the later; one that failed again meanwhile is later still.
+      const back = new Map(dropped.map((save) => [save.view.id, save]))
+      for (const { save } of untried) back.set(save.view.id, save)
+      let changed = false
+      for (const [id, save] of back) {
+        if (!stays(id) || this.held.has(id)) continue
+        this.held.set(id, save)
+        changed = true
+      }
+      late.clear()
+      if (changed) this.changed()
+      for (const { save } of untried) this.retry(save.view.id)
     }
+  }
+
+  private remember(id: string): void {
+    this.removed.set(id, this.now())
+    this.back.delete(id)
+  }
+
+  private retry(id: string): void {
+    for (const listener of [...this.retries]) listener(id)
   }
 
   /** One write of a chat at a time, whichever view of the store asks for it. */
@@ -204,7 +276,7 @@ export class UnsavedChats {
               : []
         for (const id of gone) {
           if (!this.held.has(id)) continue
-          this.removed.set(id, this.now())
+          this.remember(id)
           this.drop(id)
         }
         return false
