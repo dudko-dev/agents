@@ -101,31 +101,52 @@ const appPage = (url: string, scope: string): boolean => {
 }
 
 /**
- * The data has moved: a window of an earlier release is shut out of the raised databases and
- * shows the app as if there were no data. Those are loaded again. A window of this kind of build
- * answers the question; one the worker itself gave its page (`served`) is one too, also while it is
- * still loading. While an answer is being written anywhere, nobody is loaded again - it stays on
- * the screen, and the next start of a page asks again.
+ * What a window said of itself (`switch/which-build.ts`' BuildAnswer), where it is that it is of a
+ * release without the storage switch; else null. Fields a later release adds are not looked at
+ * (adding one does not raise `v`); another `v`, or anything else, is not an answer.
+ */
+const ofAnEarlierRelease = (answer: unknown): { mayReload: boolean } | null => {
+  const said = answer as { v?: unknown; storageSwitch?: unknown; mayReload?: unknown } | null
+  return said?.v === 1 && said.storageSwitch === false
+    ? { mayReload: said.mayReload === true }
+    : null
+}
+
+/** Whether it may be loaded again: nothing of the person's would be lost with it now. */
+export const mayBeLoadedAgain = (answer: unknown): boolean =>
+  ofAnEarlierRelease(answer)?.mayReload === true
+
+/**
+ * The data has moved: a window of an earlier release is shut out of the raised databases. One that
+ * says it is such a window and may be loaded again is - and no other: a window that does not
+ * answer (frozen in the background, still loading, or of a release that cannot) is left as it is.
+ * Each is loaded as soon as it answers, while what it said still holds. While an answer is being
+ * written anywhere, nobody is.
+ *
+ * Resolves with whether to ask again in a while (`switch/locks.ts` `tellShutOut`): a window said
+ * it may not be loaded now, or an answer is being written.
  */
 export const reloadShutOut = async <T extends { id: string; url: string }>(env: {
   windows: () => Promise<readonly T[]>
   held: () => Promise<Held>
-  /** Whether the window answered that it is of a build with the switch. */
-  ask: (window: T) => Promise<boolean>
+  /** What the window answered to `which-build`, or undefined. */
+  ask: (window: T) => Promise<unknown>
   reload: (window: T) => Promise<unknown>
   scope: string
-  served: ReadonlySet<string>
-}): Promise<void> => {
-  if (answerBeingWritten(await env.held())) return
-  const unknown = (await env.windows()).filter(
-    (w) => !env.served.has(w.id) && appPage(w.url, env.scope),
+}): Promise<boolean> => {
+  if (answerBeingWritten(await env.held())) return true
+  const windows = (await env.windows()).filter((w) => appPage(w.url, env.scope))
+  let waits = false
+  await Promise.all(
+    windows.map(async (w) => {
+      const said = ofAnEarlierRelease(await env.ask(w))
+      if (!said) return
+      // An answer begun while it was asked counts too.
+      if (!said.mayReload || answerBeingWritten(await env.held())) waits = true
+      else await env.reload(w)
+    }),
   )
-  const silent = (
-    await Promise.all(unknown.map(async (w) => ((await env.ask(w)) ? [] : [w])))
-  ).flat()
-  // One begun while they were asked.
-  if (silent.length === 0 || answerBeingWritten(await env.held())) return
-  await Promise.all(silent.map((w) => env.reload(w)))
+  return waits
 }
 
 // STORAGE.deviceModels (src/storage.ts), written out like PREFIX (tests/storage.test.ts holds the

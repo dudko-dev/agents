@@ -195,6 +195,7 @@ test.describe('the previous release is shut out, the data is moved, the keys sta
     expect(snap.kv.settings.map((r: any) => [r.key, r.json])).toEqual([
       ['app', { v: 5, theme: 'dark', autoScroll: false, servers: [] }],
       ['last-backup', 1_700_000_000_000],
+      ['previous-window', expect.any(String)],
     ])
 
     // What the ports have no place for is carried whole: exactly these, and nothing else.
@@ -593,7 +594,9 @@ test.describe('shutting the previous release out', () => {
   test('a connection the browser closes (site data cleared) stops the move as a lost connection', async ({
     lab,
     context,
+    browserName,
   }) => {
+    test.skip(browserName !== 'chromium', 'the database is taken away with the DevTools protocol')
     await lab.evaluate(() => __old.seed())
     await lab.evaluate(() => {
       const g = globalThis as any
@@ -663,6 +666,8 @@ test.describe('consent: the move chooses nothing for the person', () => {
     const app = rows.find((r: any) => r[0] === 'app')[1]
     expect('approvalMode' in app).toBe(false)
     expect(app).toEqual(JSON.parse(text))
+    // And the text as it was converted, for what an older window changes afterwards.
+    expect(rows.find((r: any) => r[0] === 'previous-window')[1]).toBe(text)
   })
 
   test('an approval mode the person chose is kept as it is, whatever it is', async ({ lab }) => {

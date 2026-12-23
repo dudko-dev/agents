@@ -8,7 +8,7 @@
 // records were read in, so the old database (read by key) and the new one (read by id, which
 // orders keys otherwise) need not be walked in step, and no record has to be held to be compared.
 import { plain, type Plain } from '../encoding.ts'
-import { Sha256 } from '../sha256.ts'
+import { sha256HexAsync, Sha256 } from '../sha256.ts'
 
 // The encoding itself is shared with the app's stores on the ports (`../encoding.ts`): what the move
 // writes, they read back.
@@ -31,16 +31,18 @@ export const canonicalJson = (v: Plain): string => {
 
 const encoder = new TextEncoder()
 
+const bytesOf = (view: unknown) => encoder.encode(canonicalJson(plain(view)))
+
 /** The digest of a view: SHA-256 of its canonical text, as a number. */
 export const digestOf = (view: unknown): bigint =>
-  BigInt(`0x${new Sha256().update(encoder.encode(canonicalJson(plain(view)))).hex()}`)
+  BigInt(`0x${new Sha256().update(bytesOf(view)).hex()}`)
 
 /**
  * The digest of an old record as it is - its key and its value, before any plan - for the
  * fingerprint of a store: what the old database held, whatever the move makes of it.
  */
-export const sourceDigest = (key: unknown, value: unknown): bigint =>
-  digestOf({ key: plain(key), value: plain(value) })
+export const sourceDigest = async (key: unknown, value: unknown): Promise<bigint> =>
+  BigInt(`0x${await sha256HexAsync(bytesOf({ key: plain(key), value: plain(value) }))}`)
 
 const MASK = (1n << 256n) - 1n
 

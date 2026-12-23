@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { createHash, randomBytes } from 'node:crypto'
 import { test } from 'node:test'
-import { Sha256, sha256Hex } from '../src/sha256.ts'
+import { Sha256, sha256Hex, sha256HexAsync } from '../src/sha256.ts'
 import { rng } from './support.ts'
 
 const reference = (data: Uint8Array): string => createHash('sha256').update(data).digest('hex')
@@ -75,4 +75,18 @@ test('a finished hash refuses more input, and answers the same twice', () => {
   const first = hash.hex()
   assert.equal(hash.hex(), first)
   assert.throws(() => hash.update(new Uint8Array(1)), /finished/)
+})
+
+test("by the browser's own hash, or without one: the same digits", async () => {
+  const data = Uint8Array.from({ length: 70_000 }, (_, i) => (i * 31) % 256)
+  // A view into a larger buffer: only its own bytes.
+  const part = data.subarray(7, 65_543)
+  assert.equal(await sha256HexAsync(part), reference(part))
+  const own = Object.getOwnPropertyDescriptor(globalThis, 'crypto')!
+  Object.defineProperty(globalThis, 'crypto', { value: {}, configurable: true })
+  try {
+    assert.equal(await sha256HexAsync(part), reference(part))
+  } finally {
+    Object.defineProperty(globalThis, 'crypto', own)
+  }
 })

@@ -60,6 +60,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       code: ${{ steps.diff.outputs.code }}
+      move: ${{ steps.diff.outputs.move }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -70,7 +71,21 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
-          if [ "$EVENT" != pull_request ]; then echo code=true >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ "$EVENT" != pull_request ]; then
+            { echo code=true; echo move=true; } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # What the move of the old data depends on: the new store, what writes the old data, the
+          # app's side of the switch, and this file.
+          paths='^(packages/agent-store-indexeddb/|apps/app/(e2e-switch/|playwright|vite\.config\.ts'
+          paths+='|src/(switch|storage|state|knowledge|memory|voice-clone|models|backup|pwa)/|src/(storage|main)\.tsx?$)'
+          paths+='|packages/agent-web/src/(storage|files|memory|secrets)/|packages/agent-web-ui/src/chat-history'
+          paths+='|\.github/workflows/ci\.yml|pnpm-lock\.yaml)'
+          if git diff --name-only "$BASE"...HEAD | grep -qE "$paths"; then
+            echo move=true >> "$GITHUB_OUTPUT"
+          else
+            echo move=false >> "$GITHUB_OUTPUT"
+          fi
           # Anything but a .md file (an empty list included) counts as code.
           if git diff --name-only "$BASE"...HEAD | grep -qvE '\.md$'; then
             echo code=true >> "$GITHUB_OUTPUT"
@@ -382,28 +397,82 @@ jobs:
         env:
           APP_STORAGE_SWITCH: 'on'
       # The releases a window may still run when the switch is deployed, built from their commits:
-      # the live one, and one from before the page that says it is out of date (#675). Move
-      # LIVE_RELEASE on to what is deployed before the switch is turned on. It has to save a turn
-      # while it is answered (#679): move.spec.ts moves one that was left unfinished.
+      # the live one, which saves a turn while it is answered (#679: move.spec.ts moves one left
+      # unfinished) and says which build it is (#682), and one from before pages could say, which
+      # is never loaded again. Move LIVE_RELEASE on to what is deployed before the switch is
+      # turned on.
       - name: Build the releases before the switch
         env:
-          LIVE_RELEASE: 9f411d97ede9c31af10b96a9da242ae2ed3a88ce
-          EARLIER_RELEASE: 1be1bf96d584c7c02403f0c3df39b864e8f6b7ef
+          # What /app/ serves: main with #682 (and #685), #684 and #686.
+          LIVE_RELEASE: 3bf9c3d3008e23c61b8d37c268e4bbf1e6f1c511
+          SILENT_RELEASE: 4705b83b953f4ee66a8559be9378870624c73067
         run: |
-          for release in "live:$LIVE_RELEASE" "earlier:$EARLIER_RELEASE"; do
+          for release in "live:$LIVE_RELEASE" "silent:$SILENT_RELEASE"; do
             dir="$RUNNER_TEMP/release-${release%%:*}"
             git fetch --no-tags --depth=1 origin "${release#*:}"
             git worktree add --detach "$dir" "${release#*:}"
             (cd "$dir" && pnpm install --frozen-lockfile && pnpm nx run app:build)
           done
           echo "SWITCH_OLD_DIST=$RUNNER_TEMP/release-live/apps/app/dist" >> "$GITHUB_ENV"
-          echo "SWITCH_OLDER_DIST=$RUNNER_TEMP/release-earlier/apps/app/dist" >> "$GITHUB_ENV"
+          echo "SWITCH_SILENT_DIST=$RUNNER_TEMP/release-silent/apps/app/dist" >> "$GITHUB_ENV"
       - run: pnpm --filter app run test:e2e:switch
       - name: Upload traces on failure
         if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: playwright-traces-app-switch
+          path: apps/app/test-results/
+          retention-days: 7
+
+  # The move in the other two engines, when what it depends on changed: the store's move specs and
+  # the app's (`e2e-switch/move.spec.ts`). Everything else of the switch runs in Chromium above.
+  e2e-move-engines:
+    name: Browser (the move, ${{ matrix.browser }})
+    needs: changes
+    if: needs.changes.outputs.move == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install the browser
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && pnpm --filter @dudko.dev/agent-store-indexeddb exec playwright install --with-deps ${{ matrix.browser }}
+      - run: pnpm nx run @dudko.dev/agent-store-indexeddb:build:pages
+      - name: The store's move
+        run: pnpm --filter @dudko.dev/agent-store-indexeddb run test:e2e move
+        env:
+          STORE_BROWSER: ${{ matrix.browser }}
+      - run: pnpm nx run app:build
+      - run: pnpm --filter app exec vite build --outDir dist-switch
+        env:
+          APP_STORAGE_SWITCH: 'on'
+      - name: Build the live release
+        env:
+          # What /app/ serves: main with #682 (and #685), #684 and #686.
+          LIVE_RELEASE: 3bf9c3d3008e23c61b8d37c268e4bbf1e6f1c511
+        run: |
+          git fetch --no-tags --depth=1 origin "$LIVE_RELEASE"
+          git worktree add --detach "$RUNNER_TEMP/release-live" "$LIVE_RELEASE"
+          (cd "$RUNNER_TEMP/release-live" && pnpm install --frozen-lockfile && pnpm nx run app:build)
+          echo "SWITCH_OLD_DIST=$RUNNER_TEMP/release-live/apps/app/dist" >> "$GITHUB_ENV"
+      - name: The app's move
+        run: pnpm --filter app run test:e2e:switch move
+        env:
+          SWITCH_BROWSER: ${{ matrix.browser }}
+      - name: Upload traces on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-traces-move-${{ matrix.browser }}
           path: apps/app/test-results/
           retention-days: 7
 

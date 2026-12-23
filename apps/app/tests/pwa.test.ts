@@ -160,30 +160,28 @@ describe('install', () => {
 describe('the windows a move has shut out', () => {
   const window_ = (id: string, path = '/app/') => ({ id, url: `${ORIGIN}${path}` })
 
-  /** The worker's ask and reload over windows of which `answers` answer. */
+  /** What a window of a release says of itself. */
+  const old = { v: 1, storageSwitch: false, mayReload: true }
+
+  /** The worker's ask and reload; a window says what `says` has for it, else what `old` says. */
   const run = async (
     windows: readonly { id: string; url: string }[],
-    {
-      answers = [] as string[],
-      served = [] as string[],
-      held = [] as { name: string; mode: string }[][],
-    } = {},
+    { says = {} as Record<string, unknown>, held = [] as { name: string; mode: string }[][] } = {},
   ) => {
     const asked: string[] = []
     const reloaded: string[] = []
     let looks = 0
-    await reloadShutOut({
+    const again = await reloadShutOut({
       windows: async () => windows,
       held: async () => held[Math.min(looks++, held.length - 1)] ?? [],
       ask: async (w) => {
         asked.push(w.id)
-        return answers.includes(w.id)
+        return w.id in says ? says[w.id] : old
       },
       reload: async (w) => reloaded.push(w.id),
       scope: '/app/',
-      served: new Set(served),
     })
-    return { asked, reloaded }
+    return { asked, reloaded, again }
   }
   const answering = [{ name: `${ANSWER_LOCKS}abc`, mode: 'exclusive' }]
 
@@ -192,25 +190,79 @@ describe('the windows a move has shut out', () => {
     assert.equal(WHICH_BUILD, PAGE_WHICH_BUILD)
   })
 
-  test('a window that does not say it is of this build is loaded again, on any route', async () => {
-    const windows = [window_('new'), window_('old'), window_('chat', '/app/chat/1f-2?x=1#y')]
-    const out = await run(windows, { answers: ['new'] })
-    assert.deepEqual(out.reloaded, ['old', 'chat'])
+  test('a window that says it is of a release and may be loaded again is, on any route', async () => {
+    const windows = [window_('old'), window_('chat', '/app/chat/1f-2?x=1#y')]
+    assert.deepEqual((await run(windows)).reloaded, ['old', 'chat'])
   })
 
-  test('one the worker gave its page is not asked: it may still be loading', async () => {
-    const out = await run([window_('booting'), window_('old')], { served: ['booting'] })
-    assert.deepEqual(out, { asked: ['old'], reloaded: ['old'] })
+  test('nobody else is: no answer, this build, something to lose, or an answer not understood', async () => {
+    const says = {
+      silent: undefined,
+      new: { v: 1, storageSwitch: true, mayReload: true },
+      busy: { v: 1, storageSwitch: false, mayReload: false },
+      nothing: {},
+      yes: true,
+      unversioned: { storageSwitch: false, mayReload: true },
+      zero: { v: 0, storageSwitch: false, mayReload: true },
+      another: { v: 2, storageSwitch: false, mayReload: true },
+      half: { v: 1, mayReload: true },
+      words: { v: 1, storageSwitch: 'false', mayReload: 'true' },
+    }
+    const windows = Object.keys(says).map((id) => window_(id))
+    const out = await run(windows, { says })
+    assert.equal(out.asked.length, windows.length)
+    assert.deepEqual(out.reloaded, [])
+  })
+
+  test('a later answer may say more: what is known of it counts', async () => {
+    const says = { later: { v: 1, storageSwitch: false, mayReload: true, more: 'x' } }
+    assert.deepEqual((await run([window_('later')], { says })).reloaded, ['later'])
+  })
+
+  test('worth asking again while one waits or an answer is written; not for the silent or the new', async () => {
+    const says = {
+      silent: undefined,
+      new: { v: 1, storageSwitch: true, mayReload: false },
+      other: { v: 2, storageSwitch: false, mayReload: false },
+    }
+    const quiet = Object.keys(says).map((id) => window_(id))
+    assert.equal((await run(quiet, { says })).again, false)
+    assert.equal((await run([window_('old')])).again, false)
+    assert.equal((await run([])).again, false)
+    const busy = { busy: { v: 1, storageSwitch: false, mayReload: false } }
+    assert.equal((await run([window_('busy')], { says: busy })).again, true)
+    assert.equal((await run([window_('old')], { held: [answering] })).again, true)
+    assert.equal((await run([window_('old')], { held: [[], answering] })).again, true)
+  })
+
+  test('each is loaded as it answers, not when the slowest one has', async () => {
+    const reloaded: string[] = []
+    let answer = (_: unknown) => {}
+    const slow = new Promise<unknown>((resolve) => (answer = resolve))
+    const done = reloadShutOut({
+      windows: async () => [window_('slow'), window_('old')],
+      held: async () => [],
+      ask: async (w) => (w.id === 'slow' ? slow : old),
+      reload: async (w) => reloaded.push(w.id),
+      scope: '/app/',
+    })
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    assert.deepEqual(reloaded, ['old'])
+    answer(undefined)
+    await done
+    assert.deepEqual(reloaded, ['old'])
   })
 
   test('while an answer is being written nobody is loaded again, begun before or meanwhile', async () => {
     assert.deepEqual(await run([window_('old')], { held: [answering] }), {
       asked: [],
       reloaded: [],
+      again: true,
     })
     assert.deepEqual(await run([window_('old')], { held: [[], answering] }), {
       asked: ['old'],
       reloaded: [],
+      again: true,
     })
     // A shared lock of that name, or another lock, is not an answer.
     const other = [
@@ -229,5 +281,63 @@ describe('the windows a move has shut out', () => {
       window_('manifest', '/app/manifest.webmanifest'),
     ]
     assert.deepEqual((await run(windows)).asked, ['root'])
+  })
+
+  test('the page asks while a window waits, stops when none does, and asks anew on coming back', async () => {
+    const asked: MessagePort[] = []
+    const container = Object.assign(new EventTarget(), {
+      controller: {
+        postMessage: (message: unknown, [port]: MessagePort[]) => {
+          assert.deepEqual(message, { type: 'reload-shut-out' })
+          asked.push(port!)
+        },
+      },
+      ready: Promise.resolve(),
+    })
+    let timers: (() => void)[] = []
+    const doc = Object.assign(new EventTarget(), { visibilityState: 'visible' })
+    const win = new EventTarget()
+    locks.tellShutOut(container as unknown as ServiceWorkerContainer, {
+      every: (act, ms) => {
+        assert.equal(ms, locks.ASK_AGAIN_MS)
+        timers.push(act)
+        return act
+      },
+      stop: (timer) => (timers = timers.filter((t) => t !== timer)),
+      doc,
+      win,
+    })
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 20))
+    const reply = async (again: boolean) => {
+      for (const port of asked.splice(0)) {
+        port.postMessage({ again })
+        port.close()
+      }
+      await settle()
+    }
+    await settle()
+    assert.deepEqual([asked.length, timers.length], [1, 1])
+    await reply(true)
+    timers[0]!()
+    assert.deepEqual([asked.length, timers.length], [1, 1])
+    await reply(false)
+    assert.equal(timers.length, 0)
+    // Out of sight: not asked. Come back to: asked, and on again while one waits.
+    doc.visibilityState = 'hidden'
+    doc.dispatchEvent(new Event('visibilitychange'))
+    assert.equal(asked.length, 0)
+    doc.visibilityState = 'visible'
+    doc.dispatchEvent(new Event('visibilitychange'))
+    assert.deepEqual([asked.length, timers.length], [1, 1])
+    await reply(false)
+    win.dispatchEvent(new Event('focus'))
+    assert.deepEqual([asked.length, timers.length], [1, 1])
+    await reply(false)
+    container.dispatchEvent(new Event('controllerchange'))
+    assert.deepEqual([asked.length, timers.length], [1, 1])
+    // A worker that does not know the question never answers: the page goes on asking.
+    timers[0]!()
+    assert.deepEqual([asked.length, timers.length], [2, 1])
+    for (const port of asked.splice(0)) port.close()
   })
 })

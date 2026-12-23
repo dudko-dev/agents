@@ -472,6 +472,9 @@ export const readOldData = async () => {
 }
 
 /** A change to the old data by the code of THIS bundle (a person deleting a chat or a file). */
+/** The file system of the person's skills, as the previous release writes it. */
+export const skills = (): VirtualFileSystem => new VirtualFileSystem({ dbName: DATABASES.skills })
+
 export const mutate = {
   /** A chat of one message, saved by the code of THIS bundle. */
   putChat: (id: string, content: string): Promise<unknown> =>

@@ -5,9 +5,10 @@
 import type { ComponentType, ReactNode } from 'react'
 import { openAgentWebDB } from '@dudko.dev/agent-web'
 import type { Locale } from '../i18n/detect.ts'
+import { tellSettingsWritten } from '../state/settings.ts'
 import { choosePortSide } from '../state/side.ts'
 import { openVersion, useRaised } from '../state/versions.ts'
-import { STORAGE } from '../storage.ts'
+import { SHARED_KEYS, STORAGE, onOtherTabChange, storageKey } from '../storage.ts'
 import { portStores } from '../storage/side.ts'
 import { browserEnv } from './env.ts'
 import { keepDeleted } from './keep-deleted.ts'
@@ -16,7 +17,7 @@ import { raisedAmong } from './probe.ts'
 import { StorageBanner } from './StorageBanner.tsx'
 import { SwitchScreen } from './SwitchScreen.tsx'
 import { takeSide, type Sides } from './sides.ts'
-import { tellShutOut } from './locks.ts'
+import { letGoWhenAsked, tellShutOut } from './locks.ts'
 import type { Screen } from './start.ts'
 import { loadSwitchTexts } from './texts/index.ts'
 
@@ -47,6 +48,14 @@ const sides = (): Sides => ({
     const ports = portStores(backend)
     choosePortSide(ports)
     await ports.settings.load()
+    // A window of the release before may still be open, and writes its settings where it did.
+    const takeOver = async () => {
+      const text = localStorage.getItem(storageKey(SHARED_KEYS.settings))
+      const taken = await ports.settings.takeOver(text)
+      if (taken) tellSettingsWritten(taken)
+    }
+    onOtherTabChange('settings', () => void takeOver())
+    await takeOver()
   },
   async old(versions) {
     const raised = raisedAmong(versions)
@@ -69,11 +78,13 @@ export const runSwitch = async ({
   const texts = await loadSwitchTexts(locale)
   const env = browserEnv()
   const screen = (what: Screen) => show(<SwitchScreen screen={what} texts={texts} />)
-  const { restore, why } = await takeSide(env, screen, sides())
-  if (!why) {
+  const { restore, why, old } = await takeSide(env, screen, sides())
+  if (!old) {
     tellShutOut()
     return { openRestore: restore }
   }
+  letGoWhenAsked()
+  if (!why) return {}
   return {
     StorageNote: ({ inSettings }) => (
       <StorageBanner why={why} texts={texts} inSettings={inSettings} />

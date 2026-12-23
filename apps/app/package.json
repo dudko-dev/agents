@@ -16,8 +16,10 @@
     "test:e2e": "playwright test",
     "test:e2e:site": "playwright test -c playwright.site.config.ts",
     "test:e2e:switch": "playwright test -c playwright.switch.config.ts",
-    "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"tests/**/*.ts\" \"e2e/**/*.ts\" \"e2e-switch/*.ts\" \"scripts/*.mjs\" \"e2e/*.mjs\" vite.config.ts playwright.config.ts playwright.site.config.ts playwright.switch.config.ts",
-    "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" \"tests/**/*.ts\" \"e2e/**/*.ts\" \"e2e-switch/*.ts\" \"scripts/*.mjs\" \"e2e/*.mjs\" vite.config.ts playwright.config.ts playwright.site.config.ts playwright.switch.config.ts"
+    "build:recovery": "vite build --config vite.recovery.config.ts",
+    "measure:move": "SWITCH_SCALE=1 playwright test -c playwright.switch.config.ts scale --retries=0 --trace off",
+    "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"tests/**/*.ts\" \"e2e/**/*.ts\" \"e2e-switch/*.ts\" \"recovery/*.ts\" \"scripts/*.mjs\" \"e2e/*.mjs\" vite.config.ts vite.recovery.config.ts playwright.config.ts playwright.site.config.ts playwright.switch.config.ts",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" \"tests/**/*.ts\" \"e2e/**/*.ts\" \"e2e-switch/*.ts\" \"recovery/*.ts\" \"scripts/*.mjs\" \"e2e/*.mjs\" vite.config.ts vite.recovery.config.ts playwright.config.ts playwright.site.config.ts playwright.switch.config.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.120",
