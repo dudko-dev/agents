@@ -30,8 +30,6 @@ interface SwEvent extends Event {
 }
 interface SwFetchEvent extends SwEvent {
   request: Request
-  /** Of a navigation: the id the window it makes will have. Not every browser says. */
-  resultingClientId?: string
   respondWith: (response: Promise<Response> | Response) => void
 }
 interface SwMessageEvent extends SwEvent {
@@ -143,7 +141,8 @@ self.addEventListener('message', (event) => {
   const type = (event.data as { type?: string } | null)?.type
   if (type === 'skip-waiting') void self.skipWaiting()
   if (__STORAGE_SWITCH__ && type === 'reload-shut-out') {
-    event.waitUntil(reloadOld())
+    // Told whether to ask again, so that the page does not keep this worker awake for nothing.
+    event.waitUntil(reloadOld().then((again) => event.ports?.[0]?.postMessage({ again })))
     return
   }
   // A model was downloaded (`device-models/client.ts`): keep its runtime now, so it works offline from
@@ -173,28 +172,28 @@ self.addEventListener('message', (event) => {
   )
 })
 
-/** Windows this worker has given a page: of this build, whether or not they can say so yet. */
-const served = new Set<string>()
-
 /** How long a window has to say which build it is. */
 const ASK_MS = 10_000
 
-const ask = (window: SwWindow): Promise<boolean> =>
+const ask = (window: SwWindow): Promise<unknown> =>
   new Promise((resolve) => {
     const { port1, port2 } = new MessageChannel()
-    const done = (answered: boolean) => {
+    const done = (answer: unknown) => {
       clearTimeout(limit)
       port1.close()
-      resolve(answered)
+      resolve(answer)
     }
-    const limit = setTimeout(() => done(false), ASK_MS)
-    port1.onmessage = () => done(true)
+    const limit = setTimeout(() => done(undefined), ASK_MS)
+    port1.onmessage = (event) => done(event.data)
     window.postMessage({ type: WHICH_BUILD }, [port2])
   })
 
+/** The look that is going on: pages ask often, and one window is not loaded again twice over. */
+let reloading: Promise<boolean> | undefined
+
 /** Windows of an earlier release, shut out by the move: loaded again (`sw-core.ts`). */
-const reloadOld = (): Promise<void> =>
-  reloadShutOut({
+const reloadOld = (): Promise<boolean> =>
+  (reloading ??= reloadShutOut({
     windows: () => self.clients.matchAll({ type: 'window', includeUncontrolled: false }),
     held: async () => (await navigator.locks.query()).held ?? [],
     ask,
@@ -204,8 +203,9 @@ const reloadOld = (): Promise<void> =>
       return w.navigate(origin + pathname).catch(() => {})
     },
     scope: plan.scope,
-    served,
-  })
+  }).finally(() => {
+    reloading = undefined
+  }))
 
 /**
  * "Chat on this device" changed (`device-chat/offline.ts`: a download ended, a model was deleted,
@@ -267,8 +267,6 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url)
   const strategy = strategyFor(url, request.method, self.location.origin, plan.scope, request.mode)
   if (strategy === 'pass') return
-  if (__STORAGE_SWITCH__ && strategy === 'navigate' && event.resultingClientId)
-    served.add(event.resultingClientId)
   if (strategy === 'cache-first') {
     event.respondWith(
       (async () => {

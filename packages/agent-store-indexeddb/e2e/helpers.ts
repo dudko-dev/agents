@@ -1,4 +1,7 @@
 import { test as base, expect, type BrowserContext, type Page } from '@playwright/test'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { ORIGIN, serve } from '../tool/serve.ts'
 
 export { expect, ORIGIN }
@@ -38,6 +41,19 @@ interface Fixtures {
 }
 
 export const test = base.extend<Fixtures>({
+  // WebKit keeps no Blob in the IndexedDB of an ephemeral context (the voice clips are Blobs): a
+  // profile on disk there.
+  context: async ({ browserName, context, playwright }, use) => {
+    if (browserName !== 'webkit') return use(context)
+    const profile = mkdtempSync(join(tmpdir(), 'webkit-'))
+    const kept = await playwright.webkit.launchPersistentContext(profile)
+    try {
+      await use(kept)
+    } finally {
+      await kept.close()
+      rmSync(profile, { recursive: true, force: true })
+    }
+  },
   pageErrors: [
     async ({}, use) => {
       const errors: string[] = []

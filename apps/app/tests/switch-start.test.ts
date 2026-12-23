@@ -29,6 +29,8 @@ interface Device {
   stayed?: boolean
   /** Another tab has the old data to itself: it is moving. */
   moving?: boolean
+  /** What another tab's move leaves behind, once it has been waited for. */
+  moved?: () => void
   /** This tab was reloaded once already after the old data was taken from under its move. */
   detached?: boolean
   /** A tab (not this one) is on the old data. */
@@ -93,8 +95,10 @@ const env = (d: Device): { env: StartEnv; log: string[] } => {
       log.push(`old raised ${Object.entries(versions).map(([n, v]) => `${n}@${v}`)}`)
       d.old = RAISED
     },
-    addOld: async (_backend, versions) => {
-      log.push(`added ${Object.entries(versions).map(([n, v]) => `${n}@${v}`)}`)
+    addOld: async (_backend, versions, seen) => {
+      const names = Object.entries(versions).map(([n, v]) => `${n}@${v}`)
+      log.push(`added ${names}${seen ? ` but what was seen at ${[...seen.keys()]}` : ''}`)
+      return new Map([[String(names), 'as it was']])
     },
     move: async (options: Omit<MoveOptions, 'parseSkill'>) => {
       log.push('move')
@@ -130,6 +134,10 @@ const env = (d: Device): { env: StartEnv; log: string[] } => {
     },
     sleep: async () => {},
     oldDataTaken: async () => d.moving === true,
+    afterMove: async () => {
+      d.moved?.()
+      d.moved = undefined
+    },
     // Timers are run by the test: what is set stays until it is.
     after: (_ms, act) => {
       const timer = setTimeout(act, 5)
@@ -311,7 +319,7 @@ describe('a start of a build with the storage switch', () => {
       'alone',
       'added agent-app@3',
       'old raised agent-app@3',
-      'added agent-app@4',
+      'added agent-app@4 but what was seen at agent-app@3',
     ])
 
     const d = wiped()
@@ -374,7 +382,13 @@ describe('the side the start chose, set up', () => {
 
   test('the old side is set up with the reason it was stayed on', async () => {
     const out = await take(device({ locks: false }))
-    assert.deepEqual(out.taken, { why: 'noLocks' })
+    assert.deepEqual(out.taken, { why: 'noLocks', old: true })
+    assert.deepEqual(out.asked, ['old'])
+  })
+
+  test('the old side with nothing to say is still told as the old side', async () => {
+    const out = await take(device({ stayed: true }))
+    assert.deepEqual(out.taken, { why: undefined, old: true })
     assert.deepEqual(out.asked, ['old'])
   })
 
@@ -589,6 +603,28 @@ describe('the ways out, and what is never waited for inside the move', () => {
     assert.deepEqual(out.screens, ['moving', 'close-tabs', 'moving'])
   })
 
+  test("the screen is told how much of the move's work is done, and keeps it", async () => {
+    const said: (number | undefined)[] = []
+    await startWith(
+      device(),
+      (it) => {
+        const move = it.move
+        it.move = async (options) => {
+          options.hooks!.onWork!(0.25)
+          options.hooks!.onBlocked!('agent-app')
+          options.hooks!.onUnblocked!('agent-app')
+          options.hooks!.onWork!(0.5)
+          await move(options)
+        }
+      },
+      (screen) => {
+        if (screen.kind === 'moving') said.push(screen.done)
+      },
+    )
+    // What the fake move does after says `moving` once more: still at what was last told.
+    assert.deepEqual(said, [0, 0.25, 0.25, 0.5, 0.5])
+  })
+
   test('the old databases are slow to open while another tab moves them: said', async () => {
     for (const [moving, screens] of [
       [true, ['waiting-tab']],
@@ -687,7 +723,8 @@ describe('the ways out, and what is never waited for inside the move', () => {
       'alone',
       'added agent-app@3',
       'old raised agent-app@3,agent-app-chats@2',
-      'added agent-app@4',
+      // The second look is given the first one's: what was deleted meanwhile stays deleted.
+      'added agent-app@4 but what was seen at agent-app@3',
     ])
   })
 
@@ -704,5 +741,30 @@ describe('the ways out, and what is never waited for inside the move', () => {
     )
     assert.ok(out.log.includes('old raised agent-app@3,agent-app-memory@1'), out.log.join())
     assert.ok(out.log.includes('added agent-app@3,agent-app-memory@1'), out.log.join())
+  })
+
+  test('two tabs started together: nothing is asked on a look made in the middle of a move', async () => {
+    // Another tab of this version is moving an empty device: the databases are raised and the
+    // note was not there yet when this one read it.
+    const half: OldFound = {
+      data: { raised: true, previous: false, records: false },
+      versions: { 'agent-app': 4 },
+      left: false,
+      halfMade: [],
+    }
+    for (const store of [{ marker: false, rows: 0 }, null]) {
+      const d = device({ store: { marker: false, rows: 0 }, old: half })
+      if (!store) d.store = null
+      d.moved = () => {
+        d.store = { marker: true, rows: 0 }
+        d.flag = 'moved'
+      }
+      const { env: it, log } = env(d)
+      const shown: Screen['kind'][] = []
+      const out = await start(it, (screen) => shown.push(screen.kind))
+      assert.equal(out.side, 'new')
+      assert.deepEqual(shown, [], `asked: ${shown.join()}`)
+      assert.ok(!log.includes('move'), log.join())
+    }
   })
 })

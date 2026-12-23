@@ -190,6 +190,8 @@ export const HOST_NOTICES = {
   memory: { dbName: STORAGE.memory, namespace: 'memory' },
   /** Everything of the app on this device: deleted (`clear`) or restored from a backup (`put`). */
   device: { dbName: STORAGE.core, namespace: 'device' },
+  /** A tab on the old data is about to try the move again (`switch/`): the others let go of it. */
+  letGo: { dbName: STORAGE.core, namespace: 'let-go' },
 } as const
 
 const isHost = (c: StorageChange, notice: (typeof HOST_NOTICES)[keyof typeof HOST_NOTICES]) =>
@@ -292,6 +294,18 @@ export const tellOtherTabs = (
     namespace: notice.namespace,
   })
 }
+
+/** Ask the other tabs on the old data to let go of it: this one is about to try the move again. */
+export const askToLetGo = (): void => {
+  const { dbName, namespace } = HOST_NOTICES.letGo
+  postStorageChange(dbName, { kind: 'host', op: 'put', namespace })
+}
+
+/** Another tab asks this one to let go of the old data. Returns the unsubscribe. */
+export const onAskedToLetGo = (listener: () => void): (() => void) =>
+  onStorageChange(HOST_NOTICES.letGo.dbName, (change) => {
+    if (isHost(change, HOST_NOTICES.letGo)) listener()
+  })
 
 /**
  * The notice a store on the storage ports (`src/storage/`) posts once a write committed: the one

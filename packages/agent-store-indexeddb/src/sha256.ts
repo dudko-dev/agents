@@ -125,3 +125,15 @@ export class Sha256 {
 
 /** The SHA-256 of [data] as 64 lower-case hex digits. */
 export const sha256Hex = (data: Uint8Array): string => new Sha256().update(data).hex()
+
+/**
+ * The same by the browser's own SHA-256, which is many times as fast, for a hash that is made
+ * OUTSIDE a transaction (see the top: never awaited inside one). Without `crypto.subtle` (a page
+ * that is not a secure context), the one above.
+ */
+export const sha256HexAsync = async (data: Uint8Array): Promise<string> => {
+  const subtle = globalThis.crypto?.subtle
+  if (!subtle) return sha256Hex(data)
+  const digest = new Uint8Array(await subtle.digest('SHA-256', data as Uint8Array<ArrayBuffer>))
+  return Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('')
+}

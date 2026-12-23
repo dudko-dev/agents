@@ -112,7 +112,7 @@ const report = await moveFromIdb({
   parseSkill, // the app's own parser of a SKILL.md (the core's `parseSkillMarkdown`): injected, so
   //             this package, which is private, does not depend on the agent packages
   freezeOldTabs: () => tellOtherTabs('wiped'), // old tabs that keep data in localStorage stop
-  hooks: { onWaiting, onBlocked, onDetached, onProgress },
+  hooks: { onWaiting, onBlocked, onDetached, onProgress, onWork }, // `onWork(0..1)`: for a bar
   estimate, // default: `navigator.storage.estimate()`; replaced in tests
   discard: async (why) => {
     // optional: an incomplete copy is in the way (`why`: 'ranOut' | 'noRoom'): delete the new database
@@ -153,7 +153,7 @@ an incomplete copy of an earlier one and moved everything again (see room).
 | `agent-app-models` / `models`                                | `kv` namespace `models`, one key per provider                                                                                                                               |
 | `agent-app-voices` / `clips`                                 | `files`, namespace `voices` (the clip is a blob)                                                                                                                            |
 | `agent-app-knowledge` / `vectors` + `meta`                   | `vectors` (the index's model first); `docs` and `chunks` are not moved: the index is built again                                                                            |
-| `localStorage` `agent-app:settings`, `agent-app:last-backup` | `kv` namespace `settings`, keys `app` and `last-backup`                                                                                                                     |
+| `localStorage` `agent-app:settings`, `agent-app:last-backup` | `kv` namespace `settings`, keys `app` and `last-backup`; the settings' text as it was also at `previous-window`                                                             |
 | `agent-app` / `keys`, `secrets`                              | **stay**, never read (the vault)                                                                                                                                            |
 | `localStorage` `agent-app:mcp-servers`, the service keys     | **stay**                                                                                                                                                                    |
 

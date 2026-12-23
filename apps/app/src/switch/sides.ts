@@ -14,6 +14,8 @@ export interface Sides {
 export interface Taken {
   restore?: boolean
   why?: Why
+  /** The app is on the old data: with `why` where that is to be said. */
+  old?: boolean
 }
 
 export const takeSide = async (env: StartEnv, screen: Show, sides: Sides): Promise<Taken> => {
@@ -24,7 +26,7 @@ export const takeSide = async (env: StartEnv, screen: Show, sides: Sides): Promi
       return { restore: started.restore }
     }
     await sides.old(started.versions)
-    return { why: started.why }
+    return { why: started.why, old: true }
   } catch (error) {
     // Neither side could be set up: never a blank page, and never a quiet other side.
     console.error('[app] the start failed', error)

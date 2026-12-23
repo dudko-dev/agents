@@ -11,7 +11,14 @@ import { parseSkillMarkdown } from '@dudko.dev/agent-web'
 import { deleteEverything } from '../state/wipe.ts'
 import { STORAGE, storageKey } from '../storage.ts'
 import type { Flag } from './decide.ts'
-import { answerRunning, holdOldData, oldDataTaken, oneAtATime, takeOldData } from './locks.ts'
+import {
+  afterMove,
+  answerRunning,
+  holdOldData,
+  oldDataTaken,
+  oneAtATime,
+  takeOldData,
+} from './locks.ts'
 import { newestOfOld, probeOld } from './probe.ts'
 import type { StartEnv } from './start.ts'
 
@@ -88,9 +95,19 @@ export const browserEnv = (): StartEnv => {
     probe: probeOld,
     newestOfOld,
     raiseOld: (versions, blocked) => raiseOldDatabases(versions, blocked),
-    addOld: async (backend, versions) => {
-      const report = await addFromIdb({ backend, versions, parseSkill: parseSkillMarkdown })
-      if (report.added || report.aside) console.info('[app] added from the old databases', report)
+    addOld: async (backend, versions, seen) => {
+      const look = {
+        // The store `openStore` made: its tombstones are read by its name.
+        backend: backend as IndexedDbStorage,
+        versions,
+        parseSkill: parseSkillMarkdown,
+        ...(seen ? { seen } : {}),
+      }
+      const { seen: now, ...report } = await addFromIdb(look)
+      if (report.added || report.aside.length || report.unreadable.length || report.left.length) {
+        console.info('[app] added from the old databases', report)
+      }
+      return now
     },
     move: (options) => moveFromIdb({ ...options, parseSkill: parseSkillMarkdown }),
     hasLocks: locks !== undefined,
@@ -98,6 +115,7 @@ export const browserEnv = (): StartEnv => {
     holdOldData: () => holdOldData(locks!),
     takeOldData: () => takeOldData(locks!),
     oldDataTaken: () => oldDataTaken(locks!),
+    afterMove: () => afterMove(locks!),
     alone: (waiting, act) => oneAtATime(locks, waiting, act),
     deleteEverything,
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),

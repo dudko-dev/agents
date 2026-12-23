@@ -136,3 +136,62 @@ export const STRICTER: { [K in keyof AppSettings]-?: Tighten<AppSettings[K]> | n
   appearance: null,
   thinking: null,
 }
+
+/** The output caps of the models whose cap differs between the two, as `after` has them. */
+const changedCaps = (before: ModelTunings, after: ModelTunings): ModelTunings => {
+  const out: ModelTunings = {}
+  for (const model of Object.keys({ ...before, ...after }))
+    if (before[model]?.outputCap !== after[model]?.outputCap && after[model])
+      out[model] = after[model]
+  return out
+}
+
+/** `current`, its budgets as `after` has them where they differ between `before` and `after`. */
+const changedBudgets = (
+  current: AgentPrefs | undefined,
+  before: AgentPrefs | undefined,
+  after: AgentPrefs | undefined,
+): AgentPrefs => {
+  const out: AgentPrefs = { ...current }
+  for (const field of BUDGETS) {
+    if (limit(before, field) === limit(after, field)) continue
+    const value = after?.[field]
+    if (value === undefined) delete out[field]
+    else out[field] = value
+  }
+  return out
+}
+
+/** What `after` chose for `key` that `before` had not, to judge against `current`. */
+const chosenSince = (
+  key: keyof AppSettings,
+  current: AppSettings,
+  before: AppSettings,
+  after: AppSettings,
+): unknown => {
+  if (key === 'agentPrefs')
+    return changedBudgets(current.agentPrefs, before.agentPrefs, after.agentPrefs)
+  if (key === 'modelTuning') return changedCaps(before.modelTuning ?? {}, after.modelTuning ?? {})
+  if (key === 'skillsOff') return after.skillsOff.filter((name) => !before.skillsOff.includes(name))
+  return JSON.stringify(before[key]) === JSON.stringify(after[key]) ? current[key] : after[key]
+}
+
+/**
+ * The fields of `current` to write for what a window of the release before changed, from `before`
+ * to `after`: only what that makes STRICTER than it is now. What that window did not change is not
+ * read at all - a permission the person has loosened since is theirs.
+ */
+export const takenOver = (
+  current: AppSettings,
+  before: AppSettings,
+  after: AppSettings,
+): Partial<AppSettings> => {
+  const out: Record<string, unknown> = {}
+  for (const key of Object.keys(STRICTER) as (keyof AppSettings)[]) {
+    const tighten = STRICTER[key] as Tighten<unknown> | null
+    if (!tighten) continue
+    const next = tighten(current[key], chosenSince(key, current, before, after))
+    if (next !== current[key]) out[key] = next
+  }
+  return out as Partial<AppSettings>
+}

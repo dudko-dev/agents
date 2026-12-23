@@ -13,7 +13,7 @@
 // the differences are the old formats (IndexedDB records of the React app, not sembast) and the
 // places listed in `plan.ts`.
 import { base64ToBytes, bytesToBase64, storedBase64ToBytes, type StorageBackend } from '../ports.ts'
-import { sha256Hex } from '../sha256.ts'
+import { sha256HexAsync } from '../sha256.ts'
 import { asObject, putBlob, readAllPages, INLINE_MAX_BYTES } from './backend.ts'
 import { digestOf, plain, type Plain } from './canonical.ts'
 import { breaksIdRules, generatedMessageId, keyOf, uniqueMessageIds } from './ids.ts'
@@ -302,10 +302,42 @@ export class ChatsHandler extends Handler {
         })
       },
     }
+    part.inner = () =>
+      rows.map((r, n) => ({
+        label: messageLabel(title, r.json),
+        part: {
+          target: new Target('messages', k.id, r.msgId),
+          digest: digestOf(r),
+          apply: async () => {
+            await backend.call('messages.put', {
+              chatId: k.id,
+              msgId: r.msgId,
+              ord: n + 1,
+              json: r.json,
+              contentAt,
+              ...(r.legacyKey === null ? {} : { legacyKey: r.legacyKey }),
+            })
+          },
+          read: async () => {
+            const row = asObject(
+              await backend.call('messages.get', { chatId: k.id, msgId: r.msgId }),
+            )
+            if (row === null) return null
+            return digestOf({ msgId: row.msgId, legacyKey: row.legacyKey ?? null, json: row.json })
+          },
+        },
+      }))
     const parts = [part]
     if (Object.keys(rest).length > 0) parts.push(leftoverPart(backend, this.step, key, rest))
     return new Item('migrated', parts, { notes, bytes: weigh(raw) })
   }
+}
+
+/** A message as a person can tell it: its chat, who wrote it and how it begins. */
+const messageLabel = (title: string, json: Plain): string => {
+  const m = isObject(json) ? json : {}
+  const text = typeof m.content === 'string' ? m.content : ''
+  return `${title}: ${typeof m.role === 'string' ? `${m.role}: ` : ''}${text.slice(0, 60)}`
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -493,6 +525,11 @@ export const LOCAL_KEYS = {
   'agent-app:settings': 'app',
   'agent-app:last-backup': 'last-backup',
 } as const
+/**
+ * The settings' text as the move converted it, kept beside them: a window of the release before may
+ * stay open and go on writing its own key, and what it changed is told against this.
+ */
+export const PREVIOUS_WINDOW_KEY = 'previous-window'
 
 /**
  * The settings, copied VERBATIM: the text of the stored settings parsed as JSON and written as it
@@ -526,9 +563,11 @@ export class LocalSettingsHandler extends Handler {
     ) {
       return this.carry(key, value, 'the time of the last backup is not a number')
     }
-    return new Item('migrated', [kvPart(this.backend, SETTINGS_NAMESPACE, name, json)], {
-      bytes: value.length,
-    })
+    const parts = [kvPart(this.backend, SETTINGS_NAMESPACE, name, json)]
+    if (name === 'app') {
+      parts.push(kvPart(this.backend, SETTINGS_NAMESPACE, PREVIOUS_WINDOW_KEY, value))
+    }
+    return new Item('migrated', parts, { bytes: value.length })
   }
 }
 
@@ -606,7 +645,7 @@ export class VfsFilesHandler extends Handler {
     const rest = file.rest
     if (rest.path === at.path) delete rest.path
     if (rest.size === bytes.length) delete rest.size
-    const sha = sha256Hex(bytes)
+    const sha = await sha256HexAsync(bytes)
     // The old time stays in `rest` (`updatedAt`), as the Dart move leaves it; what the file was at
     // the move goes with it.
     rest['@moved'] = { size: bytes.length, sha256: sha }
@@ -669,7 +708,7 @@ export const filePart = (
         if (got === null) return null
         const held = got.inline
         const heldBytes = typeof held === 'string' ? base64ToBytes(held) : null
-        const sha = heldBytes !== null ? sha256Hex(heldBytes) : got.sha256
+        const sha = heldBytes !== null ? await sha256HexAsync(heldBytes) : got.sha256
         return digestOf({
           ns: got.ns,
           path: got.path,

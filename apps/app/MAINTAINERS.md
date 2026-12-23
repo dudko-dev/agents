@@ -28,3 +28,30 @@ or the site that renders third-party content is judged with that in mind. `/app/
 `apps/site/public/_headers`; the app's code makes requests in two places only, which
 `tests/mcp.test.ts` holds by scanning the source. Moving the app to an origin of its own would cost
 every user an export, their keys entered again and a reinstalled PWA.
+
+## Recovering data after the storage move
+
+The move never writes to the old databases and never deletes them: they stay (`agent-app*`, at a
+raised version) with what they held. When a person says something is missing after it, what they
+have can be listed against that and picked back. Nothing runs by itself and there is no screen.
+
+1. Ask them not to use "Delete everything" (it removes the old databases too), to save a backup
+   first (Settings → App and data) and to close the app's other tabs and windows.
+2. Build the script, from the commit their app runs (a backup's manifest names it) or a later one:
+   `pnpm nx build app && pnpm --filter app run build:recovery` → `apps/app/dist-recovery/recovery.js`.
+3. With them, on their device: open the app, paste the whole file into the console of the
+   browser's developer tools, then `await agentAppRecovery.list()`. It writes nothing. The script
+   loads nothing and sends nothing.
+4. Each entry is something the old side has and the new store lacks: `store` (which old store),
+   `label` (a chat's title, a message's beginning, a file's path), `deleted`, `id`.
+   - `deleted: true`: it was removed in the app. Restore it only if the person asks for that.
+   - A conversation's transcript (`agent-app.sessions`) keeps no trace of a delete: it reads as
+     deleted only where its chat is.
+5. `await agentAppRecovery.restore([id, ...])` with the ids the person picked. Only those are
+   written; nothing that is there is replaced.
+6. Reload the app and look at what came back.
+
+What it cannot do: anything written after the move exists in the new store only; a record that is
+still there with other content is not listed (nothing is replaced); the settings, the model lists
+and the search index are not looked at. Where the whole new store is gone, the app asks about the
+old copy itself at its next start.

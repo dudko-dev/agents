@@ -163,7 +163,9 @@ describe('what a tab of the previous release wrote after the move', () => {
       },
     })
     const report = await addFromIdb({ backend, parseSkill: parseSkillMarkdown, versions: previous })
-    assert.deepEqual(report, { added: 1, aside: 1 })
+    const kept = [{ store: 'agent-app-chats.chats', key: 'kept' }]
+    assert.equal(report.added, 1)
+    assert.deepEqual(report.aside, kept)
     assert.deepEqual(await stored(backend), { kept: 'kept', new: 'written after' })
     // The other one is not lost: it is held whole beside.
     const aside = (await backend.call('kv.get', {
@@ -181,8 +183,67 @@ describe('what a tab of the previous release wrote after the move', () => {
       parseSkill: parseSkillMarkdown,
       versions: { [STORAGE.chats]: OLD_DATABASES['agent-app-chats'] },
     })
-    assert.deepEqual(again, { added: 0, aside: 1 })
+    assert.equal(again.added, 0)
+    assert.deepEqual(again.aside, kept)
     assert.deepEqual(await stored(backend), { kept: 'kept', new: 'written after' })
+  })
+
+  test('a later look with nothing remembered brings back nothing deleted there, unless written since', async () => {
+    const backend = await moved()
+    await make(STORAGE.core, PREVIOUS_VERSIONS['agent-app'], {
+      sessions: { rows: [['new', [{ role: 'user', content: 'its transcript' }]]] },
+    })
+    await make(STORAGE.chats, 1, {
+      chats: {
+        keyPath: 'id',
+        rows: [
+          [undefined, chat('new', 'written after')],
+          [undefined, chat('gone', 'deleted between the looks')],
+        ],
+      },
+    })
+    const versions = { ...previous, [STORAGE.core]: PREVIOUS_VERSIONS['agent-app'] }
+    const look = () => addFromIdb({ backend, parseSkill: parseSkillMarkdown, versions })
+    const transcript = async () =>
+      (
+        (await backend.call('session.read', { sessionId: 'new' })) as {
+          items: { json: { content: string } }[]
+        }
+      ).items.map((m) => m.json.content)
+    const first = await look()
+    assert.deepEqual([first.added, first.aside, first.left], [3, [], []])
+    // The store had no transcript of that chat: it is brought, not held beside.
+    assert.deepEqual(await transcript(), ['its transcript'])
+
+    // A tab on the new store deletes one; the tab that looked is loaded again and looks anew.
+    await backend.call('chats.delete', { id: 'gone' })
+    const again = await look()
+    assert.deepEqual([again.added, again.aside], [0, []])
+    assert.deepEqual(again.left, [
+      { store: 'agent-app-chats.chats', key: 'gone', why: 'deleted in the new store since' },
+    ])
+    assert.deepEqual(Object.keys(await stored(backend)).sort(), ['kept', 'new'])
+
+    // The older tab writes the same record again, after the delete: that is brought.
+    await new Promise<void>((resolve, reject) => {
+      const req = indexedDB.open(STORAGE.chats)
+      req.onsuccess = () => {
+        const t = req.result.transaction('chats', 'readwrite')
+        t.objectStore('chats').put({
+          ...chat('gone', 'written again'),
+          updatedAt: Date.now() + 60_000,
+        })
+        t.oncomplete = () => {
+          req.result.close()
+          resolve()
+        }
+        t.onerror = () => reject(t.error)
+      }
+      req.onerror = () => reject(req.error)
+    })
+    const third = await look()
+    assert.deepEqual([third.added, third.left], [1, []])
+    assert.equal((await stored(backend))['gone'], 'written again')
   })
 
   test('is not added to a store whose move is not complete', async () => {

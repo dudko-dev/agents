@@ -1,77 +1,26 @@
 import { expect, test } from '../e2e/test.ts'
 import type { Page } from '@playwright/test'
 import { connectGoogle, mockGemini, plan, type GeminiCall } from '../e2e/providers.ts'
+import {
+  MOVED,
+  answers,
+  begin,
+  box,
+  device,
+  everything,
+  saved,
+  script,
+  send,
+  shows,
+  staysOpen,
+  texts,
+} from './app.ts'
 import { newBuild, oldBuild } from './builds.ts'
 
 /**
  * The storage switch over the BUILT app: what the release before it wrote is moved and shown by the
  * build with it, what stands in the way of the move, and the questions a start asks.
  */
-
-const script = (c: GeminiCall) => {
-  if (c.stage === 'planner') return plan('Answer')
-  if (c.stage === 'replanner') return { text: JSON.stringify({ decision: 'finish', reason: 'ok' }) }
-  const asked = /(alpha|bravo|charlie)/i.exec(c.user)?.[1]?.toLowerCase() ?? 'something'
-  return { text: `About ${asked}.` }
-}
-
-const box = (page: Page) => page.getByRole('textbox', { name: 'Message' })
-const answers = (page: Page) => page.locator('.awr-msg--assistant')
-
-const send = async (page: Page, word: string) => {
-  await box(page).fill(`Tell me about ${word}`)
-  await page.getByRole('button', { name: 'Send', exact: true }).click()
-  await expect(answers(page).last()).toContainText(`About ${word}.`)
-  await expect(page.locator('.awr-msg.is-pending')).toHaveCount(0, { timeout: 30_000 })
-}
-
-/** A first run: a provider connected, into the chat. */
-const begin = async (page: Page) => {
-  await page.goto('./')
-  await connectGoogle(page)
-  await page.getByRole('button', { name: 'Start chatting' }).click()
-  await expect(box(page)).toBeVisible()
-}
-
-/** Every database with its version, and the start's note. */
-const device = (page: Page) =>
-  page.evaluate(async () => ({
-    databases: Object.fromEntries((await indexedDB.databases()).map((d) => [d.name!, d.version!])),
-    note: localStorage.getItem('agent-app:storage'),
-  }))
-
-/** Every record of a database, as text: what was saved there. */
-const everything = (page: Page, name: string) =>
-  page.evaluate(async (database) => {
-    const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const r = indexedDB.open(database)
-      r.onsuccess = () => resolve(r.result)
-      r.onerror = () => reject(r.error)
-    })
-    const rows: unknown[] = []
-    for (const store of db.objectStoreNames)
-      rows.push(
-        await new Promise<unknown[]>((resolve, reject) => {
-          const r = db.transaction(store).objectStore(store).getAll()
-          r.onsuccess = () => resolve(r.result)
-          r.onerror = () => reject(r.error)
-        }),
-      )
-    db.close()
-    return JSON.stringify(rows)
-  }, name)
-
-/** Waits until the database holds what says `text`: a chat is saved after its answer is shown. */
-const saved = (page: Page, database: 'agent-app-chats' | 'agent-app-store', text: string) =>
-  expect.poll(() => everything(page, database)).toContain(text)
-
-const MOVED = { 'agent-app': 4, 'agent-app-chats': 2, 'agent-app-store': 1 }
-
-const texts = ['Tell me about alpha', 'About alpha.', 'Tell me about bravo', 'About bravo.']
-
-const shows = async (page: Page, expected: string[]) => {
-  for (const text of expected) await expect(page.getByText(text).first()).toBeVisible()
-}
 
 test('a new install is on the new store from its first start', async ({ page }) => {
   await mockGemini(page, script)
@@ -172,6 +121,20 @@ const moved = async (page: Page) => {
 
 /** Databases deleted from a page of the origin that holds none of them open. */
 const remove = async (page: Page, names: string[], note: 'keep' | 'forget' = 'keep') => {
+  // The app is being left. A change of address it has still to make (an effect of the screen just
+  // shown) is waited out and no further one is made: one during the next navigation cuts it short
+  // in Firefox (NS_BINDING_ABORTED).
+  await page.evaluate(
+    () =>
+      new Promise<void>((done) =>
+        requestAnimationFrame(() =>
+          setTimeout(() => {
+            history.pushState = history.replaceState = () => {}
+            done()
+          }),
+        ),
+      ),
+  )
   await page.goto('/app/favicon.svg')
   await page.evaluate(
     async ([which, forget]) => {
@@ -392,10 +355,11 @@ test('no room for a second copy: said, nothing raised, the app on its data; move
   const before = (await device(page)).databases
 
   await newBuild(page)
-  // A browser whose quota is taken up: what `estimate` says is all the room check has.
+  // A browser whose quota is taken up: what `estimate` says is all the room check has. Set on
+  // the prototype: WebKit does not keep what is set on `navigator.storage` itself.
   await page.addInitScript(() => {
     if (localStorage.getItem('zz-full') !== null)
-      navigator.storage.estimate = async () => ({ usage: 900, quota: 1000 })
+      StorageManager.prototype.estimate = async () => ({ usage: 900, quota: 1000 })
   })
   await page.evaluate(() => localStorage.setItem('zz-full', '1'))
   await page.reload()
@@ -411,6 +375,46 @@ test('no room for a second copy: said, nothing raised, the app on its data; move
   await page.reload()
   await shows(page, texts)
   await expect(page.getByTestId('storage-note')).toHaveCount(0)
+  expect((await device(page)).databases).toMatchObject(MOVED)
+})
+
+test('"Try again" beside another tab on the old data: it lets go where nothing is lost, and both are moved', async ({
+  context,
+  page,
+}) => {
+  await mockGemini(page, script)
+  await oldBuild(page)
+  await begin(page)
+  await send(page, 'alpha')
+  await saved(page, 'agent-app-chats', 'About alpha.')
+  await newBuild(page)
+  // No room for the copy: both tabs end up on the old data, each holding a share of it.
+  await context.addInitScript(() => {
+    if (localStorage.getItem('zz-full') !== null)
+      StorageManager.prototype.estimate = async () => ({ usage: 900, quota: 1000 })
+  })
+  await page.evaluate(() => localStorage.setItem('zz-full', '1'))
+  await page.reload()
+  await expect(page.getByTestId('storage-note')).toBeVisible()
+  const other = await context.newPage()
+  await mockGemini(other, script)
+  await other.goto('./')
+  await expect(other.getByTestId('storage-note')).toBeVisible()
+  const unsent = other.getByRole('textbox').first()
+  await unsent.fill('not sent yet')
+  await page.evaluate(() => localStorage.removeItem('zz-full'))
+
+  // With something unsent the other tab stays as it is, and keeps its share.
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(page.getByTestId('storage-note')).toContainText("Close the app's other tabs")
+  await expect(unsent).toHaveValue('not sent yet')
+
+  await unsent.fill('')
+  await page.getByRole('button', { name: 'Try again' }).click()
+  for (const tab of [page, other]) {
+    await shows(tab, ['Tell me about alpha', 'About alpha.'])
+    await expect(tab.getByTestId('storage-note')).toHaveCount(0)
+  }
   expect((await device(page)).databases).toMatchObject(MOVED)
 })
 
@@ -495,7 +499,7 @@ test('"Delete everything" on the old side with a second tab: the start after it 
   await newBuild(page)
   // No room: both tabs of the build with the switch stay on the old data.
   const full = () => {
-    navigator.storage.estimate = async () => ({ usage: 900, quota: 1000 })
+    StorageManager.prototype.estimate = async () => ({ usage: 900, quota: 1000 })
   }
   await context.addInitScript(full)
   await page.addInitScript(full)
@@ -520,4 +524,187 @@ test('"Delete everything" on the old side with a second tab: the start after it 
     await expect(tab.getByRole('button', { name: /^Google AI/ })).toBeVisible()
     await expect(tab.locator('[data-testid^="switch-"]')).toHaveCount(0)
   }
+})
+
+/**
+ * This page is held at its first look at an old database, after it has read the app's note and the
+ * new store's marker, until `window.__lookOn()`.
+ */
+const holdsAtTheOldData = () => {
+  const open = IDBFactory.prototype.open
+  let held = false
+  IDBFactory.prototype.open = function (this: IDBFactory, name: string, version?: number) {
+    // The first open of an old database that asks for no version: the start's look.
+    if (held || version !== undefined || name !== 'agent-app') return open.call(this, name, version)
+    held = true
+    const factory = this
+    const stand: Record<string, unknown> = {}
+    ;(window as unknown as { __lookOn: () => void }).__lookOn = () => {
+      const request = open.call(factory, name)
+      for (const event of ['onupgradeneeded', 'onsuccess', 'onerror'] as const)
+        request[event] = (e: Event) => {
+          stand['transaction'] = request.transaction
+          if (request.readyState === 'done') {
+            stand['error'] = request.error
+            if (!request.error) stand['result'] = request.result
+          }
+          ;(stand[event] as ((e: Event) => void) | undefined)?.(e)
+        }
+    }
+    return stand as unknown as IDBOpenDBRequest
+  }
+}
+
+/**
+ * The tabs of an app load again together after "Delete everything", and one of them moves the empty
+ * device, raising every old database, while another is between its read of the note and the marker
+ * and its look at the old data. What that one finds - raised, empty, no note - is how lost data
+ * looks, and is not.
+ */
+test("a tab whose look another tab's first start overtakes asks nothing", async ({
+  context,
+  page,
+}) => {
+  await page.addInitScript(holdsAtTheOldData)
+  await page.goto('./')
+  await page.waitForFunction(() => '__lookOn' in window)
+  const other = await context.newPage()
+  await other.goto('./')
+  await expect(other.getByRole('button', { name: /^Google AI/ })).toBeVisible()
+  expect((await device(other)).databases).toMatchObject(MOVED)
+
+  await page.evaluate(() => (window as unknown as { __lookOn: () => void }).__lookOn())
+  await expect(
+    page.getByRole('button', { name: /^Google AI/ }).or(page.locator('[data-testid^="switch-"]')),
+  ).toBeVisible()
+  await expect(page.locator('[data-testid^="switch-"]')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Google AI/ })).toBeVisible()
+})
+
+/**
+ * The move's last write (its marker) fails while the app's note says so: every old database has
+ * been raised and copied by then.
+ */
+const noMarker = () => {
+  const put = IDBObjectStore.prototype.put
+  IDBObjectStore.prototype.put = function (this: IDBObjectStore, ...args) {
+    if (
+      localStorage.getItem('agent-app:zz-broken') !== null &&
+      this.transaction.db.name === 'agent-app-store' &&
+      JSON.stringify(args[0])?.includes('@complete')
+    )
+      throw new DOMException('broken for the test', 'UnknownError')
+    return put.apply(this, args)
+  }
+}
+
+test('"Delete everything" with the old databases raised and the search index running elsewhere: no worker makes one again', async ({
+  context,
+  page,
+}) => {
+  await mockGemini(page, script)
+  await oldBuild(page)
+  await begin(page)
+  await send(page, 'alpha')
+  await saved(page, 'agent-app-chats', 'About alpha.')
+  await expect.poll(() => indexed(page, 'agent-app-knowledge')).not.toEqual([])
+  await newBuild(page)
+  // The move fails part way: both tabs stay on the old data, raised, the index's too.
+  await context.addInitScript(noMarker)
+  await page.addInitScript(noMarker)
+  await page.evaluate(() => localStorage.setItem('agent-app:zz-broken', '1'))
+  await page.reload()
+  await shows(page, ['About alpha.'])
+  await expect(page.getByTestId('storage-note')).toBeVisible()
+  expect((await device(page)).databases['agent-app-knowledge']).toBe(3)
+
+  const other = await context.newPage()
+  await mockGemini(other, script)
+  const searching = other.waitForEvent('worker', (w) => w.url().includes('knowledge'))
+  await other.goto('./')
+  await shows(other, ['About alpha.'])
+  await searching
+
+  await openSettings(page, 'App and data')
+  await page.getByRole('button', { name: 'Delete everything on this device' }).click()
+  await page
+    .getByTestId('delete-dialog')
+    .getByRole('button', { name: 'Delete everything', exact: true })
+    .click()
+  const first = page.getByRole('button', { name: /^Google AI/ })
+  await expect(first).toBeVisible()
+  await expect(other.getByRole('button', { name: /^Google AI/ })).toBeVisible()
+  for (const tab of [other, page]) {
+    await tab.reload()
+    await expect(tab.getByRole('button', { name: /^Google AI/ })).toBeVisible()
+    await expect(tab.locator('[data-testid^="switch-"]')).toHaveCount(0)
+  }
+})
+
+/** The settings' row of the new store. */
+const movedSettings = async (page: Page) => {
+  const rows = JSON.parse(await everything(page, 'agent-app-store')) as unknown[][]
+  const row = rows
+    .flat()
+    .find((r) => (r as { ns?: string }).ns === 'settings' && (r as { key?: string }).key === 'app')
+  if (!row) return undefined
+  // The store keeps the value as its JSON text.
+  return JSON.parse((row as { json: string }).json) as { localSearch: boolean }
+}
+
+test('a window of the release before left open: what it makes stricter is taken over, after the move too', async ({
+  context,
+  page,
+}) => {
+  await mockGemini(page, script)
+  await page.addInitScript(staysOpen)
+  await oldBuild(page)
+  await begin(page)
+  await send(page, 'alpha')
+  await saved(page, 'agent-app-chats', 'About alpha.')
+
+  const next = await context.newPage()
+  await mockGemini(next, script)
+  await next.goto('./')
+  await shows(next, ['About alpha.'])
+  expect((await movedSettings(next))?.localSearch).toBe(true)
+  // The old window was not told that anything was deleted.
+  await expect(page.getByTestId('replaced-note')).toHaveCount(0)
+
+  // Switched off in the old window, whose settings are still where they were.
+  await openSettings(page, 'Memory')
+  await page.getByRole('switch', { name: 'Search my files and chats' }).uncheck()
+  await expect.poll(async () => (await movedSettings(next))?.localSearch).toBe(false)
+  await openSettings(next, 'Memory')
+  const search = next.getByRole('switch', { name: 'Search my files and chats' })
+  await expect(search).not.toBeChecked()
+
+  // Switched on again in the app: the old window's "off" is not taken a second time.
+  await search.check()
+  await expect.poll(async () => (await movedSettings(next))?.localSearch).toBe(true)
+  await next.reload()
+  await shows(next, ['About alpha.'])
+  await openSettings(next, 'Memory')
+  await expect(search).toBeChecked()
+  expect((await movedSettings(next))?.localSearch).toBe(true)
+
+  // And nothing it makes looser is taken: off here, "on" there.
+  await next.getByRole('switch', { name: 'Search my files and chats' }).uncheck()
+  await expect.poll(async () => (await movedSettings(next))?.localSearch).toBe(false)
+  await page.getByRole('switch', { name: 'Search my files and chats' }).check()
+  await next.reload()
+  await shows(next, ['About alpha.'])
+  expect((await movedSettings(next))?.localSearch).toBe(false)
+
+  // Changed there while no tab of the app is open: taken at its next start.
+  await openSettings(next, 'Memory')
+  await search.check()
+  await expect.poll(async () => (await movedSettings(next))?.localSearch).toBe(true)
+  await next.close()
+  await page.getByRole('switch', { name: 'Search my files and chats' }).uncheck()
+  const later = await context.newPage()
+  await mockGemini(later, script)
+  await later.goto('./')
+  await shows(later, ['About alpha.'])
+  await expect.poll(async () => (await movedSettings(later))?.localSearch).toBe(false)
 })

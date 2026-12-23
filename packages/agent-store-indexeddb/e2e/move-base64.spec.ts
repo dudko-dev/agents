@@ -28,6 +28,48 @@ const UNREADABLE = [
   '/no-break-space.b64',
 ]
 
+// The engine decodes where it can: the same bytes as `atob`, and it judges nothing - what the
+// package does not take as base64 is refused, spaces included.
+test('the decoder: the bytes of atob for what is base64, null for anything else', async ({
+  app,
+}) => {
+  const got = await app.evaluate(() => {
+    const t = __lib.t
+    const byAtob = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))
+    const taken = ['', 'YQ==', 'YWI=', 'YWJj', 'YWJ=', 'YR==', '+/+/', 'abc=']
+    for (const n of [1, 2, 3, 65_535, 65_536, 65_537, 3_000_000]) taken.push(t.b64(t.bytes(n, n)))
+    const refused = [
+      'YWI',
+      ' YWJj',
+      'YWJj ',
+      'YW\nJj',
+      'YW=I',
+      'Y===',
+      '====',
+      '-_8=',
+      'YW!j',
+      'YWJü',
+      // Lengths that are a multiple of four, with what the engine's decoder passes over.
+      'YQ=',
+      'YWJj    ',
+      'YQ==    ',
+      '    YWJj',
+      'AAAA A==',
+      'YQ= =   ',
+      'YWJjZA  ',
+    ]
+    return {
+      native: typeof (Uint8Array as any).fromBase64,
+      differ: taken.filter((s) => {
+        const bytes = t.fromB64(s)
+        return bytes === null || !t.equal(bytes, byAtob(s))
+      }).length,
+      passed: refused.filter((s) => t.fromB64(s) !== null),
+    }
+  })
+  expect({ differ: got.differ, passed: got.passed }).toEqual({ differ: 0, passed: [] })
+})
+
 test('a base64 file the previous release could open is moved byte for byte, any other set aside', async ({
   lab,
 }) => {
