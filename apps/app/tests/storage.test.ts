@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { STORAGE, storageKey } from '../src/storage.ts'
+import { OLD_DATABASES } from '@dudko.dev/agent-store-indexeddb/move'
+import { DATABASES, STORAGE, storageKey } from '../src/storage.ts'
 import { DEVICE_MODELS_CACHE, cacheNameOf } from '../src/pwa/sw-core.ts'
 
 /**
@@ -52,6 +53,9 @@ test('every store the app opens is named by src/storage.ts', () => {
           (/^\{\s*memory:\s*true\s*\}$/.test(arg) && /new\s+VirtualFileSystem/.test(m[0])) ||
           // A file system on a store of the storage ports opens no database of the browser.
           (/^\{\s*store:\s*ports\.\w+\s*\}$/.test(arg) && /new\s+VirtualFileSystem/.test(m[0])) ||
+          // The switch's look at the old databases and its raise of them: the names of
+          // `OLD_DATABASES`, each one of `DATABASES` (below).
+          (arg === 'name' && (path === 'switch/env.ts' || path === 'switch/probe.ts')) ||
           // The search index's, one of two STORAGE names by its type (tests/knowledge.test.ts).
           (arg === 'this.database' && path === 'knowledge/db.ts') ||
           // A name the service worker took from ownCaches() (the app's prefix only).
@@ -67,6 +71,11 @@ test('every store the app opens is named by src/storage.ts', () => {
     }
   }
   assert.ok(seen >= 8, `found only ${seen} stores: the scan is not looking at the code`)
+  for (const name of Object.keys(OLD_DATABASES))
+    assert.ok(
+      (DATABASES as readonly string[]).includes(name),
+      `${name} is not a database of the app`,
+    )
 })
 
 test('the named constants themselves come from STORAGE', () => {
@@ -158,7 +167,8 @@ test("the lessons' store is the core's on a file system of STORAGE.lessons - and
   // The workspace is never where a lesson goes, and no other module opens the lessons' database.
   assert.doesNotMatch(store, /getWorkspace|STORAGE\.files/)
   // `storage/side.ts`: the name the ports' lessons tell their changes under, no database.
+  // `switch/run.tsx`: names the version of a raised database of the core's layout, no more.
+  const named = ['memory/lesson-store.ts', 'storage.ts', 'storage/side.ts', 'switch/run.tsx']
   for (const { path, text } of sources)
-    if (path !== 'memory/lesson-store.ts' && path !== 'storage.ts' && path !== 'storage/side.ts')
-      assert.doesNotMatch(text, /STORAGE\.lessons/, path)
+    if (!named.includes(path)) assert.doesNotMatch(text, /STORAGE\.lessons/, path)
 })

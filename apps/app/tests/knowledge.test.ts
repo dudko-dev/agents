@@ -1154,13 +1154,14 @@ describe('the storage namespace and the network', () => {
     const opens = sources.filter((s) => /indexedDB\.open\(/.test(s.text)).map((s) => s.name)
     assert.deepEqual(opens, ['db.ts', 'drop.ts'])
     // "Search my files and chats" turned off: the page asks for the database at this build's
-    // number before it deletes it (a raised one is left), and makes none for that.
+    // number (one above where a start found it raised) before it deletes it, and makes none for
+    // that: a raised one is left.
     // "Search by meaning" turned off: the page clears the vectors itself (a tab whose index never
     // started too) - the reserved name, NO version (never an upgrade), never made (the open's
     // upgrade of a database that is not there is aborted), and it never holds up another tab.
     const drop = read('knowledge/drop.ts')
     assert.deepEqual(drop.match(/indexedDB\.open\([^)]*\)/g), [
-      'indexedDB.open(STORAGE.knowledge, OPEN_AT.knowledge)',
+      'indexedDB.open(STORAGE.knowledge, openVersion(STORAGE.knowledge)',
       'indexedDB.open(STORAGE.knowledge)',
     ])
     assert.match(drop, /onupgradeneeded = \(\) => open\.transaction\?\.abort\(\)/)
@@ -1175,7 +1176,7 @@ describe('the storage namespace and the network', () => {
     )
     assert.match(
       read('knowledge/app.ts'),
-      /new URL\('\.\/knowledge\.worker\.ts', import\.meta\.url\), \{ type: 'module' \}/,
+      /new URL\('\.\/knowledge\.worker\.ts', import\.meta\.url\), \{\s*type: 'module',?\s*\}/,
     )
   })
   test('no request, no log: nothing of a file or a chat leaves the device or reaches a console', () => {

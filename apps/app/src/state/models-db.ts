@@ -1,6 +1,7 @@
 import type { Tier } from '../models/families.ts'
 import { REMOVED_PROVIDERS, type Listing, type ProviderId } from '../providers/types.ts'
-import { OPEN_AT, STORAGE, tellOtherTabs } from '../storage.ts'
+import { STORAGE, tellOtherTabs } from '../storage.ts'
+import { openVersion } from './versions.ts'
 import { isFrozen, startAgain } from './other-tabs.ts'
 import { portSide } from './side.ts'
 
@@ -21,7 +22,7 @@ const memory = new Map<ProviderId, ModelsRecord>()
 
 const open = (): Promise<IDBDatabase> => {
   opened ??= new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB, OPEN_AT.models)
+    const req = indexedDB.open(DB, openVersion(STORAGE.models))
     req.onupgradeneeded = () => {
       if (!req.result.objectStoreNames.contains(STORE))
         req.result.createObjectStore(STORE, { keyPath: 'provider' })

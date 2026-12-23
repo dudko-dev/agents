@@ -49,7 +49,13 @@ const opened = (): Record<keyof typeof PREVIOUS_VERSIONS, number> => {
   }
   const coreAt = asked('core') ?? core
   const chatsAt = asked('chats') ?? chats
-  // The app's own openers take their number from one place (`OPEN_AT`), each of them once.
+  // The app's own openers take their number from one place (`OPEN_AT`), each of them once: through
+  // `openVersion`, which is that number, or one above it where a start of a build with the storage
+  // switch found the database raised by the move.
+  assert.match(
+    read('apps', 'app', 'src', 'state', 'versions.ts'),
+    /return raised\.has\(name\) \? known \+ 1 : known/,
+  )
   const openAt = /export const OPEN_AT\s*=\s*Object\.freeze\(\{([^}]*)\}\)/.exec(storage)?.[1] ?? ''
   const own = (key: string, file: string, use: RegExp): number => {
     const uses = [...read(file).matchAll(new RegExp(use.source, 'g'))]
@@ -67,22 +73,22 @@ const opened = (): Record<keyof typeof PREVIOUS_VERSIONS, number> => {
     'agent-app-models': own(
       'models',
       'apps/app/src/state/models-db.ts',
-      /indexedDB\.open\(DB, OPEN_AT\.models\)/,
+      /indexedDB\.open\(DB, openVersion\(STORAGE\.models\)\)/,
     ),
     'agent-app-memory': own(
       'memory',
       'apps/app/src/memory/store.ts',
-      /indexedDB\.open\(DB, OPEN_AT\.memory\)/,
+      /indexedDB\.open\(DB, openVersion\(STORAGE\.memory\)\)/,
     ),
     'agent-app-voices': own(
       'voices',
       'apps/app/src/voice-clone/clips.ts',
-      /indexedDB\.open\(STORAGE\.voices, OPEN_AT\.voices\)/,
+      /indexedDB\.open\(STORAGE\.voices, openVersion\(STORAGE\.voices\)\)/,
     ),
     'agent-app-knowledge': own(
       'knowledge',
       'apps/app/src/knowledge/db.ts',
-      /indexedDB\.open\(this\.database, OPEN_AT\.knowledge\)/,
+      /version: \(\) => number = \(\) => OPEN_AT\.knowledge/,
     ),
   }
 }

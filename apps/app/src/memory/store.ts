@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react'
 import { isFrozen, startAgain } from '../state/other-tabs.ts'
 import { portSide } from '../state/side.ts'
-import { OPEN_AT, STORAGE, onOtherTabChange, tellOtherTabs } from '../storage.ts'
+import { openVersion } from '../state/versions.ts'
+import { STORAGE, onOtherTabChange, tellOtherTabs } from '../storage.ts'
 import {
   FACT_ID,
   MEMORY_LIMITS,
@@ -138,7 +139,7 @@ export class FactsStore {
 
   private open(): Promise<IDBDatabase> {
     this.opened ??= new Promise((resolve, reject) => {
-      const req = indexedDB.open(DB, OPEN_AT.memory)
+      const req = indexedDB.open(DB, openVersion(STORAGE.memory))
       req.onupgradeneeded = () => {
         if (!req.result.objectStoreNames.contains(STORE))
           req.result.createObjectStore(STORE, { keyPath: 'id' })

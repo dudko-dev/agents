@@ -1,4 +1,4 @@
-import { StrictMode } from 'react'
+import { StrictMode, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { host } from '#app-host'
 import '@dudko.dev/agent-web-react/styles.css'
@@ -11,11 +11,18 @@ import { loadCatalog } from './i18n/catalogs.ts'
 import { en } from './i18n/en.ts'
 import { applyDocumentLanguage, browserLocale, I18nProvider } from './i18n/react.tsx'
 import { captureOAuthReturn } from './mcp/oauth-return.ts'
+import type { Switched } from './switch/run.tsx'
 import { registerServiceWorker } from './pwa/register.ts'
 import { watchViewport } from './pwa/viewport.ts'
 import { followReplacements, takeReplacedNote } from './state/other-tabs.ts'
 import { noteReload, pageOutdated } from './state/outdated.ts'
-import { followSettings, readSettings, updateSettings } from './state/settings.ts'
+import {
+  followSettings,
+  readLocalSettings,
+  readSettings,
+  updateSettings,
+  type AppSettings,
+} from './state/settings.ts'
 import { reloadOnStaleChunks } from './stale-chunks.ts'
 import { applyAppearance } from './ui/appearance.ts'
 
@@ -31,33 +38,70 @@ reloadOnStaleChunks()
 if (host.features.pwa) registerServiceWorker()
 watchViewport()
 
-const boot = async () => {
-  const settings = readSettings()
-  // The look before the first paint (the static shell above it is the standard one).
-  applyAppearance(settings.appearance)
-  const locale = settings.language === 'auto' ? browserLocale() : settings.language
-  // The one language chunk the page shows - the app's catalog and the chat's labels - before the
-  // first paint (English is in this bundle). And, before anything opens a database, whether the
-  // data is newer than this page: then the app is not started at all.
-  const [catalog, chat, outdated] = await Promise.all([
+/** The language's chunks - the app's catalog and the chat's labels - of the stored choice. */
+const spoken = async (language: AppSettings['language']) => {
+  const locale = language === 'auto' ? browserLocale() : language
+  const [catalog, chat] = await Promise.all([
     loadCatalog(locale).catch(() => en),
     loadChatLabels(locale).catch(() => ({})),
-    pageOutdated(),
+  ])
+  return { language, locale, catalog, chat }
+}
+
+const boot = async () => {
+  // As `localStorage` holds them: the look and the language before any database is opened. A
+  // build with the storage switch reads them again from the side it chooses.
+  const stored = readLocalSettings()
+  // The look before the first paint (the static shell above it is the standard one).
+  applyAppearance(stored.appearance)
+  // The one language chunk the page shows, before the first paint (English is in this bundle).
+  // And, before anything opens a database, whether the data is newer than this page: then the app
+  // is not started at all.
+  const [first, outdated] = await Promise.all([
+    spoken(stored.language),
+    __STORAGE_SWITCH__
+      ? import('./switch/known.ts').then((m) => pageOutdated(m.KNOWN_VERSIONS))
+      : pageOutdated(),
   ])
   if (!outdated) noteReload(false)
-  applyDocumentLanguage(locale)
-  createRoot(document.getElementById('root')!).render(
-    <StrictMode>
-      <I18nProvider
-        initial={{ language: settings.language, locale, catalog, chat }}
-        onLanguage={(language) => updateSettings({ language })}
-        followLanguage={(apply) => followSettings((s) => apply(s.language))}
-      >
-        <ErrorBoundary>
-          {outdated ? <OutdatedPage /> : <App openMcp={signedIn} replaced={replaced} />}
-        </ErrorBoundary>
-      </I18nProvider>
-    </StrictMode>,
+  const root = createRoot(document.getElementById('root')!)
+  // `key`: the app is a tree of its own, not the one the switch's screens were in.
+  const paint = (key: 'switch' | 'app', initial: typeof first, page: ReactNode) => {
+    applyDocumentLanguage(initial.locale)
+    root.render(
+      <StrictMode>
+        <I18nProvider
+          key={key}
+          initial={initial}
+          onLanguage={(language) => updateSettings({ language })}
+          // Not before the side is chosen: following asks which one it is.
+          followLanguage={
+            key === 'app' ? (apply) => followSettings((s) => apply(s.language)) : undefined
+          }
+        >
+          <ErrorBoundary>{page}</ErrorBoundary>
+        </I18nProvider>
+      </StrictMode>,
+    )
+  }
+  let switched: Switched = {}
+  if (__STORAGE_SWITCH__ && !outdated) {
+    const { runSwitch } = await import('./switch/run.tsx')
+    switched = await runSwitch({
+      locale: first.locale,
+      show: (screen) => paint('switch', first, screen),
+    })
+  }
+  let shown = first
+  if (__STORAGE_SWITCH__) {
+    const settings = readSettings()
+    applyAppearance(settings.appearance)
+    shown = await spoken(settings.language)
+  }
+  paint(
+    'app',
+    shown,
+    outdated ? <OutdatedPage /> : <App openMcp={signedIn} replaced={replaced} {...switched} />,
   )
 }
 void boot()

@@ -1,4 +1,5 @@
-import { OPEN_AT, STORAGE } from '../storage.ts'
+import { openVersion } from '../state/versions.ts'
+import { STORAGE } from '../storage.ts'
 import { isFrozen } from '../state/other-tabs.ts'
 import { portSide } from '../state/side.ts'
 
@@ -22,7 +23,7 @@ let opened: Promise<IDBDatabase> | undefined
 
 const open = (): Promise<IDBDatabase> => {
   opened ??= new Promise((resolve, reject) => {
-    const req = indexedDB.open(STORAGE.voices, OPEN_AT.voices)
+    const req = indexedDB.open(STORAGE.voices, openVersion(STORAGE.voices))
     req.onupgradeneeded = () => {
       if (!req.result.objectStoreNames.contains(STORE))
         req.result.createObjectStore(STORE, { keyPath: 'name' })
