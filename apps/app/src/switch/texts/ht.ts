@@ -10,9 +10,11 @@ const texts: SwitchTexts = {
   'run.title': 'Gen yon repons k ap ekri nan yon lòt onglè',
   'run.body': 'Deplasman done w yo ap kòmanse lè li fini.',
   'run.notNow': 'Pa kounye a',
-  'gone.title': 'Sa ki te la a pa sou aparèy sa a ankò',
+  'notNow.note':
+    '“{notNow}” ouvri aplikasyon an ak done w yo jan yo ye a, epi l ap mande ankò pwochen fwa w louvri l.',
+  'gone.title': 'Nou pa jwenn okenn done ki sove sou aparèy sa a',
   'gone.body':
-    'Yo retire done aplikasyon an nan navigatè sa a. Ou ka restore yon sovgad oswa kòmanse ak anyen.',
+    'Si w te deja itilize aplikasyon an nan navigatè sa a, yo retire done li yo: ou ka restore yon sovgad. Oswa kòmanse ak anyen.',
   'gone.empty': 'Kòmanse ak anyen',
   'copy.title': 'Gen yon ansyen kopi done w yo toujou sou aparèy sa a',
   'copy.body': 'Nouvo depo aplikasyon an vid. Ou ka fè ansyen kopi a tounen oswa kòmanse ak anyen.',
@@ -24,6 +26,8 @@ const texts: SwitchTexts = {
   'wiped.keep': 'Kenbe l',
   'error.title': 'Nou pa ka louvri done aplikasyon an',
   'error.body': 'Eseye ankò. Si sa pa ede, ou ka efase tout bagay epi rekòmanse.',
+  'error.halfMade':
+    'Gen yon pati nan done w yo ki pa konplè, kidonk yo pa t deplase. Anyen pa efase.',
   'banner.noRoom':
     'Pa gen ase espas lib pou deplase done w yo nan nouvo depo a. Y ap sèvi menm jan ak anvan.',
   'banner.noEstimate':

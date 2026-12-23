@@ -10,9 +10,11 @@ const texts: SwitchTexts = {
   'run.title': 'Se está escribiendo una respuesta en otra pestaña',
   'run.body': 'El traslado de tus datos comenzará cuando esté lista.',
   'run.notNow': 'Ahora no',
-  'gone.title': 'Lo que había aquí ya no está en este dispositivo',
+  'notNow.note':
+    '“{notNow}” abre la app con tus datos tal como están y volverá a preguntar en el próximo inicio.',
+  'gone.title': 'No se encontraron datos guardados en este dispositivo',
   'gone.body':
-    'Se eliminaron los datos de la app en este navegador. Puedes restaurar una copia de seguridad o empezar de cero.',
+    'Si ya habías usado la app en este navegador, sus datos se eliminaron: puedes restaurar una copia de seguridad. O empezar de cero.',
   'gone.empty': 'Empezar de cero',
   'copy.title': 'En este dispositivo queda una copia anterior de tus datos',
   'copy.body':
@@ -25,6 +27,8 @@ const texts: SwitchTexts = {
   'wiped.keep': 'Conservarlo',
   'error.title': 'No se pueden abrir los datos de la app',
   'error.body': 'Vuelve a intentarlo. Si no sirve, puedes borrar todo y empezar de nuevo.',
+  'error.halfMade':
+    'Una parte de tus datos no está completa, así que no se movieron. No se borró nada.',
   'banner.noRoom':
     'No hay suficiente espacio libre para mover tus datos al nuevo almacenamiento. Se usan como antes.',
   'banner.noEstimate':

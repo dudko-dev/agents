@@ -366,7 +366,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -381,6 +381,23 @@ jobs:
       - run: pnpm --filter app exec vite build --outDir dist-switch
         env:
           APP_STORAGE_SWITCH: 'on'
+      # The releases a window may still run when the switch is deployed, built from their commits:
+      # the live one, and one from before the page that says it is out of date (#675). Move
+      # LIVE_RELEASE on to what is deployed before the switch is turned on. It has to save a turn
+      # while it is answered (#679): move.spec.ts moves one that was left unfinished.
+      - name: Build the releases before the switch
+        env:
+          LIVE_RELEASE: 9f411d97ede9c31af10b96a9da242ae2ed3a88ce
+          EARLIER_RELEASE: 1be1bf96d584c7c02403f0c3df39b864e8f6b7ef
+        run: |
+          for release in "live:$LIVE_RELEASE" "earlier:$EARLIER_RELEASE"; do
+            dir="$RUNNER_TEMP/release-${release%%:*}"
+            git fetch --no-tags --depth=1 origin "${release#*:}"
+            git worktree add --detach "$dir" "${release#*:}"
+            (cd "$dir" && pnpm install --frozen-lockfile && pnpm nx run app:build)
+          done
+          echo "SWITCH_OLD_DIST=$RUNNER_TEMP/release-live/apps/app/dist" >> "$GITHUB_ENV"
+          echo "SWITCH_OLDER_DIST=$RUNNER_TEMP/release-earlier/apps/app/dist" >> "$GITHUB_ENV"
       - run: pnpm --filter app run test:e2e:switch
       - name: Upload traces on failure
         if: failure()

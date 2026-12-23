@@ -13,12 +13,16 @@ import {
   planFileTypeOk,
   ownCaches,
   runtimeFilesOf,
+  reloadShutOut,
+  WHICH_BUILD,
   staleCaches,
   strategyFor,
   type ShellPlan,
 } from './sw-core.ts'
 
 declare const __APP_SHELL__: ShellPlan
+// Replaced at build time like the page's own (vite.config.ts).
+declare const __STORAGE_SWITCH__: boolean
 
 // The few service-worker types used here (the `webworker` lib cannot sit beside `DOM` in one program).
 interface SwEvent extends Event {
@@ -26,11 +30,19 @@ interface SwEvent extends Event {
 }
 interface SwFetchEvent extends SwEvent {
   request: Request
+  /** Of a navigation: the id the window it makes will have. Not every browser says. */
+  resultingClientId?: string
   respondWith: (response: Promise<Response> | Response) => void
 }
 interface SwMessageEvent extends SwEvent {
   data: unknown
   ports: readonly MessagePort[]
+}
+interface SwWindow {
+  id: string
+  url: string
+  navigate: (url: string) => Promise<unknown>
+  postMessage: (message: unknown, transfer: Transferable[]) => void
 }
 declare const self: {
   addEventListener(type: 'install' | 'activate', listener: (event: SwEvent) => void): void
@@ -39,7 +51,7 @@ declare const self: {
   skipWaiting: () => Promise<void>
   clients: {
     claim: () => Promise<void>
-    matchAll: (options: { type: 'window'; includeUncontrolled: boolean }) => Promise<unknown[]>
+    matchAll: (options: { type: 'window'; includeUncontrolled: boolean }) => Promise<SwWindow[]>
   }
   location: Location
 }
@@ -130,6 +142,10 @@ self.addEventListener('install', (event) => {
 self.addEventListener('message', (event) => {
   const type = (event.data as { type?: string } | null)?.type
   if (type === 'skip-waiting') void self.skipWaiting()
+  if (__STORAGE_SWITCH__ && type === 'reload-shut-out') {
+    event.waitUntil(reloadOld())
+    return
+  }
   // A model was downloaded (`device-models/client.ts`): keep its runtime now, so it works offline from
   // this moment - and say whether it is kept. Only the plan's own files, never a URL of the page's.
   const port = event.ports?.[0]
@@ -156,6 +172,40 @@ self.addEventListener('message', (event) => {
     })(),
   )
 })
+
+/** Windows this worker has given a page: of this build, whether or not they can say so yet. */
+const served = new Set<string>()
+
+/** How long a window has to say which build it is. */
+const ASK_MS = 10_000
+
+const ask = (window: SwWindow): Promise<boolean> =>
+  new Promise((resolve) => {
+    const { port1, port2 } = new MessageChannel()
+    const done = (answered: boolean) => {
+      clearTimeout(limit)
+      port1.close()
+      resolve(answered)
+    }
+    const limit = setTimeout(() => done(false), ASK_MS)
+    port1.onmessage = () => done(true)
+    window.postMessage({ type: WHICH_BUILD }, [port2])
+  })
+
+/** Windows of an earlier release, shut out by the move: loaded again (`sw-core.ts`). */
+const reloadOld = (): Promise<void> =>
+  reloadShutOut({
+    windows: () => self.clients.matchAll({ type: 'window', includeUncontrolled: false }),
+    held: async () => (await navigator.locks.query()).held ?? [],
+    ask,
+    // Without the query: an answer of a sign-in must not be read twice.
+    reload: (w) => {
+      const { origin, pathname } = new URL(w.url)
+      return w.navigate(origin + pathname).catch(() => {})
+    },
+    scope: plan.scope,
+    served,
+  })
 
 /**
  * "Chat on this device" changed (`device-chat/offline.ts`: a download ended, a model was deleted,
@@ -217,6 +267,8 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url)
   const strategy = strategyFor(url, request.method, self.location.origin, plan.scope, request.mode)
   if (strategy === 'pass') return
+  if (__STORAGE_SWITCH__ && strategy === 'navigate' && event.resultingClientId)
+    served.add(event.resultingClientId)
   if (strategy === 'cache-first') {
     event.respondWith(
       (async () => {

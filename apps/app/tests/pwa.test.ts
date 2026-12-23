@@ -2,13 +2,18 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import { buildManifest, fileCapture, THEME_COLOR } from '../src/pwa/manifest.ts'
 import {
+  ANSWER_LOCKS,
   assetTypeOk,
   cacheNameOf,
   cacheable,
   ownCaches,
+  reloadShutOut,
+  WHICH_BUILD,
   staleCaches,
   strategyFor,
 } from '../src/pwa/sw-core.ts'
+import * as locks from '../src/switch/locks.ts'
+import { WHICH_BUILD as PAGE_WHICH_BUILD } from '../src/switch/which-build.ts'
 import { isIosDevice, isStandalone } from '../src/pwa/install.ts'
 import { onUpdateReady } from '../src/pwa/update-policy.ts'
 
@@ -149,5 +154,80 @@ describe('install', () => {
       isStandalone(() => false, undefined),
       false,
     )
+  })
+})
+
+describe('the windows a move has shut out', () => {
+  const window_ = (id: string, path = '/app/') => ({ id, url: `${ORIGIN}${path}` })
+
+  /** The worker's ask and reload over windows of which `answers` answer. */
+  const run = async (
+    windows: readonly { id: string; url: string }[],
+    {
+      answers = [] as string[],
+      served = [] as string[],
+      held = [] as { name: string; mode: string }[][],
+    } = {},
+  ) => {
+    const asked: string[] = []
+    const reloaded: string[] = []
+    let looks = 0
+    await reloadShutOut({
+      windows: async () => windows,
+      held: async () => held[Math.min(looks++, held.length - 1)] ?? [],
+      ask: async (w) => {
+        asked.push(w.id)
+        return answers.includes(w.id)
+      },
+      reload: async (w) => reloaded.push(w.id),
+      scope: '/app/',
+      served: new Set(served),
+    })
+    return { asked, reloaded }
+  }
+  const answering = [{ name: `${ANSWER_LOCKS}abc`, mode: 'exclusive' }]
+
+  test('the names are the ones the page uses', () => {
+    assert.equal(ANSWER_LOCKS, locks.ANSWER_LOCKS)
+    assert.equal(WHICH_BUILD, PAGE_WHICH_BUILD)
+  })
+
+  test('a window that does not say it is of this build is loaded again, on any route', async () => {
+    const windows = [window_('new'), window_('old'), window_('chat', '/app/chat/1f-2?x=1#y')]
+    const out = await run(windows, { answers: ['new'] })
+    assert.deepEqual(out.reloaded, ['old', 'chat'])
+  })
+
+  test('one the worker gave its page is not asked: it may still be loading', async () => {
+    const out = await run([window_('booting'), window_('old')], { served: ['booting'] })
+    assert.deepEqual(out, { asked: ['old'], reloaded: ['old'] })
+  })
+
+  test('while an answer is being written nobody is loaded again, begun before or meanwhile', async () => {
+    assert.deepEqual(await run([window_('old')], { held: [answering] }), {
+      asked: [],
+      reloaded: [],
+    })
+    assert.deepEqual(await run([window_('old')], { held: [[], answering] }), {
+      asked: ['old'],
+      reloaded: [],
+    })
+    // A shared lock of that name, or another lock, is not an answer.
+    const other = [
+      { name: `${ANSWER_LOCKS}abc`, mode: 'shared' },
+      { name: 'agent-app-old-data', mode: 'exclusive' },
+    ]
+    assert.deepEqual((await run([window_('old')], { held: [other] })).reloaded, ['old'])
+  })
+
+  test("only the app's own pages", async () => {
+    const windows = [
+      window_('root', '/app/index.html'),
+      window_('outside', '/demo/'),
+      window_('oauth', '/app/oauth/callback.html'),
+      window_('file', '/app/icons/icon-192.png'),
+      window_('manifest', '/app/manifest.webmanifest'),
+    ]
+    assert.deepEqual((await run(windows)).asked, ['root'])
   })
 })

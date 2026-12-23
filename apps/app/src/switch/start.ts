@@ -4,8 +4,11 @@
 // (`tests/switch-start.test.ts`).
 import type { StorageBackend } from '@dudko.dev/agent-store-indexeddb'
 import {
+  MoveDetached,
+  MoveHalfMade,
   MoveNoRoom,
   MoveUnavailable,
+  OLD_DATABASES,
   type MoveOptions,
   type MoveProgress,
 } from '@dudko.dev/agent-store-indexeddb/move'
@@ -25,15 +28,23 @@ export type Why =
 
 export type Screen =
   | { kind: 'moving'; resumed: boolean; progress?: MoveProgress }
-  /** Another tab of the app is moving the data, or answering a question about it. */
-  | { kind: 'waiting-tab' }
-  /** An older tab holds an old database open. */
+  /**
+   * Another tab of the app is moving the data, or answering a question about it. `notNow`: where
+   * this page can go on with the data as it is (nothing is moving yet).
+   */
+  | { kind: 'waiting-tab'; notNow?: () => void }
+  /**
+   * An older tab holds an old database open. No way on from here but closing it: the browser keeps
+   * the upgrade asked for in line, and every later open of that database waits behind it - this
+   * page's and any other's.
+   */
   | { kind: 'close-tabs' }
   | { kind: 'waiting-run'; notNow: () => void }
   | { kind: 'gone'; answer: (answer: 'restore' | 'empty') => void }
   | { kind: 'ask-copy'; changed: number | undefined; answer: (a: 'bring' | 'empty') => void }
   | { kind: 'ask-wiped'; answer: (answer: 'delete' | 'keep') => void }
-  | { kind: 'error'; retry: () => void; remove: () => void }
+  /** `halfMade`: a database of the old data lacks a part of itself, and nothing of it was changed. */
+  | { kind: 'error'; retry: () => void; remove: () => void; halfMade?: boolean }
 
 export type Show = (screen: Screen) => void
 
@@ -47,8 +58,13 @@ export interface StartEnv {
   markComplete(backend: StorageBackend): Promise<unknown>
   probe(): Promise<OldFound>
   newestOfOld(): Promise<number | undefined>
-  /** The old databases at the previous version raised as the move raises them. */
-  raiseOld(versions: Readonly<Record<string, number>>): Promise<void>
+  /**
+   * The old databases named raised as the move raises them, with their stores; one raised already
+   * that lacks a store is made again where it has no record, and refused where it has.
+   */
+  raiseOld(versions: Readonly<Record<string, number>>, blocked?: () => void): Promise<void>
+  /** What the old databases named hold added to a store whose move is complete. */
+  addOld(backend: StorageBackend, versions: Readonly<Record<string, number>>): Promise<void>
   move(options: Omit<MoveOptions, 'parseSkill'>): Promise<unknown>
   /** Whether the browser has Web Locks: without them nothing is moved. */
   hasLocks: boolean
@@ -58,11 +74,19 @@ export interface StartEnv {
   holdOldData(): Promise<() => void>
   /** The old data to oneself; null where a tab is on it. */
   takeOldData(): Promise<(() => void) | null>
+  /** Whether a tab has the old data to itself: it is being moved. */
+  oldDataTaken(): Promise<boolean>
   /** One tab at a time answers a question: run `act` alone, after telling `waiting` if need be. */
   alone<T>(waiting: () => void, act: () => Promise<T>): Promise<T>
   deleteEverything(): Promise<void>
   sleep(ms: number): Promise<void>
+  /** `act` in `ms`, unless what is returned is called first. */
+  after(ms: number, act: () => void): () => void
   reload(): void
+  /** "Not now", kept for this tab over one load: it stays on the data as it is. */
+  stay: { keep(): void; take(): boolean }
+  /** True the first time it is asked in this tab. */
+  once(what: 'detached'): boolean
 }
 
 export type Started =
@@ -73,7 +97,7 @@ export type Started =
 export const ANSWER_POLL_MS = 500
 export const SAVE_GRACE_MS = 3000
 
-class NotNow extends Error {}
+class AnswerRunning extends Error {}
 class OtherTab extends Error {}
 
 interface Look {
@@ -87,6 +111,7 @@ const NOTHING_FOUND: OldFound = {
   data: { raised: false, previous: false, records: false },
   versions: {},
   left: false,
+  halfMade: [],
 }
 
 const look = async (env: StartEnv): Promise<Look> => {
@@ -181,43 +206,60 @@ const move = async (
   { resumed, note }: Moving,
 ): Promise<Started> => {
   if (!env.hasLocks) return oldSide(env, show, 'noLocks')
-  if (!(await answersDone(env, show))) return oldSide(env, show)
   const moving: Screen = { kind: 'moving', resumed }
-  let release: (() => void) | null = null
   let current = backend
-  try {
-    show(moving)
-    await env.move({
-      backend: current,
-      // Under the move's lock, after the room check and before anything is changed.
-      freezeOldTabs: async () => {
-        if (!(await answersDone(env, show))) throw new NotNow()
-        release = await env.takeOldData()
-        if (!release) throw new OtherTab()
-        if (note) env.flag.write('moving')
-        show(moving)
-      },
-      discard: async () => {
-        await env.deleteStore()
-        current = await env.openStore()
-        return current
-      },
-      hooks: {
-        onWaiting: () => show({ kind: 'waiting-tab' }),
-        onBlocked: () => show({ kind: 'close-tabs' }),
-        onProgress: (progress) => show({ ...moving, progress }),
-      },
-    })
-    return newSide(env, current)
-  } catch (error) {
-    // Given back before the old side asks for its share of it.
-    ;(release as (() => void) | null)?.()
-    release = null
-    if (error instanceof NotNow) return oldSide(env, show)
-    console.warn('[app] the data was not moved', error)
-    return oldSide(env, show, whyOf(error))
-  } finally {
-    ;(release as (() => void) | null)?.()
+  for (;;) {
+    if (!(await answersDone(env, show))) return oldSide(env, show)
+    let release: (() => void) | null = null
+    let stopWaiting = () => {}
+    try {
+      show(moving)
+      await env.move({
+        backend: current,
+        // Under the move's lock, after the room check and before anything is changed.
+        freezeOldTabs: async () => {
+          stopWaiting()
+          // Not waited for in here: every other tab would wait behind the move's lock.
+          if (await env.answerRunning()) throw new AnswerRunning()
+          release = await env.takeOldData()
+          if (!release) throw new OtherTab()
+          if (note) env.flag.write('moving')
+          show(moving)
+        },
+        discard: async () => {
+          await env.deleteStore()
+          current = await env.openStore()
+          return current
+        },
+        hooks: {
+          onWaiting: () => {
+            stopWaiting = behind(env, show, note)
+          },
+          onBlocked: () => show({ kind: 'close-tabs' }),
+          onUnblocked: () => show(moving),
+          onProgress: (progress) => show({ ...moving, progress }),
+        },
+      })
+      return newSide(env, current)
+    } catch (error) {
+      // Given back before the old side asks for its share of it.
+      ;(release as (() => void) | null)?.()
+      release = null
+      if (error instanceof AnswerRunning) continue
+      console.warn('[app] the data was not moved', error)
+      // Neither side can be used over such a database: said, with nothing changed.
+      if (error instanceof MoveHalfMade) throw error
+      // Deleted or upgraded from outside: what this page saw of the old data no longer holds, and
+      // going on with it would make deleted databases again. Looked at anew, once.
+      if (error instanceof MoveDetached && env.once('detached')) {
+        env.reload()
+        return new Promise<never>(() => {})
+      }
+      return oldSide(env, show, whyOf(error))
+    } finally {
+      stopWaiting()
+      ;(release as (() => void) | null)?.()
+    }
   }
 }
 
@@ -245,6 +287,36 @@ const answered = async (
   return 'done' in out ? out.done! : follow(env, show, out.now)
 }
 
+/** This page is loaded again, onto the data as it is. */
+const leave = (env: StartEnv) => {
+  env.stay.keep()
+  env.reload()
+}
+
+/**
+ * Waiting behind another tab's move. While that one has not taken the old data yet, nothing is
+ * moving and this page may go on with it: looked at again and again. What is returned stops it.
+ */
+const behind = (env: StartEnv, show: Show, safe: boolean): (() => void) => {
+  let on = true
+  let cancel = () => {}
+  const look = async () => {
+    const taken = await env.oldDataTaken().catch(() => true)
+    if (!on) return
+    show({
+      kind: 'waiting-tab',
+      ...(safe && !taken ? { notNow: () => leave(env) } : {}),
+    })
+    cancel = env.after(ANSWER_POLL_MS, () => void look())
+  }
+  show({ kind: 'waiting-tab' })
+  void look()
+  return () => {
+    on = false
+    cancel()
+  }
+}
+
 /** The person cannot be served from either side. */
 const stuck = (env: StartEnv, show: Show): Promise<never> => {
   show({ kind: 'error', retry: env.reload, remove: () => void env.deleteEverything() })
@@ -252,7 +324,7 @@ const stuck = (env: StartEnv, show: Show): Promise<never> => {
 }
 
 const follow = async (env: StartEnv, show: Show, found: Look): Promise<Started> => {
-  const { plan, backend, flag, old } = found
+  const { plan, backend, flag } = found
   if (plan === 'old') return oldSide(env, show, 'wontOpen')
   if (plan === 'error' || !backend) return stuck(env, show)
   if (plan === 'new') return newSide(env, backend)
@@ -288,10 +360,62 @@ const follow = async (env: StartEnv, show: Show, found: Look): Promise<Started> 
       await env.deleteEverything()
       return new Promise<never>(() => {})
     }
-    await env.raiseOld(old.versions)
-    return newSide(env, now.backend!)
+    return keep(env, show, now)
   })
 }
 
-export const start = async (env: StartEnv, show: Show): Promise<Started> =>
-  follow(env, show, await look(env))
+/**
+ * "Keep it". A database at the previous version was made by a tab of the release before after it
+ * had deleted everything: what it wrote there since is added to what is kept - before the database
+ * is raised (a failure asks again) and once more after, for what was written meanwhile.
+ */
+const keep = async (env: StartEnv, show: Show, now: Look): Promise<Started> => {
+  const raisedTo: Readonly<Record<string, number>> = OLD_DATABASES
+  const since = Object.entries(now.old.versions).filter(([name, v]) => v < raisedTo[name]!)
+  const backend = now.backend!
+  if (since.length > 0) await env.addOld(backend, Object.fromEntries(since))
+  await env.raiseOld(now.old.versions, () => show({ kind: 'close-tabs' }))
+  if (since.length > 0) {
+    await env.addOld(backend, Object.fromEntries(since.map(([name]) => [name, raisedTo[name]!])))
+  }
+  return newSide(env, backend)
+}
+
+/**
+ * The first look. Where another tab is moving the data the old databases may not open before it is
+ * done (a tab holds one of them, and the upgrade stands in line): said, rather than a blank page.
+ */
+const firstLook = async (env: StartEnv, show: Show): Promise<Look> => {
+  let looking = true
+  const cancel = env.hasLocks
+    ? env.after(ANSWER_POLL_MS, () => {
+        void env.oldDataTaken().then(
+          (taken) => taken && looking && show({ kind: 'waiting-tab' }),
+          () => {},
+        )
+      })
+    : () => {}
+  try {
+    return await look(env)
+  } finally {
+    looking = false
+    cancel()
+  }
+}
+
+export const start = async (env: StartEnv, show: Show): Promise<Started> => {
+  const stay = env.stay.take()
+  let found = await firstLook(env, show)
+  if (found.old.halfMade.length > 0) {
+    const names = found.old.halfMade
+    await env.alone(
+      () => show({ kind: 'waiting-tab' }),
+      () =>
+        env.raiseOld(Object.fromEntries(names.map((name) => [name, found.old.versions[name]!]))),
+    )
+    found = await look(env)
+  }
+  // "Not now" was pressed and this is the page that came of it: no move is tried.
+  if (stay && found.plan === 'move') return oldSide(env, show)
+  return follow(env, show, found)
+}

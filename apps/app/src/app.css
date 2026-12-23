@@ -242,6 +242,10 @@ h1 {
   border-bottom-color: var(--c-border-strong);
   color: var(--c-text);
 }
+/* Several buttons of one notice wrap together, under its sentence, not one by one. */
+.offline.update > .prow__actions {
+  gap: 8px;
+}
 /* A long sentence (another tab replaced the data) wraps beside its button, not above it. */
 .offline.update > span {
   flex: 1 1 14rem;
@@ -1006,6 +1010,16 @@ h1 {
 
 .empty p {
   color: var(--c-text-muted);
+}
+
+/* Buttons that do not fit one line stay centred under the centred text; a progress bar is the
+   look's accent, not the browser's colour. */
+.empty .prow__actions {
+  justify-content: center;
+}
+.empty progress {
+  width: min(100%, 20rem);
+  accent-color: var(--c-accent);
 }
 
 /* A live region still without its words takes no room, and stays one. */

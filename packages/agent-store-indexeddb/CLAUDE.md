@@ -41,7 +41,8 @@ changed THERE first, with its scenario; this package follows.
 - `src/move/` (the `./move` subpath) - the one-time move of the previous release's nine IndexedDB
   databases and two `localStorage` keys into the store (see the README). `engine.ts` (`moveFromIdb`:
   the Web Lock, resume, the reconcile, `@complete`), `plan.ts` (the steps, `OLD_DATABASES`,
-  `NEVER_READ`), `source.ts` (the old side: read only, opened at the bumped versions), `handlers*.ts`
+  `NEVER_READ`), `source.ts` (the old side: read only, opened at the bumped versions), `add.ts`
+  (`addFromIdb`: what was written after the move, only additive), `handlers*.ts`
   (what each old store becomes), `canonical.ts` (the digests), `state.ts` (`importState` places,
   the snapshot, `@complete`). `web/legacy/` holds the previous and the next release's own storage
   code (bundled by `build:pages` into `build/legacy.js` and `build/next.js`), which writes the old

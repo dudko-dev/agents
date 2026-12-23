@@ -10,9 +10,11 @@ const texts: SwitchTexts = {
   'run.title': 'V inej karte sa píše odpoveď',
   'run.body': 'Presun údajov sa začne, keď bude hotová.',
   'run.notNow': 'Teraz nie',
-  'gone.title': 'To, čo tu bolo, už v tomto zariadení nie je',
+  'notNow.note':
+    '„{notNow}“ otvorí aplikáciu s vašimi údajmi tak, ako sú, a pri ďalšom spustení sa opýta znova.',
+  'gone.title': 'V tomto zariadení sa nenašli žiadne uložené údaje',
   'gone.body':
-    'Údaje aplikácie v tomto prehliadači boli odstránené. Môžete obnoviť zálohu alebo začať s prázdnou aplikáciou.',
+    'Ak ste aplikáciu v tomto prehliadači už používali, jej údaje boli odstránené: môžete obnoviť zálohu. Alebo začať s prázdnou aplikáciou.',
   'gone.empty': 'Začať s prázdnou',
   'copy.title': 'V tomto zariadení je ešte staršia kópia vašich údajov',
   'copy.body':
@@ -25,6 +27,7 @@ const texts: SwitchTexts = {
   'wiped.keep': 'Ponechať',
   'error.title': 'Údaje aplikácie sa nedajú otvoriť',
   'error.body': 'Skúste to znova. Ak to nepomôže, môžete všetko vymazať a začať odznova.',
+  'error.halfMade': 'Časť vašich údajov nie je úplná, preto neboli presunuté. Nič nebolo vymazané.',
   'banner.noRoom':
     'Na presun údajov do nového úložiska nie je dosť voľného miesta. Používajú sa ako predtým.',
   'banner.noEstimate':

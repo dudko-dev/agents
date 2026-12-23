@@ -259,6 +259,15 @@ mutation check):
   `legacy.agent-app.files` (core) - as `updatedAt`, beside `@moved: { size, sha256 }`, what the file
   was at the move, so that a later restore of the dates can tell a file changed since. Files are
   written in the order of their old times, so that "newest first" lists stay sensible.
+- **An old database found half made.** One at the raised version that lacks a store of its layout
+  gets no upgrade to make it in: with no record at all it is made again, with records it is refused
+  (`MoveHalfMade`) and nothing of it is changed. `isHalfMade` tells it from a look alone.
+- **Written after the move.** A tab of the previous release can delete everything and go on writing
+  into databases it made again. The move is not run again for that: `addFromIdb` adds what they
+  hold to the store whose move is complete, under the move's lock. Only additive - a record the
+  store holds as something else stays, and the old one is kept whole beside it (`newer:<key>` in
+  `legacy.<db>.<store>`); settings, model lists and the search index are not taken
+  (`e2e/move-add.spec.ts`).
 - **Roll forward only.** After the first successful start of the release that calls the move, the
   previous release can no longer open its databases, and the new release must not be rolled back to
   it: those people would see a blank page. A fault is mended by a newer release.

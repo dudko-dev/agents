@@ -10,11 +10,13 @@ import { openVersion, useRaised } from '../state/versions.ts'
 import { STORAGE } from '../storage.ts'
 import { portStores } from '../storage/side.ts'
 import { browserEnv } from './env.ts'
+import { keepDeleted } from './keep-deleted.ts'
 import { KNOWN_VERSIONS } from './known.ts'
 import { raisedAmong } from './probe.ts'
 import { StorageBanner } from './StorageBanner.tsx'
 import { SwitchScreen } from './SwitchScreen.tsx'
 import { takeSide, type Sides } from './sides.ts'
+import { tellShutOut } from './locks.ts'
 import type { Screen } from './start.ts'
 import { loadSwitchTexts } from './texts/index.ts'
 
@@ -41,6 +43,7 @@ const sides = (): Sides => ({
   async ports(backend) {
     // The keys stay in the core's database, which the move raised.
     await pin([STORAGE.core], (name) => KNOWN_VERSIONS[name]!)
+    keepDeleted([STORAGE.core])
     const ports = portStores(backend)
     choosePortSide(ports)
     await ports.settings.load()
@@ -52,6 +55,7 @@ const sides = (): Sides => ({
       CORE_LAYOUT.filter((name) => raised.includes(name)),
       openVersion,
     )
+    keepDeleted(raised)
   },
 })
 
@@ -66,7 +70,10 @@ export const runSwitch = async ({
   const env = browserEnv()
   const screen = (what: Screen) => show(<SwitchScreen screen={what} texts={texts} />)
   const { restore, why } = await takeSide(env, screen, sides())
-  if (!why) return { openRestore: restore }
+  if (!why) {
+    tellShutOut()
+    return { openRestore: restore }
+  }
   return {
     StorageNote: ({ inSettings }) => (
       <StorageBanner why={why} texts={texts} inSettings={inSettings} />

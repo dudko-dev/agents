@@ -36,7 +36,7 @@ const EXPECTED: Record<string, readonly string[]> = {
   // Before the choice, and read only.
   'state/outdated.ts': ['indexedDB.open'],
   // The switch itself.
-  'switch/env.ts': ['indexedDB.open', 'IndexedDbStorage.open'],
+  'switch/env.ts': ['IndexedDbStorage.open'],
   'switch/index-store.ts': ['IndexedDbStorage.open', 'new IdbKnowledgeStore'],
   'switch/probe.ts': ['indexedDB.open'],
   'switch/run.tsx': ['openAgentWebDB'],

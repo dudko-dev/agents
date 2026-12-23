@@ -10,9 +10,11 @@ const texts: SwitchTexts = {
   'run.title': 'S’està escrivint una resposta en una altra pestanya',
   'run.body': 'El trasllat de les dades començarà quan estigui llesta.',
   'run.notNow': 'Ara no',
-  'gone.title': 'El que hi havia aquí ja no és en aquest dispositiu',
+  'notNow.note':
+    '«{notNow}» obre l’aplicació amb les vostres dades tal com són i tornarà a preguntar a la propera arrencada.',
+  'gone.title': 'No s’han trobat dades desades en aquest dispositiu',
   'gone.body':
-    'Les dades de l’aplicació en aquest navegador s’han eliminat. Podeu restaurar una còpia de seguretat o començar de zero.',
+    'Si ja havíeu fet servir l’aplicació en aquest navegador, les seves dades s’han eliminat: podeu restaurar una còpia de seguretat. O començar de zero.',
   'gone.empty': 'Comença de zero',
   'copy.title': 'En aquest dispositiu encara hi ha una còpia anterior de les vostres dades',
   'copy.body':
@@ -26,6 +28,8 @@ const texts: SwitchTexts = {
   'wiped.keep': 'Conserva-la',
   'error.title': 'No es poden obrir les dades de l’aplicació',
   'error.body': 'Torneu-ho a provar. Si no serveix, podeu esborrar-ho tot i tornar a començar.',
+  'error.halfMade':
+    'Una part de les vostres dades no és completa, per això no s’han traslladat. No s’ha esborrat res.',
   'banner.noRoom':
     'No hi ha prou espai lliure per moure les dades al nou emmagatzematge. S’usen com abans.',
   'banner.noEstimate':

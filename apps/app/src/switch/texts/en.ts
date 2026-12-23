@@ -13,9 +13,11 @@ export const en = {
   'run.title': 'An answer is being written in another tab',
   'run.body': 'The move of your data starts when it is done.',
   'run.notNow': 'Not now',
-  'gone.title': 'What was here is no longer on this device',
+  'notNow.note':
+    '“{notNow}” opens the app on your data as it is, and it asks again at the next start.',
+  'gone.title': 'No saved data was found on this device',
   'gone.body':
-    "The app's data in this browser was removed. You can restore a backup, or start empty.",
+    'If you used the app in this browser before, its data was removed: you can restore a backup. Or start empty.',
   'gone.empty': 'Start empty',
   'copy.title': 'An older copy of your data is still on this device',
   'copy.body': "The app's new storage is empty. You can bring the older copy back, or start empty.",
@@ -27,6 +29,7 @@ export const en = {
   'wiped.keep': 'Keep it',
   'error.title': "The app's data cannot be opened",
   'error.body': 'Try again. If that does not help, you can delete everything and start over.',
+  'error.halfMade': 'A part of your data is not whole, so it was not moved. Nothing was deleted.',
   'banner.noRoom':
     'There is not enough free space to move your data to the new storage. It is used as before.',
   'banner.noEstimate':

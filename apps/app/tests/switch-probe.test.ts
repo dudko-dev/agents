@@ -42,6 +42,7 @@ test('where there is nothing, nothing is found and nothing is made', async () =>
     data: { raised: false, previous: false, records: false },
     versions: {},
     left: false,
+    halfMade: [],
   })
   assert.deepEqual(await databases(), [])
   assert.equal(await newestOfOld(), undefined)

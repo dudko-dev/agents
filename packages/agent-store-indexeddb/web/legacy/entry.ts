@@ -473,6 +473,15 @@ export const readOldData = async () => {
 
 /** A change to the old data by the code of THIS bundle (a person deleting a chat or a file). */
 export const mutate = {
+  /** A chat of one message, saved by the code of THIS bundle. */
+  putChat: (id: string, content: string): Promise<unknown> =>
+    new ChatHistoryStore({ dbName: DATABASES.chats }).put({
+      id,
+      title: content,
+      createdAt: 9_000,
+      updatedAt: 9_000,
+      messages: [{ id: 'n1', role: 'user', content, pending: false }],
+    } as never),
   deleteChat: (id: string) => new ChatHistoryStore({ dbName: DATABASES.chats }).delete(id),
   deleteFile: (path: string) => new VirtualFileSystem({ dbName: DATABASES.files }).delete(path),
   /** `count` more facts of the assistant's memory (`g_00`, `g_01`, ...): a store with some length. */

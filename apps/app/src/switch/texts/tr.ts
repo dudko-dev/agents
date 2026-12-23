@@ -10,9 +10,11 @@ const texts: SwitchTexts = {
   'run.title': 'Başka bir sekmede bir yanıt yazılıyor',
   'run.body': 'Yanıt hazır olunca verilerinizin taşınması başlayacak.',
   'run.notNow': 'Şimdi değil',
-  'gone.title': 'Burada olanlar artık bu cihazda değil',
+  'notNow.note':
+    '“{notNow}” uygulamayı verileriniz olduğu gibiyken açar ve bir sonraki açılışta yeniden sorar.',
+  'gone.title': 'Bu cihazda kayıtlı veri bulunamadı',
   'gone.body':
-    'Uygulamanın bu tarayıcıdaki verileri kaldırılmış. Bir yedeği geri yükleyebilir ya da boş başlayabilirsiniz.',
+    'Uygulamayı bu tarayıcıda daha önce kullandıysanız verileri kaldırılmış: bir yedeği geri yükleyebilirsiniz. Ya da boş başlayabilirsiniz.',
   'gone.empty': 'Boş başla',
   'copy.title': 'Bu cihazda verilerinizin eski bir kopyası duruyor',
   'copy.body':
@@ -25,6 +27,7 @@ const texts: SwitchTexts = {
   'wiped.keep': 'Sakla',
   'error.title': 'Uygulamanın verileri açılamıyor',
   'error.body': 'Yeniden deneyin. İşe yaramazsa her şeyi silip baştan başlayabilirsiniz.',
+  'error.halfMade': 'Verilerinizin bir kısmı eksik olduğu için taşınmadı. Hiçbir şey silinmedi.',
   'banner.noRoom':
     'Verilerinizi yeni depolamaya taşımak için yeterli boş alan yok. Eskisi gibi kullanılıyorlar.',
   'banner.noEstimate':
