@@ -5,7 +5,7 @@
  * The profile of the release before - `SWITCH_SCALE_CHATS` chats with their transcripts and about
  * `SWITCH_SCALE_MB` MB of files that do not compress - is made once under `SWITCH_SCALE_DIR` and
  * kept; each run moves a copy of it. Printed: how long, what the person sees meanwhile, the
- * memory of the browser and what the origin stores.
+ * memory of the browser and what the origin stores. Then copies start without room for the move.
  */
 import { chromium, type BrowserContext, type Page } from '@playwright/test'
 import {
@@ -148,23 +148,24 @@ const memory = (profile: string): { all: number; renderer: number } => {
   }
 }
 
+const launch = async (profile: string, baseURL: string) => {
+  const context = await chromium.launchPersistentContext(profile, {
+    ...(existsSync(PREINSTALLED) ? { executablePath: PREINSTALLED } : {}),
+    baseURL,
+    serviceWorkers: 'block',
+    locale: 'en-US',
+  })
+  const page = await context.newPage()
+  await mockGemini(page, script)
+  return { context, page }
+}
+
 test('the move of a large profile', async ({ baseURL }) => {
   test.skip(!process.env.SWITCH_SCALE, 'a measurement: pnpm --filter app run measure:move')
   test.setTimeout(90 * MINUTES)
   const origin = new URL(baseURL!).origin
   const made = join(DIR, 'profile')
   const run = join(DIR, 'run')
-  const launch = async (profile: string) => {
-    const context = await chromium.launchPersistentContext(profile, {
-      ...(existsSync(PREINSTALLED) ? { executablePath: PREINSTALLED } : {}),
-      baseURL,
-      serviceWorkers: 'block',
-      locale: 'en-US',
-    })
-    const page = await context.newPage()
-    await mockGemini(page, script)
-    return { context, page }
-  }
   const stored = async (context: BrowserContext, page: Page) => {
     const cdp = await context.newCDPSession(page)
     const { usage, quota } = await cdp.send('Storage.getUsageAndQuota', { origin })
@@ -178,7 +179,7 @@ test('the move of a large profile', async ({ baseURL }) => {
     rmSync(made, { recursive: true, force: true })
     mkdirSync(made, { recursive: true })
     const started = Date.now()
-    const { context, page } = await launch(made)
+    const { context, page } = await launch(made, baseURL!)
     await oldBuild(page)
     await begin(page)
     await send(page, 'alpha')
@@ -194,7 +195,7 @@ test('the move of a large profile', async ({ baseURL }) => {
 
   rmSync(run, { recursive: true, force: true })
   cpSync(made, run, { recursive: true })
-  const { context, page } = await launch(run)
+  const { context, page } = await launch(run, baseURL!)
   await page.goto('favicon.svg')
   console.log('before the move', { ...(await stored(context, page)), memory: memory(run) })
 
@@ -271,3 +272,70 @@ test('the move of a large profile', async ({ baseURL }) => {
   await context.close()
   rmSync(run, { recursive: true, force: true })
 })
+
+// Without room for a second copy, over the same profile. What `estimate` says is all the check of
+// room has, so the first case sets that. A quota lowered with the DevTools protocol is not seen by
+// it: the check passes and the room runs out while the data is written.
+for (const how of ['refused by the check', 'run out while written'] as const)
+  test(`the large profile without room, ${how}`, async ({ baseURL }) => {
+    test.skip(!process.env.SWITCH_SCALE, 'a measurement: pnpm --filter app run measure:move')
+    test.setTimeout(30 * MINUTES)
+    const made = join(DIR, 'profile')
+    expect(existsSync(join(made, '.made')), 'the move of a large profile makes it').toBe(true)
+    const origin = new URL(baseURL!).origin
+    const run = join(DIR, 'tight')
+    rmSync(run, { recursive: true, force: true })
+    cpSync(made, run, { recursive: true })
+    const { context, page } = await launch(run, baseURL!)
+    await page.goto('favicon.svg')
+    const before = (await device(page)).databases
+    const cdp = await context.newCDPSession(page)
+    // The browser counts what an origin stores once its databases have been opened.
+    const usage = async () => {
+      await page.evaluate(async () => {
+        for (const { name } of await indexedDB.databases())
+          await new Promise<void>((resolve, reject) => {
+            const r = indexedDB.open(name!)
+            r.onsuccess = () => resolve(void r.result.close())
+            r.onerror = () => reject(r.error)
+          })
+      })
+      return (await cdp.send('Storage.getUsageAndQuota', { origin })).usage
+    }
+    await expect.poll(usage, { timeout: MINUTES }).toBeGreaterThan(FILES_MB * 1e6)
+    const used = await usage()
+    // Half a gigabyte free: less than a second copy takes.
+    const free = 500e6
+    if (how === 'refused by the check')
+      await page.addInitScript(
+        (said) => {
+          StorageManager.prototype.estimate = async () => said
+        },
+        { usage: used, quota: used + free },
+      )
+    else await cdp.send('Storage.overrideQuotaForOrigin', { origin, quotaSize: used + free })
+
+    const from = Date.now()
+    await page.goto('./')
+    const soon = { timeout: 20 * MINUTES }
+    const note = page.getByTestId('storage-note')
+    await expect(note).toContainText('not enough free space', soon)
+    await expect(page.getByRole('textbox', { name: 'Message' })).toBeVisible(soon)
+    await expect(page.locator('.awr-history__title').first()).toBeVisible(soon)
+    console.log(`without room, ${how}`, {
+      seconds: (Date.now() - from) / 1000,
+      chats: await page.locator('.awr-history__title').count(),
+      storedMB: Math.round(used / 1e6),
+      said: await note.innerText(),
+    })
+    const left = await device(page)
+    expect(left.note).not.toBe('moved')
+    if (how === 'refused by the check')
+      // Nothing was raised.
+      for (const [name, version] of Object.entries(before))
+        expect(left.databases[name]).toBe(version)
+    // What had been written is gone again: the room is what it was.
+    await expect.poll(usage, { timeout: MINUTES }).toBeLessThan(used + 50e6)
+    await context.close()
+    rmSync(run, { recursive: true, force: true })
+  })
