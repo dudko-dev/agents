@@ -6,6 +6,7 @@
 export { MOVE_LOCK, MOVE_LOOKS, moveFromIdb } from './engine.ts'
 export type { MoveHooks, MoveOptions, MoveProgress } from './engine.ts'
 export { LOCAL_DATABASE, NEVER_READ, OLD_DATABASES, PREVIOUS_VERSIONS, STEPS } from './plan.ts'
+export { OLD_SCHEMAS, type OldStoreShape } from './schemas.ts'
 export {
   MoveIncomplete,
   MoveMismatch,
