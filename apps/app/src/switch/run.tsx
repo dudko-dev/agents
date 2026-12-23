@@ -8,7 +8,7 @@ import type { Locale } from '../i18n/detect.ts'
 import { tellSettingsWritten } from '../state/settings.ts'
 import { choosePortSide } from '../state/side.ts'
 import { openVersion, useRaised } from '../state/versions.ts'
-import { SHARED_KEYS, STORAGE, storageKey } from '../storage.ts'
+import { SHARED_KEYS, STORAGE, onOtherTabChange, storageKey } from '../storage.ts'
 import { portStores } from '../storage/side.ts'
 import { browserEnv } from './env.ts'
 import { keepDeleted } from './keep-deleted.ts'
@@ -49,14 +49,12 @@ const sides = (): Sides => ({
     choosePortSide(ports)
     await ports.settings.load()
     // A window of the release before may still be open, and writes its settings where it did.
-    const key = storageKey(SHARED_KEYS.settings)
     const takeOver = async () => {
-      const taken = await ports.settings.takeOver(localStorage.getItem(key))
+      const text = localStorage.getItem(storageKey(SHARED_KEYS.settings))
+      const taken = await ports.settings.takeOver(text)
       if (taken) tellSettingsWritten(taken)
     }
-    window.addEventListener('storage', (e) => {
-      if (e.key === key) void takeOver()
-    })
+    onOtherTabChange('settings', () => void takeOver())
     await takeOver()
   },
   async old(versions) {
