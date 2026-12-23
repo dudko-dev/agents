@@ -1,6 +1,7 @@
 # Unreleased
 
 ### :tada: Enhancements
+- `ChatMessage.runId` and `ChatMessage.interrupted`; `asLoaded(message)`; `ChatBase.drafts` (messages saved while their turn was written, put back in place by `mergeChatRecord`). A run is named when it is sent. A `run.start` takes the place of a loaded copy of the same run. New label `answerInterrupted`, in every language
 - `saveFailureReason(error)` (`'full'`, `'outdated'`, `'other'`) and `chatAsText(messages, speakers)`, for a chat that could not be saved
 - Labels for such a chat (`chatUnsaved`, `chatUnsavedElsewhere`, `chatUnsavedOpen`, `chatCopy`, `chatCopied`, `chatCopySpeakers`, `chatSaveRetry`, `chatPageReload`, `chatNotDeleted`, `chatUnsavedMany`, `chatReloadLoses`, `chatStillUnsaved`, `chatSaveReasons`, `chatCopiedFile`, `chatFileName`), in every language
 - `ChatRecordStore`: `get` and `save` may answer a `mark` (`ChatMark`) of what the caller now has, which comes back as `ChatBase.mark` with the next save, so that a store can tell its callers' views apart. Optional: a store and a host without it work as before

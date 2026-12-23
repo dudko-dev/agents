@@ -1,6 +1,7 @@
 # Unreleased
 
 ### :tada: Enhancements
+- **The chat is saved while it is answered.** `useChatHistory` saves the message as it is sent and the turn after each step; after a reload the turn is shown as it was, with "Interrupted before the answer was finished." (`answerInterrupted`). The run's end, a followed run and a run that waited replace that turn, never add to it
 - **A chat that could not be saved is said.** `useChatHistory` holds it with the store object (`unsaved`, `retrySave`, `onSaveError`), so it is there when the chat screen is opened again and in every view of the store; it tries again on the next change, once by itself after 5 s and when mounted, and a delete wins over it (also one made in another tab). A delete that fails is told too (`notDeleted`, `onDeleteError`). `<AgentChat>` shows a line above the composer with the reason, "Copy chat" and "Try again" or "Reload" (`showUnsaved`, default true). New: `forgetUnsavedChats(store)`, `watchUnsavedChats(store, listener)`
 - A save that does not end no longer keeps `select` waiting for good, and a failed save is no longer written into another store when `store` changes before the chat does
 - `useChatHistory` keeps the `mark` a store answers with `get` or `save` and gives it back with the next save (`ChatBase.mark`); `ChatMark` is exported
