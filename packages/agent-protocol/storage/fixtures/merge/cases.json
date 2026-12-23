@@ -108,7 +108,7 @@
             {"id":"msg-0","role":"user","content":"hello","pending":false},
             {"id":"msg-1","role":"assistant","content":"Hi.","pending":false}
           ],
-          "changeSeq": 10
+          "changeSeq": 11
         },
         "base": {"contentAt":50,"changeSeq":10,"known":[]},
         "texts": null,
@@ -123,15 +123,26 @@
         }
       },
       "output": {
-        "merged": false,
+        "merged": true,
         "record": {
           "id": "c",
-          "title": "title",
+          "title": "hello",
           "createdAt": 1,
           "contentAt": 60,
-          "usage": null,
+          "usage": {
+            "inputTokens": 0,
+            "outputTokens": 0,
+            "totalTokens": 0,
+            "reasoningTokens": 0,
+            "cachedInputTokens": 0,
+            "cacheWriteTokens": 0
+          },
           "source": null,
-          "messages": [{"id":"msg-0","role":"user","content":"only mine","pending":false}]
+          "messages": [
+            {"id":"msg-0","role":"user","content":"hello","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Hi.","pending":false},
+            {"id":"msg-2","role":"user","content":"only mine","pending":false}
+          ]
         }
       }
     },
@@ -1851,7 +1862,7 @@
     },
     {
       "name": "slow-clock-keeps-content-at",
-      "note": "Another window saved at 500, this one reads it and saves at 300 (its clock is behind): nobody saved since, the view is saved as it is. The function writes the view's `contentAt` (300) over the stored 500; the contract keeps the greater.",
+      "note": "Another window saved at 500, this one reads it and saves at 300 (its clock is behind): nobody saved since, the view is saved as it is. The function writes `contentAt` 501 (over a stored chat always a later time than its own); the contract keeps the greater of the stored one and the view's, 500.",
       "origin": "contract",
       "input": {
         "stored": {
@@ -1908,7 +1919,7 @@
     },
     {
       "name": "slow-clock-merge-keeps-content-at",
-      "note": "The same, but the other window saved once more after this one read: merged, and the header stays at 500. The function writes the view's `contentAt` (300) over the stored 500; the contract keeps the greater.",
+      "note": "The same, but the other window saved once more after this one read: merged, and the header stays at 500. The function writes `contentAt` 501 (over a stored chat always a later time than its own); the contract keeps the greater of the stored one and the view's, 500.",
       "origin": "contract",
       "input": {
         "stored": {
@@ -1972,6 +1983,7 @@
     },
     {
       "name": "saved-since-in-the-same-millisecond",
+      "note": "The window read the chat saved at 500; another window saved again with that very time (a release whose saves say the writer's own clock). The times are equal, so the function takes it for \"nobody saved since\" and deletes that turn; the counter says it was saved.",
       "origin": "contract",
       "input": {
         "stored": {
@@ -2031,8 +2043,7 @@
             {"id":"msg-3","role":"assistant","content":"Theirs.","pending":false,"startedAt":200}
           ]
         }
-      },
-      "note": "The window read the chat saved at 500; another window saved again in the same millisecond. The times are equal, so the function takes it for \"nobody saved since\" and deletes that turn; the counter says it was saved."
+      }
     }
   ],
   "titles": [

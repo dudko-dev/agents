@@ -54,6 +54,9 @@ export const summaryOf = ({ messages, ...rest }: ChatRecord): ChatSummary => ({
  * - `save` is the one write of a chat open in a window: it reads what is stored and writes the
  *   merge (`mergeChatRecord`) as ONE step, so that two windows saving at once lose no turn, and
  *   resolves once the write is durable;
+ * - the record `save` and `get` answer says the `updatedAt` the store keeps, to the millisecond
+ *   (`mergeChatRecord` gives a record written over another a later one than it): a window takes
+ *   any other time than the one it saw for another window's write;
  * - a store may answer a `mark` with what `get` or `save` hands out, to tell its callers' views
  *   of a chat apart: the caller hands back the mark of the LATEST answer it took in the
  *   `ChatBase` of its next save (an older one stands for an older base). A store must save
@@ -492,6 +495,11 @@ const placeByTurn = (stored: ChatMessage[], own: ChatMessage[]): ChatMessage[] =
 export interface ChatBase {
   /** The messages as read or written (by identity: an edit, a reset or a trim is not "known"). */
   known: ReadonlySet<ChatMessage>
+  /**
+   * The `updatedAt` of the stored record this view stands for, as it was written: a record that
+   * says another time was written since. -1 (no record says it) where the view stands for none,
+   * so that the next save merges.
+   */
   updatedAt: number
   /** The `mark` the store answered with them, if it did. */
   mark?: ChatMark
@@ -531,10 +539,19 @@ export const mergeChatRecord = (
   texts?: AttachmentTexts,
 ): { record: ChatRecord; merged: boolean } => {
   const local = view.messages.filter((m) => !m.remote)
+  // That a chat was written since is told by its time alone (`ChatBase.updatedAt`), so a record
+  // written over a stored one says a later time than it, whatever this window's clock says: two
+  // writes can fall in one millisecond, and a clock can be set back. (Here, between the store's
+  // read and its write: `putMerged`.)
+  const updatedAt =
+    stored && Number.isFinite(stored.updatedAt)
+      ? Math.max(view.updatedAt, stored.updatedAt + 1)
+      : view.updatedAt
   // A turn shown from another tab's run took the place of the copy read from here: what is stored
   // of it stays, however old (that tab may have closed, and nothing else would write it again).
-  if (!stored || (base && stored.updatedAt <= base.updatedAt && !holdsFollowed(stored, view))) {
-    return { record: { ...view, messages: local }, merged: false }
+  // (Any OTHER time, an earlier one too: a window of a release before this one writes its own.)
+  if (!stored || (base && stored.updatedAt === base.updatedAt && !holdsFollowed(stored, view))) {
+    return { record: { ...view, updatedAt, messages: local }, merged: false }
   }
   // What this tab saved while it was being written is its own: the view's goes in its place.
   const drafted = new Map([...(base?.drafts ?? [])].map(([from, at]) => [at, from]))
@@ -566,6 +583,7 @@ export const mergeChatRecord = (
   return {
     record: {
       ...view,
+      updatedAt,
       createdAt: stored.createdAt,
       title: chatTitle(messages, texts),
       messages,

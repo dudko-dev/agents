@@ -16,10 +16,11 @@
 //   - a value that is not of the type the rules read (a `startedAt` that is a string, a `content`
 //     that is a number) counts as absent, where the TypeScript one would throw or concatenate;
 //   - "saved since" is told by the store's own counter (`changeSeq`), never by a clock: the
-//     TypeScript one compares the times the windows wrote (`updatedAt`), and a window whose clock
-//     is behind, or two saves in one millisecond, make it overwrite what the other window saved
-//     - a message lost. The record's `contentAt` is the greater of the stored one and the view's,
-//     so a slow clock never moves it back either.
+//     TypeScript one compares the times written (`updatedAt`). It writes a later time than the
+//     stored one, but a window of a release before that writes its own clock's, which may be the
+//     very time the reader saw - and then it overwrites what that window saved, a message lost.
+//     The record's `contentAt` is the greater of the stored one and the view's, so a slow clock
+//     never moves it back either.
 //
 // `faults` makes a deliberately wrong variant (see memory.ts): each breaks one rule below, and
 // some fixture or scenario must catch it.
