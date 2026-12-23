@@ -1,6 +1,6 @@
 import { expect, test } from '../e2e/test.ts'
 import type { Page } from '@playwright/test'
-import { connectGoogle, mockGemini } from '../e2e/providers.ts'
+import { connectGoogle, mockGemini, plan, type GeminiCall } from '../e2e/providers.ts'
 import {
   MOVED,
   answers,
