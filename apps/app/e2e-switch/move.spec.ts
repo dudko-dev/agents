@@ -1,77 +1,25 @@
 import { expect, test } from '../e2e/test.ts'
 import type { Page } from '@playwright/test'
-import { connectGoogle, mockGemini, plan, type GeminiCall } from '../e2e/providers.ts'
+import { connectGoogle, mockGemini } from '../e2e/providers.ts'
+import {
+  MOVED,
+  answers,
+  begin,
+  box,
+  device,
+  everything,
+  saved,
+  script,
+  send,
+  shows,
+  texts,
+} from './app.ts'
 import { newBuild, oldBuild } from './builds.ts'
 
 /**
  * The storage switch over the BUILT app: what the release before it wrote is moved and shown by the
  * build with it, what stands in the way of the move, and the questions a start asks.
  */
-
-const script = (c: GeminiCall) => {
-  if (c.stage === 'planner') return plan('Answer')
-  if (c.stage === 'replanner') return { text: JSON.stringify({ decision: 'finish', reason: 'ok' }) }
-  const asked = /(alpha|bravo|charlie)/i.exec(c.user)?.[1]?.toLowerCase() ?? 'something'
-  return { text: `About ${asked}.` }
-}
-
-const box = (page: Page) => page.getByRole('textbox', { name: 'Message' })
-const answers = (page: Page) => page.locator('.awr-msg--assistant')
-
-const send = async (page: Page, word: string) => {
-  await box(page).fill(`Tell me about ${word}`)
-  await page.getByRole('button', { name: 'Send', exact: true }).click()
-  await expect(answers(page).last()).toContainText(`About ${word}.`)
-  await expect(page.locator('.awr-msg.is-pending')).toHaveCount(0, { timeout: 30_000 })
-}
-
-/** A first run: a provider connected, into the chat. */
-const begin = async (page: Page) => {
-  await page.goto('./')
-  await connectGoogle(page)
-  await page.getByRole('button', { name: 'Start chatting' }).click()
-  await expect(box(page)).toBeVisible()
-}
-
-/** Every database with its version, and the start's note. */
-const device = (page: Page) =>
-  page.evaluate(async () => ({
-    databases: Object.fromEntries((await indexedDB.databases()).map((d) => [d.name!, d.version!])),
-    note: localStorage.getItem('agent-app:storage'),
-  }))
-
-/** Every record of a database, as text: what was saved there. */
-const everything = (page: Page, name: string) =>
-  page.evaluate(async (database) => {
-    const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const r = indexedDB.open(database)
-      r.onsuccess = () => resolve(r.result)
-      r.onerror = () => reject(r.error)
-    })
-    const rows: unknown[] = []
-    for (const store of db.objectStoreNames)
-      rows.push(
-        await new Promise<unknown[]>((resolve, reject) => {
-          const r = db.transaction(store).objectStore(store).getAll()
-          r.onsuccess = () => resolve(r.result)
-          r.onerror = () => reject(r.error)
-        }),
-      )
-    db.close()
-    return JSON.stringify(rows)
-  }, name)
-
-/** Waits until the database holds what says `text`: a chat is saved after its answer is shown. */
-const saved = (page: Page, database: 'agent-app-chats' | 'agent-app-store', text: string) =>
-  expect.poll(() => everything(page, database)).toContain(text)
-
-const MOVED = { 'agent-app': 4, 'agent-app-chats': 2, 'agent-app-store': 1 }
-
-const texts = ['Tell me about alpha', 'About alpha.', 'Tell me about bravo', 'About bravo.']
-
-const shows = async (page: Page, expected: string[]) => {
-  for (const text of expected) await expect(page.getByText(text).first()).toBeVisible()
-}
 
 test('a new install is on the new store from its first start', async ({ page }) => {
   await mockGemini(page, script)
