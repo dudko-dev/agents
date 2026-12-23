@@ -141,7 +141,8 @@ self.addEventListener('message', (event) => {
   const type = (event.data as { type?: string } | null)?.type
   if (type === 'skip-waiting') void self.skipWaiting()
   if (__STORAGE_SWITCH__ && type === 'reload-shut-out') {
-    event.waitUntil(reloadOld())
+    // Told whether to ask again, so that the page does not keep this worker awake for nothing.
+    event.waitUntil(reloadOld().then((again) => event.ports?.[0]?.postMessage({ again })))
     return
   }
   // A model was downloaded (`device-models/client.ts`): keep its runtime now, so it works offline from
@@ -188,10 +189,10 @@ const ask = (window: SwWindow): Promise<unknown> =>
   })
 
 /** The look that is going on: pages ask often, and one window is not loaded again twice over. */
-let reloading: Promise<void> | undefined
+let reloading: Promise<boolean> | undefined
 
 /** Windows of an earlier release, shut out by the move: loaded again (`sw-core.ts`). */
-const reloadOld = (): Promise<void> =>
+const reloadOld = (): Promise<boolean> =>
   (reloading ??= reloadShutOut({
     windows: () => self.clients.matchAll({ type: 'window', includeUncontrolled: false }),
     held: async () => (await navigator.locks.query()).held ?? [],

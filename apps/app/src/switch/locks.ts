@@ -14,21 +14,58 @@ export const OLD_DATA_LOCK = 'agent-app-old-data'
 /** How often the service worker is asked again about the windows it left. */
 export const ASK_AGAIN_MS = 30_000
 
+/** What `tellShutOut` uses of the page: a test gives its own. */
+export interface AskEnv {
+  every(act: () => void, ms: number): unknown
+  stop(timer: unknown): void
+  doc: EventTarget & { visibilityState: string }
+  win: EventTarget
+}
+
+const page = (): AskEnv => ({
+  every: (act, ms) => setInterval(act, ms),
+  stop: (timer) => clearInterval(timer as ReturnType<typeof setInterval>),
+  doc: document,
+  win: window,
+})
+
 /**
  * The data has moved: a window of an earlier release finds its databases raised. The service
- * worker reloads those that say they may be (`pwa/sw.ts`) - asked for as long as this page is
- * open, since one with something to lose says so for now only, and when another worker takes
- * over, for one that does not know the question.
+ * worker reloads those that say they may be (`pwa/sw.ts`) and says whether to ask again: it is
+ * asked for as long as one with something to lose waits, and no longer, so that the worker is not
+ * kept awake for good. Asked anew when this page is come back to (a window left behind may answer
+ * now) and when another worker takes over, for one that does not know the question.
  */
 export const tellShutOut = (
-  container: ServiceWorkerContainer | undefined = navigator.serviceWorker,
-  every: (act: () => void, ms: number) => unknown = setInterval,
+  container: ServiceWorkerContainer | undefined = globalThis.navigator?.serviceWorker,
+  env?: AskEnv,
 ): void => {
   if (!container) return
-  const tell = () => container.controller?.postMessage({ type: 'reload-shut-out' })
-  container.addEventListener('controllerchange', tell)
-  void container.ready.then(tell)
-  every(tell, ASK_AGAIN_MS)
+  const { every, stop, doc, win } = env ?? page()
+  let timer: unknown
+  const tell = () => {
+    const { controller } = container
+    if (!controller) return
+    const { port1, port2 } = new MessageChannel()
+    port1.onmessage = (event) => {
+      port1.close()
+      if ((event.data as { again?: unknown } | null)?.again !== false || timer === undefined) return
+      stop(timer)
+      timer = undefined
+    }
+    controller.postMessage({ type: 'reload-shut-out' }, [port2])
+  }
+  const ask = () => {
+    timer ??= every(tell, ASK_AGAIN_MS)
+    tell()
+  }
+  container.addEventListener('controllerchange', ask)
+  doc.addEventListener('visibilitychange', () => {
+    if (doc.visibilityState === 'visible') ask()
+  })
+  win.addEventListener('focus', ask)
+  timer = every(tell, ASK_AGAIN_MS)
+  void container.ready.then(ask)
 }
 
 /** One tab at a time answers a start's question. */

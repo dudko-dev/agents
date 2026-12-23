@@ -171,7 +171,7 @@ describe('the windows a move has shut out', () => {
     const asked: string[] = []
     const reloaded: string[] = []
     let looks = 0
-    await reloadShutOut({
+    const again = await reloadShutOut({
       windows: async () => windows,
       held: async () => held[Math.min(looks++, held.length - 1)] ?? [],
       ask: async (w) => {
@@ -181,7 +181,7 @@ describe('the windows a move has shut out', () => {
       reload: async (w) => reloaded.push(w.id),
       scope: '/app/',
     })
-    return { asked, reloaded }
+    return { asked, reloaded, again }
   }
   const answering = [{ name: `${ANSWER_LOCKS}abc`, mode: 'exclusive' }]
 
@@ -204,6 +204,7 @@ describe('the windows a move has shut out', () => {
       yes: true,
       unversioned: { storageSwitch: false, mayReload: true },
       zero: { v: 0, storageSwitch: false, mayReload: true },
+      another: { v: 2, storageSwitch: false, mayReload: true },
       half: { v: 1, mayReload: true },
       words: { v: 1, storageSwitch: 'false', mayReload: 'true' },
     }
@@ -214,8 +215,24 @@ describe('the windows a move has shut out', () => {
   })
 
   test('a later answer may say more: what is known of it counts', async () => {
-    const says = { later: { v: 2, storageSwitch: false, mayReload: true, more: 'x' } }
+    const says = { later: { v: 1, storageSwitch: false, mayReload: true, more: 'x' } }
     assert.deepEqual((await run([window_('later')], { says })).reloaded, ['later'])
+  })
+
+  test('worth asking again while one waits or an answer is written; not for the silent or the new', async () => {
+    const says = {
+      silent: undefined,
+      new: { v: 1, storageSwitch: true, mayReload: false },
+      other: { v: 2, storageSwitch: false, mayReload: false },
+    }
+    const quiet = Object.keys(says).map((id) => window_(id))
+    assert.equal((await run(quiet, { says })).again, false)
+    assert.equal((await run([window_('old')])).again, false)
+    assert.equal((await run([])).again, false)
+    const busy = { busy: { v: 1, storageSwitch: false, mayReload: false } }
+    assert.equal((await run([window_('busy')], { says: busy })).again, true)
+    assert.equal((await run([window_('old')], { held: [answering] })).again, true)
+    assert.equal((await run([window_('old')], { held: [[], answering] })).again, true)
   })
 
   test('each is loaded as it answers, not when the slowest one has', async () => {
@@ -240,10 +257,12 @@ describe('the windows a move has shut out', () => {
     assert.deepEqual(await run([window_('old')], { held: [answering] }), {
       asked: [],
       reloaded: [],
+      again: true,
     })
     assert.deepEqual(await run([window_('old')], { held: [[], answering] }), {
       asked: ['old'],
       reloaded: [],
+      again: true,
     })
     // A shared lock of that name, or another lock, is not an answer.
     const other = [
@@ -264,26 +283,61 @@ describe('the windows a move has shut out', () => {
     assert.deepEqual((await run(windows)).asked, ['root'])
   })
 
-  test('the page asks again for as long as it is open, and when another worker takes over', async () => {
-    const posted: unknown[] = []
-    const listeners: (() => void)[] = []
-    const timers: { act: () => void; ms: number }[] = []
-    locks.tellShutOut(
-      {
-        controller: { postMessage: (m: unknown) => posted.push(m) },
-        addEventListener: (_: string, act: () => void) => listeners.push(act),
-        ready: Promise.resolve(),
-      } as unknown as ServiceWorkerContainer,
-      (act, ms) => timers.push({ act, ms }),
-    )
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    assert.equal(posted.length, 1)
-    assert.deepEqual(
-      timers.map((t) => t.ms),
-      [locks.ASK_AGAIN_MS],
-    )
-    listeners[0]!()
-    timers[0]!.act()
-    assert.deepEqual(posted, Array(3).fill({ type: 'reload-shut-out' }))
+  test('the page asks while a window waits, stops when none does, and asks anew on coming back', async () => {
+    const asked: MessagePort[] = []
+    const container = Object.assign(new EventTarget(), {
+      controller: {
+        postMessage: (message: unknown, [port]: MessagePort[]) => {
+          assert.deepEqual(message, { type: 'reload-shut-out' })
+          asked.push(port!)
+        },
+      },
+      ready: Promise.resolve(),
+    })
+    let timers: (() => void)[] = []
+    const doc = Object.assign(new EventTarget(), { visibilityState: 'visible' })
+    const win = new EventTarget()
+    locks.tellShutOut(container as unknown as ServiceWorkerContainer, {
+      every: (act, ms) => {
+        assert.equal(ms, locks.ASK_AGAIN_MS)
+        timers.push(act)
+        return act
+      },
+      stop: (timer) => (timers = timers.filter((t) => t !== timer)),
+      doc,
+      win,
+    })
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 20))
+    const reply = async (again: boolean) => {
+      for (const port of asked.splice(0)) {
+        port.postMessage({ again })
+        port.close()
+      }
+      await settle()
+    }
+    await settle()
+    assert.deepEqual([asked.length, timers.length], [1, 1])
+    await reply(true)
+    timers[0]!()
+    assert.deepEqual([asked.length, timers.length], [1, 1])
+    await reply(false)
+    assert.equal(timers.length, 0)
+    // Out of sight: not asked. Come back to: asked, and on again while one waits.
+    doc.visibilityState = 'hidden'
+    doc.dispatchEvent(new Event('visibilitychange'))
+    assert.equal(asked.length, 0)
+    doc.visibilityState = 'visible'
+    doc.dispatchEvent(new Event('visibilitychange'))
+    assert.deepEqual([asked.length, timers.length], [1, 1])
+    await reply(false)
+    win.dispatchEvent(new Event('focus'))
+    assert.deepEqual([asked.length, timers.length], [1, 1])
+    await reply(false)
+    container.dispatchEvent(new Event('controllerchange'))
+    assert.deepEqual([asked.length, timers.length], [1, 1])
+    // A worker that does not know the question never answers: the page goes on asking.
+    timers[0]!()
+    assert.deepEqual([asked.length, timers.length], [2, 1])
+    for (const port of asked.splice(0)) port.close()
   })
 })

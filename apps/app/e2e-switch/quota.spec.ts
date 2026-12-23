@@ -17,6 +17,29 @@ import { oldBuild } from './builds.ts'
 const PREINSTALLED = '/opt/pw-browsers/chromium'
 const MB = 1024 * 1024
 
+/** The bytes of the big file as the new store holds them, as base64. */
+const movedBytes = (page: Page) =>
+  page.evaluate(async () => {
+    const ask = <T>(req: IDBRequest<T>) =>
+      new Promise<T>((resolve, reject) => {
+        req.onsuccess = () => resolve(req.result)
+        req.onerror = () => reject(req.error)
+      })
+    const db = await ask(indexedDB.open('agent-app-store'))
+    const all = <T>(table: string) => ask<T[]>(db.transaction(table).objectStore(table).getAll())
+    const file = (await all<{ path: string; sha256: string }>('files')).find((f) =>
+      f.path.includes('big.bin'),
+    )!
+    const parts = (await all<{ sha256: string; idx: number; data: BlobPart }>('blob_parts'))
+      .filter((p) => p.sha256 === file.sha256)
+      .sort((a, b) => a.idx - b.idx)
+    db.close()
+    const bytes = new Uint8Array(await new Blob(parts.map((p) => p.data)).arrayBuffer())
+    let text = ''
+    for (let i = 0; i < bytes.length; i += 1) text += String.fromCharCode(bytes[i]!)
+    return btoa(text)
+  })
+
 /** A file of 6 MB that does not compress, in the workspace of the release before. */
 const addBigFile = (page: Page) =>
   page.evaluate(async (bytes) => {
@@ -49,6 +72,7 @@ const addBigFile = (page: Page) =>
       t.onerror = () => reject(t.error)
     })
     db.close()
+    return content
   }, 6 * MB)
 
 test('the room runs out while the data is written: the app stays on its data and works, moved once there is room', async ({
@@ -77,12 +101,13 @@ test('the room runs out while the data is written: the app stays on its data and
   try {
     let chats = ''
     let files = ''
+    let content = ''
     await browse(async (page) => {
       await oldBuild(page)
       await begin(page)
       await send(page, 'alpha')
       await saved(page, 'agent-app-chats', 'About alpha.')
-      await addBigFile(page)
+      content = await addBigFile(page)
       chats = await everything(page, 'agent-app-chats')
       files = await everything(page, 'agent-app-files')
     })
@@ -99,10 +124,8 @@ test('the room runs out while the data is written: the app stays on its data and
       }
       await expect.poll(usage, { timeout: 15_000 }).toBeGreaterThan(6 * MB)
       // Room for a chat, not for a second copy of the file.
-      await cdp.send('Storage.overrideQuotaForOrigin', {
-        origin,
-        quotaSize: (await usage()) + 2 * MB,
-      })
+      const before = await usage()
+      await cdp.send('Storage.overrideQuotaForOrigin', { origin, quotaSize: before + 2 * MB })
 
       await page.goto('./')
       await shows(page, ['Tell me about alpha', 'About alpha.'])
@@ -114,6 +137,8 @@ test('the room runs out while the data is written: the app stays on its data and
       expect(found.note).not.toBe('moved')
       expect(await everything(page, 'agent-app-chats')).toBe(chats)
       expect(await everything(page, 'agent-app-files')).toBe(files)
+      // What the move had written is gone again (the app's `discard`): the room is what it was.
+      await expect.poll(usage, { timeout: 30_000 }).toBeLessThan(before + MB)
       await send(page, 'bravo')
       await saved(page, 'agent-app-chats', 'About bravo.')
 
@@ -123,6 +148,10 @@ test('the room runs out while the data is written: the app stays on its data and
       await expect(page.getByTestId('storage-note')).toHaveCount(0)
       expect((await device(page)).databases).toMatchObject(MOVED)
       expect(await everything(page, 'agent-app-files')).toBe(files)
+      // The file arrived byte for byte.
+      const arrived = Buffer.from(await movedBytes(page), 'base64')
+      expect(arrived.length).toBeGreaterThan(5 * MB)
+      expect(arrived.equals(Buffer.from(content, 'base64'))).toBe(true)
     })
   } finally {
     rmSync(profile, { recursive: true, force: true })
