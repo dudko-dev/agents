@@ -188,7 +188,11 @@ const SCREENS = ['Providers', 'Models', 'Skills', 'MCP servers', 'Memory', 'Voic
 /** The chat of the list with `title`, opened; the open chat's own row is disabled. */
 export const openChat = async (page: Page, title: string) => {
   const row = page.locator('.awr-history__title').filter({ hasText: title })
-  if (await row.isEnabled()) await row.click()
+  // After a load the app may open this chat by itself, between a look at the row and the click.
+  await expect(async () => {
+    if (await row.isEnabled()) await row.click({ timeout: 2_000 })
+    await expect(row).toBeDisabled({ timeout: 2_000 })
+  }).toPass({ timeout: 30_000 })
 }
 
 /** What the app's screens show of what is kept. */

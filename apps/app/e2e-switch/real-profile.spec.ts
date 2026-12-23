@@ -27,6 +27,9 @@ import {
 } from './profile.ts'
 
 const PREINSTALLED = '/opt/pw-browsers/chromium'
+// Chromium's full build, not the headless shell a launch gets by default: the shell writes no
+// lock file naming its process, which the kills below read.
+const BUILD = existsSync(PREINSTALLED) ? { executablePath: PREINSTALLED } : { channel: 'chromium' }
 
 type Playwright = PlaywrightWorkerArgs['playwright']
 
@@ -49,7 +52,7 @@ const browse = async <T>(
   use: (context: BrowserContext) => Promise<T>,
 ): Promise<T> => {
   const context = await playwright.chromium.launchPersistentContext(dir, {
-    ...(existsSync(PREINSTALLED) ? { executablePath: PREINSTALLED } : {}),
+    ...BUILD,
     baseURL,
     serviceWorkers: 'block',
     locale: 'en-US',
