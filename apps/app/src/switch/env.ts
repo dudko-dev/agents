@@ -96,7 +96,13 @@ export const browserEnv = (): StartEnv => {
     newestOfOld,
     raiseOld: (versions, blocked) => raiseOldDatabases(versions, blocked),
     addOld: async (backend, versions, seen) => {
-      const look = { backend, versions, parseSkill: parseSkillMarkdown, ...(seen ? { seen } : {}) }
+      const look = {
+        // The store `openStore` made: its tombstones are read by its name.
+        backend: backend as IndexedDbStorage,
+        versions,
+        parseSkill: parseSkillMarkdown,
+        ...(seen ? { seen } : {}),
+      }
       const { seen: now, ...report } = await addFromIdb(look)
       if (report.added || report.aside.length || report.unreadable.length || report.left.length) {
         console.info('[app] added from the old databases', report)

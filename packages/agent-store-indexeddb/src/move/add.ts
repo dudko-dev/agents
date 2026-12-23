@@ -8,10 +8,11 @@
 // nothing removed. The settings are not taken (localStorage is no database), nor what is made
 // again by itself: the model lists and the search index.
 //
-// A caller that looks twice gives the second look what the first one `seen`: without it, what was
-// deleted from the store between the two would be written again from the old record.
+// What was deleted in the store is not written back (`there.ts`: its tombstone), unless the old
+// record says it was written after that (the same file made again at the same path). So nothing has
+// to be remembered of an earlier call: one after a reload brings back nothing either.
 import { webLocksAvailable, withWebLock } from '../locks.ts'
-import type { StorageBackend } from '../ports.ts'
+import type { IndexedDbStorage } from '../store.ts'
 import { plain, unreadableIn } from './canonical.ts'
 import type { Env, ParseSkill } from './handlers.ts'
 import { carryKey, carryNamespace, kvPart } from './item.ts'
@@ -20,10 +21,11 @@ import { STEPS } from './plan.ts'
 import { MoveUnavailable } from './report.ts'
 import { IdbSource } from './source.ts'
 import { place, readCompleted } from './state.ts'
+import { deletedIn, lacks } from './there.ts'
 
 export interface AddOptions {
   /** The store whose move is complete. */
-  backend: StorageBackend
+  backend: IndexedDbStorage
   parseSkill: ParseSkill
   /** The databases to add from, name to the version each is opened at (raised where higher). */
   versions: Readonly<Record<string, number>>
@@ -64,6 +66,12 @@ export const named = (store: string, key: IDBValidKey): AddedRecord => ({
   key: typeof key === 'string' ? key : JSON.stringify(plain(key as never)),
 })
 
+/** The time an old record says it was written at; NaN where it says none. */
+const writtenAt = (value: unknown): number => {
+  const record = value as { updatedAt?: unknown; createdAt?: unknown } | null
+  return Number(record?.updatedAt ?? record?.createdAt ?? NaN)
+}
+
 /** Add what the databases of `versions` hold to a store whose move is complete (see above). */
 export const addFromIdb = async (o: AddOptions): Promise<AddReport> => {
   if (!webLocksAvailable()) {
@@ -76,6 +84,7 @@ const locked = async (o: AddOptions): Promise<AddReport> => {
   if ((await readCompleted(o.backend)) === null) {
     throw new Error('the move is not complete: there is nothing to add to')
   }
+  const deletedAt = await deletedIn(o.backend.databaseName)
   const source = await IdbSource.open(o.versions, { blocked: o.onBlocked })
   const seen = new Map<string, string>()
   const report: AddReport = { added: 0, aside: [], unreadable: [], left: [], seen }
@@ -128,8 +137,13 @@ const locked = async (o: AddOptions): Promise<AddReport> => {
         const digest = item.digest.toString()
         seen.set(at, digest)
         if (o.seen?.get(at) === digest) continue
-        const held = await record.read()
+        const held = (await lacks(o.backend, record)) ? null : await record.read()
         if (held === null) {
+          const gone = record.target && deletedAt(record.target)
+          if (gone !== undefined && !(writtenAt(value) > gone)) {
+            report.left.push({ ...named(step.name, key), why: 'deleted in the new store since' })
+            continue
+          }
           await item.apply()
           await handler.flush()
           if (unreadable === null) report.added += 1
