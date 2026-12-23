@@ -138,7 +138,7 @@ test('the room runs out while the data is written: the app stays on its data and
       expect(await everything(page, 'agent-app-chats')).toBe(chats)
       expect(await everything(page, 'agent-app-files')).toBe(files)
       // What the move had written is gone again (the app's `discard`): the room is what it was.
-      await expect.poll(usage, { timeout: 30_000 }).toBeLessThan(before + MB)
+      await expect.poll(usage, { timeout: 30_000 }).toBeLessThan(before + MB / 2)
       await send(page, 'bravo')
       await saved(page, 'agent-app-chats', 'About bravo.')
 
