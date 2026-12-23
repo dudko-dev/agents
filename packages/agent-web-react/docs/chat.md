@@ -464,9 +464,11 @@ A send - Enter or the Send button - never does nothing in silence:
   setting changed, a model loading on the device): the send is **remembered**. An info notice
   says "Sends when the agent is ready"; its close button ("Don't send") cancels it. The text and
   the chips stay in the box and stay editable, and when the agent is ready the composer sends
-  what is in the box THEN, by the same path as Enter (slash commands, attachments written to the
-  workspace, the long-text rule). An empty box by then sends nothing. One send waits at a time:
-  a second Enter keeps the notice and changes nothing. The Send button takes the click while the
+  them by the same path as Enter (slash commands, attachments written to the workspace, the
+  long-text rule). **The press was for that message, in that chat:** editing or clearing the
+  text, adding or removing a file, or going to another chat or a new one takes it back, and
+  nothing goes without a new press. One send waits at a time: a second Enter keeps the notice and
+  changes nothing. The Send button takes the click while the
   agent starts and is named "Send when the agent is ready"; it shows a spinner only while a send
   waits - the agent merely starting keeps the paper plane (a spinner there, for the seconds a
   cold first load builds, read as a message being sent: reported on an iPhone);
@@ -478,7 +480,8 @@ A send - Enter or the Send button - never does nothing in silence:
 
 A send made while files just picked, dropped or pasted are still being READ into chips (a
 picture's bytes, its downscale, a host's `convertFile`) waits for those reads and then goes by the
-same path, with what the box holds then - the chips they added included. Sent at once, it went
+same path, with the chips they added included (a change of the text or of the chat takes this
+press back too). Sent at once, it went
 without the file the person had just picked: the chip came a moment after the message. A read
 that fails ends the wait the same way (its sentence is said as before). No notice and no label:
 the wait is as long as the read.

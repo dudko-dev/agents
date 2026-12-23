@@ -63,6 +63,8 @@ export default function ChatRoute(props: {
   listings: readonly ProviderListing[]
   /** What a run uses: the three roles (Auto), or one model in all three. */
   picks: RolePicks | undefined
+  /** The listings are still being read: `picks` are not there yet. */
+  listing: boolean
   /** The roles as Auto has them, and as Auto across providers has them (with several providers). */
   autoPicks: RolePicks | undefined
   acrossPicks: RolePicks | undefined
@@ -193,6 +195,7 @@ export default function ChatRoute(props: {
     // With memory on, the agent is built once the facts were read: a first message sent at
     // once still has them.
     picks: props.memory && !kept.loaded ? undefined : props.picks,
+    reading: props.listing || (props.memory && !kept.loaded),
     listings: props.listings,
     image: props.image,
     transcription: props.voice.voiceMessages,

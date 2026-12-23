@@ -6,6 +6,9 @@
 - `useChatHistory` keeps the `mark` a store answers with `get` or `save` and gives it back with the next save (`ChatBase.mark`); `ChatMark` is exported
 - `useChatHistory({ store })` and `<AgentChat history>` take any `ChatRecordStore` (a store of the host's own), not only a `ChatHistoryStore`; the default is unchanged. `ChatRecordStore` and `isChatRecordStore` are exported from the package. `UseChatHistoryOptions.store` and `AgentChat`'s `history` are typed as the interface (code that reads them back as a `ChatHistoryStore` must check: `instanceof ChatHistoryStore`)
 
+### :bug: Fixes
+- **A send made while the agent was starting no longer goes with something else.** Editing or clearing the text, adding or removing a file, or going to another chat or a new one after the press takes the press back (before, whatever the box held when the agent was ready was sent)
+
 # 1.10.1 / 2026-12-18
 
 ### :memo: Documentation

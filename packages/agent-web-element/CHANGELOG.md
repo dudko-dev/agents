@@ -4,6 +4,9 @@
 - **A chat that could not be saved is said**: a line above the message box with the reason, a copy of the text and "Try again" or "Reload" (`showUnsaved`, default true)
 - The `history` property takes any `ChatRecordStore` (a store of the host's own), not only a `ChatHistoryStore`; the default is unchanged. `ChatRecordStore` is exported from the element
 
+### :bug: Fixes
+- **A send made while the agent was starting no longer goes with something else.** Editing or clearing the text, adding or removing a file, or going to another chat or a new one after the press takes the press back (before, whatever the box held when the agent was ready was sent)
+
 # 1.10.1 / 2026-12-18
 
 ### :memo: Documentation
