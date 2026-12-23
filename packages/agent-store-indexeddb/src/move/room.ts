@@ -79,11 +79,10 @@ export class MoveNoRoom extends Error {
   }
 }
 
-const stringBytes = (s: string): number => {
-  // V8 keeps a string of Latin-1 one byte a character, any other two.
-  for (let i = 0; i < s.length; i += 1) if (s.charCodeAt(i) > 0xff) return s.length * 2
-  return s.length
-}
+// V8 keeps a string of Latin-1 one byte a character, any other two. (A pattern, not a loop over
+// the characters: a file's text is millions of them, and the engine knows which kind it holds.)
+const WIDE = /[^\u0000-\u00ff]/
+const stringBytes = (s: string): number => (WIDE.test(s) ? s.length * 2 : s.length)
 
 /**
  * About how many bytes `v` takes in the database: a `Blob` its size, binary data its length, a

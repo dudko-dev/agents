@@ -65,14 +65,29 @@ test('a view that differs by anything differs in its digest', () => {
   }
 })
 
-test('a record is told from the same record under another key', () => {
-  assert.notEqual(sourceDigest('a', { v: 1 }), sourceDigest('b', { v: 1 }))
-  assert.notEqual(sourceDigest('a', { v: 1 }), sourceDigest('a', { v: 2 }))
-  assert.equal(sourceDigest('a', { v: 1 }), sourceDigest('a', { v: 1 }))
+test('a record is told from the same record under another key', async () => {
+  assert.notEqual(await sourceDigest('a', { v: 1 }), await sourceDigest('b', { v: 1 }))
+  assert.notEqual(await sourceDigest('a', { v: 1 }), await sourceDigest('a', { v: 2 }))
+  assert.equal(await sourceDigest('a', { v: 1 }), await sourceDigest('a', { v: 1 }))
 })
 
-test('a tally does not depend on the order, counts, and tells one record more or less', () => {
-  const digests = ['a', 'b', 'c', 'd'].map((k) => sourceDigest(k, { k }))
+// The browser's own hash makes a record's digest: the same number as the package's, so a place
+// saved by either is read by the other.
+test('the digest of an old record is that of its view', async () => {
+  for (const [key, value] of [
+    ['a', { text: 'x'.repeat(100_000), n: 1 }],
+    [
+      ['b', 2],
+      [null, true, 'ü🙂'],
+    ],
+    ['', ''],
+  ] as const) {
+    assert.equal(await sourceDigest(key, value), digestOf({ key, value }))
+  }
+})
+
+test('a tally does not depend on the order, counts, and tells one record more or less', async () => {
+  const digests = await Promise.all(['a', 'b', 'c', 'd'].map((k) => sourceDigest(k, { k })))
   const forward = new Tally()
   const backward = new Tally()
   for (const d of digests) forward.addDigest(d)

@@ -217,8 +217,22 @@ export const isBase64 = (s: string): boolean => {
 
 /** The bytes of a base64 text; null when it is not base64. */
 export const base64ToBytes = (s: string): Uint8Array | null => {
-  if (!isBase64(s)) return null
   const pad = s.endsWith('==') ? 2 : s.endsWith('=') ? 1 : 0
+  // The engine's own decoder where it has one: several times as fast, the check of the text with
+  // it. It takes two things `isBase64` does not - spaces, and padding left out - and either one
+  // leaves fewer bytes than a text of this length and padding holds, or one of another length.
+  const native = (Uint8Array as { fromBase64?: (s: string) => Uint8Array }).fromBase64
+  if (native) {
+    if (s.length % 4 !== 0) return null
+    let bytes: Uint8Array
+    try {
+      bytes = native(s)
+    } catch {
+      return null
+    }
+    return bytes.length === (s.length / 4) * 3 - pad ? bytes : null
+  }
+  if (!isBase64(s)) return null
   const out = new Uint8Array((s.length / 4) * 3 - pad)
   let o = 0
   for (let i = 0; i < s.length; i += 4) {

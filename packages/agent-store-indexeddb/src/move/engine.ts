@@ -503,7 +503,7 @@ class Run {
 
   async #fingerprintOf(reader: OldStore | null, keys: IDBValidKey[]): Promise<string> {
     const tally = new Tally()
-    for (const key of keys) tally.addDigest(sourceDigest(key, await reader!.get(key)))
+    for (const key of keys) tally.addDigest(await sourceDigest(key, await reader!.get(key)))
     return `${tally}`
   }
 
@@ -649,7 +649,7 @@ class Run {
     const scan = new Scan()
     for (const key of keys) {
       const value = await reader!.get(key)
-      const digest = sourceDigest(key, value)
+      const digest = await sourceDigest(key, value)
       scan.fingerprint.addDigest(digest)
       if (unreadableIn(value) === null) scan.whole.addDigest(digest)
       else scan.unread.push(place(key))

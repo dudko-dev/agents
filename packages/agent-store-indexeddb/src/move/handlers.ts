@@ -13,7 +13,7 @@
 // the differences are the old formats (IndexedDB records of the React app, not sembast) and the
 // places listed in `plan.ts`.
 import { base64ToBytes, bytesToBase64, storedBase64ToBytes, type StorageBackend } from '../ports.ts'
-import { sha256Hex } from '../sha256.ts'
+import { sha256HexAsync } from '../sha256.ts'
 import { asObject, putBlob, readAllPages, INLINE_MAX_BYTES } from './backend.ts'
 import { digestOf, plain, type Plain } from './canonical.ts'
 import { breaksIdRules, generatedMessageId, keyOf, uniqueMessageIds } from './ids.ts'
@@ -645,7 +645,7 @@ export class VfsFilesHandler extends Handler {
     const rest = file.rest
     if (rest.path === at.path) delete rest.path
     if (rest.size === bytes.length) delete rest.size
-    const sha = sha256Hex(bytes)
+    const sha = await sha256HexAsync(bytes)
     // The old time stays in `rest` (`updatedAt`), as the Dart move leaves it; what the file was at
     // the move goes with it.
     rest['@moved'] = { size: bytes.length, sha256: sha }
@@ -708,7 +708,7 @@ export const filePart = (
         if (got === null) return null
         const held = got.inline
         const heldBytes = typeof held === 'string' ? base64ToBytes(held) : null
-        const sha = heldBytes !== null ? sha256Hex(heldBytes) : got.sha256
+        const sha = heldBytes !== null ? await sha256HexAsync(heldBytes) : got.sha256
         return digestOf({
           ns: got.ns,
           path: got.path,
