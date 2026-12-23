@@ -70,13 +70,7 @@ import {
   type StoreMeta,
 } from './state.ts'
 import { forgetModel, listGroup, listable, removeTarget, removeVectors } from './targets.ts'
-import {
-  MoveNoRoom,
-  checkRoom,
-  isOutOfRoom,
-  measureOldData,
-  type StorageEstimateLike,
-} from './room.ts'
+import { MoveNoRoom, checkRoom, isOutOfRoom, type StorageEstimateLike } from './room.ts'
 
 /** The Web Lock the whole move holds. */
 export const MOVE_LOCK = 'agent-app-move'

@@ -1189,6 +1189,10 @@ const fi: Catalog = {
     'Kaikki tältä laitteelta poistettiin sovelluksen toisessa välilehdessä, joten tämä välilehti aloitti alusta.',
   'tabs.restored':
     'Sovelluksen toisessa välilehdessä palautettiin varmuuskopio, joten tämä välilehti aloitti alusta sen kanssa.',
+  'outdated.data':
+    'Tietosi ovat yhä tallessa tällä laitteella. Sovelluksen uudempi versio on ottanut ne haltuunsa, eikä tämä vanhempi sivu osaa lukea niitä. Lataa uudelleen, niin saat uudemman version.',
+  'outdated.still':
+    'Tämä on yhä vanhempi versio. Sulje sovelluksen muut välilehdet ja ikkunat, varmista että olet verkossa, ja lataa uudelleen.',
   'app.crashed': 'Tällä näkymällä tapahtui virhe.',
   'app.resetChat': 'Nollaa tämä keskustelu',
   'pwa.offline':

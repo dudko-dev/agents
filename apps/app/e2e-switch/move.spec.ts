@@ -1,0 +1,323 @@
+import { expect, test } from '../e2e/test.ts'
+import type { Page } from '@playwright/test'
+import { connectGoogle, mockGemini, plan, type GeminiCall } from '../e2e/providers.ts'
+import { newBuild, oldBuild } from './builds.ts'
+
+/**
+ * The storage switch over the BUILT app: what the release before it wrote is moved and shown by the
+ * build with it, what stands in the way of the move, and the questions a start asks.
+ */
+
+const script = (c: GeminiCall) => {
+  if (c.stage === 'planner') return plan('Answer')
+  if (c.stage === 'replanner') return { text: JSON.stringify({ decision: 'finish', reason: 'ok' }) }
+  const asked = /(alpha|bravo|charlie)/i.exec(c.user)?.[1]?.toLowerCase() ?? 'something'
+  return { text: `About ${asked}.` }
+}
+
+const box = (page: Page) => page.getByRole('textbox', { name: 'Message' })
+const answers = (page: Page) => page.locator('.awr-msg--assistant')
+
+const send = async (page: Page, word: string) => {
+  await box(page).fill(`Tell me about ${word}`)
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(answers(page).last()).toContainText(`About ${word}.`)
+  await expect(page.locator('.awr-msg.is-pending')).toHaveCount(0, { timeout: 30_000 })
+}
+
+/** A first run: a provider connected, into the chat. */
+const begin = async (page: Page) => {
+  await page.goto('./')
+  await connectGoogle(page)
+  await page.getByRole('button', { name: 'Start chatting' }).click()
+  await expect(box(page)).toBeVisible()
+}
+
+/** Every database with its version, and the start's note. */
+const device = (page: Page) =>
+  page.evaluate(async () => ({
+    databases: Object.fromEntries((await indexedDB.databases()).map((d) => [d.name!, d.version!])),
+    note: localStorage.getItem('agent-app:storage'),
+  }))
+
+/** Every record of a database, as text: what was saved there. */
+const everything = (page: Page, name: string) =>
+  page.evaluate(async (database) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const r = indexedDB.open(database)
+      r.onsuccess = () => resolve(r.result)
+      r.onerror = () => reject(r.error)
+    })
+    const rows: unknown[] = []
+    for (const store of db.objectStoreNames)
+      rows.push(
+        await new Promise<unknown[]>((resolve, reject) => {
+          const r = db.transaction(store).objectStore(store).getAll()
+          r.onsuccess = () => resolve(r.result)
+          r.onerror = () => reject(r.error)
+        }),
+      )
+    db.close()
+    return JSON.stringify(rows)
+  }, name)
+
+/** Waits until the database holds what says `text`: a chat is saved after its answer is shown. */
+const saved = (page: Page, database: 'agent-app-chats' | 'agent-app-store', text: string) =>
+  expect.poll(() => everything(page, database)).toContain(text)
+
+const MOVED = { 'agent-app': 4, 'agent-app-chats': 2, 'agent-app-store': 1 }
+
+const texts = ['Tell me about alpha', 'About alpha.', 'Tell me about bravo', 'About bravo.']
+
+const shows = async (page: Page, expected: string[]) => {
+  for (const text of expected) await expect(page.getByText(text).first()).toBeVisible()
+}
+
+test('a new install is on the new store from its first start', async ({ page }) => {
+  await mockGemini(page, script)
+  await begin(page)
+  await send(page, 'alpha')
+  await saved(page, 'agent-app-store', 'About alpha.')
+  await page.reload()
+  await shows(page, ['Tell me about alpha', 'About alpha.'])
+  const found = await device(page)
+  expect(found.note).toBe('moved')
+  expect(found.databases).toMatchObject(MOVED)
+})
+
+test('what the release before wrote is moved, shown, and gone on with', async ({ page }) => {
+  await mockGemini(page, script)
+  await oldBuild(page)
+  await begin(page)
+  await send(page, 'alpha')
+  await send(page, 'bravo')
+  await saved(page, 'agent-app-chats', 'About bravo.')
+  expect((await device(page)).databases['agent-app-store']).toBeUndefined()
+
+  await newBuild(page)
+  await page.reload()
+  await shows(page, texts)
+  await expect(page.getByTestId('storage-note')).toHaveCount(0)
+  const found = await device(page)
+  expect(found.note).toBe('moved')
+  expect(found.databases).toMatchObject(MOVED)
+  // The key still answers, and the chat goes on in the new store, not in the old one.
+  await send(page, 'charlie')
+  await saved(page, 'agent-app-store', 'About charlie.')
+  await page.reload()
+  await shows(page, [...texts, 'About charlie.'])
+  const old = await everything(page, 'agent-app-chats')
+  expect(old).toContain('About bravo.')
+  expect(old).not.toContain('About charlie.')
+})
+
+test('an answer being written is waited for; "Not now" stays on the old data', async ({
+  context,
+  page,
+}) => {
+  let answer = () => {}
+  const held = new Promise<void>((resolve) => (answer = resolve))
+  await mockGemini(page, script)
+  await oldBuild(page)
+  await begin(page)
+  await send(page, 'alpha')
+  await saved(page, 'agent-app-chats', 'About alpha.')
+  await page.route('https://generativelanguage.googleapis.com/**', async (route) => {
+    if (route.request().method() === 'POST') await held
+    await route.fallback()
+  })
+  await box(page).fill('Tell me about bravo')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(page.locator('.awr-msg.is-pending')).toHaveCount(1)
+
+  const second = await context.newPage()
+  await mockGemini(second, script)
+  await second.goto('./')
+  await expect(second.getByTestId('switch-waiting-run')).toBeVisible()
+  expect((await device(second)).databases['agent-app-chats']).toBe(1)
+  await second.getByRole('button', { name: 'Not now' }).click()
+  await shows(second, ['Tell me about alpha'])
+  expect((await device(second)).databases['agent-app-chats']).toBe(1)
+
+  // The second tab is on the old data: a third one cannot move under it.
+  const third = await context.newPage()
+  await mockGemini(third, script)
+  answer()
+  await expect(answers(page).last()).toContainText('About bravo.')
+  await saved(page, 'agent-app-chats', 'About bravo.')
+  await third.goto('./')
+  await expect(third.getByTestId('storage-note')).toContainText("Close the app's other tabs")
+  expect((await device(third)).databases['agent-app-chats']).toBe(1)
+
+  // With it closed, the next start moves: what was answered meanwhile too.
+  await second.close()
+  await page.close()
+  await third.reload()
+  await shows(third, texts)
+  await expect(third.getByTestId('storage-note')).toHaveCount(0)
+  expect((await device(third)).databases).toMatchObject(MOVED)
+})
+
+/** A moved device with one chat, on the new build. */
+const moved = async (page: Page) => {
+  await mockGemini(page, script)
+  await oldBuild(page)
+  await begin(page)
+  await send(page, 'alpha')
+  await saved(page, 'agent-app-chats', 'About alpha.')
+  await newBuild(page)
+  await page.reload()
+  await shows(page, ['About alpha.'])
+}
+
+/** Databases deleted from a page of the origin that holds none of them open. */
+const remove = async (page: Page, names: string[], note: 'keep' | 'forget' = 'keep') => {
+  await page.goto('/app/favicon.svg')
+  await page.evaluate(
+    async ([which, forget]) => {
+      for (const name of which as string[])
+        await new Promise((resolve) => {
+          const r = indexedDB.deleteDatabase(name)
+          r.onsuccess = resolve
+        })
+      if (forget) localStorage.clear()
+    },
+    [names, note === 'forget'] as const,
+  )
+}
+
+test('the new store lost, the old copy here: asked, and brought back', async ({ page }) => {
+  await moved(page)
+  await remove(page, ['agent-app-store'])
+  await page.goto('./')
+  await expect(page.getByTestId('switch-ask-copy')).toBeVisible()
+  await page.getByRole('button', { name: 'Bring it back' }).click()
+  await shows(page, ['Tell me about alpha', 'About alpha.'])
+  expect((await device(page)).databases).toMatchObject(MOVED)
+})
+
+test('the new store lost, the old copy here: asked, and started empty', async ({ page }) => {
+  await moved(page)
+  await remove(page, ['agent-app-store'])
+  await page.goto('./')
+  await page.getByRole('button', { name: 'Start empty' }).click()
+  await expect(box(page)).toBeVisible()
+  await expect(page.getByText('About alpha.')).toHaveCount(0)
+  expect((await device(page)).note).toBe('moved')
+})
+
+test('another version deleted everything: asked, and kept', async ({ page }) => {
+  await moved(page)
+  // What the release before does for "Delete everything": its databases and its keys, not the new
+  // store it does not know of.
+  const old = Object.keys((await device(page)).databases).filter((n) => n !== 'agent-app-store')
+  await remove(page, old, 'forget')
+  await page.goto('./')
+  await expect(page.getByTestId('switch-ask-wiped')).toBeVisible()
+  await page.getByRole('button', { name: 'Keep it' }).click()
+  await expect(page.getByRole('button', { name: /^Google AI/ })).toBeVisible()
+  await page.reload()
+  await expect(page.getByTestId('switch-ask-wiped')).toHaveCount(0)
+})
+
+test('another version deleted everything: asked, and the rest deleted', async ({ page }) => {
+  await moved(page)
+  const old = Object.keys((await device(page)).databases).filter((n) => n !== 'agent-app-store')
+  await remove(page, old, 'forget')
+  await page.goto('./')
+  await page.getByRole('button', { name: 'Delete the rest' }).click()
+  await expect(page.getByRole('button', { name: /^Google AI/ })).toBeVisible()
+  await page.reload()
+  await expect(page.getByTestId('switch-ask-wiped')).toHaveCount(0)
+})
+
+/** What the index's database holds: its documents' keys. */
+const indexed = (page: Page, database: string) =>
+  page.evaluate(async (name) => {
+    if (!(await indexedDB.databases()).some((d) => d.name === name)) return []
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const r = indexedDB.open(name)
+      r.onsuccess = () => resolve(r.result)
+      r.onerror = () => reject(r.error)
+    })
+    const keys = db.objectStoreNames.contains('docs')
+      ? await new Promise<IDBValidKey[]>((resolve, reject) => {
+          const r = db.transaction('docs').objectStore('docs').getAllKeys()
+          r.onsuccess = () => resolve(r.result)
+          r.onerror = () => reject(r.error)
+        })
+      : []
+    db.close()
+    return keys.map(String)
+  }, database)
+
+const openSettings = async (page: Page, tab: string) => {
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('tab', { name: tab }).click()
+}
+
+test('the moved app indexes its chats in the index of the new store, and drops it when told', async ({
+  page,
+}) => {
+  await moved(page)
+  await expect.poll(() => indexed(page, 'agent-app-search')).not.toEqual([])
+  await openSettings(page, 'Memory')
+  await page.getByRole('switch', { name: 'Search my files and chats' }).uncheck()
+  await expect
+    .poll(async () => Object.keys((await device(page)).databases))
+    .not.toContain('agent-app-search')
+  // The old index stays, raised, with the rest of the old data.
+  expect((await device(page)).databases['agent-app-knowledge']).toBe(3)
+})
+
+test('"Delete everything" on the new store: the app starts over, with no question', async ({
+  page,
+}) => {
+  await moved(page)
+  await openSettings(page, 'App and data')
+  await page.getByRole('button', { name: 'Delete everything on this device' }).click()
+  await page
+    .getByTestId('delete-dialog')
+    .getByRole('button', { name: 'Delete everything', exact: true })
+    .click()
+  const first = page.getByRole('button', { name: /^Google AI/ })
+  await expect(first).toBeVisible()
+  await page.reload()
+  await expect(first).toBeVisible()
+  expect((await device(page)).note).toBe('moved')
+  await begin(page)
+  await expect(page.getByText('About alpha.')).toHaveCount(0)
+})
+
+test('a backup of the moved app, everything deleted, restored: the chats are back', async ({
+  page,
+}) => {
+  await moved(page)
+  await send(page, 'bravo')
+  await saved(page, 'agent-app-store', 'About bravo.')
+  await openSettings(page, 'App and data')
+  await page.getByRole('button', { name: 'Back up', exact: true }).click()
+  const backup = page.getByTestId('backup-dialog')
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    backup.getByRole('button', { name: 'Download the backup' }).click(),
+  ])
+  const file = await download.path()
+  await backup.getByRole('button', { name: 'Close' }).last().click()
+  await page.getByRole('button', { name: 'Delete everything on this device' }).click()
+  await page
+    .getByTestId('delete-dialog')
+    .getByRole('button', { name: 'Delete everything', exact: true })
+    .click()
+  await page.getByRole('button', { name: 'Restore from a backup' }).click()
+  const restore = page.getByTestId('restore-dialog')
+  await restore.getByTestId('restore-file').setInputFiles(file!)
+  await expect(restore.locator('[data-part="chats"]')).toContainText('Chats: 1')
+  await restore.getByRole('button', { name: 'Restore', exact: true }).click()
+  await expect(restore.getByText('Restored. Restart the app to see everything.')).toBeVisible()
+  await saved(page, 'agent-app-store', 'About bravo.')
+  await page.reload()
+  await connectGoogle(page)
+  await page.getByRole('button', { name: 'Start chatting' }).click()
+  await shows(page, ['Tell me about alpha', 'About alpha.', 'About bravo.'])
+})

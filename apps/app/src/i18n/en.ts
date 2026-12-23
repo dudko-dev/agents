@@ -1203,6 +1203,11 @@ export const en = {
     'Everything on this device was deleted in another tab of the app, so this one started again.',
   'tabs.restored':
     'A backup was restored in another tab of the app, so this one started again with it.',
+  // ── a page older than the data on the device (ui/OutdatedPage.tsx) ──
+  'outdated.data':
+    'Your data is still here, on this device. A newer version of the app has taken it over, and this older page cannot read it. Reload to get the newer version.',
+  'outdated.still':
+    'This is still the older version. Close the other tabs and windows of the app, make sure you are online, then reload.',
   'app.crashed': 'Something went wrong on this screen.',
   'app.resetChat': 'Reset this chat',
   'pwa.offline':

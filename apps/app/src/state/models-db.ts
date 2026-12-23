@@ -1,7 +1,9 @@
 import type { Tier } from '../models/families.ts'
 import { REMOVED_PROVIDERS, type Listing, type ProviderId } from '../providers/types.ts'
-import { OPEN_AT, STORAGE, tellOtherTabs } from '../storage.ts'
+import { STORAGE, tellOtherTabs } from '../storage.ts'
+import { openVersion } from './versions.ts'
 import { isFrozen, startAgain } from './other-tabs.ts'
+import { portSide } from './side.ts'
 
 /** What is kept per provider: its listing (with the time it was read) and the user's own picks. */
 export interface ModelsRecord {
@@ -20,7 +22,7 @@ const memory = new Map<ProviderId, ModelsRecord>()
 
 const open = (): Promise<IDBDatabase> => {
   opened ??= new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB, OPEN_AT.models)
+    const req = indexedDB.open(DB, openVersion(STORAGE.models))
     req.onupgradeneeded = () => {
       if (!req.result.objectStoreNames.contains(STORE))
         req.result.createObjectStore(STORE, { keyPath: 'provider' })
@@ -67,6 +69,8 @@ const tx = async <T>(
 
 /** The record of a provider (IndexedDB; in memory where the browser has none, e.g. some private modes). */
 export const getModels = async (provider: ProviderId): Promise<ModelsRecord | undefined> => {
+  const ports = portSide()
+  if (ports) return ports.models.getModels(provider)
   try {
     return (
       (await tx('readonly', (s) => s.get(provider) as IDBRequest<ModelsRecord | undefined>)) ??
@@ -82,6 +86,8 @@ export const getModels = async (provider: ProviderId): Promise<ModelsRecord | un
  * provider, never the record). Nothing is written by a tab that is going away (`isFrozen`).
  */
 export const putModels = async (record: ModelsRecord): Promise<void> => {
+  const ports = portSide()
+  if (ports) return ports.models.putModels(record)
   if (isFrozen()) return
   memory.set(record.provider, record)
   try {
@@ -93,6 +99,8 @@ export const putModels = async (record: ModelsRecord): Promise<void> => {
 }
 
 export const deleteModels = async (provider: ProviderId): Promise<void> => {
+  const ports = portSide()
+  if (ports) return ports.models.deleteModels(provider)
   if (isFrozen()) return
   memory.delete(provider)
   try {
@@ -105,6 +113,8 @@ export const deleteModels = async (provider: ProviderId): Promise<void> => {
 
 /** The model lists and choices of providers the app no longer offers: removed. */
 export const deleteRemovedModels = async (): Promise<void> => {
+  const ports = portSide()
+  if (ports) return ports.models.deleteRemovedModels()
   try {
     // An install that never kept a model list has no database: none is made to delete from.
     const known = await indexedDB.databases?.()

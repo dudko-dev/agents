@@ -1174,6 +1174,10 @@ const da: Catalog = {
     'Alt på denne enhed blev slettet i en anden fane i appen, så denne fane er startet forfra.',
   'tabs.restored':
     'En sikkerhedskopi blev gendannet i en anden fane i appen, så denne fane er startet forfra med den.',
+  'outdated.data':
+    'Dine data er her stadig, på denne enhed. En nyere version af appen har overtaget dem, og denne ældre side kan ikke læse dem. Genindlæs for at få den nyere version.',
+  'outdated.still':
+    'Det er stadig den ældre version. Luk appens andre faner og vinduer, tjek at du er online, og genindlæs.',
   'app.crashed': 'Noget gik galt på denne skærm.',
   'app.resetChat': 'Nulstil denne chat',
   'pwa.offline':

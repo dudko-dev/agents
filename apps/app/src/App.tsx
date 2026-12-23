@@ -3,7 +3,16 @@ import { decisionBackends } from './agent/decision-models.ts'
 import { backendId, deviceBackendId } from './capabilities/registry.ts'
 import { DEVICE_DECISION_MODEL } from './device-models/models.ts'
 import type { DecisionRole } from './state/settings.ts'
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentType,
+} from 'react'
 import { flushSync } from 'react-dom'
 import type { ToolApprovalMode } from '@dudko.dev/agent-web'
 import type { ThinkingChoice } from '@dudko.dev/agent-web-ui'
@@ -206,11 +215,17 @@ const COMPOSER = '.awr-composer2__input'
 export const App = ({
   openMcp = false,
   replaced,
+  StorageNote,
+  openRestore = false,
 }: {
   /** A sign-in to an MCP server has just come back: open Settings on its servers. */
   openMcp?: boolean
   /** This page was reloaded because another tab deleted everything or restored a backup. */
   replaced?: Replaced
+  /** Why the data is still where it was, said above every screen (`switch/run.tsx`). */
+  StorageNote?: ComponentType<{ inSettings: boolean }>
+  /** "Restore a backup" was chosen before the app: its dialog is open on the empty app. */
+  openRestore?: boolean
 }) => {
   const { t } = useI18n()
   const connections = useConnections()
@@ -850,6 +865,7 @@ export const App = ({
 
   const banner = (
     <>
+      {StorageNote && <StorageNote inSettings={screen.name === 'settings'} />}
       {note && (
         <p className="offline update" role="status" data-testid="replaced-note">
           <span>{t(note === 'wiped' ? 'tabs.wiped' : 'tabs.restored')}</span>
@@ -1117,7 +1133,7 @@ export const App = ({
       />
       <p className="muted small">{t('onb.more')}</p>
       <Suspense fallback={null}>
-        <RestoreStart />
+        <RestoreStart open={openRestore} />
       </Suspense>
       <LegalLinks />
     </Page>

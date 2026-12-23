@@ -5,7 +5,7 @@ import { thresholdRatioOf, type AgentPrefs, type ModelTunings } from '../agent/t
 import { chatThinkingOf } from '../agent/thinking-levels.ts'
 import type { ThinkingChoice } from '@dudko.dev/agent-web-ui'
 import type { ToolApprovalMode } from '@dudko.dev/agent-web'
-import { ChatHistoryStore, useChatHistory } from '@dudko.dev/agent-web-react'
+import { useChatHistory } from '@dudko.dev/agent-web-react'
 import { useAppAgent, type ImageChoice } from '../agent/use-app-agent.ts'
 import { useFitHistory } from '../agent/use-fit-history.ts'
 import type { SearchChoice } from '../agent/search.ts'
@@ -19,6 +19,7 @@ import type { ProviderListing, RolePicks } from '../models/rank.ts'
 import type { RoleModel } from '../models/roles.ts'
 import { isFrozen } from '../state/other-tabs.ts'
 import { approvalModeToSave, type PictureChoice } from '../state/settings.ts'
+import { getChats, type AppChats } from '../state/stores.ts'
 import { guardUnsavedChats } from '../state/unsaved-chats.ts'
 import type { ProviderId } from '../providers/types.ts'
 import type { useInstall } from '../pwa/use-install.ts'
@@ -33,16 +34,20 @@ import { activeSkills, getSkillsStore, useUserSkills } from '../skills/store.ts'
 import { getFactsStore, useFacts } from '../memory/store.ts'
 import { getLessonsStore, useLessons } from '../memory/lesson-store.ts'
 import { getKnowledge } from '../knowledge/app.ts'
-import { STORAGE } from '../storage.ts'
 import { ChatScreen } from './ChatScreen.tsx'
 import { host } from '#app-host'
 import { chatAddress, type AppRoute } from '../routes.ts'
 
-/** Saved chats: the app's own database (the demo on this origin keeps its own). */
-const CHATS = new ChatHistoryStore({ dbName: STORAGE.chats })
-// For as long as the page lives: a chat that could not be saved stays held while other screens
-// are open, and leaving the page from any of them asks first.
-guardUnsavedChats(CHATS)
+let guarded: AppChats | undefined
+/**
+ * The page's saved chats (`state/stores.ts`), guarded from the first ask for as long as the page
+ * lives: a chat that could not be saved stays held while other screens are open, and leaving the
+ * page from any of them asks first.
+ */
+const savedChats = (): AppChats => {
+  if (!guarded) guardUnsavedChats((guarded = getChats()))
+  return guarded
+}
 
 /**
  * The chat, with everything only it needs - the core, the AI SDK, zod, the React package's chat -
@@ -159,7 +164,7 @@ export default function ChatRoute(props: {
   const learned = useLessons(lessonStore)
   // The search over the person's files and chats: the page's one index (a Web Worker, started
   // only with the setting on, lazily), kept up to date with the workspace and the saved chats.
-  const [knowledge] = useState(() => getKnowledge(CHATS))
+  const [knowledge] = useState(() => getKnowledge(savedChats()))
   useEffect(
     () => knowledge.setEnabled(props.localSearch && !isFrozen()),
     [knowledge, props.localSearch],
@@ -196,7 +201,7 @@ export default function ChatRoute(props: {
     skills,
     mcp,
     facts,
-    knowledge: { on: props.localSearch, index: knowledge, chats: CHATS },
+    knowledge: { on: props.localSearch, index: knowledge, chats: savedChats() },
     ownServer: props.voice.ownServer,
     voiceOn: props.voiceOn,
     approvalMode: props.approvalMode,
@@ -237,7 +242,7 @@ export default function ChatRoute(props: {
   const address = useMemo(() => chatAddress(host.features.paths, import.meta.env.BASE_URL), [])
   const [startAt] = useState<AppRoute>(() => address.read())
   const chats0 = useChatHistory(agent, {
-    store: CHATS,
+    store: savedChats(),
     // Only the app's own address opens the latest chat; one that names a chat opens that one.
     resumeLatest: startAt.kind === 'home',
     enabled: !isFrozen(),

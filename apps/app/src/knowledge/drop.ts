@@ -1,5 +1,7 @@
 import { isFrozen } from '../state/other-tabs.ts'
-import { OPEN_AT, STORAGE } from '../storage.ts'
+import { portSide } from '../state/side.ts'
+import { openVersion } from '../state/versions.ts'
+import { STORAGE } from '../storage.ts'
 
 /**
  * "Search my files and chats" turned off: the index is no longer kept on this device. This tab's
@@ -18,6 +20,9 @@ export const registerIndex = (index: { stop(): void }): void => {
 export const dropKnowledgeIndex = (): Promise<void> => {
   running?.stop()
   if (isFrozen() || typeof indexedDB === 'undefined') return Promise.resolve()
+  // On the storage ports the index is elsewhere: what a failed deletion leaves is built over.
+  const ports = portSide()
+  if (ports) return ports.searchOff.index().catch(() => {})
   return new Promise((resolve) => {
     // A deletion needs no version, so it is asked first whether the database is still this build's:
     // one the move has raised is left - deleted, it would be made again at this build's number,
@@ -31,7 +36,7 @@ export const dropKnowledgeIndex = (): Promise<void> => {
     }
     let open: IDBOpenDBRequest
     try {
-      open = indexedDB.open(STORAGE.knowledge, OPEN_AT.knowledge)
+      open = indexedDB.open(STORAGE.knowledge, openVersion(STORAGE.knowledge))
     } catch {
       return remove()
     }
@@ -63,6 +68,8 @@ export const dropKnowledgeIndex = (): Promise<void> => {
  */
 export const dropKnowledgeVectors = (): Promise<void> => {
   if (isFrozen() || typeof indexedDB === 'undefined') return Promise.resolve()
+  const ports = portSide()
+  if (ports) return ports.searchOff.vectors().catch(() => {})
   return new Promise((resolve) => {
     let req: IDBOpenDBRequest
     try {

@@ -695,9 +695,9 @@ export default function BackupSection({
 }
 
 /** The start screen's way in for a new copy of the app: restore the old copy's backup. */
-export const RestoreStart = () => {
+export const RestoreStart = ({ open = false }: { open?: boolean }) => {
   const { t } = useI18n()
-  const [restoring, setRestoring] = useState(false)
+  const [restoring, setRestoring] = useState(open)
   return (
     <section className="restore-start" aria-labelledby="restore-start">
       <h2 id="restore-start" className="section-title">

@@ -1202,6 +1202,10 @@ const it: Catalog = {
     'In un’altra scheda dell’app è stato eliminato tutto da questo dispositivo, quindi questa scheda è ripartita.',
   'tabs.restored':
     'In un’altra scheda dell’app è stato ripristinato un backup, quindi questa scheda è ripartita con quello.',
+  'outdated.data':
+    'I tuoi dati sono ancora qui, su questo dispositivo. Li ha presi in carico una versione più recente dell’app e questa pagina più vecchia non può leggerli. Ricarica per avere la versione più recente.',
+  'outdated.still':
+    'Questa è ancora la versione vecchia. Chiudi le altre schede e finestre dell’app, controlla di essere online, poi ricarica.',
   'app.crashed': 'Qualcosa è andato storto in questa schermata.',
   'app.resetChat': 'Reimposta questa chat',
   'pwa.offline':

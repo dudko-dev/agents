@@ -1,5 +1,7 @@
-import { OPEN_AT, STORAGE } from '../storage.ts'
+import { openVersion } from '../state/versions.ts'
+import { STORAGE } from '../storage.ts'
 import { isFrozen } from '../state/other-tabs.ts'
+import { portSide } from '../state/side.ts'
 
 /**
  * The clips of the person's own voices, kept on this device only when the person chose to keep
@@ -21,7 +23,7 @@ let opened: Promise<IDBDatabase> | undefined
 
 const open = (): Promise<IDBDatabase> => {
   opened ??= new Promise((resolve, reject) => {
-    const req = indexedDB.open(STORAGE.voices, OPEN_AT.voices)
+    const req = indexedDB.open(STORAGE.voices, openVersion(STORAGE.voices))
     req.onupgradeneeded = () => {
       if (!req.result.objectStoreNames.contains(STORE))
         req.result.createObjectStore(STORE, { keyPath: 'name' })
@@ -64,6 +66,8 @@ const run = async <T>(
 
 /** Keep a voice's clip (the person chose to). False: it could not be kept. */
 export const keepClip = async (name: string, clip: Blob, now = Date.now()): Promise<boolean> => {
+  const ports = portSide()
+  if (ports) return ports.clips.keepClip(name, clip)
   if (isFrozen() || typeof indexedDB === 'undefined') return false
   try {
     await run('readwrite', (s) => s.put({ name, clip, savedAt: now } satisfies KeptClip))
@@ -75,6 +79,8 @@ export const keepClip = async (name: string, clip: Blob, now = Date.now()): Prom
 
 /** A kept clip, or undefined. */
 export const keptClip = async (name: string): Promise<Blob | undefined> => {
+  const ports = portSide()
+  if (ports) return ports.clips.keptClip(name)
   if (typeof indexedDB === 'undefined') return undefined
   try {
     const got = (await run('readonly', (s) => s.get(name))) as KeptClip | undefined
@@ -86,6 +92,8 @@ export const keptClip = async (name: string): Promise<Blob | undefined> => {
 
 /** Delete a voice's clip (there or not). */
 export const forgetClip = async (name: string): Promise<void> => {
+  const ports = portSide()
+  if (ports) return ports.clips.forgetClip(name)
   if (typeof indexedDB === 'undefined') return
   await run('readwrite', (s) => s.delete(name))
 }

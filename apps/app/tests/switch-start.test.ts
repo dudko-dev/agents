@@ -1,0 +1,439 @@
+// The order of a start of a build with the storage switch (`src/switch/start.ts`), against a
+// device of stand-ins: which side a page ends on, what is moved and when, the locks, and the three
+// questions.
+import assert from 'node:assert/strict'
+import { describe, test } from 'node:test'
+import type { StorageBackend } from '@dudko.dev/agent-store-indexeddb'
+import {
+  MoveNoRoom,
+  MoveUnavailable,
+  type MoveOptions,
+} from '@dudko.dev/agent-store-indexeddb/move'
+import type { Flag } from '../src/switch/decide.ts'
+import type { OldFound } from '../src/switch/probe.ts'
+import { takeSide, type Sides } from '../src/switch/sides.ts'
+import { start, type Screen, type StartEnv, type Started } from '../src/switch/start.ts'
+
+interface Device {
+  flag: Flag
+  /** The new store: its marker; null: it will not open. */
+  store: { marker: boolean; rows: number } | null
+  old: OldFound
+  /** How many more looks find an answer being written. */
+  answering: number
+  /** A tab (not this one) is on the old data. */
+  oldTab: boolean
+  locks: boolean
+  /** What the move throws, once it has been let past the locks. */
+  fails?: () => Error
+}
+
+const PREVIOUS: OldFound = {
+  data: { raised: false, previous: true, records: true },
+  versions: { 'agent-app': 3 },
+  left: true,
+}
+const RAISED: OldFound = {
+  data: { raised: true, previous: false, records: true },
+  versions: { 'agent-app': 4 },
+  left: true,
+}
+
+const device = (given: Partial<Device> = {}): Device => ({
+  flag: 'none',
+  store: { marker: false, rows: 0 },
+  old: PREVIOUS,
+  answering: 0,
+  oldTab: false,
+  locks: true,
+  ...given,
+})
+
+/** What a start did, in order. */
+const env = (d: Device): { env: StartEnv; log: string[] } => {
+  const log: string[] = []
+  const backend = {} as StorageBackend
+  let held = 0
+  const it: StartEnv = {
+    flag: {
+      read: () => d.flag,
+      write: (flag) => {
+        if (d.flag !== flag) log.push(`flag ${flag}`)
+        d.flag = flag
+      },
+    },
+    openStore: async () => {
+      if (!d.store) throw new Error('will not open')
+      return backend
+    },
+    deleteStore: async () => {
+      log.push('store deleted')
+      d.store = { marker: false, rows: 0 }
+    },
+    isComplete: async () => d.store!.marker,
+    markComplete: async () => {
+      log.push('marker')
+      d.store!.marker = true
+    },
+    probe: async () => d.old,
+    newestOfOld: async () => 1234,
+    raiseOld: async () => {
+      log.push('old raised')
+      d.old = RAISED
+    },
+    move: async (options: Omit<MoveOptions, 'parseSkill'>) => {
+      log.push('move')
+      await options.freezeOldTabs!()
+      log.push('raised')
+      d.old = RAISED
+      if (d.fails) throw d.fails()
+      d.store!.marker = true
+    },
+    get hasLocks() {
+      return d.locks
+    },
+    answerRunning: async () => d.answering-- > 0,
+    holdOldData: async () => {
+      log.push('old data held')
+      held += 1
+      return () => {
+        log.push('old data let go')
+        held -= 1
+      }
+    },
+    takeOldData: async () => {
+      if (d.oldTab || held > 0) return null
+      log.push('old data taken')
+      return () => log.push('old data given back')
+    },
+    alone: async (_waiting, act) => {
+      log.push('alone')
+      return act()
+    },
+    deleteEverything: async () => {
+      log.push('delete everything')
+    },
+    sleep: async () => {},
+    reload: () => log.push('reload'),
+  }
+  return { env: it, log }
+}
+
+/** A start, its screens, and the answers given to them. */
+const run = async (
+  d: Device,
+  answers: Partial<Record<Screen['kind'], string>> = {},
+): Promise<{ started: Started; log: string[]; screens: Screen['kind'][] }> => {
+  const { env: it, log } = env(d)
+  const screens: Screen['kind'][] = []
+  const started = await start(it, (screen) => {
+    if (screens.at(-1) !== screen.kind) screens.push(screen.kind)
+    const answer = answers[screen.kind]
+    if (answer === undefined) return
+    if (screen.kind === 'waiting-run') queueMicrotask(screen.notNow)
+    else if ('answer' in screen) queueMicrotask(() => screen.answer(answer as never))
+  })
+  return { started, log, screens }
+}
+
+const sideOf = (s: Started): string =>
+  s.side === 'new' ? `new${s.restore ? ', restore' : ''}` : `old ${s.why ?? 'without a word'}`
+
+describe('a start of a build with the storage switch', () => {
+  test('a first start moves: the note before anything is raised, the lock around it', async () => {
+    const out = await run(device())
+    assert.equal(sideOf(out.started), 'new')
+    assert.deepEqual(out.log, [
+      'move',
+      'old data taken',
+      'flag moving',
+      'raised',
+      'flag moved',
+      'old data given back',
+    ])
+    assert.deepEqual(out.screens, ['moving'])
+  })
+
+  test('a later start opens the new store and nothing else', async () => {
+    const out = await run(device({ flag: 'moved', store: { marker: true, rows: 3 }, old: RAISED }))
+    assert.equal(sideOf(out.started), 'new')
+    assert.deepEqual(out.log, [])
+    assert.deepEqual(out.screens, [])
+  })
+
+  test('an answer being written is waited for, and a moment more for its chat', async () => {
+    const out = await run(device({ answering: 3 }))
+    assert.equal(sideOf(out.started), 'new')
+    assert.deepEqual(out.screens, ['waiting-run', 'moving'])
+    assert.equal(out.log.indexOf('move'), 0)
+  })
+
+  test('"Not now" while one is written: the old data, its lock held, nothing raised', async () => {
+    const out = await run(device({ answering: 99 }), { 'waiting-run': 'not now' })
+    assert.equal(sideOf(out.started), 'old without a word')
+    assert.deepEqual(out.log, ['old data held'])
+  })
+
+  test('another tab on the old data: this one is too, and nothing is raised', async () => {
+    const out = await run(device({ oldTab: true }))
+    assert.equal(sideOf(out.started), 'old otherTab')
+    assert.deepEqual(out.log, ['move', 'old data held'])
+  })
+
+  test('without Web Locks nothing is moved', async () => {
+    const out = await run(device({ locks: false }))
+    assert.equal(sideOf(out.started), 'old noLocks')
+    assert.deepEqual(out.log, [])
+  })
+
+  for (const [why, error] of [
+    ['noRoom', () => new MoveNoRoom('noRoom', { measured: 1, discarded: false })],
+    ['noEstimate', () => new MoveNoRoom('noEstimate', { measured: 1, discarded: false })],
+    ['ranOut', () => new MoveNoRoom('ranOut', { measured: 1, discarded: true })],
+    ['noLocks', () => new MoveUnavailable('no locks')],
+    ['failed', () => new Error('anything')],
+  ] as const) {
+    test(`a move that fails (${why}): the lock is given back before the old data asks for it`, async () => {
+      const out = await run(device({ fails: error }))
+      assert.equal(sideOf(out.started), `old ${why}`)
+      assert.deepEqual(out.log.slice(-2), ['old data given back', 'old data held'])
+    })
+  }
+
+  test('the old data after a failed move is opened as it was found, raised', async () => {
+    const out = await run(device({ fails: () => new Error('x') }))
+    assert.ok(out.started.side === 'old')
+    assert.deepEqual(out.started.versions, { 'agent-app': 4 })
+  })
+
+  test('a move another tab ended while this one waited for the old data: the new store', async () => {
+    const d = device({ locks: true, oldTab: true })
+    const { env: it, log } = env(d)
+    const hold = it.holdOldData
+    it.holdOldData = async () => {
+      const release = await hold()
+      d.store!.marker = true
+      d.old = RAISED
+      return release
+    }
+    const started = await start(it, () => {})
+    assert.equal(sideOf(started), 'new')
+    assert.deepEqual(log.slice(-3), ['old data held', 'old data let go', 'flag moved'])
+  })
+
+  test('the store will not open before a move: the old data; after one: the error screen', async () => {
+    const before = await run(device({ store: null }))
+    assert.equal(sideOf(before.started), 'old wontOpen')
+
+    const d = device({ flag: 'moved', store: null, old: RAISED })
+    const { env: it, log } = env(d)
+    let shown: Screen | undefined
+    void start(it, (screen) => (shown = screen))
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    assert.equal(shown?.kind, 'error')
+    assert.ok(shown.kind === 'error')
+    shown.retry()
+    assert.deepEqual(log, ['reload'])
+  })
+
+  const gone = () =>
+    device({
+      flag: 'moved',
+      old: { ...RAISED, data: { raised: true, previous: false, records: false } },
+    })
+
+  test('what was here is gone: start empty, or restore, and nothing is moved', async () => {
+    for (const [answer, side] of [
+      ['empty', 'new'],
+      ['restore', 'new, restore'],
+    ] as const) {
+      const out = await run(gone(), { gone: answer })
+      assert.equal(sideOf(out.started), side)
+      assert.deepEqual(out.screens, ['gone'])
+      assert.deepEqual(out.log, ['alone', 'marker'])
+    }
+  })
+
+  test('an old copy is left: bring it back (the note stays until the marker), or start empty', async () => {
+    const lost = () => device({ flag: 'moved', old: RAISED })
+    const back = await run(lost(), { 'ask-copy': 'bring' })
+    assert.equal(sideOf(back.started), 'new')
+    assert.deepEqual(back.screens, ['ask-copy', 'moving'])
+    assert.deepEqual(back.log, ['alone', 'move', 'old data taken', 'raised', 'old data given back'])
+
+    const empty = await run(lost(), { 'ask-copy': 'empty' })
+    assert.equal(sideOf(empty.started), 'new')
+    assert.deepEqual(empty.log, ['alone', 'store deleted', 'marker'])
+  })
+
+  test('another version deleted everything: keep raises what was made anew, delete deletes', async () => {
+    const wiped = () => device({ flag: 'moved', store: { marker: true, rows: 1 }, old: PREVIOUS })
+    const kept = await run(wiped(), { 'ask-wiped': 'keep' })
+    assert.equal(sideOf(kept.started), 'new')
+    assert.deepEqual(kept.log, ['alone', 'old raised'])
+
+    const d = wiped()
+    const { env: it, log } = env(d)
+    void start(it, (screen) => {
+      if (screen.kind === 'ask-wiped') screen.answer('delete')
+    })
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    assert.deepEqual(log, ['alone', 'delete everything'])
+  })
+
+  test('a question another tab answered meanwhile: what it did stands', async () => {
+    const d = device({ flag: 'moved', old: RAISED })
+    const { env: it, log } = env(d)
+    it.alone = async (_waiting, act) => {
+      d.store!.marker = true
+      return act()
+    }
+    const started = await start(it, (screen) => {
+      if (screen.kind === 'ask-copy') screen.answer('empty')
+    })
+    assert.equal(sideOf(started), 'new')
+    assert.deepEqual(log, [], 'nothing deleted')
+  })
+})
+
+/** `takeSide` with stand-ins for what it sets up: what was asked of them, and the screens. */
+const take = async (d: Device, failing?: 'ports' | 'old') => {
+  const { env: it } = env(d)
+  const asked: string[] = []
+  const screens: Screen[] = []
+  const stand = (side: 'ports' | 'old') => async () => {
+    asked.push(side)
+    if (side === failing) throw new Error('no')
+  }
+  const sides: Sides = { ports: stand('ports'), old: stand('old') }
+  const taken = await Promise.race([
+    takeSide(it, (screen) => screens.push(screen), sides),
+    new Promise<'never'>((resolve) => setTimeout(() => resolve('never'), 200)),
+  ])
+  return { taken, asked, screens }
+}
+
+describe('the side the start chose, set up', () => {
+  const quiet = async (run: () => Promise<void>) => {
+    const error = console.error
+    console.error = () => {}
+    try {
+      await run()
+    } finally {
+      console.error = error
+    }
+  }
+
+  test('the ports are set up, and nothing of the old side', async () => {
+    const out = await take(device())
+    assert.deepEqual(out.taken, { restore: undefined })
+    assert.deepEqual(out.asked, ['ports'])
+  })
+
+  test('the old side is set up with the reason it was stayed on', async () => {
+    const out = await take(device({ locks: false }))
+    assert.deepEqual(out.taken, { why: 'noLocks' })
+    assert.deepEqual(out.asked, ['old'])
+  })
+
+  test('a choice that throws: the error screen, never the app on the old side', () =>
+    quiet(async () => {
+      const out = await take(device(), 'ports')
+      assert.equal(out.taken, 'never')
+      assert.deepEqual(out.asked, ['ports'])
+      assert.equal(out.screens.at(-1)?.kind, 'error')
+    }))
+
+  test('an old side that cannot be set up: the error screen', () =>
+    quiet(async () => {
+      const out = await take(device({ locks: false }), 'old')
+      assert.equal(out.taken, 'never')
+      assert.deepEqual(out.asked, ['old'])
+      assert.equal(out.screens.at(-1)?.kind, 'error')
+    }))
+
+  test('a start that throws: the error screen, neither side', () =>
+    quiet(async () => {
+      const d = device()
+      Object.defineProperty(d, 'flag', {
+        get: () => {
+          throw new Error('no')
+        },
+      })
+      const out = await take(d)
+      assert.equal(out.taken, 'never')
+      assert.deepEqual(out.asked, [])
+      assert.equal(out.screens.at(-1)?.kind, 'error')
+    }))
+})
+
+/** A start over a stand-in changed for the test; 'never' where it ends on a screen. */
+const startWith = async (
+  d: Device,
+  change: (it: StartEnv, log: string[]) => void,
+  onScreen: (screen: Screen) => void = () => {},
+) => {
+  const { env: it, log } = env(d)
+  change(it, log)
+  const screens: Screen['kind'][] = []
+  const started = await Promise.race([
+    start(it, (screen) => {
+      if (screens.at(-1) !== screen.kind) screens.push(screen.kind)
+      onScreen(screen)
+    }),
+    new Promise<'never'>((resolve) => setTimeout(() => resolve('never'), 200)),
+  ])
+  return { started, log, screens }
+}
+
+const unreadable = (it: StartEnv) => {
+  it.probe = async () => {
+    throw new Error('cannot look')
+  }
+}
+
+describe('what changes while a start runs', () => {
+  test('an answer begun after the first look: looked for again under the lock', async () => {
+    let looks = 0
+    const out = await startWith(
+      device(),
+      (it) => (it.answerRunning = async () => ++looks === 2),
+      (screen) => {
+        if (screen.kind === 'waiting-run') queueMicrotask(screen.notNow)
+      },
+    )
+    assert.ok(out.screens.includes('waiting-run'))
+    assert.equal(out.started !== 'never' && out.started.side, 'old')
+    assert.ok(!out.log.includes('old data taken'), out.log.join())
+    assert.ok(!out.log.includes('raised'), out.log.join())
+  })
+
+  test('the answer over: its chat is given time to be saved before the move', async () => {
+    const out = await startWith(device({ answering: 1 }), (it, log) => {
+      it.sleep = async (ms) => void log.push(`sleep ${ms}`)
+    })
+    const moved = out.log.indexOf('move')
+    assert.ok(moved > 0, out.log.join())
+    assert.ok(out.log.slice(0, moved).includes('sleep 3000'), out.log.join())
+  })
+
+  test('raised while the old side waited, and no new store: never the old data', async () => {
+    let looks = 0
+    const out = await startWith(device({ store: null }), (it) => {
+      it.probe = async () => (++looks === 1 ? PREVIOUS : RAISED)
+    })
+    assert.equal(out.started, 'never')
+    assert.equal(out.screens.at(-1), 'error')
+  })
+
+  test('old data that cannot be looked at: the marker alone decides', async () => {
+    const complete = await startWith(device({ store: { marker: true, rows: 1 } }), unreadable)
+    assert.equal(complete.started !== 'never' && complete.started.side, 'new')
+    const lost = await startWith(device({ flag: 'moved' }), unreadable)
+    assert.equal(lost.started, 'never')
+    assert.equal(lost.screens.at(-1), 'error')
+    const before = await startWith(device(), unreadable)
+    assert.equal(before.started !== 'never' && before.started.side, 'old')
+    assert.ok(!before.log.includes('move'), before.log.join())
+  })
+})

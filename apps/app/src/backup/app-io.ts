@@ -1,5 +1,5 @@
-import { IndexedDBStore, IndexedDBVault } from '@dudko.dev/agent-web'
-import { ChatHistoryStore, type ChatRecord } from '@dudko.dev/agent-web-react'
+import { IndexedDBVault } from '@dudko.dev/agent-web'
+import type { ChatRecord } from '@dudko.dev/agent-web-react'
 import { getWorkspace } from '../files/workspace.ts'
 import { getLessonsStore } from '../memory/lesson-store.ts'
 import { getFactsStore } from '../memory/store.ts'
@@ -10,6 +10,7 @@ import { BUILTIN_SKILLS } from '../skills/index.ts'
 import { getSkillsStore } from '../skills/store.ts'
 import { getModels, type ModelsRecord } from '../state/models-db.ts'
 import { readSettings, writeSettings } from '../state/settings.ts'
+import { getChats, getSessions } from '../state/stores.ts'
 import { requestPersistence } from '../state/use-connections.ts'
 import {
   connectedProviders,
@@ -17,7 +18,7 @@ import {
   removeCredential,
   saveCredential,
 } from '../state/vault.ts'
-import { STORAGE, mcpHeadersRef, storageKey } from '../storage.ts'
+import { STORAGE, mcpHeadersRef } from '../storage.ts'
 import type { ModelChoices } from './format.ts'
 import type { KeysPlain } from './keys.ts'
 import type { BackupChat } from './read.ts'
@@ -36,8 +37,6 @@ import type { BackupSource } from './write.ts'
  * key form's connect calls), header values to the vault under the server's ref. Nothing of
  * either is in React state, Web Storage or a log.
  */
-const chats = () => new ChatHistoryStore({ dbName: STORAGE.chats })
-const memory = () => new IndexedDBStore({ dbName: STORAGE.core })
 const vault = () => new IndexedDBVault({ dbName: STORAGE.core })
 const skills = () => getSkillsStore(BUILTIN_SKILLS.map((s) => s.name))
 
@@ -58,7 +57,7 @@ const readHeaders = async (id: string, names: readonly string[]) => {
 
 export const appBackupSource = (): BackupSource => ({
   chats: async () => {
-    const store = chats()
+    const store = getChats()
     const out: ChatRecord[] = []
     for (const summary of await store.list()) {
       const record = await store.get(summary.id)
@@ -149,8 +148,8 @@ export const appBackupSource = (): BackupSource => ({
 })
 
 export const appRestoreTarget = (): RestoreTarget => {
-  const history = chats()
-  const sessions = memory()
+  const history = getChats()
+  const sessions = getSessions()
   const files = getWorkspace()
   return {
     chats: {
@@ -240,22 +239,4 @@ export const appRestoreTarget = (): RestoreTarget => {
   }
 }
 
-/** When the last backup was made on this device (a time, nothing of its content). */
-const KEY = storageKey('last-backup')
-
-export const readLastBackup = (): number | undefined => {
-  try {
-    const value = Number(localStorage.getItem(KEY))
-    return Number.isFinite(value) && value > 0 ? value : undefined
-  } catch {
-    return undefined
-  }
-}
-
-export const writeLastBackup = (at: number): void => {
-  try {
-    localStorage.setItem(KEY, String(at))
-  } catch {
-    /* private mode: not remembered */
-  }
-}
+export { readLastBackup, writeLastBackup } from './last-backup.ts'

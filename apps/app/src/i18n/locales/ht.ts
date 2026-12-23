@@ -1159,6 +1159,10 @@ const ht: Catalog = {
     'Yo efase tout bagay sou aparèy sa a nan yon lòt onglè aplikasyon an, kidonk onglè sa a rekòmanse.',
   'tabs.restored':
     'Yo restore yon sovgad nan yon lòt onglè aplikasyon an, kidonk onglè sa a rekòmanse avè l.',
+  'outdated.data':
+    'Done ou yo toujou la, sou aparèy sa a. Yon vèsyon pi nouvo aplikasyon an pran yo an chaj, epi paj ki pi ansyen sa a pa ka li yo. Rechaje pou jwenn vèsyon ki pi nouvo a.',
+  'outdated.still':
+    'Sa a toujou se ansyen vèsyon an. Fèmen lòt onglè ak fenèt aplikasyon an, asire ou sou entènèt, epi rechaje.',
   'app.crashed': 'Gen yon bagay ki pa mache sou ekran sa a.',
   'app.resetChat': 'Reyinisyalize konvèsasyon sa a',
   'pwa.offline':

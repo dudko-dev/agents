@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { VirtualFileSystem, parseSkillMarkdown, type Skill } from '@dudko.dev/agent-web'
 import { STORAGE, onOtherTabChange } from '../storage.ts'
+import { portSide } from '../state/side.ts'
 import {
   SKILL_LIMITS,
   checkSkill,
@@ -147,7 +148,9 @@ let store: SkillsStore | undefined
 /** The app's one store of the person's skills (IndexedDB is opened at the first read). */
 export const getSkillsStore = (builtin: Iterable<string>): SkillsStore => {
   if (store) return store
-  store = new SkillsStore(new VirtualFileSystem({ dbName: STORAGE.skills }), builtin)
+  const ports = portSide()
+  const files = new VirtualFileSystem(ports ? { store: ports.skills } : { dbName: STORAGE.skills })
+  store = new SkillsStore(files, builtin)
   // Another window added or removed a skill: read them again (a burst is one read).
   onOtherTabChange('skills', () => void store?.reload().catch(() => {}))
   return store

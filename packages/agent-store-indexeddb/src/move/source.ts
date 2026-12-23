@@ -5,15 +5,27 @@
 // at the version the NEXT release uses (`plan.ts`), which is higher than the one the previous
 // release opens, so from then on its code gets a `VersionError` instead of data - and the tabs of it
 // that are open are told at once (`versionchange`: the previous release closes its connection and
-// starts over). The upgrade changes nothing: no store is created, none deleted, no record touched.
-// A database that was not there is made empty, at that version, for the same reason: a tab of the
-// previous release that has not written yet must not be able to start writing into a database this
-// move will never look at again.
+// starts over). The upgrade deletes no store and touches no record. A database that was not there
+// is made empty, at that version, for the same reason: a tab of the previous release that has not
+// written yet must not be able to start writing into a database this move will never look at again.
+// A store the app's code expects and a database lacks is made empty (`OLD_SCHEMAS`): at the new
+// version nothing else would make it.
 //
 // Nothing here ever writes a record, and nothing reads a store the move does not name: the key and
 // the secrets of `agent-app` (`keys`, `secrets`) are never opened by a transaction of the move.
 import { openDatabase, type Database } from '../idb.ts'
 import { materialize } from './canonical.ts'
+import { OLD_SCHEMAS, type OldStoreShape } from './schemas.ts'
+
+/** Make the stores of `name`'s layout that `db` lacks: in its upgrade. */
+const complete = (name: string, db: Database): void => {
+  const schemas: Readonly<Record<string, Readonly<Record<string, OldStoreShape>>>> = OLD_SCHEMAS
+  for (const [store, { keyPath, index }] of Object.entries(schemas[name] ?? {})) {
+    if (db.objectStoreNames.contains(store)) continue
+    const made = db.createObjectStore(store, keyPath === undefined ? undefined : { keyPath })
+    if (index !== undefined) made.createIndex(index, index)
+  }
+}
 
 /** A store of old records, read one at a time. */
 export interface OldStore {
@@ -89,8 +101,9 @@ export class IdbSource {
         const db = await openDatabase(
           name,
           version,
-          (_db, _tx, oldVersion) => {
+          (upgrading, _tx, oldVersion) => {
             if (oldVersion === 0) source.created.add(name)
+            complete(name, upgrading)
           },
           {
             blocked: () => hooks.blocked?.(name),

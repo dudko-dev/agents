@@ -359,6 +359,37 @@ jobs:
           path: apps/app/test-results/
           retention-days: 7
 
+  # The app built WITH the storage switch (off in the released build): the move from what the
+  # build without it wrote, the screens a start shows, and the app on the new store.
+  e2e-app-switch:
+    name: Browser (app, storage switch)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Chromium
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && pnpm --filter @dudko.dev/agent-web-react exec playwright install --with-deps chromium
+      - run: pnpm nx run app:build
+      - run: pnpm --filter app exec vite build --outDir dist-switch
+        env:
+          APP_STORAGE_SWITCH: 'on'
+      - run: pnpm --filter app run test:e2e:switch
+      - name: Upload traces on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-traces-app-switch
+          path: apps/app/test-results/
+          retention-days: 7
+
   e2e-site:
     name: Browser (app under the site's headers ${{ matrix.shard }}/5)
     needs: changes

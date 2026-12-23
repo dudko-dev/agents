@@ -173,6 +173,20 @@ export class PortSettings {
     })
   }
 
+  /**
+   * The settings as they are stored, after the changes made so far were written or failed to be:
+   * nothing this page holds over them. Undefined where they cannot be read.
+   */
+  storedSettings(): Promise<AppSettings | undefined> {
+    return this.turn.write(async () => {
+      try {
+        return parseSettings((await this.storedRow()).raw)
+      } catch {
+        return undefined
+      }
+    })
+  }
+
   /** The changes made so far are written (or have failed to be). */
   flush(): Promise<void> {
     return this.turn.write(async () => undefined)

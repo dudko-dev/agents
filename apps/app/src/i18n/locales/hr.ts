@@ -1192,6 +1192,10 @@ const hr: Catalog = {
     'Sve na ovom uređaju izbrisano je u drugoj kartici aplikacije, pa je ova kartica počela ispočetka.',
   'tabs.restored':
     'U drugoj kartici aplikacije vraćena je sigurnosna kopija, pa je ova kartica počela ispočetka s njom.',
+  'outdated.data':
+    'Vaši su podaci i dalje ovdje, na ovom uređaju. Preuzela ih je novija verzija aplikacije i ova ih starija stranica ne može pročitati. Ponovno učitajte da biste dobili noviju verziju.',
+  'outdated.still':
+    'Ovo je i dalje starija verzija. Zatvorite ostale kartice i prozore aplikacije, provjerite jeste li na mreži i ponovno učitajte.',
   'app.crashed': 'Nešto je pošlo po zlu na ovom zaslonu.',
   'app.resetChat': 'Poništi ovaj razgovor',
   'pwa.offline':

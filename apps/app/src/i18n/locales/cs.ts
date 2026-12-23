@@ -1179,6 +1179,10 @@ const cs: Catalog = {
     'Vše v tomto zařízení bylo smazáno v jiné kartě aplikace, proto se tato karta spustila znovu.',
   'tabs.restored':
     'V jiné kartě aplikace byla obnovena záloha, proto se tato karta spustila znovu s ní.',
+  'outdated.data':
+    'Vaše data jsou stále tady, v tomto zařízení. Převzala je novější verze aplikace a tato starší stránka je neumí přečíst. Načtěte znovu a získáte novější verzi.',
+  'outdated.still':
+    'Tohle je stále starší verze. Zavřete ostatní karty a okna aplikace, zkontrolujte, že jste online, a načtěte znovu.',
   'app.crashed': 'Na této obrazovce se něco pokazilo.',
   'app.resetChat': 'Obnovit tuto konverzaci',
   'pwa.offline':

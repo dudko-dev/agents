@@ -447,7 +447,8 @@ h1 {
   background: var(--c-hover);
 }
 
-.btn:disabled {
+.btn:disabled,
+.btn[aria-disabled='true'] {
   opacity: 0.6;
   cursor: default;
 }
@@ -998,12 +999,18 @@ h1 {
   margin-bottom: 4px;
 }
 
+.empty h1,
 .empty h2 {
   font-size: 1.375rem;
 }
 
 .empty p {
   color: var(--c-text-muted);
+}
+
+/* A live region still without its words takes no room, and stays one. */
+.empty [role='status']:empty {
+  position: absolute;
 }
 
 .empty__try {

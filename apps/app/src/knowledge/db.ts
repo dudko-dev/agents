@@ -61,6 +61,14 @@ const result = <T>(r: IDBRequest<T>): Promise<T> =>
     r.onerror = () => reject(r.error)
   })
 
+/**
+ * What a page tells its index worker before the first request: where the index is kept. The worker
+ * is a realm of its own - the page's choice (`state/side.ts`) is not in it.
+ */
+export interface IndexSetup {
+  setup: { side: 'old'; version: number } | { side: 'ports' }
+}
+
 export class IdbKnowledgeStore implements KnowledgeStore {
   private opened: Promise<IDBDatabase> | undefined
   /**
@@ -74,16 +82,25 @@ export class IdbKnowledgeStore implements KnowledgeStore {
   private closed = false
   private readonly onClosed: () => void
   private readonly database: Database
+  private readonly version: () => number
 
-  /** `database`: on the storage ports the documents and chunks have one of their own. */
-  constructor(onClosed: () => void, database: Database = DB) {
+  /**
+   * `database`: on the storage ports the documents and chunks have one of their own. `version`:
+   * asked at each open (the index's worker hears from its page which one).
+   */
+  constructor(
+    onClosed: () => void,
+    database: Database = DB,
+    version: () => number = () => OPEN_AT.knowledge,
+  ) {
     this.onClosed = onClosed
     this.database = database
+    this.version = version
   }
 
   private openRequest(): Promise<IDBDatabase> {
     return new Promise<IDBDatabase>((resolve, reject) => {
-      const req = indexedDB.open(this.database, OPEN_AT.knowledge)
+      const req = indexedDB.open(this.database, this.version())
       req.onupgradeneeded = () => {
         const db = req.result
         if (!db.objectStoreNames.contains(META)) db.createObjectStore(META)

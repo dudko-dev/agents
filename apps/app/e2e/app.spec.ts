@@ -110,6 +110,9 @@ test('a chat run end to end; a reload keeps the key (vault) and the chat (histor
   expect(executor.system).toContain('Answer in the language of the user')
   expect(executor.tools).toEqual(expect.arrayContaining(['run_js', 'run_sql', 'sql_tables']))
 
+  // The answer shows while the run is still going; the chat is saved once it is over, and then
+  // the list beside it has it. A reload before that leaves the turn out.
+  await expect(page.locator('.awr-history__title')).toHaveText(['What is the capital of France?'])
   await page.reload()
   await expect(answer(page)).toHaveText('Paris is the capital of France.')
   await expect(page.getByRole('heading', { name: 'Your assistant, in this browser' })).toHaveCount(

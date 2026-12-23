@@ -4,6 +4,7 @@
 import 'fake-indexeddb/auto'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { openVersion, useRaised } from '../src/state/versions.ts'
 import { DATABASES, OPEN_AT, STORAGE } from '../src/storage.ts'
 
 const modelsDb = await import('../src/state/models-db.ts')
@@ -164,4 +165,23 @@ test('turning search off leaves a raised index where it is', async () => {
     all: [{ key: 'file:/a.md' }],
   })
   await assert.rejects(new IdbKnowledgeStore(() => {}).meta(), { name: 'VersionError' })
+})
+
+test('a database the start found raised is opened one above, and its records read', async () => {
+  const [held] = (await contents(STORAGE.memory, 'facts')).all as { text: string }[]
+  assert.equal(openVersion(STORAGE.memory), OPEN_AT.memory)
+  useRaised([STORAGE.memory])
+  try {
+    assert.equal(openVersion(STORAGE.memory), OPEN_AT.memory + 1)
+    assert.equal(openVersion(STORAGE.models), OPEN_AT.models)
+    const notes = new FactsStore()
+    await notes.load()
+    assert.deepEqual(
+      notes.list().map((n) => n.text),
+      [held!.text],
+    )
+  } finally {
+    useRaised([])
+  }
+  assert.throws(() => openVersion('agent-app-nothing'), /no version is known/)
 })
