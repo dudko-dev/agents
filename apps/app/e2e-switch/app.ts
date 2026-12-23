@@ -67,3 +67,14 @@ export const texts = ['Tell me about alpha', 'About alpha.', 'Tell me about brav
 export const shows = async (page: Page, expected: string[]) => {
   for (const text of expected) await expect(page.getByText(text).first()).toBeVisible()
 }
+
+/** A window that does not load itself again when its databases are raised: it only lets them go. */
+export const staysOpen = () => {
+  Object.defineProperty(IDBDatabase.prototype, 'onversionchange', {
+    configurable: true,
+    get: () => null,
+    set(this: IDBDatabase) {
+      this.addEventListener('versionchange', () => this.close())
+    },
+  })
+}

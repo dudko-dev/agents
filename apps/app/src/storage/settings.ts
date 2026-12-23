@@ -11,6 +11,9 @@
 // two values cannot say which was chosen last, so nothing is loosened over a newer row. Only a
 // permission chosen STRICTER than what is stored (`stricter.ts`) stays, in this page, for this
 // visit, and is not written over the other tab's choice until the person chooses it again.
+//
+// A window of the release before writes its settings to its own key still (`takeOver`): the text
+// it had when last looked at is kept as `kv` `settings`/`previous-window`.
 import { encodeStored, unplain } from '@dudko.dev/agent-store-indexeddb'
 import { setServers } from '../providers/servers.ts'
 import { isFrozen } from '../state/other-tabs.ts'
@@ -22,7 +25,7 @@ import {
 } from '../state/settings.ts'
 import { onStoreSettings, tellStoreSettings } from '../storage.ts'
 import { asObject, locked, turns, type PortBackend } from './ports.ts'
-import { BUDGETED, STRICTER, type Tighten } from './stricter.ts'
+import { BUDGETED, STRICTER, takenOver, type Tighten } from './stricter.ts'
 
 const NS = 'settings'
 
@@ -86,7 +89,7 @@ export class PortSettings {
     this.dbName = options.dbName
   }
 
-  private async stored(key: 'app' | 'last-backup') {
+  private async stored(key: 'app' | 'last-backup' | 'previous-window') {
     return asObject(await this.backend.call('kv.get', { ns: NS, key }))
   }
 
@@ -184,6 +187,51 @@ export class PortSettings {
       } catch {
         return undefined
       }
+    })
+  }
+
+  /**
+   * What a window of the release before changed under its own key (`text`: what it holds now)
+   * since it was last looked at here: what that makes STRICTER is written, nothing looser
+   * (`takenOver`). At the first look there is nothing to compare with but the row the move wrote.
+   * Resolves with the settings as they are then, where something was taken over.
+   */
+  takeOver(text: string | null): Promise<AppSettings | undefined> {
+    return this.turn.write(async () => {
+      if (text === null) return undefined
+      let values: Fields = {}
+      let next: AppSettings | undefined
+      try {
+        await locked(`agent-store:${this.dbName ?? ''}:${NS}`, async () => {
+          if (isFrozen()) return
+          const seen = await this.stored('previous-window')
+          this.seen(await this.storedRow())
+          const before = seen === null ? (this.row.raw ?? text) : String(seen.json)
+          const base = this.base()
+          values = takenOver(base, parseSettings(before), parseSettings(text))
+          if (Object.keys(values).length) {
+            const tried = JSON.stringify(apply(base, values))
+            const json = await encodeStored(JSON.parse(tried))
+            const put = asObject(await this.backend.call('kv.put', { ns: NS, key: 'app', json }))
+            this.row = { raw: tried, seq: Number(put?.changeSeq) }
+            this.kept = undefined
+            next = this.read()
+            tellStoreSettings(this.dbName)
+          }
+          // After the settings: a death in between looks again.
+          // Where only this fails the next look takes the same again.
+          if (seen === null || before !== text)
+            await this.backend
+              .call('kv.put', { ns: NS, key: 'previous-window', json: text })
+              .catch((error: unknown) => console.warn('[app] settings look not noted', error))
+        })
+      } catch (error) {
+        // Not written: stricter in this page all the same.
+        this.drop(values)
+        next = this.read()
+        this.tell(error)
+      }
+      return next
     })
   }
 

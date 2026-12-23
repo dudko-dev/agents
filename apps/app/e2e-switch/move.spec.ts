@@ -12,6 +12,7 @@ import {
   script,
   send,
   shows,
+  staysOpen,
   texts,
 } from './app.ts'
 import { newBuild, oldBuild } from './builds.ts'
@@ -469,4 +470,72 @@ test('"Delete everything" with the old databases raised and the search index run
     await expect(tab.getByRole('button', { name: /^Google AI/ })).toBeVisible()
     await expect(tab.locator('[data-testid^="switch-"]')).toHaveCount(0)
   }
+})
+
+/** The settings' row of the new store. */
+const movedSettings = async (page: Page) => {
+  const rows = JSON.parse(await everything(page, 'agent-app-store')) as unknown[][]
+  const row = rows
+    .flat()
+    .find((r) => (r as { ns?: string }).ns === 'settings' && (r as { key?: string }).key === 'app')
+  if (!row) return undefined
+  // The store keeps the value as its JSON text.
+  return JSON.parse((row as { json: string }).json) as { localSearch: boolean }
+}
+
+test('a window of the release before left open: what it makes stricter is taken over, after the move too', async ({
+  context,
+  page,
+}) => {
+  await mockGemini(page, script)
+  await page.addInitScript(staysOpen)
+  await oldBuild(page)
+  await begin(page)
+  await send(page, 'alpha')
+  await saved(page, 'agent-app-chats', 'About alpha.')
+
+  const next = await context.newPage()
+  await mockGemini(next, script)
+  await next.goto('./')
+  await shows(next, ['About alpha.'])
+  expect((await movedSettings(next))?.localSearch).toBe(true)
+  // The old window was not told that anything was deleted.
+  await expect(page.getByTestId('replaced-note')).toHaveCount(0)
+
+  // Switched off in the old window, whose settings are still where they were.
+  await openSettings(page, 'Memory')
+  await page.getByRole('switch', { name: 'Search my files and chats' }).uncheck()
+  await expect.poll(async () => (await movedSettings(next))?.localSearch).toBe(false)
+  await openSettings(next, 'Memory')
+  const search = next.getByRole('switch', { name: 'Search my files and chats' })
+  await expect(search).not.toBeChecked()
+
+  // Switched on again in the app: the old window's "off" is not taken a second time.
+  await search.check()
+  await expect.poll(async () => (await movedSettings(next))?.localSearch).toBe(true)
+  await next.reload()
+  await shows(next, ['About alpha.'])
+  await openSettings(next, 'Memory')
+  await expect(search).toBeChecked()
+  expect((await movedSettings(next))?.localSearch).toBe(true)
+
+  // And nothing it makes looser is taken: off here, "on" there.
+  await next.getByRole('switch', { name: 'Search my files and chats' }).uncheck()
+  await expect.poll(async () => (await movedSettings(next))?.localSearch).toBe(false)
+  await page.getByRole('switch', { name: 'Search my files and chats' }).check()
+  await next.reload()
+  await shows(next, ['About alpha.'])
+  expect((await movedSettings(next))?.localSearch).toBe(false)
+
+  // Changed there while no tab of the app is open: taken at its next start.
+  await openSettings(next, 'Memory')
+  await search.check()
+  await expect.poll(async () => (await movedSettings(next))?.localSearch).toBe(true)
+  await next.close()
+  await page.getByRole('switch', { name: 'Search my files and chats' }).uncheck()
+  const later = await context.newPage()
+  await mockGemini(later, script)
+  await later.goto('./')
+  await shows(later, ['About alpha.'])
+  await expect.poll(async () => (await movedSettings(later))?.localSearch).toBe(false)
 })

@@ -731,6 +731,11 @@ export const onSettingsWritten = (listener: (settings: AppSettings) => void): ((
   return () => written.delete(listener)
 }
 
+/** Written here by no screen (what an old window made stricter): the same listeners are told. */
+export const tellSettingsWritten = (settings: AppSettings): void => {
+  for (const listener of written) listener(settings)
+}
+
 /**
  * Another tab changed the settings: `apply` gets them read again from the storage, migrated and
  * checked as any read is (`parseSettings`) - never the other tab's text as it came.

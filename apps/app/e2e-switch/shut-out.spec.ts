@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { expect, test } from '../e2e/test.ts'
 import type { BrowserContext, Page } from '@playwright/test'
 import { connectGoogle, mockGemini, plan, type GeminiCall } from '../e2e/providers.ts'
+import { staysOpen } from './app.ts'
 import { serveBuilds } from './builds.ts'
 
 test.use({ serviceWorkers: 'allow' })
@@ -21,17 +22,6 @@ const script = (c: GeminiCall) => {
 
 /** A release from before pages could say which build they are (#682), where its build is. */
 const SILENT = process.env.SWITCH_SILENT_DIST
-
-/** A window that does not load itself again when its databases are raised: it only lets them go. */
-const staysOpen = () => {
-  Object.defineProperty(IDBDatabase.prototype, 'onversionchange', {
-    configurable: true,
-    get: () => null,
-    set(this: IDBDatabase) {
-      this.addEventListener('versionchange', () => this.close())
-    },
-  })
-}
 
 /** How often the page has been loaded from now on (a route of the app taken is not a load). */
 const loads = (page: Page) => {
@@ -96,6 +86,8 @@ test('a window of the live release is loaded again, with the data, once nothing 
     await old.waitForTimeout(PAST_ASKING)
     expect(await stale()).toBe(true)
     await expect(box(old)).toHaveValue('half a thought')
+    // Shut out, and not told that anything was deleted.
+    await expect(old.getByTestId('replaced-note')).toHaveCount(0)
 
     await box(old).fill('')
     // Asked again by the page's own clock: nobody tells the worker here.

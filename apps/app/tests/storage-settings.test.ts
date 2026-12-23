@@ -619,3 +619,98 @@ describe('two tabs at random', () => {
     }
   })
 })
+
+describe('what a window of the release before wrote to its own key', () => {
+  /** The settings as that release writes them: the whole of them, as text. */
+  const old = (chosen: Partial<AppSettings> = {}) =>
+    JSON.stringify({ ...DEFAULT_SETTINGS, ...chosen })
+
+  /** A moved store: the row is what the move wrote of `text`; then the app is open on it. */
+  const moved = async (text: string) => {
+    const t = await two()
+    await t.backend.call('kv.put', { ns: 'settings', key: 'app', json: JSON.parse(text) })
+    await t.a.load()
+    await t.a.settings.takeOver(text)
+    return t
+  }
+
+  test('only what it made stricter is taken over', async () => {
+    const start = old({ webSearch: true, memory: false, approvalMode: 'ask-writes' })
+    const { a, stored } = await moved(start)
+    const told = await a.settings.takeOver(
+      old({ webSearch: false, memory: true, approvalMode: 'ask-all' }),
+    )
+    for (const now of [a.read(), await stored(), told!]) {
+      assert.equal(now.webSearch, false)
+      assert.equal(now.approvalMode, 'ask-all')
+      assert.equal(now.memory, false)
+    }
+    await a.settings.takeOver(old({ webSearch: false, approvalMode: 'autopilot' }))
+    assert.equal(a.read().approvalMode, 'ask-all')
+  })
+
+  test('what the person loosens afterwards stays loose, over every later look', async () => {
+    const { a, b, stored } = await moved(old({ webSearch: true }))
+    await a.settings.takeOver(old({ webSearch: false }))
+    await a.update({ webSearch: true })
+    await a.settings.takeOver(old({ webSearch: false }))
+    // Another page of the app, or this one at its next start: the same old text.
+    await b.load()
+    await b.settings.takeOver(old({ webSearch: false }))
+    // And a change of something else in the old window.
+    await b.settings.takeOver(old({ webSearch: false, runJs: false }))
+    assert.equal((await stored()).webSearch, true)
+    assert.equal((await stored()).runJs, false)
+  })
+
+  test('what was strict there before the move does not come back with a later change', async () => {
+    const start = old({
+      agentPrefs: { maxToolCalls: 5, maxPlanSteps: 3 },
+      skillsOff: ['one'],
+      modelTuning: { 'google|g': { outputCap: 1000 }, 'google|h': { outputCap: 1000 } },
+    })
+    const { a, stored } = await moved(start)
+    await a.update({
+      agentPrefs: { maxToolCalls: 50, maxPlanSteps: 9 },
+      skillsOff: [],
+      modelTuning: { 'google|g': { outputCap: 9000 }, 'google|h': { outputCap: 9000 } },
+    })
+    await a.settings.takeOver(
+      old({
+        agentPrefs: { maxToolCalls: 5, maxPlanSteps: 2 },
+        skillsOff: ['one', 'two'],
+        modelTuning: { 'google|g': { outputCap: 1000 }, 'google|h': { outputCap: 500 } },
+      }),
+    )
+    const now = await stored()
+    assert.deepEqual(now.agentPrefs, { maxToolCalls: 50, maxPlanSteps: 2 })
+    assert.deepEqual(now.skillsOff, ['two'])
+    assert.equal(now.modelTuning?.['google|g']?.outputCap, 9000)
+    assert.equal(now.modelTuning?.['google|h']?.outputCap, 500)
+  })
+
+  test('the first look compares with what the move wrote: a change made meanwhile counts', async () => {
+    const { backend, a, stored } = await two()
+    const json = JSON.parse(old({ webSearch: true }))
+    await backend.call('kv.put', { ns: 'settings', key: 'app', json })
+    await a.load()
+    await a.settings.takeOver(old({ webSearch: false }))
+    assert.equal((await stored()).webSearch, false)
+  })
+
+  test('where it cannot be written the page is stricter, and the next look writes it', async () => {
+    const { a, stored } = await moved(old({ webSearch: true }))
+    await a.as('put', () => a.settings.takeOver(old({ webSearch: false })))
+    assert.equal(a.read().webSearch, false)
+    assert.equal(a.told(), 1)
+    assert.equal((await stored()).webSearch, true)
+    await a.settings.takeOver(old({ webSearch: false }))
+    assert.equal((await stored()).webSearch, false)
+  })
+
+  test('nothing there, nothing to do', async () => {
+    const { a, backend } = await two()
+    await a.settings.takeOver(null)
+    assert.equal(await backend.call('kv.get', { ns: 'settings', key: 'previous-window' }), null)
+  })
+})
