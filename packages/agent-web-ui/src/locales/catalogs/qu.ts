@@ -18,6 +18,7 @@ export const catalog: AgentLabelCatalog = {
   toolCalls: { one: '{count} herramienta waqyay', other: '{count} herramienta waqyaykuna' },
   answerThoughts: 'Kutichiymanta yuyaykuy',
   answerStopped: 'Sayachisqa.',
+  answerInterrupted: 'Manaraq kutichiy tukuchkaptinmi kuchusqa karqan.',
   stepThoughts: 'Yuyaykuy',
   usageTitle: 'Kay kutichiypaq tokenkuna llamk’achisqa, sapa laya',
   planned: 'Plan',
@@ -206,6 +207,7 @@ export const catalog: AgentLabelCatalog = {
   consentAllowed: 'saqisqa',
   consentDenied: 'mana nisqa',
   consentDeniedReason: 'mana nisqa: {reason}',
+  consentUnanswered: 'mana kutichisqa',
   questionLead: 'Yanapaqqa tapusunki',
   questionSeveral: 'Hukta utaq achkata akllay, chaymanta Apachiy.',
   questionOther: 'Huk…',
@@ -241,6 +243,7 @@ export const catalog: AgentLabelCatalog = {
   sessionBusyRun: 'Kay chatpa huk kutichiynin tukunankama suyachkan…',
   fromAnotherTab: 'huk pestañamanta',
   failed: 'pantasqa',
+  toolUnfinished: 'mana tukusqa',
   toolCostTitle:
     'Argumentokunaq, modelo ñawinchasqan resultadopa tokenninkuna yaqa yupasqa, waqyay hayk’a unarqan chaypas',
   'tier.light': 'llamp’u',

@@ -21,6 +21,7 @@ const Map<String, Object> catalogSrLatn = {
   },
   'answerThoughts': 'Razmišljanje o odgovoru',
   'answerStopped': 'Zaustavljeno.',
+  'answerInterrupted': 'Prekinuto pre nego što je odgovor bio gotov.',
   'stepThoughts': 'Razmišljanje',
   'usageTitle': 'Tokeni potrošeni na ovaj odgovor, po vrsti',
   'planned': 'Plan',
@@ -205,6 +206,7 @@ const Map<String, Object> catalogSrLatn = {
   'consentAllowed': 'dozvoljeno',
   'consentDenied': 'odbijeno',
   'consentDeniedReason': 'odbijeno: {reason}',
+  'consentUnanswered': 'bez odgovora',
   'questionLead': 'Asistent vas pita',
   'questionSeveral': 'Izaberite jednu ili više, zatim Pošalji.',
   'questionOther': 'Drugo…',
@@ -242,6 +244,7 @@ const Map<String, Object> catalogSrLatn = {
   'sessionBusyRun': 'Čeka se da se završi drugi odgovor u ovom razgovoru…',
   'fromAnotherTab': 'iz druge kartice',
   'failed': 'nije uspelo',
+  'toolUnfinished': 'nije završeno',
   'toolCostTitle':
       'Procenjeni tokeni argumenata i rezultata koji je model pročitao, i trajanje poziva',
   'tier.light': 'laki',

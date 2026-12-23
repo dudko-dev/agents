@@ -27,6 +27,7 @@ const Map<String, Object> catalogBe = {
   },
   'answerThoughts': 'Разважанні над адказам',
   'answerStopped': 'Спынена.',
+  'answerInterrupted': 'Перарвана, перш чым адказ быў гатовы.',
   'stepThoughts': 'Разважанні',
   'usageTitle': 'Токены, патрачаныя на гэты адказ, па відах',
   'planned': 'План',
@@ -214,6 +215,7 @@ const Map<String, Object> catalogBe = {
   'consentAllowed': 'дазволена',
   'consentDenied': 'адхілена',
   'consentDeniedReason': 'адхілена: {reason}',
+  'consentUnanswered': 'без адказу',
   'questionLead': 'Асістэнт пытаецца ў вас',
   'questionSeveral': 'Выберыце адзін ці некалькі варыянтаў і націсніце «Адправіць».',
   'questionOther': 'Іншае…',
@@ -251,6 +253,7 @@ const Map<String, Object> catalogBe = {
   'sessionBusyRun': 'Чакаем, пакуль скончыцца іншы адказ у гэтым чаце…',
   'fromAnotherTab': 'з іншай укладкі',
   'failed': 'памылка',
+  'toolUnfinished': 'не завершана',
   'toolCostTitle':
       'Прыкладная колькасць токенаў у аргументах і ў выніку, які прачытала мадэль, і працягласць выкліку',
   'tier.light': 'лёгкая',

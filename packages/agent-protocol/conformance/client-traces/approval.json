@@ -655,7 +655,20 @@
        "cachedInputTokens": 0,
        "cacheWriteTokens": 0
       },
-      "skills": []
+      "skills": [],
+      "approvals": [
+       {
+        "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
+        "name": "write_note",
+        "input": {
+         "text": "buy milk"
+        },
+        "readOnly": false,
+        "stepId": "direct",
+        "rule": "write_note",
+        "status": "pending"
+       }
+      ]
      }
     ],
     "seq": 2,
@@ -826,7 +839,20 @@
        "cachedInputTokens": 0,
        "cacheWriteTokens": 0
       },
-      "skills": []
+      "skills": [],
+      "approvals": [
+       {
+        "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
+        "name": "write_note",
+        "input": {
+         "text": "buy milk"
+        },
+        "readOnly": false,
+        "stepId": "direct",
+        "rule": "write_note",
+        "status": "pending"
+       }
+      ]
      }
     ],
     "seq": 2,
@@ -997,7 +1023,20 @@
        "cachedInputTokens": 0,
        "cacheWriteTokens": 0
       },
-      "skills": []
+      "skills": [],
+      "approvals": [
+       {
+        "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
+        "name": "write_note",
+        "input": {
+         "text": "buy milk"
+        },
+        "readOnly": false,
+        "stepId": "direct",
+        "rule": "write_note",
+        "status": "pending"
+       }
+      ]
      }
     ],
     "seq": 2,
@@ -1168,7 +1207,20 @@
        "cachedInputTokens": 0,
        "cacheWriteTokens": 0
       },
-      "skills": []
+      "skills": [],
+      "approvals": [
+       {
+        "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
+        "name": "write_note",
+        "input": {
+         "text": "buy milk"
+        },
+        "readOnly": false,
+        "stepId": "direct",
+        "rule": "write_note",
+        "status": "pending"
+       }
+      ]
      }
     ],
     "seq": 2,
@@ -1339,7 +1391,20 @@
        "cachedInputTokens": 0,
        "cacheWriteTokens": 0
       },
-      "skills": []
+      "skills": [],
+      "approvals": [
+       {
+        "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
+        "name": "write_note",
+        "input": {
+         "text": "buy milk"
+        },
+        "readOnly": false,
+        "stepId": "direct",
+        "rule": "write_note",
+        "status": "pending"
+       }
+      ]
      }
     ],
     "seq": 2,
@@ -1490,7 +1555,20 @@
        "cachedInputTokens": 0,
        "cacheWriteTokens": 0
       },
-      "skills": []
+      "skills": [],
+      "approvals": [
+       {
+        "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
+        "name": "write_note",
+        "input": {
+         "text": "buy milk"
+        },
+        "readOnly": false,
+        "stepId": "direct",
+        "rule": "write_note",
+        "status": "pending"
+       }
+      ]
      }
     ],
     "seq": 2,
@@ -1661,7 +1739,20 @@
        "cachedInputTokens": 0,
        "cacheWriteTokens": 0
       },
-      "skills": []
+      "skills": [],
+      "approvals": [
+       {
+        "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
+        "name": "write_note",
+        "input": {
+         "text": "buy milk"
+        },
+        "readOnly": false,
+        "stepId": "direct",
+        "rule": "write_note",
+        "status": "pending"
+       }
+      ]
      }
     ],
     "seq": 2,
@@ -1832,7 +1923,20 @@
        "cachedInputTokens": 0,
        "cacheWriteTokens": 0
       },
-      "skills": []
+      "skills": [],
+      "approvals": [
+       {
+        "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
+        "name": "write_note",
+        "input": {
+         "text": "buy milk"
+        },
+        "readOnly": false,
+        "stepId": "direct",
+        "rule": "write_note",
+        "status": "pending"
+       }
+      ]
      }
     ],
     "seq": 2,

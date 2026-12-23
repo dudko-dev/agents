@@ -399,7 +399,9 @@ for (const waking of [
       await expect(answers(b).last()).toHaveText('First job done.')
       await expect(note(b)).toHaveCount(0)
       await expect.poll(() => heldIn(a)).toBeGreaterThan(0)
-      expect(await savedTurns(b)).toEqual(['user: hello', 'assistant: Answer: hello'])
+      // A saved its message as it was sent, and nothing since.
+      const sent = ['user: first job', 'assistant: ']
+      expect(await savedTurns(b)).toEqual(['user: hello', 'assistant: Answer: hello', ...sent])
 
       // B's turn: the session is free, the agent's memory has A's turn; B saves its own.
       await send(b, 'second job')
@@ -413,9 +415,17 @@ for (const waking of [
         .toEqual([
           'user: hello',
           'assistant: Answer: hello',
+          // Never B's copy of the turn it only followed: that is A's to save.
+          ...sent,
           'user: second job',
           'assistant: Answer: second job',
         ])
+      // ...and B goes on showing what it followed.
+      await expect(answers(b)).toHaveText([
+        'Answer: hello',
+        'First job done.',
+        'Answer: second job',
+      ])
 
       // A wakes and saves its turn late: in its place, before B's.
       expect(await waking.wakeA(a)).toBeGreaterThan(0)
@@ -433,8 +443,9 @@ for (const waking of [
       await expect(users(a)).toHaveText(['hello', 'first job', 'second job'])
       await expect(users(b)).toHaveText(['hello', 'first job', 'second job'])
       expect(await savedTurns(b)).toEqual(inOrder)
-      // B saved once, its own turn: never its copy of the turn it only followed (the page's wire,
-      // read before a reload starts it again).
+      // B saved its own turn once it was over (a copy saved while it ran is told as a draft), and
+      // never its copy of the turn it only followed (the page's wire, read before a reload starts
+      // it again).
       const chatSaves = (await wireOf(b)).filter(
         (m) => m.name.endsWith('storage:agent-app-chats') && m.data.includes('"kind":"chats"'),
       )

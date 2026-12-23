@@ -20,6 +20,7 @@ export const catalog: AgentLabelCatalog = {
   },
   answerThoughts: 'Gânduri despre răspuns',
   answerStopped: 'Oprit.',
+  answerInterrupted: 'Întrerupt înainte ca răspunsul să fie gata.',
   stepThoughts: 'Gânduri',
   usageTitle: 'Tokenuri folosite pentru acest răspuns, pe tipuri',
   planned: 'Plan',
@@ -204,6 +205,7 @@ export const catalog: AgentLabelCatalog = {
   consentAllowed: 'permis',
   consentDenied: 'refuzat',
   consentDeniedReason: 'refuzat: {reason}',
+  consentUnanswered: 'fără răspuns',
   questionLead: 'Asistentul vă întreabă',
   questionSeveral: 'Alegeți una sau mai multe, apoi Trimiteți.',
   questionOther: 'Altceva…',
@@ -241,6 +243,7 @@ export const catalog: AgentLabelCatalog = {
   sessionBusyRun: 'Se așteaptă să se termine celălalt răspuns din această conversație…',
   fromAnotherTab: 'din altă filă',
   failed: 'eșuat',
+  toolUnfinished: 'neterminat',
   toolCostTitle:
     'Tokenuri estimate ale argumentelor și ale rezultatului citit de model, plus durata apelului',
   'tier.light': 'ușor',

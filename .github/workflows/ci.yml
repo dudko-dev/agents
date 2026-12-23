@@ -383,10 +383,11 @@ jobs:
           APP_STORAGE_SWITCH: 'on'
       # The releases a window may still run when the switch is deployed, built from their commits:
       # the live one, and one from before the page that says it is out of date (#675). Move
-      # LIVE_RELEASE on to what is deployed before the switch is turned on.
+      # LIVE_RELEASE on to what is deployed before the switch is turned on. It has to save a turn
+      # while it is answered (#679): move.spec.ts moves one that was left unfinished.
       - name: Build the releases before the switch
         env:
-          LIVE_RELEASE: 4705b83b953f4ee66a8559be9378870624c73067
+          LIVE_RELEASE: 9f411d97ede9c31af10b96a9da242ae2ed3a88ce
           EARLIER_RELEASE: 1be1bf96d584c7c02403f0c3df39b864e8f6b7ef
         run: |
           for release in "live:$LIVE_RELEASE" "earlier:$EARLIER_RELEASE"; do

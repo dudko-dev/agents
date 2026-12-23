@@ -940,3 +940,32 @@ test('StepList: the step row never reads "undefined" - 1-based with a total, 0-b
     )
   }
 })
+
+test('StepList: a turn read again says what had no result, and that a request was not answered', () => {
+  const step: StepView = {
+    id: 'a',
+    index: 1,
+    total: 1,
+    step: { id: 'a', description: 'Step a' },
+    text: '',
+    reasoning: '',
+    toolCalls: [{ name: 'write', input: {}, ok: false, status: 'done', unfinished: true }],
+    status: 'done',
+    blocked: true,
+  }
+  const approvals: ApprovalView[] = [
+    {
+      id: 'x',
+      stepId: 'a',
+      name: 'write',
+      input: {},
+      readOnly: false,
+      status: 'denied',
+      unanswered: true,
+    },
+  ]
+  const out = html(createElement(StepList, { steps: [step], approvals }))
+  assert.match(out, /awr-tool--unfinished[\s\S]*not finished/)
+  assert.match(out, /awr-tool--approval-unanswered[\s\S]*not answered/)
+  assert.doesNotMatch(out, />failed<|denied/)
+})

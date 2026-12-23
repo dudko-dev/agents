@@ -4,8 +4,16 @@
 // as `ChatHistoryStore` is held by the differential test in
 // `packages/agent-store-indexeddb/e2e/adapters-chats.spec.ts`.
 import assert from 'node:assert/strict'
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { describe, test } from 'node:test'
-import type { ChatBase, ChatMark, ChatMessage, ChatRecord } from '@dudko.dev/agent-web-ui'
+import { onStorageChange, type StorageChange } from '@dudko.dev/agent-web'
+import {
+  CHAT_DRAFT_NOTICE,
+  type ChatBase,
+  type ChatMark,
+  type ChatMessage,
+  type ChatRecord,
+} from '@dudko.dev/agent-web-ui'
 import { createMemoryBackend } from '../../../packages/agent-protocol/storage/reference/memory.ts'
 import { PortChatHistory } from '../src/storage/chats.ts'
 import { unknownOp, type PortBackend } from '../src/storage/ports.ts'
@@ -224,6 +232,78 @@ describe('PortChatHistory', () => {
     const out = await a.save(view, baseOf(seen))
     assert.equal(out.merged, true)
     assert.deepEqual(said(out.record), ['message 0', 'message 1', 'message 2'])
+  })
+
+  test('a turn saved while it was answered is replaced, not added again, whoever saved since', async () => {
+    const backend = createMemoryBackend()
+    const a = new PortChatHistory(backend)
+    const b = new PortChatHistory(backend)
+    const q = msg(0, { content: 'q' })
+    const half = msg(1, { content: 'half', pending: true })
+    const first = await a.save(record([q, half]), undefined)
+    const drafts = new Map(first.record.messages.map((m) => [m.id, m.id]))
+    const theirs = (await b.get('chat'))!
+    const later = [msg(2, { content: 'their q' }), msg(3, { content: 'their a' })]
+    await b.save(record([...theirs.messages, ...later], { updatedAt: 1001 }), baseOf(theirs))
+    // As the hook saves it: nothing of it is `known`, the mark is of the unfinished write.
+    const base = { known: new Set<ChatMessage>(), updatedAt: 1000, mark: first.mark, drafts }
+    const whole = { ...half, content: 'whole', pending: false }
+    const out = await a.save(record([q, whole], { updatedAt: 1002 }), base)
+    assert.equal(out.merged, true)
+    assert.deepEqual(said(await b.get('chat')), ['q', 'whole', 'their q', 'their a'])
+  })
+
+  test('a turn saved while it was answered and then whole, nobody else writing, is no merge', async () => {
+    const store = new PortChatHistory(createMemoryBackend())
+    const q = msg(0, { content: 'q', runId: 'r1' })
+    const half = msg(1, { content: 'half', pending: true, runId: 'r1' })
+    const first = await store.save(record([q, half]), undefined)
+    const drafts = new Map(first.record.messages.map((m) => [m.id, m.id]))
+    // With no mark: the store's time says nobody wrote since.
+    const base = { known: new Set<ChatMessage>(), updatedAt: first.record.updatedAt, drafts }
+    const whole = { ...half, content: 'whole', pending: false }
+    const out = await store.save(record([q, whole], { updatedAt: 1002 }), base)
+    assert.equal(out.merged, false)
+    assert.deepEqual(said(await store.get('chat')), ['q', 'whole'])
+  })
+
+  test('a turn saved while it was answered, with no mark left: another window’s turn stays', async () => {
+    const memory = createMemoryBackend()
+    const a = new PortChatHistory(memory)
+    const b = new PortChatHistory(memory)
+    const q = msg(0, { content: 'q', runId: 'r1' })
+    const half = msg(1, { content: 'half', pending: true, runId: 'r1' })
+    const first = await a.save(record([q, half]), undefined)
+    const drafts = new Map(first.record.messages.map((m) => [m.id, m.id]))
+    const theirs = (await b.get('chat'))!
+    const later = [msg(2, { content: 'their q' }), msg(3, { content: 'their a' })]
+    await b.save(record([...theirs.messages, ...later], { updatedAt: 1001 }), baseOf(theirs))
+    // This window's write after theirs was a merge: it has no mark, and the time of before.
+    const base = { known: new Set<ChatMessage>(), updatedAt: 1000, drafts }
+    const whole = { ...half, content: 'whole', pending: false }
+    const out = await a.save(record([q, whole], { updatedAt: 1002 }), base)
+    assert.equal(out.merged, true)
+    assert.deepEqual(said(await b.get('chat')), ['q', 'whole', 'their q', 'their a'])
+  })
+
+  test('what is stored of a followed run stays when this window writes a turn', async () => {
+    const store = new PortChatHistory(createMemoryBackend())
+    const q = msg(0, { content: 'q', runId: 'r1' })
+    const half = msg(1, { content: 'half', pending: true, runId: 'r1' })
+    await store.save(record([q, half]), undefined)
+    const read = (await store.get('chat'))!
+    // The run followed: its turn took the place of the copy read; then this window's own turn.
+    const view = record(
+      [
+        { ...q, id: 'msg-2', remote: true },
+        { ...half, id: 'msg-3', remote: true },
+        msg(4, { content: 'q2', runId: 'r2' }),
+        msg(5, { content: 'a2', runId: 'r2' }),
+      ],
+      { updatedAt: 1001 },
+    )
+    await store.save(view, baseOf(read))
+    assert.deepEqual(said(await store.get('chat')), ['q', 'half', 'q2', 'a2'])
   })
 
   test('the source a record carries is kept, the words of a title given, a time made whole', async () => {
@@ -763,6 +843,58 @@ describe('PortChatHistory', () => {
     await new PortChatHistory(backend).delete(id)
     await a.save(record([...seen.messages, msg(2)], { id }), baseOf(seen))
     assert.deepEqual(said(await a.get(id)), ['message 0', 'message 1', 'message 2'])
+  })
+})
+
+describe('PortChatHistory: what a write tells the other tabs', () => {
+  test('a save of an answer still written is a draft, on every way of writing it', async (t) => {
+    // Two "tabs" in one process: the core's test seam names the tab a caller is in.
+    const tabs = new AsyncLocalStorage<string>()
+    const seam = Symbol.for('@dudko.dev/agent-web:tab-test')
+    ;(globalThis as Record<symbol, unknown>)[seam] = () => tabs.getStore()
+    t.after(() => delete (globalThis as Record<symbol, unknown>)[seam])
+    const dbName = `drafts-${process.pid}`
+    const heard: StorageChange[] = []
+    const off = tabs.run('B', () => onStorageChange(dbName, (c) => heard.push(c)))
+    t.after(off)
+    for (const way of ['patchChat', 'saveChat'] as const) {
+      const memory = createMemoryBackend()
+      const backend = way === 'patchChat' ? memory : without(memory, 'not implemented')
+      const store = tabs.run('A', () => new PortChatHistory(backend, { dbName }))
+      const told = async (write: () => Promise<unknown>) => {
+        const before = heard.length
+        await tabs.run('A', write)
+        while (heard.length === before) await new Promise((done) => setTimeout(done, 5))
+        return heard.slice(before).map((c) => [c.kind, c.namespace, c.key])
+      }
+      const draft = [['host', CHAT_DRAFT_NOTICE, 'chat']]
+      const whole = [['chats', undefined, 'chat']]
+      const half = msg(1, { pending: true })
+      assert.deepEqual(await told(() => store.save(record([msg(0), half]), undefined)), draft)
+      let base = baseOf((await store.get('chat'))!)
+      const more = { ...half, content: 'more of it' }
+      const next = () => store.save(record([...base.known, more]), base)
+      assert.deepEqual(await told(next), draft, way)
+      base = baseOf((await store.get('chat'))!)
+      const done = { ...more, pending: false }
+      assert.deepEqual(await told(() => store.save(record([msg(0), done]), base)), whole, way)
+      // The chat another window wrote since this one's drafts were saved: the whole is merged.
+      const mine = { ...msg(3), pending: true }
+      await told(() => store.save(record([msg(0), done, msg(2), mine]), undefined))
+      const stored = (await store.get('chat'))!
+      const drafts = {
+        ...baseOf(stored),
+        updatedAt: 0,
+        mark: undefined,
+        drafts: new Map([['x', 'msg-3']]),
+      }
+      assert.deepEqual(
+        await told(() => store.save(record([{ ...mine, id: 'x' }]), drafts)),
+        draft,
+        way,
+      )
+      await told(() => store.delete('chat'))
+    }
   })
 })
 
@@ -1365,5 +1497,51 @@ describe('PortChatHistory: a turn by what changed', () => {
       (await store.get('chat'))!.messages.map((m) => m.id),
       [generatedMessageId('chat', 1), generatedMessageId('chat', 3)],
     )
+  })
+})
+
+describe('PortChatHistory: a turn saved while it was answered', () => {
+  // What `useChatHistory` writes of an answer that is not over, and reads back (`asLoaded`).
+  const half = msg(1, {
+    pending: true,
+    content: '',
+    runId: 'r1',
+    queued: [{ id: 'msg-9', text: 'and this too' }],
+    approvals: [{ id: 'a1', name: 'write', input: { n: 1 }, readOnly: false, status: 'pending' }],
+  })
+  const read = msg(1, {
+    pending: false,
+    content: '',
+    runId: 'r1',
+    interrupted: true,
+    queued: half.queued,
+    approvals: [{ ...half.approvals![0]!, status: 'denied', automatic: true, unanswered: true }],
+    steps: [
+      {
+        id: 's1',
+        index: 1,
+        total: 1,
+        step: { id: 's1', description: 'do it' },
+        text: '',
+        reasoning: '',
+        status: 'done',
+        blocked: true,
+        toolCalls: [{ name: 'write', input: {}, status: 'done', ok: false, unfinished: true }],
+      },
+    ],
+  })
+
+  test('every field of it is read back as written, by every way of writing', async () => {
+    for (const way of ['patchChat', 'saveChat'] as const) {
+      const memory = createMemoryBackend()
+      const backend = way === 'patchChat' ? memory : without(memory, 'not implemented')
+      const store = new PortChatHistory(backend)
+      const user = msg(0)
+      await store.save(record([user, half]), undefined)
+      const stored = (await store.get('chat'))!
+      assert.deepEqual(stored.messages, [user, half], way)
+      await store.save(record([...stored.messages.slice(0, 1), read]), baseOf(stored))
+      assert.deepEqual((await store.get('chat'))!.messages, [user, read], way)
+    }
   })
 })

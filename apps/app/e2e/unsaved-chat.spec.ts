@@ -428,10 +428,16 @@ test('a real full quota: the line, Settings and back, a file deleted, saved', as
   }
   await page.getByRole('button', { name: 'Show files' }).click()
   expect(await add('big.bin', 9_000_000)).toBe(true)
+  expect(await add('spare.bin', 300_000)).toBe(true)
   for (const size of [8_000_000, 2_000_000, 500_000, 100_000]) {
     let n = 0
     while (n < 8 && (await add(`fill-${size}-${n}.bin`, size))) n += 1
   }
+  // Room for the message as it is sent, never for the answer: full to the last byte, a write of
+  // a kilobyte goes in or not by when the browser last tidied its files.
+  await page.getByRole('button', { name: 'Delete /uploads/spare.bin' }).click()
+  files -= 1
+  await expect(rows).toHaveCount(files)
 
   await send(page, 'bravo')
   await expect(line(page)).toHaveAttribute('data-reason', 'full')
@@ -441,7 +447,8 @@ test('a real full quota: the line, Settings and back, a file deleted, saved', as
   await expect(answers(page)).toHaveCount(2)
   await line(page).getByRole('button', { name: 'Try again' }).click()
   await expect(line(page).getByRole('status')).toHaveText('Still not saved. The storage is full.')
-  expect((await saved(page))[0]).toHaveLength(2)
+  // The message was kept as it was sent; its answer did not fit.
+  expect((await saved(page))[0]).toEqual([...whole.slice(0, 3), ''])
 
   // Room is made while this tab is in Settings: a file is deleted (in another tab: the files are
   // on the chat's screen).

@@ -308,7 +308,7 @@ abstract class AgentController extends ChangeNotifier implements ValueListenable
   void sendUndelivered();
 
   /// Drop the `undelivered` messages.
-  void discardUndelivered() => apply(const UndeliveredAction([]));
+  void discardUndelivered() => apply(const UndeliveredAction([], settle: true));
 
   /// Forget one of the agent's own lessons (the notebook); false when there is none of that name
   /// (or this agent keeps no notebook: an agent on a server).

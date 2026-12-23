@@ -648,6 +648,9 @@
   font-size: 11px;
   flex: none;
 }
+.awr-tool--unfinished .awr-tool__badge {
+  color: var(--awr-muted);
+}
 
 /* ── Model-load bar ───────────────────────────────────────────────────────── */
 .awr-modelload {
@@ -1075,6 +1078,19 @@
 }
 .awr-context__note--warn {
   color: var(--awr-danger);
+}
+
+/* An answer saved while it was written and read again with its run gone: said so, nothing spins. */
+.awr-msg__interrupted {
+  display: block;
+  color: var(--awr-muted);
+  font-style: italic;
+}
+.awr-msg__bubble > * + .awr-msg__interrupted {
+  margin-top: 6px;
+}
+.awr-msg--interrupted .awr-spin {
+  display: none;
 }
 
 /* ── Animations ───────────────────────────────────────────────────────────── */

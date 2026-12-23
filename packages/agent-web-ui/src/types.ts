@@ -73,6 +73,17 @@ export interface ChatMessage {
    * one, whichever tab saved first (`mergeChatRecord`).
    */
   startedAt?: number
+  /**
+   * The run of its turn (`run.start`'s `runId`); the user message and the answer carry the same.
+   * Absent before the run began and on chats saved before it existed. A turn of a run that shows
+   * again - followed from another tab, or resumed - takes the place of the copy with its id.
+   */
+  runId?: string
+  /**
+   * Assistant turn: saved while it was being written, and read again with the run gone (the page
+   * was reloaded or closed, the chat left): it holds what had been answered by then.
+   */
+  interrupted?: true
   /** User turn: what was attached (images, files). */
   attachments?: ChatAttachment[]
   /** Assistant turn: the run's steps — tool calls, thoughts, subagents — as they happened. */
@@ -83,6 +94,12 @@ export interface ChatMessage {
   subagents?: SubagentView[]
   /** Assistant turn: what the user said while the run was going, and where it reached the agent. */
   notes?: UserNoteView[]
+  /**
+   * Assistant turn: what the user said to its run that has not reached the model - yet, while the
+   * run goes (the composer shows it), or ever: a chat read again offers it as not delivered
+   * (`AgentUiState.undelivered`), until it is sent again or discarded. Never drawn with the turn.
+   */
+  queued?: QueuedMessageView[]
   /** Assistant turn: the synthesizer's thoughts. */
   reasoning?: string
   /** Assistant turn: tokens the run spent, by kind. */
@@ -155,6 +172,11 @@ export interface ToolCallView {
   replayed?: boolean
   /** The call came with an MCP App (an `mcp.app` event): the `AppView` id. */
   app?: string
+  /**
+   * Its run was gone before it had a result: a call still `calling` in a chat read again
+   * (`asLoaded`; `status` is then `done` and `ok` false). Whether it took effect is not known.
+   */
+  unfinished?: true
 }
 
 /**
@@ -307,6 +329,11 @@ export interface ApprovalView {
   reason?: string
   /** Decided by policy (rule / read-only mode), not by a person. */
   automatic?: boolean
+  /**
+   * Nobody answered it and its run is gone: what a request still waiting reads as in a chat read
+   * again (`asLoaded`; `status` is then `denied` - the call did not run).
+   */
+  unanswered?: true
   /**
    * Set when an MCP App asks, not the model (`useAgent().approveAppToolCall`): its server, the
    * tool's own name there and the app's resource. `name` is then the key the consent rules
