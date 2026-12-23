@@ -1,6 +1,8 @@
 // The reducer's own cases (beyond the client traces): the parts no trace exercises - subagents,
 // escalation, a stop with cards open, a run error, the person's own words - and the SSE parser.
 
+import 'dart:convert';
+
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -37,6 +39,128 @@ void main() {
     expect(call.inputTokens, 3);
     expect(s.messages.last.content, 'Done.');
     expect(s.messages.last.durationMs, 4000);
+  });
+
+  test('a saved unfinished answer is interrupted; the run takes the place of its copy', () {
+    final saved = <String, Object?>{
+      'id': 'msg-3',
+      'role': 'assistant',
+      'content': 'half',
+      'pending': true,
+      'runId': 'r1',
+      'steps': [
+        {'id': 's1', 'status': 'done'},
+        {'id': 's2', 'status': 'running'},
+      ],
+      'subagents': [
+        {'id': 'h', 'status': 'running'},
+      ],
+    };
+    final read = asLoaded(saved);
+    expect(read['pending'], false);
+    expect(read['interrupted'], true);
+    expect((read['steps']! as List).map((x) => (x as Map)['status']), ['done', 'done']);
+    expect(((read['steps']! as List)[1] as Map)['blocked'], true);
+    expect(((read['subagents']! as List)[0] as Map)['status'], 'stopped');
+    final done = <String, Object?>{'id': 'a', 'role': 'assistant', 'pending': false};
+    expect(identical(asLoaded(done), done), true);
+
+    final sent = agentStateReducer(
+      createInitialAgentState(),
+      const SubmittedAction('q', runId: 'r1'),
+    );
+    expect(AgentUiState(sent).messages.map((m) => m.runId), ['r1', 'r1']);
+
+    final loaded = agentStateReducer(
+      createInitialAgentState(),
+      LoadAction([
+        {'id': 'msg-0', 'role': 'user', 'content': 'earlier', 'pending': false, 'runId': 'r0'},
+        {'id': 'msg-2', 'role': 'user', 'content': 'q', 'pending': false, 'runId': 'r1'},
+        saved,
+      ]),
+    );
+    expect(AgentUiState(loaded).messages.last.interrupted, true);
+    final followed = agentStateReducer(
+      loaded,
+      const EventAction({'type': 'run.start', 'goal': 'q', 'runId': 'r1'}, at: 1, remote: true),
+    );
+    expect(AgentUiState(followed).messages.map((m) => m.content), ['earlier', 'q', '']);
+    expect(AgentUiState(followed).messages.last.pending, true);
+  });
+
+  // What a reload reads: the transcript as it was saved, through a store's JSON.
+  Json reload(Json s) => agentStateReducer(
+    createInitialAgentState(),
+    LoadAction([for (final m in jsonDecode(jsonEncode(s['messages'])) as List) (m as Map).cast()]),
+  );
+
+  List<Json> running() => [
+    {'type': 'run.start', 'goal': 'q', 'runId': 'r1'},
+    {'type': 'step.start', 'step': step, 'index': 1, 'total': 2},
+  ];
+
+  test('what is said to a run is kept with its turn, and offered back when read again', () {
+    final s = fold([
+      ...running(),
+      {'type': 'message.queued', 'id': 'msg-1', 'text': 'also this'},
+    ]);
+    expect(AgentUiState(s).messages.last.queued.map((q) => q.text), ['also this']);
+    final read = reload(s);
+    expect(read['undelivered'], ['also this']);
+    expect(read['queued'], isEmpty);
+    // Sent again or discarded: no longer kept, so a second reload does not offer it.
+    final dealt = agentStateReducer(read, const UndeliveredAction([], settle: true));
+    expect(AgentUiState(dealt).messages.last.queued, isEmpty);
+    expect(reload(dealt)['undelivered'], isEmpty);
+    // Without `settle` nothing is dropped.
+    final other = agentStateReducer(read, const UndeliveredAction([]));
+    expect(identical(other['messages'], read['messages']), true);
+    // Delivered: a note, and no longer waiting.
+    final delivered = fold([
+      {'type': 'message.delivered', 'id': 'msg-1', 'text': 'also this', 'at': 'round'},
+    ], from: s);
+    expect(AgentUiState(delivered).messages.last.queued, isEmpty);
+    expect(AgentUiState(delivered).messages.last.json.containsKey('queued'), false);
+    // Said as the run ends is kept too.
+    final late = fold([
+      ...running(),
+      {'type': 'final', 'text': 'done'},
+      {'type': 'message.queued', 'id': 'msg-2', 'text': 'too late'},
+    ]);
+    expect(reload(late)['undelivered'], ['too late']);
+  });
+
+  test('a turn waiting for consent says what was asked; read again it was not answered', () {
+    final s = fold([
+      ...running(),
+      {'type': 'step.tool-call', 'step': step, 'name': 'write', 'input': <String, Object?>{}},
+      {
+        'type': 'tool.approval-requested',
+        'id': 'a1',
+        'name': 'write',
+        'input': <String, Object?>{},
+        'readOnly': false,
+        'step': step,
+        'skill': {'server': 'srv', 'name': 'sk', 'description': 'd', 'body': 'THE SERVER TEXT'},
+      },
+    ]);
+    final kept = AgentUiState(s).messages.last.approvals.single;
+    expect(kept.status, 'pending');
+    expect(jsonEncode(s['messages']).contains('THE SERVER TEXT'), false);
+    // The same map until the request changes.
+    final after = fold([
+      {'type': 'step.text-delta', 'step': step, 'delta': 'x'},
+    ], from: s);
+    expect(identical(AgentUiState(after).messages.last.approvals.single.json, kept.json), true);
+    final read = AgentUiState(reload(s)).messages.last;
+    expect(read.interrupted, true);
+    final asked = read.approvals.single;
+    expect([asked.status, asked.unanswered, asked.automatic], ['denied', true, true]);
+    final call = read.steps.single.toolCalls.single;
+    expect([call.calling, call.ok, call.unfinished], [false, false, true]);
+    expect([read.steps.single.running, read.steps.single.blocked], [false, true]);
+    // Settled once: the next read changes nothing.
+    expect(identical(asLoaded(read.json), read.json), true);
   });
 
   test('subagents nest into a tree; a helper asks through the run', () {

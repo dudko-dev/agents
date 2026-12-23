@@ -66,7 +66,14 @@ export const ToolCallRow = ({
   labels,
 }: ToolCallRowProps) => {
   const L = useLabels(labels)
-  const state = call.status === 'calling' ? 'calling' : call.ok === false ? 'failed' : 'ok'
+  // A call of a turn read again that had no result is not one that failed.
+  const state = call.unfinished
+    ? 'unfinished'
+    : call.status === 'calling'
+      ? 'calling'
+      : call.ok === false
+        ? 'failed'
+        : 'ok'
   const images = call.ok === false ? [] : imagesInOutput(call.output).slice(0, 4)
   const search =
     showSearchResults && call.name === WEB_SEARCH && call.status === 'done' && call.ok !== false
@@ -91,7 +98,7 @@ export const ToolCallRow = ({
         )}
         {call.status === 'calling' && <SpinnerIcon size={12} className="awr-tool__spin" />}
         {call.status === 'done' && call.ok === false && (
-          <span className="awr-tool__badge">{L.failed}</span>
+          <span className="awr-tool__badge">{call.unfinished ? L.toolUnfinished : L.failed}</span>
         )}
         {showTiers && call.replayed && (
           <span className="awr-tool__tag" title={L.replayedTitle}>
@@ -210,9 +217,11 @@ export const decisionNote = (d: DecisionView, L: AgentLabels): string => {
 const decisionLabel = (a: ApprovalView, L: AgentLabels): string =>
   a.status === 'pending'
     ? L.consentWaiting
-    : a.status === 'approved'
-      ? L.consentAllowed
-      : L.consentDenied(a.reason)
+    : a.unanswered
+      ? L.consentUnanswered
+      : a.status === 'approved'
+        ? L.consentAllowed
+        : L.consentDenied(a.reason)
 
 interface StepItemProps {
   step: StepView
@@ -340,7 +349,10 @@ const StepItem = ({
     {approvals.length > 0 && (
       <ul className="awr-step__tools">
         {approvals.map((a) => (
-          <li key={a.id} className={`awr-tool awr-tool__row awr-tool--approval-${a.status}`}>
+          <li
+            key={a.id}
+            className={`awr-tool awr-tool__row awr-tool--approval-${a.unanswered ? 'unanswered' : a.status}`}
+          >
             <ShieldIcon size={13} className="awr-tool__icon" />
             <code className="awr-tool__name">{a.name}</code>
             <span className="awr-tool__args">{decisionLabel(a, L)}</span>

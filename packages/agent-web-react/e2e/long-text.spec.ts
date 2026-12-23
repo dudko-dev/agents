@@ -325,6 +325,39 @@ test.describe('the composer alone (a test-only page)', () => {
     expect((await runs(page)).length).toBe(1)
   })
 
+  for (const [what, change] of [
+    ['the text is edited', (page: Page) => box(page).fill('Make a picture of you')],
+    [
+      'the chat is another',
+      (page: Page) =>
+        page.evaluate(() =>
+          (window as unknown as { composerPage: ComposerPageApi }).composerPage.newChat(),
+        ),
+    ],
+  ] as const) {
+    test(`a press made while a picture is read is taken back when ${what} meanwhile`, async ({
+      page,
+    }) => {
+      await show(page, { files: 'memory' })
+      await page.evaluate(() =>
+        (window as unknown as { composerPage: ComposerPageApi }).composerPage.holdReads(),
+      )
+      await page.locator('input[type="file"]').setInputFiles({
+        name: 'me.png',
+        mimeType: 'image/png',
+        buffer: Buffer.from(ONE_PIXEL_PNG, 'base64'),
+      })
+      await box(page).fill('Make a picture of me')
+      await sendButton(page).click()
+      await change(page)
+      await page.evaluate(() =>
+        (window as unknown as { composerPage: ComposerPageApi }).composerPage.releaseReads(),
+      )
+      await page.waitForTimeout(300)
+      expect(await runs(page)).toEqual([])
+    })
+  }
+
   test('a host WITHOUT longText: no limit, no counter, nothing routed, every text inlined whole', async ({
     page,
   }) => {

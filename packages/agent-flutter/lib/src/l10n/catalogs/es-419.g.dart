@@ -21,6 +21,7 @@ const Map<String, Object> catalogEs419 = {
   },
   'answerThoughts': 'Razonamiento sobre la respuesta',
   'answerStopped': 'Detenido.',
+  'answerInterrupted': 'Se interrumpió antes de terminar la respuesta.',
   'stepThoughts': 'Razonamiento',
   'usageTitle': 'Tokens usados en esta respuesta, por tipo',
   'planned': 'Plan',
@@ -208,6 +209,7 @@ const Map<String, Object> catalogEs419 = {
   'consentAllowed': 'permitido',
   'consentDenied': 'denegado',
   'consentDeniedReason': 'denegado: {reason}',
+  'consentUnanswered': 'sin respuesta',
   'questionLead': 'El asistente te pregunta',
   'questionSeveral': 'Elige una o varias y pulsa Enviar.',
   'questionOther': 'Otra…',
@@ -245,6 +247,7 @@ const Map<String, Object> catalogEs419 = {
   'sessionBusyRun': 'Esperando a que termine la otra respuesta de este chat…',
   'fromAnotherTab': 'desde otra pestaña',
   'failed': 'error',
+  'toolUnfinished': 'sin terminar',
   'toolCostTitle':
       'Tokens estimados de los argumentos y del resultado que leyó el modelo, y la duración de la llamada',
   'tier.light': 'ligero',

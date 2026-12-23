@@ -17,6 +17,7 @@ const Map<String, Object> catalogSq = {
   'toolCalls': {'one': '{count} thirrje mjeti', 'other': '{count} thirrje mjetesh'},
   'answerThoughts': 'Mendime për përgjigjen',
   'answerStopped': 'U ndal.',
+  'answerInterrupted': 'U ndërpre para se përgjigjja të përfundonte.',
   'stepThoughts': 'Mendime',
   'usageTitle': 'Token-at e përdorur për këtë përgjigje, sipas llojit',
   'planned': 'Plani',
@@ -203,6 +204,7 @@ const Map<String, Object> catalogSq = {
   'consentAllowed': 'lejuar',
   'consentDenied': 'refuzuar',
   'consentDeniedReason': 'refuzuar: {reason}',
+  'consentUnanswered': 'pa përgjigje',
   'questionLead': 'Asistenti ju pyet',
   'questionSeveral': 'Zgjidhni një ose më shumë, pastaj Dërgo.',
   'questionOther': 'Tjetër…',
@@ -238,6 +240,7 @@ const Map<String, Object> catalogSq = {
   'sessionBusyRun': 'Në pritje që të mbarojë përgjigjja tjetër në këtë bisedë…',
   'fromAnotherTab': 'nga një skedë tjetër',
   'failed': 'dështoi',
+  'toolUnfinished': 'pa përfunduar',
   'toolCostTitle':
       'Token-a të vlerësuar të argumenteve dhe të rezultatit që lexoi modeli, si dhe kohëzgjatja e thirrjes',
   'tier.light': 'i lehtë',

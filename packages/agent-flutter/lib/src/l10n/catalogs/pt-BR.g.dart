@@ -21,6 +21,7 @@ const Map<String, Object> catalogPtBR = {
   },
   'answerThoughts': 'Raciocínio sobre a resposta',
   'answerStopped': 'Interrompido.',
+  'answerInterrupted': 'Interrompido antes de a resposta terminar.',
   'stepThoughts': 'Raciocínio',
   'usageTitle': 'Tokens usados nesta resposta, por tipo',
   'planned': 'Plano',
@@ -210,6 +211,7 @@ const Map<String, Object> catalogPtBR = {
   'consentAllowed': 'permitido',
   'consentDenied': 'recusado',
   'consentDeniedReason': 'recusado: {reason}',
+  'consentUnanswered': 'sem resposta',
   'questionLead': 'O assistente pergunta a você',
   'questionSeveral': 'Escolha uma ou mais e depois toque em Enviar.',
   'questionOther': 'Outra opção…',
@@ -247,6 +249,7 @@ const Map<String, Object> catalogPtBR = {
   'sessionBusyRun': 'Aguardando a outra resposta deste chat terminar…',
   'fromAnotherTab': 'de outra aba',
   'failed': 'falhou',
+  'toolUnfinished': 'não concluído',
   'toolCostTitle':
       'Tokens estimados dos argumentos e do resultado que o modelo leu, e a duração da chamada',
   'tier.light': 'leve',

@@ -1045,10 +1045,10 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
     sendUndelivered: () => {
       const texts = state.undelivered
       if (disposed || texts.length === 0 || state.status === 'running') return
-      apply({ type: 'undelivered', texts: [] })
+      apply({ type: 'undelivered', texts: [], settle: true })
       void run(texts.join('\n\n'))
     },
-    discardUndelivered: () => apply({ type: 'undelivered', texts: [] }),
+    discardUndelivered: () => apply({ type: 'undelivered', texts: [], settle: true }),
     reset,
     // Opens the stream again at once (after the network came back, say).
     reload: () => {

@@ -64,6 +64,8 @@ export interface ComposerPageApi {
   holdReads: () => void
   /** The reads held, made; how many there were. */
   releaseReads: () => number
+  /** The composer is given another chat (a new `sessionId`), as after New chat. */
+  newChat: () => void
 }
 
 // A file being read that the test holds: a slow disk, a busy page, a large picture.
@@ -82,6 +84,7 @@ let vfs: VirtualFileSystem | undefined
 let runs: ComposerRun[] = []
 let commandRuns: string[] = []
 let recognizer: SpeechRecognizerLike | undefined
+let otherChat: () => void = () => undefined
 
 const controller = (): UseAgentReturn =>
   ({
@@ -211,8 +214,17 @@ const api: ComposerPageApi = {
           }
         : {}),
     }
+    let chats = 0
+    otherChat = () =>
+      root?.render(
+        createElement(AgentComposer, {
+          ...props,
+          controller: { ...controller(), sessionId: `chat-${++chats}` },
+        }),
+      )
     root.render(createElement(AgentComposer, props))
   },
+  newChat: () => otherChat(),
   runs: () => runs,
   commandRuns: () => commandRuns,
   paths: async () => ((await vfs?.list('/')) ?? []).map((f) => f.path),

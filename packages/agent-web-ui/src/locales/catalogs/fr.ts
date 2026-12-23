@@ -20,6 +20,7 @@ export const catalog: AgentLabelCatalog = {
   },
   answerThoughts: 'Réflexion sur la réponse',
   answerStopped: 'Arrêté.',
+  answerInterrupted: 'Interrompu avant la fin de la réponse.',
   stepThoughts: 'Réflexion',
   usageTitle: 'Jetons utilisés pour cette réponse, par type',
   planned: 'Plan',
@@ -206,6 +207,7 @@ export const catalog: AgentLabelCatalog = {
   consentAllowed: 'autorisé',
   consentDenied: 'refusé',
   consentDeniedReason: 'refusé : {reason}',
+  consentUnanswered: 'sans réponse',
   questionLead: 'L’assistant vous demande',
   questionSeveral: 'Choisissez-en une ou plusieurs, puis Envoyer.',
   questionOther: 'Autre…',
@@ -243,6 +245,7 @@ export const catalog: AgentLabelCatalog = {
   sessionBusyRun: 'En attente de la fin de l’autre réponse de cette discussion…',
   fromAnotherTab: 'depuis un autre onglet',
   failed: 'échec',
+  toolUnfinished: 'inachevé',
   toolCostTitle:
     'Jetons estimés des arguments et du résultat lu par le modèle, et durée de l’appel',
   'tier.light': 'léger',

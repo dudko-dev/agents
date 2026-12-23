@@ -27,6 +27,7 @@ const Map<String, Object> catalogPl = {
   },
   'answerThoughts': 'Rozważania nad odpowiedzią',
   'answerStopped': 'Zatrzymano.',
+  'answerInterrupted': 'Przerwano, zanim odpowiedź była gotowa.',
   'stepThoughts': 'Rozważania',
   'usageTitle': 'Tokeny zużyte na tę odpowiedź, według rodzaju',
   'planned': 'Plan',
@@ -216,6 +217,7 @@ const Map<String, Object> catalogPl = {
   'consentAllowed': 'zezwolono',
   'consentDenied': 'odmówiono',
   'consentDeniedReason': 'odmówiono: {reason}',
+  'consentUnanswered': 'bez odpowiedzi',
   'questionLead': 'Asystent pyta',
   'questionSeveral': 'Wybierz jedną lub kilka, a potem Wyślij.',
   'questionOther': 'Inne…',
@@ -254,6 +256,7 @@ const Map<String, Object> catalogPl = {
   'sessionBusyRun': 'Czekam, aż skończy się druga odpowiedź w tym czacie…',
   'fromAnotherTab': 'z innej karty',
   'failed': 'błąd',
+  'toolUnfinished': 'nieukończone',
   'toolCostTitle':
       'Szacunkowa liczba tokenów w argumentach i w wyniku przeczytanym przez model oraz czas wywołania',
   'tier.light': 'lekki',

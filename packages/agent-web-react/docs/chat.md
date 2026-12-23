@@ -107,6 +107,37 @@ shows the `answerStopped` label ("Stopped.") in its place - the reducer stores t
 text, so the label follows the UI language (`answerStopped: ''` shows nothing). A chat saved before
 the mark existed has "Stopped." as its content and shows it as it was.
 
+**Saved while it is answered.** `useChatHistory` saves the open chat before its answer is done.
+A page reloaded or closed meanwhile shows the turn as it was last saved, with
+`ChatMessage.interrupted` and the `answerInterrupted` label under it; nothing spins. The save at the
+run's end writes the same turn (`ChatMessage.runId`), and so does a tab that follows the run.
+
+- **At once:** the message as it is sent (a new chat is in the list right away), a message sent
+  while the run works, and a request that waits for the person's consent.
+- **In their time:** finished steps, tool calls and answered requests - at least 3 s apart, further
+  apart after a slow write (20 times what it took, at most 30 s), and never left unwritten after a
+  pause.
+- A draft is **not** a reason to read all the chats: the hook patches that one chat's line, tells
+  the other tabs which chat it was (a `host` notice of the namespace `chat-draft`, not a `chats`
+  one; a tab reads that one record once), and leaves `revision` as it is - so an index keyed on it
+  does nothing until the run ends.
+
+After a reload a message that was waiting is not in the transcript: the composer offers it as **not
+delivered** (`agent.undelivered`), to send again or discard. A request that waited reads as **not
+answered** (`consentUnanswered`), a tool call that had no result as **not finished**
+(`toolUnfinished`). A message that has to wait because another tab has the conversation is saved
+alone until its run begins, and leaves the saved chat if it is taken back. A chat deleted in another
+tab while it is answered stays deleted; what the person says in it afterwards saves it again.
+
+The agent's `memory` holds the question from the moment its run begins and the answer only once the
+run has ended: after an interruption the model sees what was asked, not the part of the answer the
+screen still shows. Going on with an interrupted run is not offered.
+
+`useChatHistory(agent, { drafts })` sets this: `false` - none; `true` - as above; `{ intervalMs }` -
+as above with that least distance. The default is on for a `ChatHistoryStore` and **off** for a
+store of your own, or a `ChatHistoryStore` subclass with its own `save`, which was not written to be
+called while an answer is streaming (see below for what it has to honour).
+
 **Scrolling.** While the view is at the end of the transcript it stays there as the answer
 arrives - set before the browser paints, for every change of size (a piece of text, a picture that
 loads, the activity folding, the on-screen keyboard), never animated. Once the person moves up -
@@ -464,9 +495,14 @@ A send - Enter or the Send button - never does nothing in silence:
   setting changed, a model loading on the device): the send is **remembered**. An info notice
   says "Sends when the agent is ready"; its close button ("Don't send") cancels it. The text and
   the chips stay in the box and stay editable, and when the agent is ready the composer sends
-  what is in the box THEN, by the same path as Enter (slash commands, attachments written to the
-  workspace, the long-text rule). An empty box by then sends nothing. One send waits at a time:
-  a second Enter keeps the notice and changes nothing. The Send button takes the click while the
+  them by the same path as Enter (slash commands, attachments written to the workspace, the
+  long-text rule). **The press was for that message, in that chat:** editing or clearing the
+  text, adding or removing a file, or going to another chat or a new one takes it back, and
+  nothing goes without a new press. A press made while the saved chat of the start is still being
+  read is for that chat: it waits for it, also with a ready agent, and goes into it
+  (`<AgentChat>` tells the composer with `chatOpening`; a composer of your own over
+  `useChatHistory` passes `chatOpening={chats.loading ? chats.moves : undefined}`). One send waits
+  at a time: a second Enter keeps the notice and changes nothing. The Send button takes the click while the
   agent starts and is named "Send when the agent is ready"; it shows a spinner only while a send
   waits - the agent merely starting keeps the paper plane (a spinner there, for the seconds a
   cold first load builds, read as a message being sent: reported on an iPhone);
@@ -478,7 +514,8 @@ A send - Enter or the Send button - never does nothing in silence:
 
 A send made while files just picked, dropped or pasted are still being READ into chips (a
 picture's bytes, its downscale, a host's `convertFile`) waits for those reads and then goes by the
-same path, with what the box holds then - the chips they added included. Sent at once, it went
+same path, with the chips they added included (a change of the text or of the chat takes this
+press back too). Sent at once, it went
 without the file the person had just picked: the chip came a moment after the message. A read
 that fails ends the wait the same way (its sentence is said as before). No notice and no label:
 the wait is as long as the read.
@@ -1687,6 +1724,17 @@ it (it has `put` and `clear` besides), and takes `version` too (default 1) for a
 chats out of the database and wants the older copies of itself shut out of it.
 `isChatRecordStore(value)` tells a store from a hook's result.
 
+With `drafts: true` your `save` is also called while an answer is written, and has to:
+
+- replace, not append, the messages an earlier draft of this view stored: `base.drafts` maps the
+  view's message id to the stored one (`mergeChatRecord` does it);
+- keep what is stored of a turn the view only follows from another tab (`remote: true`): it is that
+  tab's to write, and a view's copy of it must not drop it;
+- tell the other tabs of a draft - a view with a pending message of its own (`isDraft`) - with a
+  `host` notice (`{ kind: 'host', namespace: CHAT_DRAFT_NOTICE, op: 'put', key: id }`), so that no
+  tab reads every chat for each;
+- answer quickly or not often: the hook spaces the drafts by what the last one took.
+
 A store that keeps track of what each view has seen may answer a `mark` (an opaque string) with the
 record of `get` and in the result of `save`. The hook keeps it with that view's base and gives it
 back as `base.mark` in the next save. Give back the mark of the latest answer you took; an older
@@ -2662,8 +2710,10 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
 - **Frame and transcript:** `emptyState`, `status` *(map by status)*, `history`, `newChat`, `files`,
   `totalUsage`, `showHistory`, `showFiles`, `close`, `steps` *(fn: n)*, `toolCalls` *(fn: n)*,
   `subagents` *(fn: n)*, `skillsUsed` *(fn: names)*, `answerThoughts`, `answerStopped` (in place of
-  the answer of a run stopped before it wrote any), `stepThoughts`, `usageTitle`,
-  `attachments`, `planned`, `replanned` *(fn: mode, reason)*, `failed`, `toolCostTitle`.
+  the answer of a run stopped before it wrote any), `answerInterrupted` (under an answer whose run
+  was cut off while it was written), `stepThoughts`, `usageTitle`,
+  `attachments`, `planned`, `replanned` *(fn: mode, reason)*, `failed`, `toolUnfinished` (a tool
+  call of such an answer that had no result), `toolCostTitle`.
 - **A chat that could not be saved:** `chatUnsaved` *(map by `full` / `outdated` / `other`)*,
   `chatUnsavedElsewhere` *(fn: title)*, `chatUnsavedOpen`, `chatCopy`, `chatCopied`,
   `chatCopySpeakers` *(map by role)*, `chatSaveRetry`, `chatPageReload`, `chatNotDeleted` *(fn: title)*,
@@ -2731,7 +2781,8 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
   `htmlScripts` *(fn: on)*, `htmlLinkedFiles` *(fn: names)*, `htmlTooLarge`, `htmlTaller`,
   `htmlShorter`, `htmlFrameName` *(fn: path)*.
 - **Consent:** `approvalLead`, `approve`, `alwaysAllow`, `deny`, `declinedReason`, `readOnlyTool`,
-  `consentWaiting`, `consentAllowed`, `consentDenied` *(fn: reason?)*.
+  `consentWaiting`, `consentAllowed`, `consentDenied` *(fn: reason?)*, `consentUnanswered` (a request
+  still waiting in a chat read again).
 - **An MCP server's skill (its consent card):** `skillConsentLead` *(fn: server, skill)*,
   `skillConsentSize` *(fn: bytes, files)*, `skillConsentByUri`, `skillConsentNested`
   *(fn: enclosing)*, `skillConsentDynamic` (a generated skill: no checksums, the copy read is

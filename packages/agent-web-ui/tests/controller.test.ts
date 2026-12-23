@@ -215,6 +215,24 @@ test('controller: a run’s events reach the snapshot - status, the plan, the an
   c.dispose()
 })
 
+test('controller: the turn is named when it is sent - the same run id the core begins with', async () => {
+  const c = createAgentController(base(plain('Named.').model))
+  await ready(c)
+  const seen: (string | undefined)[] = []
+  c.subscribe(() => {
+    const first = c.getSnapshot().messages[0]
+    if (first && seen.length === 0) seen.push(first.runId)
+  })
+  const result = await c.run('Who?')
+  assert.ok(result?.runId)
+  assert.deepEqual(seen, [result.runId], 'before the run began')
+  assert.deepEqual(
+    c.getSnapshot().messages.map((m) => m.runId),
+    [result.runId, result.runId],
+  )
+  c.dispose()
+})
+
 test('controller: run(goal, { mode }) reaches the core - an Orchestrator run folds its graph', async () => {
   const graph = {
     thought: 'One node.',

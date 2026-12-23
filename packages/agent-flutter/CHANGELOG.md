@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **A turn carries its run's id and can be shown as interrupted** (`ChatMessage.runId`, `interrupted`, the label `answerInterrupted`), as in the web UI: a saved turn that was never finished shows without a spinner, and a `run.start` takes the place of the loaded copy of the same run.
+- **What a saved turn was told or asked is read and shown** (`ChatMessage.queued`,
+  `ToolCallView.unfinished`, `ApprovalView.unanswered`), as in the web UI: a message that had not
+  reached the model is offered as not delivered, a request that was waiting reads as not answered and
+  a call with no result as not finished. New labels `consentUnanswered` and `toolUnfinished`.
+
 - **A run is resumable by one rule everywhere** (`runCanResume`, `lib/src/store/run_resume.dart`):
   the one the core applies when a resume starts (`resolveResume`): not complete, with steps left -
   or an Orchestrator run, whose graph carries on with none left - and an attempt that is a whole

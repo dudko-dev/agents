@@ -16,6 +16,7 @@ export const catalog: AgentLabelCatalog = {
   toolCalls: { one: '{count} toolaanroep', other: '{count} toolaanroepen' },
   answerThoughts: 'Gedachten over het antwoord',
   answerStopped: 'Gestopt.',
+  answerInterrupted: 'Onderbroken voordat het antwoord klaar was.',
   stepThoughts: 'Gedachten',
   usageTitle: 'Tokens gebruikt voor dit antwoord, per soort',
   planned: 'Plan',
@@ -201,6 +202,7 @@ export const catalog: AgentLabelCatalog = {
   consentAllowed: 'toegestaan',
   consentDenied: 'geweigerd',
   consentDeniedReason: 'geweigerd: {reason}',
+  consentUnanswered: 'niet beantwoord',
   questionLead: 'De assistent vraagt je',
   questionSeveral: 'Kies er een of meer, dan Versturen.',
   questionOther: 'Anders…',
@@ -237,6 +239,7 @@ export const catalog: AgentLabelCatalog = {
   sessionBusyRun: 'Wachten tot het andere antwoord in deze chat klaar is…',
   fromAnotherTab: 'vanuit een ander tabblad',
   failed: 'mislukt',
+  toolUnfinished: 'niet voltooid',
   toolCostTitle:
     'Geschatte tokens van de argumenten en van het resultaat dat het model las, en hoe lang de aanroep duurde',
   'tier.light': 'licht',

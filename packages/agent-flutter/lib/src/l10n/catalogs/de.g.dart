@@ -17,6 +17,7 @@ const Map<String, Object> catalogDe = {
   'toolCalls': {'one': '{count} Werkzeugaufruf', 'other': '{count} Werkzeugaufrufe'},
   'answerThoughts': 'Überlegungen zur Antwort',
   'answerStopped': 'Angehalten.',
+  'answerInterrupted': 'Unterbrochen, bevor die Antwort fertig war.',
   'stepThoughts': 'Überlegungen',
   'usageTitle': 'Für diese Antwort verbrauchte Token, nach Art',
   'planned': 'Plan',
@@ -205,6 +206,7 @@ const Map<String, Object> catalogDe = {
   'consentAllowed': 'erlaubt',
   'consentDenied': 'abgelehnt',
   'consentDeniedReason': 'abgelehnt: {reason}',
+  'consentUnanswered': 'nicht beantwortet',
   'questionLead': 'Der Assistent fragt Sie',
   'questionSeveral': 'Wählen Sie eine oder mehrere aus, dann Senden.',
   'questionOther': 'Andere…',
@@ -241,6 +243,7 @@ const Map<String, Object> catalogDe = {
   'sessionBusyRun': 'Wartet, bis die andere Antwort in diesem Chat fertig ist…',
   'fromAnotherTab': 'aus einem anderen Tab',
   'failed': 'fehlgeschlagen',
+  'toolUnfinished': 'nicht abgeschlossen',
   'toolCostTitle':
       'Geschätzte Token der Argumente und des Ergebnisses, das das Modell gelesen hat, sowie die Dauer des Aufrufs',
   'tier.light': 'leicht',
