@@ -1200,6 +1200,10 @@ const ptBR: Catalog = {
   'tabs.wiped': 'Tudo neste dispositivo foi apagado em outra aba do app, então esta aba recomeçou.',
   'tabs.restored':
     'Um backup foi restaurado em outra aba do app, então esta aba recomeçou com ele.',
+  'outdated.data':
+    'Seus dados continuam aqui, neste dispositivo. Uma versão mais nova do app assumiu os dados, e esta página antiga não consegue lê-los. Recarregue para obter a versão mais nova.',
+  'outdated.still':
+    'Esta ainda é a versão antiga. Feche as outras abas e janelas do app, confira se você está online e recarregue.',
   'app.crashed': 'Algo deu errado nesta tela.',
   'app.resetChat': 'Redefinir esta conversa',
   'pwa.offline':

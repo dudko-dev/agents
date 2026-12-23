@@ -1206,6 +1206,10 @@ const pt: Catalog = {
     'Tudo o que havia neste dispositivo foi apagado noutro separador da aplicação, por isso este recomeçou.',
   'tabs.restored':
     'Foi restaurada uma cópia de segurança noutro separador da aplicação, por isso este recomeçou com ela.',
+  'outdated.data':
+    'Os seus dados continuam aqui, neste dispositivo. Uma versão mais recente da aplicação passou a usá-los, e esta página antiga não os consegue ler. Recarregue para obter a versão mais recente.',
+  'outdated.still':
+    'Esta continua a ser a versão antiga. Feche os outros separadores e janelas da aplicação, confirme que está online e recarregue.',
   'app.crashed': 'Algo correu mal neste ecrã.',
   'app.resetChat': 'Repor esta conversa',
   'pwa.offline':

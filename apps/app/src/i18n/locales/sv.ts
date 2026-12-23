@@ -1184,6 +1184,10 @@ const sv: Catalog = {
     'Allt på den här enheten raderades i en annan flik i appen, så den här fliken har startat om.',
   'tabs.restored':
     'En säkerhetskopia återställdes i en annan flik i appen, så den här fliken har startat om med den.',
+  'outdated.data':
+    'Dina data finns kvar här, på den här enheten. En nyare version av appen har tagit över dem, och den här äldre sidan kan inte läsa dem. Läs in igen för att få den nyare versionen.',
+  'outdated.still':
+    'Det här är fortfarande den äldre versionen. Stäng appens andra flikar och fönster, kontrollera att du är online och läs sedan in igen.',
   'app.crashed': 'Något gick fel på den här skärmen.',
   'app.resetChat': 'Återställ den här chatten',
   'pwa.offline':

@@ -1206,6 +1206,10 @@ const ca: Catalog = {
     'S’ha esborrat tot el que hi havia en aquest dispositiu des d’una altra pestanya de l’aplicació; per això aquesta ha tornat a començar.',
   'tabs.restored':
     'S’ha restaurat una còpia de seguretat des d’una altra pestanya de l’aplicació; per això aquesta ha tornat a començar amb ella.',
+  'outdated.data':
+    'Les teves dades continuen aquí, en aquest dispositiu. Una versió més nova de l’aplicació se n’ha fet càrrec i aquesta pàgina antiga no les pot llegir. Torna a carregar per obtenir la versió nova.',
+  'outdated.still':
+    'Encara és la versió antiga. Tanca les altres pestanyes i finestres de l’aplicació, comprova que tens connexió i torna a carregar.',
   'app.crashed': 'Alguna cosa ha anat malament en aquesta pantalla.',
   'app.resetChat': 'Restableix aquest xat',
   'pwa.offline':

@@ -1215,6 +1215,10 @@ const de: Catalog = {
     'Alles auf diesem Gerät wurde in einem anderen Tab der App gelöscht, deshalb hat dieser Tab neu begonnen.',
   'tabs.restored':
     'In einem anderen Tab der App wurde eine Sicherung wiederhergestellt, deshalb hat dieser Tab mit ihr neu begonnen.',
+  'outdated.data':
+    'Ihre Daten sind noch da, auf diesem Gerät. Eine neuere Version der App hat sie übernommen, und diese ältere Seite kann sie nicht lesen. Laden Sie neu, um die neuere Version zu bekommen.',
+  'outdated.still':
+    'Das ist noch die ältere Version. Schließen Sie die anderen Tabs und Fenster der App, prüfen Sie, dass Sie online sind, und laden Sie dann neu.',
   'app.crashed': 'Auf diesem Bildschirm ist etwas schiefgegangen.',
   'app.resetChat': 'Diese Unterhaltung zurücksetzen',
   'pwa.offline':

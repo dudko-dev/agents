@@ -108,6 +108,26 @@ export const DATABASES = [
  */
 export const OPEN_AT = Object.freeze({ models: 1, memory: 1, voices: 1, knowledge: 2 })
 
+/**
+ * The version this build knows each of the app's databases at: what it opens itself (`OPEN_AT`)
+ * and what the packages open (the core's four, the chat history's). One found above it was written
+ * by a newer build (`state/outdated.ts`). Held to what the opens really make
+ * (`tests/outdated.test.ts`): a number too low here would say of a healthy device that it is newer.
+ * The databases of the storage ports (`STORAGE.store`, `STORAGE.search`) are not opened by this
+ * build: the one that opens them adds them.
+ */
+export const BUILT_IN_VERSIONS: Readonly<Record<string, number>> = Object.freeze({
+  [STORAGE.core]: 3,
+  [STORAGE.files]: 3,
+  [STORAGE.lessons]: 3,
+  [STORAGE.skills]: 3,
+  [STORAGE.chats]: 1,
+  [STORAGE.models]: OPEN_AT.models,
+  [STORAGE.memory]: OPEN_AT.memory,
+  [STORAGE.voices]: OPEN_AT.voices,
+  [STORAGE.knowledge]: OPEN_AT.knowledge,
+})
+
 /** A localStorage / sessionStorage key of the app. */
 export const storageKey = (name: string): string => `${STORAGE.prefix}${name}`
 

@@ -1181,6 +1181,10 @@ const nb: Catalog = {
     'Alt på denne enheten ble slettet i en annen fane i appen, så denne fanen har startet på nytt.',
   'tabs.restored':
     'En sikkerhetskopi ble gjenopprettet i en annen fane i appen, så denne fanen har startet på nytt med den.',
+  'outdated.data':
+    'Dataene dine er fortsatt her, på denne enheten. En nyere versjon av appen har tatt dem over, og denne eldre siden kan ikke lese dem. Last inn på nytt for å få den nyere versjonen.',
+  'outdated.still':
+    'Dette er fortsatt den eldre versjonen. Lukk appens andre faner og vinduer, sjekk at du er på nett, og last inn på nytt.',
   'app.crashed': 'Noe gikk galt på denne skjermen.',
   'app.resetChat': 'Tilbakestill denne chatten',
   'pwa.offline':

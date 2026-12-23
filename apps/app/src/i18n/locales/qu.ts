@@ -1207,6 +1207,10 @@ const qu: Catalog = {
     'Aplicacionpa huk pestañanpim kay aparatopi tukuy pichasqa karqan, chaymi kay pestañaqa musuqmanta qallarirqan.',
   'tabs.restored':
     'Aplicacionpa huk pestañanpim waqaychana copia kutichisqa karqan, chaymi kay pestañaqa chaywan musuqmanta qallarirqan.',
+  'outdated.data':
+    'Willayniykikunaqa kaypiraqmi kachkan, kay aparatopi. Aplicacionpa aswan musuq versionninmi chaskikun, kay ñawpaq p’anqataq mana ñawinchayta atinchu. Aswan musuq versionta chaskinaykipaq musuqmanta kargay.',
+  'outdated.still':
+    'Kayqa mawk’a versionraqmi. Aplicacionpa huk pestañankunata, ventanankunatapas wisqay, internetniyuq kasqaykita qhaway, chaymanta musuqmanta kargay.',
   'app.crashed': 'Kay pantallapi imapas mana allinchu rirqa.',
   'app.resetChat': 'Kay rimanakuyta musuqmanta qallariy',
   'pwa.offline':

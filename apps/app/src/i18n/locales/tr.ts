@@ -1181,6 +1181,10 @@ const tr: Catalog = {
     'Bu cihazdaki her şey uygulamanın başka bir sekmesinde silindi, bu yüzden bu sekme yeniden başladı.',
   'tabs.restored':
     'Uygulamanın başka bir sekmesinde bir yedek geri yüklendi, bu yüzden bu sekme onunla yeniden başladı.',
+  'outdated.data':
+    'Verileriniz hâlâ burada, bu cihazda. Uygulamanın daha yeni bir sürümü onları devraldı ve bu eski sayfa onları okuyamıyor. Yeni sürümü almak için yeniden yükleyin.',
+  'outdated.still':
+    'Bu hâlâ eski sürüm. Uygulamanın diğer sekmelerini ve pencerelerini kapatın, çevrimiçi olduğunuzdan emin olun, sonra yeniden yükleyin.',
   'app.crashed': 'Bu ekranda bir şeyler ters gitti.',
   'app.resetChat': 'Bu sohbeti sıfırla',
   'pwa.offline':

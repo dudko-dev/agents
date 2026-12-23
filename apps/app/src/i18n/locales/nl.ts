@@ -1199,6 +1199,10 @@ const nl: Catalog = {
     'Alles op dit apparaat is verwijderd in een ander tabblad van de app, dus dit tabblad is opnieuw begonnen.',
   'tabs.restored':
     'In een ander tabblad van de app is een back-up teruggezet, dus dit tabblad is ermee opnieuw begonnen.',
+  'outdated.data':
+    'Je gegevens staan nog steeds hier, op dit apparaat. Een nieuwere versie van de app heeft ze overgenomen en deze oudere pagina kan ze niet lezen. Laad opnieuw om de nieuwere versie te krijgen.',
+  'outdated.still':
+    'Dit is nog steeds de oudere versie. Sluit de andere tabbladen en vensters van de app, controleer of je online bent en laad dan opnieuw.',
   'app.crashed': 'Er ging iets mis op dit scherm.',
   'app.resetChat': 'Deze chat resetten',
   'pwa.offline':

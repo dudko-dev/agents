@@ -5,6 +5,7 @@ import '@dudko.dev/agent-web-react/styles.css'
 import './app.css'
 import { App } from './App.tsx'
 import { ErrorBoundary } from './ui/ErrorBoundary.tsx'
+import { OutdatedPage } from './ui/OutdatedPage.tsx'
 import { loadChatLabels } from './i18n/agent-labels.ts'
 import { loadCatalog } from './i18n/catalogs.ts'
 import { en } from './i18n/en.ts'
@@ -13,6 +14,7 @@ import { captureOAuthReturn } from './mcp/oauth-return.ts'
 import { registerServiceWorker } from './pwa/register.ts'
 import { watchViewport } from './pwa/viewport.ts'
 import { followReplacements, takeReplacedNote } from './state/other-tabs.ts'
+import { noteReload, pageOutdated } from './state/outdated.ts'
 import { followSettings, readSettings, updateSettings } from './state/settings.ts'
 import { reloadOnStaleChunks } from './stale-chunks.ts'
 import { applyAppearance } from './ui/appearance.ts'
@@ -35,11 +37,14 @@ const boot = async () => {
   applyAppearance(settings.appearance)
   const locale = settings.language === 'auto' ? browserLocale() : settings.language
   // The one language chunk the page shows - the app's catalog and the chat's labels - before the
-  // first paint (English is in this bundle).
-  const [catalog, chat] = await Promise.all([
+  // first paint (English is in this bundle). And, before anything opens a database, whether the
+  // data is newer than this page: then the app is not started at all.
+  const [catalog, chat, outdated] = await Promise.all([
     loadCatalog(locale).catch(() => en),
     loadChatLabels(locale).catch(() => ({})),
+    pageOutdated(),
   ])
+  if (!outdated) noteReload(false)
   applyDocumentLanguage(locale)
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
@@ -49,7 +54,7 @@ const boot = async () => {
         followLanguage={(apply) => followSettings((s) => apply(s.language))}
       >
         <ErrorBoundary>
-          <App openMcp={signedIn} replaced={replaced} />
+          {outdated ? <OutdatedPage /> : <App openMcp={signedIn} replaced={replaced} />}
         </ErrorBoundary>
       </I18nProvider>
     </StrictMode>,

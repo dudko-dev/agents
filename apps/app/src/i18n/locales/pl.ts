@@ -1193,6 +1193,10 @@ const pl: Catalog = {
     'W innej karcie aplikacji usunięto wszystko z tego urządzenia, więc ta karta zaczęła od nowa.',
   'tabs.restored':
     'W innej karcie aplikacji przywrócono kopię zapasową, więc ta karta zaczęła od nowa z nią.',
+  'outdated.data':
+    'Twoje dane nadal są tutaj, na tym urządzeniu. Przejęła je nowsza wersja aplikacji, a ta starsza strona nie potrafi ich odczytać. Odśwież, aby otrzymać nowszą wersję.',
+  'outdated.still':
+    'To nadal starsza wersja. Zamknij pozostałe karty i okna aplikacji, upewnij się, że masz sieć, a potem odśwież.',
   'app.crashed': 'Coś poszło nie tak na tym ekranie.',
   'app.resetChat': 'Zresetuj ten czat',
   'pwa.offline':
