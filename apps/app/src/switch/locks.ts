@@ -1,7 +1,7 @@
 // The Web Locks of a start with the storage switch.
 import { MOVE_LOCK } from '@dudko.dev/agent-store-indexeddb/move'
 import { mayReload } from '../state/reload-safety.ts'
-import { STORAGE } from '../storage.ts'
+import { STORAGE, onAskedToLetGo } from '../storage.ts'
 
 /**
  * Every answer being written holds a lock of this prefix while it is (the core's
@@ -69,16 +69,6 @@ export const tellShutOut = (
   void container.ready.then(ask)
 }
 
-/** Said by a tab that is about to try the move again: the others on the old data let go of it. */
-const LET_GO = 'agent-app-let-go'
-
-export const askToLetGo = (): void => {
-  if (typeof BroadcastChannel === 'undefined') return
-  const channel = new BroadcastChannel(LET_GO)
-  channel.postMessage('let-go')
-  channel.close()
-}
-
 /**
  * For a tab on the old data: asked, it is loaded again - which gives its share back, and it goes
  * through the start with the others - where nothing of the person's would be lost by it. Never
@@ -87,14 +77,10 @@ export const askToLetGo = (): void => {
 export const letGoWhenAsked = (
   may: () => boolean = mayReload,
   reload: () => void = () => window.location.reload(),
-): (() => void) => {
-  if (typeof BroadcastChannel === 'undefined') return () => {}
-  const channel = new BroadcastChannel(LET_GO)
-  channel.onmessage = () => {
+): (() => void) =>
+  onAskedToLetGo(() => {
     if (may()) reload()
-  }
-  return () => channel.close()
-}
+  })
 
 /** One tab at a time answers a start's question. */
 export const ANSWER_QUESTION_LOCK = 'agent-app-answer'

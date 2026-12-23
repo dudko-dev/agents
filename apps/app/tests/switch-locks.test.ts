@@ -2,12 +2,46 @@
 // asked for again while they do.
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
-import { TAKE_AGAIN_MS, askToLetGo, letGoWhenAsked, takeOldData } from '../src/switch/locks.ts'
+import { askToLetGo } from '../src/storage.ts'
+import { TAKE_AGAIN_MS, letGoWhenAsked, takeOldData } from '../src/switch/locks.ts'
 
 const delivered = () => new Promise((resolve) => setTimeout(resolve, 30))
 
+/** The core's channel of the app's database, as another tab of the origin has it. */
+const otherTab = () => {
+  const channel = new BroadcastChannel('@dudko.dev/agent-web/storage:agent-app')
+  ;(channel as unknown as { unref?: () => void }).unref?.()
+  const heard: unknown[] = []
+  channel.onmessage = (e) => heard.push(e.data)
+  const asks = (namespace: string) =>
+    channel.postMessage({
+      v: 1,
+      t: 'change',
+      from: 'otherTab1',
+      kind: 'host',
+      op: 'put',
+      ns: namespace,
+    })
+  return { heard, asks, close: () => channel.close() }
+}
+
 describe('a tab on the old data, asked to let go', () => {
+  test('asked by the tab that tries again', async () => {
+    const other = otherTab()
+    try {
+      askToLetGo()
+      await delivered()
+      assert.deepEqual(
+        other.heard.map((m) => [(m as { kind: string }).kind, (m as { ns: string }).ns]),
+        [['host', 'let-go']],
+      )
+    } finally {
+      other.close()
+    }
+  })
+
   test('is loaded again where nothing is lost by it, and only there', async () => {
+    const other = otherTab()
     let may = false
     let reloads = 0
     const off = letGoWhenAsked(
@@ -15,15 +49,20 @@ describe('a tab on the old data, asked to let go', () => {
       () => (reloads += 1),
     )
     try {
-      askToLetGo()
+      other.asks('let-go')
       await delivered()
       assert.equal(reloads, 0)
       may = true
-      askToLetGo()
+      // Another notice of the database is not the question.
+      other.asks('device')
+      await delivered()
+      assert.equal(reloads, 0)
+      other.asks('let-go')
       await delivered()
       assert.equal(reloads, 1)
     } finally {
       off()
+      other.close()
     }
   })
 

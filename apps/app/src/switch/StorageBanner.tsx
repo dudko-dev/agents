@@ -1,7 +1,7 @@
 import { Suspense, lazy, useState } from 'react'
 import { useI18n } from '../i18n/react.tsx'
 import { storageKey } from '../storage.ts'
-import { askToLetGo } from './locks.ts'
+import { askToLetGo } from '../storage.ts'
 import type { Why } from './start.ts'
 import type { SwitchTexts } from './texts/index.ts'
 
