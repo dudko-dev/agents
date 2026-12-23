@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { host } from '#app-host'
 import { labels as english } from '@dudko.dev/agent-web-ui/locales/en'
 import { useI18n } from '../i18n/react.tsx'
@@ -15,6 +15,13 @@ export const OutdatedPage = () => {
   // Came back just as old after "Reload": what else to do, rather than round and round.
   const [still] = useState(reloadedForIt)
   const [busy, setBusy] = useState(false)
+  // Filled after the first paint: a live region that comes with its words is not read out.
+  const [said, setSaid] = useState('')
+  useEffect(() => {
+    if (!still) return
+    const after = setTimeout(() => setSaid(t('outdated.still')), 100)
+    return () => clearTimeout(after)
+  }, [still, t])
   return (
     <div className="page">
       <header className="page__bar">
@@ -32,15 +39,17 @@ export const OutdatedPage = () => {
           <span className="empty__mark">
             <Mark size={36} />
           </span>
-          <h2>{labels.chatSaveReasons?.outdated ?? english.chatSaveReasons?.outdated}</h2>
+          <h1>{labels.chatSaveReasons?.outdated ?? english.chatSaveReasons?.outdated}</h1>
           <p>{t('outdated.data')}</p>
-          {still && <p role="status">{t('outdated.still')}</p>}
+          <p role="status">{said}</p>
           <button
             type="button"
             className="btn btn--primary"
-            disabled={busy}
+            // Not `disabled`: the button keeps the focus while the new version is fetched.
+            aria-disabled={busy}
             aria-busy={busy}
             onClick={() => {
+              if (busy) return
               setBusy(true)
               noteReload(true)
               void reloadForUpdate()

@@ -109,9 +109,11 @@ test('every database raised: the open window says it is out of date, offers Relo
 
   // It heard of the raise, started again, and found itself older than the data.
   await expect(screen(page)).toBeVisible()
-  await expect(screen(page).getByRole('heading')).toHaveText('This page is out of date.')
+  await expect(screen(page).getByRole('heading', { level: 1 })).toHaveText(
+    'This page is out of date.',
+  )
   await expect(screen(page)).toContainText('Your data is still here, on this device.')
-  await expect(screen(page).getByRole('status')).toHaveCount(0)
+  await expect(screen(page).getByRole('status')).toHaveText('')
   await expect(firstRun(page)).toHaveCount(0)
   await expect(page.getByRole('button')).toHaveCount(1)
 
@@ -122,7 +124,7 @@ test('every database raised: the open window says it is out of date, offers Relo
   // to do, without going round.
   await page.reload()
   await expect(screen(page)).toBeVisible()
-  await expect(screen(page).getByRole('status')).toHaveCount(0)
+  await expect(screen(page).getByRole('status')).toHaveText('')
   let loads = 0
   page.on('load', () => loads++)
   await reload(page).click()
@@ -134,6 +136,49 @@ test('every database raised: the open window says it is out of date, offers Relo
   await render(page, other, 'outdated-still')
   await page.evaluate(() => sessionStorage.clear())
   await render(page, other, 'outdated')
+})
+
+test('a start opens no database before it draws, and a busy "Reload" keeps the focus', async ({
+  page,
+  context,
+}) => {
+  // Every open asked while the page's own HTML still stands: nothing of the app is drawn yet. An
+  // open at a number there would stand in line before the app's own, which then hears nothing of
+  // another tab holding a database (e2e/semantic-search.spec.ts).
+  await page.addInitScript(() => {
+    const early: unknown[] = []
+    Object.assign(window, { early })
+    const open = IDBFactory.prototype.open
+    IDBFactory.prototype.open = function (name: string, version?: number) {
+      if (document.querySelector('#root .app-intro')) early.push([name, version ?? null])
+      return version === undefined ? open.call(this, name) : open.call(this, name, version)
+    }
+  })
+  const early = () => page.evaluate(() => (window as unknown as { early: unknown[] }).early)
+  await start(page)
+  await page.reload()
+  await expect(box(page)).toBeVisible()
+  expect(await early()).toEqual([])
+
+  const other = await context.newPage()
+  await other.goto('./favicon.svg')
+  await raise(other)
+  await expect(screen(page)).toBeVisible()
+  expect(await early()).toEqual([])
+  // The update never answers: the button stays busy, focused, and a second press does nothing.
+  await page.evaluate(() => {
+    let asked = 0
+    navigator.serviceWorker.getRegistration = () => {
+      Object.assign(window, { asked: ++asked })
+      return new Promise(() => {})
+    }
+  })
+  await reload(page).focus()
+  await page.keyboard.press('Enter')
+  await expect(reload(page)).toHaveAttribute('aria-disabled', 'true')
+  await expect(reload(page)).toBeFocused()
+  await page.keyboard.press('Enter')
+  expect(await page.evaluate(() => (window as unknown as { asked: number }).asked)).toBe(1)
 })
 
 /** The built app under /app/, as three servers in turn: this build, none, a newer build. */

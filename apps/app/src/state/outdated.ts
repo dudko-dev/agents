@@ -2,49 +2,60 @@
  * A page older than the data on the device: a newer build has raised a database of the app, and
  * this one is refused it (`VersionError`). Such a page reads nothing - started as usual it would
  * show the first run, as if the data were gone - so it shows that it is out of date instead
- * (`ui/OutdatedPage.tsx`), and opens nothing.
+ * (`ui/OutdatedPage.tsx`), and the app is not started.
+ *
+ * NOTHING is opened at a version here. An open that asks for an upgrade, held up by another tab,
+ * stands in line before the app's own - which then never hears that it is held up.
  */
-import { BUILT_IN_VERSIONS, storageKey } from '../storage.ts'
+import { BUILT_IN_VERSIONS, STORAGE, storageKey } from '../storage.ts'
 
-/** How long a database is asked before the page goes on without its answer. */
-const ANSWER_MS = 3000
+/** How long the browser is asked before the start goes on without an answer. */
+const ANSWER_MS = 500
+
+/** `answer`, or `otherwise` when it does not come in time. */
+const soon = <T>(answer: Promise<T>, otherwise: T): Promise<T> =>
+  new Promise((resolve, reject) => {
+    const limit = setTimeout(() => resolve(otherwise), ANSWER_MS)
+    answer.then(resolve, reject).finally(() => clearTimeout(limit))
+  })
 
 /**
- * Whether `name` answers `VersionError` to `version`. Nothing is made and nothing is upgraded: an
- * open that would do either is aborted.
+ * The core database's version, where the browser cannot list its databases: an open WITHOUT a
+ * version, which upgrades nothing; one that would make the database is aborted. This one database
+ * says enough: the move raises it first of all (`OLD_DATABASES`), so while it is at this build's
+ * number none has been raised.
  */
-const refuses = (name: string, version: number): Promise<boolean> =>
+const coreVersion = (): Promise<number> =>
   new Promise((resolve) => {
-    const limit = setTimeout(() => resolve(false), ANSWER_MS)
-    const answer = (is: boolean) => {
-      clearTimeout(limit)
-      resolve(is)
-    }
     try {
-      const request = indexedDB.open(name, version)
+      const request = indexedDB.open(STORAGE.core)
       request.onupgradeneeded = () => request.transaction?.abort()
       request.onsuccess = () => {
+        resolve(request.result.version)
         request.result.close()
-        answer(false)
       }
       request.onerror = (event) => {
         event.preventDefault()
-        answer(request.error?.name === 'VersionError')
+        resolve(0)
       }
-      // Held up by another page: it is not above this build's number, then.
-      request.onblocked = () => answer(false)
     } catch {
-      answer(false)
+      resolve(0)
     }
   })
 
-/** Whether a database of the app is above what this build knows. Asked before anything opens one. */
+/**
+ * Whether a database of the app is above what this build knows: it would refuse this build's open.
+ * Asked before anything opens one.
+ */
 export const pageOutdated = async (): Promise<boolean> => {
   if (typeof indexedDB === 'undefined') return false
-  const answers = await Promise.all(
-    Object.entries(BUILT_IN_VERSIONS).map(([name, version]) => refuses(name, version)),
-  )
-  return answers.includes(true)
+  try {
+    const all = await soon(indexedDB.databases(), [])
+    return all.some(({ name = '', version = 0 }) => version > (BUILT_IN_VERSIONS[name] ?? Infinity))
+  } catch {
+    // No `databases()` here, or it failed.
+    return (await soon(coreVersion(), 0)) > BUILT_IN_VERSIONS[STORAGE.core]!
+  }
 }
 
 // "Reload" was pressed here: kept for this tab, so that a page that comes back just as old says

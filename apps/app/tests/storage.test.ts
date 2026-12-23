@@ -48,8 +48,6 @@ test('every store the app opens is named by src/storage.ts', () => {
           /STORAGE\.\w+/.test(arg) ||
           /storageKey\(/.test(arg) ||
           /^(DB|KEY|RELOADED|CACHE|STORE)\b/.test(arg) ||
-          // The names of BUILT_IN_VERSIONS, asked one by one (tests/outdated.test.ts).
-          (arg === 'name' && path === 'state/outdated.ts') ||
           // A file system in this page's memory opens no store (the lessons without IndexedDB).
           (/^\{\s*memory:\s*true\s*\}$/.test(arg) && /new\s+VirtualFileSystem/.test(m[0])) ||
           // The search index's, one of two STORAGE names by its type (tests/knowledge.test.ts).

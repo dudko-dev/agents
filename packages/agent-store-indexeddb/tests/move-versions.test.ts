@@ -153,3 +153,14 @@ test('the two test bundles are built at the previous release versions and the ne
     assert.equal(OLD_DATABASES[n], OLD_DATABASES['agent-app'], n)
   }
 })
+
+// Where a browser cannot list its databases, the app's start asks the version of the core database
+// alone (`apps/app/src/state/outdated.ts`): right only while the move raises that one first (it
+// opens the databases in the order they are written in).
+test('the move raises the core database first', () => {
+  assert.equal(Object.keys(OLD_DATABASES)[0], 'agent-app')
+  assert.match(
+    read('apps', 'app', 'src', 'state', 'outdated.ts'),
+    /indexedDB\.open\(STORAGE\.core\)/,
+  )
+})
