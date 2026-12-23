@@ -429,6 +429,7 @@ export class KnowledgeService {
     const keep = new Set<string>()
     let total = 0
     let overCap = 0
+    let unread = false
     const writable = () =>
       this.enabled && !this.frozen() && this.client === client && !client.closed
     for (const c of all) {
@@ -449,7 +450,20 @@ export class KnowledgeService {
         continue
       }
       const doc = await readCandidate(c, files, chats).catch(() => undefined)
-      if (!doc) continue
+      if (doc === undefined) {
+        // Not read says nothing about the document: what is indexed of it stays, and nothing is
+        // swept at this pass.
+        unread = true
+        if (!known) continue
+        if (total + known.chars > cap) {
+          overCap++
+          continue
+        }
+        total += known.chars
+        keep.add(c.key)
+        continue
+      }
+      if (doc === null) continue
       const chars = docChars(doc)
       if (total + chars > cap) {
         overCap++
@@ -475,6 +489,8 @@ export class KnowledgeService {
       if (r.op !== 'removed') return false
       for (const k of gone) this.manifest.delete(k)
     }
+    // Every document was seen: a store that keeps vectors apart removes those no document holds.
+    if (!unread && writable()) await client.call({ op: 'passed', keys: [...keep] })
     this.counts = { tooLarge: this.fileList.tooLarge, overCap }
     const v = await client.call({ op: 'vectorStatus' })
     if (v.op === 'vectors') this.noteVectors(v.status)

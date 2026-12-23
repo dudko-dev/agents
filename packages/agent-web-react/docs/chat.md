@@ -1689,7 +1689,8 @@ chats out of the database and wants the older copies of itself shut out of it.
 
 A store that keeps track of what each view has seen may answer a `mark` (an opaque string) with the
 record of `get` and in the result of `save`. The hook keeps it with that view's base and gives it
-back as `base.mark` in the next save. It is optional on both sides: save rightly without one, and
+back as `base.mark` in the next save. Give back the mark of the latest answer you took; an older
+one stands for an older base. It is optional on both sides: save rightly without one, and
 with one you no longer know. Never tell views apart by their messages or their times - two views
 may share both. A host of your own that calls `save` itself does the same, or passes no mark.
 

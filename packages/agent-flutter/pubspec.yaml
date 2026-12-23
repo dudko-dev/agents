@@ -74,3 +74,5 @@ dev_dependencies:
   dudko_agent_store_sqlite: ^0.1.0
   # The real backend the web tests run the move over (IndexedDB, in a browser).
   dudko_agent_store_indexeddb: ^0.1.0
+  # The VM's service: what a test reads a process's live heap from (the move's memory).
+  vm_service: ^15.0.0

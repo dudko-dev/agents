@@ -1,6 +1,6 @@
 // The JSON Schema the argument checker (validate.ts) understands, as data: which keywords it
 // enforces and in what shape. The generator (scripts/generate-schema.ts) refuses a contract that
-// uses anything else, so a keyword the checker would silently ignore (`oneOf`, `const`, `maxItems`,
+// uses anything else, so a keyword the checker would silently ignore (`oneOf`, `const`, `contains`,
 // `type: ['string', 'null']`, ...) fails the build instead of letting the store accept what the
 // contract refuses.
 
@@ -22,6 +22,7 @@ export const ENFORCED = [
   'maxLength',
   'pattern',
   'minItems',
+  'maxItems',
   'uniqueItems',
   'items',
   'properties',
@@ -93,6 +94,7 @@ export const unsupportedKeywords = (schema: unknown, at: string): string[] => {
         case 'minLength':
         case 'maxLength':
         case 'minItems':
+        case 'maxItems':
           if (typeof v !== 'number') out.push(`${here}: must be a number`)
           break
         case 'uniqueItems':

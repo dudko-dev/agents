@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The contract's `vectors.forget`, `vectors.get` and `vectors.delete`: the arguments are checked,
+  their caps (`maxItems`) included. A backend may not have the three, and then answers
+  `invalid_argument` "not implemented: <op>".
 - The contract's `messages.patchChat`, a save of a chat by what changed, and `messageCount` in a
   chat's header: the arguments are checked. A backend may not have the operation, and then answers
   `invalid_argument` "not implemented: messages.patchChat".

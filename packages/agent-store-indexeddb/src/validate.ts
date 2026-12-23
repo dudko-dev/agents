@@ -167,6 +167,10 @@ export class ArgsValidator {
       if (typeof minItems === 'number' && value.length < minItems) {
         out.push(`${name(at)} needs at least ${minItems} items`)
       }
+      const maxItems = schema.maxItems
+      if (typeof maxItems === 'number' && value.length > maxItems) {
+        out.push(`${name(at)} has more than ${maxItems} items`)
+      }
       if (schema.uniqueItems === true) {
         const seen = new Set<string>()
         for (const v of value) {

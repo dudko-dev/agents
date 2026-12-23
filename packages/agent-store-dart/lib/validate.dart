@@ -122,6 +122,10 @@ final class ArgsValidator {
       if (minItems is int && value.length < minItems) {
         out.add('${_name(at)} needs at least $minItems items');
       }
+      final maxItems = schema['maxItems'];
+      if (maxItems is int && value.length > maxItems) {
+        out.add('${_name(at)} has more than $maxItems items');
+      }
       if (schema['uniqueItems'] == true) {
         final seen = <String>{};
         for (final v in value) {

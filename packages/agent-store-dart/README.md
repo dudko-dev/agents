@@ -12,7 +12,8 @@ It is the seam between a host and a backend:
   ([`dudko_agent_store_sqlite`](https://pub.dev/packages/dudko_agent_store_sqlite)), IndexedDB in a
   browser ([`dudko_agent_store_indexeddb`](https://pub.dev/packages/dudko_agent_store_indexeddb)) - and every one of them passes the same scenarios of the contract
   ([`packages/agent-protocol/storage`](https://github.com/dudko-dev/agents/tree/main/packages/agent-protocol/storage),
-  version 1: 69 operations, `messages.patchChat` of them one a backend may not have).
+  version 1: 72 operations, of which a backend may lack `messages.patchChat`, `vectors.forget`,
+  `vectors.get` and `vectors.delete`).
 
 **A host picks the backend.** A package that only needs the ports depends on this one and takes the
 backend as an argument; the app adds the backend it wants (`dudko_agent_store_sqlite` for Android,

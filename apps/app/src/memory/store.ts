@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { isFrozen, startAgain } from '../state/other-tabs.ts'
-import { STORAGE, onOtherTabChange, tellOtherTabs } from '../storage.ts'
+import { OPEN_AT, STORAGE, onOtherTabChange, tellOtherTabs } from '../storage.ts'
 import {
   FACT_ID,
   MEMORY_LIMITS,
@@ -62,7 +62,7 @@ export const factOf = (value: unknown): Fact | undefined => {
 }
 
 /** The facts of a list of records, at most the cap (the oldest kept): never more than it takes. */
-const factsOf = (values: unknown[]): Fact[] => {
+export const factsOf = (values: unknown[]): Fact[] => {
   const seen = new Set<string>()
   const out: Fact[] = []
   for (const value of values) {
@@ -78,7 +78,7 @@ const factsOf = (values: unknown[]): Fact[] => {
  * One change: given the facts as stored NOW, what to write (`put`) and delete (`remove`), and what
  * to answer. Pure, so the same plan runs inside a transaction or over the page's memory.
  */
-type Plan<T> = (facts: Fact[]) => { put?: Fact[]; remove?: string[]; result: T }
+export type Plan<T> = (facts: Fact[]) => { put?: Fact[]; remove?: string[]; result: T }
 
 const checked = (
   check: FactCheck,
@@ -102,7 +102,7 @@ const checked = (
 export class FactsStore {
   private facts: Fact[] = []
   private loaded = false
-  private loading: Promise<void> | undefined
+  protected loading: Promise<void> | undefined
   private rev = 0
   private snapshot: MemorySnapshot = { facts: [], loaded: false, rev: 0 }
   private readonly listeners = new Set<() => void>()
@@ -122,7 +122,7 @@ export class FactsStore {
 
   getSnapshot = (): MemorySnapshot => this.snapshot
 
-  private publish(facts: Fact[]): void {
+  protected publish(facts: Fact[]): void {
     this.facts = facts
     if (this.loaded) this.rev += 1
     this.loaded = true
@@ -137,8 +137,11 @@ export class FactsStore {
 
   private open(): Promise<IDBDatabase> {
     this.opened ??= new Promise((resolve, reject) => {
-      const req = indexedDB.open(DB, 1)
-      req.onupgradeneeded = () => req.result.createObjectStore(STORE, { keyPath: 'id' })
+      const req = indexedDB.open(DB, OPEN_AT.memory)
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains(STORE))
+          req.result.createObjectStore(STORE, { keyPath: 'id' })
+      }
       req.onsuccess = () => {
         const db = req.result
         // Another tab deletes this database ("Delete everything": `newVersion` null) or a newer
@@ -182,7 +185,7 @@ export class FactsStore {
   }
 
   /** Run a change in ONE readwrite transaction (or over the page's memory), then tell the tabs. */
-  private async change<T>(plan: Plan<T>): Promise<T> {
+  protected async change<T>(plan: Plan<T>): Promise<T> {
     if (isFrozen()) throw new Error('frozen')
     await this.load()
     if (this.memoryOnly) {

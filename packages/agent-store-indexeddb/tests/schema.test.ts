@@ -43,6 +43,7 @@ test('a schema made of what the checker handles is accepted', () => {
         type: 'array',
         items: { $ref: '#/$defs/Id' },
         minItems: 1,
+        maxItems: 3,
         uniqueItems: true,
       },
       Any: { anyOf: [{ type: 'null' }, { $ref: '#/$defs/Id' }] },
@@ -68,7 +69,8 @@ const refused: [string, unknown][] = [
   ['not', { not: { type: 'null' } }],
   ['if', { if: { type: 'string' }, then: { minLength: 1 } }],
   ['const', { const: 'a' }],
-  ['maxItems', { type: 'array', maxItems: 3 }],
+  ['maxContains', { type: 'array', maxContains: 3 }],
+  ['a non-numeric maxItems', { type: 'array', maxItems: '3' }],
   ['minProperties', { type: 'object', minProperties: 1 }],
   ['patternProperties', { type: 'object', patternProperties: { '^a': { type: 'string' } } }],
   ['format', { type: 'string', format: 'uri' }],
@@ -112,18 +114,18 @@ test('a refusal names the form it does not handle', () => {
   assert.match(say({ type: 'array', items: [{}] }), /tuple items/)
   assert.match(say({ type: ['string', 'null'] }), /list of types/)
   assert.match(say({ type: 'object', additionalProperties: {} }), /true or false/)
-  assert.match(say({ type: 'array', maxItems: 1 }), /"maxItems" is not handled/)
+  assert.match(say({ type: 'array', maxContains: 1 }), /"maxContains" is not handled/)
   assert.match(say({ $ref: '#/x', minimum: 1 }), /ignored beside "\$ref"/)
 })
 
 test('a refusal says which keyword and where', () => {
   const found = unsupportedKeywords(
-    { $defs: { Pair: { type: 'object', properties: { a: { type: 'array', maxItems: 2 } } } } },
+    { $defs: { Pair: { type: 'object', properties: { a: { type: 'array', maxContains: 2 } } } } },
     'model.schema.json',
   )
   assert.equal(found.length, 1)
-  assert.match(found[0]!, /model\.schema\.json\/\$defs\/Pair\/properties\/a\/maxItems/)
-  assert.match(found[0]!, /"maxItems"/)
+  assert.match(found[0]!, /model\.schema\.json\/\$defs\/Pair\/properties\/a\/maxContains/)
+  assert.match(found[0]!, /"maxContains"/)
 })
 
 // The generator itself, on a copy of the contract's spec with one keyword added: `--check` (the CI
@@ -145,10 +147,10 @@ const withKeyword = (edit: (ports: any, model: any) => void) => {
 
 test('--check fails on a keyword the checker does not handle in an operation of ports.json', () => {
   const r = withKeyword((ports) => {
-    ports.ops['session.append'].params.properties.items.maxItems = 100
+    ports.ops['session.append'].params.properties.items.maxContains = 100
   })
   assert.equal(r.status, 1, r.stdout)
-  assert.match(r.stderr, /ops\/session\.append\/params\/properties\/items\/maxItems/)
+  assert.match(r.stderr, /ops\/session\.append\/params\/properties\/items\/maxContains/)
   assert.doesNotMatch(r.stdout, /is current/)
 })
 

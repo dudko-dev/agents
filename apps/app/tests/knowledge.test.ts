@@ -768,6 +768,77 @@ describe('kept up to date: written, renamed, deleted; chats saved and deleted', 
   })
 })
 
+describe('the end of a pass over every document: a store that keeps vectors apart is told', () => {
+  const run = async () => {
+    const told: string[][] = []
+    const store = new MemoryKnowledgeStore()
+    Object.assign(store, {
+      keepIndexed: async (all: readonly string[]) => {
+        told.push([...all].sort())
+        return true
+      },
+    })
+    const worker = inPage(store)
+    const files = new Workspace({ memory: true })
+    const service = new KnowledgeService({
+      worker: worker.make,
+      files,
+      chats: chatsOf([chat('c1', 1, 'hello there')]),
+      settleMs: 0,
+      startDelayMs: 0,
+    })
+    return { told, store, files, service }
+  }
+
+  test('once, with the documents in the index, files and chats', async () => {
+    const { told, files, service } = await run()
+    await files.write('/a.md', 'alpha')
+    service.setEnabled(true)
+    await service.idle()
+    assert.deepEqual(told, [['chat:c1', 'file:/a.md']])
+    // A pass over the files alone is over every document too.
+    await files.delete('/a.md')
+    await service.idle()
+    assert.deepEqual(told.at(-1), ['chat:c1'])
+    assert.equal(told.length, 2)
+    service.stop()
+  })
+
+  test('not after a pass with a document it could not read', async () => {
+    const { told, files, service } = await run()
+    const read = files.read.bind(files)
+    let broken = true
+    files.read = async (p) => {
+      if (broken && p === '/b.md') throw new Error('lost')
+      return read(p)
+    }
+    await files.write('/a.md', 'alpha')
+    await files.write('/b.md', 'beta')
+    service.setEnabled(true)
+    await service.idle()
+    assert.deepEqual(told, [])
+    broken = false
+    await files.write('/c.md', 'gamma')
+    await service.idle()
+    assert.deepEqual(told, [['chat:c1', 'file:/a.md', 'file:/b.md', 'file:/c.md']])
+    service.stop()
+  })
+
+  test('not after a pass that stopped at a document it could not put', async () => {
+    const { told, store, files, service } = await run()
+    const replace = store.replace.bind(store)
+    store.replace = async (doc, chunks) => {
+      if (doc.key === 'file:/a.md') throw new Error('full')
+      return replace(doc, chunks)
+    }
+    await files.write('/a.md', 'alpha')
+    service.setEnabled(true)
+    await service.idle()
+    assert.deepEqual(told, [])
+    service.stop()
+  })
+})
+
 describe('the index format: a changed tokenizer or format is built again', () => {
   const doc: KnowledgeDoc = {
     kind: 'file',
@@ -1079,18 +1150,29 @@ describe('the storage namespace and the network', () => {
     name,
     text: read(`knowledge/${name}`),
   }))
-  test('the index opens one database, the reserved one: in the worker - and the page only to clear the vectors', () => {
+  test('the index opens one database, the reserved one: in the worker - and the page only before a deletion and to clear the vectors', () => {
     const opens = sources.filter((s) => /indexedDB\.open\(/.test(s.text)).map((s) => s.name)
     assert.deepEqual(opens, ['db.ts', 'drop.ts'])
+    // "Search my files and chats" turned off: the page asks for the database at this build's
+    // number before it deletes it (a raised one is left), and makes none for that.
     // "Search by meaning" turned off: the page clears the vectors itself (a tab whose index never
     // started too) - the reserved name, NO version (never an upgrade), never made (the open's
     // upgrade of a database that is not there is aborted), and it never holds up another tab.
     const drop = read('knowledge/drop.ts')
-    assert.deepEqual(drop.match(/indexedDB\.open\([^)]*\)/g), ['indexedDB.open(STORAGE.knowledge)'])
+    assert.deepEqual(drop.match(/indexedDB\.open\([^)]*\)/g), [
+      'indexedDB.open(STORAGE.knowledge, OPEN_AT.knowledge)',
+      'indexedDB.open(STORAGE.knowledge)',
+    ])
+    assert.match(drop, /onupgradeneeded = \(\) => open\.transaction\?\.abort\(\)/)
     assert.match(drop, /onupgradeneeded = \(\) => req\.transaction\?\.abort\(\)/)
     assert.match(drop, /db\.onversionchange = \(\) => db\.close\(\)/)
     assert.match(read('knowledge/db.ts'), /const DB = STORAGE\.knowledge/)
     assert.equal(STORAGE.knowledge, 'agent-app-knowledge')
+    // The one other name it may be given: the index's own on the storage ports.
+    assert.match(
+      read('knowledge/db.ts'),
+      /type Database = typeof STORAGE\.knowledge \| typeof STORAGE\.search/,
+    )
     assert.match(
       read('knowledge/app.ts'),
       /new URL\('\.\/knowledge\.worker\.ts', import\.meta\.url\), \{ type: 'module' \}/,
@@ -1109,5 +1191,111 @@ describe('the storage namespace and the network', () => {
   test('not in a backup: nothing of the backup names the index', () => {
     for (const name of readdirSync(new URL('../src/backup/', import.meta.url)))
       assert.doesNotMatch(read(`backup/${name}`), /knowledge/i, name)
+  })
+})
+
+describe('a document that was not read: it says nothing about the document', () => {
+  const run = async (maxTotalChars?: number) => {
+    const told: string[][] = []
+    const store = new MemoryKnowledgeStore()
+    Object.assign(store, {
+      keepIndexed: async (all: readonly string[]) => {
+        told.push([...all].sort())
+        return true
+      },
+    })
+    const files = new Workspace({ memory: true })
+    const chats = chatsOf([chat('c1', 1, 'hello there')])
+    const service = new KnowledgeService({
+      worker: inPage(store).make,
+      files,
+      chats,
+      settleMs: 0,
+      startDelayMs: 0,
+      ...(maxTotalChars ? { maxTotalChars } : {}),
+    })
+    /** The paths whose read answers nothing from now on. */
+    const lost = new Set<string>()
+    const read = files.read.bind(files)
+    files.read = async (p) => (lost.has(p) ? undefined : read(p))
+    const hits = async (query: string) =>
+      (await service.search({ kind: 'file', query, limit: 5 })).hits.length
+    return { told, files, chats, service, lost, hits }
+  }
+
+  test('a listed file that answers nothing keeps what was indexed, and nothing is swept', async () => {
+    const { told, files, service, lost, hits } = await run()
+    await files.write('/a.md', 'alpha words')
+    service.setEnabled(true)
+    await service.idle()
+    told.length = 0
+    lost.add('/a.md')
+    await files.write('/a.md', 'other text now')
+    await service.idle()
+    assert.deepEqual(told, [])
+    assert.equal(await hits('alpha'), 1)
+    // Read again: the new text is indexed, and the sweep runs.
+    lost.clear()
+    await files.write('/b.md', 'beta')
+    await service.idle()
+    assert.deepEqual(told, [['chat:c1', 'file:/a.md', 'file:/b.md']])
+    assert.equal(await hits('alpha'), 0)
+    service.stop()
+  })
+
+  test('the same for a chat that is listed and answers nothing', async () => {
+    const { told, chats, service } = await run()
+    service.setEnabled(true)
+    await service.idle()
+    told.length = 0
+    chats.put(chat('c1', 2, 'something else'))
+    const get = chats.get
+    chats.get = async () => undefined
+    service.changed('chats')
+    await service.idle()
+    assert.deepEqual(told, [])
+    assert.equal(service.status().chats, 1)
+    chats.get = get
+    service.changed('chats')
+    await service.idle()
+    assert.deepEqual(told, [['chat:c1']])
+    service.stop()
+  })
+
+  test('a file with no text in it any more is read: it leaves the index, and the sweep runs', async () => {
+    const { told, files, service, hits } = await run()
+    await files.write('/a.md', 'alpha words')
+    service.setEnabled(true)
+    await service.idle()
+    await files.write('/a.md', '   ')
+    await service.idle()
+    assert.deepEqual(told.at(-1), ['chat:c1'])
+    assert.equal(await hits('alpha'), 0)
+    service.stop()
+  })
+
+  test('what is kept unread counts toward the cap, and leaves when it no longer fits', async () => {
+    // Room for one file of 50 characters beside the chat.
+    const { files, service, lost, hits } = await run(80)
+    await files.write('/old.md', `oldest ${'x'.repeat(43)}`)
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    await files.write('/new.md', `newest ${'y'.repeat(43)}`)
+    service.setEnabled(true)
+    await service.idle()
+    assert.equal(await hits('oldest'), 0)
+    // The newer one cannot be read: it keeps its place, and the older one stays out.
+    lost.add('/new.md')
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    await files.write('/new.md', `changed ${'z'.repeat(43)}`)
+    await service.idle()
+    assert.equal(await hits('newest'), 1)
+    assert.equal(await hits('oldest'), 0)
+    // A newer file takes the room: the unread one no longer fits.
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    await files.write('/newer.md', `fresh ${'w'.repeat(44)}`)
+    await service.idle()
+    assert.equal(await hits('fresh'), 1)
+    assert.equal(await hits('newest'), 0)
+    service.stop()
   })
 })

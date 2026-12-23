@@ -115,6 +115,9 @@ importers:
       '@vitejs/plugin-react':
         specifier: ^6.3.1
         version: 6.3.1(vite@8.4.2(@types/node@22.20.7)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1))
+      fake-indexeddb:
+        specifier: ^6.2.9
+        version: 6.2.9
       prettier:
         specifier: ^3.10.2
         version: 3.10.2
