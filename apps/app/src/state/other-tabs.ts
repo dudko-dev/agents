@@ -13,10 +13,17 @@ export type Replaced = 'wiped' | 'restored'
 const KEY = storageKey('replaced-elsewhere')
 
 let frozen = false
+let overtaken = false
 const stops = new Set<() => void>()
 
 /** This tab is going away (it wipes the device itself, or another tab replaced it): no writes. */
 export const isFrozen = (): boolean => frozen
+
+/**
+ * The device's data was deleted or replaced, here or in another tab: what this tab holds of it is
+ * not the person's any more. False when a newer copy of the app is taking over - the data is theirs.
+ */
+export const isReplaced = (): boolean => frozen && !overtaken
 
 /** Run `stop` when this tab freezes - the agent's run: stopped, so it writes nothing more. */
 export const onFreeze = (stop: () => void): (() => void) => {
@@ -51,6 +58,7 @@ export const startAgain = (
   reload: () => void = () => window.location.reload(),
 ): void => {
   if (frozen) return
+  overtaken = what === 'updated'
   freeze()
   if (what !== 'updated') {
     try {
@@ -87,5 +95,6 @@ export const takeReplacedNote = (): Replaced | undefined => {
 /** For the tests: as a fresh page. */
 export const _resetOtherTabs = (): void => {
   frozen = false
+  overtaken = false
   stops.clear()
 }

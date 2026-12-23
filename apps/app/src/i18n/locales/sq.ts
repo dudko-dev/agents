@@ -825,6 +825,7 @@ const sq: Catalog = {
   'mem.err.full': 'Shënimet janë plot. Fshini një për të liruar vend.',
   'mem.err.missing': 'Ky shënim nuk është më në kujtesë.',
   'mem.err.failed': 'Nuk u ruajt dot. Provoni sërish.',
+  'mem.err.forget': 'Nuk u fshi dot. Provoni sërish.',
   'mem.err.lessonsFull': 'Mësimet janë plot. Fshini një për të liruar vend.',
   'mem.err.lessonChanged': 'Ky mësim ka ndryshuar që atëherë: nuk u zhbë asgjë.',
   'ks.title': 'Indeksi i kujtesës: skedarët dhe bisedat tuaja',

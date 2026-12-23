@@ -169,6 +169,29 @@ export const catalog: AgentLabelCatalog = {
   historyEmpty: 'Ancora nessuna chat salvata.',
   chatNotHere:
     'Questa chat non è su questo dispositivo. Le chat restano nel browser in cui sono state create: un link a una chat la apre solo lì.',
+  'chatUnsaved.full':
+    'L’archiviazione è piena, quindi le ultime modifiche di questa chat non sono state salvate. Libera spazio o copia la chat per conservarla.',
+  'chatUnsaved.outdated':
+    'Questa pagina non è aggiornata, quindi le ultime modifiche di questa chat non sono state salvate. Copia ciò che vuoi conservare, poi ricarica.',
+  'chatUnsaved.other':
+    'Le ultime modifiche di questa chat non sono state salvate. Copia la chat per conservarle.',
+  chatUnsavedElsewhere: '«{title}» ha modifiche non salvate.',
+  chatUnsavedOpen: 'Apri',
+  chatCopy: 'Copia la chat',
+  chatCopied: 'Copiato',
+  'chatCopySpeakers.user': 'Tu',
+  'chatCopySpeakers.assistant': 'Assistente',
+  chatSaveRetry: 'Riprova',
+  chatPageReload: 'Ricarica',
+  chatNotDeleted: 'Impossibile eliminare «{title}».',
+  chatUnsavedMany: 'Chat con modifiche non salvate: {count}.',
+  chatReloadLoses: 'Ricaricando la pagina si perdono: copia prima ciò che vuoi conservare.',
+  chatStillUnsaved: 'Ancora non salvato.',
+  'chatSaveReasons.full': 'L’archiviazione è piena.',
+  'chatSaveReasons.outdated': 'Questa pagina non è aggiornata.',
+  'chatSaveReasons.other': 'Il salvataggio non è riuscito.',
+  chatCopiedFile: 'La chat è stata salvata nel file {name}.',
+  chatFileName: 'chat.txt',
   deleteChat: 'Elimina la chat',
   messagesCount: {
     one: '{count} messaggio',

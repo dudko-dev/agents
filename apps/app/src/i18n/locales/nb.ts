@@ -823,6 +823,7 @@ const nb: Catalog = {
   'mem.err.full': 'Notatene er fulle. Slett ett for å gi plass.',
   'mem.err.missing': 'Dette notatet er ikke lenger i minnet.',
   'mem.err.failed': 'Det kunne ikke lagres. Prøv igjen.',
+  'mem.err.forget': 'Det kunne ikke slettes. Prøv igjen.',
   'mem.err.lessonsFull': 'Leksjonene er fulle. Slett en for å gi plass.',
   'mem.err.lessonChanged': 'Denne leksjonen er endret siden: ingenting ble angret.',
   'ks.title': 'Minnets indeks: filene og chattene dine',

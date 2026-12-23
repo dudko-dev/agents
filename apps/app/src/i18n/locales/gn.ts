@@ -820,6 +820,7 @@ const gn: Catalog = {
   'mem.err.full': 'Jehaipyre henyhẽma. Embogue peteĩ reguereko hag̃ua tenda.',
   'mem.err.missing': 'Ko jehaipyre ndaipóri ko’ág̃a mandu’ápe.',
   'mem.err.failed': 'Ndaikatúi oñeñongatu. Eha’ã jey.',
+  'mem.err.forget': 'Ndaikatúi oñembogue. Eha’ã jey.',
   'mem.err.lessonsFull': 'Mbo’epy henyhẽma. Embogue peteĩ reguereko hag̃ua tenda.',
   'mem.err.lessonChanged': 'Ko mbo’epy oñemoambue upe guive: mba’eve noñembojevýi.',
   'ks.title': 'Mandu’a índice: nde marandurenda ha nde chat',

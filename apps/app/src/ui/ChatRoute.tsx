@@ -19,6 +19,7 @@ import type { ProviderListing, RolePicks } from '../models/rank.ts'
 import type { RoleModel } from '../models/roles.ts'
 import { isFrozen } from '../state/other-tabs.ts'
 import { approvalModeToSave, type PictureChoice } from '../state/settings.ts'
+import { guardUnsavedChats } from '../state/unsaved-chats.ts'
 import type { ProviderId } from '../providers/types.ts'
 import type { useInstall } from '../pwa/use-install.ts'
 import { refitViewport } from '../pwa/viewport.ts'
@@ -39,6 +40,9 @@ import { chatAddress, type AppRoute } from '../routes.ts'
 
 /** Saved chats: the app's own database (the demo on this origin keeps its own). */
 const CHATS = new ChatHistoryStore({ dbName: STORAGE.chats })
+// For as long as the page lives: a chat that could not be saved stays held while other screens
+// are open, and leaving the page from any of them asks first.
+guardUnsavedChats(CHATS)
 
 /**
  * The chat, with everything only it needs - the core, the AI SDK, zod, the React package's chat -

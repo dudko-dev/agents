@@ -165,6 +165,30 @@ export const catalog: AgentLabelCatalog = {
   historyEmpty: 'Nog geen bewaarde chats.',
   chatNotHere:
     'Dit gesprek staat niet op dit apparaat. Gesprekken blijven in de browser waarin ze zijn gemaakt: een link naar een gesprek opent het alleen daar.',
+  'chatUnsaved.full':
+    'De opslag is vol, dus de laatste wijzigingen in dit gesprek zijn niet opgeslagen. Maak ruimte vrij of kopieer het gesprek om het te bewaren.',
+  'chatUnsaved.outdated':
+    'Deze pagina is verouderd, dus de laatste wijzigingen in dit gesprek zijn niet opgeslagen. Kopieer wat je wilt bewaren en laad daarna opnieuw.',
+  'chatUnsaved.other':
+    'De laatste wijzigingen in dit gesprek zijn niet opgeslagen. Kopieer het gesprek om ze te bewaren.',
+  chatUnsavedElsewhere: '“{title}” heeft niet-opgeslagen wijzigingen.',
+  chatUnsavedOpen: 'Openen',
+  chatCopy: 'Gesprek kopiëren',
+  chatCopied: 'Gekopieerd',
+  'chatCopySpeakers.user': 'Jij',
+  'chatCopySpeakers.assistant': 'Assistent',
+  chatSaveRetry: 'Opnieuw proberen',
+  chatPageReload: 'Opnieuw laden',
+  chatNotDeleted: '“{title}” kon niet worden verwijderd.',
+  chatUnsavedMany: 'Gesprekken met niet-opgeslagen wijzigingen: {count}.',
+  chatReloadLoses:
+    'Als u de pagina opnieuw laadt, gaan ze verloren: kopieer eerst wat u wilt bewaren.',
+  chatStillUnsaved: 'Nog steeds niet opgeslagen.',
+  'chatSaveReasons.full': 'De opslag is vol.',
+  'chatSaveReasons.outdated': 'Deze pagina is verouderd.',
+  'chatSaveReasons.other': 'Het opslaan is mislukt.',
+  chatCopiedFile: 'Het gesprek is opgeslagen in het bestand {name}.',
+  chatFileName: 'gesprek.txt',
   deleteChat: 'Chat verwijderen',
   messagesCount: { one: '{count} bericht', other: '{count} berichten' },
   approvalLead: 'De assistent wil uitvoeren:',

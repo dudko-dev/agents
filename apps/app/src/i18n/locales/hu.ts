@@ -834,6 +834,7 @@ const hu: Catalog = {
   'mem.err.full': 'A jegyzetek megteltek. Törölj egyet, hogy legyen hely.',
   'mem.err.missing': 'Ez a jegyzet már nincs a memóriában.',
   'mem.err.failed': 'Nem sikerült menteni. Próbáld újra.',
+  'mem.err.forget': 'Nem sikerült törölni. Próbáld újra.',
   'mem.err.lessonsFull': 'A leckék megteltek. Törölj egyet, hogy legyen hely.',
   'mem.err.lessonChanged': 'Ez a lecke azóta megváltozott: semmi sem lett visszavonva.',
   'ks.title': 'A memória indexe: a fájljaid és a csevegéseid',

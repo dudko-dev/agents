@@ -499,6 +499,42 @@ export const mergeChatRecord = (
   }
 }
 
+/** Why a chat could not be saved, as far as its error says. */
+export type SaveFailureReason = 'full' | 'outdated' | 'other'
+
+/**
+ * Read a failed save's error (and what caused it): `full` - the browser or the store has no room
+ * (`QuotaExceededError`, `quota_exceeded`); `outdated` - a newer copy of the page owns the database
+ * now (`VersionError`, `schema_too_new`), so only a reload saves again; `other` - anything else.
+ */
+export const saveFailureReason = (error: unknown): SaveFailureReason => {
+  let at = error
+  for (let depth = 0; at && typeof at === 'object' && depth < 5; depth += 1) {
+    const { name, code, cause } = at as { name?: unknown; code?: unknown; cause?: unknown }
+    if (name === 'QuotaExceededError' || code === 'quota_exceeded') return 'full'
+    if (name === 'VersionError' || code === 'schema_too_new') return 'outdated'
+    at = cause
+  }
+  return 'other'
+}
+
+/**
+ * A chat as plain text, for a person to keep (copied, or a file): each message under its speaker,
+ * with the names of what was attached. Tool calls and steps are not in it.
+ */
+export const chatAsText = (
+  messages: readonly ChatMessage[],
+  speakers: { user: string; assistant: string },
+): string =>
+  messages
+    .map((m) => {
+      const files = (m.attachments ?? []).map((a) => a.name).join(', ')
+      const body = [m.content, files && `[${files}]`].filter(Boolean).join('\n')
+      return body ? `${speakers[m.role]}:\n${body}` : ''
+    })
+    .filter(Boolean)
+    .join('\n\n')
+
 /**
  * What `useChatHistory` does to save the open chat: the store's `save` - on `ChatHistoryStore` the
  * stored record is read and the merged one written in ONE readwrite transaction

@@ -170,6 +170,30 @@ const Map<String, Object> catalogBg = {
   'historyEmpty': 'Още няма запазени разговори.',
   'chatNotHere':
       'Този разговор не е на това устройство. Разговорите се пазят в браузъра, в който са създадени: връзка към разговор го отваря само там.',
+  'chatUnsaved.full':
+      'Хранилището е пълно, затова последните промени в този разговор не са запазени. Освободете място или копирайте разговора, за да го запазите.',
+  'chatUnsaved.outdated':
+      'Тази страница е остаряла, затова последните промени в този разговор не са запазени. Копирайте нужното, след което презаредете.',
+  'chatUnsaved.other':
+      'Последните промени в този разговор не са запазени. Копирайте разговора, за да ги запазите.',
+  'chatUnsavedElsewhere': 'В „{title}“ има незапазени промени.',
+  'chatUnsavedOpen': 'Отвори',
+  'chatCopy': 'Копирай разговора',
+  'chatCopied': 'Копирано',
+  'chatCopySpeakers.user': 'Вие',
+  'chatCopySpeakers.assistant': 'Асистент',
+  'chatSaveRetry': 'Опитай отново',
+  'chatPageReload': 'Презареди',
+  'chatNotDeleted': '„{title}“ не можа да бъде изтрит.',
+  'chatUnsavedMany': 'Разговори с незапазени промени: {count}.',
+  'chatReloadLoses':
+      'При презареждане те се губят: първо копирайте това, което искате да запазите.',
+  'chatStillUnsaved': 'Все още не е запазено.',
+  'chatSaveReasons.full': 'Хранилището е пълно.',
+  'chatSaveReasons.outdated': 'Страницата е остаряла.',
+  'chatSaveReasons.other': 'Запазването не успя.',
+  'chatCopiedFile': 'Разговорът е запазен във файла {name}.',
+  'chatFileName': 'разговор.txt',
   'deleteChat': 'Изтрий разговора',
   'messagesCount': {'one': '{count} съобщение', 'other': '{count} съобщения'},
   'approvalLead': 'Асистентът иска да пусне',

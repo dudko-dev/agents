@@ -839,6 +839,7 @@ const ca: Catalog = {
   'mem.err.full': 'Les notes són plenes. Suprimeix-ne una per fer lloc.',
   'mem.err.missing': 'Aquesta nota ja no és a la memòria.',
   'mem.err.failed': 'No s’ha pogut desar. Torna-ho a provar.',
+  'mem.err.forget': 'No s’ha pogut suprimir. Torna-ho a provar.',
   'mem.err.lessonsFull': 'Les lliçons són plenes. Suprimeix-ne una per fer lloc.',
   'mem.err.lessonChanged': 'Aquesta lliçó ha canviat des d’aleshores: no s’ha desfet res.',
   'ks.title': 'L’índex de la memòria: els teus fitxers i xats',

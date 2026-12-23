@@ -173,6 +173,29 @@ export const catalog: AgentLabelCatalog = {
   historyEmpty: 'Захаваных чатаў пакуль няма.',
   chatNotHere:
     'Гэтай размовы няма на гэтай прыладзе. Размовы захоўваюцца ў браўзеры, дзе яны былі створаныя: спасылка на размову адкрывае яе толькі там.',
+  'chatUnsaved.full':
+    'Сховішча поўнае, таму апошнія змены ў гэтай размове не захаваліся. Вызваліце месца або скапіруйце чат, каб захаваць яго.',
+  'chatUnsaved.outdated':
+    'Гэтая старонка састарэла, таму апошнія змены ў гэтай размове не захаваліся. Скапіруйце патрэбнае, потым перазагрузіце.',
+  'chatUnsaved.other':
+    'Апошнія змены ў гэтай размове не захаваліся. Скапіруйце чат, каб захаваць іх.',
+  chatUnsavedElsewhere: 'У «{title}» ёсць незахаваныя змены.',
+  chatUnsavedOpen: 'Адкрыць',
+  chatCopy: 'Скапіраваць чат',
+  chatCopied: 'Скапіравана',
+  'chatCopySpeakers.user': 'Вы',
+  'chatCopySpeakers.assistant': 'Асістэнт',
+  chatSaveRetry: 'Паўтарыць',
+  chatPageReload: 'Перазагрузіць',
+  chatNotDeleted: 'Не ўдалося выдаліць «{title}».',
+  chatUnsavedMany: 'Чатаў з незахаванымі зменамі: {count}.',
+  chatReloadLoses: 'Пасля перазагрузкі яны знікнуць: спачатку скапіруйце патрэбнае.',
+  chatStillUnsaved: 'Усё яшчэ не захавана.',
+  'chatSaveReasons.full': 'Сховішча поўнае.',
+  'chatSaveReasons.outdated': 'Старонка састарэла.',
+  'chatSaveReasons.other': 'Захаваць не ўдалося.',
+  chatCopiedFile: 'Чат захаваны ў файл {name}.',
+  chatFileName: 'чат.txt',
   deleteChat: 'Выдаліць чат',
   messagesCount: {
     one: '{count} паведамленне',

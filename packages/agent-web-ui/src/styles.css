@@ -1729,6 +1729,68 @@
   margin: 0;
 }
 
+/* ── A saved chat that could not be saved, or deleted ─────────────────────── */
+.awr-unsaved {
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+  padding: 6px 10px;
+}
+.awr-unsaved__text {
+  flex: 1 1 220px;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.awr-unsaved__text p {
+  margin: 0;
+}
+.awr-unsaved__text p + p {
+  margin-top: 2px;
+}
+.awr-unsaved__list {
+  flex: 1 0 100%;
+  max-height: 30vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.awr-unsaved__list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+}
+.awr-unsaved__title {
+  flex: 1 1 140px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.awr-unsaved__list .awr-btn {
+  min-height: 28px;
+  font-size: 12px;
+}
+.awr-unsaved__status {
+  flex: 1 0 100%;
+  margin: 0;
+}
+/* Kept in the page so that what it comes to say is announced; empty, it takes no row's gap. */
+.awr-unsaved__status:empty {
+  position: absolute;
+}
+.awr-unsaved__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.awr-unsaved__actions .awr-btn {
+  min-height: 28px;
+  font-size: 12px;
+}
+
 /* ── Side panels: history + files ─────────────────────────────────────────── */
 .awr-panel__head {
   display: flex;

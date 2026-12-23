@@ -842,6 +842,7 @@ const qu: Catalog = {
   'mem.err.full': 'Willakuykunaqa hunt’asqam. Hukta pichay maypas kananpaq.',
   'mem.err.missing': 'Kay willakuyqa manañam yuyaypichu.',
   'mem.err.failed': 'Manam waqaychakunchu. Hukmanta ruray.',
+  'mem.err.forget': 'Manam pichakunchu. Hukmanta ruray.',
   'mem.err.lessonsFull': 'Yachachikuykunaqa hunt’asqam. Hukta pichay maypas kananpaq.',
   'mem.err.lessonChanged':
     'Kay yachachikuyqa chaymantapacha tikrakurqan: manam imapas kutichisqachu.',

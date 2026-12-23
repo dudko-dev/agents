@@ -840,6 +840,7 @@ export const en = {
   'mem.err.full': 'The notes are full. Delete one to make room.',
   'mem.err.missing': 'This note is no longer in memory.',
   'mem.err.failed': 'This could not be saved. Try again.',
+  'mem.err.forget': 'This could not be deleted. Try again.',
   'mem.err.lessonsFull': 'The lessons are full. Delete one to make room.',
   'mem.err.lessonChanged': 'This lesson has changed since: nothing was undone.',
   'ks.title': "The memory's index of your files and chats",

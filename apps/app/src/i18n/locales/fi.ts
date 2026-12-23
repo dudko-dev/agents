@@ -827,6 +827,7 @@ const fi: Catalog = {
   'mem.err.full': 'Muistiinpanoja on enimmäismäärä. Poista yksi tehdäksesi tilaa.',
   'mem.err.missing': 'Tätä muistiinpanoa ei ole enää muistissa.',
   'mem.err.failed': 'Tallennus ei onnistunut. Yritä uudelleen.',
+  'mem.err.forget': 'Poistaminen ei onnistunut. Yritä uudelleen.',
   'mem.err.lessonsFull': 'Oppeja on enimmäismäärä. Poista yksi tehdäksesi tilaa.',
   'mem.err.lessonChanged': 'Tämä oppi on muuttunut sen jälkeen: mitään ei kumottu.',
   'ks.title': 'Muistin hakemisto: tiedostosi ja keskustelusi',

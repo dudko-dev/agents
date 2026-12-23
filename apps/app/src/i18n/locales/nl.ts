@@ -833,6 +833,7 @@ const nl: Catalog = {
   'mem.err.full': 'De notities zijn vol. Verwijder er een om ruimte te maken.',
   'mem.err.missing': 'Deze notitie staat niet meer in het geheugen.',
   'mem.err.failed': 'Dit kon niet worden opgeslagen. Probeer het opnieuw.',
+  'mem.err.forget': 'Dit kon niet worden verwijderd. Probeer het opnieuw.',
   'mem.err.lessonsFull': 'De lessen zijn vol. Verwijder er een om ruimte te maken.',
   'mem.err.lessonChanged': 'Deze les is sindsdien veranderd: er is niets ongedaan gemaakt.',
   'ks.title': 'De index van het geheugen: je bestanden en chats',

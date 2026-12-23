@@ -222,6 +222,34 @@ export interface AgentLabels {
    * nothing is opened or created.
    */
   chatNotHere: string
+  /** The latest changes of the open chat were not saved, by why (`saveFailureReason`). */
+  chatUnsaved: Record<'full' | 'outdated' | 'other', string>
+  /** A chat left for another one has changes that were not saved. */
+  chatUnsavedElsewhere: (title: string) => string
+  /** Go back to that chat. */
+  chatUnsavedOpen: string
+  /** Copy the unsaved chat as text, to keep it; `chatCopied` once done. */
+  chatCopy: string
+  chatCopied: string
+  /** Who said what in the copied text. */
+  chatCopySpeakers: { user: string; assistant: string }
+  /** Try the save again. */
+  chatSaveRetry: string
+  /** Reload an out-of-date page. */
+  chatPageReload: string
+  chatNotDeleted: (title: string) => string
+  /** Several chats have changes that were not saved. */
+  chatUnsavedMany: (count: number) => string
+  /** Under the line of chats not on screen, on a page that is out of date. */
+  chatReloadLoses: string
+  /** "Try again" did not save: said with the reason (`chatSaveReasons`). */
+  chatStillUnsaved: string
+  /** Why a save failed, in a few words. */
+  chatSaveReasons: Record<'full' | 'outdated' | 'other', string>
+  /** The clipboard refused: the chat went to a file instead. */
+  chatCopiedFile: (name: string) => string
+  /** The name of that file. */
+  chatFileName: string
   deleteChat: string
   messagesCount: (n: number) => string
 
@@ -965,6 +993,30 @@ export const defaultLabels: AgentLabels = {
   historyEmpty: 'No saved chats yet.',
   chatNotHere:
     'This chat is not on this device. Chats are kept in the browser they were made in: a link to one opens it only there.',
+  chatUnsaved: {
+    full: 'The storage is full, so the latest changes to this chat weren’t saved. Free some space, or copy the chat to keep it.',
+    outdated:
+      'This page is out of date, so the latest changes to this chat weren’t saved. Copy what you want to keep, then reload.',
+    other: 'The latest changes to this chat weren’t saved. Copy the chat to keep them.',
+  },
+  chatUnsavedElsewhere: (title) => `“${title}” has changes that weren’t saved.`,
+  chatUnsavedOpen: 'Open',
+  chatCopy: 'Copy chat',
+  chatCopied: 'Copied',
+  chatCopySpeakers: { user: 'You', assistant: 'Assistant' },
+  chatSaveRetry: 'Try again',
+  chatPageReload: 'Reload',
+  chatNotDeleted: (title) => `“${title}” could not be deleted.`,
+  chatUnsavedMany: (count) => `Chats with changes that weren’t saved: ${count}.`,
+  chatReloadLoses: 'Reloading the page loses them: copy what you want to keep first.',
+  chatStillUnsaved: 'Still not saved.',
+  chatSaveReasons: {
+    full: 'The storage is full.',
+    outdated: 'This page is out of date.',
+    other: 'The save failed.',
+  },
+  chatCopiedFile: (name) => `The chat was saved to the file ${name}.`,
+  chatFileName: 'chat.txt',
   deleteChat: 'Delete chat',
   messagesCount: (n) => plural(n, 'message', 'messages'),
 
@@ -1430,6 +1482,9 @@ export type AgentLabelsOverride = Partial<
     | 'fileKinds'
     | 'appSandboxReasons'
     | 'deviceModels'
+    | 'chatUnsaved'
+    | 'chatCopySpeakers'
+    | 'chatSaveReasons'
   >
 > & {
   status?: Partial<AgentLabels['status']>
@@ -1449,6 +1504,9 @@ export type AgentLabelsOverride = Partial<
   fileKinds?: Partial<AgentLabels['fileKinds']>
   appSandboxReasons?: Partial<AgentLabels['appSandboxReasons']>
   deviceModels?: Partial<AgentLabels['deviceModels']>
+  chatUnsaved?: Partial<AgentLabels['chatUnsaved']>
+  chatCopySpeakers?: Partial<AgentLabels['chatCopySpeakers']>
+  chatSaveReasons?: Partial<AgentLabels['chatSaveReasons']>
 }
 
 const NESTED = [
@@ -1468,6 +1526,9 @@ const NESTED = [
   'questionReasons',
   'fileKinds',
   'appSandboxReasons',
+  'chatUnsaved',
+  'chatCopySpeakers',
+  'chatSaveReasons',
   'deviceModels',
 ] as const
 
