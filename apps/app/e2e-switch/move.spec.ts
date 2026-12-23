@@ -513,6 +513,61 @@ test('"Delete everything" on the old side with a second tab: the start after it 
 })
 
 /**
+ * This page is held at its first look at an old database, after it has read the app's note and the
+ * new store's marker, until `window.__lookOn()`.
+ */
+const holdsAtTheOldData = () => {
+  const open = IDBFactory.prototype.open
+  let held = false
+  IDBFactory.prototype.open = function (this: IDBFactory, name: string, version?: number) {
+    // The first open of an old database that asks for no version: the start's look.
+    if (held || version !== undefined || name !== 'agent-app') return open.call(this, name, version)
+    held = true
+    const factory = this
+    const stand: Record<string, unknown> = {}
+    ;(window as unknown as { __lookOn: () => void }).__lookOn = () => {
+      const request = open.call(factory, name)
+      for (const event of ['onupgradeneeded', 'onsuccess', 'onerror'] as const)
+        request[event] = (e: Event) => {
+          stand['transaction'] = request.transaction
+          if (request.readyState === 'done') {
+            stand['error'] = request.error
+            if (!request.error) stand['result'] = request.result
+          }
+          ;(stand[event] as ((e: Event) => void) | undefined)?.(e)
+        }
+    }
+    return stand as unknown as IDBOpenDBRequest
+  }
+}
+
+/**
+ * The tabs of an app load again together after "Delete everything", and one of them moves the empty
+ * device, raising every old database, while another is between its read of the note and the marker
+ * and its look at the old data. What that one finds - raised, empty, no note - is how lost data
+ * looks, and is not.
+ */
+test("a tab whose look another tab's first start overtakes asks nothing", async ({
+  context,
+  page,
+}) => {
+  await page.addInitScript(holdsAtTheOldData)
+  await page.goto('./')
+  await page.waitForFunction(() => '__lookOn' in window)
+  const other = await context.newPage()
+  await other.goto('./')
+  await expect(other.getByRole('button', { name: /^Google AI/ })).toBeVisible()
+  expect((await device(other)).databases).toMatchObject(MOVED)
+
+  await page.evaluate(() => (window as unknown as { __lookOn: () => void }).__lookOn())
+  await expect(
+    page.getByRole('button', { name: /^Google AI/ }).or(page.locator('[data-testid^="switch-"]')),
+  ).toBeVisible()
+  await expect(page.locator('[data-testid^="switch-"]')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Google AI/ })).toBeVisible()
+})
+
+/**
  * The move's last write (its marker) fails while the app's note says so: every old database has
  * been raised and copied by then.
  */
