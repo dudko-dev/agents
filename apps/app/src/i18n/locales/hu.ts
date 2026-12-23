@@ -1199,6 +1199,10 @@ const hu: Catalog = {
     'Az alkalmazás egy másik lapján minden törlődött erről az eszközről, ezért ez a lap újraindult.',
   'tabs.restored':
     'Az alkalmazás egy másik lapján visszaállítottak egy mentést, ezért ez a lap azzal újraindult.',
+  'outdated.data':
+    'Az adatai továbbra is itt vannak, ezen az eszközön. Az alkalmazás egy újabb verziója vette át őket, és ez a régebbi oldal nem tudja olvasni őket. Töltse újra, hogy az újabb verziót kapja.',
+  'outdated.still':
+    'Ez még mindig a régebbi verzió. Zárja be az alkalmazás többi lapját és ablakát, győződjön meg róla, hogy van hálózat, majd töltse újra.',
   'app.crashed': 'Valami hiba történt ezen a képernyőn.',
   'app.resetChat': 'A csevegés visszaállítása',
   'pwa.offline':

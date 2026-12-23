@@ -56,6 +56,8 @@ const es419: Catalog = {
     'Se borró todo lo de este dispositivo en otra pestaña de la aplicación, así que esta volvió a empezar.',
   'tabs.restored':
     'Se restauró una copia de seguridad en otra pestaña de la aplicación, así que esta volvió a empezar con ella.',
+  'outdated.data':
+    'Tus datos siguen aquí, en este dispositivo. Una versión más reciente de la aplicación se hizo cargo de ellos y esta página antigua no puede leerlos. Recarga para obtener la versión nueva.',
   'mem.add': 'Agregar',
   'mem.addLabel': '¿Qué debe recordar?',
   'mem.byYou': 'Lo dijiste tú · {date}',

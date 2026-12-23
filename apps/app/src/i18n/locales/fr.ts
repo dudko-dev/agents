@@ -1217,6 +1217,10 @@ const fr: Catalog = {
     'Tout ce qui était sur cet appareil a été supprimé dans un autre onglet de l’application : celui-ci a donc redémarré.',
   'tabs.restored':
     'Une sauvegarde a été restaurée dans un autre onglet de l’application : celui-ci a donc redémarré avec elle.',
+  'outdated.data':
+    'Vos données sont toujours là, sur cet appareil. Une version plus récente de l’application les a reprises, et cette page plus ancienne ne peut pas les lire. Rechargez pour obtenir la nouvelle version.',
+  'outdated.still':
+    'C’est toujours l’ancienne version. Fermez les autres onglets et fenêtres de l’application, vérifiez que vous êtes en ligne, puis rechargez.',
   'app.crashed': 'Un problème est survenu sur cet écran.',
   'app.resetChat': 'Réinitialiser cette conversation',
   'pwa.offline':

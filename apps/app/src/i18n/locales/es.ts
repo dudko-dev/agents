@@ -1206,6 +1206,10 @@ const es: Catalog = {
     'Se borró todo lo de este dispositivo en otra pestaña de la aplicación, así que esta ha vuelto a empezar.',
   'tabs.restored':
     'Se restauró una copia de seguridad en otra pestaña de la aplicación, así que esta ha vuelto a empezar con ella.',
+  'outdated.data':
+    'Tus datos siguen aquí, en este dispositivo. Una versión más reciente de la aplicación se ha hecho cargo de ellos y esta página antigua no puede leerlos. Recarga para obtener la versión nueva.',
+  'outdated.still':
+    'Sigue siendo la versión antigua. Cierra las demás pestañas y ventanas de la aplicación, comprueba que tienes conexión y recarga.',
   'app.crashed': 'Algo salió mal en esta pantalla.',
   'app.resetChat': 'Restablecer este chat',
   'pwa.offline':

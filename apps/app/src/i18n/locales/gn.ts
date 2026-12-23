@@ -1180,6 +1180,10 @@ const gn: Catalog = {
     'Opa mba’e ko aparatope oñembogue aplicación ambue tendápe, upévare ko tenda oñepyrũ jey.',
   'tabs.restored':
     'Aplicación ambue tendápe oñemoĩjey peteĩ copia de seguridad, upévare ko tenda oñepyrũ jey hendive.',
+  'outdated.data':
+    'Ne marandu oĩ gueteri ko’ápe, ko aparatope. Aplicación ipyahuvéva ojagarrá umíva, ha ko togue ymavéva ndaikatúi omoñe’ẽ. Emyanyhẽjey erekóvo ipyahuvéva.',
+  'outdated.still':
+    'Kóva ha’e gueteri pe itujavéva. Emboty aplicación ambue tenda ha ovetã, ema’ẽ erekópa internet, ha upéi emyanyhẽjey.',
   'app.crashed': 'Oĩ mba’e ndoikoporãiva ko pantalla-pe.',
   'app.resetChat': 'Emoñepyrũ jey ko ñe’ẽnguéra',
   'pwa.offline':

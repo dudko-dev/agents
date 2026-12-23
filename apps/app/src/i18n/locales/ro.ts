@@ -1194,6 +1194,10 @@ const ro: Catalog = {
     'Tot de pe acest dispozitiv a fost șters într-o altă filă a aplicației, așa că această filă a pornit din nou.',
   'tabs.restored':
     'O copie de rezervă a fost restaurată într-o altă filă a aplicației, așa că această filă a pornit din nou cu ea.',
+  'outdated.data':
+    'Datele dumneavoastră sunt în continuare aici, pe acest dispozitiv. Le-a preluat o versiune mai nouă a aplicației, iar această pagină mai veche nu le poate citi. Reîncărcați pentru a primi versiunea mai nouă.',
+  'outdated.still':
+    'Aceasta este tot versiunea veche. Închideți celelalte file și ferestre ale aplicației, asigurați-vă că sunteți online, apoi reîncărcați.',
   'app.crashed': 'Ceva nu a mers bine pe acest ecran.',
   'app.resetChat': 'Resetați această conversație',
   'pwa.offline':

@@ -1188,6 +1188,10 @@ const sk: Catalog = {
     'Všetko v tomto zariadení bolo vymazané na inej karte aplikácie, preto sa táto karta spustila znova.',
   'tabs.restored':
     'Na inej karte aplikácie bola obnovená záloha, preto sa táto karta spustila znova s ňou.',
+  'outdated.data':
+    'Vaše údaje sú stále tu, v tomto zariadení. Prevzala ich novšia verzia aplikácie a táto staršia stránka ich nedokáže prečítať. Načítajte znova a získate novšiu verziu.',
+  'outdated.still':
+    'Toto je stále staršia verzia. Zavrite ostatné karty a okná aplikácie, skontrolujte, či ste online, a načítajte znova.',
   'app.crashed': 'Na tejto obrazovke sa niečo pokazilo.',
   'app.resetChat': 'Obnoviť túto konverzáciu',
   'pwa.offline':

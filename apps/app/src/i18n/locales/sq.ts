@@ -1187,6 +1187,10 @@ const sq: Catalog = {
     'Gjithçka në këtë pajisje u fshi në një skedë tjetër të aplikacionit, prandaj kjo skedë filloi nga e para.',
   'tabs.restored':
     'Në një skedë tjetër të aplikacionit u rikthye një kopje rezervë, prandaj kjo skedë filloi nga e para me të.',
+  'outdated.data':
+    'Të dhënat tuaja janë ende këtu, në këtë pajisje. I ka marrë përsipër një version më i ri i aplikacionit dhe kjo faqe më e vjetër nuk mund t’i lexojë. Ringarkoni për të marrë versionin më të ri.',
+  'outdated.still':
+    'Ky është ende versioni i vjetër. Mbyllni skedat dhe dritaret e tjera të aplikacionit, sigurohuni që jeni në linjë, pastaj ringarkoni.',
   'app.crashed': 'Diçka shkoi keq në këtë ekran.',
   'app.resetChat': 'Rivendosni këtë bisedë',
   'pwa.offline':
