@@ -4,6 +4,7 @@ import {
   type ChatRecordStore,
 } from '@dudko.dev/agent-web-react'
 import { isReplaced, onFreeze } from './other-tabs.ts'
+import { holdReload } from './reload-safety.ts'
 
 const HELD = { watch: watchUnsavedChats, forget: forgetUnsavedChats }
 /** What each guarded store's held chats are dropped with. */
@@ -46,6 +47,8 @@ export const guardUnsavedChats = (
     else target.removeEventListener('beforeunload', ask)
   }
   guarded.set(store, held.forget)
+  // Nor is it loaded again by the service worker meanwhile (`asking`: a chat is unsaved).
+  const offHold = holdReload(() => asking)
   const offWatch = held.watch(store, (unsaved) => set(unsaved.length > 0))
   const offFreeze = onFreeze(() => {
     if (isReplaced()) held.forget(store)
@@ -54,6 +57,7 @@ export const guardUnsavedChats = (
     guarded.delete(store)
     offWatch()
     offFreeze()
+    offHold()
     set(false)
   }
 }

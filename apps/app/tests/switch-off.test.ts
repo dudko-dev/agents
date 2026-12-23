@@ -8,11 +8,14 @@ import { MOVE_LOCK } from '@dudko.dev/agent-store-indexeddb/move'
 
 const app = join(import.meta.dirname, '..')
 
-/** What only the switch says: its locks, its question to the service worker, its first screen. */
+/**
+ * What only the switch says: its locks, what it asks of the service worker, its first screen. Not
+ * `which-build`: every build answers that question (`switch/which-build.ts`), none without the
+ * switch asks it.
+ */
 const MARKS = [
   'agent-app-old-data',
   'agent-app-answer',
-  'which-build',
   'reload-shut-out',
   'storage-stay',
   MOVE_LOCK,
@@ -55,4 +58,7 @@ test('the released build holds none of them', (t) => {
     const text = readFileSync(path, 'utf8')
     for (const mark of MARKS) assert.ok(!text.includes(mark), `${path}: ${mark}`)
   }
+  // The page answers; the worker, which would ask, does not know the question.
+  assert.ok(textOf(files).includes('which-build'), 'the page does not answer the worker')
+  assert.ok(!readFileSync(join(dist, 'sw.js'), 'utf8').includes('which-build'), 'sw.js asks')
 })

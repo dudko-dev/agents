@@ -37,8 +37,12 @@ followReplacements()
 reloadOnStaleChunks()
 // The PWA's service worker: the web app's only (an extension's files are its own shell).
 if (host.features.pwa) registerServiceWorker()
-// The worker asks which build a window is of, before it loads an older one again.
-if (__STORAGE_SWITCH__ && host.features.pwa) answerWhichBuild()
+// A worker of a later release asks which build a window is of before it loads one again.
+if (host.features.pwa)
+  answerWhichBuild(
+    __STORAGE_SWITCH__,
+    new URL(`${import.meta.env.BASE_URL}sw.js`, location.href).href,
+  )
 watchViewport()
 
 /** The language's chunks - the app's catalog and the chat's labels - of the stored choice. */
