@@ -163,7 +163,9 @@ describe('what a tab of the previous release wrote after the move', () => {
       },
     })
     const report = await addFromIdb({ backend, parseSkill: parseSkillMarkdown, versions: previous })
-    assert.deepEqual(report, { added: 1, aside: 1 })
+    const kept = [{ store: 'agent-app-chats.chats', key: 'kept' }]
+    assert.equal(report.added, 1)
+    assert.deepEqual(report.aside, kept)
     assert.deepEqual(await stored(backend), { kept: 'kept', new: 'written after' })
     // The other one is not lost: it is held whole beside.
     const aside = (await backend.call('kv.get', {
@@ -181,7 +183,8 @@ describe('what a tab of the previous release wrote after the move', () => {
       parseSkill: parseSkillMarkdown,
       versions: { [STORAGE.chats]: OLD_DATABASES['agent-app-chats'] },
     })
-    assert.deepEqual(again, { added: 0, aside: 1 })
+    assert.equal(again.added, 0)
+    assert.deepEqual(again.aside, kept)
     assert.deepEqual(await stored(backend), { kept: 'kept', new: 'written after' })
   })
 
