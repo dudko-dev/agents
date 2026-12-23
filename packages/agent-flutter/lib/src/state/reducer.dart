@@ -1768,13 +1768,7 @@ Json agentStateReducer(Json state, AgentAction action) {
             'runId': ?runId,
             if (attachments != null && attachments.isNotEmpty) 'attachments': attachments,
           },
-          {
-            'id': assistantId,
-            'role': 'assistant',
-            'content': '',
-            'pending': true,
-            'runId': ?runId,
-          },
+          {'id': assistantId, 'role': 'assistant', 'content': '', 'pending': true, 'runId': ?runId},
         ],
         'seq': seq + 2,
       });
