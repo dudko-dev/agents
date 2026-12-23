@@ -10,18 +10,24 @@ export const ANSWER_LOCKS = `@dudko.dev/agent-web/session:${encodeURIComponent(S
 /** Shared by every tab on the old data for its life; a move takes it alone. */
 export const OLD_DATA_LOCK = 'agent-app-old-data'
 
+/** How often the service worker is asked again about the windows it left. */
+export const ASK_AGAIN_MS = 30_000
+
 /**
- * The data has moved: a window of an earlier release finds its databases raised and shows the
- * first run, as if there were nothing. The service worker reloads those (`pwa/sw.ts`) - asked
- * again when another worker takes over, for one that does not know the question.
+ * The data has moved: a window of an earlier release finds its databases raised. The service
+ * worker reloads those that say they may be (`pwa/sw.ts`) - asked for as long as this page is
+ * open, since one with something to lose says so for now only, and when another worker takes
+ * over, for one that does not know the question.
  */
 export const tellShutOut = (
   container: ServiceWorkerContainer | undefined = navigator.serviceWorker,
+  every: (act: () => void, ms: number) => unknown = setInterval,
 ): void => {
   if (!container) return
   const tell = () => container.controller?.postMessage({ type: 'reload-shut-out' })
   container.addEventListener('controllerchange', tell)
   void container.ready.then(tell)
+  every(tell, ASK_AGAIN_MS)
 }
 
 /** One tab at a time answers a start's question. */

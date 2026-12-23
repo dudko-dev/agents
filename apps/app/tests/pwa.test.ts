@@ -160,14 +160,13 @@ describe('install', () => {
 describe('the windows a move has shut out', () => {
   const window_ = (id: string, path = '/app/') => ({ id, url: `${ORIGIN}${path}` })
 
-  /** The worker's ask and reload over windows of which `answers` answer. */
+  /** What a window of a release says of itself. */
+  const old = { v: 1, storageSwitch: false, mayReload: true }
+
+  /** The worker's ask and reload; a window says what `says` has for it, else what `old` says. */
   const run = async (
     windows: readonly { id: string; url: string }[],
-    {
-      answers = [] as string[],
-      served = [] as string[],
-      held = [] as { name: string; mode: string }[][],
-    } = {},
+    { says = {} as Record<string, unknown>, held = [] as { name: string; mode: string }[][] } = {},
   ) => {
     const asked: string[] = []
     const reloaded: string[] = []
@@ -177,11 +176,10 @@ describe('the windows a move has shut out', () => {
       held: async () => held[Math.min(looks++, held.length - 1)] ?? [],
       ask: async (w) => {
         asked.push(w.id)
-        return answers.includes(w.id)
+        return w.id in says ? says[w.id] : old
       },
       reload: async (w) => reloaded.push(w.id),
       scope: '/app/',
-      served: new Set(served),
     })
     return { asked, reloaded }
   }
@@ -192,15 +190,50 @@ describe('the windows a move has shut out', () => {
     assert.equal(WHICH_BUILD, PAGE_WHICH_BUILD)
   })
 
-  test('a window that does not say it is of this build is loaded again, on any route', async () => {
-    const windows = [window_('new'), window_('old'), window_('chat', '/app/chat/1f-2?x=1#y')]
-    const out = await run(windows, { answers: ['new'] })
-    assert.deepEqual(out.reloaded, ['old', 'chat'])
+  test('a window that says it is of a release and may be loaded again is, on any route', async () => {
+    const windows = [window_('old'), window_('chat', '/app/chat/1f-2?x=1#y')]
+    assert.deepEqual((await run(windows)).reloaded, ['old', 'chat'])
   })
 
-  test('one the worker gave its page is not asked: it may still be loading', async () => {
-    const out = await run([window_('booting'), window_('old')], { served: ['booting'] })
-    assert.deepEqual(out, { asked: ['old'], reloaded: ['old'] })
+  test('nobody else is: no answer, this build, something to lose, or an answer not understood', async () => {
+    const says = {
+      silent: undefined,
+      new: { v: 1, storageSwitch: true, mayReload: true },
+      busy: { v: 1, storageSwitch: false, mayReload: false },
+      nothing: {},
+      yes: true,
+      unversioned: { storageSwitch: false, mayReload: true },
+      zero: { v: 0, storageSwitch: false, mayReload: true },
+      half: { v: 1, mayReload: true },
+      words: { v: 1, storageSwitch: 'false', mayReload: 'true' },
+    }
+    const windows = Object.keys(says).map((id) => window_(id))
+    const out = await run(windows, { says })
+    assert.equal(out.asked.length, windows.length)
+    assert.deepEqual(out.reloaded, [])
+  })
+
+  test('a later answer may say more: what is known of it counts', async () => {
+    const says = { later: { v: 2, storageSwitch: false, mayReload: true, more: 'x' } }
+    assert.deepEqual((await run([window_('later')], { says })).reloaded, ['later'])
+  })
+
+  test('each is loaded as it answers, not when the slowest one has', async () => {
+    const reloaded: string[] = []
+    let answer = (_: unknown) => {}
+    const slow = new Promise<unknown>((resolve) => (answer = resolve))
+    const done = reloadShutOut({
+      windows: async () => [window_('slow'), window_('old')],
+      held: async () => [],
+      ask: async (w) => (w.id === 'slow' ? slow : old),
+      reload: async (w) => reloaded.push(w.id),
+      scope: '/app/',
+    })
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    assert.deepEqual(reloaded, ['old'])
+    answer(undefined)
+    await done
+    assert.deepEqual(reloaded, ['old'])
   })
 
   test('while an answer is being written nobody is loaded again, begun before or meanwhile', async () => {
@@ -229,5 +262,28 @@ describe('the windows a move has shut out', () => {
       window_('manifest', '/app/manifest.webmanifest'),
     ]
     assert.deepEqual((await run(windows)).asked, ['root'])
+  })
+
+  test('the page asks again for as long as it is open, and when another worker takes over', async () => {
+    const posted: unknown[] = []
+    const listeners: (() => void)[] = []
+    const timers: { act: () => void; ms: number }[] = []
+    locks.tellShutOut(
+      {
+        controller: { postMessage: (m: unknown) => posted.push(m) },
+        addEventListener: (_: string, act: () => void) => listeners.push(act),
+        ready: Promise.resolve(),
+      } as unknown as ServiceWorkerContainer,
+      (act, ms) => timers.push({ act, ms }),
+    )
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    assert.equal(posted.length, 1)
+    assert.deepEqual(
+      timers.map((t) => t.ms),
+      [locks.ASK_AGAIN_MS],
+    )
+    listeners[0]!()
+    timers[0]!.act()
+    assert.deepEqual(posted, Array(3).fill({ type: 'reload-shut-out' }))
   })
 })
