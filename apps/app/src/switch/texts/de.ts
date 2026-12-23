@@ -10,9 +10,11 @@ const texts: SwitchTexts = {
   'run.title': 'In einem anderen Tab wird gerade eine Antwort geschrieben',
   'run.body': 'Das Verschieben Ihrer Daten beginnt, wenn sie fertig ist.',
   'run.notNow': 'Nicht jetzt',
-  'gone.title': 'Was hier war, ist nicht mehr auf diesem Gerät',
+  'notNow.note':
+    '„{notNow}“ öffnet die App mit Ihren Daten, wie sie sind, und fragt beim nächsten Start wieder.',
+  'gone.title': 'Auf diesem Gerät wurden keine gespeicherten Daten gefunden',
   'gone.body':
-    'Die Daten der App in diesem Browser wurden entfernt. Sie können eine Sicherung wiederherstellen oder leer beginnen.',
+    'Falls Sie die App schon in diesem Browser benutzt haben, wurden ihre Daten entfernt: Sie können eine Sicherung wiederherstellen. Oder leer beginnen.',
   'gone.empty': 'Leer beginnen',
   'copy.title': 'Auf diesem Gerät liegt noch eine ältere Kopie Ihrer Daten',
   'copy.body':
@@ -26,6 +28,8 @@ const texts: SwitchTexts = {
   'error.title': 'Die Daten der App lassen sich nicht öffnen',
   'error.body':
     'Versuchen Sie es erneut. Wenn das nicht hilft, können Sie alles löschen und neu beginnen.',
+  'error.halfMade':
+    'Ein Teil Ihrer Daten ist nicht vollständig und wurde deshalb nicht umgezogen. Nichts wurde gelöscht.',
   'banner.noRoom':
     'Für das Verschieben Ihrer Daten in den neuen Speicher ist nicht genug Platz frei. Sie werden wie bisher verwendet.',
   'banner.noEstimate':

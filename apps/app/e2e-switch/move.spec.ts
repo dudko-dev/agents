@@ -321,3 +321,144 @@ test('a backup of the moved app, everything deleted, restored: the chats are bac
   await page.getByRole('button', { name: 'Start chatting' }).click()
   await shows(page, ['Tell me about alpha', 'About alpha.', 'About bravo.'])
 })
+
+test('no room for a second copy: said, nothing raised, the app on its data; moved once there is room', async ({
+  page,
+}) => {
+  await mockGemini(page, script)
+  await oldBuild(page)
+  await begin(page)
+  await send(page, 'alpha')
+  await saved(page, 'agent-app-chats', 'About alpha.')
+  const before = (await device(page)).databases
+
+  await newBuild(page)
+  // A browser whose quota is taken up: what `estimate` says is all the room check has.
+  await page.addInitScript(() => {
+    if (localStorage.getItem('zz-full') !== null)
+      navigator.storage.estimate = async () => ({ usage: 900, quota: 1000 })
+  })
+  await page.evaluate(() => localStorage.setItem('zz-full', '1'))
+  await page.reload()
+  await shows(page, ['Tell me about alpha', 'About alpha.'])
+  await expect(page.getByTestId('storage-note')).toBeVisible()
+  const found = await device(page)
+  for (const [name, version] of Object.entries(before)) expect(found.databases[name]).toBe(version)
+  // The old data is gone on with.
+  await send(page, 'bravo')
+  await saved(page, 'agent-app-chats', 'About bravo.')
+
+  await page.evaluate(() => localStorage.removeItem('zz-full'))
+  await page.reload()
+  await shows(page, texts)
+  await expect(page.getByTestId('storage-note')).toHaveCount(0)
+  expect((await device(page)).databases).toMatchObject(MOVED)
+})
+
+/** A tab of an earlier release that never lets a database go. */
+const holdsOn = () => {
+  Object.defineProperty(IDBDatabase.prototype, 'onversionchange', {
+    configurable: true,
+    get: () => null,
+    set() {},
+  })
+  IDBDatabase.prototype.close = () => {}
+}
+
+test('an old tab that will not let go: said in every new tab, and moved once it closes', async ({
+  context,
+  page,
+}) => {
+  await mockGemini(page, script)
+  await page.addInitScript(holdsOn)
+  await oldBuild(page)
+  await begin(page)
+  await send(page, 'alpha')
+  await saved(page, 'agent-app-chats', 'About alpha.')
+
+  const next = await context.newPage()
+  await mockGemini(next, script)
+  await next.goto('./')
+  await expect(next.getByTestId('switch-close-tabs')).toBeVisible()
+  // The upgrade asked for stands in line: there is no going round it, and none is offered.
+  await expect(next.getByRole('button')).toHaveCount(0)
+  // A tab opened meanwhile says that it waits, not a blank page.
+  const third = await context.newPage()
+  await mockGemini(third, script)
+  await third.goto('./')
+  await expect(third.getByTestId('switch-waiting-tab')).toBeVisible()
+  await expect(third.getByRole('button', { name: 'Not now' })).toHaveCount(0)
+
+  await page.close()
+  for (const tab of [next, third]) await shows(tab, ['Tell me about alpha', 'About alpha.'])
+  expect((await device(next)).databases).toMatchObject(MOVED)
+})
+
+test('"Delete everything" with a second tab open: neither side makes a database again', async ({
+  context,
+  page,
+}) => {
+  await moved(page)
+  const other = await context.newPage()
+  await mockGemini(other, script)
+  await other.goto('./')
+  await shows(other, ['About alpha.'])
+
+  await openSettings(page, 'App and data')
+  await page.getByRole('button', { name: 'Delete everything on this device' }).click()
+  await page
+    .getByTestId('delete-dialog')
+    .getByRole('button', { name: 'Delete everything', exact: true })
+    .click()
+  const first = page.getByRole('button', { name: /^Google AI/ })
+  await expect(first).toBeVisible()
+  await expect(other.getByRole('button', { name: /^Google AI/ })).toBeVisible()
+  for (const tab of [page, other]) {
+    await tab.reload()
+    await expect(tab.getByRole('button', { name: /^Google AI/ })).toBeVisible()
+    await expect(tab.locator('[data-testid^="switch-"]')).toHaveCount(0)
+  }
+  // Nothing of the old data came back: no database of it at the version before the move's.
+  const { databases } = await device(page)
+  expect(databases['agent-app-chats'] ?? 0).not.toBe(1)
+  expect(await everything(page, 'agent-app-store')).not.toContain('About alpha.')
+})
+
+test('"Delete everything" on the old side with a second tab: the start after it asks nothing', async ({
+  context,
+  page,
+}) => {
+  await mockGemini(page, script)
+  await oldBuild(page)
+  await begin(page)
+  await send(page, 'alpha')
+  await saved(page, 'agent-app-chats', 'About alpha.')
+  await newBuild(page)
+  // No room: both tabs of the build with the switch stay on the old data.
+  const full = () => {
+    navigator.storage.estimate = async () => ({ usage: 900, quota: 1000 })
+  }
+  await context.addInitScript(full)
+  await page.addInitScript(full)
+  await page.reload()
+  await shows(page, ['About alpha.'])
+  const other = await context.newPage()
+  await mockGemini(other, script)
+  await other.goto('./')
+  await shows(other, ['About alpha.'])
+
+  await openSettings(page, 'App and data')
+  await page.getByRole('button', { name: 'Delete everything on this device' }).click()
+  await page
+    .getByTestId('delete-dialog')
+    .getByRole('button', { name: 'Delete everything', exact: true })
+    .click()
+  const first = page.getByRole('button', { name: /^Google AI/ })
+  await expect(first).toBeVisible()
+  await expect(other.getByRole('button', { name: /^Google AI/ })).toBeVisible()
+  for (const tab of [other, page]) {
+    await tab.reload()
+    await expect(tab.getByRole('button', { name: /^Google AI/ })).toBeVisible()
+    await expect(tab.locator('[data-testid^="switch-"]')).toHaveCount(0)
+  }
+})

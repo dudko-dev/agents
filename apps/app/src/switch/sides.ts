@@ -1,6 +1,7 @@
 // What the start sets up for the side it chose, and what it does when that cannot be done: the
 // error screen - never the app on the side it did not choose.
 import type { StorageBackend } from '@dudko.dev/agent-store-indexeddb'
+import { MoveHalfMade } from '@dudko.dev/agent-store-indexeddb/move'
 import { start, type Show, type StartEnv, type Why } from './start.ts'
 
 export interface Sides {
@@ -27,7 +28,12 @@ export const takeSide = async (env: StartEnv, screen: Show, sides: Sides): Promi
   } catch (error) {
     // Neither side could be set up: never a blank page, and never a quiet other side.
     console.error('[app] the start failed', error)
-    screen({ kind: 'error', retry: env.reload, remove: () => void env.deleteEverything() })
+    screen({
+      kind: 'error',
+      retry: env.reload,
+      remove: () => void env.deleteEverything(),
+      ...(error instanceof MoveHalfMade ? { halfMade: true } : {}),
+    })
     // The start ends here: the screen's buttons load the page again.
     return new Promise<never>(() => {})
   }

@@ -10,9 +10,11 @@ const texts: SwitchTexts = {
   'run.title': 'Et svar skrives i en annen fane',
   'run.body': 'Flyttingen av dataene dine starter når det er ferdig.',
   'run.notNow': 'Ikke nå',
-  'gone.title': 'Det som var her, finnes ikke lenger på denne enheten',
+  'notNow.note':
+    '«{notNow}» åpner appen med dataene dine slik de er, og spør igjen ved neste start.',
+  'gone.title': 'Fant ingen lagrede data på denne enheten',
   'gone.body':
-    'Appens data i denne nettleseren er fjernet. Du kan gjenopprette en sikkerhetskopi eller starte tomt.',
+    'Hvis du har brukt appen i denne nettleseren før, er dataene fjernet: du kan gjenopprette en sikkerhetskopi. Eller starte tomt.',
   'gone.empty': 'Start tomt',
   'copy.title': 'Det ligger fortsatt en eldre kopi av dataene dine på denne enheten',
   'copy.body': 'Appens nye lager er tomt. Du kan hente tilbake den eldre kopien eller starte tomt.',
@@ -24,6 +26,8 @@ const texts: SwitchTexts = {
   'wiped.keep': 'Behold',
   'error.title': 'Appens data kan ikke åpnes',
   'error.body': 'Prøv igjen. Hjelper det ikke, kan du slette alt og starte på nytt.',
+  'error.halfMade':
+    'En del av dataene dine er ikke hel, så de ble ikke flyttet. Ingenting er slettet.',
   'banner.noRoom':
     'Det er ikke nok ledig plass til å flytte dataene dine til det nye lageret. De brukes som før.',
   'banner.noEstimate':

@@ -75,6 +75,59 @@ const PREFIX = 'agent-app-shell-'
 
 export const cacheNameOf = (version: string): string => `${PREFIX}${version}`
 
+// `switch/locks.ts`' ANSWER_LOCKS, written out like PREFIX (tests/pwa.test.ts holds them equal).
+export const ANSWER_LOCKS = '@dudko.dev/agent-web/session:agent-app:'
+
+/** What the worker asks a window, and what a page of a build with the storage switch answers. */
+export const WHICH_BUILD = 'which-build'
+
+type Held = readonly { name?: string; mode?: string }[]
+
+/**
+ * Whether some window is writing an answer. Which one cannot be told: a browser names the holder
+ * of a lock and a worker's window differently.
+ */
+export const answerBeingWritten = (held: Held): boolean =>
+  held.some((l) => l.name?.startsWith(ANSWER_LOCKS) && l.mode !== 'shared')
+
+/** A page of the app: never a file of it, or the sign-in's way back. */
+const appPage = (url: string, scope: string): boolean => {
+  const { pathname } = new URL(url)
+  return (
+    pathname.startsWith(scope) &&
+    !pathname.startsWith(`${scope}oauth/`) &&
+    !/\.[a-z0-9]+$/i.test(pathname.replace(/\/index\.html$/, '/'))
+  )
+}
+
+/**
+ * The data has moved: a window of an earlier release is shut out of the raised databases and
+ * shows the app as if there were no data. Those are loaded again. A window of this kind of build
+ * answers the question; one the worker itself gave its page (`served`) is one too, also while it is
+ * still loading. While an answer is being written anywhere, nobody is loaded again - it stays on
+ * the screen, and the next start of a page asks again.
+ */
+export const reloadShutOut = async <T extends { id: string; url: string }>(env: {
+  windows: () => Promise<readonly T[]>
+  held: () => Promise<Held>
+  /** Whether the window answered that it is of a build with the switch. */
+  ask: (window: T) => Promise<boolean>
+  reload: (window: T) => Promise<unknown>
+  scope: string
+  served: ReadonlySet<string>
+}): Promise<void> => {
+  if (answerBeingWritten(await env.held())) return
+  const unknown = (await env.windows()).filter(
+    (w) => !env.served.has(w.id) && appPage(w.url, env.scope),
+  )
+  const silent = (
+    await Promise.all(unknown.map(async (w) => ((await env.ask(w)) ? [] : [w])))
+  ).flat()
+  // One begun while they were asked.
+  if (silent.length === 0 || answerBeingWritten(await env.held())) return
+  await Promise.all(silent.map((w) => env.reload(w)))
+}
+
 // STORAGE.deviceModels (src/storage.ts), written out like PREFIX (tests/storage.test.ts holds the
 // two equal): the models downloaded to the device. The worker only LOOKS whether it has an entry;
 // it never answers from it, writes it or deletes it.

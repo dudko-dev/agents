@@ -10,9 +10,11 @@ const texts: SwitchTexts = {
   'run.title': 'Toisessa välilehdessä kirjoitetaan vastausta',
   'run.body': 'Tietojen siirto alkaa, kun se on valmis.',
   'run.notNow': 'Ei nyt',
-  'gone.title': 'Täällä ollutta ei enää ole tällä laitteella',
+  'notNow.note':
+    '”{notNow}” avaa sovelluksen tietojesi nykyisellä tilalla ja kysyy uudelleen seuraavalla käynnistyksellä.',
+  'gone.title': 'Tältä laitteelta ei löytynyt tallennettuja tietoja',
   'gone.body':
-    'Sovelluksen tiedot on poistettu tästä selaimesta. Voit palauttaa varmuuskopion tai aloittaa tyhjästä.',
+    'Jos olet käyttänyt sovellusta tässä selaimessa aiemmin, sen tiedot on poistettu: voit palauttaa varmuuskopion. Tai aloittaa tyhjästä.',
   'gone.empty': 'Aloita tyhjästä',
   'copy.title': 'Tällä laitteella on vielä vanhempi kopio tiedoistasi',
   'copy.body':
@@ -25,6 +27,8 @@ const texts: SwitchTexts = {
   'wiped.keep': 'Säilytä',
   'error.title': 'Sovelluksen tietoja ei voi avata',
   'error.body': 'Yritä uudelleen. Jos se ei auta, voit poistaa kaiken ja aloittaa alusta.',
+  'error.halfMade':
+    'Osa tiedoistasi ei ole kokonaisia, joten niitä ei siirretty. Mitään ei poistettu.',
   'banner.noRoom':
     'Vapaata tilaa ei ole tarpeeksi tietojen siirtämiseen uuteen tallennustilaan. Niitä käytetään kuten ennenkin.',
   'banner.noEstimate':

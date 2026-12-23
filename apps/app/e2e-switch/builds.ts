@@ -1,6 +1,8 @@
 // The build before the switch, served to one page in place of the preview server's build with it:
 // the same origin, so the same databases, as when a deploy replaces one with the other.
 import { existsSync, readFileSync, statSync } from 'node:fs'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { extname, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Page } from '@playwright/test'
@@ -38,3 +40,43 @@ export const oldBuild = async (page: Page) => {
 }
 
 export const newBuild = async (page: Page) => page.unroute(APP)
+
+const NEW = fileURLToPath(new URL('../dist-switch', import.meta.url))
+
+/**
+ * The app under /app/ on a server of its own, serving the build `of()` names at that moment: what
+ * a deploy does to an origin, for a test with a real service worker.
+ */
+export const serveBuilds = async (of: () => 'before' | 'switch', before: string = OLD) => {
+  const server = createServer((req, res) => {
+    const root = of() === 'before' ? before : NEW
+    const path = new URL(req.url!, 'http://127.0.0.1').pathname
+    if (!path.startsWith('/app/')) {
+      res.writeHead(404).end()
+      return
+    }
+    let file = join(root, normalize(path.slice('/app/'.length)))
+    if (!file.startsWith(root) || !existsSync(file) || !statSync(file).isFile()) {
+      // A route of the app is its page; a file of another build is not there.
+      if (extname(path)) {
+        res.writeHead(404).end()
+        return
+      }
+      file = join(root, 'index.html')
+    }
+    res.writeHead(200, {
+      'content-type': TYPES[extname(file)] ?? 'application/octet-stream',
+      'cache-control': 'no-cache',
+    })
+    res.end(readFileSync(file))
+  })
+  await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok))
+  const { port } = server.address() as AddressInfo
+  return {
+    url: `http://127.0.0.1:${port}/app/`,
+    close: () => {
+      server.closeAllConnections()
+      server.close()
+    },
+  }
+}

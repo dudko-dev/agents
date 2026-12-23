@@ -41,6 +41,11 @@ export const SwitchScreen = ({ screen, texts }: { screen: Screen; texts: SwitchT
   const lines: string[] = []
   const buttons: Button[] = []
   let done: number | undefined
+  /** "Not now", with the line that says what it does. */
+  const notNow = (press: () => void) => {
+    lines.push(say('notNow.note', { notNow: say('run.notNow') }))
+    buttons.push({ label: say('run.notNow'), press })
+  }
 
   switch (screen.kind) {
     case 'moving':
@@ -52,6 +57,7 @@ export const SwitchScreen = ({ screen, texts }: { screen: Screen; texts: SwitchT
     case 'waiting-tab':
       title = say('moving.title')
       lines.push(say('tab.busy'))
+      if (screen.notNow) notNow(screen.notNow)
       break
     case 'close-tabs':
       title = say('moving.title')
@@ -60,7 +66,7 @@ export const SwitchScreen = ({ screen, texts }: { screen: Screen; texts: SwitchT
     case 'waiting-run':
       title = say('run.title')
       lines.push(say('run.body'))
-      buttons.push({ label: say('run.notNow'), press: screen.notNow })
+      notNow(screen.notNow)
       break
     case 'gone':
       title = say('gone.title')
@@ -90,6 +96,7 @@ export const SwitchScreen = ({ screen, texts }: { screen: Screen; texts: SwitchT
       break
     case 'error':
       title = say('error.title')
+      if (screen.halfMade && !sure) lines.push(say('error.halfMade'))
       lines.push(sure ? t('set.deleteAllConfirm') : say('error.body'))
       // "Delete everything" asks first.
       if (sure)

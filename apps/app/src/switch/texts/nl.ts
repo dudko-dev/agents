@@ -10,9 +10,11 @@ const texts: SwitchTexts = {
   'run.title': 'In een ander tabblad wordt een antwoord geschreven',
   'run.body': 'Het verplaatsen van je gegevens begint als het klaar is.',
   'run.notNow': 'Niet nu',
-  'gone.title': 'Wat hier stond, is niet meer op dit apparaat',
+  'notNow.note':
+    '“{notNow}” opent de app met je gegevens zoals ze zijn en vraagt het bij de volgende start opnieuw.',
+  'gone.title': 'Op dit apparaat zijn geen opgeslagen gegevens gevonden',
   'gone.body':
-    'De gegevens van de app in deze browser zijn verwijderd. Je kunt een back-up terugzetten of leeg beginnen.',
+    'Als je de app eerder in deze browser hebt gebruikt, zijn de gegevens ervan verwijderd: je kunt een back-up terugzetten. Of leeg beginnen.',
   'gone.empty': 'Leeg beginnen',
   'copy.title': 'Op dit apparaat staat nog een oudere kopie van je gegevens',
   'copy.body':
@@ -26,6 +28,8 @@ const texts: SwitchTexts = {
   'error.title': 'De gegevens van de app kunnen niet worden geopend',
   'error.body':
     'Probeer het opnieuw. Helpt dat niet, dan kun je alles verwijderen en opnieuw beginnen.',
+  'error.halfMade':
+    'Een deel van je gegevens is niet compleet, dus ze zijn niet verhuisd. Er is niets verwijderd.',
   'banner.noRoom':
     'Er is niet genoeg vrije ruimte om je gegevens naar de nieuwe opslag te verplaatsen. Ze worden gebruikt zoals eerder.',
   'banner.noEstimate':

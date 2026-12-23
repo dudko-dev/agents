@@ -10,6 +10,20 @@ export const ANSWER_LOCKS = `@dudko.dev/agent-web/session:${encodeURIComponent(S
 /** Shared by every tab on the old data for its life; a move takes it alone. */
 export const OLD_DATA_LOCK = 'agent-app-old-data'
 
+/**
+ * The data has moved: a window of an earlier release finds its databases raised and shows the
+ * first run, as if there were nothing. The service worker reloads those (`pwa/sw.ts`) - asked
+ * again when another worker takes over, for one that does not know the question.
+ */
+export const tellShutOut = (
+  container: ServiceWorkerContainer | undefined = navigator.serviceWorker,
+): void => {
+  if (!container) return
+  const tell = () => container.controller?.postMessage({ type: 'reload-shut-out' })
+  container.addEventListener('controllerchange', tell)
+  void container.ready.then(tell)
+}
+
 /** One tab at a time answers a start's question. */
 export const ANSWER_QUESTION_LOCK = 'agent-app-answer'
 
@@ -29,6 +43,12 @@ export const holdOldData = (locks: LockManager): Promise<() => void> =>
       )
       .catch(reject)
   })
+
+/** Whether a tab has the old data to itself. */
+export const oldDataTaken = async (locks: LockManager): Promise<boolean> => {
+  const { held } = await locks.query()
+  return (held ?? []).some((l) => l.name === OLD_DATA_LOCK && l.mode !== 'shared')
+}
 
 /** The old data to oneself, or null at once where a tab is on it. */
 export const takeOldData = (locks: LockManager): Promise<(() => void) | null> =>

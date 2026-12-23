@@ -10,9 +10,11 @@ const texts: SwitchTexts = {
   'run.title': 'W innej karcie powstaje odpowiedź',
   'run.body': 'Przenoszenie danych zacznie się, gdy będzie gotowa.',
   'run.notNow': 'Nie teraz',
-  'gone.title': 'Tego, co tu było, nie ma już na tym urządzeniu',
+  'notNow.note':
+    '„{notNow}” otwiera aplikację na Twoich danych w obecnym stanie, a pytanie wróci przy następnym uruchomieniu.',
+  'gone.title': 'Na tym urządzeniu nie znaleziono zapisanych danych',
   'gone.body':
-    'Dane aplikacji w tej przeglądarce zostały usunięte. Możesz przywrócić kopię zapasową albo zacząć od zera.',
+    'Jeśli korzystałeś już z aplikacji w tej przeglądarce, jej dane zostały usunięte: możesz przywrócić kopię zapasową. Albo zacząć od zera.',
   'gone.empty': 'Zacznij od zera',
   'copy.title': 'Na tym urządzeniu jest jeszcze starsza kopia Twoich danych',
   'copy.body':
@@ -25,6 +27,8 @@ const texts: SwitchTexts = {
   'wiped.keep': 'Zachowaj',
   'error.title': 'Nie można otworzyć danych aplikacji',
   'error.body': 'Spróbuj ponownie. Jeśli to nie pomoże, możesz usunąć wszystko i zacząć od nowa.',
+  'error.halfMade':
+    'Część Twoich danych jest niepełna, więc nie zostały przeniesione. Nic nie usunięto.',
   'banner.noRoom':
     'Brakuje wolnego miejsca, aby przenieść dane do nowego magazynu. Są używane tak jak wcześniej.',
   'banner.noEstimate':
