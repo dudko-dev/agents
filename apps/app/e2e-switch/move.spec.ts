@@ -410,3 +410,63 @@ test('"Delete everything" on the old side with a second tab: the start after it 
     await expect(tab.locator('[data-testid^="switch-"]')).toHaveCount(0)
   }
 })
+
+/**
+ * The move's last write (its marker) fails while the app's note says so: every old database has
+ * been raised and copied by then.
+ */
+const noMarker = () => {
+  const put = IDBObjectStore.prototype.put
+  IDBObjectStore.prototype.put = function (this: IDBObjectStore, ...args) {
+    if (
+      localStorage.getItem('agent-app:zz-broken') !== null &&
+      this.transaction.db.name === 'agent-app-store' &&
+      JSON.stringify(args[0])?.includes('@complete')
+    )
+      throw new DOMException('broken for the test', 'UnknownError')
+    return put.apply(this, args)
+  }
+}
+
+test('"Delete everything" with the old databases raised and the search index running elsewhere: no worker makes one again', async ({
+  context,
+  page,
+}) => {
+  await mockGemini(page, script)
+  await oldBuild(page)
+  await begin(page)
+  await send(page, 'alpha')
+  await saved(page, 'agent-app-chats', 'About alpha.')
+  await expect.poll(() => indexed(page, 'agent-app-knowledge')).not.toEqual([])
+  await newBuild(page)
+  // The move fails part way: both tabs stay on the old data, raised, the index's too.
+  await context.addInitScript(noMarker)
+  await page.addInitScript(noMarker)
+  await page.evaluate(() => localStorage.setItem('agent-app:zz-broken', '1'))
+  await page.reload()
+  await shows(page, ['About alpha.'])
+  await expect(page.getByTestId('storage-note')).toBeVisible()
+  expect((await device(page)).databases['agent-app-knowledge']).toBe(3)
+
+  const other = await context.newPage()
+  await mockGemini(other, script)
+  const searching = other.waitForEvent('worker', (w) => w.url().includes('knowledge'))
+  await other.goto('./')
+  await shows(other, ['About alpha.'])
+  await searching
+
+  await openSettings(page, 'App and data')
+  await page.getByRole('button', { name: 'Delete everything on this device' }).click()
+  await page
+    .getByTestId('delete-dialog')
+    .getByRole('button', { name: 'Delete everything', exact: true })
+    .click()
+  const first = page.getByRole('button', { name: /^Google AI/ })
+  await expect(first).toBeVisible()
+  await expect(other.getByRole('button', { name: /^Google AI/ })).toBeVisible()
+  for (const tab of [other, page]) {
+    await tab.reload()
+    await expect(tab.getByRole('button', { name: /^Google AI/ })).toBeVisible()
+    await expect(tab.locator('[data-testid^="switch-"]')).toHaveCount(0)
+  }
+})
