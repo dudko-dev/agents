@@ -31,7 +31,9 @@
     "tests",
     "e2e",
     "e2e-switch",
+    "recovery",
     "vite.config.ts",
+    "vite.recovery.config.ts",
     "playwright.config.ts",
     "playwright.switch.config.ts"
   ]

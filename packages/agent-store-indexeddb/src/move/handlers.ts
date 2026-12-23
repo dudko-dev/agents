@@ -302,10 +302,42 @@ export class ChatsHandler extends Handler {
         })
       },
     }
+    part.inner = () =>
+      rows.map((r, n) => ({
+        label: messageLabel(title, r.json),
+        part: {
+          target: new Target('messages', k.id, r.msgId),
+          digest: digestOf(r),
+          apply: async () => {
+            await backend.call('messages.put', {
+              chatId: k.id,
+              msgId: r.msgId,
+              ord: n + 1,
+              json: r.json,
+              contentAt,
+              ...(r.legacyKey === null ? {} : { legacyKey: r.legacyKey }),
+            })
+          },
+          read: async () => {
+            const row = asObject(
+              await backend.call('messages.get', { chatId: k.id, msgId: r.msgId }),
+            )
+            if (row === null) return null
+            return digestOf({ msgId: row.msgId, legacyKey: row.legacyKey ?? null, json: row.json })
+          },
+        },
+      }))
     const parts = [part]
     if (Object.keys(rest).length > 0) parts.push(leftoverPart(backend, this.step, key, rest))
     return new Item('migrated', parts, { notes, bytes: weigh(raw) })
   }
+}
+
+/** A message as a person can tell it: its chat, who wrote it and how it begins. */
+const messageLabel = (title: string, json: Plain): string => {
+  const m = isObject(json) ? json : {}
+  const text = typeof m.content === 'string' ? m.content : ''
+  return `${title}: ${typeof m.role === 'string' ? `${m.role}: ` : ''}${text.slice(0, 60)}`
 }
 
 // ---------------------------------------------------------------------------------------------

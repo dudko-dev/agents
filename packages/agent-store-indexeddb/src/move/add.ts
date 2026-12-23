@@ -57,9 +57,9 @@ export interface AddReport {
   seen: AddSeen
 }
 
-const NOT_ADDED = new Set(['agent-app-models', 'agent-app-knowledge'])
+export const NOT_ADDED = new Set(['agent-app-models', 'agent-app-knowledge'])
 
-const named = (store: string, key: IDBValidKey): AddedRecord => ({
+export const named = (store: string, key: IDBValidKey): AddedRecord => ({
   store,
   key: typeof key === 'string' ? key : JSON.stringify(plain(key as never)),
 })

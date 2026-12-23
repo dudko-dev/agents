@@ -31,3 +31,4 @@ apps/chrome/agent-chrome.zip
 
 # The build with the storage switch, for its browser tests.
 dist-switch/
+dist-recovery/

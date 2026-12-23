@@ -58,6 +58,8 @@ export interface Part {
   digest: bigint
   apply: () => Promise<void>
   read: () => Promise<bigint | null>
+  /** The pieces of it that can be lacking by themselves (a chat's messages): for `recover.ts`. */
+  inner?: () => { part: Part; label: string }[]
 }
 
 /** A record of the old database as the move plans it. */
