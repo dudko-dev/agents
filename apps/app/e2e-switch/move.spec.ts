@@ -282,10 +282,11 @@ test('no room for a second copy: said, nothing raised, the app on its data; move
   const before = (await device(page)).databases
 
   await newBuild(page)
-  // A browser whose quota is taken up: what `estimate` says is all the room check has.
+  // A browser whose quota is taken up: what `estimate` says is all the room check has. Set on
+  // the prototype: WebKit does not keep what is set on `navigator.storage` itself.
   await page.addInitScript(() => {
     if (localStorage.getItem('zz-full') !== null)
-      navigator.storage.estimate = async () => ({ usage: 900, quota: 1000 })
+      StorageManager.prototype.estimate = async () => ({ usage: 900, quota: 1000 })
   })
   await page.evaluate(() => localStorage.setItem('zz-full', '1'))
   await page.reload()
@@ -385,7 +386,7 @@ test('"Delete everything" on the old side with a second tab: the start after it 
   await newBuild(page)
   // No room: both tabs of the build with the switch stay on the old data.
   const full = () => {
-    navigator.storage.estimate = async () => ({ usage: 900, quota: 1000 })
+    StorageManager.prototype.estimate = async () => ({ usage: 900, quota: 1000 })
   }
   await context.addInitScript(full)
   await page.addInitScript(full)
