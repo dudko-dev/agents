@@ -174,6 +174,14 @@ test('guard: headers - Flutter’s unhashed files are revalidated, never immutab
   assert.doesNotMatch(rules.join('\n'), /Cross-Origin-(Opener|Embedder)-Policy/i)
 })
 
+test('guard: headers - no rule for a whole path caches for long: the 404 of a missing file is kept too', () => {
+  const wide = headers.split('\n').filter((l) => /^\/.*\*/.test(l))
+  for (const rule of wide)
+    assert.doesNotMatch(block(rule.trim()), /Cache-Control:.*(immutable|max-age=[1-9])/i, rule)
+  for (const rule of ['/_astro/*', '/demo/assets/*', '/app/assets/*', '/studio/assets/*'])
+    assert.match(block(rule), /^\s+Cache-Control: public, max-age=0, must-revalidate$/m, rule)
+})
+
 test('guard: the OAuth redirect - the app’s own client document lists the page it comes back to', () => {
   const redirect = `${SITE}/app-flutter/auth.html`
   const own = `${SITE}/oauth/app-flutter.json`
