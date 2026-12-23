@@ -171,6 +171,30 @@ export const catalog: AgentLabelCatalog = {
   historyEmpty: 'Zatím žádné uložené chaty.',
   chatNotHere:
     'Tento chat na tomto zařízení není. Chaty se ukládají v prohlížeči, ve kterém vznikly: odkaz na chat ho otevře jen tam.',
+  'chatUnsaved.full':
+    'Úložiště je plné, takže poslední změny v tomto chatu se neuložily. Uvolněte místo nebo si chat zkopírujte, abyste o něj nepřišli.',
+  'chatUnsaved.outdated':
+    'Tato stránka je zastaralá, takže poslední změny v tomto chatu se neuložily. Zkopírujte, co chcete zachovat, a pak ji načtěte znovu.',
+  'chatUnsaved.other':
+    'Poslední změny v tomto chatu se neuložily. Zkopírujte si chat, abyste o ně nepřišli.',
+  chatUnsavedElsewhere: 'V chatu „{title}“ jsou neuložené změny.',
+  chatUnsavedOpen: 'Otevřít',
+  chatCopy: 'Zkopírovat chat',
+  chatCopied: 'Zkopírováno',
+  'chatCopySpeakers.user': 'Vy',
+  'chatCopySpeakers.assistant': 'Asistent',
+  chatSaveRetry: 'Zkusit znovu',
+  chatPageReload: 'Načíst znovu',
+  chatNotDeleted: 'Chat „{title}“ se nepodařilo smazat.',
+  chatUnsavedMany: 'Chaty s neuloženými změnami: {count}.',
+  chatReloadLoses:
+    'Po opětovném načtení stránky se ztratí: nejdřív si zkopírujte, co chcete zachovat.',
+  chatStillUnsaved: 'Stále neuloženo.',
+  'chatSaveReasons.full': 'Úložiště je plné.',
+  'chatSaveReasons.outdated': 'Tato stránka je zastaralá.',
+  'chatSaveReasons.other': 'Uložení se nezdařilo.',
+  chatCopiedFile: 'Chat byl uložen do souboru {name}.',
+  chatFileName: 'chat.txt',
   deleteChat: 'Smazat chat',
   messagesCount: {
     one: '{count} zpráva',

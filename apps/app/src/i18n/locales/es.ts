@@ -843,6 +843,7 @@ const es: Catalog = {
   'mem.err.full': 'Las notas están llenas. Elimina una para hacer sitio.',
   'mem.err.missing': 'Esta nota ya no está en la memoria.',
   'mem.err.failed': 'No se pudo guardar. Inténtalo de nuevo.',
+  'mem.err.forget': 'No se pudo eliminar. Inténtalo de nuevo.',
   'mem.err.lessonsFull': 'Las lecciones están llenas. Elimina una para hacer sitio.',
   'mem.err.lessonChanged': 'Esta lección ha cambiado desde entonces: no se deshizo nada.',
   'ks.title': 'El índice de la memoria: tus archivos y chats',

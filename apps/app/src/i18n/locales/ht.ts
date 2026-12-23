@@ -803,6 +803,7 @@ const ht: Catalog = {
   'mem.err.full': 'Nòt yo plen. Efase youn pou fè plas.',
   'mem.err.missing': 'Nòt sa a pa nan memwa a ankò.',
   'mem.err.failed': 'Nou pa t kapab sove sa. Eseye ankò.',
+  'mem.err.forget': 'Nou pa t kapab efase sa. Eseye ankò.',
   'mem.err.lessonsFull': 'Leson yo plen. Efase youn pou fè plas.',
   'mem.err.lessonChanged': 'Leson sa a chanje depi lè sa a: anyen pa anile.',
   'ks.title': 'Endèks memwa a: fichye ak chat ou yo',

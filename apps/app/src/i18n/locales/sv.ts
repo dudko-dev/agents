@@ -825,6 +825,7 @@ const sv: Catalog = {
   'mem.err.full': 'Anteckningarna är fulla. Ta bort en för att få plats.',
   'mem.err.missing': 'Den här anteckningen finns inte längre i minnet.',
   'mem.err.failed': 'Det gick inte att spara. Försök igen.',
+  'mem.err.forget': 'Det gick inte att ta bort. Försök igen.',
   'mem.err.lessonsFull': 'Lektionerna är fulla. Ta bort en för att få plats.',
   'mem.err.lessonChanged': 'Den här lektionen har ändrats sedan dess: inget ångrades.',
   'ks.title': 'Minnets index: dina filer och chattar',

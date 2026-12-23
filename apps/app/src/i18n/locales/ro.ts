@@ -833,6 +833,7 @@ const ro: Catalog = {
   'mem.err.full': 'Notele sunt pline. Șterge una ca să faci loc.',
   'mem.err.missing': 'Această notă nu mai este în memorie.',
   'mem.err.failed': 'Nu s-a putut salva. Încearcă din nou.',
+  'mem.err.forget': 'Nu s-a putut șterge. Încearcă din nou.',
   'mem.err.lessonsFull': 'Lecțiile sunt pline. Șterge una ca să faci loc.',
   'mem.err.lessonChanged': 'Această lecție s-a schimbat între timp: nu s-a anulat nimic.',
   'ks.title': 'Indexul memoriei: fișierele și conversațiile tale',

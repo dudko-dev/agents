@@ -173,6 +173,28 @@ const Map<String, Object> catalogUk = {
   'historyEmpty': 'Збережених чатів поки немає.',
   'chatNotHere':
       'Цього чату немає на цьому пристрої. Чати зберігаються в браузері, де їх створено: посилання на чат відкриває його лише там.',
+  'chatUnsaved.full':
+      'Сховище заповнене, тому останні зміни цього чату не збережено. Звільніть місце або скопіюйте чат, щоб не втратити його.',
+  'chatUnsaved.outdated':
+      'Ця сторінка застаріла, тому останні зміни цього чату не збережено. Скопіюйте потрібне, потім перезавантажте.',
+  'chatUnsaved.other': 'Останні зміни цього чату не збережено. Скопіюйте чат, щоб не втратити їх.',
+  'chatUnsavedElsewhere': 'У чаті «{title}» є незбережені зміни.',
+  'chatUnsavedOpen': 'Відкрити',
+  'chatCopy': 'Скопіювати чат',
+  'chatCopied': 'Скопійовано',
+  'chatCopySpeakers.user': 'Ви',
+  'chatCopySpeakers.assistant': 'Асистент',
+  'chatSaveRetry': 'Спробувати ще раз',
+  'chatPageReload': 'Перезавантажити',
+  'chatNotDeleted': 'Не вдалося видалити «{title}».',
+  'chatUnsavedMany': 'Чатів із незбереженими змінами: {count}.',
+  'chatReloadLoses': 'Після перезавантаження вони зникнуть: спочатку скопіюйте потрібне.',
+  'chatStillUnsaved': 'Досі не збережено.',
+  'chatSaveReasons.full': 'Сховище заповнене.',
+  'chatSaveReasons.outdated': 'Сторінка застаріла.',
+  'chatSaveReasons.other': 'Зберегти не вдалося.',
+  'chatCopiedFile': 'Чат збережено у файл {name}.',
+  'chatFileName': 'чат.txt',
   'deleteChat': 'Видалити чат',
   'messagesCount': {
     'one': '{count} повідомлення',

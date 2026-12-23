@@ -175,6 +175,29 @@ const Map<String, Object> catalogRu = {
   'historyEmpty': 'Сохранённых чатов пока нет.',
   'chatNotHere':
       'Этого чата нет на этом устройстве. Чаты хранятся в браузере, где были созданы: ссылка на чат открывает его только там.',
+  'chatUnsaved.full':
+      'Хранилище заполнено, поэтому последние изменения этого чата не сохранены. Освободите место или скопируйте чат, чтобы не потерять его.',
+  'chatUnsaved.outdated':
+      'Эта страница устарела, поэтому последние изменения этого чата не сохранены. Скопируйте нужное, затем перезагрузите.',
+  'chatUnsaved.other':
+      'Последние изменения этого чата не сохранены. Скопируйте чат, чтобы не потерять их.',
+  'chatUnsavedElsewhere': 'В чате «{title}» есть несохранённые изменения.',
+  'chatUnsavedOpen': 'Открыть',
+  'chatCopy': 'Скопировать чат',
+  'chatCopied': 'Скопировано',
+  'chatCopySpeakers.user': 'Вы',
+  'chatCopySpeakers.assistant': 'Ассистент',
+  'chatSaveRetry': 'Повторить',
+  'chatPageReload': 'Перезагрузить',
+  'chatNotDeleted': 'Не удалось удалить «{title}».',
+  'chatUnsavedMany': 'Чатов с несохранёнными изменениями: {count}.',
+  'chatReloadLoses': 'После перезагрузки они пропадут: сначала скопируйте нужное.',
+  'chatStillUnsaved': 'Всё ещё не сохранено.',
+  'chatSaveReasons.full': 'Хранилище заполнено.',
+  'chatSaveReasons.outdated': 'Страница устарела.',
+  'chatSaveReasons.other': 'Сохранить не удалось.',
+  'chatCopiedFile': 'Чат сохранён в файл {name}.',
+  'chatFileName': 'чат.txt',
   'deleteChat': 'Удалить чат',
   'messagesCount': {
     'one': '{count} сообщение',

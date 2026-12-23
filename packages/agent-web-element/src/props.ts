@@ -163,6 +163,7 @@ export const CHAT_OPTION_KEYS = [
   'showPageContext',
   'showThinking',
   'showOtherTabs',
+  'showUnsaved',
   'defaultHistoryOpen',
   'defaultFilesOpen',
   'narrowWidth',

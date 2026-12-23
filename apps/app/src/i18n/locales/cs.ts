@@ -822,6 +822,7 @@ const cs: Catalog = {
   'mem.err.full': 'Poznámky jsou plné. Smažte jednu, ať je místo.',
   'mem.err.missing': 'Tato poznámka už v paměti není.',
   'mem.err.failed': 'Nepodařilo se uložit. Zkuste to znovu.',
+  'mem.err.forget': 'Nepodařilo se smazat. Zkuste to znovu.',
   'mem.err.lessonsFull': 'Lekce jsou plné. Smažte jednu, ať je místo.',
   'mem.err.lessonChanged': 'Tato lekce se od té doby změnila: nic nebylo vráceno.',
   'ks.title': 'Index paměti: vaše soubory a chaty',

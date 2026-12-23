@@ -168,6 +168,30 @@ export const catalog: AgentLabelCatalog = {
   historyEmpty: 'Noch keine gespeicherten Chats.',
   chatNotHere:
     'Dieser Chat ist nicht auf diesem Gerät. Chats bleiben in dem Browser, in dem sie entstanden sind: Ein Link zu einem Chat öffnet ihn nur dort.',
+  'chatUnsaved.full':
+    'Der Speicher ist voll, daher wurden die letzten Änderungen an diesem Chat nicht gespeichert. Geben Sie Speicherplatz frei oder kopieren Sie den Chat, um ihn zu behalten.',
+  'chatUnsaved.outdated':
+    'Diese Seite ist veraltet, daher wurden die letzten Änderungen an diesem Chat nicht gespeichert. Kopieren Sie, was Sie behalten möchten, und laden Sie dann neu.',
+  'chatUnsaved.other':
+    'Die letzten Änderungen an diesem Chat wurden nicht gespeichert. Kopieren Sie den Chat, um sie zu behalten.',
+  chatUnsavedElsewhere: '„{title}“ hat nicht gespeicherte Änderungen.',
+  chatUnsavedOpen: 'Öffnen',
+  chatCopy: 'Chat kopieren',
+  chatCopied: 'Kopiert',
+  'chatCopySpeakers.user': 'Sie',
+  'chatCopySpeakers.assistant': 'Assistent',
+  chatSaveRetry: 'Erneut versuchen',
+  chatPageReload: 'Neu laden',
+  chatNotDeleted: '„{title}“ konnte nicht gelöscht werden.',
+  chatUnsavedMany: 'Chats mit nicht gespeicherten Änderungen: {count}.',
+  chatReloadLoses:
+    'Beim Neuladen der Seite gehen sie verloren: Kopieren Sie vorher, was Sie behalten möchten.',
+  chatStillUnsaved: 'Immer noch nicht gespeichert.',
+  'chatSaveReasons.full': 'Der Speicher ist voll.',
+  'chatSaveReasons.outdated': 'Diese Seite ist veraltet.',
+  'chatSaveReasons.other': 'Das Speichern ist fehlgeschlagen.',
+  chatCopiedFile: 'Der Chat wurde in der Datei {name} gespeichert.',
+  chatFileName: 'chat.txt',
   deleteChat: 'Chat löschen',
   messagesCount: { one: '{count} Nachricht', other: '{count} Nachrichten' },
   approvalLead: 'Der Assistent möchte ausführen:',

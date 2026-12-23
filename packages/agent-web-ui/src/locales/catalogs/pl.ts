@@ -174,6 +174,29 @@ export const catalog: AgentLabelCatalog = {
   historyEmpty: 'Nie ma jeszcze zapisanych czatów.',
   chatNotHere:
     'Tej rozmowy nie ma na tym urządzeniu. Rozmowy są przechowywane w przeglądarce, w której powstały: link do rozmowy otwiera ją tylko tam.',
+  'chatUnsaved.full':
+    'Pamięć jest pełna, więc ostatnie zmiany w tej rozmowie nie zostały zapisane. Zwolnij miejsce albo skopiuj czat, żeby go zachować.',
+  'chatUnsaved.outdated':
+    'Ta strona jest nieaktualna, więc ostatnie zmiany w tej rozmowie nie zostały zapisane. Skopiuj to, co chcesz zachować, a potem odśwież.',
+  'chatUnsaved.other':
+    'Ostatnie zmiany w tej rozmowie nie zostały zapisane. Skopiuj czat, żeby je zachować.',
+  chatUnsavedElsewhere: 'W rozmowie „{title}” są niezapisane zmiany.',
+  chatUnsavedOpen: 'Otwórz',
+  chatCopy: 'Kopiuj czat',
+  chatCopied: 'Skopiowano',
+  'chatCopySpeakers.user': 'Ty',
+  'chatCopySpeakers.assistant': 'Asystent',
+  chatSaveRetry: 'Spróbuj ponownie',
+  chatPageReload: 'Odśwież',
+  chatNotDeleted: 'Nie udało się usunąć rozmowy „{title}”.',
+  chatUnsavedMany: 'Rozmowy z niezapisanymi zmianami: {count}.',
+  chatReloadLoses: 'Po odświeżeniu strony przepadną: najpierw skopiuj to, co chcesz zachować.',
+  chatStillUnsaved: 'Nadal nie zapisano.',
+  'chatSaveReasons.full': 'Pamięć jest pełna.',
+  'chatSaveReasons.outdated': 'Ta strona jest nieaktualna.',
+  'chatSaveReasons.other': 'Zapis się nie powiódł.',
+  chatCopiedFile: 'Czat zapisano w pliku {name}.',
+  chatFileName: 'czat.txt',
   deleteChat: 'Usuń czat',
   messagesCount: {
     one: '{count} wiadomość',
