@@ -27,14 +27,17 @@ test('restored keys go into the vault: credentials by saveCredential, header val
   assert.match(io, /setSecret\(mcpHeadersRef\(id\), JSON\.stringify\(headers\)\)/)
   assert.equal(io.match(/setSecret\(/g)?.length, 1)
   assert.match(io, /new IndexedDBVault\(\{ dbName: STORAGE\.core \}\)/)
-  // Web Storage holds only the time of the last backup.
-  assert.deepEqual(io.match(/localStorage\.\w+\(\w+/g), [
+  // Web Storage holds only the time of the last backup, which has a module of its own.
+  assert.doesNotMatch(io, /localStorage/)
+  const last = src('backup/last-backup.ts')
+  assert.deepEqual(last.match(/localStorage\.\w+\(\w+/g), [
     'localStorage.getItem(KEY',
     'localStorage.setItem(KEY',
   ])
-  assert.match(io, /const KEY = storageKey\('last-backup'\)/)
+  assert.match(last, /const KEY = storageKey\('last-backup'\)/)
   for (const path of [
     'backup/app-io.ts',
+    'backup/last-backup.ts',
     'backup/read.ts',
     'backup/restore.ts',
     'backup/write.ts',
