@@ -705,6 +705,9 @@ const AgentChatInner = ({
 
   // The saved chat bound to the host (`chatId` / `onChatChange`): the ui package's binding.
   const bound = useChatBinding(chats, { chatId, onChatChange })
+  // The person's moves to another chat from the list here (see `<AgentComposer chatOpening>`).
+  const [picks, setPicks] = useState(0)
+  const chatOpening = chats?.loading || bound.opening ? picks + (chats?.moves ?? 0) : undefined
 
   // Narrow panel → the side panels overlay the chat (and start closed).
   const rootRef = useRef<HTMLDivElement>(null)
@@ -1162,13 +1165,17 @@ const AgentChatInner = ({
               ...chats,
               // Picking a chat on a narrow panel closes the overlay.
               select: async (id) => {
-                if (id !== chats.currentId) bound.intend('pick', id)
+                if (id !== chats.currentId) {
+                  bound.intend('pick', id)
+                  setPicks((n) => n + 1)
+                }
                 const opened = await chats.select(id)
                 if (narrow) setHistoryOpen(false)
                 return opened
               },
               newChat: () => {
                 bound.intend('new')
+                setPicks((n) => n + 1)
                 chats.newChat()
                 if (narrow) setHistoryOpen(false)
               },
@@ -1358,6 +1365,7 @@ const AgentChatInner = ({
               {...(pageContext ? { pageContext } : {})}
               {...(showPageContext ? {} : { showPageContext })}
               {...(showThinking && thinkingChip ? { thinking: thinkingChip } : {})}
+              {...(chatOpening !== undefined ? { chatOpening } : {})}
               {...composer}
             />
           )}

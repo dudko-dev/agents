@@ -1078,6 +1078,7 @@ export const App = ({
           versions={connections.versions}
           listings={listings}
           picks={answering.picks}
+          listing={!all.loaded || all.entries.some((e) => e.refreshing && !e.record)}
           autoPicks={roles.plain.picks}
           acrossPicks={connected.length > 1 ? roles.wide.picks : undefined}
           across={across}

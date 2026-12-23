@@ -5,8 +5,8 @@ import type { ReadyPageApi, ReadyRun } from './fixtures/ready-page.ts'
 /**
  * A send before the agent is ready (`<AgentComposer>` over the real `useAgent`, its start held by
  * the test - `fixtures/ready-page.ts`): while the agent starts, Enter / Send is remembered and
- * made once it is ready, with what the box holds then; a cancelled wait sends nothing; a failed
- * start sends nothing and says so; never a send that does nothing in silence.
+ * made once it is ready; a change of the box takes the press back; a cancelled wait sends
+ * nothing; a failed start sends nothing and says so; never a send that does nothing in silence.
  */
 
 let site: IPageServer
@@ -44,10 +44,8 @@ test('Enter while the agent starts: remembered, the notice shown, nothing sent u
   await box(page).fill('first words')
   await box(page).press('Enter')
   await expect(waitingNotice(page)).toBeVisible()
-  // The text stays, and stays editable: what is in the box when the agent is ready is what goes.
   await expect(box(page)).toHaveValue('first words')
   await expect(box(page)).toBeEditable()
-  await box(page).fill('the words at the end')
   // A second Enter changes nothing but keeps the one notice.
   await box(page).press('Enter')
   await expect(waitingNotice(page)).toHaveCount(1)
@@ -56,7 +54,7 @@ test('Enter while the agent starts: remembered, the notice shown, nothing sent u
   expect(await started(page)).toBe(0)
 
   await call(page, 'release')
-  await expect.poll(() => runs(page)).toEqual([{ goal: 'the words at the end' }])
+  await expect.poll(() => runs(page)).toEqual([{ goal: 'first words' }])
   await expect.poll(() => started(page)).toBe(1)
   await expect(box(page)).toHaveValue('')
   await expect(waitingNotice(page)).toHaveCount(0)
@@ -64,6 +62,35 @@ test('Enter while the agent starts: remembered, the notice shown, nothing sent u
   await page.waitForTimeout(300)
   expect(await runs(page)).toHaveLength(1)
 })
+
+for (const [what, change] of [
+  ['the text edited', (page: Page) => box(page).fill('other words')],
+  [
+    'a file attached',
+    (page: Page) =>
+      page
+        .locator('#composer input[type="file"]')
+        .first()
+        .setInputFiles({ name: 'a.txt', mimeType: 'text/plain', buffer: Buffer.from('a') }),
+  ],
+] as const) {
+  test(`${what} after the press: the press is taken back, a new one sends`, async ({ page }) => {
+    await open(page)
+    await box(page).fill('first words')
+    await box(page).press('Enter')
+    await expect(waitingNotice(page)).toBeVisible()
+    await change(page)
+    await expect(waitingNotice(page)).toHaveCount(0)
+
+    await call(page, 'release')
+    await expect.poll(() => call<string>(page, 'status')).toBe('ready')
+    await page.waitForTimeout(300)
+    expect(await runs(page)).toEqual([])
+
+    await box(page).press('Enter')
+    await expect.poll(() => runs(page)).toHaveLength(1)
+  })
+}
 
 test('the Send button while the agent starts: takes the click, named for what it does', async ({
   page,

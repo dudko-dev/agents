@@ -516,6 +516,21 @@ for (const saved of [false, true]) {
   })
 }
 
+test('`moves` counts a new chat asked for, not the one that holds the place at the start', async (t) => {
+  const store = new ChatHistoryStore({ dbName: freshDb() })
+  const hook = renderHook(() => {
+    const agent = useFakeAgent()
+    return useChatHistory(agent, { store })
+  }, undefined)
+  t.after(() => hook.unmount())
+  await hook.settle(() => hook.result.current?.loading === false, 'the list read')
+  assert.notEqual(hook.result.current.currentId, 'none', 'the place was held by a new chat')
+  assert.equal(hook.result.current.moves, 0)
+  hook.result.current.newChat()
+  await hook.flush()
+  assert.equal(hook.result.current.moves, 1)
+})
+
 /** A's store that hands out a mark with every save, as the store on the storage ports does. */
 class MarkStore extends TabStore {
   bases: (ChatBase | undefined)[] = []

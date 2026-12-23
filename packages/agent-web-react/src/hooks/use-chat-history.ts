@@ -83,6 +83,11 @@ export interface UseChatHistoryReturn {
   select: (id: string) => Promise<boolean | void>
   /** Start an empty conversation. */
   newChat: () => void
+  /**
+   * How many times `newChat` was asked for - by the person, not the fresh chat that holds the place
+   * while the latest one is read. `<AgentChat>` takes back a send made meanwhile when it grows.
+   */
+  moves?: number
   /** Delete a conversation (and start a new one if it was open). */
   remove: (id: string) => Promise<void>
   /**
@@ -466,6 +471,12 @@ export const useChatHistory = (
   const newChat = useCallback(() => {
     agentRef.current.loadChat({ sessionId: newChatId(), messages: [] })
   }, [])
+  // The host's and the person's own `newChat`, counted; the hook's own is not.
+  const [moves, setMoves] = useState(0)
+  const askedNewChat = useCallback(() => {
+    setMoves((n) => n + 1)
+    newChat()
+  }, [newChat])
 
   /**
    * Show a record read or written here (the very objects: showing them is no change). `mark`: what
@@ -1058,7 +1069,8 @@ export const useChatHistory = (
     currentId: sessionId,
     loading,
     select,
-    newChat,
+    newChat: askedNewChat,
+    moves,
     remove,
     // Also when switched off: what is held exists nowhere else.
     unsaved,
