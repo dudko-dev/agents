@@ -1583,3 +1583,178 @@ test('the panel’s line can be hidden (showUnsaved) and relabelled', () => {
   assert.match(own, /Нет места/)
   assert.match(own, /Копия/)
 })
+
+// ── A write that was overtaken is not lost ──
+
+/** A second turn being written, slowly, and a third asked for behind it: not checked yet. */
+const queued = async (t: TestContext) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new FailingStore()
+  const view = await mount(t, store)
+  const id = view.now().agent.sessionId
+  await view.say('first job', 'First.')
+  const slow = slowOnce(store)
+  view.now().agent.dispatch(turnOf('second job', 'Second.'))
+  await view.a.settle(slow.started, 'a save under way')
+  view.now().agent.dispatch(turnOf('third job', 'Third.'))
+  await view.a.settle()
+  return { ...view, store, id, land: slow.land }
+}
+
+test('a write overtaken by a replacement that did not happen is made after all', async (t) => {
+  const { a, now, store, id, land } = await queued(t)
+  const back = forgetUnsavedChats(store)
+  land()
+  await turns()
+  await a.settle()
+  assert.equal(store.contents(id)?.length, 4, 'not written while the chats are being replaced')
+  back()
+  await a.settle(() => store.contents(id)?.length === 6, 'written')
+  await a.settle(() => now().history.unsaved?.length === 0, 'nothing held')
+})
+
+test('a write overtaken by a replacement that did happen is not made, nor held', async (t) => {
+  const { a, now, later, store, id, land } = await queued(t)
+  forgetUnsavedChats(store)
+  land()
+  await turns()
+  await later()
+  assert.equal(store.contents(id)?.length, 4)
+  assert.deepEqual(now().history.unsaved, [])
+})
+
+test('a chat deleted while the replacement ran is not brought back by giving it back', async (t) => {
+  const { a, now, later, store, id, land } = await queued(t)
+  const back = forgetUnsavedChats(store)
+  land()
+  await turns()
+  await a.settle()
+  await now().history.remove(id)
+  back()
+  await later()
+  assert.equal(store.chats.has(id), false)
+  assert.deepEqual(now().history.unsaved, [])
+})
+
+test('nor is what was held of it', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new FailingStore()
+  const { a, now, later, id } = await leftUnsaved(t, store)
+  const back = forgetUnsavedChats(store)
+  await now().history.remove(id)
+  back()
+  await later()
+  await a.settle()
+  assert.deepEqual(now().history.unsaved, [])
+})
+
+test('the same on ChatHistoryStore: given back, the overtaken turn is stored', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new ChatHistoryStore({ dbName: 'unsaved-given-back' })
+  const a = renderHook(() => {
+    const agent = useFakeAgent()
+    const history = useChatHistory(agent, { store })
+    return { agent, history }
+  })
+  t.after(() => a.unmount())
+  await a.settle(() => !a.result.current.history.loading, 'the hook ready')
+  const now = () => a.result.current
+  const id = now().agent.sessionId
+  now().agent.dispatch(turnOf('first job', 'First.'))
+  await a.settle(() => now().history.chats.length === 1, 'saved')
+  const write = gate()
+  const putMerged = store.putMerged.bind(store)
+  let waiting = false
+  store.putMerged = async (chat, merge) => {
+    waiting = true
+    await write.opened
+    return putMerged(chat, merge)
+  }
+  now().agent.dispatch(turnOf('second job', 'Second.'))
+  await a.settle(() => waiting, 'the write asked')
+  const back = forgetUnsavedChats(store)
+  write.open()
+  await turns()
+  await a.settle()
+  assert.equal((await store.get(id))?.messages.length, 2)
+  back()
+  for (let i = 0; i < 50 && (await store.get(id))?.messages.length !== 4; i += 1) await turns()
+  assert.equal((await store.get(id))?.messages.length, 4)
+  await a.settle(() => now().history.unsaved?.length === 0, 'nothing held')
+})
+
+/** A saved chat whose delete (a host's store) is under way until it is settled by hand. */
+const deleting = async (t: TestContext) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new FailingStore()
+  const view = await mount(t, store)
+  const id = view.now().agent.sessionId
+  await view.say('first job', 'First.')
+  let settle!: (deleted: boolean) => void
+  store.delete = (chat) =>
+    new Promise((resolve, reject) => {
+      settle = (deleted) => {
+        if (!deleted) return reject(new DOMException('no', 'AbortError'))
+        store.chats.delete(chat)
+        resolve()
+      }
+    })
+  const removing = view.now().history.remove(id)
+  await view.a.settle()
+  return { ...view, store, id, removing, settle: (deleted: boolean) => settle(deleted) }
+}
+
+test('a turn that settles under a delete that never ends is written after its limit', async (t) => {
+  const { a, now, store, id } = await deleting(t)
+  now().agent.dispatch(turnOf('second job', 'Second.'))
+  await turns()
+  await a.settle()
+  assert.equal(store.contents(id)?.length, 2, 'waits for the delete')
+  t.mock.timers.tick(4000)
+  await a.settle(() => store.contents(id)?.length === 4, 'written')
+  assert.deepEqual(now().history.unsaved, [])
+})
+
+test('a turn that settles under a delete that fails is written, also with its chat left', async (t) => {
+  const { a, now, store, id, removing, settle } = await deleting(t)
+  now().agent.dispatch(turnOf('second job', 'Second.'))
+  await turns()
+  await a.settle()
+  now().history.newChat()
+  await a.settle(() => now().agent.sessionId !== id, 'left')
+  settle(false)
+  await removing
+  await a.settle(() => store.contents(id)?.length === 4, 'written')
+})
+
+test('a turn that settles under a delete that succeeds is not written', async (t) => {
+  const { a, now, later, store, id, removing, settle } = await deleting(t)
+  now().agent.dispatch(turnOf('second job', 'Second.'))
+  await turns()
+  settle(true)
+  await removing
+  await later()
+  await a.settle()
+  assert.equal(store.chats.has(id), false)
+  assert.deepEqual(now().history.unsaved, [])
+})
+
+test('a notice older than a delete does not undo it: only a record found after it does', async () => {
+  const { UnsavedChats } = await import('../src/unsaved-chats.ts')
+  const kept = new UnsavedChats(undefined)
+  const before = kept.now()
+  kept.deleting('a', 1000)(true)
+  kept.restored('a')
+  assert.equal(kept.stands('a', before), false)
+  kept.found('a')
+  assert.equal(kept.stands('a', before), true)
+  // Found with no notice since a delete: still deleted (a write of before it landing late).
+  kept.deleting('a', 1000)(true)
+  kept.found('a')
+  assert.equal(kept.stands('a', before), false)
+  // A notice before the latest delete says nothing of after it.
+  kept.restored('a')
+  kept.deleting('a', 1000)(true)
+  kept.found('a')
+  assert.equal(kept.stands('a', before), false)
+})
