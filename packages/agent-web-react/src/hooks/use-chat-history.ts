@@ -293,10 +293,12 @@ const tell = (
  * reopened chat continues with the model's context intact.
  *
  * The open chat is saved while its answer is written too (`drafts`): the message as soon as it is
- * sent (so a new chat is in the list at once), and what is answered in its time. A page that is reloaded
- * or closed meanwhile shows that turn as it was saved, said to be interrupted
- * (`ChatMessage.interrupted`); the save at the run's end writes the same turn, not another one. The
- * agent's memory holds the turn only once the run has ended.
+ * sent (so a new chat is in the list at once), what the person says or is asked meanwhile at once,
+ * and what is answered in its time. A page that is reloaded or closed meanwhile shows that turn as
+ * it was saved, said to be interrupted (`ChatMessage.interrupted`); the save at the run's end
+ * writes the same turn, not another one. The agent's memory holds the question from the run's start
+ * and the answer only once the run has ended. A chat deleted elsewhere while it is answered stays
+ * deleted until the person says something in it again.
  *
  * Several tabs: the list follows what other tabs of the site save (the store's `chats`
  * notices), the open chat is read again when another tab saved it and nothing runs here, and a

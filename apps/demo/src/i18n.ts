@@ -287,6 +287,8 @@ export const ES_LABELS: AgentLabels = {
   consentWaiting: 'esperando su consentimiento',
   consentAllowed: 'permitido',
   consentDenied: (reason) => `denegado${reason ? ` — ${reason}` : ''}`,
+  consentUnanswered: 'sin respuesta',
+  toolUnfinished: 'sin terminar',
 
   placeholderBusy: 'Escriba algo al agente mientras trabaja…',
   steer: 'Enviar al agente',
@@ -945,6 +947,8 @@ export const DE_LABELS: AgentLabels = {
   consentWaiting: 'wartet auf Ihre Zustimmung',
   consentAllowed: 'erlaubt',
   consentDenied: (reason) => `abgelehnt${reason ? ` – ${reason}` : ''}`,
+  consentUnanswered: 'nicht beantwortet',
+  toolUnfinished: 'nicht abgeschlossen',
 
   placeholderBusy: 'Schreiben Sie dem Agenten, während er arbeitet…',
   steer: 'An den Agenten senden',

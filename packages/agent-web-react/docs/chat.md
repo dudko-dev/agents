@@ -107,14 +107,36 @@ shows the `answerStopped` label ("Stopped.") in its place - the reducer stores t
 text, so the label follows the UI language (`answerStopped: ''` shows nothing). A chat saved before
 the mark existed has "Stopped." as its content and shows it as it was.
 
-**Saved while it is answered.** `useChatHistory` saves the open chat before its answer is done: the
-message as soon as it is sent (a new chat is in the list at once), then after each step. A page
-reloaded or closed meanwhile shows the turn as it was saved, with `ChatMessage.interrupted` and the
-`answerInterrupted` label under it; nothing spins. The save at the run's end writes the same turn
-(`ChatMessage.runId`), and so does a tab that follows the run. A message that has to wait because
-another tab has the conversation is saved alone until its run begins, and leaves the saved chat if
-it is taken back. The agent's `memory` holds a turn only once its run has ended, so the model does
-not know an interrupted one.
+**Saved while it is answered.** `useChatHistory` saves the open chat before its answer is done.
+A page reloaded or closed meanwhile shows the turn as it was last saved, with
+`ChatMessage.interrupted` and the `answerInterrupted` label under it; nothing spins. The save at the
+run's end writes the same turn (`ChatMessage.runId`), and so does a tab that follows the run.
+
+- **At once:** the message as it is sent (a new chat is in the list right away), a message sent
+  while the run works, and a request that waits for the person's consent.
+- **In their time:** finished steps, tool calls and answered requests - at least 3 s apart, further
+  apart after a slow write (20 times what it took, at most 30 s), and never left unwritten after a
+  pause.
+- A draft is **not** a reason to read all the chats: the hook patches that one chat's line, tells
+  the other tabs which chat it was (a `host` notice of the namespace `chat-draft`, not a `chats`
+  one; a tab reads that one record once), and leaves `revision` as it is - so an index keyed on it
+  does nothing until the run ends.
+
+After a reload a message that was waiting is not in the transcript: the composer offers it as **not
+delivered** (`agent.undelivered`), to send again or discard. A request that waited reads as **not
+answered** (`consentUnanswered`), a tool call that had no result as **not finished**
+(`toolUnfinished`). A message that has to wait because another tab has the conversation is saved
+alone until its run begins, and leaves the saved chat if it is taken back. A chat deleted in another
+tab while it is answered stays deleted; what the person says in it afterwards saves it again.
+
+The agent's `memory` holds the question from the moment its run begins and the answer only once the
+run has ended: after an interruption the model sees what was asked, not the part of the answer the
+screen still shows. Going on with an interrupted run is not offered.
+
+`useChatHistory(agent, { drafts })` sets this: `false` - none; `true` - as above; `{ intervalMs }` -
+as above with that least distance. The default is on for a `ChatHistoryStore` and **off** for a
+store of your own, or a `ChatHistoryStore` subclass with its own `save`, which was not written to be
+called while an answer is streaming (see below for what it has to honour).
 
 **Scrolling.** While the view is at the end of the transcript it stays there as the answer
 arrives - set before the browser paints, for every change of size (a piece of text, a picture that
@@ -1695,6 +1717,17 @@ out for a store nothing of which is shared. `ChatHistoryStore` is the one that s
 it (it has `put` and `clear` besides), and takes `version` too (default 1) for a host that moves its
 chats out of the database and wants the older copies of itself shut out of it.
 `isChatRecordStore(value)` tells a store from a hook's result.
+
+With `drafts: true` your `save` is also called while an answer is written, and has to:
+
+- replace, not append, the messages an earlier draft of this view stored: `base.drafts` maps the
+  view's message id to the stored one (`mergeChatRecord` does it);
+- keep what is stored of a turn the view only follows from another tab (`remote: true`): it is that
+  tab's to write, and a view's copy of it must not drop it;
+- tell the other tabs of a draft - a view with a pending message of its own (`isDraft`) - with a
+  `host` notice (`{ kind: 'host', namespace: CHAT_DRAFT_NOTICE, op: 'put', key: id }`), so that no
+  tab reads every chat for each;
+- answer quickly or not often: the hook spaces the drafts by what the last one took.
 
 A store that keeps track of what each view has seen may answer a `mark` (an opaque string) with the
 record of `get` and in the result of `save`. The hook keeps it with that view's base and gives it
