@@ -101,6 +101,8 @@ const none = () => NONE
 const GONE = Symbol('gone')
 /** A write that was overtaken: its chat deleted, or dropped with all the others. */
 const SKIPPED = Symbol('skipped')
+/** What the line says of an overtaken write that is held: no store failed it. */
+const overtaken = () => new DOMException('the chat was not written', 'AbortError')
 
 type Written = Awaited<ReturnType<typeof saveChat>>
 
@@ -128,6 +130,7 @@ const writeChat = async (
     let merged = false
     try {
       const record = await store.putMerged(view.id, (stored) => {
+        if (stored) kept.found(view.id)
         not = !kept.stands(view.id, at) ? SKIPPED : existing && !stored ? GONE : undefined
         if (not) throw new Error('not written')
         const out = mergeChatRecord(view, stored, base, texts)
@@ -140,7 +143,12 @@ const writeChat = async (
       throw error
     }
   }
-  if (existing && (await store.get(view.id)) === undefined) return GONE
+  // A delete under way is waited for: how it ends decides whether this is written.
+  await kept.over(view.id)
+  if (existing) {
+    if ((await store.get(view.id)) === undefined) return GONE
+    kept.found(view.id)
+  }
   if (!kept.wanted(view.id, at)) return SKIPPED
   return saveChat(store, view, base, texts)
 }
@@ -308,6 +316,9 @@ export const useChatHistory = (
     }
   }, [store, enabled])
 
+  // A write that was overtaken and counts again is tried at once.
+  useEffect(() => kept.onRetry((id) => void retryRef.current(id).catch(() => {})), [kept])
+
   const storeRef = useRef(store)
   storeRef.current = store
 
@@ -391,9 +402,12 @@ export const useChatHistory = (
         out = await writeChat(store, kept, view, base, textsRef.current, at, again && existed)
       } catch (error) {
         if (kept.stands(id, at)) failed({ view, base, saved: existed, error }, again)
+        else kept.skipped({ view, base, saved: existed, error }, at)
         return
       }
-      if (out === SKIPPED) return
+      if (out === SKIPPED) {
+        return kept.skipped({ view, base, saved: existed, error: overtaken() }, at)
+      }
       // Deleted in another tab: the chat stays on screen, and its next change saves it again.
       if (out === GONE) return kept.drop(id)
       const { record, merged, mark } = out
@@ -465,9 +479,10 @@ export const useChatHistory = (
       out = await writeChat(store, kept, held.view, held.base, textsRef.current, at, held.saved)
     } catch (error) {
       if (kept.stands(id, at)) failed({ ...held, error }, true)
+      else kept.skipped({ ...held, error }, at)
       return
     }
-    if (out === SKIPPED) return
+    if (out === SKIPPED) return kept.skipped(held, at)
     if (out === GONE) return kept.drop(id)
     saved(id, true)
     await refresh()
