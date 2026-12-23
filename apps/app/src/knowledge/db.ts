@@ -1,4 +1,4 @@
-import { OPEN_AT, STORAGE } from '../storage.ts'
+import { OPEN_AT, STORAGE, versionToOpen } from '../storage.ts'
 import {
   BLOCKED,
   keptVectors,
@@ -74,21 +74,17 @@ export class IdbKnowledgeStore implements KnowledgeStore {
   private closed = false
   private readonly onClosed: () => void
   private readonly database: Database
-  private readonly version: number
 
-  /**
-   * `database`: on the storage ports the documents and chunks have one of their own. `version`:
-   * what it is opened at (`OPEN_AT`), given by who knows the database has been raised.
-   */
-  constructor(onClosed: () => void, database: Database = DB, version = OPEN_AT.knowledge) {
+  /** `database`: on the storage ports the documents and chunks have one of their own. */
+  constructor(onClosed: () => void, database: Database = DB) {
     this.onClosed = onClosed
     this.database = database
-    this.version = version
   }
 
-  private openRequest(): Promise<IDBDatabase> {
+  private async openRequest(): Promise<IDBDatabase> {
+    const version = await versionToOpen(this.database, OPEN_AT.knowledge)
     return new Promise<IDBDatabase>((resolve, reject) => {
-      const req = indexedDB.open(this.database, this.version)
+      const req = indexedDB.open(this.database, version)
       req.onupgradeneeded = () => {
         const db = req.result
         if (!db.objectStoreNames.contains(META)) db.createObjectStore(META)

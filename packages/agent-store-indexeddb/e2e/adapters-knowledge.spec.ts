@@ -164,7 +164,20 @@ test.describe('the first start on the ports, after the move', () => {
     const after = await adapters.evaluate(
       async ({ docs, MODEL }) => {
         const k = (globalThis as any).__k
-        const old = await __ad.outcome(() => new __ad.IdbKnowledgeStore(() => {}).docs())
+        // The previous release asks for the version it knows and is refused. This build's opener
+        // opens the raised database as it is: the old data is still there.
+        const previous = await __ad.outcome(
+          () =>
+            new Promise((resolve, reject) => {
+              const r = indexedDB.open('agent-app-knowledge', 2)
+              r.onsuccess = () => {
+                r.result.close()
+                resolve('opened')
+              }
+              r.onerror = () => reject(r.error)
+            }),
+        )
+        const old = (await new __ad.IdbKnowledgeStore(() => {}).docs()).length
         // As the service: the model told when the index opens, then every document again.
         await k.engine.vectorModel(MODEL)
         for (const [path, text] of docs) await k.engine.put(k.doc(path, text))
@@ -181,11 +194,12 @@ test.describe('the first start on the ports, after the move', () => {
         swept.push(await held())
         await k.engine.passed(keys)
         swept.push(await held())
-        return { old, status, again, vectors, changed, swept }
+        return { previous, old, status, again, vectors, changed, swept }
       },
       { docs, MODEL },
     )
-    expect(after.old).toEqual({ error: 'VersionError' })
+    expect(after.previous).toEqual({ error: 'VersionError' })
+    expect(after.old).toBe(40)
     expect(after.status).toMatchObject({ embedded: 40, chunks: 40, pending: 0 })
     expect(after.again).toBe(0)
     // The very vectors, of the very chunks.

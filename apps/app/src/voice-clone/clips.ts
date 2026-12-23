@@ -1,4 +1,4 @@
-import { OPEN_AT, STORAGE } from '../storage.ts'
+import { OPEN_AT, STORAGE, versionToOpen } from '../storage.ts'
 import { isFrozen } from '../state/other-tabs.ts'
 
 /**
@@ -20,26 +20,29 @@ export interface KeptClip {
 let opened: Promise<IDBDatabase> | undefined
 
 const open = (): Promise<IDBDatabase> => {
-  opened ??= new Promise((resolve, reject) => {
-    const req = indexedDB.open(STORAGE.voices, OPEN_AT.voices)
-    req.onupgradeneeded = () => {
-      if (!req.result.objectStoreNames.contains(STORE))
-        req.result.createObjectStore(STORE, { keyPath: 'name' })
-    }
-    req.onsuccess = () => {
-      const db = req.result
-      // "Delete everything" in another tab, or a newer copy: let it go.
-      db.onversionchange = () => {
-        db.close()
-        opened = undefined
-      }
-      resolve(db)
-    }
-    req.onerror = () => {
-      opened = undefined
-      reject(req.error)
-    }
-  })
+  opened ??= versionToOpen(STORAGE.voices, OPEN_AT.voices).then(
+    (version) =>
+      new Promise((resolve, reject) => {
+        const req = indexedDB.open(STORAGE.voices, version)
+        req.onupgradeneeded = () => {
+          if (!req.result.objectStoreNames.contains(STORE))
+            req.result.createObjectStore(STORE, { keyPath: 'name' })
+        }
+        req.onsuccess = () => {
+          const db = req.result
+          // "Delete everything" in another tab, or a newer copy: let it go.
+          db.onversionchange = () => {
+            db.close()
+            opened = undefined
+          }
+          resolve(db)
+        }
+        req.onerror = () => {
+          opened = undefined
+          reject(req.error)
+        }
+      }),
+  )
   return opened
 }
 

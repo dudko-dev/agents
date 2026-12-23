@@ -104,11 +104,9 @@ const unknownOp = (e: unknown, op: string): boolean => {
 export const forgetModel = async (backend: StorageBackend, name: string): Promise<void> => {
   const now = asObject(await backend.call('vectors.model', {}))
   if (now?.model !== name) return
-  let left = false
-  await listGroup(backend, 'vectors', () => {
-    left = true
-  })
-  if (left) return
+  // One vector left is enough: the rest need not be read.
+  const items = asObject(await backend.call('vectors.list', { limit: 1 }))?.items
+  if (!Array.isArray(items) || items.length > 0) return
   try {
     await backend.call('vectors.forget', {})
   } catch (e) {
