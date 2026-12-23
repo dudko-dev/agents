@@ -9,12 +9,15 @@
 // is made empty, at that version, for the same reason: a tab of the previous release that has not
 // written yet must not be able to start writing into a database this move will never look at again.
 // A store the app's code expects and a database lacks is made empty (`OLD_SCHEMAS`): at the new
-// version nothing else would make it.
+// version nothing else would make it. One found at the new version already without a store gets no
+// upgrade to make it in: with no record at all it is made again, with records it is refused
+// (`openWhole`).
 //
 // Nothing here ever writes a record, and nothing reads a store the move does not name: the key and
 // the secrets of `agent-app` (`keys`, `secrets`) are never opened by a transaction of the move.
-import { openDatabase, type Database } from '../idb.ts'
+import { deleteDatabase, openDatabase, type Database, type OpenHooks } from '../idb.ts'
 import { materialize } from './canonical.ts'
+import { OLD_DATABASES } from './plan.ts'
 import { OLD_SCHEMAS, type OldStoreShape } from './schemas.ts'
 
 /** Make the stores of `name`'s layout that `db` lacks: in its upgrade. */
@@ -24,6 +27,94 @@ const complete = (name: string, db: Database): void => {
     if (db.objectStoreNames.contains(store)) continue
     const made = db.createObjectStore(store, keyPath === undefined ? undefined : { keyPath })
     if (index !== undefined) made.createIndex(index, index)
+  }
+}
+
+/** A database of the old layout that holds records and lacks a store: nothing of it is changed. */
+export class MoveHalfMade extends Error {
+  readonly database: string
+  readonly missing: readonly string[]
+  constructor(database: string, missing: readonly string[]) {
+    super(
+      `the old database "${database}" holds records and lacks ${missing.join(', ')}: nothing of it was changed`,
+    )
+    this.name = 'MoveHalfMade'
+    this.database = database
+    this.missing = missing
+  }
+}
+
+const raisedVersions: Readonly<Record<string, number>> = OLD_DATABASES
+
+/** The stores of `name`'s layout that `db` lacks. */
+const lacking = (name: string, db: Database): string[] => {
+  const schemas: Readonly<Record<string, object>> = OLD_SCHEMAS
+  return Object.keys(schemas[name] ?? {}).filter((store) => !db.objectStoreNames.contains(store))
+}
+
+const recordsIn = async (db: Database): Promise<number> => {
+  let records = 0
+  for (const store of [...db.objectStoreNames]) records += await db.count(store)
+  return records
+}
+
+/**
+ * The database `name` at `version`, with every store of its layout: the upgrade makes the ones it
+ * lacks. At the raised version already and lacking one there is no upgrade to make it in: a
+ * database with no record at all is made again, one with records is refused (`MoveHalfMade`).
+ */
+export const openWhole = async (
+  name: string,
+  version: number,
+  hooks: OpenHooks = {},
+  created?: () => void,
+): Promise<Database> => {
+  const open = () =>
+    openDatabase(
+      name,
+      version,
+      (upgrading, _tx, oldVersion) => {
+        if (oldVersion === 0) created?.()
+        complete(name, upgrading)
+      },
+      hooks,
+    )
+  const db = await open()
+  const raised = raisedVersions[name]
+  const missing = raised !== undefined && version >= raised ? lacking(name, db) : []
+  if (missing.length === 0) return db
+  let records: number
+  try {
+    records = await recordsIn(db)
+  } finally {
+    db.close()
+  }
+  if (records > 0) throw new MoveHalfMade(name, missing)
+  await deleteDatabase(name, hooks.blocked)
+  return open()
+}
+
+/** Whether a database at the raised version is one `openWhole` would have to make or refuse. */
+export const isHalfMade = (name: string, version: number, stores: DOMStringList): boolean => {
+  const raised = raisedVersions[name]
+  const schemas: Readonly<Record<string, object>> = OLD_SCHEMAS
+  if (raised === undefined || version !== raised) return false
+  return Object.keys(schemas[name] ?? {}).some((store) => !stores.contains(store))
+}
+
+/**
+ * The old databases named in `versions` (name to the version it is at) raised as the move raises
+ * them, with their stores; one at the raised version already is only looked at, and mended where
+ * it can be. None is made that was not named, and one above the raised version is left.
+ */
+export const raiseOldDatabases = async (
+  versions: Readonly<Record<string, number>>,
+  blocked?: (database: string) => void,
+): Promise<void> => {
+  for (const [name, version] of Object.entries(versions)) {
+    const raised = raisedVersions[name]
+    if (raised === undefined || version > raised) continue
+    ;(await openWhole(name, raised, { blocked: () => blocked?.(name) })).close()
   }
 }
 
@@ -39,6 +130,8 @@ export interface OldStore {
 export interface SourceHooks {
   /** An old database's upgrade waits: another connection (a tab of an older build) keeps it. */
   blocked?: (database: string) => void
+  /** An open that waited has gone through. */
+  unblocked?: (database: string) => void
   /**
    * An old database's connection of the move was closed from outside (a "Delete everything" in
    * another tab, the browser): the move cannot go on, and what it moved so far stands.
@@ -90,29 +183,31 @@ export class IdbSource {
   }
 
   /**
-   * Open every database in `versions` at its version, one after the other. A database that is
-   * already at a HIGHER version fails the open (`schema_too_new`): the move does not read what it
-   * cannot name.
+   * Open every database in `versions` at its version, one after the other (`openWhole`). A database
+   * that is already at a HIGHER version fails the open (`schema_too_new`): the move does not read
+   * what it cannot name.
    */
   static async open(versions: Readonly<Record<string, number>>, hooks: SourceHooks = {}) {
     const source = new IdbSource(hooks)
     try {
       for (const [name, version] of Object.entries(versions)) {
-        const db = await openDatabase(
+        let waited = false
+        const db = await openWhole(
           name,
           version,
-          (upgrading, _tx, oldVersion) => {
-            if (oldVersion === 0) source.created.add(name)
-            complete(name, upgrading)
-          },
           {
-            blocked: () => hooks.blocked?.(name),
+            blocked: () => {
+              waited = true
+              hooks.blocked?.(name)
+            },
             // A newer build (or a delete) asks for the database: let it go, and stop.
             blocking: () => source.#let(name),
             terminated: () => source.#let(name),
           },
+          () => source.created.add(name),
         )
         source.#connections.set(name, db)
+        if (waited) hooks.unblocked?.(name)
       }
     } catch (error) {
       source.close()

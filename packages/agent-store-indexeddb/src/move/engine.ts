@@ -92,6 +92,8 @@ export interface MoveHooks {
   onWaiting?: () => void
   /** An old database's upgrade is held up by another connection (a tab of an older build). */
   onBlocked?: (database: string) => void
+  /** The upgrade that was held up has gone through. */
+  onUnblocked?: (database: string) => void
   /** A connection to an old database was closed from outside: the move stops (resumable). */
   onDetached?: (database: string) => void
   onProgress?: (progress: MoveProgress) => void
@@ -302,6 +304,7 @@ const locked = async (o: MoveOptions): Promise<MoveReport> => {
   await o.freezeOldTabs?.()
   const source = await IdbSource.open(o.versions ?? OLD_DATABASES, {
     blocked: (db) => o.hooks?.onBlocked?.(db),
+    unblocked: (db) => o.hooks?.onUnblocked?.(db),
     detached: (db) => o.hooks?.onDetached?.(db),
   })
   try {
