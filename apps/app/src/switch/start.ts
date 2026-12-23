@@ -84,6 +84,8 @@ export interface StartEnv {
   takeOldData(): Promise<(() => void) | null>
   /** Whether a tab has the old data to itself: it is being moved. */
   oldDataTaken(): Promise<boolean>
+  /** Resolves once no tab is moving: at once where none is. */
+  afterMove(): Promise<void>
   /** One tab at a time answers a question: run `act` alone, after telling `waiting` if need be. */
   alone<T>(waiting: () => void, act: () => Promise<T>): Promise<T>
   deleteEverything(): Promise<void>
@@ -331,7 +333,25 @@ const stuck = (env: StartEnv, show: Show): Promise<never> => {
   return new Promise<never>(() => {})
 }
 
-const follow = async (env: StartEnv, show: Show, found: Look): Promise<Started> => {
+/**
+ * A question, or the error screen, from a look made in the middle of another tab's move (two tabs
+ * started together: the databases raised, its note or its marker not seen yet) would be a wrong
+ * one. So once no tab is moving, another look. Without Web Locks nothing is moved.
+ */
+const settled = async (env: StartEnv, show: Show, found: Look): Promise<Look> => {
+  const { plan } = found
+  if (!env.hasLocks || plan === 'new' || plan === 'move' || plan === 'old') return found
+  const cancel = env.after(ANSWER_POLL_MS, () => show({ kind: 'waiting-tab' }))
+  try {
+    await env.afterMove()
+  } finally {
+    cancel()
+  }
+  return look(env)
+}
+
+const follow = async (env: StartEnv, show: Show, seen: Look): Promise<Started> => {
+  const found = await settled(env, show, seen)
   const { plan, backend, flag } = found
   if (plan === 'old') return oldSide(env, show, 'wontOpen')
   if (plan === 'error' || !backend) return stuck(env, show)

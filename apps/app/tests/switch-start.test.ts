@@ -29,6 +29,8 @@ interface Device {
   stayed?: boolean
   /** Another tab has the old data to itself: it is moving. */
   moving?: boolean
+  /** What another tab's move leaves behind, once it has been waited for. */
+  moved?: () => void
   /** This tab was reloaded once already after the old data was taken from under its move. */
   detached?: boolean
   /** A tab (not this one) is on the old data. */
@@ -132,6 +134,10 @@ const env = (d: Device): { env: StartEnv; log: string[] } => {
     },
     sleep: async () => {},
     oldDataTaken: async () => d.moving === true,
+    afterMove: async () => {
+      d.moved?.()
+      d.moved = undefined
+    },
     // Timers are run by the test: what is set stays until it is.
     after: (_ms, act) => {
       const timer = setTimeout(act, 5)
@@ -707,5 +713,30 @@ describe('the ways out, and what is never waited for inside the move', () => {
     )
     assert.ok(out.log.includes('old raised agent-app@3,agent-app-memory@1'), out.log.join())
     assert.ok(out.log.includes('added agent-app@3,agent-app-memory@1'), out.log.join())
+  })
+
+  test('two tabs started together: nothing is asked on a look made in the middle of a move', async () => {
+    // Another tab of this version is moving an empty device: the databases are raised and the
+    // note was not there yet when this one read it.
+    const half: OldFound = {
+      data: { raised: true, previous: false, records: false },
+      versions: { 'agent-app': 4 },
+      left: false,
+      halfMade: [],
+    }
+    for (const store of [{ marker: false, rows: 0 }, null]) {
+      const d = device({ store: { marker: false, rows: 0 }, old: half })
+      if (!store) d.store = null
+      d.moved = () => {
+        d.store = { marker: true, rows: 0 }
+        d.flag = 'moved'
+      }
+      const { env: it, log } = env(d)
+      const shown: Screen['kind'][] = []
+      const out = await start(it, (screen) => shown.push(screen.kind))
+      assert.equal(out.side, 'new')
+      assert.deepEqual(shown, [], `asked: ${shown.join()}`)
+      assert.ok(!log.includes('move'), log.join())
+    }
   })
 })

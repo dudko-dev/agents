@@ -11,7 +11,14 @@ import { parseSkillMarkdown } from '@dudko.dev/agent-web'
 import { deleteEverything } from '../state/wipe.ts'
 import { STORAGE, storageKey } from '../storage.ts'
 import type { Flag } from './decide.ts'
-import { answerRunning, holdOldData, oldDataTaken, oneAtATime, takeOldData } from './locks.ts'
+import {
+  afterMove,
+  answerRunning,
+  holdOldData,
+  oldDataTaken,
+  oneAtATime,
+  takeOldData,
+} from './locks.ts'
 import { newestOfOld, probeOld } from './probe.ts'
 import type { StartEnv } from './start.ts'
 
@@ -102,6 +109,7 @@ export const browserEnv = (): StartEnv => {
     holdOldData: () => holdOldData(locks!),
     takeOldData: () => takeOldData(locks!),
     oldDataTaken: () => oldDataTaken(locks!),
+    afterMove: () => afterMove(locks!),
     alone: (waiting, act) => oneAtATime(locks, waiting, act),
     deleteEverything,
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),

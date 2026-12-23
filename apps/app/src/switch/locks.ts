@@ -1,4 +1,5 @@
 // The Web Locks of a start with the storage switch.
+import { MOVE_LOCK } from '@dudko.dev/agent-store-indexeddb/move'
 import { STORAGE } from '../storage.ts'
 
 /**
@@ -66,6 +67,11 @@ export const takeOldData = (locks: LockManager): Promise<(() => void) | null> =>
       })
       .catch(reject)
   })
+
+/** Once no tab is moving (the move holds `MOVE_LOCK` alone for the whole of it). */
+export const afterMove = async (locks: LockManager): Promise<void> => {
+  await locks.request(MOVE_LOCK, { mode: 'shared' }, () => {})
+}
 
 /** `act` while no other tab runs one; `waiting` is told first when another does. */
 export const oneAtATime = async <T>(
