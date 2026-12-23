@@ -97,6 +97,7 @@ class TabStore extends ChatHistoryStore {
   drafts = 0
   lists = 0
   hold: Promise<void> | undefined
+  holdWrite: Promise<void> | undefined
   override async get(id: string): Promise<ChatRecord | undefined> {
     const record = await super.get(id)
     if (this.hold) await this.hold
@@ -112,6 +113,7 @@ class TabStore extends ChatHistoryStore {
     id: string,
     merge: (stored: ChatRecord | undefined) => ChatRecord,
   ): Promise<ChatRecord> {
+    if (this.holdWrite) await this.holdWrite
     const record = await super.putMerged(id, merge)
     if (record.messages.some((m) => m.pending)) this.drafts += 1
     else this.writes += 1
@@ -138,6 +140,7 @@ interface Tabs {
 const twoTabs = async (
   t: TestContext,
   makeStore: (db: string) => TabStore = (db) => new TabStore({ dbName: db }),
+  options: { enabled?: boolean } = {},
 ): Promise<Tabs> => {
   mock.timers.enable({ apis: ['setTimeout'] })
   const db = freshDb()
@@ -157,7 +160,7 @@ const twoTabs = async (
   const a = renderHook(
     () => {
       const agent = useFakeAgent()
-      const history = useChatHistory(agent, { store: storeA })
+      const history = useChatHistory(agent, { store: storeA, ...options })
       return { agent, history }
     },
     undefined,
@@ -660,4 +663,76 @@ test('chat history: the answer followed here stays when this tab writes before t
   const shown = ['hello', 'Hi.', 'second job', 'Second.', 'third job', 'Third.']
   assert.deepEqual(contents(a.result.current.agent.messages), shown)
   assert.deepEqual(await tabs.stored(), ['hello', 'Hi.', 'second job', '', 'third job', 'Third.'])
+})
+
+test('chat history: two windows send the same words - a queued one takes back its own, not the other’s', async (t) => {
+  const tabs = await twoTabs(t)
+  const { a, dispatchA, storeA } = tabs
+  dispatchA([running, { type: 'submitted', goal: 'continue', runId: 'ra' }])
+  await a.flush()
+  await a.until(() => storeA.drafts > 0, 'saved as sent')
+  await a.settle()
+  // The other window's, after this one's in the stored chat.
+  await tabs.saveB([{ type: 'submitted', goal: 'continue', runId: 'rb' }], Date.now() + 1)
+  dispatchA({
+    type: 'event',
+    event: { type: 'session.busy', sessionId: 'c', heldBy: 'another-tab' } as AgentEvent,
+    goal: 'continue',
+  })
+  await a.flush()
+  await a.settle(() => storeA.writes + storeA.drafts > 1, 'saved without the answer')
+  await a.settle()
+  const writes = storeA.writes + storeA.drafts
+  dispatchA([{ type: 'event', event: { type: 'stopped' } as AgentEvent }, ready])
+  await a.settle(() => storeA.writes + storeA.drafts > writes, 'the message taken back')
+  await a.settle()
+  assert.deepEqual(
+    (await storeA.get('c'))?.messages.map((m) => m.runId),
+    [undefined, undefined, 'rb', 'rb'],
+  )
+})
+
+test('chat history: a tab that followed a run is not reloaded from the copy saved while it ran', async (t) => {
+  const tabs = await twoTabs(t)
+  const { a, saveB, settleNotice, dispatchA, storeA } = tabs
+  dispatchA([
+    { type: 'remote', remote: { running: true, runId: 'r2' } },
+    ...relayed(T2.slice(0, 2)),
+  ])
+  await a.flush()
+  await saveB([{ type: 'submitted', goal: 'second job', runId: 'r2' }])
+  settleNotice()
+  await a.settle()
+  const reads = storeA.reads
+  dispatchA({ type: 'remote', remote: { running: false, ended: 'closed' } })
+  await a.settle(() => storeA.reads > reads, 'the notice’s read')
+  await a.settle()
+  assert.equal(a.result.current.agent.messages.at(-1)?.remote, true, 'still the followed turn')
+  assert.equal(a.result.current.agent.remote?.ended, 'closed')
+})
+
+test('chat history: switched off while a save of the running turn waits - it is not made', async (t) => {
+  const history = { enabled: true }
+  const tabs = await twoTabs(t, undefined, history)
+  const { a, dispatchA, storeA } = tabs
+  let release = () => {}
+  storeA.holdWrite = new Promise<void>((resolve) => (release = resolve))
+  // The save of the message just sent is under way; the save after the step waits behind it.
+  dispatchA([running, { type: 'submitted', goal: 'a job', runId: 'ra' }])
+  await a.flush()
+  await turn()
+  dispatchA(toolTurn('ra', 100))
+  await a.flush()
+  history.enabled = false
+  dispatchA({ type: 'status', status: 'running' })
+  await a.flush()
+  storeA.holdWrite = undefined
+  release()
+  await a.settle(() => storeA.drafts > 0, 'the save under way')
+  // What waited behind it has had every chance to run.
+  for (let i = 0; i < 50; i += 1) {
+    await a.flush()
+    await turn()
+  }
+  assert.equal(storeA.drafts, 1, 'no write asked before the switch is made after it')
 })

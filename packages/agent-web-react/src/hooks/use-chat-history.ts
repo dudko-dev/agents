@@ -442,7 +442,6 @@ export const useChatHistory = (
    * left of the chat: the chat that it alone made goes with it.
    */
   const withdraw = async (id: string, base: ChatBase) => {
-    if (base.known.size > 0) return
     const drafted = new Set(base.drafts?.values())
     try {
       const record = await store.get(id)
