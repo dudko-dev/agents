@@ -28,3 +28,6 @@ apps/chrome/agent-chrome.zip
 
 # Local secrets of wrangler dev (.dev.vars.example is the template)
 .dev.vars
+
+# The build with the storage switch, for its browser tests.
+dist-switch/

@@ -4,7 +4,10 @@ import { deviceEmbeddingModelOf } from '../device-models/models.ts'
 import { getWorkspace } from '../files/workspace.ts'
 import { getCredential } from '../state/vault.ts'
 import { isFrozen, onFreeze } from '../state/other-tabs.ts'
-import { onOtherTabChange } from '../storage.ts'
+import { portSide } from '../state/side.ts'
+import { openVersion } from '../state/versions.ts'
+import { STORAGE, onOtherTabChange } from '../storage.ts'
+import type { IndexSetup } from './db.ts'
 import { registerIndex } from './drop.ts'
 import {
   onSemanticChoice,
@@ -27,7 +30,18 @@ let service: KnowledgeService | undefined
 export const getKnowledge = (chats: ChatSource): KnowledgeService => {
   if (service) return service
   const created = new KnowledgeService({
-    worker: () => new Worker(new URL('./knowledge.worker.ts', import.meta.url), { type: 'module' }),
+    worker: () => {
+      const worker = new Worker(new URL('./knowledge.worker.ts', import.meta.url), {
+        type: 'module',
+      })
+      const setup: IndexSetup = {
+        setup: portSide()
+          ? { side: 'ports' }
+          : { side: 'old', version: openVersion(STORAGE.knowledge) },
+      }
+      worker.postMessage(setup)
+      return worker
+    },
     files: getWorkspace(),
     chats,
     frozen: isFrozen,

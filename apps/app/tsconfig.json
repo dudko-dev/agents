@@ -26,5 +26,13 @@
       "#app-host": ["./src/host/web.ts"]
     }
   },
-  "include": ["src", "tests", "e2e", "vite.config.ts", "playwright.config.ts"]
+  "include": [
+    "src",
+    "tests",
+    "e2e",
+    "e2e-switch",
+    "vite.config.ts",
+    "playwright.config.ts",
+    "playwright.switch.config.ts"
+  ]
 }

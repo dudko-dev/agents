@@ -47,14 +47,16 @@ const coreVersion = (): Promise<number> =>
  * Whether a database of the app is above what this build knows: it would refuse this build's open.
  * Asked before anything opens one.
  */
-export const pageOutdated = async (): Promise<boolean> => {
+export const pageOutdated = async (
+  known: Readonly<Record<string, number>> = BUILT_IN_VERSIONS,
+): Promise<boolean> => {
   if (typeof indexedDB === 'undefined') return false
   try {
     const all = await soon(indexedDB.databases(), [])
-    return all.some(({ name = '', version = 0 }) => version > (BUILT_IN_VERSIONS[name] ?? Infinity))
+    return all.some(({ name = '', version = 0 }) => version > (known[name] ?? Infinity))
   } catch {
     // No `databases()` here, or it failed.
-    return (await soon(coreVersion(), 0)) > BUILT_IN_VERSIONS[STORAGE.core]!
+    return (await soon(coreVersion(), 0)) > known[STORAGE.core]!
   }
 }
 

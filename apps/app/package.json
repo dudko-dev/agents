@@ -15,8 +15,9 @@
     "test": "node --test --experimental-strip-types --disable-warning=ExperimentalWarning tests/*.test.ts",
     "test:e2e": "playwright test",
     "test:e2e:site": "playwright test -c playwright.site.config.ts",
-    "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"tests/**/*.ts\" \"e2e/**/*.ts\" \"scripts/*.mjs\" \"e2e/*.mjs\" vite.config.ts playwright.config.ts playwright.site.config.ts",
-    "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" \"tests/**/*.ts\" \"e2e/**/*.ts\" \"scripts/*.mjs\" \"e2e/*.mjs\" vite.config.ts playwright.config.ts playwright.site.config.ts"
+    "test:e2e:switch": "playwright test -c playwright.switch.config.ts",
+    "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"tests/**/*.ts\" \"e2e/**/*.ts\" \"e2e-switch/*.ts\" \"scripts/*.mjs\" \"e2e/*.mjs\" vite.config.ts playwright.config.ts playwright.site.config.ts playwright.switch.config.ts",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" \"tests/**/*.ts\" \"e2e/**/*.ts\" \"e2e-switch/*.ts\" \"scripts/*.mjs\" \"e2e/*.mjs\" vite.config.ts playwright.config.ts playwright.site.config.ts playwright.switch.config.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.120",
@@ -59,6 +60,15 @@
   },
   "nx": {
     "targets": {
+      "build": {
+        "inputs": [
+          "production",
+          "^production",
+          {
+            "env": "APP_STORAGE_SWITCH"
+          }
+        ]
+      },
       "test:e2e": {
         "dependsOn": [
           "build"

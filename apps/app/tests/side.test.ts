@@ -28,6 +28,11 @@ const backend = createMemoryBackend()
 const ports = portStores(backend)
 choosePortSide(ports)
 
+test('the choice is made once: a second one is refused before anything has asked too', () => {
+  assert.throws(() => choosePortSide(portStores(createMemoryBackend())), /made once/)
+  assert.equal(portSide(), ports)
+})
+
 const kv = async (ns: string) =>
   ((await backend.call('kv.list', { ns })) as { items: { key: string }[] }).items.map((i) => i.key)
 const count = async (op: string, args: Record<string, unknown> = {}) =>

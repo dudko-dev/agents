@@ -491,6 +491,9 @@ export default defineConfig({
     // The host's build variant (`APP_HOST_EDITION`): a host may leave features out of one build -
     // the Chrome extension's store build (`apps/chrome/src/edition.ts`). '' for every other build.
     __HOST_EDITION__: JSON.stringify(process.env.APP_HOST_EDITION ?? ''),
+    // Whether this build moves the app's data to the storage ports (`src/switch/`). Off: nothing
+    // of that module is in the build (`tests/switch-off.test.ts`).
+    __STORAGE_SWITCH__: JSON.stringify(process.env.APP_STORAGE_SWITCH === 'on'),
   },
   build: {
     outDir: 'dist',
