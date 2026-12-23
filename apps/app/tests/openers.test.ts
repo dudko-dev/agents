@@ -1,6 +1,6 @@
 // The app's own openers open at the app's own numbers (`OPEN_AT`), in every build: a database the
 // move has raised refuses them, so a window of this build reads nothing from it and puts nothing
-// into it. The one exception takes away only: see the last tests.
+// into it. One thing still reaches it, and only takes away: search by meaning turned off.
 import 'fake-indexeddb/auto'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -10,7 +10,7 @@ const modelsDb = await import('../src/state/models-db.ts')
 const clips = await import('../src/voice-clone/clips.ts')
 const { FactsStore } = await import('../src/memory/store.ts')
 const { IdbKnowledgeStore } = await import('../src/knowledge/db.ts')
-const { dropKnowledgeVectors } = await import('../src/knowledge/drop.ts')
+const { dropKnowledgeIndex, dropKnowledgeVectors } = await import('../src/knowledge/drop.ts')
 
 /** An open at `version` (the one it has when left out): the database made with `upgrade`. */
 const open = (name: string, version?: number, upgrade?: (db: IDBDatabase) => void) =>
@@ -129,4 +129,39 @@ test('turning search by meaning off makes no index where there is none, and upgr
   ;(await open(STORAGE.knowledge, 1)).close()
   await dropKnowledgeVectors()
   assert.equal((await indexedDB.databases()).find((d) => d.name === STORAGE.knowledge)?.version, 1)
+})
+
+const listed = async (name: string) =>
+  (await indexedDB.databases()).find((d) => d.name === name)?.version
+
+const erase = (name: string) =>
+  new Promise<void>((resolve) => {
+    const req = indexedDB.deleteDatabase(name)
+    req.onsuccess = () => resolve()
+  })
+
+test('turning search off deletes the index of this build', async () => {
+  await erase(STORAGE.knowledge)
+  await new IdbKnowledgeStore(() => {}).reset({ format: 1, tokenizer: 't' } as never)
+  assert.equal(await listed(STORAGE.knowledge), 2)
+  await dropKnowledgeIndex()
+  assert.equal(await listed(STORAGE.knowledge), undefined)
+  // With none there: nothing is made.
+  await dropKnowledgeIndex()
+  assert.equal(await listed(STORAGE.knowledge), undefined)
+  // And one of the version before is deleted too.
+  ;(await open(STORAGE.knowledge, 1)).close()
+  await dropKnowledgeIndex()
+  assert.equal(await listed(STORAGE.knowledge), undefined)
+})
+
+test('turning search off leaves a raised index where it is', async () => {
+  await erase(STORAGE.knowledge)
+  await moved(STORAGE.knowledge, 2, 'docs', 'key', { key: 'file:/a.md' })
+  await dropKnowledgeIndex()
+  assert.deepEqual(await contents(STORAGE.knowledge, 'docs'), {
+    version: 3,
+    all: [{ key: 'file:/a.md' }],
+  })
+  await assert.rejects(new IdbKnowledgeStore(() => {}).meta(), { name: 'VersionError' })
 })

@@ -101,7 +101,8 @@ export const DATABASES = [
 
 /**
  * The number the app opens each database at, where it opens it itself (`state/models-db.ts`,
- * `memory/store.ts`, `voice-clone/clips.ts`, `knowledge/db.ts`). Frozen: nothing assigns it. A
+ * `memory/store.ts`, `voice-clone/clips.ts`, `knowledge/db.ts`, and `knowledge/drop.ts` before it
+ * deletes the index). Frozen: nothing assigns it. A
  * database the move has raised refuses these (`VersionError`) - that is what shuts a window of
  * this build out of the old data after the switch.
  */
