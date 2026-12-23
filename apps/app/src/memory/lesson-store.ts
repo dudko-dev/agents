@@ -7,6 +7,7 @@ import {
   type SkillStore,
 } from '@dudko.dev/agent-web'
 import { isFrozen } from '../state/other-tabs.ts'
+import { portSide } from '../state/side.ts'
 import { STORAGE, onOtherTabChange, tellStoreChange } from '../storage.ts'
 import { LESSON_LIMITS, checkLesson, newestLessonsFirst, type LessonProblem } from './lessons.ts'
 
@@ -253,7 +254,11 @@ let store: LessonsStore | undefined
  */
 export const getLessonsStore = (): LessonsStore => {
   if (store) return store
-  const created = new LessonsStore(new VirtualFileSystem({ dbName: STORAGE.lessons }))
+  const ports = portSide()
+  const created = ports
+    ? // `clear` of the ports: it also removes what no listing of files names.
+      new LessonsStore(new VirtualFileSystem({ store: ports.lessons }), () => ports.lessons.clear())
+    : new LessonsStore(new VirtualFileSystem({ dbName: STORAGE.lessons }))
   store = created
   onOtherTabChange('lessons', () => {
     if (!isFrozen()) void created.reload()

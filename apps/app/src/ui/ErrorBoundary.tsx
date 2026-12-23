@@ -1,6 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { useI18n } from '../i18n/react.tsx'
-import { STORAGE } from '../storage.ts'
 import { Mark } from './Mark.tsx'
 
 /**
@@ -9,8 +8,8 @@ import { Mark } from './Mark.tsx'
  */
 export const resetLatestChat = async (): Promise<void> => {
   try {
-    const { ChatHistoryStore } = await import('@dudko.dev/agent-web-react')
-    const store = new ChatHistoryStore({ dbName: STORAGE.chats })
+    const { getChats } = await import('../state/stores.ts')
+    const store = getChats()
     const [latest] = await store.list()
     if (latest) await store.delete(latest.id)
   } catch {

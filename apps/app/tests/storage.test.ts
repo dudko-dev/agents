@@ -50,6 +50,8 @@ test('every store the app opens is named by src/storage.ts', () => {
           /^(DB|KEY|RELOADED|CACHE|STORE)\b/.test(arg) ||
           // A file system in this page's memory opens no store (the lessons without IndexedDB).
           (/^\{\s*memory:\s*true\s*\}$/.test(arg) && /new\s+VirtualFileSystem/.test(m[0])) ||
+          // A file system on a store of the storage ports opens no database of the browser.
+          (/^\{\s*store:\s*ports\.\w+\s*\}$/.test(arg) && /new\s+VirtualFileSystem/.test(m[0])) ||
           // The search index's, one of two STORAGE names by its type (tests/knowledge.test.ts).
           (arg === 'this.database' && path === 'knowledge/db.ts') ||
           // A name the service worker took from ownCaches() (the app's prefix only).
@@ -155,7 +157,8 @@ test("the lessons' store is the core's on a file system of STORAGE.lessons - and
   assert.match(store, /new VfsSkillStore\(/)
   // The workspace is never where a lesson goes, and no other module opens the lessons' database.
   assert.doesNotMatch(store, /getWorkspace|STORAGE\.files/)
+  // `storage/side.ts`: the name the ports' lessons tell their changes under, no database.
   for (const { path, text } of sources)
-    if (path !== 'memory/lesson-store.ts' && path !== 'storage.ts')
+    if (path !== 'memory/lesson-store.ts' && path !== 'storage.ts' && path !== 'storage/side.ts')
       assert.doesNotMatch(text, /STORAGE\.lessons/, path)
 })

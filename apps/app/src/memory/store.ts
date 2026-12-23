@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { isFrozen, startAgain } from '../state/other-tabs.ts'
+import { portSide } from '../state/side.ts'
 import { OPEN_AT, STORAGE, onOtherTabChange, tellOtherTabs } from '../storage.ts'
 import {
   FACT_ID,
@@ -307,7 +308,7 @@ let store: FactsStore | undefined
  */
 export const getFactsStore = (): FactsStore => {
   if (store) return store
-  const created = new FactsStore()
+  const created = portSide()?.facts ?? new FactsStore()
   store = created
   onOtherTabChange('memory', () => {
     if (!isFrozen()) void created.reload()
