@@ -245,6 +245,39 @@ describe('PortChatHistory', () => {
     assert.deepEqual(said(await b.get('chat')), ['q', 'whole', 'their q', 'their a'])
   })
 
+  test('a turn saved while it was answered and then whole, nobody else writing, is no merge', async () => {
+    const store = new PortChatHistory(createMemoryBackend())
+    const q = msg(0, { content: 'q', runId: 'r1' })
+    const half = msg(1, { content: 'half', pending: true, runId: 'r1' })
+    const first = await store.save(record([q, half]), undefined)
+    const drafts = new Map(first.record.messages.map((m) => [m.id, m.id]))
+    // With no mark: the store's time says nobody wrote since.
+    const base = { known: new Set<ChatMessage>(), updatedAt: first.record.updatedAt, drafts }
+    const whole = { ...half, content: 'whole', pending: false }
+    const out = await store.save(record([q, whole], { updatedAt: 1002 }), base)
+    assert.equal(out.merged, false)
+    assert.deepEqual(said(await store.get('chat')), ['q', 'whole'])
+  })
+
+  test('a turn saved while it was answered, with no mark left: another window’s turn stays', async () => {
+    const memory = createMemoryBackend()
+    const a = new PortChatHistory(memory)
+    const b = new PortChatHistory(memory)
+    const q = msg(0, { content: 'q', runId: 'r1' })
+    const half = msg(1, { content: 'half', pending: true, runId: 'r1' })
+    const first = await a.save(record([q, half]), undefined)
+    const drafts = new Map(first.record.messages.map((m) => [m.id, m.id]))
+    const theirs = (await b.get('chat'))!
+    const later = [msg(2, { content: 'their q' }), msg(3, { content: 'their a' })]
+    await b.save(record([...theirs.messages, ...later], { updatedAt: 1001 }), baseOf(theirs))
+    // This window's write after theirs was a merge: it has no mark, and the time of before.
+    const base = { known: new Set<ChatMessage>(), updatedAt: 1000, drafts }
+    const whole = { ...half, content: 'whole', pending: false }
+    const out = await a.save(record([q, whole], { updatedAt: 1002 }), base)
+    assert.equal(out.merged, true)
+    assert.deepEqual(said(await b.get('chat')), ['q', 'whole', 'their q', 'their a'])
+  })
+
   test('what is stored of a followed run stays when this window writes a turn', async () => {
     const store = new PortChatHistory(createMemoryBackend())
     const q = msg(0, { content: 'q', runId: 'r1' })

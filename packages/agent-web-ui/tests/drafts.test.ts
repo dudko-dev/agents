@@ -194,3 +194,27 @@ test('drafts: a followed run keeps what is stored of its turn, however old the r
   const other = record([msg('msg-0', 'user', 'x', { runId: 'r9' })], 5)
   assert.equal(mergeChatRecord(view, other, base).merged, false)
 })
+
+test('drafts: a turn stored already is replaced, not added again, whatever this tab remembers of it', () => {
+  // A write that happened and was never answered: the base still says nothing of it.
+  const known = msg('msg-0', 'user', 'before')
+  const stored = record(
+    [
+      known,
+      msg('msg-1', 'user', 'q', { runId: 'r' }),
+      msg('msg-2', 'assistant', 'whole', { runId: 'r' }),
+      msg('msg-3', 'user', 'theirs', { runId: 't' }),
+    ],
+    20,
+  )
+  const view = record(
+    [
+      known,
+      msg('msg-7', 'user', 'q', { runId: 'r' }),
+      msg('msg-8', 'assistant', 'whole', { runId: 'r' }),
+    ],
+    30,
+  )
+  const { record: out } = mergeChatRecord(view, stored, { known: new Set([known]), updatedAt: 10 })
+  assert.deepEqual(contents(out), ['before', 'q', 'whole', 'theirs'])
+})

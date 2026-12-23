@@ -503,17 +503,23 @@ export const mergeChatRecord = (
   // What this tab saved while it was being written is its own: the view's goes in its place.
   const drafted = new Map([...(base?.drafts ?? [])].map(([from, at]) => [at, from]))
   const mine = new Map(local.map((m) => [m.id, m]))
+  // A turn of this window's that is stored already (a write whose answer never came): by its run.
+  const turnOf = (m: ChatMessage) => (m.runId ? `${m.role} ${m.runId}` : undefined)
+  const unsaved = new Map(
+    local.filter((m) => m.runId && !base?.known.has(m)).map((m) => [turnOf(m), m]),
+  )
   const placed = new Set<ChatMessage>()
   const gone: ChatMessage[] = []
   const kept: ChatMessage[] = []
   for (const theirs of stored.messages) {
     const from = drafted.get(theirs.id)
-    if (from === undefined) {
+    const again = unsaved.get(turnOf(theirs))
+    if (from === undefined && !again) {
       kept.push(theirs)
       continue
     }
     gone.push(theirs)
-    const now = mine.get(from)
+    const now = again ?? mine.get(from!)
     if (now && now.role === theirs.role && !placed.has(now)) {
       placed.add(now)
       kept.push({ ...now, id: theirs.id })

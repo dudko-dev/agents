@@ -411,7 +411,10 @@ export class PortChatHistory implements ChatRecordStore {
     taken: Taken,
   ): Promise<boolean> {
     const head = await this.head(chatId)
-    return !!head && Number(head.changeSeq) > this.baseOf(base, seen, taken).changeSeq
+    if (!head) return false
+    if (seen) return Number(head.changeSeq) > this.baseOf(base, seen, taken).changeSeq
+    // No mark (this window's last write was a merge): by the content's time.
+    return Number(head.contentAt) > millis(base.updatedAt)
   }
 
   delete(id: string): Promise<void> {
