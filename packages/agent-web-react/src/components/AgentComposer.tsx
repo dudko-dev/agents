@@ -305,6 +305,12 @@ export interface AgentComposerProps {
    */
   showPageContext?: boolean
   disabled?: boolean
+  /**
+   * Set while the chat this box is for is still being opened - a saved one, read at the start: a
+   * send waits for it and goes into it (`<AgentChat>` sets this). The number counts the person's
+   * moves to another chat: a change of it takes the send back.
+   */
+  chatOpening?: number
   className?: string
 }
 
@@ -445,6 +451,16 @@ const chipPreview = (text: string): string => {
   return text.length > 280 ? `${head}…` : head
 }
 
+/**
+ * A send that waits: for this text, in this chat (`null`: the one still being opened, with the
+ * person's moves as they were).
+ */
+interface Press {
+  chat: string | null
+  moves: number | undefined
+  text: string
+}
+
 /** Which attachments are on a message, as one value to compare. */
 const idsOf = (files: readonly ComposerAttachment[]): string => files.map((a) => a.id).join()
 
@@ -519,6 +535,7 @@ export const AgentComposer = ({
   pageContext,
   showPageContext = true,
   disabled = false,
+  chatOpening,
   className,
 }: AgentComposerProps) => {
   // Text only: every way in for a file or a voice is off, whatever the props say.
@@ -572,8 +589,8 @@ export const AgentComposer = ({
   // the file the person had just picked (the chip came a moment after the message).
   const readingRef = useRef(0)
   const [reading, setReading] = useState(0)
-  // The press, while they are read: for that text, in that chat.
-  const [sendAfterReading, setSendAfterReading] = useState<{ chat: string; text: string }>()
+  // The press, while they are read.
+  const [sendAfterReading, setSendAfterReading] = useState<Press>()
   const [menu, setMenu] = useState<Menu>(undefined)
   const agentsRef = useRef<HTMLSpanElement>(null)
   const [active, setActive] = useState(0)
@@ -677,9 +694,18 @@ export const AgentComposer = ({
   // A send made while the agent starts (one at a time; `n` names its notice). It is for what the
   // box held at that press, in that chat: an edit or another chat ends it, and only a new press
   // sends. And what was said of a send that could not go (never silent).
-  const [waiting, setWaiting] = useState<
-    { n: number; chat: string; text: string; files: string } | undefined
-  >()
+  const [waiting, setWaiting] = useState<(Press & { n: number; files: string }) | undefined>()
+  // While the chat of the start is being opened another id holds its place, so the press is not
+  // bound to that one: it is bound to the chat that comes, unless the person moves meanwhile.
+  const opening = chatOpening !== undefined
+  const pressed = (): Press => ({
+    chat: opening ? null : agent.sessionId,
+    moves: chatOpening,
+    text,
+  })
+  const takenBack = (p: Press): boolean =>
+    p.text !== text ||
+    (p.chat !== null ? p.chat !== agent.sessionId : opening && chatOpening !== p.moves)
   const [notSent, setNotSent] = useState<{ n: number; text: string } | undefined>()
   // What a command that needs text wants typed after its name (picked from the menu, or Enter
   // with nothing after it): said in words, never a box cleared in silence.
@@ -1381,7 +1407,7 @@ export const AgentComposer = ({
     if (intent === 'ignore') return
     if (readingRef.current > 0) {
       // Made once the files being read are chips (the effect below), with what they added.
-      setSendAfterReading({ chat: agent.sessionId, text })
+      setSendAfterReading(pressed())
       return
     }
     const now = notReadyIntent({
@@ -1391,15 +1417,10 @@ export const AgentComposer = ({
       hasContent: raw.length > 0 || pending.length > 0,
     })
     if (now === 'ignore') return
-    if (now === 'wait') {
+    if (now === 'wait' || (now === 'send' && opening)) {
       // The text and the chips stay, and stay editable: a change takes the press back.
       if (waiting === undefined)
-        setWaiting({
-          n: ++noteSeqRef.current,
-          chat: agent.sessionId,
-          text,
-          files: idsOf(pending),
-        })
+        setWaiting({ ...pressed(), n: ++noteSeqRef.current, files: idsOf(pending) })
       setNotSent(undefined)
       return
     }
@@ -1449,13 +1470,13 @@ export const AgentComposer = ({
 
   useEffect(() => {
     if (sendAfterReading === undefined) return
-    const taken = sendAfterReading.chat !== agent.sessionId || sendAfterReading.text !== text
+    const taken = takenBack(sendAfterReading)
     if (!taken && reading > 0) return
     setSendAfterReading(undefined)
     // `submit` of THIS render: the chips the reads added are in `pending` now.
     if (!taken) submit()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sendAfterReading, reading, agent.sessionId, text])
+  }, [sendAfterReading, reading, agent.sessionId, text, chatOpening])
 
   const send = async (goal: string, shown: string) => {
     if (stt.listening) stt.stop()
@@ -1537,12 +1558,13 @@ export const AgentComposer = ({
   // words - when it cannot be any more. The text stays in the box either way.
   useEffect(() => {
     if (waiting === undefined) return
-    if (
-      waiting.chat !== agent.sessionId ||
-      waiting.text !== text ||
-      waiting.files !== idsOf(pending)
-    ) {
+    if (takenBack(waiting) || waiting.files !== idsOf(pending)) {
       setWaiting(undefined)
+      return
+    }
+    if (opening) return
+    if (waiting.chat === null) {
+      setWaiting({ ...waiting, chat: agent.sessionId })
       return
     }
     const step = waitingSendStep({ status: agent.status, ready: agent.isReady, disabled })
@@ -1558,7 +1580,7 @@ export const AgentComposer = ({
         step === 'failed' ? L.notSentFailed : notSentText(disabled ? 'disabled' : 'unavailable'),
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [waiting, agent.status, agent.isReady, disabled, agent.sessionId, text, pending])
+  }, [waiting, agent.status, agent.isReady, disabled, agent.sessionId, text, pending, chatOpening])
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (paletteOpen) {

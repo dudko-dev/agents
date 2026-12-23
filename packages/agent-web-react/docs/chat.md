@@ -467,8 +467,11 @@ A send - Enter or the Send button - never does nothing in silence:
   them by the same path as Enter (slash commands, attachments written to the workspace, the
   long-text rule). **The press was for that message, in that chat:** editing or clearing the
   text, adding or removing a file, or going to another chat or a new one takes it back, and
-  nothing goes without a new press. One send waits at a time: a second Enter keeps the notice and
-  changes nothing. The Send button takes the click while the
+  nothing goes without a new press. A press made while the saved chat of the start is still being
+  read is for that chat: it waits for it, also with a ready agent, and goes into it
+  (`<AgentChat>` tells the composer with `chatOpening`; a composer of your own over
+  `useChatHistory` passes `chatOpening={chats.loading ? chats.moves : undefined}`). One send waits
+  at a time: a second Enter keeps the notice and changes nothing. The Send button takes the click while the
   agent starts and is named "Send when the agent is ready"; it shows a spinner only while a send
   waits - the agent merely starting keeps the paper plane (a spinner there, for the seconds a
   cold first load builds, read as a message being sent: reported on an iPhone);

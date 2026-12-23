@@ -282,9 +282,12 @@ export default function ChatRoute(props: {
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chats0.loading, opening])
+  // A move of the person's by Back / Forward, counted with the chat's own (`chats.moves`).
+  const [popped, setPopped] = useState(0)
   // Back / Forward between chats (the screens' entries are App's).
   useEffect(() => {
     const onPop = () => {
+      setPopped((n) => n + 1)
       const at = address.read()
       const c = chatsRef.current
       if (at.kind === 'chat') {
@@ -336,6 +339,7 @@ export default function ChatRoute(props: {
     () => ({
       ...chats0,
       loading: chats0.loading || opening !== undefined,
+      moves: (chats0.moves ?? 0) + popped,
       select: async (id: string) => {
         intent.current = id === chatsRef.current.currentId ? undefined : { to: id, how: 'push' }
         setNotHere(false)
@@ -351,7 +355,7 @@ export default function ChatRoute(props: {
         await chats0.remove(id)
       },
     }),
-    [chats0, opening],
+    [chats0, opening, popped],
   )
   // A chat of this tab saved or deleted (the list is read again after each): the index looks.
   useEffect(() => knowledge.changed('chats'), [knowledge, chats.chats])

@@ -210,7 +210,9 @@ against its production build.
 - A send before the agent is ready (`AgentComposer`'s `submit`): while the agent starts
   (`initializing`) Enter / Send is REMEMBERED (one at a time; an info notice whose dismiss cancels
   it; the text and the chips stay, editable) and made by the same path once it is ready - only
-  while the chat, the text and the attachments are those of the press (else it is taken back); a
+  while the chat, the text and the attachments are those of the press (else it is taken back; while
+  the chat of the start is read - `chatOpening` - the press is for the chat that comes, unless the
+  person moves: `moves`); a
   failed start ends the wait in words (`notSentFailed`); any other
   not-ready state refuses in words. Never a send that does nothing silently. The decision is the
   ui package's `notReadyIntent` / `notReadyReason` / `waitingSendStep`. Guards:
