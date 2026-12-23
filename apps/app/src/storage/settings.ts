@@ -13,7 +13,7 @@
 // visit, and is not written over the other tab's choice until the person chooses it again.
 //
 // A window of the release before writes its settings to its own key still (`takeOver`): the text
-// it had when last looked at is kept as `kv` `settings`/`previous-window`.
+// it had when last looked at is kept as `kv` `settings`/`previous-window`, first written by the move.
 import { encodeStored, unplain } from '@dudko.dev/agent-store-indexeddb'
 import { setServers } from '../providers/servers.ts'
 import { isFrozen } from '../state/other-tabs.ts'
@@ -44,6 +44,17 @@ interface Kept {
   values: Fields
   over: number
   tried: string
+}
+
+/** The text, where it is an object's: a damaged one is nobody's choice. */
+const settingsText = (text: unknown): string | undefined => {
+  if (typeof text !== 'string') return undefined
+  try {
+    const value: unknown = JSON.parse(text)
+    return value !== null && typeof value === 'object' && !Array.isArray(value) ? text : undefined
+  } catch {
+    return undefined
+  }
 }
 
 const apply = (stored: AppSettings, fields: Fields): AppSettings => ({
@@ -191,24 +202,29 @@ export class PortSettings {
   }
 
   /**
-   * What a window of the release before changed under its own key (`text`: what it holds now)
-   * since it was last looked at here: what that makes STRICTER is written, nothing looser
-   * (`takenOver`). At the first look there is nothing to compare with but the row the move wrote.
-   * Resolves with the settings as they are then, where something was taken over.
+   * What a window of the release before changed under its own key (`text`: what it holds now,
+   * null where it has none) since it was last looked at here: what that makes STRICTER is written,
+   * nothing looser (`takenOver`). With nothing to compare with - none was noted, or what was is
+   * damaged - nothing is taken over, and the text of now is noted. Resolves with the settings as
+   * they are then, where something was taken over.
    */
   takeOver(text: string | null): Promise<AppSettings | undefined> {
     return this.turn.write(async () => {
-      if (text === null) return undefined
+      // No key at all: that window has chosen nothing yet, which is compared with from then on.
+      const now = text === null ? '{}' : settingsText(text)
+      if (now === undefined) return undefined
       let values: Fields = {}
       let next: AppSettings | undefined
       try {
         await locked(`agent-store:${this.dbName ?? ''}:${NS}`, async () => {
           if (isFrozen()) return
-          const seen = await this.stored('previous-window')
+          const before = settingsText((await this.stored('previous-window'))?.json)
+          // A key taken away says nothing of what the person wants: the last text stays.
+          if (text === null && before !== undefined) return
           this.seen(await this.storedRow())
-          const before = seen === null ? (this.row.raw ?? text) : String(seen.json)
           const base = this.base()
-          values = takenOver(base, parseSettings(before), parseSettings(text))
+          if (before !== undefined)
+            values = takenOver(base, parseSettings(before), parseSettings(now))
           if (Object.keys(values).length) {
             const tried = JSON.stringify(apply(base, values))
             const json = await encodeStored(JSON.parse(tried))
@@ -220,9 +236,9 @@ export class PortSettings {
           }
           // After the settings: a death in between looks again.
           // Where only this fails the next look takes the same again.
-          if (seen === null || before !== text)
+          if (before !== now)
             await this.backend
-              .call('kv.put', { ns: NS, key: 'previous-window', json: text })
+              .call('kv.put', { ns: NS, key: 'previous-window', json: now })
               .catch((error: unknown) => console.warn('[app] settings look not noted', error))
         })
       } catch (error) {

@@ -525,6 +525,11 @@ export const LOCAL_KEYS = {
   'agent-app:settings': 'app',
   'agent-app:last-backup': 'last-backup',
 } as const
+/**
+ * The settings' text as the move converted it, kept beside them: a window of the release before may
+ * stay open and go on writing its own key, and what it changed is told against this.
+ */
+export const PREVIOUS_WINDOW_KEY = 'previous-window'
 
 /**
  * The settings, copied VERBATIM: the text of the stored settings parsed as JSON and written as it
@@ -558,9 +563,11 @@ export class LocalSettingsHandler extends Handler {
     ) {
       return this.carry(key, value, 'the time of the last backup is not a number')
     }
-    return new Item('migrated', [kvPart(this.backend, SETTINGS_NAMESPACE, name, json)], {
-      bytes: value.length,
-    })
+    const parts = [kvPart(this.backend, SETTINGS_NAMESPACE, name, json)]
+    if (name === 'app') {
+      parts.push(kvPart(this.backend, SETTINGS_NAMESPACE, PREVIOUS_WINDOW_KEY, value))
+    }
+    return new Item('migrated', parts, { bytes: value.length })
   }
 }
 

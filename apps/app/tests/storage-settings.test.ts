@@ -625,14 +625,27 @@ describe('what a window of the release before wrote to its own key', () => {
   const old = (chosen: Partial<AppSettings> = {}) =>
     JSON.stringify({ ...DEFAULT_SETTINGS, ...chosen })
 
-  /** A moved store: the row is what the move wrote of `text`; then the app is open on it. */
+  /** What the move writes of `text` (`LocalSettingsHandler`): the row, and the text itself. */
+  const move = async (backend: PortBackend, text: string) => {
+    await backend.call('kv.put', { ns: 'settings', key: 'app', json: JSON.parse(text) })
+    await backend.call('kv.put', { ns: 'settings', key: 'previous-window', json: text })
+  }
+
+  /** A moved store, then the app open on it. */
   const moved = async (text: string) => {
     const t = await two()
-    await t.backend.call('kv.put', { ns: 'settings', key: 'app', json: JSON.parse(text) })
+    await move(t.backend, text)
     await t.a.load()
     await t.a.settings.takeOver(text)
     return t
   }
+
+  const noted = async (backend: PortBackend) =>
+    (
+      (await backend.call('kv.get', { ns: 'settings', key: 'previous-window' })) as {
+        json: unknown
+      } | null
+    )?.json
 
   test('only what it made stricter is taken over', async () => {
     const start = old({ webSearch: true, memory: false, approvalMode: 'ask-writes' })
@@ -689,10 +702,9 @@ describe('what a window of the release before wrote to its own key', () => {
     assert.equal(now.modelTuning?.['google|h']?.outputCap, 500)
   })
 
-  test('the first look compares with what the move wrote: a change made meanwhile counts', async () => {
+  test('the first look compares with what the move converted: a change made meanwhile counts', async () => {
     const { backend, a, stored } = await two()
-    const json = JSON.parse(old({ webSearch: true }))
-    await backend.call('kv.put', { ns: 'settings', key: 'app', json })
+    await move(backend, old({ webSearch: true }))
     await a.load()
     await a.settings.takeOver(old({ webSearch: false }))
     assert.equal((await stored()).webSearch, false)
@@ -708,9 +720,59 @@ describe('what a window of the release before wrote to its own key', () => {
     assert.equal((await stored()).webSearch, false)
   })
 
-  test('nothing there, nothing to do', async () => {
-    const { a, backend } = await two()
+  const none: [string, string | undefined][] = [
+    ['none was noted', undefined],
+    ['the noted text is not JSON', '{oops'],
+    ['the noted text is not an object', '[1]'],
+  ]
+  for (const [name, baseline] of none)
+    test(`nothing to compare with - ${name}: nothing is taken over, and the text is noted`, async () => {
+      const { a, backend, stored } = await two()
+      await move(backend, old({ webSearch: false, approvalMode: 'ask-all' }))
+      if (baseline === undefined)
+        await backend.call('kv.delete', { ns: 'settings', key: 'previous-window' })
+      else await backend.call('kv.put', { ns: 'settings', key: 'previous-window', json: baseline })
+      await a.load()
+      // Chosen on the new side since the move, and looser than what the old window holds.
+      await a.update({ webSearch: true, approvalMode: 'ask-writes' })
+      const text = old({ webSearch: false, approvalMode: 'ask-all' })
+      assert.equal(await a.settings.takeOver(text), undefined)
+      assert.equal((await stored()).webSearch, true)
+      assert.equal((await stored()).approvalMode, 'ask-writes')
+      assert.equal(await noted(backend), text)
+      // Compared with from then on.
+      await a.settings.takeOver(old({ webSearch: false, approvalMode: 'ask-all', runJs: false }))
+      assert.equal((await stored()).runJs, false)
+      assert.equal((await stored()).webSearch, true)
+    })
+
+  test('a damaged text of the old window is nobody’s choice: nothing taken, nothing noted', async () => {
+    const start = old({ webSearch: true, approvalMode: 'ask-writes' })
+    const { a, backend, stored } = await moved(start)
+    for (const text of ['{oops', '[1]', 'null', '"x"', ''])
+      assert.equal(await a.settings.takeOver(text), undefined)
+    assert.deepEqual(
+      [(await stored()).webSearch, (await stored()).approvalMode, await noted(backend)],
+      [true, 'ask-writes', start],
+    )
+  })
+
+  test('a window with no settings yet: what it chooses later, and is stricter, is taken over', async () => {
+    const { a, backend, stored } = await two()
+    await a.load()
+    await a.update({ webSearch: true, approvalMode: 'autopilot' })
     await a.settings.takeOver(null)
-    assert.equal(await backend.call('kv.get', { ns: 'settings', key: 'previous-window' }), null)
+    assert.equal(await noted(backend), '{}')
+    // It saves its settings, the whole of them: what is as by default is no choice.
+    await a.settings.takeOver(old({ memory: false }))
+    const now = await stored()
+    assert.deepEqual([now.memory, now.webSearch, now.approvalMode], [false, true, 'autopilot'])
+  })
+
+  test('its settings taken away: the text noted before stays', async () => {
+    const start = old({ webSearch: true })
+    const { a, backend } = await moved(start)
+    await a.settings.takeOver(null)
+    assert.equal(await noted(backend), start)
   })
 })

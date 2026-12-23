@@ -153,7 +153,7 @@ an incomplete copy of an earlier one and moved everything again (see room).
 | `agent-app-models` / `models`                                | `kv` namespace `models`, one key per provider                                                                                                                               |
 | `agent-app-voices` / `clips`                                 | `files`, namespace `voices` (the clip is a blob)                                                                                                                            |
 | `agent-app-knowledge` / `vectors` + `meta`                   | `vectors` (the index's model first); `docs` and `chunks` are not moved: the index is built again                                                                            |
-| `localStorage` `agent-app:settings`, `agent-app:last-backup` | `kv` namespace `settings`, keys `app` and `last-backup`                                                                                                                     |
+| `localStorage` `agent-app:settings`, `agent-app:last-backup` | `kv` namespace `settings`, keys `app` and `last-backup`; the settings' text as it was also at `previous-window`                                                             |
 | `agent-app` / `keys`, `secrets`                              | **stay**, never read (the vault)                                                                                                                                            |
 | `localStorage` `agent-app:mcp-servers`, the service keys     | **stay**                                                                                                                                                                    |
 
