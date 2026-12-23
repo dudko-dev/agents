@@ -2775,6 +2775,97 @@
         ]
       }
     },
+    "vectors.forget": {
+      "port": "search.vectors",
+      "summary": "Optional. Remove every vector and the current model, in one step: a `vectors.put` after it is `model_mismatch`, as before any model was set.",
+      "params": {
+        "properties": {}
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "removed": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "removed"
+        ]
+      }
+    },
+    "vectors.get": {
+      "port": "search.vectors",
+      "summary": "Optional. The vectors of these text hashes, ordered by text hash (code point), each once. A hash with no vector is left out; while `model` is not the current model nothing is answered.",
+      "params": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "minLength": 1
+          },
+          "hashes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "maxItems": 500
+          }
+        },
+        "required": [
+          "model",
+          "hashes"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/VectorItem"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      }
+    },
+    "vectors.delete": {
+      "port": "search.vectors",
+      "summary": "Optional. Remove the vectors of these text hashes; answers how many it removed. A hash with no vector is no error.",
+      "params": {
+        "properties": {
+          "hashes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "maxItems": 500
+          }
+        },
+        "required": [
+          "hashes"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "removed": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "removed"
+        ]
+      }
+    },
     "importState.get": {
       "global": true,
       "port": "housekeeping",

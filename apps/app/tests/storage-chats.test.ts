@@ -160,7 +160,7 @@ describe('PortChatHistory', () => {
     assert.deepEqual(said(out.record), ['message 0', 'B', 'A'])
   })
 
-  test('a base of several moments stands for the oldest; one of unknown objects deletes nothing', async () => {
+  test('a base of several moments stands for the oldest; an older one of unknown objects deletes nothing', async () => {
     const backend = createMemoryBackend()
     const a = new PortChatHistory(backend)
     await a.save(record([msg(0), msg(1)]), undefined)
@@ -180,8 +180,8 @@ describe('PortChatHistory', () => {
     const out = await a.save(record([late.messages[0]!, old.messages[1]!]), mixed)
     assert.equal(out.merged, true)
     assert.deepEqual(said(out.record), ['message 0', 'message 1', 'theirs'])
-    // A base of objects no store read (a page that was reloaded in part).
-    const strangers = record(structuredClone(out.record.messages.slice(0, 1)))
+    // A base of objects no store read (a page that was reloaded in part), older than the chat.
+    const strangers = record(structuredClone(out.record.messages.slice(0, 1)), { updatedAt: 999 })
     const merged = await a.save(strangers, baseOf(strangers))
     assert.equal(merged.merged, true)
     assert.deepEqual(said(merged.record), ['message 0', 'message 1', 'theirs'])
@@ -1228,6 +1228,42 @@ describe('PortChatHistory: a turn by what changed', () => {
     }
   })
 
+  test('a copy of a record saved with no mark, where no message is known: the time decides', async () => {
+    for (const theirs of [false, true]) {
+      const memory = createMemoryBackend()
+      const store = new PortChatHistory(memory)
+      await store.save(record(many(3)), undefined)
+      const read = (await store.get('chat'))!
+      const copy = structuredClone(read)
+      if (theirs) {
+        await new PortChatHistory({ call: (op, args) => memory.call(op, args) }).save(
+          record([...read.messages, msg(3, { content: 'theirs' })], { updatedAt: 1001 }),
+          { ...baseOf(read), mark: undefined },
+        )
+      }
+      const out = await store.save(
+        record([copy.messages[0]!, { ...copy.messages[2]!, content: 'edit' }], { updatedAt: 1002 }),
+        { known: new Set(copy.messages), updatedAt: copy.updatedAt },
+      )
+      assert.equal(out.merged, theirs)
+      const stored = (await held(memory))!
+      assert.equal(stored.includes('theirs'), theirs)
+      if (!theirs) assert.deepEqual(stored, ['message 0', 'edit'])
+    }
+  })
+
+  test('the mark on a record read is not enumerable, and can be written over', async () => {
+    const store = new PortChatHistory(createMemoryBackend())
+    await store.save(record(many(1)), undefined)
+    const read = (await store.get('chat'))!
+    assert.equal(typeof read.mark, 'string')
+    assert.equal(Object.keys(read).includes('mark'), false)
+    Object.assign(read, { mark: 'mine' })
+    assert.equal(read.mark, 'mine')
+    delete read.mark
+    assert.equal(read.mark, undefined)
+  })
+
   test('two views that share one base lose no turn', async () => {
     const memory = createMemoryBackend()
     const store = new PortChatHistory(memory)
@@ -1238,6 +1274,38 @@ describe('PortChatHistory: a turn by what changed', () => {
     await save('from A', 300)
     assert.equal((await save('from B', 400)).merged, true)
     assert.deepEqual(await held(memory), ['message 0', 'message 1', 'from A', 'from B'])
+  })
+
+  test('two views that share one base and have no mark lose no turn', async () => {
+    const memory = createMemoryBackend()
+    const store = new PortChatHistory(memory)
+    await store.save(record(many(2)), undefined)
+    const read = (await store.get('chat'))!
+    const base = { ...baseOf(read), mark: undefined }
+    for (const [i, content] of ['from A', 'from B', 'from C'].entries()) {
+      const turn = msg(2, { content, startedAt: 300 + i * 100 })
+      await store.save(record([...read.messages, turn], { updatedAt: 1001 + i }), base)
+    }
+    assert.deepEqual(await held(memory), ['message 0', 'message 1', 'from A', 'from B', 'from C'])
+  })
+
+  // The other view's save writes over the counters of the messages both show.
+  test('a base used again after a view that shares its messages saved: the turn is kept', async () => {
+    for (const patchless of [false, true]) {
+      const memory = createMemoryBackend()
+      const store = new PortChatHistory(patchless ? without(memory, 'not implemented') : memory)
+      await store.save(record(many(1)), undefined)
+      const read = (await store.get('chat'))!
+      const one: ChatBase = { known: new Set(read.messages), updatedAt: read.updatedAt }
+      const two: ChatBase = { ...one }
+      const save = (base: ChatBase, ...turn: ChatMessage[]) =>
+        store.save(record([...read.messages, ...turn]), base)
+      await save(two)
+      await save(one, msg(1, { content: 'of one' }))
+      const out = await save(two, msg(2, { content: 'of two' }))
+      assert.equal(out.merged, true)
+      assert.deepEqual(await held(memory), ['message 0', 'of one', 'of two'])
+    }
   })
 
   test('the marks of the views used last are kept, and of the chats used last', async () => {

@@ -5,8 +5,9 @@ messages, the agent's own session memory, runs and their journal, files, blobs, 
 memory facts, settings, the search index** - over one SQLite file, for Dart on Android, iOS,
 macOS, Linux and Windows. It implements the ports of the contract
 ([`packages/agent-protocol/storage`](https://github.com/dudko-dev/agents/tree/main/packages/agent-protocol/storage),
-version 1): every operation but the optional `messages.patchChat`, and every scenario of the
-contract but the one of that operation passes on it.
+version 1): every operation but the optional `messages.patchChat`, `vectors.forget`,
+`vectors.get` and `vectors.delete`, and every scenario of the contract but the two of those passes
+on it.
 
 It has no UI and no dependency on the agent itself - a host (the Flutter package, an app, a
 command-line tool) calls the ports.

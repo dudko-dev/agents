@@ -9,14 +9,16 @@
 // description and content, `.origin.json` from its origin. Only the files a skill or a lesson is
 // made of can be written; what is different is listed in the pull request.
 import { parseSkillMarkdown, type VfsStore, type VirtualFile } from '@dudko.dev/agent-web'
-import {
-  encodeStored,
-  unplain,
-  webLocksAvailable,
-  withWebLock,
-} from '@dudko.dev/agent-store-indexeddb'
+import { encodeStored, unplain } from '@dudko.dev/agent-store-indexeddb'
 import { splitKey, turnsOf } from './files.ts'
-import { asObject, keyOf, readAllPages, type PlainObject, type PortBackend } from './ports.ts'
+import {
+  asObject,
+  keyOf,
+  locked,
+  readAllPages,
+  type PlainObject,
+  type PortBackend,
+} from './ports.ts'
 
 export interface PortNotebookOptions {
   /** The name the tabs share the store under: of the `files` and `skills` notices, and the locks. */
@@ -55,10 +57,6 @@ const textFile = (
   size: new TextEncoder().encode(content).length,
   updatedAt,
 })
-
-/** One section of a row's file system at a time, across the tabs: a file is a part of a row. */
-const locked = async <T>(name: string, job: () => Promise<T>): Promise<T> =>
-  webLocksAvailable() ? ((await withWebLock(name, job)) as T) : job()
 
 abstract class RowFiles implements VfsStore {
   readonly dbName?: string
@@ -101,6 +99,11 @@ abstract class RowFiles implements VfsStore {
   }
   protected async others(): Promise<VirtualFile[]> {
     return []
+  }
+
+  /** The Web Lock the changes of one row take turns by. */
+  protected lockOf(id: string): string {
+    return `agent-store:${this.dbName ?? ''}:${this.table}:${id}`
   }
 
   private at(path: string): { folder: string; file: string } | undefined {
@@ -154,7 +157,7 @@ abstract class RowFiles implements VfsStore {
       throw new Error(`not a file of ${this.table}: ${path}`)
     }
     const key = keyOf(at.folder)
-    await locked(`agent-store:${this.dbName ?? ''}:${this.table}:${key.id}`, async () => {
+    await locked(this.lockOf(key.id), async () => {
       const row = await this.row(at.folder)
       if (content === undefined && !row) return
       const entry = this.change(row?.entry, at.folder, at.file, content)
@@ -205,8 +208,9 @@ const parsed = (folder: string, content: string) => {
   return { name: skill.name, description: skill.description, content: skill.content }
 }
 
+// A row with no text to write makes no `SKILL.md`: a damaged one must not fail every listing.
 const skillMd = (e: Entry) =>
-  e.name === undefined
+  e.name === undefined || typeof e.content !== 'string'
     ? []
     : [
         {
@@ -256,6 +260,23 @@ const UNDO = 'lesson-undo'
 export class PortLessonFiles extends RowFiles {
   constructor(backend: PortBackend, options: PortNotebookOptions = {}) {
     super(backend, 'lessons', '/lessons', options)
+  }
+
+  /**
+   * Every lesson's row and every Undo record, by listing them: a row that makes no file (damaged,
+   * or written by something else) is in no listing of files, and "Forget everything" means it too.
+   * Skills are not touched.
+   */
+  async clear(): Promise<void> {
+    await turnsOf(this.backend).write(async () => {
+      for (const record of await readAllPages(this.backend, 'lessons.list', {})) {
+        const id = String(record.id)
+        await locked(this.lockOf(id), () => this.backend.call('lessons.delete', { id }))
+      }
+      for (const item of await readAllPages(this.backend, 'kv.list', { ns: UNDO })) {
+        await this.backend.call('kv.delete', { ns: UNDO, key: item.key })
+      }
+    })
   }
 
   protected filesOf(entry: Entry) {

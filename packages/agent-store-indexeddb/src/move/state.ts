@@ -8,6 +8,7 @@
 // a rule for rows of the same id, which the ports hold once.
 import { legacyId, type StorageBackend } from '../ports.ts'
 import { asObject } from './backend.ts'
+import { plain } from './canonical.ts'
 
 /** The `kv` namespace of the snapshots. No namespace of a carried store is this one (`legacy.`). */
 export const STATE_NAMESPACE = 'move~state'
@@ -28,12 +29,33 @@ export interface StoreMeta {
    */
   chunks: number
   slot: 0 | 1
+  /**
+   * The count and hash (`Tally`) of the records read whole: what a later look at the old store is
+   * held to. `fingerprint` is over every record, so it can leave none of them out.
+   */
+  whole: string
+  /** How many chunks name the records that could NOT be read whole. */
+  unreadChunks: number
 }
+
+/** The place of an old record's key: its kind and the key, so that no two keys share one. */
+export const place = (key: IDBValidKey): string =>
+  typeof key === 'string'
+    ? `s:${key}`
+    : typeof key === 'number'
+      ? `n:${key}`
+      : `x:${JSON.stringify(plain(key))}`
 
 const metaOf = (json: unknown): StoreMeta | null => {
   const o = asObject(json)
   if (o && typeof o.fingerprint === 'string' && typeof o.chunks === 'number') {
-    return { fingerprint: o.fingerprint, chunks: o.chunks, slot: o.slot === 1 ? 1 : 0 }
+    return {
+      fingerprint: o.fingerprint,
+      chunks: o.chunks,
+      slot: o.slot === 1 ? 1 : 0,
+      whole: typeof o.whole === 'string' ? o.whole : '',
+      unreadChunks: typeof o.unreadChunks === 'number' ? o.unreadChunks : 0,
+    }
   }
   return null
 }
@@ -70,44 +92,105 @@ export const forEachSnapshotChunk = async (
 
 const CHUNK = 300
 
+/** What a moved store's old copy is held to when it is looked at again. */
+export interface Verified {
+  /** `count:hash` over the records read whole (`sourceDigest` of each, summed). */
+  whole: string
+  /** The places (`place`) of the records that could not be read whole: not part of `whole`. */
+  unread: Set<string>
+}
+
+/** What the move verified of `store`, or null where it did not say. */
+export const readVerified = async (
+  backend: StorageBackend,
+  store: string,
+): Promise<Verified | null> => {
+  const meta = await readMeta(backend, store)
+  if (meta === null || meta.whole === '') return null
+  const unread = new Set<string>()
+  for (let n = 0; n < meta.unreadChunks; n += 1) {
+    const row = asObject(
+      await backend.call('kv.get', { ns: STATE_NAMESPACE, key: key(store, `${meta.slot}:u${n}`) }),
+    )
+    const places = asObject(row?.json)?.places
+    // A list that is not all there names less than it should: nothing is said of the store.
+    if (!Array.isArray(places)) return null
+    for (const p of places) if (typeof p === 'string') unread.add(p)
+  }
+  return { whole: meta.whole, unread }
+}
+
 /**
- * Write the snapshot `targets` of `store` - every row its records make, in the order they come -
- * and, last, the meta that says it is whole. `previous` is the meta of the snapshot it replaces.
+ * Write the snapshot `targets` of `store` - every row its records make, in the order they come -,
+ * the places of the records not read whole and, last, the meta that says it is whole. `previous`
+ * is the meta of the snapshot it replaces.
  */
 export const writeSnapshot = async (
   backend: StorageBackend,
   store: string,
   targets: Iterable<string>,
-  o: { fingerprint: string; previous: StoreMeta | null },
+  o: {
+    fingerprint: string
+    whole: string
+    unread: Iterable<string>
+    previous: StoreMeta | null
+  },
 ): Promise<void> => {
   const slot = o.previous === null ? 0 : ((1 - o.previous.slot) as 0 | 1)
-  let chunks = 0
-  let page: string[] = []
-  const put = async (): Promise<void> => {
-    await backend.call('kv.put', {
-      ns: STATE_NAMESPACE,
-      key: key(store, `${slot}:${chunks}`),
-      json: { kind: 'chunk', targets: page },
-    })
-    chunks += 1
-    page = []
+  /** `items` in rows of at most `CHUNK`; how many rows. */
+  const chunked = async (
+    items: Iterable<string>,
+    name: (n: number) => string,
+    json: (page: string[]) => { kind: string; targets?: string[]; places?: string[] },
+  ): Promise<number> => {
+    let n = 0
+    let page: string[] = []
+    const put = async (): Promise<void> => {
+      await backend.call('kv.put', {
+        ns: STATE_NAMESPACE,
+        key: key(store, name(n)),
+        json: json(page),
+      })
+      n += 1
+      page = []
+    }
+    for (const item of items) {
+      page.push(item)
+      if (page.length >= CHUNK) await put()
+    }
+    if (page.length > 0) await put()
+    return n
   }
-  for (const t of targets) {
-    page.push(t)
-    if (page.length >= CHUNK) await put()
-  }
-  if (page.length > 0) await put()
+  const chunks = await chunked(
+    targets,
+    (n) => `${slot}:${n}`,
+    (page) => ({ kind: 'chunk', targets: page }),
+  )
+  const unreadChunks = await chunked(
+    o.unread,
+    (n) => `${slot}:u${n}`,
+    (page) => ({ kind: 'unread', places: page }),
+  )
   await backend.call('kv.put', {
     ns: STATE_NAMESPACE,
     key: key(store, 'meta'),
-    json: { kind: 'meta', store, fingerprint: o.fingerprint, chunks, slot },
+    json: {
+      kind: 'meta',
+      store,
+      fingerprint: o.fingerprint,
+      whole: o.whole,
+      chunks,
+      unreadChunks,
+      slot,
+    },
   })
   // The snapshot that was replaced is not needed any more.
-  for (let n = 0; n < (o.previous?.chunks ?? 0); n += 1) {
-    await backend.call('kv.delete', {
-      ns: STATE_NAMESPACE,
-      key: key(store, `${o.previous!.slot}:${n}`),
-    })
+  const old = [
+    ...Array.from({ length: o.previous?.chunks ?? 0 }, (_, n) => `${o.previous!.slot}:${n}`),
+    ...Array.from({ length: o.previous?.unreadChunks ?? 0 }, (_, n) => `${o.previous!.slot}:u${n}`),
+  ]
+  for (const name of old) {
+    await backend.call('kv.delete', { ns: STATE_NAMESPACE, key: key(store, name) })
   }
 }
 

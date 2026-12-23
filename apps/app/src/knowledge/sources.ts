@@ -173,17 +173,21 @@ export const chatMessages = (
   return { messages: kept, partial }
 }
 
-/** The document of a candidate, read: its text, or undefined when there is none to index. */
+/**
+ * The document of a candidate, read: its text, or null when there is none to index - or undefined
+ * when it was NOT read: a listed file or chat answered nothing (gone since the listing, or a store
+ * that cannot give its bytes just now). Nothing is known of it then.
+ */
 export const readCandidate = async (
   c: Candidate,
   files: FileSource,
   chats: ChatSource,
-): Promise<KnowledgeDoc | undefined> => {
+): Promise<KnowledgeDoc | null | undefined> => {
   if (c.kind === 'file') {
     const file = await files.read(c.path)
     if (!file) return undefined
     const text = fileText(file)
-    if (text === undefined || !text.trim()) return undefined
+    if (text === undefined || !text.trim()) return null
     return {
       kind: 'file',
       key: c.key,
@@ -198,7 +202,7 @@ export const readCandidate = async (
   const record = await chats.get(c.chatId)
   if (!record) return undefined
   const { messages, partial } = chatMessages(record)
-  if (!messages.length) return undefined
+  if (!messages.length) return null
   return {
     kind: 'chat',
     key: c.key,

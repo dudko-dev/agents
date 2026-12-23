@@ -24,6 +24,17 @@ export const STORAGE = {
    */
   knowledge: 'agent-app-knowledge',
   /**
+   * The documents and chunks of the same index once the app keeps its data on the storage ports
+   * (their vectors are then behind the ports: `storage/vectors.ts`): a database of its own, not
+   * opened yet - `knowledge` is shut out for good by the move.
+   */
+  search: 'agent-app-search',
+  /**
+   * The app's data behind the storage ports (`@dudko.dev/agent-store-indexeddb`), where the move
+   * takes what the databases above hold - not opened yet.
+   */
+  store: 'agent-app-store',
+  /**
    * The assistant's own notes, kept from one chat to the next (Settings → Memory,
    * `memory/store.ts`): about the person, their work and projects, decisions, preferences. A
    * database of its own: "Forget everything" there clears this one and the lessons and nothing
@@ -80,11 +91,22 @@ export const DATABASES = [
   STORAGE.models,
   STORAGE.files,
   STORAGE.knowledge,
+  STORAGE.search,
   STORAGE.skills,
   STORAGE.memory,
   STORAGE.lessons,
   STORAGE.voices,
+  STORAGE.store,
 ] as const
+
+/**
+ * The number the app opens each database at, where it opens it itself (`state/models-db.ts`,
+ * `memory/store.ts`, `voice-clone/clips.ts`, `knowledge/db.ts`, and `knowledge/drop.ts` before it
+ * deletes the index). Frozen: nothing assigns it. A
+ * database the move has raised refuses these (`VersionError`) - that is what shuts a window of
+ * this build out of the old data after the switch.
+ */
+export const OPEN_AT = Object.freeze({ models: 1, memory: 1, voices: 1, knowledge: 2 })
 
 /** A localStorage / sessionStorage key of the app. */
 export const storageKey = (name: string): string => `${STORAGE.prefix}${name}`
@@ -258,3 +280,13 @@ export const tellOtherTabs = (
  */
 export const tellStoreChange = (dbName: string | undefined, change: StorageChange): void =>
   postStorageChange(dbName, change)
+
+/** The `host` notice of the settings a store on the ports keeps (`storage/settings.ts`). */
+export const tellStoreSettings = (dbName: string | undefined): void =>
+  tellStoreChange(dbName, { kind: 'host', op: 'put', namespace: 'settings' })
+
+/** Another tab changed the settings kept under `dbName`. Returns the unsubscribe. */
+export const onStoreSettings = (dbName: string, listener: () => void): (() => void) =>
+  onStorageChange(dbName, (change) => {
+    if (change.kind === 'host' && change.namespace === 'settings') listener()
+  })

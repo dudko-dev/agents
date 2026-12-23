@@ -55,6 +55,9 @@ export type MemoryFault =
   | 'nonAtomic'
   | 'keepRefOnReplace'
   | 'vectorsIgnoreModel'
+  | 'forgetKeepsModel'
+  | 'forgetKeepsVectors'
+  | 'getIgnoresModel'
   | 'utf16Order'
   | 'globalSeq'
   | 'collectKeepsIncomplete'
@@ -1427,6 +1430,32 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
       })
     }
     return { count: a.items.length }
+  }
+  const item = (r: Row) => ({ textHash: r.textHash, dim: r.dim, vec: r.vec })
+  reads['vectors.get'] = (tx, a, owner) => {
+    const current = currentModel(tx.s, owner)
+    const want = new Set<string>(a.hashes)
+    const known = faults.has('getIgnoresModel') || current === a.model
+    const found = known
+      ? rowsOf(tx.s, 'vectors', owner, (r) => r.model === current && want.has(r.textHash))
+      : []
+    return { items: found.sort((x, y) => cmpStr(x.textHash, y.textHash)).map(item) }
+  }
+  writes['vectors.delete'] = (tx, a, owner) => {
+    const gone = new Set<string>(a.hashes)
+    const drop = rowsOf(tx.s, 'vectors', owner, (r) => gone.has(r.textHash))
+    for (const v of drop) tx.del('vectors', k(owner, v.model, v.textHash))
+    return { removed: drop.length }
+  }
+  writes['vectors.forget'] = (tx, _a, owner) => {
+    const all = faults.has('forgetKeepsVectors') ? [] : rowsOf(tx.s, 'vectors', owner)
+    for (const v of all) tx.del('vectors', k(owner, v.model, v.textHash))
+    // Only an owner who has a model: forgetting what was never set writes nothing.
+    if (currentModel(tx.s, owner) !== null && !faults.has('forgetKeepsModel')) {
+      tx.tick()
+      setVectorsModel(tx, owner, null)
+    }
+    return { removed: all.length }
   }
   reads['vectors.list'] = (tx, a, owner) =>
     page(

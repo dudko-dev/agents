@@ -147,6 +147,8 @@ export class VectorsHandler extends Handler {
       const backend = this.backend
       return new Item('migrated', [
         {
+          // Not a row, but the move's to take back when the old index names no model any more.
+          target: new Target('vectorsModel', m),
           digest: digestOf({ model: m }),
           apply: async () => {
             await backend.call('vectors.setModel', { model: m })

@@ -21,7 +21,7 @@ import 'support/contract.dart';
 
 /// The optional operations of the contract this backend does not have: their scenarios are
 /// skipped, and named as skipped.
-const _notHere = {'messages.patchChat'};
+const _notHere = {'messages.patchChat', 'vectors.forget'};
 
 void main() {
   late Directory scratch;

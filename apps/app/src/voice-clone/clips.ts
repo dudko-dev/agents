@@ -1,4 +1,4 @@
-import { STORAGE } from '../storage.ts'
+import { OPEN_AT, STORAGE } from '../storage.ts'
 import { isFrozen } from '../state/other-tabs.ts'
 
 /**
@@ -21,8 +21,11 @@ let opened: Promise<IDBDatabase> | undefined
 
 const open = (): Promise<IDBDatabase> => {
   opened ??= new Promise((resolve, reject) => {
-    const req = indexedDB.open(STORAGE.voices, 1)
-    req.onupgradeneeded = () => req.result.createObjectStore(STORE, { keyPath: 'name' })
+    const req = indexedDB.open(STORAGE.voices, OPEN_AT.voices)
+    req.onupgradeneeded = () => {
+      if (!req.result.objectStoreNames.contains(STORE))
+        req.result.createObjectStore(STORE, { keyPath: 'name' })
+    }
     req.onsuccess = () => {
       const db = req.result
       // "Delete everything" in another tab, or a newer copy: let it go.

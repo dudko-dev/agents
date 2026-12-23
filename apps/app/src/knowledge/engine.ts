@@ -97,7 +97,10 @@ export interface StoredChunk {
 /** Where the index is kept. Every write is one transaction. */
 export interface KnowledgeStore {
   meta(): Promise<IndexMeta | undefined>
-  /** Everything cleared, and the meta written. */
+  /**
+   * The index cleared, and the meta written. Vectors kept with the chunks go with them; a store
+   * that keeps them by the text they were made of (`storage/vectors.ts`) keeps them.
+   */
   reset(meta: IndexMeta): Promise<void>
   docs(): Promise<StoredDoc[]>
   /** Every chunk, one at a time. */
@@ -119,6 +122,11 @@ export interface KnowledgeStore {
    * transaction (another tab may have turned it off or changed it since). False: nothing written.
    */
   putVectors(model: string, vectors: readonly StoredVector[]): Promise<boolean>
+  /**
+   * Only a store that keeps vectors apart from the chunks has it: a pass over every document there
+   * is to index (`all`) has ended, and the vectors no document holds can go. False: not done.
+   */
+  keepIndexed?(all: readonly string[]): Promise<boolean>
 }
 
 /**
@@ -151,6 +159,7 @@ export class MemoryKnowledgeStore implements KnowledgeStore {
     this.docsByKey.clear()
     this.chunksById.clear()
     this.vectorsById.clear()
+    this.model = undefined
     this.stored = meta
   }
   async docs() {
@@ -347,7 +356,6 @@ export class KnowledgeEngine {
       const want: IndexMeta = { format: INDEX_FORMAT, tokenizer: this.tokenizer }
       if (!meta || meta.format !== want.format || meta.tokenizer !== want.tokenizer) {
         await this.store.reset(want)
-        await this.store.resetVectors(undefined)
         return { rebuilt: meta !== undefined }
       }
       for (const doc of await this.store.docs()) this.docs.set(doc.key, doc)
@@ -385,6 +393,15 @@ export class KnowledgeEngine {
       chars: d.chars,
       ...(d.partial ? { partial: true } : {}),
     }))
+  }
+
+  /**
+   * The page's pass over every document there is to index has ended with none unread; `all`: the
+   * documents it put or found unchanged.
+   */
+  async passed(all: readonly string[]): Promise<void> {
+    await this.open()
+    await this.store.keepIndexed?.(all)
   }
 
   /** Index one document (its old chunks replaced). */
@@ -431,6 +448,7 @@ export class KnowledgeEngine {
       if (this.chunkInfo.get(id)!.doc === doc.key) this.chunkInfo.delete(id)
     for (const c of chunks) this.noteChunk(c)
     this.dropStaleVectors(doc.key)
+    await this.takeStored(chunks.map((c) => c.id))
     this.docs.set(doc.key, stored)
     this.index.put(
       doc.key,
@@ -453,6 +471,22 @@ export class KnowledgeEngine {
     }
   }
 
+  /**
+   * The vectors the store already has of these chunks' texts - another tab's worker made them,
+   * or the index is being built again over vectors that were kept - so that they are not counted
+   * as waiting. One that cannot be read is drawn again (`pending`, which looks first too).
+   */
+  private async takeStored(ids: readonly string[]): Promise<void> {
+    const model = this.vectors.model
+    if (model === undefined) return
+    const missing = ids.filter((id) => !this.vectors.has(id, this.chunkInfo.get(id)!.hash))
+    const stored = missing.length ? await this.store.vectorsOf(missing).catch(() => []) : []
+    for (const v of stored) {
+      const info = this.chunkInfo.get(v.id)
+      if (v.model === model && info && info.hash === v.hash) this.vectors.put(v)
+    }
+  }
+
   /** The vectors of a document whose chunk is gone or has another text now. */
   private dropStaleVectors(doc: string): void {
     for (const id of this.vectors.idsOf(doc)) {
@@ -467,7 +501,10 @@ export class KnowledgeEngine {
    */
   async vectorModel(model: string | undefined): Promise<VectorStatus> {
     await this.open()
-    if (model !== this.vectors.model || (model === undefined && this.vectors.size > 0)) {
+    // Off also where none is held here: a store can keep vectors over a rebuilt index.
+    const stale = async () =>
+      this.vectors.size > 0 || (await this.store.vectorModel()) !== undefined
+    if (model !== this.vectors.model || (model === undefined && (await stale()))) {
       if (model !== undefined && (await this.store.vectorModel()) === model) {
         // Another tab's worker moved the vectors to this model already: what it made is kept.
         this.vectors.clear(model)
@@ -721,6 +758,7 @@ export type KnowledgeRequest =
   | { id: number; op: 'open' }
   | { id: number; op: 'put'; doc: KnowledgeDoc }
   | { id: number; op: 'remove'; keys: string[] }
+  | { id: number; op: 'passed'; keys: string[] }
   | { id: number; op: 'search'; request: SearchRequest }
   | { id: number; op: 'vectorModel'; model?: string }
   | { id: number; op: 'vectorStatus' }
@@ -737,6 +775,7 @@ export type KnowledgeResponse =
   | { id: number; op: 'opened'; manifest: ManifestEntry[]; rebuilt: boolean }
   | { id: number; op: 'put'; chars: number; chunks: number }
   | { id: number; op: 'removed' }
+  | { id: number; op: 'passed' }
   | { id: number; op: 'search'; hits: SearchHit[] }
   | {
       id: number
@@ -767,6 +806,9 @@ export const answerKnowledge = async (
       case 'remove':
         await engine.remove(req.keys)
         return { id: req.id, op: 'removed' }
+      case 'passed':
+        await engine.passed(req.keys)
+        return { id: req.id, op: 'passed' }
       case 'search':
         return { id: req.id, op: 'search', hits: await engine.search(req.request) }
       case 'vectorModel':

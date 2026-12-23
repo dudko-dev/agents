@@ -238,6 +238,20 @@ answers to an unknown operation in that form): the caller then stays with `saveC
 carry `messageCount`, the live messages counted in the same transaction; a backend may leave it out,
 and the answer of `patchChat` need not have it (counting costs what the patch spares).
 
+## Vectors
+
+Vectors are keyed by the hash of their text and belong to one current model: `vectors.put` for
+another model, or while none is set, is `model_mismatch`, and `vectors.setModel` of another name
+empties them. `list`, `keep` and `clear` go over all of them.
+
+A backend may also have three more, all or none. `vectors.forget` removes every vector and the
+current model in one step, so that a write still on its way (another tab's, a worker's) is refused
+as before any model was set; `vectors.clear` keeps the name and would take it. `vectors.get` reads
+the vectors of up to 500 text hashes, only while the model it names is current, and
+`vectors.delete` removes those of up to 500; a hash with no vector is left out and is no error.
+A backend without them answers `invalid_argument` "not implemented: <op>"; a host that needs them
+says so and goes without, it does not stand a listing or `clear` in for `forget`.
+
 ## Search
 
 The app searches the agent's files and its past chats (`apps/app/src/knowledge`: a tokenizer, a
@@ -475,6 +489,7 @@ file has its reference...).
 | `chat-save-rows`, `chat-save-errors` | what a save writes (rows, tombstones, references, the header, nothing when nothing differs), renumbering, a refused or crashed save |
 | `merge-case-*` (generated) | every case of `fixtures/merge/cases.json`, run through `messages.saveChat` |
 | `chat-patch` (optional) | a save by what changed: applied only at the counter it names, the rows a whole save would write and no others, every reason it is stale, `messageCount` after each way a message comes and goes |
+| `vectors-by-hash` (optional) | vectors and their model forgotten in one step, then a late write refused; reading and removing by text hash, the current model's and the owner's only; the cap of 500 |
 | `legacy-keys` | the encoded id and the original key beside it |
 | `settings-and-records`, `search-index-vectors`, `import-state` | the rest of the ports |
 | `notices`, `errors-atomic` | the notices; every refusal leaves the store as it was |

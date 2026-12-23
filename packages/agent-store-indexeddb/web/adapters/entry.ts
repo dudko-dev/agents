@@ -14,6 +14,7 @@ import { onStorageChange } from '../../../agent-web/src/sync/notices.ts'
 import { VirtualFileSystem } from '../../../agent-web/src/files/vfs.ts'
 import { VfsSkillStore } from '../../../agent-web/src/learning.ts'
 import { IndexedDbStorage } from '../../src/index.ts'
+import { ConformanceStore } from '../../src/conformance.ts'
 import { moveFromIdb } from '../../src/move/index.ts'
 import { PortChatHistory } from '../../../../apps/app/src/storage/chats.ts'
 import { Workspace } from '../../../../apps/app/src/files/workspace.ts'
@@ -25,6 +26,16 @@ import { PortLessonFiles, PortSkillFiles } from '../../../../apps/app/src/storag
 import { portClips } from '../../../../apps/app/src/storage/voices.ts'
 import { PortRunStore } from '../../../../apps/app/src/storage/runs.ts'
 import { PortSessionStore } from '../../../../apps/app/src/storage/sessions.ts'
+import { IdbKnowledgeStore } from '../../../../apps/app/src/knowledge/db.ts'
+import { dropKnowledgeVectors } from '../../../../apps/app/src/knowledge/drop.ts'
+import { KnowledgeEngine } from '../../../../apps/app/src/knowledge/engine.ts'
+import { PortKnowledgeStore, forgetVectors } from '../../../../apps/app/src/storage/vectors.ts'
+import { FactsStore } from '../../../../apps/app/src/memory/store.ts'
+import * as oldModels from '../../../../apps/app/src/state/models-db.ts'
+import * as oldSettings from '../../../../apps/app/src/state/settings.ts'
+import { PortFactsStore } from '../../../../apps/app/src/storage/memory.ts'
+import { portModels } from '../../../../apps/app/src/storage/models.ts'
+import { PortSettings } from '../../../../apps/app/src/storage/settings.ts'
 
 export {
   ChatHistoryStore,
@@ -38,6 +49,11 @@ export {
 export { moveFromIdb, parseSkillMarkdown }
 export { LessonsStore, PortVfsStore, PortLessonFiles, PortSkillFiles, SkillsStore, VfsSkillStore }
 export { VirtualFileSystem, Workspace, oldClips, portClips }
+export { IdbKnowledgeStore, KnowledgeEngine, PortKnowledgeStore }
+/** The store with its whole contents readable (`conformance.dump`). */
+export { ConformanceStore }
+export { dropKnowledgeVectors, forgetVectors }
+export { FactsStore, PortFactsStore, PortSettings, oldModels, oldSettings, portModels }
 
 /** What a call answered, or the name of what it threw: both sides' answers are compared as data. */
 export const outcome = async (f: () => unknown): Promise<unknown> => {
