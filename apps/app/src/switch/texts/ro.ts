@@ -10,9 +10,11 @@ const texts: SwitchTexts = {
   'run.title': 'În altă filă se scrie un răspuns',
   'run.body': 'Mutarea datelor începe când răspunsul este gata.',
   'run.notNow': 'Nu acum',
-  'gone.title': 'Ce era aici nu mai este pe acest dispozitiv',
+  'notNow.note':
+    '„{notNow}” deschide aplicația cu datele tale așa cum sunt și întreabă din nou la următoarea pornire.',
+  'gone.title': 'Pe acest dispozitiv nu s-au găsit date salvate',
   'gone.body':
-    'Datele aplicației din acest browser au fost șterse. Poți restaura o copie de rezervă sau poți începe de la zero.',
+    'Dacă ai mai folosit aplicația în acest browser, datele ei au fost șterse: poți restaura o copie de rezervă. Sau poți începe de la zero.',
   'gone.empty': 'Începe de la zero',
   'copy.title': 'Pe acest dispozitiv mai există o copie veche a datelor tale',
   'copy.body':
@@ -25,6 +27,8 @@ const texts: SwitchTexts = {
   'wiped.keep': 'Păstrează',
   'error.title': 'Datele aplicației nu pot fi deschise',
   'error.body': 'Încearcă din nou. Dacă nu ajută, poți șterge totul și o poți lua de la capăt.',
+  'error.halfMade':
+    'O parte din datele tale nu este întreagă, așa că nu au fost mutate. Nimic nu a fost șters.',
   'banner.noRoom':
     'Nu există destul spațiu liber pentru mutarea datelor în noua stocare. Sunt folosite ca înainte.',
   'banner.noEstimate':

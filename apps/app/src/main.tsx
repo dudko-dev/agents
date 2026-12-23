@@ -24,6 +24,7 @@ import {
   type AppSettings,
 } from './state/settings.ts'
 import { reloadOnStaleChunks } from './stale-chunks.ts'
+import { answerWhichBuild } from './switch/which-build.ts'
 import { applyAppearance } from './ui/appearance.ts'
 
 // An OAuth answer in the address (a sign-in to an MCP server coming back) is taken out of it
@@ -36,6 +37,8 @@ followReplacements()
 reloadOnStaleChunks()
 // The PWA's service worker: the web app's only (an extension's files are its own shell).
 if (host.features.pwa) registerServiceWorker()
+// The worker asks which build a window is of, before it loads an older one again.
+if (__STORAGE_SWITCH__ && host.features.pwa) answerWhichBuild()
 watchViewport()
 
 /** The language's chunks - the app's catalog and the chat's labels - of the stored choice. */

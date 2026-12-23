@@ -1,20 +1,52 @@
 // What a start with the storage switch asks of the browser (`start.ts`'s `StartEnv`).
 import { IndexedDbStorage } from '@dudko.dev/agent-store-indexeddb'
 import {
-  OLD_DATABASES,
+  addFromIdb,
   isMoveComplete,
   markMoveComplete,
   moveFromIdb,
+  raiseOldDatabases,
 } from '@dudko.dev/agent-store-indexeddb/move'
 import { parseSkillMarkdown } from '@dudko.dev/agent-web'
 import { deleteEverything } from '../state/wipe.ts'
 import { STORAGE, storageKey } from '../storage.ts'
 import type { Flag } from './decide.ts'
-import { answerRunning, holdOldData, oneAtATime, takeOldData } from './locks.ts'
+import { answerRunning, holdOldData, oldDataTaken, oneAtATime, takeOldData } from './locks.ts'
 import { newestOfOld, probeOld } from './probe.ts'
 import type { StartEnv } from './start.ts'
 
 const KEY = storageKey('storage')
+
+/** Of this tab, over its own reloads. */
+export const stay: StartEnv['stay'] = {
+  keep: () => {
+    try {
+      sessionStorage.setItem(storageKey('storage-stay'), '1')
+    } catch {
+      /* no Web Storage: the next load tries the move again */
+    }
+  },
+  take: () => {
+    try {
+      const value = sessionStorage.getItem(storageKey('storage-stay'))
+      sessionStorage.removeItem(storageKey('storage-stay'))
+      return value !== null
+    } catch {
+      return false
+    }
+  },
+}
+
+export const once: StartEnv['once'] = (what) => {
+  try {
+    if (sessionStorage.getItem(storageKey(`storage-once-${what}`)) !== null) return false
+    sessionStorage.setItem(storageKey(`storage-once-${what}`), '1')
+    return true
+  } catch {
+    // Without a note a second time could not be told from the first.
+    return false
+  }
+}
 
 export const flag: StartEnv['flag'] = {
   read: (): Flag => {
@@ -33,17 +65,6 @@ export const flag: StartEnv['flag'] = {
     }
   },
 }
-
-/** An old database at the previous version raised as the move raises it; nothing else changes. */
-const raise = (name: string, version: number): Promise<void> =>
-  new Promise((resolve, reject) => {
-    const req = indexedDB.open(name, version)
-    req.onsuccess = () => {
-      req.result.close()
-      resolve()
-    }
-    req.onerror = () => reject(req.error)
-  })
 
 export const browserEnv = (): StartEnv => {
   let store: Promise<IndexedDbStorage> | undefined
@@ -66,19 +87,26 @@ export const browserEnv = (): StartEnv => {
     markComplete: markMoveComplete,
     probe: probeOld,
     newestOfOld,
-    raiseOld: async (versions) => {
-      const raisedTo: Readonly<Record<string, number>> = OLD_DATABASES
-      for (const [name, version] of Object.entries(versions))
-        if (version < raisedTo[name]!) await raise(name, raisedTo[name]!)
+    raiseOld: (versions, blocked) => raiseOldDatabases(versions, blocked),
+    addOld: async (backend, versions) => {
+      const report = await addFromIdb({ backend, versions, parseSkill: parseSkillMarkdown })
+      if (report.added || report.aside) console.info('[app] added from the old databases', report)
     },
     move: (options) => moveFromIdb({ ...options, parseSkill: parseSkillMarkdown }),
     hasLocks: locks !== undefined,
     answerRunning: () => answerRunning(locks!),
     holdOldData: () => holdOldData(locks!),
     takeOldData: () => takeOldData(locks!),
+    oldDataTaken: () => oldDataTaken(locks!),
     alone: (waiting, act) => oneAtATime(locks, waiting, act),
     deleteEverything,
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    after: (ms, act) => {
+      const timer = setTimeout(act, ms)
+      return () => clearTimeout(timer)
+    },
     reload: () => window.location.reload(),
+    stay,
+    once,
   }
 }

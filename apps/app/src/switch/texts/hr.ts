@@ -10,9 +10,11 @@ const texts: SwitchTexts = {
   'run.title': 'U drugoj kartici nastaje odgovor',
   'run.body': 'Premještanje podataka počet će kad bude gotov.',
   'run.notNow': 'Ne sada',
-  'gone.title': 'Onoga što je bilo ovdje više nema na ovom uređaju',
+  'notNow.note':
+    '„{notNow}” otvara aplikaciju s vašim podacima kakvi jesu i pitat će ponovno pri sljedećem pokretanju.',
+  'gone.title': 'Na ovom uređaju nisu pronađeni spremljeni podaci',
   'gone.body':
-    'Podaci aplikacije u ovom pregledniku su uklonjeni. Možete vratiti sigurnosnu kopiju ili početi ispočetka.',
+    'Ako ste već koristili aplikaciju u ovom pregledniku, njezini su podaci uklonjeni: možete vratiti sigurnosnu kopiju. Ili početi ispočetka.',
   'gone.empty': 'Počni ispočetka',
   'copy.title': 'Na ovom je uređaju još starija kopija vaših podataka',
   'copy.body':
@@ -25,6 +27,7 @@ const texts: SwitchTexts = {
   'wiped.keep': 'Zadrži',
   'error.title': 'Podatke aplikacije nije moguće otvoriti',
   'error.body': 'Pokušajte ponovno. Ako ne pomogne, možete sve izbrisati i početi ispočetka.',
+  'error.halfMade': 'Dio vaših podataka nije potpun pa nisu premješteni. Ništa nije izbrisano.',
   'banner.noRoom':
     'Nema dovoljno slobodnog prostora za premještanje podataka u novu pohranu. Koriste se kao i prije.',
   'banner.noEstimate':

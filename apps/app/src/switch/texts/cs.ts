@@ -9,9 +9,11 @@ const texts: SwitchTexts = {
   'run.title': 'V jiné kartě se píše odpověď',
   'run.body': 'Přesun dat začne, až bude hotová.',
   'run.notNow': 'Teď ne',
-  'gone.title': 'Co tu bylo, už v tomto zařízení není',
+  'notNow.note':
+    '„{notNow}“ otevře aplikaci s vašimi daty tak, jak jsou, a při příštím spuštění se zeptá znovu.',
+  'gone.title': 'V tomto zařízení nebyla nalezena žádná uložená data',
   'gone.body':
-    'Data aplikace v tomto prohlížeči byla odstraněna. Můžete obnovit zálohu, nebo začít s prázdnou aplikací.',
+    'Pokud jste aplikaci v tomto prohlížeči už používali, její data byla odstraněna: můžete obnovit zálohu. Nebo začít s prázdnou aplikací.',
   'gone.empty': 'Začít s prázdnou',
   'copy.title': 'V tomto zařízení je ještě starší kopie vašich dat',
   'copy.body':
@@ -24,6 +26,7 @@ const texts: SwitchTexts = {
   'wiped.keep': 'Ponechat',
   'error.title': 'Data aplikace nelze otevřít',
   'error.body': 'Zkuste to znovu. Pokud to nepomůže, můžete všechno smazat a začít znovu.',
+  'error.halfMade': 'Část vašich dat není úplná, a proto nebyla přesunuta. Nic nebylo smazáno.',
   'banner.noRoom':
     'Na přesun dat do nového úložiště není dost volného místa. Používají se jako dříve.',
   'banner.noEstimate':

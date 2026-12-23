@@ -10,20 +10,24 @@ const texts: SwitchTexts = {
   'run.title': 'Ambue pestañape ojehai hína peteĩ ñembohovái',
   'run.body': 'Ne marandu ñemongu’e oñepyrũta upéva oĩmbávo.',
   'run.notNow': 'Ani ko’ág̃a',
-  'gone.title': 'Pe oĩva’ekue ko’ápe ndaipórivéima ko aparatope',
+  'notNow.note':
+    '“{notNow}” oipe’a aplicación ne marandu reheve oĩháicha, ha oporandu jey oñepyrũ jey vove.',
+  'gone.title': 'Ko aparatope ndojejuhúi marandu oñeñongatuva’ekue',
   'gone.body':
-    'Aplicación marandu ko kundahárape ojepe’a. Ikatu erekupera peteĩ copia de seguridad térã eñepyrũ nandi.',
+    'Ereiporu va’ekue ramo aplicación ko kundahárape, imarandu ojepe’a: ikatu erekupera peteĩ copia de seguridad. Térã eñepyrũ nandi.',
   'gone.empty': 'Eñepyrũ nandi',
   'copy.title': 'Ko aparatope oĩ gueteri peteĩ copia itujavéva ne marandúgui',
   'copy.body': 'Aplicación ñongatuha pyahu nandi. Ikatu erugujey pe copia tuja térã eñepyrũ nandi.',
   'copy.changed': 'Pe copia tuja oñemoambue ipahaite: {date}.',
   'copy.bring': 'Erugujey',
   'wiped.title': 'Ambue versión aplicación mba’e ombogue opa mba’e',
-  'wiped.body': 'Ne marandu peteĩ pehẽ oĩ gueteri ko’ápe. ¿Oñembogue avei hembýva térã oñeñongatu?',
+  'wiped.body': 'Ne marandu peteĩ pehẽ oĩ gueteri ko’ápe. ¿Oñembogue avei hembýva térã oñeheja?',
   'wiped.delete': 'Embogue hembýva',
-  'wiped.keep': 'Eñongatu',
+  'wiped.keep': 'Eheja',
   'error.title': 'Ndaikatúi ojeipe’a aplicación marandu',
   'error.body': 'Eha’ã jey. Upéva noipytyvõiramo, ikatu embogue opa mba’e ha eñepyrũ jey.',
+  'error.halfMade':
+    'Ne marandu peteĩ pehẽ ndoĩmbái, upévare noñembogueraháiri. Mba’eve noñemboguéi.',
   'banner.noRoom':
     'Ndaipóri pa’ũ suficiente oñemongu’e hag̃ua ne marandu pe ñongatuha pyahúpe. Ojeporu yma guaréicha.',
   'banner.noEstimate':

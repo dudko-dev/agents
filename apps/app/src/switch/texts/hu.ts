@@ -10,9 +10,11 @@ const texts: SwitchTexts = {
   'run.title': 'Egy másik lapon válasz készül',
   'run.body': 'Az adatok áthelyezése akkor kezdődik, amikor elkészült.',
   'run.notNow': 'Most nem',
-  'gone.title': 'Ami itt volt, már nincs ezen az eszközön',
+  'notNow.note':
+    'A(z) „{notNow}” a jelenlegi adataival nyitja meg az alkalmazást, és a következő indításkor újra megkérdezi.',
+  'gone.title': 'Ezen az eszközön nem találhatók mentett adatok',
   'gone.body':
-    'Az alkalmazás adatait eltávolították ebből a böngészőből. Visszaállíthat egy biztonsági mentést, vagy üresen kezdhet.',
+    'Ha korábban már használta az alkalmazást ebben a böngészőben, az adatait eltávolították: visszaállíthat egy biztonsági mentést. Vagy üresen kezdhet.',
   'gone.empty': 'Üres kezdés',
   'copy.title': 'Ezen az eszközön még megvan adatai egy régebbi másolata',
   'copy.body':
@@ -25,6 +27,7 @@ const texts: SwitchTexts = {
   'wiped.keep': 'Megtartás',
   'error.title': 'Az alkalmazás adatai nem nyithatók meg',
   'error.body': 'Próbálja újra. Ha nem segít, mindent törölhet, és elölről kezdheti.',
+  'error.halfMade': 'Az adatai egy része hiányos, ezért nem került át. Semmi sem törlődött.',
   'banner.noRoom':
     'Nincs elég szabad hely az adatok új tárolóba helyezéséhez. Ugyanúgy használjuk őket, mint eddig.',
   'banner.noEstimate':

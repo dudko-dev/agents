@@ -46,27 +46,34 @@ export const StorageBanner = ({
     <>
       <p className="offline update" role="status" data-testid="storage-note">
         <span>{texts[`banner.${why === 'ranOut' ? 'noRoom' : why}`]}</span>
-        <button type="button" className="btn btn--small" onClick={() => setBackingUp(true)}>
-          {t('bk.backUp')}
-        </button>
-        {!forGood && (
-          // The next start tries again.
-          <button type="button" className="btn btn--small" onClick={() => window.location.reload()}>
-            {t('ks.semRetry')}
+        {/* One group: on a narrow screen they go under the sentence together. */}
+        <span className="prow__actions">
+          <button type="button" className="btn btn--small" onClick={() => setBackingUp(true)}>
+            {t('bk.backUp')}
           </button>
-        )}
-        {!gone && (
-          <button
-            type="button"
-            className="btn btn--small"
-            onClick={() => {
-              if (forGood) keep()
-              setGone(true)
-            }}
-          >
-            {t('common.dismiss')}
-          </button>
-        )}
+          {!forGood && (
+            // The next start tries again.
+            <button
+              type="button"
+              className="btn btn--small"
+              onClick={() => window.location.reload()}
+            >
+              {t('ks.semRetry')}
+            </button>
+          )}
+          {!gone && (
+            <button
+              type="button"
+              className="btn btn--small"
+              onClick={() => {
+                if (forGood) keep()
+                setGone(true)
+              }}
+            >
+              {t('common.dismiss')}
+            </button>
+          )}
+        </span>
       </p>
       {backingUp && (
         <Suspense fallback={null}>

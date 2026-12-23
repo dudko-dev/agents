@@ -1,6 +1,6 @@
 // What a start finds of the data of before the storage ports, only by reading: nothing here creates
 // a database, raises a version or writes a record.
-import { OLD_DATABASES, STEPS } from '@dudko.dev/agent-store-indexeddb/move'
+import { OLD_DATABASES, STEPS, isHalfMade } from '@dudko.dev/agent-store-indexeddb/move'
 import { BUILT_IN_VERSIONS, STORAGE, storageKey } from '../storage.ts'
 import type { OldData } from './decide.ts'
 
@@ -63,17 +63,21 @@ export interface OldFound {
   versions: Record<string, number>
   /** A provider key in the vault, or the app's settings in `localStorage`. */
   left: boolean
+  /** The databases at the raised version that lack a store of theirs. */
+  halfMade: string[]
 }
 
 export const probeOld = async (): Promise<OldFound> => {
   const versions: Record<string, number> = {}
   let records = false
   let keys = false
+  const halfMade: string[] = []
   for (const [name] of OLD) {
     const db = await openIfThere(name)
     if (!db) continue
     try {
       versions[name] = db.version
+      if (isHalfMade(name, db.version, db.objectStoreNames)) halfMade.push(name)
       for (const step of STEPS) {
         if (records) break
         if (step.database === name) records = (await count(db, step.store)) > 0
@@ -94,6 +98,7 @@ export const probeOld = async (): Promise<OldFound> => {
     },
     versions,
     left: keys || localStorage.getItem(storageKey('settings')) !== null,
+    halfMade,
   }
 }
 

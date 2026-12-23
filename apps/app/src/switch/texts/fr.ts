@@ -10,9 +10,11 @@ const texts: SwitchTexts = {
   'run.title': 'Une réponse est en cours d’écriture dans un autre onglet',
   'run.body': 'Le déplacement de vos données commencera quand elle sera terminée.',
   'run.notNow': 'Pas maintenant',
-  'gone.title': 'Ce qui était ici n’est plus sur cet appareil',
+  'notNow.note':
+    '« {notNow} » ouvre l’application avec vos données telles qu’elles sont, et la question reviendra au prochain démarrage.',
+  'gone.title': 'Aucune donnée enregistrée n’a été trouvée sur cet appareil',
   'gone.body':
-    'Les données de l’application dans ce navigateur ont été supprimées. Vous pouvez restaurer une sauvegarde ou repartir de zéro.',
+    'Si vous avez déjà utilisé l’application dans ce navigateur, ses données ont été supprimées : vous pouvez restaurer une sauvegarde. Ou repartir de zéro.',
   'gone.empty': 'Repartir de zéro',
   'copy.title': 'Une copie plus ancienne de vos données est encore sur cet appareil',
   'copy.body':
@@ -25,6 +27,8 @@ const texts: SwitchTexts = {
   'wiped.keep': 'Le garder',
   'error.title': 'Impossible d’ouvrir les données de l’application',
   'error.body': 'Réessayez. Si cela ne suffit pas, vous pouvez tout supprimer et recommencer.',
+  'error.halfMade':
+    'Une partie de vos données n’est pas complète, elles n’ont donc pas été déplacées. Rien n’a été supprimé.',
   'banner.noRoom':
     'Il n’y a pas assez d’espace libre pour déplacer vos données vers le nouveau stockage. Elles sont utilisées comme avant.',
   'banner.noEstimate':
