@@ -27,6 +27,7 @@ const Map<String, Object> catalogUk = {
   },
   'answerThoughts': 'Роздуми над відповіддю',
   'answerStopped': 'Зупинено.',
+  'answerInterrupted': 'Перервано, перш ніж відповідь була готова.',
   'stepThoughts': 'Роздуми',
   'usageTitle': 'Токени, витрачені на цю відповідь, за видами',
   'planned': 'План',

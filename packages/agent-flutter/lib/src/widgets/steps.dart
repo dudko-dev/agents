@@ -150,8 +150,17 @@ class ChatTag extends StatelessWidget {
 
 /// One tool call.
 class ToolCallRow extends StatefulWidget {
-  const ToolCallRow({super.key, required this.call, this.showUsage = true, this.showTiers = true});
+  const ToolCallRow({
+    super.key,
+    required this.call,
+    this.showUsage = true,
+    this.showTiers = true,
+    this.live = true,
+  });
   final ToolCallView call;
+
+  /// False: the run is gone (an interrupted answer) - a call that had not answered does not spin.
+  final bool live;
   final bool showUsage;
 
   /// The "attempt 1" and "not run again" tags of a step that was handed to a stronger model.
@@ -181,7 +190,7 @@ class _ToolCallRowState extends State<ToolCallRow> {
     final args = previewValue(c.input);
     final earlier = widget.showTiers && c.attempt != null;
     final marks = <Widget>[
-      if (c.calling) AwrSpinner(size: 12, color: t.accent),
+      if (c.calling && widget.live) AwrSpinner(size: 12, color: t.accent),
       if (failed) Text(l.t('failed'), style: t.text(size: 11, color: t.danger)),
       if (widget.showTiers && c.replayed) ChatTag(l.t('replayed'), tooltip: l.t('replayedTitle')),
       if (earlier) ChatTag(l.t('attemptTag', {'n': c.attempt})),
@@ -366,6 +375,7 @@ class StepList extends StatelessWidget {
     this.showReplanFailed = true,
     this.showSubagents = true,
     this.showNotes = true,
+    this.live = true,
     this.notes = const [],
     this.approvals = const [],
     this.subagents = const [],
@@ -391,6 +401,9 @@ class StepList extends StatelessWidget {
 
   /// What the person said while the run went, under the step it reached.
   final bool showNotes;
+
+  /// False: the answer was interrupted ([ChatMessageView.interrupted]).
+  final bool live;
   final List<UserNoteView> notes;
   final List<ApprovalView> approvals;
   final List<SubagentView> subagents;
@@ -558,7 +571,12 @@ class StepList extends StatelessWidget {
                 if (i > 0) const SizedBox(height: 4),
                 () {
                   final c = s.toolCalls[i];
-                  final row = ToolCallRow(call: c, showUsage: showUsage, showTiers: showTiers);
+                  final row = ToolCallRow(
+                    call: c,
+                    showUsage: showUsage,
+                    showTiers: showTiers,
+                    live: live,
+                  );
                   return toolCallBuilder?.call(context, c, row) ?? row;
                 }(),
               ],

@@ -17,6 +17,7 @@ const Map<String, Object> catalogNl = {
   'toolCalls': {'one': '{count} toolaanroep', 'other': '{count} toolaanroepen'},
   'answerThoughts': 'Gedachten over het antwoord',
   'answerStopped': 'Gestopt.',
+  'answerInterrupted': 'Onderbroken voordat het antwoord klaar was.',
   'stepThoughts': 'Gedachten',
   'usageTitle': 'Tokens gebruikt voor dit antwoord, per soort',
   'planned': 'Plan',

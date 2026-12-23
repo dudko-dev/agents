@@ -17,6 +17,7 @@ const Map<String, Object> catalogFi = {
   'toolCalls': {'one': '{count} työkalukutsu', 'other': '{count} työkalukutsua'},
   'answerThoughts': 'Pohdintaa vastauksesta',
   'answerStopped': 'Pysäytetty.',
+  'answerInterrupted': 'Keskeytyi ennen kuin vastaus valmistui.',
   'stepThoughts': 'Pohdintaa',
   'usageTitle': 'Tähän vastaukseen käytetyt tokenit lajeittain',
   'planned': 'Suunnitelma',

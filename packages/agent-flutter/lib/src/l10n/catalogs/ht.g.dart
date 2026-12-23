@@ -17,6 +17,7 @@ const Map<String, Object> catalogHt = {
   'toolCalls': {'one': '{count} apèl zouti', 'other': '{count} apèl zouti'},
   'answerThoughts': 'Refleksyon sou repons lan',
   'answerStopped': 'Kanpe.',
+  'answerInterrupted': 'Repons lan koupe anvan li te fini.',
   'stepThoughts': 'Refleksyon',
   'usageTitle': 'Token ki sèvi pou repons sa a, dapre kalite',
   'planned': 'Plan',

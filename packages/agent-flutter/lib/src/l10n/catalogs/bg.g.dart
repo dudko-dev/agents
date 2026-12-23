@@ -20,6 +20,7 @@ const Map<String, Object> catalogBg = {
   },
   'answerThoughts': 'Размисли над отговора',
   'answerStopped': 'Спряно.',
+  'answerInterrupted': 'Прекъснато, преди отговорът да е готов.',
   'stepThoughts': 'Размисли',
   'usageTitle': 'Токени, изразходвани за този отговор, по вид',
   'planned': 'План',

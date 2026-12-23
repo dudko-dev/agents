@@ -441,7 +441,8 @@ test('a real full quota: the line, Settings and back, a file deleted, saved', as
   await expect(answers(page)).toHaveCount(2)
   await line(page).getByRole('button', { name: 'Try again' }).click()
   await expect(line(page).getByRole('status')).toHaveText('Still not saved. The storage is full.')
-  expect((await saved(page))[0]).toHaveLength(2)
+  // The message was kept as it was sent; its answer did not fit.
+  expect((await saved(page))[0]).toEqual([...whole.slice(0, 3), ''])
 
   // Room is made while this tab is in Settings: a file is deleted (in another tab: the files are
   // on the chat's screen).

@@ -1077,6 +1077,19 @@
   color: var(--awr-danger);
 }
 
+/* An answer saved while it was written and read again with its run gone: said so, nothing spins. */
+.awr-msg__interrupted {
+  display: block;
+  color: var(--awr-muted);
+  font-style: italic;
+}
+.awr-msg__bubble > * + .awr-msg__interrupted {
+  margin-top: 6px;
+}
+.awr-msg--interrupted .awr-spin {
+  display: none;
+}
+
 /* ── Animations ───────────────────────────────────────────────────────────── */
 .awr-spin {
   animation: awr-rotate 0.9s linear infinite;

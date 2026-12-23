@@ -32,6 +32,7 @@
  "toolCalls([1234567])": "⟦en: 1234567⟧ tool calls",
  "answerThoughts": "Thinking about the answer",
  "answerStopped": "Stopped.",
+ "answerInterrupted": "Interrupted before the answer was finished.",
  "stepThoughts": "Thoughts",
  "usageTitle": "Tokens this answer used, by kind",
  "planned": "Plan",

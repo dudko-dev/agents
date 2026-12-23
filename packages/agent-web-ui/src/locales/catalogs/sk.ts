@@ -26,6 +26,7 @@ export const catalog: AgentLabelCatalog = {
   },
   answerThoughts: 'Úvahy nad odpoveďou',
   answerStopped: 'Zastavené.',
+  answerInterrupted: 'Prerušené skôr, než bola odpoveď hotová.',
   stepThoughts: 'Úvahy',
   usageTitle: 'Tokeny spotrebované na túto odpoveď podľa druhu',
   planned: 'Plán',

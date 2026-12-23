@@ -27,6 +27,7 @@ const Map<String, Object> catalogBe = {
   },
   'answerThoughts': 'Разважанні над адказам',
   'answerStopped': 'Спынена.',
+  'answerInterrupted': 'Перарвана, перш чым адказ быў гатовы.',
   'stepThoughts': 'Разважанні',
   'usageTitle': 'Токены, патрачаныя на гэты адказ, па відах',
   'planned': 'План',

@@ -17,6 +17,7 @@ const Map<String, Object> catalogTr = {
   'toolCalls': {'one': '{count} araç çağrısı', 'other': '{count} araç çağrısı'},
   'answerThoughts': 'Yanıt üzerine düşünceler',
   'answerStopped': 'Durduruldu.',
+  'answerInterrupted': 'Yanıt tamamlanmadan kesildi.',
   'stepThoughts': 'Düşünceler',
   'usageTitle': 'Bu yanıtta kullanılan tokenlar, türe göre',
   'planned': 'Plan',

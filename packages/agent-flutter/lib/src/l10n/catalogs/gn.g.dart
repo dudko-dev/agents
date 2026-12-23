@@ -17,6 +17,7 @@ const Map<String, Object> catalogGn = {
   'toolCalls': {'one': '{count} herramienta ñehenói', 'other': '{count} herramienta ñehenói'},
   'answerThoughts': 'Jepy’amongeta mbohovái rehe',
   'answerStopped': 'Ojejoko.',
+  'answerInterrupted': 'Mbohovái oñekytĩ oñemohu’ã mboyve.',
   'stepThoughts': 'Jepy’amongeta',
   'usageTitle': 'Token ojeporúva ko mbohováipe, peteĩteĩ háicha',
   'planned': 'Plan',

@@ -21,6 +21,7 @@ const Map<String, Object> catalogSrLatn = {
   },
   'answerThoughts': 'Razmišljanje o odgovoru',
   'answerStopped': 'Zaustavljeno.',
+  'answerInterrupted': 'Prekinuto pre nego što je odgovor bio gotov.',
   'stepThoughts': 'Razmišljanje',
   'usageTitle': 'Tokeni potrošeni na ovaj odgovor, po vrsti',
   'planned': 'Plan',

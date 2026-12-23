@@ -27,6 +27,7 @@ const Map<String, Object> catalogPl = {
   },
   'answerThoughts': 'Rozważania nad odpowiedzią',
   'answerStopped': 'Zatrzymano.',
+  'answerInterrupted': 'Przerwano, zanim odpowiedź była gotowa.',
   'stepThoughts': 'Rozważania',
   'usageTitle': 'Tokeny zużyte na tę odpowiedź, według rodzaju',
   'planned': 'Plan',

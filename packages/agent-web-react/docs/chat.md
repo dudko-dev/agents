@@ -107,6 +107,15 @@ shows the `answerStopped` label ("Stopped.") in its place - the reducer stores t
 text, so the label follows the UI language (`answerStopped: ''` shows nothing). A chat saved before
 the mark existed has "Stopped." as its content and shows it as it was.
 
+**Saved while it is answered.** `useChatHistory` saves the open chat before its answer is done: the
+message as soon as it is sent (a new chat is in the list at once), then after each step. A page
+reloaded or closed meanwhile shows the turn as it was saved, with `ChatMessage.interrupted` and the
+`answerInterrupted` label under it; nothing spins. The save at the run's end writes the same turn
+(`ChatMessage.runId`), and so does a tab that follows the run. A message that has to wait because
+another tab has the conversation is saved alone until its run begins, and leaves the saved chat if
+it is taken back. The agent's `memory` holds a turn only once its run has ended, so the model does
+not know an interrupted one.
+
 **Scrolling.** While the view is at the end of the transcript it stays there as the answer
 arrives - set before the browser paints, for every change of size (a piece of text, a picture that
 loads, the activity folding, the on-screen keyboard), never animated. Once the person moves up -
@@ -2661,7 +2670,8 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
 - **Frame and transcript:** `emptyState`, `status` *(map by status)*, `history`, `newChat`, `files`,
   `totalUsage`, `showHistory`, `showFiles`, `close`, `steps` *(fn: n)*, `toolCalls` *(fn: n)*,
   `subagents` *(fn: n)*, `skillsUsed` *(fn: names)*, `answerThoughts`, `answerStopped` (in place of
-  the answer of a run stopped before it wrote any), `stepThoughts`, `usageTitle`,
+  the answer of a run stopped before it wrote any), `answerInterrupted` (under an answer whose run
+  was cut off while it was written), `stepThoughts`, `usageTitle`,
   `attachments`, `planned`, `replanned` *(fn: mode, reason)*, `failed`, `toolCostTitle`.
 - **A chat that could not be saved:** `chatUnsaved` *(map by `full` / `outdated` / `other`)*,
   `chatUnsavedElsewhere` *(fn: title)*, `chatUnsavedOpen`, `chatCopy`, `chatCopied`,

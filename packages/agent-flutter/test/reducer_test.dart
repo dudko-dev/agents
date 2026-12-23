@@ -39,6 +39,53 @@ void main() {
     expect(s.messages.last.durationMs, 4000);
   });
 
+  test('a saved unfinished answer is interrupted; the run takes the place of its copy', () {
+    final saved = <String, Object?>{
+      'id': 'msg-3',
+      'role': 'assistant',
+      'content': 'half',
+      'pending': true,
+      'runId': 'r1',
+      'steps': [
+        {'id': 's1', 'status': 'done'},
+        {'id': 's2', 'status': 'running'},
+      ],
+      'subagents': [
+        {'id': 'h', 'status': 'running'},
+      ],
+    };
+    final read = asLoaded(saved);
+    expect(read['pending'], false);
+    expect(read['interrupted'], true);
+    expect((read['steps']! as List).map((x) => (x as Map)['status']), ['done', 'done']);
+    expect(((read['steps']! as List)[1] as Map)['blocked'], true);
+    expect(((read['subagents']! as List)[0] as Map)['status'], 'stopped');
+    final done = <String, Object?>{'id': 'a', 'role': 'assistant', 'pending': false};
+    expect(identical(asLoaded(done), done), true);
+
+    final sent = agentStateReducer(
+      createInitialAgentState(),
+      const SubmittedAction('q', runId: 'r1'),
+    );
+    expect(AgentUiState(sent).messages.map((m) => m.runId), ['r1', 'r1']);
+
+    final loaded = agentStateReducer(
+      createInitialAgentState(),
+      LoadAction([
+        {'id': 'msg-0', 'role': 'user', 'content': 'earlier', 'pending': false, 'runId': 'r0'},
+        {'id': 'msg-2', 'role': 'user', 'content': 'q', 'pending': false, 'runId': 'r1'},
+        saved,
+      ]),
+    );
+    expect(AgentUiState(loaded).messages.last.interrupted, true);
+    final followed = agentStateReducer(
+      loaded,
+      const EventAction({'type': 'run.start', 'goal': 'q', 'runId': 'r1'}, at: 1, remote: true),
+    );
+    expect(AgentUiState(followed).messages.map((m) => m.content), ['earlier', 'q', '']);
+    expect(AgentUiState(followed).messages.last.pending, true);
+  });
+
   test('subagents nest into a tree; a helper asks through the run', () {
     final s = fold([
       {'type': 'run.start', 'goal': 'Go'},

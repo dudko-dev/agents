@@ -17,6 +17,7 @@ const Map<String, Object> catalogHu = {
   'toolCalls': {'one': '{count} eszközhívás', 'other': '{count} eszközhívás'},
   'answerThoughts': 'Gondolatok a válaszról',
   'answerStopped': 'Leállítva.',
+  'answerInterrupted': 'Megszakadt, mielőtt a válasz elkészült volna.',
   'stepThoughts': 'Gondolatok',
   'usageTitle': 'A válaszra felhasznált tokenek, fajtánként',
   'planned': 'Terv',

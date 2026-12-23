@@ -44,6 +44,7 @@ import {
 } from '@dudko.dev/agent-store-indexeddb'
 import {
   byRecency,
+  mergeChatRecord,
   type AttachmentTexts,
   type ChatBase,
   type ChatMark,
@@ -213,13 +214,28 @@ export class PortChatHistory implements ChatRecordStore {
     view: ChatRecord,
     base: ChatBase | undefined,
     texts?: AttachmentTexts,
-  ): Promise<{ record: ChatRecord; merged: boolean; mark: ChatMark }> {
+  ): Promise<{ record: ChatRecord; merged: boolean; mark: ChatMark | undefined }> {
     const taken = take(view, this.state.keyed, base)
     const shown = { ...view, messages: [...view.messages] }
     return this.state.turn(async () => {
       const key = keyOf(taken.id)
       // Asked here, not at the call: a save before this one may have moved what the base saw.
       const seen = base && this.seenBy(key.id, base, taken)
+      // Two cases the backend's writes do not know, left to `mergeChatRecord` on the whole chat:
+      // another window wrote since and what this one saved while it was answering is stored (the
+      // backend's merge would add it again); a turn shown from another tab's run is not written
+      // from here, and what is stored of it must stay (a write of the view would drop it).
+      const drafted = !!base?.drafts?.size && (await this.savedSince(key.id, base, seen, taken))
+      if (drafted || view.messages.some((m) => m.remote && m.runId)) {
+        let merged = false
+        const record = await this.rewrite(taken.id, (stored) => {
+          const since = drafted ? { ...base!, updatedAt: -1 } : base
+          const out = mergeChatRecord(shown, stored, since, texts)
+          merged = out.merged
+          return out.record
+        })
+        return { record, merged, mark: undefined }
+      }
       if (seen?.ordered && !this.state.whole) {
         const head = await this.patch(taken, seen, base!)
         if (head) return this.saved(taken, head, base, shown)
@@ -363,20 +379,37 @@ export class PortChatHistory implements ChatRecordStore {
     id: string,
     merge: (stored: ChatRecord | undefined) => ChatRecord,
   ): Promise<ChatRecord> {
-    return this.state.turn(async () => {
-      for (let attempt = 0; attempt < TRIES; attempt += 1) {
-        const read = await this.read(id)
-        const next = merge(read?.record)
-        if (
-          next === read?.record ||
-          (await this.write(take(next, this.state.keyed), read?.head ?? null))
-        ) {
-          announce(this.dbName, 'chats', 'put', id)
-          return next
-        }
+    return this.state.turn(() => this.rewrite(id, merge))
+  }
+
+  /** `putMerged`, in the turn of its caller. */
+  private async rewrite(
+    id: string,
+    merge: (stored: ChatRecord | undefined) => ChatRecord,
+  ): Promise<ChatRecord> {
+    for (let attempt = 0; attempt < TRIES; attempt += 1) {
+      const read = await this.read(id)
+      const next = merge(read?.record)
+      if (
+        next === read?.record ||
+        (await this.write(take(next, this.state.keyed), read?.head ?? null))
+      ) {
+        announce(this.dbName, 'chats', 'put', id)
+        return next
       }
-      throw new Error(`the chat "${id}" kept changing while it was written`)
-    })
+    }
+    throw new Error(`the chat "${id}" kept changing while it was written`)
+  }
+
+  /** The stored chat was written after what `base` stands for. */
+  private async savedSince(
+    chatId: string,
+    base: ChatBase,
+    seen: Seen | undefined,
+    taken: Taken,
+  ): Promise<boolean> {
+    const head = await this.head(chatId)
+    return !!head && Number(head.changeSeq) > this.baseOf(base, seen, taken).changeSeq
   }
 
   delete(id: string): Promise<void> {

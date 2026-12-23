@@ -88,7 +88,7 @@ export type AgentAction =
    * The user sent a goal and this tab's run is getting going: its turn is shown at once (a
    * user message and a pending answer), until the run's `run.start` takes its place.
    */
-  | { type: 'submitted'; goal: string; attachments?: ChatAttachment[] }
+  | { type: 'submitted'; goal: string; runId?: string; attachments?: ChatAttachment[] }
 
 interface EventContext {
   at?: number
@@ -869,6 +869,35 @@ const finalizeAssistant = (
   return messages
 }
 
+/**
+ * A message as a saved chat is shown: an answer saved while it was being written was interrupted,
+ * and nothing of its run goes on - a step still running did not finish, a helper was stopped. Any
+ * other message as it is (the very object).
+ */
+export const asLoaded = (m: ChatMessage): ChatMessage => {
+  if (!m.pending) return m
+  if (m.role !== 'assistant') return { ...m, pending: false }
+  return {
+    ...m,
+    pending: false,
+    interrupted: true,
+    ...(m.steps
+      ? {
+          steps: m.steps.map((s) =>
+            s.status === 'running' ? { ...s, status: 'done' as const, blocked: true } : s,
+          ),
+        }
+      : {}),
+    ...(m.subagents
+      ? {
+          subagents: m.subagents.map((s) =>
+            s.status === 'running' ? { ...s, status: 'stopped' as const } : s,
+          ),
+        }
+      : {}),
+  }
+}
+
 /** Duration of the current run at `at`, when both ends are known. */
 const runDuration = (state: AgentUiState, at?: number): Partial<ChatMessage> =>
   at !== undefined && state.runStartedAt !== undefined
@@ -1067,6 +1096,14 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
       const assistantId = kept ? kept.assistantId : `msg-${base.seq + 1}`
       // When the turn began: what places it among another tab's turns when both save the chat.
       const began = ctx.at !== undefined ? { startedAt: ctx.at } : {}
+      const of = event.runId ? { runId: event.runId } : {}
+      // A copy of this run's turn already in view (read from a saved chat while the run goes on in
+      // another tab, or the interrupted turn a resume takes up again) gives way to this one.
+      const transcript = event.runId
+        ? base.messages.filter(
+            (m) => m.runId !== event.runId || m.id === userId || m.id === assistantId,
+          )
+        : base.messages
       const user: ChatMessage = {
         id: userId,
         role: 'user',
@@ -1074,6 +1111,7 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
         pending: false,
         ...(ctx.remote ? { remote: true as const } : {}),
         ...began,
+        ...of,
         ...(ctx.attachments?.length ? { attachments: ctx.attachments } : {}),
       }
       const assistant: ChatMessage = {
@@ -1083,6 +1121,7 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
         pending: true,
         ...(ctx.remote ? { remote: true as const } : {}),
         ...began,
+        ...of,
       }
       return {
         ...base,
@@ -1094,7 +1133,7 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
         runStartedAt: ctx.at,
         runMessageId: assistantId,
         messages: kept
-          ? base.messages.map((m) =>
+          ? transcript.map((m) =>
               m.id === userId
                 ? {
                     ...user,
@@ -1104,7 +1143,7 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
                   ? assistant
                   : m,
             )
-          : [...base.messages, user, assistant],
+          : [...transcript, user, assistant],
         seq: kept ? base.seq : base.seq + 2,
       }
     }
@@ -1811,6 +1850,7 @@ export const agentStateReducer = (state: AgentUiState, action: AgentAction): Age
       if (state.submitted) return state
       const userId = `msg-${state.seq}`
       const assistantId = `msg-${state.seq + 1}`
+      const of = action.runId ? { runId: action.runId } : {}
       return {
         ...state,
         submitted: { userId, assistantId },
@@ -1821,9 +1861,10 @@ export const agentStateReducer = (state: AgentUiState, action: AgentAction): Age
             role: 'user',
             content: action.goal,
             pending: false,
+            ...of,
             ...(action.attachments?.length ? { attachments: action.attachments } : {}),
           },
-          { id: assistantId, role: 'assistant', content: '', pending: true },
+          { id: assistantId, role: 'assistant', content: '', pending: true, ...of },
         ],
         seq: state.seq + 2,
       }
@@ -1903,7 +1944,7 @@ export const agentStateReducer = (state: AgentUiState, action: AgentAction): Age
       return {
         ...createInitialAgentState(),
         status: state.status,
-        messages: action.messages.map((m) => (m.pending ? { ...m, pending: false } : m)),
+        messages: action.messages.map(asLoaded),
         totalUsage: action.totalUsage ?? emptyUsage(),
         seq: maxSeq,
         learned: state.learned,

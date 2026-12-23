@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { loadAgentCore } from '@dudko.dev/agent-web-ui'
 import {
   ChatHistoryStore,
+  asLoaded,
   chatTitle,
   followOtherTabs,
   mergeChatRecord,
@@ -153,6 +154,68 @@ const writeChat = async (
   return saveChat(store, view, base, texts)
 }
 
+/**
+ * How far the answer being written here has come: its turn, and the steps and tool calls that have
+ * finished. A new value is a new save; `undefined` while no answer of this window's is written.
+ */
+const progressOf = (messages: ChatMessage[]): string | undefined => {
+  const turn = messages.find((m) => m.pending && !m.remote)
+  if (!turn) return undefined
+  const steps = turn.steps ?? []
+  return [
+    turn.id,
+    turn.runId,
+    steps.filter((s) => s.status === 'done').length,
+    steps.reduce((n, s) => n + s.toolCalls.filter((c) => c.status === 'done').length, 0),
+    turn.notes?.length ?? 0,
+    turn.approvals?.length ?? 0,
+  ].join(' ')
+}
+
+/**
+ * The id each of `drafts` has in the record written: its own, unless a merge renumbered it. A
+ * message is told by its run and role; two windows' unanswered turns read the same, so by what it
+ * says only when it has no run id - the last such one, where a merge puts this window's.
+ */
+const storedIds = (record: ChatRecord, drafts: ChatMessage[]): Map<string, string> => {
+  const taken = new Set<ChatMessage>()
+  const out = new Map<string, string>()
+  const newestFirst = [...record.messages].reverse()
+  for (const draft of [...drafts].reverse()) {
+    const at = newestFirst.find(
+      (m) =>
+        !taken.has(m) &&
+        m.role === draft.role &&
+        (draft.runId
+          ? m.runId === draft.runId
+          : m.content === draft.content && m.startedAt === draft.startedAt),
+    )
+    if (!at) continue
+    taken.add(at)
+    out.set(draft.id, at.id)
+  }
+  return out
+}
+
+/**
+ * A run followed here from the tab that writes it, and `record` says nothing more than the screen:
+ * each of its messages is shown, or is a copy of that run's turn saved while it was written. Showing
+ * it would add nothing, and would take away what the screen says about that run.
+ */
+const onlyTheFollowed = (record: ChatRecord, messages: ChatMessage[]): boolean => {
+  const followed = new Set(
+    messages.filter((m) => m.remote && m.runId).map((m) => `${m.role} ${m.runId}`),
+  )
+  if (followed.size === 0) return false
+  return record.messages.every(
+    (m) =>
+      ((m.role === 'user' || m.pending) && followed.has(`${m.role} ${m.runId}`)) ||
+      messages.some(
+        (v) => !v.remote && v.id === m.id && v.role === m.role && v.content === m.content,
+      ),
+  )
+}
+
 const sameMessages = (a: ChatMessage[], b: ChatMessage[]): boolean =>
   a.length === b.length && a.every((m, i) => m === b[i])
 
@@ -174,6 +237,12 @@ const tell = (
  * and image attachments — and switch between them. Each chat id is also the
  * agent's memory session, so with a persistent `memory` (IndexedDBStore) a
  * reopened chat continues with the model's context intact.
+ *
+ * The open chat is saved while its answer is written too: the message as soon as it is sent (so a
+ * new chat is in the list at once), and what is answered after each step. A page that is reloaded
+ * or closed meanwhile shows that turn as it was saved, said to be interrupted
+ * (`ChatMessage.interrupted`); the save at the run's end writes the same turn, not another one. The
+ * agent's memory holds the turn only once the run has ended.
  *
  * Several tabs: the list follows what other tabs of the site save (the store's `chats`
  * notices), the open chat is read again when another tab saved it and nothing runs here, and a
@@ -341,20 +410,116 @@ export const useChatHistory = (
   const show = useCallback((record: ChatRecord, mark: ChatMark | undefined) => {
     shownRef.current += 1
     createdRef.current.set(record.id, record.createdAt)
+    // A turn followed here from the tab that runs it, and saved there only as far as it had come:
+    // the copy on the screen is the fuller one, and stays.
+    const followed = new Map(
+      agentRef.current.messages
+        .filter((m) => m.remote && m.runId)
+        .map((m) => [`${m.role} ${m.runId}`, m]),
+    )
+    // What is shown is what is known: an answer saved while it was written is shown as interrupted,
+    // and that is no change of this window's to save.
+    const messages = record.messages.map((m) =>
+      asLoaded((m.pending && followed.get(`${m.role} ${m.runId}`)) || m),
+    )
     baseRef.current = {
       id: record.id,
       store: storeRef.current,
-      known: new Set(record.messages),
+      known: new Set(messages),
       updatedAt: record.updatedAt,
       mark,
     }
     loadingRef.current ??= agentRef.current.messages
     agentRef.current.loadChat({
       sessionId: record.id,
-      messages: record.messages,
+      messages,
       totalUsage: record.totalUsage,
     })
   }, [])
+
+  /**
+   * The message saved as it was sent went back to the person before its run began, and nothing is
+   * left of the chat: the chat that it alone made goes with it.
+   */
+  const withdraw = async (id: string, base: ChatBase) => {
+    if (base.known.size > 0) return
+    const drafted = new Set(base.drafts?.values())
+    try {
+      const record = await store.get(id)
+      if (!record || !record.messages.every((m) => drafted.has(m.id))) return
+      await store.delete(id)
+      if (baseRef.current === base) baseRef.current = undefined
+      await refresh()
+    } catch (error) {
+      console.warn('[agent-web-react] a message taken back is still saved:', error)
+    }
+  }
+
+  // The message of the turn last saved while it was answered.
+  const sentRef = useRef<ChatMessage>(undefined)
+
+  /**
+   * Save the open chat while its answer is still written here. Nothing is shown from it (the run
+   * goes on), and a failure is left to the save at the run's end to tell of.
+   */
+  const writeDraft = useCallback(
+    async (id: string, at: number) => {
+      const current = agentRef.current
+      // (`enabled`: switched off while the save waited its turn - a tab that deletes everything.)
+      if (!enabledRef.current || current.sessionId !== id || loadingRef.current) return
+      const { totalUsage } = current
+      let { messages } = current
+      const base = baseOf(id)
+      if (progressOf(messages) === undefined) {
+        // The turn shown as sent went back to wait (another tab has the conversation): its message
+        // stays saved, with no answer under it that nobody is writing.
+        const sent = sentRef.current
+        if (!current.sessionBusy || !sent || !base?.drafts?.has(sent.id)) return
+        messages = [...messages, sent]
+      }
+      const drafts = messages.filter((m) => !m.remote && !base?.known.has(m))
+      const now = Date.now()
+      const createdAt = createdRef.current.get(id) ?? now
+      createdRef.current.set(id, createdAt)
+      const view: ChatRecord = {
+        id,
+        title: chatTitle(messages, textsRef.current),
+        createdAt,
+        updatedAt: now,
+        messages,
+        totalUsage,
+      }
+      const existed = !!base && baseRef.current?.store === store
+      const shown = shownRef.current
+      let out: Awaited<ReturnType<typeof writeChat>>
+      try {
+        out = await writeChat(store, kept, view, base, textsRef.current, at, existed)
+      } catch (error) {
+        console.warn('[agent-web-react] a chat was not saved while it was answered:', error)
+        return
+      }
+      if (out === SKIPPED || out === GONE || shownRef.current !== shown) return
+      sentRef.current = drafts.filter((m) => m.role === 'user').at(-1)
+      const { record, merged, mark } = out
+      const open = agentRef.current.sessionId
+      if (open === id || baseRef.current?.id !== open) {
+        baseRef.current = {
+          id,
+          store,
+          known: base?.known ?? new Set(),
+          // Another window wrote meanwhile: the next save merges too, over these drafts. What the
+          // store answered is not on the screen, so no mark stands for it: a store that writes
+          // only what changed would take the other window's messages for removed.
+          updatedAt: merged ? (base?.updatedAt ?? 0) : record.updatedAt,
+          ...(merged ? {} : { mark }),
+          drafts: storedIds(record, drafts),
+        }
+      }
+      await refresh()
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [store, kept, refresh],
+  )
 
   /**
    * Write the open chat as this tab shows it NOW. In the chat's turn (`kept.turn`); `at`: when
@@ -366,15 +531,20 @@ export const useChatHistory = (
       // A run going on here (this tab's or a followed one): its end comes back to this.
       if (current.sessionId !== id || current.isRunning) return
       const { messages, totalUsage, remote } = current
-      if (messages.length === 0) return
       const base = baseOf(id)
+      // Saved while it was answered: written again, however the view reads now.
+      const drafted = !!base?.drafts?.size
+      if (messages.length === 0) {
+        if (drafted && !loadingRef.current) await withdraw(id, base!)
+        return
+      }
       // The same transcript (the very objects read or written): nothing new. A record being
       // loaded: what shows now is what it replaces (the render that shows it comes back here).
-      if (loadingRef.current || unchangedSince(messages, base)) return
+      if (loadingRef.current || (!drafted && unchangedSince(messages, base))) return
       // A run of another tab's is saved by that tab: what this one shows of it is a copy. A turn
       // of this tab's own that is not saved yet is saved all the same: this tab ran it and heard
       // that tab's run before its save began (a tab the browser froze, waking to what was posted).
-      if (remote && !ownUnsaved(messages, base)) return
+      if (remote && !drafted && !ownUnsaved(messages, base)) return
       // These very messages went to the store this hook had before: its failure stays with that
       // one. The next change is saved here.
       if (handedRef.current?.messages === messages && handedRef.current.store !== store) return
@@ -395,6 +565,9 @@ export const useChatHistory = (
         messages,
         totalUsage,
       }
+      // Nothing of this window's is new: all that there is to write is that a message saved as sent
+      // went back to the person.
+      const withdrawal = drafted && !messages.some((m) => !m.remote && !base!.known.has(m))
       // Another tab may have saved this chat since (it ran a turn while this one waited).
       const shown = shownRef.current
       let out: Awaited<ReturnType<typeof writeChat>>
@@ -415,20 +588,25 @@ export const useChatHistory = (
       // chat anew, or another), or shows a new chat that has its own base by now.
       const moved = shownRef.current !== shown
       const open = agentRef.current.sessionId
+      // Taking a message back shows nothing: drawing the record anew would take the message that
+      // was just handed back off the screen. The next save here merges.
+      const quiet = merged && withdrawal
       if (moved) took(view)
       else if (open === id || baseRef.current?.id !== open) {
-        baseRef.current = {
-          id,
-          store,
-          known: new Set(merged ? record.messages : messages),
-          updatedAt: record.updatedAt,
-          mark,
-        }
+        baseRef.current = quiet
+          ? { id, store, known: base!.known, updatedAt: base!.updatedAt }
+          : {
+              id,
+              store,
+              known: new Set(merged ? record.messages : messages),
+              updatedAt: record.updatedAt,
+              mark,
+            }
       }
       saved(id, again)
       await refresh()
       // What was saved holds the other tab's turn too: show that.
-      if (merged && !moved && agentRef.current.sessionId === id) show(record, mark)
+      if (merged && !quiet && !moved && agentRef.current.sessionId === id) show(record, mark)
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [store, kept, show, failed, saved],
@@ -549,6 +727,7 @@ export const useChatHistory = (
         // While it was read, a turn of this tab's may have settled here: saved, not replaced.
         if (!record || !settled()) return
         if (unsavedHere(agentRef.current.messages, id)) return saveStep(id)
+        if (onlyTheFollowed(record, agentRef.current.messages)) return
         show(record, record.mark)
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -695,6 +874,20 @@ export const useChatHistory = (
 
   // Save the open chat whenever its transcript settles (not on every streamed token).
   const { messages, totalUsage, sessionId, isRunning, remote } = agent
+  // ...and while it is answered: when the message is sent, after each step, and when it goes to
+  // wait for another tab instead.
+  const waiting = agent.sessionBusy ? 'waiting' : undefined
+  const progress = isRunning ? (progressOf(messages) ?? waiting) : undefined
+  useEffect(() => {
+    if (!enabled || loading || progress === undefined) return
+    const at = keptRef.current.now()
+    void serially(() =>
+      within(
+        keptRef.current.turn(sessionId, () => writeDraft(sessionId, at)),
+        WAIT_MS,
+      ),
+    ).catch(() => {})
+  }, [enabled, loading, progress, sessionId, serially, writeDraft])
   useEffect(() => {
     if (!enabled || loading || isRunning) return
     // Another tab saved it while a run went on here: read it - this tab's own unsaved turn, if
@@ -704,7 +897,8 @@ export const useChatHistory = (
       void reread(sessionId).catch(() => {})
       return
     }
-    if (messages.length === 0) return
+    // Nothing shown, and nothing saved as it was answered that would have to be taken back.
+    if (messages.length === 0 && !baseRef.current?.drafts?.size) return
     const at = keptRef.current.now()
     void serially(() => saveStep(sessionId, at)).catch(() => {})
   }, [

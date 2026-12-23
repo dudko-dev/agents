@@ -32,6 +32,7 @@
  "toolCalls([1234567])": "⟦nl: 1234567⟧ toolaanroepen",
  "answerThoughts": "Gedachten over het antwoord",
  "answerStopped": "Gestopt.",
+ "answerInterrupted": "Onderbroken voordat het antwoord klaar was.",
  "stepThoughts": "Gedachten",
  "usageTitle": "Tokens gebruikt voor dit antwoord, per soort",
  "planned": "Plan",

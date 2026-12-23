@@ -32,6 +32,7 @@
  "toolCalls([1234567])": "⟦qu: 1234567⟧ herramienta waqyaykuna",
  "answerThoughts": "Kutichiymanta yuyaykuy",
  "answerStopped": "Sayachisqa.",
+ "answerInterrupted": "Manaraq kutichiy tukuchkaptinmi kuchusqa karqan.",
  "stepThoughts": "Yuyaykuy",
  "usageTitle": "Kay kutichiypaq tokenkuna llamk’achisqa, sapa laya",
  "planned": "Plan",

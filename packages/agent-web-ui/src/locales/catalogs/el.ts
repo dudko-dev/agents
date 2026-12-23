@@ -16,6 +16,7 @@ export const catalog: AgentLabelCatalog = {
   toolCalls: { one: '{count} κλήση εργαλείου', other: '{count} κλήσεις εργαλείων' },
   answerThoughts: 'Σκέψεις για την απάντηση',
   answerStopped: 'Διακόπηκε.',
+  answerInterrupted: 'Διακόπηκε πριν ολοκληρωθεί η απάντηση.',
   stepThoughts: 'Σκέψεις',
   usageTitle: 'Tokens που χρησιμοποιήθηκαν για αυτή την απάντηση, ανά είδος',
   planned: 'Σχέδιο',

@@ -14,11 +14,13 @@ import {
   useChatHistory,
   type AgentAction,
   type AgentUiState,
+  type ChatBase,
   type ChatRecord,
   type StorageChange,
   type UseAgentReturn,
   type UseChatHistoryReturn,
 } from '../dist/index.js'
+import type { AgentEvent } from '@dudko.dev/agent-web'
 
 // `useChatHistory` in one tab while another tab of the same chat runs and saves - placed frame by
 // frame (tests/helpers/render-hook.ts): a render committed with its save effect not run yet, the
@@ -85,10 +87,14 @@ const useFakeAgent = (): FakeAgent => {
   } as unknown as FakeAgent
 }
 
-/** A's store, counting what it read and wrote - and able to hold a read until the test lets it. */
+/**
+ * A's store, counting what it read and wrote - and able to hold a read until the test lets it.
+ * `writes` are saves of settled chats; a save of an answer still being written is in `drafts`.
+ */
 class TabStore extends ChatHistoryStore {
   reads = 0
   writes = 0
+  drafts = 0
   lists = 0
   hold: Promise<void> | undefined
   override async get(id: string): Promise<ChatRecord | undefined> {
@@ -107,7 +113,8 @@ class TabStore extends ChatHistoryStore {
     merge: (stored: ChatRecord | undefined) => ChatRecord,
   ): Promise<ChatRecord> {
     const record = await super.putMerged(id, merge)
-    this.writes += 1
+    if (record.messages.some((m) => m.pending)) this.drafts += 1
+    else this.writes += 1
     return record
   }
 }
@@ -128,10 +135,13 @@ interface Tabs {
 }
 
 /** One chat in two tabs: B saved its first turn, A opened it. */
-const twoTabs = async (t: TestContext): Promise<Tabs> => {
+const twoTabs = async (
+  t: TestContext,
+  makeStore: (db: string) => TabStore = (db) => new TabStore({ dbName: db }),
+): Promise<Tabs> => {
   mock.timers.enable({ apis: ['setTimeout'] })
   const db = freshDb()
-  const storeA = inTab('A', () => new TabStore({ dbName: db }))
+  const storeA = inTab('A', () => makeStore(db))
   const storeB = inTab('B', () => new ChatHistoryStore({ dbName: db }))
   const first = await inTab('B', () =>
     saveChat(
@@ -360,7 +370,10 @@ test('chat history: a save waiting its turn when this tab starts its next run - 
   release()
   await a.until(() => storeA.reads > reads, 'the slow read')
   await a.settle()
-  assert.equal(storeA.writes, 0, 'nothing saved while the run goes on')
+  assert.equal(storeA.writes, 0, 'no settled save while the run goes on')
+  await a.until(() => storeA.drafts > 0, 'the running turn saved')
+  const running3 = await tabs.stored()
+  assert.deepEqual(running3, [...ORDERED, 'third job', 'Third.'], 'as far as it has come')
   assert.equal(a.result.current.agent.isRunning, true)
   assert.deepEqual(
     contents(a.result.current.agent.messages),
@@ -495,3 +508,156 @@ for (const saved of [false, true]) {
     assert.equal(await store.get('none'), undefined)
   })
 }
+
+/** A's store that hands out a mark with every save, as the store on the storage ports does. */
+class MarkStore extends TabStore {
+  bases: (ChatBase | undefined)[] = []
+  merged: boolean[] = []
+  override async save(
+    view: ChatRecord,
+    base: ChatBase | undefined,
+    texts?: Parameters<TabStore['save']>[2],
+  ) {
+    this.bases.push(base)
+    const out = await super.save(view, base, texts)
+    this.merged.push(out.merged)
+    return { ...out, mark: `m${this.bases.length}` }
+  }
+}
+
+const toolTurn = (runId: string, at: number): AgentAction[] => {
+  const step = { id: 's1', description: 'Look' }
+  return (
+    [
+      { type: 'run.start', goal: 'first job', runId },
+      { type: 'plan.created', plan: { thought: '', steps: [step] } },
+      { type: 'step.start', step, index: 1, total: 1 },
+      { type: 'step.tool-call', step, name: 'look', input: {} },
+      { type: 'step.tool-result', step, name: 'look', output: 'found', ok: true },
+    ] as AgentEvent[]
+  ).map((event) => ({ type: 'event', event, at }) as AgentAction)
+}
+
+test('chat history: a save while answering that merged keeps no mark - its answer is not on the screen', async (t) => {
+  const tabs = await twoTabs(t, (db) => new MarkStore({ dbName: db }))
+  const { a, saveB, dispatchA, storeA } = tabs
+  const store = storeA as MarkStore
+  await saveB()
+  dispatchA([running, ...toolTurn('r1', 100).slice(0, 1)])
+  await a.flush()
+  await a.until(() => store.merged.length === 1, 'the message saved as sent')
+  await a.settle()
+  assert.equal(store.merged[0], true, 'merged over B’s turn')
+  dispatchA(toolTurn('r1', 100).slice(1))
+  await a.flush()
+  await a.until(() => store.merged.length === 2, 'the tool call saved')
+  await a.settle()
+  assert.equal(store.bases[1]?.mark, undefined)
+  assert.equal(store.bases[1]?.drafts?.size, 2)
+  dispatchA([T1[2], ready])
+  await a.settle(() => storeA.writes > 0, 'A’s save at the end')
+  await a.settle()
+  assert.deepEqual(await tabs.stored(), [
+    'hello',
+    'Hi.',
+    'first job',
+    'First.',
+    'second job',
+    'Second.',
+  ])
+})
+
+test('chat history: a message taken back does not take a chat another tab wrote into', async (t) => {
+  const tabs = await twoTabs(t)
+  const { a, dispatchA, storeA } = tabs
+  a.result.current.history.newChat()
+  await a.settle(() => a.result.current.agent.messages.length === 0, 'a new chat')
+  const id = a.result.current.agent.sessionId
+  dispatchA([running, { type: 'submitted', goal: 'taken back' }])
+  await a.flush()
+  await a.until(() => storeA.drafts > 0, 'saved as sent')
+  await a.settle()
+  // Another tab writes into that chat.
+  const other = new ChatHistoryStore({ dbName: storeA.dbName })
+  await other.putMerged(id, (stored) => ({
+    ...stored!,
+    updatedAt: stored!.updatedAt + 1,
+    messages: [...stored!.messages, msg('msg-9', 'user', 'theirs')],
+  }))
+  dispatchA([{ type: 'event', event: { type: 'stopped' } as AgentEvent }, ready])
+  await a.settle()
+  await a.settle()
+  assert.deepEqual(contents((await storeA.get(id))?.messages), ['taken back', '', 'theirs'])
+})
+
+test('chat history: a message taken back before its run began leaves no chat of its own', async (t) => {
+  const tabs = await twoTabs(t)
+  const { a, dispatchA, storeA } = tabs
+  a.result.current.history.newChat()
+  await a.settle(() => a.result.current.agent.messages.length === 0, 'a new chat')
+  const id = a.result.current.agent.sessionId
+  dispatchA([running, { type: 'submitted', goal: 'taken back' }])
+  await a.flush()
+  await a.until(() => storeA.drafts > 0, 'saved as sent')
+  await a.settle()
+  dispatchA([{ type: 'event', event: { type: 'stopped' } as AgentEvent }, ready])
+  await a.settle(
+    () => !a.result.current.history.chats.some((c) => c.id === id),
+    'the chat gone from the list',
+  )
+  assert.equal(await storeA.get(id), undefined)
+})
+
+test('chat history: two unanswered turns read the same - each window takes back only its own', async (t) => {
+  const tabs = await twoTabs(t)
+  const { a, dispatchA, storeA } = tabs
+  // Another window's message, saved as sent: unanswered, in the ids this one will mint too.
+  await tabs.saveB([{ type: 'submitted', goal: 'theirs', runId: 'rb' }])
+  dispatchA([running, { type: 'submitted', goal: 'mine', runId: 'ra' }])
+  await a.flush()
+  await a.until(() => storeA.drafts > 0, 'saved as sent')
+  await a.settle()
+  assert.deepEqual(await tabs.stored(), ['hello', 'Hi.', 'theirs', '', 'mine', ''])
+  dispatchA([{ type: 'event', event: { type: 'stopped' } as AgentEvent }, ready])
+  await a.settle(() => storeA.writes + storeA.drafts > 1, 'the message taken back')
+  await a.settle()
+  assert.deepEqual(await tabs.stored(), ['hello', 'Hi.', 'theirs', ''])
+  assert.deepEqual(contents(a.result.current.agent.messages), ['hello', 'Hi.'], 'not drawn anew')
+})
+
+test('chat history: a message that goes to wait for another window stays saved, with no answer under it', async (t) => {
+  const tabs = await twoTabs(t)
+  const { a, dispatchA, storeA } = tabs
+  dispatchA([running, { type: 'submitted', goal: 'wait for me', runId: 'ra' }])
+  await a.flush()
+  await a.until(() => storeA.drafts > 0, 'saved as sent')
+  await a.settle()
+  dispatchA({
+    type: 'event',
+    event: { type: 'session.busy', sessionId: 'c', heldBy: 'another-tab' } as AgentEvent,
+    goal: 'wait for me',
+  })
+  await a.flush()
+  await a.settle(() => storeA.writes > 0, 'saved without the answer')
+  await a.settle()
+  assert.deepEqual(await tabs.stored(), ['hello', 'Hi.', 'wait for me'])
+})
+
+test('chat history: the answer followed here stays when this tab writes before the other tab saved its own', async (t) => {
+  const tabs = await twoTabs(t)
+  const { a, dispatchA, storeA } = tabs
+  // The other tab saved its message as it was sent, and nothing since (it sleeps).
+  await tabs.saveB([{ type: 'submitted', goal: 'second job', runId: 'r2' }])
+  dispatchA([{ type: 'remote', remote: { running: true, runId: 'r2' } }, ...relayed(T2)])
+  await a.flush()
+  dispatchA({ type: 'remote', remote: { running: false, ended: 'done' } })
+  await a.settle()
+  dispatchA([running, ...T3, ready])
+  await a.flush()
+  // (Counted as a draft: the record still holds the other tab's unanswered turn.)
+  await a.settle(() => storeA.drafts > 0, 'A’s save')
+  await a.settle()
+  const shown = ['hello', 'Hi.', 'second job', 'Second.', 'third job', 'Third.']
+  assert.deepEqual(contents(a.result.current.agent.messages), shown)
+  assert.deepEqual(await tabs.stored(), ['hello', 'Hi.', 'second job', '', 'third job', 'Third.'])
+})

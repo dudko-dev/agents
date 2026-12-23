@@ -27,6 +27,7 @@ const Map<String, Object> catalogRu = {
   },
   'answerThoughts': 'Размышления над ответом',
   'answerStopped': 'Остановлено.',
+  'answerInterrupted': 'Прервано до того, как ответ был готов.',
   'stepThoughts': 'Размышления',
   'usageTitle': 'Токены, потраченные на этот ответ, по видам',
   'planned': 'План',

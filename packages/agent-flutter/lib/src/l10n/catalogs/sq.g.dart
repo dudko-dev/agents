@@ -17,6 +17,7 @@ const Map<String, Object> catalogSq = {
   'toolCalls': {'one': '{count} thirrje mjeti', 'other': '{count} thirrje mjetesh'},
   'answerThoughts': 'Mendime për përgjigjen',
   'answerStopped': 'U ndal.',
+  'answerInterrupted': 'U ndërpre para se përgjigjja të përfundonte.',
   'stepThoughts': 'Mendime',
   'usageTitle': 'Token-at e përdorur për këtë përgjigje, sipas llojit',
   'planned': 'Plani',

@@ -20,6 +20,7 @@ export const catalog: AgentLabelCatalog = {
   },
   answerThoughts: 'Gânduri despre răspuns',
   answerStopped: 'Oprit.',
+  answerInterrupted: 'Întrerupt înainte ca răspunsul să fie gata.',
   stepThoughts: 'Gânduri',
   usageTitle: 'Tokenuri folosite pentru acest răspuns, pe tipuri',
   planned: 'Plan',

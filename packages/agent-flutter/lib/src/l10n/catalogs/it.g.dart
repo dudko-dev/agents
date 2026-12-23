@@ -21,6 +21,7 @@ const Map<String, Object> catalogIt = {
   },
   'answerThoughts': 'Ragionamento sulla risposta',
   'answerStopped': 'Interrotto.',
+  'answerInterrupted': 'Interrotto prima che la risposta fosse completa.',
   'stepThoughts': 'Ragionamento',
   'usageTitle': 'Token usati per questa risposta, per tipo',
   'planned': 'Piano',

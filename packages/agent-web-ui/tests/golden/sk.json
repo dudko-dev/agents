@@ -32,6 +32,7 @@
  "toolCalls([1234567])": "⟦sk: 1234567⟧ volaní nástrojov",
  "answerThoughts": "Úvahy nad odpoveďou",
  "answerStopped": "Zastavené.",
+ "answerInterrupted": "Prerušené skôr, než bola odpoveď hotová.",
  "stepThoughts": "Úvahy",
  "usageTitle": "Tokeny spotrebované na túto odpoveď podľa druhu",
  "planned": "Plán",

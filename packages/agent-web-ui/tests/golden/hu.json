@@ -32,6 +32,7 @@
  "toolCalls([1234567])": "⟦hu: 1234567⟧ eszközhívás",
  "answerThoughts": "Gondolatok a válaszról",
  "answerStopped": "Leállítva.",
+ "answerInterrupted": "Megszakadt, mielőtt a válasz elkészült volna.",
  "stepThoughts": "Gondolatok",
  "usageTitle": "A válaszra felhasznált tokenek, fajtánként",
  "planned": "Terv",

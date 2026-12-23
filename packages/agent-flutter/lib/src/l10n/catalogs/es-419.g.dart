@@ -21,6 +21,7 @@ const Map<String, Object> catalogEs419 = {
   },
   'answerThoughts': 'Razonamiento sobre la respuesta',
   'answerStopped': 'Detenido.',
+  'answerInterrupted': 'Se interrumpió antes de terminar la respuesta.',
   'stepThoughts': 'Razonamiento',
   'usageTitle': 'Tokens usados en esta respuesta, por tipo',
   'planned': 'Plan',

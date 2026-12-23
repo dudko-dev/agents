@@ -73,6 +73,17 @@ export interface ChatMessage {
    * one, whichever tab saved first (`mergeChatRecord`).
    */
   startedAt?: number
+  /**
+   * The run of its turn (`run.start`'s `runId`); the user message and the answer carry the same.
+   * Absent before the run began and on chats saved before it existed. A turn of a run that shows
+   * again - followed from another tab, or resumed - takes the place of the copy with its id.
+   */
+  runId?: string
+  /**
+   * Assistant turn: saved while it was being written, and read again with the run gone (the page
+   * was reloaded or closed, the chat left): it holds what had been answered by then.
+   */
+  interrupted?: true
   /** User turn: what was attached (images, files). */
   attachments?: ChatAttachment[]
   /** Assistant turn: the run's steps — tool calls, thoughts, subagents — as they happened. */

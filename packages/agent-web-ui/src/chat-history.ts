@@ -402,6 +402,15 @@ const sumUsage = (base: IUsage | undefined, more: (IUsage | undefined)[]): IUsag
   return out as unknown as IUsage
 }
 
+/** `stored` holds messages of a run the view shows as followed from another tab. */
+const holdsFollowed = (stored: ChatRecord, view: ChatRecord): boolean => {
+  const followed = new Set(view.messages.filter((m) => m.remote && m.runId).map((m) => m.runId))
+  return followed.size > 0 && stored.messages.some((m) => m.runId && followed.has(m.runId))
+}
+
+const negated = (usage: IUsage | undefined): IUsage | undefined =>
+  usage && (Object.fromEntries(USAGE_KEYS.map((k) => [k, -(usage[k] ?? 0)])) as unknown as IUsage)
+
 /** Ids for messages appended after `after`'s: past its highest `msg-<n>`, so none collide. */
 const renumber = (own: ChatMessage[], after: ChatMessage[]): ChatMessage[] => {
   let next = after.reduce(
@@ -449,6 +458,13 @@ export interface ChatBase {
   updatedAt: number
   /** The `mark` the store answered with them, if it did. */
   mark?: ChatMark
+  /**
+   * This tab's messages saved while their turn was still being written: the stored message's id by
+   * the view's. They are not `known` - the next save writes them as they are then. A merge puts the
+   * view's message in the stored one's place instead of adding it again, and drops the stored one
+   * when the view no longer has it (a message taken back before its run began).
+   */
+  drafts?: ReadonlyMap<string, string>
 }
 
 /** This tab's view holds a message of its own (not another tab's, relayed) it never read or wrote. */
@@ -478,21 +494,43 @@ export const mergeChatRecord = (
   texts?: AttachmentTexts,
 ): { record: ChatRecord; merged: boolean } => {
   const local = view.messages.filter((m) => !m.remote)
-  if (!stored || (base && stored.updatedAt <= base.updatedAt)) {
+  // A turn shown from another tab's run took the place of the copy read from here: what is stored
+  // of it stays, however old (that tab may have closed, and nothing else would write it again).
+  if (!stored || (base && stored.updatedAt <= base.updatedAt && !holdsFollowed(stored, view))) {
     return { record: { ...view, messages: local }, merged: false }
   }
-  const own = local.filter((m) => !base?.known.has(m))
-  const messages = placeByTurn(stored.messages, renumber(own, stored.messages))
+  // What this tab saved while it was being written is its own: the view's goes in its place.
+  const drafted = new Map([...(base?.drafts ?? [])].map(([from, at]) => [at, from]))
+  const mine = new Map(local.map((m) => [m.id, m]))
+  const placed = new Set<ChatMessage>()
+  const gone: ChatMessage[] = []
+  const kept: ChatMessage[] = []
+  for (const theirs of stored.messages) {
+    const from = drafted.get(theirs.id)
+    if (from === undefined) {
+      kept.push(theirs)
+      continue
+    }
+    gone.push(theirs)
+    const now = mine.get(from)
+    if (now && now.role === theirs.role && !placed.has(now)) {
+      placed.add(now)
+      kept.push({ ...now, id: theirs.id })
+    }
+  }
+  const own = local.filter((m) => !base?.known.has(m) && !placed.has(m))
+  const messages = placeByTurn(kept, renumber(own, kept))
   return {
     record: {
       ...view,
       createdAt: stored.createdAt,
       title: chatTitle(messages, texts),
       messages,
-      totalUsage: sumUsage(
-        stored.totalUsage,
-        own.map((m) => (m.role === 'assistant' ? m.usage : undefined)),
-      ),
+      // The stored total counts the drafts as they were saved: theirs out, this tab's in.
+      totalUsage: sumUsage(stored.totalUsage, [
+        ...gone.map((m) => (m.role === 'assistant' ? negated(m.usage) : undefined)),
+        ...[...placed, ...own].map((m) => (m.role === 'assistant' ? m.usage : undefined)),
+      ]),
     },
     merged: true,
   }

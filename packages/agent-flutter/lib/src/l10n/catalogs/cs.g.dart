@@ -27,6 +27,7 @@ const Map<String, Object> catalogCs = {
   },
   'answerThoughts': 'Úvahy nad odpovědí',
   'answerStopped': 'Zastaveno.',
+  'answerInterrupted': 'Přerušeno dříve, než byla odpověď hotová.',
   'stepThoughts': 'Úvahy',
   'usageTitle': 'Tokeny spotřebované na tuto odpověď podle druhu',
   'planned': 'Plán',

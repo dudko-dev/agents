@@ -20,6 +20,7 @@ export const catalog: AgentLabelCatalog = {
   },
   answerThoughts: 'Raciocínio sobre a resposta',
   answerStopped: 'Interrompido.',
+  answerInterrupted: 'Interrompido antes de a resposta estar pronta.',
   stepThoughts: 'Raciocínio',
   usageTitle: 'Tokens usados nesta resposta, por tipo',
   planned: 'Plano',

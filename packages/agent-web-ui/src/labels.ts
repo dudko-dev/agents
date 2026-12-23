@@ -44,6 +44,8 @@ export interface AgentLabels {
   answerThoughts: string
   /** In place of the answer of a run that was stopped before it wrote any (`ChatMessage.stopped`). */
   answerStopped: string
+  /** Under an answer saved while it was written and read again with its run gone (`ChatMessage.interrupted`). */
+  answerInterrupted: string
   stepThoughts: string
   usageTitle: string
   attachments: string
@@ -863,6 +865,7 @@ export const defaultLabels: AgentLabels = {
   fetchRefused: (reason) => `refused: ${reason}`,
   answerThoughts: 'Thinking about the answer',
   answerStopped: 'Stopped.',
+  answerInterrupted: 'Interrupted before the answer was finished.',
   stepThoughts: 'Thoughts',
   usageTitle: 'Tokens this answer spent, by kind',
   attachments: 'Attachments',

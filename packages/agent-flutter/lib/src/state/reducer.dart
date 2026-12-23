@@ -101,8 +101,11 @@ class RemoteAnswerAction extends AgentAction {
 
 /// The user sent a goal: its turn is shown at once until the run's `run.start` replaces it.
 class SubmittedAction extends AgentAction {
-  const SubmittedAction(this.goal, {this.attachments});
+  const SubmittedAction(this.goal, {this.attachments, this.runId});
   final String goal;
+
+  /// The id the run will have (`RunOptions.runId`), when the caller names it.
+  final String? runId;
   final List<Json>? attachments;
 }
 
@@ -817,6 +820,28 @@ Json _withoutSubmitted(Json state) {
   });
 }
 
+/// A message as a saved chat is shown: an answer saved while it was being written was
+/// interrupted, and nothing of its run goes on - a step still running did not finish, a helper was
+/// stopped. Any other message as it is (the very map).
+Json asLoaded(Json m) {
+  if (m['pending'] != true) return m;
+  if (m['role'] != 'assistant') return spread(m, {'pending': false});
+  return spread(m, {
+    'pending': false,
+    'interrupted': true,
+    if (m['steps'] != null)
+      'steps': [
+        for (final s in objs(m, 'steps'))
+          s['status'] == 'running' ? spread(s, {'status': 'done', 'blocked': true}) : s,
+      ],
+    if (m['subagents'] != null)
+      'subagents': [
+        for (final s in objs(m, 'subagents'))
+          s['status'] == 'running' ? spread(s, {'status': 'stopped'}) : s,
+      ],
+  });
+}
+
 Json _keepSubmitted(Json state) =>
     obj(state, 'submitted') == null ? state : without(state, const ['submitted']);
 
@@ -975,6 +1000,16 @@ Json _applyEvent(Json state, Json event, _Ctx ctx) {
       final userId = kept != null ? kept['userId'] : 'msg-$seq';
       final assistantId = kept != null ? kept['assistantId'] : 'msg-${seq + 1}';
       final began = ctx.at != null ? {'startedAt': ctx.at} : const <String, Object?>{};
+      final runId = event['runId'];
+      final of = isTruthy(runId) ? {'runId': runId} : const <String, Object?>{};
+      // A copy of this run's turn already in view (read from a saved chat while the run goes on
+      // elsewhere, or the interrupted turn a resume takes up again) gives way to this one.
+      final transcript = isTruthy(runId)
+          ? [
+              for (final m in _l(base, 'messages'))
+                if (m['runId'] != runId || m['id'] == userId || m['id'] == assistantId) m,
+            ]
+          : _l(base, 'messages');
       final hasAttachments = ctx.attachments != null && ctx.attachments!.isNotEmpty;
       final Json user = {
         'id': userId,
@@ -983,6 +1018,7 @@ Json _applyEvent(Json state, Json event, _Ctx ctx) {
         'pending': false,
         if (ctx.remote) 'remote': true,
         ...began,
+        ...of,
         if (hasAttachments) 'attachments': ctx.attachments,
       };
       final Json assistant = {
@@ -992,6 +1028,7 @@ Json _applyEvent(Json state, Json event, _Ctx ctx) {
         'pending': true,
         if (ctx.remote) 'remote': true,
         ...began,
+        ...of,
       };
       return spread(base, {
         if (ctx.remote && isTruthy(state['remote'])) 'remote': state['remote'],
@@ -1001,7 +1038,7 @@ Json _applyEvent(Json state, Json event, _Ctx ctx) {
         'runMessageId': assistantId,
         'messages': kept != null
             ? [
-                for (final m in _l(base, 'messages'))
+                for (final m in transcript)
                   if (m['id'] == userId)
                     {
                       ...user,
@@ -1013,7 +1050,7 @@ Json _applyEvent(Json state, Json event, _Ctx ctx) {
                   else
                     m,
               ]
-            : [..._l(base, 'messages'), user, assistant],
+            : [...transcript, user, assistant],
         'seq': kept != null ? seq : seq + 2,
       });
 
@@ -1714,7 +1751,7 @@ Json agentStateReducer(Json state, AgentAction action) {
       });
     case NotebookAction(:final lessons):
       return spread(state, {'learned': lessons});
-    case SubmittedAction(:final goal, :final attachments):
+    case SubmittedAction(:final goal, :final attachments, :final runId):
       if (isTruthy(state['submitted'])) return state;
       final seq = _seq(state);
       final userId = 'msg-$seq';
@@ -1728,9 +1765,16 @@ Json agentStateReducer(Json state, AgentAction action) {
             'role': 'user',
             'content': goal,
             'pending': false,
+            'runId': ?runId,
             if (attachments != null && attachments.isNotEmpty) 'attachments': attachments,
           },
-          {'id': assistantId, 'role': 'assistant', 'content': '', 'pending': true},
+          {
+            'id': assistantId,
+            'role': 'assistant',
+            'content': '',
+            'pending': true,
+            'runId': ?runId,
+          },
         ],
         'seq': seq + 2,
       });
@@ -1808,9 +1852,7 @@ Json agentStateReducer(Json state, AgentAction action) {
       }
       return spread(createInitialAgentState(), {
         'status': state['status'],
-        'messages': [
-          for (final m in messages) m['pending'] == true ? spread(m, {'pending': false}) : m,
-        ],
+        'messages': [for (final m in messages) asLoaded(m)],
         'totalUsage': totalUsage ?? emptyUsage(),
         'seq': maxSeq,
         'learned': state['learned'],

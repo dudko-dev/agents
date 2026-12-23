@@ -226,6 +226,45 @@ describe('PortChatHistory', () => {
     assert.deepEqual(said(out.record), ['message 0', 'message 1', 'message 2'])
   })
 
+  test('a turn saved while it was answered is replaced, not added again, whoever saved since', async () => {
+    const backend = createMemoryBackend()
+    const a = new PortChatHistory(backend)
+    const b = new PortChatHistory(backend)
+    const q = msg(0, { content: 'q' })
+    const half = msg(1, { content: 'half', pending: true })
+    const first = await a.save(record([q, half]), undefined)
+    const drafts = new Map(first.record.messages.map((m) => [m.id, m.id]))
+    const theirs = (await b.get('chat'))!
+    const later = [msg(2, { content: 'their q' }), msg(3, { content: 'their a' })]
+    await b.save(record([...theirs.messages, ...later], { updatedAt: 1001 }), baseOf(theirs))
+    // As the hook saves it: nothing of it is `known`, the mark is of the unfinished write.
+    const base = { known: new Set<ChatMessage>(), updatedAt: 1000, mark: first.mark, drafts }
+    const whole = { ...half, content: 'whole', pending: false }
+    const out = await a.save(record([q, whole], { updatedAt: 1002 }), base)
+    assert.equal(out.merged, true)
+    assert.deepEqual(said(await b.get('chat')), ['q', 'whole', 'their q', 'their a'])
+  })
+
+  test('what is stored of a followed run stays when this window writes a turn', async () => {
+    const store = new PortChatHistory(createMemoryBackend())
+    const q = msg(0, { content: 'q', runId: 'r1' })
+    const half = msg(1, { content: 'half', pending: true, runId: 'r1' })
+    await store.save(record([q, half]), undefined)
+    const read = (await store.get('chat'))!
+    // The run followed: its turn took the place of the copy read; then this window's own turn.
+    const view = record(
+      [
+        { ...q, id: 'msg-2', remote: true },
+        { ...half, id: 'msg-3', remote: true },
+        msg(4, { content: 'q2', runId: 'r2' }),
+        msg(5, { content: 'a2', runId: 'r2' }),
+      ],
+      { updatedAt: 1001 },
+    )
+    await store.save(view, baseOf(read))
+    assert.deepEqual(said(await store.get('chat')), ['q', 'half', 'q2', 'a2'])
+  })
+
   test('the source a record carries is kept, the words of a title given, a time made whole', async () => {
     const store = new PortChatHistory(createMemoryBackend())
     const sourced = { ...record([msg(0)], { updatedAt: 1000.9, createdAt: -5 }), source: 'app' }

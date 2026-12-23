@@ -18,6 +18,7 @@ export const catalog: AgentLabelCatalog = {
   toolCalls: { one: '{count} herramienta waqyay', other: '{count} herramienta waqyaykuna' },
   answerThoughts: 'Kutichiymanta yuyaykuy',
   answerStopped: 'Sayachisqa.',
+  answerInterrupted: 'Manaraq kutichiy tukuchkaptinmi kuchusqa karqan.',
   stepThoughts: 'Yuyaykuy',
   usageTitle: 'Kay kutichiypaq tokenkuna llamk’achisqa, sapa laya',
   planned: 'Plan',

@@ -98,6 +98,7 @@ export const labelsFromCatalog = (tag: string, catalog: AgentLabelCatalog): Agen
     toolCalls: (count) => t('toolCalls', { count }),
     answerThoughts: t('answerThoughts'),
     answerStopped: t('answerStopped'),
+    answerInterrupted: t('answerInterrupted'),
     stepThoughts: t('stepThoughts'),
     usageTitle: t('usageTitle'),
     planned: t('planned'),

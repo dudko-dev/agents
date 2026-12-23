@@ -20,6 +20,7 @@ export const catalog: AgentLabelCatalog = {
   },
   answerThoughts: 'Raonament sobre la resposta',
   answerStopped: 'Aturat.',
+  answerInterrupted: 'S’ha interromput abans d’acabar la resposta.',
   stepThoughts: 'Raonament',
   usageTitle: 'Tokens fets servir en aquesta resposta, per tipus',
   planned: 'Pla',

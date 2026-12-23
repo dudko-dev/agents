@@ -32,6 +32,7 @@
  "toolCalls([1234567])": "⟦sv: 1234567⟧ verktygsanrop",
  "answerThoughts": "Tankar kring svaret",
  "answerStopped": "Stoppat.",
+ "answerInterrupted": "Avbröts innan svaret var klart.",
  "stepThoughts": "Tankar",
  "usageTitle": "Tokens som svaret har använt, per typ",
  "planned": "Plan",

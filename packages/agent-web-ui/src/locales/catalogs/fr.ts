@@ -20,6 +20,7 @@ export const catalog: AgentLabelCatalog = {
   },
   answerThoughts: 'Réflexion sur la réponse',
   answerStopped: 'Arrêté.',
+  answerInterrupted: 'Interrompu avant la fin de la réponse.',
   stepThoughts: 'Réflexion',
   usageTitle: 'Jetons utilisés pour cette réponse, par type',
   planned: 'Plan',

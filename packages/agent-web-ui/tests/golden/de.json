@@ -32,6 +32,7 @@
  "toolCalls([1234567])": "⟦de: 1234567⟧ Werkzeugaufrufe",
  "answerThoughts": "Überlegungen zur Antwort",
  "answerStopped": "Angehalten.",
+ "answerInterrupted": "Unterbrochen, bevor die Antwort fertig war.",
  "stepThoughts": "Überlegungen",
  "usageTitle": "Für diese Antwort verbrauchte Token, nach Art",
  "planned": "Plan",

@@ -16,6 +16,7 @@ export const catalog: AgentLabelCatalog = {
   toolCalls: { one: '{count} Werkzeugaufruf', other: '{count} Werkzeugaufrufe' },
   answerThoughts: 'Überlegungen zur Antwort',
   answerStopped: 'Angehalten.',
+  answerInterrupted: 'Unterbrochen, bevor die Antwort fertig war.',
   stepThoughts: 'Überlegungen',
   usageTitle: 'Für diese Antwort verbrauchte Token, nach Art',
   planned: 'Plan',

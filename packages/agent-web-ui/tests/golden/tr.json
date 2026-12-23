@@ -32,6 +32,7 @@
  "toolCalls([1234567])": "⟦tr: 1234567⟧ araç çağrısı",
  "answerThoughts": "Yanıt üzerine düşünceler",
  "answerStopped": "Durduruldu.",
+ "answerInterrupted": "Yanıt tamamlanmadan kesildi.",
  "stepThoughts": "Düşünceler",
  "usageTitle": "Bu yanıtta kullanılan tokenlar, türe göre",
  "planned": "Plan",

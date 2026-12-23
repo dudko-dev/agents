@@ -30,6 +30,7 @@ import 'package:http/http.dart' as http;
 import '../state/json.dart';
 import '../state/reducer.dart';
 import 'controller.dart';
+import 'ids.dart';
 import 'sse.dart';
 
 /// Whether an event belongs to a turn this controller started (`live`), and its cursor.
@@ -65,14 +66,6 @@ const replayMaxMs = 5000;
 
 /// …or this long after its first piece came (ms).
 const replayHoldMs = 1200;
-
-final _random = Random.secure();
-
-String _defaultMessageId() {
-  const hex = '0123456789abcdef';
-  String part(int n) => List.generate(n, (_) => hex[_random.nextInt(16)]).join();
-  return '${part(8)}-${part(4)}-4${part(3)}-${'89ab'[_random.nextInt(4)]}${part(3)}-${part(12)}';
-}
 
 class _TurnEntry {
   _TurnEntry(this.action, this.attempt, this.scope);
@@ -118,7 +111,7 @@ class RemoteAgentController extends AgentController {
        _ownsClient = client == null,
        _minWait = max(0, reconnectMinMs),
        _now = now ?? (() => DateTime.now().millisecondsSinceEpoch),
-       _newId = newMessageId ?? _defaultMessageId,
+       _newId = newMessageId ?? newUuid,
        super(spread(createInitialAgentState(), {'status': 'ready'})) {
     _maxWait = max(_minWait, reconnectMaxMs);
     _wait = _minWait;

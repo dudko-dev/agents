@@ -37,6 +37,7 @@ import type {
   ToolApprovalRequest,
 } from '@dudko.dev/agent-web'
 import { createApprovalQueue } from './approval-queue.js'
+import { newChatId } from './chat-history.js'
 import {
   askUserWith,
   createQuestionQueue,
@@ -702,6 +703,8 @@ export const createAgentController = (
     // Whether it began (its run.start): a run stopped while it only waited began nothing.
     let began = false
     const shownGoal = runOptions?.label ?? goal
+    // Named before it begins, so that a chat saved while it waits already says whose turn it is.
+    const runId = globalThis.crypto ? newChatId() : undefined
     dispatch({ type: 'status', status: 'running' })
     // Shown at once: the run's own turn (`run.start`) comes once it has the session.
     // A message of attachments only has no text to show (`label: ''`): its attachments are it.
@@ -710,6 +713,7 @@ export const createAgentController = (
       dispatch({
         type: 'submitted',
         goal: shownGoal,
+        ...(runId ? { runId } : {}),
         ...(runOptions?.attachments?.length ? { attachments: runOptions.attachments } : {}),
       })
     }
@@ -723,6 +727,7 @@ export const createAgentController = (
         signal: controller.signal,
         control: runControl,
         sessionId,
+        ...(runId ? { runId } : {}),
         ...(context && Object.keys(context).length ? { context } : {}),
         ...(runOptions?.images?.length ? { images: runOptions.images } : {}),
         ...(runOptions?.files?.length ? { files: runOptions.files } : {}),

@@ -17,6 +17,7 @@ const Map<String, Object> catalogSv = {
   'toolCalls': {'one': '{count} verktygsanrop', 'other': '{count} verktygsanrop'},
   'answerThoughts': 'Tankar kring svaret',
   'answerStopped': 'Stoppat.',
+  'answerInterrupted': 'Avbröts innan svaret var klart.',
   'stepThoughts': 'Tankar',
   'usageTitle': 'Tokens som svaret har använt, per typ',
   'planned': 'Plan',

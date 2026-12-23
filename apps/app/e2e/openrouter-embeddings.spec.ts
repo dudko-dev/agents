@@ -215,7 +215,11 @@ test.describe('OpenRouter only', () => {
     const found = filesResult(chat.calls, before)
     expect(found).toContain('/uploads/pipes.md')
     expect(found).toContain(PIPES)
-    expect(emb.embeddings.slice(built).map((c) => c.texts)).toEqual([[QUERY]])
+    // The query, once. The chat's message is saved as it is sent, so the index may have it (and
+    // send it to be embedded) already; nothing else goes.
+    const since = emb.embeddings.slice(built).map((c) => c.texts)
+    expect(since.filter((texts) => texts[0] === QUERY)).toEqual([[QUERY]])
+    for (const texts of since) expect([[QUERY], [ASK]]).toContainEqual(texts)
 
     // Off again: the vectors dropped, and a search sends nothing more.
     await openMemory(page)

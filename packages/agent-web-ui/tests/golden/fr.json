@@ -32,6 +32,7 @@
  "toolCalls([1234567])": "⟦fr: 1234567⟧ appels d’outils",
  "answerThoughts": "Réflexion sur la réponse",
  "answerStopped": "Arrêté.",
+ "answerInterrupted": "Interrompu avant la fin de la réponse.",
  "stepThoughts": "Réflexion",
  "usageTitle": "Jetons utilisés pour cette réponse, par type",
  "planned": "Plan",

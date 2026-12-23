@@ -329,6 +329,12 @@ class ChatMessageView extends JsonView {
   String get content => s('content') ?? '';
   bool get pending => b('pending');
   int? get startedAt => iOrNull('startedAt');
+
+  /// The run of its turn (`run.start`'s `runId`), on the user message and the answer.
+  String? get runId => s('runId');
+
+  /// An answer saved while it was written and read again with its run gone.
+  bool get interrupted => b('interrupted');
   List<ChatAttachmentView> get attachments => [
     for (final x in objs(json, 'attachments')) ChatAttachmentView(x),
   ];
