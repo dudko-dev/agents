@@ -77,7 +77,8 @@ jobs:
           fi
           # What the move of the old data depends on: the new store, what writes the old data, the
           # app's side of the switch, and this file.
-          paths='^(packages/agent-store-indexeddb/|apps/app/(src/(switch|storage|state|knowledge|memory|voice-clone|models)/|e2e-switch/|playwright)'
+          paths='^(packages/agent-store-indexeddb/|apps/app/(e2e-switch/|playwright|vite\.config\.ts'
+          paths+='|src/(switch|storage|state|knowledge|memory|voice-clone|models|backup|pwa)/|src/(storage|main)\.tsx?$)'
           paths+='|packages/agent-web/src/(storage|files|memory|secrets)/|packages/agent-web-ui/src/chat-history'
           paths+='|\.github/workflows/ci\.yml|pnpm-lock\.yaml)'
           if git diff --name-only "$BASE"...HEAD | grep -qE "$paths"; then
