@@ -17,7 +17,7 @@ import { raisedAmong } from './probe.ts'
 import { StorageBanner } from './StorageBanner.tsx'
 import { SwitchScreen } from './SwitchScreen.tsx'
 import { takeSide, type Sides } from './sides.ts'
-import { tellShutOut } from './locks.ts'
+import { letGoWhenAsked, tellShutOut } from './locks.ts'
 import type { Screen } from './start.ts'
 import { loadSwitchTexts } from './texts/index.ts'
 
@@ -78,11 +78,13 @@ export const runSwitch = async ({
   const texts = await loadSwitchTexts(locale)
   const env = browserEnv()
   const screen = (what: Screen) => show(<SwitchScreen screen={what} texts={texts} />)
-  const { restore, why } = await takeSide(env, screen, sides())
-  if (!why) {
+  const { restore, why, old } = await takeSide(env, screen, sides())
+  if (!old) {
     tellShutOut()
     return { openRestore: restore }
   }
+  letGoWhenAsked()
+  if (!why) return {}
   return {
     StorageNote: ({ inSettings }) => (
       <StorageBanner why={why} texts={texts} inSettings={inSettings} />

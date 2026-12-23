@@ -364,6 +364,46 @@ test('no room for a second copy: said, nothing raised, the app on its data; move
   expect((await device(page)).databases).toMatchObject(MOVED)
 })
 
+test('"Try again" beside another tab on the old data: it lets go where nothing is lost, and both are moved', async ({
+  context,
+  page,
+}) => {
+  await mockGemini(page, script)
+  await oldBuild(page)
+  await begin(page)
+  await send(page, 'alpha')
+  await saved(page, 'agent-app-chats', 'About alpha.')
+  await newBuild(page)
+  // No room for the copy: both tabs end up on the old data, each holding a share of it.
+  await context.addInitScript(() => {
+    if (localStorage.getItem('zz-full') !== null)
+      StorageManager.prototype.estimate = async () => ({ usage: 900, quota: 1000 })
+  })
+  await page.evaluate(() => localStorage.setItem('zz-full', '1'))
+  await page.reload()
+  await expect(page.getByTestId('storage-note')).toBeVisible()
+  const other = await context.newPage()
+  await mockGemini(other, script)
+  await other.goto('./')
+  await expect(other.getByTestId('storage-note')).toBeVisible()
+  const unsent = other.getByRole('textbox').first()
+  await unsent.fill('not sent yet')
+  await page.evaluate(() => localStorage.removeItem('zz-full'))
+
+  // With something unsent the other tab stays as it is, and keeps its share.
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(page.getByTestId('storage-note')).toContainText("Close the app's other tabs")
+  await expect(unsent).toHaveValue('not sent yet')
+
+  await unsent.fill('')
+  await page.getByRole('button', { name: 'Try again' }).click()
+  for (const tab of [page, other]) {
+    await shows(tab, ['Tell me about alpha', 'About alpha.'])
+    await expect(tab.getByTestId('storage-note')).toHaveCount(0)
+  }
+  expect((await device(page)).databases).toMatchObject(MOVED)
+})
+
 /** A tab of an earlier release that never lets a database go. */
 const holdsOn = () => {
   Object.defineProperty(IDBDatabase.prototype, 'onversionchange', {

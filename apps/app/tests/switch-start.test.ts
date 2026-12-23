@@ -382,7 +382,13 @@ describe('the side the start chose, set up', () => {
 
   test('the old side is set up with the reason it was stayed on', async () => {
     const out = await take(device({ locks: false }))
-    assert.deepEqual(out.taken, { why: 'noLocks' })
+    assert.deepEqual(out.taken, { why: 'noLocks', old: true })
+    assert.deepEqual(out.asked, ['old'])
+  })
+
+  test('the old side with nothing to say is still told as the old side', async () => {
+    const out = await take(device({ stayed: true }))
+    assert.deepEqual(out.taken, { why: undefined, old: true })
     assert.deepEqual(out.asked, ['old'])
   })
 

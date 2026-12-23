@@ -1,6 +1,7 @@
 import { Suspense, lazy, useState } from 'react'
 import { useI18n } from '../i18n/react.tsx'
 import { storageKey } from '../storage.ts'
+import { askToLetGo } from './locks.ts'
 import type { Why } from './start.ts'
 import type { SwitchTexts } from './texts/index.ts'
 
@@ -52,11 +53,14 @@ export const StorageBanner = ({
             {t('bk.backUp')}
           </button>
           {!forGood && (
-            // The next start tries again.
+            // The next start tries again; other tabs on the old data let go of it for that.
             <button
               type="button"
               className="btn btn--small"
-              onClick={() => window.location.reload()}
+              onClick={() => {
+                askToLetGo()
+                window.location.reload()
+              }}
             >
               {t('ks.semRetry')}
             </button>
