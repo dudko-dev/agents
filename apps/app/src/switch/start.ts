@@ -4,6 +4,7 @@
 // (`tests/switch-start.test.ts`).
 import type { StorageBackend } from '@dudko.dev/agent-store-indexeddb'
 import {
+  type AddSeen,
   MoveDetached,
   MoveHalfMade,
   MoveNoRoom,
@@ -63,8 +64,15 @@ export interface StartEnv {
    * that lacks a store is made again where it has no record, and refused where it has.
    */
   raiseOld(versions: Readonly<Record<string, number>>, blocked?: () => void): Promise<void>
-  /** What the old databases named hold added to a store whose move is complete. */
-  addOld(backend: StorageBackend, versions: Readonly<Record<string, number>>): Promise<void>
+  /**
+   * What the old databases named hold added to a store whose move is complete; with `seen`, the
+   * answer of an earlier call, only what is new or changed since that one looked.
+   */
+  addOld(
+    backend: StorageBackend,
+    versions: Readonly<Record<string, number>>,
+    seen?: AddSeen,
+  ): Promise<AddSeen>
   move(options: Omit<MoveOptions, 'parseSkill'>): Promise<unknown>
   /** Whether the browser has Web Locks: without them nothing is moved. */
   hasLocks: boolean
@@ -367,16 +375,18 @@ const follow = async (env: StartEnv, show: Show, found: Look): Promise<Started> 
 /**
  * "Keep it". A database at the previous version was made by a tab of the release before after it
  * had deleted everything: what it wrote there since is added to what is kept - before the database
- * is raised (a failure asks again) and once more after, for what was written meanwhile.
+ * is raised (a failure asks again) and once more after, for what was written meanwhile. Only that:
+ * the raise can wait long, and what a tab on the new store deleted by then stays deleted.
  */
 const keep = async (env: StartEnv, show: Show, now: Look): Promise<Started> => {
   const raisedTo: Readonly<Record<string, number>> = OLD_DATABASES
   const since = Object.entries(now.old.versions).filter(([name, v]) => v < raisedTo[name]!)
   const backend = now.backend!
-  if (since.length > 0) await env.addOld(backend, Object.fromEntries(since))
+  const seen = since.length > 0 ? await env.addOld(backend, Object.fromEntries(since)) : undefined
   await env.raiseOld(now.old.versions, () => show({ kind: 'close-tabs' }))
-  if (since.length > 0) {
-    await env.addOld(backend, Object.fromEntries(since.map(([name]) => [name, raisedTo[name]!])))
+  if (seen) {
+    const raised = Object.fromEntries(since.map(([name]) => [name, raisedTo[name]!]))
+    await env.addOld(backend, raised, seen)
   }
   return newSide(env, backend)
 }

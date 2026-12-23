@@ -93,8 +93,10 @@ const env = (d: Device): { env: StartEnv; log: string[] } => {
       log.push(`old raised ${Object.entries(versions).map(([n, v]) => `${n}@${v}`)}`)
       d.old = RAISED
     },
-    addOld: async (_backend, versions) => {
-      log.push(`added ${Object.entries(versions).map(([n, v]) => `${n}@${v}`)}`)
+    addOld: async (_backend, versions, seen) => {
+      const names = Object.entries(versions).map(([n, v]) => `${n}@${v}`)
+      log.push(`added ${names}${seen ? ` but what was seen at ${[...seen.keys()]}` : ''}`)
+      return new Map([[String(names), 'as it was']])
     },
     move: async (options: Omit<MoveOptions, 'parseSkill'>) => {
       log.push('move')
@@ -311,7 +313,7 @@ describe('a start of a build with the storage switch', () => {
       'alone',
       'added agent-app@3',
       'old raised agent-app@3',
-      'added agent-app@4',
+      'added agent-app@4 but what was seen at agent-app@3',
     ])
 
     const d = wiped()
@@ -687,7 +689,8 @@ describe('the ways out, and what is never waited for inside the move', () => {
       'alone',
       'added agent-app@3',
       'old raised agent-app@3,agent-app-chats@2',
-      'added agent-app@4',
+      // The second look is given the first one's: what was deleted meanwhile stays deleted.
+      'added agent-app@4 but what was seen at agent-app@3',
     ])
   })
 

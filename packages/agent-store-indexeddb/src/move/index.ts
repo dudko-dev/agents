@@ -23,7 +23,13 @@ export {
   type UnreadableKey,
 } from './report.ts'
 export { MoveDetached, MoveHalfMade, isHalfMade, raiseOldDatabases } from './source.ts'
-export { addFromIdb, type AddOptions, type AddReport } from './add.ts'
+export {
+  addFromIdb,
+  type AddOptions,
+  type AddReport,
+  type AddSeen,
+  type AddedRecord,
+} from './add.ts'
 export { MoveNoRoom, checkRoom, measureOldData, sizeOf } from './room.ts'
 export type { NoRoomReason, StorageEstimateLike } from './room.ts'
 export {

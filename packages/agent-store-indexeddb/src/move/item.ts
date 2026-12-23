@@ -69,17 +69,23 @@ export class Item {
   readonly bytes: number
   /** The record has a `Blob` whose bytes could not be read: carried whole, marked (`carryUnreadable`). */
   readonly unreadable: boolean
+  /**
+   * The record has no row of its own: it is a part of the one another record of the same store makes
+   * (a skill's file, a lesson's origin). The key of that record.
+   */
+  readonly partOf: IDBValidKey | undefined
 
   constructor(
     where: Where,
     parts: Part[],
-    o: { notes?: string[]; bytes?: number; unreadable?: boolean } = {},
+    o: { notes?: string[]; bytes?: number; unreadable?: boolean; partOf?: IDBValidKey } = {},
   ) {
     this.where = where
     this.parts = parts
     this.notes = o.notes ?? []
     this.bytes = o.bytes ?? 0
     this.unreadable = o.unreadable ?? false
+    this.partOf = o.partOf
   }
 
   /** A record that stays in the old database, `note` says why. */

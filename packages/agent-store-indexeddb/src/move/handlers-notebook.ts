@@ -169,7 +169,9 @@ export class LessonsHandler extends Handler {
       )
     }
     // The origin is part of the lesson's row; the row is the SKILL.md's.
-    if (m[2] !== 'SKILL.md') return new Item('migrated', [], { bytes: weigh(value) })
+    if (m[2] !== 'SKILL.md') {
+      return new Item('migrated', [], { bytes: weigh(value), partOf: this.#key(m[1]!, 'SKILL.md') })
+    }
     const { part } = rowPart(this, 'lessons', lesson.name, lesson.json)
     return new Item('migrated', [part], { bytes: weigh(lesson.json) })
   }
@@ -254,7 +256,9 @@ export class SkillsHandler extends Handler {
       return this.carry(key, value, 'a file that is not text: not offered by the old reader')
     }
     // The files are part of the skill's row; the row is the SKILL.md's.
-    if (m[2] !== 'SKILL.md') return new Item('migrated', [], { bytes: weigh(value) })
+    if (m[2] !== 'SKILL.md') {
+      return new Item('migrated', [], { bytes: weigh(value), partOf: `default:/${m[1]}/SKILL.md` })
+    }
     const { part } = rowPart(this, 'skills', skill.name, skill.json)
     return new Item('migrated', [part], { bytes: weigh(skill.json) })
   }

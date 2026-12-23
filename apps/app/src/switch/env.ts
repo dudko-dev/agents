@@ -88,9 +88,13 @@ export const browserEnv = (): StartEnv => {
     probe: probeOld,
     newestOfOld,
     raiseOld: (versions, blocked) => raiseOldDatabases(versions, blocked),
-    addOld: async (backend, versions) => {
-      const report = await addFromIdb({ backend, versions, parseSkill: parseSkillMarkdown })
-      if (report.added || report.aside) console.info('[app] added from the old databases', report)
+    addOld: async (backend, versions, seen) => {
+      const look = { backend, versions, parseSkill: parseSkillMarkdown, ...(seen ? { seen } : {}) }
+      const { seen: now, ...report } = await addFromIdb(look)
+      if (report.added || report.aside.length || report.unreadable.length || report.left.length) {
+        console.info('[app] added from the old databases', report)
+      }
+      return now
     },
     move: (options) => moveFromIdb({ ...options, parseSkill: parseSkillMarkdown }),
     hasLocks: locks !== undefined,
