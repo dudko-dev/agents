@@ -61,6 +61,7 @@ import {
 import { useInstall } from './pwa/use-install.ts'
 import { useUpdate } from './pwa/use-update.ts'
 import type { Replaced } from './state/other-tabs.ts'
+import { holdReload, SAVE_GRACE_MS } from './state/reload-safety.ts'
 import {
   followSettings,
   onSettingsWritten,
@@ -756,6 +757,13 @@ export const App = ({
 
   const [running, setRunning] = useState(false)
   const updating = useUpdate(running)
+  // Nor is this window loaded again by the service worker while an answer is written, or in the
+  // seconds after, in which its chat is saved.
+  useEffect(() => {
+    if (!running) return
+    const off = holdReload(() => true)
+    return () => void setTimeout(off, SAVE_GRACE_MS)
+  }, [running])
 
   // Fine settings: one model's (`tune`), and the agent's own (Models → Advanced).
   const setTuning = useCallback(

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { beforeEach, describe, test } from 'node:test'
 import type { ChatRecordStore, UnsavedChat } from '@dudko.dev/agent-web-react'
 import * as otherTabs from '../src/state/other-tabs.ts'
+import { mayReload } from '../src/state/reload-safety.ts'
 import { forgetRestoredOver, guardUnsavedChats } from '../src/state/unsaved-chats.ts'
 
 /**
@@ -64,6 +65,25 @@ const heldChats = () => {
 
 describe('closing or reloading while a chat is unsaved', () => {
   beforeEach(() => otherTabs._resetOtherTabs())
+
+  test('nor is the window loaded again by the worker while something is held', () => {
+    const { page } = aPage()
+    const held = heldChats()
+    const off = guardUnsavedChats(held.store, page, held.chats)
+    const bare = {
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      activeElement: null,
+    } as unknown as Document
+    assert.equal(mayReload(bare), true)
+    held.hold()
+    assert.equal(mayReload(bare), false)
+    held.saved()
+    assert.equal(mayReload(bare), true)
+    held.hold()
+    off()
+    assert.equal(mayReload(bare), true)
+  })
 
   test('it asks only while something is held: otherwise there is no listener at all', () => {
     const { page, listeners } = aPage()

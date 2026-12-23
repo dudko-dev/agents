@@ -7,6 +7,7 @@ import { safeFileName } from '../files/names.ts'
 import { Workspace } from '../files/workspace.ts'
 import { ZIP_LIMITS, ZipError } from '../files/zip.ts'
 import { useI18n } from '../i18n/react.tsx'
+import { holdReload } from '../state/reload-safety.ts'
 import { onOtherTabChange } from '../storage.ts'
 import { HtmlFilePreview, isHtmlFile } from './HtmlFilePreview.tsx'
 
@@ -80,6 +81,8 @@ export const WorkspacePanel = (props: FilesPanelProps) => {
   const upload = async (list: File[]) => {
     if (!own) return
     setProblem(undefined)
+    // Loaded again now, the page would lose what is not written yet.
+    const release = holdReload(() => true)
     for (const file of list) {
       try {
         await storeUpload(own, file)
@@ -88,6 +91,7 @@ export const WorkspacePanel = (props: FilesPanelProps) => {
         setProblem(t(said.key, said.params))
       }
     }
+    release()
   }
 
   const downloadAll = async () => {

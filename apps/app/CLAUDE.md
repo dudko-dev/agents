@@ -1903,6 +1903,11 @@ its own.
   `e2e/mcp-extras.spec.ts` the question (answered in the form, never in what the model was sent,
   the page, React or at rest) and the skills (off, then on: listed not read, the card, allowed
   and denied) - `MCP_RENDERS=<dir>` writes their renders.
+- **Every build answers the worker's `which-build`** (`switch/which-build.ts`), with or without
+  the storage switch: its version, whether this build has the switch, and whether the window may be
+  loaded again (`state/reload-safety.ts`; a new thing a reload would lose goes on that list or takes
+  a `holdReload`). Released pages cannot be changed, so fields are only ever added and none changes
+  its meaning. Only the app's own `sw.js` is answered. `e2e/which-build.spec.ts`.
 - `src/pwa/` — `manifest`, `sw-core` (pure: pages are never stored at run time - an OAuth
   callback's query must not reach Cache Storage - offline they get the shell; `/assets/` kept only
   as script / style / wasm / font / image; answers only from the app's own `agent-app-shell-*`
