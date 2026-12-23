@@ -1,6 +1,6 @@
 import type { Tier } from '../models/families.ts'
 import { REMOVED_PROVIDERS, type Listing, type ProviderId } from '../providers/types.ts'
-import { OPEN_AT, STORAGE, tellOtherTabs, versionToOpen } from '../storage.ts'
+import { OPEN_AT, STORAGE, tellOtherTabs } from '../storage.ts'
 import { isFrozen, startAgain } from './other-tabs.ts'
 
 /** What is kept per provider: its listing (with the time it was read) and the user's own picks. */
@@ -19,31 +19,28 @@ let opened: Promise<IDBDatabase> | undefined
 const memory = new Map<ProviderId, ModelsRecord>()
 
 const open = (): Promise<IDBDatabase> => {
-  opened ??= versionToOpen(DB, OPEN_AT.models).then(
-    (version) =>
-      new Promise((resolve, reject) => {
-        const req = indexedDB.open(DB, version)
-        req.onupgradeneeded = () => {
-          if (!req.result.objectStoreNames.contains(STORE))
-            req.result.createObjectStore(STORE, { keyPath: 'provider' })
-        }
-        req.onsuccess = () => {
-          const db = req.result
-          // Another tab deletes this database ("Delete everything": `newVersion` null) or a newer
-          // copy of the app upgrades it: this connection would hold that up, and what this page
-          // holds is older than the device now. Closed, and the page starts again - also where the
-          // other tab's notice cannot arrive (no BroadcastChannel). Not while this tab wipes itself.
-          db.onversionchange = (event) => {
-            if (isFrozen()) return
-            db.close()
-            opened = undefined
-            startAgain(event.newVersion === null ? 'wiped' : 'updated')
-          }
-          resolve(db)
-        }
-        req.onerror = () => reject(req.error)
-      }),
-  )
+  opened ??= new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB, OPEN_AT.models)
+    req.onupgradeneeded = () => {
+      if (!req.result.objectStoreNames.contains(STORE))
+        req.result.createObjectStore(STORE, { keyPath: 'provider' })
+    }
+    req.onsuccess = () => {
+      const db = req.result
+      // Another tab deletes this database ("Delete everything": `newVersion` null) or a newer
+      // copy of the app upgrades it: this connection would hold that up, and what this page
+      // holds is older than the device now. Closed, and the page starts again - also where the
+      // other tab's notice cannot arrive (no BroadcastChannel). Not while this tab wipes itself.
+      db.onversionchange = (event) => {
+        if (isFrozen()) return
+        db.close()
+        opened = undefined
+        startAgain(event.newVersion === null ? 'wiped' : 'updated')
+      }
+      resolve(db)
+    }
+    req.onerror = () => reject(req.error)
+  })
   return opened
 }
 

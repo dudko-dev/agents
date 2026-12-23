@@ -100,23 +100,12 @@ export const DATABASES = [
 ] as const
 
 /**
- * The app's own number for each database it opens itself (`state/models-db.ts`, `memory/store.ts`,
- * `voice-clone/clips.ts`, `knowledge/db.ts`). Frozen: nothing assigns it.
+ * The number the app opens each database at, where it opens it itself (`state/models-db.ts`,
+ * `memory/store.ts`, `voice-clone/clips.ts`, `knowledge/db.ts`). Frozen: nothing assigns it. A
+ * database the move has raised refuses these (`VersionError`) - that is what shuts a window of
+ * this build out of the old data after the switch.
  */
 export const OPEN_AT = Object.freeze({ models: 1, memory: 1, voices: 1, knowledge: 2 })
-
-/**
- * The version to open `database` at, `builtIn` being the app's own number for it: the version it
- * was found at (`indexedDB.databases()`) where the move has raised it - by one, which is all the
- * move raises - and `builtIn` otherwise. So an opener never raises a database above what it is or
- * what the app would make it, and one that a newer build has raised further still refuses this
- * one. An upgrade makes only what is not there, so a raised database opens as it is.
- */
-export const versionToOpen = async (database: string, builtIn: number): Promise<number> => {
-  const all = await indexedDB.databases?.().catch(() => undefined)
-  const found = all?.find((d) => d.name === database)?.version
-  return found === builtIn + 1 ? found : builtIn
-}
 
 /** A localStorage / sessionStorage key of the app. */
 export const storageKey = (name: string): string => `${STORAGE.prefix}${name}`

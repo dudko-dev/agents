@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { isFrozen, startAgain } from '../state/other-tabs.ts'
-import { OPEN_AT, STORAGE, onOtherTabChange, tellOtherTabs, versionToOpen } from '../storage.ts'
+import { OPEN_AT, STORAGE, onOtherTabChange, tellOtherTabs } from '../storage.ts'
 import {
   FACT_ID,
   MEMORY_LIMITS,
@@ -136,29 +136,26 @@ export class FactsStore {
   }
 
   private open(): Promise<IDBDatabase> {
-    this.opened ??= versionToOpen(DB, OPEN_AT.memory).then(
-      (version) =>
-        new Promise((resolve, reject) => {
-          const req = indexedDB.open(DB, version)
-          req.onupgradeneeded = () => {
-            if (!req.result.objectStoreNames.contains(STORE))
-              req.result.createObjectStore(STORE, { keyPath: 'id' })
-          }
-          req.onsuccess = () => {
-            const db = req.result
-            // Another tab deletes this database ("Delete everything": `newVersion` null) or a newer
-            // copy of the app upgrades it: closed, so that goes through, and the page starts again.
-            db.onversionchange = (event) => {
-              db.close()
-              this.opened = undefined
-              if (!isFrozen()) startAgain(event.newVersion === null ? 'wiped' : 'updated')
-            }
-            resolve(db)
-          }
-          req.onerror = () => reject(req.error)
-          req.onblocked = () => reject(new Error('blocked'))
-        }),
-    )
+    this.opened ??= new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB, OPEN_AT.memory)
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains(STORE))
+          req.result.createObjectStore(STORE, { keyPath: 'id' })
+      }
+      req.onsuccess = () => {
+        const db = req.result
+        // Another tab deletes this database ("Delete everything": `newVersion` null) or a newer
+        // copy of the app upgrades it: closed, so that goes through, and the page starts again.
+        db.onversionchange = (event) => {
+          db.close()
+          this.opened = undefined
+          if (!isFrozen()) startAgain(event.newVersion === null ? 'wiped' : 'updated')
+        }
+        resolve(db)
+      }
+      req.onerror = () => reject(req.error)
+      req.onblocked = () => reject(new Error('blocked'))
+    })
     this.opened.catch(() => {
       this.opened = undefined
     })

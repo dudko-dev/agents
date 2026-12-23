@@ -1,4 +1,4 @@
-import { OPEN_AT, STORAGE, versionToOpen } from '../storage.ts'
+import { OPEN_AT, STORAGE } from '../storage.ts'
 import {
   BLOCKED,
   keptVectors,
@@ -81,10 +81,9 @@ export class IdbKnowledgeStore implements KnowledgeStore {
     this.database = database
   }
 
-  private async openRequest(): Promise<IDBDatabase> {
-    const version = await versionToOpen(this.database, OPEN_AT.knowledge)
+  private openRequest(): Promise<IDBDatabase> {
     return new Promise<IDBDatabase>((resolve, reject) => {
-      const req = indexedDB.open(this.database, version)
+      const req = indexedDB.open(this.database, OPEN_AT.knowledge)
       req.onupgradeneeded = () => {
         const db = req.result
         if (!db.objectStoreNames.contains(META)) db.createObjectStore(META)

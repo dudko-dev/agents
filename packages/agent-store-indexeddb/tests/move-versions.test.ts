@@ -67,22 +67,22 @@ const opened = (): Record<keyof typeof PREVIOUS_VERSIONS, number> => {
     'agent-app-models': own(
       'models',
       'apps/app/src/state/models-db.ts',
-      /versionToOpen\(DB, OPEN_AT\.models\)/,
+      /indexedDB\.open\(DB, OPEN_AT\.models\)/,
     ),
     'agent-app-memory': own(
       'memory',
       'apps/app/src/memory/store.ts',
-      /versionToOpen\(DB, OPEN_AT\.memory\)/,
+      /indexedDB\.open\(DB, OPEN_AT\.memory\)/,
     ),
     'agent-app-voices': own(
       'voices',
       'apps/app/src/voice-clone/clips.ts',
-      /versionToOpen\(STORAGE\.voices, OPEN_AT\.voices\)/,
+      /indexedDB\.open\(STORAGE\.voices, OPEN_AT\.voices\)/,
     ),
     'agent-app-knowledge': own(
       'knowledge',
       'apps/app/src/knowledge/db.ts',
-      /versionToOpen\(this\.database, OPEN_AT\.knowledge\)/,
+      /indexedDB\.open\(this\.database, OPEN_AT\.knowledge\)/,
     ),
   }
 }

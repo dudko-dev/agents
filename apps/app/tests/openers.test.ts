@@ -1,45 +1,57 @@
-// The app's own openers open a database the move has raised as it is (`versionToOpen`): the data is
-// there, and an upgrade makes only what is missing. They raise nothing themselves.
+// The app's own openers open at the app's own numbers (`OPEN_AT`), in every build: a database the
+// move has raised refuses them, so a window of this build reads nothing from it and puts nothing
+// into it. The one exception takes away only: see the last tests.
 import 'fake-indexeddb/auto'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { DATABASES, OPEN_AT, STORAGE, versionToOpen } from '../src/storage.ts'
+import { DATABASES, OPEN_AT, STORAGE } from '../src/storage.ts'
 
 const modelsDb = await import('../src/state/models-db.ts')
 const clips = await import('../src/voice-clone/clips.ts')
 const { FactsStore } = await import('../src/memory/store.ts')
 const { IdbKnowledgeStore } = await import('../src/knowledge/db.ts')
+const { dropKnowledgeVectors } = await import('../src/knowledge/drop.ts')
 
-/** A database as the release before left it: version `version`, one store, one record. */
-const seed = (name: string, version: number, store: string, keyPath: string, value: object) =>
-  new Promise<void>((resolve, reject) => {
-    const open = indexedDB.open(name, version)
-    open.onupgradeneeded = () => open.result.createObjectStore(store, { keyPath })
-    open.onerror = () => reject(open.error)
-    open.onsuccess = () => {
-      const db = open.result
-      const t = db.transaction(store, 'readwrite')
-      t.objectStore(store).put(value)
-      t.oncomplete = () => {
-        db.close()
-        resolve()
-      }
-    }
+/** An open at `version` (the one it has when left out): the database made with `upgrade`. */
+const open = (name: string, version?: number, upgrade?: (db: IDBDatabase) => void) =>
+  new Promise<IDBDatabase>((resolve, reject) => {
+    const req = indexedDB.open(name, version)
+    req.onupgradeneeded = () => upgrade?.(req.result)
+    req.onsuccess = () => resolve(req.result)
+    req.onerror = () => reject(req.error)
   })
 
-/** The move's raise of a database: opened one version up, nothing else changed. */
-const raise = (name: string, version: number) =>
+const done = (t: IDBTransaction) =>
   new Promise<void>((resolve, reject) => {
-    const open = indexedDB.open(name, version)
-    open.onerror = () => reject(open.error)
-    open.onsuccess = () => {
-      open.result.close()
-      resolve()
-    }
+    t.oncomplete = () => resolve()
+    t.onerror = () => reject(t.error)
   })
 
-const versionOf = async (name: string): Promise<number | undefined> =>
-  (await indexedDB.databases()).find((d) => d.name === name)?.version
+/**
+ * A database of the release before, moved: one record in `store`, then raised by one, as the move
+ * does.
+ */
+const moved = async (name: string, was: number, store: string, keyPath: string, value: object) => {
+  const db = await open(name, was, (made) => made.createObjectStore(store, { keyPath }))
+  const t = db.transaction(store, 'readwrite')
+  t.objectStore(store).put(value)
+  await done(t)
+  db.close()
+  ;(await open(name, was + 1)).close()
+}
+
+/** What is in the database now, read as it is. */
+const contents = async (name: string, store: string) => {
+  const db = await open(name)
+  const all = await new Promise<unknown[]>((resolve, reject) => {
+    const req = db.transaction(store).objectStore(store).getAll()
+    req.onsuccess = () => resolve(req.result as unknown[])
+    req.onerror = () => reject(req.error)
+  })
+  const version = db.version
+  db.close()
+  return { version, all }
+}
 
 test('the numbers are the ones the app has used all along, and nothing assigns them', () => {
   assert.deepEqual(OPEN_AT, { models: 1, memory: 1, voices: 1, knowledge: 2 })
@@ -47,63 +59,74 @@ test('the numbers are the ones the app has used all along, and nothing assigns t
   assert.ok((DATABASES as readonly string[]).includes(STORAGE.store))
 })
 
-test('a database is opened at the version it was found at, one above the app’s number at most', async () => {
-  const name = 'versions'
-  assert.equal(await versionToOpen(name, 2), 2, 'none there')
-  await raise(name, 1)
-  assert.equal(await versionToOpen(name, 2), 2, 'older: upgraded')
-  await raise(name, 2)
-  assert.equal(await versionToOpen(name, 2), 2)
-  await raise(name, 3)
-  assert.equal(await versionToOpen(name, 2), 3, 'raised by the move')
-  await raise(name, 4)
-  assert.equal(await versionToOpen(name, 2), 2, 'raised further: not this app’s to open')
-})
-
-test('the model records of a raised database are read as they are', async () => {
+test('the raised model records are neither read nor written', async () => {
   const record = { provider: 'openai', listing: { at: 1, models: [] }, overrides: {} }
-  await seed(STORAGE.models, 1, 'models', 'provider', record)
-  await raise(STORAGE.models, 2)
-  assert.deepEqual(await modelsDb.getModels('openai'), record)
-  assert.equal(await versionOf(STORAGE.models), 2)
+  await moved(STORAGE.models, 1, 'models', 'provider', record)
+  assert.equal(await modelsDb.getModels('openai'), undefined)
+  await modelsDb.putModels({ ...record, listing: { at: 2, models: [] } } as never)
+  assert.deepEqual(await contents(STORAGE.models, 'models'), { version: 2, all: [record] })
 })
 
-test('the notes of a raised database are read as they are', async () => {
+test('the raised notes are neither read nor written', async () => {
   const fact = { id: 'fabcdefgh', text: 'likes tea', at: 5, by: 'person' }
-  await seed(STORAGE.memory, 1, 'facts', 'id', fact)
-  await raise(STORAGE.memory, 2)
+  await moved(STORAGE.memory, 1, 'facts', 'id', fact)
   const notes = new FactsStore()
   await notes.load()
+  assert.deepEqual(notes.list(), [])
+  await notes.add('likes coffee', 'person')
+  assert.deepEqual(await contents(STORAGE.memory, 'facts'), { version: 2, all: [fact] })
+})
+
+test('the raised clips are neither read nor written', async () => {
+  const clip = { name: 'Mine', clip: new Blob(['abc'], { type: 'audio/wav' }), savedAt: 1 }
+  await moved(STORAGE.voices, 1, 'clips', 'name', clip)
+  assert.equal(await clips.keptClip('Mine'), undefined)
+  assert.equal(await clips.keepClip('Other', new Blob(['x'])), false)
+  const after = await contents(STORAGE.voices, 'clips')
+  assert.equal(after.version, 2)
   assert.deepEqual(
-    notes.list().map((f) => f.text),
-    ['likes tea'],
+    after.all.map((c) => (c as { name: string }).name),
+    ['Mine'],
   )
-  assert.equal(await versionOf(STORAGE.memory), 2)
 })
 
-test('the clips of a raised database are read as they are', async () => {
-  await seed(STORAGE.voices, 1, 'clips', 'name', {
-    name: 'Mine',
-    clip: new Blob(['abc'], { type: 'audio/wav' }),
-    savedAt: 1,
-  })
-  await raise(STORAGE.voices, 2)
-  assert.equal(await (await clips.keptClip('Mine'))?.text(), 'abc')
-  assert.equal(await versionOf(STORAGE.voices), 2)
-})
-
-test('the index of a raised database is read as it is, and a fresh one is made whole', async () => {
+test('the raised index is refused; turning search by meaning off still takes its vectors away', async () => {
   const meta = { format: 1, tokenizer: 't' }
-  const first = new IdbKnowledgeStore(() => {}, STORAGE.search)
+  const first = new IdbKnowledgeStore(() => {})
   await first.reset(meta as never)
-  assert.equal(await versionOf(STORAGE.search), 2)
-  await raise(STORAGE.search, 3)
-  const raised = new IdbKnowledgeStore(() => {}, STORAGE.search)
-  assert.deepEqual(await raised.meta(), meta)
-  assert.equal(await versionOf(STORAGE.search), 3)
-  // No database at all: made at the app's own number.
-  const fresh = new IdbKnowledgeStore(() => {}, STORAGE.knowledge)
-  await fresh.reset(meta as never)
-  assert.deepEqual(await fresh.meta(), meta)
-  assert.equal(await versionOf(STORAGE.knowledge), 2)
+  const seeded = await open(STORAGE.knowledge)
+  const t = seeded.transaction('vectors', 'readwrite')
+  t.objectStore('vectors').put({ id: 'v1', doc: 'd' })
+  await done(t)
+  seeded.close()
+  // Not raised yet: emptied by the setting, as ever.
+  await dropKnowledgeVectors()
+  assert.deepEqual(await contents(STORAGE.knowledge, 'vectors'), { version: 2, all: [] })
+
+  const again = await open(STORAGE.knowledge)
+  const put = again.transaction('vectors', 'readwrite')
+  put.objectStore('vectors').put({ id: 'v2', doc: 'd' })
+  await done(put)
+  again.close()
+  ;(await open(STORAGE.knowledge, 3)).close()
+  await assert.rejects(new IdbKnowledgeStore(() => {}).meta(), { name: 'VersionError' })
+  // What the release live now does too: the person asked for them to go, and the move's pass over
+  // what old windows did takes them from the new store.
+  await dropKnowledgeVectors()
+  assert.deepEqual(await contents(STORAGE.knowledge, 'vectors'), { version: 3, all: [] })
+})
+
+test('turning search by meaning off makes no index where there is none, and upgrades none', async () => {
+  const before = await indexedDB.databases()
+  assert.ok(!before.some((d) => d.name === STORAGE.search))
+  await new Promise<void>((resolve) => {
+    const req = indexedDB.deleteDatabase(STORAGE.knowledge)
+    req.onsuccess = () => resolve()
+    req.onblocked = () => {}
+  })
+  await dropKnowledgeVectors()
+  assert.ok(!(await indexedDB.databases()).some((d) => d.name === STORAGE.knowledge))
+  ;(await open(STORAGE.knowledge, 1)).close()
+  await dropKnowledgeVectors()
+  assert.equal((await indexedDB.databases()).find((d) => d.name === STORAGE.knowledge)?.version, 1)
 })
