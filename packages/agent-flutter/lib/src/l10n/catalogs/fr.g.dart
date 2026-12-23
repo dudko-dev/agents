@@ -214,6 +214,7 @@ const Map<String, Object> catalogFr = {
   'consentAllowed': 'autorisé',
   'consentDenied': 'refusé',
   'consentDeniedReason': 'refusé : {reason}',
+  'consentUnanswered': 'sans réponse',
   'questionLead': 'L’assistant vous demande',
   'questionSeveral': 'Choisissez-en une ou plusieurs, puis Envoyer.',
   'questionOther': 'Autre…',
@@ -251,6 +252,7 @@ const Map<String, Object> catalogFr = {
   'sessionBusyRun': 'En attente de la fin de l’autre réponse de cette discussion…',
   'fromAnotherTab': 'depuis un autre onglet',
   'failed': 'échec',
+  'toolUnfinished': 'inachevé',
   'toolCostTitle':
       'Jetons estimés des arguments et du résultat lu par le modèle, et durée de l’appel',
   'tier.light': 'léger',

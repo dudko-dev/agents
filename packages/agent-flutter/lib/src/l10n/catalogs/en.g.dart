@@ -197,6 +197,7 @@ const Map<String, Object> catalogEn = {
   'consentAllowed': 'allowed',
   'consentDenied': 'denied',
   'consentDeniedReason': 'denied: {reason}',
+  'consentUnanswered': 'not answered',
   'questionLead': 'The assistant asks you',
   'questionSeveral': 'Pick one or more, then Send.',
   'questionOther': 'Other…',
@@ -232,6 +233,7 @@ const Map<String, Object> catalogEn = {
   'sessionBusyRun': 'Waiting for the other answer in this chat to finish…',
   'fromAnotherTab': 'from another tab',
   'failed': 'failed',
+  'toolUnfinished': 'not finished',
   'toolCostTitle':
       'Estimated tokens of the arguments and of the result the model read, and how long the call took',
   'tier.light': 'light',

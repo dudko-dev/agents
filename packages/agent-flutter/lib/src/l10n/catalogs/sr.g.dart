@@ -205,6 +205,7 @@ const Map<String, Object> catalogSr = {
   'consentAllowed': 'дозвољено',
   'consentDenied': 'одбијено',
   'consentDeniedReason': 'одбијено: {reason}',
+  'consentUnanswered': 'без одговора',
   'questionLead': 'Асистент вас пита',
   'questionSeveral': 'Изаберите једну или више, затим Пошаљи.',
   'questionOther': 'Друго…',
@@ -242,6 +243,7 @@ const Map<String, Object> catalogSr = {
   'sessionBusyRun': 'Чека се да се заврши други одговор у овом разговору…',
   'fromAnotherTab': 'из друге картице',
   'failed': 'није успело',
+  'toolUnfinished': 'није завршено',
   'toolCostTitle':
       'Процењени токени аргумената и резултата који је модел прочитао, и трајање позива',
   'tier.light': 'лаки',

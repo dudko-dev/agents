@@ -202,6 +202,7 @@ const Map<String, Object> catalogTr = {
   'consentAllowed': 'izin verildi',
   'consentDenied': 'reddedildi',
   'consentDeniedReason': 'reddedildi: {reason}',
+  'consentUnanswered': 'yanıtlanmadı',
   'questionLead': 'Asistan size soruyor',
   'questionSeveral': 'Bir veya daha fazlasını seçin, ardından Gönder.',
   'questionOther': 'Diğer…',
@@ -234,6 +235,7 @@ const Map<String, Object> catalogTr = {
   'sessionBusyRun': 'Bu sohbetteki diğer yanıtın bitmesi bekleniyor…',
   'fromAnotherTab': 'başka bir sekmeden',
   'failed': 'başarısız',
+  'toolUnfinished': 'tamamlanmadı',
   'toolCostTitle':
       'Bağımsız değişkenlerin ve modelin okuduğu sonucun tahmini token sayısı ile çağrının süresi',
   'tier.light': 'hafif',

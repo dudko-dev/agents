@@ -207,6 +207,7 @@ const Map<String, Object> catalogRo = {
   'consentAllowed': 'permis',
   'consentDenied': 'refuzat',
   'consentDeniedReason': 'refuzat: {reason}',
+  'consentUnanswered': 'fără răspuns',
   'questionLead': 'Asistentul vă întreabă',
   'questionSeveral': 'Alegeți una sau mai multe, apoi Trimiteți.',
   'questionOther': 'Altceva…',
@@ -244,6 +245,7 @@ const Map<String, Object> catalogRo = {
   'sessionBusyRun': 'Se așteaptă să se termine celălalt răspuns din această conversație…',
   'fromAnotherTab': 'din altă filă',
   'failed': 'eșuat',
+  'toolUnfinished': 'neterminat',
   'toolCostTitle':
       'Tokenuri estimate ale argumentelor și ale rezultatului citit de model, plus durata apelului',
   'tier.light': 'ușor',

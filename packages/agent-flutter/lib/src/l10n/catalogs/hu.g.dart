@@ -203,6 +203,7 @@ const Map<String, Object> catalogHu = {
   'consentAllowed': 'engedélyezve',
   'consentDenied': 'elutasítva',
   'consentDeniedReason': 'elutasítva: {reason}',
+  'consentUnanswered': 'megválaszolatlan',
   'questionLead': 'Az asszisztens kérdezi Önt',
   'questionSeveral': 'Válasszon egyet vagy többet, majd Küldés.',
   'questionOther': 'Más…',
@@ -239,6 +240,7 @@ const Map<String, Object> catalogHu = {
   'sessionBusyRun': 'Várakozás, amíg a csevegés másik válasza elkészül…',
   'fromAnotherTab': 'egy másik lapról',
   'failed': 'sikertelen',
+  'toolUnfinished': 'befejezetlen',
   'toolCostTitle':
       'Az argumentumok és a modell által olvasott eredmény becsült tokenjei, valamint a hívás időtartama',
   'tier.light': 'könnyű',

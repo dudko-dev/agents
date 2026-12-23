@@ -359,7 +359,7 @@ class LocalAgentController extends AgentController {
       }
       if (left.isNotEmpty) {
         if (!controller.signal.aborted && !stopped && followUp) {
-          apply(const UndeliveredAction([]));
+          apply(const UndeliveredAction([], settle: true));
           unawaited(run(left.join('\n\n')));
         } else {
           apply(UndeliveredAction(left));
@@ -530,7 +530,7 @@ class LocalAgentController extends AgentController {
   void sendUndelivered() {
     final texts = [for (final x in list(state, 'undelivered')) '$x'];
     if (disposed || texts.isEmpty) return;
-    apply(const UndeliveredAction([]));
+    apply(const UndeliveredAction([], settle: true));
     unawaited(run(texts.join('\n\n')));
   }
 

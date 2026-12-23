@@ -215,6 +215,7 @@ const Map<String, Object> catalogCs = {
   'consentAllowed': 'povoleno',
   'consentDenied': 'zamítnuto',
   'consentDeniedReason': 'zamítnuto: {reason}',
+  'consentUnanswered': 'bez odpovědi',
   'questionLead': 'Asistent se vás ptá',
   'questionSeveral': 'Vyberte jednu či více možností a klikněte na Odeslat.',
   'questionOther': 'Jiné…',
@@ -252,6 +253,7 @@ const Map<String, Object> catalogCs = {
   'sessionBusyRun': 'Čeká se, až skončí druhá odpověď v tomto chatu…',
   'fromAnotherTab': 'z jiné karty',
   'failed': 'selhalo',
+  'toolUnfinished': 'nedokončeno',
   'toolCostTitle':
       'Odhad tokenů v argumentech a ve výsledku, který model přečetl, a doba trvání volání',
   'tier.light': 'lehký',

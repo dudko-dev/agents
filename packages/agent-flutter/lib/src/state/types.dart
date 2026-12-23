@@ -66,6 +66,10 @@ class ToolCallView extends JsonView {
   int? get outputTokens => iOrNull('outputTokens');
   int? get attempt => iOrNull('attempt');
   bool get replayed => b('replayed');
+
+  /// Its run was gone before it had a result: a call still `calling` in a chat read again
+  /// (`asLoaded`; `ok` is then false). Whether it took effect is not known.
+  bool get unfinished => b('unfinished');
 }
 
 /// An execution step with its text and tool calls (`StepView`).
@@ -102,6 +106,10 @@ class ApprovalView extends JsonView {
   String? get reason => s('reason');
   bool get automatic => b('automatic');
   bool get remote => b('remote');
+
+  /// Nobody answered it and its run is gone: what a request still waiting reads as in a chat read
+  /// again (`asLoaded`; `status` is then `denied` - the call did not run).
+  bool get unanswered => b('unanswered');
 
   /// An explicit `ask` rule asked: no "Always allow" (the core asks it every time).
   String? get rule => s('rule');
@@ -335,6 +343,12 @@ class ChatMessageView extends JsonView {
 
   /// An answer saved while it was written and read again with its run gone.
   bool get interrupted => b('interrupted');
+
+  /// Said to its run and never reached the model - yet, while the run goes (the composer shows it),
+  /// or ever: a chat read again offers it as not delivered. Never drawn with the turn.
+  List<QueuedMessageView> get queued => [
+    for (final x in objs(json, 'queued')) QueuedMessageView(x),
+  ];
   List<ChatAttachmentView> get attachments => [
     for (final x in objs(json, 'attachments')) ChatAttachmentView(x),
   ];

@@ -481,7 +481,13 @@
        "cachedInputTokens": 0,
        "cacheWriteTokens": 0
       },
-      "skills": []
+      "skills": [],
+      "queued": [
+       {
+        "id": "m-steer-2",
+        "text": "Also check the second thing."
+       }
+      ]
      }
     ],
     "seq": 2,
@@ -633,7 +639,13 @@
        "cachedInputTokens": 0,
        "cacheWriteTokens": 0
       },
-      "skills": []
+      "skills": [],
+      "queued": [
+       {
+        "id": "m-steer-2",
+        "text": "Also check the second thing."
+       }
+      ]
      }
     ],
     "seq": 2,
@@ -797,7 +809,13 @@
        "cachedInputTokens": 0,
        "cacheWriteTokens": 0
       },
-      "skills": []
+      "skills": [],
+      "queued": [
+       {
+        "id": "m-steer-2",
+        "text": "Also check the second thing."
+       }
+      ]
      }
     ],
     "seq": 2,

@@ -79,9 +79,13 @@ class LoadAction extends AgentAction {
 
 /// The run is over and these messages never reached the model.
 class UndeliveredAction extends AgentAction {
-  const UndeliveredAction(this.texts, {this.keepQueued = false});
+  const UndeliveredAction(this.texts, {this.keepQueued = false, this.settle = false});
   final List<String> texts;
   final bool keepQueued;
+
+  /// The messages are dealt with - sent again, discarded, or taken by a follow-up run - and are no
+  /// longer kept with the turn they were said to (`ChatMessage.queued`).
+  final bool settle;
 }
 
 /// The text went to the conversation's run in another tab, which has not answered yet.
@@ -241,6 +245,36 @@ Json _withoutSkillBody(Json a) {
   if (skill == null || !skill.containsKey('body')) return a;
   return spread(a, {
     'skill': without(skill, const ['body']),
+  });
+}
+
+// A request still waiting is kept with its turn, without what `_withoutSkillBody` takes out; the
+// same map for the same request, so that the turn changes only when the request does.
+final _bodiless = Expando<Json>();
+
+Json _keptApproval(Json a) {
+  final skill = obj(a, 'skill');
+  if (skill == null || !skill.containsKey('body')) return a;
+  return _bodiless[a] ??= _withoutSkillBody(a);
+}
+
+/// The messages with what the person has dealt with - sent again, discarded, or taken by a
+/// follow-up run - no longer kept as waiting: all of the last run's, and elsewhere what was offered
+/// back.
+List<Json> _withoutQueued(Json state) {
+  final offered = {for (final t in list(state, 'undelivered')) '$t'};
+  return _mapped(_l(state, 'messages'), (m) {
+    if (m['queued'] == null || isTruthy(m['remote'])) return m;
+    final had = objs(m, 'queued');
+    final left = m['id'] == state['runMessageId'] && m['pending'] != true
+        ? const <Json>[]
+        : [
+            for (final q in had)
+              if (!offered.contains('${q['text']}')) q,
+          ];
+    if (left.length == had.length) return m;
+    final rest = without(m, const ['queued']);
+    return left.isEmpty ? rest : spread(rest, {'queued': left});
   });
 }
 
@@ -820,25 +854,57 @@ Json _withoutSubmitted(Json state) {
   });
 }
 
-/// A message as a saved chat is shown: an answer saved while it was being written was
-/// interrupted, and nothing of its run goes on - a step still running did not finish, a helper was
-/// stopped. Any other message as it is (the very map).
+/// [list] through [fn]; the very list when nothing changed.
+List<Json> _mapped(List<Json> list, Json Function(Json) fn) {
+  final out = [for (final x in list) fn(x)];
+  for (var i = 0; i < out.length; i++) {
+    if (!identical(out[i], list[i])) return out;
+  }
+  return list;
+}
+
+Json _settledCall(Json c) =>
+    c['status'] == 'calling' ? spread(c, {'status': 'done', 'ok': false, 'unfinished': true}) : c;
+
+Json _settledStep(Json s) {
+  final calls = objs(s, 'toolCalls');
+  final settled = _mapped(calls, _settledCall);
+  final running = s['status'] == 'running';
+  if (!running && identical(settled, calls)) return s;
+  return spread(s, {
+    if (!identical(settled, calls)) 'toolCalls': settled,
+    if (running) ...{'status': 'done', 'blocked': true},
+  });
+}
+
+Json _settledSubagent(Json s) => s['status'] == 'running' ? spread(s, {'status': 'stopped'}) : s;
+
+Json _settledApproval(Json a) => a['status'] == 'pending'
+    ? spread(a, {'status': 'denied', 'automatic': true, 'unanswered': true})
+    : a;
+
+/// A message as a saved chat is shown: nothing of its run goes on. An answer saved while it was
+/// being written was interrupted; a step still running did not finish, a helper was stopped, a tool
+/// call has no result and a request for consent was not answered. A message with nothing of that
+/// kind as it is (the very map).
 Json asLoaded(Json m) {
-  if (m['pending'] != true) return m;
-  if (m['role'] != 'assistant') return spread(m, {'pending': false});
+  final pending = m['pending'] == true;
+  if (m['role'] != 'assistant') return pending ? spread(m, {'pending': false}) : m;
+  final changed = <String, Object?>{};
+  void settle(String key, Json Function(Json) fn) {
+    if (m[key] == null) return;
+    final had = objs(m, key);
+    final now = _mapped(had, fn);
+    if (!identical(now, had)) changed[key] = now;
+  }
+
+  settle('steps', _settledStep);
+  settle('subagents', _settledSubagent);
+  settle('approvals', _settledApproval);
+  if (!pending && changed.isEmpty) return m;
   return spread(m, {
-    'pending': false,
-    'interrupted': true,
-    if (m['steps'] != null)
-      'steps': [
-        for (final s in objs(m, 'steps'))
-          s['status'] == 'running' ? spread(s, {'status': 'done', 'blocked': true}) : s,
-      ],
-    if (m['subagents'] != null)
-      'subagents': [
-        for (final s in objs(m, 'subagents'))
-          s['status'] == 'running' ? spread(s, {'status': 'stopped'}) : s,
-      ],
+    if (pending) ...{'pending': false, 'interrupted': true},
+    ...changed,
   });
 }
 
@@ -1675,16 +1741,18 @@ Json _applyEvent(Json state, Json event, _Ctx ctx) {
 
 /// Mirror the current run's activity onto its assistant message (`syncRunMessage`). Compares
 /// by identity, as the web UI does: only a part that changed is copied.
-Json _syncRunMessage(Json state) {
+Json _syncRunMessage(Json state, {bool said = false}) {
   final id = state['runMessageId'];
   if (!isTruthy(id)) return state;
   final messages = _l(state, 'messages');
   final i = messages.indexWhere((m) => m['id'] == id);
   if (i < 0) return state;
   final m = messages[i];
-  final decided = [
+  // An app's requests are not the run's decisions: they are never kept on its message. A request
+  // still waiting is: a chat saved meanwhile says what was asked.
+  final asked = [
     for (final a in _l(state, 'approvals'))
-      if (a['status'] != 'pending' && !isTruthy(a['app'])) a,
+      if (!isTruthy(a['app'])) _keptApproval(a),
   ];
   final patch = <String, Object?>{};
   void same(String key, [String? stateKey]) {
@@ -1711,15 +1779,30 @@ Json _syncRunMessage(Json state) {
   for (final k in const ['media', 'transcripts', 'writtenFiles', 'apps', 'graph', 'decisions']) {
     if (state[k] != null && !identical(m[k], state[k])) patch[k] = state[k];
   }
-  final had = objs(m, 'approvals');
-  var differs = had.length != decided.length;
-  for (var k = 0; !differs && k < decided.length; k++) {
-    if (!identical(had[k], decided[k])) differs = true;
+  bool differs(List<Json> had, List<Json> now) {
+    if (had.length != now.length) return true;
+    for (var k = 0; k < now.length; k++) {
+      if (!identical(had[k], now[k])) return true;
+    }
+    return false;
   }
-  if (differs) patch['approvals'] = decided;
+
+  if (differs(objs(m, 'approvals'), asked)) patch['approvals'] = asked;
+  // What was said to the run and has not reached it: kept with the turn while the run goes (and
+  // when said as it ends), so that a chat saved meanwhile holds it.
+  if (m['pending'] == true || said) {
+    final waiting = [
+      for (final q in _l(state, 'queued'))
+        if (!isTruthy(q['sentTo']) && !isTruthy(q['session'])) q,
+    ];
+    if (differs(objs(m, 'queued'), waiting)) patch['queued'] = waiting;
+  }
   if (patch.isEmpty) return state;
+  final merged = spread(m, patch);
   final next = List<Json>.of(messages);
-  next[i] = spread(m, patch);
+  next[i] = merged['queued'] != null && list(merged, 'queued').isEmpty
+      ? without(merged, const ['queued'])
+      : merged;
   return spread(state, {'messages': next});
 }
 
@@ -1806,16 +1889,18 @@ Json agentStateReducer(Json state, AgentAction action) {
             goal: isTruthy(action.goal) ? action.goal : null,
           ),
         ),
+        said: event['type'] == 'message.queued',
       );
       final cap = action.maxEvents ?? 200;
       final all = [...list(state, 'events'), event];
       return spread(next, {
         'events': cap > 0 && all.length > cap ? all.sublist(all.length - cap) : all,
       });
-    case UndeliveredAction(:final texts, :final keepQueued):
+    case UndeliveredAction(:final texts, :final keepQueued, :final settle):
       return spread(state, {
         'queued': keepQueued ? state['queued'] : _sentToOtherTab(_l(state, 'queued')),
         'undelivered': texts,
+        if (settle) 'messages': _withoutQueued(state),
       });
     case RemoteSendAction(:final id, :final text):
       final queued = _l(state, 'queued');
@@ -1844,9 +1929,15 @@ Json agentStateReducer(Json state, AgentAction action) {
         final k = match == null ? -1 : int.parse(match.group(1)!);
         if (k + 1 > maxSeq) maxSeq = k + 1;
       }
+      final loaded = [for (final m in messages) asLoaded(m)];
+      // Said to the last turn's run, which never took it: offered back, as at that run's end.
+      final last = loaded.reversed
+          .where((m) => m['role'] == 'assistant' && !isTruthy(m['remote']))
+          .firstOrNull;
       return spread(createInitialAgentState(), {
         'status': state['status'],
-        'messages': [for (final m in messages) asLoaded(m)],
+        'messages': loaded,
+        'undelivered': [if (last != null) ...objs(last, 'queued').map((q) => '${q['text']}')],
         'totalUsage': totalUsage ?? emptyUsage(),
         'seq': maxSeq,
         'learned': state['learned'],

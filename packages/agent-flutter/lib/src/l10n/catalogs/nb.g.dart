@@ -201,6 +201,7 @@ const Map<String, Object> catalogNb = {
   'consentAllowed': 'tillatt',
   'consentDenied': 'avvist',
   'consentDeniedReason': 'avvist: {reason}',
+  'consentUnanswered': 'ikke besvart',
   'questionLead': 'Assistenten spør deg',
   'questionSeveral': 'Velg ett eller flere, og trykk så Send.',
   'questionOther': 'Annet…',
@@ -236,6 +237,7 @@ const Map<String, Object> catalogNb = {
   'sessionBusyRun': 'Venter på at det andre svaret i denne chatten skal bli ferdig…',
   'fromAnotherTab': 'fra en annen fane',
   'failed': 'mislyktes',
+  'toolUnfinished': 'ikke fullført',
   'toolCostTitle':
       'Anslåtte tokens i argumentene og i resultatet modellen leste, og hvor lang tid kallet tok',
   'tier.light': 'lett',

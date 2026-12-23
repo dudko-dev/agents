@@ -1499,3 +1499,49 @@ describe('PortChatHistory: a turn by what changed', () => {
     )
   })
 })
+
+describe('PortChatHistory: a turn saved while it was answered', () => {
+  // What `useChatHistory` writes of an answer that is not over, and reads back (`asLoaded`).
+  const half = msg(1, {
+    pending: true,
+    content: '',
+    runId: 'r1',
+    queued: [{ id: 'msg-9', text: 'and this too' }],
+    approvals: [{ id: 'a1', name: 'write', input: { n: 1 }, readOnly: false, status: 'pending' }],
+  })
+  const read = msg(1, {
+    pending: false,
+    content: '',
+    runId: 'r1',
+    interrupted: true,
+    queued: half.queued,
+    approvals: [{ ...half.approvals![0]!, status: 'denied', automatic: true, unanswered: true }],
+    steps: [
+      {
+        id: 's1',
+        index: 1,
+        total: 1,
+        step: { id: 's1', description: 'do it' },
+        text: '',
+        reasoning: '',
+        status: 'done',
+        blocked: true,
+        toolCalls: [{ name: 'write', input: {}, status: 'done', ok: false, unfinished: true }],
+      },
+    ],
+  })
+
+  test('every field of it is read back as written, by every way of writing', async () => {
+    for (const way of ['patchChat', 'saveChat'] as const) {
+      const memory = createMemoryBackend()
+      const backend = way === 'patchChat' ? memory : without(memory, 'not implemented')
+      const store = new PortChatHistory(backend)
+      const user = msg(0)
+      await store.save(record([user, half]), undefined)
+      const stored = (await store.get('chat'))!
+      assert.deepEqual(stored.messages, [user, half], way)
+      await store.save(record([...stored.messages.slice(0, 1), read]), baseOf(stored))
+      assert.deepEqual((await store.get('chat'))!.messages, [user, read], way)
+    }
+  })
+})

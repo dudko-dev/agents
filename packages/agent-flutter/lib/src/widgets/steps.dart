@@ -178,7 +178,9 @@ class _ToolCallRowState extends State<ToolCallRow> {
     final t = AgentChatTheme.of(context);
     final l = AgentLabels.of(context);
     final c = widget.call;
-    final failed = !c.calling && c.ok == false;
+    // A call of a turn read again that had no result is not one that failed.
+    final unfinished = c.unfinished;
+    final failed = !unfinished && !c.calling && c.ok == false;
     final costStyle = t.text(size: 11, color: t.muted).copyWith(fontFeatures: _tabular);
     final cost = !widget.showUsage
         ? ''
@@ -192,6 +194,7 @@ class _ToolCallRowState extends State<ToolCallRow> {
     final marks = <Widget>[
       if (c.calling && widget.live) AwrSpinner(size: 12, color: t.accent),
       if (failed) Text(l.t('failed'), style: t.text(size: 11, color: t.danger)),
+      if (unfinished) Text(l.t('toolUnfinished'), style: t.text(size: 11, color: t.muted)),
       if (widget.showTiers && c.replayed) ChatTag(l.t('replayed'), tooltip: l.t('replayedTitle')),
       if (earlier) ChatTag(l.t('attemptTag', {'n': c.attempt})),
       if (c.json['app'] != null) ChatTag(l.t('appTag')),
@@ -207,6 +210,7 @@ class _ToolCallRowState extends State<ToolCallRow> {
       if (earlier) l.t('attemptTag', {'n': c.attempt}),
       if (c.replayed) l.t('replayed'),
       if (failed) l.t('failed'),
+      if (unfinished) l.t('toolUnfinished'),
     ].join(' · ');
     // `.awr-tool__row`: the arguments take the room left on the line (from nothing), and the
     // cost goes to the next line when the name and it do not fit.
@@ -652,7 +656,9 @@ class StepList extends StatelessWidget {
     final t = AgentChatTheme.of(context);
     final l = AgentLabels.of(context);
     final allowed = a.status == 'approved';
-    final words = allowed
+    final words = a.unanswered
+        ? l.t('consentUnanswered')
+        : allowed
         ? l.t('consentAllowed')
         : (a.reason?.isNotEmpty ?? false)
         ? l.t('consentDeniedReason', {'reason': a.reason})
@@ -662,7 +668,15 @@ class StepList extends StatelessWidget {
       excludeSemantics: true,
       child: Row(
         children: [
-          AwrIcon(AwrIcons.shield, size: 13, color: allowed ? t.ok : t.danger),
+          AwrIcon(
+            AwrIcons.shield,
+            size: 13,
+            color: a.unanswered
+                ? t.muted
+                : allowed
+                ? t.ok
+                : t.danger,
+          ),
           const SizedBox(width: 6),
           Flexible(flex: 0, child: ChatToolName(a.name)),
           const SizedBox(width: 6),

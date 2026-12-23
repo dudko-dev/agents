@@ -207,6 +207,7 @@ const Map<String, Object> catalogBg = {
   'consentAllowed': 'разрешено',
   'consentDenied': 'отказано',
   'consentDeniedReason': 'отказано: {reason}',
+  'consentUnanswered': 'без отговор',
   'questionLead': 'Асистентът ви пита',
   'questionSeveral': 'Изберете един или няколко и натиснете „Изпрати“.',
   'questionOther': 'Друго…',
@@ -243,6 +244,7 @@ const Map<String, Object> catalogBg = {
   'sessionBusyRun': 'Изчаква се другият отговор в този разговор да приключи…',
   'fromAnotherTab': 'от друг раздел',
   'failed': 'неуспешно',
+  'toolUnfinished': 'незавършено',
   'toolCostTitle':
       'Приблизителни токени на аргументите и на резултата, който моделът прочете, и продължителност на извикването',
   'tier.light': 'лек',

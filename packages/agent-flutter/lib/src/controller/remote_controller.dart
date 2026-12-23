@@ -806,7 +806,7 @@ class RemoteAgentController extends AgentController {
   void sendUndelivered() {
     final texts = [for (final x in list(state, 'undelivered')) '$x'];
     if (disposed || texts.isEmpty || state['status'] == 'running') return;
-    apply(const UndeliveredAction([]));
+    apply(const UndeliveredAction([], settle: true));
     unawaited(run(texts.join('\n\n')));
   }
 

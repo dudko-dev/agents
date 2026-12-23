@@ -209,6 +209,7 @@ const Map<String, Object> catalogHr = {
   'consentAllowed': 'dopušteno',
   'consentDenied': 'odbijeno',
   'consentDeniedReason': 'odbijeno: {reason}',
+  'consentUnanswered': 'bez odgovora',
   'questionLead': 'Asistent vas pita',
   'questionSeveral': 'Odaberite jednu ili više, zatim Pošalji.',
   'questionOther': 'Drugo…',
@@ -246,6 +247,7 @@ const Map<String, Object> catalogHr = {
   'sessionBusyRun': 'Čeka se da završi drugi odgovor u ovom razgovoru…',
   'fromAnotherTab': 'iz druge kartice',
   'failed': 'nije uspjelo',
+  'toolUnfinished': 'nije dovršeno',
   'toolCostTitle':
       'Procijenjeni tokeni argumenata i rezultata koji je model pročitao te trajanje poziva',
   'tier.light': 'lagani',
