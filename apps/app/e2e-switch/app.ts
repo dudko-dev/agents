@@ -57,8 +57,11 @@ export const everything = (page: Page, name: string) =>
   }, name)
 
 /** Waits until the database holds what says `text`: a chat is saved after its answer is shown. */
-export const saved = (page: Page, database: 'agent-app-chats' | 'agent-app-store', text: string) =>
-  expect.poll(() => everything(page, database)).toContain(text)
+export const saved = (
+  page: Page,
+  database: 'agent-app' | 'agent-app-chats' | 'agent-app-store',
+  text: string,
+) => expect.poll(() => everything(page, database)).toContain(text)
 
 export const MOVED = { 'agent-app': 4, 'agent-app-chats': 2, 'agent-app-store': 1 }
 
