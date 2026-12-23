@@ -1,6 +1,7 @@
 # Unreleased
 
 ### :tada: Enhancements
+- **The chat is saved while it is answered**: the message as it is sent, at once what is sent or asked while the run works, finished steps at least 3 s apart; after a reload the turn is shown as interrupted and a message that had not reached the model is offered to send again
 - **A chat that could not be saved is said**: a line above the message box with the reason, a copy of the text and "Try again" or "Reload" (`showUnsaved`, default true)
 - The `history` property takes any `ChatRecordStore` (a store of the host's own), not only a `ChatHistoryStore`; the default is unchanged. `ChatRecordStore` is exported from the element
 

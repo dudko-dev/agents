@@ -16,6 +16,7 @@ export const catalog: AgentLabelCatalog = {
   toolCalls: { one: '{count} værktøjskald', other: '{count} værktøjskald' },
   answerThoughts: 'Overvejelser om svaret',
   answerStopped: 'Stoppet.',
+  answerInterrupted: 'Afbrudt, før svaret var færdigt.',
   stepThoughts: 'Overvejelser',
   usageTitle: 'Tokens brugt på dette svar, efter type',
   planned: 'Plan',
@@ -197,6 +198,7 @@ export const catalog: AgentLabelCatalog = {
   consentAllowed: 'tilladt',
   consentDenied: 'afvist',
   consentDeniedReason: 'afvist: {reason}',
+  consentUnanswered: 'ikke besvaret',
   questionLead: 'Assistenten spørger dig',
   questionSeveral: 'Vælg en eller flere, og tryk derefter på Send.',
   questionOther: 'Andet…',
@@ -229,6 +231,7 @@ export const catalog: AgentLabelCatalog = {
   sessionBusyRun: 'Venter på, at det andet svar i denne chat bliver færdigt…',
   fromAnotherTab: 'fra en anden fane',
   failed: 'mislykkedes',
+  toolUnfinished: 'ikke afsluttet',
   toolCostTitle:
     'Anslåede tokens i argumenterne og i resultatet, modellen læste, og hvor lang tid kaldet tog',
   'tier.light': 'let',

@@ -17,6 +17,7 @@ const Map<String, Object> catalogSv = {
   'toolCalls': {'one': '{count} verktygsanrop', 'other': '{count} verktygsanrop'},
   'answerThoughts': 'Tankar kring svaret',
   'answerStopped': 'Stoppat.',
+  'answerInterrupted': 'Avbröts innan svaret var klart.',
   'stepThoughts': 'Tankar',
   'usageTitle': 'Tokens som svaret har använt, per typ',
   'planned': 'Plan',
@@ -200,6 +201,7 @@ const Map<String, Object> catalogSv = {
   'consentAllowed': 'tillåtet',
   'consentDenied': 'nekat',
   'consentDeniedReason': 'nekat: {reason}',
+  'consentUnanswered': 'obesvarat',
   'questionLead': 'Assistenten frågar dig',
   'questionSeveral': 'Välj ett eller flera och sedan Skicka.',
   'questionOther': 'Annat…',
@@ -235,6 +237,7 @@ const Map<String, Object> catalogSv = {
   'sessionBusyRun': 'Väntar på att det andra svaret i den här chatten ska bli klart…',
   'fromAnotherTab': 'från en annan flik',
   'failed': 'misslyckades',
+  'toolUnfinished': 'inte slutfört',
   'toolCostTitle':
       'Uppskattade tokens i argumenten och i resultatet som modellen läste, och hur länge anropet tog',
   'tier.light': 'lätt',

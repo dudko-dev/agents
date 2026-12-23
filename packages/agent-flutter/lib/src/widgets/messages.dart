@@ -796,7 +796,7 @@ class _AssistantMessageState extends State<_AssistantMessage> {
             m.subagents.isNotEmpty ||
             (o.showPlan && plan != null && plan.steps.length > 1));
     final content = m.content;
-    final Widget? body = content.isNotEmpty
+    final Widget? shown = content.isNotEmpty
         ? switch (_markdown(t, m)) {
             final md => widget.contentBuilder?.call(context, m, md) ?? md,
           }
@@ -814,6 +814,20 @@ class _AssistantMessageState extends State<_AssistantMessage> {
             ),
           )
         : null;
+    // An answer saved while it was written and read again with its run gone: said so.
+    final body = !m.interrupted
+        ? shown
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (shown != null) ...[shown, const SizedBox(height: 6)],
+              Text(
+                l.t('answerInterrupted'),
+                style: t.text(color: t.muted).copyWith(fontStyle: FontStyle.italic),
+              ),
+            ],
+          );
     final usage = o.showUsage ? _usageLine(l, m.usage, m.durationMs) : '';
     final thought = t.text(size: 13, color: t.muted);
     // What the activity holds: 8 px under its summary, then each part with its own margin.
@@ -853,6 +867,7 @@ class _AssistantMessageState extends State<_AssistantMessage> {
           showReplanFailed: o.showReplanFailed,
           showSubagents: o.showSubagents,
           showNotes: o.showNotes,
+          live: !m.interrupted,
           notes: m.notes,
           approvals: m.approvals,
           subagents: graph != null ? const [] : m.subagents,

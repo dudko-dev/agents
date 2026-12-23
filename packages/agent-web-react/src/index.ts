@@ -121,7 +121,7 @@ export {
   createChatBinding,
   isChatId,
 } from '@dudko.dev/agent-web-ui'
-export { isChatRecordStore } from '@dudko.dev/agent-web-ui'
+export { isChatRecordStore, isDraft, CHAT_DRAFT_NOTICE } from '@dudko.dev/agent-web-ui'
 export type {
   AttachmentTexts,
   ChatBinding,

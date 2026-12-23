@@ -16,6 +16,7 @@ export const catalog: AgentLabelCatalog = {
   toolCalls: { one: '{count} извикване на инструмент', other: '{count} извиквания на инструменти' },
   answerThoughts: 'Размисли над отговора',
   answerStopped: 'Спряно.',
+  answerInterrupted: 'Прекъснато, преди отговорът да е готов.',
   stepThoughts: 'Размисли',
   usageTitle: 'Токени, изразходвани за този отговор, по вид',
   planned: 'План',
@@ -200,6 +201,7 @@ export const catalog: AgentLabelCatalog = {
   consentAllowed: 'разрешено',
   consentDenied: 'отказано',
   consentDeniedReason: 'отказано: {reason}',
+  consentUnanswered: 'без отговор',
   questionLead: 'Асистентът ви пита',
   questionSeveral: 'Изберете един или няколко и натиснете „Изпрати“.',
   questionOther: 'Друго…',
@@ -233,6 +235,7 @@ export const catalog: AgentLabelCatalog = {
   sessionBusyRun: 'Изчаква се другият отговор в този разговор да приключи…',
   fromAnotherTab: 'от друг раздел',
   failed: 'неуспешно',
+  toolUnfinished: 'незавършено',
   toolCostTitle:
     'Приблизителни токени на аргументите и на резултата, който моделът прочете, и продължителност на извикването',
   'tier.light': 'лек',

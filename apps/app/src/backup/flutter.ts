@@ -148,6 +148,9 @@ const MESSAGE_FIELDS = [
   'writtenFiles',
   'apps',
   'error',
+  // Of a turn saved while it was answered.
+  'interrupted',
+  'queued',
 ]
 
 /**

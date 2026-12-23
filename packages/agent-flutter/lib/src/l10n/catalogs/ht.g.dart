@@ -17,6 +17,7 @@ const Map<String, Object> catalogHt = {
   'toolCalls': {'one': '{count} apèl zouti', 'other': '{count} apèl zouti'},
   'answerThoughts': 'Refleksyon sou repons lan',
   'answerStopped': 'Kanpe.',
+  'answerInterrupted': 'Repons lan koupe anvan li te fini.',
   'stepThoughts': 'Refleksyon',
   'usageTitle': 'Token ki sèvi pou repons sa a, dapre kalite',
   'planned': 'Plan',
@@ -197,6 +198,7 @@ const Map<String, Object> catalogHt = {
   'consentAllowed': 'pèmèt',
   'consentDenied': 'refize',
   'consentDeniedReason': 'refize: {reason}',
+  'consentUnanswered': 'san repons',
   'questionLead': 'Asistan an ap mande w',
   'questionSeveral': 'Chwazi youn oswa plizyè, epi Voye.',
   'questionOther': 'Lòt…',
@@ -229,6 +231,7 @@ const Map<String, Object> catalogHt = {
   'sessionBusyRun': 'N ap tann lòt repons nan chat sa a fini…',
   'fromAnotherTab': 'soti nan yon lòt onglè',
   'failed': 'echwe',
+  'toolUnfinished': 'pa fini',
   'toolCostTitle':
       'Kantite token estime nan agiman yo ak nan rezilta modèl la li, ak konbyen tan apèl la pran',
   'tier.light': 'lejè',
