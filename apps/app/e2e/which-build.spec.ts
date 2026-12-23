@@ -89,6 +89,113 @@ test('typed text and attachments hold the window, an idle one is free', async ({
   expect(await ask(context)).toEqual(held)
 })
 
+/** From now on what `name` reads waits until the returned function is called. */
+const slow = async (page: Page, name: 'text' | 'dataURL') => {
+  await page.evaluate((what) => {
+    const w = window as unknown as { read: () => void }
+    const held = new Promise<void>((resolve) => (w.read = resolve))
+    if (what === 'text') {
+      const text = Blob.prototype.text
+      Blob.prototype.text = async function () {
+        await held
+        return text.call(this)
+      }
+    } else {
+      const read = FileReader.prototype.readAsDataURL
+      FileReader.prototype.readAsDataURL = function (blob) {
+        void held.then(() => read.call(this, blob))
+      }
+    }
+  }, name)
+  return () => page.evaluate(() => (window as unknown as { read: () => void }).read())
+}
+
+/** A microphone that hums: what headless Chromium has none of. */
+const microphone = (page: Page) =>
+  page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const audio = new AudioContext()
+      const out = audio.createMediaStreamDestination()
+      const hum = audio.createOscillator()
+      hum.connect(out)
+      hum.start()
+      return out.stream
+    }
+  })
+
+const note = { name: 'a.txt', mimeType: 'text/plain', buffer: Buffer.from('a') }
+const chips = (page: Page) => page.locator('.awr-composer2 .awr-files')
+
+test('a file still being read holds the window before its chip shows', async ({
+  page,
+  context,
+}) => {
+  await open(page)
+  const read = await slow(page, 'text')
+  await page.locator('.awr-composer2 input[type="file"]').first().setInputFiles(note)
+  await expect(chips(page)).toHaveCount(0)
+  expect(await ask(context)).toEqual(held)
+  await read()
+  await expect(chips(page)).toBeVisible()
+  expect(await ask(context)).toEqual(held)
+  await chips(page).getByRole('button').click()
+  expect(await ask(context)).toEqual(free)
+})
+
+test('a voice message being listened to, and one being made into a chip, hold it', async ({
+  page,
+  context,
+}) => {
+  await microphone(page)
+  await open(page)
+  await page.getByRole('button', { name: 'Record a voice message' }).click()
+  await expect(page.getByRole('button', { name: 'Attach the recording' })).toBeEnabled()
+  expect(await ask(context)).toEqual(held)
+  await page.waitForTimeout(1200)
+  const read = await slow(page, 'dataURL')
+  await page.getByRole('button', { name: 'Attach the recording' }).click()
+  await expect(page.locator('.awr-recording')).toHaveCount(0)
+  await expect(chips(page)).toHaveCount(0)
+  expect(await ask(context)).toEqual(held)
+  await read()
+  await expect(chips(page)).toBeVisible()
+  expect(await ask(context)).toEqual(held)
+})
+
+test('dictation being heard or written down holds it', async ({ page, context }) => {
+  await microphone(page)
+  await open(page)
+  let written: () => void = () => undefined
+  const writing = new Promise<void>((resolve) => (written = resolve))
+  await page.route('https://generativelanguage.googleapis.com/**', async (route) => {
+    if (route.request().method() === 'POST') await writing
+    await route.fallback()
+  })
+  await page.getByRole('button', { name: 'Dictate', exact: true }).click()
+  const listening = page.getByRole('button', { name: 'Listening — tap to finish' })
+  await expect(listening).toBeVisible()
+  await expect(box(page)).toHaveValue('')
+  expect(await ask(context)).toEqual(held)
+  await page.waitForTimeout(1200)
+  await listening.click()
+  await expect(page.getByText('Transcribing…').first()).toBeVisible()
+  expect(await ask(context)).toEqual(held)
+  written()
+})
+
+test('a file still being added to Files holds it', async ({ page, context }) => {
+  await open(page)
+  await page.getByRole('button', { name: 'Show files' }).click()
+  const upload = page.getByTestId('workspace-upload')
+  await expect(upload).toHaveCount(1)
+  expect(await ask(context)).toEqual(free)
+  const read = await slow(page, 'text')
+  await upload.setInputFiles(note)
+  expect(await ask(context)).toEqual(held)
+  await read()
+  await expect.poll(() => ask(context)).toEqual(free)
+})
+
 test('an answer being written and an approval waiting hold it; a finished one frees it', async ({
   page,
   context,
