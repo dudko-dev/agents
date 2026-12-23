@@ -2,14 +2,18 @@
 // service worker is told when it asks a window which build it is (`switch/which-build.ts`).
 
 /**
- * What on the page a reload would throw away. Of the chat: attachments on the message, messages
- * typed during a run and not delivered, a recording, an approval or a question waiting for an
- * answer. Anywhere: an open dialog, a password typed.
+ * What on the page a reload would throw away. Of the chat: attachments on the message, also while
+ * they are being read, messages typed during a run and not delivered, a recording, dictation being
+ * heard or written down, an approval or a question waiting for an answer. Anywhere: an open dialog,
+ * a password typed.
  */
 const UNSENT = [
   '.awr-composer2 .awr-files',
+  '.awr-composer2[data-reading]',
   '.awr-queued',
   '.awr-recording',
+  '.awr-micbox.is-on',
+  '.awr-micbox.is-busy',
   '.awr-approval',
   '.awr-question',
   '.awr-elicit',

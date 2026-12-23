@@ -2684,6 +2684,8 @@ pnpm nx typecheck app && pnpm nx format:check app
   under the site's headers by `test:e2e:site`).
 - A new tool that takes a path from the model: `workspacePath` (and `outputPath` for what it
   writes) from `src/files/names.ts`, never the string as given.
-- The site serves `/app/assets/*` immutable and `/app/sw.js` + the manifest `no-cache`
+- The site serves `/app/assets/*` revalidated, never `immutable` (the rule also covers the 404 of a
+  file a deploy has not brought yet: kept for a year, it is a blank page), and `/app/sw.js` + the
+  manifest `no-cache`
   (`apps/site/public/_headers`); `assemble.mjs` checks that `dist/` has the page, the worker and
   a manifest whose `id`, `scope` and `start_url` are `/app/`.

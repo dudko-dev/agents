@@ -902,16 +902,18 @@ export const AgentComposer = ({
       ? L.tooManyPixels(name, Math.round(over.limit / 1_000_000))
       : L.tooLarge(name, Math.round(over.limit / 1024 / 1024))
 
-  const addFiles = async (list: File[]) => {
+  /** Counted in `reading` (the root's `data-reading`) until what is read is a chip. */
+  const whileReading = async (read: () => Promise<void>) => {
     readingRef.current += 1
     setReading(readingRef.current)
     try {
-      await readFiles(list)
+      await read()
     } finally {
       readingRef.current -= 1
       setReading(readingRef.current)
     }
   }
+  const addFiles = (list: File[]) => whileReading(() => readFiles(list))
   const readFiles = async (list: File[]) => {
     let problem: string | undefined
     // Files the message has no room for: a picture past `maxImages`, anything past `maxTotalBytes`.
@@ -1079,7 +1081,8 @@ export const AgentComposer = ({
 
   // A recording becomes an attachment like a file of "+", typed as what it is (no converter, no
   // refusal: the host turned voice messages on for an agent that transcribes them).
-  const addRecording = async (audio: RecordedAudio) => {
+  const addRecording = (audio: RecordedAudio) => whileReading(() => readRecording(audio))
+  const readRecording = async (audio: RecordedAudio) => {
     if (audio.blob.size === 0) return
     const name = voiceMessageName(new Date(), audioExtensionOf(audio.mediaType))
     // The same bounds as any file sent as it is: its own size, then the message's total.
@@ -1737,6 +1740,8 @@ export const AgentComposer = ({
         .filter(Boolean)
         .join(' ')}
       ref={rootRef}
+      // There while files are read and not chips yet: a host that loads the page again looks here.
+      data-reading={reading > 0 ? '' : undefined}
     >
       {dragging && (
         <div className="awr-dropnote" style={dropRect} aria-hidden="true">

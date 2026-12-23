@@ -4,19 +4,23 @@
   Strict-Transport-Security: max-age=31536000
   X-Frame-Options: DENY
 
+# Files named by their content, and still never cached for long: a rule here applies by path, also to
+# the 404 of a file that is not there. While a deploy spreads, a page of one build can ask a server
+# of the other for its script, and an "immutable" 404 is kept by the browser for a year: a blank page
+# that loading it again does not mend. Kept and asked for again before use (304 while unchanged), a
+# 404 is gone at the next load. The same for /demo/assets/, /app/assets/ and /studio/assets/ below.
 /_astro/*
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: public, max-age=0, must-revalidate
 
 # The demo's hashed files. The pipeline editor (/pipeline/) is a page of the same build: its
 # scripts and styles are here too, so this rule is the one that caches them.
 /demo/assets/*
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: public, max-age=0, must-revalidate
 
 # The Flutter app (/app-flutter/, apps/app-flutter built by scripts/flutter-app.mjs). Flutter
 # names its files without a hash (main.dart.wasm, main.dart.js, canvaskit/skwasm.wasm, assets/...):
-# the same address holds another build after every deploy, so NOTHING there is immutable - each is
-# kept by the browser and checked again before use (a conditional request, 304 while it has not
-# changed). No Cross-Origin-Opener-Policy / Cross-Origin-Embedder-Policy on purpose. They buy the
+# the same address holds another build after every deploy, so each is kept by the browser and
+# checked again before use (a conditional request, 304 while it has not changed). No Cross-Origin-Opener-Policy / Cross-Origin-Embedder-Policy on purpose. They buy the
 # engine's multi-threaded renderer (skwasm on SharedArrayBuffer) and, measured with them on, the
 # page's requests to other hosts (CORS) still work - but the MCP sign-in's pop-up loses
 # `window.opener` (auth.html's answer then arrives only through the plugin's localStorage
@@ -109,11 +113,11 @@
 /app/*
   Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; frame-src https://agent-demo-apps.dudko.workers.dev; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'
 
-# The app's hashed files never change. Its service worker and manifest are
-# re-checked on every load - a new build is a new worker - and the worker caches the app shell
-# itself (versioned by the build), so the HTML is not cached here either.
+# The app's hashed files (see /_astro/ above for why they are not "immutable"), its service worker
+# and its manifest are re-checked on every load - a new build is a new worker - and the worker
+# caches the app shell itself (versioned by the build).
 /app/assets/*
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: public, max-age=0, must-revalidate
 
 /app/sw.js
   Cache-Control: no-cache
@@ -149,7 +153,7 @@
   Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; frame-src https://agent-demo-apps.dudko.workers.dev; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'
 
 /studio/assets/*
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: public, max-age=0, must-revalidate
 
 # Deep links (public/_redirects rewrites them to the app's / Studio's page, whose CSP above applies
 # by path): a saved chat and a pipeline of ONE browser. The page's canonical stays /app/ or

@@ -138,7 +138,8 @@ export const titleOf = (messages: Msg[], texts: ITitleCase['texts']): string =>
 // What the author writes of a case: the stored chat and the base as the web function sees them,
 // by times. The contract tells "saved since" by the store's counter instead, so the generator gives
 // the counter the value that says what the times say: the window read the chat at `READ_SEQ`; the
-// stored chat is at the next number when it is newer than the base, at the same one when it is not.
+// stored chat is at the next number when it says another time than the base, at the same one when
+// it says the same.
 const READ_SEQ = 10
 interface IAuthored {
   view: IRecordJson
@@ -153,7 +154,7 @@ const merge = (name: string, note: string | undefined, input: IAuthored): IMerge
     stored: stored
       ? {
           ...stored,
-          changeSeq: base && stored.contentAt > base.contentAt ? READ_SEQ + 1 : READ_SEQ,
+          changeSeq: base && stored.contentAt !== base.contentAt ? READ_SEQ + 1 : READ_SEQ,
         }
       : null,
     base: base ? { contentAt: base.contentAt, changeSeq: READ_SEQ, known: base.known } : null,
@@ -174,7 +175,7 @@ const merge = (name: string, note: string | undefined, input: IAuthored): IMerge
         ? { note }
         : {}
       : {
-          note: `${note ? `${note} ` : ''}The function writes the view's \`contentAt\` (${web.record.contentAt}) over the stored ${contentAt}; the contract keeps the greater.`,
+          note: `${note ? `${note} ` : ''}The function writes \`contentAt\` ${web.record.contentAt} (over a stored chat always a later time than its own); the contract keeps the greater of the stored one and the view's, ${contentAt}.`,
         }),
     origin: same ? 'agent-web-ui' : 'contract',
     input: full,
@@ -624,7 +625,7 @@ export const mergeCases = (): IMergeCase[] => {
   })
   cases.push({
     ...sameMillisecond,
-    note: 'The window read the chat saved at 500; another window saved again in the same millisecond. The times are equal, so the function takes it for "nobody saved since" and deletes that turn; the counter says it was saved.',
+    note: 'The window read the chat saved at 500; another window saved again with that very time (a release whose saves say the writer\'s own clock). The times are equal, so the function takes it for "nobody saved since" and deletes that turn; the counter says it was saved.',
     origin: 'contract',
     input: {
       ...sameMillisecond.input,

@@ -5,9 +5,10 @@
 // difference has a test of its own, so that it is listed and cannot grow.
 //
 // The intended differences (each is a test below, and a line of the pull request):
-//  - "saved since" is the store's counter, not the windows' clocks: a clock that is behind, or two
-//    saves of one millisecond, lose no turn - and in such a merge the messages the window moved
-//    stay in the order they are stored in;
+//  - "saved since" is the store's counter, not the time a write says: a write that says the very
+//    time the reader saw (a window of an earlier release, a plain `put`) loses no turn;
+//  - over a stored chat the old class writes a time later than it, the ports the greater of the
+//    stored one and the view's;
 //  - messages are stored as JSON with the store's own encoding (`encoding.ts`): an `undefined`
 //    field is gone and `-0` is `0`; everything else a clone holds comes back;
 //  - a turn followed from another window (`remote`) is not written, also by `put`;
@@ -743,7 +744,7 @@ test.describe('chats: a save with no mark', () => {
     expect(out.old.stored).toBe('c0,turn 1,turn 2,turn 3')
   })
 
-  test('of two views that share messages, one base used again: as the old class', async ({
+  test('of two views that share messages, one base used again: the same turns as the old class', async ({
     adapters,
   }) => {
     const out = await adapters.evaluate(async () => {
@@ -788,15 +789,17 @@ test.describe('chats: a save with no mark', () => {
       }
       return said
     })
-    for (const { old, port } of out as any) {
-      expect(port).toEqual(old)
+    for (const [i, { old, port }] of (out as any[]).entries()) {
+      expect(port.stored).toBe(old.stored)
       expect(old.stored).toBe('c0,of one,of two')
+      // Saved again unchanged and at no later time (the last two): the old class writes a later
+      // time all the same, so the next view merges; the ports write nothing.
+      expect(old.merged).toEqual([false, true, true])
+      expect(port.merged).toEqual(i === 0 ? old.merged : [false, false, true])
     }
   })
-})
 
-test.describe('chats: where the two differ on purpose', () => {
-  test('a clock that is behind, and two saves of one millisecond: the old store loses a turn, the ports none', async ({
+  test('a clock that is behind, and two saves of one millisecond: every turn is kept by both', async ({
     adapters,
   }) => {
     const out = await adapters.evaluate(async () => {
@@ -812,36 +815,71 @@ test.describe('chats: where the two differ on purpose', () => {
         await b.save([...b.messages, __ad.said(2, 400, { content: 'B again' })], 500)
         return (await store.get(id)).messages.map((m: any) => m.content)
       }
-      return {
-        old: [await run(p.old, 'behind', 300), await run(p.old, 'same', 500)],
-        port: [await run(p.port, 'behind', 300), await run(p.port, 'same', 500)],
-      }
-    })
-    for (const all of out.port) expect(all).toEqual(['message 0', 'B', 'A', 'B again'])
-    for (const all of out.old) expect(all).not.toContain('A')
-  })
-
-  // What follows from the difference above: where only the ports merge, the known messages stay in
-  // the order they are stored in, whatever order the window shows them in.
-  test('a window that moved messages, saving onto a turn its clock hides: the ports keep the order', async ({
-    adapters,
-  }) => {
-    const out = await adapters.evaluate(async () => {
-      const p = await __ad.chatPair('moved')
-      const run = async (store: any) => {
-        const a = __ad.chatWindow(store, 'c')
+      // And a window that moved messages, saving onto a turn its clock hides.
+      const moved = async (store: any) => {
+        const a = __ad.chatWindow(store, 'moved')
         await a.save([__ad.said(0), __ad.said(1), __ad.said(2)], 500)
-        const b = __ad.chatWindow(store, 'c')
+        const b = __ad.chatWindow(store, 'moved')
         await b.read()
         await b.save([...b.messages, __ad.said(3)], 500)
         const [first, second, third] = a.messages
         await a.save([first!, third!, second!], 500)
-        return (await store.get('c')).messages.map((m: any) => m.id)
+        return (await store.get('moved')).messages.map((m: any) => m.id)
+      }
+      const all = async (store: any) => [
+        await run(store, 'behind', 300),
+        await run(store, 'same', 500),
+        await moved(store),
+      ]
+      return { old: await all(p.old), port: await all(p.port) }
+    })
+    expect(out.port).toEqual(out.old)
+    expect(out.old).toEqual([
+      ['message 0', 'B', 'A', 'B again'],
+      ['message 0', 'B', 'A', 'B again'],
+      ['msg-0', 'msg-1', 'msg-2', 'msg-3'],
+    ])
+  })
+})
+
+test.describe('chats: where the two differ on purpose', () => {
+  test('a write that says the very time the reader saw: the old class loses a turn, the ports none', async ({
+    adapters,
+  }) => {
+    const out = await adapters.evaluate(async () => {
+      const p = await __ad.chatPair('same-time')
+      const run = async (store: any) => {
+        await __ad.chatWindow(store, 'c').save([__ad.said(0)], 500)
+        const a = __ad.chatWindow(store, 'c')
+        await a.read()
+        // Written from outside, under the time the chat already says.
+        const stored = await store.get('c')
+        const b = __ad.said(1, 200, { content: 'B' })
+        await store.put({ ...stored, messages: [...stored.messages, b] })
+        await a.save([...a.messages, __ad.said(1, 300, { content: 'A' })], 600)
+        return (await store.get('c')).messages.map((m: any) => m.content)
       }
       return { old: await run(p.old), port: await run(p.port) }
     })
-    expect(out.old).toEqual(['msg-0', 'msg-2', 'msg-1'])
-    expect(out.port).toEqual(['msg-0', 'msg-1', 'msg-2', 'msg-3'])
+    expect(out.port).toEqual(['message 0', 'B', 'A'])
+    expect(out.old).toEqual(['message 0', 'A'])
+  })
+
+  test('a save at no later time than the stored one: the old class writes a later one', async ({
+    adapters,
+  }) => {
+    const out = await adapters.evaluate(async () => {
+      const p = await __ad.chatPair('times')
+      const run = async (store: any) => {
+        const w = __ad.chatWindow(store, 'c')
+        await w.save([__ad.said(0)], 500)
+        await w.save([...w.messages, __ad.said(1)], 500)
+        await w.save([...w.messages, __ad.said(2)], 300)
+        return (await store.get('c')).updatedAt
+      }
+      return { old: await run(p.old), port: await run(p.port) }
+    })
+    expect(out).toEqual({ old: 502, port: 500 })
   })
 
   test('an undefined field is gone, where the clone kept it; a function is refused by both', async ({
