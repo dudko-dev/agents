@@ -9,7 +9,9 @@
 //  - a call changes everything or nothing: an error rolls the transaction back, and the files of
 //    blobs are written after the rows, inside the transaction's lock, before its commit;
 //  - a store of a newer schema is refused before the file is touched, and a write re-checks the
-//    schema version under its lock (another process may have migrated since this one opened).
+//    schema version under its lock (another process may have migrated since this one opened);
+//  - the database file is never opened beside SQLite while this process may hold a lock on it:
+//    closing the descriptor would drop the lock (openings.dart).
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -20,6 +22,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import 'blob_files.dart';
 import 'cursor.dart';
+import 'openings.dart';
 import 'ops_blobs.dart';
 import 'ops_chats.dart';
 import 'ops_records.dart';
@@ -59,6 +62,7 @@ final class Tx {
   final List<StorageNotice> pending = [];
   final List<void Function()> afterRows = [];
   final List<void Function()> afterCommit = [];
+  final List<void Function(bool lockRetaken)> onFailure = [];
 
   /// A row is about to be written: the armed crash fires here.
   void tick([int rows = 1]) {
@@ -79,6 +83,10 @@ final class Tx {
   /// Work done once the call has committed (clearing what it left behind). A failure of it does not
   /// undo the call: the next collection does the same work again.
   void afterCommitDo(void Function() work) => afterCommit.add(work);
+
+  /// Takes back what the call did to files, if it does not commit. Run under the write lock;
+  /// `lockRetaken` when a failed COMMIT let the lock go first, so others may have written since.
+  void onFailureDo(void Function(bool lockRetaken) undo) => onFailure.add(undo);
 }
 
 final class StoreCore {
@@ -97,6 +105,10 @@ final class StoreCore {
 
   /// Armed by a test: the next writing call dies before writing its row `crashAt + 1`.
   int? crashAt;
+
+  /// A test's look at the moment a failed COMMIT has let the write lock go and it is not yet
+  /// taken again.
+  void Function()? beforeLockRetaken;
 
   /// The notices of committed calls, until someone takes them.
   final List<StorageNotice> notices = [];
@@ -152,31 +164,17 @@ final class StoreCore {
     refused = null;
     refusedCode = StorageErrorCode.schemaTooNew;
     try {
-      // A store a newer release wrote is refused before anything is written to it. Its version is
-      // read from the file's header before SQLite is asked to open the file at all (opening a
+      // A store a newer release wrote is refused before anything is written to it (opening a
       // database that a crash left a WAL for recovers it, and closing checkpoints it: writes to a
-      // store this code must leave alone) and then, still without a write or a lock, from `meta`.
-      // Setting WAL, or migrating, comes after.
-      _refuseNewerHeader();
-      final d = sqlite3.open(path);
-      _db = d;
-      // The timeout first: the next statements may meet another process's lock.
-      d.execute('PRAGMA busy_timeout = ${options.busyTimeoutMs}');
-      // What a delete or an overwrite frees is filled with zeros, also the pages a large value had
-      // to itself (`FAST` would leave those as they were). A setting of the connection.
-      d.execute('PRAGMA secure_delete = ON');
-      final migrator = Migrator();
-      migrator.refuseNewer(d);
-      final mode = _setWal(d);
-      if (mode.toString().toLowerCase() != 'wal') {
-        // The rules of the engine (several processes, readers beside a writer) hold only in WAL.
-        throw StorageError(
-          StorageErrorCode.storeUnusable,
-          'the database cannot be put in WAL mode (it answered "$mode"): is $path on a file '
-          'system that supports it (not a network share)?',
-        );
-      }
-      migrator.run(d);
+      // store this code must leave alone). So its version is read first with no connection that
+      // can write - from the file's header when no log lies beside it, through a read-only one
+      // when there is a log - and then from `meta`, still without a write or a lock. Setting WAL,
+      // or migrating, comes after.
+      _refuseNewerUnopened();
+      _asAnOpening(() {
+        _refuseNewerLogged();
+        _connect();
+      });
     } on StorageError catch (e) {
       refused = e.message;
       refusedCode = e.code;
@@ -185,6 +183,89 @@ final class StoreCore {
         _db!.execute('PRAGMA busy_timeout = ${options.busyTimeoutMs}');
       }
       rethrow;
+    }
+  }
+
+  void _connect() {
+    final d = sqlite3.open(path);
+    _db = d;
+    // The timeout first: the next statements may meet another process's lock.
+    d.execute('PRAGMA busy_timeout = ${options.busyTimeoutMs}');
+    // What a delete or an overwrite frees is filled with zeros, also the pages a large value had
+    // to itself (`FAST` would leave those as they were). A setting of the connection.
+    d.execute('PRAGMA secure_delete = ON');
+    final migrator = Migrator();
+    migrator.refuseNewer(d);
+    final mode = _setWal(d);
+    if (mode.toString().toLowerCase() != 'wal') {
+      // The rules of the engine (several processes, readers beside a writer) hold only in WAL.
+      throw StorageError(
+        StorageErrorCode.storeUnusable,
+        'the database cannot be put in WAL mode (it answered "$mode"): is $path on a file '
+        'system that supports it (not a network share)?',
+      );
+    }
+    migrator.run(d);
+  }
+
+  /// How long one opening waits for another of this process: longer than the several waits for
+  /// other processes that an opening may make.
+  int get _openingWaitMs => 60000 + 4 * options.busyTimeoutMs;
+
+  /// Runs [open] as an opening of this process: no database file is read beside SQLite meanwhile.
+  void _asAnOpening(void Function() open) {
+    final release = holdOpenings(alone: false, waitMs: _openingWaitMs);
+    try {
+      open();
+    } finally {
+      release();
+    }
+  }
+
+  /// Whether SQLite's log or its index lies beside the database: a connection that has it in WAL
+  /// mode keeps both. SQLite names them after what a symbolic link leads to (on Windows, after the
+  /// link itself), so both names are looked at.
+  bool _hasLog() {
+    final names = [path];
+    try {
+      names.add(File(path).resolveSymbolicLinksSync());
+    } on FileSystemException {
+      // No file there yet.
+    }
+    return names.any((n) => File('$n-wal').existsSync() || File('$n-shm').existsSync());
+  }
+
+  /// [_refuseNewerHeader], only when nothing of this process can have the database open: no log
+  /// lies beside it, and no opening is under way that would be about to make one. (Closings need no
+  /// lock: the last one removes the log when it has nothing left to write.)
+  void _refuseNewerUnopened() {
+    if (_hasLog()) return;
+    final release = holdOpenings(alone: true, waitMs: _openingWaitMs);
+    try {
+      // The opening that was waited for may have made one.
+      if (!_hasLog()) _refuseNewerHeader();
+    } finally {
+      release();
+    }
+  }
+
+  /// The same for a database with a log, which this process may have open: the file is left to
+  /// SQLite, and the newer version may be in the log alone. A read-only connection neither
+  /// checkpoints a log nor removes it, so a newer store stays as it was; all it may make is the
+  /// log's index (`-shm`), when a crash left a log without one.
+  void _refuseNewerLogged() {
+    if (!_hasLog()) return;
+    Database? d;
+    try {
+      d = sqlite3.open(path, mode: OpenMode.readOnly);
+      d.execute('PRAGMA busy_timeout = ${options.busyTimeoutMs}');
+      final v = d.select('PRAGMA user_version').single.columnAt(0) as int;
+      if (v > schemaVersion) throw Migrator.tooNew(v, schemaVersion);
+      Migrator().refuseNewer(d);
+    } on SqliteException {
+      // What cannot be read here is met again by the opening, which checks once more.
+    } finally {
+      d?.close();
     }
   }
 
@@ -209,7 +290,8 @@ final class StoreCore {
   static final List<int> _sqliteMagic = utf8.encode('SQLite format 3\u0000');
 
   /// Refuses (`schema_too_new`) a file whose header says a newer release wrote it: the schema
-  /// version is `user_version`, a big-endian 32-bit number at byte 60 of the first 100.
+  /// version is `user_version`, a big-endian 32-bit number at byte 60 of the first 100. Closing
+  /// what it opens drops every lock this process has on the file: [_refuseNewerUnopened] only.
   void _refuseNewerHeader() {
     final file = File(path);
     if (!file.existsSync()) return;
@@ -359,11 +441,31 @@ final class StoreCore {
       }
       return result;
     } catch (_) {
+      _takeBack(tx);
       if (!db.autocommit) db.execute('ROLLBACK');
       rethrow;
     } finally {
       // The armed crash is used up by the first call that writes (died or not).
       if (crashAt != null && (tx.writes > 0 || tx.fired)) crashAt = null;
+    }
+  }
+
+  /// A call that will not commit changes nothing: what it did to files is undone under the write
+  /// lock. A COMMIT that failed (a full disk) may have ended the transaction, lock and all: the
+  /// lock is taken again first.
+  void _takeBack(Tx tx) {
+    if (tx.onFailure.isEmpty) return;
+    try {
+      final retaken = db.autocommit;
+      if (retaken) {
+        beforeLockRetaken?.call();
+        db.execute('BEGIN IMMEDIATE');
+      }
+      for (final undo in tx.onFailure) {
+        undo(retaken);
+      }
+    } catch (_) {
+      // The call answers with its own error.
     }
   }
 
