@@ -776,3 +776,182 @@ describe('what a window of the release before wrote to its own key', () => {
     assert.equal(await noted(backend), start)
   })
 })
+
+/** `localStorage`, for the pages of one test. */
+const local = () => {
+  const map = new Map<string, string>()
+  return {
+    map,
+    get length() {
+      return map.size
+    },
+    key: (i: number) => [...map.keys()][i] ?? null,
+    getItem: (k: string) => map.get(k) ?? null,
+    setItem: (k: string, v: string) => void map.set(k, v),
+    removeItem: (k: string) => void map.delete(k),
+  }
+}
+
+describe('a change not in the store yet, at a reload', () => {
+  const device = () => {
+    const backend = createMemoryBackend()
+    const storage = local()
+    /** A page: `dies` - nothing it writes to the store arrives. */
+    const page = async (options: { dies?: boolean } = {}) => {
+      const state = { dies: false }
+      const settings = new PortSettings(
+        {
+          call: (op, args) =>
+            op === 'kv.put' && state.dies ? new Promise(() => {}) : backend.call(op, args),
+        },
+        { unwritten: storage },
+      )
+      await settings.load()
+      state.dies = options.dies === true
+      return settings
+    }
+    /** What the store itself holds. */
+    const row = async () => {
+      const s = new PortSettings(backend)
+      await s.load()
+      return s.read()
+    }
+    return { backend, storage, page, row }
+  }
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 20))
+
+  test('it is in the store before the next start reads them', async () => {
+    const d = device()
+    const a = await d.page({ dies: true })
+    a.update({ approvalMode: 'read-only', thinking: 'high' })
+    a.update({ runJs: false, skillsOff: ['docs'] })
+    await settle()
+    assert.equal((await d.row()).approvalMode, 'ask-writes', 'the write did arrive')
+    const b = await d.page()
+    for (const s of [b.read(), await d.row()]) {
+      assert.equal(s.approvalMode, 'read-only')
+      assert.equal(s.thinking, 'high')
+      assert.equal(s.runJs, false)
+      assert.deepEqual(s.skillsOff, ['docs'])
+    }
+    assert.equal(d.storage.map.size, 0)
+  })
+
+  test('a written change leaves nothing behind', async () => {
+    const d = device()
+    const a = await d.page()
+    a.update({ approvalMode: 'read-only' })
+    assert.equal(d.storage.map.size, 1)
+    await a.flush()
+    assert.equal(d.storage.map.size, 0)
+  })
+
+  test('nothing in it makes a permission looser than the store has it', async () => {
+    const d = device()
+    const first = await d.page()
+    first.update({ agentPrefs: { maxToolCalls: 5 }, skillsOff: ['docs'] })
+    await first.flush()
+    const a = await d.page({ dies: true })
+    a.update({
+      approvalMode: 'autopilot',
+      webSearch: true,
+      agentPrefs: { maxToolCalls: 50, maxPlanSteps: 2 },
+      skillsOff: [],
+      appearance: 'glass',
+    })
+    await settle()
+    const s = (await d.page()).read()
+    assert.equal(s.approvalMode, 'ask-writes')
+    assert.equal(s.webSearch, false)
+    assert.deepEqual(s.agentPrefs, { maxToolCalls: 5, maxPlanSteps: 2 })
+    assert.deepEqual(s.skillsOff, ['docs'])
+    assert.equal(s.appearance, 'glass')
+    assert.equal(d.storage.map.size, 0)
+  })
+
+  test('a later choice in another tab stays, whichever way it went', async () => {
+    const d = device()
+    const b = await d.page()
+    const a = await d.page({ dies: true })
+    a.update({ approvalMode: 'read-only', webSearch: false, runSql: false, language: 'ru' })
+    await settle()
+    // Chosen since in the other tab: there and back again is a choice too.
+    b.update({ approvalMode: 'ask-all', language: 'en' })
+    b.update({ runSql: false })
+    b.update({ runSql: true })
+    await b.flush()
+    const s = (await d.page()).read()
+    assert.equal(s.approvalMode, 'ask-all')
+    assert.equal(s.language, 'en')
+    assert.equal(s.runSql, true)
+  })
+
+  test('a row another writer has changed since keeps its choice; other fields are applied', async () => {
+    const d = device()
+    const a = await d.page({ dies: true })
+    a.update({ approvalMode: 'read-only', runJs: false })
+    await settle()
+    // Not a page that says what it chose (a restore of the release before, a move).
+    const other = new PortSettings(d.backend)
+    await other.load()
+    other.update({ approvalMode: 'ask-all' })
+    await other.flush()
+    const s = (await d.page()).read()
+    assert.equal(s.approvalMode, 'ask-all')
+    assert.equal(s.runJs, false)
+  })
+
+  test('the page died with one of two changes written: the second is applied', async () => {
+    const d = device()
+    const seed = await d.page()
+    seed.update({ runSql: false })
+    await seed.flush()
+    let puts = 0
+    const a = new PortSettings(
+      {
+        // The first write arrives and its answer never does; nothing after it is sent.
+        call: (op, args) =>
+          op !== 'kv.put'
+            ? d.backend.call(op, args)
+            : puts++ === 0
+              ? d.backend.call(op, args).then(() => new Promise(() => {}))
+              : new Promise(() => {}),
+      },
+      { unwritten: d.storage },
+    )
+    await a.load()
+    a.update({ runSql: true })
+    a.update({ runSql: false })
+    await settle()
+    assert.equal((await d.row()).runSql, true)
+    assert.equal((await d.page()).read().runSql, false)
+  })
+
+  test('a start that cannot write it keeps it for the next', async () => {
+    const d = device()
+    const a = await d.page({ dies: true })
+    a.update({ approvalMode: 'read-only' })
+    await settle()
+    const full = new PortSettings(
+      {
+        call: (op, args) =>
+          op === 'kv.put' ? Promise.reject(new Error('full')) : d.backend.call(op, args),
+      },
+      { unwritten: d.storage },
+    )
+    await full.load()
+    assert.equal(full.read().approvalMode, 'read-only')
+    assert.equal(d.storage.map.size, 1)
+    assert.equal((await d.page()).read().approvalMode, 'read-only')
+    assert.equal(d.storage.map.size, 0)
+  })
+
+  test('a damaged entry is dropped and nothing else', async () => {
+    const d = device()
+    d.storage.setItem('agent-app:settings-unwritten:a', 'not json')
+    d.storage.setItem('agent-app:settings-unwritten:b', '{"at":1,"fields":{"approvalMode":3}}')
+    d.storage.setItem('agent-app:look', 'kept')
+    assert.equal((await d.page()).read().approvalMode, 'ask-writes')
+    assert.deepEqual([...d.storage.map.keys()], ['agent-app:look'])
+  })
+})

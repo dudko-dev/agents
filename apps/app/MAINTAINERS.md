@@ -26,7 +26,13 @@ is refused them on a moved device: it shows "a newer version of the app has take
 nothing else, with no way back for that person. So once a build with the switch has been deployed,
 none without it may be - not a rollback to an earlier deployment either. A fault is fixed by
 deploying a new build **with** the switch. A device whose move did not happen (no room, another tab,
-a failure) is on the old databases in the same build, and is moved by a later start.
+a failure) is on the old databases in the same build, and is moved by a later start - but where
+the room ran out part way no start tries again by itself: only "Try again" does.
+
+**Settings chosen right before a reload.** The new storage writes a setting a moment after the
+click. Until the write commits the choice is in `localStorage` too (`src/storage/unwritten.ts`), and
+the next start writes it. It never makes a permission looser than the store has it, so one switched
+on right before a reload can read as off after it.
 
 ## The model licences of "Chat on this device"
 

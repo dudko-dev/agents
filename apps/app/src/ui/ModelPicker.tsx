@@ -324,9 +324,14 @@ export const usePickerLists = () => {
     [],
   )
   const pin = useCallback((choice: RoleModel) => {
-    const stored = updateSettings((s) => ({
-      pinnedModels: togglePin(s.pinnedModels ?? [], choice, PINNED_MAX),
-    }))
+    const has = (list: readonly RoleModel[]) => list.some((p) => same(p, choice))
+    // Which way is settled now: the same change made twice (a start that finds it not yet in the
+    // store, `storage/unwritten.ts`) leaves the list the same, where a toggle would undo it.
+    const on = !has(readSettings().pinnedModels ?? [])
+    const stored = updateSettings((s) => {
+      const list = s.pinnedModels ?? []
+      return { pinnedModels: has(list) === on ? list : togglePin(list, choice, PINNED_MAX) }
+    })
     setLists((l) => ({ ...l, pinned: stored.pinnedModels ?? [] }))
   }, [])
   const used = useCallback((choice: RoleModel) => {
