@@ -491,6 +491,34 @@ async fn guard_an_upload_of_a_damaged_blob_starts_again() {
 }
 
 #[tokio::test]
+async fn guard_an_upload_takes_nothing_of_files_left_under_its_name() {
+    let scratch = Scratch::new();
+    let store = open(&scratch, quiet()).await;
+    let owner = Owner::local();
+    let data = b"in two parts".to_vec();
+    let sha256 = BlobHash::of(&data);
+    store.begin_blob(&owner, &sha256, 12).await.unwrap();
+    for (index, part) in data.chunks(6).enumerate() {
+        store
+            .put_blob_part(&owner, &sha256, index as u64, part.to_vec())
+            .await
+            .unwrap();
+    }
+    // As a crashed upload leaves it: the files, and no row.
+    raw(&scratch.db())
+        .execute_batch("DELETE FROM blobs")
+        .unwrap();
+    store.begin_blob(&owner, &sha256, 12).await.unwrap();
+    // In one part this time: a second one left from before would spoil it.
+    store
+        .put_blob_part(&owner, &sha256, 0, data.clone())
+        .await
+        .unwrap();
+    store.commit_blob(&owner, &sha256).await.unwrap();
+    store.close().await.unwrap();
+}
+
+#[tokio::test]
 async fn guard_the_collector_takes_the_files_of_what_no_row_names() {
     let scratch = Scratch::new();
     let clock = Clock::manual(Millis::ZERO);
