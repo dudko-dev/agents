@@ -761,7 +761,9 @@ the write lock, a value too deep to read back refused, the database file never o
 SQLite while this process may have it open (closing any descriptor of a file drops the process's
 POSIX locks on it: the header is read raw only with no log there and alone, `db::OPENINGS` -
 never add another `File::open` of the database), a call's wait for another process counted from
-when it was made. A change to one needs its mutation check again.
+when it was made, a `blobs.put` writes the new bytes before it removes the old parts, the
+orphan sweep under the write lock, half a surrogate pair in a JSON column read as U+FFFD. A change
+to one needs its mutation check again.
 
 Never put a key in a test, a fixture or a log: `ProviderModelSpec`'s `Debug` leaves the key and the
 headers out, and the secret-scan test builds its key-shaped strings at run time.

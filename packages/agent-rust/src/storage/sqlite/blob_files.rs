@@ -16,6 +16,14 @@ pub(super) struct BlobFiles {
     root: PathBuf,
     /// Flush a directory: the names in it are on the disk. A test counts the calls.
     sync_dir: fn(&Path) -> io::Result<()>,
+    /// Write a file and flush it. A test fails it, as a full disk would.
+    pub(super) write_file: fn(&Path, &[u8]) -> io::Result<()>,
+}
+
+fn write_flushed(path: &Path, data: &[u8]) -> io::Result<()> {
+    let mut file = File::create(path)?;
+    file.write_all(data)?;
+    file.sync_all()
 }
 
 fn flush_directory(dir: &Path) -> io::Result<()> {
@@ -75,6 +83,7 @@ impl BlobFiles {
         Self {
             root,
             sync_dir: flush_directory,
+            write_file: write_flushed,
         }
     }
 
@@ -168,10 +177,24 @@ impl BlobFiles {
         index: u64,
         data: &[u8],
     ) -> StorageResult<()> {
-        self.write(owner, sha256, index, data).map_err(io_error)
+        self.write(owner, sha256, index, data, false)
+            .map_err(io_error)
     }
 
-    fn write(&self, owner: &str, sha256: &str, index: u64, data: &[u8]) -> io::Result<()> {
+    /// The blob's bytes as one part, in place of whatever parts there are. The new bytes are on
+    /// the disk before anything is removed: a write that fails leaves the old parts.
+    pub fn replace(&self, owner: &str, sha256: &str, data: &[u8]) -> StorageResult<()> {
+        self.write(owner, sha256, 0, data, true).map_err(io_error)
+    }
+
+    fn write(
+        &self,
+        owner: &str,
+        sha256: &str,
+        index: u64,
+        data: &[u8],
+        alone: bool,
+    ) -> io::Result<()> {
         let dir = self.dir(owner, sha256);
         let missing: Vec<&Path> = dir.ancestors().take_while(|d| !d.exists()).collect();
         for made in missing.iter().rev() {
@@ -183,10 +206,18 @@ impl BlobFiles {
         }
         self.remove_temporaries(&dir)?;
         let temporary = dir.join(format!("{index}.tmp-{}", std::process::id()));
-        let mut file = File::create(&temporary)?;
-        file.write_all(data)?;
-        file.sync_all()?;
-        drop(file);
+        if let Err(e) = (self.write_file)(&temporary, data) {
+            // What was written of it would keep the disk's space.
+            let _ = fs::remove_file(&temporary);
+            return Err(e);
+        }
+        if alone {
+            for name in names(&dir)? {
+                if part_index(&name).is_some_and(|other| other != index) {
+                    gone_is_fine(fs::remove_file(dir.join(name)))?;
+                }
+            }
+        }
         fs::rename(&temporary, self.part(owner, sha256, index))?;
         (self.sync_dir)(&dir)?;
         // A new directory is a name in its parent, which has to be on the disk too.
@@ -296,6 +327,27 @@ mod tests {
         let mut files = BlobFiles::new(scratch.join("blobs"));
         files.sync_dir = |_| Err(io::Error::other("no"));
         assert!(files.write_part("local", SHA, 0, b"one").is_err());
+        fs::remove_dir_all(scratch).unwrap();
+    }
+
+    #[test]
+    fn a_replacement_leaves_one_part_and_one_that_fails_leaves_the_old_ones() {
+        let scratch = scratch();
+        let mut files = BlobFiles::new(scratch.join("blobs"));
+        files.write_part("local", SHA, 0, b"one").unwrap();
+        files.write_part("local", SHA, 1, b"two").unwrap();
+        files.write_file = |path, data| {
+            fs::write(path, &data[..1])?;
+            Err(io::Error::other("no space"))
+        };
+        assert!(files.replace("local", SHA, b"whole").is_err());
+        assert_eq!(files.parts("local", SHA).unwrap(), [(0, 3), (1, 3)]);
+        // Nothing of the write that failed stays.
+        let dir = files.dir("local", SHA);
+        assert_eq!(names(&dir).unwrap().len(), 2);
+        files.write_file = write_flushed;
+        files.replace("local", SHA, b"whole").unwrap();
+        assert_eq!(files.parts("local", SHA).unwrap(), [(0, 5)]);
         fs::remove_dir_all(scratch).unwrap();
     }
 
