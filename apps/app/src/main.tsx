@@ -18,12 +18,15 @@ import { followReplacements, takeReplacedNote } from './state/other-tabs.ts'
 import { noteReload, pageOutdated } from './state/outdated.ts'
 import {
   followSettings,
+  onSettingsWritten,
   readLocalSettings,
   readSettings,
   updateSettings,
   type AppSettings,
 } from './state/settings.ts'
+import { portSide } from './state/side.ts'
 import { reloadOnStaleChunks } from './stale-chunks.ts'
+import { keepLook, readLook } from './switch/look.ts'
 import { answerWhichBuild } from './switch/which-build.ts'
 import { applyAppearance } from './ui/appearance.ts'
 
@@ -59,8 +62,10 @@ const spoken = async (language: AppSettings['language']) => {
 
 const boot = async () => {
   // As `localStorage` holds them: the look and the language before any database is opened. A
-  // build with the storage switch reads them again from the side it chooses.
-  const stored = readLocalSettings()
+  // build with the storage switch reads them again from the side it chooses; after the move what
+  // the last start kept goes over the old copy.
+  const local = readLocalSettings()
+  const stored = __STORAGE_SWITCH__ ? { ...local, ...readLook() } : local
   // The look before the first paint (the static shell above it is the standard one).
   applyAppearance(stored.appearance)
   // The one language chunk the page shows, before the first paint (English is in this bundle).
@@ -105,6 +110,12 @@ const boot = async () => {
   if (__STORAGE_SWITCH__) {
     const settings = readSettings()
     applyAppearance(settings.appearance)
+    // On the new store: kept for the next start, and followed while this page runs.
+    if (portSide()) {
+      keepLook(settings)
+      onSettingsWritten(keepLook)
+      followSettings(keepLook)
+    }
     shown = await spoken(settings.language)
   }
   paint(
