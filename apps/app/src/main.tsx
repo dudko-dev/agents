@@ -27,6 +27,8 @@ import { reloadOnStaleChunks } from './stale-chunks.ts'
 import { answerWhichBuild } from './switch/which-build.ts'
 import { applyAppearance } from './ui/appearance.ts'
 
+// For public/recover.js: the page's scripts arrived and run.
+document.documentElement.dataset.appStarted = ''
 // An OAuth answer in the address (a sign-in to an MCP server coming back) is taken out of it
 // before anything else runs.
 const signedIn = captureOAuthReturn()

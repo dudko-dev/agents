@@ -65,12 +65,14 @@ const hostPage = (): Plugin => ({
   generateBundle(_options, bundle: Rolldown.OutputBundle) {
     for (const name of DEAD_WORKER_ENTRIES) delete bundle[name]
   },
-  // (and the first paint's bar without the word "Agent": a host such as Chrome's side panel names
+  // (and without recover.js, which is for a site whose versions change under an open page;
+  // and the first paint's bar without the word "Agent": a host such as Chrome's side panel names
   // it above the page - `AppHost.features.brand`)
   transformIndexHtml: (html) =>
     html
       .replace(/\s*<link rel="manifest"[^>]*>/, '')
       .replace(/\s*<link rel="canonical"[^>]*>/, '')
+      .replace(/\s*<!--(?:(?!-->)[\s\S])*?recover\.js[\s\S]*?<\/script>/, '')
       .replace(/(<div class="svc-shell__bar">[\s\S]*?<\/svg>)<span>Agent<\/span>/, '$1'),
 })
 
@@ -378,6 +380,7 @@ const appShell = (): Plugin => ({
         base,
         `${base}manifest.webmanifest`,
         `${base}favicon.svg`,
+        `${base}recover.js`,
         ...['icon-192.png', 'icon-512.png', 'icon-maskable-192.png', 'icon-maskable-512.png'].map(
           (n) => `${base}icons/${n}`,
         ),

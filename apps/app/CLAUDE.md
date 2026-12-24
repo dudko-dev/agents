@@ -2684,6 +2684,15 @@ pnpm nx typecheck app && pnpm nx format:check app
   under the site's headers by `test:e2e:site`).
 - A new tool that takes a path from the model: `workspacePath` (and `outputPath` for what it
   writes) from `src/files/names.ts`, never the string as given.
+- While a new version goes live the page can name a script that is not there: `public/recover.js`
+  (a classic script with a fixed name, `<script async>` in `index.html`, part of the offline shell)
+  then tries again up to three times (3, 10, 30 s; every `/assets/` file of the page fetched past
+  the browser's cache, then a reload) and says "The app did not load. Reload the page to try
+  again." - English, as the page it is on. It acts only where the entry never set
+  `data-app-started` (`src/main.tsx`, its first statement): a chunk that fails in a running app is
+  `src/stale-chunks.ts`'s. Offline, or where `sessionStorage` cannot count, it makes no try. A
+  host's build has neither (`hostPage`). The entry must have run by the time the page's `load`
+  fires (no top-level `await` in what it imports): `e2e/recover.spec.ts` holds it.
 - The site serves `/app/assets/*` revalidated, never `immutable` (the rule also covers the 404 of a
   file a deploy has not brought yet: kept for a year, it is a blank page), and `/app/sw.js` + the
   manifest `no-cache`
