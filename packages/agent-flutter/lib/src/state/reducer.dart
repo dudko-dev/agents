@@ -883,22 +883,66 @@ Json _settledApproval(Json a) => a['status'] == 'pending'
     ? spread(a, {'status': 'denied', 'automatic': true, 'unanswered': true})
     : a;
 
+bool _sameValue(Object? a, Object? b) {
+  if (a is Map && b is Map) {
+    return a.length == b.length && a.keys.every((k) => _sameValue(a[k], b[k]));
+  }
+  if (a is List && b is List) {
+    return a.length == b.length &&
+        Iterable<int>.generate(a.length).every((i) => _sameValue(a[i], b[i]));
+  }
+  return a == b;
+}
+
+/// Whether a request can be about this row's call: what both say of it is the same.
+bool _asksAbout(Json c, Json a) {
+  if (c['status'] != 'calling' || c['name'] != a['name']) return false;
+  final said = c['input'];
+  final asked = a['input'];
+  if (said is! Map || asked is! Map) return _sameValue(said, asked);
+  // A tool's schema may drop or add a name between the two (a model on the device writes its own).
+  return asked.keys.every((k) => !said.containsKey(k) || _sameValue(said[k], asked[k]));
+}
+
+/// The steps without the rows of calls still waiting to be allowed: those had not begun. The row
+/// and the request are told apart, so a chat saved as the request came may or may not hold the
+/// row, and read again it said "not finished" beside "not answered". A request made from inside a
+/// call that was running (a skill it reads, a file a program writes: another name, or other
+/// arguments) leaves that call's row, and a helper's or an app's calls have no rows here.
+List<Json> _withoutUnbegun(List<Json> steps, List<Json> approvals) {
+  var all = steps;
+  for (final a in approvals) {
+    if (a['status'] != 'pending') continue;
+    if (a['app'] != null || a['skill'] != null || a['subagent'] != null) continue;
+    all = _mapped(all, (s) {
+      if (s['id'] != a['stepId']) return s;
+      final calls = objs(s, 'toolCalls');
+      final at = calls.lastIndexWhere((c) => _asksAbout(c, a));
+      if (at < 0) return s;
+      return spread(s, {
+        'toolCalls': [...calls.sublist(0, at), ...calls.sublist(at + 1)],
+      });
+    });
+  }
+  return all;
+}
+
 /// A message as a saved chat is shown: nothing of its run goes on. An answer saved while it was
 /// being written was interrupted; a step still running did not finish, a helper was stopped, a tool
-/// call has no result and a request for consent was not answered. A message with nothing of that
-/// kind as it is (the very map).
+/// call has no result and a request for consent was not answered - nor had the call it was for
+/// begun. A message with nothing of that kind as it is (the very map).
 Json asLoaded(Json m) {
   final pending = m['pending'] == true;
   if (m['role'] != 'assistant') return pending ? spread(m, {'pending': false}) : m;
   final changed = <String, Object?>{};
-  void settle(String key, Json Function(Json) fn) {
+  void settle(String key, Json Function(Json) fn, [List<Json> Function(List<Json>)? first]) {
     if (m[key] == null) return;
     final had = objs(m, key);
-    final now = _mapped(had, fn);
+    final now = _mapped(first == null ? had : first(had), fn);
     if (!identical(now, had)) changed[key] = now;
   }
 
-  settle('steps', _settledStep);
+  settle('steps', _settledStep, (steps) => _withoutUnbegun(steps, objs(m, 'approvals')));
   settle('subagents', _settledSubagent);
   settle('approvals', _settledApproval);
   if (!pending && changed.isEmpty) return m;

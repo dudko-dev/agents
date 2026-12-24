@@ -46,21 +46,23 @@ every user an export, their keys entered again and a reinstalled PWA.
 
 ## A reload right after an answer
 
-An answer shows before the chat that holds it is saved: the save starts from an effect after the
-paint. A page reloaded or closed in between reads "Interrupted before the answer was finished" for
-that turn. The window is short on the old databases and longer through the storage switch. Idea to
-check: start the save from the run's end event, before the paint. A browser test that reloads
-right after an answer waits for the saved chat first (`answerSaved` in `e2e/saved.ts`).
+The chat is saved as soon as the answer is in (`answeredHere` in the React package's
+`use-chat-history.ts`), not once the run is over: after its answer a run still writes its memory and
+may compact the conversation, which takes a model call. What is left is the write itself: about
+40 ms from the finished answer through the storage switch, whose save reads before it writes, and
+about 10 ms on the old databases (headless Chromium, a scripted model). A page reloaded or closed
+within it still reads "Interrupted before the answer was finished" for that turn. Through the switch
+a run that ends at once gains nothing: that write is the whole window. A browser test that reloads
+right after an answer waits for the saved chat first (`answerSaved` / `turnSaved` in
+`e2e/saved.ts`); `e2e/interrupted.spec.ts` holds the run's end and reloads.
 
 ## A permission question and a reload
 
-A call that waits for permission can read "not finished" beside "not answered" after a reload. The
-call's row and the request are two events (`step.tool-call`, from the model's stream;
-`tool.approval-requested`, from inside the tool), and the chat is saved when the request appears:
-it holds the row only where the call was already in. Seen 3 times of 40, on the old databases too;
-`e2e/interrupted.spec.ts`, "a request waiting for an answer is saved with the plan", fails then.
-Idea to check: a loaded turn drops a call that is still calling and whose request was not answered
-(`asLoaded` in agent-web-ui). A later change.
+A call's row and its permission question are two events (`step.tool-call`, from the model's stream;
+`tool.approval-requested`, from inside the tool), so a chat saved as the question appears may or may
+not hold the row. Read again, it has no row for a call still waiting (`asLoaded` in agent-web-ui):
+that call never began. A question carries no call id: the row is the last one of its step with the
+same tool and arguments.
 
 ## Recovering data after the storage move
 

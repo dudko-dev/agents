@@ -65,9 +65,8 @@ test('a chat by its address: saved, reloaded, switched, Back / Forward, New chat
   expect(bravo).not.toBe(alpha)
   expect(bravo).toMatch(UUID)
 
-  // Not before the saved chat has the answer: it shows first, and a page loaded in between reads
-  // "Interrupted" - a save through the storage switch takes long enough to meet (a follow-up for
-  // the app, MAINTAINERS.md).
+  // Not before the saved chat has the answer: the write takes a moment, and a page loaded within
+  // it reads "Interrupted" (MAINTAINERS.md, "A reload right after an answer").
   await expect.poll(() => answerSaved(page, 'About bravo.')).toBe(true)
 
   // A reload opens the chat the address names, not merely the latest.

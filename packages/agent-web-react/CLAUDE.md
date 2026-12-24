@@ -602,8 +602,10 @@ appFullscreen appDownloads appSampling>`, `useMcpAppHost({ downloads, sampling, 
   (`ownUnsaved`, in `useChatHistory`'s save), and a re-read (another tab's save notice, the stale
   read at a followed run's end) never replaces such a turn: it is saved (merged) first (`reread`).
   The hook's reads and saves go one at a time (`serially`) and look at the view when their turn
-  comes; none saves while a run goes on or while a loaded record has not rendered yet
-  (`loadingRef`: what shows until then is what it replaces). `tests/chat-history.test.ts` places
+  comes; none saves a whole turn while its run goes on - until this window's answer is in
+  (`answeredHere`: saved then, not at the run's end, which may be far off behind the memory and a
+  compaction) - or while a loaded record has not rendered yet (`loadingRef`: what shows until then
+  is what it replaces). `tests/chat-history.test.ts` places
   each window frame by frame - the hook rendered under `tests/helpers/render-hook.ts` (React's own
   `scheduler/unstable_mock` in `require.cache`: `commit()` stops before the effects, `flush()` runs
   them; no DOM, no new dependency - import it FIRST), the other tab's notice on mocked
