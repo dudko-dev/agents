@@ -16,7 +16,16 @@ use std::collections::BTreeSet;
 use std::fs::File;
 use std::io::{ErrorKind, Read};
 use std::path::{Path, PathBuf};
+use std::sync::{PoisonError, RwLock};
 use std::time::{Duration, Instant};
+
+/// Closing any descriptor of a file drops every POSIX lock the whole process holds on it, so
+/// the database file is opened beside SQLite only while no connection of this process has it:
+/// openings and closings share this lock, and the read of the header takes it alone.
+pub(super) static OPENINGS: RwLock<()> = RwLock::new(());
+
+/// What a call whose time is up still waits for another process.
+const LAST_TRY: Duration = Duration::from_millis(100);
 
 impl From<rusqlite::Error> for StorageError {
     fn from(e: rusqlite::Error) -> Self {
@@ -56,10 +65,67 @@ pub(super) struct Core {
     clock: Clock,
     crash: CrashPoint,
     notifier: Notifier,
+    /// When the call that is being run was made.
+    pub made: Instant,
 }
 
-/// Refuse a newer store from the file's header, before SQLite opens the file: nothing of it is
-/// touched, not even to make a `-wal` beside it.
+/// How long the call may still wait for another process: its busy timeout counts from when it
+/// was made, so the calls behind one that waited do not each wait as long again.
+fn wait(made: Instant, busy: Duration) -> Duration {
+    (made + busy)
+        .saturating_duration_since(Instant::now())
+        .max(LAST_TRY.min(busy))
+}
+
+/// Whether there is a log beside the database: a connection has it open, or one did not close
+/// it. Without one the header is the whole truth, and no connection has the file open.
+fn has_log(path: &Path) -> StorageResult<bool> {
+    for suffix in ["-shm", "-wal"] {
+        let mut file = path.as_os_str().to_owned();
+        file.push(suffix);
+        if PathBuf::from(file).try_exists().map_err(io_error)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// Refuse a newer store that nobody has open from the file's header, before SQLite opens it:
+/// nothing of it is touched, not even to make a log beside it.
+fn refuse_newer_unopened(path: &Path) -> StorageResult<()> {
+    if has_log(path)? {
+        return Ok(());
+    }
+    let _alone = OPENINGS.write().unwrap_or_else(PoisonError::into_inner);
+    // Looked at again: an opening that was under way has made its log by now.
+    if has_log(path)? {
+        return Ok(());
+    }
+    refuse_newer_header(path)
+}
+
+/// The same for a store with a log, which may be open in this process: only SQLite may open it.
+/// A reader reads the log too, and never folds it into the file. Under [`OPENINGS`].
+fn refuse_newer_logged(path: &Path, busy: Duration) -> StorageResult<()> {
+    if !has_log(path)? {
+        return Ok(());
+    }
+    let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+    let version = Connection::open_with_flags(path, flags)
+        .map_err(StorageError::from)
+        .and_then(|db| {
+            db.busy_timeout(busy)?;
+            schema::user_version(&db)
+        });
+    match version {
+        Ok(v) if v > i64::from(SCHEMA_VERSION) => Err(schema::too_new(v)),
+        // What keeps it from being read is met again by the opening, which checks once more.
+        _ => Ok(()),
+    }
+}
+
+/// The version in the file's header, read without SQLite. Only while this process has no
+/// connection to the file ([`OPENINGS`]).
 fn refuse_newer_header(path: &Path) -> StorageResult<()> {
     let mut file = match File::open(path) {
         Ok(file) => file,
@@ -83,7 +149,10 @@ fn refuse_newer_header(path: &Path) -> StorageResult<()> {
 }
 
 fn connect(path: &Path, busy: Duration) -> StorageResult<Connection> {
-    refuse_newer_header(path)?;
+    refuse_newer_unopened(path)?;
+    // Held until the connection has the file: from then on its log says so.
+    let _opening = OPENINGS.read().unwrap_or_else(PoisonError::into_inner);
+    refuse_newer_logged(path, busy)?;
     let flags = OpenFlags::SQLITE_OPEN_READ_WRITE
         | OpenFlags::SQLITE_OPEN_CREATE
         | OpenFlags::SQLITE_OPEN_NO_MUTEX;
@@ -143,6 +212,7 @@ impl Core {
             clock,
             crash,
             notifier,
+            made: Instant::now(),
         })
     }
 
@@ -196,7 +266,13 @@ impl Core {
 
     pub fn close(&mut self) {
         self.truncate_wal();
-        self.state = State::Closed;
+        self.leave(State::Closed);
+    }
+
+    /// Let the connection go. The last one removes `-shm` while it still holds its locks.
+    fn leave(&mut self, state: State) {
+        let _closing = OPENINGS.read().unwrap_or_else(PoisonError::into_inner);
+        self.state = state;
     }
 
     /// One reading transaction: a snapshot, and never the write lock.
@@ -205,6 +281,7 @@ impl Core {
         f: impl FnOnce(&Connection, &BlobFiles) -> StorageResult<T>,
     ) -> StorageResult<T> {
         let db = open_connection(&mut self.state)?;
+        db.busy_timeout(wait(self.made, self.busy))?;
         let tx = db.transaction()?;
         let value = f(&tx, &self.files)?;
         tx.commit()?;
@@ -219,13 +296,14 @@ impl Core {
     ) -> StorageResult<T> {
         let rows = self.crash.operation();
         let db = open_connection(&mut self.state)?;
+        db.busy_timeout(wait(self.made, self.busy))?;
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
         // Another process may have migrated the store since it was opened.
         let version = schema::user_version(&tx)?;
         if version > i64::from(SCHEMA_VERSION) {
             drop(tx);
             let why = schema::too_new(version);
-            self.state = State::Refused(why.clone());
+            self.leave(State::Refused(why.clone()));
             return Err(why);
         }
         let mut operation = Tx {
@@ -739,5 +817,114 @@ mod tests {
         );
         assert_eq!(prefix_upper_bound("a\u{10ffff}").as_deref(), Some("b"));
         assert_eq!(prefix_upper_bound("\u{10ffff}"), None);
+    }
+}
+
+#[cfg(test)]
+mod openings {
+    use super::*;
+    use std::sync::mpsc;
+
+    const BUSY: Duration = Duration::from_secs(5);
+
+    fn run<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> mpsc::Receiver<T> {
+        let (done, waiting) = mpsc::channel();
+        std::thread::spawn(move || done.send(f()));
+        waiting
+    }
+
+    /// A store made and closed, so that it has no log.
+    fn made() -> (PathBuf, PathBuf) {
+        let dir = std::env::temp_dir().join(format!("dudko-openings-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("store.db");
+        drop(connect(&path, BUSY).unwrap());
+        assert!(!has_log(&path).unwrap());
+        (dir, path)
+    }
+
+    fn still_waiting<T>(it: &mpsc::Receiver<T>) -> bool {
+        it.recv_timeout(Duration::from_millis(200)).is_err()
+    }
+
+    /// The reader of the header, and the openings and closings of this process, keep out of each
+    /// other's way.
+    #[test]
+    fn guard_the_header_is_read_alone_and_openings_and_closings_wait_for_it() {
+        let (dir, path) = made();
+        // An opening is under way: the header waits.
+        let opening = OPENINGS.read().unwrap();
+        let read = {
+            let path = path.clone();
+            run(move || refuse_newer_unopened(&path))
+        };
+        assert!(still_waiting(&read));
+        drop(opening);
+        read.recv_timeout(BUSY).unwrap().unwrap();
+
+        // The header is being read: an opening waits, and so does a closing.
+        let mut first = Core::open(
+            path.clone(),
+            dir.join("blobs"),
+            BUSY,
+            Clock::system(),
+            CrashPoint::default(),
+            Notifier::default(),
+        )
+        .unwrap();
+        let reading = OPENINGS.write().unwrap();
+        let second = {
+            let path = path.clone();
+            run(move || connect(&path, BUSY).map(drop))
+        };
+        assert!(still_waiting(&second));
+        let closing = run(move || first.close());
+        assert!(still_waiting(&closing));
+        drop(reading);
+        second.recv_timeout(BUSY).unwrap().unwrap();
+        closing.recv_timeout(BUSY).unwrap();
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// An opening that finishes while the header waits its turn: the header is left alone, or its
+    /// reader would take the new connection's locks.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn guard_an_opening_made_while_the_header_waits_keeps_its_lock() {
+        use std::os::unix::fs::MetadataExt;
+
+        let (dir, path) = made();
+        let inode = format!(":{}", std::fs::metadata(&path).unwrap().ino());
+        let pid = std::process::id().to_string();
+        let locked = || {
+            std::fs::read_to_string("/proc/locks")
+                .unwrap()
+                .lines()
+                .map(|line| line.split_whitespace().collect::<Vec<_>>())
+                .any(|f| f.len() > 5 && f[4] == pid && f[5].ends_with(&inode))
+        };
+        let opening = OPENINGS.read().unwrap();
+        let read = {
+            let path = path.clone();
+            run(move || refuse_newer_unopened(&path))
+        };
+        assert!(still_waiting(&read));
+        let db = Connection::open(&path).unwrap();
+        schema::user_version(&db).unwrap();
+        assert!(locked());
+        drop(opening);
+        read.recv_timeout(BUSY).unwrap().unwrap();
+        assert!(locked());
+        drop(db);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn guard_a_call_waits_from_when_it_was_made_and_at_least_a_moment() {
+        let long_ago = Instant::now() - Duration::from_secs(60);
+        assert_eq!(wait(long_ago, BUSY), LAST_TRY);
+        assert_eq!(wait(long_ago, Duration::from_millis(7)).as_millis(), 7);
+        assert_eq!(wait(long_ago, Duration::ZERO), Duration::ZERO);
+        assert!(wait(Instant::now(), BUSY) > BUSY / 2);
     }
 }

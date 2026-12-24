@@ -1189,8 +1189,10 @@ store.close().await?;
 ```
 
 - **Several processes** may open one file: each write waits its turn
-  (`SqliteOptions::busy_timeout`, 15 seconds unless you say otherwise). Change notices
-  (`StorePort::notices`) tell of this process's own writes only.
+  (`SqliteOptions::busy_timeout`, 15 seconds unless you say otherwise, counted from when the call
+  was made). Change notices (`StorePort::notices`) tell of this process's own writes only.
+- **One SQLite** per file in a process: if your program also opens the store's file itself, do it
+  with the same SQLite (the one `rusqlite` compiles in) and not while a store is being opened.
 - **Blobs** are files in a directory beside the database (`agent.db-blobs`), on the disk before
   the row that names them is committed. Back up or move both together.
 - **Deleted data does not stay** in the files: freed space is filled with zeros, and the

@@ -327,6 +327,37 @@ async fn guard_a_store_another_release_migrated_is_no_longer_written() {
 }
 
 // Migrated while this store sits idle: it has not met the new version in any call when it closes.
+/// A newer release died with the new version in the log only: the store is refused, and its
+/// files are as they were. With the log's index, and without it.
+#[tokio::test]
+async fn guard_a_newer_store_left_with_its_log_is_not_folded_into_the_file() {
+    let scratch = Scratch::new();
+    open(&scratch, quiet()).await.close().await.unwrap();
+    let newer = raw(&scratch.db());
+    newer
+        .execute_batch("PRAGMA wal_autocheckpoint = 0")
+        .unwrap();
+    newer
+        .execute_batch(
+            "BEGIN; UPDATE meta SET value = '99' WHERE key = 'schema_version'; \
+             PRAGMA user_version = 99; COMMIT;",
+        )
+        .unwrap();
+    for files in [&["", "-wal", "-shm"][..], &["", "-wal"]] {
+        // What a program that dies leaves: the files as they are while it has them open.
+        let left = Scratch::new();
+        for suffix in files {
+            std::fs::copy(scratch.file(suffix), left.file(suffix)).unwrap();
+        }
+        let before = std::fs::read(left.db()).unwrap();
+        let refused = SqliteStorage::open_with(left.db(), quiet()).await;
+        assert_eq!(refused.err().unwrap().code, ErrorCode::SchemaTooNew);
+        assert!(std::fs::read(left.db()).unwrap() == before, "{files:?}");
+        assert!(length(&left.file("-wal")) > 0);
+    }
+    drop(newer);
+}
+
 #[tokio::test]
 async fn guard_the_log_of_a_newer_store_is_left_to_it_on_close() {
     let scratch = Scratch::new();
@@ -686,6 +717,73 @@ async fn guard_an_opening_blanks_what_old_tombstones_hold() {
     store.close().await.unwrap();
 }
 
+#[tokio::test]
+async fn guard_calls_behind_one_that_waited_do_not_each_wait_again() {
+    let scratch = Scratch::new();
+    let mut options = quiet();
+    options.busy_timeout = Duration::from_secs(1);
+    let store = std::sync::Arc::new(open(&scratch, options).await);
+    let held = hold_the_lock(&scratch.db(), Duration::from_secs(4));
+
+    let asked = Instant::now();
+    let calls: Vec<_> = (0..5)
+        .map(|n| {
+            let store = store.clone();
+            tokio::spawn(async move { put_setting(&store, &format!("k{n}"), json!(n)).await })
+        })
+        .collect();
+    for call in calls {
+        assert!(call.await.unwrap().is_err());
+    }
+    // One timeout and a moment for each of the rest, not five timeouts.
+    assert!(
+        asked.elapsed() < Duration::from_secs(3),
+        "{:?}",
+        asked.elapsed()
+    );
+    held.join().unwrap();
+    // A call made later has its whole timeout.
+    tokio::time::sleep(Duration::from_millis(1100)).await;
+    let held = hold_the_lock(&scratch.db(), Duration::from_millis(400));
+    put_setting(&store, "after", json!(1)).await.unwrap();
+    held.join().unwrap();
+}
+
+#[tokio::test]
+async fn guard_a_store_that_failed_to_open_again_is_not_written() {
+    let scratch = Scratch::new();
+    let store = open(&scratch, quiet()).await;
+    put_setting(&store, "before", json!(1)).await.unwrap();
+    // The database is moved away and something that is no database is where it was.
+    std::fs::rename(scratch.db(), scratch.file(".away")).unwrap();
+    std::fs::create_dir(scratch.db()).unwrap();
+    assert!(store.reopen().await.is_err());
+    assert!(put_setting(&store, "after", json!(1)).await.is_err());
+    std::fs::remove_dir(scratch.db()).unwrap();
+}
+
+#[tokio::test]
+async fn guard_a_size_beyond_a_doubles_reach_is_kept_exactly_or_refused() {
+    let scratch = Scratch::new();
+    let store = open(&scratch, quiet()).await;
+    let owner = Owner::local();
+    let hash = |digit: &str| BlobHash::new(digit.repeat(64)).unwrap();
+    let beyond = (1u64 << 53) + 1;
+    store.begin_blob(&owner, &hash("a"), beyond).await.unwrap();
+    store.begin_blob(&owner, &hash("a"), beyond).await.unwrap();
+    let other = store
+        .begin_blob(&owner, &hash("a"), beyond - 1)
+        .await
+        .unwrap_err();
+    assert!(other.message.ends_with("9007199254740993"), "{other}");
+    assert!(
+        store
+            .begin_blob(&owner, &hash("b"), u64::MAX)
+            .await
+            .is_err()
+    );
+}
+
 // ---- several processes
 
 /// A store harness on a database, spoken to over its pipes: this crate's, or the Dart one.
@@ -729,6 +827,75 @@ impl Process {
         drop(self.input.take());
         assert!(self.child.wait().unwrap().success());
     }
+}
+
+/// Whether this process holds a lock on the file, as the kernel lists them.
+#[cfg(target_os = "linux")]
+fn locked_by_this_process(path: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let inode = format!(":{}", std::fs::metadata(path).unwrap().ino());
+    let pid = std::process::id().to_string();
+    std::fs::read_to_string("/proc/locks")
+        .unwrap()
+        .lines()
+        .map(|line| line.split_whitespace().collect::<Vec<_>>())
+        .any(|field| field.len() > 5 && field[4] == pid && field[5].ends_with(&inode))
+}
+
+/// Closing any descriptor of a file drops every POSIX lock the process holds on it: an opening
+/// that read the database file by itself would take the locks of the ones this process has.
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn guard_an_opening_takes_no_lock_from_the_one_before() {
+    let scratch = Scratch::new();
+    let first = open(&scratch, quiet()).await;
+    put_setting(&first, "before", json!(1)).await.unwrap();
+    assert!(locked_by_this_process(&scratch.db()));
+    let second = open(&scratch, quiet()).await;
+    assert!(locked_by_this_process(&scratch.db()));
+    second.close().await.unwrap();
+    assert!(locked_by_this_process(&scratch.db()));
+    first.close().await.unwrap();
+}
+
+/// Two openings in one process and another program that comes and goes: a program that closes
+/// takes itself for the last one if the others' locks are gone, and removes the log they still
+/// write.
+#[tokio::test]
+async fn guard_nothing_is_lost_with_two_openings_in_one_process_and_another_program() {
+    let scratch = Scratch::new();
+    let first = open(&scratch, quiet()).await;
+    put_setting(&first, "before", json!(1)).await.unwrap();
+    let second = open(&scratch, quiet()).await;
+
+    let mut other = Process::start(Path::new(HARNESS), &scratch.db());
+    other.call("chats.list", json!({}));
+    other.end();
+    for key in ["own-1", "own-2", "own-3"] {
+        put_setting(&first, key, json!(1)).await.unwrap();
+    }
+    let mut other = Process::start(Path::new(HARNESS), &scratch.db());
+    other.call("kv.put", json!({ "ns": "n", "key": "theirs", "json": 1 }));
+    other.end();
+    put_setting(&first, "later", json!(1)).await.unwrap();
+    first.close().await.unwrap();
+    second.close().await.unwrap();
+
+    let db = raw(&scratch.db());
+    let sound: String = db
+        .query_row("PRAGMA integrity_check", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(sound, "ok");
+    let mut statement = db.prepare("SELECT key FROM kv ORDER BY key").unwrap();
+    let keys: Vec<String> = statement
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    assert_eq!(
+        keys,
+        ["before", "later", "own-1", "own-2", "own-3", "theirs"]
+    );
 }
 
 /// Every program writes the one database at once, round after round, the same things: nothing
