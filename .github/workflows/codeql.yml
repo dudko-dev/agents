@@ -3,6 +3,9 @@ name: CodeQL
 # The advanced setup of CodeQL, so that `.github/codeql/codeql-config.yml` decides what is
 # scanned (the shipped sources, not the tests). It replaces GitHub's default setup, which must be
 # switched off in Settings -> Code security for this workflow's results to be accepted.
+#
+# Every language builds nothing (`build-mode: none`). Dart, Swift and Kotlin are not here: CodeQL
+# has no Dart analysis, and Swift and Kotlin need a full app build.
 
 on:
   pull_request:
@@ -21,8 +24,32 @@ permissions:
   contents: read
 
 jobs:
+  # On a pull request, only the languages whose files it changes (.github/scripts/codeql.mjs):
+  # runners are scarce. On main and on the schedule, all of them.
+  scope:
+    name: Languages to analyze
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      languages: ${{ steps.scope.outputs.languages }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # A pull request's checkout is its merge commit: the first parent is the base.
+          fetch-depth: 2
+      - id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = pull_request ]; then
+            git diff --name-only --no-renames HEAD^1 HEAD
+          fi | node .github/scripts/codeql.mjs scope | tee -a "$GITHUB_OUTPUT"
+
   analyze:
     name: Analyze (${{ matrix.language }})
+    needs: scope
+    if: needs.scope.outputs.languages != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -32,9 +59,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [javascript-typescript, actions]
+        language: ${{ fromJSON(needs.scope.outputs.languages) }}
     steps:
       - uses: actions/checkout@v7
+      # The extractor runs cargo from the repository's root, where there is no
+      # rust-toolchain.toml: name the crate's pin. `-test` leaves the unit tests inside `src` out,
+      # as the config's paths-ignore leaves `tests/` out.
+      - name: Pin the Rust toolchain
+        if: matrix.language == 'rust'
+        working-directory: packages/agent-rust
+        run: |
+          set -euo pipefail
+          rustup toolchain install || rustup show
+          echo "RUSTUP_TOOLCHAIN=$(rustup show active-toolchain | cut -d' ' -f1)" >> "$GITHUB_ENV"
+          echo 'CODEQL_EXTRACTOR_RUST_OPTION_CARGO_CFG_OVERRIDES=-test' >> "$GITHUB_ENV"
       - uses: github/codeql-action/init@v4
         with:
           languages: ${{ matrix.language }}
@@ -43,3 +81,14 @@ jobs:
       - uses: github/codeql-action/analyze@v4
         with:
           category: '/language:${{ matrix.language }}'
+          output: sarif-results
+          # C/C++ is uploaded below, once the results in vendored code are out.
+          upload: ${{ matrix.language == 'c-cpp' && 'never' || 'always' }}
+      - name: Leave out the results in vendored code
+        if: matrix.language == 'c-cpp'
+        run: node .github/scripts/codeql.mjs drop-vendored sarif-results
+      - uses: github/codeql-action/upload-sarif@v4
+        if: matrix.language == 'c-cpp'
+        with:
+          sarif_file: sarif-results
+          category: '/language:c-cpp'
