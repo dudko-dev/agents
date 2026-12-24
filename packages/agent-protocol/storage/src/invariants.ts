@@ -2,7 +2,10 @@
 // end of every scenario. These are the rules of the model (spec/model.schema.json) that no single
 // row can show - between rows, between tables, between owners.
 import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { isDeepStrictEqual } from 'node:util'
 import { compareCodePoints, legacyId, refId } from './contract.ts'
+import { MODEL_SCHEMA_PATH } from './paths.ts'
 
 type Row = Record<string, unknown>
 export type Tables = Record<string, Row[]>
@@ -38,6 +41,53 @@ const sameOrder = (name: string, list: Row[], key: (r: Row) => (string | number)
       return [`${name}: rows ${i - 1} and ${i} are not in primary-key order or repeat a key`]
   }
   return []
+}
+
+// What a tombstone holds, by table: the fields of spec/model.schema.json that name an
+// `x-tombstone`, with that value.
+export const tombstoneValues = (): Record<string, Row> => {
+  const model = JSON.parse(readFileSync(MODEL_SCHEMA_PATH, 'utf8')) as {
+    $defs: Record<
+      string,
+      {
+        'x-table'?: string
+        'x-tables'?: string[]
+        'x-synced'?: boolean
+        properties?: Record<string, { 'x-tombstone'?: unknown }>
+      }
+    >
+  }
+  const out: Record<string, Row> = {}
+  for (const def of Object.values(model.$defs)) {
+    if (def['x-synced'] !== true) continue
+    const values = Object.fromEntries(
+      Object.entries(def.properties ?? {})
+        .filter(([, p]) => 'x-tombstone' in p)
+        .map(([name, p]) => [name, p['x-tombstone']]),
+    )
+    for (const table of def['x-tables'] ?? [def['x-table']!]) out[table] = values
+  }
+  return out
+}
+
+// A tombstone holds nothing of what was there. Not part of `checkInvariants`: a store written
+// before this rule has tombstones that do (the frozen fixture is one) until it is scrubbed. The
+// runner holds the final dump of every scenario to it.
+export const checkTombstones = (t: Tables): string[] => {
+  const out: string[] = []
+  for (const [table, values] of Object.entries(tombstoneValues())) {
+    for (const r of rows(t, table)) {
+      if (r.deletedAt === null) continue
+      for (const [field, value] of Object.entries(values)) {
+        if (!isDeepStrictEqual(r[field], value)) {
+          out.push(
+            `${table} ${JSON.stringify(r.id ?? r.msgId ?? r.runId ?? r.path ?? r.key)}: a tombstone still holds ${field}`,
+          )
+        }
+      }
+    }
+  }
+  return out
 }
 
 export const checkInvariants = (t: Tables): string[] => {

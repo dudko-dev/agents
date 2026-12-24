@@ -75,6 +75,21 @@ const CAUGHT_BY: Record<MemoryFault, string> = {
   putDropsLegacyKey: 'legacy-keys',
   listIgnoresSession: 'runs-journal',
   toOrdInclusive: 'messages-order',
+  // A tombstone holds nothing, a revival brings nothing back, and the scrub of old ones.
+  'keepsTombstone:chats': 'tombstone-blank',
+  'keepsTombstone:messages': 'tombstone-blank',
+  'keepsTombstone:runs': 'tombstone-blank',
+  'keepsTombstone:files': 'tombstone-blank',
+  'keepsTombstone:skills': 'tombstone-blank',
+  'keepsTombstone:lessons': 'tombstone-blank',
+  'keepsTombstone:memory_facts': 'tombstone-blank',
+  'keepsTombstone:kv': 'tombstone-blank',
+  reviveKeepsLegacyKey: 'tombstone-scrub',
+  scrubTouchesLive: 'tombstone-scrub',
+  scrubStamps: 'tombstone-scrub',
+  scrubOneOwner: 'tombstone-scrub',
+  scrubIgnoresLimit: 'tombstone-scrub',
+  scrubStopsAtTable: 'tombstone-scrub',
 }
 
 test('every deliberately wrong variant of the reference is caught by the scenario that guards the rule', async () => {

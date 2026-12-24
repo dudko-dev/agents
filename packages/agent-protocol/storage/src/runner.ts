@@ -5,7 +5,7 @@
 import { isDeepStrictEqual } from 'node:util'
 import { mismatch, pick, resolveVars, type Vars } from '../../src/matchers.ts'
 import { StorageError, type IStorageBackend } from './contract.ts'
-import { checkInvariants, type Tables } from './invariants.ts'
+import { checkInvariants, checkTombstones, type Tables } from './invariants.ts'
 import { expandMacros } from './macros.ts'
 import type { IStorageScenario } from './scenario.ts'
 import { createStorageContract, type IStorageContract } from './validate.ts'
@@ -153,7 +153,10 @@ export const runStorageScenario = async (
       const bad = contract.dump(dump)
       if (bad.length > 0)
         failures.push(`the final dump is not a dump of the model: ${bad.join('; ')}`)
-      else failures.push(...checkInvariants(dump.tables).map((p) => `invariant: ${p}`))
+      else {
+        const broken = [...checkInvariants(dump.tables), ...checkTombstones(dump.tables)]
+        failures.push(...broken.map((p) => `invariant: ${p}`))
+      }
     } catch (e) {
       failures.push(`the final dump failed: ${errorOf(e).message}`)
     }

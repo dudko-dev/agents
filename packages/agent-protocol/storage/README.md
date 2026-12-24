@@ -66,14 +66,52 @@ Every synced row carries `ownerId`, `changeSeq`, `updatedAt`, `deletedAt` from t
   (1, 2, 3...), in the same transaction; rows written by one operation have a number each, in the
   order of the operation's description. A refused operation and one that wrote nothing use none.
 - **`updatedAt`** - the clock of whoever accepted the write (a backend's clock, set by `clock.set`
-  under test). **`deletedAt`** - a tombstone instead of a physical delete; a write to the key of a
-  tombstone brings it back.
+  under test). **`deletedAt`** - a tombstone instead of a physical delete: the row stays under its
+  key and holds nothing of what was in it ([below](#what-a-tombstone-holds)). A write to the key of
+  a tombstone brings it back, with what that write says.
 - A chat has two times: **`contentAt`** (the caller says it: when the CONTENT changed - the list
   and the merge are ordered by it) and `updatedAt` (any write, a rename included). A rename never
   lifts a chat in the list.
 
 Names in JSON are camelCase; the SQL columns are snake_case (`x-column` in the schema says where
 they differ: `usage` -> `usage_json`).
+
+### What a tombstone holds
+
+A tombstone keeps what a later sync, a revival and the move from the old stores need - `ownerId`,
+the columns of its key, `changeSeq`, `updatedAt`, `deletedAt` - and nothing a person wrote or made.
+The delete blanks the rest **in the same transaction as the mark**, on every path that deletes (a
+delete of each kind, the messages of a deleted chat, a message a save drops). No column is added or
+made nullable: each takes the empty value of its type, the `x-tombstone` of
+[`spec/model.schema.json`](spec/model.schema.json).
+
+| Table | Key, which stays | Blank in a tombstone |
+| --- | --- | --- |
+| `chats` | `id` | `title` `""`, `createdAt` 0, `contentAt` 0, `usage`, `source`, `legacyKey` null |
+| `messages` | `chatId`, `msgId` | `ord` 0, `json`, `legacyKey` null |
+| `runs` | `runId` | `sessionId` null, `status` `""`, `resumable` false, `snapshot`, `legacyKey` null |
+| `files` | `ns`, `path` | `size` 0, `mime` null, `encoding` `"utf8"`, `sha256` null, `inline` empty, `legacyKey` null |
+| `skills`, `lessons`, `memory_facts` | `id` | `json`, `legacyKey` null |
+| `kv` | `ns`, `key` | `json`, `legacyKey` null |
+
+- **A key can be the person's own text, and it stays.** The ids of chats, messages, runs and facts
+  are ones the apps make. A file's `ns` and `path`, the name of a skill or a lesson, and a settings
+  key (the web app keys a lesson's undo record by the lesson's name) are readable in the tombstone,
+  and so is an old key that had to be encoded (`legacyId` can be read back). That is a limit of the
+  contract: a hash in their place would break the revival and the order of `changeSeq` a sync reads.
+  Only `tombstones.purge` takes the row away.
+- **A revival has what its write says**: a field the write does not name is empty, and the
+  `legacyKey` of the tombstone's past is not carried.
+- **Rows deleted before this rule** - and rows an older build still open beside deletes - hold what
+  they held. `tombstones.scrub { limit?, cursor? }` blanks them: every owner, table by table in key
+  order, at most `limit` rows looked at per call (one transaction), `next` while rows are left.
+  It writes no live row, no `changeSeq`, `updatedAt` or `deletedAt`, and sends no notice, so it can
+  stop anywhere and go on, and running it again changes nothing. A backend's store runs it on its
+  own once per opening, after a delay; the conformance harnesses do not.
+- **Bytes** of a deleted file are not in the row: its reference goes with the delete, and
+  `blobs.collect` removes what nothing holds after the grace. **What the engine keeps on disk**
+  after a row is rewritten (free pages and the write-ahead log of SQLite, the files of IndexedDB
+  before they are compacted) is the engine's, not the contract's.
 
 ### Rules that are easy to get wrong
 
@@ -130,7 +168,7 @@ they differ: `usage` -> `usage_json`).
   `legacyKey` for each row where the id differs (ids the new code makes itself are not encoded:
   it must not make an id that looks like an encoding of a control character); a write that names
   `legacyKey` sets it (and it must be the key the id was made from, else `invalid_argument`), one
-  that does not leaves it; every read returns it (`null` for ordinary rows); a **backup writes the
+  that does not leaves what the live row has (a tombstone has none); every read returns it (`null` for ordinary rows); a **backup writes the
   key back, not the id**. The expected ids are [`fixtures/legacy/ids.json`](fixtures/legacy/ids.json),
   made by separate code, and any port must give them. A key that is not well-formed Unicode (a lone
   surrogate) cannot be held by every backend: the migration reports it, it is not encoded.
@@ -472,13 +510,15 @@ The runner checks more than the steps say: every argument and answer against `sp
 that a failed step changed nothing; and, on a dump at the end, the invariants no single row shows
 ([`src/invariants.ts`](src/invariants.ts): the counter is unique and never above the owner's, a
 session is 1..n, every reference points at a complete blob and is held by a live record, every live
-file has its reference...).
+file has its reference..., and every tombstone is blank).
 
 | Scenario | What it pins |
 | --- | --- |
 | `owners-and-sequence` | one counter per owner shared by the tables; refused and empty operations use none; owners are invisible to each other |
 | `chats-list-order`, `cursors`, `page-size` | list order, a rename does not lift, keyset cursors bound to their arguments, limits, the default page of 50 |
 | `chats-tombstone`, `tombstone-purge` | tombstones, revival (a rename does not revive), the device collector |
+| `tombstone-blank` | what every delete, and a message a save drops, leaves: the key, the number, the times and nothing else; a revival brings back what is written and nothing old |
+| `tombstone-scrub` | tombstones written before: bounded, resumed after a crash, idempotent, every owner; live rows, numbers and times unchanged; no notice |
 | `messages-order` | `ord`, `fromOrd` / `toOrd`, ties by id, page breaks inside a tie, code-point order, `contentAt` never lowered |
 | `session-context`, `runs-journal` | the derived sequences, idempotent journal, the interrupted runs of one session |
 | `files-catalogue` | literal prefixes, code-point order, the 65 536 limit, tombstones |
@@ -500,8 +540,8 @@ file has its reference...).
 A scenario nothing can fail checks nothing. `createMemoryBackend({ faults: [...] })` builds a
 deliberately wrong reference (no revival of tombstones, a grace that is not renewed, an offset cursor,
 a cursor that ignores its arguments, a commit that skips the size or the gap check, UTF-16 order, a
-counter shared by owners, a non-atomic write, a merge that appends where it should place by
-turn...); [`tests/mutants.test.ts`](tests/mutants.test.ts) requires each to fail the scenario that
+counter shared by owners, a non-atomic write, a delete that keeps what was there, a scrub that
+writes a live row or takes a number, a merge that appends where it should place by turn...); [`tests/mutants.test.ts`](tests/mutants.test.ts) requires each to fail the scenario that
 guards the rule (the rules of the merge are also held by `tests/merge.test.ts`). A new rule comes
 with a mutant.
 
@@ -561,8 +601,9 @@ The specification left these open or ambiguous; the contract fixes them (the own
 - **`runs.listInterrupted`** is ordered by `updatedAt` descending (the specification's index), where
   the code today sorts by start time.
 - **Additions to the specification's table:** `chats.get`, `messages.get`, `kv.list`,
-  `search.docs`, `importState.*`, `tombstones.purge` (the device collector), the notice list, and
-  the test hooks.
+  `search.docs`, `importState.*`, `tombstones.purge` (the device collector), `tombstones.scrub`,
+  the notice list, and the test hooks.
+- **A tombstone holds nothing** (above): the specification's soft delete kept every column.
 - **Floats**: `ord` is a double; the scenarios compare it exactly (JSON round trip of a double that
   has a shortest form).
 - **The merge compares `contentAt`, not a counter**, as `mergeChatRecord` does with `updatedAt`: two

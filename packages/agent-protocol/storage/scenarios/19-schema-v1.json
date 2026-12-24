@@ -1,7 +1,7 @@
 {
   "protocolVersion": "1",
   "name": "schema-v1",
-  "description": "A store written at schema version 1 (fixtures/schema/v1.json: every table, two owners, tombstones, an incomplete set of parts) is loaded and opened: nothing changes, everything reads as it was written, and the counters carry on from where they were. A later schema version adds its own fixture and a scenario that opens it the same way; the version 1 file is never changed.",
+  "description": "A store written at schema version 1 (fixtures/schema/v1.json: every table, two owners, tombstones, an incomplete set of parts) is loaded and opened: nothing changes, everything reads as it was written, and the counters carry on from where they were; the scrub then blanks what its old tombstones still hold. A later schema version adds its own fixture and a scenario that opens it the same way; the version 1 file is never changed.",
   "steps": [
     { "op": "conformance.load", "args": { "$file": "fixtures/schema/v1.json" }, "expect": {} },
     { "op": "store.reopen", "args": {}, "expect": {} },
@@ -57,6 +57,12 @@
     { "op": "kv.put", "args": { "ns": "settings", "key": "theme", "json": "light" }, "expect": { "changeSeq": 31 } },
     { "op": "chats.put", "args": { "id": "c-gone", "title": "Back", "createdAt": 1700001000000, "contentAt": 1700001000000 }, "expect": { "changeSeq": 32 } },
     { "op": "chats.list", "args": {}, "expect": { "items": [{ "id": "c-gone" }, { "id": "c-new" }, { "id": "c-old" }] } },
-    { "op": "kv.put", "args": { "owner": "alice", "ns": "settings", "key": "theme", "json": "dark" }, "expect": { "changeSeq": 3 } }
+    { "op": "kv.put", "args": { "owner": "alice", "ns": "settings", "key": "theme", "json": "dark" }, "expect": { "changeSeq": 3 } },
+    { "op": "tombstones.scrub", "args": { "limit": 500 }, "expect": { "scrubbed": 2, "next": { "$absent": true } }, "note": "the fixture was written before a tombstone was blank: its two that hold something" },
+    {
+      "op": "conformance.dump",
+      "args": { "tables": ["messages", "files"], "owners": ["local"] },
+      "expect": { "tables": { "messages": { "$contains": { "chatId": "c-gone", "msgId": "msg-1", "ord": 0, "json": null, "changeSeq": 16, "updatedAt": 1700000100000, "deletedAt": 1700000100000 } }, "files": { "$contains": { "path": "old.txt", "size": 0, "inline": "", "changeSeq": 23, "updatedAt": 1700000300000, "deletedAt": 1700000300000 } } } }
+    }
   ]
 }

@@ -63,7 +63,7 @@
     {
       "op": "conformance.dump",
       "args": { "tables": ["messages", "blob_refs"] },
-      "expect": { "tables": { "messages": [{ "msgId": "m0", "ord": 2, "changeSeq": 10, "deletedAt": null }, { "msgId": "m1", "ord": 3, "changeSeq": 13, "deletedAt": 1500 }, { "msgId": "m2", "ord": 1, "changeSeq": 9, "deletedAt": null }], "blob_refs": [] } }
+      "expect": { "tables": { "messages": [{ "msgId": "m0", "ord": 2, "changeSeq": 10, "deletedAt": null }, { "msgId": "m1", "ord": 0, "json": null, "changeSeq": 13, "deletedAt": 1500 }, { "msgId": "m2", "ord": 1, "changeSeq": 9, "deletedAt": null }], "blob_refs": [] } }
     },
     { "op": "clock.advance", "args": { "ms": 100 } },
     {

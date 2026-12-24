@@ -61,6 +61,25 @@ test('every synced table carries the four shared fields, and only those carry de
   }
 })
 
+test('every field of a synced row is either kept by its tombstone or has the value it takes', () => {
+  const ajv = new Ajv2020({ strict: false, validateFormats: false })
+  ajv.addSchema(model, 'model.schema.json')
+  const synced = rowDefs.filter(([, def]) => def['x-synced'])
+  assert.equal(synced.length, 6)
+  for (const [name, def] of synced) {
+    const kept = new Set([...def['x-key'], 'ownerId', 'changeSeq', 'updatedAt', 'deletedAt'])
+    for (const [field, p] of Object.entries<Schema>(def.properties)) {
+      assert.equal('x-tombstone' in p, !kept.has(field), `${name}.${field}: what a tombstone holds`)
+      if (!('x-tombstone' in p)) continue
+      const path = `model.schema.json#/$defs/${name}/properties/${field}`
+      assert.ok(
+        ajv.validate({ $ref: path }, p['x-tombstone']),
+        `${name}.${field}: the value of a tombstone is one the column can hold`,
+      )
+    }
+  }
+})
+
 test('the dump names exactly the tables of the rows', () => {
   const tables = new Set<string>()
   for (const [, def] of rowDefs) for (const t of def['x-tables'] ?? [def['x-table']]) tables.add(t)
