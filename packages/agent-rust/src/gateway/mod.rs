@@ -40,6 +40,7 @@
 //! subagent answers; a child's stream only for a child of THAT session; the page context only
 //! under its allowed keys.
 
+mod common;
 mod pipelines;
 #[cfg(feature = "gateway-postgres")]
 pub mod postgres;
@@ -69,6 +70,7 @@ use crate::config::AgentConfig;
 use crate::error::{Error, Result};
 use crate::memory::store::{ContextStore, MemoryStore};
 use crate::page_context::{PAGE_CONTEXT_DEFAULT_MAX_CHARS, PageContextConfig, clean_page_context};
+use crate::storage::{Owner, StorageBackend};
 use crate::subagent::{RemoteSubagentDispatch, SubagentToolOptions, create_subagent_tool};
 use crate::tools::approval::{ToolApprovalDecision, ToolApprovalRequest};
 use crate::tools::ask_user::{AskUserAnswer, AskUserRequest};
@@ -76,6 +78,7 @@ use crate::util::random_uuid;
 use axum::body::Body;
 use axum::extract::{Request, State};
 use axum::http::{HeaderMap, HeaderName, HeaderValue, Response, StatusCode};
+use common::Common;
 use futures::FutureExt;
 use rules::{message_of, object_body, steer_of};
 use serde_json::{Map, Value, json};
@@ -375,10 +378,13 @@ type Sessions = Arc<Mutex<indexmap::IndexMap<String, Arc<Session>>>>;
 
 /// A session this process gives up (a shared store: its lease is another's now, or a run's lease
 /// could not be held): out of memory, what runs interrupted - nothing more of it is written.
-fn evict(sessions: &Sessions, id: &str) {
+fn evict(sessions: &Sessions, common: Option<&Common>, id: &str) {
     let session = sessions.lock().unwrap().shift_remove(id);
     if let Some(session) = session {
         session.close();
+        if let Some(common) = common {
+            common.forget(id);
+        }
     }
 }
 
@@ -406,6 +412,7 @@ pub struct GatewayBuilder {
     limiter: Option<Arc<dyn RateLimiter>>,
     admit: Option<AdmitHook>,
     check_context: Option<CheckContextHook>,
+    storage: Option<(Arc<dyn StorageBackend>, Owner)>,
 }
 
 impl GatewayBuilder {
@@ -437,6 +444,18 @@ impl GatewayBuilder {
     /// this process's memory - nothing survives it).
     pub fn store(mut self, store: Arc<dyn GatewayStore>) -> Self {
         self.store = Some(store);
+        self
+    }
+
+    /// Keep the agents' run snapshots, call journals and conversations in the storage ports
+    /// ([`StorageBackend`]: `runs`, `run_journal`, `session_messages`), a visitor's under the
+    /// visitor's id as the owner and everything else under `operator`. The gateway's store
+    /// keeps the sessions and their streams as before; what it held of runs and conversations
+    /// is read while the storage has none of it, and is not written again - so there is no way
+    /// back without losing what was written since. Every process of a shared store must be
+    /// given the same. A config's own `persistence` / `memory` still win.
+    pub fn storage(mut self, backend: Arc<dyn StorageBackend>, operator: Owner) -> Self {
+        self.storage = Some((backend, operator));
         self
     }
 
@@ -500,6 +519,7 @@ impl GatewayBuilder {
             limiter,
             admit,
             check_context,
+            storage,
         } = self;
         if !(1..=100).contains(&options.max_turn_attempts) {
             return Err(Error::Config(format!(
@@ -525,6 +545,17 @@ impl GatewayBuilder {
             }
             _ => None,
         };
+        // An operator's owner a visitor could be named would put their rows together.
+        if let Some((_, operator)) = &storage
+            && visitor.is_some()
+            && visitor::is_visitor_id(operator.as_str())
+        {
+            return Err(Error::Config(
+                "storage: the operator's owner must not be a possible visitor id (use a \":\")"
+                    .into(),
+            ));
+        }
+        let common = storage.map(|(backend, operator)| Common::new(backend, operator));
         // A shared store: one process at a time runs a run (unless the host brought a lease).
         let run_lease = shared.as_ref().map(|s| s.run_lease());
         if config.run_lease.is_none() {
@@ -533,6 +564,10 @@ impl GatewayBuilder {
         let runs: Arc<dyn RunPersistence> = match &store {
             Some(store) => store.runs(),
             None => Arc::new(MemoryRunStore::with_journal()),
+        };
+        let runs = match &common {
+            Some(common) => common.runs(runs),
+            None => runs,
         };
         // Parking needs a journal: the host's store when it keeps one, else the gateway's.
         if config
@@ -546,6 +581,10 @@ impl GatewayBuilder {
         let memory: Arc<dyn ContextStore> = match &store {
             Some(store) => store.memory(),
             None => Arc::new(MemoryStore::new()),
+        };
+        let memory = match &common {
+            Some(common) => common.memory(memory),
+            None => memory,
         };
         if config.memory.is_none() {
             config.memory = Some(memory.clone());
@@ -689,14 +728,16 @@ impl GatewayBuilder {
                 shared.clone(),
                 sessions.clone(),
                 store_failed.clone(),
+                common.clone(),
             )
         });
         // A run's lease not held: the session goes (released after what it wrote), and the
         // next process that needs it - or a sweep - takes it again.
         let lose: Option<LoseSession> = shared.as_ref().map(|_| {
             let (sessions, persist) = (sessions.clone(), persist.clone());
+            let common = common.clone();
             Arc::new(move |id: &str| {
-                evict(&sessions, id);
+                evict(&sessions, common.as_deref(), id);
                 if let Some(tx) = &persist {
                     let _ = tx.send(Write::Release(id.to_string()));
                 }
@@ -713,6 +754,7 @@ impl GatewayBuilder {
             pipelines: plans,
             node_agent_of: node_agents(nodes),
             lose,
+            common,
             limits: SessionLimits {
                 max_queued_messages: options.max_queued_messages,
                 history_max_chars: options.history_max_chars,
@@ -757,6 +799,7 @@ fn writer(
     shared: Option<Arc<dyn SharedGatewayStore>>,
     sessions: Sessions,
     failed: Arc<AtomicBool>,
+    common: Option<Arc<Common>>,
 ) -> mpsc::UnboundedSender<Write> {
     let (tx, mut rx) = mpsc::unbounded_channel::<Write>();
     tokio::spawn(async move {
@@ -769,7 +812,11 @@ fn writer(
                 },
                 Write::State(id, state) => store.save_session(&id, &state).await,
                 Write::Row(id, row) => store.append_event(&id, &row).await,
-                Write::Remove(id) => store.remove_session(&id).await,
+                Write::Remove(id) => match (store.remove_session(&id).await, &common) {
+                    // Only once the store let it go: a lost lease leaves it to its holder.
+                    (Ok(()), Some(common)) => common.remove(&id).await,
+                    (done, _) => done,
+                },
                 Write::Compact(id, stream, rows) => {
                     store.rewrite_stream(&id, stream.as_deref(), &rows).await
                 }
@@ -780,7 +827,9 @@ fn writer(
             };
             if done.is_err() {
                 match (&shared, &id) {
-                    (Some(shared), Some(id)) if !shared.holds(id) => evict(&sessions, id),
+                    (Some(shared), Some(id)) if !shared.holds(id) => {
+                        evict(&sessions, common.as_deref(), id);
+                    }
                     _ => failed.store(true, Ordering::SeqCst),
                 }
             }
@@ -893,6 +942,7 @@ impl Gateway {
             limiter: None,
             admit: None,
             check_context: None,
+            storage: None,
         }
     }
 
@@ -981,14 +1031,14 @@ impl Gateway {
                         Ok(lost) => {
                             last_ok = tokio::time::Instant::now();
                             for id in lost {
-                                evict(&inner.sessions, &id);
+                                evict(&inner.sessions, inner.env.common.as_deref(), &id);
                             }
                         }
                         Err(_) if last_ok.elapsed() >= Duration::from_millis(ttl * 2 / 3) => {
                             let ids: Vec<String> =
                                 inner.sessions.lock().unwrap().keys().cloned().collect();
                             for id in ids {
-                                evict(&inner.sessions, &id);
+                                evict(&inner.sessions, inner.env.common.as_deref(), &id);
                                 let _ = shared.release_session(&id).await;
                             }
                         }
@@ -1224,6 +1274,9 @@ impl Gateway {
                 };
                 if let Some(s) = sessions.shift_remove(&spare) {
                     s.close();
+                    if let Some(common) = &self.0.env.common {
+                        common.forget(&spare);
+                    }
                 }
                 if let Some(tx) = &self.0.env.persist {
                     let _ = tx.send(Write::Release(spare));
@@ -1283,9 +1336,15 @@ impl Gateway {
                 .map(|(id, _)| id.clone());
             match spare {
                 Some(id) => {
-                    sessions.shift_remove(&id);
+                    if let Some(spare) = sessions.shift_remove(&id) {
+                        spare.claim_conversation(&id);
+                    }
                     if let Some(tx) = &self.0.env.persist {
                         let _ = tx.send(Write::Remove(id));
+                    } else if let Some(common) = self.0.env.common.clone() {
+                        tokio::spawn(async move {
+                            let _ = common.remove(&id).await;
+                        });
                     }
                 }
                 None => {

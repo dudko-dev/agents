@@ -17,6 +17,7 @@
 //! child) that was running is planned again from its run's snapshot - as the swarm's `planTurn`
 //! does: resumed, reported parked, done, or started afresh under its next run id.
 
+use super::common::Common;
 use super::rules::{
     Cursor, HttpError, Incoming, ParkedKind, TURN_END_ATTEMPT, TURN_START_ATTEMPT, answer_kind_of,
     answer_problem,
@@ -251,6 +252,8 @@ pub(crate) struct Env {
     /// session is (or may be) another process's - this one gives it up (`lose`), interrupted,
     /// and writes nothing more of it.
     pub lose: Option<LoseSession>,
+    /// Runs and conversations in the storage ports: it is told whose each id is.
+    pub common: Option<Arc<Common>>,
 }
 
 /// What a session that lost a run's lease calls (by its id).
@@ -722,6 +725,21 @@ impl Session {
             .items
             .get(item)
             .is_some_and(|row| row.by == By::Pipeline)
+    }
+
+    /// Say whose the run `id` is, before the core is handed it
+    /// ([`GatewayBuilder::storage`](super::GatewayBuilder::storage)).
+    fn claim_run(&self, id: &str) {
+        if let Some(common) = &self.env.common {
+            common.claim_run(id, &self.id, self.owner().as_deref());
+        }
+    }
+
+    /// Say whose the conversation `id` is, likewise.
+    pub fn claim_conversation(&self, id: &str) {
+        if let Some(common) = &self.env.common {
+            common.claim_conversation(id, &self.id, self.owner().as_deref());
+        }
     }
 
     /// The visitor who started the session.
@@ -1552,6 +1570,8 @@ impl Session {
             None => self.id.clone(),
             Some(item) => format!("{}-{item}", self.id),
         };
+        self.claim_conversation(&session_id);
+        self.claim_run(&start.run_id);
         let options = RunOptions {
             on_event: Some(on_event),
             cancel: Some(cancel),
@@ -3038,6 +3058,7 @@ impl Session {
         let Some(memory) = self.env.memories.get(&agent.map(str::to_string)) else {
             return;
         };
+        self.claim_conversation(memory_session);
         let Ok(mut messages) = memory.load(memory_session).await else {
             return;
         };
@@ -3069,6 +3090,7 @@ impl Session {
         has_answers: bool,
         retry: bool,
     ) -> Plan {
+        self.claim_run(run_id);
         let snapshot = match self.env.runs.load_run(run_id).await {
             Ok(Some(s)) => s,
             Ok(None) => return Plan::Fresh,
@@ -3348,8 +3370,16 @@ impl crate::pipeline::PipelineNodeRunner for GatewayNodes {
             let agent = (session.env.node_agent_of)(self.pipeline.clone(), node_id.clone()).await?;
             // The visit's run on the gateway's runs: one a restart cut short resumes from its
             // own journal (swarm's visit workflow), its recorded calls not made again.
-            let (run_id, resume) =
-                visit_run(&*session.env.runs, &session.id, &self.item, &node_id, visit).await?;
+            let claim = |id: &str| session.claim_run(id);
+            let (run_id, resume) = visit_run(
+                &*session.env.runs,
+                &claim,
+                &session.id,
+                &self.item,
+                &node_id,
+                visit,
+            )
+            .await?;
             let failure: Arc<Mutex<Option<String>>> = Arc::default();
             let on_event = {
                 let (session, item, stream, seen) = (
@@ -3469,6 +3499,7 @@ impl crate::pipeline::PipelineNodeRunner for GatewayNodes {
 /// (`pv-<session>-<item>-<node>-<visit>`), a digest of it when that would be too long.
 async fn visit_run(
     runs: &dyn RunPersistence,
+    claim: &(dyn Fn(&str) + Send + Sync),
     session: &str,
     item: &str,
     node: &str,
@@ -3489,6 +3520,7 @@ async fn visit_run(
         } else {
             format!("{base}-{k}")
         };
+        claim(&id);
         let Some(snapshot) = runs.load_run(&id).await? else {
             return Ok((id, false));
         };
@@ -3532,6 +3564,7 @@ mod tests {
             },
             pipelines: HashMap::new(),
             lose: None,
+            common: None,
             node_agent_of: Arc::new(|_, _| {
                 async { Err(Error::Config("no agent in these tests".into())) }.boxed()
             }),

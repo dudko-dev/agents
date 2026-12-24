@@ -5,12 +5,15 @@
 - `dudko_agent::storage`: the storage layer's ports of the shared storage contract - traits for
   chats, messages, session context, runs, files, blobs, records, settings, the search index and
   vectors (every operation per owner), `MemoryStorage`, and `storage::conformance`, which puts a
-  backend through the contract's scenarios. Nothing else of the crate uses it yet.
+  backend through the contract's scenarios.
 - The cargo feature `storage-postgres`: `storage::postgres::PostgresStorage`, the storage ports in
   Postgres for many users in one database - row level security by owner on every table, a separate
   connection for what goes over all owners, the schema's own migrations, blobs' bytes in a
   directory (`FsByteStore`) or an S3 bucket (`S3ByteStore`), vectors in pgvector tables when the
   extension is there and as bytes when it is not.
+- The gateway can keep its runs, call journal and session context in the storage ports
+  (`GatewayBuilder::storage`, opt-in), each row under the visitor's or the operator's owner; what
+  an installation already has stays readable and is not changed.
 - Fixed, the gateway on a shared store: a session this process had to take over (its holder
   stopped or let it go) could run a turn twice - the message or the answer that brought it here
   started the turn, and the recovery of the take-over started it again, so an approved tool call

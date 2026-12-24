@@ -1017,3 +1017,143 @@ async fn the_rate_buckets_are_shared_by_every_process() {
     ));
     assert_eq!(rb.take("ip:2", rule).await.unwrap(), RateDecision::Ok);
 }
+
+// ── runs and conversations in the storage ports, shared by the processes ──
+
+#[cfg(feature = "storage-postgres")]
+mod storage {
+    use super::*;
+    use dudko_agent::storage::postgres::{FsByteStore, PostgresOptions, PostgresStorage};
+    use dudko_agent::storage::{
+        Id, Limit, Owner, PageRequest, RunPort, SessionPort, StorageBackend,
+    };
+    use tokio_postgres::NoTls;
+
+    /// A database of its own for the storage ports: its owner (the maintenance connection) and
+    /// the application's role. Returns their URLs.
+    async fn storage_database(server: &str) -> (String, String) {
+        static NEXT: AtomicU32 = AtomicU32::new(0);
+        let tag = format!(
+            "{}_{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::SeqCst)
+        );
+        let (name, owner, app) = (
+            format!("gs_{tag}"),
+            format!("gm_{tag}"),
+            format!("ga_{tag}"),
+        );
+        let password = uuid::Uuid::new_v4().simple().to_string();
+        let (client, connection) = tokio_postgres::connect(server, NoTls).await.unwrap();
+        tokio::spawn(connection);
+        for statement in [
+            format!("CREATE ROLE {owner} LOGIN PASSWORD '{password}' NOSUPERUSER NOBYPASSRLS"),
+            format!("CREATE ROLE {app} LOGIN PASSWORD '{password}' NOSUPERUSER NOBYPASSRLS"),
+            format!(
+                "CREATE DATABASE {name} OWNER {owner} ENCODING 'UTF8' LC_COLLATE 'C' \
+                 LC_CTYPE 'C' TEMPLATE template0"
+            ),
+        ] {
+            client.batch_execute(&statement).await.unwrap();
+        }
+        let (scheme, rest) = server.split_once("://").expect("a URL");
+        let (place, query) = rest.split_once('?').unwrap_or((rest, ""));
+        let authority = place.split('/').next().unwrap_or(place);
+        let host = authority.rsplit_once('@').map_or(authority, |(_, h)| h);
+        let query = match query {
+            "" => String::new(),
+            query => format!("?{query}"),
+        };
+        let url = |user: &str| format!("{scheme}://{user}:{password}@{host}/{name}{query}");
+        (url(&app), url(&owner))
+    }
+
+    async fn rows(db: &str, table: &str) -> i64 {
+        let (client, connection) = tokio_postgres::connect(db, NoTls).await.unwrap();
+        tokio::spawn(connection);
+        let count = format!("SELECT count(*) FROM {table}");
+        client.query_one(&count, &[]).await.unwrap().get(0)
+    }
+
+    /// A gateway on the shared database `db` that keeps runs and conversations in `storage`.
+    async fn node_with(
+        db: &str,
+        config: AgentConfig,
+        storage: Arc<dyn StorageBackend>,
+        operator: &Owner,
+    ) -> Node {
+        let store = Arc::new(PostgresGatewayStore::connect_with(db, 5_000).await.unwrap());
+        let options = GatewayOptions::default();
+        let listener = bind(&options).await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let gateway = Gateway::builder(config, options)
+            .shared_store(store)
+            .storage(storage, operator.clone())
+            .open()
+            .await
+            .unwrap();
+        let shutdown = CancellationToken::new();
+        tokio::spawn(serve(gateway.clone(), listener, shutdown.clone()));
+        Node {
+            url,
+            gateway,
+            shutdown,
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn a_turn_parked_on_one_gateway_goes_on_on_another_from_the_shared_storage() {
+        let db = database!();
+        let server = pg_support::database().await.unwrap();
+        let (app, maintenance) = storage_database(&server).await;
+        let bytes = std::env::temp_dir().join(format!("agent-rust-gs-{}", std::process::id()));
+        let storage = async || {
+            let options = PostgresOptions::new(Arc::new(FsByteStore::new(&bytes)));
+            Arc::new(
+                PostgresStorage::open(&app, &maintenance, options)
+                    .await
+                    .unwrap(),
+            )
+        };
+        let model = note_model().await;
+        let notes = Arc::new(AtomicU32::new(0));
+        let operator = Owner::new("gateway:operator").unwrap();
+        // Two processes: a storage and a gateway of their own each.
+        let (first, second) = (storage().await, storage().await);
+        let a = node_with(&db, noting(&model, &notes), first, &operator).await;
+        let b = node_with(&db, noting(&model, &notes), second.clone(), &operator).await;
+        let (id, item) = parked_and_let_go(&a).await;
+        let (status, body) = post(
+            &format!("{}/sessions/{id}/answers/{item}", b.url),
+            json!({"approved": true}),
+        )
+        .await;
+        assert_eq!(status, 202, "{body}");
+        state_when(&b.url, &id, |v| v["status"] == "idle").await;
+        b.gateway.flush().await;
+        assert_eq!(notes.load(Ordering::SeqCst), 1);
+
+        let run = Id::new(format!("run-{id}-1")).unwrap();
+        let kept = second.get_run(&operator, &run).await.unwrap().unwrap();
+        assert_eq!(kept.status, "complete");
+        let said = second
+            .read_session(
+                &operator,
+                &Id::new(&id).unwrap(),
+                None,
+                PageRequest::first(Limit::MAX),
+            )
+            .await
+            .unwrap();
+        assert_eq!(said.items.len(), 2);
+        // Nothing went into the gateway store's own tables for them.
+        for table in [
+            "agent_gateway_runs",
+            "agent_gateway_journal",
+            "agent_gateway_memory",
+        ] {
+            assert_eq!(rows(&db, table).await, 0, "{table}");
+        }
+        let _ = std::fs::remove_dir_all(&bytes);
+    }
+}
