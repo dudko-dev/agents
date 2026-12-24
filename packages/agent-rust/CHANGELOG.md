@@ -6,6 +6,9 @@
   chats, messages, session context, runs, files, blobs, records, settings, the search index and
   vectors (every operation per owner), `MemoryStorage`, and `storage::conformance`, which puts a
   backend through the contract's scenarios. Nothing else of the crate uses it yet.
+- Cargo feature `storage-sqlite` (off by default): `storage::sqlite::SqliteStorage`, the storage
+  ports over one SQLite file (compiled in through `rusqlite`), with blobs as files beside it. The
+  schema is the Dart SQLite store's, so one file opens in both.
 - The cargo feature `storage-postgres`: `storage::postgres::PostgresStorage`, the storage ports in
   Postgres for many users in one database - row level security by owner on every table, a separate
   connection for what goes over all owners, the schema's own migrations, blobs' bytes in a

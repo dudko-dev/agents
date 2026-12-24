@@ -207,7 +207,9 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   `Notifier`), `types` (names and times checked when made, arguments and answers), `rows` (the
   model's rows, `Dump`), `merge` (the chat merge, ported from `reference/merge.ts`, and
   `plan_save` / `plan_patch`: what a save writes and in which order, the same for every backend),
-  `cursor` (`Keyset`), `keys` (`ref_id`, `legacy_id`), `clock`, `error`, `memory`
+  `cursor` (`Keyset`), `keys` (`ref_id`, `legacy_id`), `clock`, `error`, `checks` (the limits of
+  `spec/ports.json` no type holds: EVERY backend calls them, the harness does not check for it -
+  `tests/helpers/storage_limits.rs` asks each backend), `memory`
   (`MemoryStorage`, following `reference/memory.ts`), `conformance` (`ConformanceBackend`,
   `CrashPoint`, the operations by name and the stdio `Harness`). A backend implements the traits
   and `ConformanceBackend`, and a `[[bin]]` serves it: `Harness::new(..).serve(..)`, as
@@ -229,6 +231,18 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   guards and the byte stores against a real Postgres (`pg_support`). With pgvector missing those
   tests skip, and fail when `CI` is set (the "Rust core" job installs
   `postgresql-<n>-pgvector`).
+- `src/storage/sqlite/` — ONLY with the cargo feature `storage-sqlite` (rusqlite, SQLite compiled
+  in): `schema` (version 1, COPIED statement for statement from the Dart store's
+  `packages/agent-store-sqlite-dart/lib/src/schema.dart`, and the migrator: change the two
+  together, a new version with a step in each), `db` (the connection, its transactions, the
+  shared statements), `blob_files` (the Dart store's layout beside the database), `chats`,
+  `records`, `blobs`, `search`, `conformance` (the test hooks, on a second connection) and `mod`
+  (the store's one thread, which also scrubs old tombstones and empties the log when idle). Its
+  harness is `src/bin/storage_sqlite_harness.rs`; `tests/storage_sqlite.rs` runs the contract
+  over it, the guards, three processes on one file, and one file in Rust and Dart:
+  `tests/helpers/dart_store_harness.dart` is built in a temporary package around the Dart store.
+  That one test needs a Dart SDK and pub.dev; without `dart` (or `DART`) it says it was skipped,
+  and fails where `DUDKO_REQUIRE_DART` is set (the "Rust core" job).
 - `src/mcp/` — the MCP client (`connect_mcp_http`), hand-written on `reqwest` as the Dart port's
   is on `http` (no MCP SDK crate): `transport` (Streamable HTTP in both revisions and HTTP+SSE:
   the JSON-RPC exchange, the bounds, the deadlines, `mcp_http_client` - the client that follows
@@ -346,8 +360,8 @@ version (0.1.0) is published by the owner by hand.
 What the `.crate` carries is `Cargo.toml`'s `exclude`: the library's sources, the README (its
 examples are doc tests, so they must compile from the packaged crate alone), `LICENSE`,
 `CHANGELOG.md` and `Cargo.lock`. The tests (Node helpers, `packages/test-servers`), `tools/`,
-`project.json` and EVERY binary stay out: `conformance_harness`, `gateway` and
-`storage_harness` are agent-protocol's conformance fixtures (a scripted model id, a placeholder
+`project.json` and EVERY binary stay out: `conformance_harness`, `gateway`, `storage_harness` and
+`storage_sqlite_harness` are agent-protocol's conformance fixtures (a scripted model id, a placeholder
 key, toy tools, a test clock), not programs for `cargo install`; cargo drops a target whose file
 is not packaged (the warnings "ignoring test / binary ... not included in the published package"
 are expected), and the gateway ships as the library's `gateway` feature. Check a change to it with `cargo package
@@ -362,7 +376,9 @@ non-commercial. `tools/check_licenses.py` enforces it in CI; a new licence is ad
 on purpose, never to make a red job green. TLS is rustls with the system's roots (no OpenSSL, no
 bundled root list). The `sandbox` feature's `rquickjs` (MIT) carries QuickJS - quickjs-ng, MIT,
 compiled from its C sources by `rquickjs-sys`'s build script (without `quickjs-libc`: no `std` /
-`os`); its `.crate` also holds a vendored wasi-libc for wasm targets, never built here.
+`os`); its `.crate` also holds a vendored wasi-libc for wasm targets, never built here. The
+`storage-sqlite` feature's `rusqlite` / `libsqlite3-sys` (MIT) compile SQLite (public domain)
+from the sources in their `.crate` (the `bundled` feature), never the system's library.
 
 ## Security guards
 
@@ -746,6 +762,23 @@ operation is one transaction, a tombstone keeps nothing but its key, a blob is r
 complete and collected only when nothing holds it, the argument checks). The contract's scenarios
 and fixtures are their tests; a change to one needs its mutation check again.
 
+The SQLite store (`src/storage/sqlite/`, `tests/storage_sqlite.rs` and the modules' own tests,
+`guard_*`) adds the promises of a file, each with a test and a mutation check: WAL, a write starts
+with `BEGIN IMMEDIATE` and waits `busy_timeout`, a read never takes the write lock,
+`secure_delete` and `synchronous = FULL`, the log emptied when idle and on close without waiting
+for anyone, a newer store refused before anything of it is touched (by the header, then `meta`,
+and again under every write's lock), data without a version never stamped, a blob judged by its
+files (never empty bytes for one that is gone or cut; nothing may refer to it; new bytes heal it),
+files and their directories flushed before the commit, orphans and temporary files swept under
+the write lock, a text nested more than `checks::MAX_DEPTH` deep not parsed (each operation of
+both backends refuses such a value: `checks::json`), the database file never opened beside
+SQLite while this process may have it open (closing any descriptor of a file drops the process's
+POSIX locks on it: the header is read raw only with no log there and alone, `db::OPENINGS` -
+never add another `File::open` of the database), a call's wait for another process counted from
+when it was made, a `blobs.put` writes the new bytes before it removes the old parts, the
+orphan sweep under the write lock, half a surrogate pair in a JSON column read as U+FFFD. A change
+to one needs its mutation check again.
+
 The Postgres storage (`src/storage/postgres/`, `tests/storage_postgres.rs`, `guard_*`, against a
 real Postgres) - the isolation of owners is a security boundary. Its guards, each with a mutation
 check: row level security enabled AND forced on every table, the policy by `owner_id` for reading
@@ -759,7 +792,8 @@ failure or a deadlock, its notices sent only after its commit; vectors pgvector 
 models past the cap kept as bytes; in the byte stores no part of a name leading out of its place,
 files `0600` / `0700`, an object never rewritten, parts read back only at their size, an orphan
 collected only past the grace, S3 signed only over `https` (or loopback) with no redirect
-followed; the limits of `spec/ports.json` no type holds refused before anything is done. A change
+followed; the limits of `spec/ports.json` no type holds refused before anything is done
+A change
 to one needs its mutation check again. Those two concurrency tests hold the
 tables back until every writer waits: a test that only starts them together passes without the
 lock it is there for.

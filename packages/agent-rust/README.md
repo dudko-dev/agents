@@ -1148,6 +1148,8 @@ transaction, deletes leave tombstones, keyset paging, a chat saved by two window
 - A backend implements the port traits (`ChatPort`, `MessagePort`, ...), together
   `StorageBackend`, for an embedded database or a server one. Every operation takes an `Owner`:
   `Owner::local()` on a device, the signed-in user on a server; owners never see each other's data.
+- A stored value may nest arrays and objects 1,000 deep; a deeper one is refused
+  (`invalid_argument`). Code that clones or serializes a value that deep needs the stack for it.
 - `MemoryStorage` keeps everything in memory, for tests and short-lived use.
 - `storage::conformance` puts a backend through the contract's shared scenarios.
 
@@ -1170,6 +1172,39 @@ assert!(store.get_chat(&me, &Id::new("trip")?).await?.is_some());
 # Ok(())
 # }
 ```
+
+### In a SQLite file
+
+With the cargo feature `storage-sqlite` (off by default), `storage::sqlite::SqliteStorage` keeps
+all of it in one file. SQLite's C sources are compiled in, so the build needs a C compiler.
+
+```sh
+cargo add dudko-agent --features storage-sqlite
+```
+
+```rust,ignore
+use dudko_agent::storage::sqlite::SqliteStorage;
+use dudko_agent::storage::{ChatPort, Owner, PageRequest, StorePort};
+
+let store = SqliteStorage::open("data/agent.db").await?;
+let chats = store.list_chats(&Owner::local(), PageRequest::default()).await?;
+store.close().await?;
+```
+
+- **Several processes** may open one file: each write waits its turn
+  (`SqliteOptions::busy_timeout`, 15 seconds unless you say otherwise, counted from when the call
+  was made). Change notices (`StorePort::notices`) tell of this process's own writes only.
+- **One SQLite** per file in a process: if your program also opens the store's file itself, do it
+  with the same SQLite (the one `rusqlite` compiles in) and not while a store is being opened.
+- **Blobs** are files in a directory beside the database (`agent.db-blobs`), on the disk before
+  the row that names them is committed. Back up or move both together. The directory belongs to
+  that one database: two that share one delete each other's blobs.
+- **Deleted data does not stay** in the files: freed space is filled with zeros, and the
+  write-ahead log is emptied when the store has been idle and when it closes.
+- **Versions:** an older store is migrated when it is opened; one a newer release wrote is refused
+  (`schema_too_new`) and left untouched.
+- **The same file as in Dart:** the schema is that of the Dart package
+  `dudko_agent_store_sqlite`; a file either made opens in the other.
 
 The agent's own memory and the gateway keep their data as before: they do not use these ports yet.
 
