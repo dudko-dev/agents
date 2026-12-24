@@ -644,6 +644,27 @@
     event's own line skipped via `closedAtPrompt`; `tests/cli-questions.test.ts` drives it over a
     real `readline/promises` interface and the real REPL). A new env var / flag / command goes in `args.ts` (help), `config.ts` /
     `run.ts`, `env.example` **and** `docs/cli.md`.
+  - `store-sqlite/` (the `./store-sqlite` entry, nothing of it in the main one): the storage
+    contract (`packages/agent-protocol/storage`) on the built-in `node:sqlite`, Node ≥22.13. The
+    SAME file as the Dart backend (`packages/agent-store-sqlite-dart`): `schema.ts` holds its
+    version-1 statements word for word (`tests/store-sqlite-schema.test.ts`), the blob directory
+    has its layout, `tests/store-sqlite-dart.test.ts` opens one file in both - **a schema step or
+    a layout change is made in both, with a new version**, never by editing version 1. `index.ts`
+    (exports), `store.ts` (the host's object: promises, the queue of calls waiting for another
+    process, notices, the WAL and scrub timers), `core.ts` (opening, the refusals, one
+    transaction per call, the rules every operation shares), `ops-*.ts`, `driver.ts` (the only
+    place that asks for `node:sqlite`, by `process.getBuiltinModule` - never an `import`), and
+    copies of the contract's: `ports.ts` (held to the contract and to the IndexedDB package's copy
+    by a test - `@dudko.dev/agent-store-indexeddb` is private, a published package cannot depend
+    on it), `merge.ts` (the reference's chat merge), `args-schema.gen.ts` (GENERATED:
+    `node --experimental-strip-types scripts/store-schema.ts`; a test holds it current) and
+    `validate.ts`. Rules, each with a test and a mutation check: every write is `BEGIN IMMEDIATE`;
+    the connection's busy timeout is 0, always (a taken lock is retried from a timer for
+    `busyTimeoutMs`: the event loop is never blocked waiting); `secure_delete`, the WAL cut when quiet and at close; a newer schema is
+    refused before the file is opened and re-checked under every write lock; TEXT is read as bytes
+    (`text()` in `driver.ts`: Node 22 ends a text at its first NUL) - a new SELECT of a TEXT column
+    goes through it, and its `ORDER BY` names the table; a blob is durable before its commit and
+    judged by its files, not its row.
   - `index.ts` is exports only.
 - `tests/` — `node:test` suites, run via `node --experimental-strip-types`
 - `dist/` — `tsup` build output (do not edit)

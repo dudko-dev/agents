@@ -572,6 +572,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm nx run-many -t dart:analyze dart:format-check dart:test -p agent-store-dart agent-store-sqlite-dart --parallel=1
       - run: pnpm nx run agent-store-dart:dart:schema-check
+      # One database file in the Dart backend and the Node one (packages/agent, `./store-sqlite`).
+      - run: node --experimental-strip-types --disable-warning=ExperimentalWarning --test --test-timeout=300000 packages/agent/tests/store-sqlite-dart.test.ts
+        env:
+          AGENT_STORE_DART: dart
 
   # The IndexedDB store (packages/agent-store-indexeddb-dart: the storage contract in the browser).
   # Analyze and format, then its tests: the engine's own in Chrome (`dart test -p chrome`, as

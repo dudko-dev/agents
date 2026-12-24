@@ -329,6 +329,84 @@ try {
 - The REPL keeps it this way (a cancelled turn too, when a tool ran). The browser sibling writes it
   into its session memory itself; the format is the same file in both packages.
 
+## Storing chats and files: the SQLite store
+
+`@dudko.dev/agent/store-sqlite` keeps an application's chats, messages, runs, files, bytes,
+settings and search documents in one SQLite database, on Node's built-in `node:sqlite` (no native
+dependency to install). It is the project's [storage
+contract](https://github.com/dudko-dev/agents/blob/main/packages/agent-protocol/storage/README.md),
+and the Dart package `dudko_agent_store_sqlite` writes the same file, so a Dart application and a
+Node program can share one.
+
+It is a store for **your application**: the agent does not read or write it on its own. What a run
+persists is still up to your [`persistence`](#resume-after-crash) hooks.
+
+**Node 22.13 or newer.** The package itself runs on 22.6; only this entry needs more. On an older
+Node `openSqliteStore` fails with `store_unusable` and a message that says which Node to use (22.6
+to 22.12 and 23.0 to 23.3 have `node:sqlite` behind `--experimental-sqlite`). Node 22 prints an
+`ExperimentalWarning` when the module is first loaded.
+
+```ts
+import { openSqliteStore, StorageError } from '@dudko.dev/agent/store-sqlite'
+
+const store = await openSqliteStore({ path: '/var/lib/my-app/store.db' })
+const stop = store.onNotice((notice) => console.log(notice.kind, notice.op, notice.key))
+
+await store.call('messages.saveChat', {
+  id: 'chat-1',
+  title: 'Hello',
+  createdAt: Date.now(),
+  contentAt: Date.now(),
+  messages: [{ json: { id: 'msg-1', role: 'user', content: 'Hi' } }],
+})
+const { items } = await store.call<{ items: unknown[] }>('chats.list', { limit: 20 })
+
+stop()
+await store.close()
+```
+
+| Option | Default | |
+| --- | --- | --- |
+| `path` | - | The database file, created with its directory when missing. |
+| `blobDir` | `<path>-blobs` | Where the bytes of blobs go, as files. |
+| `busyTimeoutMs` | `15000` | How long a write waits for another process before it fails. |
+| `clock` | `Date.now` | The time stamped on rows, in milliseconds. |
+
+`store.call(operation, arguments)` takes JSON and answers JSON. An `undefined` property counts as
+absent, and arguments the contract does not allow are refused (`invalid_argument`) before anything
+is written.
+
+| Group | Operations |
+| --- | --- |
+| `chats` | `put`, `get`, `list`, `rename`, `delete` |
+| `messages` | `put`, `get`, `list`, `delete`, `saveChat` (merges what two windows saved), `patchChat` |
+| `session` | `append`, `read`, `replace`, `delete` |
+| `runs` | `save`, `get`, `listInterrupted`, `delete`, `journalAppend`, `journalRead` |
+| `files`, `blobs` | `files.put` / `get` / `list` / `delete`; `blobs.begin` / `putPart` / `commit` / `put` / `get` / `has` / `collect` |
+| `skills`, `lessons`, `memory`, `kv` | `put`, `get`, `list`, `delete` |
+| `search`, `vectors` | `search.putDoc` / `deleteDoc` / `docs` / `chunks`; `vectors.setModel` / `model` / `put` / `list` / `get` / `keep` / `delete` / `clear` / `forget` |
+| other | `importState.get` / `set`, `tombstones.purge` / `scrub`, `store.info` |
+
+A failure is a `StorageError` with a `code`: `invalid_argument`, `invalid_cursor`, `not_found`,
+`blob_missing`, `blob_mismatch`, `inline_too_large`, `model_mismatch`, `schema_too_new`,
+`store_unusable` (the store could not be opened) or `internal` (SQLite or the disk failed, or
+another process held the lock past `busyTimeoutMs`).
+
+What to know before using it:
+
+- **Calls block the event loop** while SQLite works, because `node:sqlite` is synchronous. Waiting
+  for another process does not block: the call is retried from a timer, and calls made meanwhile
+  wait behind it, in order. A server that answers many users from one process should open the
+  store in a `worker_thread`.
+- **Several processes may share a file** on a local disk (WAL; every write takes the lock before it
+  reads). A network share is not supported.
+- **Deleted content** is overwritten with zeros (`secure_delete`), and the write-ahead log is cut
+  two seconds after the last call and at `close()`. Bytes of blobs go when you call
+  `blobs.collect`, 24 hours after nothing refers to them.
+- **The files are not encrypted.** Protect them with the file system's permissions, and keep
+  secrets out of them.
+- A database written by a newer release is refused (`schema_too_new`) and left as it is.
+
 ## Thinking (reasoning)
 
 Turn on the model's reasoning for every stage with `thinking`, and override it per stage with `stageThinking` (a stage entry — even `false` — wins over the top-level value):
