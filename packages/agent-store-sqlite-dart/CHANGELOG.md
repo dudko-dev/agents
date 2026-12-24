@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Opening a store no longer drops the locks of a store already open on the same file in the same
+  process (a second window, another isolate). The package read the file's header through a
+  descriptor of its own before opening it, and on Linux, Android, macOS and iOS closing that drops
+  every lock the process holds on the file: another process that then opened and closed the store
+  could remove the log the first was still writing to, and committed writes were lost. The header
+  is now read only when no log lies beside the database (also where a symbolic link leads) and no
+  opening of the process is under way; otherwise the version is read through a read-only SQLite
+  connection.
+- A newer release's store whose new version is only in its WAL (a crash left it there) is refused
+  before a connection that can write is opened. It was refused already, but closing that
+  connection then checkpointed the WAL into the store.
+- `blobs.put` over an unfinished upload no longer loses the parts already stored when it fails (a
+  full disk, a commit that is refused): the new bytes are written first, and the parts are set
+  aside and removed only once the call has committed.
 - Deleting a chat removes the agent's session of the same id in the same transaction. It
   used to stay, with what was said in the chat. `tombstones.scrub` removes the sessions left beside
   chats deleted before this; a session whose chat has no tombstone is never touched.

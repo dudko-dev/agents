@@ -40,6 +40,7 @@ void main() {
     BlobFiles.beforeDelete = null;
     BlobFiles.whileWriting = null;
     BlobFiles.beforeRename = null;
+    PartsSwap.beforeMove = null;
     BlobFiles.syncDir = fsyncDirectory;
     core.close();
     dir.deleteSync(recursive: true);
@@ -393,6 +394,21 @@ void main() {
 
     void putFails([Matcher error = const TypeMatcher<FileSystemException>()]) =>
         expect(() => core.call('blobs.put', {'data': _b64(text)}), throwsA(error));
+
+    test('what a process killed half way through leaves is parts with no gap', () {
+      begin();
+      final seen = <List<int>>[];
+      PartsSwap.beforeMove = (_) => seen.add(core.blobs.partIndexes('local', sha));
+      BlobFiles.beforeRename = (_, _) => throw const FileSystemException('cannot rename');
+      putFails();
+      // Setting aside, highest first; then putting back, lowest first.
+      expect(seen, [
+        [0, 1],
+        [0],
+        <int>[],
+        [0],
+      ]);
+    });
 
     test('a file that cannot be opened loses none of its parts', () {
       begin();

@@ -258,6 +258,9 @@ final class BlobFiles {
 final class PartsSwap {
   PartsSwap._(this._files, this._owner, this._sha);
 
+  /// A test's look at the moment before a stored part is set aside, or put back.
+  static void Function(File from)? beforeMove;
+
   final BlobFiles _files;
   final String _owner;
   final String _sha;
@@ -272,9 +275,11 @@ final class PartsSwap {
     final (dir, created) = _files._makeDir(_owner, _sha);
     // The step a full disk fails at.
     final tmp = _files._writeTemp(dir, 0, bytes);
-    for (final i in _files.partIndexes(_owner, _sha)) {
-      final part = '${dir.path}/$i.part';
-      _aside.add((File(part).renameSync('${dir.path}/$i.old-$pid'), part));
+    // Highest first: a process killed here leaves parts with no gap, which `begin` counts right.
+    for (final i in _files.partIndexes(_owner, _sha).reversed) {
+      final part = File('${dir.path}/$i.part');
+      beforeMove?.call(part);
+      _aside.add((part.renameSync('${dir.path}/$i.old-$pid'), part.path));
     }
     final whole = File('${dir.path}/0.part');
     _files._rename(tmp, whole);
@@ -286,8 +291,10 @@ final class PartsSwap {
   void undo() {
     final whole = _whole;
     if (whole != null) BlobFiles._discard(whole);
-    for (final (aside, part) in _aside) {
+    // Lowest first, for the same reason.
+    for (final (aside, part) in _aside.reversed) {
       try {
+        beforeMove?.call(aside);
         aside.renameSync(part);
       } on FileSystemException {
         // Gone, or in the way: the others still go back.
