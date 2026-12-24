@@ -201,6 +201,21 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   `forget_skill`, the guards, `SkillStore`).
 - `src/memory/` — `store` (`ContextStore`, `MemoryStore`), `compress` (`estimate_tokens`: the
   cores' estimate, the same numbers).
+- `src/storage/` — the storage layer's ports, agent-protocol's storage contract
+  (`packages/agent-protocol/storage`: its README is the rule; never change a scenario or a fixture
+  to make this crate pass): `ports` (a trait per group of operations, together `StorageBackend`;
+  `Notifier`), `types` (names and times checked when made, arguments and answers), `rows` (the
+  model's rows, `Dump`), `merge` (the chat merge, ported from `reference/merge.ts`, and
+  `plan_save` / `plan_patch`: what a save writes and in which order, the same for every backend),
+  `cursor` (`Keyset`), `keys` (`ref_id`, `legacy_id`), `clock`, `error`, `memory`
+  (`MemoryStorage`, following `reference/memory.ts`), `conformance` (`ConformanceBackend`,
+  `CrashPoint`, the operations by name and the stdio `Harness`). A backend implements the traits
+  and `ConformanceBackend`, and a `[[bin]]` serves it: `Harness::new(..).serve(..)`, as
+  `src/bin/storage_harness.rs` does for `MemoryStorage`. `tests/storage.rs` runs the contract's
+  runner over that binary (`--require-all`), the merge cases through `messages.saveChat`
+  (`tests/helpers/storage_merge_cases.ts`), the merge, position and legacy-key fixtures, and the
+  operations' arguments against `spec/ports.json`; it needs Node and `pnpm install`. Nothing else
+  of the crate uses the ports yet.
 - `src/mcp/` — the MCP client (`connect_mcp_http`), hand-written on `reqwest` as the Dart port's
   is on `http` (no MCP SDK crate): `transport` (Streamable HTTP in both revisions and HTTP+SSE:
   the JSON-RPC exchange, the bounds, the deadlines, `mcp_http_client` - the client that follows
@@ -318,11 +333,11 @@ version (0.1.0) is published by the owner by hand.
 What the `.crate` carries is `Cargo.toml`'s `exclude`: the library's sources, the README (its
 examples are doc tests, so they must compile from the packaged crate alone), `LICENSE`,
 `CHANGELOG.md` and `Cargo.lock`. The tests (Node helpers, `packages/test-servers`), `tools/`,
-`project.json` and BOTH binaries stay out: `conformance_harness` and `gateway` are
-agent-protocol's conformance fixtures (a scripted model id, a placeholder key, toy tools), not
-programs for `cargo install`; cargo drops a target whose file is not packaged (the warnings
-"ignoring test / binary ... not included in the published package" are expected), and the
-gateway ships as the library's `gateway` feature. Check a change to it with `cargo package
+`project.json` and EVERY binary stay out: `conformance_harness`, `gateway` and
+`storage_harness` are agent-protocol's conformance fixtures (a scripted model id, a placeholder
+key, toy tools, a test clock), not programs for `cargo install`; cargo drops a target whose file
+is not packaged (the warnings "ignoring test / binary ... not included in the published package"
+are expected), and the gateway ships as the library's `gateway` feature. Check a change to it with `cargo package
 --list` and a build of the unpacked crate in `target/package/`. Every dependency resolves from
 crates.io: no `path` or `git` dependency.
 
@@ -711,6 +726,12 @@ the run's directory or `media.dir`, sizes checked before a byte is read, the per
 the time limit, a provider's error as its status only, the key in a header only, audio without a
 transcription model refused before any event, a picture shown only to a model that reads it and
 only once. A change to one needs its mutation check again.
+
+The storage ports (`src/storage/`, `tests/storage.rs`) hold a person's data, on a server many
+persons' in one store: the contract's rules are guards (an owner sees nothing of another's, an
+operation is one transaction, a tombstone keeps nothing but its key, a blob is read only when
+complete and collected only when nothing holds it, the argument checks). The contract's scenarios
+and fixtures are their tests; a change to one needs its mutation check again.
 
 Never put a key in a test, a fixture or a log: `ProviderModelSpec`'s `Debug` leaves the key and the
 headers out, and the secret-scan test builds its key-shaped strings at run time.

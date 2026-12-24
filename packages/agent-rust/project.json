@@ -21,7 +21,7 @@
       "command": "cargo test --locked --all-features",
       "options": { "cwd": "packages/agent-rust" },
       "cache": true,
-      "inputs": ["default"]
+      "inputs": ["default", "{workspaceRoot}/packages/agent-protocol/storage/**/*"]
     },
     "rust:licenses": {
       "command": "python3 tools/check_licenses.py",
