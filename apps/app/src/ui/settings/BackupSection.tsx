@@ -29,7 +29,7 @@ import { formatBytes, formatDateTime } from '../../i18n/format.ts'
 import { useI18n } from '../../i18n/react.tsx'
 import { BUILTIN_SKILLS } from '../../skills/index.ts'
 import { getSkillsStore } from '../../skills/store.ts'
-import { forgetRestoredOver } from '../../state/unsaved-chats.ts'
+import { saveHeldChats, setAsideForRestore } from '../../state/unsaved-chats.ts'
 import { tellOtherTabs } from '../../storage.ts'
 import { Dialog } from '../Dialog.tsx'
 import { RevealButton } from '../KeyForm.tsx'
@@ -456,10 +456,9 @@ export const RestoreDialog = ({ onClose }: { onClose: () => void }) => {
       }
     }
     if (field) field.value = ''
-    // What this window could not save is of the chats before the restore: it goes before they are
-    // written, and comes back if they were not.
-    const giveBack = chosen.chats ? forgetRestoredOver() : undefined
-    let result: RestoreResult | undefined
+    // What this window could not save waits while the chats are written, and comes back after.
+    const giveBack = chosen.chats ? setAsideForRestore() : undefined
+    let result: RestoreResult
     try {
       result = await restoreBackup(
         backup,
@@ -467,7 +466,7 @@ export const RestoreDialog = ({ onClose }: { onClose: () => void }) => {
         appRestoreTarget(),
       )
     } finally {
-      if (!result?.chats?.ok) giveBack?.()
+      giveBack?.()
     }
     // Every other tab of the app holds what it read before: told, it starts again (this one does
     // when the dialog closes) - so none writes its older copy over what was restored.
@@ -475,8 +474,12 @@ export const RestoreDialog = ({ onClose }: { onClose: () => void }) => {
     setView({ at: 'done', result, keys: Boolean(keys), keysLeft })
   }
 
-  // After a restore the page holds what it read before: it starts again.
-  const restart = () => window.location.reload()
+  // After a restore the page holds what it read before: it starts again. A chat that could not be
+  // saved is tried once more first; should it still fail, the browser asks before the reload.
+  const restart = () =>
+    void saveHeldChats({ voiceMessage: t('chat.voiceMessage') }).then(() =>
+      window.location.reload(),
+    )
   const backup = opened.current
   const busy = (view.at === 'pick' && view.reading) || (view.at === 'summary' && view.busy)
 

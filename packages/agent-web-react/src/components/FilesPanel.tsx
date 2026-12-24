@@ -20,6 +20,8 @@ export interface FilesPanelProps {
   uploadDir?: string
   /** Called when a file row is clicked (in addition to the preview). */
   onOpen?: (file: VirtualFileInfo) => void
+  /** What to say when a delete failed (the file is still there). Default: the error's message. */
+  removeErrorText?: (path: string, error: unknown) => ReactNode
   /** Render a row yourself; `fallback` is the built-in `<li>` — return it, or your own `<li>`. */
   renderFile?: (file: VirtualFileInfo, fallback: ReactNode) => ReactNode
   labels?: AgentLabelsOverride
@@ -50,6 +52,7 @@ export const FilesPanel = ({
   allowDelete = true,
   uploadDir,
   onOpen,
+  removeErrorText,
   renderFile,
   labels,
   className,
@@ -58,6 +61,8 @@ export const FilesPanel = ({
   const L = useLabels(labels)
   const fs = useVirtualFiles(vfs, prefix)
   const [preview, setPreview] = useState<Preview | undefined>()
+  // The delete that failed last, until another one is asked for.
+  const [notRemoved, setNotRemoved] = useState<{ path: string; error: unknown } | undefined>()
   const inputRef = useRef<HTMLInputElement>(null)
 
   // Drop a preview whose file went away.
@@ -76,6 +81,15 @@ export const FilesPanel = ({
     const text = await fs.text(f.path)
     if (text !== undefined) setPreview({ path: f.path, kind: 'text', text })
     else setPreview(undefined)
+  }
+
+  const remove = async (path: string) => {
+    setNotRemoved(undefined)
+    try {
+      await fs.remove(path)
+    } catch (error) {
+      setNotRemoved({ path, error })
+    }
   }
 
   const download = async (f: VirtualFileInfo) => {
@@ -117,6 +131,14 @@ export const FilesPanel = ({
         {headerEnd}
       </div>
       {fs.error && <div className="awr-notice awr-notice--warn">{fs.error}</div>}
+      {notRemoved && (
+        <div className="awr-notice awr-notice--warn" role="alert">
+          {removeErrorText?.(notRemoved.path, notRemoved.error) ??
+            (notRemoved.error instanceof Error
+              ? notRemoved.error.message
+              : String(notRemoved.error))}
+        </div>
+      )}
       {!fs.loading && fs.files.length === 0 && (
         <div className="awr-panel__empty">{L.filesEmpty}</div>
       )}
@@ -152,7 +174,7 @@ export const FilesPanel = ({
                   className="awr-iconbtn"
                   aria-label={`${L.delete} ${f.path}`}
                   title={L.delete}
-                  onClick={() => void fs.remove(f.path)}
+                  onClick={() => void remove(f.path)}
                 >
                   <XIcon size={14} />
                 </button>

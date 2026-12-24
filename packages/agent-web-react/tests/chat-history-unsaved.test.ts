@@ -10,6 +10,7 @@ import {
   agentStateReducer,
   chatAsText,
   forgetUnsavedChats,
+  saveUnsavedChats,
   watchUnsavedChats,
   createInitialAgentState,
   ChatHistoryStore,
@@ -1757,4 +1758,42 @@ test('a notice older than a delete does not undo it: only a record found after i
   kept.deleting('a', 1000)(true)
   kept.found('a')
   assert.equal(kept.stands('a', before), false)
+})
+
+test('saveUnsavedChats: one more try with no chat screen; what fails again stays held', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new FailingStore()
+  const { a, now, say } = await mount(t, store)
+  const id = now().agent.sessionId
+  await say('first job', 'First.')
+  store.failSave = full()
+  await say('second job', 'Second.')
+  a.unmount()
+  const left: number[] = []
+  const off = watchUnsavedChats(store, (unsaved) => left.push(unsaved.length))
+  t.after(off)
+
+  assert.equal(await saveUnsavedChats(store), false)
+  assert.deepEqual(store.contents(id), ['first job', 'First.'])
+  assert.equal(left.at(-1), 1)
+
+  store.failSave = undefined
+  assert.equal(await saveUnsavedChats(store), true)
+  assert.deepEqual(store.contents(id), ['first job', 'First.', 'second job', 'Second.'])
+  assert.equal(left.at(-1), 0)
+})
+
+test('saveUnsavedChats: a saved chat that is gone meanwhile is not brought back', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new FailingStore()
+  const { a, now, say } = await mount(t, store)
+  const id = now().agent.sessionId
+  await say('first job', 'First.')
+  store.failSave = full()
+  await say('second job', 'Second.')
+  a.unmount()
+  store.failSave = undefined
+  store.chats.delete(id)
+  assert.equal(await saveUnsavedChats(store), true)
+  assert.equal(store.contents(id), undefined)
 })

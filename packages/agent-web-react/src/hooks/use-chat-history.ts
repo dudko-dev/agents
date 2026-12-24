@@ -192,6 +192,37 @@ const writeChat = async (
   return saveChat(store, view, base, texts)
 }
 
+/**
+ * Try every chat of `store` that could not be saved once more, with no chat screen open: what a
+ * page does before it loads itself again from a screen that has none. A chat written is let go of,
+ * one that fails again stays held (with its new error), and a delete wins as it does in the hook.
+ * `texts`: the words `useChatHistory` was given as `labels`. A write that does not end is waited
+ * for 4 s. Resolves `true` when nothing is held any more.
+ */
+export const saveUnsavedChats = async (
+  store: ChatRecordStore,
+  texts?: AttachmentTexts,
+): Promise<boolean> => {
+  const kept = unsavedChatsOf(store)
+  for (const id of kept.ids()) {
+    const at = kept.now()
+    const tried = kept.turn(id, async () => {
+      const held = kept.get(id)
+      if (!held) return
+      try {
+        const out = await writeChat(store, kept, held.view, held.base, texts, at, held.saved)
+        if (out === SKIPPED) return kept.skipped(held, at)
+        kept.drop(id)
+      } catch (error) {
+        if (kept.stands(id, at)) kept.hold({ ...held, error })
+        else kept.skipped({ ...held, error }, at)
+      }
+    })
+    await within(tried, WAIT_MS)
+  }
+  return kept.ids().length === 0
+}
+
 /** `ChatBase.updatedAt` of a view that stands for no stored record: the next save merges. */
 const MERGE = -1
 

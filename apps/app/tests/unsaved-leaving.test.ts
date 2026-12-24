@@ -3,7 +3,7 @@ import { beforeEach, describe, test } from 'node:test'
 import type { ChatRecordStore, UnsavedChat } from '@dudko.dev/agent-web-react'
 import * as otherTabs from '../src/state/other-tabs.ts'
 import { mayReload } from '../src/state/reload-safety.ts'
-import { forgetRestoredOver, guardUnsavedChats } from '../src/state/unsaved-chats.ts'
+import { guardUnsavedChats, saveHeldChats, setAsideForRestore } from '../src/state/unsaved-chats.ts'
 
 /**
  * Leaving the page while a chat could not be saved (`state/unsaved-chats.ts`): when it is asked
@@ -43,11 +43,13 @@ const heldChats = () => {
     list = next
     for (const listener of listeners) listener(list)
   }
+  let room = true
   return {
     store: {} as ChatRecordStore,
     hold: () => set([{ chatId: 'a', title: 'Trip', messages: [], error: new Error('x') }]),
     saved: () => set([]),
     count: () => list.length,
+    refuse: () => void (room = false),
     chats: {
       watch: (_: ChatRecordStore, listener: (unsaved: UnsavedChat[]) => void) => {
         listeners.add(listener)
@@ -58,6 +60,10 @@ const heldChats = () => {
         const before = list
         set([])
         return () => set(before)
+      },
+      save: async () => {
+        if (room) set([])
+        return list.length === 0
       },
     },
   }
@@ -140,21 +146,34 @@ describe('closing or reloading while a chat is unsaved', () => {
     off()
   })
 
-  test('chats restored here: what was held is not written over them', () => {
+  test('chats restored here: what was held waits, and comes back', () => {
     const { page } = aPage()
     const held = heldChats()
     const off = guardUnsavedChats(held.store, page, held.chats)
     held.hold()
-    const back = forgetRestoredOver()
+    const back = setAsideForRestore()
+    assert.equal(held.count(), 0, 'no write of it in the middle of the restore')
+    back()
+    assert.equal(held.count(), 1)
+    assert.equal(asks(page), true)
+    off()
+    setAsideForRestore()
+    assert.equal(held.count(), 1, 'a store no longer guarded is left alone')
+  })
+
+  test('before the app loads itself again, what is held is tried once more', async () => {
+    const { page } = aPage()
+    const held = heldChats()
+    const off = guardUnsavedChats(held.store, page, held.chats)
+    held.hold()
+    await saveHeldChats()
     assert.equal(held.count(), 0)
     assert.equal(asks(page), false)
-    back()
-    assert.equal(held.count(), 1, 'the chats were not written after all')
-    assert.equal(asks(page), true)
-    forgetRestoredOver()
-    off()
+    held.refuse()
     held.hold()
-    forgetRestoredOver()
-    assert.equal(held.count(), 1, 'a store no longer guarded is left alone')
+    await saveHeldChats()
+    assert.equal(held.count(), 1, 'still refused: still held')
+    assert.equal(asks(page), true, 'and the reload asks')
+    off()
   })
 })

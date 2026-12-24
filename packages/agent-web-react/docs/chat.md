@@ -1792,7 +1792,11 @@ it: the chat is then back in the list, and can be deleted again.
 
 A window that deletes or replaces chats itself (a `clear`, a restore from a backup, "delete
 everything") says so with `forgetUnsavedChats(store)`, before it does. It returns a function that
-gives the held chats back, for when nothing was replaced after all.
+gives the held chats back, for when nothing was replaced after all - or when what was written was
+merged with what is there, so that the held chats can be written after it.
+
+A page that loads itself again from a screen with no chat on it calls `saveUnsavedChats(store)`
+first: one more try for each held chat, `true` when none is left.
 
 A save that a delete or such a call overtook is not lost. While a delete is under way, the save waits
 for how it ends (at most 4 s): made if it failed or did not end. One overtaken by
@@ -1921,7 +1925,8 @@ riding a dinosaur").
 
 `<FilesPanel>` (usable on its own) props: `allowUpload` / `allowDelete` (both default true),
 `uploadDir` (where uploads go, default `/uploads`), `onOpen(file)` (a row was clicked, in addition to
-the preview), `renderFile(file, fallback)` to draw a row yourself and `headerEnd` (a node at the
+the preview), `removeErrorText(path, error)` (what to say when a delete failed; default: the error's
+message), `renderFile(file, fallback)` to draw a row yourself and `headerEnd` (a node at the
 end of its header row). A picture's preview opens the
 [image viewer](#pictures-open-in-the-page-the-image-viewer) when clicked (inside `<AgentChat>` it
 follows `imageViewer` / `renderImageViewer`).

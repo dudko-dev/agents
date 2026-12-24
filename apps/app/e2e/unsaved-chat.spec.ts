@@ -297,11 +297,25 @@ test('"Delete everything" takes what was held with it, and asks nothing', async 
   expect(dialogs).toEqual([])
 })
 
-// With the chats restored, what was held goes; without them it is still the person's, and the
-// restart that would lose it asks.
-// What is held goes before the restore writes chats, and comes back if it wrote none.
-for (const chats of ['written', 'unticked', 'refused'] as const) {
-  test(`a restore, the chats ${chats}, while one is held`, async ({ page }) => {
+// A restore merges by chat, so what is held is in no backup's gift: it waits while the chats are
+// written, is tried once more before the app starts again, and the restart asks while it is unsaved.
+type RestoreCase = {
+  name: string
+  /** When the storage takes writes again. */
+  room: 'before the restore' | 'before the restart' | 'after a first restart'
+  /** The held turn is of the chat the backup has, or of a new one. */
+  held?: 'a new chat'
+  untick?: boolean
+}
+const RESTORES: RestoreCase[] = [
+  { name: 'the chats restored', room: 'before the restore' },
+  { name: 'the chats not ticked', room: 'before the restore', untick: true },
+  { name: 'the chats refused', room: 'before the restart' },
+  { name: 'still no room at the restart', room: 'after a first restart' },
+  { name: 'a chat the backup does not have', room: 'before the restore', held: 'a new chat' },
+]
+for (const { name, room, held, untick } of RESTORES) {
+  test(`a restore while a chat is held: ${name}`, async ({ page }) => {
     await start(page)
     await send(page, 'alpha')
     await expect.poll(() => saved(page)).toHaveLength(1)
@@ -316,35 +330,43 @@ for (const chats of ['written', 'unticked', 'refused'] as const) {
     await backup.getByRole('button', { name: 'Close' }).last().click()
     await backToChat(page)
 
+    if (held) {
+      await page.getByRole('button', { name: 'New chat' }).click()
+      await expect(answers(page)).toHaveCount(0)
+    }
     await refuse(page, 'refusePut', true)
     await send(page, 'bravo')
     await expect(line(page)).toBeVisible()
     const dialogs = stayOnDialogs(page)
     await appData(page)
-    // There is room again by now: the restore can write. Nothing here tries the held chat.
-    if (chats !== 'refused') await refuse(page, 'refusePut', false)
+    if (room === 'before the restore') await refuse(page, 'refusePut', false)
     await page.getByRole('button', { name: 'Restore from a backup' }).click()
     const dialog = page.getByTestId('restore-dialog')
     await dialog
       .getByTestId('restore-file')
       .setInputFiles({ name: 'agent-backup.zip', mimeType: 'application/zip', buffer: bytes })
-    if (chats === 'unticked') await dialog.locator('[data-part="chats"] input').uncheck()
+    if (untick) await dialog.locator('[data-part="chats"] input').uncheck()
     await dialog.getByRole('button', { name: 'Restore', exact: true }).click()
     await expect(dialog.getByText('Restored. Restart the app to see everything.')).toBeVisible()
     const restart = dialog.getByRole('button', { name: 'Restart the app' })
-    if (chats === 'written') {
+    if (room === 'before the restart') await refuse(page, 'refusePut', false)
+    if (room === 'after a first restart') {
       await restart.click()
-      // The page starts again, and was not asked whether to.
-      await expect
-        .poll(async () => dialogs.length > 0 || (await dialog.count().catch(() => 0)) === 0)
-        .toBe(true)
-      expect(dialogs).toEqual([])
-      await expect(box(page)).toBeVisible()
-      expect(await saved(page)).toEqual([whole.slice(0, 2)])
-    } else {
-      await restart.click()
+      // Asked, and the person stays: what was not saved is still here.
       await expect.poll(() => dialogs).toEqual(['beforeunload'])
+      await refuse(page, 'refusePut', false)
+      dialogs.length = 0
     }
+    await restart.click()
+    // The page starts again, and is not asked whether to.
+    await expect
+      .poll(async () => dialogs.length > 0 || (await dialog.count().catch(() => 0)) === 0)
+      .toBe(true)
+    expect(dialogs).toEqual([])
+    await expect(box(page)).toBeVisible()
+    await expect
+      .poll(async () => (await saved(page)).sort((a, b) => a[0]!.localeCompare(b[0]!)))
+      .toEqual(held ? [whole.slice(0, 2), whole.slice(2)] : [whole])
   })
 }
 
