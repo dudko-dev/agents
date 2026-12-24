@@ -162,6 +162,9 @@ final class StoreCore {
       _db = d;
       // The timeout first: the next statements may meet another process's lock.
       d.execute('PRAGMA busy_timeout = ${options.busyTimeoutMs}');
+      // What a delete or an overwrite frees is filled with zeros, also the pages a large value had
+      // to itself (`FAST` would leave those as they were). A setting of the connection.
+      d.execute('PRAGMA secure_delete = ON');
       final migrator = Migrator();
       migrator.refuseNewer(d);
       final mode = _setWal(d);
@@ -245,7 +248,31 @@ final class StoreCore {
     _openDb();
   }
 
-  void close() => _closeDb();
+  void close() {
+    truncateWal();
+    _closeDb();
+  }
+
+  /// Moves what the WAL holds into the database and cuts it to nothing: it has pages as they were
+  /// before a delete or an overwrite. Nobody is waited for, and it answers false when another
+  /// connection was in the way: try again later. A database a newer release has moved on is left
+  /// as it is.
+  bool truncateWal() {
+    final d = _db;
+    if (d == null) return true;
+    try {
+      if ((d.select('PRAGMA user_version').single.columnAt(0) as int) > schemaVersion) return true;
+      // With the busy timeout it would wait for a reader, holding every other writer up.
+      d.execute('PRAGMA busy_timeout = 0');
+      try {
+        return d.select('PRAGMA wal_checkpoint(TRUNCATE)').single.columnAt(0) == 0;
+      } finally {
+        d.execute('PRAGMA busy_timeout = ${options.busyTimeoutMs}');
+      }
+    } on SqliteException {
+      return false;
+    }
+  }
 
   // ---- statements
 

@@ -32,6 +32,15 @@ Future<PortStorage> portStorage(WidgetTester tester, {void Function()? onErase})
   return PortStorage(backend, erase: () async => onErase?.call());
 }
 
+/// Settles until [done], for up to 20 s: a store in a file answers from its own isolate, in its own
+/// time. What the page never comes to is said by the expectation after it.
+Future<void> settleUntil(WidgetTester tester, bool Function() done) async {
+  final waited = Stopwatch()..start();
+  do {
+    await settle(tester);
+  } while (!done() && waited.elapsed < const Duration(seconds: 20));
+}
+
 void main() {
   testWidgets('the page on the ports: the latest chat opens, a row opens an older one', (
     tester,
@@ -142,8 +151,7 @@ void main() {
       expect(s.onPorts, isTrue);
       final h = await harness(tester, storage: s);
       final app = await pumpApp(tester, h, storageFailed: start.failed);
-      await settle(tester);
-      await settle(tester);
+      await settleUntil(tester, () => find.text('and its answer').evaluate().isNotEmpty);
 
       // The page shows what the old database held, read from the new store.
       expect(chatOf(tester).controller.value.sessionId, 'chat-1');
