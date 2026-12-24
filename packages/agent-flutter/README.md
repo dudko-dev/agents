@@ -651,8 +651,8 @@ An app adds the backend itself:
 
 ```yaml
 dependencies:
-  dudko_agent_flutter: ^0.6.0
-  dudko_agent_store_sqlite: ^0.1.0   # the SQLite backend: Android, iOS, macOS, Linux, Windows
+  dudko_agent_flutter: ^0.6.1
+  dudko_agent_store_sqlite: ^0.1.1   # the SQLite backend: Android, iOS, macOS, Linux, Windows
 ```
 
 and, to build SQLite from source instead of downloading it, says so in ITS OWN `pubspec.yaml`

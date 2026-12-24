@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.1.1
+
+_2026-12-24_
 
 - The contract's `tombstones.scrub`, which blanks what tombstones written before still hold: the
   arguments are checked. A tombstone now holds nothing but its key, its number and its times.
