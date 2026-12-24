@@ -187,6 +187,8 @@ const Map<String, Object> catalogCa = {
   'chatSaveRetry': 'Torna-ho a provar',
   'chatPageReload': 'Torna a carregar',
   'chatNotDeleted': 'No s\'ha pogut suprimir «{title}».',
+  'chatNotForgotten':
+      'S\'ha suprimit «{title}», però no s\'ha pogut esborrar la memòria que en té l\'assistent.',
   'chatUnsavedMany': 'Xats amb canvis sense desar: {count}.',
   'chatReloadLoses':
       'Si torneu a carregar la pàgina es perden: copieu primer el que vulgueu conservar.',

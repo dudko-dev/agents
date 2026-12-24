@@ -181,6 +181,8 @@ export const catalog: AgentLabelCatalog = {
   chatSaveRetry: 'Yritä uudelleen',
   chatPageReload: 'Lataa uudelleen',
   chatNotDeleted: 'Keskustelua ”{title}” ei voitu poistaa.',
+  chatNotForgotten:
+    'Keskustelu ”{title}” poistettiin, mutta avustajan muistia siitä ei voitu tyhjentää.',
   chatUnsavedMany: 'Keskusteluja, joissa on tallentamattomia muutoksia: {count}.',
   chatReloadLoses: 'Sivun uudelleenlataus hävittää ne: kopioi ensin se, minkä haluat säilyttää.',
   chatStillUnsaved: 'Ei vieläkään tallennettu.',

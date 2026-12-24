@@ -143,6 +143,7 @@
  "chatSaveRetry": "Eseye ankò",
  "chatPageReload": "Rechaje",
  "chatNotDeleted([\"Ab «1» x\"])": "Nou pa t kapab efase “Ab «1» x”.",
+ "chatNotForgotten([\"Ab «1» x\"])": "Yo efase “Ab «1» x”, men yo pa t kapab efase sa Asistan an sonje sou li.",
  "deleteChat": "Efase chat la",
  "messagesCount([0])": "⟦ht: 0⟧ mesaj",
  "messagesCount([1])": "⟦ht: 1⟧ mesaj",

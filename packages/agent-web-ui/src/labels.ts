@@ -240,6 +240,8 @@ export interface AgentLabels {
   /** Reload an out-of-date page. */
   chatPageReload: string
   chatNotDeleted: (title: string) => string
+  /** A chat was deleted and the agent's memory of it could not be cleared. */
+  chatNotForgotten: (title: string) => string
   /** Several chats have changes that were not saved. */
   chatUnsavedMany: (count: number) => string
   /** Under the line of chats not on screen, on a page that is out of date. */
@@ -1014,6 +1016,8 @@ export const defaultLabels: AgentLabels = {
   chatSaveRetry: 'Try again',
   chatPageReload: 'Reload',
   chatNotDeleted: (title) => `“${title}” could not be deleted.`,
+  chatNotForgotten: (title) =>
+    `“${title}” was deleted, but the assistant’s memory of it could not be cleared.`,
   chatUnsavedMany: (count) => `Chats with changes that weren’t saved: ${count}.`,
   chatReloadLoses: 'Reloading the page loses them: copy what you want to keep first.',
   chatStillUnsaved: 'Still not saved.',

@@ -143,6 +143,7 @@
  "chatSaveRetry": "Повторить",
  "chatPageReload": "Перезагрузить",
  "chatNotDeleted([\"Ab «1» x\"])": "Не удалось удалить «Ab «1» x».",
+ "chatNotForgotten([\"Ab «1» x\"])": "Чат «Ab «1» x» удалён, но очистить память ассистента о нём не удалось.",
  "deleteChat": "Удалить чат",
  "messagesCount([0])": "⟦ru: 0⟧ сообщений",
  "messagesCount([1])": "⟦ru: 1⟧ сообщение",

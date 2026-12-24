@@ -143,6 +143,7 @@
  "chatSaveRetry": "Musuqmanta ruway",
  "chatPageReload": "Musuqmanta kargay",
  "chatNotDeleted([\"Ab «1» x\"])": "Manam atikurqanchu “Ab «1» x” nisqata pichay.",
+ "chatNotForgotten([\"Ab «1» x\"])": "Pichasqañam “Ab «1» x”, ichaqa Yanapaqpa paymanta yuyasqantam mana pichayta atikurqanchu.",
  "deleteChat": "Chatta pichay",
  "messagesCount([0])": "⟦qu: 0⟧ willakuykuna",
  "messagesCount([1])": "⟦qu: 1⟧ willakuy",

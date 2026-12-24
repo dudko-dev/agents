@@ -143,6 +143,7 @@
  "chatSaveRetry": "Provo përsëri",
  "chatPageReload": "Ringarko",
  "chatNotDeleted([\"Ab «1» x\"])": "“Ab «1» x” nuk mund të fshihej.",
+ "chatNotForgotten([\"Ab «1» x\"])": "“Ab «1» x” u fshi, por kujtesa e asistentit për të nuk mund të pastrohej.",
  "deleteChat": "Fshi bisedën",
  "messagesCount([0])": "⟦sq: 0⟧ mesazhe",
  "messagesCount([1])": "⟦sq: 1⟧ mesazh",

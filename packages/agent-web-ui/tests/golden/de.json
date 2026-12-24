@@ -143,6 +143,7 @@
  "chatSaveRetry": "Erneut versuchen",
  "chatPageReload": "Neu laden",
  "chatNotDeleted([\"Ab «1» x\"])": "„Ab «1» x“ konnte nicht gelöscht werden.",
+ "chatNotForgotten([\"Ab «1» x\"])": "„Ab «1» x“ wurde gelöscht, aber die Erinnerung des Assistenten daran konnte nicht entfernt werden.",
  "deleteChat": "Chat löschen",
  "messagesCount([0])": "⟦de: 0⟧ Nachrichten",
  "messagesCount([1])": "⟦de: 1⟧ Nachricht",

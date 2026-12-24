@@ -178,6 +178,7 @@ const read = {
   chatSaveRetry: 'Try again',
   chatPageReload: 'Reload',
   chatNotDeleted: '“{title}” could not be deleted.',
+  chatNotForgotten: '“{title}” was deleted, but the assistant’s memory of it could not be cleared.',
   chatUnsavedMany: 'Chats with changes that weren’t saved: {count}.',
   chatReloadLoses: 'Reloading the page loses them: copy what you want to keep first.',
   chatStillUnsaved: 'Still not saved.',

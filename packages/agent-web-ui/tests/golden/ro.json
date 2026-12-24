@@ -143,6 +143,7 @@
  "chatSaveRetry": "Încercați din nou",
  "chatPageReload": "Reîncărcați",
  "chatNotDeleted([\"Ab «1» x\"])": "„Ab «1» x” nu a putut fi ștearsă.",
+ "chatNotForgotten([\"Ab «1» x\"])": "„Ab «1» x” a fost ștearsă, dar memoria asistentului despre ea nu a putut fi golită.",
  "deleteChat": "Ștergeți conversația",
  "messagesCount([0])": "⟦ro: 0⟧ mesaje",
  "messagesCount([1])": "⟦ro: 1⟧ mesaj",

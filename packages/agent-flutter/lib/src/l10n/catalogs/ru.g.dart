@@ -191,6 +191,7 @@ const Map<String, Object> catalogRu = {
   'chatSaveRetry': 'Повторить',
   'chatPageReload': 'Перезагрузить',
   'chatNotDeleted': 'Не удалось удалить «{title}».',
+  'chatNotForgotten': 'Чат «{title}» удалён, но очистить память ассистента о нём не удалось.',
   'chatUnsavedMany': 'Чатов с несохранёнными изменениями: {count}.',
   'chatReloadLoses': 'После перезагрузки они пропадут: сначала скопируйте нужное.',
   'chatStillUnsaved': 'Всё ещё не сохранено.',

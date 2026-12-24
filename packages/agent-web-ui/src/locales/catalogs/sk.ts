@@ -186,6 +186,8 @@ export const catalog: AgentLabelCatalog = {
   chatSaveRetry: 'Skúsiť znova',
   chatPageReload: 'Načítať znova',
   chatNotDeleted: 'Chat „{title}“ sa nepodarilo odstrániť.',
+  chatNotForgotten:
+    'Chat „{title}“ bol odstránený, ale pamäť asistenta o ňom sa nepodarilo vymazať.',
   chatUnsavedMany: 'Chaty s neuloženými zmenami: {count}.',
   chatReloadLoses:
     'Po opätovnom načítaní stránky sa stratia: najprv si skopírujte, čo si chcete ponechať.',

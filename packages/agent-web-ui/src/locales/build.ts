@@ -206,6 +206,7 @@ export const labelsFromCatalog = (tag: string, catalog: AgentLabelCatalog): Agen
     chatSaveRetry: t('chatSaveRetry'),
     chatPageReload: t('chatPageReload'),
     chatNotDeleted: (title) => t('chatNotDeleted', { title }),
+    chatNotForgotten: (title) => t('chatNotForgotten', { title }),
     chatUnsavedMany: (count) => t('chatUnsavedMany', { count }),
     chatReloadLoses: t('chatReloadLoses'),
     chatStillUnsaved: t('chatStillUnsaved'),

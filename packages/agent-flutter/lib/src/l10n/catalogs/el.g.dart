@@ -183,6 +183,8 @@ const Map<String, Object> catalogEl = {
   'chatSaveRetry': 'Δοκιμάστε ξανά',
   'chatPageReload': 'Επαναφόρτωση',
   'chatNotDeleted': 'Το «{title}» δεν μπόρεσε να διαγραφεί.',
+  'chatNotForgotten':
+      'Το «{title}» διαγράφηκε, αλλά η μνήμη του βοηθού για αυτό δεν μπόρεσε να εκκαθαριστεί.',
   'chatUnsavedMany': 'Συνομιλίες με αλλαγές που δεν αποθηκεύτηκαν: {count}.',
   'chatReloadLoses':
       'Με την επαναφόρτωση της σελίδας χάνονται: αντιγράψτε πρώτα ό,τι θέλετε να κρατήσετε.',

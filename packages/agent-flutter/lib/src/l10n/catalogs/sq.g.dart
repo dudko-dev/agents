@@ -184,6 +184,7 @@ const Map<String, Object> catalogSq = {
   'chatSaveRetry': 'Provo përsëri',
   'chatPageReload': 'Ringarko',
   'chatNotDeleted': '“{title}” nuk mund të fshihej.',
+  'chatNotForgotten': '“{title}” u fshi, por kujtesa e asistentit për të nuk mund të pastrohej.',
   'chatUnsavedMany': 'Biseda me ndryshime të paruajtura: {count}.',
   'chatReloadLoses': 'Po ta ringarkoni faqen, humbasin: kopjoni më parë atë që doni të mbani.',
   'chatStillUnsaved': 'Ende e paruajtur.',

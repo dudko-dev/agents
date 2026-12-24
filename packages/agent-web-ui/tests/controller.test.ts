@@ -1023,3 +1023,80 @@ test('controller: page context - a send mid-run carries it (the core shows the l
   assert.ok(synth?.user.includes('| path: /b'), synth?.user)
   c.dispose()
 })
+
+// ── forgetting a session ─────────────────────────────────────────────────
+
+const turns = async (memory: MemoryStore, sessionId: string) =>
+  (await memory.load(sessionId)).map((m) => m.role)
+
+test('controller: forgetSession clears that session only, and rejects when it cannot', async () => {
+  const memory = new MemoryStore()
+  await memory.append('gone', { role: 'user', content: 'a' })
+  await memory.append('kept', { role: 'user', content: 'b' })
+  const c = createAgentController(base(plain('ok').model, { memory }))
+  await ready(c)
+  await c.forgetSession('gone')
+  assert.deepEqual(await turns(memory, 'gone'), [])
+  assert.deepEqual(await turns(memory, 'kept'), ['user'])
+  memory.clear = async () => {
+    throw new Error('stuck')
+  }
+  await assert.rejects(c.forgetSession('kept'), /stuck/)
+  c.dispose()
+})
+
+test('controller: forgetSession during a run of it clears at once, and again after the run', async () => {
+  const memory = new MemoryStore()
+  const note = noteTool()
+  const c = createAgentController(
+    base(noting('done', 1).model, { memory, sessionId: 'open', tools: { save_note: note.tool } }),
+  )
+  await ready(c)
+  note.hold()
+  const done = c.run('Note')
+  await until(() => note.written.length === 1, 'the held call')
+  assert.deepEqual(await turns(memory, 'open'), ['user'])
+  // A run of another session is not waited for.
+  await c.forgetSession('another')
+  let settled = false
+  const forgotten = c.forgetSession('open').then(() => (settled = true))
+  await turn()
+  assert.deepEqual(await turns(memory, 'open'), [], 'cleared at once')
+  assert.equal(settled, false, 'not over while the run goes')
+  note.release()
+  await done
+  await forgotten
+  assert.deepEqual(await turns(memory, 'open'), [])
+  c.dispose()
+})
+
+test('controller: forgetSession during a compaction clears the summary it writes', async () => {
+  const memory = new MemoryStore()
+  for (let i = 0; i < 12; i += 1) {
+    await memory.append('open', {
+      role: i % 2 ? 'assistant' : 'user',
+      content: `turn ${i} ${'word '.repeat(200)}`,
+    })
+  }
+  const { model } = plain('A summary.')
+  let release = () => {}
+  const held = new Promise<void>((r) => (release = r))
+  let asked = 0
+  const inner = model as unknown as { doGenerate: (o: unknown) => Promise<unknown> }
+  const doGenerate = inner.doGenerate.bind(inner)
+  inner.doGenerate = async (o) => {
+    asked += 1
+    await held
+    return doGenerate(o)
+  }
+  const c = createAgentController(base(model, { memory, sessionId: 'open' }))
+  await ready(c)
+  const compacted = c.compact()
+  await until(() => asked === 1, 'the summary asked')
+  const forgotten = c.forgetSession('open')
+  release()
+  assert.equal((await compacted)?.compacted, true)
+  await forgotten
+  assert.deepEqual(await turns(memory, 'open'), [])
+  c.dispose()
+})

@@ -179,6 +179,8 @@ const Map<String, Object> catalogDa = {
   'chatSaveRetry': 'Prøv igen',
   'chatPageReload': 'Genindlæs',
   'chatNotDeleted': '“{title}” kunne ikke slettes.',
+  'chatNotForgotten':
+      '“{title}” blev slettet, men assistentens hukommelse om den kunne ikke ryddes.',
   'chatUnsavedMany': 'Chats med ændringer, der ikke er gemt: {count}.',
   'chatReloadLoses': 'Genindlæser du siden, går de tabt: kopiér først det, du vil beholde.',
   'chatStillUnsaved': 'Stadig ikke gemt.',

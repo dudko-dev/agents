@@ -173,6 +173,11 @@ export const useAgent = (
     sendUndelivered: () => c()?.sendUndelivered(),
     discardUndelivered: () => later((made) => made.discardUndelivered()),
     reset: () => later((made) => made.reset()),
+    // Before there is a controller: asked of it once it is made.
+    forgetSession: (sessionId) =>
+      new Promise((resolve, reject) =>
+        later((made) => made.forgetSession(sessionId).then(resolve, reject)),
+      ),
     reload: () => later((made) => made.reload()),
     approve: (id, opts) => c()?.approve(id, opts),
     deny: (id, reason) => c()?.deny(id, reason),

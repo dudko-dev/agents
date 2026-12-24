@@ -143,6 +143,7 @@
  "chatSaveRetry": "Tentar novamente",
  "chatPageReload": "Recarregar",
  "chatNotDeleted([\"Ab «1» x\"])": "Não foi possível excluir “Ab «1» x”.",
+ "chatNotForgotten([\"Ab «1» x\"])": "“Ab «1» x” foi excluída, mas não foi possível limpar o que o assistente lembra dela.",
  "deleteChat": "Excluir o chat",
  "messagesCount([0])": "⟦pt-BR: 0⟧ mensagem",
  "messagesCount([1])": "⟦pt-BR: 1⟧ mensagem",

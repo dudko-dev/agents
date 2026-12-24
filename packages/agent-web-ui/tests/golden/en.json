@@ -143,6 +143,7 @@
  "chatSaveRetry": "Try again",
  "chatPageReload": "Reload",
  "chatNotDeleted([\"Ab «1» x\"])": "“Ab «1» x” could not be deleted.",
+ "chatNotForgotten([\"Ab «1» x\"])": "“Ab «1» x” was deleted, but the assistant’s memory of it could not be cleared.",
  "deleteChat": "Delete the chat",
  "messagesCount([0])": "⟦en: 0⟧ messages",
  "messagesCount([1])": "⟦en: 1⟧ message",

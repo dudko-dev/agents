@@ -143,6 +143,7 @@
  "chatSaveRetry": "Prøv igen",
  "chatPageReload": "Genindlæs",
  "chatNotDeleted([\"Ab «1» x\"])": "“Ab «1» x” kunne ikke slettes.",
+ "chatNotForgotten([\"Ab «1» x\"])": "“Ab «1» x” blev slettet, men assistentens hukommelse om den kunne ikke ryddes.",
  "deleteChat": "Slet chatten",
  "messagesCount([0])": "⟦da: 0⟧ beskeder",
  "messagesCount([1])": "⟦da: 1⟧ besked",

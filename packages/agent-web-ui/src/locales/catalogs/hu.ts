@@ -179,6 +179,8 @@ export const catalog: AgentLabelCatalog = {
   chatSaveRetry: 'Újra',
   chatPageReload: 'Újratöltés',
   chatNotDeleted: 'A(z) „{title}” törlése nem sikerült.',
+  chatNotForgotten:
+    'A(z) „{title}” törölve, de az asszisztens róla őrzött emlékeit nem sikerült törölni.',
   chatUnsavedMany: 'Nem mentett változásokat tartalmazó beszélgetések: {count}.',
   chatReloadLoses:
     'Az oldal újratöltésekor elvesznek: előbb másolja ki, amit meg szeretne tartani.',

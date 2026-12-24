@@ -143,6 +143,7 @@
  "chatSaveRetry": "Újra",
  "chatPageReload": "Újratöltés",
  "chatNotDeleted([\"Ab «1» x\"])": "A(z) „Ab «1» x” törlése nem sikerült.",
+ "chatNotForgotten([\"Ab «1» x\"])": "A(z) „Ab «1» x” törölve, de az asszisztens róla őrzött emlékeit nem sikerült törölni.",
  "deleteChat": "Csevegés törlése",
  "messagesCount([0])": "⟦hu: 0⟧ üzenet",
  "messagesCount([1])": "⟦hu: 1⟧ üzenet",

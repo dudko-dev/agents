@@ -186,6 +186,8 @@ const Map<String, Object> catalogBg = {
   'chatSaveRetry': 'Опитай отново',
   'chatPageReload': 'Презареди',
   'chatNotDeleted': '„{title}“ не можа да бъде изтрит.',
+  'chatNotForgotten':
+      '„{title}“ е изтрит, но паметта на асистента за него не можа да бъде изчистена.',
   'chatUnsavedMany': 'Разговори с незапазени промени: {count}.',
   'chatReloadLoses':
       'При презареждане те се губят: първо копирайте това, което искате да запазите.',

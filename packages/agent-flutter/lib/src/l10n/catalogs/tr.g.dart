@@ -181,6 +181,7 @@ const Map<String, Object> catalogTr = {
   'chatSaveRetry': 'Yeniden dene',
   'chatPageReload': 'Yeniden yükle',
   'chatNotDeleted': '“{title}” silinemedi.',
+  'chatNotForgotten': '“{title}” silindi, ancak asistanın onunla ilgili belleği temizlenemedi.',
   'chatUnsavedMany': 'Kaydedilmemiş değişiklikleri olan sohbetler: {count}.',
   'chatReloadLoses':
       'Sayfa yeniden yüklenirse bunlar kaybolur: önce saklamak istediklerinizi kopyalayın.',

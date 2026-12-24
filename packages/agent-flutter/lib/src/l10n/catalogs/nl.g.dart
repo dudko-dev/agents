@@ -182,6 +182,8 @@ const Map<String, Object> catalogNl = {
   'chatSaveRetry': 'Opnieuw proberen',
   'chatPageReload': 'Opnieuw laden',
   'chatNotDeleted': '“{title}” kon niet worden verwijderd.',
+  'chatNotForgotten':
+      '“{title}” is verwijderd, maar wat de assistent ervan onthoudt kon niet worden gewist.',
   'chatUnsavedMany': 'Gesprekken met niet-opgeslagen wijzigingen: {count}.',
   'chatReloadLoses':
       'Als u de pagina opnieuw laadt, gaan ze verloren: kopieer eerst wat u wilt bewaren.',

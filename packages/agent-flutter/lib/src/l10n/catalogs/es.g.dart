@@ -185,6 +185,8 @@ const Map<String, Object> catalogEs = {
   'chatSaveRetry': 'Reintentar',
   'chatPageReload': 'Recargar',
   'chatNotDeleted': 'No se pudo eliminar «{title}».',
+  'chatNotForgotten':
+      'Se eliminó «{title}», pero no se pudo borrar lo que el asistente recuerda de ello.',
   'chatUnsavedMany': 'Chats con cambios sin guardar: {count}.',
   'chatReloadLoses': 'Al recargar la página se pierden: copia antes lo que quieras conservar.',
   'chatStillUnsaved': 'Sigue sin guardarse.',

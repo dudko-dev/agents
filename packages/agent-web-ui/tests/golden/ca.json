@@ -143,6 +143,7 @@
  "chatSaveRetry": "Torna-ho a provar",
  "chatPageReload": "Torna a carregar",
  "chatNotDeleted([\"Ab «1» x\"])": "No s'ha pogut suprimir «Ab «1» x».",
+ "chatNotForgotten([\"Ab «1» x\"])": "S'ha suprimit «Ab «1» x», però no s'ha pogut esborrar la memòria que en té l'assistent.",
  "deleteChat": "Suprimeix el xat",
  "messagesCount([0])": "⟦ca: 0⟧ missatges",
  "messagesCount([1])": "⟦ca: 1⟧ missatge",

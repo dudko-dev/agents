@@ -189,6 +189,8 @@ const Map<String, Object> catalogFrCA = {
   'chatSaveRetry': 'Réessayer',
   'chatPageReload': 'Recharger',
   'chatNotDeleted': 'Impossible de supprimer « {title} ».',
+  'chatNotForgotten':
+      '« {title} » a été supprimé, mais impossible d’effacer la mémoire qu’en garde l’assistant.',
   'chatUnsavedMany': 'Discussions avec des modifications non enregistrées : {count}.',
   'chatReloadLoses':
       'Recharger la page les fait perdre : copiez d’abord ce que vous voulez garder.',

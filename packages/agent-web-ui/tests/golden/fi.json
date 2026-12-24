@@ -143,6 +143,7 @@
  "chatSaveRetry": "Yritä uudelleen",
  "chatPageReload": "Lataa uudelleen",
  "chatNotDeleted([\"Ab «1» x\"])": "Keskustelua ”Ab «1» x” ei voitu poistaa.",
+ "chatNotForgotten([\"Ab «1» x\"])": "Keskustelu ”Ab «1» x” poistettiin, mutta avustajan muistia siitä ei voitu tyhjentää.",
  "deleteChat": "Poista keskustelu",
  "messagesCount([0])": "⟦fi: 0⟧ viestiä",
  "messagesCount([1])": "⟦fi: 1⟧ viesti",

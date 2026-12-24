@@ -201,7 +201,8 @@ The contract:
 - The methods: `run`, `stop`, `send`, `stopSubagent`, `sendRemote`, `stopRemote`,
   `sendUndelivered`, `discardUndelivered`, `reset`, `reload`, `loadChat`, `approve`, `deny`,
   `answerQuestion`, `setApprovalMode`, `setThinking`, `setThinkingLevels`, `approveAppToolCall`, `sampleForApp`, `compact`,
-  `forgetSkill`, and the `agent` getter (the built agent, once ready). They are what `useAgent`
+  `forgetSkill`, `forgetSession` (clear the memory of one conversation - a deleted chat; once more
+  after a run of it under way), and the `agent` getter (the built agent, once ready). They are what `useAgent`
   returns, with the same meaning: see the React package's README.
 - `update(config, { options?, rebuild? })` takes a new config: by default it builds a new agent
   (a `deps` change of `useAgent`), the transcript kept; `rebuild: false` only takes the latest
@@ -354,7 +355,7 @@ The options (`RemoteAgentOptions`):
 - Not available, answered as before an agent exists: `agent` (`undefined`),
   `stopSubagent`, `sendRemote`, `forgetSkill` (`false`), `compact` (`undefined`),
   `approveAppToolCall` / `sampleForApp` (throw), `setApprovalMode`, `stopRemote`, `update` (do
-  nothing). `reset()` forgets the session; `loadChat({ sessionId })` opens another; `reload()` opens
+  nothing), `forgetSession` (resolves: the gateway holds the memory). `reset()` forgets the session; `loadChat({ sessionId })` opens another; `reload()` opens
   the stream again now. `dispose()` closes the stream and clears the reconnect timer.
 - `onEvent(event, { live, id })` - every event as the reducer took it. `live` is true only for a
   turn that a message sent through THIS controller started, as it happens: never for the replay of

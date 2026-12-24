@@ -143,6 +143,7 @@
  "chatSaveRetry": "Yeniden dene",
  "chatPageReload": "Yeniden yükle",
  "chatNotDeleted([\"Ab «1» x\"])": "“Ab «1» x” silinemedi.",
+ "chatNotForgotten([\"Ab «1» x\"])": "“Ab «1» x” silindi, ancak asistanın onunla ilgili belleği temizlenemedi.",
  "deleteChat": "Sohbeti sil",
  "messagesCount([0])": "⟦tr: 0⟧ mesaj",
  "messagesCount([1])": "⟦tr: 1⟧ mesaj",

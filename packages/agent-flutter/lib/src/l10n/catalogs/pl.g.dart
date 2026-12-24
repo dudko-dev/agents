@@ -192,6 +192,8 @@ const Map<String, Object> catalogPl = {
   'chatSaveRetry': 'Spróbuj ponownie',
   'chatPageReload': 'Odśwież',
   'chatNotDeleted': 'Nie udało się usunąć rozmowy „{title}”.',
+  'chatNotForgotten':
+      'Rozmowę „{title}” usunięto, ale nie udało się wyczyścić pamięci asystenta o niej.',
   'chatUnsavedMany': 'Rozmowy z niezapisanymi zmianami: {count}.',
   'chatReloadLoses': 'Po odświeżeniu strony przepadną: najpierw skopiuj to, co chcesz zachować.',
   'chatStillUnsaved': 'Nadal nie zapisano.',
