@@ -23,13 +23,7 @@ Row _empty(String name) => switch (name) {
   'chats' => {'title': '', 'created_at': 0, 'content_at': 0, 'usage_json': null, 'source': null},
   'messages' => {'ord': 0.0, 'json': 'null'},
   'runs' => {'session_id': null, 'status': '', 'resumable': 0, 'snapshot_json': 'null'},
-  'files' => {
-    'size': 0,
-    'mime': null,
-    'encoding': 'utf8',
-    'sha256': null,
-    'inline': Uint8List(0),
-  },
+  'files' => {'size': 0, 'mime': null, 'encoding': 'utf8', 'sha256': null, 'inline': Uint8List(0)},
   'skills' || 'lessons' || 'memory_facts' || 'kv' => {'json': 'null'},
   _ => throw ArgumentError.value(name, 'name', 'not a synced table'),
 };

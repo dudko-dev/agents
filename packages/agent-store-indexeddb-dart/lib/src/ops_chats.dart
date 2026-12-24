@@ -23,9 +23,9 @@ final class ChatOps extends OpGroup {
     'messages.list': Op.read(['messages'], _messageList),
     'chats.put': Op.write(['chats'], _put),
     'chats.rename': Op.write(['chats'], _rename),
-    'chats.delete': Op.write(_all, _delete),
+    'chats.delete': Op.delete(_all, _delete),
     'messages.put': Op.write(_all, _messagePut),
-    'messages.delete': Op.write(_all, _messageDelete),
+    'messages.delete': Op.delete(_all, _messageDelete),
     'messages.saveChat': Op.write(_all, _saveChat),
   };
 
@@ -148,13 +148,11 @@ final class ChatOps extends OpGroup {
     final id = a['id']! as String;
     if (!_live(await _chatRow(tx, owner, id))) return {'deleted': false};
     // By message id: the order the contract numbers the tombstones in.
-    final msgs = [
-      for (final m in await tx.prefixRows(_messages, [owner, id], where: _live))
-        m['msg_id']! as String,
-    ];
-    for (final msgId in msgs) {
+    for (final m in await tx.prefixRows(_messages, [owner, id], where: _live)) {
+      final msgId = m['msg_id']! as String;
+      final writtenAt = m['updated_at']! as int;
       await c.tombstone(tx, 'messages', [owner, id, msgId], owner);
-      await c.dropRefs(tx, owner, 'message', refId([id, msgId]));
+      await c.dropRefs(tx, owner, 'message', refId([id, msgId]), writtenAt: writtenAt);
     }
     await c.tombstone(tx, 'chats', [owner, id], owner);
     tx.notice(StorageNotice('chats', 'delete', key: id));
@@ -249,9 +247,11 @@ final class ChatOps extends OpGroup {
   Future<Object?> _messageDelete(Tx tx, Map<String, Object?> a, String owner) async {
     final chatId = a['chatId']! as String;
     final msgId = a['msgId']! as String;
-    if (!_live(await _messageRow(tx, owner, chatId, msgId))) return {'deleted': false};
+    final message = await _messageRow(tx, owner, chatId, msgId);
+    if (!_live(message)) return {'deleted': false};
+    final writtenAt = message!['updated_at']! as int;
     await c.tombstone(tx, 'messages', [owner, chatId, msgId], owner);
-    await c.dropRefs(tx, owner, 'message', refId([chatId, msgId]));
+    await c.dropRefs(tx, owner, 'message', refId([chatId, msgId]), writtenAt: writtenAt);
     if (_live(await _chatRow(tx, owner, chatId))) {
       await c.touchChat(tx, owner, chatId, asInt(a['contentAt']));
     }

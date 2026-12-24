@@ -1,6 +1,6 @@
 import { host } from '#app-host'
 import { modelsStore } from '../models/store.ts'
-import { DATABASES, STORAGE, tellOtherTabs } from '../storage.ts'
+import { DATABASES, isOwnKey, STORAGE, tellOtherTabs } from '../storage.ts'
 import { freeze } from './other-tabs.ts'
 
 const deleteDatabase = (name: string): Promise<void> =>
@@ -18,7 +18,7 @@ const deleteDatabase = (name: string): Promise<void> =>
   })
 
 const clearPrefixed = (store: Storage) => {
-  for (const key of Object.keys(store)) if (key.startsWith(STORAGE.prefix)) store.removeItem(key)
+  for (const key of Object.keys(store)) if (isOwnKey(key)) store.removeItem(key)
 }
 
 /**

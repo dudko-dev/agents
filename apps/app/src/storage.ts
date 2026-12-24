@@ -131,6 +131,14 @@ export const BUILT_IN_VERSIONS: Readonly<Record<string, number>> = Object.freeze
 /** A localStorage / sessionStorage key of the app. */
 export const storageKey = (name: string): string => `${STORAGE.prefix}${name}`
 
+/**
+ * Whether a localStorage / sessionStorage key is the app's: what "delete everything" removes. The
+ * storage ports' backend holds keys there under its own prefix, with the database's name: a delete
+ * on a full store keeps what it removed (a file's path among them) until the store has room.
+ */
+export const isOwnKey = (key: string): boolean =>
+  key.startsWith(STORAGE.prefix) || key.startsWith(`dudko-agent-store:${STORAGE.store}:`)
+
 /** The localStorage keys another tab's write is followed on (the browser's `storage` event). */
 export const SHARED_KEYS = {
   /** `state/settings.ts`: what the person chose that is not a secret. */

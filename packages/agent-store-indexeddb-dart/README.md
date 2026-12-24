@@ -146,6 +146,15 @@ found on the next save:
   another tab, are blanked by `tombstones.scrub`: `open` runs it once, 3 s after the opening
   (`scrubAfter`), 100 rows a transaction, and `scrubTombstones()` runs it on demand. What the
   browser's engine still holds on disk before it compacts is out of this package's reach.
+- **A delete goes through at the quota** (the contract, "A delete on a full store"). Chromium
+  there refuses any transaction that puts, however small, and takes one that only removes. A
+  refused delete (or scrub) is made again as removals only; the tombstones' marks are held in
+  `localStorage` under `dudko-agent-store:<database>:mark:…` until they are written (at once if
+  there is room, else by a later delete or opening). Without `localStorage` (a worker, storage
+  refused) the delete answers `quota_exceeded` and nothing of it happens: a host says so. The
+  marks of a database deleted some other way than `deleteDatabase` are dropped at the next
+  opening. Rows of a few tens of kilobytes live in the engine's own log, and their room comes back
+  only when the browser next compacts it; blob parts are files and go at once.
 
 ## Known limits
 

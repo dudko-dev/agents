@@ -10,6 +10,7 @@ import 'package:web/web.dart';
 
 import 'core.dart';
 import 'detached.dart';
+import 'full.dart';
 import 'idb.dart' as idb;
 
 /// A change another tab or window told this one of (see [IndexedDbStorage.remoteNotices]).
@@ -122,8 +123,11 @@ final class IndexedDbStorage implements StorageBackend {
   /// Deletes the database [databaseName] and everything in it. Every connection to it, in any tab,
   /// closes (the instances of this page are refused from then on); the answer comes when the
   /// browser has deleted it. [blocked] is told if something keeps it waiting.
-  static Future<void> deleteDatabase(String databaseName, {void Function()? blocked}) =>
-      idb.deleteDatabase(databaseName, blocked: blocked);
+  static Future<void> deleteDatabase(String databaseName, {void Function()? blocked}) async {
+    dropAllMarks(databaseName);
+    await idb.deleteDatabase(databaseName, blocked: blocked);
+    dropAllMarks(databaseName);
+  }
 
   /// Whether a database named [databaseName] exists, by the browser's list of databases
   /// (`indexedDB.databases()`). A browser that cannot list them (Firefox before 126, the ESR 115)

@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { OLD_DATABASES } from '@dudko.dev/agent-store-indexeddb/move'
-import { DATABASES, STORAGE, storageKey } from '../src/storage.ts'
+import { DATABASES, isOwnKey, STORAGE, storageKey } from '../src/storage.ts'
 import { DEVICE_MODELS_CACHE, cacheNameOf } from '../src/pwa/sw-core.ts'
 
 /**
@@ -97,6 +97,15 @@ test('no name of the demo, the core or the React package defaults is used', () =
   }
   assert.equal(storageKey('settings'), 'agent-app:settings')
   assert.ok(cacheNameOf('abc').startsWith(STORAGE.shellCache))
+})
+
+test('"delete everything" takes the keys a delete on a full store left, and no key of another', () => {
+  assert.equal(isOwnKey(`${STORAGE.prefix}settings`), true)
+  assert.equal(isOwnKey('dudko-agent-store:agent-app-store:mark:abc'), true)
+  assert.equal(isOwnKey('dudko-agent-store:agent-app-store-2:mark:abc'), false)
+  assert.equal(isOwnKey('dudko-agent-store:other:mark:abc'), false)
+  assert.equal(isOwnKey('demo-key'), false)
+  assert.match(readFileSync(join(SRC, 'state', 'wipe.ts'), 'utf8'), /isOwnKey\(key\)/)
 })
 
 test('the files, knowledge, memory and lessons databases are named apart from the keys, and "delete everything" covers every database', async () => {
