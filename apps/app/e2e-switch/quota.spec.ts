@@ -143,9 +143,15 @@ test('the room runs out while the data is written: the app stays on its data and
       await saved(page, 'agent-app-chats', 'About bravo.')
 
       await cdp.send('Storage.overrideQuotaForOrigin', { origin })
+      // A start does not move by itself after the room ran out: "Try again" does.
       await page.reload()
       await shows(page, ['About alpha.', 'About bravo.'])
+      await expect(page.getByTestId('storage-note')).toContainText('not enough free space')
+      expect((await device(page)).note).not.toBe('moved')
+      await page.getByRole('button', { name: 'Try again' }).click()
       await expect(page.getByTestId('storage-note')).toHaveCount(0)
+      await shows(page, ['About alpha.', 'About bravo.'])
+      await expect.poll(async () => (await device(page)).note).toBe('moved')
       expect((await device(page)).databases).toMatchObject(MOVED)
       expect(await everything(page, 'agent-app-files')).toBe(files)
       // The file arrived byte for byte.

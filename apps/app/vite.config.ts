@@ -479,6 +479,24 @@ const appShell = (): Plugin => ({
   },
 })
 
+/**
+ * Whether a build moves the app's data to the storage ports (`src/switch/`), set here and nowhere
+ * outside the repository. The web app's build does (`nx build site` puts it at /app/). A host's
+ * build (`APP_HOST`: the Chrome extension) never does, and `vite dev` does not by itself;
+ * `APP_STORAGE_SWITCH=on` or `off` says otherwise for the web app. Off, nothing of the module is
+ * in the build (`tests/switch-off.test.ts`; the extension's, `apps/chrome/tests/`).
+ *
+ * Data only goes forward: a page of a build without the switch is refused what a build with it has
+ * moved (MAINTAINERS.md).
+ */
+const storageSwitch = (): Plugin => ({
+  name: 'app-storage-switch',
+  config: (_config, { command }) => {
+    const asked = process.env.APP_STORAGE_SWITCH ?? (command === 'build' ? 'on' : 'off')
+    return { define: { __STORAGE_SWITCH__: JSON.stringify(!hostModule && asked === 'on') } }
+  },
+})
+
 /** `vite dev` answers the manifest too (the build writes it as a file). */
 const devManifest = (): Plugin => ({
   name: 'app-dev-manifest',
@@ -498,9 +516,6 @@ export default defineConfig({
     // The host's build variant (`APP_HOST_EDITION`): a host may leave features out of one build -
     // the Chrome extension's store build (`apps/chrome/src/edition.ts`). '' for every other build.
     __HOST_EDITION__: JSON.stringify(process.env.APP_HOST_EDITION ?? ''),
-    // Whether this build moves the app's data to the storage ports (`src/switch/`). Off: nothing
-    // of that module is in the build (`tests/switch-off.test.ts`).
-    __STORAGE_SWITCH__: JSON.stringify(process.env.APP_STORAGE_SWITCH === 'on'),
   },
   build: {
     outDir: 'dist',
@@ -515,8 +530,8 @@ export default defineConfig({
     },
   },
   plugins: hostModule
-    ? [ortForTransformers(), react(), hostPage()]
-    : [ortForTransformers(), react(), appShell(), devManifest()],
+    ? [storageSwitch(), ortForTransformers(), react(), hostPage()]
+    : [storageSwitch(), ortForTransformers(), react(), appShell(), devManifest()],
   resolve: {
     // The React package's dist sits outside this app: one copy of each (two Reacts break hooks).
     // A host module outside the app (`APP_HOST`) resolves them from here too.

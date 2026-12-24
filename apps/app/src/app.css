@@ -1008,6 +1008,12 @@ h1 {
   font-size: 1.375rem;
 }
 
+/* A heading that takes the focus to be read out (the storage switch's screens): nothing to press,
+   so no ring around it. */
+.empty h1[tabindex='-1']:focus-visible {
+  outline: none;
+}
+
 .empty p {
   color: var(--c-text-muted);
 }

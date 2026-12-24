@@ -13,6 +13,21 @@ pnpm nx test app          # unit tests
 pnpm nx test:e2e app      # browser tests, every provider scripted
 ```
 
+## The storage switch
+
+The web app's build moves a person's data into `@dudko.dev/agent-store-indexeddb` at their first
+start with it (`src/switch/`). It is set in `vite.config.ts` and is on for `vite build`; a host's
+build (`APP_HOST`: the Chrome extension) and `vite dev` are without it, and
+`APP_STORAGE_SWITCH=on` or `off` says otherwise for the web app. The variable is part of the nx
+hash of every target that builds the app.
+
+**Only forward.** The move raises the versions of the old databases, so a build without the switch
+is refused them on a moved device: it shows "a newer version of the app has taken it over" and
+nothing else, with no way back for that person. So once a build with the switch has been deployed,
+none without it may be - not a rollback to an earlier deployment either. A fault is fixed by
+deploying a new build **with** the switch. A device whose move did not happen (no room, another tab,
+a failure) is on the old databases in the same build, and is moved by a later start.
+
 ## The model licences of "Chat on this device"
 
 The licence each row names is read from Hugging Face's model API into

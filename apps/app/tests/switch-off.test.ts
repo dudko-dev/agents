@@ -1,5 +1,6 @@
-// A build without `APP_STORAGE_SWITCH=on` - the released one - holds nothing of the storage switch
-// (`vite.config.ts`): no page of it moves, raises or reloads anything.
+// The web app's build holds the storage switch (`vite.config.ts`); one that keeps it off holds
+// nothing of it: no page of such a build moves, raises or reloads anything. The other builds that
+// keep it off are checked where they are built: the extension's in apps/chrome/tests.
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
@@ -45,20 +46,24 @@ test('every mark is one the sources of the switch have, so that its absence says
   for (const mark of MARKS) assert.ok(all.includes(mark), mark)
 })
 
-test('the released build holds none of them', (t) => {
+const off = process.env.APP_STORAGE_SWITCH === 'off'
+
+test(`the web app's build ${off ? 'asked to be without the switch holds none' : 'holds every one'} of them`, (t) => {
   const dist = join(app, 'dist')
   if (!existsSync(dist)) {
     assert.ok(!process.env.CI, 'no build to look at: the test target builds first')
     return t.skip('no build here')
   }
-  if (process.env.APP_STORAGE_SWITCH === 'on') return t.skip('a build with the switch')
   const files = scripts(dist)
   assert.ok(files.length > 10, `only ${files.length} scripts`)
-  for (const path of files) {
-    const text = readFileSync(path, 'utf8')
-    for (const mark of MARKS) assert.ok(!text.includes(mark), `${path}: ${mark}`)
-  }
-  // The page answers; the worker, which would ask, does not know the question.
-  assert.ok(textOf(files).includes('which-build'), 'the page does not answer the worker')
-  assert.ok(!readFileSync(join(dist, 'sw.js'), 'utf8').includes('which-build'), 'sw.js asks')
+  const all = textOf(files)
+  if (off)
+    for (const path of files) {
+      const text = readFileSync(path, 'utf8')
+      for (const mark of MARKS) assert.ok(!text.includes(mark), `${path}: ${mark}`)
+    }
+  else for (const mark of MARKS) assert.ok(all.includes(mark), `not in the build: ${mark}`)
+  // The page answers either way; only the worker of a build with the switch asks.
+  assert.ok(all.includes('which-build'), 'the page does not answer the worker')
+  assert.equal(readFileSync(join(dist, 'sw.js'), 'utf8').includes('which-build'), !off)
 })

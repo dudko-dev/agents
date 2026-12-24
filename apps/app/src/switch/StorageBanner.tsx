@@ -2,6 +2,7 @@ import { Suspense, lazy, useState } from 'react'
 import { useI18n } from '../i18n/react.tsx'
 import { storageKey } from '../storage.ts'
 import { askToLetGo } from '../storage.ts'
+import { ranOut } from './env.ts'
 import type { Why } from './start.ts'
 import type { SwitchTexts } from './texts/index.ts'
 
@@ -58,6 +59,8 @@ export const StorageBanner = ({
               type="button"
               className="btn btn--small"
               onClick={() => {
+                // The one way a move that ran out of room is tried again.
+                ranOut.write(false)
                 askToLetGo()
                 window.location.reload()
               }}
