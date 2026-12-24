@@ -464,6 +464,47 @@ async fn guard_a_blob_whose_files_are_gone_or_cut_is_missing_and_never_empty() {
     store.close().await.unwrap();
 }
 
+// The row of a message that did not change is not written again, so only the save's own check
+// can see that its bytes are gone.
+#[tokio::test]
+async fn guard_a_chat_saved_again_needs_the_bytes_it_names() {
+    let scratch = Scratch::new();
+    let store = open(&scratch, quiet()).await;
+    let owner = Owner::local();
+    let stored = store.put_blob(&owner, b"a picture".to_vec()).await.unwrap();
+    let message = json!({"id": "m1", "role": "user", "text": "look"});
+    let chat = SaveChat {
+        id: id("c1"),
+        title: "look".to_string(),
+        created_at: Millis::ZERO,
+        content_at: Millis::ZERO,
+        usage: serde_json::Value::Null,
+        source: None,
+        messages: vec![SaveChatMessage {
+            message: ChatMessage::new(message).unwrap(),
+            blob_refs: [stored.sha256.clone()].into(),
+        }],
+        base: None,
+        voice_message: None,
+    };
+    let saved = store.save_chat(&owner, chat.clone()).await.unwrap();
+    // The same window saves what it has: the message is as it is stored.
+    let again = SaveChat {
+        base: Some(MergeBase {
+            content_at: saved.chat.content_at,
+            change_seq: saved.chat.change_seq,
+            known: [0].into(),
+        }),
+        ..chat
+    };
+    store.save_chat(&owner, again.clone()).await.unwrap();
+    let part = blob_files(&scratch.file("-blobs")).remove(0);
+    std::fs::remove_file(part).unwrap();
+    let error = store.save_chat(&owner, again).await.unwrap_err();
+    assert_eq!(error.code, ErrorCode::BlobMissing);
+    store.close().await.unwrap();
+}
+
 #[tokio::test]
 async fn guard_an_upload_of_a_damaged_blob_starts_again() {
     let scratch = Scratch::new();
