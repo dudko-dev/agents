@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- A delete leaves nothing of what was deleted in its tombstone: the title, the messages, a file's
+  inline bytes, type and hash, a run's snapshot and every JSON record are blanked in the same
+  statement that marks the row. The key of the row stays (a file's path, a skill's name and a
+  settings key are part of it, and `legacy_key` with them). No schema change.
+- `tombstones.scrub` blanks the rows deleted before this, or by an older build writing to the same
+  database. `SqliteStorage.open` runs it once, 3 seconds after the opening (`scrubAfter`; null for
+  not at all), and `SqliteStorage.scrubTombstones()` runs it on demand. `SqliteStore` runs it only
+  when called.
 - Several processes that open the same new database at the same moment no longer fail with
   "database is locked": the change to WAL, which SQLite refuses at once while another process
   writes, is tried again for as long as the busy timeout.

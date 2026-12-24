@@ -53,7 +53,7 @@ export interface OpenOptions {
 }
 
 /** Rows one transaction of the scrub looks at: what reads of the app wait behind. */
-const SCRUB_BATCH = 200
+const SCRUB_BATCH = 100
 
 type Listener<T> = (value: T) => void
 

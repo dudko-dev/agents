@@ -98,7 +98,7 @@ final class IndexedDbStorage implements StorageBackend {
   }
 
   /// Rows one transaction of the scrub looks at: what reads of the app wait behind.
-  static const int _scrubBatch = 200;
+  static const int _scrubBatch = 100;
 
   /// Blanks what tombstones still hold - rows deleted before a delete blanked them, or by an older
   /// build open beside this one - with `tombstones.scrub`, a batch a transaction and a turn of the

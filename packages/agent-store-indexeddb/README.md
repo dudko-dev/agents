@@ -93,6 +93,11 @@ need it: a call is one transaction. `./conformance` has `ConformanceStore`, the 
 - **Notices** go out only after the transaction completed, once per call, never for a failed or
   empty call, and carry kind, operation and key, never a value. A tab tells the others on a
   `BroadcastChannel` named `dudko-agent-store:<database>`.
+- **A deleted row holds its key and nothing else** (the contract, "What a tombstone holds"),
+  blanked in the delete's own transaction. Rows deleted before that, or by an older build open in
+  another tab, are blanked by `tombstones.scrub`: `open` runs it once, 3 s after the opening
+  (`scrubAfter`), 100 rows a transaction, and `scrubTombstones()` runs it on demand. What the
+  browser's engine still holds on disk before it compacts is out of this package's reach.
 - **Cursors** are bound to their operation and to a hash of the owner and the arguments.
 - **Durability** is the browser's default (relaxed in Chromium): a committed call survives a crash
   of the page, a crash of the machine may lose the last moments. An app that cannot afford an

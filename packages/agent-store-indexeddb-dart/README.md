@@ -141,6 +141,11 @@ found on the next save:
   committed call survives a crash of the page, and a crash of the machine may lose the last
   moments. A browser that evicts the origin's storage takes the database with it; an app that
   cannot afford that asks for persistent storage (`navigator.storage.persist()`).
+- **A deleted row holds its key and nothing else** (the contract, "What a tombstone holds"),
+  blanked in the delete's own transaction. Rows deleted before that, or by an older build open in
+  another tab, are blanked by `tombstones.scrub`: `open` runs it once, 3 s after the opening
+  (`scrubAfter`), 100 rows a transaction, and `scrubTombstones()` runs it on demand. What the
+  browser's engine still holds on disk before it compacts is out of this package's reach.
 
 ## Known limits
 
