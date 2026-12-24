@@ -33,7 +33,8 @@ changed THERE first, with its scenario; this package follows. `.pubignore` keeps
   its stdio bridge (Playwright's Chromium on a secure fake origin), `tool/merge_cases.ts` - the
   contract's merge cases over the same bridge. `web/tab_page.dart` + `tool/two_tabs.mjs` - the
   tabs: pages of ONE browser context (one origin, one IndexedDB, one BroadcastChannel) on one
-  database, each a production `IndexedDbStorage`.
+  database, each a production `IndexedDbStorage`. `lib/src/full.dart` - the marks of a delete on a
+  full store (`localStorage`); `web/full_page.dart` + `tool/full.mjs` - that path at a real quota.
 
 ## Rules (each has a test; each was mutation-checked)
 
@@ -69,6 +70,12 @@ changed THERE first, with its scenario; this package follows. `.pubignore` keeps
   not change: that counter is what another tab's `base.changeSeq` is compared with. Never split the
   read from the write, and never skip the header stamp (`tool/two_tabs.mjs` has a scenario whose
   header does not change for exactly this).
+- **A delete removes only when the store is full** (`Op.delete`, `Tx.kept`): everything it takes
+  in one transaction, its marks held before the commit and dropped if it fails. A mark writes only
+  where no row has its key, and pending marks are tried before the next write. A new write inside a
+  delete has to be one `Tx._keepBack` knows, or a full store refuses the delete (`tool/full.mjs` is
+  where to add it). Only a person's delete is made this way, never the scrub: the marks of a
+  database are bounded (`_markRoom`), because localStorage is the app's too.
 - **A cursor is bound** to its operation and to a hash of its owner and arguments.
 - **The counter is per owner** (`owner_state`); a refused or empty call takes none. Reading the
   counter and writing with it happen in the same transaction (never split them: two tabs would
@@ -113,6 +120,10 @@ dart test --concurrency=1          # the VM and Chrome (dart_test.yaml)
   serialised into the page (`run.toString()`): no closures. A store that re-adds a view to itself
   at every save doubles the chat each time, so the script stops a tab whose view outgrows what was
   saved.
+- `test/full_test.dart` (VM) compiles `web/full_page.dart` and runs `tool/full.mjs`: the deletes
+  and the scrub in a persistent Chromium context at a quota set over the DevTools protocol, with a
+  page that dies between the two steps, a commit that fails, two tabs, marks past their room and no
+  `localStorage`.
 - `test/*_test.dart` with `@TestOn('browser')` run in Chrome (`dart test -p chrome`; add
   `--compiler dart2wasm` to run them as WebAssembly): the engine itself - key order, atomicity,
   blobs, locks, versions, notices between two instances. `test/support/` has the helpers

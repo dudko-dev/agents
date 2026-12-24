@@ -2,6 +2,7 @@
 // to the other tabs on a BroadcastChannel.
 import { StoreCore } from './core.ts'
 import type { StoreDetached } from './detached.ts'
+import { dropAllMarks } from './full.ts'
 import { deleteDatabase, versionOf } from './idb.ts'
 import type { StorageBackend, StorageNotice } from './ports.ts'
 
@@ -44,7 +45,16 @@ export interface OpenOptions {
   onBlocked?: () => void
   /** For tests: the IndexedDB version to open at, above the schema's. */
   idbVersion?: number
+  /**
+   * How long after the opening the store blanks what old tombstones still hold
+   * (`scrubTombstones`), in milliseconds, so that it is not in the way of the first screen; `false`
+   * for not at all. Default: 3000.
+   */
+  scrubAfter?: number | false
 }
+
+/** Rows one transaction of the scrub looks at: what reads of the app wait behind. */
+const SCRUB_BATCH = 100
 
 type Listener<T> = (value: T) => void
 
@@ -91,6 +101,7 @@ export class IndexedDbStorage implements StorageBackend {
   readonly #remote = new Set<Listener<RemoteNotice>>()
   readonly #detachedListeners = new Set<Listener<StoreDetached>>()
   #closed = false
+  #scrub: ReturnType<typeof setTimeout> | undefined
 
   private constructor(
     core: StoreCore,
@@ -117,21 +128,58 @@ export class IndexedDbStorage implements StorageBackend {
       onBlocked: options.onBlocked,
       idbVersion: options.idbVersion,
     })
-    return new IndexedDbStorage(
+    const store = new IndexedDbStorage(
       core,
       databaseName,
       options.instanceId ?? newInstanceId(),
       options.broadcast === false ? null : openChannel(databaseName),
     )
+    const after = options.scrubAfter ?? 3000
+    if (after !== false) store.#scrubLater(after)
+    return store
+  }
+
+  #scrubLater(after: number): void {
+    this.#scrub = setTimeout(() => {
+      // A store that was closed, taken away or full meanwhile: the next opening goes on.
+      this.scrubTombstones().catch(() => {})
+    }, after)
   }
 
   /**
-   * Deletes the database `databaseName` and everything in it. Every connection to it, in any tab,
-   * closes (the instances of this page are refused from then on); the answer comes when the browser
-   * has deleted it. `blocked` is told if something keeps it waiting.
+   * Blanks what tombstones still hold - rows deleted before a delete blanked them, or by an older
+   * build open beside this one - with `tombstones.scrub`, a batch a transaction and a turn of the
+   * event loop between them. Answers how many rows it blanked. `open` runs it once, after
+   * `scrubAfter`; stopped anywhere, the next run does what is left. It writes rows, so a full store
+   * refuses it (`quota_exceeded`): it is not made again removing only, as a delete is.
    */
-  static deleteDatabase(databaseName: string, blocked?: () => void): Promise<void> {
-    return deleteDatabase(databaseName, blocked)
+  async scrubTombstones(): Promise<number> {
+    let blanked = 0
+    let cursor: string | undefined
+    while (!this.#closed) {
+      const args = cursor === undefined ? { limit: SCRUB_BATCH } : { limit: SCRUB_BATCH, cursor }
+      const r = (await this.#core.call('tombstones.scrub', args)) as {
+        scrubbed: number
+        next?: string
+      }
+      blanked += r.scrubbed
+      cursor = r.next
+      if (cursor === undefined) break
+      await new Promise((go) => setTimeout(go, 0))
+    }
+    return blanked
+  }
+
+  /**
+   * Deletes the database `databaseName` and everything in it, with the marks of deletes on a full
+   * store that localStorage holds for it. Every connection to it, in any tab, closes (the
+   * instances of this page are refused from then on); the answer comes when the browser has deleted
+   * it. `blocked` is told if something keeps it waiting.
+   */
+  static async deleteDatabase(databaseName: string, blocked?: () => void): Promise<void> {
+    dropAllMarks(databaseName)
+    await deleteDatabase(databaseName, blocked)
+    dropAllMarks(databaseName)
   }
 
   /**
@@ -241,6 +289,7 @@ export class IndexedDbStorage implements StorageBackend {
   async close(): Promise<void> {
     if (this.#closed) return
     this.#closed = true
+    clearTimeout(this.#scrub)
     if (this.#channel) {
       this.#channel.onmessage = null
       this.#channel.close()

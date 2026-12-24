@@ -56,7 +56,7 @@
         },
         "deletedAt": {
           "x-column": "deleted_at",
-          "description": "null for a live row; the time of the deletion for a tombstone. A write to the key of a tombstone makes it live again.",
+          "description": "null for a live row; the time of the deletion for a tombstone. A tombstone keeps the key of its row (and `legacyKey`, the same key as the old store spelled it), `changeSeq`, `updatedAt` and this: every other field holds the value its `x-tombstone` names, from the call that deleted the row. A write to the key of a tombstone makes it live again, with what that write says and nothing of what was there but that spelling of the key.",
           "anyOf": [{ "$ref": "#/$defs/Millis" }, { "type": "null" }]
         }
       },
@@ -72,20 +72,20 @@
       "properties": {
         "ownerId": { "$ref": "#/$defs/Owner", "x-column": "owner_id" },
         "id": { "$ref": "#/$defs/Id", "description": "Also the agent's session id." },
-        "title": { "type": "string", "x-column": "title" },
-        "createdAt": { "$ref": "#/$defs/Millis", "x-column": "created_at" },
+        "title": { "type": "string", "x-column": "title", "x-tombstone": "" },
+        "createdAt": { "$ref": "#/$defs/Millis", "x-column": "created_at", "x-tombstone": 0 },
         "contentAt": {
           "$ref": "#/$defs/Millis",
-          "x-column": "content_at",
+          "x-column": "content_at", "x-tombstone": 0,
           "description": "When the CONTENT last changed (a message written or removed). The list is ordered by it and the merge of two tabs' saves is judged by it; a rename does not move it (`updatedAt` does)."
         },
         "usage": {
-          "x-column": "usage_json",
+          "x-column": "usage_json", "x-tombstone": null,
           "description": "The chat's total token usage as the app keeps it, or null.",
           "anyOf": [{ "$ref": "#/$defs/Json" }, { "type": "null" }]
         },
         "source": {
-          "x-column": "source",
+          "x-column": "source", "x-tombstone": null,
           "description": "Where the chat runs (an agent server's address), or null.",
           "anyOf": [{ "type": "string" }, { "type": "null" }]
         },
@@ -124,10 +124,10 @@
         "msgId": { "$ref": "#/$defs/Id", "x-column": "msg_id", "description": "Unique inside its chat only." },
         "ord": {
           "type": "number",
-          "x-column": "ord",
+          "x-column": "ord", "x-tombstone": 0,
           "description": "The place in the chat, a double (REAL). Messages are read in (ord, msgId) order. A message goes between two others at a value between theirs, without rewriting the rest; when the doubles run out of room the chat is renumbered 1, 2, 3... in the same transaction."
         },
-        "json": { "$ref": "#/$defs/Json", "x-column": "json", "description": "The message as the app keeps it." },
+        "json": { "$ref": "#/$defs/Json", "x-column": "json", "x-tombstone": null, "description": "The message as the app keeps it." },
         "legacyKey": { "$ref": "#/$defs/LegacyKey", "x-column": "legacy_key" },
         "changeSeq": { "$ref": "#/$defs/Seq", "x-column": "change_seq" },
         "updatedAt": { "$ref": "#/$defs/Millis", "x-column": "updated_at" },
@@ -164,16 +164,16 @@
         "ownerId": { "$ref": "#/$defs/Owner", "x-column": "owner_id" },
         "runId": { "$ref": "#/$defs/Id", "x-column": "run_id" },
         "sessionId": {
-          "x-column": "session_id",
+          "x-column": "session_id", "x-tombstone": null,
           "anyOf": [{ "$ref": "#/$defs/Id" }, { "type": "null" }]
         },
-        "status": { "type": "string", "x-column": "status" },
+        "status": { "type": "string", "x-column": "status", "x-tombstone": "" },
         "resumable": {
           "type": "boolean",
-          "x-column": "resumable",
+          "x-column": "resumable", "x-tombstone": false,
           "description": "Not finished and steps remain. The caller says so; the port does not read the snapshot."
         },
-        "snapshot": { "$ref": "#/$defs/Json", "x-column": "snapshot_json" },
+        "snapshot": { "$ref": "#/$defs/Json", "x-column": "snapshot_json", "x-tombstone": null },
         "legacyKey": { "$ref": "#/$defs/LegacyKey", "x-column": "legacy_key" },
         "changeSeq": { "$ref": "#/$defs/Seq", "x-column": "change_seq" },
         "updatedAt": { "$ref": "#/$defs/Millis", "x-column": "updated_at" },
@@ -222,15 +222,15 @@
         "ownerId": { "$ref": "#/$defs/Owner", "x-column": "owner_id" },
         "ns": { "$ref": "#/$defs/Ns", "x-column": "ns" },
         "path": { "$ref": "#/$defs/Id", "x-column": "path" },
-        "size": { "type": "integer", "minimum": 0, "x-column": "size", "description": "The bytes' length." },
-        "mime": { "x-column": "mime", "anyOf": [{ "type": "string" }, { "type": "null" }] },
+        "size": { "type": "integer", "minimum": 0, "x-column": "size", "x-tombstone": 0, "description": "The bytes' length." },
+        "mime": { "x-column": "mime", "x-tombstone": null, "anyOf": [{ "type": "string" }, { "type": "null" }] },
         "encoding": {
           "enum": ["utf8", "base64"],
-          "x-column": "encoding",
+          "x-column": "encoding", "x-tombstone": "utf8",
           "description": "How the file's own tools read the bytes (text or binary), as the core's VirtualFile says."
         },
-        "sha256": { "x-column": "sha256", "anyOf": [{ "$ref": "#/$defs/Sha256" }, { "type": "null" }] },
-        "inline": { "x-column": "inline", "anyOf": [{ "$ref": "#/$defs/Base64" }, { "type": "null" }] },
+        "sha256": { "x-column": "sha256", "x-tombstone": null, "anyOf": [{ "$ref": "#/$defs/Sha256" }, { "type": "null" }] },
+        "inline": { "x-column": "inline", "x-tombstone": "", "anyOf": [{ "$ref": "#/$defs/Base64" }, { "type": "null" }] },
         "legacyKey": { "$ref": "#/$defs/LegacyKey", "x-column": "legacy_key" },
         "changeSeq": { "$ref": "#/$defs/Seq", "x-column": "change_seq" },
         "updatedAt": { "$ref": "#/$defs/Millis", "x-column": "updated_at" },
@@ -324,7 +324,7 @@
       "properties": {
         "ownerId": { "$ref": "#/$defs/Owner", "x-column": "owner_id" },
         "id": { "$ref": "#/$defs/Id", "x-column": "id" },
-        "json": { "$ref": "#/$defs/Json", "x-column": "json" },
+        "json": { "$ref": "#/$defs/Json", "x-column": "json", "x-tombstone": null },
         "legacyKey": { "$ref": "#/$defs/LegacyKey", "x-column": "legacy_key" },
         "changeSeq": { "$ref": "#/$defs/Seq", "x-column": "change_seq" },
         "updatedAt": { "$ref": "#/$defs/Millis", "x-column": "updated_at" },
@@ -346,7 +346,7 @@
         "ownerId": { "$ref": "#/$defs/Owner", "x-column": "owner_id" },
         "ns": { "$ref": "#/$defs/Ns", "x-column": "ns" },
         "key": { "$ref": "#/$defs/Id", "x-column": "key" },
-        "json": { "$ref": "#/$defs/Json", "x-column": "json" },
+        "json": { "$ref": "#/$defs/Json", "x-column": "json", "x-tombstone": null },
         "legacyKey": { "$ref": "#/$defs/LegacyKey", "x-column": "legacy_key" },
         "changeSeq": { "$ref": "#/$defs/Seq", "x-column": "change_seq" },
         "updatedAt": { "$ref": "#/$defs/Millis", "x-column": "updated_at" },

@@ -1,6 +1,7 @@
-// The derived data (the search index, the vectors), the progress of a move from an older store, and
-// the collector of tombstones.
+// The derived data (the search index, the vectors), the progress of a move from an older store, the
+// collector of tombstones and the scrub of the old ones.
 import type { StoreCore, Tx } from './core.ts'
+import { encodeCursor, readCursor } from './cursor.ts'
 import { top } from './keys.ts'
 import { asInt, readOp, writeOp, type Op } from './op.ts'
 import {
@@ -8,12 +9,11 @@ import {
   bytesToBase64,
   compareCodePoints,
   ErrorCode,
+  PAGE_DEFAULT,
   StorageError,
 } from './ports.ts'
 import { table, type Row } from './tables.ts'
-
-/** The synced tables, whose rows are tombstoned and later purged. */
-const SYNCED = ['chats', 'messages', 'runs', 'files', 'skills', 'lessons', 'memory_facts', 'kv']
+import { blanked, isBlank, SYNCED } from './tombstone.ts'
 
 export const opsOfSearch = (c: StoreCore): Record<string, Op> => {
   const docsT = table('search_docs')
@@ -261,6 +261,54 @@ export const opsOfSearch = (c: StoreCore): Record<string, Op> => {
     return { removed }
   }
 
+  // The scrub of old tombstones: table by table in key order, `limit` rows looked at a call. Its
+  // cursor is a place: the table and the key of the last row looked at.
+  const placeOf = (cursor: string): { table: number; pk: string[] } => {
+    const v = readCursor(cursor)
+    const i = Array.isArray(v) ? (SYNCED as readonly unknown[]).indexOf(v[2]) : -1
+    if (
+      !Array.isArray(v) ||
+      v[0] !== 'tombstones.scrub' ||
+      v[1] !== '' ||
+      i < 0 ||
+      v.length !== 3 + table(SYNCED[i]!).pk.length ||
+      !v.slice(3).every((part) => typeof part === 'string')
+    ) {
+      throw new StorageError(ErrorCode.invalidCursor, 'the cursor is not one this operation gave')
+    }
+    return { table: i, pk: v.slice(3) as string[] }
+  }
+
+  const scrub: Op['run'] = async (tx, a) => {
+    const limit = a.limit == null ? PAGE_DEFAULT : asInt(a.limit)
+    const from = typeof a.cursor === 'string' ? placeOf(a.cursor) : null
+    let looked = 0
+    let scrubbed = 0
+    let last: string[] = []
+    for (let i = from?.table ?? 0; i < SYNCED.length; i += 1) {
+      const name = SYNCED[i]!
+      const t = table(name)
+      const resumed = from !== null && from.table === i
+      const rows = await tx.scan(t, {
+        lower: resumed ? from.pk : [],
+        upper: [top],
+        lowerOpen: resumed,
+        // One more than there is room for says whether rows are left.
+        limit: limit - looked + 1,
+      })
+      for (const row of rows) {
+        if (looked === limit) return { scrubbed, next: encodeCursor('tombstones.scrub', '', last) }
+        looked += 1
+        last = [name, ...t.pk.map((k) => row[k] as string)]
+        if (row.deleted_at == null || isBlank(name, row)) continue
+        tx.tick()
+        await tx.put(t, blanked(name, row))
+        scrubbed += 1
+      }
+    }
+    return { scrubbed }
+  }
+
   return {
     'search.docs': readOp(['search_docs'], docs),
     'search.chunks': readOp(['search_chunks'], chunks),
@@ -277,6 +325,7 @@ export const opsOfSearch = (c: StoreCore): Record<string, Op> => {
     'vectors.delete': writeOp(['vectors'], vectorsDelete),
     'vectors.forget': writeOp(['vectors'], vectorsForget),
     'importState.set': writeOp(['import_state'], importSet),
-    'tombstones.purge': writeOp(SYNCED, purge),
+    'tombstones.purge': writeOp([...SYNCED], purge),
+    'tombstones.scrub': writeOp([...SYNCED], scrub),
   }
 }

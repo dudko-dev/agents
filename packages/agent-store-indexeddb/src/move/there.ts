@@ -3,6 +3,8 @@
 //
 // A row the person deleted keeps a tombstone until it is purged, so a delete is told from a loss.
 // The sessions' transcripts have none: one whose chat (the same id) is deleted reads as deleted.
+// A delete on a full store may still hold its tombstones as marks (full.ts): they count the same.
+import { heldMarks } from '../full.ts'
 import type { StorageBackend } from '../ports.ts'
 import { readAllPages } from './backend.ts'
 import type { Part, Target } from './item.ts'
@@ -51,6 +53,14 @@ export const deletedIn = async (databaseName: string): Promise<DeletedAt> => {
     }
   } finally {
     db.close()
+  }
+  for (const { table, row } of heldMarks(databaseName).flatMap((held) => held.marks)) {
+    const of = Object.entries(TOMBSTONED).find(([, t]) => t.table === table)
+    if (!of) continue
+    const [kind, { a, b }] = of
+    const name = rowName(kind, row[a], b && row[b])
+    const at = row.deleted_at as number
+    found.set(name, Math.max(at, found.get(name) ?? at))
   }
   return (t) =>
     t.kind === 'session'

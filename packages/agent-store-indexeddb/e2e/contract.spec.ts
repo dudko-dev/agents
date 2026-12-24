@@ -29,7 +29,7 @@ test('every scenario of the contract passes on IndexedDB', async () => {
     ...NODE,
     'tool/browser-harness.ts',
   ])
-  expect(r.out).toMatch(/27\/27 scenarios passed/)
+  expect(r.out).toMatch(/30\/30 scenarios passed/)
   expect(r.out).not.toMatch(/^skip/m)
   expect(r.out).not.toMatch(/^FAIL/m)
   expect(r.code).toBe(0)

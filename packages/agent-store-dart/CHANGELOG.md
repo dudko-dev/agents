@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The contract's `tombstones.scrub`, which blanks what tombstones written before still hold: the
+  arguments are checked. A tombstone now holds nothing but its key, its number and its times.
 - The contract's `vectors.forget`, `vectors.get` and `vectors.delete`: the arguments are checked,
   their caps (`maxItems`) included. A backend may not have the three, and then answers
   `invalid_argument` "not implemented: <op>".

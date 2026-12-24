@@ -56,12 +56,17 @@ final class SqliteStorage implements StorageBackend {
   final StreamController<StorageNotice> _notices = StreamController.broadcast(sync: true);
   int _next = 0;
   bool _closed = false;
+  Timer? _scrub;
 
   /// Opens the store in a new isolate. See [SqliteStore.open] for the arguments.
+  ///
+  /// [scrubAfter] is how long after the opening the store blanks what old tombstones still hold
+  /// ([scrubTombstones]), so that it is not in the way of the first screen; null for not at all.
   static Future<SqliteStorage> open(
     String path, {
     int busyTimeoutMs = 15000,
     String? blobDir,
+    Duration? scrubAfter = const Duration(seconds: 3),
   }) async {
     final ready = ReceivePort();
     final exit = ReceivePort();
@@ -81,7 +86,36 @@ final class SqliteStorage implements StorageBackend {
     (first as SendPort).send(replies.sendPort);
     final s = SqliteStorage._(worker, first, replies, exit);
     replies.listen(s._onReply);
+    if (scrubAfter != null) {
+      // A store that was closed meanwhile, or a failure: the next opening goes on.
+      s._scrub = Timer(
+        scrubAfter,
+        () => s.scrubTombstones().then<void>((_) {}, onError: (Object _) {}),
+      );
+    }
     return s;
+  }
+
+  /// Rows one transaction of the scrub looks at: what a write of the app waits behind.
+  static const int _scrubBatch = 500;
+
+  /// Blanks what tombstones still hold - rows deleted before a delete blanked them, or by an older
+  /// build open beside this one - with `tombstones.scrub`, a batch a transaction and the app's own
+  /// calls between them. Answers how many rows it blanked. [open] runs it once, after
+  /// `scrubAfter`; stopped anywhere, the next run does what is left.
+  Future<int> scrubTombstones() async {
+    var blanked = 0;
+    String? cursor;
+    while (!_closed) {
+      final r =
+          await call('tombstones.scrub', {'limit': _scrubBatch, 'cursor': ?cursor})
+              as Map<Object?, Object?>;
+      blanked += r['scrubbed']! as int;
+      cursor = r['next'] as String?;
+      if (cursor == null) break;
+      await Future<void>.delayed(Duration.zero);
+    }
+    return blanked;
   }
 
   void _onReply(Object? m) {
@@ -124,6 +158,7 @@ final class SqliteStorage implements StorageBackend {
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
+    _scrub?.cancel();
     _requests.send(null);
     await _exit.first;
     _exit.close();

@@ -29,21 +29,21 @@ final class RecordOps extends OpGroup {
     'runs.listInterrupted': Op.read(['runs'], _runsListInterrupted),
     'runs.journalRead': Op.read(['run_journal'], _journalRead),
     'runs.save': Op.write(['runs'], _runSave),
-    'runs.delete': Op.write(['runs', 'run_journal'], _runDelete),
+    'runs.delete': Op.delete(['runs', 'run_journal'], _runDelete),
     'runs.journalAppend': Op.write(['run_journal'], _journalAppend),
     'files.get': Op.read(['files'], _fileGet),
     'files.list': Op.read(['files'], _fileList),
     'files.put': Op.write(['files', 'blobs', 'blob_parts', 'blob_refs'], _filePut),
-    'files.delete': Op.write(['files', 'blobs', 'blob_refs'], _fileDelete),
+    'files.delete': Op.delete(['files', 'blobs', 'blob_parts', 'blob_refs'], _fileDelete),
     'kv.get': Op.read(['kv'], _kvGet),
     'kv.list': Op.read(['kv'], _kvList),
     'kv.put': Op.write(['kv'], _kvPut),
-    'kv.delete': Op.write(['kv'], _kvDelete),
+    'kv.delete': Op.delete(['kv'], _kvDelete),
     for (final g in _groups) ...{
       '${g.$1}.get': Op.read([g.$2], (tx, a, o) => _recordGet(g.$2, tx, a, o)),
       '${g.$1}.list': Op.read([g.$2], (tx, a, o) => _recordList(g, tx, a, o)),
       '${g.$1}.put': Op.write([g.$2], (tx, a, o) => _recordPut(g, tx, a, o)),
-      '${g.$1}.delete': Op.write([g.$2], (tx, a, o) => _recordDelete(g, tx, a, o)),
+      '${g.$1}.delete': Op.delete([g.$2], (tx, a, o) => _recordDelete(g, tx, a, o)),
     },
   };
 
@@ -363,7 +363,8 @@ final class RecordOps extends OpGroup {
     final prev = await _fileRow(tx, owner, ns, path);
     if (prev == null || prev['deleted_at'] != null) return {'deleted': false};
     await c.tombstone(tx, 'files', [owner, ns, path], owner);
-    await c.dropRefs(tx, owner, 'file', refId([ns, path]));
+    final writtenAt = prev['updated_at']! as int;
+    await c.dropRefs(tx, owner, 'file', refId([ns, path]), writtenAt: writtenAt);
     tx.notice(StorageNotice('files', 'delete', key: path, namespace: ns));
     return {'deleted': true};
   }

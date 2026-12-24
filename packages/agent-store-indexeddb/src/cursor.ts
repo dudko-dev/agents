@@ -28,6 +28,18 @@ export const encodeCursor = (op: string, bind: string, key: (string | number)[])
 
 const bad = (why: string): StorageError => new StorageError(ErrorCode.invalidCursor, why)
 
+/** What a cursor's text says, unchecked. */
+export const readCursor = (cursor: string): unknown => {
+  try {
+    const std = cursor.replaceAll('-', '+').replaceAll('_', '/')
+    const bytes = base64ToBytes(std + '='.repeat((4 - (std.length % 4)) % 4))
+    if (bytes === null) throw new Error('not base64')
+    return JSON.parse(decoder.decode(bytes))
+  } catch {
+    throw bad('the cursor is not one this operation gave')
+  }
+}
+
 /** The sort key a cursor holds. `types` names each part: `n` a number, `s` a string. */
 export const decodeCursor = (
   op: string,
@@ -35,15 +47,7 @@ export const decodeCursor = (
   types: string,
   cursor: string,
 ): (string | number)[] => {
-  let v: unknown
-  try {
-    const std = cursor.replaceAll('-', '+').replaceAll('_', '/')
-    const bytes = base64ToBytes(std + '='.repeat((4 - (std.length % 4)) % 4))
-    if (bytes === null) throw new Error('not base64')
-    v = JSON.parse(decoder.decode(bytes))
-  } catch {
-    throw bad('the cursor is not one this operation gave')
-  }
+  const v = readCursor(cursor)
   if (!Array.isArray(v) || v.length !== types.length + 2 || v[0] !== op || v[1] !== bind) {
     throw bad('the cursor is not one these arguments gave')
   }

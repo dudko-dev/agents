@@ -25,6 +25,7 @@ import 'ops_chats.dart';
 import 'ops_records.dart';
 import 'ops_search.dart';
 import 'schema.dart';
+import 'tombstone.dart';
 
 typedef ReadOp = Object? Function(Map<String, Object?> a, String owner);
 typedef WriteOp = Object? Function(Tx tx, Map<String, Object?> a, String owner);
@@ -520,16 +521,16 @@ final class StoreCore {
     }
   }
 
-  /// Marks a row deleted: a fresh change number, `deletedAt` now.
+  /// Marks a row deleted: a fresh change number, `deletedAt` now, and nothing left of what it held,
+  /// in the one statement (tombstone.dart).
   void tombstone(Tx tx, String table, String where, List<Object?> params, String owner) {
     final s = stamp(owner);
     tx.tick();
-    x('UPDATE $table SET change_seq = ?, updated_at = ?, deleted_at = ? WHERE $where', [
-      s.seq,
-      s.at,
-      s.at,
-      ...params,
-    ]);
+    x(
+      'UPDATE $table SET change_seq = ?, updated_at = ?, deleted_at = ?, ${blankSet(table)} '
+      'WHERE $where',
+      [s.seq, s.at, s.at, ...params],
+    );
   }
 
   /// A chat's header after its content changed. `contentAt` only moves forward: a window whose

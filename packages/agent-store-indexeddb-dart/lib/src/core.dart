@@ -20,6 +20,7 @@ import 'package:web/web.dart';
 
 import 'cursor.dart';
 import 'detached.dart';
+import 'full.dart';
 import 'idb.dart';
 import 'keys.dart';
 import 'ops_blobs.dart';
@@ -27,20 +28,27 @@ import 'ops_chats.dart';
 import 'ops_records.dart';
 import 'ops_search.dart';
 import 'tables.dart';
+import 'tombstone.dart';
 
 /// An operation: the object stores its transaction covers, and what it does in it.
 final class Op {
-  const Op(this.stores, this.run, {this.write = false});
+  const Op(this.stores, this.run, {this.write = false, this.frees = false});
 
   /// A read: a `readonly` transaction over [stores].
-  const Op.read(this.stores, this.run) : write = false;
+  const Op.read(this.stores, this.run) : write = false, frees = false;
 
   /// A write: a `readwrite` transaction over [stores] (and `meta`, `owner_state`: see
   /// [StoreCore.call]).
-  const Op.write(this.stores, this.run) : write = true;
+  const Op.write(this.stores, this.run) : write = true, frees = false;
+
+  /// A delete: a write that has to go through on a full store.
+  const Op.delete(this.stores, this.run) : write = true, frees = true;
 
   final List<String> stores;
   final bool write;
+
+  /// Refused for lack of room, it is made again removing only (full.dart).
+  final bool frees;
   final Future<Object?> Function(Tx tx, Map<String, Object?> a, String owner) run;
 }
 
@@ -78,6 +86,10 @@ final class Tx {
   int writes = 0;
   bool fired = false;
   final List<StorageNotice> pending = [];
+
+  /// Set in a transaction that may only remove (a delete on a full store): what it would write is
+  /// kept here instead.
+  Kept? kept;
 
   /// A row is about to be written: the armed crash fires here (the call is rolled back).
   void tick([int rows = 1]) {
@@ -117,7 +129,29 @@ final class Tx {
   /// Writes (inserts or replaces) a row. Does not count it: the operation calls [tick] where the
   /// reference counts a row.
   Future<void> put(TableDef t, Row r) async {
+    if (kept != null) return _keepBack(t, r, stamp: false);
     await request(_store(t).put(rowToJs(t, r)));
+  }
+
+  /// [put] of a tombstone made now: kept back, it gets its change number when it is written.
+  Future<void> bury(TableDef t, Row r) async {
+    if (kept != null) return _keepBack(t, r, stamp: true);
+    await put(t, r);
+  }
+
+  /// A write a delete makes, in a transaction that may only remove: a tombstone's row goes now and
+  /// the tombstone is kept back as a mark. The owner's counter is taken again when it is written.
+  Future<void> _keepBack(TableDef t, Row r, {required bool stamp}) async {
+    if (synced.contains(t.name) && r['deleted_at'] != null) {
+      kept!.marks.add(Mark(t.name, r, stamp: stamp));
+      await del(t, [for (final k in t.pk) r[k]!]);
+    } else if (t.name == 'chats') {
+      kept!.headers.add(r);
+    } else if (t.name == 'blobs') {
+      kept!.touches.add(r);
+    } else if (t.name != 'owner_state') {
+      throw StateError('${t.name}: not a write that a delete makes');
+    }
   }
 
   Future<void> del(TableDef t, List<Object> pk) async {
@@ -255,6 +289,10 @@ final class StoreCore {
   /// quota, a disk error). The call fails, and nothing of it is written or told.
   bool abortBeforeCommit = false;
 
+  /// Armed by a test: run after a delete that only removed has committed and before its
+  /// tombstones are written (a throw there is the page dying).
+  void Function()? afterRemoveOnly;
+
   /// The notices of committed calls, until someone takes them (only when
   /// [StoreOptions.recordNotices]).
   final List<StorageNotice> notices = [];
@@ -364,6 +402,7 @@ final class StoreCore {
         _closeDb();
       }).toJS;
       await _checkVersion();
+      await finishMarks();
     } on StorageError catch (e) {
       refused = e.message;
       refusedCode = e.code;
@@ -489,7 +528,144 @@ final class StoreCore {
     final owner = ownerOf(args);
     // Every write stamps (`owner_state`) and re-checks the schema (`meta`).
     final stores = def.write ? {...def.stores, 'meta', 'owner_state'}.toList() : def.stores;
-    return _run(stores, def.write, (tx) => def.run(tx, args, owner));
+    Future<Object?> run() => _run(stores, def.write, (tx) => def.run(tx, args, owner));
+    if (!def.frees) {
+      // A key made again has to find its tombstone, and the spelling it holds, not the gap a
+      // delete on a full store left.
+      if (def.write && anyMarks(name)) await finishMarks();
+      return run();
+    }
+    final Object? result;
+    try {
+      result = await run();
+    } on StorageError catch (e) {
+      if (!_isFull(e)) rethrow;
+      return _removeOnly(stores, (tx) => def.run(tx, args, owner), e);
+    }
+    // There is room: what an earlier delete on a full store could not write goes in now.
+    await finishMarks();
+    return result;
+  }
+
+  // ---- a full store (full.dart)
+
+  static bool _isFull(Object e) => e is StorageError && e.code == IdbErrorCode.quotaExceeded;
+
+  /// Tombstones one transaction writes from marks.
+  static const int _markBatch = 200;
+
+  /// How old the last touch of released bytes has to be for a delete on a full store to take them.
+  static const int _freeAfterMs = 60000;
+
+  /// A delete the browser refused for lack of room, made again removing only. The marks of its
+  /// tombstones are held before the transaction commits and dropped if it does not, so what was
+  /// deleted is either whole or gone with its marks held; then they are written, if there is room
+  /// now. Where the marks cannot be held the delete fails as it did.
+  Future<Object?> _removeOnly(
+    List<String> stores,
+    Future<Object?> Function(Tx tx) body,
+    StorageError refused,
+  ) async {
+    String? key;
+    Counters counters = const [];
+    var kept = Kept();
+    final Object? result;
+    try {
+      result = await _run(stores, true, (tx) async {
+        final k = tx.kept = Kept();
+        final r = await body(tx);
+        kept = k;
+        if (k.marks.isNotEmpty) {
+          counters = await _counters(tx, k.marks);
+          key = holdMarks(name, counters, k.marks);
+          if (key == null) throw refused;
+        }
+        return r;
+      });
+    } catch (e) {
+      if (key != null) dropMarks(key!);
+      if (_isFull(e)) throw refused;
+      rethrow;
+    }
+    afterRemoveOnly?.call();
+    if (key != null) {
+      try {
+        await _writeMarks(key!, counters, kept.marks, kept);
+      } catch (_) {
+        // No room yet: the marks stay, and the next opening or delete writes them.
+      }
+    }
+    return result;
+  }
+
+  /// Each owner's change counter, as this transaction found it (it writes none).
+  Future<Counters> _counters(Tx tx, List<Mark> marks) async => [
+    for (final owner in {for (final m in marks) m.row['owner_id']! as String})
+      (owner, await _counter(tx, owner)),
+  ];
+
+  Future<int> _counter(Tx tx, String owner) async =>
+      ((await tx.get(table('owner_state'), [owner]))?['change_seq'] as int?) ?? 0;
+
+  /// Writes the tombstones of the marks under [key], a batch a transaction, and drops the entry. A
+  /// mark writes only where no row has its key: the delete did not commit, or the person has made
+  /// the same key again since - either way the row stays and the mark goes. [now] is what the call
+  /// that made the marks also has to write.
+  Future<void> _writeMarks(String key, Counters counters, List<Mark> marks, [Kept? now]) async {
+    final stores = [...synced, 'blobs', 'meta', 'owner_state'];
+    for (var from = 0; from == 0 || from < marks.length; from += _markBatch) {
+      await _run(stores, true, (tx) async {
+        // Another database under this name (deleted, and made again): its counter began again.
+        for (final (owner, at) in counters) {
+          if (await _counter(tx, owner) < at) return;
+        }
+        for (final mark in marks.skip(from).take(_markBatch)) {
+          final t = table(mark.table);
+          if (await tx.get(t, [for (final k in t.pk) mark.row[k]!]) != null) continue;
+          final row = mark.stamp
+              ? {...mark.row, 'change_seq': await nextSeq(tx, mark.row['owner_id']! as String)}
+              : mark.row;
+          tx.tick();
+          await tx.put(t, row);
+        }
+        if (now != null && from + _markBatch >= marks.length) await _writeNow(tx, now);
+      });
+    }
+    dropMarks(key);
+  }
+
+  /// The headers and blob touches a delete kept back, on the rows that are still there.
+  Future<void> _writeNow(Tx tx, Kept now) async {
+    final chats = table('chats');
+    for (final header in now.headers) {
+      final owner = header['owner_id']! as String;
+      final chat = await tx.get(chats, [owner, header['id']! as String]);
+      if (chat == null || chat['deleted_at'] != null) continue;
+      final at = header['content_at']! as int;
+      if (at > (chat['content_at']! as int)) chat['content_at'] = at;
+      chat['change_seq'] = await nextSeq(tx, owner);
+      chat['updated_at'] = header['updated_at'];
+      await tx.put(chats, chat);
+    }
+    final blobs = table('blobs');
+    for (final touch in now.touches) {
+      final blob = await tx.get(blobs, [touch['owner_id']! as String, touch['sha256']! as String]);
+      if (blob == null) continue;
+      if ((touch['last_touched']! as int) <= (blob['last_touched']! as int)) continue;
+      await tx.put(blobs, {...blob, 'last_touched': touch['last_touched']});
+    }
+  }
+
+  /// Writes the tombstones that deletes on a full store left as marks, as far as there is room.
+  /// Never fails: what cannot be written stays for the next time.
+  Future<void> finishMarks() async {
+    for (final held in heldMarks(name)) {
+      try {
+        await _writeMarks(held.key, held.counters, held.marks);
+      } catch (_) {
+        // Kept for the next time.
+      }
+    }
   }
 
   /// Runs [body] as one transaction over [stores]: committed when it returns and the browser says
@@ -683,16 +859,37 @@ final class StoreCore {
       r['sha256']! as String,
   ];
 
-  /// Releases every reference [holder] held.
-  Future<void> dropRefs(Tx tx, String owner, String kind, String holder) async {
+  /// Releases every reference [holder] held. [writtenAt] is when the holder was last written: on
+  /// a full store the bytes then go with it ([_freeBlob]); otherwise the collector takes them
+  /// after the grace.
+  Future<void> dropRefs(Tx tx, String owner, String kind, String holder, {int? writtenAt}) async {
     for (final sha in await holderRefs(tx, owner, kind, holder)) {
       tx.tick();
       await tx.del(table('blob_refs'), [owner, sha, kind, holder]);
+      final full = tx.kept != null && writtenAt != null;
+      if (full && await _freeBlob(tx, owner, sha, writtenAt)) continue;
       await touchBlob(tx, owner, sha);
     }
   }
 
-  /// Marks a row deleted: a fresh change number, `deletedAt` now.
+  /// The one exception to the grace, on a full store only: the bytes a delete has just released go
+  /// in its own transaction, if nothing else references them, nothing has touched them since their
+  /// holder was written, and that touch is a minute old. Bytes stored a moment ago may be about to
+  /// be referenced by a write that has not run yet (another tab's): the collector takes those.
+  Future<bool> _freeBlob(Tx tx, String owner, String sha, int writtenAt) async {
+    final held = await tx.count(table('blob_refs'), lower: [owner, sha], upper: [owner, sha, top]);
+    if (held > 0) return false;
+    final blob = await tx.get(table('blobs'), [owner, sha]);
+    if (blob == null) return false;
+    final touched = blob['last_touched']! as int;
+    if (touched > writtenAt || now() - touched < _freeAfterMs) return false;
+    await tx.delPrefix(table('blob_parts'), [owner, sha]);
+    await tx.del(table('blobs'), [owner, sha]);
+    return true;
+  }
+
+  /// Marks a row deleted: a fresh change number, `deletedAt` now, and nothing left of what it held,
+  /// in the one write (tombstone.dart).
   Future<void> tombstone(Tx tx, String tableName, List<Object> pk, String owner) async {
     final t = table(tableName);
     final s = await stamp(tx, owner);
@@ -702,7 +899,7 @@ final class StoreCore {
     row['change_seq'] = s.seq;
     row['updated_at'] = s.at;
     row['deleted_at'] = s.at;
-    await tx.put(t, row);
+    await tx.bury(t, blanked(tableName, row));
   }
 
   /// A chat's header after its content changed. `contentAt` only moves forward: a window whose

@@ -61,6 +61,7 @@ export type MemoryFault =
   | 'utf16Order'
   | 'globalSeq'
   | 'collectKeepsIncomplete'
+  | 'collectIgnoresRefs'
   | 'commitSkipsHash'
   | 'commitSkipsSize'
   | 'commitSkipsGap'
@@ -87,6 +88,15 @@ export type MemoryFault =
   | 'putDropsLegacyKey'
   | 'listIgnoresSession'
   | 'toOrdInclusive'
+  // What a tombstone keeps: one table's delete leaving what was there, or taking the key's old
+  // spelling too, and what the scrub of old tombstones must not do.
+  | `keepsTombstone:${SyncedTable}`
+  | 'tombstoneDropsLegacyKey'
+  | 'scrubTouchesLive'
+  | 'scrubStamps'
+  | 'scrubOneOwner'
+  | 'scrubIgnoresLimit'
+  | 'scrubStopsAtTable'
 
 export interface IMemoryOptions {
   faults?: MemoryFault[]
@@ -149,8 +159,9 @@ const PK: Record<Table, string[]> = {
   import_state: ['store'],
 }
 
-// The tables whose rows carry the shared sync fields (deletedAt).
-const SYNCED: Table[] = [
+// The tables whose rows carry the shared sync fields (deletedAt), in the order the scrub of old
+// tombstones walks them.
+const SYNCED = [
   'chats',
   'messages',
   'runs',
@@ -159,7 +170,23 @@ const SYNCED: Table[] = [
   'lessons',
   'memory_facts',
   'kv',
-]
+] as const satisfies readonly Table[]
+type SyncedTable = (typeof SYNCED)[number]
+
+// What a tombstone holds in every column that is not its key (`legacyKey` with it), `changeSeq`,
+// `updatedAt` or `deletedAt`. Written here a second time on purpose: the runner holds a dump to the
+// `x-tombstone` of spec/model.schema.json, and this list is what has to agree with it.
+const RECORD_BLANK: Row = { json: null }
+const BLANK: Record<SyncedTable, Row> = {
+  chats: { title: '', createdAt: 0, contentAt: 0, usage: null, source: null },
+  messages: { ord: 0, json: null },
+  runs: { sessionId: null, status: '', resumable: false, snapshot: null },
+  files: { size: 0, mime: null, encoding: 'utf8', sha256: null, inline: '' },
+  skills: RECORD_BLANK,
+  lessons: RECORD_BLANK,
+  memory_facts: RECORD_BLANK,
+  kv: RECORD_BLANK,
+}
 
 const sha256Hex = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex')
 const b64 = (bytes: Uint8Array): string => Buffer.from(bytes).toString('base64')
@@ -459,8 +486,14 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
     }
   }
 
-  const tombstone = (tx: Tx, table: Table, key: string, row: Row, owner: string): void => {
-    tx.put(table, key, { ...row, ...stamp(tx, owner), deletedAt: clock })
+  // The one way a row is blanked: it must be a tombstone already.
+  const blanked = (table: SyncedTable, row: Row): Row => ({ ...row, ...BLANK[table] })
+
+  // The mark and the blanking are one write: what was deleted is not there after the call.
+  const tombstone = (tx: Tx, table: SyncedTable, key: string, row: Row, owner: string): void => {
+    const dead = { ...row, ...stamp(tx, owner), deletedAt: clock }
+    const kept = faults.has(`keepsTombstone:${table}`) ? dead : blanked(table, dead)
+    tx.put(table, key, faults.has('tombstoneDropsLegacyKey') ? { ...kept, legacyKey: null } : kept)
   }
 
   // A chat's header after its content changed.
@@ -1221,7 +1254,7 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
     const held = new Set(rowsOf(tx.s, 'blob_refs', owner).map((r) => r.sha256))
     const removed: string[] = []
     for (const b of rowsOf(tx.s, 'blobs', owner)) {
-      if (held.has(b.sha256)) continue
+      if (held.has(b.sha256) && !faults.has('collectIgnoresRefs')) continue
       if (faults.has('collectKeepsIncomplete') && b.complete !== true) continue
       // The grace counts from the last time the bytes were used (a part written, a commit, a
       // reference released), so a long upload or an undo is not collected under its own feet.
@@ -1241,7 +1274,7 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
   }
 
   // skills, lessons, memory facts
-  const recordOps = (group: string, table: Table, kind: INotice['kind']): void => {
+  const recordOps = (group: string, table: SyncedTable, kind: INotice['kind']): void => {
     const out = (r: Row): Row => ({
       id: r.id,
       json: clone(r.json),
@@ -1501,6 +1534,62 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
       }
     }
     return { removed }
+  }
+
+  // The scrub of old tombstones. Its cursor is a place: the table and the primary key of the last
+  // row looked at.
+  const scrubPlace = (cursor: string): { table: number; pk: string[] } => {
+    let v: unknown
+    try {
+      v = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'))
+    } catch {
+      throw new StorageError('invalid_cursor', 'the cursor is not one this operation gave')
+    }
+    const table = Array.isArray(v) ? SYNCED.indexOf(v[2] as SyncedTable) : -1
+    if (
+      !Array.isArray(v) ||
+      v[0] !== 'tombstones.scrub' ||
+      v[1] !== '' ||
+      table < 0 ||
+      v.length !== 3 + PK[SYNCED[table]!].length ||
+      !v.slice(3).every((x) => typeof x === 'string')
+    ) {
+      throw new StorageError('invalid_cursor', 'the cursor is not one this operation gave')
+    }
+    return { table, pk: v.slice(3) as string[] }
+  }
+  writes['tombstones.scrub'] = (tx, a) => {
+    const limit: number = a.limit ?? PAGE_DEFAULT
+    const from = typeof a.cursor === 'string' ? scrubPlace(a.cursor) : undefined
+    let looked = 0
+    let scrubbed = 0
+    let last: string[] = []
+    for (let i = from?.table ?? 0; i < SYNCED.length; i += 1) {
+      const table = SYNCED[i]!
+      const rows = [...tx.s.tables[table].entries()]
+        .map(([key, row]) => ({ key, row, pk: PK[table].map((f) => row[f] as string) }))
+        .sort((x, y) => cmpKey(x.pk, y.pk, []))
+        .filter((r) => from === undefined || i > from.table || cmpKey(r.pk, from.pk, []) > 0)
+      for (const { key, row, pk } of rows) {
+        if (looked === limit && !faults.has('scrubIgnoresLimit')) {
+          return { scrubbed, next: encodeCursor('tombstones.scrub', '', last) }
+        }
+        looked += 1
+        last = [table, ...pk]
+        if (row.deletedAt === null && !faults.has('scrubTouchesLive')) continue
+        if (faults.has('scrubOneOwner') && row.ownerId !== DEFAULT_OWNER) continue
+        const blank = blanked(table, row)
+        if (isDeepStrictEqual(blank, row)) continue
+        tx.put(
+          table,
+          key,
+          faults.has('scrubStamps') ? { ...blank, ...stamp(tx, row.ownerId) } : blank,
+        )
+        scrubbed += 1
+      }
+      if (faults.has('scrubStopsAtTable')) break
+    }
+    return { scrubbed }
   }
 
   // ---- the store and the test hooks

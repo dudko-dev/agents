@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- A delete goes through when the browser is at its quota: it used to fail with `quota_exceeded`
+  and free nothing (a delete writes a tombstone, and the browser refuses every transaction that
+  puts). A refused delete is now made again removing only, in one transaction; the tombstones'
+  keys and times are held in `localStorage` (at most 1 000 000 characters for a database) until
+  they are written. On a full store only, the bytes a delete releases go with it instead of
+  waiting out the collector's grace, when nothing else refers to them and they were last used a
+  minute or more ago.
+- A delete leaves nothing of what was deleted in its tombstone: the title, the messages, a file's
+  inline bytes, type and hash, a run's snapshot and every JSON record are blanked in the same
+  transaction that marks the row. The key of the row stays (a file's path, a skill's name and a
+  settings key are part of it, and `legacy_key` with them). No schema change.
+- `tombstones.scrub` blanks the rows deleted before this, or by an older build open in another tab.
+  `IndexedDbStorage.open` runs it once, 3 seconds after the opening (`scrubAfter`; null for not at
+  all), and `IndexedDbStorage.scrubTombstones()` runs it on demand.
 - A complete blob is judged by its part rows as well as by its manifest. A blob whose manifest still
   added up to the size but which had lost a part row (another window's cleanup, a bug, a browser
   that lost a record) was read as whole: `blobs.has` said yes, a message or a file could take a

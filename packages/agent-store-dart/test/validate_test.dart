@@ -23,7 +23,7 @@ void main() {
   test('it knows every operation of the contract, and no other', () {
     final ops = ((readContractJson('spec/ports.json')! as Map)['ops']! as Map).keys.toSet();
     expect(validator.ops.toSet(), ops);
-    expect(ops.length, 72);
+    expect(ops.length, 73);
   });
 
   group('check', () {

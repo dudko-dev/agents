@@ -25,7 +25,7 @@ export default defineConfig({
   // red build - what fails twice is a failure.
   retries: process.env.CI ? 1 : 0,
   testDir: './e2e',
-  testIgnore: CHROMIUM ? [] : ['**/move-quota.spec.ts', '**/*-measure.spec.ts'],
+  testIgnore: CHROMIUM ? [] : ['**/full.spec.ts', '**/move-quota.spec.ts', '**/*-measure.spec.ts'],
   fullyParallel: false,
   workers: 1,
   timeout: 120_000,

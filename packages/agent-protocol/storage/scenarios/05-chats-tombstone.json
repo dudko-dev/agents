@@ -1,7 +1,7 @@
 {
   "protocolVersion": "1",
   "name": "chats-tombstone",
-  "description": "Deleting a chat leaves tombstones (the messages first, then the header), each with a number of its own; nothing live shows them; writing the key of a tombstone brings it back (a rename does not: it is `not_found`); the device collector removes tombstones older than a time it names.",
+  "description": "Deleting a chat leaves tombstones (the messages first, then the header), each with a number of its own and nothing of what was in it; nothing live shows them; writing the key of a tombstone brings it back (a rename does not: it is `not_found`); the device collector removes tombstones older than a time it names.",
   "steps": [
     { "op": "clock.set", "args": { "now": 1000 } },
     {
@@ -20,7 +20,7 @@
     {
       "op": "conformance.dump",
       "args": { "tables": ["chats", "messages"] },
-      "expect": { "tables": { "chats": [{ "id": "c1", "title": "One", "contentAt": 160, "changeSeq": 8, "updatedAt": 2000, "deletedAt": 2000 }], "messages": [{ "msgId": "m1", "changeSeq": 6, "updatedAt": 2000, "deletedAt": 2000 }, { "msgId": "m2", "changeSeq": 7, "updatedAt": 2000, "deletedAt": 2000 }] } }
+      "expect": { "tables": { "chats": [{ "id": "c1", "title": "", "createdAt": 0, "contentAt": 0, "changeSeq": 8, "updatedAt": 2000, "deletedAt": 2000 }], "messages": [{ "msgId": "m1", "ord": 0, "json": null, "changeSeq": 6, "updatedAt": 2000, "deletedAt": 2000 }, { "msgId": "m2", "ord": 0, "json": null, "changeSeq": 7, "updatedAt": 2000, "deletedAt": 2000 }] } }
     },
     { "op": "chats.delete", "args": { "id": "c1" }, "expect": { "deleted": false } },
     { "op": "messages.put", "args": { "chatId": "c1", "msgId": "m3", "ord": 3, "json": {}, "contentAt": 2100 }, "error": { "code": "not_found" } },

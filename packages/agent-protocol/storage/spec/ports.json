@@ -2953,6 +2953,40 @@
         ]
       }
     },
+    "tombstones.scrub": {
+      "global": true,
+      "port": "housekeeping",
+      "summary": "Blanks what a tombstone still holds from before a tombstone was blank, or from an older build writing beside this one. Walks the synced tables of every owner in the order chats, messages, runs, files, skills, lessons, memory_facts, kv, each by primary key, looks at no more than `limit` rows (tombstones and live rows) after the place `cursor` names, and gives each tombstone among them that still holds something the values of model.schema.json `x-tombstone`. A live row is never written. Writes no `changeSeq`, `updatedAt` or `deletedAt`, sends no notice, and a row already blank is not written. Answers how many rows it changed, and `next` when rows are left to look at.",
+      "params": {
+        "properties": {
+          "limit": {
+            "$ref": "#/$defs/Limit"
+          },
+          "cursor": {
+            "$ref": "#/$defs/Cursor"
+          }
+        }
+      },
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "scrubbed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "next": {
+            "$ref": "#/$defs/Cursor"
+          }
+        },
+        "required": [
+          "scrubbed"
+        ]
+      },
+      "errors": [
+        "invalid_cursor"
+      ]
+    },
     "store.info": {
       "global": true,
       "port": "store",
