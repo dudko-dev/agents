@@ -1,7 +1,7 @@
 // The look and the language for a start's first moments, before it has its store: after the move
 // the settings are in the new store, and what `localStorage` holds of them is the old copy.
 import { isLocale } from '../i18n/detect.ts'
-import { appearanceOf, readLocalSettings, type AppSettings } from '../state/settings.ts'
+import { appearanceOf, readLocalLook, type AppSettings } from '../state/settings.ts'
 import { storageKey } from '../storage.ts'
 
 export type Look = Pick<AppSettings, 'appearance' | 'language'>
@@ -29,7 +29,7 @@ export const readLook = (): Look | undefined => {
 
 export const keepLook = ({ appearance, language }: Look): void => {
   try {
-    const copy = readLocalSettings()
+    const copy = readLocalLook()
     if (copy.appearance === appearance && copy.language === language)
       localStorage.removeItem(storageKey('look'))
     else localStorage.setItem(storageKey('look'), JSON.stringify({ appearance, language }))
