@@ -15,10 +15,17 @@ use super::{PostgresStorage, bigint, number, schema, text, transact};
 use crate::storage::checks;
 use async_trait::async_trait;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::sync::PoisonError;
+use std::time::{Duration, Instant};
 use tokio_postgres::types::Type;
 
 /// The most numbers pgvector keeps in a `vector`.
 const PGVECTOR_MAX_DIM: u32 = 16_000;
+/// How long a table that could not be made is not asked for again: asking takes a lock that
+/// every owner's new table waits for.
+const NO_TABLE_FOR: Duration = Duration::from_secs(60);
+/// How many such answers are remembered.
+const NO_TABLE_KEPT: usize = 1024;
 
 /// Delete a document and its chunks; answers whether the document was there.
 async fn drop_doc(tx: &mut Tx, owner: &str, key: &str) -> StorageResult<bool> {
@@ -546,19 +553,44 @@ impl PostgresStorage {
         }
         .await)?;
         match &self.maintenance {
-            Some(maintenance) if !there => {
-                schema::make_space(
+            Some(maintenance) if !there && !self.said_no(table) => {
+                let made = schema::make_space(
                     &maintenance.pool,
                     &self.schema,
-                    &self.app_role,
                     table,
                     dim,
                     self.max_vector_tables,
                 )
-                .await
+                .await;
+                match made {
+                    Ok(made) => {
+                        if !made {
+                            self.remember_no(table);
+                        }
+                        Ok(made)
+                    }
+                    // The maintenance connection is down: the vectors of this call are bytes.
+                    Err(_) => Ok(false),
+                }
             }
             _ => Ok(there),
         }
+    }
+
+    fn said_no(&self, table: &str) -> bool {
+        let no = self.no_space.lock().unwrap_or_else(PoisonError::into_inner);
+        no.get(table).is_some_and(|at| at.elapsed() < NO_TABLE_FOR)
+    }
+
+    fn remember_no(&self, table: &str) {
+        let mut no = self.no_space.lock().unwrap_or_else(PoisonError::into_inner);
+        if no.len() >= NO_TABLE_KEPT {
+            no.retain(|_, at| at.elapsed() < NO_TABLE_FOR);
+            if no.len() >= NO_TABLE_KEPT {
+                no.clear();
+            }
+        }
+        no.insert(table.into(), Instant::now());
     }
 }
 

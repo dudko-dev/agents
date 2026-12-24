@@ -1523,7 +1523,7 @@ impl BlobPort for MemoryStorage {
             }
             tx.rows.row()?;
             blob.complete = true;
-            blob.last_touched = tx.now;
+            blob.last_touched = blob.last_touched.max(tx.now);
             let size = blob.size;
             tx.s.blobs.insert(k2(o, sha), blob);
             Ok(size)
@@ -1553,8 +1553,9 @@ impl BlobPort for MemoryStorage {
                     sha256: sha.into(),
                     size,
                     complete: true,
-                    created_at: have.map_or(tx.now, |b| b.created_at),
-                    last_touched: tx.now,
+                    created_at: have.as_ref().map_or(tx.now, |b| b.created_at),
+                    // It only moves forward.
+                    last_touched: have.map_or(tx.now, |b| b.last_touched.max(tx.now)),
                 },
             );
             tx.rows.row()?;

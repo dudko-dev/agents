@@ -10,10 +10,13 @@
 //! - `owner_isolation`, for everyone: the rows of the owner the transaction set, and no others;
 //! - `maintenance`, for the role that migrates: every row.
 //!
-//! The application's role is another one, which owns nothing here.
+//! The application's role is another one, which owns nothing here. `connect` asks for exactly
+//! these policies, by name, command and roles.
+//!
+//! `meta` also holds the store's own random id ([`STORE_ID`]), made at migration.
 
 use super::super::conformance::CrashPoint;
-use super::super::{Millis, SCHEMA_VERSION, StorageError, StorageResult};
+use super::super::{Clock, SCHEMA_VERSION, StorageError, StorageResult};
 use super::conn::{Begin, Mode, Pool, SCHEMA_LOCKS, Tx, column, refuse_newer};
 use sha2::{Digest, Sha256};
 use std::fmt::Write;
@@ -40,6 +43,10 @@ pub(super) const OWNER_TABLES: [&str; 17] = [
     "search_chunks",
     "vectors",
 ];
+
+/// The key of `meta` with the store's own id: the first segment of every object's path, so that
+/// stores that share a byte store share no object.
+pub(super) const STORE_ID: &str = "store_id";
 
 /// The columns a synced row ends with.
 const SYNC: &str = "legacy_key text COLLATE \"C\", change_seq bigint NOT NULL, \
@@ -223,7 +230,8 @@ async fn begin(pool: &Arc<Pool>, schema: &str) -> StorageResult<Tx> {
             mode: Mode::Maintenance,
             schema,
             rows: CrashPoint::default().operation(),
-            now: Millis::ZERO,
+            clock: &Clock::system(),
+            lock_timeout: None,
             knows: None,
         },
     )
@@ -357,6 +365,15 @@ async fn migrate_in(tx: &mut Tx, schema: &str, app_role: &str) -> StorageResult<
         &[(&SCHEMA_VERSION.to_string(), Type::TEXT)],
     )
     .await?;
+    tx.exec(
+        "write the store's id",
+        "INSERT INTO meta (key, value) VALUES ($1, $2) ON CONFLICT (key) DO NOTHING",
+        &[
+            (&STORE_ID, Type::TEXT),
+            (&uuid::Uuid::new_v4().simple().to_string(), Type::TEXT),
+        ],
+    )
+    .await?;
     grant(tx, schema, app_role).await
 }
 
@@ -405,7 +422,48 @@ pub(super) async fn check_app_role(tx: &mut Tx, schema: &str) -> StorageResult<S
             "postgres: row level security is not enabled and forced on every table of the schema",
         ));
     }
+    check_policies(tx, schema).await?;
     column(&row, 0)
+}
+
+/// Each table of the schema has the policies it was made with and no other: permissive policies
+/// are ORed, so one more for `public` would open every owner's rows.
+async fn check_policies(tx: &mut Tx, schema: &str) -> StorageResult<()> {
+    let rows = tx
+        .query(
+            "read the policies",
+            "SELECT c.relname::text, quote_ident(pg_get_userbyid(c.relowner)), \
+             COALESCE(string_agg(p.policyname || ' ' || p.permissive || ' ' || p.cmd || ' ' \
+             || (SELECT string_agg(quote_ident(r), ',') FROM unnest(p.roles) AS r), '; ' \
+             ORDER BY p.policyname), '') \
+             FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace \
+             LEFT JOIN pg_policies p ON p.schemaname = n.nspname AND p.tablename = c.relname \
+             WHERE n.nspname = $1 AND c.relkind IN ('r', 'p') GROUP BY c.relname, c.relowner",
+            &[(&schema, Type::TEXT)],
+        )
+        .await?;
+    for row in &rows {
+        let table: String = column(row, 0)?;
+        let owner: String = column(row, 1)?;
+        let maintenance = format!("maintenance PERMISSIVE ALL {owner}");
+        let isolation = "owner_isolation PERMISSIVE ALL public";
+        let expected = if table == "meta" {
+            format!("{maintenance}; readable PERMISSIVE SELECT public")
+        } else if table == "import_state" {
+            maintenance
+        } else if OWNER_TABLES.contains(&table.as_str()) || table.starts_with("vec_") {
+            format!("{maintenance}; {isolation}")
+        } else {
+            // Not a table of this store.
+            continue;
+        };
+        if column::<String>(row, 2)? != expected {
+            return Err(StorageError::invalid(format!(
+                "postgres: the policies of {table} are not the ones it was made with"
+            )));
+        }
+    }
+    Ok(())
 }
 
 /// The pgvector table of one model and dimension. The model's name is free text, so the table is
@@ -419,17 +477,42 @@ pub(super) fn space_table(model: &str, dim: u32) -> String {
     name
 }
 
-/// Where pgvector's types are, when the extension is installed in the database.
+/// Where pgvector's types are, when the extension is installed in the database and this role
+/// may name them.
 pub(super) async fn vector_extension(tx: &mut Tx) -> StorageResult<Option<String>> {
     let row = tx
         .opt(
             "look for pgvector",
             "SELECT n.nspname::text FROM pg_extension e \
-             JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = 'vector'",
+             JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = 'vector' \
+             AND has_schema_privilege(current_user, n.oid, 'USAGE')",
             &[],
         )
         .await?;
     row.map(|row| column(&row, 0)).transpose()
+}
+
+/// Grant on `table` what each role has on `vectors`: every application's role that was migrated
+/// for reaches a table made while the store runs.
+async fn grant_as_vectors(tx: &mut Tx, schema: &str, table: &str) -> StorageResult<()> {
+    let vectors = format!("{}.vectors", quoted(schema));
+    let rows = tx
+        .query(
+            "read the grants",
+            "SELECT CASE WHEN a.grantee = 0 THEN 'PUBLIC' \
+             ELSE quote_ident(pg_get_userbyid(a.grantee)) END, \
+             string_agg(a.privilege_type, ', ' ORDER BY a.privilege_type) \
+             FROM pg_class c, LATERAL aclexplode(c.relacl) a \
+             WHERE c.oid = to_regclass($1) AND a.grantee <> c.relowner GROUP BY a.grantee",
+            &[(&vectors, Type::TEXT)],
+        )
+        .await?;
+    for row in &rows {
+        let (role, rights): (String, String) = (column(row, 0)?, column(row, 1)?);
+        let sql = format!("GRANT {rights} ON {table} TO {role}");
+        tx.batch("grant a vector table", &sql).await?;
+    }
+    Ok(())
 }
 
 /// Make the vector table of a model and dimension, unless there are `max` already or pgvector is
@@ -437,7 +520,6 @@ pub(super) async fn vector_extension(tx: &mut Tx) -> StorageResult<Option<String
 pub(super) async fn make_space(
     pool: &Arc<Pool>,
     schema: &str,
-    app_role: &str,
     table: &str,
     dim: u32,
     max: usize,
@@ -459,14 +541,13 @@ pub(super) async fn make_space(
              PRIMARY KEY (owner_id, model_k, text_hash_k), \
              FOREIGN KEY (owner_id, model_k, text_hash_k) \
              REFERENCES vectors (owner_id, model_k, text_hash_k) ON DELETE CASCADE);\
-             {guard}\
-             GRANT SELECT, INSERT, UPDATE, DELETE ON {table} TO {role};",
+             {guard}",
             ids = named(&["model", "text_hash"]),
             extension = quoted(&extension),
             guard = guarded(table, true),
-            role = quoted(app_role),
         );
         tx.batch("create a vector table", &sql).await?;
+        grant_as_vectors(&mut tx, schema, table).await?;
         Ok(true)
     }
     .await;

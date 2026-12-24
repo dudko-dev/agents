@@ -6,8 +6,9 @@
 use dudko_agent::storage::conformance::{ConformanceBackend, Harness};
 use dudko_agent::storage::rows::Dump;
 use dudko_agent::storage::{
-    BlobHash, ChatView, Clock, ErrorCode, MemoryStorage, MergeBase, Millis, Owner, PageRequest,
-    Placed, StoredChat, StoredMessage, VectorPort, chat_title, legacy_id, merge_chat, place_ords,
+    BLOB_GRACE_MS, BlobHash, BlobPort, ChatView, Clock, ErrorCode, MemoryStorage, MergeBase,
+    Millis, Owner, PageRequest, Placed, StoredChat, StoredMessage, VectorPort, chat_title,
+    legacy_id, merge_chat, place_ords,
 };
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
@@ -240,6 +241,35 @@ async fn guard_vectors_of_a_model_that_is_not_current_are_never_answered() {
 }
 
 // ---- the arguments a backend refuses itself
+
+#[tokio::test]
+async fn guard_last_touched_only_moves_forward() {
+    let start = Millis::new(1_000_000).unwrap();
+    let ahead = Millis::new(1_100_000).unwrap();
+    let clock = Clock::manual(start);
+    let store = MemoryStorage::with_clock(clock.clone());
+    let who = Owner::new("alice").unwrap();
+    let (in_parts, at_once) = (b"in parts".to_vec(), b"at once".to_vec());
+    // Begun with the clock ahead, completed with it behind: by commit, and by put.
+    clock.set(ahead);
+    for data in [&in_parts, &at_once] {
+        let size = data.len() as u64;
+        store
+            .begin_blob(&who, &BlobHash::of(data), size)
+            .await
+            .unwrap();
+    }
+    let sha = BlobHash::of(&in_parts);
+    store
+        .put_blob_part(&who, &sha, 0, in_parts.clone())
+        .await
+        .unwrap();
+    clock.set(start);
+    store.commit_blob(&who, &sha).await.unwrap();
+    store.put_blob(&who, at_once).await.unwrap();
+    clock.advance(BLOB_GRACE_MS as u64 + 50_000);
+    assert!(store.collect_blobs(&who).await.unwrap().is_empty());
+}
 
 #[path = "helpers/storage_limits.rs"]
 mod limits;
