@@ -82,6 +82,9 @@ test('a chat there is no room for is said, copied, kept when left, and saved whe
   await expect(answers(page)).toHaveCount(2)
   await expect(answers(page).last()).toContainText('About bravo.')
   await expect(line(page)).toContainText('The storage is full')
+  // A try the screens above left behind (the hook's own comes after 5 seconds, once) is over
+  // first: it would save before the click, and take the button with it.
+  await page.waitForTimeout(6000)
 
   await refuse(page, 'refusePut', false)
   await line(page).getByRole('button', { name: 'Try again' }).click()
