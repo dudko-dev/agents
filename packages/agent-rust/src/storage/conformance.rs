@@ -404,30 +404,6 @@ fn unique<T: Ord>(what: &str, items: Vec<T>) -> StorageResult<BTreeSet<T>> {
     }
 }
 
-fn filled(what: &str, text: String) -> StorageResult<String> {
-    if text.is_empty() {
-        Err(StorageError::invalid(format!("{what} is empty")))
-    } else {
-        Ok(text)
-    }
-}
-
-/// 1-based places (`fromSeq`, `fromN`).
-fn from_one(what: &str, n: Option<u64>) -> StorageResult<Option<u64>> {
-    if n == Some(0) {
-        Err(StorageError::invalid(format!("{what} starts at 1")))
-    } else {
-        Ok(n)
-    }
-}
-
-fn hashes(list: Vec<String>, max: Option<usize>) -> StorageResult<Vec<String>> {
-    if max.is_some_and(|max| list.len() > max) {
-        return Err(StorageError::invalid("too many hashes"));
-    }
-    list.into_iter().map(|h| filled("a hash", h)).collect()
-}
-
 /// A backend behind the contract's operations by name, arguments and answers as JSON.
 pub struct Harness<B> {
     backend: B,
@@ -490,12 +466,12 @@ impl<B: ConformanceBackend> Harness<B> {
         match op {
             "importState.get" => {
                 let a: ByStore = parse(args)?;
-                answer(backend.import_state(&filled("a store", a.store)?).await?)
+                answer(backend.import_state(&a.store).await?)
             }
             "importState.set" => {
                 let a: SetImport = parse(args)?;
                 let state = ImportState {
-                    store: filled("a store", a.store)?,
+                    store: a.store,
                     last_key: a.last_key,
                     done: a.done,
                 };
@@ -708,9 +684,6 @@ impl<B: ConformanceBackend> Harness<B> {
             }
             "session.append" => {
                 let a: SessionItems = parse(args)?;
-                if a.items.is_empty() {
-                    return Err(StorageError::invalid("items is empty"));
-                }
                 let count = backend
                     .append_session(owner, &a.session_id, a.items)
                     .await?;
@@ -718,7 +691,7 @@ impl<B: ConformanceBackend> Harness<B> {
             }
             "session.read" => {
                 let a: SessionRead = parse(args)?;
-                let from = from_one("fromSeq", a.from_seq)?;
+                let from = a.from_seq;
                 let page = page(a.limit, a.cursor)?;
                 answer(
                     backend
@@ -776,7 +749,7 @@ impl<B: ConformanceBackend> Harness<B> {
             }
             "runs.journalRead" => {
                 let a: JournalRead = parse(args)?;
-                let from = from_one("fromN", a.from_n)?;
+                let from = a.from_n;
                 let page = page(a.limit, a.cursor)?;
                 answer(backend.read_journal(owner, &a.run_id, from, page).await?)
             }
@@ -895,8 +868,7 @@ impl<B: ConformanceBackend> Harness<B> {
             }
             "vectors.setModel" => {
                 let a: Model = parse(args)?;
-                let model = filled("model", a.model)?;
-                answer(backend.set_vector_model(owner, &model).await?)
+                answer(backend.set_vector_model(owner, &a.model).await?)
             }
             "vectors.model" => {
                 let Nothing {} = parse(args)?;
@@ -904,25 +876,17 @@ impl<B: ConformanceBackend> Harness<B> {
             }
             "vectors.put" => {
                 let a: PutVectors = parse(args)?;
-                let model = filled("model", a.model)?;
-                if a.items.is_empty() {
-                    return Err(StorageError::invalid("items is empty"));
-                }
                 let items = a
                     .items
                     .into_iter()
-                    .map(|v| {
-                        if v.dim == 0 {
-                            return Err(StorageError::invalid("dim starts at 1"));
-                        }
-                        Ok(VectorItem {
-                            text_hash: filled("textHash", v.text_hash)?,
-                            dim: v.dim,
-                            vec: v.vec.0,
-                        })
+                    .map(|v| VectorItem {
+                        text_hash: v.text_hash,
+                        dim: v.dim,
+                        vec: v.vec.0,
                     })
-                    .collect::<StorageResult<_>>()?;
-                Ok(json!({ "count": backend.put_vectors(owner, &model, items).await? }))
+                    .collect();
+                let count = backend.put_vectors(owner, &a.model, items).await?;
+                Ok(json!({ "count": count }))
             }
             "vectors.list" => {
                 let a: Paged = parse(args)?;
@@ -931,8 +895,7 @@ impl<B: ConformanceBackend> Harness<B> {
             }
             "vectors.keep" => {
                 let a: Hashes = parse(args)?;
-                let keep = hashes(a.hashes, None)?;
-                Ok(json!({ "removed": backend.keep_vectors(owner, keep).await? }))
+                Ok(json!({ "removed": backend.keep_vectors(owner, a.hashes).await? }))
             }
             "vectors.clear" => {
                 let Nothing {} = parse(args)?;
@@ -944,14 +907,12 @@ impl<B: ConformanceBackend> Harness<B> {
             }
             "vectors.get" => {
                 let a: ModelHashes = parse(args)?;
-                let model = filled("model", a.model)?;
-                let want = hashes(a.hashes, Some(500))?;
-                Ok(json!({ "items": backend.get_vectors(owner, &model, want).await? }))
+                let items = backend.get_vectors(owner, &a.model, a.hashes).await?;
+                Ok(json!({ "items": items }))
             }
             "vectors.delete" => {
                 let a: Hashes = parse(args)?;
-                let gone = hashes(a.hashes, Some(500))?;
-                Ok(json!({ "removed": backend.delete_vectors(owner, gone).await? }))
+                Ok(json!({ "removed": backend.delete_vectors(owner, a.hashes).await? }))
             }
             "tombstones.purge" => {
                 let a: Purge = parse(args)?;
@@ -962,7 +923,8 @@ impl<B: ConformanceBackend> Harness<B> {
     }
 
     /// Serve the runner over stdio until stdin closes: a first line that names the backend, then
-    /// an answer for every request line. Nothing else may be written to stdout.
+    /// an answer for every request line. Nothing else may be written to stdout. The backend is
+    /// closed at the end.
     pub async fn serve(mut self, name: &str, version: &str) -> std::io::Result<()> {
         let mut out = tokio::io::stdout();
         let hello = json!({ "harness": { "backend": name, "version": version } });
@@ -1000,7 +962,7 @@ impl<B: ConformanceBackend> Harness<B> {
             out.write_all(line(&reply).as_bytes()).await?;
             out.flush().await?;
         }
-        Ok(())
+        self.backend.close().await.map_err(std::io::Error::other)
     }
 }
 

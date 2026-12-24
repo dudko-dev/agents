@@ -6,6 +6,9 @@
   chats, messages, session context, runs, files, blobs, records, settings, the search index and
   vectors (every operation per owner), `MemoryStorage`, and `storage::conformance`, which puts a
   backend through the contract's scenarios. Nothing else of the crate uses it yet.
+- Cargo feature `storage-sqlite` (off by default): `storage::sqlite::SqliteStorage`, the storage
+  ports over one SQLite file (compiled in through `rusqlite`), with blobs as files beside it. The
+  schema is the Dart SQLite store's, so one file opens in both.
 - `serde_json` is built with `float_roundtrip`: a number is read back as exactly the double it was
   written from (it could differ in the last bit).
 - `FileGatewayStore`: a gateway opened on the directory while the last one still wrote the run it interrupted could end that turn as failed (`cannot write ... .tmp: No such file or directory`) instead of going on with it. Each write has a temporary file of its own now.

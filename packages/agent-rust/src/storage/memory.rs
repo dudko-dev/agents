@@ -738,6 +738,7 @@ fn chat_sort(header: &ChatHeader) -> (Reverse<Millis>, Reverse<Millis>, String) 
 #[async_trait]
 impl ChatPort for MemoryStorage {
     async fn put_chat(&self, owner: &Owner, chat: ChatPut) -> StorageResult<ChatHeader> {
+        checks::json(&chat.usage)?;
         self.write(|tx| {
             let id = chat.key.id().as_str();
             let kept =
@@ -847,6 +848,7 @@ fn message_out(row: &MessageRow) -> Message {
 #[async_trait]
 impl MessagePort for MemoryStorage {
     async fn put_message(&self, owner: &Owner, message: MessagePut) -> StorageResult<Stamp> {
+        checks::json(&message.json)?;
         self.write(|tx| {
             let chat_id = message.chat_id.as_str();
             let chat =
@@ -956,6 +958,7 @@ impl MessagePort for MemoryStorage {
     }
 
     async fn save_chat(&self, owner: &Owner, chat: SaveChat) -> StorageResult<SavedChat> {
+        checks::json(&chat.usage)?;
         self.write(|tx| {
             let stored =
                 tx.s.live_chat(owner, &chat.id)
@@ -981,6 +984,7 @@ impl MessagePort for MemoryStorage {
     }
 
     async fn patch_chat(&self, owner: &Owner, patch: PatchChat) -> StorageResult<Patched> {
+        checks::json(&patch.usage)?;
         self.write(|tx| {
             let stored =
                 tx.s.live_chat(owner, &patch.id)
@@ -1036,6 +1040,8 @@ impl SessionPort for MemoryStorage {
         session_id: &Id,
         items: Vec<Value>,
     ) -> StorageResult<u64> {
+        checks::appended(&items)?;
+        items.iter().try_for_each(checks::json)?;
         self.write(|tx| {
             let last = session_keys(&tx.s, owner, session_id)
                 .last()
@@ -1053,6 +1059,7 @@ impl SessionPort for MemoryStorage {
         from_seq: Option<u64>,
         page: PageRequest,
     ) -> StorageResult<Page<SessionItem>> {
+        checks::from_one("fromSeq", from_seq)?;
         self.read(|s| {
             let keyset = Keyset::new("session.read", Some(owner), &(session_id, from_seq));
             let items = s
@@ -1080,6 +1087,7 @@ impl SessionPort for MemoryStorage {
         session_id: &Id,
         items: Vec<Value>,
     ) -> StorageResult<u64> {
+        items.iter().try_for_each(checks::json)?;
         self.write(|tx| {
             for key in session_keys(&tx.s, owner, session_id) {
                 tx.rows.row()?;
@@ -1117,6 +1125,7 @@ fn journal_of<'a>(
 #[async_trait]
 impl RunPort for MemoryStorage {
     async fn save_run(&self, owner: &Owner, run: RunSave) -> StorageResult<Stamp> {
+        checks::json(&run.snapshot)?;
         self.write(|tx| {
             let id = run.run.id().as_str();
             let key = k2(owner.as_str(), id);
@@ -1223,6 +1232,7 @@ impl RunPort for MemoryStorage {
         entry_id: &Id,
         json: Value,
     ) -> StorageResult<JournalAppended> {
+        checks::json(&json)?;
         self.write(|tx| {
             let key = k3(owner.as_str(), run_id.as_str(), entry_id.as_str());
             if let Some(entry) = tx.s.run_journal.get(&key) {
@@ -1258,6 +1268,7 @@ impl RunPort for MemoryStorage {
         from_n: Option<u64>,
         page: PageRequest,
     ) -> StorageResult<Page<JournalItem>> {
+        checks::from_one("fromN", from_n)?;
         self.read(|s| {
             let keyset = Keyset::new("runs.journalRead", Some(owner), &(run_id, from_n));
             let items = journal_of(s, owner, run_id)
@@ -1647,6 +1658,7 @@ impl RecordPort for MemoryStorage {
         key: RecordKey,
         json: Value,
     ) -> StorageResult<Stamp> {
+        checks::json(&json)?;
         self.write(|tx| {
             let id = key.id().as_str();
             let at = k2(owner.as_str(), id);
@@ -1745,6 +1757,7 @@ impl SettingsPort for MemoryStorage {
         key: RecordKey,
         json: Value,
     ) -> StorageResult<Stamp> {
+        checks::json(&json)?;
         self.write(|tx| {
             let id = key.id().as_str();
             let at = k3(owner.as_str(), ns.as_str(), id);
@@ -1926,6 +1939,7 @@ fn vector_out(r: &VectorRow) -> VectorItem {
 #[async_trait]
 impl VectorPort for MemoryStorage {
     async fn set_vector_model(&self, owner: &Owner, model: &str) -> StorageResult<VectorModelSet> {
+        checks::model(model)?;
         self.write(|tx| {
             let o = owner.as_str();
             let mut cleared = 0;
@@ -1950,6 +1964,7 @@ impl VectorPort for MemoryStorage {
         model: &str,
         items: Vec<VectorItem>,
     ) -> StorageResult<u64> {
+        checks::vectors(model, &items)?;
         self.write(|tx| {
             let o = owner.as_str();
             let current = tx.s.vectors_model(o);
@@ -2005,6 +2020,7 @@ impl VectorPort for MemoryStorage {
     }
 
     async fn keep_vectors(&self, owner: &Owner, hashes: Vec<String>) -> StorageResult<u64> {
+        checks::hashes(&hashes)?;
         let keep: HashSet<String> = hashes.into_iter().collect();
         self.write(|tx| tx.remove_vectors(owner.as_str(), |v| !keep.contains(&v.text_hash)))
     }
@@ -2032,6 +2048,8 @@ impl VectorPort for MemoryStorage {
         model: &str,
         hashes: Vec<String>,
     ) -> StorageResult<Vec<VectorItem>> {
+        checks::model(model)?;
+        checks::some_hashes(&hashes)?;
         self.read(|s| {
             let o = owner.as_str();
             if s.vectors_model(o).as_deref() != Some(model) {
@@ -2047,6 +2065,7 @@ impl VectorPort for MemoryStorage {
     }
 
     async fn delete_vectors(&self, owner: &Owner, hashes: Vec<String>) -> StorageResult<u64> {
+        checks::some_hashes(&hashes)?;
         let gone: HashSet<String> = hashes.into_iter().collect();
         self.write(|tx| tx.remove_vectors(owner.as_str(), |v| gone.contains(&v.text_hash)))
     }
@@ -2064,6 +2083,7 @@ impl StorePort for MemoryStorage {
     }
 
     async fn import_state(&self, store: &str) -> StorageResult<Option<ImportState>> {
+        checks::store_name(store)?;
         self.read(|s| {
             Ok(s.import_state.get(store).map(|r| ImportState {
                 store: r.store.clone(),
@@ -2074,6 +2094,7 @@ impl StorePort for MemoryStorage {
     }
 
     async fn set_import_state(&self, state: ImportState) -> StorageResult<ImportState> {
+        checks::store_name(&state.store)?;
         self.write(|tx| {
             tx.rows.row()?;
             tx.s.import_state.insert(
