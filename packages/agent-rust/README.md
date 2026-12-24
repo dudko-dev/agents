@@ -1146,6 +1146,8 @@ transaction, deletes leave tombstones, keyset paging, a chat saved by two window
 - A backend implements the port traits (`ChatPort`, `MessagePort`, ...), together
   `StorageBackend`, for an embedded database or a server one. Every operation takes an `Owner`:
   `Owner::local()` on a device, the signed-in user on a server; owners never see each other's data.
+- A stored value may nest arrays and objects 1,000 deep; a deeper one is refused
+  (`invalid_argument`). Code that clones or serializes a value that deep needs the stack for it.
 - `MemoryStorage` keeps everything in memory, for tests and short-lived use.
 - `storage::conformance` puts a backend through the contract's shared scenarios.
 
@@ -1201,7 +1203,6 @@ store.close().await?;
   (`schema_too_new`) and left untouched.
 - **The same file as in Dart:** the schema is that of the Dart package
   `dudko_agent_store_sqlite`; a file either made opens in the other.
-- A value nested more than 127 deep is refused (`invalid_argument`): it could not be read back.
 
 The agent's own memory and the gateway keep their data as before: they do not use these ports yet.
 

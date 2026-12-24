@@ -1,6 +1,7 @@
 //! The names and values of the ports. A name or a time is checked when it is made; what an
 //! operation answers is plain data.
 
+use super::checks;
 use super::error::{StorageError, StorageResult};
 use super::keys::legacy_id;
 use base64::Engine;
@@ -370,6 +371,7 @@ impl ChatMessage {
     /// `invalid_argument` for a value that is not a `ChatMessage` of the contract: an object with
     /// `id` and `role`, whose fields the rules read are of their types.
     pub fn new(json: Value) -> StorageResult<Self> {
+        checks::json(&json)?;
         let invalid = |what: &str| StorageError::invalid(format!("a chat message: {what}"));
         let object = json.as_object().ok_or_else(|| invalid("not an object"))?;
         let id = object

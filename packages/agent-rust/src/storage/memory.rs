@@ -738,6 +738,7 @@ fn chat_sort(header: &ChatHeader) -> (Reverse<Millis>, Reverse<Millis>, String) 
 #[async_trait]
 impl ChatPort for MemoryStorage {
     async fn put_chat(&self, owner: &Owner, chat: ChatPut) -> StorageResult<ChatHeader> {
+        checks::json(&chat.usage)?;
         self.write(|tx| {
             let id = chat.key.id().as_str();
             let kept =
@@ -847,6 +848,7 @@ fn message_out(row: &MessageRow) -> Message {
 #[async_trait]
 impl MessagePort for MemoryStorage {
     async fn put_message(&self, owner: &Owner, message: MessagePut) -> StorageResult<Stamp> {
+        checks::json(&message.json)?;
         self.write(|tx| {
             let chat_id = message.chat_id.as_str();
             let chat =
@@ -956,6 +958,7 @@ impl MessagePort for MemoryStorage {
     }
 
     async fn save_chat(&self, owner: &Owner, chat: SaveChat) -> StorageResult<SavedChat> {
+        checks::json(&chat.usage)?;
         self.write(|tx| {
             let stored =
                 tx.s.live_chat(owner, &chat.id)
@@ -981,6 +984,7 @@ impl MessagePort for MemoryStorage {
     }
 
     async fn patch_chat(&self, owner: &Owner, patch: PatchChat) -> StorageResult<Patched> {
+        checks::json(&patch.usage)?;
         self.write(|tx| {
             let stored =
                 tx.s.live_chat(owner, &patch.id)
@@ -1037,6 +1041,7 @@ impl SessionPort for MemoryStorage {
         items: Vec<Value>,
     ) -> StorageResult<u64> {
         checks::appended(&items)?;
+        items.iter().try_for_each(checks::json)?;
         self.write(|tx| {
             let last = session_keys(&tx.s, owner, session_id)
                 .last()
@@ -1082,6 +1087,7 @@ impl SessionPort for MemoryStorage {
         session_id: &Id,
         items: Vec<Value>,
     ) -> StorageResult<u64> {
+        items.iter().try_for_each(checks::json)?;
         self.write(|tx| {
             for key in session_keys(&tx.s, owner, session_id) {
                 tx.rows.row()?;
@@ -1119,6 +1125,7 @@ fn journal_of<'a>(
 #[async_trait]
 impl RunPort for MemoryStorage {
     async fn save_run(&self, owner: &Owner, run: RunSave) -> StorageResult<Stamp> {
+        checks::json(&run.snapshot)?;
         self.write(|tx| {
             let id = run.run.id().as_str();
             let key = k2(owner.as_str(), id);
@@ -1225,6 +1232,7 @@ impl RunPort for MemoryStorage {
         entry_id: &Id,
         json: Value,
     ) -> StorageResult<JournalAppended> {
+        checks::json(&json)?;
         self.write(|tx| {
             let key = k3(owner.as_str(), run_id.as_str(), entry_id.as_str());
             if let Some(entry) = tx.s.run_journal.get(&key) {
@@ -1650,6 +1658,7 @@ impl RecordPort for MemoryStorage {
         key: RecordKey,
         json: Value,
     ) -> StorageResult<Stamp> {
+        checks::json(&json)?;
         self.write(|tx| {
             let id = key.id().as_str();
             let at = k2(owner.as_str(), id);
@@ -1748,6 +1757,7 @@ impl SettingsPort for MemoryStorage {
         key: RecordKey,
         json: Value,
     ) -> StorageResult<Stamp> {
+        checks::json(&json)?;
         self.write(|tx| {
             let id = key.id().as_str();
             let at = k3(owner.as_str(), ns.as_str(), id);

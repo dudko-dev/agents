@@ -98,6 +98,9 @@ pub struct SqliteStorage {
 
 /// The rows one call of the scrub looks at.
 const SCRUB_BATCH: u32 = 500;
+/// The stack of the store's thread, room to read a value [`checks::MAX_DEPTH`] deep (the parsing
+/// recurses). Reserved address space: only what is used is taken.
+const STACK: usize = 16 << 20;
 
 /// What the store does by itself between calls.
 struct Chores {
@@ -203,6 +206,7 @@ impl SqliteStorage {
         };
         std::thread::Builder::new()
             .name("dudko-storage".into())
+            .stack_size(STACK)
             .spawn(move || match core() {
                 Ok(core) => {
                     let now = Instant::now();
@@ -265,6 +269,7 @@ impl SqliteStorage {
 #[async_trait]
 impl ChatPort for SqliteStorage {
     async fn put_chat(&self, owner: &Owner, chat: ChatPut) -> StorageResult<ChatHeader> {
+        checks::json(&chat.usage)?;
         let owner = owner.clone();
         self.write(move |tx| chats::put_chat(tx, &owner, chat))
             .await
@@ -302,6 +307,7 @@ impl ChatPort for SqliteStorage {
 #[async_trait]
 impl MessagePort for SqliteStorage {
     async fn put_message(&self, owner: &Owner, message: MessagePut) -> StorageResult<Stamp> {
+        checks::json(&message.json)?;
         let owner = owner.clone();
         self.write(move |tx| chats::put_message(tx, &owner, message))
             .await
@@ -342,12 +348,14 @@ impl MessagePort for SqliteStorage {
     }
 
     async fn save_chat(&self, owner: &Owner, chat: SaveChat) -> StorageResult<SavedChat> {
+        checks::json(&chat.usage)?;
         let owner = owner.clone();
         self.write(move |tx| chats::save_chat(tx, &owner, chat))
             .await
     }
 
     async fn patch_chat(&self, owner: &Owner, patch: PatchChat) -> StorageResult<Patched> {
+        checks::json(&patch.usage)?;
         let owner = owner.clone();
         self.write(move |tx| chats::patch_chat(tx, &owner, patch))
             .await
@@ -363,6 +371,7 @@ impl SessionPort for SqliteStorage {
         items: Vec<Value>,
     ) -> StorageResult<u64> {
         checks::appended(&items)?;
+        items.iter().try_for_each(checks::json)?;
         let (owner, session_id) = (owner.clone(), session_id.clone());
         self.write(move |tx| records::append_session(tx, &owner, &session_id, items))
             .await
@@ -387,6 +396,7 @@ impl SessionPort for SqliteStorage {
         session_id: &Id,
         items: Vec<Value>,
     ) -> StorageResult<u64> {
+        items.iter().try_for_each(checks::json)?;
         let (owner, session_id) = (owner.clone(), session_id.clone());
         self.write(move |tx| records::replace_session(tx, &owner, &session_id, items))
             .await
@@ -402,6 +412,7 @@ impl SessionPort for SqliteStorage {
 #[async_trait]
 impl RunPort for SqliteStorage {
     async fn save_run(&self, owner: &Owner, run: RunSave) -> StorageResult<Stamp> {
+        checks::json(&run.snapshot)?;
         let owner = owner.clone();
         self.write(move |tx| records::save_run(tx, &owner, run))
             .await
@@ -439,6 +450,7 @@ impl RunPort for SqliteStorage {
         entry_id: &Id,
         json: Value,
     ) -> StorageResult<JournalAppended> {
+        checks::json(&json)?;
         let (owner, run_id, entry_id) = (owner.clone(), run_id.clone(), entry_id.clone());
         self.write(move |tx| records::append_journal(tx, &owner, &run_id, &entry_id, json))
             .await
@@ -561,6 +573,7 @@ impl RecordPort for SqliteStorage {
         key: RecordKey,
         json: Value,
     ) -> StorageResult<Stamp> {
+        checks::json(&json)?;
         let owner = owner.clone();
         self.write(move |tx| records::put_record(tx, &owner, kind, key, json))
             .await
@@ -604,6 +617,7 @@ impl SettingsPort for SqliteStorage {
         key: RecordKey,
         json: Value,
     ) -> StorageResult<Stamp> {
+        checks::json(&json)?;
         let (owner, ns) = (owner.clone(), ns.clone());
         self.write(move |tx| records::put_setting(tx, &owner, &ns, key, json))
             .await

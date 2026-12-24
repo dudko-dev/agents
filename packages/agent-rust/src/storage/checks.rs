@@ -6,6 +6,10 @@
 
 use super::error::{StorageError, StorageResult};
 use super::types::VectorItem;
+use serde_json::Value;
+
+/// The deepest nesting of arrays and objects of a value that is stored.
+pub const MAX_DEPTH: usize = 1000;
 
 /// The most hashes of one `vectors.get` or `vectors.delete`.
 pub const MAX_HASHES: usize = 500;
@@ -17,6 +21,26 @@ fn refuse(why: impl Into<String>) -> StorageResult<()> {
 fn filled(what: &str, text: &str) -> StorageResult<()> {
     if text.is_empty() {
         return refuse(format!("{what} is empty"));
+    }
+    Ok(())
+}
+
+/// A value to be stored: nested at most [`MAX_DEPTH`] deep, so that every backend can read it
+/// back. Walked without recursion: the value may be far deeper.
+pub fn json(value: &Value) -> StorageResult<()> {
+    let mut left = vec![(value, 1usize)];
+    while let Some((value, depth)) = left.pop() {
+        let children: Vec<&Value> = match value {
+            Value::Array(items) => items.iter().collect(),
+            Value::Object(fields) => fields.values().collect(),
+            _ => continue,
+        };
+        if depth > MAX_DEPTH {
+            return refuse(format!(
+                "a value nested more than {MAX_DEPTH} deep cannot be stored"
+            ));
+        }
+        left.extend(children.into_iter().map(|child| (child, depth + 1)));
     }
     Ok(())
 }
