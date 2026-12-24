@@ -44,7 +44,16 @@ export interface OpenOptions {
   onBlocked?: () => void
   /** For tests: the IndexedDB version to open at, above the schema's. */
   idbVersion?: number
+  /**
+   * How long after the opening the store blanks what old tombstones still hold
+   * (`scrubTombstones`), in milliseconds, so that it is not in the way of the first screen; `false`
+   * for not at all. Default: 3000.
+   */
+  scrubAfter?: number | false
 }
+
+/** Rows one transaction of the scrub looks at: what reads of the app wait behind. */
+const SCRUB_BATCH = 200
 
 type Listener<T> = (value: T) => void
 
@@ -91,6 +100,7 @@ export class IndexedDbStorage implements StorageBackend {
   readonly #remote = new Set<Listener<RemoteNotice>>()
   readonly #detachedListeners = new Set<Listener<StoreDetached>>()
   #closed = false
+  #scrub: ReturnType<typeof setTimeout> | undefined
 
   private constructor(
     core: StoreCore,
@@ -117,12 +127,45 @@ export class IndexedDbStorage implements StorageBackend {
       onBlocked: options.onBlocked,
       idbVersion: options.idbVersion,
     })
-    return new IndexedDbStorage(
+    const store = new IndexedDbStorage(
       core,
       databaseName,
       options.instanceId ?? newInstanceId(),
       options.broadcast === false ? null : openChannel(databaseName),
     )
+    const after = options.scrubAfter ?? 3000
+    if (after !== false) store.#scrubLater(after)
+    return store
+  }
+
+  #scrubLater(after: number): void {
+    this.#scrub = setTimeout(() => {
+      // A store that was closed or taken away meanwhile: the next opening goes on.
+      this.scrubTombstones().catch(() => {})
+    }, after)
+  }
+
+  /**
+   * Blanks what tombstones still hold - rows deleted before a delete blanked them, or by an older
+   * build open beside this one - with `tombstones.scrub`, a batch a transaction and a turn of the
+   * event loop between them. Answers how many rows it blanked. `open` runs it once, after
+   * `scrubAfter`; stopped anywhere, the next run does what is left.
+   */
+  async scrubTombstones(): Promise<number> {
+    let blanked = 0
+    let cursor: string | undefined
+    while (!this.#closed) {
+      const args = cursor === undefined ? { limit: SCRUB_BATCH } : { limit: SCRUB_BATCH, cursor }
+      const r = (await this.#core.call('tombstones.scrub', args)) as {
+        scrubbed: number
+        next?: string
+      }
+      blanked += r.scrubbed
+      cursor = r.next
+      if (cursor === undefined) break
+      await new Promise((go) => setTimeout(go, 0))
+    }
+    return blanked
   }
 
   /**
@@ -241,6 +284,7 @@ export class IndexedDbStorage implements StorageBackend {
   async close(): Promise<void> {
     if (this.#closed) return
     this.#closed = true
+    clearTimeout(this.#scrub)
     if (this.#channel) {
       this.#channel.onmessage = null
       this.#channel.close()

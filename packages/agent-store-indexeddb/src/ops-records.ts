@@ -128,7 +128,7 @@ export const opsOfRecords = (c: StoreCore): Record<string, Op> => {
 
   const runSave: Op['run'] = async (tx, a, owner) => {
     const runId: string = a.runId
-    const legacy = c.legacyOf((await runRow(tx, owner, runId))?.legacy_key, a, runId)
+    const legacy = c.legacyOf(await runRow(tx, owner, runId), a, runId)
     const s = await c.stamp(tx, owner)
     tx.tick()
     await tx.put(runs, {
@@ -273,7 +273,7 @@ export const opsOfRecords = (c: StoreCore): Record<string, Op> => {
       }
       size = blob.size
     }
-    const legacy = c.legacyOf((await fileRow(tx, owner, ns, path))?.legacy_key, a, path)
+    const legacy = c.legacyOf(await fileRow(tx, owner, ns, path), a, path)
     const s = await c.stamp(tx, owner)
     tx.tick()
     const row: Row = {
@@ -361,7 +361,7 @@ export const opsOfRecords = (c: StoreCore): Record<string, Op> => {
       ),
       [`${name}.put`]: writeOp([tableName], async (tx, a, owner) => {
         const id: string = a.id
-        const legacy = c.legacyOf((await rowOf(tx, owner, id))?.legacy_key, a, id)
+        const legacy = c.legacyOf(await rowOf(tx, owner, id), a, id)
         const s = await c.stamp(tx, owner)
         tx.tick()
         await tx.put(t, {
@@ -402,7 +402,7 @@ export const opsOfRecords = (c: StoreCore): Record<string, Op> => {
   const kvPut: Op['run'] = async (tx, a, owner) => {
     const ns: string = a.ns
     const key: string = a.key
-    const legacy = c.legacyOf((await kvRow(tx, owner, ns, key))?.legacy_key, a, key)
+    const legacy = c.legacyOf(await kvRow(tx, owner, ns, key), a, key)
     const s = await c.stamp(tx, owner)
     tx.tick()
     await tx.put(kv, {

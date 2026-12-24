@@ -46,6 +46,7 @@ import {
   type Row,
   type TableDef,
 } from './tables.ts'
+import { blanked } from './tombstone.ts'
 import { intactBlob, lensOf, type Args, type Op } from './op.ts'
 import { ArgsValidator, requireArgs } from './validate.ts'
 
@@ -693,10 +694,11 @@ export class StoreCore {
   }
 
   /**
-   * A write that names the key the old store had sets it; one that does not leaves what the row
-   * has, so a later ordinary write cannot lose the original key.
+   * A write that names the key the old store had sets it; one that does not leaves what the live
+   * row has, so a later ordinary write cannot lose the original key. A tombstone has none to give
+   * (an old one that still holds it included): a revival has what its write says.
    */
-  legacyOf(prev: unknown, a: Args, key: string): string | null {
+  legacyOf(prev: Row | null | undefined, a: Args, key: string): string | null {
     const given = a.legacyKey
     if (typeof given === 'string') {
       if (legacyId(given) !== key) {
@@ -707,7 +709,8 @@ export class StoreCore {
       }
       return given
     }
-    return (prev as string | null | undefined) ?? null
+    if (prev == null || prev.deleted_at != null) return null
+    return (prev.legacy_key as string | null) ?? null
   }
 
   /**
@@ -820,7 +823,10 @@ export class StoreCore {
     }
   }
 
-  /** Marks a row deleted: a fresh change number, `deletedAt` now. */
+  /**
+   * Marks a row deleted: a fresh change number, `deletedAt` now, and nothing left of what it held,
+   * in the one write (tombstone.ts).
+   */
   async tombstone(tx: Tx, tableName: string, pk: KeyPart[], owner: string): Promise<void> {
     const t = table(tableName)
     const s = await this.stamp(tx, owner)
@@ -830,7 +836,7 @@ export class StoreCore {
     row.change_seq = s.seq
     row.updated_at = s.at
     row.deleted_at = s.at
-    await tx.put(t, row)
+    await tx.put(t, blanked(tableName, row))
   }
 
   /**
