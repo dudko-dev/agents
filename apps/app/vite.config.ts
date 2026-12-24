@@ -367,6 +367,10 @@ const appShell = (): Plugin => ({
         )
       )
         add(c)
+    // A build with the storage switch loads these before anything is drawn (`main.tsx`): a start
+    // without the network needs them as it needs the entry.
+    for (const c of chunks)
+      if (/\/src\/switch\/(run\.tsx|known\.ts)$/.test(c.facadeModuleId ?? '')) add(c)
     for (const name of WORKER_FILES) if (bundle[name]) shell.add(name)
 
     const html = bundle['index.html']
