@@ -59,7 +59,12 @@ const makePicture = async (page: Page) => {
 }
 const viewer = (page: Page) => page.getByRole('dialog')
 const expectFitted = async (page: Page) => {
-  const box = (await viewer(page).locator('.awr-viewer__img').boundingBox())!
+  const shown = viewer(page).locator('img.awr-viewer__img')
+  // It has no size until it is loaded.
+  await expect
+    .poll(() => shown.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0)
+  const box = (await shown.boundingBox())!
   const size = page.viewportSize()!
   expect(box.width).toBeGreaterThan(40)
   expect(box.x).toBeGreaterThanOrEqual(0)
