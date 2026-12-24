@@ -77,19 +77,23 @@ test('a scenario of an optional operation is skipped by a backend without it, an
     [
       ['chat-patch', 'messages.patchChat'],
       ['vectors-by-hash', 'vectors.forget'],
+      ['tombstone-patch', 'messages.patchChat'],
     ],
   )
   // A backend without any of the three vectors operations skips at the first.
-  const [vectors] = await runStorageScenarios(() => {
-    const backend = createMemoryBackend()
-    return {
-      name: 'refusing',
-      call: (op: string, args: Record<string, unknown>) =>
-        /^vectors\.(forget|get|delete)$/.test(op)
-          ? Promise.reject(new StorageError('invalid_argument', `not implemented: ${op}`))
-          : backend.call(op, args),
-    }
-  }, optional.slice(1))
+  const [vectors] = await runStorageScenarios(
+    () => {
+      const backend = createMemoryBackend()
+      return {
+        name: 'refusing',
+        call: (op: string, args: Record<string, unknown>) =>
+          /^vectors\.(forget|get|delete)$/.test(op)
+            ? Promise.reject(new StorageError('invalid_argument', `not implemented: ${op}`))
+            : backend.call(op, args),
+      }
+    },
+    optional.filter((s) => s.optional === 'vectors.forget'),
+  )
   assert.deepEqual(vectors, {
     scenario: 'vectors-by-hash',
     ok: true,
@@ -97,7 +101,7 @@ test('a scenario of an optional operation is skipped by a backend without it, an
     failures: [],
     skipped: 'vectors.forget',
   })
-  const patch = optional.slice(0, 1)
+  const patch = optional.filter((s) => s.optional === 'messages.patchChat')
   const refusing = (message: string) => () => {
     const backend = createMemoryBackend()
     return {
@@ -111,6 +115,13 @@ test('a scenario of an optional operation is skipped by a backend without it, an
   const without = await runStorageScenarios(refusing('not implemented: messages.patchChat'), patch)
   assert.deepEqual(without, [
     { scenario: 'chat-patch', ok: true, steps: 2, failures: [], skipped: 'messages.patchChat' },
+    {
+      scenario: 'tombstone-patch',
+      ok: true,
+      steps: 4,
+      failures: [],
+      skipped: 'messages.patchChat',
+    },
   ])
   // Any other refusal is a failure.
   const broken = await runStorageScenarios(refusing('not implemented: messages.patch'), patch)

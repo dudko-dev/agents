@@ -1,0 +1,14 @@
+{
+  "protocolVersion": "1",
+  "name": "tombstone-patch",
+  "optional": "messages.patchChat",
+  "description": "A save by what changed leaves the same blank tombstone of a message it removes, and brings one back with nothing of what it held, one written before a delete blanked included.",
+  "steps": [
+    { "op": "clock.set", "args": { "now": 5000 } },
+    { "op": "conformance.load", "args": { "tables": { "chats": [{ "id": "c", "title": "Chat", "createdAt": 100, "contentAt": 120, "usage": null, "source": null, "legacyKey": null, "ownerId": "local", "changeSeq": 1, "updatedAt": 500, "deletedAt": null }], "messages": [{ "chatId": "c", "msgId": "m1", "ord": 1, "json": { "id": "m1", "content": "private" }, "legacyKey": null, "ownerId": "local", "changeSeq": 2, "updatedAt": 500, "deletedAt": null }, { "chatId": "c", "msgId": "m%0A2", "ord": 2, "json": { "id": "m%0A2", "content": "went" }, "legacyKey": "m\n2", "ownerId": "local", "changeSeq": 3, "updatedAt": 900, "deletedAt": 900 }], "owner_state": [{ "ownerId": "local", "changeSeq": 3, "vectorsModel": null }], "meta": [{ "key": "schema_version", "value": "1" }] } }, "expect": {} },
+    { "op": "store.reopen", "args": {}, "expect": {} },
+    { "op": "messages.patchChat", "args": { "id": "c", "since": 1, "title": "Chat", "createdAt": 100, "contentAt": 6000, "put": [{ "json": { "id": "m%0A2", "role": "user", "content": "new", "startedAt": 9 }, "after": null }], "remove": ["m1"] }, "expect": { "stale": false } },
+    { "op": "messages.get", "args": { "chatId": "c", "msgId": "m%0A2" }, "expect": { "legacyKey": null, "json": { "content": "new" } } },
+    { "op": "conformance.dump", "args": { "tables": ["messages"] }, "expect": { "tables": { "messages": [{ "msgId": "m%0A2", "legacyKey": null, "deletedAt": null }, { "msgId": "m1", "ord": 0, "json": null, "legacyKey": null, "deletedAt": 5000 }] } } }
+  ]
+}

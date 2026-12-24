@@ -519,6 +519,7 @@ file has its reference..., and every tombstone is blank).
 | `chats-tombstone`, `tombstone-purge` | tombstones, revival (a rename does not revive), the device collector |
 | `tombstone-blank` | what every delete, and a message a save drops, leaves: the key, the number, the times and nothing else; a revival brings back what is written and nothing old |
 | `tombstone-scrub` | tombstones written before: bounded, resumed after a crash, idempotent, every owner; live rows, numbers and times unchanged; no notice |
+| `tombstone-patch` (optional) | the same for a save by what changed: a removal leaves a blank tombstone, a revival carries nothing |
 | `messages-order` | `ord`, `fromOrd` / `toOrd`, ties by id, page breaks inside a tie, code-point order, `contentAt` never lowered |
 | `session-context`, `runs-journal` | the derived sequences, idempotent journal, the interrupted runs of one session |
 | `files-catalogue` | literal prefixes, code-point order, the 65 536 limit, tombstones |
