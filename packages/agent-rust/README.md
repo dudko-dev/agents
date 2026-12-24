@@ -49,6 +49,8 @@ cargo add dudko-agent
 cargo add dudko-agent --features gateway
 # with the run_js tool (JavaScript in QuickJS; builds QuickJS's C sources, so a C compiler):
 cargo add dudko-agent --features sandbox
+# with the storage ports in Postgres:
+cargo add dudko-agent --features storage-postgres
 ```
 
 The crate needs Rust 1.97 or later (edition 2024) and tokio. TLS is rustls with the system's
@@ -1170,6 +1172,69 @@ assert!(store.get_chat(&me, &Id::new("trip")?).await?.is_some());
 ```
 
 The agent's own memory and the gateway keep their data as before: they do not use these ports yet.
+
+### In Postgres
+
+With the cargo feature `storage-postgres` (off by default; tokio-postgres, rustls with the system's
+roots), `storage::postgres::PostgresStorage` keeps all the ports for many users in one database:
+
+```rust,ignore
+use dudko_agent::storage::postgres::{FsByteStore, PostgresOptions, PostgresStorage};
+use std::sync::Arc;
+
+let bytes = Arc::new(FsByteStore::new("/var/lib/agent/blobs"));
+let store = PostgresStorage::open(
+    &std::env::var("DATABASE_URL")?,       // the application's role
+    &std::env::var("DATABASE_OWNER_URL")?, // the role that owns the schema
+    PostgresOptions::new(bytes),
+)
+.await?;
+```
+
+It uses two roles. The **owner** of the schema (`agent_storage`) goes over all users: migrations,
+the scrub of tombstones, the state of an import, new vector tables. The **application's role** serves
+every request and reaches the rows of the one owner a transaction names.
+
+```sql
+CREATE ROLE agent_owner LOGIN PASSWORD '...';
+CREATE ROLE agent_app LOGIN PASSWORD '...';
+CREATE DATABASE agents OWNER agent_owner ENCODING 'UTF8' TEMPLATE template0;
+-- optional, in that database, by a role that may make extensions:
+CREATE EXTENSION vector;
+```
+
+`open` makes or migrates the schema through the first connection and grants the second what it
+needs; servers that start together do it one at a time. A server that should not hold the owner's
+connection migrates on its own (`PostgresMaintenance::connect(url, "agent_storage")`, then
+`migrate("agent_app")`) and calls `PostgresStorage::connect`: `scrub_tombstones` and the import
+state are then refused, and the vectors of a new model are kept as bytes. In a URL that crosses a
+network, say `sslmode=require` (the default uses TLS only when the server offers it).
+
+**Isolation of owners.** Every table of users' rows has `owner_id` first in its primary key and row
+level security, enabled and forced: a row is visible and writable only in a transaction that named
+its owner, and that ends with the transaction, so a pooled connection carries nothing over.
+`connect` refuses a role this would not hold (a superuser, `BYPASSRLS`, the schema's owner or a
+member of it) and a schema where it was turned off. It guards against a query that forgets its
+owner, not against someone who holds the application's connection string: they can name any owner.
+Keep that string as secret as the data.
+
+**Bytes.** The content of blobs goes to a byte store, one object per part under the owner:
+`FsByteStore` (a directory) or `S3ByteStore` (S3 or a service that speaks its API; `https`, `http`
+on loopback only; signed with the same credential sources as Amazon Bedrock). Two users who store
+the same file get two objects. A byte store belongs to one database: `collect_blobs` removes what
+the database does not name. Back up both together.
+
+**Vectors.** With [pgvector](https://github.com/pgvector/pgvector) (PostgreSQL License) installed,
+each model and dimension has a table of its own with a `vector` column, made when first used, 32 at
+most (`max_vector_tables`). Without the extension - and past that cap, over 16 000 dimensions, or
+for a `NaN` or infinite number - a vector is kept as its bytes. The ports answer the same either
+way; they have no similarity search of their own.
+
+**How the data is stored.** JSON as `json`, not `jsonb`, so a value comes back as it was written;
+times as `bigint` milliseconds; strings ordered by code point (the database must be UTF8). Long ids
+are keyed by their SHA-256, and U+0000, which Postgres keeps in no text, is escaped and comes back
+as it was. Errors name the operation and the SQLSTATE, never a connection string, a value or the
+server's message. `notices()` tells of this process's own writes only.
 
 ## The HTTP + SSE gateway
 

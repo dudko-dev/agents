@@ -13,7 +13,8 @@
 //!   the text that names who holds a blob ([`ref_id`]), ids for keys of an older store
 //!   ([`legacy_id`]), the clock and the change notices.
 //! - [`MemoryStorage`] is a backend in memory; [`conformance`] puts any backend through the
-//!   contract's shared scenarios.
+//!   contract's shared scenarios. `postgres::PostgresStorage` (cargo feature `storage-postgres`)
+//!   is the backend for a server.
 //!
 //! The rules themselves - what is one transaction, what a tombstone keeps, how lists are ordered -
 //! are the contract's README; a backend is right when its scenarios pass.
@@ -26,6 +27,8 @@ mod keys;
 mod memory;
 mod merge;
 mod ports;
+#[cfg(feature = "storage-postgres")]
+pub mod postgres;
 pub mod rows;
 mod types;
 

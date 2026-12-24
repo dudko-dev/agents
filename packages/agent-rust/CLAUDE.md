@@ -216,6 +216,19 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   (`tests/helpers/storage_merge_cases.ts`), the merge, position and legacy-key fixtures, and the
   operations' arguments against `spec/ports.json`; it needs Node and `pnpm install`. Nothing else
   of the crate uses the ports yet.
+  `postgres/` (ONLY with the feature `storage-postgres`): `PostgresStorage` - `mod` (the store,
+  `PostgresMaintenance`, the `transact!` loop, what the ports share), `conn` (the pool, a
+  transaction's set-up: the search path and the owner, local to it; the owner's advisory lock),
+  `schema` (the tables, the policies, the migrations, the check of the application's role, the
+  vector tables), `text` (U+0000 and JSON), one file per group of ports (`chats`, `runs`, `files`,
+  `records`, `search`, `store`), `limits` (the arguments the contract refuses), `hooks` (the
+  conformance hooks), `bytes` (`ByteStore`,
+  `FsByteStore`) and `s3` (`S3ByteStore`, signed with the Bedrock provider's `sign_v4`).
+  `src/bin/storage_postgres_harness.rs` serves it to the contract's runner;
+  `tests/storage_postgres.rs` runs the runner with pgvector and without, the merge cases, the
+  guards and the byte stores against a real Postgres (`pg_support`). With pgvector missing those
+  tests skip, and fail when `CI` is set (the "Rust core" job installs
+  `postgresql-<n>-pgvector`).
 - `src/mcp/` — the MCP client (`connect_mcp_http`), hand-written on `reqwest` as the Dart port's
   is on `http` (no MCP SDK crate): `transport` (Streamable HTTP in both revisions and HTTP+SSE:
   the JSON-RPC exchange, the bounds, the deadlines, `mcp_http_client` - the client that follows
@@ -732,6 +745,24 @@ persons' in one store: the contract's rules are guards (an owner sees nothing of
 operation is one transaction, a tombstone keeps nothing but its key, a blob is read only when
 complete and collected only when nothing holds it, the argument checks). The contract's scenarios
 and fixtures are their tests; a change to one needs its mutation check again.
+
+The Postgres storage (`src/storage/postgres/`, `tests/storage_postgres.rs`, `guard_*`, against a
+real Postgres) - the isolation of owners is a security boundary. Its guards, each with a mutation
+check: row level security enabled AND forced on every table, the policy by `owner_id` for reading
+and for writing (a test that walks every table of the schema, fails on one it does not know, and
+fails when the policy is dropped, widened or turned off); the owner set for the transaction only;
+a role that is a superuser, has `BYPASSRLS`, owns the schema or a table, is a member of the owner
+or of a role a policy names, or a table without forced security, refused at `connect`; no server
+message or connection string in an error; one writer of an owner at a time (the advisory lock);
+migrations one at a time; a newer schema refused; a transaction run again after a serialization
+failure or a deadlock, its notices sent only after its commit; vectors pgvector cannot hold and
+models past the cap kept as bytes; in the byte stores no part of a name leading out of its place,
+files `0600` / `0700`, an object never rewritten, parts read back only at their size, an orphan
+collected only past the grace, S3 signed only over `https` (or loopback) with no redirect
+followed; the limits of `spec/ports.json` no type holds refused before anything is done. A change
+to one needs its mutation check again. Those two concurrency tests hold the
+tables back until every writer waits: a test that only starts them together passes without the
+lock it is there for.
 
 Never put a key in a test, a fixture or a log: `ProviderModelSpec`'s `Debug` leaves the key and the
 headers out, and the secret-scan test builds its key-shaped strings at run time.
