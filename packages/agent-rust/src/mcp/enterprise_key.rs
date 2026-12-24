@@ -173,7 +173,7 @@ impl EnterprisePrivateKey {
                         let key =
                             p521::ecdsa::SigningKey::from_slice(&d).map_err(|_| malformed())?;
                         // As `ring` does: the public point must be the private scalar's.
-                        let point = p521::ecdsa::VerifyingKey::from(&key).to_encoded_point(false);
+                        let point = p521::ecdsa::VerifyingKey::from(&key).to_sec1_point(false);
                         if point.as_bytes() != public.as_slice() {
                             return Err(malformed());
                         }
