@@ -90,7 +90,7 @@ fn hmac_sha256(key: &[u8], data: &str) -> Vec<u8> {
 
 /// RFC 3986 encoding as SigV4 wants it: unreserved characters kept, everything else `%XX`;
 /// `/` kept when `keep_slash`.
-fn uri_encode(s: &str, keep_slash: bool) -> String {
+pub(crate) fn uri_encode(s: &str, keep_slash: bool) -> String {
     let mut out = String::new();
     for b in s.bytes() {
         match b {

@@ -220,13 +220,25 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   (`PortContextStore`) is `ContextStore` on `SessionPort`, with the reading of the files
   `FileGatewayStore` wrote (`tests/storage_context.rs`; change the file's shape or name there and
   here together). The gateway itself does not use the ports.
+  `postgres/` (ONLY with the feature `storage-postgres`): `PostgresStorage` - `mod` (the store,
+  `PostgresMaintenance`, the `transact!` loop, what the ports share), `conn` (the pool, a
+  transaction's set-up: the search path and the owner, local to it; the owner's advisory lock),
+  `schema` (the tables, the policies, the migrations, the check of the application's role, the
+  vector tables), `text` (U+0000 and JSON), one file per group of ports (`chats`, `runs`, `files`,
+  `records`, `search`, `store`), `hooks` (the conformance hooks), `bytes` (`ByteStore`,
+  `FsByteStore`) and `s3` (`S3ByteStore`, signed with the Bedrock provider's `sign_v4`).
+  `src/bin/storage_postgres_harness.rs` serves it to the contract's runner;
+  `tests/storage_postgres.rs` runs the runner with pgvector and without, the merge cases, the
+  guards and the byte stores against a real Postgres (`pg_support`). With pgvector missing those
+  tests skip, and fail when `CI` is set (the "Rust core" job installs
+  `postgresql-<n>-pgvector`).
 - `src/storage/search/` — search over the ports, a port of the web app's
   `apps/app/src/knowledge` as the contract's fixtures hold it (`fixtures/search`; change them
   together): `words` (the tokenizer `t1-basic`), `pieces` (the chunker), `meaning` (vectors, the
   floors per model, the text's hash), `index` (BM25F, the fusion, the results), `mod`
   (`StoredSearch`: what a document's `stamp` and a piece's `terms` hold - raise `FORMAT` when
   either, the chunker or the words change). `tests/storage_search.rs` runs the three fixtures, the
-  order in memory, read back, and over SQLite.
+  order in memory, read back, over SQLite and over Postgres.
 - `src/storage/sqlite/` — ONLY with the cargo feature `storage-sqlite` (rusqlite, SQLite compiled
   in): `schema` (version 1, COPIED statement for statement from the Dart store's
   `packages/agent-store-sqlite-dart/lib/src/schema.dart`, and the migrator: change the two
@@ -356,8 +368,8 @@ version (0.1.0) is published by the owner by hand.
 What the `.crate` carries is `Cargo.toml`'s `exclude`: the library's sources, the README (its
 examples are doc tests, so they must compile from the packaged crate alone), `LICENSE`,
 `CHANGELOG.md` and `Cargo.lock`. The tests (Node helpers, `packages/test-servers`), `tools/`,
-`project.json` and EVERY binary stay out: `conformance_harness`, `gateway`, `storage_harness` and
-`storage_sqlite_harness` are agent-protocol's conformance fixtures (a scripted model id, a placeholder
+`project.json` and EVERY binary stay out: `conformance_harness`, `gateway`, `storage_harness`,
+`storage_sqlite_harness` and `storage_postgres_harness` are agent-protocol's conformance fixtures (a scripted model id, a placeholder
 key, toy tools, a test clock), not programs for `cargo install`; cargo drops a target whose file
 is not packaged (the warnings "ignoring test / binary ... not included in the published package"
 are expected), and the gateway ships as the library's `gateway` feature. Check a change to it with `cargo package
@@ -780,6 +792,35 @@ never add another `File::open` of the database), a call's wait for another proce
 when it was made, a `blobs.put` writes the new bytes before it removes the old parts, the
 orphan sweep under the write lock, half a surrogate pair in a JSON column read as U+FFFD. A change
 to one needs its mutation check again.
+
+The Postgres storage (`src/storage/postgres/`, `tests/storage_postgres.rs`, `guard_*`, against a
+real Postgres) - the isolation of owners is a security boundary. Its guards, each with a mutation
+check: row level security enabled AND forced on every table, the policy by `owner_id` for reading
+and for writing (a test that walks every table of the schema, fails on one it does not know, and
+fails when the policy is dropped, widened or turned off); the owner set for the transaction only;
+a role that is a superuser, has `BYPASSRLS`, owns the schema or a table, is a member of the owner
+or of a role a policy names, or a table without forced security, refused at `connect`; no server
+message or connection string in an error; one writer of an owner at a time (the advisory lock);
+migrations one at a time; a newer schema refused; a transaction run again after a serialization
+failure or a deadlock, its notices sent only after its commit; vectors pgvector cannot hold and
+models past the cap kept as bytes; in the byte stores no part of a name leading out of its place,
+files `0600` / `0700`, an object never rewritten, parts read back only at their size, an orphan
+collected only past the grace, S3 signed only over `https` (or loopback) with no redirect
+followed; the limits of `spec/ports.json` no type holds refused before anything is done
+(`checks`); a JSON column nested past `checks::MAX_DEPTH` not parsed, and one past `serde_json`'s
+127 levels parsed on a thread with the stack for it; each store's objects under its own random id
+(`meta`, never remade, left out of the conformance dump and kept through a load), so a shared byte
+store is never collected across databases; exactly the expected policies on every table at
+`connect`; a blob begun again only when the objects judged damaged are still its objects, a commit
+called a mismatch only when the parts it hashed still stand, `lastTouched` only forward; the clock
+read after the owner's lock; one owner's writes queued in the process before they take a
+connection; a limit on a lock's wait and on connecting; a write given up takes its connection with
+it; one object the collector cannot remove keeps none of the others, and is logged; an S3 answer
+cut off is an error, never less data; `notices_for` is one owner's only; a vector table made at run
+time has the grants of `vectors`, and a role without `USAGE` on pgvector's schema keeps bytes. A
+change to one needs its mutation check again. Those two concurrency tests hold the
+tables back until every writer waits: a test that only starts them together passes without the
+lock it is there for.
 
 Never put a key in a test, a fixture or a log: `ProviderModelSpec`'s `Debug` leaves the key and the
 headers out, and the secret-scan test builds its key-shaped strings at run time.

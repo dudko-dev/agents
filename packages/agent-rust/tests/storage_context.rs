@@ -1,6 +1,9 @@
 //! The agent's session context on the storage ports ([`PortContextStore`]), and the
 //! conversations a file store kept, read from where they are.
 
+#[cfg(feature = "storage-postgres")]
+mod pg_support;
+
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -127,6 +130,33 @@ async fn the_context_is_kept_over_sqlite_and_read_back() {
     }
     let context = PortContextStore::new(
         Arc::new(SqliteStorage::open(&path).await.unwrap()),
+        Owner::local(),
+    );
+    assert_eq!(texts(&context.load("t").await.unwrap()), ["elsewhere"]);
+}
+
+#[cfg(feature = "storage-postgres")]
+#[tokio::test]
+async fn the_context_is_kept_over_postgres_and_read_back() {
+    use dudko_agent::storage::postgres::{FsByteStore, PostgresOptions, PostgresStorage};
+
+    let Some((app, maintenance)) = pg_support::storage_database().await else {
+        return;
+    };
+    let dir = Dir::new();
+    let options = || PostgresOptions::new(Arc::new(FsByteStore::new(&dir.0)));
+    {
+        let backend = Arc::new(
+            PostgresStorage::open(&app, &maintenance, options())
+                .await
+                .unwrap(),
+        );
+        let context = PortContextStore::new(backend.clone(), Owner::local());
+        let other = PortContextStore::new(backend.clone(), Owner::new("someone").unwrap());
+        the_context_is_kept(&context, &other).await;
+    }
+    let context = PortContextStore::new(
+        Arc::new(PostgresStorage::connect(&app, options()).await.unwrap()),
         Owner::local(),
     );
     assert_eq!(texts(&context.load("t").await.unwrap()), ["elsewhere"]);

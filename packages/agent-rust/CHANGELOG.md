@@ -15,6 +15,11 @@
 - `storage::PortContextStore`: the agent's session context (`AgentConfig::memory`) on the storage
   ports, which can still read the conversations `FileGatewayStore` kept in files (`with_files`).
   Nothing changes unless you set it: `MemoryStore` and the gateway's stores are as they were.
+- The cargo feature `storage-postgres`: `storage::postgres::PostgresStorage`, the storage ports in
+  Postgres for many users in one database - row level security by owner on every table, a separate
+  connection for what goes over all owners, the schema's own migrations, blobs' bytes in a
+  directory (`FsByteStore`) or an S3 bucket (`S3ByteStore`), vectors in pgvector tables when the
+  extension is there and as bytes when it is not.
 - `serde_json` is built with `float_roundtrip`: a number is read back as exactly the double it was
   written from (it could differ in the last bit).
 - `FileGatewayStore`: a gateway opened on the directory while the last one still wrote the run it interrupted could end that turn as failed (`cannot write ... .tmp: No such file or directory`) instead of going on with it. Each write has a temporary file of its own now.

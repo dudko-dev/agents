@@ -54,6 +54,12 @@ name = "storage_sqlite_harness"
 path = "src/bin/storage_sqlite_harness.rs"
 required-features = ["storage-sqlite"]
 
+# The storage contract's harness over the backend in Postgres.
+[[bin]]
+name = "storage_postgres_harness"
+path = "src/bin/storage_postgres_harness.rs"
+required-features = ["storage-postgres"]
+
 # The HTTP + SSE gateway of agent-protocol with the conformance profile's agent.
 [[bin]]
 name = "gateway"
@@ -74,6 +80,9 @@ storage-sqlite = ["dep:rusqlite", "serde_json/unbounded_depth"]
 # A store several gateway processes share (`dudko_agent::gateway::postgres`): Postgres, as the
 # swarm keeps its sessions, runs and rate buckets. Off by default - pulls the Postgres client in.
 gateway-postgres = ["gateway", "dep:tokio-postgres", "dep:tokio-postgres-rustls", "dep:rustls", "dep:rustls-native-certs"]
+# The storage ports in Postgres (`dudko_agent::storage::postgres`). Off by default - pulls the
+# Postgres client in; no crate the shared gateway store does not use already.
+storage-postgres = ["dep:tokio-postgres", "dep:tokio-postgres-rustls", "dep:rustls", "dep:rustls-native-certs", "serde_json/unbounded_depth"]
 
 [dependencies]
 async-stream = "0.3"
@@ -119,7 +128,8 @@ uuid = { version = "1", features = ["v4"] }
 
 # SIGTERM to a stdio MCP server's process before it is killed (Unix): a safe wrapper of
 # `kill(2)`, as this crate forbids `unsafe`. MIT.
-# The shared gateway store (feature `gateway-postgres`): the Postgres client (MIT OR Apache-2.0) and
+# The shared gateway store (feature `gateway-postgres`) and the storage ports in Postgres
+# (`storage-postgres`): the Postgres client (MIT OR Apache-2.0) and
 # its rustls connector (MIT) on the ring provider, the roots reqwest already trusts (rustls and
 # rustls-native-certs are in the tree through reqwest: no new crate, only direct use).
 tokio-postgres = { version = "0.7", default-features = false, features = ["runtime"], optional = true }

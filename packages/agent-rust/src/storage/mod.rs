@@ -17,7 +17,8 @@
 //! - [`search`] is what reads the search index and its vectors: the words, the pieces and the
 //!   ranking.
 //! - [`MemoryStorage`] is a backend in memory; [`conformance`] puts any backend through the
-//!   contract's shared scenarios.
+//!   contract's shared scenarios. `postgres::PostgresStorage` (cargo feature `storage-postgres`)
+//!   is the backend for a server.
 //!
 //! The rules themselves - what is one transaction, what a tombstone keeps, how lists are ordered -
 //! are the contract's README; a backend is right when its scenarios pass.
@@ -32,6 +33,8 @@ mod keys;
 mod memory;
 mod merge;
 mod ports;
+#[cfg(feature = "storage-postgres")]
+pub mod postgres;
 pub mod rows;
 pub mod search;
 #[cfg(feature = "storage-sqlite")]

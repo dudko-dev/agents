@@ -2,6 +2,9 @@
 //! the words of a text, the pieces of a file, and the order of results - searched in memory,
 //! and again after the index is read back from a store.
 
+#[cfg(feature = "storage-postgres")]
+mod pg_support;
+
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
@@ -278,6 +281,30 @@ async fn order_of_results_of_the_contract_over_sqlite() {
     })
     .await;
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[cfg(feature = "storage-postgres")]
+#[tokio::test]
+async fn order_of_results_of_the_contract_over_postgres() {
+    use dudko_agent::storage::postgres::{FsByteStore, PostgresOptions, PostgresStorage};
+    let Some((app, maintenance)) = pg_support::storage_database().await else {
+        return;
+    };
+    let bytes = std::env::temp_dir().join(format!("agent-rust-search-{}", uuid::Uuid::new_v4()));
+    let count = std::sync::atomic::AtomicU32::new(0);
+    order_of_results(async || {
+        // a schema of its own for each case: every case starts from nothing
+        let n = count.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let mut options = PostgresOptions::new(Arc::new(FsByteStore::new(&bytes)));
+        options.schema = format!("search_{n}");
+        Arc::new(
+            PostgresStorage::open(&app, &maintenance, options)
+                .await
+                .unwrap(),
+        )
+    })
+    .await;
+    let _ = std::fs::remove_dir_all(&bytes);
 }
 
 // ---- the kept index
