@@ -655,6 +655,15 @@
     session (`ctx.spawn`); a `nodeResolver` node has `<sessionId>:<node>`. `store-sqlite/context-store.ts`
     is `PortContextStore`, the Flutter package's twin (same items, same ids). Every rule has a
     test in `tests/context-store.test.ts` and a mutation check.
+  - `search/` (the `./search` entry, nothing of it in the main one; imports nothing outside the
+    folder): the search of the storage contract (`packages/agent-protocol/storage`, "Search").
+    `chunk.ts`, `rank.ts`, `vectors.ts` and `limits.ts` are COPIES of the app's
+    (`apps/app/src/knowledge`), byte for byte - change both (`tests/search.test.ts` compares them,
+    and nx's test inputs name them). `tokenize.ts` is this package's own: the base rule only
+    (`t1-basic`; the app's also uses `Intl.Segmenter`, whose words depend on ICU), compared with the
+    app's without its segmenter on random text. `engine.ts` is the app's `engine.ts` without
+    storage, worker and snippets, vectors keyed by the text's hash. The contract's three fixtures
+    are the test. Exports only in `index.ts`.
   - `store-sqlite/` (the `./store-sqlite` entry, nothing of it in the main one): the storage
     contract (`packages/agent-protocol/storage`) on the built-in `node:sqlite`, Node ≥22.13. The
     SAME file as the Dart backend (`packages/agent-store-sqlite-dart`): `schema.ts` holds its
