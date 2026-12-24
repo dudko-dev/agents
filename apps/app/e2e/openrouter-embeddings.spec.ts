@@ -11,6 +11,7 @@ import {
   type ChatReply,
 } from './providers.ts'
 import { expect, test } from './test.ts'
+import { readIndex } from './saved.ts'
 
 /**
  * "Search by meaning" with OpenRouter as the ONLY provider, end to end over the BUILT app: its
@@ -60,32 +61,6 @@ const upload = (page: Page, name: string, content: string) =>
     buffer: Buffer.from(content),
   })
 
-/** A store of the index's database, read without ever making the database. */
-const readIndex = (page: Page, store: 'docs' | 'chunks' | 'vectors'): Promise<unknown[]> =>
-  page.evaluate(async (store) => {
-    const name = 'agent-app-knowledge'
-    if (!(await indexedDB.databases()).some((d) => d.name === name)) return []
-    const db = await new Promise<IDBDatabase>((ok, ko) => {
-      const r = indexedDB.open(name)
-      r.onsuccess = () => ok(r.result)
-      r.onerror = () => ko(r.error)
-    })
-    try {
-      if (!db.objectStoreNames.contains(store)) return []
-      return await new Promise<unknown[]>((ok) => {
-        const r = db.transaction(store).objectStore(store).getAll()
-        r.onsuccess = () =>
-          ok(
-            (r.result as Record<string, unknown>[]).map((v) =>
-              store === 'vectors' ? { id: v.id, model: v.model } : store === 'docs' ? v.key : v,
-            ),
-          )
-        r.onerror = () => ok([])
-      })
-    } finally {
-      db.close()
-    }
-  }, store)
 const chunkTexts = async (page: Page) =>
   ((await readIndex(page, 'chunks')) as { text: string }[]).map((c) => c.text.slice(0, 2000))
 const vectorModels = async (page: Page) => [

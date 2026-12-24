@@ -2,6 +2,7 @@ import { existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
+import { keptClips } from './saved.ts'
 import { startLocalLlm, type LocalLlm, type LocalLlmCall } from './local-llm.ts'
 import {
   connectGoogle,
@@ -128,27 +129,6 @@ const watchHosts = (page: Page, allowed: () => string[]) => {
   })
   return elsewhere
 }
-
-/** The clips kept on this device (`agent-app-voices`), by voice name. */
-const keptClips = (page: Page) =>
-  page.evaluate(async () => {
-    if (!(await indexedDB.databases()).some((d) => d.name === 'agent-app-voices')) return []
-    const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const open = indexedDB.open('agent-app-voices')
-      open.onsuccess = () => resolve(open.result)
-      open.onerror = () => reject(open.error)
-    })
-    try {
-      if (!db.objectStoreNames.contains('clips')) return []
-      return await new Promise<string[]>((resolve, reject) => {
-        const all = db.transaction('clips').objectStore('clips').getAllKeys()
-        all.onsuccess = () => resolve((all.result as IDBValidKey[]).map(String).sort())
-        all.onerror = () => reject(all.error)
-      })
-    } finally {
-      db.close()
-    }
-  })
 
 const send = async (page: Page, text: string) => {
   await page.getByRole('textbox', { name: 'Message' }).fill(text)

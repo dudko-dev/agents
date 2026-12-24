@@ -1,5 +1,6 @@
 import { devices, type Locator, type Page } from '@playwright/test'
 import { expect, test } from './test.ts'
+import { putChats } from './saved.ts'
 import { atRest, connectGoogle, mockGemini, sidewaysScroll } from './providers.ts'
 
 /**
@@ -42,30 +43,22 @@ const insets = async (page: Page, value: Insets = INSETS) => {
 }
 
 /** `n` saved chats, newest first ("Chat 1" is the newest), written where the app keeps them. */
-const seedChats = (page: Page, n: number) =>
-  page.evaluate(async (n) => {
-    const db: IDBDatabase = await new Promise((resolve, reject) => {
-      const r = indexedDB.open('agent-app-chats', 1)
-      r.onupgradeneeded = () => r.result.createObjectStore('chats', { keyPath: 'id' })
-      r.onsuccess = () => resolve(r.result)
-      r.onerror = () => reject(r.error)
-    })
-    const tx = db.transaction('chats', 'readwrite')
-    const now = Date.now()
-    for (let i = 1; i <= n; i++)
-      tx.objectStore('chats').put({
-        id: `seeded-${i}`,
-        title: `Chat ${i}`,
-        createdAt: now - i * 60_000,
-        updatedAt: now - i * 60_000,
-        messages: [
-          { id: `u${i}`, role: 'user', content: `Question ${i}`, pending: false },
-          { id: `a${i}`, role: 'assistant', content: `Answer ${i}`, pending: false },
-        ],
-      })
-    await new Promise((resolve) => (tx.oncomplete = resolve))
-    db.close()
-  }, n)
+const seedChats = (page: Page, n: number) => {
+  const now = Date.now()
+  return putChats(
+    page,
+    Array.from({ length: n }, (_, k) => k + 1).map((i) => ({
+      id: `seeded-${i}`,
+      title: `Chat ${i}`,
+      createdAt: now - i * 60_000,
+      updatedAt: now - i * 60_000,
+      messages: [
+        { id: `u${i}`, role: 'user', content: `Question ${i}`, pending: false },
+        { id: `a${i}`, role: 'assistant', content: `Answer ${i}`, pending: false },
+      ],
+    })),
+  )
+}
 
 const start = async (page: Page, chats = 0, value: Insets = INSETS) => {
   await mockGemini(page)

@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test'
 import { connectGoogle, mockGemini, plan, type GeminiCall } from './providers.ts'
+import { holdReadingScript } from './saved.ts'
 import { expect, test } from './test.ts'
 
 /**
@@ -59,6 +60,11 @@ test('Enter before the agent is ready: remembered, then sent once it is ready', 
   expect(planners[0].user).toContain('What is two plus two?')
 })
 
+const addGate = async (page: Page) => {
+  await page.addInitScript({ content: holdReadingScript })
+  await page.addInitScript(gate)
+}
+
 /**
  * The same while the MODELS are being made (their key decrypted, before the agent's build starts).
  * The test holds the decryption: `window.hold()` from a moment on, `window.release()`, or a
@@ -73,6 +79,9 @@ const gate = () => {
     chatsHeld?: Promise<void>
     releaseChats: () => void
   }
+  const { holdReading } = window as unknown as {
+    holdReading(store: string, until: Promise<void>): void
+  }
   let open: () => void = () => undefined
   // Braces: an evaluate that returned the promise would wait for it.
   w.hold = () => {
@@ -86,26 +95,13 @@ const gate = () => {
     return real(...args)
   }
   // A load after `test-hold` was noted holds both from its first moment: the decryption, and the
-  // read of the saved chats (`releaseChats`).
+  // read of the saved chats (`releaseChats`; `holdReading`, where the app under test keeps them).
   if (!sessionStorage.getItem('test-hold')) return
   w.hold()
   let openChats: () => void = () => undefined
   w.chatsHeld = new Promise<void>((resolve) => (openChats = resolve))
   w.releaseChats = () => openChats()
-  const getAll = IDBObjectStore.prototype.getAll
-  IDBObjectStore.prototype.getAll = function (this: IDBObjectStore, ...args) {
-    const request = getAll.apply(this, args)
-    if (this.name !== 'chats') return request
-    let handler: ((this: IDBRequest, event: Event) => void) | null = null
-    Object.defineProperty(request, 'onsuccess', {
-      get: () => handler,
-      set: (value) => (handler = value),
-    })
-    request.addEventListener('success', (event) => {
-      void w.chatsHeld!.then(() => handler?.call(request, event))
-    })
-    return request
-  }
+  holdReading('chats', w.chatsHeld)
 }
 
 const hold = (page: Page) => page.evaluate(() => (window as unknown as { hold(): void }).hold())
@@ -120,7 +116,7 @@ const planners = (gemini: { calls: GeminiCall[] }) =>
 
 /** Connected, into a chat whose models are being made and stay so until `release`. */
 const startHeld = async (page: Page) => {
-  await page.addInitScript(gate)
+  await addGate(page)
   const gemini = await mockGemini(page, script)
   await page.goto('./')
   await connectGoogle(page)
@@ -199,7 +195,7 @@ for (const [where, byAddress] of [
     test(`an early Enter on a saved chat goes into it, once (${where}; ${order})`, async ({
       page,
     }) => {
-      await page.addInitScript(gate)
+      await addGate(page)
       const gemini = await mockGemini(page, script)
       await page.goto('./')
       await connectGoogle(page)
@@ -237,7 +233,7 @@ for (const [where, byAddress] of [
 }
 
 test('New chat while the saved chat is still being read takes the press back', async ({ page }) => {
-  await page.addInitScript(gate)
+  await addGate(page)
   const gemini = await mockGemini(page, script)
   await page.goto('./')
   await connectGoogle(page)
@@ -263,7 +259,7 @@ test('New chat while the saved chat is still being read takes the press back', a
 })
 
 test('Back while the saved chat is still being read takes the press back', async ({ page }) => {
-  await page.addInitScript(gate)
+  await addGate(page)
   const gemini = await mockGemini(page, script)
   await page.goto('./')
   await connectGoogle(page)
@@ -293,7 +289,7 @@ test('Back while the saved chat is still being read takes the press back', async
 })
 
 test('models that cannot be made: nothing is remembered, and it says so', async ({ page }) => {
-  await page.addInitScript(gate)
+  await addGate(page)
   const gemini = await mockGemini(page, script)
   await page.goto('./')
   await connectGoogle(page)
@@ -314,7 +310,7 @@ test('models that cannot be made: nothing is remembered, and it says so', async 
 })
 
 test('another model chosen during an answer: the answer goes on as running', async ({ page }) => {
-  await page.addInitScript(gate)
+  await addGate(page)
   const gemini = await mockGemini(page, script)
   let answer: () => void = () => undefined
   const held = new Promise<void>((resolve) => (answer = resolve))

@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { makeScanPdf, type ScanPdfPage } from '../tests/helpers/files.ts'
 import { expect, test } from './test.ts'
+import { workspacePaths } from './saved.ts'
 import {
   DEEPSEEK_API,
   connectGoogle,
@@ -66,26 +67,6 @@ const scannedText = async (page: Page, lines: string[]): Promise<ScanPdfPage> =>
   const pixels = Buffer.from(gray, 'base64')
   return { picture: { width, height, gray: (x, y) => pixels[y * width + x] } }
 }
-
-/** Every file of the workspace, read from its database. */
-const workspacePaths = (page: Page) =>
-  page.evaluate(async () => {
-    if (!(await indexedDB.databases()).some((d) => d.name === 'agent-app-files')) return []
-    const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const open = indexedDB.open('agent-app-files')
-      open.onsuccess = () => resolve(open.result)
-      open.onerror = () => reject(open.error)
-    })
-    try {
-      return await new Promise<string[]>((resolve, reject) => {
-        const all = db.transaction('files').objectStore('files').getAll()
-        all.onsuccess = () => resolve((all.result as { path: string }[]).map((f) => f.path).sort())
-        all.onerror = () => reject(all.error)
-      })
-    } finally {
-      db.close()
-    }
-  })
 
 /** A JPEG's size from its SOF marker (the picture the provider got). */
 const jpegSize = (base64: string) => {

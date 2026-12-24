@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test'
 import { connectGoogle, mockGemini, sidewaysScroll } from './providers.ts'
 import { startLocalLlm, type LocalLlm } from './local-llm.ts'
 import { expect, test } from './test.ts'
+import { editSettings } from './saved.ts'
 
 /**
  * Settings → Images says what a picture costs by WHO makes it: a cloud provider - paid for with
@@ -98,13 +99,7 @@ for (const width of WIDTHS) {
     await page.getByRole('button', { name: 'Start chatting' }).click()
     // The device chosen for pictures (Settings → Images' "On this device", as stored): the lead
     // follows the choice even before the model is here.
-    await page.evaluate(() => {
-      const settings = JSON.parse(localStorage.getItem('agent-app:settings') ?? '{}')
-      localStorage.setItem(
-        'agent-app:settings',
-        JSON.stringify({ ...settings, imageEngine: 'device' }),
-      )
-    })
+    await editSettings(page, { imageEngine: 'device' })
     await page.reload()
     await openImages(page)
     await expect(page.getByTestId('image-provider')).toHaveValue('device')

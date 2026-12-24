@@ -2,6 +2,7 @@ import type { BrowserContext, Page } from '@playwright/test'
 import type { BuildAnswer } from '../src/switch/which-build.ts'
 import { connectGoogle, mockGemini, plan, type GeminiCall } from './providers.ts'
 import { expect, test } from './test.ts'
+import { MOVES } from './saved.ts'
 
 /**
  * What this build answers the service worker that asks a window which build it is and whether it
@@ -46,7 +47,7 @@ const ask = async (context: BrowserContext): Promise<BuildAnswer | null> => {
   })
 }
 
-const free: BuildAnswer = { v: 1, storageSwitch: false, mayReload: true }
+const free: BuildAnswer = { v: 1, storageSwitch: MOVES, mayReload: true }
 const held: BuildAnswer = { ...free, mayReload: false }
 
 const box = (page: Page) => page.getByRole('textbox', { name: 'Message' })
@@ -262,6 +263,7 @@ test('without the storage switch nothing asks and nothing is loaded again', asyn
   page,
   context,
 }) => {
+  test.skip(MOVES, 'a build with the storage switch asks: this is about one without it')
   await open(page)
   await page.evaluate(() => {
     const w = window as unknown as { asked: number; same: boolean }

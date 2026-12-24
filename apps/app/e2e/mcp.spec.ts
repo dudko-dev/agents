@@ -3,6 +3,7 @@ import { startLocalMcp, startLocalMcpServer, type LocalMcp } from './servers.ts'
 import { findAtRest, findInReact } from './at-rest.ts'
 import { connectGoogle, mockGemini, plan, sidewaysScroll, type GeminiCall } from './providers.ts'
 import { expect, test } from './test.ts'
+import { SKILL_ROWS } from './saved.ts'
 
 /**
  * The person's own MCP servers, end to end: the built app in a real page, the core's Streamable
@@ -341,7 +342,7 @@ test('Delete everything on this device clears the servers, their headers and sig
   await page.getByRole('button', { name: 'Add', exact: true }).click()
   await expect(page.locator('[data-skill="house-style"]')).toBeVisible()
   const stored = await findAtRest(page, SECRET)
-  for (const part of ['app:mcp:', 'mcp-oauth:', 'agent-app-skills/', 'agent-app:mcp-servers'])
+  for (const part of ['app:mcp:', 'mcp-oauth:', SKILL_ROWS, 'agent-app:mcp-servers'])
     expect(
       stored.rows.some((r) => r.includes(part)),
       part,
@@ -356,13 +357,7 @@ test('Delete everything on this device clears the servers, their headers and sig
     .click()
   await expect(page.getByRole('heading', { name: 'Your assistant, in this browser' })).toBeVisible()
   const left = (await findAtRest(page, SECRET)).rows
-  for (const part of [
-    'app:mcp:',
-    'mcp-oauth:',
-    'agent-app-skills/',
-    'agent-app:mcp',
-    'house-style',
-  ])
+  for (const part of ['app:mcp:', 'mcp-oauth:', SKILL_ROWS, 'agent-app:mcp', 'house-style'])
     expect(
       left.filter((r) => r.includes(part)),
       part,

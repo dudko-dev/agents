@@ -12,6 +12,7 @@ import {
 } from './providers.ts'
 import { openTab } from './tabs.ts'
 import { expect, test } from './test.ts'
+import { GONE, databaseState, refusalsScript, slowStore, storeRecords } from './saved.ts'
 
 /**
  * The assistant's own memory, end to end over the BUILT app: the real agent saving and forgetting
@@ -379,15 +380,7 @@ test('Settings → Memory: add, newest first, edit, delete, refusals in words, a
 })
 
 test('"Forget everything" that fails says so and keeps the dialog', async ({ page }) => {
-  await page.addInitScript(() => {
-    const real = IDBObjectStore.prototype.delete
-    IDBObjectStore.prototype.delete = function (this: IDBObjectStore, key) {
-      const refuse = (window as unknown as { refuseForget?: boolean }).refuseForget
-      if (refuse && this.transaction.db.name === 'agent-app-memory')
-        throw new DOMException('refused by the test', 'QuotaExceededError')
-      return real.call(this, key)
-    }
-  })
+  await page.addInitScript({ content: refusalsScript })
   await start(page)
   await openMemory(page)
   await addFact(page, 'Prefers metric units')
@@ -407,47 +400,17 @@ test('"Forget everything" that fails says so and keeps the dialog', async ({ pag
 test('a fact typed while the one before is still being saved is kept in the box, not wiped', async ({
   page,
 }) => {
-  // The memory's writes are held open by the browser's own IndexedDB API (no hook in the app):
-  // its `complete` waits until the test lets it go - a slow device, made certain.
-  await page.addInitScript(() => {
-    const own = Object.getOwnPropertyDescriptor(IDBTransaction.prototype, 'oncomplete')!
-    const w = window as unknown as { holdFacts?: Promise<void>; releaseFacts?: () => void }
-    Object.defineProperty(IDBTransaction.prototype, 'oncomplete', {
-      configurable: true,
-      get() {
-        return own.get!.call(this)
-      },
-      set(fn: ((this: IDBTransaction, ev: Event) => unknown) | null) {
-        own.set!.call(
-          this,
-          fn &&
-            function (this: IDBTransaction, ev: Event) {
-              const held = w.holdFacts
-              if (held && this.mode === 'readwrite' && this.objectStoreNames.contains('facts'))
-                void held.then(() => fn.call(this, ev))
-              else fn.call(this, ev)
-            },
-        )
-      },
-    })
-  })
   await start(page)
   await openMemory(page)
-  await page.evaluate(() => {
-    const w = window as unknown as { holdFacts?: Promise<void>; releaseFacts?: () => void }
-    w.holdFacts = new Promise((resolve) => {
-      w.releaseFacts = () => {
-        w.holdFacts = undefined
-        resolve()
-      }
-    })
-  })
+  // The memory's writes wait behind the test's own transaction (no hook in the app): a slow
+  // device, made certain.
+  const letGo = await slowStore(page, 'facts')
   await addFact(page, 'Prefers metric units')
   const add = page.getByRole('button', { name: 'Add', exact: true })
   await expect(add).toBeDisabled()
   // The next one, typed while the first is saved.
   await page.getByLabel('What should it remember?').fill('Works on a garden planner')
-  await page.evaluate(() => (window as unknown as { releaseFacts: () => void }).releaseFacts())
+  await letGo()
   await expect(facts(page)).toHaveText(['Prefers metric units'])
   await expect(add).toBeEnabled()
   await expect(page.getByLabel('What should it remember?')).toHaveValue('Works on a garden planner')
@@ -600,10 +563,10 @@ test('backup and restore keep the memory - notes and lessons: in the file as dat
     .click()
   await expect(page.getByRole('heading', { name: 'Your assistant, in this browser' })).toBeVisible()
   // Gone from the device: the notes' database and the lessons' file system.
-  const databases = () =>
-    page.evaluate(async () => (await indexedDB.databases()).map((d) => d.name ?? ''))
-  expect(await databases()).not.toContain('agent-app-memory')
-  expect(await databases()).not.toContain('agent-app-lessons')
+  expect(await databaseState(page, 'agent-app-memory')).toBe(GONE)
+  expect(await databaseState(page, 'agent-app-lessons')).toBe(GONE)
+  expect(await storeRecords(page, 'memory_facts')).toBe(0)
+  expect(await storeRecords(page, 'lessons')).toBe(0)
   await page.getByRole('button', { name: 'Restore from a backup' }).click()
   const restore = page.getByTestId('restore-dialog')
   await restore

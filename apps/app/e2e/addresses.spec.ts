@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
+import { answerSaved, putChats, savedChats } from './saved.ts'
 import { connectGoogle, mockGemini, plan, type GeminiCall } from './providers.ts'
 
 /**
@@ -62,6 +63,11 @@ test('a chat by its address: saved, reloaded, switched, Back / Forward, New chat
   expect(bravo).not.toBe(alpha)
   expect(bravo).toMatch(UUID)
 
+  // Not before the saved chat has the answer: it shows first, and a page loaded in between reads
+  // "Interrupted" - a save through the storage switch takes long enough to meet (a follow-up for
+  // the app, MAINTAINERS.md).
+  await expect.poll(() => answerSaved(page, 'About bravo.')).toBe(true)
+
   // A reload opens the chat the address names, not merely the latest.
   await page.goto(`./chat/${alpha}`)
   await expect(lastAnswer(page)).toContainText('About alpha.')
@@ -91,44 +97,12 @@ test('a chat by its address: saved, reloaded, switched, Back / Forward, New chat
   expect(chatIdOf(page)).toBe(bravo)
 })
 
-/** The ids of the chats saved here (the React package's store in the app's database). */
-const savedIds = (page: Page) =>
-  page.evaluate(
-    () =>
-      new Promise<string[]>((resolve, reject) => {
-        const open = indexedDB.open('agent-app-chats')
-        open.onerror = () => reject(open.error)
-        open.onsuccess = () => {
-          const db = open.result
-          const r = db.transaction('chats').objectStore('chats').getAllKeys()
-          r.onsuccess = () => {
-            db.close()
-            resolve((r.result as string[]).sort())
-          }
-          r.onerror = () => reject(r.error)
-        }
-      }),
-  )
+/** The ids of the chats saved here. */
+const savedIds = async (page: Page) => (await savedChats(page)).map((c) => c.id)
 
 /** The saved messages of the chat `id`, as text. */
-const savedText = (page: Page, id: string) =>
-  page.evaluate(
-    (chat) =>
-      new Promise<string>((resolve, reject) => {
-        const open = indexedDB.open('agent-app-chats')
-        open.onerror = () => reject(open.error)
-        open.onsuccess = () => {
-          const db = open.result
-          const r = db.transaction('chats').objectStore('chats').get(chat)
-          r.onsuccess = () => {
-            db.close()
-            resolve(JSON.stringify(r.result ?? null))
-          }
-          r.onerror = () => reject(r.error)
-        }
-      }),
-    id,
-  )
+const savedText = async (page: Page, id: string) =>
+  JSON.stringify((await savedChats(page)).find((c) => c.id === id) ?? null)
 
 test('a chat saved by an earlier version keeps its address: chat-<time>-<random> still opens', async ({
   page,
@@ -136,42 +110,22 @@ test('a chat saved by an earlier version keeps its address: chat-<time>-<random>
   await start(page)
   const alpha = await chatAbout(page, 'alpha')
   // A chat as an earlier version saved it: the same record under an id of the old shape, with
-  // words of its own - written straight into the chats' database, as that version left it.
+  // words of its own - written straight to where the chats are kept, as that version left it.
   const LEGACY = 'chat-mgx3k2a1-0a1b2c3d4e5f'
-  await page.evaluate(
-    ({ from, id }) =>
-      new Promise<void>((resolve, reject) => {
-        const open = indexedDB.open('agent-app-chats')
-        open.onerror = () => reject(open.error)
-        open.onsuccess = () => {
-          const db = open.result
-          const tx = db.transaction('chats', 'readwrite')
-          const store = tx.objectStore('chats')
-          const r = store.get(from)
-          r.onsuccess = () => {
-            const record = structuredClone(r.result) as {
-              id: string
-              title: string
-              createdAt: number
-              updatedAt: number
-              messages: { content: string }[]
-            }
-            record.id = id
-            record.title = 'Tell me about delta'
-            record.createdAt -= 60_000
-            record.updatedAt -= 60_000
-            for (const m of record.messages) m.content = m.content.replace(/alpha/g, 'delta')
-            store.put(record)
-          }
-          tx.oncomplete = () => {
-            db.close()
-            resolve()
-          }
-          tx.onerror = () => reject(tx.error)
-        }
-      }),
-    { from: alpha, id: LEGACY },
-  )
+  const record = (await savedChats(page)).find((c) => c.id === alpha)!
+  await putChats(page, [
+    {
+      ...record,
+      id: LEGACY,
+      title: 'Tell me about delta',
+      createdAt: record.createdAt - 60_000,
+      updatedAt: record.updatedAt - 60_000,
+      messages: record.messages.map((m) => ({
+        ...m,
+        content: String(m.content).replace(/alpha/g, 'delta'),
+      })),
+    },
+  ])
   await page.goto(`./chat/${LEGACY}`)
   await expect(lastAnswer(page)).toContainText('About delta.')
   await expect(page.getByTestId('chat-not-here')).toHaveCount(0)

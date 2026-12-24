@@ -11,6 +11,7 @@ import {
   type GeminiReply,
 } from './providers.ts'
 import { expect, test } from './test.ts'
+import { workspacePaths } from './saved.ts'
 
 /**
  * Settings → App and data → Tools: "Run JavaScript", "SQL tables" and "Files", each ON by default.
@@ -77,27 +78,6 @@ const attach = (page: Page, name: string) =>
   page
     .locator('.awr-composer2 input[type="file"]')
     .setInputFiles({ name, mimeType: 'image/png', buffer: Buffer.from(discPng()) })
-
-/** Every file of the workspace, read from its database (the app's own: `agent-app-files`). */
-const workspacePaths = (page: Page) =>
-  page.evaluate(async () => {
-    if (!(await indexedDB.databases()).some((d) => d.name === 'agent-app-files')) return []
-    const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const open = indexedDB.open('agent-app-files')
-      open.onsuccess = () => resolve(open.result)
-      open.onerror = () => reject(open.error)
-    })
-    try {
-      if (!db.objectStoreNames.contains('files')) return []
-      return await new Promise<string[]>((resolve, reject) => {
-        const all = db.transaction('files').objectStore('files').getAll()
-        all.onsuccess = () => resolve((all.result as { path: string }[]).map((f) => f.path).sort())
-        all.onerror = () => reject(all.error)
-      })
-    } finally {
-      db.close()
-    }
-  })
 
 const render = async (page: Page, name: string, fullPage = false) => {
   const dir = process.env.TOOLS_RENDERS

@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import { discPng } from '../tests/helpers/files.ts'
 import { expect, test } from './test.ts'
+import { beforeTheSwitch, modelListKeys, savedSettings } from './saved.ts'
 import { startLocalLlm, type LocalLlm, type LocalLlmCall } from './local-llm.ts'
 import { sidewaysScroll } from './providers.ts'
 
@@ -50,24 +51,20 @@ const draws = (call: LocalLlmCall): string => {
 }
 
 /** The vault's refs and the model records' keys, as they are at rest. */
-const stored = (page: Page) =>
-  page.evaluate(async () => {
+const stored = async (page: Page) => ({
+  secrets: await page.evaluate(async () => {
     const request = <T>(r: IDBRequest<T>) =>
       new Promise<T>((ok, ko) => {
         r.onsuccess = () => ok(r.result)
         r.onerror = () => ko(r.error)
       })
-    const keys = async (name: string, storeName: string) => {
-      const db = await request(indexedDB.open(name))
-      const out = await request(db.transaction(storeName).objectStore(storeName).getAllKeys())
-      db.close()
-      return out.map(String).sort()
-    }
-    return {
-      secrets: await keys('agent-app', 'secrets'),
-      models: await keys('agent-app-models', 'models'),
-    }
-  })
+    const db = await request(indexedDB.open('agent-app'))
+    const out = await request(db.transaction('secrets').objectStore('secrets').getAllKeys())
+    db.close()
+    return out.map(String).sort()
+  }),
+  models: await modelListKeys(page),
+})
 
 /** Fill a server's form: its name, address, key and (optionally) one extra header. */
 const fillServer = async (
@@ -189,7 +186,7 @@ test('two servers: the chat on one, a picture made on the other - each key and h
   const after = await stored(page)
   expect(after.secrets).not.toContain(`app:${id}`)
   expect(after.models).not.toContain(id)
-  const settings = await page.evaluate(() => localStorage.getItem('agent-app:settings') ?? '')
+  const settings = JSON.stringify(await savedSettings(page))
   expect(settings).not.toContain(id!.slice(6))
   // Nothing secret at rest outside the vault.
   expect(settings).not.toContain(KEY_A)
@@ -224,6 +221,7 @@ test('an install of the one "Local server" opens with it as the first of the ser
   await page.getByRole('button', { name: 'Start chatting' }).click()
   // Make it an install of then: the credential under `app:local` (the same encrypted record), the
   // model record under `local`, version-4 settings naming `local` - and no list of servers.
+  await beforeTheSwitch(page)
   await page.evaluate(async () => {
     const request = <T>(r: IDBRequest<T>) =>
       new Promise<T>((ok, ko) => {
@@ -265,7 +263,7 @@ test('an install of the one "Local server" opens with it as the first of the ser
       }),
     )
   })
-  await page.reload()
+  await page.goto('./')
   await expect(chip(page)).toContainText('llama3.1:70b')
   const host = new URL(a.url).host
   await expect(chip(page)).toContainText(host)
@@ -279,9 +277,7 @@ test('an install of the one "Local server" opens with it as the first of the ser
   expect(at.secrets).not.toContain('app:local')
   expect(at.models).toContain('local:main')
   expect(at.models).not.toContain('local')
-  const settings = JSON.parse(
-    await page.evaluate(() => localStorage.getItem('agent-app:settings')!),
-  )
+  const settings = await savedSettings(page)
   expect(settings.v).toBe(5)
   expect(settings.servers).toEqual([{ id: 'main', name: host }])
   expect(settings.chatModel).toEqual({ provider: 'local:main', id: 'llama3.1:70b' })

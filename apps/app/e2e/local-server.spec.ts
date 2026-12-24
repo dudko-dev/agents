@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
+import { findAtRest } from './at-rest.ts'
 import { expect, test } from './test.ts'
 import { freePort, startLocalLlm, type LocalLlm, type LocalLlmCall } from './local-llm.ts'
 import { sidewaysScroll } from './providers.ts'
@@ -145,11 +146,11 @@ test('a key: kept in the vault, sent to that server only, in the Authorization h
   expect(real.length).toBeGreaterThan(2)
   for (const r of real) expect(r.authorization, r.path).toBe(`Bearer ${key}`)
   expect(server.requests.every((r) => !r.path.includes(key))).toBe(true)
-  // At rest: nowhere in Web Storage, and IndexedDB holds it only encrypted (the vault).
-  const stored = await page.evaluate(() =>
-    JSON.stringify([{ ...localStorage }, { ...sessionStorage }]),
-  )
-  expect(stored).not.toContain(key)
+  // At rest: nowhere in Web Storage, and IndexedDB holds it only encrypted (the vault) - the
+  // settings and the model records too, wherever a build keeps them.
+  const atRest = await findAtRest(page, key)
+  expect(atRest.rows.length).toBeGreaterThan(0)
+  expect(atRest.where).toEqual([])
   expect(elsewhere).toEqual([])
 })
 

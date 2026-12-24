@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { inflateRawSync } from 'node:zlib'
 import { discPng, makePdf } from '../tests/helpers/files.ts'
 import { expect, test } from './test.ts'
+import { GONE, databaseState, savedFiles, storeRecords, workspacePaths } from './saved.ts'
 import {
   connectGoogle,
   mockGemini,
@@ -75,26 +76,6 @@ const readZip = (zip: Buffer) => {
     return { name, utf8, data: method === 8 ? inflateRawSync(raw) : Buffer.from(raw) }
   })
 }
-/** Every file of the workspace, read from its database (the app's own: `agent-app-files`). */
-const workspacePaths = (page: Page) =>
-  page.evaluate(async () => {
-    if (!(await indexedDB.databases()).some((d) => d.name === 'agent-app-files')) return []
-    const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const open = indexedDB.open('agent-app-files')
-      open.onsuccess = () => resolve(open.result)
-      open.onerror = () => reject(open.error)
-    })
-    try {
-      if (!db.objectStoreNames.contains('files')) return []
-      return await new Promise<string[]>((resolve, reject) => {
-        const all = db.transaction('files').objectStore('files').getAll()
-        all.onsuccess = () => resolve((all.result as { path: string }[]).map((f) => f.path).sort())
-        all.onerror = () => reject(all.error)
-      })
-    } finally {
-      db.close()
-    }
-  })
 const PDF = makePdf([['Quarterly report', 'Revenue grew 12 percent.'], ['Costs fell.']])
 const png64 = Buffer.from(discPng()).toString('base64')
 
@@ -273,9 +254,7 @@ test('the Files panel: upload, preview, download (one file, and all as a .zip), 
   await page.reload()
   await openFiles(page)
   await expect(rows(page)).toHaveCount(2)
-  expect(
-    await page.evaluate(async () => (await indexedDB.databases()).map((d) => d.name).sort()),
-  ).toContain('agent-app-files')
+  expect(await workspacePaths(page)).toEqual(['/uploads/mark.svg', '/uploads/sales_2026.csv'])
   page.once('dialog', (d) => void d.accept())
   await page.getByRole('button', { name: 'Delete all files' }).click()
   await expect(page.getByText('No files yet.')).toBeVisible()
@@ -594,9 +573,7 @@ test('Delete everything on this device also removes the files', async ({ page })
   await openFiles(page)
   await upload(page, 'note.txt', 'text/plain', 'keep me until deleted')
   await expect(rows(page)).toHaveText(['/uploads/note.txt'])
-  const names = () =>
-    page.evaluate(async () => (await indexedDB.databases()).map((d) => d.name).sort())
-  expect(await names()).toContain('agent-app-files')
+  expect(await savedFiles(page)).toHaveLength(1)
   await page.getByRole('button', { name: 'Settings' }).click()
   await page.getByRole('tab', { name: 'App and data' }).click()
   await expect(page.getByText('are deleted with everything else')).toBeVisible()
@@ -608,7 +585,8 @@ test('Delete everything on this device also removes the files', async ({ page })
     .click()
   await expect(page.getByRole('heading', { name: 'Your assistant, in this browser' })).toBeVisible()
   // (The app opens its own empty vault again as it starts over.)
-  await expect.poll(names).not.toContain('agent-app-files')
+  await expect.poll(() => databaseState(page, 'agent-app-files')).toBe(GONE)
+  expect(await storeRecords(page, 'files')).toBe(0)
   await page.getByRole('button', { name: /^Google AI/ }).waitFor()
 })
 

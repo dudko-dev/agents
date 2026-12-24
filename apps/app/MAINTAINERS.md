@@ -29,6 +29,15 @@ or the site that renders third-party content is judged with that in mind. `/app/
 `tests/mcp.test.ts` holds by scanning the source. Moving the app to an origin of its own would cost
 every user an export, their keys entered again and a reinstalled PWA.
 
+## A reload right after an answer
+
+An answer shows before the chat that holds it is saved: the save starts from an effect after the
+paint. A page reloaded or closed in between reads "Interrupted before the answer was finished" for
+that turn. The window is short on the old databases and longer through the storage switch. Idea to
+check: start the save from the run's end event, before the paint. The two browser tests that
+reload right after an answer wait for the saved chat first (`e2e/app.spec.ts`,
+`e2e/addresses.spec.ts`).
+
 ## Recovering data after the storage move
 
 The move never writes to the old databases and never deletes them: they stay (`agent-app*`, at a

@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { discPng } from '../tests/helpers/files.ts'
 import { expect, test } from './test.ts'
+import { workspacePaths } from './saved.ts'
 import {
   atRest,
   connectGoogle,
@@ -64,28 +65,6 @@ const send = async (page: Page, text: string) => {
 }
 const answer = (page: Page) => page.locator('.awr-msg--assistant .awr-msg__bubble').last()
 const card = (page: Page) => page.locator('.awr-question')
-/** Every file of the workspace, read from its database (the app's own: `agent-app-files`). */
-const workspacePaths = (page: Page) =>
-  page.evaluate(async () => {
-    if (!(await indexedDB.databases()).some((d) => d.name === 'agent-app-files')) return []
-    const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const open = indexedDB.open('agent-app-files')
-      open.onsuccess = () => resolve(open.result)
-      open.onerror = () => reject(open.error)
-    })
-    try {
-      if (!db.objectStoreNames.contains('files')) return []
-      return await new Promise<string[]>((resolve, reject) => {
-        const all = db.transaction('files').objectStore('files').getAllKeys()
-        // Keys are `<volume>:<path>`.
-        all.onsuccess = () =>
-          resolve((all.result as unknown[]).map((k) => String(k).replace(/^[^:/]*:/, '')).sort())
-        all.onerror = () => reject(all.error)
-      })
-    } finally {
-      db.close()
-    }
-  })
 
 test('a picture: the assistant asks with two buttons; "Generate" makes it with the image model, "Draw" writes an SVG into /media', async ({
   page,

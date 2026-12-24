@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { chipLabel, connectGoogle, mockGemini, plan, type GeminiCall } from './providers.ts'
 import { expect, test } from './test.ts'
+import { editSettings, savedSettings } from './saved.ts'
 
 /**
  * The chat's thinking level (the model chip's first section, `settings.thinking`): asserted on
@@ -23,8 +24,7 @@ const reply = (c: GeminiCall) =>
     : c.stage === 'executor'
       ? { text: 'worked' }
       : { text: `Answered: ${/GOAL: ([\w ]+)/.exec(c.user)?.[1] ?? '?'}` }
-const stored = (page: Page) =>
-  page.evaluate(() => JSON.parse(localStorage.getItem('agent-app:settings')!).thinking)
+const stored = async (page: Page) => (await savedSettings(page)).thinking
 /** The thinking level of every call of the run that answered `text`, by stage. */
 const run = async (page: Page, calls: GeminiCall[], text: string) => {
   const from = calls.length
@@ -93,11 +93,7 @@ test('a stored level these models are not offered is not sent: Default for the r
   await page.getByRole('button', { name: 'Start chatting' }).click()
   await expect(sub(page)).toHaveText('Default')
   // Max (stored with an Anthropic model, say): no Google model takes it.
-  await page.evaluate(() => {
-    const key = 'agent-app:settings'
-    const s = JSON.parse(localStorage.getItem(key)!)
-    localStorage.setItem(key, JSON.stringify({ ...s, thinking: 'max' }))
-  })
+  await editSettings(page, { thinking: 'max' })
   await page.reload()
   await expect(sub(page)).toHaveText('Default (Max not available for these models)')
   await chip(page).click()
