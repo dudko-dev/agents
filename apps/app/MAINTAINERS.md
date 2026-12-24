@@ -31,12 +31,15 @@ every user an export, their keys entered again and a reinstalled PWA.
 
 ## A reload right after an answer
 
-An answer shows before the chat that holds it is saved: the save starts from an effect after the
-paint. A page reloaded or closed in between reads "Interrupted before the answer was finished" for
-that turn. The window is short on the old databases and longer through the storage switch. Idea to
-check: start the save from the run's end event, before the paint. The two browser tests that
-reload right after an answer wait for the saved chat first (`e2e/app.spec.ts`,
-`e2e/addresses.spec.ts`).
+The chat is saved as soon as the answer is in (`answeredHere` in the React package's
+`use-chat-history.ts`), not once the run is over: after its answer a run still writes its memory and
+may compact the conversation, which takes a model call. What is left is the write itself: about
+10 ms from the finished answer on the old databases and about 40 ms through the storage switch,
+whose save reads before it writes (headless Chromium, a scripted model). A page reloaded or closed
+within it still reads "Interrupted before the answer was finished" for that turn. Through the switch
+a run that ends at once gains nothing: that write is the whole window.
+`e2e/interrupted.spec.ts` holds the run's end and reloads; the browser tests that reload right
+after an answer wait for the saved chat first (`e2e/app.spec.ts`, `e2e/addresses.spec.ts`).
 
 ## Recovering data after the storage move
 

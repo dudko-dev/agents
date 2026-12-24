@@ -920,15 +920,54 @@ const settledSubagent = (s: SubagentView): SubagentView =>
 const settledApproval = (a: ApprovalView): ApprovalView =>
   a.status === 'pending' ? { ...a, status: 'denied', automatic: true, unanswered: true } : a
 
+const sameValue = (a: unknown, b: unknown): boolean => {
+  if (a === b) return true
+  if (typeof a !== 'object' || typeof b !== 'object' || !a || !b) return false
+  const x = a as Record<string, unknown>
+  const y = b as Record<string, unknown>
+  const keys = Object.keys(x)
+  return keys.length === Object.keys(y).length && keys.every((k) => sameValue(x[k], y[k]))
+}
+
+/** Whether a request can be about this row's call: what both say of it is the same. */
+const asksAbout = (c: ToolCallView, a: ApprovalView): boolean => {
+  if (c.status !== 'calling' || c.name !== a.name) return false
+  const said = c.input as Record<string, unknown> | null
+  const asked = a.input as Record<string, unknown> | null
+  if (typeof said !== 'object' || typeof asked !== 'object' || !said || !asked) {
+    return sameValue(said, asked)
+  }
+  // A tool's schema may drop or add a name between the two (a model on the device writes its own).
+  return Object.keys(asked).every((k) => !(k in said) || sameValue(said[k], asked[k]))
+}
+
+/**
+ * The steps without the rows of calls still waiting to be allowed: those had not begun. The row and
+ * the request are told apart, so a chat saved as the request came may or may not hold the row, and
+ * read again it said "not finished" beside "not answered". A request made from inside a call that
+ * was running (a skill it reads, a file a program writes: another name, or other arguments) leaves
+ * that call's row, and a helper's or an app's calls have no rows here.
+ */
+const withoutUnbegun = (steps: StepView[], approvals: ApprovalView[]): StepView[] =>
+  approvals.reduce((all, a) => {
+    if (a.status !== 'pending' || a.app || a.skill || a.subagent) return all
+    return mapped(all, (s) => {
+      if (s.id !== a.stepId || !s.toolCalls) return s
+      let at = s.toolCalls.length - 1
+      while (at >= 0 && !asksAbout(s.toolCalls[at], a)) at -= 1
+      return at < 0 ? s : { ...s, toolCalls: s.toolCalls.filter((_, i) => i !== at) }
+    })
+  }, steps)
+
 /**
  * A message as a saved chat is shown: nothing of its run goes on. An answer saved while it was
  * being written was interrupted; a step still running did not finish, a helper was stopped, a tool
- * call has no result and a request for consent was not answered. A message with nothing of that
- * kind as it is (the very object).
+ * call has no result and a request for consent was not answered - nor had the call it was for
+ * begun. A message with nothing of that kind as it is (the very object).
  */
 export const asLoaded = (m: ChatMessage): ChatMessage => {
   if (m.role !== 'assistant') return m.pending ? { ...m, pending: false } : m
-  const steps = m.steps && mapped(m.steps, settledStep)
+  const steps = m.steps && mapped(withoutUnbegun(m.steps, m.approvals ?? []), settledStep)
   const subagents = m.subagents && mapped(m.subagents, settledSubagent)
   const approvals = m.approvals && mapped(m.approvals, settledApproval)
   if (!m.pending && steps === m.steps && subagents === m.subagents && approvals === m.approvals) {

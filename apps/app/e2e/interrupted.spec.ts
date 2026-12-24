@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { connectGoogle, mockGemini, plan, type GeminiCall } from './providers.ts'
-import { chatIo, countChatIo, editSettings, savedChatsText } from './saved.ts'
+import { chatIo, countChatIo, editSettings, holdRunEnd, savedChatsText } from './saved.ts'
 import { hold, openTab } from './tabs.ts'
 import { expect, test } from './test.ts'
 
@@ -114,6 +114,53 @@ test('a turn saved while it ran is there once after its end', async ({ page }) =
   await expect(answers(page)).toHaveCount(1)
   await expect(answers(page)).toContainText('The whole answer.')
   await expect(interrupted(page)).toHaveCount(0)
+})
+
+/** The answer is on screen and the run is not over: the agent's memory is still being written. */
+const answeredNotOver = async (page: Page) => {
+  const answer = hold()
+  let asked = false
+  await mockGemini(page, (c) => {
+    if (c.stage === 'planner') return plan('Answer')
+    if (c.stage === 'replanner') return { text: JSON.stringify({ decision: 'finish', reason: '' }) }
+    if (c.stage === 'executor') return { text: 'Looked it up.' }
+    asked = true
+    return { text: 'It is Vilnius.', waitFor: answer.opened }
+  })
+  await begin(page)
+  await send(page, 'What is the capital of Lithuania?')
+  await expect.poll(() => asked).toBe(true)
+  const letTheRunEnd = await holdRunEnd(page)
+  answer.open()
+  await expect(answers(page)).toContainText('It is Vilnius.')
+  return letTheRunEnd
+}
+
+const stop = (page: Page) => page.getByRole('button', { name: 'Stop', exact: true })
+
+test('an answer is saved as it shows, not once its run has ended: a reload keeps it', async ({
+  page,
+}) => {
+  await answeredNotOver(page)
+  await expect.poll(() => savedChatsText(page)).toContain('It is Vilnius.')
+  await expect(stop(page)).toBeVisible()
+  await page.reload()
+  await once(page, 'What is the capital of Lithuania?')
+  await expect(answers(page)).toContainText('It is Vilnius.')
+  await expect(interrupted(page)).toHaveCount(0)
+})
+
+test('an answer saved before its run ended is not saved again at its end', async ({ page }) => {
+  await countChatIo(page)
+  const letTheRunEnd = await answeredNotOver(page)
+  await expect.poll(() => savedChatsText(page)).toContain('It is Vilnius.')
+  // The answer's save, and no timer of a draft after it.
+  await page.waitForTimeout(4000)
+  const { saves } = await chatIo(page)
+  await letTheRunEnd()
+  await expect(stop(page)).toHaveCount(0)
+  await page.waitForTimeout(4000)
+  expect((await chatIo(page)).saves).toBe(saves)
 })
 
 test('a tab opened while another writes the answer shows the turn once, as does the end', async ({
@@ -322,6 +369,12 @@ test('a request waiting for an answer is saved with the plan, and reads as not a
   await send(page, 'Add one and two')
   await expect(page.locator('.awr-approval').first()).toContainText('run_js')
   await expect.poll(() => savedChatsText(page)).toContain('"status":"pending"')
+  // The request and the call's row are told apart, so that draft may or may not hold the row.
+  // Something said meanwhile saves the turn again, with the row certainly in.
+  await box(page).fill('Only the total')
+  await page.getByRole('button', { name: 'Send to the assistant' }).click()
+  await expect(page.locator('.awr-queued__item')).toContainText('Only the total')
+  await expect.poll(() => savedChatsText(page)).toContain('"status":"calling"')
   await page.reload()
   await once(page, 'Add one and two')
   await expect(interrupted(page)).toHaveCount(1)
@@ -330,7 +383,7 @@ test('a request waiting for an answer is saved with the plan, and reads as not a
   await page.locator('.awr-activity__summary').click()
   await expect(page.getByText('Add them up')).toBeVisible()
   await expect(page.locator('.awr-tool--approval-unanswered')).toContainText('not answered')
-  // The call never began, so there is no row of it.
+  // The call never began, so there is no row of it - also when the saved draft held one.
   await expect(page.locator('.awr-tool--unfinished')).toHaveCount(0)
   await expect(page.locator('.awr-tool__spin')).toHaveCount(0)
 })

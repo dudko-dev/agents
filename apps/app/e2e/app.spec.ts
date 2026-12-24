@@ -111,12 +111,10 @@ test('a chat run end to end; a reload keeps the key (vault) and the chat (histor
   expect(executor.system).toContain('Answer in the language of the user')
   expect(executor.tools).toEqual(expect.arrayContaining(['run_js', 'run_sql', 'sql_tables']))
 
-  // The answer shows while the run is still going; the chat is saved once it is over, and then
-  // the list beside it has it. A reload before that leaves the turn out.
+  // The answer is saved as it shows, and then the list beside the chat has it.
   await expect(page.locator('.awr-history__title')).toHaveText(['What is the capital of France?'])
-  // Not before the saved chat has the answer: it shows first, and a page loaded in between reads
-  // "Interrupted" - a save through the storage switch takes long enough to meet (a follow-up for
-  // the app, MAINTAINERS.md).
+  // Not before the saved chat has the answer: the write takes a moment, and a page loaded within
+  // it reads "Interrupted" (MAINTAINERS.md, "A reload right after an answer").
   await expect.poll(() => answerSaved(page, 'Paris is the capital of France.')).toBe(true)
   await page.reload()
   await expect(answer(page)).toHaveText('Paris is the capital of France.')
@@ -297,6 +295,14 @@ test("a provider error mid-run is said in the UI's words; neither the key nor th
   )
   await expect(page.getByText(PROVIDER_TEXT)).toHaveCount(0)
   // Saved with the chat and in the agent's memory: the marker at most, never the text or the key.
+  // The words show before their write is done: the reload waits for it.
+  await expect
+    .poll(async () =>
+      (await savedChats(page)).some((chat) =>
+        chat.messages.some((m) => m.role === 'assistant' && !m.pending),
+      ),
+    )
+    .toBe(true)
   await page.reload()
   await expect(answer(page)).toContainText('(401)')
   const stored = await everythingStored(page)

@@ -158,9 +158,12 @@ test('closing or reloading asks first while a chat is unsaved, from any screen, 
   await backToChat(page)
   await expect(line(page)).toContainText('The storage is full')
   await expect(answers(page)).toHaveCount(2)
-  // The screen tries once by itself as it comes back: refused first, or it takes the room below
-  // and the button goes from under the click.
+  // The screen tries by itself as it comes back, more than once, and may try again a few seconds
+  // later: all of that is refused first, or one of them takes the room below and the button goes
+  // from under the click.
   await expect.poll(tries).toBeGreaterThan(tried)
+  await page.waitForTimeout(6000)
+  await expect(line(page)).toBeVisible()
   await refuse(page, 'refusePut', false)
   await line(page).getByRole('button', { name: 'Try again' }).click()
   await expect(line(page)).toHaveCount(0)
