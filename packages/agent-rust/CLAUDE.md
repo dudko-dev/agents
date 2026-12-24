@@ -238,6 +238,13 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   guards and the byte stores against a real Postgres (`pg_support`). With pgvector missing those
   tests skip, and fail when `CI` is set (the "Rust core" job installs
   `postgresql-<n>-pgvector`).
+- `src/storage/search/` — search over the ports, a port of the web app's
+  `apps/app/src/knowledge` as the contract's fixtures hold it (`fixtures/search`; change them
+  together): `words` (the tokenizer `t1-basic`), `pieces` (the chunker), `meaning` (vectors, the
+  floors per model, the text's hash), `index` (BM25F, the fusion, the results), `mod`
+  (`StoredSearch`: what a document's `stamp` and a piece's `terms` hold - raise `FORMAT` when
+  either, the chunker or the words change). `tests/storage_search.rs` runs the three fixtures, the
+  order in memory, read back, over SQLite and over Postgres.
 - `src/storage/sqlite/` — ONLY with the cargo feature `storage-sqlite` (rusqlite, SQLite compiled
   in): `schema` (version 1, COPIED statement for statement from the Dart store's
   `packages/agent-store-sqlite-dart/lib/src/schema.dart`, and the migrator: change the two

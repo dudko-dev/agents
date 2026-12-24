@@ -1171,6 +1171,7 @@ store.put_chat(&me, chat).await?;
 assert!(store.get_chat(&me, &Id::new("trip")?).await?.is_some());
 # Ok(())
 # }
+# tokio::runtime::Runtime::new().unwrap().block_on(demo()).unwrap();
 ```
 
 The agent's own memory keeps its data as before. The gateway can keep its runs and conversations
@@ -1208,6 +1209,43 @@ store.close().await?;
   (`schema_too_new`) and left untouched.
 - **The same file as in Dart:** the schema is that of the Dart package
   `dudko_agent_store_sqlite`; a file either made opens in the other.
+
+### Search
+
+`storage::search` searches files and past chats: BM25F over the text of each piece and its title,
+and, when you bring vectors, a second ranking by meaning merged with it. It calls no model. The
+words (tokenizer `t1-basic`) and the order of results are the storage contract's, the same as the
+web app's search; there is no stemming, and a script written without spaces is matched by pairs
+of characters.
+
+```rust
+use std::sync::Arc;
+use dudko_agent::storage::search::{Content, Query, StoredSearch, TextFormat};
+use dudko_agent::storage::{DocKind, Id, MemoryStorage, Owner};
+
+# async fn demo() -> Result<(), dudko_agent::storage::StorageError> {
+let store = Arc::new(MemoryStorage::new());
+let mut search = StoredSearch::open(store, Owner::local()).await?;
+let note = Content::File {
+    path: "/notes/garden.md".into(),
+    format: TextFormat::Markdown,
+    text: "# Garden\n\nWe plant tomatoes in May.".into(),
+};
+search.put(Id::new("file:/notes/garden.md")?, "v1", &note).await?;
+let hits = search.search(&Query::new(DocKind::File, "tomatoes"));
+assert_eq!((hits[0].from, hits[0].to), (1, 3));
+# Ok(())
+# }
+# tokio::runtime::Runtime::new().unwrap().block_on(demo()).unwrap();
+```
+
+- `StoredSearch` keeps the index in the backend and reads it back; `stamp` tells it which state of
+  a source a document was made from, so only what changed is put again. `SearchIndex` is the same
+  index in memory only.
+- For search by meaning, embed the texts `without_vector` lists, keep them with `put_vectors`, and
+  put the query's vector in `Query::meaning`.
+- It does not cap what you give it: how large a file or how many chats to index is yours to
+  decide.
 
 ### In Postgres
 

@@ -15,6 +15,7 @@ use dudko_agent::storage::postgres::{
     PostgresStorage, S3ByteStore, S3Options, VectorStorage,
 };
 use dudko_agent::storage::*;
+use pg_support::url_for;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
@@ -76,20 +77,6 @@ async fn connect(url: &str) -> Client {
         .expect("connect to the test database");
     tokio::spawn(connection);
     client
-}
-
-/// `server`'s URL with another user and database.
-fn url_for(server: &str, user: &str, password: &str, database: &str) -> String {
-    let (scheme, rest) = server.split_once("://").expect("a URL");
-    let (place, query) = rest.split_once('?').unwrap_or((rest, ""));
-    let authority = place.split('/').next().unwrap_or(place);
-    let host = authority.rsplit_once('@').map_or(authority, |(_, h)| h);
-    let query = if query.is_empty() {
-        String::new()
-    } else {
-        format!("?{query}")
-    };
-    format!("{scheme}://{user}:{password}@{host}/{database}{query}")
 }
 
 /// A new database of a role that is not a superuser, and the application's role beside it.
