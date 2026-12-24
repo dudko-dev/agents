@@ -723,7 +723,8 @@ removal) and a renew reports what it lost; the run lease held, renewed and relea
 owner only, and running out; a turn on exactly one gateway (a write to a session another holds
 is forwarded, never run here); a session taken over recovers only what it held before a write
 could reach it, so the message or answer that brought it here runs its turn once
-(`Session::unfinished`); the owner and a bound token on every gateway (a replica's owner
+(`Session::unfinished`), and starts no child that a stop or an answer has since ended the wait
+for (`parked_for_child`); the owner and a bound token on every gateway (a replica's owner
 is the stored one); a command's size and the commands per session bounded, taken only by the
 holder; a session's rows only under its id (ids and stream names checked); errors with the
 operation and SQLSTATE only, a `Debug` without the connection string; the lease's bounds. A
@@ -734,8 +735,9 @@ The gateway on the storage ports (`src/gateway/common.rs` and its `tests` module
 child's and a node's too; an id nobody or two owners claimed is refused; the operator's owner is
 never a possible visitor id; an emptied, cleared or removed conversation never comes back from
 the old store (marked before it is emptied); a session the store did not let go keeps its
-conversation; messages added at once while a conversation is copied are all kept. A change to one
-needs its mutation check again.
+conversation; a removed session's claims leave it at once, and a session of its id waits for the
+removal before it touches the conversation; messages added at once while a conversation is copied
+are all kept. A change to one needs its mutation check again.
 
 The decision model (`src/decision.rs`, `tests/decision.rs`, `guard_*`) is never a security
 control, but what it may decide is held: only one of the question's options (the triage's

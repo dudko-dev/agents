@@ -17,7 +17,7 @@
 //! child) that was running is planned again from its run's snapshot - as the swarm's `planTurn`
 //! does: resumed, reported parked, done, or started afresh under its next run id.
 
-use super::common::Common;
+use super::common::{Common, Leaving};
 use super::rules::{
     Cursor, HttpError, Incoming, ParkedKind, TURN_END_ATTEMPT, TURN_START_ATTEMPT, answer_kind_of,
     answer_problem,
@@ -126,7 +126,9 @@ pub(crate) type NodeAgentOf =
 pub(crate) enum Write {
     State(String, Value),
     Row(String, StoredRow),
-    Remove(String),
+    /// With what the gateway claimed for it in the storage ports, removed once the store let
+    /// the session go.
+    Remove(String, Option<Leaving>),
     /// A stream's stored copy rewritten to exactly these rows (the ones kept).
     Compact(String, Option<String>, Vec<StoredRow>),
     /// A shared store: the session's lease given up (after everything written before it).
@@ -139,7 +141,7 @@ impl Write {
         match self {
             Write::State(id, _)
             | Write::Row(id, _)
-            | Write::Remove(id)
+            | Write::Remove(id, _)
             | Write::Compact(id, ..)
             | Write::Release(id) => Some(id),
             Write::Barrier(_) => None,
@@ -525,6 +527,17 @@ struct Log {
     /// Rows in the store's copy of the stream (an appended file keeps the ones the bound
     /// dropped here): once they are twice what is kept, the store's copy is rewritten.
     stored: usize,
+}
+
+/// The parked turn, while `item`'s child is still to be started for it: waited for, not
+/// answered and not at work already. What a recovery read may no longer be so - a stop or an
+/// answer came in between.
+fn parked_for_child<'a>(s: &'a State, item: &str) -> Option<&'a Parked> {
+    s.parked.as_ref().filter(|p| {
+        p.children.iter().any(|c| c == item)
+            && !s.answers.contains_key(item)
+            && !s.children.contains_key(item)
+    })
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -2221,7 +2234,7 @@ impl Session {
         let cancel = CancellationToken::new();
         let workflow_id = {
             let mut s = self.state.lock().unwrap();
-            let Some(p) = &s.parked else {
+            let Some(p) = parked_for_child(&s, &item) else {
                 return;
             };
             let workflow_id = pipeline_workflow_id(&self.id, &p.run_id, &item);
@@ -2512,7 +2525,7 @@ impl Session {
         let wake = Arc::new(tokio::sync::Notify::new());
         {
             let mut s = self.state.lock().unwrap();
-            let Some(p) = &s.parked else {
+            let Some(p) = parked_for_child(&s, &item) else {
                 return;
             };
             let parent = (p.turn, p.run_id.clone());
@@ -3540,6 +3553,12 @@ mod tests {
     use futures::FutureExt;
 
     fn session() -> Arc<Session> {
+        session_with(HashMap::new())
+    }
+
+    fn session_with(
+        pipelines: HashMap<String, Arc<crate::pipeline::PipelinePlan>>,
+    ) -> Arc<Session> {
         let env = Env {
             agent_of: Arc::new(|_| {
                 async { Err(Error::Config("no agent in these tests".into())) }.boxed()
@@ -3562,7 +3581,7 @@ mod tests {
                 idle_timeout_ms: 0,
                 max_turn_attempts: 1,
             },
-            pipelines: HashMap::new(),
+            pipelines,
             lose: None,
             common: None,
             node_agent_of: Arc::new(|_, _| {
@@ -3681,6 +3700,64 @@ mod tests {
             .unwrap_err();
         assert_eq!(refused.status, 404);
         assert!(s.state.lock().unwrap().answers.is_empty());
+    }
+
+    /// A recovery reads what was waited for before the session can be written to; a stop or
+    /// an answer in between makes that stale.
+    #[tokio::test]
+    async fn guard_a_child_is_started_only_while_its_turn_still_waits_for_it() {
+        let definition = json!({"version": 1, "entry": "a", "nodes": [{"id": "a"}], "edges": []});
+        let plan = Arc::new(crate::pipeline::prepare_pipeline(&definition).unwrap());
+        for pipeline in [false, true] {
+            let s = session_with(HashMap::from([("flow".to_string(), plan.clone())]));
+            let call = SubagentCall {
+                name: if pipeline { "flow" } else { "research" }.into(),
+                task: "look it up".into(),
+                profile: None,
+            };
+            let spawn = |s: &Arc<Session>| {
+                if pipeline {
+                    s.spawn_pipeline("t-1".into(), call.clone());
+                } else {
+                    s.spawn_child("t-1".into(), call.clone(), 1, None);
+                }
+            };
+            let waits_for = |ids: &[&str]| {
+                let mut st = s.state.lock().unwrap();
+                st.parked.as_mut().unwrap().children = ids.iter().map(|i| i.to_string()).collect();
+            };
+            let at_work = || s.state.lock().unwrap().children.get("t-1").cloned();
+            with_running_turn(&s);
+            park(&s, 1, vec![approval("a-1")]);
+            // Another turn's park: it does not wait for this one.
+            spawn(&s);
+            assert!(at_work().is_none(), "pipeline: {pipeline}");
+            // Answered in between.
+            waits_for(&["t-1"]);
+            let held = Answer {
+                value: answer(json!({"output": "done"})),
+                by: By::Subagent,
+                at: 1,
+            };
+            s.state.lock().unwrap().answers.insert("t-1".into(), held);
+            spawn(&s);
+            assert!(at_work().is_none(), "pipeline: {pipeline}");
+            s.state.lock().unwrap().answers.clear();
+            // At work already: its token stays the one that stops it.
+            let mine = CancellationToken::new();
+            s.state
+                .lock()
+                .unwrap()
+                .children
+                .insert("t-1".into(), mine.clone());
+            spawn(&s);
+            mine.cancel();
+            assert!(at_work().unwrap().is_cancelled(), "pipeline: {pipeline}");
+            // Waited for: started.
+            s.state.lock().unwrap().children.clear();
+            spawn(&s);
+            assert!(!at_work().unwrap().is_cancelled(), "pipeline: {pipeline}");
+        }
     }
 
     #[test]

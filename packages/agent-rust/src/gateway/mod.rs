@@ -812,9 +812,12 @@ fn writer(
                 },
                 Write::State(id, state) => store.save_session(&id, &state).await,
                 Write::Row(id, row) => store.append_event(&id, &row).await,
-                Write::Remove(id) => match (store.remove_session(&id).await, &common) {
+                Write::Remove(id, leaving) => match (store.remove_session(&id).await, leaving) {
                     // Only once the store let it go: a lost lease leaves it to its holder.
-                    (Ok(()), Some(common)) => common.remove(&id).await,
+                    (Ok(()), Some(leaving)) => match &common {
+                        Some(common) => common.remove(leaving).await,
+                        None => Ok(()),
+                    },
                     (done, _) => done,
                 },
                 Write::Compact(id, stream, rows) => {
@@ -1336,14 +1339,18 @@ impl Gateway {
                 .map(|(id, _)| id.clone());
             match spare {
                 Some(id) => {
+                    let common = self.0.env.common.clone();
+                    let mut leaving = None;
                     if let Some(spare) = sessions.shift_remove(&id) {
                         spare.claim_conversation(&id);
+                        // Its claims leave with it, now: a session of this id may come at once.
+                        leaving = common.as_ref().map(|common| common.take(&id));
                     }
                     if let Some(tx) = &self.0.env.persist {
-                        let _ = tx.send(Write::Remove(id));
-                    } else if let Some(common) = self.0.env.common.clone() {
+                        let _ = tx.send(Write::Remove(id, leaving));
+                    } else if let (Some(common), Some(leaving)) = (common, leaving) {
                         tokio::spawn(async move {
-                            let _ = common.remove(&id).await;
+                            let _ = common.remove(leaving).await;
                         });
                     }
                 }

@@ -23,6 +23,7 @@ use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use tokio::sync::watch;
 
 /// The settings' namespace where a conversation is marked once the old store no longer counts.
 const MOVED: &str = "gateway.moved";
@@ -35,21 +36,43 @@ pub(crate) struct Claim {
     moved: AtomicBool,
     /// One change of a conversation at a time: taking it from the old store reads, then writes.
     writing: tokio::sync::Mutex<()>,
+    /// The removal of an earlier session's conversation of this id, while it is still to run.
+    after: Option<Gate>,
+}
+
+/// Closed once the removal it stands for has run, or never will: nothing is sent on it.
+type Gate = watch::Receiver<()>;
+
+async fn passed(gate: &Option<Gate>) {
+    if let Some(gate) = gate {
+        let _ = gate.clone().changed().await;
+    }
+}
+
+/// What a session that is being removed had: its conversations, still to be removed.
+pub(crate) struct Leaving {
+    conversations: Vec<(String, Arc<Claim>, watch::Sender<()>)>,
 }
 
 /// The claims by id. `None`: two owners claimed it.
 type Claims = Mutex<HashMap<String, Option<Arc<Claim>>>>;
 
-fn claim(claims: &Claims, id: &str, session: &str, owner: Owner) {
+fn claim(
+    claims: &mut HashMap<String, Option<Arc<Claim>>>,
+    id: &str,
+    session: &str,
+    owner: Owner,
+    after: Option<Gate>,
+) {
     let fresh = |owner| {
         Some(Arc::new(Claim {
             owner,
             session: session.to_string(),
             moved: AtomicBool::new(false),
             writing: tokio::sync::Mutex::new(()),
+            after,
         }))
     };
-    let mut claims = claims.lock().unwrap();
     match claims.get_mut(id) {
         None => {
             claims.insert(id.to_string(), fresh(owner));
@@ -79,6 +102,8 @@ pub(crate) struct Common {
     operator: Owner,
     runs: Claims,
     conversations: Claims,
+    /// The removals still to run, by conversation. Locked after `conversations`, never before.
+    leaving: Mutex<HashMap<String, Gate>>,
 }
 
 impl Common {
@@ -88,6 +113,7 @@ impl Common {
             operator,
             runs: Claims::default(),
             conversations: Claims::default(),
+            leaving: Mutex::default(),
         })
     }
 
@@ -101,36 +127,64 @@ impl Common {
     /// The run `id` belongs to `session`, whose visitor is `visitor`.
     pub fn claim_run(&self, id: &str, session: &str, visitor: Option<&str>) {
         if let Some(owner) = self.owner(visitor) {
-            claim(&self.runs, id, session, owner);
+            claim(&mut self.runs.lock().unwrap(), id, session, owner, None);
         }
     }
 
     /// The conversation `id` belongs to `session`, whose visitor is `visitor`.
     pub fn claim_conversation(&self, id: &str, session: &str, visitor: Option<&str>) {
         if let Some(owner) = self.owner(visitor) {
-            claim(&self.conversations, id, session, owner);
+            let mut claims = self.conversations.lock().unwrap();
+            let after = self.leaving.lock().unwrap().get(id).cloned();
+            claim(&mut claims, id, session, owner, after);
         }
     }
 
     /// The session left this process (it stays in the store): what was claimed for it is
-    /// forgotten, so that claims do not outlive the sessions a process has. Returns the
-    /// conversations that were claimed.
-    pub fn forget(&self, session: &str) -> Vec<(String, Arc<Claim>)> {
+    /// forgotten, so that claims do not outlive the sessions a process has.
+    pub fn forget(&self, session: &str) {
+        self.take_claims(session, &mut self.conversations.lock().unwrap());
+    }
+
+    fn take_claims(
+        &self,
+        session: &str,
+        conversations: &mut HashMap<String, Option<Arc<Claim>>>,
+    ) -> Vec<(String, Arc<Claim>)> {
         let of_session = |c: &Option<Arc<Claim>>| c.as_ref().is_some_and(|c| c.session == session);
         self.runs.lock().unwrap().retain(|_, c| !of_session(c));
-        let mut all = self.conversations.lock().unwrap();
-        let conversations = all
+        let taken = conversations
             .iter()
             .filter(|(_, c)| of_session(c))
             .filter_map(|(id, c)| c.clone().map(|c| (id.clone(), c)))
             .collect();
-        all.retain(|_, c| !of_session(c));
-        conversations
+        conversations.retain(|_, c| !of_session(c));
+        taken
+    }
+
+    /// The session is being removed. Its claims leave with it at once, so that what is claimed
+    /// from here on - by a session of the same id - is new, and waits until [`Common::remove`]
+    /// has run with what is returned (or it is dropped: the store did not let the session go).
+    pub fn take(&self, session: &str) -> Leaving {
+        let mut claims = self.conversations.lock().unwrap();
+        let taken = self.take_claims(session, &mut claims);
+        let mut leaving = self.leaving.lock().unwrap();
+        leaving.retain(|_, gate| gate.has_changed().is_ok());
+        let conversations = taken
+            .into_iter()
+            .map(|(id, claim)| {
+                let (done, gate) = watch::channel(());
+                leaving.insert(id.clone(), gate);
+                (id, claim, done)
+            })
+            .collect();
+        Leaving { conversations }
     }
 
     /// A session is removed: its conversations go (the runs stay, as in the gateway's stores).
-    pub async fn remove(&self, session: &str) -> Result<()> {
-        for (id, claim) in self.forget(session) {
+    pub async fn remove(&self, leaving: Leaving) -> Result<()> {
+        for (id, claim, _done) in leaving.conversations {
+            passed(&claim.after).await;
             let _one = claim.writing.lock().await;
             // The mark stays: a later session of this id never reads what the old store holds.
             self.mark(&claim, &key(&id)?).await?;
@@ -140,6 +194,13 @@ impl Common {
                 .map_err(kept)?;
         }
         Ok(())
+    }
+
+    /// Whose the conversation `id` is, once a removal that was still to run has run.
+    async fn conversation(&self, id: &str) -> Result<Arc<Claim>> {
+        let claim = claimed(&self.conversations, id)?;
+        passed(&claim.after).await;
+        Ok(claim)
     }
 
     /// The runs of the gateway's agents: in the storage, else (read only) in `old`.
@@ -337,7 +398,7 @@ struct Conversations {
 #[async_trait]
 impl ContextStore for Conversations {
     async fn load(&self, session_id: &str) -> Result<Vec<StoredMessage>> {
-        let claim = claimed(&self.common.conversations, session_id)?;
+        let claim = self.common.conversation(session_id).await?;
         let id = key(session_id)?;
         let _one = claim.writing.lock().await;
         let found = self.common.context(&claim).load(session_id).await?;
@@ -352,7 +413,7 @@ impl ContextStore for Conversations {
     }
 
     async fn append(&self, session_id: &str, message: StoredMessage) -> Result<()> {
-        let claim = claimed(&self.common.conversations, session_id)?;
+        let claim = self.common.conversation(session_id).await?;
         let id = key(session_id)?;
         let _one = claim.writing.lock().await;
         let context = self.common.context(&claim);
@@ -370,7 +431,7 @@ impl ContextStore for Conversations {
     }
 
     async fn replace(&self, session_id: &str, messages: Vec<StoredMessage>) -> Result<()> {
-        let claim = claimed(&self.common.conversations, session_id)?;
+        let claim = self.common.conversation(session_id).await?;
         let id = key(session_id)?;
         let _one = claim.writing.lock().await;
         // An empty session says nothing about the old store: one that holds messages and is
@@ -386,7 +447,7 @@ impl ContextStore for Conversations {
     }
 
     async fn clear(&self, session_id: &str) -> Result<()> {
-        let claim = claimed(&self.common.conversations, session_id)?;
+        let claim = self.common.conversation(session_id).await?;
         let id = key(session_id)?;
         let _one = claim.writing.lock().await;
         // The one time the old store is written: a person's conversation is gone in both.
@@ -572,7 +633,7 @@ mod tests {
             if written {
                 k.memory.append("s", said("b")).await.unwrap();
             }
-            k.common.remove("s").await.unwrap();
+            k.common.remove(k.common.take("s")).await.unwrap();
             // The old store kept its rows (a child's, say): a new session of this id sees none.
             assert!(k.read_again().await.is_empty(), "{written}");
             assert!(k.memory.load("s").await.is_err(), "the claim went too");
@@ -635,7 +696,10 @@ mod tests {
             Some(k.common.clone()),
         );
         writes
-            .send(crate::gateway::Write::Remove("s".into()))
+            .send(crate::gateway::Write::Remove(
+                "s".into(),
+                Some(k.common.take("s")),
+            ))
             .ok()
             .unwrap();
         let (done, written) = tokio::sync::oneshot::channel();
@@ -645,6 +709,41 @@ mod tests {
             .unwrap();
         written.await.unwrap();
         assert_eq!(k.read_again().await, ["b"]);
+        // The removal will never run: what comes after it does not wait for it.
+        k.common.claim_conversation("s", "s", None);
+        let read = tokio::time::timeout(Duration::from_secs(10), k.memory.load("s"));
+        assert_eq!(texts(&read.await.unwrap().unwrap()), ["b"]);
+    }
+
+    #[tokio::test]
+    async fn guard_a_session_that_comes_back_at_once_keeps_its_claims_and_waits_for_the_removal() {
+        let k = kit(&["of the old store"]).await;
+        k.memory.append("s", said("a")).await.unwrap();
+        // The session is removed, and one of its id is made before the writer got to it.
+        let leaving = k.common.take("s");
+        k.common.claim_conversation("s", "s", None);
+        let memory = k.memory.clone();
+        let next = tokio::spawn(async move { memory.append("s", said("new")).await });
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert!(!next.is_finished(), "it waits for the removal");
+        k.common.remove(leaving).await.unwrap();
+        next.await.unwrap().unwrap();
+        assert_eq!(texts(&k.memory.load("s").await.unwrap()), ["new"]);
+    }
+
+    #[tokio::test]
+    async fn guard_removals_of_one_id_run_in_the_order_they_were_asked() {
+        let k = kit(&[]).await;
+        k.memory.append("s", said("a")).await.unwrap();
+        let first = k.common.take("s");
+        k.common.claim_conversation("s", "s", None);
+        let second = k.common.take("s");
+        let common = k.common.clone();
+        let later = tokio::spawn(async move { common.remove(second).await });
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert!(!later.is_finished(), "the first is still to run");
+        k.common.remove(first).await.unwrap();
+        later.await.unwrap().unwrap();
     }
 
     #[tokio::test]
