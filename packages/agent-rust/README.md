@@ -1204,11 +1204,12 @@ CREATE EXTENSION vector;
 ```
 
 `open` makes or migrates the schema through the first connection and grants the second what it
-needs; servers that start together do it one at a time. A server that should not hold the owner's
-connection migrates on its own (`PostgresMaintenance::connect(url, "agent_storage")`, then
-`migrate("agent_app")`) and calls `PostgresStorage::connect`: `scrub_tombstones` and the import
-state are then refused, and the vectors of a new model are kept as bytes. In a URL that crosses a
-network, say `sslmode=require` (the default uses TLS only when the server offers it).
+needs; servers that start together do it one at a time. A server that should not hold the
+maintenance connection migrates on its own
+(`PostgresMaintenance::connect(url, "agent_storage")`, then `migrate("agent_app")`) and calls
+`PostgresStorage::connect`: `scrub_tombstones` and the import state are then refused, and the
+vectors of a new model are kept as bytes. In a URL that crosses a network, say `sslmode=require`
+(the default uses TLS only when the server offers it).
 
 **Isolation of owners.** Every table of users' rows has `owner_id` first in its primary key and row
 level security, enabled and forced: a row is visible and writable only in a transaction that named
