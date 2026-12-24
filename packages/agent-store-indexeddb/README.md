@@ -110,6 +110,10 @@ need it: a call is one transaction. `./conformance` has `ConformanceStore`, the 
   dropped at the next opening. Rows of a few tens of kilobytes live in the engine's own log, and
   their room comes back only when the browser next compacts it; blob parts are files and go at
   once.
+- **A write refused for room is tried once more** (the contract, "A write refused for room"),
+  after one transaction has removed bytes nothing references: first what deletes released, listed
+  in `localStorage` under `dudko-agent-store:<database>:free:…` (bytes last put a minute ago or
+  more), then what nobody has touched for an hour; never a blob the call names, at most 100.
 - **Cursors** are bound to their operation and to a hash of the owner and the arguments.
 - **Durability** is the browser's default (relaxed in Chromium): a committed call survives a crash
   of the page, a crash of the machine may lose the last moments. An app that cannot afford an

@@ -157,6 +157,10 @@ found on the next save:
   marks of a database deleted some other way than `deleteDatabase` are dropped at the next
   opening. Rows of a few tens of kilobytes live in the engine's own log, and their room comes back
   only when the browser next compacts it; blob parts are files and go at once.
+- **A write refused for room is tried once more** (the contract, "A write refused for room"),
+  after one transaction has removed bytes nothing references: first what deletes released, listed
+  in `localStorage` under `dudko-agent-store:<database>:free:…` (bytes last put a minute ago or
+  more), then what nobody has touched for an hour; never a blob the call names, at most 100.
 
 ## Known limits
 

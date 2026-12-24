@@ -43,7 +43,7 @@ void main() {
     );
     final out = '${r.stdout}${r.stderr}';
     expect(r.exitCode, 0, reason: out);
-    expect(out, contains('11/11 full-store scenarios passed'));
+    expect(out, contains('20/20 full-store scenarios passed'));
     expect(RegExp(r'^FAIL', multiLine: true).hasMatch(out), isFalse, reason: out);
   });
 }

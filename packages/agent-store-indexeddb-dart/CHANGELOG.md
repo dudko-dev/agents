@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A write the browser refuses for lack of room is tried once more, after bytes nothing references
+  were removed: first those a delete released (and last put a minute ago or more), then those
+  untouched for an hour. It used to answer `quota_exceeded` while the bytes of deleted files lay
+  there for the rest of the collector's day.
 - A delete goes through when the browser is at its quota: it used to fail with `quota_exceeded`
   and free nothing (a delete writes a tombstone, and the browser refuses every transaction that
   puts). A refused delete is now made again removing only, in one transaction; the tombstones'

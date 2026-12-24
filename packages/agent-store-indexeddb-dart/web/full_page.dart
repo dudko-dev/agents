@@ -55,8 +55,8 @@ void main() {
   dart['abort'] = (() {
     _store!.abortBeforeCommit = true;
   }).toJS;
-  dart['later'] = (() {
-    _skew += 61000;
+  dart['later'] = (([JSNumber? ms]) {
+    _skew += ms?.toDartInt ?? 61000;
   }).toJS;
   // A production store that runs its scrub at once, as `open` does a while after the opening.
   dart['openAuto'] = ((JSString name) => _answer(() async {

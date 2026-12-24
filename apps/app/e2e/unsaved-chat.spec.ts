@@ -452,6 +452,13 @@ test('a real full quota: the line, Settings and back, a file deleted, saved', as
   await expect(other.locator('.awr-filelist__path')).toHaveCount(files - 1)
   await other.close()
 
+  // The new storage takes a deleted file's bytes at a refused write only a minute after they were
+  // put, and this file was added seconds ago: this tab's clock goes on by one.
+  await page.evaluate(() => {
+    const now = Date.now
+    Date.now = () => now() + 61_000
+  })
+
   // Back: it is tried once by itself - whole, and once.
   await backToChat(page)
   await expect(line(page)).toHaveCount(0)
