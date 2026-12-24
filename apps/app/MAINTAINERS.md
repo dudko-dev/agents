@@ -86,10 +86,13 @@ have can be listed against that and picked back. Nothing runs by itself and ther
 4. Each entry is something the old side has and the new store lacks: `store` (which old store),
    `label` (a chat's title, a message's beginning, a file's path), `deleted`, `id`.
    - `deleted: true`: it was removed in the app. Restore it only if the person asks for that.
-   - A conversation's transcript (`agent-app.sessions`) keeps no trace of a delete: it reads as
-     deleted only where its chat is.
+   - A conversation the person deleted is one entry, the chat's: its transcript
+     (`agent-app.sessions`) went with it and comes back when the chat is picked. A transcript has
+     an entry of its own only where it is lacking for another reason (its chat is there, was lost,
+     or there is none).
 5. `await agentAppRecovery.restore([id, ...])` with the ids the person picked. Only those are
-   written; nothing that is there is replaced.
+   written (with a deleted chat, its transcript); nothing that is there is replaced. A transcript
+   that could not be written is in `failed` under the id the next `list()` names it by.
 6. Reload the app and look at what came back.
 
 What it cannot do: anything written after the move exists in the new store only; a record that is

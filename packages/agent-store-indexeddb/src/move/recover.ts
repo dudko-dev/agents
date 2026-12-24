@@ -5,6 +5,9 @@
 // What the person deleted is told from what was lost (`there.ts`): `deleted`. The settings, the
 // model lists and the search index are not looked at (the first is no database, the others are made
 // again).
+//
+// A deleted chat is one entry: its transcript went with it, has no entry of its own (a bare id says
+// nothing) and comes back when the chat is picked.
 import { webLocksAvailable, withWebLock } from '../locks.ts'
 import type { IndexedDbStorage } from '../store.ts'
 import { NOT_ADDED, named } from './add.ts'
@@ -54,6 +57,14 @@ interface Found {
   restore: () => Promise<void>
 }
 
+/** What a look hands out. */
+interface Taker {
+  /** An entry of the list. */
+  entry: (found: Found) => Promise<void>
+  /** No entry: the transcript of the deleted chat whose entry `chat` (`Lacking.id`) came before. */
+  behind: (chat: string, transcript: Found) => Promise<void>
+}
+
 /** A label of an old record: what a person would know it by. */
 const labelOf = (value: unknown, key: string): string => {
   const record = (value ?? {}) as Record<string, unknown>
@@ -63,7 +74,7 @@ const labelOf = (value: unknown, key: string): string => {
   return typeof said === 'string' ? said.slice(0, 80) : key
 }
 
-const look = async (o: RecoverOptions, take: (found: Found) => Promise<void>): Promise<void> => {
+const look = async (o: RecoverOptions, take: Taker): Promise<void> => {
   if ((await readCompleted(o.backend)) === null) {
     throw new Error('the move is not complete: the app moves what is lacking by itself')
   }
@@ -79,6 +90,21 @@ const look = async (o: RecoverOptions, take: (found: Found) => Promise<void>): P
     parseSkill: o.parseSkill,
   }
   const absent = (part: Part) => lacks(o.backend, part)
+  const write = async (part: Part): Promise<void> => {
+    if (!(await absent(part))) return
+    try {
+      await part.apply()
+    } catch (error) {
+      // A long transcript is written in several calls, and its beginning would read as there from
+      // then on: none of it, so that it is listed again.
+      if (part.target?.kind === 'session') {
+        await o.backend.call('session.delete', { sessionId: part.target.a }).catch(() => {})
+      }
+      throw error
+    }
+  }
+  // The entries of the deleted chats, by the chat's id in the store. The chats' step is the first.
+  const deletedChats = new Map<string, string>()
   try {
     for (const step of STEPS) {
       if (!(step.database in versions) || NOT_ADDED.has(step.database)) continue
@@ -100,24 +126,28 @@ const look = async (o: RecoverOptions, take: (found: Found) => Promise<void>): P
         const of = named(step.name, key)
         const label = labelOf(value, of.key)
         if (await absent(main)) {
-          await take({
-            lacking: {
-              ...of,
-              id: JSON.stringify([of.store, of.key]),
-              label,
-              deleted: main.target !== undefined && isDeleted(main.target),
-            },
+          const id = JSON.stringify([of.store, of.key])
+          const deleted = main.target !== undefined && isDeleted(main.target)
+          const found: Found = {
+            lacking: { ...of, id, label, deleted },
             restore: async () => {
-              for (const part of item.parts) if (await absent(part)) await part.apply()
+              for (const part of item.parts) await write(part)
               await handler.flush()
             },
-          })
+          }
+          const chat = main.target?.kind === 'session' ? deletedChats.get(main.target.a) : undefined
+          if (chat !== undefined) {
+            await take.behind(chat, found)
+            continue
+          }
+          if (deleted && main.target?.kind === 'chats') deletedChats.set(main.target.a, id)
+          await take.entry(found)
           continue
         }
         for (const piece of main.inner?.() ?? []) {
           if (!(await absent(piece.part))) continue
           const message = piece.part.target!.b!
-          await take({
+          await take.entry({
             lacking: {
               ...of,
               id: JSON.stringify([of.store, of.key, message]),
@@ -147,23 +177,40 @@ const locked = <T>(run: () => Promise<T>): Promise<T> => {
 export const findLacking = (o: RecoverOptions): Promise<Lacking[]> =>
   locked(async () => {
     const lacking: Lacking[] = []
-    await look(o, async (found) => void lacking.push(found.lacking))
+    await look(o, {
+      entry: async (found) => void lacking.push(found.lacking),
+      behind: async () => {},
+    })
     return lacking
   })
 
-/** Writes the picked (`Lacking.id`) of what is lacking now: nothing else, and nothing over. */
+/**
+ * Writes the picked (`Lacking.id`) of what is lacking now, and with a deleted chat its transcript:
+ * nothing else, and nothing over. A transcript that could not be written is in `failed` under the id
+ * it is listed by from then on; its chat is back.
+ */
 export const restoreLacking = (o: RecoverOptions, ids: readonly string[]): Promise<Restored> =>
   locked(async () => {
     const picked = new Set(ids)
     const out: Restored = { restored: [], failed: [] }
-    await look(o, async ({ lacking, restore }) => {
-      if (!picked.delete(lacking.id)) return
+    const write = async ({ lacking, restore }: Found): Promise<boolean> => {
       try {
         await restore()
-        out.restored.push(lacking.id)
+        return true
       } catch (error) {
         out.failed.push({ id: lacking.id, error: String(error) })
+        return false
       }
+    }
+    await look(o, {
+      entry: async (found) => {
+        if (!picked.delete(found.lacking.id)) return
+        if (await write(found)) out.restored.push(found.lacking.id)
+      },
+      // After its chat, and only where that came back.
+      behind: async (chat, transcript) => {
+        if (out.restored.includes(chat)) await write(transcript)
+      },
     })
     for (const id of picked) out.failed.push({ id, error: 'not lacking' })
     return out

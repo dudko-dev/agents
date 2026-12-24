@@ -188,6 +188,46 @@ test('a chat the previous release brought back has its transcript again, a delet
   expect(got).toEqual({ deleted: [], again: ['first', 'second'], gone: [] })
 })
 
+test('rows left beside a deleted chat count as deleted: nothing of the old transcript is kept', async ({
+  lab,
+}) => {
+  await lab.evaluate(() => __old.seed())
+  await wipeOld(lab)
+  await lab.evaluate(() => __old.mutate.sayInChat('chat-gone', 'first'))
+  const versions = await oldVersions(lab)
+  const got = await lab.evaluate(async (versions) => {
+    const backend = (globalThis as any).__backend
+    const parseSkill = __old.parseSkillMarkdown
+    const first = await __lib.move.addFromIdb({ backend, versions, parseSkill })
+    await backend.call('chats.delete', { id: 'chat-gone' })
+    // Written after the delete (a run that was under way), and the previous release writes its own.
+    await backend.call('session.append', {
+      sessionId: 'chat-gone',
+      items: [{ role: 'assistant', content: 'late' }],
+    })
+    await __old.mutate.appendSession('chat-gone', 'no chat saved')
+    const second = await __lib.move.addFromIdb({ backend, versions, parseSkill, seen: first.seen })
+    const snap = (await __lib.snapshot(backend, {
+      sessions: ['chat-gone'],
+      runs: [],
+      kv: ['legacy.agent-app.sessions'],
+      files: [],
+    })) as any
+    return {
+      aside: second.aside,
+      left: second.left.map((l: any) => [l.store, l.key, l.why]),
+      kept: JSON.stringify(snap.kv),
+      rows: snap.sessions['chat-gone'].length,
+    }
+  }, versions)
+
+  expect(got.aside).toEqual([])
+  expect(got.left).toEqual([['agent-app.sessions', 'chat-gone', 'deleted in the new store since']])
+  expect(got.kept).not.toContain('no chat saved')
+  // Nothing is removed either: that is the scrub's.
+  expect(got.rows).toBe(1)
+})
+
 test('a mark of a delete on a full store counts as its tombstone, by the same times', async ({
   lab,
 }) => {
