@@ -50,16 +50,28 @@ jobs:
       - run: pnpm nx run-many -t typecheck format:check build test
       # The release scripts' own tests (what may be published, and when).
       - run: node --test .github/scripts/*.test.mjs
+      # The Node agent's SQLite store again on the oldest Node it runs on: its SQLite shows a lost
+      # file lock that newer ones hide.
+      - if: matrix.node-version == '22'
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22.13.0'
+          package-manager-cache: false
+      - if: matrix.node-version == '22'
+        working-directory: packages/agent
+        run: node --experimental-strip-types --test tests/store-sqlite-*.test.ts
 
-  # On a pull request that changes Markdown only (READMEs, docs, changelogs), the browser suites
-  # have nothing to test: they are skipped (a skipped job does not fail the run). On main, and
-  # whenever anything else changed, they all run.
+  # On a pull request, the jobs that cannot see its changes are skipped (a skipped job does not
+  # fail the run): Markdown only, or packages the browser suites do not depend on
+  # (.github/scripts/ci-scope.mjs). On main, and whenever anything else changed, they all run.
   changes:
     name: What changed
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       code: ${{ steps.diff.outputs.code }}
+      others: ${{ steps.diff.outputs.others }}
+      web: ${{ steps.diff.outputs.web }}
       move: ${{ steps.diff.outputs.move }}
     steps:
       - uses: actions/checkout@v7
@@ -72,7 +84,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$EVENT" != pull_request ]; then
-            { echo code=true; echo move=true; } >> "$GITHUB_OUTPUT"
+            { echo code=true; echo others=true; echo web=true; echo move=true; } >> "$GITHUB_OUTPUT"
             exit 0
           fi
           # What the move of the old data depends on: the new store, what writes the old data, the
@@ -86,13 +98,9 @@ jobs:
           else
             echo move=false >> "$GITHUB_OUTPUT"
           fi
-          # Anything but a .md file (an empty list included) counts as code.
-          if git diff --name-only "$BASE"...HEAD | grep -qvE '\.md$'; then
-            echo code=true >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::Markdown only: the browser suites are skipped."
-            echo code=false >> "$GITHUB_OUTPUT"
-          fi
+          # Markdown only, the Rust crate only, or nothing a browser package depends on: the jobs
+          # that cannot see the change are skipped (.github/scripts/ci-scope.mjs says which).
+          git diff --name-only "$BASE"...HEAD | node .github/scripts/ci-scope.mjs | tee -a "$GITHUB_OUTPUT"
 
   # The browser suites run as jobs side by side: in one job they took ~20 minutes and the job's
   # limit cancelled a green run on main (the release after it was skipped). The three long ones
@@ -103,7 +111,7 @@ jobs:
   e2e:
     name: Browser (demo ${{ matrix.shard }}/3)
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -136,7 +144,7 @@ jobs:
   e2e-element:
     name: Browser (element)
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -167,7 +175,7 @@ jobs:
   e2e-chrome:
     name: Browser (chrome extension)
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -206,7 +214,7 @@ jobs:
   e2e-vscode:
     name: VS Code extension
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.others == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -274,7 +282,7 @@ jobs:
   e2e-studio:
     name: Browser (studio)
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -303,7 +311,7 @@ jobs:
   e2e-angular:
     name: Browser (angular)
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -329,7 +337,7 @@ jobs:
   e2e-svelte:
     name: Browser (svelte)
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -355,7 +363,7 @@ jobs:
   e2e-app:
     name: Browser (app ${{ matrix.shard }}/5)
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -391,7 +399,7 @@ jobs:
   e2e-app-switch:
     name: Browser (app, storage switch)
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -499,7 +507,7 @@ jobs:
   e2e-site:
     name: Browser (app under the site's headers ${{ matrix.shard }}/5)
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
@@ -537,7 +545,7 @@ jobs:
   dart:
     name: Dart core
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.others == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -566,7 +574,7 @@ jobs:
   dart-store:
     name: Dart storage packages
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.others == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -582,6 +590,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm nx run-many -t dart:analyze dart:format-check dart:test -p agent-store-dart agent-store-sqlite-dart --parallel=1
       - run: pnpm nx run agent-store-dart:dart:schema-check
+      # One database file in the Dart backend and the Node one (packages/agent, `./store-sqlite`).
+      - run: node --experimental-strip-types --disable-warning=ExperimentalWarning --test --test-timeout=300000 packages/agent/tests/store-sqlite-dart.test.ts
+        env:
+          AGENT_STORE_DART: dart
 
   # The IndexedDB store (packages/agent-store-indexeddb-dart: the storage contract in the browser).
   # Analyze and format, then its tests: the engine's own in Chrome (`dart test -p chrome`, as
@@ -592,7 +604,7 @@ jobs:
   dart-store-web:
     name: Dart storage on IndexedDB
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.others == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -620,7 +632,7 @@ jobs:
   store-web:
     name: Browser (storage on IndexedDB)
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -702,7 +714,7 @@ jobs:
   flutter:
     name: Flutter
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.others == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
