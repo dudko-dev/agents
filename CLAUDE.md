@@ -3,7 +3,10 @@
 Monorepo (pnpm workspaces + Nx) of five published packages, one private test
 package, six private apps and private examples (with their shared package):
 
-- `packages/agent` — `@dudko.dev/agent`, the Node / server agent.
+- `packages/agent` — `@dudko.dev/agent`, the Node / server agent. Its `./store-sqlite` entry is
+  the storage contract (below) on the built-in `node:sqlite` (Node ≥22.13; the main entry never
+  loads it): the SAME database file as `agent-store-sqlite-dart`, so a schema step or a change of
+  the blob layout is made in both.
 - `packages/agent-web` — `@dudko.dev/agent-web`, the in-browser agent (the core of the next two).
 - `packages/agent-web-ui` — `@dudko.dev/agent-web-ui`, the framework-free UI logic of the in-browser
   agent: the event → UI state reducer and its view types, the labels, the pure helpers of the

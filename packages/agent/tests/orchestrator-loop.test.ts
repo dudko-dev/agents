@@ -102,6 +102,7 @@ const run = async (
   reply: ReturnType<typeof script>,
   extra: Partial<IAgentConfig> = {},
   input = 'Write a note about the fact.',
+  watch: (event: AgentEvent) => void = () => {},
 ) => {
   let out:
     | {
@@ -127,7 +128,13 @@ const run = async (
       }),
     )
     const { events, onEvent } = collect()
-    const result = await agent.run({ input, onEvent })
+    const result = await agent.run({
+      input,
+      onEvent: (event) => {
+        onEvent(event)
+        watch(event)
+      },
+    })
     out = {
       calls: llm.requests.map(callOf),
       events,
@@ -415,7 +422,7 @@ const TABLE = Array.from(
   (_, i) => `| criterion ${i + 1} | Go 9 | Java 8 | Python 7 |`,
 ).join('\n')
 
-const criticLoop = (scoreLast: string) => {
+const criticLoop = (scoreLast: string, criteriaAfter?: Promise<unknown>) => {
   let scores = 0
   return (req: IChatRequest) => {
     const call = callOf(req)
@@ -429,6 +436,7 @@ const criticLoop = (scoreLast: string) => {
     }
     if (call === 'node:critic') return { text: 'Verdict: revise - cite the sources.' }
     if (call === 'node:assemble') return { text: '<table>the approved scores</table>' }
+    if (call === 'node:criteria') return { text: 'criteria done.', after: criteriaAfter }
     if (call.startsWith('node:')) return { text: `${call.slice(5)} done.` }
     if (call === 'synthesizer') return { text: 'The synthesized answer.' }
     return { text: 'ok' }
@@ -436,7 +444,18 @@ const criticLoop = (scoreLast: string) => {
 }
 
 test('orchestrator: a critic loop ends in the builder - the last pass is held to "approve"', async () => {
-  const r = await run(criticLoop(`**Итоговая оценка**\n${TABLE}\n[BLOCKER] no sources to cite`))
+  // `pick` and `criteria` run side by side, and which of them finishes first is the network's to
+  // say: criteria's reply is held until pick has finished, so that the order below is fixed.
+  let picked!: () => void
+  const pickFinished = new Promise<void>((resolve) => (picked = resolve))
+  const r = await run(
+    criticLoop(`**Итоговая оценка**\n${TABLE}\n[BLOCKER] no sources to cite`, pickFinished),
+    undefined,
+    undefined,
+    (e) => {
+      if (e.type === 'pipeline.node.finished' && e.nodeId === 'pick') picked()
+    },
+  )
   const finished = ofType(r.events, 'pipeline.node.finished')
   assert.deepEqual(
     finished.map((e) => `${e.nodeId}#${e.visit}${e.route ? `→${e.route}` : ''}`),
