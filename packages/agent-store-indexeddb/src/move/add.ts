@@ -138,20 +138,22 @@ const locked = async (o: AddOptions): Promise<AddReport> => {
         seen.set(at, digest)
         if (o.seen?.get(at) === digest) continue
         const gone = record.target && deletedAt(record.target)
-        // What was deleted is not written back, unless the old record was written after that. A
-        // transcript says no time of its own and keeps no tombstone: it is deleted for as long as
-        // its chat is (a chat this call brought back, the chats being added first, has it again),
-        // and rows of it still there get nothing kept beside them.
+        const lacking = await lacks(o.backend, record)
+        // What was deleted is not written back, unless the old record was written after that. A row
+        // that is there is not deleted, whatever a mark still waiting says of it (`full.ts`: made
+        // again since). A transcript says no time of its own and keeps no tombstone: it is deleted
+        // for as long as its chat is (a chat this call brought back, the chats being added first,
+        // has it again), and rows of it still there get nothing kept beside them.
         const deleted =
           gone !== undefined &&
           (record.target!.kind === 'session'
             ? (await o.backend.call('chats.get', { id: record.target!.a })) === null
-            : !(writtenAt(value) > gone))
+            : lacking && !(writtenAt(value) > gone))
         if (deleted) {
           report.left.push({ ...named(step.name, key), why: 'deleted in the new store since' })
           continue
         }
-        const held = (await lacks(o.backend, record)) ? null : await record.read()
+        const held = lacking ? null : await record.read()
         if (held === null) {
           await item.apply()
           await handler.flush()

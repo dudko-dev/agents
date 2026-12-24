@@ -277,6 +277,43 @@ test('a mark of a delete on a full store counts as its tombstone, by the same ti
   expect(got.left.filter((why: string) => why === 'deleted in the new store since')).toHaveLength(2)
 })
 
+test('a row made again while the mark of its delete still waits is there: what differs is kept beside it', async ({
+  lab,
+}) => {
+  await lab.evaluate(() => __old.seed())
+  await wipeOld(lab)
+  await lab.evaluate(() => __old.workspace.write('/notes/a.md', 'not alpha', 'utf8'))
+  const versions = await oldVersions(lab)
+  const got = await lab.evaluate(async (versions) => {
+    const backend = (globalThis as any).__backend
+    const at = Date.now() + 60_000
+    const key = { ns: 'workspace', path: '/notes/a.md' }
+    __lib.full.holdMarks(
+      'agent-app-store',
+      [['local', 1]],
+      [
+        {
+          table: 'files',
+          row: { owner_id: 'local', ...key, deleted_at: at, updated_at: at, change_seq: 0 },
+          stamp: true,
+        },
+      ],
+    )
+    const report = await __lib.move.addFromIdb({
+      backend,
+      versions,
+      parseSkill: __old.parseSkillMarkdown,
+    })
+    return {
+      there: (await backend.call('files.get', key)) !== null,
+      aside: report.aside.length,
+      left: report.left,
+    }
+  }, versions)
+
+  expect(got).toEqual({ there: true, aside: 1, left: [] })
+})
+
 test('the report names what it could not take as it is: the unreadable apart, what is kept aside by key', async ({
   lab,
 }) => {
