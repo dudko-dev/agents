@@ -5,9 +5,9 @@ use super::super::{
     RunBrief, RunPort, RunSave, SessionItem, SessionPort, Stamp, StorageResult,
 };
 use super::conn::{Mode, Tx, column};
-use super::limits;
 use super::text::{enc, json_text, json_value};
 use super::{PostgresStorage, bigint, millis, number, optional_text, stamp, text, transact};
+use crate::storage::checks;
 use async_trait::async_trait;
 use serde_json::Value;
 use tokio_postgres::types::Type;
@@ -115,7 +115,8 @@ impl SessionPort for PostgresStorage {
         session_id: &Id,
         items: Vec<Value>,
     ) -> StorageResult<u64> {
-        limits::appended(&items)?;
+        checks::appended(&items)?;
+        items.iter().try_for_each(checks::json)?;
         let owner = owner.as_str();
         transact!(self, Mode::Write(owner), |tx| append(
             &mut tx,
@@ -133,7 +134,7 @@ impl SessionPort for PostgresStorage {
         from_seq: Option<u64>,
         page: PageRequest,
     ) -> StorageResult<Page<SessionItem>> {
-        limits::from_one("fromSeq", from_seq)?;
+        checks::from_one("fromSeq", from_seq)?;
         let keyset = Keyset::new("session.read", Some(owner), &(session_id, from_seq));
         let owner = owner.as_str();
         transact!(self, Mode::Read(owner), |tx| read(
@@ -155,6 +156,7 @@ impl SessionPort for PostgresStorage {
     ) -> StorageResult<u64> {
         let owner = owner.as_str();
         let session_id = session_id.as_str();
+        items.iter().try_for_each(checks::json)?;
         transact!(self, Mode::Write(owner), |tx| async {
             clear(&mut tx, owner, session_id).await?;
             let count = put_items(&mut tx, owner, session_id, 0, &items).await?;
@@ -408,6 +410,7 @@ async fn journal_read(
 #[async_trait]
 impl RunPort for PostgresStorage {
     async fn save_run(&self, owner: &Owner, run: RunSave) -> StorageResult<Stamp> {
+        checks::json(&run.snapshot)?;
         let owner = owner.as_str();
         transact!(self, Mode::Write(owner), |tx| save(&mut tx, owner, &run)
             .await)
@@ -458,6 +461,7 @@ impl RunPort for PostgresStorage {
         entry_id: &Id,
         json: Value,
     ) -> StorageResult<JournalAppended> {
+        checks::json(&json)?;
         let owner = owner.as_str();
         transact!(self, Mode::Write(owner), |tx| journal_append(
             &mut tx,
@@ -476,7 +480,7 @@ impl RunPort for PostgresStorage {
         from_n: Option<u64>,
         page: PageRequest,
     ) -> StorageResult<Page<JournalItem>> {
-        limits::from_one("fromN", from_n)?;
+        checks::from_one("fromN", from_n)?;
         let keyset = Keyset::new("runs.journalRead", Some(owner), &(run_id, from_n));
         let owner = owner.as_str();
         transact!(self, Mode::Read(owner), |tx| journal_read(

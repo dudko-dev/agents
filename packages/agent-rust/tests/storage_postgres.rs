@@ -1764,3 +1764,24 @@ async fn guard_the_s3_store_signs_only_for_https_or_loopback_and_follows_nothing
     assert!(store.remove(&object).await.is_err());
     assert!(elsewhere.requests().is_empty());
 }
+
+// ---- the arguments a backend refuses itself
+
+#[path = "helpers/storage_limits.rs"]
+mod limits;
+
+#[tokio::test]
+async fn a_value_as_deep_as_allowed_is_kept_in_postgres() {
+    let Some(db) = database(false).await else {
+        return;
+    };
+    limits::keeps_a_value_as_deep_as_allowed(&db.open().await).await;
+}
+
+#[tokio::test]
+async fn guard_the_postgres_backend_refuses_what_the_contract_refuses() {
+    let Some(db) = database(false).await else {
+        return;
+    };
+    limits::refuses_what_the_contract_refuses(&db.open().await).await;
+}

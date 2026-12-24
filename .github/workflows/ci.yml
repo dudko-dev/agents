@@ -673,6 +673,10 @@ jobs:
         run: |
           rustup toolchain install || rustup show
           cargo --version && cargo clippy --version && cargo fmt --version
+      # The SQLite backend's file opens in the Dart package's store too: a test builds that one.
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: 3.14.3
       - run: pnpm install --frozen-lockfile
       # For the tests of the storage ports in Postgres; the server itself is on the runner.
       - name: Install pgvector
@@ -680,6 +684,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y "postgresql-$(ls /usr/lib/postgresql | sort -n | tail -1)-pgvector"
       - run: pnpm nx run-many -t rust:format-check rust:licenses rust:check rust:test -p agent-rust --parallel=1
+        env:
+          DUDKO_REQUIRE_DART: '1'
       - run: pnpm nx run agent-rust:rust:conformance
       - run: pnpm nx run agent-rust:rust:server-conformance
       # As publish-crate.yml and docs.rs build it: a broken doc link fails the release otherwise.

@@ -6,9 +6,9 @@ use super::super::{
     StorageResult, StoreInfo, StorePort,
 };
 use super::conn::{Mode, Tx, column};
-use super::limits;
 use super::text::{dec, enc};
 use super::{PostgresStorage, optional_text, transact};
+use crate::storage::checks;
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -320,13 +320,13 @@ impl StorePort for PostgresStorage {
     }
 
     async fn import_state(&self, store: &str) -> StorageResult<Option<ImportState>> {
-        limits::store_name(store)?;
+        checks::store_name(store)?;
         transact!(self, Mode::Maintenance, |tx| get_import(&mut tx, store)
             .await)
     }
 
     async fn set_import_state(&self, state: ImportState) -> StorageResult<ImportState> {
-        limits::store_name(&state.store)?;
+        checks::store_name(&state.store)?;
         transact!(self, Mode::Maintenance, |tx| set_import(&mut tx, &state)
             .await)?;
         Ok(state)

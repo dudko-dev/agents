@@ -16,7 +16,6 @@ mod chats;
 mod conn;
 mod files;
 mod hooks;
-mod limits;
 mod records;
 mod runs;
 mod s3;

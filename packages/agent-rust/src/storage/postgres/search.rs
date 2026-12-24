@@ -10,9 +10,9 @@ use super::super::{
     SearchIndexPort, StorageError, StorageResult, VectorItem, VectorModelSet, VectorPort,
 };
 use super::conn::{Mode, Tx, column};
-use super::limits;
 use super::text::{corrupt, dec, enc};
 use super::{PostgresStorage, bigint, number, schema, text, transact};
+use crate::storage::checks;
 use async_trait::async_trait;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use tokio_postgres::types::Type;
@@ -565,7 +565,7 @@ impl PostgresStorage {
 #[async_trait]
 impl VectorPort for PostgresStorage {
     async fn set_vector_model(&self, owner: &Owner, model: &str) -> StorageResult<VectorModelSet> {
-        limits::model(model)?;
+        checks::model(model)?;
         let owner = owner.as_str();
         transact!(self, Mode::Write(owner), |tx| set_model(
             &mut tx, owner, model
@@ -587,7 +587,7 @@ impl VectorPort for PostgresStorage {
         model: &str,
         items: Vec<VectorItem>,
     ) -> StorageResult<u64> {
-        limits::vectors(model, &items)?;
+        checks::vectors(model, &items)?;
         let owner = owner.as_str();
         // A table is made only for a call that is going to be taken.
         transact!(self, Mode::Read(owner), |tx| check_put(
@@ -642,7 +642,7 @@ impl VectorPort for PostgresStorage {
     }
 
     async fn keep_vectors(&self, owner: &Owner, hashes: Vec<String>) -> StorageResult<u64> {
-        limits::hashes(&hashes)?;
+        checks::hashes(&hashes)?;
         let owner = owner.as_str();
         transact!(self, Mode::Write(owner), |tx| remove(
             &mut tx,
@@ -688,8 +688,8 @@ impl VectorPort for PostgresStorage {
         model: &str,
         hashes: Vec<String>,
     ) -> StorageResult<Vec<VectorItem>> {
-        limits::model(model)?;
-        limits::some_hashes(&hashes)?;
+        checks::model(model)?;
+        checks::some_hashes(&hashes)?;
         let owner = owner.as_str();
         let want: BTreeSet<&str> = hashes.iter().map(String::as_str).collect();
         let want: Vec<_> = want.into_iter().map(enc).collect();
@@ -721,7 +721,7 @@ impl VectorPort for PostgresStorage {
     }
 
     async fn delete_vectors(&self, owner: &Owner, hashes: Vec<String>) -> StorageResult<u64> {
-        limits::some_hashes(&hashes)?;
+        checks::some_hashes(&hashes)?;
         let owner = owner.as_str();
         transact!(self, Mode::Write(owner), |tx| remove(
             &mut tx,
