@@ -103,8 +103,7 @@ const render = async (page: Page, other: Page, name: string) => {
 // data for that: the new store's two marks, the versions of the old databases (opened without one,
 // never read), the keys' database at the version the move left it, and the app's own settings,
 // which say how to draw. Without the switch: nothing at all.
-const OLD_DATABASES = [
-  'agent-app',
+const OLD_WITHOUT_KEYS = [
   'agent-app-files',
   'agent-app-lessons',
   'agent-app-skills',
@@ -119,8 +118,11 @@ const CHOOSING = MOVES
       'open agent-app-store 1',
       'get agent-app-store/meta ["schema_version"]',
       'get agent-app-store/import_state ["idb:@complete"]',
-      // Opened for their versions; their records are not counted where the move's mark is.
-      ...OLD_DATABASES.map((db) => `open ${db} null`),
+      // Whether any key is left there (`switch/probe.ts`).
+      'open agent-app null',
+      'count agent-app/secrets null',
+      // The others for their versions only: no record is counted where the move's mark is.
+      ...OLD_WITHOUT_KEYS.map((db) => `open ${db} null`),
       'open agent-app 4',
       ...['app', 'last-backup', 'previous-window'].map(
         (key) => `get agent-app-store/kv ["local","settings","${key}"]`,
