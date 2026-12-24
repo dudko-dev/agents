@@ -604,6 +604,9 @@ the workspace, the agent's memory, the saved chats. With a `memory` the tabs sha
   ones. A turn this tab only followed from the other tab is never saved from here (it is marked
   `remote: true` on its `ChatMessage`s and that tab saves its own, unclipped); a turn of this tab's
   own is saved even when such a run reached this tab before its save began (a frozen tab, waking).
+  A turn saved while it was answered is replaced later only while the stored message at its id is
+  still that turn: ids count up in every tab, so a restored backup may hold another one there, and
+  that one is kept.
   Reading the chat again never replaces this tab's own unsaved messages: when the other tab's save
   notice arrives, or a run this tab followed ends, while a turn of this tab's is in no saved record
   yet - even in the frame between its run's end and its save - that turn is saved first, merged
@@ -1834,7 +1837,12 @@ gives the held chats back, for when nothing was replaced after all - or when wha
 merged with what is there, so that the held chats can be written after it.
 
 A page that loads itself again from a screen with no chat on it calls `saveUnsavedChats(store)`
-first: one more try for each held chat, `true` when none is left.
+first: one more try for each held chat, `true` when none is left. From a screen with a chat on it,
+it stops the run (`agent.stop()`) and calls `saveNow()`: what the screen shows is saved, the held
+chats are tried, and `true` means nothing is left to save. An answer still being written is not
+saved yet (`false`); a chat deleted elsewhere is not written back and holds nothing up. So a page
+told that another window restored a backup can save first and load after: what it saves is merged
+into the restored chats by the rules of [several tabs](#several-tabs).
 
 A save that a delete or such a call overtook is not lost. While a delete is under way, the save waits
 for how it ends (at most 4 s): made if it failed or did not end. One overtaken by
@@ -1869,6 +1877,7 @@ const chats = useChatHistory(agent, {
 })
 chats.unsaved        // [{ chatId, title, messages, error }], empty when all is saved
 chats.retrySave?.()  // try them again now; resolves false while any is unsaved
+chats.saveNow?.()    // the chat on screen and the held ones, now; false while any is unsaved
 chats.notDeleted     // the last chat that could not be deleted
 chats.notForgotten   // the last one deleted with the agent's memory of it left behind
 ```

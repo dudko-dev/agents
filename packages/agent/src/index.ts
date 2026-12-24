@@ -133,6 +133,8 @@ export {
   withToolOutputLimit,
 } from './compaction.ts'
 export type { ICompactHistoryOptions, ICompactHistoryResult } from './compaction.ts'
+export { MemoryStore } from './context-store.ts'
+export type { ContextStore, StoredMessage } from './context-store.ts'
 // The runner's record of what a turn did (`result.actionRecord`), to keep with the answer.
 export {
   ACTION_RECORD_MAX_CHARS,

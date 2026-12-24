@@ -12,6 +12,9 @@
 - `storage::search`: search of files and past chats over the storage ports - the contract's words
   (`t1-basic`) and pieces, BM25F, fusion with a ranking by vectors - with the order of results the
   contract's fixtures hold (`StoredSearch`, `SearchIndex`).
+- `storage::PortContextStore`: the agent's session context (`AgentConfig::memory`) on the storage
+  ports, which can still read the conversations `FileGatewayStore` kept in files (`with_files`).
+  Nothing changes unless you set it: `MemoryStore` and the gateway's stores are as they were.
 - The cargo feature `storage-postgres`: `storage::postgres::PostgresStorage`, the storage ports in
   Postgres for many users in one database - row level security by owner on every table, a separate
   connection for what goes over all owners, the schema's own migrations, blobs' bytes in a

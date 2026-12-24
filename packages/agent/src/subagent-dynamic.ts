@@ -160,11 +160,14 @@ export const createDynamicSubagentTool = (deps: IDynamicSubagentDeps): Tool => {
           maxTotalTokens: _legacy,
           persistence: _none,
           runLease: _noLease,
+          // Nor a session: it starts from its task alone and keeps nothing.
+          memory: _memory,
+          sessionId: _session,
           // A helper is never an orchestrator: it runs the plan loop.
           mode: _mode,
           ...inherited
         } = parentConfig
-        void [_legacy, _none, _noLease, _mode]
+        void [_legacy, _none, _noLease, _memory, _session, _mode]
         const config: IAgentConfig = {
           ...inherited,
           maxIterations: budget.maxIterations,

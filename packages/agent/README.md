@@ -32,6 +32,7 @@ On top of the loop:
 - **[Thinking](docs/capabilities.md#thinking-reasoning)** per stage, with the model's thoughts streamed as events.
 - **[Token limits](docs/capabilities.md#token-limits-and-step-caps)** — input / output / reasoning / total caps per run, enforced at every LLM step boundary, plus per-call output caps and a tool-call cap.
 - **[Compaction](docs/capabilities.md#compaction)** of long histories and traces (automatic and manual), and a cap on what the model sees of each tool result.
+- **[Session memory](docs/capabilities.md#session-memory)** — opt-in: the agent keeps each conversation itself (in memory, in the SQLite store or in a store of yours) instead of being passed `history`.
 - **[Skills](docs/capabilities.md#skills)** — agentskills.io-style `SKILL.md` instructions the planner picks and the executor loads on demand.
 - **[Tool approval](docs/capabilities.md#tool-approval-and-autopilot)** — autopilot, ask-for-writes, ask-for-all or read-only, with glob rules and a runtime toggle.
 - **[Large MCP catalogs](docs/capabilities.md#large-mcp-catalogs)** — tool search for hundreds of tools, `tools/list` pagination, connect timeouts.
@@ -543,6 +544,7 @@ const agent = await createAgent({
 | `maxPlanSteps` | Hard cap on plan steps (initial and revised). Default `8`. |
 | `thinking` / `stageThinking` | Reasoning for every stage / per stage (`planner`, `executor`, `replanner`, `synthesizer`). See [Thinking](docs/capabilities.md#thinking-reasoning). |
 | `compaction` | `{ auto?, contextWindowTokens?, thresholdRatio?, thresholdTokens?, keepRecentTurns?, keepRecentSteps?, summaryMaxTokens?, maxToolOutputChars? }` - auto, at 85% of the window (`thresholdRatio` 0.85). See [Compaction](docs/capabilities.md#compaction). |
+| `memory` / `sessionId` | A `ContextStore` the agent keeps conversations in, and the session of a run that names none (`'default'`). Off unless set. See [Session memory](docs/capabilities.md#session-memory). |
 | `skills` | `ISkill[]` — see [Skills](docs/capabilities.md#skills). |
 | `toolApproval` | `{ mode?, rules?, onRequest?, timeoutMs? }` — default autopilot; a question waits `timeoutMs` for a decision (default `300000`; `0` or `Infinity` = until the run is stopped). See [Tool approval](docs/capabilities.md#tool-approval-and-autopilot). |
 | `llmTimeoutMs` / `llmMaxRetries` | Per-LLM-call timeout (for the executor: the whole step, its tool calls included; stopped while a tool call waits for a person - see [Tool approval](docs/capabilities.md#tool-approval-and-autopilot)) and retry budget. |
@@ -631,8 +633,9 @@ interface IAgent {
   resetUsage(): void
   forgetSkill(name: string): Promise<boolean> // delete one of them; false if there is none
   // mode: 'auto''s question for a host that runs the stages itself: a graph or the plan mode
-  chooseMode(options: { input: string; history?: IConversationTurn[]; signal?: AbortSignal }): Promise<IModeChoice>
-  compact(options: { history: IConversationTurn[]; signal?: AbortSignal; force?: boolean }): Promise<{
+  chooseMode(options: { input: string; history?: IConversationTurn[]; sessionId?: string; signal?: AbortSignal }): Promise<IModeChoice>
+  // without `history`: the stored session (`memory`), rewritten
+  compact(options?: { history?: IConversationTurn[]; sessionId?: string; signal?: AbortSignal; force?: boolean }): Promise<{
     history: IConversationTurn[]
     summary?: string
     beforeTokens: number
@@ -648,7 +651,7 @@ interface IAgent {
 }
 ```
 
-`IAgentRunResult` is `{ runId, text, plan, trace, iterations, usage, compactedHistory?, undelivered?, actionRecord?, parked? }` (`actionRecord`: the runner's record of what the run did - see [What a turn did](docs/capabilities.md#what-a-turn-did-the-action-record); a run that throws carries it on the error, `actionRecordOf(err)`) (`runId`: the run's id, the one its events and snapshots carry - always set by `run()`, optional in the type only so that a hand-made result stays valid; `parked`: the run [parked](docs/capabilities.md#parking-a-run-a-persons-answer-or-a-result-from-outside) and waits for `parked.items`). `run()` also takes `files` (audio attachments, with `media.transcriptionModel` - see [Media](docs/capabilities.md#media-images-speech-and-transcription)), `runId` (a fresh run under an id of yours - see [Your own run id](docs/capabilities.md#resume-after-crash)), `thinking` (this run's thinking level instead of the config's top-level `thinking`; a stage's own `stageThinking` entry keeps it - see [Thinking](docs/capabilities.md#thinking-reasoning)) and, with `resumeFromRunId`, `answers` (the answers to a parked run's items, by id).
+`IAgentRunResult` is `{ runId, text, plan, trace, iterations, usage, compactedHistory?, undelivered?, actionRecord?, parked? }` (`actionRecord`: the runner's record of what the run did - see [What a turn did](docs/capabilities.md#what-a-turn-did-the-action-record); a run that throws carries it on the error, `actionRecordOf(err)`) (`runId`: the run's id, the one its events and snapshots carry - always set by `run()`, optional in the type only so that a hand-made result stays valid; `parked`: the run [parked](docs/capabilities.md#parking-a-run-a-persons-answer-or-a-result-from-outside) and waits for `parked.items`). `run()` also takes `files` (audio attachments, with `media.transcriptionModel` - see [Media](docs/capabilities.md#media-images-speech-and-transcription)), `sessionId` (with `memory`: the [session](docs/capabilities.md#session-memory) of this run), `runId` (a fresh run under an id of yours - see [Your own run id](docs/capabilities.md#resume-after-crash)), `thinking` (this run's thinking level instead of the config's top-level `thinking`; a stage's own `stageThinking` entry keeps it - see [Thinking](docs/capabilities.md#thinking-reasoning)) and, with `resumeFromRunId`, `answers` (the answers to a parked run's items, by id).
 
 A single agent instance supports concurrent `run()` calls — each gets its own `runId` (via `AsyncLocalStorage`), usage accumulator, abort signal, and `onEvent`. Tools and models are shared.
 
@@ -666,11 +669,12 @@ Top-level exports beyond `createAgent`:
 - `resolveThinking(setting)`, `mergeProviderOptions(...layers)` — [thinking](docs/capabilities.md#thinking-reasoning).
 - `checkLimits(usage, limits)`, `resolveLimits(config)`, `normalizeUsage(sdkUsage)`, `addUsage(a, b)` — [token limits](docs/capabilities.md#token-limits-and-step-caps).
 - `compactHistory(turns, model, opts)`, `estimateTokens(text)`, `withToolOutputLimit(tool, maxChars)`, `truncateToolModelOutput(output, maxChars)` — [compaction](docs/capabilities.md#compaction).
+- `MemoryStore` and the types `ContextStore`, `StoredMessage` — [session memory](docs/capabilities.md#session-memory).
 - `parseSkillMarkdown(markdown, files?)`, `defineSkill(skill)`, `loadSkillsFromDir(dir)` — [skills](docs/capabilities.md#skills).
 - `markReadOnly(tool)`, `isReadOnlyTool(tool)`, `withApprovalSummary(tool, summarize)`, `approvalSummaryOf(tool)`, `APPROVAL_SUMMARY_CHARS`, `decideToolPermission(input)`, `matchToolRule(rules, name)`, `TOOL_APPROVAL_TIMEOUT_MS`, `ToolDeniedError`, `ToolBudgetError` — [tool approval](docs/capabilities.md#tool-approval-and-autopilot).
 - `searchTools(catalog, query, opts)` — [tool search](docs/capabilities.md#large-mcp-catalogs).
 - `resolvePromptCaching(setting)`, `buildInstructions(system, caching)` — [prompt caching](docs/capabilities.md#prompt-caching).
-- From `@dudko.dev/agent/store-sqlite`: `openSqliteStore(options)`, `StorageError`, `ErrorCode`, `legacyId(key)`, `SQLITE_STORE_MIN_NODE`, `DEFAULT_OWNER`, `SCHEMA_VERSION`, `STORAGE_PROTOCOL_VERSION` and the types `SqliteStore`, `SqliteStoreOptions`, `StorageBackend`, `StorageNotice` — [the SQLite store](docs/capabilities.md#storing-chats-and-files-the-sqlite-store).
+- From `@dudko.dev/agent/store-sqlite`: `openSqliteStore(options)`, `PortContextStore` ([session memory](docs/capabilities.md#session-memory) in the store), `StorageError`, `ErrorCode`, `legacyId(key)`, `SQLITE_STORE_MIN_NODE`, `DEFAULT_OWNER`, `SCHEMA_VERSION`, `STORAGE_PROTOCOL_VERSION` and the types `SqliteStore`, `SqliteStoreOptions`, `StorageBackend`, `StorageNotice` — [the SQLite store](docs/capabilities.md#storing-chats-and-files-the-sqlite-store).
 
 ### Closing the agent
 

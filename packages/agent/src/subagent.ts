@@ -242,6 +242,12 @@ export const assertWorkerSafeConfig = (config: IAgentConfig, label = 'config'): 
       `${label}.tools cannot cross into a worker thread; use the \`tools\` option of createSubagentTool to proxy host tools (or isolation: 'in-process')`,
     )
   }
+  // A store is the host's object, with its methods: a copy of it could keep nothing.
+  if (config.memory) {
+    throw new Error(
+      `${label}.memory cannot cross into a worker thread; use isolation: 'in-process'`,
+    )
+  }
   const seen = new Set<unknown>()
   const walk = (value: unknown, path: string): void => {
     if (typeof value === 'function') {

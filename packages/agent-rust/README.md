@@ -1174,8 +1174,9 @@ assert!(store.get_chat(&me, &Id::new("trip")?).await?.is_some());
 # tokio::runtime::Runtime::new().unwrap().block_on(demo()).unwrap();
 ```
 
-The agent's own memory keeps its data as before. The gateway can keep its runs and conversations
-in these ports: see [Runs and conversations in the storage ports](#runs-and-conversations-in-the-storage-ports).
+The agent's own memory uses them through [`PortContextStore`](#the-agents-session-context), and
+the gateway can keep its runs and conversations in them: see
+[Runs and conversations in the storage ports](#runs-and-conversations-in-the-storage-ports).
 
 ### In a SQLite file
 
@@ -1246,6 +1247,50 @@ assert_eq!((hits[0].from, hits[0].to), (1, 3));
   put the query's vector in `Query::meaning`.
 - It does not cap what you give it: how large a file or how many chats to index is yours to
   decide.
+
+### The agent's session context
+
+`storage::PortContextStore` is `AgentConfig::memory` on these ports: a session's messages are kept
+in your backend, for one owner, a message per item.
+
+```rust
+use std::sync::Arc;
+
+use dudko_agent::storage::{MemoryStorage, Owner, PortContextStore};
+use dudko_agent::{ContextStore, StoredMessage};
+
+# async fn demo() -> Result<(), dudko_agent::Error> {
+let store = Arc::new(MemoryStorage::new()); // or a SqliteStorage
+let memory = PortContextStore::new(store, Owner::local());
+// config.memory = Some(Arc::new(memory));
+memory.append("trip", StoredMessage::new("user", "A week in June")).await?;
+assert_eq!(memory.load("trip").await?.len(), 1);
+# Ok(())
+# }
+# tokio::runtime::Runtime::new().unwrap().block_on(demo()).unwrap();
+```
+
+If your conversations are in the files of `FileGatewayStore`, name their directory and they are
+still read:
+
+```rust,ignore
+let memory = PortContextStore::new(store, Owner::local()).with_files("gateway-data/memory");
+```
+
+- A session the backend holds nothing of is read from its file, `<session>.json`. The first
+  message added to it brings the whole conversation into the backend, and the file is not read
+  again.
+- The file is not rewritten. An empty `<session>.json.moved` beside it marks it as moved, so the
+  directory has to be writable. Delete the directory when you no longer need it; `clear` removes a
+  session's file and mark itself.
+- The files are a copy as of the move: an older program that reads them does not see later
+  messages, and what it writes there is not read here.
+- One process at a time may move a directory's sessions, as with `FileGatewayStore` itself.
+- Delete a session through this store while it has a file: the ports know nothing of the files.
+
+The agent's own memory is `MemoryStore` unless you set this one. The gateway has an option of its
+own for its conversations:
+[Runs and conversations in the storage ports](#runs-and-conversations-in-the-storage-ports).
 
 ### In Postgres
 
@@ -1610,7 +1655,8 @@ let gateway = Gateway::builder(config, options)
   switch, which copies it whole into the ports; from then on only the ports are read.
 
 The move deletes and changes nothing in the old store, and a process that stops half-way goes on
-where it was. It is **one way**: a gateway started again without `.storage` does not see what was
+where it was. The gateway marks what it moved in the ports, not beside the files, so do not also
+give its `memory` directory to `PortContextStore::with_files`, which keeps a mark of its own. It is **one way**: a gateway started again without `.storage` does not see what was
 written to the ports, and would start such a turn over. So do not run processes with and without
 it on one database - stop them all, then start them all with the same backend and operator owner.
 
