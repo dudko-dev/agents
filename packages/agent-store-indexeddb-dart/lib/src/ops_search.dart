@@ -1,5 +1,5 @@
 // The derived data (the search index, the vectors), the progress of a move from an older store,
-// the collector of tombstones and the scrub of the old ones.
+// the collector of tombstones and the scrub: of old tombstones and of deleted chats' sessions.
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -29,7 +29,7 @@ final class SearchOps extends OpGroup {
     'vectors.clear': Op.write(['vectors'], _vectorsClear),
     'importState.set': Op.write(['import_state'], _importSet),
     'tombstones.purge': Op.write(synced, _purge),
-    'tombstones.scrub': Op.write(synced, _scrub),
+    'tombstones.scrub': Op.write(_scrubbed, _scrub),
   };
 
   static final TableDef _docsT = table('search_docs');
@@ -257,8 +257,12 @@ final class SearchOps extends OpGroup {
     return {'removed': removed};
   }
 
-  // The scrub of old tombstones: table by table in key order, `limit` rows looked at a call. Its
-  // cursor is a place: the table and the key of the last row looked at.
+  // The scrub of old tombstones, and then of the sessions left beside a chat's: table by table in
+  // key order, `limit` rows looked at a call. Its cursor is a place: the table and the key of the
+  // last row looked at.
+  static const List<String> _scrubbed = [...synced, 'session_messages'];
+  static final TableDef _chats = table('chats');
+
   Future<Object?> _scrub(Tx tx, Map<String, Object?> a, String owner) async {
     final limit = a['limit'] == null ? pageDefault : asInt(a['limit']);
     final cursor = a['cursor'] as String?;
@@ -266,8 +270,10 @@ final class SearchOps extends OpGroup {
     var looked = 0;
     var scrubbed = 0;
     var last = <Object>[];
-    for (var i = from?.table ?? 0; i < synced.length; i++) {
-      final name = synced[i];
+    // The chat of the session rows at hand (they are side by side): whether it is a tombstone.
+    ({Object owner, Object id, bool deleted})? judged;
+    for (var i = from?.table ?? 0; i < _scrubbed.length; i++) {
+      final name = _scrubbed[i];
       final t = table(name);
       final resumed = from != null && from.table == i;
       final rows = await tx.scan(
@@ -284,6 +290,20 @@ final class SearchOps extends OpGroup {
         }
         looked += 1;
         last = [name, for (final k in t.pk) row[k]!];
+        if (name == 'session_messages') {
+          final owner = row['owner_id']!;
+          final id = row['session_id']!;
+          if (judged == null || judged.owner != owner || judged.id != id) {
+            // A tombstone and nothing else: a session with no chat row is not a deleted chat's.
+            final chat = await tx.get(_chats, [owner, id]);
+            judged = (owner: owner, id: id, deleted: chat != null && chat['deleted_at'] != null);
+          }
+          if (!judged.deleted) continue;
+          tx.tick();
+          await tx.del(t, [for (final k in t.pk) row[k]!]);
+          scrubbed += 1;
+          continue;
+        }
         if (row['deleted_at'] == null || isBlank(name, row)) continue;
         tx.tick();
         await tx.put(t, blanked(name, row));
@@ -295,13 +315,15 @@ final class SearchOps extends OpGroup {
 
   static ({int table, List<Object> pk}) _placeOf(String cursor) {
     final v = readCursor(cursor);
-    final i = v is List && v.length > 2 ? synced.indexOf('${v[2]}') : -1;
+    final i = v is List && v.length > 2 ? _scrubbed.indexOf('${v[2]}') : -1;
     if (v is! List ||
         i < 0 ||
         v[0] != 'tombstones.scrub' ||
         v[1] != '' ||
-        v.length != 3 + table(synced[i]).pk.length ||
-        !v.skip(3).every((part) => part is String)) {
+        v.length != 3 + table(_scrubbed[i]).pk.length ||
+        !table(
+          _scrubbed[i],
+        ).pk.indexed.every((c) => c.$2 == 'seq' ? v[3 + c.$1] is num : v[3 + c.$1] is String)) {
       throw StorageError(
         StorageErrorCode.invalidCursor,
         'the cursor is not one this operation gave',

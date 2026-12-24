@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Deleting a chat removes the agent's session of the same id in the same transaction. It
+  used to stay, with what was said in the chat. `tombstones.scrub` removes the sessions left beside
+  chats deleted before this; a session whose chat has no tombstone is never touched.
 - A delete leaves nothing of what was deleted in its tombstone: the title, the messages, a file's
   inline bytes, type and hash, a run's snapshot and every JSON record are blanked in the same
   statement that marks the row. The key of the row stays (a file's path, a skill's name and a

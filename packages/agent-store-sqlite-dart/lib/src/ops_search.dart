@@ -1,5 +1,5 @@
 // The derived data (the search index, the vectors), the progress of a move from an older store,
-// the collector of tombstones and the scrub of the old ones.
+// the collector of tombstones and the scrub: of old tombstones and of deleted chats' sessions.
 import 'dart:convert';
 
 import 'package:dudko_agent_store/ports.dart';
@@ -252,8 +252,11 @@ final class SearchOps extends OpGroup {
     return {'removed': removed};
   }
 
-  // The scrub of old tombstones: table by table in primary-key order, `limit` rows looked at a
-  // call. Its cursor is a place: the table and the key of the last row looked at.
+  // The scrub of old tombstones, and then of the sessions left beside a chat's: table by table in
+  // primary-key order, `limit` rows looked at a call. Its cursor is a place: the table and the key
+  // of the last row looked at.
+  static const List<String> _scrubbed = [...synced, 'session_messages'];
+
   Object? _scrub(Tx tx, Map<String, Object?> a, String owner) {
     final limit = a['limit'] == null ? pageDefault : (a['limit']! as num).toInt();
     final cursor = a['cursor'] as String?;
@@ -261,14 +264,21 @@ final class SearchOps extends OpGroup {
     var looked = 0;
     var scrubbed = 0;
     var last = <Object>[];
-    for (var i = from?.table ?? 0; i < synced.length; i++) {
-      final name = synced[i];
+    for (var i = from?.table ?? 0; i < _scrubbed.length; i++) {
+      final name = _scrubbed[i];
       final keys = _keysOf(name);
       final columns = keys.join(', ');
       final marks = List.filled(keys.length, '?').join(', ');
       final resumed = from != null && from.table == i;
+      // What there is to do with a row: blank a tombstone that holds something, or remove a
+      // session row beside a chat's tombstone (a session with no chat row is not a deleted chat's).
+      final session = name == 'session_messages';
+      final todo = session
+          ? 'EXISTS (SELECT 1 FROM chats c WHERE c.owner_id = $name.owner_id '
+                'AND c.id = $name.session_id AND c.deleted_at IS NOT NULL)'
+          : 'deleted_at IS NOT NULL AND (${holdsSomething(name)})';
       final rows = c.q(
-        'SELECT $columns, deleted_at IS NOT NULL AND (${holdsSomething(name)}) AS held FROM $name '
+        'SELECT $columns, $todo AS held FROM $name '
         '${resumed ? 'WHERE ($columns) > ($marks) ' : ''}ORDER BY $columns LIMIT ?',
         // One more than there is room for says whether rows are left.
         [if (resumed) ...from.pk, limit - looked + 1],
@@ -281,12 +291,14 @@ final class SearchOps extends OpGroup {
         last = [name, for (final k in keys) row[k]! as Object];
         if (row['held'] != 1) continue;
         tx.tick();
-        // `deleted_at` again: no statement here may blank a live row.
-        c.x(
-          'UPDATE $name SET ${blankSet(name)} WHERE ${keys.map((k) => '$k = ?').join(' AND ')} '
-          'AND deleted_at IS NOT NULL',
-          [for (final k in keys) row[k]],
-        );
+        final at = keys.map((k) => '$k = ?').join(' AND ');
+        final key = [for (final k in keys) row[k]];
+        if (session) {
+          c.x('DELETE FROM $name WHERE $at', key);
+        } else {
+          // `deleted_at` again: no statement here may blank a live row.
+          c.x('UPDATE $name SET ${blankSet(name)} WHERE $at AND deleted_at IS NOT NULL', key);
+        }
         scrubbed += 1;
       }
     }
@@ -297,13 +309,15 @@ final class SearchOps extends OpGroup {
 
   static ({int table, List<Object> pk}) _placeOf(String cursor) {
     final v = readCursor(cursor);
-    final i = v is List && v.length > 2 ? synced.indexOf('${v[2]}') : -1;
+    final i = v is List && v.length > 2 ? _scrubbed.indexOf('${v[2]}') : -1;
     if (v is! List ||
         i < 0 ||
         v[0] != 'tombstones.scrub' ||
         v[1] != '' ||
-        v.length != 3 + _keysOf(synced[i]).length ||
-        !v.skip(3).every((part) => part is String)) {
+        v.length != 3 + _keysOf(_scrubbed[i]).length ||
+        !_keysOf(
+          _scrubbed[i],
+        ).indexed.every((c) => c.$2 == 'seq' ? v[3 + c.$1] is int : v[3 + c.$1] is String)) {
       throw StorageError(
         StorageErrorCode.invalidCursor,
         'the cursor is not one this operation gave',

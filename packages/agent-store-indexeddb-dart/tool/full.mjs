@@ -215,6 +215,12 @@ const seed = async (page) => {
         })),
       })
     }
+    for (const chat of ['gone', 'kept']) {
+      await call('session.append', {
+        sessionId: chat,
+        items: [{ text: text(3_000) }, { text: text(3_000) }],
+      })
+    }
     await call('files.put', { ns: 'w', path: 'small.bin', inline: data(60_000) })
     await call('files.put', { ns: 'w', path: 'big.bin', sha256: big })
     await call('files.put', { ns: 'w', path: 'shared.bin', sha256: shared })
@@ -241,8 +247,10 @@ const left = (page, sha) =>
     return {
       gone: (await call('chats.get', { id: 'gone' })) !== null,
       goneMessages: await messages('gone'),
+      goneSession: (await call('session.read', { sessionId: 'gone' })).items.length,
       kept: (await call('chats.get', { id: 'kept' })) !== null,
       keptMessages: await messages('kept'),
+      keptSession: (await call('session.read', { sessionId: 'kept' })).items.length,
       small: (await call('files.get', { ns: 'w', path: 'small.bin' })) !== null,
       big: (await call('files.get', { ns: 'w', path: 'big.bin' })) !== null,
       sharedFile: (await call('files.get', { ns: 'w', path: 'shared.bin' })) !== null,
@@ -289,8 +297,10 @@ const NO_TOMBSTONES = Object.fromEntries(Object.keys(ALL_TOMBSTONES).map((t) => 
 const KEPT = {
   gone: false,
   goneMessages: 0,
+  goneSession: 0,
   kept: true,
   keptMessages: 3,
+  keptSession: 2,
   small: false,
   big: false,
   sharedFile: true,
@@ -424,7 +434,8 @@ const scenarios = {
       return { said, held, marks: __full.marks() }
     })
     same(failed, { said: 'internal', held: 1, marks: [] }, 'the failed delete')
-    same((await left(page, sha)).goneMessages, 30, 'nothing is deleted')
+    const nothing = await left(page, sha)
+    same([nothing.goneMessages, nothing.goneSession], [30, 2], 'nothing is deleted')
 
     // The page dies instead, so the mark stays: the next opening finds the row and drops it.
     const died = await page.evaluate(async () => {
@@ -626,6 +637,7 @@ const scenarios = {
         ...KEPT,
         gone: true,
         goneMessages: 30,
+        goneSession: 2,
         small: true,
         big: true,
         bigBytes: true,

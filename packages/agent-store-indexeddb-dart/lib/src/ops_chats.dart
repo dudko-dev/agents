@@ -23,7 +23,7 @@ final class ChatOps extends OpGroup {
     'messages.list': Op.read(['messages'], _messageList),
     'chats.put': Op.write(['chats'], _put),
     'chats.rename': Op.write(['chats'], _rename),
-    'chats.delete': Op.delete(_all, _delete),
+    'chats.delete': Op.delete([..._all, 'session_messages'], _delete),
     'messages.put': Op.write(_all, _messagePut),
     'messages.delete': Op.delete(_all, _messageDelete),
     'messages.saveChat': Op.write(_all, _saveChat),
@@ -31,6 +31,7 @@ final class ChatOps extends OpGroup {
 
   static final TableDef _chats = table('chats');
   static final TableDef _messages = table('messages');
+  static final TableDef _session = table('session_messages');
 
   Map<String, Object?> header(Row r) => {
     'id': r['id'],
@@ -155,6 +156,9 @@ final class ChatOps extends OpGroup {
       await c.dropRefs(tx, owner, 'message', refId([id, msgId]), writtenAt: writtenAt);
     }
     await c.tombstone(tx, 'chats', [owner, id], owner);
+    // The session of the same id goes with the chat: derived rows, which keep no tombstone.
+    tx.tick(await tx.count(_session, lower: [owner, id], upper: [owner, id, top]));
+    await tx.delPrefix(_session, [owner, id]);
     tx.notice(StorageNotice('chats', 'delete', key: id));
     return {'deleted': true};
   }
