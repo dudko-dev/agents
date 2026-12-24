@@ -70,7 +70,7 @@ gateway = ["dep:axum", "dep:hyper", "dep:hyper-util", "dep:subtle"]
 sandbox = ["dep:rquickjs"]
 # The storage ports over a SQLite file (`dudko_agent::storage::sqlite`). Off by default - it
 # compiles SQLite's C sources (a C compiler at build time), and the default build gains nothing.
-storage-sqlite = ["dep:rusqlite"]
+storage-sqlite = ["dep:rusqlite", "serde_json/unbounded_depth"]
 # A store several gateway processes share (`dudko_agent::gateway::postgres`): Postgres, as the
 # swarm keeps its sessions, runs and rate buckets. Off by default - pulls the Postgres client in.
 gateway-postgres = ["gateway", "dep:tokio-postgres", "dep:tokio-postgres-rustls", "dep:rustls", "dep:rustls-native-certs"]

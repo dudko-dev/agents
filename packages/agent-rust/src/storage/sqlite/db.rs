@@ -11,6 +11,7 @@ use rusqlite::{
     Connection, ErrorCode as SqliteCode, OpenFlags, OptionalExtension, Params, Row,
     TransactionBehavior, params_from_iter,
 };
+use serde::Deserialize as _;
 use serde_json::Value;
 use std::collections::BTreeSet;
 use std::fs::File;
@@ -447,34 +448,51 @@ impl Synced {
     }
 }
 
-/// The deepest nesting of arrays and objects `serde_json` reads back.
-pub(super) const JSON_DEPTH_MAX: usize = 127;
-
-/// A value as its column's text; refused when it could not be read again.
+/// A value as its column's text. Its depth is the operation's to check (`checks::json`).
 pub(super) fn to_text(value: &Value) -> StorageResult<String> {
-    let mut left = vec![(value, 1usize)];
-    while let Some((value, depth)) = left.pop() {
-        let children: Vec<&Value> = match value {
-            Value::Array(items) => items.iter().collect(),
-            Value::Object(fields) => fields.values().collect(),
-            _ => continue,
-        };
-        if depth > JSON_DEPTH_MAX {
-            return Err(StorageError::invalid(format!(
-                "a value nested more than {JSON_DEPTH_MAX} deep cannot be stored"
-            )));
-        }
-        left.extend(children.into_iter().map(|child| (child, depth + 1)));
-    }
     serde_json::to_string(value).map_err(|e| StorageError::internal(e.to_string()))
 }
 
 /// A column of JSON text.
 pub(super) fn json_at(row: &Row<'_>, i: usize) -> rusqlite::Result<Value> {
     let text: String = row.get(i)?;
-    serde_json::from_str(&text)
-        .or_else(|e| serde_json::from_str(&without_lone_surrogates(&text)).map_err(|_| e))
+    parse(&text)
+        .or_else(|e| parse(&without_lone_surrogates(&text)).map_err(|_| e))
         .map_err(|e| rusqlite::Error::FromSqlConversionFailure(i, Type::Text, Box::new(e)))
+}
+
+/// JSON nested up to [`checks::MAX_DEPTH`], past `serde_json`'s own limit of 127.
+fn parse(text: &str) -> serde_json::Result<Value> {
+    // Parsing goes down a level of the stack for each level of the text.
+    if deeper_than(text, checks::MAX_DEPTH) {
+        return Err(serde::de::Error::custom("nested too deep to be read"));
+    }
+    let mut parser = serde_json::Deserializer::from_str(text);
+    parser.disable_recursion_limit();
+    let value = Value::deserialize(&mut parser)?;
+    parser.end()?;
+    Ok(value)
+}
+
+/// Whether arrays and objects open more than `max` levels deep, outside the text's strings.
+fn deeper_than(text: &str, max: usize) -> bool {
+    let (mut depth, mut in_string, mut escaped) = (0usize, false, false);
+    for byte in text.bytes() {
+        match byte {
+            _ if escaped => escaped = false,
+            b'\\' if in_string => escaped = true,
+            b'"' => in_string = !in_string,
+            b'[' | b'{' if !in_string => {
+                depth += 1;
+                if depth > max {
+                    return true;
+                }
+            }
+            b']' | b'}' if !in_string => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+    }
+    false
 }
 
 /// JSON text with each escape of half a surrogate pair as that of U+FFFD. Dart and JavaScript
@@ -888,6 +906,18 @@ mod tests {
         drop(other);
         drop(core);
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Parsing recurses: a text far deeper than any store takes is turned away before it.
+    #[test]
+    fn guard_a_text_too_deep_is_not_parsed() {
+        let nested = |depth| format!("{}{}", "[".repeat(depth), "]".repeat(depth));
+        assert!(parse(&nested(checks::MAX_DEPTH + 1)).is_err());
+        assert!(parse(&nested(1_000_000)).is_err());
+        // Brackets in a string are text, and an escaped quote does not end it.
+        let text = format!(r#"["\"{}"]"#, "[".repeat(checks::MAX_DEPTH));
+        assert!(parse(&text).is_ok());
+        assert!(parse("[] []").is_err());
     }
 
     #[test]

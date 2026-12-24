@@ -764,7 +764,8 @@ for anyone, a newer store refused before anything of it is touched (by the heade
 and again under every write's lock), data without a version never stamped, a blob judged by its
 files (never empty bytes for one that is gone or cut; nothing may refer to it; new bytes heal it),
 files and their directories flushed before the commit, orphans and temporary files swept under
-the write lock, a value too deep to read back refused, the database file never opened beside
+the write lock, a text nested more than `checks::MAX_DEPTH` deep not parsed (each operation of
+both backends refuses such a value: `checks::json`), the database file never opened beside
 SQLite while this process may have it open (closing any descriptor of a file drops the process's
 POSIX locks on it: the header is read raw only with no log there and alone, `db::OPENINGS` -
 never add another `File::open` of the database), a call's wait for another process counted from
