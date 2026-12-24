@@ -68,6 +68,15 @@ test('a key in the vault, or the settings, is what is left of a person', async (
   assert.equal((await probeOld()).left, true)
 })
 
+test('records not asked for: none is counted, the rest is as found', async () => {
+  const asked = await probeOld()
+  assert.equal(asked.data.records, true)
+  assert.deepEqual(await probeOld({ countRecords: false }), {
+    ...asked,
+    data: { ...asked.data, records: false },
+  })
+})
+
 test('raised by the move, all or some', async () => {
   await write('agent-app', 4)
   let found = await probeOld()

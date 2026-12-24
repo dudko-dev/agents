@@ -67,7 +67,12 @@ export interface OldFound {
   halfMade: string[]
 }
 
-export const probeOld = async (): Promise<OldFound> => {
+/**
+ * `countRecords`: false where the new store holds the move's marker. `decide` asks whether the old
+ * stores have records only without it (what was lost), and a count of thousands takes its time at
+ * every start.
+ */
+export const probeOld = async ({ countRecords = true } = {}): Promise<OldFound> => {
   const versions: Record<string, number> = {}
   let records = false
   let keys = false
@@ -79,7 +84,7 @@ export const probeOld = async (): Promise<OldFound> => {
       versions[name] = db.version
       if (isHalfMade(name, db.version, db.objectStoreNames)) halfMade.push(name)
       for (const step of STEPS) {
-        if (records) break
+        if (records || !countRecords) break
         if (step.database === name) records = (await count(db, step.store)) > 0
       }
       // The vault's secrets stay where they are: counted, never read.

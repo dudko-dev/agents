@@ -206,6 +206,27 @@ describe('a start of a build with the storage switch', () => {
     assert.deepEqual(out.screens, [])
   })
 
+  test('old records are looked for only where the marker is not there', async () => {
+    const asked = async (d: Device) => {
+      const counts: boolean[] = []
+      await startWith(d, (it) => {
+        const probe = it.probe
+        it.probe = (options) => {
+          counts.push(options.countRecords)
+          return probe(options)
+        }
+      })
+      return new Set(counts)
+    }
+    const moved = device({ flag: 'moved', store: { marker: true, rows: 3 }, old: RAISED })
+    assert.deepEqual(await asked(moved), new Set([false]))
+    // The store lost: its old copy is what the question is about.
+    assert.deepEqual(
+      await asked(device({ flag: 'moved', store: { marker: false, rows: 0 }, old: RAISED })),
+      new Set([true]),
+    )
+  })
+
   test('an answer being written is waited for, and a moment more for its chat', async () => {
     const out = await run(device({ answering: 3 }))
     assert.equal(sideOf(out.started), 'new')
@@ -634,10 +655,10 @@ describe('the ways out, and what is never waited for inside the move', () => {
         device({ flag: 'moved', store: { marker: true, rows: 1 }, old: RAISED, moving }),
         (it) => {
           const probe = it.probe
-          it.probe = async () => {
+          it.probe = async (options) => {
             await later()
             await later()
-            return probe()
+            return probe(options)
           }
         },
       )
