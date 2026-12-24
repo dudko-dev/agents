@@ -17,6 +17,7 @@ export {
   useChatHistory,
   mergeChatRecord,
   saveChat,
+  saveUnsavedChats,
   unchangedSince,
 } from './hooks/use-chat-history.js'
 export type {

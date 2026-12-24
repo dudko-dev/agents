@@ -7,8 +7,10 @@
 - `useChatHistory` keeps the `mark` a store answers with `get` or `save` and gives it back with the next save (`ChatBase.mark`); `ChatMark` is exported
 - `useChatHistory({ store })` and `<AgentChat history>` take any `ChatRecordStore` (a store of the host's own), not only a `ChatHistoryStore`; the default is unchanged. `ChatRecordStore` and `isChatRecordStore` are exported from the package. `UseChatHistoryOptions.store` and `AgentChat`'s `history` are typed as the interface (code that reads them back as a `ChatHistoryStore` must check: `instanceof ChatHistoryStore`)
 - `<AgentComposer chatOpening>` and `useChatHistory().moves`: for a composer of your own over saved chats, see `docs/chat.md`
+- `saveUnsavedChats(store)`: try what could not be saved once more with no chat screen open. `<FilesPanel removeErrorText>`
 
 ### :bug: Fixes
+- `<FilesPanel>` says when a file could not be deleted (before, nothing happened and the error was left uncaught)
 - **A save no longer removes another window's turn when their clocks read the same, or one was set back** (`mergeChatRecord` in `agent-web-ui`). A clock set back while an answer is written no longer holds back the save of its steps
 - **A send made while the agent was starting no longer goes with something else.** Editing or clearing the text, adding or removing a file, or going to another chat or a new one after the press takes the press back (before, whatever the box held when the agent was ready was sent). A send made while the saved chat is still being read at the start waits for it and goes into it (with a ready agent it began a new chat)
 

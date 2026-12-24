@@ -536,6 +536,58 @@ test('an image the provider refuses (no quota on this key) is said in words: one
   await expect(page.locator('img.awr-media__img')).toHaveCount(0)
 })
 
+/** While `window.refuseWrites`, the browser takes no write of any database, on either storage. */
+const refuseWrites = () => {
+  const real = IDBDatabase.prototype.transaction
+  IDBDatabase.prototype.transaction = function (this: IDBDatabase, ...args) {
+    if (args[1] === 'readwrite' && (window as { refuseWrites?: boolean }).refuseWrites)
+      throw new DOMException('refused by the test', 'QuotaExceededError')
+    return real.apply(this, args)
+  }
+}
+
+test('a file that cannot be deleted is said, by itself and with all of them, and stays', async ({
+  page,
+}) => {
+  await page.addInitScript(refuseWrites)
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await mockGemini(
+    page,
+    script(
+      () => ({ text: 'Done.' }),
+      () => 'Done.',
+    ),
+  )
+  await start(page)
+  await openFiles(page)
+  await upload(page, 'notes.txt', 'text/plain', 'keep me')
+  await expect(rows(page)).toHaveText(['/uploads/notes.txt'])
+  const panel = page.locator('.workspace')
+  const refuse = (on: boolean) =>
+    page.evaluate((v) => Object.assign(window, { refuseWrites: v }), on)
+
+  await refuse(true)
+  await page.getByRole('button', { name: 'Delete /uploads/notes.txt' }).click()
+  await expect(panel.getByRole('alert')).toHaveText('This could not be deleted. Try again.')
+  await expect(rows(page)).toHaveCount(1)
+
+  await refuse(false)
+  await page.getByRole('button', { name: 'Delete /uploads/notes.txt' }).click()
+  await expect(rows(page)).toHaveCount(0)
+  await expect(panel.getByRole('alert')).toHaveCount(0)
+
+  await upload(page, 'notes.txt', 'text/plain', 'keep me')
+  await expect(rows(page)).toHaveCount(1)
+  await expect(panel.getByRole('alert')).toHaveCount(0)
+  await refuse(true)
+  page.once('dialog', (d) => void d.accept())
+  await page.getByRole('button', { name: 'Delete all files' }).click()
+  await expect(panel.getByRole('alert')).toHaveText('This could not be deleted. Try again.')
+  await expect(rows(page)).toHaveCount(1)
+  expect(errors).toEqual([])
+})
+
 test('Delete everything on this device also removes the files', async ({ page }) => {
   await mockGemini(page)
   await start(page)

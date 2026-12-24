@@ -122,6 +122,7 @@ export const WorkspacePanel = (props: FilesPanelProps) => {
       <FilesPanel
         {...props}
         allowUpload={false}
+        removeErrorText={() => t('mem.err.forget')}
         onOpen={(file) => {
           props.onOpen?.(file)
           setHtml((open) =>
@@ -167,7 +168,9 @@ export const WorkspacePanel = (props: FilesPanelProps) => {
             type="button"
             className="btn btn--small btn--danger"
             onClick={() => {
-              if (window.confirm(t('files.clearConfirm'))) void files.clear()
+              if (!window.confirm(t('files.clearConfirm'))) return
+              setProblem(undefined)
+              void files.clear().catch(() => setProblem(t('mem.err.forget')))
             }}
           >
             {t('files.clear')}
