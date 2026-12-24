@@ -11,13 +11,15 @@
 //! - What backends share is here, so that each does it the same way: the rules of saving a chat
 //!   another window may have saved ([`plan_save`], [`plan_patch`]), keyset cursors ([`Keyset`]),
 //!   the text that names who holds a blob ([`ref_id`]), ids for keys of an older store
-//!   ([`legacy_id`]), the clock and the change notices.
+//!   ([`legacy_id`]), the clock and the change notices. The limits on arguments that no type holds
+//!   are in [`checks`]: a backend calls them.
 //! - [`MemoryStorage`] is a backend in memory; [`conformance`] puts any backend through the
 //!   contract's shared scenarios.
 //!
 //! The rules themselves - what is one transaction, what a tombstone keeps, how lists are ordered -
 //! are the contract's README; a backend is right when its scenarios pass.
 
+pub mod checks;
 mod clock;
 pub mod conformance;
 mod cursor;
