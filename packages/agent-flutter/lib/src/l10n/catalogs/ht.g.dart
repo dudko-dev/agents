@@ -178,6 +178,7 @@ const Map<String, Object> catalogHt = {
   'chatSaveRetry': 'Eseye ankò',
   'chatPageReload': 'Rechaje',
   'chatNotDeleted': 'Nou pa t kapab efase “{title}”.',
+  'chatNotForgotten': 'Yo efase “{title}”, men yo pa t kapab efase sa Asistan an sonje sou li.',
   'chatUnsavedMany': 'Konvèsasyon ki gen chanjman ki pa anrejistre: {count}.',
   'chatReloadLoses': 'Si ou rechaje paj la w ap pèdi yo: kopye sa ou vle kenbe anvan.',
   'chatStillUnsaved': 'Li poko anrejistre.',

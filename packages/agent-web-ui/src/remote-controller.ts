@@ -1050,6 +1050,8 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
     },
     discardUndelivered: () => apply({ type: 'undelivered', texts: [], settle: true }),
     reset,
+    // The gateway holds the memory of its sessions.
+    forgetSession: async () => {},
     // Opens the stream again at once (after the network came back, say).
     reload: () => {
       if (disposed || !sessionId) return

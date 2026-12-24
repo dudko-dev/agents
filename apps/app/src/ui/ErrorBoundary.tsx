@@ -8,10 +8,9 @@ import { Mark } from './Mark.tsx'
  */
 export const resetLatestChat = async (): Promise<void> => {
   try {
-    const { getChats } = await import('../state/stores.ts')
-    const store = getChats()
-    const [latest] = await store.list()
-    if (latest) await store.delete(latest.id)
+    const { deleteChat, getChats } = await import('../state/stores.ts')
+    const [latest] = await getChats().list()
+    if (latest) await deleteChat(latest.id)
   } catch {
     /* nothing to remove */
   }

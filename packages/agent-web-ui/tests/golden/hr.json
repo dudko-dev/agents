@@ -143,6 +143,7 @@
  "chatSaveRetry": "Pokušaj ponovno",
  "chatPageReload": "Ponovno učitaj",
  "chatNotDeleted([\"Ab «1» x\"])": "„Ab «1» x“ nije moguće izbrisati.",
+ "chatNotForgotten([\"Ab «1» x\"])": "„Ab «1» x” je izbrisan, ali asistentovo pamćenje o njemu nije moguće izbrisati.",
  "deleteChat": "Izbriši razgovor",
  "messagesCount([0])": "⟦hr: 0⟧ poruka",
  "messagesCount([1])": "⟦hr: 1⟧ poruka",

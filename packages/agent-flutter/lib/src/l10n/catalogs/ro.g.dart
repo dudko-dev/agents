@@ -187,6 +187,8 @@ const Map<String, Object> catalogRo = {
   'chatSaveRetry': 'Încercați din nou',
   'chatPageReload': 'Reîncărcați',
   'chatNotDeleted': '„{title}” nu a putut fi ștearsă.',
+  'chatNotForgotten':
+      '„{title}” a fost ștearsă, dar memoria asistentului despre ea nu a putut fi golită.',
   'chatUnsavedMany': 'Conversații cu modificări nesalvate: {count}.',
   'chatReloadLoses': 'La reîncărcarea paginii se pierd: copiați mai întâi ce vreți să păstrați.',
   'chatStillUnsaved': 'Tot nu s-a salvat.',

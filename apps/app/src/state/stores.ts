@@ -20,3 +20,16 @@ export const getChats = (): AppChats =>
 /** The transcripts the agent goes on from. */
 export const getSessions = (): ContextStore =>
   (sessions ??= portSide()?.sessions ?? new IndexedDBStore({ dbName: STORAGE.core }))
+
+/**
+ * A chat deleted outside the chat screen (there the package's hook does the same): the chat, then
+ * the agent's memory of it. Memory that cannot be cleared leaves the chat deleted, and is said.
+ */
+export const deleteChat = async (id: string): Promise<void> => {
+  await getChats().delete(id)
+  try {
+    await getSessions().clear(id)
+  } catch (error) {
+    console.warn('[app] a chat was deleted, the agent’s memory of it was not:', error)
+  }
+}

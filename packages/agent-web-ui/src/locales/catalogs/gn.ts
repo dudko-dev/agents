@@ -181,6 +181,8 @@ export const catalog: AgentLabelCatalog = {
   chatSaveRetry: 'Eha’ã jey',
   chatPageReload: 'Emyanyhẽjey',
   chatNotDeleted: 'Ndaikatúi oñembogue “{title}”.',
+  chatNotForgotten:
+    'Oñembogue “{title}”, péro ndaikatúi oñembogue umi mbaʼe Pytyvõhára imanduʼáva hese.',
   chatUnsavedMany: 'Chat orekóva ñemoambue noñeñongatúiva: {count}.',
   chatReloadLoses: 'Emyanyhẽjeýramo ko togue oñehundíta: emonguatia raẽ eñongatuséva.',
   chatStillUnsaved: 'Gueteri noñeñongatúi.',

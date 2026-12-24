@@ -143,6 +143,7 @@
  "chatSaveRetry": "Opnieuw proberen",
  "chatPageReload": "Opnieuw laden",
  "chatNotDeleted([\"Ab «1» x\"])": "“Ab «1» x” kon niet worden verwijderd.",
+ "chatNotForgotten([\"Ab «1» x\"])": "“Ab «1» x” is verwijderd, maar wat de assistent ervan onthoudt kon niet worden gewist.",
  "deleteChat": "Chat verwijderen",
  "messagesCount([0])": "⟦nl: 0⟧ berichten",
  "messagesCount([1])": "⟦nl: 1⟧ bericht",

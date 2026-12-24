@@ -137,6 +137,13 @@ final class ChatOps extends OpGroup {
       c.dropRefs(tx, owner, 'message', refId([id, msgId]));
     }
     c.tombstone(tx, 'chats', 'owner_id = ? AND id = ?', [owner, id], owner);
+    // The session of the same id goes with the chat: derived rows, which keep no tombstone.
+    final session = c.q('SELECT seq FROM session_messages WHERE owner_id = ? AND session_id = ?', [
+      owner,
+      id,
+    ]);
+    tx.tick(session.length);
+    c.x('DELETE FROM session_messages WHERE owner_id = ? AND session_id = ?', [owner, id]);
     tx.notice(StorageNotice('chats', 'delete', key: id));
     return {'deleted': true};
   }

@@ -180,6 +180,7 @@ export const catalog: AgentLabelCatalog = {
   chatSaveRetry: 'Prøv igjen',
   chatPageReload: 'Last inn på nytt',
   chatNotDeleted: '«{title}» kunne ikke slettes.',
+  chatNotForgotten: '«{title}» ble slettet, men assistentens minne om den kunne ikke tømmes.',
   chatUnsavedMany: 'Samtaler med endringer som ikke er lagret: {count}.',
   chatReloadLoses: 'Laster du inn siden på nytt, går de tapt: kopier først det du vil beholde.',
   chatStillUnsaved: 'Fortsatt ikke lagret.',

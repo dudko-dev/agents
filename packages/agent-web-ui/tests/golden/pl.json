@@ -143,6 +143,7 @@
  "chatSaveRetry": "Spróbuj ponownie",
  "chatPageReload": "Odśwież",
  "chatNotDeleted([\"Ab «1» x\"])": "Nie udało się usunąć rozmowy „Ab «1» x”.",
+ "chatNotForgotten([\"Ab «1» x\"])": "Rozmowę „Ab «1» x” usunięto, ale nie udało się wyczyścić pamięci asystenta o niej.",
  "deleteChat": "Usuń czat",
  "messagesCount([0])": "⟦pl: 0⟧ wiadomości",
  "messagesCount([1])": "⟦pl: 1⟧ wiadomość",

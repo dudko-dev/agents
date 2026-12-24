@@ -24,6 +24,7 @@ export type {
   AgentControllerOptions,
   AgentControllerSnapshot,
   AppToolCall,
+  ForgetSessionOptions,
   ApproveOptions,
   RunGoalOptions,
 } from '@dudko.dev/agent-web-ui/controller'
@@ -149,6 +150,11 @@ export const createAgent = (
     sendUndelivered: () => live()?.sendUndelivered(),
     discardUndelivered: () => later((made) => made.discardUndelivered()),
     reset: () => later((made) => made.reset()),
+    // Before there is a controller: asked of it once it is made.
+    forgetSession: (sessionId, forgetting) =>
+      new Promise((resolve, reject) =>
+        later((made) => made.forgetSession(sessionId, forgetting).then(resolve, reject)),
+      ),
     reload: () => later((made) => made.reload()),
     approve: (id, approveOptions) => live()?.approve(id, approveOptions),
     deny: (id, reason) => live()?.deny(id, reason),

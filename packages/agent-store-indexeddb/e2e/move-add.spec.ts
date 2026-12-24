@@ -154,6 +154,80 @@ test('a second look takes only what is new or changed since the first: what was 
   expect(got.second.aside).toEqual([{ store: 'agent-app-chats.chats', key: 'chat-turns' }])
 })
 
+test('a chat the previous release brought back has its transcript again, a deleted one none', async ({
+  lab,
+}) => {
+  await lab.evaluate(() => __old.seed())
+  await wipeOld(lab)
+  await lab.evaluate(async () => {
+    await __old.mutate.sayInChat('chat-again', 'first')
+    await __old.mutate.sayInChat('chat-gone', 'first')
+  })
+  const versions = await oldVersions(lab)
+  const got = await lab.evaluate(async (versions) => {
+    const backend = (globalThis as any).__backend
+    const parseSkill = __old.parseSkillMarkdown
+    const transcript = async (sessionId: string) =>
+      (await backend.call('session.read', { sessionId })).items.map((r: any) => r.json.content)
+    const first = await __lib.move.addFromIdb({ backend, versions, parseSkill })
+    // A tab on the new store deletes both: their transcripts go with them.
+    for (const id of ['chat-again', 'chat-gone']) await backend.call('chats.delete', { id })
+    const deleted = await transcript('chat-again')
+    // A tab of the previous release, still open, goes on with one; of the other a run of it
+    // writes the transcript and no chat is saved.
+    await __old.mutate.sayInChat('chat-again', 'second')
+    await __old.mutate.appendSession('chat-gone', 'no chat saved')
+    await __lib.move.addFromIdb({ backend, versions, parseSkill, seen: first.seen })
+    return {
+      deleted,
+      again: await transcript('chat-again'),
+      gone: await transcript('chat-gone'),
+    }
+  }, versions)
+
+  expect(got).toEqual({ deleted: [], again: ['first', 'second'], gone: [] })
+})
+
+test('rows left beside a deleted chat count as deleted: nothing of the old transcript is kept', async ({
+  lab,
+}) => {
+  await lab.evaluate(() => __old.seed())
+  await wipeOld(lab)
+  await lab.evaluate(() => __old.mutate.sayInChat('chat-gone', 'first'))
+  const versions = await oldVersions(lab)
+  const got = await lab.evaluate(async (versions) => {
+    const backend = (globalThis as any).__backend
+    const parseSkill = __old.parseSkillMarkdown
+    const first = await __lib.move.addFromIdb({ backend, versions, parseSkill })
+    await backend.call('chats.delete', { id: 'chat-gone' })
+    // Written after the delete (a run that was under way), and the previous release writes its own.
+    await backend.call('session.append', {
+      sessionId: 'chat-gone',
+      items: [{ role: 'assistant', content: 'late' }],
+    })
+    await __old.mutate.appendSession('chat-gone', 'no chat saved')
+    const second = await __lib.move.addFromIdb({ backend, versions, parseSkill, seen: first.seen })
+    const snap = (await __lib.snapshot(backend, {
+      sessions: ['chat-gone'],
+      runs: [],
+      kv: ['legacy.agent-app.sessions'],
+      files: [],
+    })) as any
+    return {
+      aside: second.aside,
+      left: second.left.map((l: any) => [l.store, l.key, l.why]),
+      kept: JSON.stringify(snap.kv),
+      rows: snap.sessions['chat-gone'].length,
+    }
+  }, versions)
+
+  expect(got.aside).toEqual([])
+  expect(got.left).toEqual([['agent-app.sessions', 'chat-gone', 'deleted in the new store since']])
+  expect(got.kept).not.toContain('no chat saved')
+  // Nothing is removed either: that is the scrub's.
+  expect(got.rows).toBe(1)
+})
+
 test('a mark of a delete on a full store counts as its tombstone, by the same times', async ({
   lab,
 }) => {
@@ -201,6 +275,43 @@ test('a mark of a delete on a full store counts as its tombstone, by the same ti
 
   expect(got).toMatchObject({ marked: false, again: true, other: true, file: null })
   expect(got.left.filter((why: string) => why === 'deleted in the new store since')).toHaveLength(2)
+})
+
+test('a row made again while the mark of its delete still waits is there: what differs is kept beside it', async ({
+  lab,
+}) => {
+  await lab.evaluate(() => __old.seed())
+  await wipeOld(lab)
+  await lab.evaluate(() => __old.workspace.write('/notes/a.md', 'not alpha', 'utf8'))
+  const versions = await oldVersions(lab)
+  const got = await lab.evaluate(async (versions) => {
+    const backend = (globalThis as any).__backend
+    const at = Date.now() + 60_000
+    const key = { ns: 'workspace', path: '/notes/a.md' }
+    __lib.full.holdMarks(
+      'agent-app-store',
+      [['local', 1]],
+      [
+        {
+          table: 'files',
+          row: { owner_id: 'local', ...key, deleted_at: at, updated_at: at, change_seq: 0 },
+          stamp: true,
+        },
+      ],
+    )
+    const report = await __lib.move.addFromIdb({
+      backend,
+      versions,
+      parseSkill: __old.parseSkillMarkdown,
+    })
+    return {
+      there: (await backend.call('files.get', key)) !== null,
+      aside: report.aside.length,
+      left: report.left,
+    }
+  }, versions)
+
+  expect(got).toEqual({ there: true, aside: 1, left: [] })
 })
 
 test('the report names what it could not take as it is: the unreadable apart, what is kept aside by key', async ({

@@ -97,6 +97,15 @@ export type MemoryFault =
   | 'scrubOneOwner'
   | 'scrubIgnoresLimit'
   | 'scrubStopsAtTable'
+  // The session of a deleted chat: what its delete and the scrub must take, and must not.
+  | 'chatDeleteKeepsSession'
+  | 'chatDeleteTakesLongerIds'
+  | 'chatDeleteTakesEveryOwner'
+  | 'noopDeleteTakesSession'
+  | 'scrubKeepsSessions'
+  | 'scrubTakesSessionOfNoChat'
+  | 'scrubTakesSessionOfLiveChat'
+  | 'scrubJudgesByAnyOwner'
 
 export interface IMemoryOptions {
   faults?: MemoryFault[]
@@ -564,11 +573,23 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
     tx.notice({ kind: 'chats', op: 'put', key: a.id })
     return chatHeader(tx, row)
   }
+  // The session of a chat goes with it: rows that are derived, so they keep no tombstone.
+  const dropSessionOf = (tx: Tx, owner: string, chatId: string): void => {
+    for (const [key, r] of [...tx.s.tables.session_messages.entries()]) {
+      const id = faults.has('chatDeleteTakesLongerIds')
+        ? String(r.sessionId).startsWith(chatId)
+        : r.sessionId === chatId
+      if (id && (r.ownerId === owner || faults.has('chatDeleteTakesEveryOwner'))) {
+        tx.del('session_messages', key)
+      }
+    }
+  }
   writes['chats.delete'] = (tx, a, owner) => {
     const key = k(owner, a.id)
     const prev = tx.s.tables.chats.get(key)
     if (!live(prev)) {
       if (faults.has('seqOnNoop')) nextSeq(tx, owner)
+      if (faults.has('noopDeleteTakesSession')) dropSessionOf(tx, owner, a.id)
       return { deleted: false }
     }
     const msgs = rowsOf(tx.s, 'messages', owner, (r) => r.chatId === a.id && live(r)).sort((x, y) =>
@@ -579,6 +600,7 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
       dropRefs(tx, owner, 'message', refId(a.id, m.msgId))
     }
     tombstone(tx, 'chats', key, prev, owner)
+    if (!faults.has('chatDeleteKeepsSession')) dropSessionOf(tx, owner, a.id)
     tx.notice({ kind: 'chats', op: 'delete', key: a.id })
     return { deleted: true }
   }
@@ -1536,38 +1558,49 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
     return { removed }
   }
 
-  // The scrub of old tombstones. Its cursor is a place: the table and the primary key of the last
-  // row looked at.
-  const scrubPlace = (cursor: string): { table: number; pk: string[] } => {
+  // The scrub of old tombstones, and of the sessions left beside a chat's. Its cursor is a place:
+  // the table and the primary key of the last row looked at.
+  const SCRUBBED = [...SYNCED, 'session_messages'] as const
+  const scrubPlace = (cursor: string): { table: number; pk: (string | number)[] } => {
     let v: unknown
     try {
       v = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'))
     } catch {
       throw new StorageError('invalid_cursor', 'the cursor is not one this operation gave')
     }
-    const table = Array.isArray(v) ? SYNCED.indexOf(v[2] as SyncedTable) : -1
+    const table = Array.isArray(v) ? SCRUBBED.indexOf(v[2] as (typeof SCRUBBED)[number]) : -1
     if (
       !Array.isArray(v) ||
       v[0] !== 'tombstones.scrub' ||
       v[1] !== '' ||
       table < 0 ||
-      v.length !== 3 + PK[SYNCED[table]!].length ||
-      !v.slice(3).every((x) => typeof x === 'string')
+      v.length !== 3 + PK[SCRUBBED[table]!].length ||
+      !PK[SCRUBBED[table]!].every(
+        (column, i) => typeof v[3 + i] === (column === 'seq' ? 'number' : 'string'),
+      )
     ) {
       throw new StorageError('invalid_cursor', 'the cursor is not one this operation gave')
     }
-    return { table, pk: v.slice(3) as string[] }
+    return { table, pk: v.slice(3) as (string | number)[] }
+  }
+  // A session beside the tombstone of a chat of its owner. No chat at all is not a deleted one.
+  const ofDeletedChat = (s: IState, row: Row): boolean => {
+    const chat = faults.has('scrubJudgesByAnyOwner')
+      ? [...s.tables.chats.values()].find((c) => c.id === row.sessionId && c.deletedAt !== null)
+      : s.tables.chats.get(k(row.ownerId, row.sessionId))
+    if (chat === undefined) return faults.has('scrubTakesSessionOfNoChat')
+    return chat.deletedAt !== null || faults.has('scrubTakesSessionOfLiveChat')
   }
   writes['tombstones.scrub'] = (tx, a) => {
     const limit: number = a.limit ?? PAGE_DEFAULT
     const from = typeof a.cursor === 'string' ? scrubPlace(a.cursor) : undefined
     let looked = 0
     let scrubbed = 0
-    let last: string[] = []
-    for (let i = from?.table ?? 0; i < SYNCED.length; i += 1) {
-      const table = SYNCED[i]!
+    let last: (string | number)[] = []
+    for (let i = from?.table ?? 0; i < SCRUBBED.length; i += 1) {
+      const table = SCRUBBED[i]!
       const rows = [...tx.s.tables[table].entries()]
-        .map(([key, row]) => ({ key, row, pk: PK[table].map((f) => row[f] as string) }))
+        .map(([key, row]) => ({ key, row, pk: PK[table].map((f) => row[f] as string | number) }))
         .sort((x, y) => cmpKey(x.pk, y.pk, []))
         .filter((r) => from === undefined || i > from.table || cmpKey(r.pk, from.pk, []) > 0)
       for (const { key, row, pk } of rows) {
@@ -1576,6 +1609,12 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
         }
         looked += 1
         last = [table, ...pk]
+        if (table === 'session_messages') {
+          if (faults.has('scrubKeepsSessions') || !ofDeletedChat(tx.s, row)) continue
+          tx.del(table, key)
+          scrubbed += 1
+          continue
+        }
         if (row.deletedAt === null && !faults.has('scrubTouchesLive')) continue
         if (faults.has('scrubOneOwner') && row.ownerId !== DEFAULT_OWNER) continue
         const blank = blanked(table, row)

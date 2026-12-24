@@ -143,6 +143,7 @@
  "chatSaveRetry": "Réessayer",
  "chatPageReload": "Recharger",
  "chatNotDeleted([\"Ab «1» x\"])": "Impossible de supprimer « Ab «1» x ».",
+ "chatNotForgotten([\"Ab «1» x\"])": "« Ab «1» x » a été supprimé, mais impossible d’effacer la mémoire qu’en garde l’assistant.",
  "deleteChat": "Supprimer la discussion",
  "messagesCount([0])": "⟦fr: 0⟧ message",
  "messagesCount([1])": "⟦fr: 1⟧ message",

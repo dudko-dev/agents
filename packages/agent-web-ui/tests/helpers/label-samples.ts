@@ -57,6 +57,7 @@ const TEXT_KEYS = [
   'transcriptOf',
   'chatUnsavedElsewhere',
   'chatNotDeleted',
+  'chatNotForgotten',
   'chatCopiedFile',
   'elicitationLead',
   'elicitationLeadHelper',

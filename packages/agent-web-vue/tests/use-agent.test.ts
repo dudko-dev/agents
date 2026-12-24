@@ -285,6 +285,32 @@ test('vue: the methods reach the controller - consent (approve / deny), the mode
   unmount()
 })
 
+test('vue: forgetSession takes its check to the controller - asked once a run of the chat is over', async () => {
+  const note = noting()
+  const { agent: a, unmount } = mountAgent([
+    base(note.model, {
+      tools: note.tools,
+      toolApproval: { mode: 'ask-writes' },
+      memory: new IndexedDBStore({ dbName: unique('memory') }),
+    }),
+  ])
+  await ready(a)
+  const run = a.run('Note it')
+  await until(() => a.pendingApprovals.value.length > 0, 'a consent request')
+  let asked = 0
+  const forgotten = a.forgetSession(a.state.value.sessionId, {
+    stillGone: () => {
+      asked += 1
+      return false
+    },
+  })
+  a.approve(a.pendingApprovals.value[0].id)
+  await run
+  await forgotten
+  assert.equal(asked, 1)
+  unmount()
+})
+
 test('vue: calls made in setup, before the controller exists, wait for it and reach it in order', async () => {
   const { agent: a, unmount } = mountAgent(
     [base(plain('ok'), { toolApproval: { mode: 'ask-writes' } })],

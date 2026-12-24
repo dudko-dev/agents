@@ -265,6 +265,8 @@ export const ES_LABELS: AgentLabels = {
   chatSaveRetry: 'Reintentar',
   chatPageReload: 'Recargar',
   chatNotDeleted: (title) => `No se pudo eliminar «${title}».`,
+  chatNotForgotten: (title) =>
+    `Se eliminó «${title}», pero no se pudo borrar lo que el asistente recuerda de ello.`,
   chatUnsavedMany: (count) => `Chats con cambios sin guardar: ${count}.`,
   chatReloadLoses: 'Al recargar la página se pierden: copia antes lo que quieras conservar.',
   chatStillUnsaved: 'Sigue sin guardarse.',
@@ -924,6 +926,8 @@ export const DE_LABELS: AgentLabels = {
   chatSaveRetry: 'Erneut versuchen',
   chatPageReload: 'Neu laden',
   chatNotDeleted: (title) => `„${title}“ konnte nicht gelöscht werden.`,
+  chatNotForgotten: (title) =>
+    `„${title}“ wurde gelöscht, aber die Erinnerung des Assistenten daran konnte nicht entfernt werden.`,
   chatUnsavedMany: (count) => `Chats mit nicht gespeicherten Änderungen: ${count}.`,
   chatReloadLoses:
     'Beim Neuladen der Seite gehen sie verloren: Kopieren Sie vorher, was Sie behalten möchten.',

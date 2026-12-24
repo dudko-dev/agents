@@ -143,6 +143,7 @@
  "chatSaveRetry": "Riprova",
  "chatPageReload": "Ricarica",
  "chatNotDeleted([\"Ab «1» x\"])": "Impossibile eliminare «Ab «1» x».",
+ "chatNotForgotten([\"Ab «1» x\"])": "«Ab «1» x» è stata eliminata, ma non è stato possibile cancellare ciò che l’assistente ne ricorda.",
  "deleteChat": "Elimina la chat",
  "messagesCount([0])": "⟦it: 0⟧ messaggi",
  "messagesCount([1])": "⟦it: 1⟧ messaggio",

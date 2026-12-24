@@ -143,6 +143,7 @@
  "chatSaveRetry": "Eha’ã jey",
  "chatPageReload": "Emyanyhẽjey",
  "chatNotDeleted([\"Ab «1» x\"])": "Ndaikatúi oñembogue “Ab «1» x”.",
+ "chatNotForgotten([\"Ab «1» x\"])": "Oñembogue “Ab «1» x”, péro ndaikatúi oñembogue umi mbaʼe Pytyvõhára imanduʼáva hese.",
  "deleteChat": "Embogue chat",
  "messagesCount([0])": "⟦gn: 0⟧ marandu",
  "messagesCount([1])": "⟦gn: 1⟧ marandu",

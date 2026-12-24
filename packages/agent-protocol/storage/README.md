@@ -50,7 +50,7 @@ backend's.
 | Table | What | Synced |
 | --- | --- | --- |
 | `chats`, `messages` | A chat is a header and separate messages, keyed `(chat, msgId)` and read in `ord` order | yes |
-| `session_messages` | The agent's own memory of a session (`seq` 1..n); replaced whole on compaction | no |
+| `session_messages` | The agent's own memory of a session (`seq` 1..n); replaced whole on compaction; [goes with the chat of its id](#a-deleted-chats-session) | no |
 | `runs`, `run_journal` | The latest snapshot of a run; its call journal (`n` 1..n, idempotent by entry id) | runs |
 | `files` | The catalogue: `(ns, path)`, inline bytes (at most 65 536) or a SHA-256 | yes |
 | `blobs`, `blob_parts`, `blob_refs` | The byte store (content-addressed per owner; the bytes are rows of parts) and who holds each blob | no |
@@ -105,7 +105,8 @@ value of its type, the `x-tombstone` of [`spec/model.schema.json`](spec/model.sc
 - **A revival has what its write says**: every other field a write does not name is empty.
 - **Rows deleted before this rule** - and rows an older build still open beside deletes - hold what
   they held. `tombstones.scrub { limit?, cursor? }` blanks them: every owner, table by table in key
-  order, at most `limit` rows looked at per call (one transaction), `next` while rows are left.
+  order, at most `limit` rows looked at per call (one transaction), `next` while rows are left
+  (then [the sessions left beside deleted chats](#a-deleted-chats-session)).
   It writes no live row, no `changeSeq`, `updatedAt` or `deletedAt`, and sends no notice, so it can
   stop anywhere and go on, and running it again changes nothing. A backend's store runs it on its
   own once per opening, after a delay; the conformance harnesses do not.
@@ -113,6 +114,23 @@ value of its type, the `x-tombstone` of [`spec/model.schema.json`](spec/model.sc
   `blobs.collect` removes what nothing holds after the grace. **What the engine keeps on disk**
   after a row is rewritten (free pages and the write-ahead log of SQLite, the files of IndexedDB
   before they are compacted) is the engine's, not the contract's.
+
+### A deleted chat's session
+
+The apps keep the agent's session of a chat under the chat's id, and it holds what was said: a
+delete that left it would leave the conversation on the disk.
+
+- **`chats.delete` removes the session of that id in its own transaction**, the owner's rows only.
+  They are derived and keep no tombstone, and there is no `session` notice: the chat's says it. A
+  delete that writes nothing (an absent chat, one deleted already) removes nothing. It is a removal,
+  so it goes through [on a full store](#a-delete-on-a-full-store) too.
+- **A session is not tied to a chat.** The `session.*` operations ask after none: a host keeps
+  sessions of its own, and a run still going when its chat is deleted can write one again. A chat
+  brought back has whatever session is there then, which is none until something writes it.
+- **`tombstones.scrub` removes what is left beside a tombstone** - a session of a chat deleted
+  before this rule, or written after the delete. A session is removed only where a chat of the same
+  owner and id is there AND is a tombstone. One whose chat has no row stays for good: that is a
+  host's own session, a chat not saved yet, or a chat whose tombstone `tombstones.purge` took.
 
 ### A delete on a full store
 
@@ -581,6 +599,7 @@ file has its reference..., and every tombstone is blank).
 | `tombstone-blank` | what every delete, and a message a save drops, leaves: the key, the number, the times and nothing else; a revival brings back what is written and the key as it was spelled |
 | `tombstone-scrub` | tombstones written before: bounded, resumed after a crash, idempotent, every owner; live rows, numbers and times unchanged; no notice |
 | `tombstone-patch` (optional) | the same for a save by what changed: a removal leaves a blank tombstone, a revival carries nothing but the key |
+| `chat-delete-session` | a chat's delete takes its session and no other, whole or not at all; the scrub takes those beside a tombstone and never one whose chat has none |
 | `messages-order` | `ord`, `fromOrd` / `toOrd`, ties by id, page breaks inside a tie, code-point order, `contentAt` never lowered |
 | `session-context`, `runs-journal` | the derived sequences, idempotent journal, the interrupted runs of one session |
 | `files-catalogue` | literal prefixes, code-point order, the 65 536 limit, tombstones |

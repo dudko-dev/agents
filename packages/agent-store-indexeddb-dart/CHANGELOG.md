@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Deleting a chat removes the agent's session of the same id in the same transaction, at the browser's quota too. It
+  used to stay, with what was said in the chat. `tombstones.scrub` removes the sessions left beside
+  chats deleted before this; a session whose chat has no tombstone is never touched.
 - A write the browser refuses for lack of room is tried once more, after bytes nothing references
   were removed: first those a delete released (and last put a minute ago or more), then those
   untouched for an hour. It used to answer `quota_exceeded` while the bytes of deleted files lay

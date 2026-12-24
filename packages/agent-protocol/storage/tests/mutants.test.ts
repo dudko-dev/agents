@@ -91,6 +91,15 @@ const CAUGHT_BY: Record<MemoryFault, string> = {
   scrubOneOwner: 'tombstone-scrub',
   scrubIgnoresLimit: 'tombstone-scrub',
   scrubStopsAtTable: 'tombstone-scrub',
+  // The session of a deleted chat.
+  chatDeleteKeepsSession: 'chat-delete-session',
+  chatDeleteTakesLongerIds: 'chat-delete-session',
+  chatDeleteTakesEveryOwner: 'chat-delete-session',
+  noopDeleteTakesSession: 'chat-delete-session',
+  scrubKeepsSessions: 'chat-delete-session',
+  scrubTakesSessionOfNoChat: 'chat-delete-session',
+  scrubTakesSessionOfLiveChat: 'chat-delete-session',
+  scrubJudgesByAnyOwner: 'chat-delete-session',
 }
 
 test('every deliberately wrong variant of the reference is caught by the scenario that guards the rule', async () => {

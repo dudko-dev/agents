@@ -143,6 +143,7 @@
  "chatSaveRetry": "Zkusit znovu",
  "chatPageReload": "Načíst znovu",
  "chatNotDeleted([\"Ab «1» x\"])": "Chat „Ab «1» x“ se nepodařilo smazat.",
+ "chatNotForgotten([\"Ab «1» x\"])": "Chat „Ab «1» x“ byl smazán, ale paměť asistenta o něm se nepodařilo vymazat.",
  "deleteChat": "Smazat chat",
  "messagesCount([0])": "⟦cs: 0⟧ zpráv",
  "messagesCount([1])": "⟦cs: 1⟧ zpráva",

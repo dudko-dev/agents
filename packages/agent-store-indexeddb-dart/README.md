@@ -146,6 +146,9 @@ found on the next save:
   another tab, are blanked by `tombstones.scrub`: `open` runs it once, 3 s after the opening
   (`scrubAfter`), 100 rows a transaction, and `scrubTombstones()` runs it on demand. What the
   browser's engine still holds on disk before it compacts is out of this package's reach.
+- **A deleted chat's session goes with it** (the contract, "A deleted chat's session"):
+  `chats.delete` removes it in its own transaction, at the quota too, and the scrub removes those
+  left beside a chat's tombstone, never one whose chat has no row.
 - **A delete goes through at the quota** (the contract, "A delete on a full store"). Chromium
   there refuses any transaction that puts, however small, and takes one that only removes. A
   refused delete is made again as removals only; the tombstones' marks are held in

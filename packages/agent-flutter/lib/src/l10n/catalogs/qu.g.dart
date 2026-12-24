@@ -185,6 +185,8 @@ const Map<String, Object> catalogQu = {
   'chatSaveRetry': 'Musuqmanta ruway',
   'chatPageReload': 'Musuqmanta kargay',
   'chatNotDeleted': 'Manam atikurqanchu “{title}” nisqata pichay.',
+  'chatNotForgotten':
+      'Pichasqañam “{title}”, ichaqa Yanapaqpa paymanta yuyasqantam mana pichayta atikurqanchu.',
   'chatUnsavedMany': 'Mana waqaychasqa tikrayniyuq chatkuna: {count}.',
   'chatReloadLoses':
       'P’anqata musuqmanta kargaspaqa chinkanqa: ñawpaqta copiay waqaychayta munasqaykita.',

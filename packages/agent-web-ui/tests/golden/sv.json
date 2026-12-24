@@ -143,6 +143,7 @@
  "chatSaveRetry": "Försök igen",
  "chatPageReload": "Läs in igen",
  "chatNotDeleted([\"Ab «1» x\"])": "Det gick inte att radera ”Ab «1» x”.",
+ "chatNotForgotten([\"Ab «1» x\"])": "”Ab «1» x” raderades, men assistentens minne av den kunde inte rensas.",
  "deleteChat": "Radera chatten",
  "messagesCount([0])": "⟦sv: 0⟧ meddelanden",
  "messagesCount([1])": "⟦sv: 1⟧ meddelande",

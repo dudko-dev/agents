@@ -49,10 +49,20 @@ Future<void> listGroup(StorageBackend backend, String group, void Function(Targe
 
 /// Remove one row of the new store (a chat takes its messages with it). The vectors are not
 /// removed one by one (the port has no such call): see [removeVectors].
+///
+/// A chat the migration takes away leaves its transcript. That one is a record of the old store's
+/// own, which the sessions' store keeps or removes - a step that does not run again where its old
+/// store did not change, not even when the chat comes back. `chats.delete` takes the transcript,
+/// so it is written back (beside the chat's tombstone, where the scrub finds it).
 Future<void> removeTarget(StorageBackend backend, Target t) async {
   switch (t.kind) {
     case 'chats':
+      final session = await readAllPages(backend, 'session.read', {'sessionId': t.a});
       await backend.call('chats.delete', {'id': t.a});
+      if (session.isNotEmpty) {
+        final items = [for (final row in session) row['json']];
+        await backend.call('session.replace', {'sessionId': t.a, 'items': items});
+      }
     case 'session':
       await backend.call('session.delete', {'sessionId': t.a});
     case 'runs':

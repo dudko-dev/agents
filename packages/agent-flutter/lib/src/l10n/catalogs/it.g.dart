@@ -186,6 +186,8 @@ const Map<String, Object> catalogIt = {
   'chatSaveRetry': 'Riprova',
   'chatPageReload': 'Ricarica',
   'chatNotDeleted': 'Impossibile eliminare «{title}».',
+  'chatNotForgotten':
+      '«{title}» è stata eliminata, ma non è stato possibile cancellare ciò che l’assistente ne ricorda.',
   'chatUnsavedMany': 'Chat con modifiche non salvate: {count}.',
   'chatReloadLoses': 'Ricaricando la pagina si perdono: copia prima ciò che vuoi conservare.',
   'chatStillUnsaved': 'Ancora non salvato.',

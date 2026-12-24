@@ -52,7 +52,10 @@ export interface UseChatHistoryOptions {
   labels?: AttachmentTexts
   /** A save of a chat failed: told for every attempt that fails (`unsaved` holds the chat). */
   onSaveError?: (error: unknown, chatId: string) => void
-  /** A delete failed: the chat is still saved (`notDeleted`). */
+  /**
+   * A delete failed: the chat is still saved (`notDeleted`). Or the chat is deleted and the
+   * agent's memory of it could not be cleared (`notForgotten`).
+   */
   onDeleteError?: (error: unknown, chatId: string) => void
   /**
    * Save the chat while its answer is written too (drafts): the person's message and a request for
@@ -64,7 +67,7 @@ export interface UseChatHistoryOptions {
   drafts?: boolean | { intervalMs: number }
 }
 
-/** A chat that could not be deleted. */
+/** A chat that could not be deleted, or whose memory the agent could not clear. */
 export interface UndeletedChat {
   chatId: string
   title: string
@@ -88,7 +91,10 @@ export interface UseChatHistoryReturn {
    * while the latest one is read. `<AgentChat>` takes back a send made meanwhile when it grows.
    */
   moves?: number
-  /** Delete a conversation (and start a new one if it was open). */
+  /**
+   * Delete a conversation (and start a new one if it was open), and the agent's memory of it
+   * (`memory` of the config; the chat's id is its session).
+   */
   remove: (id: string) => Promise<void>
   /**
    * The chats whose last save failed, none when all is saved (a history of your own may leave
@@ -110,6 +116,12 @@ export interface UseChatHistoryReturn {
   /** The last chat that could not be deleted (it is still in `chats`). */
   notDeleted?: UndeletedChat
   dismissNotDeleted?: () => void
+  /**
+   * The last chat that was deleted while the agent's memory of it could not be cleared: the chat
+   * is gone from `chats`, what the agent remembers of it is still stored.
+   */
+  notForgotten?: UndeletedChat
+  dismissNotForgotten?: () => void
 }
 
 /** How long after a failed save the hook tries it once more by itself. */
@@ -455,6 +467,7 @@ export const useChatHistory = (
     }
   }, [])
   const [notDeleted, setNotDeleted] = useState<UndeletedChat>()
+  const [notForgotten, setNotForgotten] = useState<UndeletedChat>()
 
   const stopRetry = useCallback((id: string) => {
     clearTimeout(timersRef.current.get(id))
@@ -514,9 +527,45 @@ export const useChatHistory = (
     }
   }, [store, listed])
 
-  const newChat = useCallback(() => {
-    agentRef.current.loadChat({ sessionId: newChatId(), messages: [] })
+  /**
+   * The agent's memory of a deleted chat goes too; one that could not be cleared is said. A run of
+   * it may still write: before the clear that follows it, `from` is asked whether the chat is back.
+   */
+  const forget = useCallback(async (chatId: string, title: string, from: ChatRecordStore) => {
+    try {
+      await agentRef.current.forgetSession?.(chatId, {
+        stillGone: async () => !(await from.get(chatId)),
+      })
+    } catch (error) {
+      setNotForgotten({ chatId, title, error })
+      tell(onDeleteErrorRef.current, error, chatId)
+    }
   }, [])
+
+  /**
+   * Before the screen goes to another chat: a run under way here is stopped by that and still
+   * writes its turn to the agent's memory - of a chat that may have been deleted meanwhile.
+   */
+  const leaving = useCallback(
+    (next?: string) => {
+      const { sessionId: id, isRunning, messages } = agentRef.current
+      const base = baseRef.current
+      // (A chat not saved yet is not a deleted one.)
+      if (!isRunning || next === id || base?.id !== id || base.store !== storeRef.current) return
+      const from = storeRef.current
+      // Looked, then cleared: nothing is awaited between the two.
+      void from.get(id).then(
+        (found) => (found ? undefined : forget(id, chatTitle(messages, textsRef.current), from)),
+        () => {},
+      )
+    },
+    [forget],
+  )
+
+  const newChat = useCallback(() => {
+    leaving()
+    agentRef.current.loadChat({ sessionId: newChatId(), messages: [] })
+  }, [leaving])
   // The host's and the person's own `newChat`, counted; the hook's own is not.
   const [moves, setMoves] = useState(0)
   const askedNewChat = useCallback(() => {
@@ -528,35 +577,39 @@ export const useChatHistory = (
    * Show a record read or written here (the very objects: showing them is no change). `mark`: what
    * the store handed out with it, given back with the next save (`ChatBase.mark`).
    */
-  const show = useCallback((record: ChatRecord, mark: ChatMark | undefined) => {
-    shownRef.current += 1
-    createdRef.current.set(record.id, record.createdAt)
-    // A turn followed here from the tab that runs it, and saved there only as far as it had come:
-    // the copy on the screen is the fuller one, and stays.
-    const followed = new Map(
-      agentRef.current.messages
-        .filter((m) => m.remote && m.runId)
-        .map((m) => [`${m.role} ${m.runId}`, m]),
-    )
-    // What is shown is what is known: an answer saved while it was written is shown as interrupted,
-    // and that is no change of this window's to save.
-    const messages = record.messages.map((m) =>
-      asLoaded((m.pending && followed.get(`${m.role} ${m.runId}`)) || m),
-    )
-    baseRef.current = {
-      id: record.id,
-      store: storeRef.current,
-      known: new Set(messages),
-      updatedAt: record.updatedAt,
-      mark,
-    }
-    loadingRef.current ??= agentRef.current.messages
-    agentRef.current.loadChat({
-      sessionId: record.id,
-      messages,
-      totalUsage: record.totalUsage,
-    })
-  }, [])
+  const show = useCallback(
+    (record: ChatRecord, mark: ChatMark | undefined) => {
+      leaving(record.id)
+      shownRef.current += 1
+      createdRef.current.set(record.id, record.createdAt)
+      // A turn followed here from the tab that runs it, and saved there only as far as it had come:
+      // the copy on the screen is the fuller one, and stays.
+      const followed = new Map(
+        agentRef.current.messages
+          .filter((m) => m.remote && m.runId)
+          .map((m) => [`${m.role} ${m.runId}`, m]),
+      )
+      // What is shown is what is known: an answer saved while it was written is shown as interrupted,
+      // and that is no change of this window's to save.
+      const messages = record.messages.map((m) =>
+        asLoaded((m.pending && followed.get(`${m.role} ${m.runId}`)) || m),
+      )
+      baseRef.current = {
+        id: record.id,
+        store: storeRef.current,
+        known: new Set(messages),
+        updatedAt: record.updatedAt,
+        mark,
+      }
+      loadingRef.current ??= agentRef.current.messages
+      agentRef.current.loadChat({
+        sessionId: record.id,
+        messages,
+        totalUsage: record.totalUsage,
+      })
+    },
+    [leaving],
+  )
 
   /**
    * The message saved as it was sent went back to the person before its run began, and nothing is
@@ -849,19 +902,23 @@ export const useChatHistory = (
   }, [])
 
   /** Open a chat whose save failed as this window has it (the stored one is older). */
-  const showHeld = useCallback(({ view, base, saved }: HeldSave) => {
-    shownRef.current += 1
-    createdRef.current.set(view.id, view.createdAt)
-    baseRef.current = base
-      ? { ...base, id: view.id, store: saved ? storeRef.current : undefined }
-      : undefined
-    loadingRef.current ??= agentRef.current.messages
-    agentRef.current.loadChat({
-      sessionId: view.id,
-      messages: view.messages,
-      totalUsage: view.totalUsage,
-    })
-  }, [])
+  const showHeld = useCallback(
+    ({ view, base, saved }: HeldSave) => {
+      leaving(view.id)
+      shownRef.current += 1
+      createdRef.current.set(view.id, view.createdAt)
+      baseRef.current = base
+        ? { ...base, id: view.id, store: saved ? storeRef.current : undefined }
+        : undefined
+      loadingRef.current ??= agentRef.current.messages
+      agentRef.current.loadChat({
+        sessionId: view.id,
+        messages: view.messages,
+        totalUsage: view.totalUsage,
+      })
+    },
+    [leaving],
+  )
 
   /**
    * Read the open chat again (another tab saved it). Never over this tab's own unsaved messages:
@@ -919,6 +976,33 @@ export const useChatHistory = (
     [store, kept, serially, show, showHeld],
   )
 
+  // Chats this window is deleting: `remove` sees to their memory itself.
+  const removingRef = useRef(new Set<string>())
+
+  /**
+   * After a run here (`ran`), or once the chat was found deleted: gone from the store (deleted in
+   * another window) and not brought back, the turn the run wrote into the agent's memory as it
+   * ended goes too. Also a chat saved as it was answered, and deleted before its run was over.
+   */
+  const forgetIfGone = useCallback(
+    async (id: string, ran: boolean) => {
+      const base = baseRef.current?.id === id ? baseRef.current : undefined
+      const { messages } = agentRef.current
+      // Only a chat read or saved here can be a deleted one, and not once the person said more.
+      if (!base || base.store !== store || !(ran || base.gone) || saidSince(messages, base)) return
+      // Put back since: its memory stays (and stays too when the store cannot say). Looked, then
+      // cleared: nothing is awaited between the two.
+      await store.get(id).then(
+        (found) =>
+          found || removingRef.current.has(id) || baseRef.current !== base
+            ? undefined
+            : forget(id, chatTitle(messages, textsRef.current), store),
+        () => {},
+      )
+    },
+    [store, forget],
+  )
+
   const remove = useCallback(
     async (id: string) => {
       const title =
@@ -927,9 +1011,11 @@ export const useChatHistory = (
       await kept.waited(id, WAIT_MS)
       // While it is under way no write of this chat starts; once deleted, none asked before is made.
       const done = kept.deleting(id, WAIT_MS)
+      removingRef.current.add(id)
       try {
         await store.delete(id)
       } catch (error) {
+        removingRef.current.delete(id)
         done(false)
         setNotDeleted({ chatId: id, title, error })
         tell(onDeleteErrorRef.current, error, id)
@@ -944,12 +1030,21 @@ export const useChatHistory = (
       stopRetry(id)
       kept.drop(id)
       setNotDeleted((last) => (last?.chatId === id ? undefined : last))
-      if (id === agentRef.current.sessionId) newChat()
+      // A run of it under way here is stopped by the new chat, and may still write its turn.
+      const forgotten = forget(id, title, store)
+      if (id === agentRef.current.sessionId) {
+        // Seen to above: leaving it is nothing more to look into.
+        baseRef.current = undefined
+        newChat()
+      }
+      removingRef.current.delete(id)
       await refresh()
+      await forgotten
     },
-    [store, kept, stopRetry, newChat, refresh, serially, saveStep],
+    [store, kept, stopRetry, newChat, refresh, serially, saveStep, forget],
   )
   const dismissNotDeleted = useCallback(() => setNotDeleted(undefined), [])
+  const dismissNotForgotten = useCallback(() => setNotForgotten(undefined), [])
 
   // On mount: open the latest chat, or start a fresh one.
   useEffect(() => {
@@ -1103,19 +1198,32 @@ export const useChatHistory = (
     const at = keptRef.current.now()
     void serially(() => saveStep(sessionId, at)).catch(() => {})
   }, [enabled, loading, answered, sessionId, serially, saveStep])
+  // The chat a run went on in since it was last looked into here (`forgetIfGone`).
+  const ranRef = useRef<string | undefined>(undefined)
   useEffect(() => {
-    if (!enabled || loading || isRunning) return
+    if (!enabled || loading) return
+    if (isRunning) {
+      ranRef.current = sessionId
+      return
+    }
+    const ran = ranRef.current === sessionId
+    ranRef.current = undefined
+    const after = () => forgetIfGone(sessionId, ran)
     // Another tab saved it while a run went on here: read it - this tab's own unsaved turn, if
     // any, saved first (`reread`).
     if (staleRef.current === sessionId) {
       staleRef.current = undefined
-      void reread(sessionId).catch(() => {})
+      void reread(sessionId)
+        .then(after)
+        .catch(() => {})
       return
     }
     // Nothing shown, and nothing saved as it was answered that would have to be taken back.
     if (messages.length === 0 && !baseRef.current?.drafts?.size) return
     const at = keptRef.current.now()
-    void serially(() => saveStep(sessionId, at)).catch(() => {})
+    void serially(() => saveStep(sessionId, at))
+      .then(after)
+      .catch(() => {})
   }, [
     enabled,
     loading,
@@ -1127,6 +1235,7 @@ export const useChatHistory = (
     serially,
     saveStep,
     reread,
+    forgetIfGone,
   ])
 
   return {
@@ -1142,6 +1251,8 @@ export const useChatHistory = (
     retrySave: enabled ? retrySave : undefined,
     revision,
     notDeleted: enabled ? notDeleted : undefined,
+    notForgotten: enabled ? notForgotten : undefined,
+    dismissNotForgotten,
     dismissNotDeleted,
   }
 }

@@ -174,6 +174,12 @@ const seed = (page: Page, name: string) =>
         })),
       })
     }
+    for (const chat of ['gone', 'kept']) {
+      await store.call('session.append', {
+        sessionId: chat,
+        items: [{ text: __full.text(3_000) }, { text: __full.text(3_000) }],
+      })
+    }
     await store.call('files.put', { ns: 'w', path: 'small.bin', inline: __full.data(60_000) })
     await store.call('files.put', { ns: 'w', path: 'big.bin', sha256: big })
     await store.call('files.put', { ns: 'w', path: 'shared.bin', sha256: shared })
@@ -199,8 +205,10 @@ const left = (page: Page, sha: { big: string; shared: string }) =>
     return {
       gone: (await store.call('chats.get', { id: 'gone' })) !== null,
       goneMessages: await messages('gone'),
+      goneSession: (await store.call('session.read', { sessionId: 'gone' })).items.length,
       kept: (await store.call('chats.get', { id: 'kept' })) !== null,
       keptMessages: await messages('kept'),
+      keptSession: (await store.call('session.read', { sessionId: 'kept' })).items.length,
       small: (await store.call('files.get', { ns: 'w', path: 'small.bin' })) !== null,
       big: (await store.call('files.get', { ns: 'w', path: 'big.bin' })) !== null,
       sharedFile: (await store.call('files.get', { ns: 'w', path: 'shared.bin' })) !== null,
@@ -254,8 +262,10 @@ const ALL_TOMBSTONES = {
 const KEPT = {
   gone: false,
   goneMessages: 0,
+  goneSession: 0,
   kept: true,
   keptMessages: 3,
+  keptSession: 2,
   small: false,
   big: false,
   sharedFile: true,
@@ -395,7 +405,7 @@ test('a mark writes nothing where there is a row: the delete that failed, the ke
       return { said, held, marks: __full.marks() }
     })
     expect(failed).toEqual({ said: 'internal', held: 1, marks: [] })
-    expect((await left(page, sha)).goneMessages).toBe(30)
+    expect(await left(page, sha)).toMatchObject({ goneMessages: 30, goneSession: 2 })
 
     // The page dies instead, so the mark stays: the next opening finds the row and drops it.
     const died = await page.evaluate(async () => {

@@ -231,6 +231,16 @@ export interface AgentControllerSnapshot extends AgentUiState {
 
 // ── the methods ──────────────────────────────────────────────────────────
 
+/** How `forgetSession` judges its second clear. */
+export interface ForgetSessionOptions {
+  /**
+   * Is the chat still deleted? Asked after a run or a compaction of it is over, right before the
+   * second clear: `false` - it was put back, by another window say - keeps the memory, and so
+   * does a check that fails. Without it the memory is cleared.
+   */
+  stillGone?: () => boolean | Promise<boolean>
+}
+
 /** What a view calls. Each keeps its identity for the controller's life. */
 export interface AgentControllerActions {
   /**
@@ -290,6 +300,13 @@ export interface AgentControllerActions {
   discardUndelivered: () => void
   /** Clear the whole conversation — transcript, current run, and the agent's memory. */
   reset: () => void
+  /**
+   * Clear the agent's memory of one conversation (`memory` of the config), open or not: a chat
+   * that was deleted. A run or a compaction of it under way here writes the memory as it ends, so
+   * it is cleared once more after that - unless `stillGone` says otherwise by then. Rejects when
+   * the memory could not be cleared. Nothing is shown or stopped by it.
+   */
+  forgetSession: (sessionId: string, options?: ForgetSessionOptions) => Promise<void>
   /** Rebuild the agent now (e.g. after the user stores a new API key). */
   reload: () => void
   /** Let a pending call run (`remember` → never ask for this tool again). */
@@ -686,6 +703,10 @@ export const createAgentController = (
     )
   }
 
+  // What is under way that writes a session's memory - a run (its turn, as it ends), a
+  // compaction - and the session it writes.
+  const writing = new Map<Promise<unknown>, string>()
+
   // ── the methods ──
   const run = async (goal: string, runOptions?: RunGoalOptions): Promise<RunResult | undefined> => {
     const current = agent
@@ -717,6 +738,10 @@ export const createAgentController = (
         ...(runOptions?.attachments?.length ? { attachments: runOptions.attachments } : {}),
       })
     }
+    const session = sessionId
+    let over = () => {}
+    const written = new Promise<void>((resolve) => (over = resolve))
+    writing.set(written, session)
     try {
       // Read at send time: the location may ask the browser now (its own prompt).
       const context =
@@ -726,7 +751,7 @@ export const createAgentController = (
       const result = await current.run(goal, {
         signal: controller.signal,
         control: runControl,
-        sessionId,
+        sessionId: session,
         ...(runId ? { runId } : {}),
         ...(context && Object.keys(context).length ? { context } : {}),
         ...(runOptions?.images?.length ? { images: runOptions.images } : {}),
@@ -779,6 +804,8 @@ export const createAgentController = (
       })
       return undefined
     } finally {
+      writing.delete(written)
+      over()
       abort = undefined
       started = false
       control = undefined
@@ -861,6 +888,37 @@ export const createAgentController = (
     dispatch({ type: 'reset' })
     // "New conversation" means the agent forgets it too, not just the view.
     void config.memory?.clear(sessionId).catch(() => {})
+  }
+
+  const forgetSession = async (id: string, options?: ForgetSessionOptions): Promise<void> => {
+    const memory = config.memory
+    if (!memory) return
+    const under = [...writing].filter(([, of]) => of === id).map(([work]) => work)
+    const cleared = memory.clear(id)
+    if (under.length === 0) return cleared
+    // Cleared now - the page may be closed before that is over - and once more after it.
+    const failed = await cleared.then(
+      () => undefined,
+      (error: unknown) => ({ error }),
+    )
+    await Promise.allSettled(under)
+    if (options?.stillGone) {
+      let gone: boolean | undefined
+      try {
+        gone = await options.stillGone()
+      } catch {
+        gone = undefined
+      }
+      // Back since: what its memory holds now is that chat's.
+      if (gone === false) return
+      // Nobody can say: kept. A clear that failed is still said.
+      if (gone === undefined) {
+        if (failed) throw failed.error
+        return
+      }
+    }
+    // Right after the answer, with nothing awaited between.
+    await memory.clear(id)
   }
 
   const reload = (): void => {
@@ -961,7 +1019,9 @@ export const createAgentController = (
   const compact = async (): Promise<CompactResult | undefined> => {
     const current = agent
     if (disposed || !current) return undefined
-    const result = await current.compact({ sessionId })
+    const work = current.compact({ sessionId })
+    writing.set(work, sessionId)
+    const result = await work.finally(() => writing.delete(work))
     if (result.compacted) {
       dispatch({
         type: 'event',
@@ -1059,6 +1119,7 @@ export const createAgentController = (
     sendUndelivered,
     discardUndelivered,
     reset,
+    forgetSession,
     reload,
     approve,
     deny,

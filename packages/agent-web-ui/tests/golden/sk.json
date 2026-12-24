@@ -143,6 +143,7 @@
  "chatSaveRetry": "Skúsiť znova",
  "chatPageReload": "Načítať znova",
  "chatNotDeleted([\"Ab «1» x\"])": "Chat „Ab «1» x“ sa nepodarilo odstrániť.",
+ "chatNotForgotten([\"Ab «1» x\"])": "Chat „Ab «1» x“ bol odstránený, ale pamäť asistenta o ňom sa nepodarilo vymazať.",
  "deleteChat": "Odstrániť chat",
  "messagesCount([0])": "⟦sk: 0⟧ správ",
  "messagesCount([1])": "⟦sk: 1⟧ správa",

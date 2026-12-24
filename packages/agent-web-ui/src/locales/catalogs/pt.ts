@@ -186,6 +186,8 @@ export const catalog: AgentLabelCatalog = {
   chatSaveRetry: 'Tentar novamente',
   chatPageReload: 'Recarregar',
   chatNotDeleted: 'Não foi possível eliminar «{title}».',
+  chatNotForgotten:
+    '«{title}» foi eliminada, mas não foi possível limpar a memória que o assistente guarda dela.',
   chatUnsavedMany: 'Conversas com alterações por guardar: {count}.',
   chatReloadLoses: 'Ao recarregar a página perdem-se: copie primeiro o que quiser manter.',
   chatStillUnsaved: 'Ainda não foi guardado.',

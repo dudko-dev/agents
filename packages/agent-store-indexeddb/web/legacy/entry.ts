@@ -486,6 +486,23 @@ export const mutate = {
       messages: [{ id: 'n1', role: 'user', content, pending: false }],
     } as never),
   deleteChat: (id: string) => new ChatHistoryStore({ dbName: DATABASES.chats }).delete(id),
+  /** What a run adds to a transcript, with no chat saved. */
+  appendSession: (id: string, content: string): Promise<void> =>
+    new IndexedDBStore({ dbName: DATABASES.core }).append(id, { role: 'user', content }),
+  /** A turn in a chat, later than anything done so far: the transcript gets it, and the chat. */
+  sayInChat: async (id: string, content: string): Promise<void> => {
+    await new IndexedDBStore({ dbName: DATABASES.core }).append(id, { role: 'user', content })
+    const chats = new ChatHistoryStore({ dbName: DATABASES.chats })
+    const at = Date.now() + 60_000
+    const before = await chats.get(id)
+    await chats.put({
+      id,
+      title: id,
+      createdAt: before?.createdAt ?? at,
+      updatedAt: at,
+      messages: [...(before?.messages ?? []), { id: content, role: 'user', content }],
+    } as never)
+  },
   deleteFile: (path: string) => new VirtualFileSystem({ dbName: DATABASES.files }).delete(path),
   /** `count` more facts of the assistant's memory (`g_00`, `g_01`, ...): a store with some length. */
   addFacts: async (count: number): Promise<void> => {

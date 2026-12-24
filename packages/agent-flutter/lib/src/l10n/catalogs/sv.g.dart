@@ -181,6 +181,7 @@ const Map<String, Object> catalogSv = {
   'chatSaveRetry': 'Försök igen',
   'chatPageReload': 'Läs in igen',
   'chatNotDeleted': 'Det gick inte att radera ”{title}”.',
+  'chatNotForgotten': '”{title}” raderades, men assistentens minne av den kunde inte rensas.',
   'chatUnsavedMany': 'Chattar med ändringar som inte har sparats: {count}.',
   'chatReloadLoses': 'Läser du in sidan igen går de förlorade: kopiera först det du vill behålla.',
   'chatStillUnsaved': 'Fortfarande inte sparat.',

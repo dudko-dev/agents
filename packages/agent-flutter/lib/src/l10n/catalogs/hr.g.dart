@@ -188,6 +188,8 @@ const Map<String, Object> catalogHr = {
   'chatSaveRetry': 'Pokušaj ponovno',
   'chatPageReload': 'Ponovno učitaj',
   'chatNotDeleted': '„{title}“ nije moguće izbrisati.',
+  'chatNotForgotten':
+      '„{title}” je izbrisan, ali asistentovo pamćenje o njemu nije moguće izbrisati.',
   'chatUnsavedMany': 'Razgovori s nespremljenim promjenama: {count}.',
   'chatReloadLoses':
       'Ponovnim učitavanjem stranice se gube: najprije kopirajte ono što želite sačuvati.',
