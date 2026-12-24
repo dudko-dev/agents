@@ -3,10 +3,11 @@
 //! fixtures, and the dispatcher's arguments against `spec/ports.json`. Node (>= 22.6) and the
 //! workspace's `pnpm install` are needed for the runner.
 
-use dudko_agent::storage::conformance::Harness;
+use dudko_agent::storage::conformance::{ConformanceBackend, Harness};
+use dudko_agent::storage::rows::Dump;
 use dudko_agent::storage::{
-    BlobHash, ChatView, Clock, ErrorCode, MemoryStorage, MergeBase, Millis, Placed, StoredChat,
-    StoredMessage, chat_title, legacy_id, merge_chat, place_ords,
+    BlobHash, ChatView, Clock, ErrorCode, MemoryStorage, MergeBase, Millis, Owner, PageRequest,
+    Placed, StoredChat, StoredMessage, VectorPort, chat_title, legacy_id, merge_chat, place_ords,
 };
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
@@ -209,6 +210,33 @@ fn every_legacy_key_has_the_id_the_fixtures_give() {
         let id = whole(case, "id", "idParts");
         assert_eq!(legacy_id(&key), id, "{}", case["note"]);
     }
+}
+
+// ---- what no scenario can reach
+
+#[tokio::test]
+async fn guard_vectors_of_a_model_that_is_not_current_are_never_answered() {
+    let store = MemoryStorage::new();
+    let owner = Owner::local();
+    // No operation leaves such rows behind; a store that holds them was loaded that way.
+    let tables: Dump = serde_json::from_value(json!({
+        "owner_state": [{ "ownerId": "local", "changeSeq": 0, "vectorsModel": "model-a" }],
+        "vectors": [{
+            "ownerId": "local", "model": "model-b", "textHash": "h", "dim": 1, "vec": "AAAAAA==",
+        }],
+    }))
+    .unwrap();
+    store.load(tables).await.unwrap();
+    let asked = store
+        .get_vectors(&owner, "model-b", vec!["h".into()])
+        .await
+        .unwrap();
+    assert!(asked.is_empty());
+    let listed = store
+        .list_vectors(&owner, PageRequest::default())
+        .await
+        .unwrap();
+    assert!(listed.items.is_empty());
 }
 
 // ---- the dispatcher's arguments, against the contract's description of them
