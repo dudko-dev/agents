@@ -118,15 +118,21 @@ value of its type, the `x-tombstone` of [`spec/model.schema.json`](spec/model.sc
 
 A delete has to go through when the engine refuses writes for lack of room: it is how a person
 makes room. A browser at its quota takes a transaction that only removes and no other, so a backend
-on IndexedDB makes a refused delete again that way (the delete of each kind, and the scrub):
+on IndexedDB makes a refused delete again that way:
 
 - **All of what one delete removes goes in that one transaction** - a chat, all its messages and
   their references - so it is whole or gone, never part of it.
 - **The tombstones are written after**, from **marks** held outside the database before the
   transaction commits: the keys, the times and `legacyKey`, the database's name, the owner's change
   counter - nothing of what was deleted. A mark that is not written yet counts as its tombstone for
-  whoever asks what was deleted, and is written when there is room: at the latest at the next
-  opening.
+  whoever asks what was deleted, and is written when there is room: before the next write the store
+  makes (a key made again then finds its tombstone, and the spelling in `legacyKey`), after a later
+  delete, at the latest at the next opening.
+- **The marks take a bounded room.** `localStorage` is the app's too: all the marks of one database
+  together take at most 1 000 000 characters of it (about ten thousand rows). A delete whose marks
+  do not fit fails with `quota_exceeded`, and nothing of it happens.
+- **`tombstones.scrub` is not made that way.** It is nobody's request, and it would hold a mark for
+  every old row: refused for lack of room it stops, and the next opening goes on.
 - **A mark never touches a live row.** It writes a tombstone only where no row has its key; where
   there is one - the transaction failed after the mark was held, or the same key was made again -
   the mark is dropped. A delete that fails drops its mark at once. A damaged mark is ignored, and
@@ -134,8 +140,9 @@ on IndexedDB makes a refused delete again that way (the delete of each kind, and
 - **Where marks cannot be held** (no `localStorage`: a worker, storage refused), the delete fails
   with `quota_exceeded`, and nothing of it happens.
 - **The one exception to the collector's grace.** On a full store only, the bytes a delete releases
-  go with it, if nothing else references them and nothing has touched them since the record that
-  held them was written (bytes stored again and not yet referenced stay). A delete made this way
+  go with it, if nothing else references them, nothing has touched them since the record that held
+  them was written, and that touch is at least 60 seconds old by the store's clock: bytes stored a
+  moment ago may be about to be referenced, and the collector takes those. A delete made this way
   cannot be undone by writing the reference back.
 - What a delete on a full store may leave behind: a chat's header keeps its `contentAt` and
   `changeSeq` where a single message was deleted and there was no room to write the header, and

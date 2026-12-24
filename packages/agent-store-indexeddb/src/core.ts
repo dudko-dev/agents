@@ -47,7 +47,7 @@ import {
   type TableDef,
 } from './tables.ts'
 import { blanked, SYNCED } from './tombstone.ts'
-import { dropMarks, heldMarks, holdMarks, type Kept, type Mark } from './full.ts'
+import { anyMarks, dropMarks, heldMarks, holdMarks, type Kept, type Mark } from './full.ts'
 import { intactBlob, lensOf, type Args, type Op } from './op.ts'
 import { ArgsValidator, requireArgs } from './validate.ts'
 
@@ -100,6 +100,9 @@ const rangeOf = (o: RangeOpts): IDBKeyRange | null => {
 
 /** Tombstones one transaction writes from the marks of a delete on a full store. */
 const MARK_BATCH = 200
+
+/** How old the last touch of released bytes has to be for a delete on a full store to take them. */
+const FREE_AFTER_MS = 60_000
 
 /** The browser refused a transaction for lack of room. */
 const isFull = (e: unknown): boolean =>
@@ -604,7 +607,12 @@ export class StoreCore {
       ? [...new Set([...def.stores, 'meta', 'owner_state'])]
       : [...def.stores]
     const run = () => this.#run(stores, def.write, (tx) => def.run(tx, args, owner))
-    if (!def.frees) return run()
+    if (!def.frees) {
+      // A key made again has to find its tombstone, and the spelling it holds, not the gap a
+      // delete on a full store left.
+      if (def.write && anyMarks(this.name)) await this.finishMarks()
+      return run()
+    }
     let result: unknown
     try {
       result = await run()
@@ -1013,8 +1021,9 @@ export class StoreCore {
 
   /**
    * The one exception to the grace, on a full store only: the bytes a delete has just released go
-   * in its own transaction, if nothing else references them and nothing has touched them since
-   * their holder was written - a set stored again and not yet referenced stays.
+   * in its own transaction, if nothing else references them, nothing has touched them since their
+   * holder was written, and that touch is a minute old. Bytes stored a moment ago may be about to
+   * be referenced by a write that has not run yet (another tab's): the collector takes those.
    */
   async #freeBlob(tx: Tx, owner: string, sha: string, writtenAt: number): Promise<boolean> {
     const held = await tx.count(table('blob_refs'), {
@@ -1023,7 +1032,9 @@ export class StoreCore {
     })
     if (held > 0) return false
     const blob = await tx.get(table('blobs'), [owner, sha])
-    if (blob === null || (blob.last_touched as number) > writtenAt) return false
+    if (blob === null) return false
+    const touched = blob.last_touched as number
+    if (touched > writtenAt || this.now() - touched < FREE_AFTER_MS) return false
     await tx.delPrefix(table('blob_parts'), [owner, sha])
     await tx.del(table('blobs'), [owner, sha])
     return true

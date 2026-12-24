@@ -10,7 +10,7 @@ export type Args = Record<string, any>
 export interface Op {
   readonly stores: readonly string[]
   readonly write: boolean
-  /** A delete: refused for lack of room, it is made again removing only (full.ts). */
+  /** A person's delete: refused for lack of room, it is made again removing only (full.ts). */
   readonly frees?: boolean
   readonly run: (tx: Tx, a: Args, owner: string) => Promise<unknown>
 }
@@ -24,7 +24,7 @@ export const readOp = (stores: string[], run: Op['run']): Op => ({ stores, write
 /** A write: a `readwrite` transaction over `stores` (and `meta`, `owner_state`: see `call`). */
 export const writeOp = (stores: string[], run: Op['run']): Op => ({ stores, write: true, run })
 
-/** A delete, or the scrub of earlier ones: a write that has to go through on a full store. */
+/** A delete: a write that has to go through on a full store. */
 export const deleteOp = (stores: string[], run: Op['run']): Op => ({
   stores,
   write: true,

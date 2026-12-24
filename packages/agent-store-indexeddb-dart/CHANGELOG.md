@@ -4,9 +4,11 @@
 
 - A delete goes through when the browser is at its quota: it used to fail with `quota_exceeded`
   and free nothing (a delete writes a tombstone, and the browser refuses every transaction that
-  puts). A refused delete, and the scrub, are now made again removing only, in one transaction;
-  the tombstones' keys and times are held in `localStorage` until they are written. On a full
-  store only, the bytes a delete releases go with it instead of waiting out the collector's grace.
+  puts). A refused delete is now made again removing only, in one transaction; the tombstones'
+  keys and times are held in `localStorage` (at most 1 000 000 characters for a database) until
+  they are written. On a full store only, the bytes a delete releases go with it instead of
+  waiting out the collector's grace, when nothing else refers to them and they were last used a
+  minute or more ago.
 - A delete leaves nothing of what was deleted in its tombstone: the title, the messages, a file's
   inline bytes, type and hash, a run's snapshot and every JSON record are blanked in the same
   transaction that marks the row. The key of the row stays (a file's path, a skill's name and a

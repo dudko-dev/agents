@@ -141,7 +141,7 @@ export class IndexedDbStorage implements StorageBackend {
 
   #scrubLater(after: number): void {
     this.#scrub = setTimeout(() => {
-      // A store that was closed or taken away meanwhile: the next opening goes on.
+      // A store that was closed, taken away or full meanwhile: the next opening goes on.
       this.scrubTombstones().catch(() => {})
     }, after)
   }
@@ -150,7 +150,8 @@ export class IndexedDbStorage implements StorageBackend {
    * Blanks what tombstones still hold - rows deleted before a delete blanked them, or by an older
    * build open beside this one - with `tombstones.scrub`, a batch a transaction and a turn of the
    * event loop between them. Answers how many rows it blanked. `open` runs it once, after
-   * `scrubAfter`; stopped anywhere, the next run does what is left.
+   * `scrubAfter`; stopped anywhere, the next run does what is left. It writes rows, so a full store
+   * refuses it (`quota_exceeded`): it is not made again removing only, as a delete is.
    */
   async scrubTombstones(): Promise<number> {
     let blanked = 0

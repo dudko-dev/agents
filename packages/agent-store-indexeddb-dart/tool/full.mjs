@@ -97,7 +97,28 @@ function inPage() {
     return out
   }
   const marks = () => Object.keys(localStorage).filter((k) => k.includes(':mark:'))
-  globalThis.__full = { data, text, answer, must, call, code, fill, rows, marks }
+  /** Waits until the origin takes a write again (the browser keeps the room it saw a while). */
+  const room = async () => {
+    const db = await new Promise((resolve, reject) => {
+      const r = indexedDB.open('room')
+      r.onupgradeneeded = () => r.result.createObjectStore('room')
+      r.onsuccess = () => resolve(r.result)
+      r.onerror = () => reject(r.error)
+    })
+    const puts = () =>
+      new Promise((resolve) => {
+        const tx = db.transaction('room', 'readwrite')
+        tx.objectStore('room').put('x', 'x')
+        tx.oncomplete = () => resolve(true)
+        tx.onabort = () => resolve(false)
+      })
+    for (let i = 0; !(await puts()); i++) {
+      if (i === 150) throw new Error('no room after half a minute')
+      await new Promise((resolve) => setTimeout(resolve, 200))
+    }
+    db.close()
+  }
+  globalThis.__full = { data, text, answer, must, call, code, fill, rows, marks, room }
 }
 
 /** A browser with a profile on disk whose origin has `QUOTA` bytes. */
@@ -295,6 +316,7 @@ const scenarios = {
       await call('blobs.put', { data: bytes })
       return sha256
     })
+    await page.evaluate(() => __dart.later())
     await page.evaluate(() => __full.fill())
     const before = await usage(page)
     same(await code(page, 'kv.put', { ns: 'n', key: 'new', json: 'x' }), 'quota_exceeded', 'full')
@@ -321,6 +343,7 @@ const scenarios = {
     async ({ tab, limit }) => {
       const page = await tab()
       const sha = await seed(page)
+      await page.evaluate(() => __dart.later())
       await page.evaluate(() => __full.fill())
       await overfull(page, limit)
       await die(page, true)
@@ -391,23 +414,102 @@ const scenarios = {
     same(died.marks, [], 'the mark of a row that is there is dropped')
     same((await left(page, sha)).goneMessages, 30, 'the rows stay')
 
-    // A file deleted with its tombstone still a mark, then made again at the same path: it stays.
+    // A file deleted with its tombstone still a mark, and made again at the same path by a build
+    // that knows nothing of marks: it stays.
     await die(page, true)
     await code(page, 'files.delete', { ns: 'w', path: 'small.bin' })
     await die(page, false)
-    same((await marks(page)).length, 1, 'one mark')
-    await limit(QUOTA * 2)
-    await until(
-      () => code(page, 'files.put', { ns: 'w', path: 'small.bin', inline: 'bmV3', mime: 'text/new' }),
-      'ok',
-      'the file is made again',
-    )
-    const again = await page.evaluate(async () => {
-      await __full.call('store.reopen')
-      const file = await __full.call('files.get', { ns: 'w', path: 'small.bin' })
-      return { inline: file?.inline, mime: file?.mime, marks: __full.marks() }
+    const [key, value] = await page.evaluate(() => {
+      const key = __full.marks()[0]
+      return [key, localStorage.getItem(key)]
     })
+    await limit(QUOTA * 2)
+    await page.evaluate(() => __full.room())
+    const again = await page.evaluate(
+      async ([key, value]) => {
+        await __full.call('files.put', { ns: 'w', path: 'small.bin', inline: 'bmV3', mime: 'text/new' })
+        localStorage.setItem(key, value)
+        await __full.call('store.reopen')
+        const file = await __full.call('files.get', { ns: 'w', path: 'small.bin' })
+        return { inline: file?.inline, mime: file?.mime, marks: __full.marks() }
+      },
+      [key, value],
+    )
     same(again, { inline: 'bmV3', mime: 'text/new', marks: [] }, 'the new file stays')
+  },
+
+  'a key made again while its mark waits keeps the spelling the old store had': async ({
+    tab,
+    limit,
+  }) => {
+    const page = await tab()
+    await seed(page)
+    await page.evaluate(async () => {
+      const file = { ns: 'w', path: 'a%09b', inline: 'b2xk', legacyKey: 'a\tb' }
+      await __full.call('files.put', file)
+      await __full.fill()
+    })
+    await overfull(page, limit)
+    same(await code(page, 'files.delete', { ns: 'w', path: 'a%09b' }), 'ok', 'the delete')
+    same((await marks(page)).length, 1, 'one mark')
+    // Room again, and the next thing the store is asked is to make the same key: no opening and
+    // no other delete between.
+    await limit(QUOTA * 2)
+    await page.evaluate(() => __full.room())
+    const again = await page.evaluate(async () => {
+      await __full.call('files.put', { ns: 'w', path: 'a%09b', inline: 'bmV3' })
+      const file = await __full.call('files.get', { ns: 'w', path: 'a%09b' })
+      return { inline: file.inline, legacyKey: file.legacyKey, marks: __full.marks() }
+    })
+    same(again, { inline: 'bmV3', legacyKey: 'a\tb', marks: [] }, 'made again')
+  },
+
+  'bytes another tab stored a moment ago are not taken with the delete that released them': async ({
+    tab,
+    limit,
+  }) => {
+    const one = await tab()
+    await seed(one)
+    const two = await tab()
+    // The other tab stores the bytes, this one writes a file of them, the other has not yet.
+    await open(two)
+    const sha256 = await two.evaluate(
+      async () => (await __full.call('blobs.put', { data: __full.data(400_000) })).sha256,
+    )
+    await one.evaluate(async (sha256) => {
+      await __full.call('files.put', { ns: 'w', path: 'mine.bin', sha256 })
+      await __full.fill()
+    }, sha256)
+    await overfull(one, limit)
+    same(await code(one, 'files.delete', { ns: 'w', path: 'mine.bin' }), 'ok', 'the delete')
+    await limit(QUOTA * 2)
+    await two.evaluate(() => __full.room())
+    same(await code(two, 'files.put', { ns: 'w', path: 'theirs.bin', sha256 }), 'ok', 'the other put')
+  },
+
+  'the marks of one database take a bounded room: above it a delete fails as it did': async ({
+    tab,
+    limit,
+  }) => {
+    const page = await tab()
+    const sha = await seed(page)
+    await page.evaluate(() => __full.fill())
+    await overfull(page, limit)
+    await page.evaluate(() => {
+      // What is held already, this database's and another's.
+      localStorage.setItem('dudko-agent-store:full:mark:held', 'x'.repeat(998_500))
+      localStorage.setItem('dudko-agent-store:full-2:mark:held', 'x'.repeat(999_000))
+    })
+    // A small delete still fits; the chat's thirty messages do not, and none of it goes.
+    same(await code(page, 'kv.delete', { ns: 'n', key: 'setting' }), 'ok', 'a small delete')
+    same(await code(page, 'chats.delete', { id: 'gone' }), 'quota_exceeded', 'the chat')
+    const whole = await left(page, sha)
+    same([whole.gone, whole.goneMessages, whole.setting], [true, 30, false], 'what is left')
+    same((await marks(page)).length, 3, 'no mark of the chat')
+    await page.evaluate(() => localStorage.removeItem('dudko-agent-store:full:mark:held'))
+    same(await code(page, 'chats.delete', { id: 'gone' }), 'ok', 'the chat, with room for marks')
+    const after = await left(page, sha)
+    same([after.gone, after.goneMessages], [false, 0], 'the chat is gone')
   },
 
   'a chat of several thousand messages goes whole, in one transaction': async ({ tab, limit }) => {
@@ -531,7 +633,7 @@ const scenarios = {
     same(out, { chats: 0, left: ['dudko-agent-store:full-2:mark:x'] }, 'damaged marks')
   },
 
-  'the scrub of earlier deletes goes through on a full store, and the store opens': async ({
+  'the scrub of earlier deletes takes nothing on a full store, and goes on when there is room': async ({
     tab,
     limit,
   }) => {
@@ -564,26 +666,36 @@ const scenarios = {
       await __full.fill()
     })
     await overfull(page, limit)
-    same(await page.evaluate(() => __full.must(__dart.scrub('full'))), 60, 'scrubbed')
-    const held = (await rows(page)).files.filter((r) => r.deleted_at != null).length
-    same(held, 0, 'the rows are gone until there is room')
+    // The store opens, and the scrub it runs on its own is refused and stops.
+    await page.evaluate(() => __full.must(__dart.openAuto('full')))
+    await sleep(500)
+    const said = await page.evaluate(async () => (await __full.answer(__dart.scrub('full'))).error?.code)
+    same(said, 'quota_exceeded', 'the scrub on a full store')
+    const held = (await rows(page)).files.filter((r) => r.deleted_at != null && r.size > 0).length
+    same([held, await marks(page)], [60, []], 'nothing is taken')
     await limit(QUOTA * 2)
-    await until(() => marksAfterReopen(page), 0, 'marks written')
+    await page.evaluate(() => __full.room())
+    await page.evaluate(() => __full.must(__dart.openAuto('full')))
+    await until(
+      async () => (await rows(page)).files.filter((r) => r.size > 0).length,
+      0,
+      'the next opening scrubs',
+    )
     const files = await page.evaluate(async () =>
       (await __full.rows('full')).files.map((r) => ({
         stamps: [r.change_seq, r.updated_at, r.deleted_at],
         size: r.size,
-        held: r.inline?.byteLength ?? 0,
       })),
     )
     same(files.length, 60, 'tombstones')
-    same(files.every((r) => r.size === 0 && r.held === 0), true, 'blank')
+    same(files.every((r) => r.size === 0), true, 'blank')
     // The stamps are the ones the delete gave, not new ones.
     same(
       files.map((r) => r.stamps).sort((a, b) => a[0] - b[0]),
       Array.from({ length: 60 }, (_, i) => [i + 1, 900, 900]),
       'stamps',
     )
+    same(await marks(page), [], 'no mark')
   },
 }
 

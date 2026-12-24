@@ -89,7 +89,7 @@ final class IndexedDbStorage implements StorageBackend {
       broadcast ? _openChannel(databaseName) : null,
     );
     if (scrubAfter != null) {
-      // A store that was closed or taken away meanwhile: the next opening goes on.
+      // A store that was closed, taken away or full meanwhile: the next opening goes on.
       store._scrub = Timer(
         scrubAfter,
         () => store.scrubTombstones().then<void>((_) {}, onError: (Object _) {}),
@@ -104,7 +104,8 @@ final class IndexedDbStorage implements StorageBackend {
   /// Blanks what tombstones still hold - rows deleted before a delete blanked them, or by an older
   /// build open beside this one - with `tombstones.scrub`, a batch a transaction and a turn of the
   /// event loop between them. Answers how many rows it blanked. [open] runs it once, after
-  /// `scrubAfter`; stopped anywhere, the next run does what is left.
+  /// `scrubAfter`; stopped anywhere, the next run does what is left. It writes rows, so a full
+  /// store refuses it (`quota_exceeded`): it is not made again removing only, as a delete is.
   Future<int> scrubTombstones() async {
     var blanked = 0;
     String? cursor;

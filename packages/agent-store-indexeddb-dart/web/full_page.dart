@@ -7,9 +7,14 @@ import 'dart:js_interop_unsafe';
 
 import 'package:dudko_agent_store_indexeddb/conformance.dart';
 import 'package:dudko_agent_store_indexeddb/dudko_agent_store_indexeddb.dart';
-import 'package:dudko_agent_store_indexeddb/src/core.dart' show StoreCore;
+import 'package:dudko_agent_store_indexeddb/src/core.dart' show StoreCore, StoreOptions;
 
 StoreCore? _store;
+IndexedDbStorage? _auto;
+
+/// The clock of the stores `open` answers: `later` moves it past the minute a full store waits.
+var _skew = 0;
+int _now() => DateTime.now().millisecondsSinceEpoch + _skew;
 
 Future<String> _guard(Future<Object?> Function() body) async {
   try {
@@ -31,7 +36,7 @@ JSPromise<JSString> _answer(Future<Object?> Function() body) =>
 void main() {
   final dart = JSObject();
   dart['open'] = ((JSString name) => _answer(() async {
-    _store = await StoreCore.open(name.toDart);
+    _store = await StoreCore.open(name.toDart, StoreOptions(clock: _now));
     return null;
   })).toJS;
   dart['close'] = (() => _answer(() async {
@@ -50,7 +55,16 @@ void main() {
   dart['abort'] = (() {
     _store!.abortBeforeCommit = true;
   }).toJS;
-  // The production store's scrub, as `open` runs it a while after the opening.
+  dart['later'] = (() {
+    _skew += 61000;
+  }).toJS;
+  // A production store that runs its scrub at once, as `open` does a while after the opening.
+  dart['openAuto'] = ((JSString name) => _answer(() async {
+    await _auto?.close();
+    _auto = await IndexedDbStorage.open(name.toDart, scrubAfter: Duration.zero);
+    return null;
+  })).toJS;
+  // The production store's scrub.
   dart['scrub'] = ((JSString name) => _answer(() async {
     final s = await IndexedDbStorage.open(name.toDart, scrubAfter: null);
     try {

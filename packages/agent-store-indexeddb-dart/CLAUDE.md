@@ -72,8 +72,10 @@ changed THERE first, with its scenario; this package follows. `.pubignore` keeps
   header does not change for exactly this).
 - **A delete removes only when the store is full** (`Op.delete`, `Tx.kept`): everything it takes
   in one transaction, its marks held before the commit and dropped if it fails. A mark writes only
-  where no row has its key. A new write inside a delete has to be one `Tx._keepBack` knows, or a
-  full store refuses the delete (`tool/full.mjs` is where to add it).
+  where no row has its key, and pending marks are tried before the next write. A new write inside a
+  delete has to be one `Tx._keepBack` knows, or a full store refuses the delete (`tool/full.mjs` is
+  where to add it). Only a person's delete is made this way, never the scrub: the marks of a
+  database are bounded (`_markRoom`), because localStorage is the app's too.
 - **A cursor is bound** to its operation and to a hash of its owner and arguments.
 - **The counter is per owner** (`owner_state`); a refused or empty call takes none. Reading the
   counter and writing with it happen in the same transaction (never split them: two tabs would
@@ -120,7 +122,8 @@ dart test --concurrency=1          # the VM and Chrome (dart_test.yaml)
   saved.
 - `test/full_test.dart` (VM) compiles `web/full_page.dart` and runs `tool/full.mjs`: the deletes
   and the scrub in a persistent Chromium context at a quota set over the DevTools protocol, with a
-  page that dies between the two steps, a commit that fails, two tabs and no `localStorage`.
+  page that dies between the two steps, a commit that fails, two tabs, marks past their room and no
+  `localStorage`.
 - `test/*_test.dart` with `@TestOn('browser')` run in Chrome (`dart test -p chrome`; add
   `--compiler dart2wasm` to run them as WebAssembly): the engine itself - key order, atomicity,
   blobs, locks, versions, notices between two instances. `test/support/` has the helpers

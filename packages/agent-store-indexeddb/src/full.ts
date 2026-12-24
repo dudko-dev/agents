@@ -8,6 +8,13 @@
 import { table, type Row } from './tables.ts'
 import { blanked, SYNCED } from './tombstone.ts'
 
+/**
+ * The most characters of localStorage the marks of one database take, all deletes together: about
+ * ten thousand rows. What is left of localStorage is the app's: filled, every write of its
+ * settings would throw.
+ */
+const MARK_ROOM = 1_000_000
+
 /** A tombstone that is not written yet. */
 export interface Mark {
   table: string
@@ -54,7 +61,8 @@ const newId = (): string => `${Date.now().toString(36)}-${Math.random().toString
 
 /**
  * Holds the marks of one delete under a key of its own (two tabs that delete at once write two).
- * Answers the key; null where there is nowhere to hold them (no localStorage, or no room in it).
+ * Answers the key; null where there is nowhere to hold them (no localStorage, no room in it, or
+ * past `MARK_ROOM`).
  */
 export const holdMarks = (
   database: string,
@@ -72,8 +80,14 @@ export const holdMarks = (
     (row.legacy_key as string | null | undefined) ?? null,
   ])
   const key = prefix(database) + newId()
+  const value = JSON.stringify({ v: 1, database, counters, lines })
   try {
-    storage.setItem(key, JSON.stringify({ v: 1, database, counters, lines }))
+    const held = keysOf(storage, database).reduce(
+      (n, k) => n + k.length + (storage.getItem(k)?.length ?? 0),
+      0,
+    )
+    if (held + key.length + value.length > MARK_ROOM) return null
+    storage.setItem(key, value)
   } catch {
     return null
   }
@@ -125,6 +139,17 @@ const keysOf = (storage: Storage, database: string): string[] => {
     if (key?.startsWith(start)) keys.push(key)
   }
   return keys
+}
+
+/** Whether anything is held for `database`. */
+export const anyMarks = (database: string): boolean => {
+  const storage = webStorage()
+  if (storage === null) return false
+  try {
+    return keysOf(storage, database).length > 0
+  } catch {
+    return false
+  }
 }
 
 /** Every delete of `database` whose tombstones are not written yet. A damaged entry is skipped. */

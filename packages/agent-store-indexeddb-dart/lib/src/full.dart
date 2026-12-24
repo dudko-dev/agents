@@ -63,8 +63,14 @@ String _newId() =>
     '${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}-'
     '${_random.nextInt(1 << 30).toRadixString(36)}';
 
+/// The most characters of localStorage the marks of one database take, all deletes together: about
+/// ten thousand rows. What is left of localStorage is the app's: filled, every write of its
+/// settings would throw.
+const int _markRoom = 1000000;
+
 /// Holds the marks of one delete under a key of its own (two tabs that delete at once write two).
-/// Answers the key; null where there is nowhere to hold them (no localStorage, or no room in it).
+/// Answers the key; null where there is nowhere to hold them (no localStorage, no room in it, or
+/// past [_markRoom]).
 String? holdMarks(String database, Counters counters, List<Mark> marks) {
   final storage = _webStorage();
   if (storage == null) return null;
@@ -81,18 +87,21 @@ String? holdMarks(String database, Counters counters, List<Mark> marks) {
       ],
   ];
   final key = '${_prefix(database)}${_newId()}';
+  final value = jsonEncode({
+    'v': 1,
+    'database': database,
+    'counters': [
+      for (final (owner, at) in counters) [owner, at],
+    ],
+    'lines': lines,
+  });
   try {
-    storage.setItem(
-      key,
-      jsonEncode({
-        'v': 1,
-        'database': database,
-        'counters': [
-          for (final (owner, at) in counters) [owner, at],
-        ],
-        'lines': lines,
-      }),
-    );
+    var held = 0;
+    for (final k in _keysOf(storage, database)) {
+      held += k.length + (storage.getItem(k)?.length ?? 0);
+    }
+    if (held + key.length + value.length > _markRoom) return null;
+    storage.setItem(key, value);
   } catch (_) {
     return null;
   }
@@ -137,6 +146,17 @@ List<String> _keysOf(Storage storage, String database) {
     for (var i = 0; i < storage.length; i++)
       if (storage.key(i) case final String key when key.startsWith(start)) key,
   ];
+}
+
+/// Whether anything is held for [database].
+bool anyMarks(String database) {
+  final storage = _webStorage();
+  if (storage == null) return false;
+  try {
+    return _keysOf(storage, database).isNotEmpty;
+  } catch (_) {
+    return false;
+  }
 }
 
 /// Every delete of [database] whose tombstones are not written yet. A damaged entry is skipped.

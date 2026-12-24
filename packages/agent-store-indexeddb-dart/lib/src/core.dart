@@ -41,7 +41,7 @@ final class Op {
   /// [StoreCore.call]).
   const Op.write(this.stores, this.run) : write = true, frees = false;
 
-  /// A delete, or the scrub of earlier ones: a write that has to go through on a full store.
+  /// A delete: a write that has to go through on a full store.
   const Op.delete(this.stores, this.run) : write = true, frees = true;
 
   final List<String> stores;
@@ -529,7 +529,12 @@ final class StoreCore {
     // Every write stamps (`owner_state`) and re-checks the schema (`meta`).
     final stores = def.write ? {...def.stores, 'meta', 'owner_state'}.toList() : def.stores;
     Future<Object?> run() => _run(stores, def.write, (tx) => def.run(tx, args, owner));
-    if (!def.frees) return run();
+    if (!def.frees) {
+      // A key made again has to find its tombstone, and the spelling it holds, not the gap a
+      // delete on a full store left.
+      if (def.write && anyMarks(name)) await finishMarks();
+      return run();
+    }
     final Object? result;
     try {
       result = await run();
@@ -548,6 +553,9 @@ final class StoreCore {
 
   /// Tombstones one transaction writes from marks.
   static const int _markBatch = 200;
+
+  /// How old the last touch of released bytes has to be for a delete on a full store to take them.
+  static const int _freeAfterMs = 60000;
 
   /// A delete the browser refused for lack of room, made again removing only. The marks of its
   /// tombstones are held before the transaction commits and dropped if it does not, so what was
@@ -865,13 +873,16 @@ final class StoreCore {
   }
 
   /// The one exception to the grace, on a full store only: the bytes a delete has just released go
-  /// in its own transaction, if nothing else references them and nothing has touched them since
-  /// their holder was written - a set stored again and not yet referenced stays.
+  /// in its own transaction, if nothing else references them, nothing has touched them since their
+  /// holder was written, and that touch is a minute old. Bytes stored a moment ago may be about to
+  /// be referenced by a write that has not run yet (another tab's): the collector takes those.
   Future<bool> _freeBlob(Tx tx, String owner, String sha, int writtenAt) async {
     final held = await tx.count(table('blob_refs'), lower: [owner, sha], upper: [owner, sha, top]);
     if (held > 0) return false;
     final blob = await tx.get(table('blobs'), [owner, sha]);
-    if (blob == null || (blob['last_touched']! as int) > writtenAt) return false;
+    if (blob == null) return false;
+    final touched = blob['last_touched']! as int;
+    if (touched > writtenAt || now() - touched < _freeAfterMs) return false;
     await tx.delPrefix(table('blob_parts'), [owner, sha]);
     await tx.del(table('blobs'), [owner, sha]);
     return true;

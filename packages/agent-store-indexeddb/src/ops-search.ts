@@ -3,7 +3,7 @@
 import type { StoreCore, Tx } from './core.ts'
 import { encodeCursor, readCursor } from './cursor.ts'
 import { top } from './keys.ts'
-import { asInt, deleteOp, readOp, writeOp, type Op } from './op.ts'
+import { asInt, readOp, writeOp, type Op } from './op.ts'
 import {
   base64ToBytes,
   bytesToBase64,
@@ -326,6 +326,6 @@ export const opsOfSearch = (c: StoreCore): Record<string, Op> => {
     'vectors.forget': writeOp(['vectors'], vectorsForget),
     'importState.set': writeOp(['import_state'], importSet),
     'tombstones.purge': writeOp([...SYNCED], purge),
-    'tombstones.scrub': deleteOp([...SYNCED], scrub),
+    'tombstones.scrub': writeOp([...SYNCED], scrub),
   }
 }

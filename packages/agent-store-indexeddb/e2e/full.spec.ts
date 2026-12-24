@@ -121,8 +121,32 @@ function inPage(): void {
     return out
   }
   const marks = (): string[] => Object.keys(localStorage).filter((k) => k.includes(':mark:'))
+  /** The clock of the store `seed` opens: `later` moves it past the minute a full store waits. */
+  let skew = 0
+  const now = () => Date.now() + skew
+  const later = () => void (skew += 61_000)
+  /** Waits until the origin takes a write again (the browser keeps the room it saw a while). */
+  const room = async (): Promise<void> => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const r = indexedDB.open('room')
+      r.onupgradeneeded = () => r.result.createObjectStore('room')
+      r.onsuccess = () => resolve(r.result)
+      r.onerror = () => reject(r.error)
+    })
+    const puts = () =>
+      new Promise<boolean>((resolve) => {
+        const tx = db.transaction('room', 'readwrite')
+        tx.objectStore('room').put('x', 'x')
+        tx.oncomplete = () => resolve(true)
+        tx.onabort = () => resolve(false)
+      })
+    while (!(await puts())) await __lib.t.sleep(200)
+    db.close()
+  }
 
-  Object.assign(globalThis, { __full: { text, data, code, fill, rows, marks } })
+  Object.assign(globalThis, {
+    __full: { text, data, code, fill, rows, marks, now, later, room },
+  })
 }
 
 declare const __full: any
@@ -130,7 +154,7 @@ declare const __full: any
 /** Chats, files (inline, a blob, a blob two things hold) and one of each other record. */
 const seed = (page: Page, name: string) =>
   page.evaluate(async (name) => {
-    const store = await __lib.StoreCore.open(name, { recordNotices: true })
+    const store = await __lib.StoreCore.open(name, { recordNotices: true, clock: __full.now })
     ;(globalThis as any).__store = store
     const big = (await store.call('blobs.put', { data: __full.data(2_000_000) })).sha256
     const shared = (await store.call('blobs.put', { data: __full.data(300_000) })).sha256
@@ -257,6 +281,7 @@ test('a full store takes every delete, frees the bytes, and writes the tombstone
       await store.call('blobs.put', { data })
       return sha256
     })
+    await page.evaluate(() => __full.later())
     await page.evaluate(() => __full.fill((globalThis as any).__store))
     const before = await page.evaluate(async () => (await navigator.storage.estimate()).usage!)
     // Full: nothing new goes in.
@@ -288,6 +313,7 @@ test('a death between the two steps leaves the chat gone, and the next opening i
   await onDevice(async ({ tab, limit }) => {
     const page = await tab()
     const sha = await seed(page, 'full')
+    await page.evaluate(() => __full.later())
     await page.evaluate(() => __full.fill((globalThis as any).__store))
     await overfull(page, limit)
     for (const [op, args] of DELETES) {
@@ -389,7 +415,8 @@ test('a mark writes nothing where there is a row: the delete that failed, the ke
     expect(died.marks).toEqual([])
     expect((await left(page, sha)).goneMessages).toBe(30)
 
-    // A file deleted with its tombstone still a mark, then made again at the same path: it stays.
+    // A file deleted with its tombstone still a mark, and made again at the same path by a build
+    // that knows nothing of marks: it stays.
     await page.evaluate(async () => {
       const store = (globalThis as any).__store
       store.afterRemoveOnly = () => {
@@ -398,20 +425,102 @@ test('a mark writes nothing where there is a row: the delete that failed, the ke
       await __full.code(() => store.call('files.delete', { ns: 'w', path: 'small.bin' }))
       store.afterRemoveOnly = null
     })
-    expect(await page.evaluate(() => __full.marks())).toHaveLength(1)
+    const [key, value] = await page.evaluate(() => {
+      const key = __full.marks()[0]!
+      return [key, localStorage.getItem(key)!] as const
+    })
     await limit(QUOTA * 2)
-    await expect
-      .poll(() =>
-        call(page, 'files.put', { ns: 'w', path: 'small.bin', inline: 'bmV3', mime: 'text/new' }),
-      )
-      .toBe('ok')
+    await page.evaluate(() => __full.room())
+    const again = await page.evaluate(
+      async ([key, value]) => {
+        const store = (globalThis as any).__store
+        await store.call('files.put', {
+          ns: 'w',
+          path: 'small.bin',
+          inline: 'bmV3',
+          mime: 'text/new',
+        })
+        localStorage.setItem(key, value)
+        await store.reopen()
+        const file = await store.call('files.get', { ns: 'w', path: 'small.bin' })
+        return { inline: file?.inline, mime: file?.mime, marks: __full.marks() }
+      },
+      [key, value] as const,
+    )
+    expect(again).toEqual({ inline: 'bmV3', mime: 'text/new', marks: [] })
+  })
+})
+
+test('a key made again while its mark waits keeps the spelling the old store had', async () => {
+  await onDevice(async ({ tab, limit }) => {
+    const page = await tab()
+    await seed(page, 'full')
+    await page.evaluate(async () => {
+      const store = (globalThis as any).__store
+      const file = { ns: 'w', path: 'a%09b', inline: 'b2xk', legacyKey: 'a\tb' }
+      await store.call('files.put', file)
+      await __full.fill(store)
+    })
+    await overfull(page, limit)
+    expect(await call(page, 'files.delete', { ns: 'w', path: 'a%09b' })).toBe('ok')
+    expect(await page.evaluate(() => __full.marks())).toHaveLength(1)
+    // Room again, and the next thing the store is asked is to make the same key: no opening and
+    // no other delete between.
+    await limit(QUOTA * 2)
+    await page.evaluate(() => __full.room())
     const again = await page.evaluate(async () => {
       const store = (globalThis as any).__store
-      await store.reopen()
-      const file = await store.call('files.get', { ns: 'w', path: 'small.bin' })
-      return { inline: file?.inline, mime: file?.mime, marks: __full.marks() }
+      await store.call('files.put', { ns: 'w', path: 'a%09b', inline: 'bmV3' })
+      const file = await store.call('files.get', { ns: 'w', path: 'a%09b' })
+      return { inline: file.inline, legacyKey: file.legacyKey, marks: __full.marks() }
     })
-    expect(again).toEqual({ inline: 'bmV3', mime: 'text/new', marks: [] })
+    expect(again).toEqual({ inline: 'bmV3', legacyKey: 'a\tb', marks: [] })
+  })
+})
+
+test('bytes another tab stored a moment ago are not taken with the delete that released them', async () => {
+  await onDevice(async ({ tab, limit }) => {
+    const one = await tab()
+    await seed(one, 'full')
+    const two = await tab()
+    // The other tab stores the bytes, this one writes a file of them, the other has not yet.
+    const sha256: string = await two.evaluate(async () => {
+      const store = await __lib.StoreCore.open('full')
+      ;(globalThis as any).__store = store
+      return (await store.call('blobs.put', { data: __full.data(400_000) })).sha256
+    })
+    await one.evaluate(async (sha256) => {
+      const store = (globalThis as any).__store
+      await store.call('files.put', { ns: 'w', path: 'mine.bin', sha256 })
+      await __full.fill(store)
+    }, sha256)
+    await overfull(one, limit)
+    expect(await call(one, 'files.delete', { ns: 'w', path: 'mine.bin' })).toBe('ok')
+    await limit(QUOTA * 2)
+    await two.evaluate(() => __full.room())
+    expect(await call(two, 'files.put', { ns: 'w', path: 'theirs.bin', sha256 })).toBe('ok')
+  })
+})
+
+test('the marks of one database take a bounded room: above it a delete fails as it did', async () => {
+  await onDevice(async ({ tab, limit }) => {
+    const page = await tab()
+    const sha = await seed(page, 'full')
+    await page.evaluate(() => __full.fill((globalThis as any).__store))
+    await overfull(page, limit)
+    await page.evaluate(() => {
+      // What is held already, this database's and another's.
+      localStorage.setItem('dudko-agent-store:full:mark:held', 'x'.repeat(998_500))
+      localStorage.setItem('dudko-agent-store:full-2:mark:held', 'x'.repeat(999_000))
+    })
+    // A small delete still fits; the chat's thirty messages do not, and none of it goes.
+    expect(await call(page, 'kv.delete', { ns: 'n', key: 'setting' })).toBe('ok')
+    expect(await call(page, 'chats.delete', { id: 'gone' })).toBe('quota_exceeded')
+    expect(await left(page, sha)).toMatchObject({ gone: true, goneMessages: 30, setting: false })
+    expect(await page.evaluate(() => __full.marks().length)).toBe(3)
+    await page.evaluate(() => localStorage.removeItem('dudko-agent-store:full:mark:held'))
+    expect(await call(page, 'chats.delete', { id: 'gone' })).toBe('ok')
+    expect(await left(page, sha)).toMatchObject({ gone: false, goneMessages: 0 })
   })
 })
 
@@ -562,7 +671,7 @@ test('a damaged mark is no error at the start, and deleting the database takes t
   })
 })
 
-test('the scrub of earlier deletes goes through on a full store, and the store opens', async () => {
+test('the scrub of earlier deletes takes nothing on a full store, and goes on when there is room', async () => {
   await onDevice(async ({ tab, limit }) => {
     const page = await tab()
     await page.evaluate(async () => {
@@ -593,34 +702,44 @@ test('the scrub of earlier deletes goes through on a full store, and the store o
     })
     await overfull(page, limit)
     const out = await page.evaluate(async () => {
-      const store = await __lib.IndexedDbStorage.open('full', { scrubAfter: false })
-      ;(globalThis as any).__store = store
-      const scrubbed = await store.scrubTombstones()
+      // The store opens, and the scrub it runs on its own is refused and stops.
+      const store = await __lib.IndexedDbStorage.open('full', { scrubAfter: 0 })
+      await __lib.t.sleep(500)
+      const said = await __full.code(() => store.scrubTombstones())
       const rows = await __full.rows('full')
-      return { scrubbed, content: rows.files.filter((r: any) => r.inline?.byteLength > 0).length }
+      await store.close()
+      return {
+        said,
+        rows: rows.files.filter((r: any) => r.inline?.byteLength > 0).length,
+        marks: __full.marks(),
+      }
     })
-    expect(out).toEqual({ scrubbed: 60, content: 0 })
+    expect(out).toEqual({ said: 'quota_exceeded', rows: 60, marks: [] })
     await limit(QUOTA * 2)
+    await page.evaluate(() => __full.room())
+    await page.evaluate(async () => {
+      ;(globalThis as any).__open = await __lib.IndexedDbStorage.open('full', { scrubAfter: 0 })
+    })
     await expect
       .poll(() =>
-        page.evaluate(async () => {
-          await (globalThis as any).__store.call('store.reopen')
-          return __full.marks().length
-        }),
+        page.evaluate(
+          async () =>
+            (await __full.rows('full')).files.filter((r: any) => r.inline?.byteLength > 0).length,
+        ),
       )
       .toBe(0)
     const rows = await page.evaluate(async () =>
       (await __full.rows('full')).files.map((r: any) => ({
         stamps: [r.change_seq, r.updated_at, r.deleted_at],
         size: r.size,
-        held: r.inline?.byteLength ?? 0,
       })),
     )
     expect(rows).toHaveLength(60)
-    expect(rows.every((r: any) => r.size === 0 && r.held === 0)).toBe(true)
+    expect(rows.every((r: any) => r.size === 0)).toBe(true)
     // The stamps are the ones the delete gave, not new ones.
     expect(
       rows.map((r: any) => r.stamps).sort((a: number[], b: number[]) => a[0]! - b[0]!),
     ).toEqual(Array.from({ length: 60 }, (_, i) => [i + 1, 900, 900]))
+    expect(await page.evaluate(() => __full.marks())).toEqual([])
   })
 })

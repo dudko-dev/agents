@@ -29,7 +29,7 @@ final class SearchOps extends OpGroup {
     'vectors.clear': Op.write(['vectors'], _vectorsClear),
     'importState.set': Op.write(['import_state'], _importSet),
     'tombstones.purge': Op.write(synced, _purge),
-    'tombstones.scrub': Op.delete(synced, _scrub),
+    'tombstones.scrub': Op.write(synced, _scrub),
   };
 
   static final TableDef _docsT = table('search_docs');
