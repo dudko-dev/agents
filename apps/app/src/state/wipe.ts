@@ -86,5 +86,7 @@ export const deleteEverything = async (): Promise<void> => {
     /* no service worker here */
   }
   tellOtherTabs('wiped')
-  window.location.replace(import.meta.env.BASE_URL)
+  // Where the host has no paths (the extension's panel: one page, at `app/index.html`), the page
+  // itself is loaded again: its folder is not a page there, the browser shows an error for it.
+  window.location.replace(host.features.paths ? import.meta.env.BASE_URL : location.pathname)
 }
