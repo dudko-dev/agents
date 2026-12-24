@@ -111,15 +111,15 @@
     "svelte": ">=4"
   },
   "devDependencies": {
-    "@ai-sdk/google": "^4.0.139",
+    "@ai-sdk/google": "^4.0.146",
     "@dudko.dev/agent-web": "workspace:*",
     "@dudko.dev/agent-web-element": "workspace:*",
-    "@playwright/test": "^1.66.0",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^22.9.0",
     "esbuild": "^0.28.2",
     "fake-indexeddb": "^6.2.9",
-    "prettier": "^3.10.2",
-    "svelte": "^5.60.2",
+    "prettier": "^3.10.3",
+    "svelte": "^5.61.1",
     "svelte4": "npm:svelte@^4.2.20",
     "tsup": "^9.0.0",
     "typescript": "^6.0.3"

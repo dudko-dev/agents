@@ -142,7 +142,7 @@ nix = { version = "0.30", default-features = false, features = ["signal"] }
 
 # A held P-521 key for ES512 client assertions (`ring` has no P-521). RustCrypto, Apache-2.0 OR MIT.
 [dependencies.p521]
-version = "0.13"
+version = "0.14.1"
 default-features = false
 features = ["ecdsa", "getrandom", "pkcs8", "std"]
 

@@ -1,0 +1,33 @@
+# Without these the Rust analysis has one network source in the whole crate (a conformance
+# harness) and reports nothing whatever the gateway does with a request.
+#
+# Each line was checked with a flaw planted in a copy of the crate (an input passed to
+# `std::fs::read_to_string`): detected with the line, not without. A line that changed no such
+# result is not here. What these still do not follow: the gateway's headers and body (lost in
+# `Option::and_then` and `tokio::time::timeout`), and a response after `.send().await.map_err(..)?`
+# - so a clean Rust result says little about those.
+extensions:
+  - addsTo:
+      pack: codeql/rust-all
+      extensible: sourceModel
+    data:
+      # The gateway takes every request in one `fallback` handler; CodeQL knows only axum's
+      # `get`, `post`, ...
+      - ['<axum::routing::Router>::fallback', 'Argument[0].Parameter[0..7]', 'remote', 'manual']
+      # A provider's, an MCP server's or a web page's answer; CodeQL knows only `reqwest::get`.
+      - - '<reqwest::async_impl::request::RequestBuilder>::send'
+        - 'ReturnValue.Future.Field[core::result::Result::Ok(0)]'
+        - 'remote'
+        - 'manual'
+  - addsTo:
+      pack: codeql/rust-all
+      extensible: summaryModel
+    data:
+      - ['<http::request::Request>::uri', 'Argument[self].Reference', 'ReturnValue.Reference', 'taint', 'manual']
+      - ['<http::request::Request>::into_parts', 'Argument[self]', 'ReturnValue.Field[0].Field[http::request::Parts::uri]', 'taint', 'manual']
+      - ['<http::uri::Uri>::path', 'Argument[self].Reference', 'ReturnValue.Reference', 'taint', 'manual']
+      - - '<http::uri::Uri>::query'
+        - 'Argument[self].Reference'
+        - 'ReturnValue.Field[core::option::Option::Some(0)].Reference'
+        - 'taint'
+        - 'manual'

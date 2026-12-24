@@ -32,6 +32,7 @@ export default defineConfig([
         index: 'src/index.ts',
         'pipeline-engine': 'src/pipeline-engine.ts',
         'store-sqlite': 'src/store-sqlite/index.ts',
+        search: 'src/search/index.ts',
       },
     },
     // The subagent tool resolves its worker entry with
@@ -77,6 +78,14 @@ export default defineConfig([
     // (tests/store-sqlite-package.test.ts). Its d.ts is the main block's.
     clean: false,
     entry: { 'store-sqlite': 'src/store-sqlite/index.ts' },
+    format: ['esm', 'cjs'],
+  },
+  {
+    ...shared,
+    // `@dudko.dev/agent/search`: search over files and chats. A build of its own, nothing of it in
+    // the main entry; it imports nothing outside src/search. Its d.ts is the main block's.
+    clean: false,
+    entry: { search: 'src/search/index.ts' },
     format: ['esm', 'cjs'],
   },
   {

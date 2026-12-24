@@ -89,6 +89,16 @@
         "types": "./dist/store-sqlite.d.cts",
         "default": "./dist/store-sqlite.cjs"
       }
+    },
+    "./search": {
+      "import": {
+        "types": "./dist/search.d.ts",
+        "default": "./dist/search.js"
+      },
+      "require": {
+        "types": "./dist/search.d.cts",
+        "default": "./dist/search.cjs"
+      }
     }
   },
   "main": "./dist/index.cjs",
@@ -125,15 +135,16 @@
           "^production",
           "{workspaceRoot}/packages/agent-protocol/storage/**/*",
           "{workspaceRoot}/packages/agent-store-indexeddb/src/ports.ts",
-          "{workspaceRoot}/packages/agent-store-sqlite-dart/lib/src/schema.dart"
+          "{workspaceRoot}/packages/agent-store-sqlite-dart/lib/src/schema.dart",
+          "{workspaceRoot}/apps/app/src/knowledge/*.ts"
         ]
       }
     }
   },
   "dependencies": {
-    "@modelcontextprotocol/client": "^2.5.0",
+    "@modelcontextprotocol/client": "^2.6.0",
     "@opentelemetry/api": "^1.10.0",
-    "ai": "^7.1.5",
+    "ai": "^7.1.8",
     "zod": "^4.6.7"
   },
   "peerDependencies": {
@@ -197,21 +208,21 @@
     }
   },
   "devDependencies": {
-    "@ai-sdk/amazon-bedrock": "^5.0.161",
-    "@ai-sdk/anthropic": "^4.0.120",
-    "@ai-sdk/azure": "^4.0.142",
-    "@ai-sdk/deepseek": "^3.0.98",
-    "@ai-sdk/google": "^4.0.139",
-    "@ai-sdk/google-vertex": "^5.0.161",
-    "@ai-sdk/openai": "^4.0.134",
-    "@ai-sdk/openai-compatible": "^3.0.105",
-    "@ai-sdk/provider-utils": "^5.0.92",
-    "@ai-sdk/typesafe-ai": "^3.0.51",
-    "@ai-sdk/xai": "^5.0.62",
+    "@ai-sdk/amazon-bedrock": "^5.0.168",
+    "@ai-sdk/anthropic": "^4.0.125",
+    "@ai-sdk/azure": "^4.0.149",
+    "@ai-sdk/deepseek": "^3.0.102",
+    "@ai-sdk/google": "^4.0.146",
+    "@ai-sdk/google-vertex": "^5.0.169",
+    "@ai-sdk/openai": "^4.0.141",
+    "@ai-sdk/openai-compatible": "^3.0.109",
+    "@ai-sdk/provider-utils": "^5.0.96",
+    "@ai-sdk/typesafe-ai": "^3.0.56",
+    "@ai-sdk/xai": "^5.0.67",
     "@dudko.dev/test-servers": "workspace:*",
     "@openrouter/ai-sdk-provider": "^3.1.0",
     "@types/node": "^22.9.0",
-    "prettier": "^3.10.2",
+    "prettier": "^3.10.3",
     "quickjs-emscripten": "^0.32.0",
     "sharp": "0.35.6",
     "tsup": "^9.0.0",
