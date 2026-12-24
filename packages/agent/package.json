@@ -89,6 +89,16 @@
         "types": "./dist/store-sqlite.d.cts",
         "default": "./dist/store-sqlite.cjs"
       }
+    },
+    "./search": {
+      "import": {
+        "types": "./dist/search.d.ts",
+        "default": "./dist/search.js"
+      },
+      "require": {
+        "types": "./dist/search.d.cts",
+        "default": "./dist/search.cjs"
+      }
     }
   },
   "main": "./dist/index.cjs",
@@ -125,7 +135,8 @@
           "^production",
           "{workspaceRoot}/packages/agent-protocol/storage/**/*",
           "{workspaceRoot}/packages/agent-store-indexeddb/src/ports.ts",
-          "{workspaceRoot}/packages/agent-store-sqlite-dart/lib/src/schema.dart"
+          "{workspaceRoot}/packages/agent-store-sqlite-dart/lib/src/schema.dart",
+          "{workspaceRoot}/apps/app/src/knowledge/*.ts"
         ]
       }
     }

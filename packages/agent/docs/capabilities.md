@@ -476,6 +476,70 @@ What to know before using it:
   secrets out of them.
 - A database written by a newer release is refused (`schema_too_new`) and left as it is.
 
+## Searching files and past chats
+
+`@dudko.dev/agent/search` is the search the web app uses over a person's files and chats, as the
+storage contract defines it: the same words (tokenizer `t1-basic`), the same pieces, BM25F, and the
+merge with a ranking by embedding vectors - so the same order of results on every platform that
+follows it. It is a library, not a tool of the agent: nothing is mounted for the model.
+
+```ts
+import { SearchEngine } from '@dudko.dev/agent/search'
+
+const index = new SearchEngine()
+index.put({ kind: 'file', key: 'file:/notes/a.md', path: '/notes/a.md', format: 'markdown', text })
+index.put({
+  kind: 'chat',
+  key: 'chat:42',
+  chatId: '42',
+  title: 'Garden',
+  updatedAt: Date.now(),
+  messages: [{ index: 0, role: 'user', text: 'When do I plant tomatoes?' }],
+})
+
+const hits = index.search({ kind: 'file', query: 'tomatoes', limit: 8, paths: ['/notes'] })
+// [{ chunk: 'file:/notes/a.md#0', from: 1, to: 4, heading, text, score, path, … }]
+```
+
+- **In memory, no I/O.** You read the files and chats, `put` each one (again when it changes) and
+  `remove` it when it is gone. Nothing is persisted: build the index when your process starts.
+- **A piece** is a part of a document by headings and paragraphs, about 1-2 KB, with its line range.
+  At most 3 results come from one document and 20 in all.
+- **Words** match without case and accents; a query word of 4 characters or more also matches the
+  words it begins. Chinese, Japanese, Korean, Thai and other scripts written without spaces match by
+  pairs of characters. There is no stemming.
+- A hit's `text` is what the document says: third-party content if the document is. Show it to a
+  model as data.
+- The size of the index is yours to bound: nothing is left out by the engine.
+
+**Search by meaning** is off until you name a model. The engine calls none: you embed, it ranks.
+
+```ts
+index.setVectorModel('openai|text-embedding-3-small|native') // provider|model|size
+const pending = index.pending()
+for (let at = 0; at < pending.length; at += 32) {
+  const batch = pending.slice(at, at + 32)
+  const vectors = await embed(batch.map((p) => p.text))
+  const items = batch.map((p, i) => ({ textHash: p.textHash, vector: vectors[i] }))
+  index.putVectors(index.vectorModel!, items)
+}
+index.search({
+  kind: 'file',
+  query,
+  semantic: { model: index.vectorModel!, vector: await embed(query) },
+})
+```
+
+A vector is kept by its text's hash (`textHash`, the key of the storage contract's `vectors.*`
+operations), for as long as a piece has that text. The two rankings are merged by reciprocal rank
+fusion; a piece found by meaning alone says `match: 'meaning'`; a vector of another model is
+ignored. Each known model has a floor of similarity below which nothing counts as found
+(`semanticFloor(model)`).
+
+The building blocks are exported too: `tokenize`, `queryTerms`, `foldText`, `expandsAsPrefix`,
+`TOKENIZER_ID`, `chunkFile`, `chunkChat`, `SearchIndex`, `fuseRankings`, `topHits`, `textHash`,
+`TEXT_EXTENSIONS`.
+
 ## Thinking (reasoning)
 
 Turn on the model's reasoning for every stage with `thinking`, and override it per stage with `stageThinking` (a stage entry — even `false` — wins over the top-level value):
