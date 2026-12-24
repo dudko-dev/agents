@@ -688,7 +688,11 @@ export class AgentChatElement extends Base {
     this.#controller?.stop()
   }
 
-  /** Start a new conversation (the agent's memory of this one cleared). */
+  /**
+   * Clear the conversation: the view, and the agent's memory of it (with `backend`: the session
+   * is forgotten). With saved chats (`history`) it does not start a new one: the session id and
+   * its saved chat stay, and what is sent next is saved into that chat.
+   */
   reset(): void {
     this.#controller?.reset()
   }

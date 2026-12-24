@@ -41,6 +41,10 @@ export interface ComposerPageOptions {
    * was run with is `commandRuns`.
    */
   commands?: boolean
+  /** A run under way (`controller.isRunning`). */
+  running?: boolean
+  /** Saved chats: an `onNewChat` of the page's own, with `newChatDisabled` when it is given. */
+  chats?: { disabled?: boolean }
 }
 
 export interface ComposerRun {
@@ -55,6 +59,8 @@ export interface ComposerPageApi {
   runs: () => ComposerRun[]
   /** The page's own commands run (`commands`), in order: `name text`. */
   commandRuns: () => string[]
+  /** What "/new" did, in order: `reset` (the controller's) or `new-chat` (`onNewChat`). */
+  cleared: () => string[]
   /** The workspace's paths. */
   paths: () => Promise<string[]>
   read: (path: string) => Promise<string | undefined>
@@ -83,6 +89,8 @@ let root: Root | undefined
 let vfs: VirtualFileSystem | undefined
 let runs: ComposerRun[] = []
 let commandRuns: string[] = []
+let cleared: string[] = []
+let running = false
 let recognizer: SpeechRecognizerLike | undefined
 let otherChat: () => void = () => undefined
 
@@ -90,7 +98,7 @@ const controller = (): UseAgentReturn =>
   ({
     ...createInitialAgentState(),
     isReady: true,
-    isRunning: false,
+    isRunning: running,
     agent: undefined,
     approvalMode: 'autopilot',
     queued: [],
@@ -110,7 +118,7 @@ const controller = (): UseAgentReturn =>
     sendRemote: () => false,
     stop: () => undefined,
     stopRemote: () => undefined,
-    reset: () => undefined,
+    reset: () => void cleared.push('reset'),
     compact: async () => undefined,
     setApprovalMode: () => undefined,
     discardUndelivered: () => undefined,
@@ -152,6 +160,8 @@ const api: ComposerPageApi = {
     root?.unmount()
     runs = []
     commandRuns = []
+    cleared = []
+    running = options.running === true
     recognizer = undefined
     vfs = undefined
     if (options.files) {
@@ -184,6 +194,14 @@ const api: ComposerPageApi = {
           }
         : {}),
       speech: options.speech ? { createRecognizer } : false,
+      ...(options.chats
+        ? {
+            onNewChat: () => void cleared.push('new-chat'),
+            ...(options.chats.disabled !== undefined
+              ? { newChatDisabled: options.chats.disabled }
+              : {}),
+          }
+        : {}),
       ...(options.draft ? { draft: options.draft } : {}),
       ...(options.commands
         ? {
@@ -227,6 +245,7 @@ const api: ComposerPageApi = {
   newChat: () => otherChat(),
   runs: () => runs,
   commandRuns: () => commandRuns,
+  cleared: () => cleared,
   paths: async () => ((await vfs?.list('/')) ?? []).map((f) => f.path),
   read: async (path) => (await vfs?.read(path))?.content,
   finals: (texts) => {

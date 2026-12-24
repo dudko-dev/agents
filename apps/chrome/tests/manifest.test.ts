@@ -3,6 +3,8 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+// @ts-expect-error - a plain .mjs script, no types
+import { STORAGE_SWITCH } from '../scripts/storage-switch.mjs'
 import { PANEL_PATH } from '../src/protocol.ts'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
@@ -158,9 +160,12 @@ test('the service worker bundle carries no model, no key handling and no agent',
   assert.doesNotMatch(js, /indexedDB|AES-GCM/)
 })
 
-test('the package holds nothing of the storage switch (mutation: a host build with the switch → fails)', () => {
-  // The web app's build moves a person's data to the new storage (apps/app's vite.config.ts); a
-  // host's build does not. These are what only that module says (apps/app tests/switch-off).
+test('the package holds the storage switch only when its build said so', () => {
+  // The web app's build moves a person's data to the new storage (apps/app's vite.config.ts); the
+  // extension's does when `scripts/storage-switch.mjs` (or CHROME_STORAGE_SWITCH) says `on`.
+  // These are what only that module says (apps/app tests/switch-off). Mutation: a host build with
+  // the switch nobody asked for fails.
+  const on = (process.env.CHROME_STORAGE_SWITCH || STORAGE_SWITCH) === 'on'
   const marks = [
     'agent-app-old-data',
     'agent-app-answer',
@@ -171,8 +176,10 @@ test('the package holds nothing of the storage switch (mutation: a host build wi
   ]
   const scripts = filesOf('.').filter((name) => /\.m?js$/.test(name))
   assert.ok(scripts.length > 10, `only ${scripts.length} scripts`)
-  for (const f of scripts) {
-    const text = readFileSync(join(DIST, f), 'utf8')
-    for (const mark of marks) assert.ok(!text.includes(mark), `${f}: ${mark}`)
+  const texts = scripts.map((f) => [f, readFileSync(join(DIST, f), 'utf8')] as const)
+  for (const mark of marks) {
+    const found = texts.find(([, text]) => text.includes(mark))?.[0]
+    if (on) assert.ok(found, `not in the build: ${mark}`)
+    else assert.equal(found, undefined, `${found}: ${mark}`)
   }
 })

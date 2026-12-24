@@ -1,3 +1,5 @@
+import { host } from '#app-host'
+
 /**
  * Load the page again for a newer build. The service worker holds a copy of the build it was
  * installed by: it is asked for its update first, and the new one let take over, so that what
@@ -6,8 +8,13 @@
  */
 const WAIT_MS = 15_000
 
-/** The new version installed and in charge; at once when there is none. */
+/**
+ * The new version installed and in charge; at once when there is none. A host without the PWA has
+ * none of the app's: in the extension's panel the registration found is its background worker's,
+ * whose `update()` never answers.
+ */
 const takeOver = async (): Promise<void> => {
+  if (!host.features.pwa) return
   const registration = await navigator.serviceWorker?.getRegistration(import.meta.env.BASE_URL)
   if (!registration) return
   await registration.update()

@@ -152,6 +152,18 @@ export interface AgentComposerProps {
   commands?: SlashCommand[]
   /** Built-in commands: /compact /new /stop /autopilot /ask /ask-all /read-only /think (default true). */
   builtinCommands?: boolean
+  /**
+   * Where chats are saved: start a new, empty chat, as the chat list's "New chat" button does
+   * (`useChatHistory().newChat`). "/new" then does this and is named "New chat"; the chat left
+   * stays saved, with the agent's memory of it. Without it "/new" is the agent's `reset()`: the
+   * conversation is cleared. `<AgentChat history>` sets it.
+   */
+  onNewChat?: () => void
+  /**
+   * While true, "/new" is not offered - where `onNewChat` is given and the button it stands for
+   * is off. Default: while a run goes, as the chat list's button.
+   */
+  newChatDisabled?: boolean
   /** Offer the agent's skills as "/skill-name …" commands (default true). */
   skillCommands?: boolean
   /**
@@ -508,6 +520,8 @@ export const AgentComposer = ({
   labels: labelsOverride,
   commands = [],
   builtinCommands = true,
+  onNewChat,
+  newChatDisabled,
   skillCommands = true,
   showCommands = true,
   attachments: attachmentsProp = true,
@@ -774,12 +788,18 @@ export const AgentComposer = ({
           group: L.commandGroups.commands,
           run: () => void agent.compact(),
         },
-        {
-          name: 'new',
-          description: L.commandDescriptions.new,
-          group: L.commandGroups.commands,
-          run: agent.reset,
-        },
+        // Where chats are saved "/new" is the "New chat" button: clearing the view alone left the
+        // saved chat behind, to come back on a reload or be written over by the next message.
+        ...(onNewChat && (newChatDisabled ?? agent.isRunning)
+          ? []
+          : [
+              {
+                name: 'new',
+                description: onNewChat ? L.newChat : L.commandDescriptions.new,
+                group: L.commandGroups.commands,
+                run: onNewChat ? () => onNewChat() : agent.reset,
+              },
+            ]),
         {
           name: 'stop',
           description: L.commandDescriptions.stop,
@@ -837,7 +857,17 @@ export const AgentComposer = ({
     }
     return [...out, ...commands]
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [agent, stopIt, builtinCommands, skillCommands, commands, thinking, L])
+  }, [
+    agent,
+    stopIt,
+    builtinCommands,
+    onNewChat,
+    newChatDisabled,
+    skillCommands,
+    commands,
+    thinking,
+    L,
+  ])
 
   const slash = parseSlash(text)
   const matches =
