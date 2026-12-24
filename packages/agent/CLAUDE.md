@@ -644,6 +644,17 @@
     event's own line skipped via `closedAtPrompt`; `tests/cli-questions.test.ts` drives it over a
     real `readline/promises` interface and the real REPL). A new env var / flag / command goes in `args.ts` (help), `config.ts` /
     `run.ts`, `env.example` **and** `docs/cli.md`.
+  - `context-store.ts` (`config.memory`, `config.sessionId`, `run({ sessionId })`: the session
+    memory; `ContextStore` / `StoredMessage` / `MemoryStore` are the other cores' names). `SessionLog`
+    is one run's way to a session: best-effort, and every operation of a (store, session) goes
+    through one queue in the process; a compaction re-reads the session and writes only when it
+    still begins with what was summarised, keeping what was added since. The stored form is the
+    other cores' too: a summary is a `system` message headed `Summary of earlier conversation:`,
+    shown to the model as this package's summary turn. No session lock (as in the Rust core).
+    A helper and a graph node get neither `memory` nor `sessionId`, and the runner refuses them a
+    session (`ctx.spawn`); a `nodeResolver` node has `<sessionId>:<node>`. `store-sqlite/context-store.ts`
+    is `PortContextStore`, the Flutter package's twin (same items, same ids). Every rule has a
+    test in `tests/context-store.test.ts` and a mutation check.
   - `store-sqlite/` (the `./store-sqlite` entry, nothing of it in the main one): the storage
     contract (`packages/agent-protocol/storage`) on the built-in `node:sqlite`, Node ≥22.13. The
     SAME file as the Dart backend (`packages/agent-store-sqlite-dart`): `schema.ts` holds its

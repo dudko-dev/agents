@@ -32,7 +32,9 @@ import { modeOfTriage, triageMode, type ITriage } from './triage.ts'
 
 export interface IChooseModeOptions {
   input: string
+  // Without it, config.memory's session (`sessionId`, else config.sessionId) is read.
   history?: IConversationTurn[]
+  sessionId?: string
   signal?: AbortSignal
 }
 
@@ -54,7 +56,9 @@ export interface IModeChoice {
 
 export interface IPlanGraphOptions {
   input: string
+  // Without it, config.memory's session (`sessionId`, else config.sessionId) is read.
   history?: IConversationTurn[]
+  sessionId?: string
   signal?: AbortSignal
   /**
    * 'tiers': the graph may name the model tiers as workers, never a subagent tool (a host that

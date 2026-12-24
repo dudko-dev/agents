@@ -3,12 +3,18 @@ import {
   pageContextKeys,
   pageContextNote,
   resolvePageContextConfig,
+  withPageContextNote,
 } from './page-context-shared.ts'
 import { randomUUID } from 'node:crypto'
 import { rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { createActionRecorder, type IActionRecorder } from './action-record.ts'
+import {
+  createActionRecorder,
+  neutralizeActionRecords,
+  withActionRecord,
+  type IActionRecorder,
+} from './action-record.ts'
 import { compactionMaxTokens } from './call-options.ts'
 import {
   compactHistory,
@@ -18,7 +24,9 @@ import {
   resolveCompaction,
   summarizeTrace,
   toolDefinitionTokens,
+  type ICompactHistoryResult,
 } from './compaction.ts'
+import { DEFAULT_SESSION_ID, SessionLog, sessionIdOf } from './context-store.ts'
 import { portOf, type RunControlPort } from './control.ts'
 import { runContext } from './context.ts'
 import { executeStepAttempt } from './executor.ts'
@@ -401,6 +409,10 @@ interface IRunFrame {
   held?: IHeldRunLease
   // persistence.journal: this run's scope (journal.ts).
   journal?: IJournalScope
+  // config.memory: the run's session (context-store.ts). A helper's run has none.
+  session?: SessionLog
+  // What the run's tools did so far (action-record.ts).
+  actionRecord: () => string | undefined
 }
 
 export const runAgentLoop = async (
@@ -409,6 +421,7 @@ export const runAgentLoop = async (
 ): Promise<IAgentRunResult> => {
   // Before anything is spent: a hand-made object in place of createRunControl() is refused.
   const port = portOf(options.control)
+  const sessionId = sessionIdOf(options.sessionId, 'sessionId')
   const runId = runIdOf(options)
   // config.runLease: taken before anything of the run happens - its snapshot is read under it.
   // A refusal throws here: nothing ran, nothing was written.
@@ -417,12 +430,23 @@ export const runAgentLoop = async (
   // What the turn DID, read from its own events as they are dispatched (and, resuming, from the
   // calls of the steps already done): the result carries it - and so does what a run throws.
   let actions: IActionRecorder | undefined
+  let session: SessionLog | undefined
   try {
     // A caller's id for a fresh run: read under the lease, before anything is written.
     if (options.runId !== undefined) {
       await assertRunIdFree(ctx, runId)
     }
     const resumed = await resolveResume(ctx, options)
+    // config.memory: the person's session - never a helper's. A resumed run keeps its own.
+    if (ctx.config.memory && !ctx.spawn) {
+      session = new SessionLog(
+        ctx.config.memory,
+        (typeof resumed?.sessionId === 'string' && resumed.sessionId) ||
+          (sessionId ?? ctx.config.sessionId ?? DEFAULT_SESSION_ID),
+        (message) => warnOutside(message),
+        () => Boolean(held?.lost),
+      )
+    }
     const attempt = resumed ? resumeAttemptOf(resumed) : 1
     const recorder = createActionRecorder()
     for (const done of resumed?.trace ?? []) for (const call of done.toolCalls) recorder.add(call)
@@ -510,8 +534,10 @@ export const runAgentLoop = async (
               const result = await runAgentLoopInner(ctx, runOptions, resumed, port, {
                 dispatch,
                 attempt,
+                actionRecord: () => recorder.record(),
                 ...(held ? { held } : {}),
                 ...(journal ? { journal } : {}),
+                ...(session ? { session } : {}),
               })
               // The run is over: what it never showed the model goes back to the host.
               if (port) {
@@ -552,7 +578,13 @@ export const runAgentLoop = async (
     const thrown = held?.lost ?? err
     // A run that throws (a stop, a failure) cannot return its result: what it did before it
     // ended goes with the error, for a host that keeps the conversation (actionRecordOf).
-    carryActionRecord(thrown, actions?.record())
+    const record = actions?.record()
+    carryActionRecord(thrown, record)
+    // The session keeps a turn that never answered when it did something (a tool ran).
+    if (session && record) {
+      const stopped = options.signal?.aborted || isAbortError(err)
+      await session.answer(withActionRecord('', record, stopped ? 'stopped' : 'failed'))
+    }
     throw thrown
   } finally {
     await held?.release(warnOutside)
@@ -724,6 +756,11 @@ const runAgentLoopInner = async (
       proxiedCtx.emit({ type: 'message.delivered', id: m.id, text: m.text, at })
       // A context sent with the message replaces the run's: only the latest one is shown.
       const pageContext = m.context ? cleanPageContext(m.context, pageContextConfig) : undefined
+      // Queued behind the run's earlier writes, so it lands before the answer.
+      void frame.session?.append(
+        'user',
+        withPageContextNote(neutralizeActionRecords(m.text), pageContext),
+      )
       if (pageContext) {
         state.pageContext = pageContext
         proxiedCtx.emit({
@@ -818,9 +855,9 @@ const runAgentLoopInner = async (
   // compacted copy; the caller's array is never mutated and gets the copy
   // back as result.compactedHistory.
   let compactedHistory: IConversationTurn[] | undefined
-  if (!resumed && history?.length && compaction.auto) {
-    const r = await compactHistory(
-      history,
+  const compactTurns = async (turns: IConversationTurn[]) =>
+    compactHistory(
+      turns,
       stageModel(ctx, 'compaction', ctx.config.compaction?.model ?? ctx.synthesizerModel),
       {
         thresholdTokens: compaction.thresholdTokens,
@@ -833,16 +870,39 @@ const runAgentLoopInner = async (
         onUsage: (usage) => proxiedCtx.emit({ type: 'usage', phase: 'compact', usage }),
       },
     )
+  const emitCompacted = (r: ICompactHistoryResult): void =>
+    proxiedCtx.emit({
+      type: 'context.compacted',
+      scope: 'history',
+      beforeTokens: r.beforeTokens,
+      afterTokens: r.afterTokens,
+    })
+  // config.memory: the stored session is what a fresh run reads when the host passed no history
+  // of its own (read before the run's own turn is added).
+  const { session } = frame
+  const stored =
+    session && !resumed && options.history === undefined ? await session.read() : undefined
+  if (stored?.turns.length) {
+    history = stored.turns
+  }
+  if (!resumed && history?.length && compaction.auto) {
+    const r = await compactTurns(history)
     if (r.compacted) {
       history = r.history
-      compactedHistory = r.history
-      proxiedCtx.emit({
-        type: 'context.compacted',
-        scope: 'history',
-        beforeTokens: r.beforeTokens,
-        afterTokens: r.afterTokens,
-      })
+      // A stored session is rewritten; a history the host passed goes back to the host.
+      if (stored) {
+        await session?.rewrite(stored, r.history)
+      } else {
+        compactedHistory = r.history
+      }
+      emitCompacted(r)
     }
+  }
+  // What was said goes into the session before anything answers it (a resumed run's is there).
+  const remember = async (text: string, pageContext: IRunState['pageContext']): Promise<void> =>
+    session?.append('user', withPageContextNote(neutralizeActionRecords(text), pageContext))
+  if (!resumed) {
+    await remember(input, state.pageContext)
   }
 
   // Automatic trace compaction, before each executor / replanner /
@@ -1096,6 +1156,7 @@ const runAgentLoopInner = async (
       ? { questionsAsked: state.askUser.asked.count }
       : {}),
     attempt,
+    ...(frame.session ? { sessionId: frame.session.id } : {}),
     ...(held ? { leaseOwner: held.owner } : {}),
     ...extra,
   })
@@ -1771,6 +1832,7 @@ const runAgentLoopInner = async (
   }
   warnUnusedAnswers()
   proxiedCtx.emit({ type: 'final', text })
+  await frame.session?.answer(withActionRecord(text, frame.actionRecord()))
   await callPersistence(
     'onRunComplete',
     buildSnapshot('complete', {
@@ -1778,6 +1840,14 @@ const runAgentLoopInner = async (
       completedAt: Date.now(),
     }),
   )
+  // The stored session, with this turn in it, is compacted for the next run.
+  if (session && compaction.auto && !signal?.aborted) {
+    const after = await session.read()
+    const r = after.turns.length ? await compactTurns(after.turns) : undefined
+    if (r?.compacted && (await session.rewrite(after, r.history))) {
+      emitCompacted(r)
+    }
+  }
 
   return {
     runId,
