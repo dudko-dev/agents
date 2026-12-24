@@ -406,6 +406,7 @@ final class StoreCore {
       }).toJS;
       await _checkVersion();
       await finishMarks();
+      heldReleases(name, now());
     } on StorageError catch (e) {
       refused = e.message;
       refusedCode = e.code;
@@ -540,6 +541,7 @@ final class StoreCore {
         return r;
       });
       holdReleases(name, released);
+      if (op == 'blobs.collect') heldReleases(name, now());
       return result;
     }
 
@@ -646,6 +648,8 @@ final class StoreCore {
           done.add(release);
         }
       }
+      // Newest first: the oldest of the untouched are what has been referred to for long, and from
+      // that end they would use up the looks before an unreferenced one is reached.
       final untouched = await tx.scan(
         blobs,
         index: 'touched',
@@ -995,7 +999,11 @@ final class StoreCore {
       tx.tick();
       await tx.del(table('blob_refs'), [owner, sha, kind, holder]);
       final full = tx.kept != null && writtenAt != null;
-      if (full && await _freeBlob(tx, owner, sha, writtenAt)) continue;
+      if (full && await _freeBlob(tx, owner, sha, writtenAt)) {
+        // Another holder of this delete may have listed them.
+        tx.released.remove('$owner/$sha');
+        continue;
+      }
       if (writtenAt == null) {
         await touchBlob(tx, owner, sha);
       } else {

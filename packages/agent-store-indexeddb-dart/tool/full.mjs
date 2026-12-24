@@ -884,7 +884,7 @@ Object.assign(scenarios, {
     same((await left(page, sha)).bigBytes, true, 'kept')
   },
 
-  'a list of releases lasts a day, a damaged one is ignored, the database takes them along': async ({
+  'a list of releases lasts a day, a damaged one goes, the database takes them along': async ({
     tab,
   }) => {
     const page = await tab()
@@ -907,21 +907,78 @@ Object.assign(scenarios, {
     same(await write(page), 'ok', 'beside damaged lists')
     same((await left(page, sha)).bigBytes, false, 'taken')
     same(await code(page, 'files.delete', { ns: 'w', path: 'shared.bin' }), 'ok', 'shared.bin')
-    same((await lists(page)).length, 4, 'two damaged, another owner, one new')
+    same((await lists(page)).length, 2, 'the damaged two went: another owner, one new')
     await later(page, 86_400_000)
     await page.evaluate(() => __full.fill())
     await write(page, 'last')
-    // The two damaged entries are left; the day-old list is gone.
-    same(
-      (await lists(page)).sort(),
-      ['dudko-agent-store:full:free:cut', 'dudko-agent-store:full:free:odd'],
-      'a day on',
-    )
+    same(await lists(page), [], 'a day on')
     await page.evaluate(async () => {
+      localStorage.setItem('dudko-agent-store:full:free:cut', '{')
       await __full.must(__dart.close())
       await __full.must(__dart.openAndDelete('full'))
     })
     same(await lists(page), [], 'the database takes them along')
+  },
+
+  'a store that never fills up keeps no old or damaged release: opening and collect': async ({
+    tab,
+  }) => {
+    const page = await tab()
+    await seed(page)
+    const damaged = () =>
+      page.evaluate(() => localStorage.setItem('dudko-agent-store:full:free:cut', '{'))
+    const held = async () => (await lists(page)).length
+    const remove = (path) => code(page, 'files.delete', { ns: 'w', path })
+    const reopen = () =>
+      page.evaluate(async () => {
+        await __full.must(__dart.close())
+        await __full.must(__dart.open('full'))
+      })
+
+    same(await remove('big.bin'), 'ok', 'big.bin')
+    await damaged()
+    await reopen()
+    same(await held(), 1, 'the release of a moment ago stays')
+    await later(page, 86_400_000)
+    await reopen()
+    same(await held(), 0, 'a day old at the opening')
+
+    same(await remove('shared.bin'), 'ok', 'shared.bin')
+    await later(page, 86_400_000)
+    await damaged()
+    same(await held(), 2, 'before the collect')
+    same(await code(page, 'blobs.collect', {}), 'ok', 'collect')
+    same(await held(), 0, 'after the collect')
+  },
+
+  'bytes a delete on a full store takes itself leave no release listed': async ({ tab, limit }) => {
+    const page = await tab()
+    await seed(page)
+    const sha = await page.evaluate(async () => {
+      const { call, data } = __full
+      const sha = (await call('blobs.put', { data: data(10_000) })).sha256
+      await call('messages.saveChat', {
+        id: 'twice',
+        title: 'twice',
+        createdAt: 1,
+        contentAt: 2,
+        messages: [0, 1].map((i) => ({
+          json: { id: `twice-${i}`, role: 'user' },
+          blobRefs: [sha],
+        })),
+      })
+      return sha
+    })
+    await later(page)
+    await page.evaluate(() => __full.fill())
+    await overfull(page, limit)
+    same(await code(page, 'chats.delete', { id: 'twice' }), 'ok', 'the delete')
+    same(
+      await page.evaluate((sha) => __full.call('blobs.has', { sha256: sha }), sha),
+      { exists: false },
+      'the bytes went',
+    )
+    same(await lists(page), [], 'nothing listed')
   },
 
   'a list of releases takes the room of the marks only where they leave it': async ({

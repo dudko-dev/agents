@@ -204,8 +204,10 @@ const readReleases = (database: string, stored: string): Release[] | null => {
 }
 
 /**
- * What deletes of `database` released. A release is forgotten after a day: the collector takes the
- * bytes then. A damaged entry is skipped.
+ * What deletes of `database` released, after the lists are pruned: a release is forgotten after a
+ * day (the collector takes those bytes then, so what it removed is forgotten too), and an entry
+ * this code cannot read is removed. Only localStorage is read. The opening and a `blobs.collect`
+ * call it too: a store that never fills up would otherwise keep every entry.
  */
 export const heldReleases = (database: string, now: number): Released[] => {
   const storage = webStorage()
@@ -214,8 +216,7 @@ export const heldReleases = (database: string, now: number): Released[] => {
     return keysOf(storage, releasesOf(database)).flatMap((key) => {
       const stored = storage.getItem(key)
       const releases = stored === null ? null : readReleases(database, stored)
-      if (releases === null) return []
-      const kept = releases.filter((r) => now - r.at < BLOB_GRACE_MS)
+      const kept = releases?.filter((r) => now - r.at < BLOB_GRACE_MS) ?? []
       if (kept.length === 0) storage.removeItem(key)
       return kept.length === 0 ? [] : [{ key, releases: kept }]
     })

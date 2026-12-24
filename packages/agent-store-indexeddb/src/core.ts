@@ -511,6 +511,7 @@ export class StoreCore {
       await this.#checkVersion()
       // Before anything is read: what was deleted on a full store has its tombstone again.
       await this.finishMarks()
+      heldReleases(this.name, this.now())
     } catch (e) {
       if (e instanceof StorageError) {
         this.refused = e.message
@@ -647,6 +648,7 @@ export class StoreCore {
         return r
       })
       holdReleases(this.name, released)
+      if (op === 'blobs.collect') heldReleases(this.name, this.now())
       return result
     }
     const attempt = async () => {
@@ -722,6 +724,8 @@ export class StoreCore {
           done.add(release)
         }
       }
+      // Newest first: the oldest of the untouched are what has been referred to for long, and from
+      // that end they would use up the looks before an unreferenced one is reached.
       const untouched = await tx.scan(blobs, {
         index: 'touched',
         lower: [owner],
@@ -1136,7 +1140,11 @@ export class StoreCore {
       tx.tick()
       await tx.del(table('blob_refs'), [owner, sha, kind, holder])
       const full = tx.kept !== null && writtenAt !== undefined
-      if (full && (await this.#freeBlob(tx, owner, sha, writtenAt))) continue
+      if (full && (await this.#freeBlob(tx, owner, sha, writtenAt))) {
+        // Another holder of this delete may have listed them.
+        tx.released.delete(`${owner}/${sha}`)
+        continue
+      }
       if (writtenAt === undefined) await this.touchBlob(tx, owner, sha)
       else await this.#release(tx, owner, sha)
     }

@@ -175,8 +175,10 @@ List<Release>? _readReleases(String database, String stored) {
   }
 }
 
-/// What deletes of [database] released. A release is forgotten after a day: the collector takes the
-/// bytes then. A damaged entry is skipped.
+/// What deletes of [database] released, after the lists are pruned: a release is forgotten after a
+/// day (the collector takes those bytes then, so what it removed is forgotten too), and an entry
+/// this code cannot read is removed. Only localStorage is read. The opening and a `blobs.collect`
+/// call it too: a store that never fills up would otherwise keep every entry.
 List<Released> heldReleases(String database, int now) {
   final storage = _webStorage();
   if (storage == null) return const [];
@@ -185,9 +187,8 @@ List<Released> heldReleases(String database, int now) {
     for (final key in _keysOf(storage, _releasesOf(database))) {
       final stored = storage.getItem(key);
       final releases = stored == null ? null : _readReleases(database, stored);
-      if (releases == null) continue;
       final kept = [
-        for (final r in releases)
+        for (final r in releases ?? const <Release>[])
           if (now - r.at < blobGraceMs) r,
       ];
       if (kept.isEmpty) {

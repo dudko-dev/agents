@@ -165,8 +165,10 @@ refused write at once: it makes room and tries that write once more.
   younger than either rule takes.
 - **One retry.** With nothing to take the write answers as it did, after that one look.
 - **The list only hurries.** It shares the marks' room and gives way to them; an entry is kept a
-  day; a damaged one is ignored; deleting the database removes them. Without it (no `localStorage`,
-  no room in it) a delete goes as ever, and the second rule reaches the bytes an hour on.
+  day; one older, and a damaged one, is removed at the opening, after a `blobs.collect` and by a
+  refused write (from `localStorage` alone); deleting the database removes them all. Without it (no
+  `localStorage`, no room in it) a delete goes as ever, and the second rule reaches the bytes an
+  hour on.
 - These are the other exceptions to the collector's 24 hours. `tombstones.scrub` makes no room.
   SQLite makes none either: a write refused there answers as before, and bytes leave with
   `blobs.collect`.

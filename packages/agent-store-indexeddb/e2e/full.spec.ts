@@ -948,7 +948,7 @@ test('a refused write never takes the bytes it names', async () => {
   })
 })
 
-test('a list of releases lasts a day, a damaged one is ignored, the database takes them along', async () => {
+test('a list of releases lasts a day, a damaged one goes, the database takes them along', async () => {
   await onDevice(async ({ tab }) => {
     const page = await tab()
     const sha = await seed(page, 'full')
@@ -970,19 +970,82 @@ test('a list of releases lasts a day, a damaged one is ignored, the database tak
     expect(await call(page, ...WRITE)).toBe('ok')
     expect(await left(page, sha)).toMatchObject({ bigBytes: false })
     expect(await call(page, 'files.delete', { ns: 'w', path: 'shared.bin' })).toBe('ok')
-    expect(await page.evaluate(() => __full.lists())).toHaveLength(4)
+    // The damaged two went with that look; the other owner's and the new one are there.
+    expect(await page.evaluate(() => __full.lists())).toHaveLength(2)
     await page.evaluate(() => __full.later(86_400_000))
     await page.evaluate(() => __full.fill((globalThis as any).__store))
     await call(page, 'kv.put', { ns: 'n', key: 'last', json: 'x'.repeat(100_000) })
-    // The two damaged entries are left; the day-old list is gone.
-    expect((await page.evaluate(() => __full.lists())).sort()).toEqual([
-      'dudko-agent-store:full:free:cut',
-      'dudko-agent-store:full:free:odd',
-    ])
+    expect(await page.evaluate(() => __full.lists())).toEqual([])
     await page.evaluate(async () => {
+      localStorage.setItem('dudko-agent-store:full:free:cut', '{')
       await (globalThis as any).__store.close()
       await __lib.IndexedDbStorage.deleteDatabase('full')
     })
+    expect(await page.evaluate(() => __full.lists())).toEqual([])
+  })
+})
+
+test('a store that never fills up keeps no old or damaged release: opening and collect', async () => {
+  await onDevice(async ({ tab }) => {
+    const page = await tab()
+    await seed(page, 'full')
+    const damaged = () =>
+      page.evaluate(() => localStorage.setItem('dudko-agent-store:full:free:cut', '{'))
+    const lists = async () => (await page.evaluate(() => __full.lists())).length
+    const remove = (path: string) => call(page, 'files.delete', { ns: 'w', path })
+    const aDayOn = () => page.evaluate(() => __full.later(86_400_000))
+    const reopen = () =>
+      page.evaluate(async () => {
+        await (globalThis as any).__store.close()
+        ;(globalThis as any).__store = await __lib.StoreCore.open('full', { clock: __full.now })
+      })
+
+    expect(await remove('big.bin')).toBe('ok')
+    await damaged()
+    await reopen()
+    // The release of a moment ago stays.
+    expect(await lists()).toBe(1)
+    await aDayOn()
+    await reopen()
+    expect(await lists()).toBe(0)
+
+    expect(await remove('shared.bin')).toBe('ok')
+    await aDayOn()
+    await damaged()
+    expect(await lists()).toBe(2)
+    expect(await call(page, 'blobs.collect', {})).toBe('ok')
+    expect(await lists()).toBe(0)
+  })
+})
+
+test('bytes a delete on a full store takes itself leave no release listed', async () => {
+  await onDevice(async ({ tab, limit }) => {
+    const page = await tab()
+    await seed(page, 'full')
+    const sha = await page.evaluate(async () => {
+      const store = (globalThis as any).__store
+      const sha = (await store.call('blobs.put', { data: __full.data(10_000) })).sha256
+      await store.call('messages.saveChat', {
+        id: 'twice',
+        title: 'twice',
+        createdAt: 1,
+        contentAt: 2,
+        messages: [0, 1].map((i) => ({
+          json: { id: `twice-${i}`, role: 'user' },
+          blobRefs: [sha],
+        })),
+      })
+      return sha as string
+    })
+    await page.evaluate(() => __full.later())
+    await page.evaluate(() => __full.fill((globalThis as any).__store))
+    await overfull(page, limit)
+    expect(await call(page, 'chats.delete', { id: 'twice' })).toBe('ok')
+    const has = await page.evaluate(
+      (sha) => (globalThis as any).__store.call('blobs.has', { sha256: sha }),
+      sha,
+    )
+    expect(has).toEqual({ exists: false })
     expect(await page.evaluate(() => __full.lists())).toEqual([])
   })
 })
