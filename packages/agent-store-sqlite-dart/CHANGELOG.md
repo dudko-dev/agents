@@ -13,6 +13,13 @@
 - Several processes that open the same new database at the same moment no longer fail with
   "database is locked": the change to WAL, which SQLite refuses at once while another process
   writes, is tried again for as long as the busy timeout.
+- What a delete or an overwrite removes no longer stays in the database's files. The connection has
+  `secure_delete` on, so the space freed is filled with zeros, and the WAL, which still holds pages
+  as they were, is emptied by `close` and once `SqliteStorage` has had no call for 2 seconds
+  (`truncateWalAfter`; null for only at `close`). `SqliteStore.truncateWal()` does it on demand. It
+  waits for nobody: with another connection in the way it is tried again later. Not covered: space
+  freed by an earlier version (nothing runs `VACUUM`), a blob's files (deleted, not overwritten)
+  and the old blocks a file system or a flash disk keeps.
 
 ## 0.1.0
 

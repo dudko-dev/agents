@@ -88,6 +88,13 @@ backend) and passes it in.** `dudko_agent_flutter` does exactly that.
 - **Chats by message.** A chat is a header and separate message rows, read in `ord` order;
   `messages.saveChat` merges what another window saved meanwhile by the contract's rules
   (a port of `reference/merge.ts`, held to the same fixtures; the merge is in `dudko_agent_store`).
+- **What is removed does not stay in the database.** `secure_delete` is on: what a delete or an
+  overwrite frees is filled with zeros, also the pages a large value had to itself (`FAST` would
+  leave those). The WAL still holds pages as they were until it is emptied: `close` does that, and
+  `SqliteStorage` does once it has had no call for 2 seconds (`truncateWalAfter`), without waiting
+  for another connection (with one in the way it tries again). Not covered: space freed by an
+  earlier version (nothing runs `VACUUM`), a blob's files (deleted, not overwritten) and the old
+  blocks a file system or a flash disk keeps.
 
 ## The SQLite library
 

@@ -40,6 +40,10 @@ final class SqliteStore {
     return out;
   }
 
+  /// Empties the WAL, which still holds pages as they were before a delete or an overwrite.
+  /// Nobody is waited for: false when another connection was in the way. [close] does it too.
+  bool truncateWal() => _core.truncateWal();
+
   void close() => _core.close();
 }
 
@@ -62,11 +66,16 @@ final class SqliteStorage implements StorageBackend {
   ///
   /// [scrubAfter] is how long after the opening the store blanks what old tombstones still hold
   /// ([scrubTombstones]), so that it is not in the way of the first screen; null for not at all.
+  ///
+  /// [truncateWalAfter] is how long the store is left without a call before its WAL, which still
+  /// holds what was there before a delete or an overwrite, is emptied ([SqliteStore.truncateWal]);
+  /// null for only at [close].
   static Future<SqliteStorage> open(
     String path, {
     int busyTimeoutMs = 15000,
     String? blobDir,
     Duration? scrubAfter = const Duration(seconds: 3),
+    Duration? truncateWalAfter = const Duration(seconds: 2),
   }) async {
     final ready = ReceivePort();
     final exit = ReceivePort();
@@ -75,6 +84,7 @@ final class SqliteStorage implements StorageBackend {
       path,
       busyTimeoutMs,
       blobDir,
+      truncateWalAfter,
     ], onExit: exit.sendPort);
     final first = await ready.first;
     ready.close();
@@ -190,12 +200,26 @@ final class SqliteStorage implements StorageBackend {
     final inbox = ReceivePort();
     ready.send(inbox.sendPort);
     SendPort? out;
+    final after = init[4] as Duration?;
+    Timer? idle;
+    // Once no call has come for [after]; again later while another connection is in the way.
+    void whenIdle() {
+      idle?.cancel();
+      if (after == null) return;
+      idle = Timer(after, () {
+        if (!store.truncateWal()) whenIdle();
+      });
+    }
+
+    // Also with no call at all: a process that was killed leaves its WAL.
+    whenIdle();
     inbox.listen((m) {
       if (m is SendPort) {
         out = m;
         return;
       }
       if (m == null) {
+        idle?.cancel();
         store.close();
         inbox.close();
         return;
@@ -215,6 +239,7 @@ final class SqliteStorage implements StorageBackend {
         ...reply,
         [for (final n in store.takeNotices()) n.toJson()],
       ]);
+      whenIdle();
     });
   }
 }
