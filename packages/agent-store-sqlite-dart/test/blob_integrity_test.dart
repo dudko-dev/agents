@@ -12,6 +12,7 @@ import 'package:dudko_agent_store_sqlite/dudko_agent_store_sqlite.dart';
 import 'package:dudko_agent_store_sqlite/src/blob_files.dart';
 import 'package:dudko_agent_store_sqlite/src/core.dart';
 import 'package:dudko_agent_store_sqlite/src/dir_sync.dart';
+import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
 import 'support/contract.dart';
@@ -37,6 +38,8 @@ void main() {
     BlobFiles.beforeStat = null;
     BlobFiles.beforeList = null;
     BlobFiles.beforeDelete = null;
+    BlobFiles.whileWriting = null;
+    BlobFiles.beforeRename = null;
     BlobFiles.syncDir = fsyncDirectory;
     core.close();
     dir.deleteSync(recursive: true);
@@ -355,6 +358,147 @@ void main() {
       };
       core.sweepOrphans('local');
       expect(core.blobs.blobsOf('local'), [t.bad]);
+    });
+  });
+
+  group('a put over an unfinished upload', () {
+    const text = 'abcdefghi';
+    final sha = _sha(text);
+
+    /// Two parts of an upload that was never committed.
+    void begin() {
+      core.call('blobs.begin', {'sha256': sha, 'size': 9});
+      core.call('blobs.putPart', {'sha256': sha, 'index': 0, 'data': _b64('abc')});
+      core.call('blobs.putPart', {'sha256': sha, 'index': 1, 'data': _b64('def')});
+    }
+
+    /// Every file of the blob and what is in it.
+    Map<String, String> files() => {
+      for (final f in Directory(core.blobs.dirOf('local', sha)).listSync().whereType<File>())
+        f.uri.pathSegments.last: f.readAsStringSync(),
+    };
+
+    /// The upload is as it was, and can be finished.
+    void expectUntouched() {
+      expect(files(), {'0.part': 'abc', '1.part': 'def'});
+      expect(core.db.autocommit, isTrue, reason: 'no transaction is left open');
+      expect(core.call('blobs.begin', {'sha256': sha, 'size': 9}), {
+        'state': 'incomplete',
+        'parts': 2,
+      });
+      core.call('blobs.putPart', {'sha256': sha, 'index': 2, 'data': _b64('ghi')});
+      expect(core.call('blobs.commit', {'sha256': sha}), {'size': 9});
+      expect(core.call('blobs.get', {'sha256': sha}), {'data': _b64(text), 'size': 9});
+    }
+
+    void putFails([Matcher error = const TypeMatcher<FileSystemException>()]) =>
+        expect(() => core.call('blobs.put', {'data': _b64(text)}), throwsA(error));
+
+    test('a file that cannot be opened loses none of its parts', () {
+      begin();
+      // A directory where the temporary file of this put goes.
+      Directory('${core.blobs.dirOf('local', sha)}/0.tmp-$pid').createSync();
+      putFails();
+      expectUntouched();
+    });
+
+    test('a disk that fills up half way loses none of them, and nothing is left of the try', () {
+      begin();
+      BlobFiles.whileWriting = (_) => throw const FileSystemException('no space left on device');
+      putFails();
+      BlobFiles.whileWriting = null;
+      expectUntouched();
+    });
+
+    test('a file that cannot be renamed into place loses none of them', () {
+      begin();
+      BlobFiles.beforeRename = (_, _) => throw const FileSystemException('cannot rename');
+      putFails();
+      BlobFiles.beforeRename = null;
+      expectUntouched();
+    });
+
+    test('a directory that cannot be flushed loses none of them', () {
+      begin();
+      BlobFiles.syncDir = (p) => throw FileSystemException('cannot flush', p);
+      expect(
+        () => core.call('blobs.put', {'data': _b64(text)}),
+        throwsA(isA<FileSystemException>()),
+      );
+      BlobFiles.syncDir = fsyncDirectory;
+      expectUntouched();
+    });
+
+    test('a COMMIT that fails (the disk filled up after the file) loses none of them', () {
+      begin();
+      final other = sqlite3.open(path)..execute('PRAGMA busy_timeout = 0');
+      addTearDown(other.close);
+      // Whether the write lock was held each time the files were flushed, the undoing included.
+      final held = <bool>[];
+      BlobFiles.syncDir = (p) {
+        try {
+          other.execute('BEGIN IMMEDIATE');
+          other.execute('ROLLBACK');
+          held.add(false);
+        } on SqliteException {
+          held.add(true);
+        }
+        fsyncDirectory(p);
+      };
+      core.db.commitFilter = () => false;
+      putFails(isA<SqliteException>());
+      core.db.commitFilter = null;
+      expect(held, [true, true], reason: 'the write, then the parts put back');
+      BlobFiles.syncDir = fsyncDirectory;
+      expectUntouched();
+    });
+
+    test('a COMMIT that fails leaves alone a blob another call finished meanwhile', () {
+      begin();
+      final other = StoreCore.open(path, StoreOptions(clock: () => 1000));
+      addTearDown(other.close);
+      core.db.commitFilter = () => false;
+      core.beforeLockRetaken = () => other.call('blobs.put', {'data': _b64(text)});
+      putFails(isA<SqliteException>());
+      core.db.commitFilter = null;
+      core.beforeLockRetaken = null;
+      expect(files(), {'0.part': text});
+      expect(core.call('blobs.get', {'sha256': sha}), {'data': _b64(text), 'size': 9});
+    });
+
+    test('a failure takes back a part 0 that was not there before', () {
+      core.call('blobs.begin', {'sha256': sha, 'size': 9});
+      core.call('blobs.putPart', {'sha256': sha, 'index': 1, 'data': _b64('def')});
+      BlobFiles.syncDir = (p) => throw FileSystemException('cannot flush', p);
+      putFails();
+      expect(files(), {'1.part': 'def'});
+    });
+
+    test('a part that cannot be written leaves no temporary file', () {
+      begin();
+      BlobFiles.beforeRename = (_, _) => throw const FileSystemException('cannot rename');
+      expect(
+        () => core.call('blobs.putPart', {'sha256': sha, 'index': 2, 'data': _b64('ghi')}),
+        throwsA(isA<FileSystemException>()),
+      );
+      BlobFiles.beforeRename = null;
+      expectUntouched();
+    });
+
+    test('parts a crash left set aside are no parts, and the collector removes them', () {
+      core.call('blobs.put', {'data': _b64(text)});
+      final stale = File('${core.blobs.dirOf('local', sha)}/1.old-4242')..writeAsStringSync('def');
+      expect(core.call('blobs.get', {'sha256': sha}), {'data': _b64(text), 'size': 9});
+      core.call('blobs.collect', {});
+      expect(stale.existsSync(), isFalse);
+      expect(files(), {'0.part': text});
+    });
+
+    test('one that succeeds leaves the whole as the only file', () {
+      begin();
+      expect(core.call('blobs.put', {'data': _b64(text)}), {'sha256': sha, 'size': 9});
+      expect(files(), {'0.part': text});
+      expect(core.call('blobs.get', {'sha256': sha}), {'data': _b64(text), 'size': 9});
     });
   });
 

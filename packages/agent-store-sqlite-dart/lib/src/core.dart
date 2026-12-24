@@ -59,6 +59,7 @@ final class Tx {
   final List<StorageNotice> pending = [];
   final List<void Function()> afterRows = [];
   final List<void Function()> afterCommit = [];
+  final List<void Function(bool lockRetaken)> onFailure = [];
 
   /// A row is about to be written: the armed crash fires here.
   void tick([int rows = 1]) {
@@ -79,6 +80,10 @@ final class Tx {
   /// Work done once the call has committed (clearing what it left behind). A failure of it does not
   /// undo the call: the next collection does the same work again.
   void afterCommitDo(void Function() work) => afterCommit.add(work);
+
+  /// Takes back what the call did to files, if it does not commit. Run under the write lock;
+  /// `lockRetaken` when a failed COMMIT let the lock go first, so others may have written since.
+  void onFailureDo(void Function(bool lockRetaken) undo) => onFailure.add(undo);
 }
 
 final class StoreCore {
@@ -97,6 +102,10 @@ final class StoreCore {
 
   /// Armed by a test: the next writing call dies before writing its row `crashAt + 1`.
   int? crashAt;
+
+  /// A test's look at the moment a failed COMMIT has let the write lock go and it is not yet
+  /// taken again.
+  void Function()? beforeLockRetaken;
 
   /// The notices of committed calls, until someone takes them.
   final List<StorageNotice> notices = [];
@@ -359,11 +368,31 @@ final class StoreCore {
       }
       return result;
     } catch (_) {
+      _takeBack(tx);
       if (!db.autocommit) db.execute('ROLLBACK');
       rethrow;
     } finally {
       // The armed crash is used up by the first call that writes (died or not).
       if (crashAt != null && (tx.writes > 0 || tx.fired)) crashAt = null;
+    }
+  }
+
+  /// A call that will not commit changes nothing: what it did to files is undone under the write
+  /// lock. A COMMIT that failed (a full disk) may have ended the transaction, lock and all: the
+  /// lock is taken again first.
+  void _takeBack(Tx tx) {
+    if (tx.onFailure.isEmpty) return;
+    try {
+      final retaken = db.autocommit;
+      if (retaken) {
+        beforeLockRetaken?.call();
+        db.execute('BEGIN IMMEDIATE');
+      }
+      for (final undo in tx.onFailure) {
+        undo(retaken);
+      }
+    } catch (_) {
+      // The call answers with its own error.
     }
   }
 
