@@ -435,8 +435,11 @@ whole suite on both).
 The code is in `lib/storage/`: `AppStorage` (what the app keeps, `PortStorage` or
 `SembastStorage`), `Records` (the app's keyed records over `kv`, `skills`, `memory` or a sembast
 store; the ports have no transaction, so a change that reads and then writes goes through a
-`ChangeLock`), `PortVectorStore`, `putChatRecord` (a restored chat is written as it was) and
-`SwappableBackend` (the backend the stores hold, replaceable for "Delete everything").
+`ChangeLock`), `PortVectorStore`, `putChatRecord` (a restored chat is written as it was),
+`SwappableBackend` (the backend the stores hold, replaceable for "Delete everything") and
+`BlobCollector` (`blob_collect.dart`): the bytes of deleted files are removed by the store's
+`blobs.collect`, asked for after the first screen and after a delete. What a delete releases goes
+a day or more later (the contract's 24 hour grace); a blob something refers to never does.
 
 ## Languages
 

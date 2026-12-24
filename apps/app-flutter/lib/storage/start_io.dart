@@ -472,7 +472,13 @@ Future<StorageStart> _ports(
 ) async {
   await session.release();
   final storage = _portsOver(store, files);
-  return StorageStart(storage, afterFirstFrame: () => _lookAtOld(storage.backend, files, o));
+  return StorageStart(
+    storage,
+    afterFirstFrame: () {
+      storage.collectBlobs();
+      return _lookAtOld(storage.backend, files, o);
+    },
+  );
 }
 
 PortStorage _portsOver(SqliteStorage store, StorageFiles files) {
