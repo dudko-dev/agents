@@ -11,6 +11,7 @@ import {
   type GeminiReply,
 } from './providers.ts'
 import { expect, test } from './test.ts'
+import { readIndex } from './saved.ts'
 
 /**
  * The message box's limit over the BUILT app (the composer's `longText`, 4,000 characters): a
@@ -89,26 +90,7 @@ const workspace = async (page: Page): Promise<string[]> => {
 }
 
 /** The documents the search index holds, read without ever making its database. */
-const indexed = (page: Page): Promise<string[]> =>
-  page.evaluate(async () => {
-    const name = 'agent-app-knowledge'
-    if (!(await indexedDB.databases()).some((d) => d.name === name)) return []
-    const db = await new Promise<IDBDatabase>((ok, ko) => {
-      const r = indexedDB.open(name)
-      r.onsuccess = () => ok(r.result)
-      r.onerror = () => ko(r.error)
-    })
-    try {
-      if (!db.objectStoreNames.contains('docs')) return []
-      return await new Promise<string[]>((ok) => {
-        const r = db.transaction('docs').objectStore('docs').getAllKeys()
-        r.onsuccess = () => ok((r.result as string[]).map(String))
-        r.onerror = () => ok([])
-      })
-    } finally {
-      db.close()
-    }
-  })
+const indexed = async (page: Page) => (await readIndex(page, 'docs')).map(String)
 
 const render = async (page: Page, name: string) => {
   const dir = process.env.LONGTEXT_RENDERS

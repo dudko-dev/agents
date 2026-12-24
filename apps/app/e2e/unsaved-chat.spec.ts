@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { connectGoogle, mockGemini, plan, type GeminiCall } from './providers.ts'
 import { expect, test } from './test.ts'
+import { CHATS_DB, MOVES, refusalsScript, savedChats, slowStore } from './saved.ts'
 
 /**
  * A chat the browser does not save is said, over the BUILT app: a line above the message box for as
@@ -17,22 +18,6 @@ const script = (c: GeminiCall) => {
   if (c.stage === 'replanner') return { text: JSON.stringify({ decision: 'finish', reason: 'ok' }) }
   const asked = /(alpha|bravo|charlie)/i.exec(c.user)?.[1]?.toLowerCase() ?? 'something'
   return { text: `About ${asked}.` }
-}
-
-/** Refuse the chats database's `put` / `delete` while the page's flag says so. */
-const refusals = () => {
-  const flags = window as unknown as { refusePut?: boolean; refuseDelete?: boolean }
-  for (const [op, flag] of [
-    ['put', 'refusePut'],
-    ['delete', 'refuseDelete'],
-  ] as const) {
-    const real = IDBObjectStore.prototype[op] as (...args: unknown[]) => IDBRequest
-    IDBObjectStore.prototype[op] = function (this: IDBObjectStore, ...args: unknown[]) {
-      if (flags[flag] && this.transaction.db.name === 'agent-app-chats')
-        throw new DOMException('refused by the test', 'QuotaExceededError')
-      return real.apply(this, args)
-    } as never
-  }
 }
 
 const refuse = (page: Page, what: 'refusePut' | 'refuseDelete', on: boolean) =>
@@ -50,7 +35,7 @@ const send = async (page: Page, word: string) => {
 }
 
 const start = async (page: Page, answer: typeof script = script) => {
-  await page.addInitScript(refusals)
+  await page.addInitScript({ content: refusalsScript })
   await mockGemini(page, answer)
   await page.goto('./')
   await connectGoogle(page)
@@ -59,21 +44,8 @@ const start = async (page: Page, answer: typeof script = script) => {
 }
 
 /** The saved chats, as their messages' texts. */
-const saved = (page: Page) =>
-  page.evaluate(async () => {
-    const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const r = indexedDB.open('agent-app-chats')
-      r.onsuccess = () => resolve(r.result)
-      r.onerror = () => reject(r.error)
-    })
-    const all = await new Promise<{ messages: { content: string }[] }[]>((resolve, reject) => {
-      const r = db.transaction('chats').objectStore('chats').getAll()
-      r.onsuccess = () => resolve(r.result)
-      r.onerror = () => reject(r.error)
-    })
-    db.close()
-    return all.map((chat) => chat.messages.map((m) => m.content))
-  })
+const saved = async (page: Page) =>
+  (await savedChats(page)).map((chat) => chat.messages.map((m) => String(m.content)))
 
 const whole = ['Tell me about alpha', 'About alpha.', 'Tell me about bravo', 'About bravo.']
 
@@ -118,33 +90,6 @@ test('a chat there is no room for is said, copied, kept when left, and saved whe
   await page.reload()
   await expect(answers(page).last()).toContainText('About bravo.')
 })
-
-/**
- * Make the chats store slow: what is asked of it from now on waits behind a transaction of the
- * test's own, in the order asked, until the returned function lets go.
- */
-const holdChats = async (page: Page) => {
-  await page.evaluate(async () => {
-    const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const r = indexedDB.open('agent-app-chats')
-      r.onsuccess = () => resolve(r.result)
-      r.onerror = () => reject(r.error)
-    })
-    const chats = db.transaction('chats', 'readwrite').objectStore('chats')
-    let held = true
-    Object.assign(window, {
-      letGo: () => {
-        held = false
-        db.close()
-      },
-    })
-    const again = () => {
-      if (held) chats.get('nothing').onsuccess = again
-    }
-    again()
-  })
-  return () => page.evaluate(() => (window as unknown as { letGo: () => void }).letGo())
-}
 
 const deleteAlpha = async (page: Page) => {
   const remove = page.getByRole('button', { name: 'Delete the chat: Tell me about alpha' })
@@ -205,9 +150,14 @@ test('closing or reloading asks first while a chat is unsaved, from any screen, 
   expect(page.isClosed()).toBe(false)
 
   // Back: the line is there at once, and what was held is what is saved once there is room.
+  const tries = () => page.evaluate(() => (window as unknown as { refused: number }).refused)
+  const tried = await tries()
   await backToChat(page)
   await expect(line(page)).toContainText('The storage is full')
   await expect(answers(page)).toHaveCount(2)
+  // The screen tries once by itself as it comes back: refused first, or it takes the room below
+  // and the button goes from under the click.
+  await expect.poll(tries).toBeGreaterThan(tried)
   await refuse(page, 'refusePut', false)
   await line(page).getByRole('button', { name: 'Try again' }).click()
   await expect(line(page)).toHaveCount(0)
@@ -400,12 +350,30 @@ for (const first of ['save', 'delete'] as const) {
     await start(page)
     await send(page, 'alpha')
     await expect.poll(() => saved(page)).toHaveLength(1)
-    const letGo = await holdChats(page)
-    if (first === 'save') await send(page, 'bravo')
+    // The new store is one database with one queue of writes: what holds its chats holds every
+    // write of the run too. So there the save held is the one the run's end asks for, and a
+    // message sent behind a held delete is not waited for before the storage goes on.
+    const letGo = await slowStore(
+      page,
+      'chats',
+      MOVES && first === 'save' ? 'the end of the next run' : 'the next write',
+    )
+    if (first === 'save') {
+      await send(page, 'bravo')
+      // The save is the one held up, not one that was over already.
+      await expect
+        .poll(() => page.evaluate(() => (window as unknown as { queued: number }).queued))
+        .toBeGreaterThan(0)
+    }
     await deleteAlpha(page)
     // A delete waits this long for a save under way, and holds new ones back no longer.
     await page.waitForTimeout(4500)
-    if (first === 'delete') await send(page, 'bravo')
+    if (first === 'delete') {
+      if (MOVES) {
+        await box(page).fill('Tell me about bravo')
+        await page.getByRole('button', { name: 'Send', exact: true }).click()
+      } else await send(page, 'bravo')
+    }
     await letGo()
     await expect(answers(page)).toHaveCount(0)
     await page.waitForTimeout(1000)
@@ -496,12 +464,13 @@ test('a page a newer version has overtaken says so, with Reload', async ({ page 
   await expect.poll(() => saved(page)).toHaveLength(1)
   // A newer build's database: this page's connection is closed and it cannot open it again.
   await page.evaluate(
-    () =>
+    (name) =>
       new Promise<void>((resolve, reject) => {
-        const r = indexedDB.open('agent-app-chats', 99)
+        const r = indexedDB.open(name, 99)
         r.onsuccess = () => resolve()
         r.onerror = () => reject(r.error)
       }),
+    CHATS_DB,
   )
   await send(page, 'bravo')
   await expect(line(page)).toHaveAttribute('data-reason', 'outdated')
@@ -598,12 +567,13 @@ for (const scheme of ['light', 'dark'] as const) {
       await send(page, 'alpha')
       await expect.poll(() => saved(page)).toHaveLength(1)
       await page.evaluate(
-        () =>
+        (name) =>
           new Promise<void>((resolve, reject) => {
-            const r = indexedDB.open('agent-app-chats', 99)
+            const r = indexedDB.open(name, 99)
             r.onsuccess = () => resolve()
             r.onerror = () => reject(r.error)
           }),
+        CHATS_DB,
       )
       await send(page, 'bravo')
       const fresh = page.getByRole('button', { name: 'New chat' })

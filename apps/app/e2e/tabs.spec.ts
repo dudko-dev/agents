@@ -14,7 +14,6 @@ import {
 import { startLocalMcpServer, type LocalMcpServer } from './servers.ts'
 import {
   countDecrypts,
-  countWrites,
   cspOf,
   deaf,
   decryptsOf,
@@ -33,6 +32,15 @@ import {
   writesOf,
 } from './tabs.ts'
 import { expect, test } from './test.ts'
+import {
+  countSettingsWrites,
+  deafDatabasesScript,
+  missSettingsNotices,
+  savedChats,
+  savedSettings,
+  storeLeftovers,
+  writeSettingsElsewhere,
+} from './saved.ts'
 
 /**
  * Several tabs of the app - an installed window and a browser tab of the site are the common
@@ -323,28 +331,8 @@ for (const size of [
 }
 
 /** The saved chat's messages as stored (the one chat of the test), role and text. */
-const savedTurns = (page: Page) =>
-  page.evaluate(async () => {
-    const db = await new Promise<IDBDatabase>((ok, fail) => {
-      const r = indexedDB.open('agent-app-chats')
-      r.onsuccess = () => ok(r.result)
-      r.onerror = () => fail(r.error)
-    })
-    try {
-      const store = Array.from(db.objectStoreNames)[0]
-      if (!store) return []
-      const rows = await new Promise<{ messages: { role: string; content: string }[] }[]>(
-        (ok, fail) => {
-          const r = db.transaction(store).objectStore(store).getAll()
-          r.onsuccess = () => ok(r.result as { messages: { role: string; content: string }[] }[])
-          r.onerror = () => fail(r.error)
-        },
-      )
-      return (rows[0]?.messages ?? []).map((m) => `${m.role}: ${m.content}`)
-    } finally {
-      db.close()
-    }
-  })
+const savedTurns = async (page: Page) =>
+  ((await savedChats(page))[0]?.messages ?? []).map((m) => `${m.role}: ${m.content}`)
 
 // The owner's second case (the same iPhone): one chat in two tabs. A runs a turn and is frozen
 // once that run is over - it has given the session back (the core's `track.end`, before `run()`
@@ -675,12 +663,13 @@ test('settings changed in one tab apply in the other, are never written back old
   await mockGemini(a, plainly(goals))
   await startA(a)
   const b = await tab(context)
-  await countWrites(b, 'agent-app:settings')
+  await countSettingsWrites(b)
   await mockGemini(b, plainly(goals))
   await openB(b)
   // C misses the browser's storage events: it keeps the settings it read at load.
   const c = await tab(context)
   await missStorageEvents(c)
+  await missSettingsNotices(c)
   await mockGemini(c, plainly(goals))
   await openB(c)
 
@@ -689,8 +678,7 @@ test('settings changed in one tab apply in the other, are never written back old
     await mode(page).click()
     await page.getByRole('menuitemradio', { name }).click()
   }
-  const stored = () =>
-    a.evaluate(() => JSON.parse(localStorage.getItem('agent-app:settings') ?? '{}'))
+  const stored = () => savedSettings(a)
 
   // The consent mode, picked in A: B takes it, and does not write its own back - B writes no
   // settings at all for a change it only follows.
@@ -698,7 +686,7 @@ test('settings changed in one tab apply in the other, are never written back old
   await expect(mode(b)).toHaveClass(/awr-mode--read-only/)
   expect(await writesOf(b)).toBe(0)
   await expect(mode(a)).toHaveClass(/awr-mode--read-only/)
-  expect((await stored()).approvalMode).toBe('read-only')
+  await expect.poll(async () => (await stored()).approvalMode).toBe('read-only')
 
   // A skill switched off and the language, in A's Settings.
   await openSettings(a, 'Skills')
@@ -716,20 +704,16 @@ test('settings changed in one tab apply in the other, are never written back old
   // C never heard of any of it - and its own change goes over what is stored, not over its copy.
   await expect(mode(c)).toHaveClass(/awr-mode--ask-writes/)
   await pickMode(c, /^Ask always/)
+  await expect.poll(async () => (await stored()).approvalMode).toBe('ask-all')
   const after = await stored()
-  expect(after.approvalMode).toBe('ask-all')
   expect(after.skillsOff).toEqual(['computing-with-sql'])
   expect(after.language).toBe('auto')
   await expect(mode(b)).toHaveClass(/awr-mode--ask-all/)
 
   // Whatever another page of the origin writes there is read as any stored settings are: what
   // no app has falls back to the defaults, and B goes on working.
-  await a.evaluate(() =>
-    localStorage.setItem(
-      'agent-app:settings',
-      JSON.stringify({ v: 4, approvalMode: 'yolo', language: 'xx', skillsOff: 'all', roles: 7 }),
-    ),
-  )
+  const junk = { v: 4, approvalMode: 'yolo', language: 'xx', skillsOff: 'all', roles: 7 }
+  await writeSettingsElsewhere(a, junk)
   await expect(mode(b)).toHaveClass(/awr-mode--ask-writes/)
   await expect(b.getByRole('button', { name: 'Settings' })).toBeVisible()
   await send(b, 'still fine?')
@@ -838,12 +822,16 @@ const deleteEverything = async (page: Page) => {
 }
 
 /** What is left on the device of the app's data: rows of its databases and its Web Storage keys. */
-const leftOf = async (page: Page) =>
-  (await findAtRest(page, '\u0000none\u0000')).rows.filter(
+const leftOf = async (page: Page) => [
+  ...(await findAtRest(page, '\u0000none\u0000')).rows.filter(
     (r) =>
-      /^agent-app[-\w]*\/(sessions|secrets|chats|models|files|runs)/.test(r) ||
+      // The new store by its own rows below: a fresh start makes some of them by itself.
+      (!r.startsWith('agent-app-store/') &&
+        /^agent-app[-\w]*\/(sessions|secrets|chats|models|files|runs)/.test(r)) ||
       /^web storage agent-app:(settings|mcp-servers)/.test(r),
-  )
+  ),
+  ...(await storeLeftovers(page)),
+]
 
 const WIPED =
   'Everything on this device was deleted in another tab of the app, so this one started again.'
@@ -866,13 +854,7 @@ test('"Delete everything" in one tab is not undone by another, even one in the m
   const b = await tab(context)
   // B hears of it by the notice alone: the database's own signal (a connection told of the
   // deletion, the next test) is kept from the app here.
-  await b.addInitScript(() =>
-    Object.defineProperty(IDBDatabase.prototype, 'onversionchange', {
-      configurable: true,
-      get: () => null,
-      set: () => {},
-    }),
-  )
+  await b.addInitScript({ content: deafDatabasesScript('stays') })
   await mockGemini(b, script)
   await openB(b)
   // B holds the chat, its settings and a run that is going.
@@ -966,9 +948,7 @@ test('a restore in one tab is not undone by another: it starts again with what w
   await send(b, 'after the restore')
   await expect(answers(b).last()).toHaveText('Answer: after the restore')
   // Nothing of B's earlier copy came back.
-  expect(
-    await b.evaluate(() => JSON.parse(localStorage.getItem('agent-app:settings')!).approvalMode),
-  ).toBe('ask-writes')
+  expect((await savedSettings(b)).approvalMode).toBe('ask-writes')
   await dialog.getByRole('button', { name: 'Restart the app' }).click()
   await expect(a.locator('.awr-mode')).toHaveClass(/awr-mode--ask-writes/)
   await expect(users(a)).toHaveText(['before the backup', 'after the restore'])

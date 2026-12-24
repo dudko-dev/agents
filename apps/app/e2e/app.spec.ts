@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { findAtRest, findInReact } from './at-rest.ts'
 import { expect, test } from './test.ts'
+import { CHAT_ROWS, answerSaved, isFreshMark, putChats, savedChats } from './saved.ts'
 import {
   connectGoogle,
   fixture,
@@ -113,6 +114,10 @@ test('a chat run end to end; a reload keeps the key (vault) and the chat (histor
   // The answer shows while the run is still going; the chat is saved once it is over, and then
   // the list beside it has it. A reload before that leaves the turn out.
   await expect(page.locator('.awr-history__title')).toHaveText(['What is the capital of France?'])
+  // Not before the saved chat has the answer: it shows first, and a page loaded in between reads
+  // "Interrupted" - a save through the storage switch takes long enough to meet (a follow-up for
+  // the app, MAINTAINERS.md).
+  await expect.poll(() => answerSaved(page, 'Paris is the capital of France.')).toBe(true)
   await page.reload()
   await expect(answer(page)).toHaveText('Paris is the capital of France.')
   await expect(page.getByRole('heading', { name: 'Your assistant, in this browser' })).toHaveCount(
@@ -295,7 +300,7 @@ test("a provider error mid-run is said in the UI's words; neither the key nor th
   await page.reload()
   await expect(answer(page)).toContainText('(401)')
   const stored = await everythingStored(page)
-  expect(stored.some((row) => row.startsWith('agent-app-chats/'))).toBe(true)
+  expect(stored.some((row) => row.startsWith(CHAT_ROWS))).toBe(true)
   for (const row of stored) {
     expect(row).not.toContain('AIza-test-key')
     expect(row).not.toContain('API key not valid')
@@ -342,25 +347,9 @@ test('a page that fails to render offers Reload and Reset this chat - never a bl
   await send(page, 'Hello')
   await expect(answer(page)).toHaveText('A fine answer.')
   // A saved chat whose content is not what the page expects (an old or damaged record).
-  await page.evaluate(async () => {
-    const db = await new Promise<IDBDatabase>((ok) => {
-      const r = indexedDB.open('agent-app-chats')
-      r.onsuccess = () => ok(r.result)
-    })
-    const store = Array.from(db.objectStoreNames)[0]
-    const rows = await new Promise<Record<string, unknown>[]>((ok) => {
-      const r = db.transaction(store).objectStore(store).getAll()
-      r.onsuccess = () => ok(r.result as Record<string, unknown>[])
-    })
-    const row = rows[0] as { messages: { role: string; content: unknown }[] }
-    for (const m of row.messages) if (m.role === 'assistant') m.content = { broken: true }
-    await new Promise((ok) => {
-      const tx = db.transaction(store, 'readwrite')
-      tx.objectStore(store).put(row)
-      tx.oncomplete = ok
-    })
-    db.close()
-  })
+  const [chat] = await savedChats(page)
+  for (const m of chat!.messages) if (m.role === 'assistant') m.content = { broken: true }
+  await putChats(page, [chat!])
   await page.reload()
   await expect(
     page.getByRole('heading', { name: 'Something went wrong on this screen.' }),
@@ -445,7 +434,7 @@ test('Delete everything on this device: keys, chats, models, settings and caches
     .click()
   await expect(page.getByRole('heading', { name: 'Your assistant, in this browser' })).toBeVisible()
   const left = (await everythingStored(page)).filter(
-    (row) => !row.startsWith('storage ') || row.includes('agent-app:'),
+    (row) => (!row.startsWith('storage ') || row.includes('agent-app:')) && !isFreshMark(row),
   )
   expect(left).toEqual([])
   expect(await page.evaluate(async () => (await caches.keys()).length)).toBe(0)

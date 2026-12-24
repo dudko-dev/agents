@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { connectGoogle, mockGemini, plan, type GeminiCall } from './providers.ts'
+import { chatIo, countChatIo, editSettings, savedChatsText } from './saved.ts'
 import { hold, openTab } from './tabs.ts'
 import { expect, test } from './test.ts'
 
@@ -25,35 +26,6 @@ const begin = async (page: Page) => {
   await page.getByRole('button', { name: 'Start chatting' }).click()
   await expect(box(page)).toBeVisible()
 }
-
-/** What the saved chats hold, as text: the old database, or the store after the switch. */
-const saved = (page: Page) =>
-  page.evaluate(async () => {
-    // Not counted as the app's own (see `counted`).
-    const all =
-      (window as unknown as { plainGetAll?: IDBObjectStore['getAll'] }).plainGetAll ??
-      IDBObjectStore.prototype.getAll
-    const there = (await indexedDB.databases()).map((d) => d.name)
-    const rows: unknown[] = []
-    for (const name of ['agent-app-chats', 'agent-app-store']) {
-      if (!there.includes(name)) continue
-      const db = await new Promise<IDBDatabase>((resolve, reject) => {
-        const r = indexedDB.open(name)
-        r.onsuccess = () => resolve(r.result)
-        r.onerror = () => reject(r.error)
-      })
-      for (const store of db.objectStoreNames)
-        rows.push(
-          await new Promise<unknown[]>((resolve, reject) => {
-            const r = all.call(db.transaction(store).objectStore(store))
-            r.onsuccess = () => resolve(r.result)
-            r.onerror = () => reject(r.error)
-          }),
-        )
-      db.close()
-    }
-    return JSON.stringify(rows)
-  })
 
 /** A plan of two steps; the second one's answer waits for `second`. */
 const twoSteps = (second: Promise<void>) => {
@@ -86,7 +58,7 @@ test('a message is kept and listed as soon as it is sent; a reload says it was i
   )
   await begin(page)
   await send(page, 'Where did I leave the keys?')
-  await expect.poll(() => saved(page)).toContain('Where did I leave the keys?')
+  await expect.poll(() => savedChatsText(page)).toContain('Where did I leave the keys?')
   await expect(history(page)).toHaveText(['Where did I leave the keys?'])
   await page.reload()
   await once(page, 'Where did I leave the keys?')
@@ -103,7 +75,7 @@ test('what a step answered is kept; the next message follows the interrupted tur
   await mockGemini(page, twoSteps(second.opened))
   await begin(page)
   await send(page, 'Count the trains to Vilnius')
-  await expect.poll(() => saved(page)).toContain('The first step found it.')
+  await expect.poll(() => savedChatsText(page)).toContain('The first step found it.')
   await page.reload()
   await once(page, 'Count the trains to Vilnius')
   await expect(interrupted(page)).toHaveCount(1)
@@ -120,7 +92,7 @@ test('what a step answered is kept; the next message follows the interrupted tur
   await send(page, 'And to Kaunas?')
   await expect(answers(page).last()).toContainText('There are two.')
   await expect(page.locator('.awr-msg.is-pending')).toHaveCount(0, { timeout: 30_000 })
-  await expect.poll(() => saved(page)).toContain('There are two.')
+  await expect.poll(() => savedChatsText(page)).toContain('There are two.')
   await page.reload()
   await expect(users(page)).toHaveText(['Count the trains to Vilnius', 'And to Kaunas?'])
   await expect(answers(page)).toHaveCount(2)
@@ -132,11 +104,11 @@ test('a turn saved while it ran is there once after its end', async ({ page }) =
   await mockGemini(page, twoSteps(second.opened))
   await begin(page)
   await send(page, 'Plan the weekend')
-  await expect.poll(() => saved(page)).toContain('The first step found it.')
+  await expect.poll(() => savedChatsText(page)).toContain('The first step found it.')
   second.open()
   await expect(answers(page).last()).toContainText('The whole answer.')
   await expect(page.locator('.awr-msg.is-pending')).toHaveCount(0, { timeout: 30_000 })
-  await expect.poll(() => saved(page)).toContain('The whole answer.')
+  await expect.poll(() => savedChatsText(page)).toContain('The whole answer.')
   await page.reload()
   await once(page, 'Plan the weekend')
   await expect(answers(page)).toHaveCount(1)
@@ -152,7 +124,7 @@ test('a tab opened while another writes the answer shows the turn once, as does 
   await mockGemini(page, twoSteps(second.opened))
   await begin(page)
   await send(page, 'Name three rivers')
-  await expect.poll(() => saved(page)).toContain('The first step found it.')
+  await expect.poll(() => savedChatsText(page)).toContain('The first step found it.')
 
   const other = await openTab(context)
   await mockGemini(other, () => ({ text: 'Not asked.' }))
@@ -194,7 +166,7 @@ const queuedBehind = async (page: Page, other: Page, second: Promise<void>) => {
   await mockGemini(page, twoSteps(second))
   await begin(page)
   await send(page, 'First question')
-  await expect.poll(() => saved(page)).toContain('The first step found it.')
+  await expect.poll(() => savedChatsText(page)).toContain('The first step found it.')
   await mockGemini(other, (c) => {
     if (c.stage === 'planner') return plan('Answer')
     if (c.stage === 'replanner') return { text: JSON.stringify({ decision: 'finish', reason: '' }) }
@@ -215,11 +187,11 @@ test('a message waiting behind another tab: both turns once, whichever tab saved
   const other = await openTab(context)
   await queuedBehind(page, other, second.opened)
   // Saved as sent, though it waits: the first tab's save at its end has this to merge with.
-  await expect.poll(() => saved(page)).toContain('Second question')
+  await expect.poll(() => savedChatsText(page)).toContain('Second question')
   second.open()
   await expect(other.getByText('The other answer.').first()).toBeVisible()
   await expect(other.locator('.awr-msg.is-pending')).toHaveCount(0, { timeout: 30_000 })
-  await expect.poll(() => saved(page)).toContain('The other answer.')
+  await expect.poll(() => savedChatsText(page)).toContain('The other answer.')
   for (const tab of [page, other]) {
     await tab.reload()
     await expect(users(tab)).toHaveText(['First question', 'Second question'])
@@ -235,14 +207,14 @@ test('a waiting message taken back is not left in the saved chat', async ({ cont
   const second = hold()
   const other = await openTab(context)
   await queuedBehind(page, other, second.opened)
-  await expect.poll(() => saved(page)).toContain('Second question')
+  await expect.poll(() => savedChatsText(page)).toContain('Second question')
   await other.locator('.awr-sendbtn--stop').click()
   // Handed back, to be sent again or dropped - and so no longer in the chat.
   await expect(other.locator('.awr-queued__item--undelivered')).toContainText('Second question')
-  await expect.poll(() => saved(page)).not.toContain('Second question')
+  await expect.poll(() => savedChatsText(page)).not.toContain('Second question')
   second.open()
   await expect(answers(page).last()).toContainText('The whole answer.')
-  await expect.poll(() => saved(page)).toContain('The whole answer.')
+  await expect.poll(() => savedChatsText(page)).toContain('The whole answer.')
   await page.reload()
   await expect(users(page)).toHaveText(['First question'])
   await expect(answers(page)).toHaveCount(1)
@@ -256,7 +228,7 @@ test('a tab that followed a run whose tab closed keeps that turn when it writes 
   await mockGemini(page, twoSteps(second.opened))
   await begin(page)
   await send(page, 'First question')
-  await expect.poll(() => saved(page)).toContain('The first step found it.')
+  await expect.poll(() => savedChatsText(page)).toContain('The first step found it.')
   const other = await openTab(context)
   await mockGemini(other, (c) => {
     if (c.stage === 'planner') return plan('Answer')
@@ -269,7 +241,7 @@ test('a tab that followed a run whose tab closed keeps that turn when it writes 
   await expect(other.locator('.awr-msg.is-pending')).toHaveCount(0)
   await send(other, 'Second question')
   await expect(answers(other).last()).toContainText('The other answer.')
-  await expect.poll(() => saved(other)).toContain('The other answer.')
+  await expect.poll(() => savedChatsText(other)).toContain('The other answer.')
   await other.reload()
   await expect(users(other)).toHaveText(['First question', 'Second question'])
   await expect(answers(other)).toHaveCount(2)
@@ -297,7 +269,7 @@ test('a message taken back before its run began leaves no chat behind', async ({
   await page.locator('.awr-sendbtn--stop').click()
   await expect(page.locator('.awr-queued__item--undelivered')).toContainText('First question')
   await expect(history(page)).toHaveCount(0)
-  await expect.poll(() => saved(page)).not.toContain('First question')
+  await expect.poll(() => savedChatsText(page)).not.toContain('First question')
 })
 
 test('a message sent while the run works is saved at once: after a reload it is shown once, as not delivered', async ({
@@ -307,11 +279,11 @@ test('a message sent while the run works is saved at once: after a reload it is 
   await mockGemini(page, twoSteps(second.opened))
   await begin(page)
   await send(page, 'Count the trains to Vilnius')
-  await expect.poll(() => saved(page)).toContain('The first step found it.')
+  await expect.poll(() => savedChatsText(page)).toContain('The first step found it.')
   await box(page).fill('Only the night ones')
   await page.getByRole('button', { name: 'Send to the assistant' }).click()
   await expect(page.locator('.awr-queued__item')).toContainText('Only the night ones')
-  await expect.poll(() => saved(page)).toContain('Only the night ones')
+  await expect.poll(() => savedChatsText(page)).toContain('Only the night ones')
   await page.reload()
   // Never in the transcript (the agent has not had it), and offered to be sent again.
   await expect(users(page)).toHaveText(['Count the trains to Vilnius'])
@@ -332,7 +304,7 @@ test('a message sent while the run works is saved at once: after a reload it is 
   await left.getByRole('button', { name: 'Send now' }).click()
   await expect(answers(page).last()).toContainText('Two of them.')
   await expect(page.locator('.awr-msg.is-pending')).toHaveCount(0, { timeout: 30_000 })
-  await expect.poll(() => saved(page)).toContain('Two of them.')
+  await expect.poll(() => savedChatsText(page)).toContain('Two of them.')
   await page.reload()
   await expect(users(page)).toHaveText(['Count the trains to Vilnius', 'Only the night ones'])
   await expect(left).toHaveCount(0)
@@ -349,7 +321,7 @@ test('a request waiting for an answer is saved with the plan, and reads as not a
   await begin(page)
   await send(page, 'Add one and two')
   await expect(page.locator('.awr-approval').first()).toContainText('run_js')
-  await expect.poll(() => saved(page)).toContain('"status":"pending"')
+  await expect.poll(() => savedChatsText(page)).toContain('"status":"pending"')
   await page.reload()
   await once(page, 'Add one and two')
   await expect(interrupted(page)).toHaveCount(1)
@@ -371,7 +343,7 @@ test('a chat deleted in another tab while it is answered stays deleted', async (
   await mockGemini(page, twoSteps(second.opened))
   await begin(page)
   await send(page, 'Name three rivers')
-  await expect.poll(() => saved(page)).toContain('The first step found it.')
+  await expect.poll(() => savedChatsText(page)).toContain('The first step found it.')
   // Delete is off in a tab that follows the run: this one hears nothing of it.
   const other = await openTab(context)
   await unaware(other)
@@ -381,39 +353,13 @@ test('a chat deleted in another tab while it is answered stays deleted', async (
   const remove = other.getByRole('button', { name: 'Delete the chat: Name three rivers' })
   if (!(await remove.isVisible())) await other.getByRole('button', { name: 'Show chats' }).click()
   await remove.click()
-  await expect.poll(() => saved(other)).not.toContain('Name three rivers')
+  await expect.poll(() => savedChatsText(other)).not.toContain('Name three rivers')
   second.open()
   await expect(page.locator('.awr-msg.is-pending')).toHaveCount(0, { timeout: 30_000 })
   // The end's save, and any timer of a draft, have had their time.
   await page.waitForTimeout(4000)
-  expect(await saved(page)).not.toContain('Name three rivers')
+  expect(await savedChatsText(page)).not.toContain('Name three rivers')
 })
-
-/** What a page asked of the chats' object store: reads of all, writes and their size. */
-const counted = (page: Page) =>
-  page.addInitScript(() => {
-    const io = { getAll: 0, put: 0, bytes: 0 }
-    ;(window as unknown as { chatIo: typeof io }).chatIo = io
-    const chats = (s: IDBObjectStore) =>
-      s.name === 'chats' && s.transaction.db.name === 'agent-app-chats'
-    const { getAll, put } = IDBObjectStore.prototype
-    ;(window as unknown as { plainGetAll: typeof getAll }).plainGetAll = getAll
-    IDBObjectStore.prototype.getAll = function (this: IDBObjectStore, ...args: []) {
-      if (chats(this)) io.getAll += 1
-      return getAll.apply(this, args)
-    }
-    IDBObjectStore.prototype.put = function (this: IDBObjectStore, ...args: [unknown]) {
-      if (chats(this)) {
-        io.put += 1
-        io.bytes += JSON.stringify(args[0]).length
-      }
-      return put.apply(this, args)
-    }
-  })
-const chatIo = (page: Page) =>
-  page.evaluate(() => ({
-    ...(window as unknown as { chatIo: { getAll: number; put: number; bytes: number } }).chatIo,
-  }))
 
 for (const steps of [6, 30]) {
   test(`what saving costs a run of ${steps} steps, with a second tab: no list read until it ends`, async ({
@@ -423,7 +369,7 @@ for (const steps of [6, 30]) {
     test.slow()
     const end = hold()
     let done = 0
-    await counted(page)
+    await countChatIo(page)
     await mockGemini(page, (c) => {
       if (c.stage === 'planner')
         return plan(...Array.from({ length: steps }, (_, i) => `Step ${i + 1}`))
@@ -437,16 +383,11 @@ for (const steps of [6, 30]) {
     })
     await begin(page)
     // A plan of that many steps, and as many rounds: the app's own limits are 8.
-    await page.evaluate(() => {
-      const key = Object.keys(localStorage).find((k) => k.endsWith('settings'))!
-      const now = JSON.parse(localStorage.getItem(key)!) as object
-      const agentPrefs = { maxPlanSteps: 30, maxIterations: 50 }
-      localStorage.setItem(key, JSON.stringify({ ...now, agentPrefs }))
-    })
+    await editSettings(page, { agentPrefs: { maxPlanSteps: 30, maxIterations: 50 } })
     await page.reload()
     await expect(box(page)).toBeVisible()
     const other = await openTab(context)
-    await counted(other)
+    await countChatIo(other)
     await mockGemini(other, () => ({ text: 'Not asked.' }))
     await other.goto('./')
     await expect(box(other)).toBeVisible()
@@ -455,8 +396,8 @@ for (const steps of [6, 30]) {
     const since = async () => {
       const [one, two] = [await chatIo(page), await chatIo(other)]
       const less = (a: typeof one, b: typeof one) => ({
-        getAll: a.getAll - b.getAll,
-        put: a.put - b.put,
+        lists: a.lists - b.lists,
+        saves: a.saves - b.saves,
         bytes: a.bytes - b.bytes,
       })
       return { one: less(one, before.one), other: less(two, before.other) }
@@ -465,18 +406,18 @@ for (const steps of [6, 30]) {
     await send(page, 'Work through it')
     // The answer is held: every step is done, the run is not over.
     await expect.poll(() => done, { timeout: 120_000 }).toBe(steps)
-    await expect.poll(() => saved(page)).toContain(`Step ${steps} done.`)
+    await expect.poll(() => savedChatsText(page)).toContain(`Step ${steps} done.`)
     const during = await since()
     const took = Date.now() - started
     console.log(`cost ${steps} steps, ${took} ms, during: ${JSON.stringify(during)}`)
-    expect(during.one.getAll).toBe(0)
-    expect(during.other.getAll).toBe(0)
-    expect(during.other.put).toBe(0)
+    expect(during.one.lists).toBe(0)
+    expect(during.other.lists).toBe(0)
+    expect(during.other.saves).toBe(0)
     // As sent, as begun, and then one in three seconds at most.
-    expect(during.one.put).toBeLessThanOrEqual(3 + Math.floor(took / 3000))
+    expect(during.one.saves).toBeLessThanOrEqual(3 + Math.floor(took / 3000))
     end.open()
     await expect(page.locator('.awr-msg.is-pending')).toHaveCount(0, { timeout: 30_000 })
-    await expect.poll(() => saved(page)).toContain('The whole answer.')
+    await expect.poll(() => savedChatsText(page)).toContain('The whole answer.')
     await page.waitForTimeout(2500)
     console.log(`cost ${steps} steps, all: ${JSON.stringify(await since())}`)
   })

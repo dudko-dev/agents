@@ -1,5 +1,6 @@
 import type { Browser, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
+import { savedSettings } from './saved.ts'
 import {
   connectGoogle,
   mockAnthropic,
@@ -145,11 +146,9 @@ test("a provider's Models: its own picks and only its models; a role on the othe
   )
   await expect(shown(page, 'medium')).toHaveText('Automatic')
   // The same setting the roles screen writes: a role's model with its provider.
-  expect(
-    await page.evaluate(
-      () => JSON.parse(localStorage.getItem('agent-app:settings')!).roleModels as unknown,
-    ),
-  ).toEqual({ smart: { provider: 'google', id: 'gemini-2.5-pro' } })
+  await expect
+    .poll(async () => (await savedSettings(page)).roleModels)
+    .toEqual({ smart: { provider: 'google', id: 'gemini-2.5-pro' } })
   expect(await sidewaysScroll(page)).toBe(0)
 
   // Back in Settings: the In use card has it.

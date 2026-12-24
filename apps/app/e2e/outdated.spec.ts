@@ -11,6 +11,7 @@ import { extname, join, resolve } from 'node:path'
 import type { Page } from '@playwright/test'
 import { connectGoogle, mockGemini, sidewaysScroll } from './providers.ts'
 import { expect, test } from './test.ts'
+import { MOVES } from './saved.ts'
 
 const box = (page: Page) => page.getByRole('textbox', { name: 'Message' })
 const firstRun = (page: Page) =>
@@ -98,6 +99,39 @@ const render = async (page: Page, other: Page, name: string) => {
   }
 }
 
+// With the storage switch a start chooses its side before it draws, and reads none of the person's
+// data for that: the new store's two marks, how many records each old database holds (opened
+// without a version, never read), the keys' database at the version the move left it, and the app's
+// own settings, which say how to draw. Without the switch: nothing at all.
+const OLD_STORES: [string, string[]][] = [
+  ['agent-app', ['sessions', 'runs', 'files', 'secrets']],
+  ['agent-app-files', ['files']],
+  ['agent-app-lessons', ['files']],
+  ['agent-app-skills', ['files']],
+  ['agent-app-chats', ['chats']],
+  ['agent-app-models', ['models']],
+  ['agent-app-memory', ['facts']],
+  ['agent-app-voices', ['clips']],
+  ['agent-app-knowledge', ['vectors']],
+]
+const CHOOSING = MOVES
+  ? [
+      'open agent-app-store 1',
+      'get agent-app-store/meta ["schema_version"]',
+      'get agent-app-store/import_state ["idb:@complete"]',
+      ...OLD_STORES.flatMap(([db, stores]) => [
+        `open ${db} null`,
+        ...stores.map((store) => `count ${db}/${store} null`),
+      ]),
+      'open agent-app 4',
+      ...['app', 'last-backup', 'previous-window'].map(
+        (key) => `get agent-app-store/kv ["local","settings","${key}"]`,
+      ),
+    ]
+  : []
+/** Out of date: not even that much once it knows. */
+const OVERTAKEN: string[] = []
+
 test('every database raised: the open window says it is out of date, offers Reload and writes nothing', async ({
   page,
   context,
@@ -142,29 +176,45 @@ test('a start opens no database before it draws, and a busy "Reload" keeps the f
   page,
   context,
 }) => {
-  // Every open asked while the page's own HTML still stands: nothing of the app is drawn yet. An
-  // open at a number there would stand in line before the app's own, which then hears nothing of
-  // another tab holding a database (e2e/semantic-search.spec.ts).
+  // Every open and every read asked while the page's own HTML still stands: nothing of the app is
+  // drawn yet. An open at a number there would stand in line before the app's own, which then hears
+  // nothing of another tab holding a database (e2e/semantic-search.spec.ts).
   await page.addInitScript(() => {
-    const early: unknown[] = []
+    const early: string[] = []
     Object.assign(window, { early })
+    const drawing = () => document.querySelector('#root .app-intro') !== null
     const open = IDBFactory.prototype.open
     IDBFactory.prototype.open = function (name: string, version?: number) {
-      if (document.querySelector('#root .app-intro')) early.push([name, version ?? null])
+      if (drawing()) early.push(`open ${name} ${version ?? null}`)
       return version === undefined ? open.call(this, name) : open.call(this, name, version)
     }
+    type Read = (this: IDBObjectStore | IDBIndex, ...args: unknown[]) => IDBRequest
+    for (const proto of [IDBObjectStore.prototype, IDBIndex.prototype]) {
+      const methods = proto as unknown as Record<string, Read>
+      for (const read of ['get', 'getAll', 'getAllKeys', 'openCursor', 'openKeyCursor', 'count']) {
+        const real = methods[read]!
+        methods[read] = function (this: IDBObjectStore | IDBIndex, ...args: unknown[]) {
+          const store = this instanceof IDBIndex ? this.objectStore : this
+          if (drawing()) {
+            const key = args[0] === undefined ? null : args[0]
+            early.push(`${read} ${store.transaction.db.name}/${store.name} ${JSON.stringify(key)}`)
+          }
+          return real.apply(this, args)
+        }
+      }
+    }
   })
-  const early = () => page.evaluate(() => (window as unknown as { early: unknown[] }).early)
+  const early = () => page.evaluate(() => (window as unknown as { early: string[] }).early)
   await start(page)
   await page.reload()
   await expect(box(page)).toBeVisible()
-  expect(await early()).toEqual([])
+  expect(await early()).toEqual(CHOOSING)
 
   const other = await context.newPage()
   await other.goto('./favicon.svg')
   await raise(other)
   await expect(screen(page)).toBeVisible()
-  expect(await early()).toEqual([])
+  expect(await early()).toEqual(OVERTAKEN)
   // The update never answers: the button stays busy, focused, and a second press does nothing.
   await page.evaluate(() => {
     let asked = 0

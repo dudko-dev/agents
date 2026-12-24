@@ -14,6 +14,7 @@ import {
   type GeminiReply,
 } from './providers.ts'
 import { expect, test } from './test.ts'
+import { SEARCH_DB, forgetVectorsElsewhere, readIndex } from './saved.ts'
 
 /**
  * "Search by meaning", end to end over the BUILT app: off by default - a search by words misses
@@ -65,32 +66,6 @@ const upload = (page: Page, name: string, content: string) =>
     buffer: Buffer.from(content),
   })
 
-/** A store of the index's database, read without ever making the database. */
-const readIndex = (page: Page, store: 'docs' | 'chunks' | 'vectors'): Promise<unknown[]> =>
-  page.evaluate(async (store) => {
-    const name = 'agent-app-knowledge'
-    if (!(await indexedDB.databases()).some((d) => d.name === name)) return []
-    const db = await new Promise<IDBDatabase>((ok, ko) => {
-      const r = indexedDB.open(name)
-      r.onsuccess = () => ok(r.result)
-      r.onerror = () => ko(r.error)
-    })
-    try {
-      if (!db.objectStoreNames.contains(store)) return []
-      return await new Promise<unknown[]>((ok) => {
-        const r = db.transaction(store).objectStore(store).getAll()
-        r.onsuccess = () =>
-          ok(
-            (r.result as Record<string, unknown>[]).map((v) =>
-              store === 'vectors' ? { id: v.id, model: v.model } : store === 'docs' ? v.key : v,
-            ),
-          )
-        r.onerror = () => ok([])
-      })
-    } finally {
-      db.close()
-    }
-  }, store)
 const chunkTexts = async (page: Page) =>
   ((await readIndex(page, 'chunks')) as { text: string }[]).map((c) => c.text.slice(0, 2000))
 
@@ -516,9 +491,9 @@ test('the index held by a tab of the older app: the search says so, and works on
   const old = await context.newPage()
   await old.goto('./favicon.svg')
   await old.evaluate(
-    () =>
+    (name) =>
       new Promise<void>((resolve, reject) => {
-        const req = indexedDB.open('agent-app-knowledge', 1)
+        const req = indexedDB.open(name, 1)
         req.onupgradeneeded = () => {
           const db = req.result
           db.createObjectStore('meta')
@@ -531,6 +506,7 @@ test('the index held by a tab of the older app: the search says so, and works on
         }
         req.onerror = () => reject(req.error)
       }),
+    SEARCH_DB,
   )
   const gemini = await mockGemini(page, words)
   await page.goto('./')
@@ -580,24 +556,7 @@ test('a tab still on writes no vector once another tab turned it off while its b
   await uploadFromChat(page, 'garden.md', `# Garden\n\n${GARDEN}\n`)
   await expect.poll(() => out).toBe(true)
   // …while another tab turns Search by meaning off: its vectors and its model are cleared.
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve, reject) => {
-        const req = indexedDB.open('agent-app-knowledge')
-        req.onsuccess = () => {
-          const db = req.result
-          const t = db.transaction(['meta', 'vectors'], 'readwrite')
-          t.objectStore('vectors').clear()
-          t.objectStore('meta').delete('vectors')
-          t.oncomplete = () => {
-            db.close()
-            resolve()
-          }
-          t.onerror = () => reject(t.error)
-        }
-        req.onerror = () => reject(req.error)
-      }),
-  )
+  await forgetVectorsElsewhere(page)
   release()
   await expect.poll(() => gemini.embeddings.length).toBeGreaterThan(sent)
   await page.waitForTimeout(800)

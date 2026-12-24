@@ -403,8 +403,8 @@ jobs:
       # turned on.
       - name: Build the releases before the switch
         env:
-          # What /app/ serves: main with #682 (and #685), #684 and #686.
-          LIVE_RELEASE: 3bf9c3d3008e23c61b8d37c268e4bbf1e6f1c511
+          # What /app/ serves: main up to #690.
+          LIVE_RELEASE: 4967f1bbc8357d1cbb19752f632cac59522a3a10
           SILENT_RELEASE: 4705b83b953f4ee66a8559be9378870624c73067
         run: |
           for release in "live:$LIVE_RELEASE" "silent:$SILENT_RELEASE"; do
@@ -457,8 +457,8 @@ jobs:
           APP_STORAGE_SWITCH: 'on'
       - name: Build the live release
         env:
-          # What /app/ serves: main with #682 (and #685), #684 and #686.
-          LIVE_RELEASE: 3bf9c3d3008e23c61b8d37c268e4bbf1e6f1c511
+          # What /app/ serves: main up to #690.
+          LIVE_RELEASE: 4967f1bbc8357d1cbb19752f632cac59522a3a10
         run: |
           git fetch --no-tags --depth=1 origin "$LIVE_RELEASE"
           git worktree add --detach "$RUNNER_TEMP/release-live" "$LIVE_RELEASE"

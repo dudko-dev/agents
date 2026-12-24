@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
+import { beforeTheSwitch, modelListKeys } from './saved.ts'
 import { connectGoogle, mockGemini } from './providers.ts'
 
 /**
@@ -61,24 +62,20 @@ const seedOldInstall = (page: Page, keepGoogle: boolean) =>
   }, keepGoogle)
 
 /** The keys of the vault's secrets and of the stored model lists, as they are at rest. */
-const stored = (page: Page) =>
-  page.evaluate(async () => {
+const stored = async (page: Page) => ({
+  secrets: await page.evaluate(async () => {
     const request = <T>(r: IDBRequest<T>) =>
       new Promise<T>((ok, ko) => {
         r.onsuccess = () => ok(r.result)
         r.onerror = () => ko(r.error)
       })
-    const keys = async (name: string, storeName: string) => {
-      const db = await request(indexedDB.open(name))
-      const out = await request(db.transaction(storeName).objectStore(storeName).getAllKeys())
-      db.close()
-      return out.map(String)
-    }
-    return {
-      secrets: await keys('agent-app', 'secrets'),
-      models: await keys('agent-app-models', 'models'),
-    }
-  })
+    const db = await request(indexedDB.open('agent-app'))
+    const out = await request(db.transaction('secrets').objectStore('secrets').getAllKeys())
+    db.close()
+    return out.map(String)
+  }),
+  models: await modelListKeys(page),
+})
 
 /** Everything the page complains of while it opens. */
 const complaints = (page: Page) => {
@@ -97,11 +94,12 @@ test('an old install with only Cloudflare connected opens on the start screen, a
   await page.goto('./')
   await connectGoogle(page)
   await expect(page.getByRole('heading', { name: 'Models' })).toBeVisible()
+  await beforeTheSwitch(page)
   await seedOldInstall(page, false)
   expect(await stored(page)).toEqual({ secrets: ['app:cloudflare'], models: ['cloudflare'] })
 
   const seen = complaints(page)
-  await page.reload()
+  await page.goto('./')
   await expect(page.getByRole('heading', { name: 'Your assistant, in this browser' })).toBeVisible()
   await expect(page.locator('.provider__name')).toHaveCount(9)
   await expect(page.locator('.providers .badge')).toHaveCount(0)
@@ -117,10 +115,11 @@ test('an old install with Cloudflare and Google opens the chat on Google', async
   await page.goto('./')
   await connectGoogle(page)
   await expect(page.getByRole('heading', { name: 'Models' })).toBeVisible()
+  await beforeTheSwitch(page)
   await seedOldInstall(page, true)
 
   const seen = complaints(page)
-  await page.reload()
+  await page.goto('./')
   await expect(page.getByRole('textbox', { name: 'Message' })).toBeVisible()
   await expect(page.locator('.awr-tchip__label')).toHaveText('Google AI · Auto')
   await expect.poll(() => stored(page)).toEqual({ secrets: ['app:google'], models: ['google'] })

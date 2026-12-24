@@ -1,6 +1,8 @@
 import type { Page } from '@playwright/test'
+import { createHash } from 'node:crypto'
 import { readdirSync } from 'node:fs'
 import { expect, test } from './test.ts'
+import { savedFiles } from './saved.ts'
 import {
   connectGoogle,
   mockGemini,
@@ -182,41 +184,13 @@ const uploadDrawn = (page: Page, which: ('photo' | 'portrait' | 'screenshot')[])
     return hashes
   }, which)
 
-/** A stored file of the workspace (the app's database), as its SHA-256 and size. */
-const storedFile = (page: Page, path: string) =>
-  page.evaluate(async (p) => {
-    const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const open = indexedDB.open('agent-app-files')
-      open.onsuccess = () => resolve(open.result)
-      open.onerror = () => reject(open.error)
-    })
-    try {
-      // Keyed by namespace and path: found by its path, as the Files panel lists it.
-      const file = await new Promise<{ content: string; size: number } | undefined>(
-        (resolve, reject) => {
-          const all = db.transaction('files').objectStore('files').getAll()
-          all.onsuccess = () =>
-            resolve(
-              (all.result as { path: string; content: string; size: number }[]).find(
-                (f) => f.path === p,
-              ),
-            )
-          all.onerror = () => reject(all.error)
-        },
-      )
-      if (!file) return undefined
-      const bin = atob(file.content)
-      const bytes = new Uint8Array(bin.length)
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
-      const digest = await crypto.subtle.digest('SHA-256', bytes)
-      return {
-        sha: [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join(''),
-        size: bytes.length,
-      }
-    } finally {
-      db.close()
-    }
-  }, path)
+/** A stored file of the workspace (the app's own), as its SHA-256 and size. */
+const storedFile = async (page: Page, path: string) => {
+  const file = (await savedFiles(page)).find((f) => f.path === path)
+  if (!file) return undefined
+  const bytes = Buffer.from(file.content, 'base64')
+  return { sha: createHash('sha256').update(bytes).digest('hex'), size: bytes.length }
+}
 
 /** A picture of a request, decoded by the browser itself: its real size, type and bytes. */
 const decoded = (page: Page, part: { mimeType: string; data: string }) =>

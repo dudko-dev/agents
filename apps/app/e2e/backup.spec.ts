@@ -255,6 +255,8 @@ test('a backup of the FLUTTER app, with its keys, restored into an empty copy: w
   )
   const googleKey = 'FAKE-google-key-not-real-0001'
   await page.goto('./')
+  // Drawn: what a start writes by itself is there.
+  await expect(page.getByRole('heading', { name: 'Your assistant, in this browser' })).toBeVisible()
   const empty = await rowsAtRest(page)
   await page.getByRole('button', { name: 'Restore from a backup' }).click()
   await pick(page, file)

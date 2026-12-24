@@ -11,6 +11,7 @@ import {
   type GeminiCall,
 } from './providers.ts'
 import { expect, test } from './test.ts'
+import { savedSettings } from './saved.ts'
 
 /**
  * The model switch in the composer's menu: Auto (the three tiers) or ONE model for everything -
@@ -124,9 +125,7 @@ test('Auto is the three tiers; a model chosen in the menu does every stage; back
   await expect(answer(page)).toHaveText('Answered: third')
   expect(modelsOf(calls, from).planner).toEqual(['gemini-4-carbon'])
   expect(modelsOf(calls, from).executor).not.toContain('gemini-4-carbon')
-  expect(
-    await page.evaluate(() => JSON.parse(localStorage.getItem('agent-app:settings')!).chatModel),
-  ).toBeUndefined()
+  expect((await savedSettings(page)).chatModel).toBeUndefined()
 
   // "All models…" leads to the provider's models.
   await chip(page).click()
@@ -154,9 +153,9 @@ test('two providers: a model of either from its section; the choice is one, for 
   const anthropic = page.getByRole('menu').getByRole('group', { name: 'Anthropic' })
   await anthropic.getByRole('menuitemradio', { name: /^Claude Opus 5\.5/ }).click()
   await expect(chipLabel(page)).toHaveText('Anthropic · Claude Opus 5.5')
-  expect(
-    await page.evaluate(() => JSON.parse(localStorage.getItem('agent-app:settings')!).chatModel),
-  ).toEqual({ provider: 'anthropic', id: 'claude-opus-5-5' })
+  await expect
+    .poll(async () => (await savedSettings(page)).chatModel)
+    .toEqual({ provider: 'anthropic', id: 'claude-opus-5-5' })
   await chip(page).click()
   await expect(item(page, /^Claude Opus 5\.5/)).toHaveAttribute('aria-checked', 'true')
   await item(page, /^Auto across providers/).click()

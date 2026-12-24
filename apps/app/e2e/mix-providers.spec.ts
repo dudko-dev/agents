@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
+import { savedSettings } from './saved.ts'
 import {
   DEEPSEEK_API,
   chipLabel,
@@ -173,9 +174,7 @@ test('the composer menu: Auto, Auto across providers, each provider in its secti
   await chip(page).click()
   await rows.nth(1).click()
   await expect(chipLabel(page)).toHaveText('Google AI · Auto')
-  expect(
-    await page.evaluate(() => JSON.parse(localStorage.getItem('agent-app:settings')!).autoAcross),
-  ).toBe(false)
+  await expect.poll(async () => (await savedSettings(page)).autoAcross).toBe(false)
   await page.reload()
   await expect(chipLabel(page)).toHaveText('Google AI · Auto')
   // A phone: inside the screen, no sideways scroll.

@@ -11,6 +11,7 @@ import {
 } from './providers.ts'
 import { openTab } from './tabs.ts'
 import { expect, test } from './test.ts'
+import { SEARCH_DB, deafDatabasesScript, readIndex } from './saved.ts'
 
 /**
  * The search over the person's files and chats, end to end over the BUILT app: a file of the
@@ -75,27 +76,9 @@ const upload = (page: Page, name: string, content: string) =>
     buffer: Buffer.from(content),
   })
 
-/** The documents the index holds (its `docs` store's keys), read without ever making the database. */
-const indexed = (page: Page): Promise<string[]> =>
-  page.evaluate(async () => {
-    const name = 'agent-app-knowledge'
-    if (!(await indexedDB.databases()).some((d) => d.name === name)) return []
-    const db = await new Promise<IDBDatabase>((ok, ko) => {
-      const r = indexedDB.open(name)
-      r.onsuccess = () => ok(r.result)
-      r.onerror = () => ko(r.error)
-    })
-    try {
-      if (!db.objectStoreNames.contains('docs')) return []
-      return await new Promise<string[]>((ok) => {
-        const r = db.transaction('docs').objectStore('docs').getAllKeys()
-        r.onsuccess = () => ok((r.result as string[]).map(String).sort())
-        r.onerror = () => ok([])
-      })
-    } finally {
-      db.close()
-    }
-  })
+/** The documents the search index holds, read without ever making its database. */
+const indexed = async (page: Page) => (await readIndex(page, 'docs')).map(String)
+
 const databases = (page: Page) =>
   page.evaluate(async () => (await indexedDB.databases()).map((d) => d.name ?? '').sort())
 
@@ -176,7 +159,7 @@ test('another tab\'s new file is found; "Delete everything" drops the index', as
 }) => {
   const { calls } = await start(a)
   // The index is built in A (empty), then B adds a file.
-  await expect.poll(() => databases(a)).toContain('agent-app-knowledge')
+  await expect.poll(() => databases(a)).toContain(SEARCH_DB)
   const b = await openTab(context)
   await mockGemini(b, script)
   await b.goto('./')
@@ -203,7 +186,7 @@ test('another tab\'s new file is found; "Delete everything" drops the index', as
     .getByRole('button', { name: 'Delete everything', exact: true })
     .click()
   await expect(a.getByRole('heading', { name: 'Your assistant, in this browser' })).toBeVisible()
-  await expect.poll(() => databases(a)).not.toContain('agent-app-knowledge')
+  await expect.poll(() => databases(a)).not.toContain(SEARCH_DB)
 })
 
 test('with every database raised, turning search off deletes no index; "Delete everything" still does', async ({
@@ -211,14 +194,7 @@ test('with every database raised, turning search off deletes no index; "Delete e
 }) => {
   // A window that stays through the raise (as one that never heard of it): its connections close,
   // and nothing starts it again.
-  await page.addInitScript(() => {
-    Object.defineProperty(IDBDatabase.prototype, 'onversionchange', {
-      configurable: true,
-      set(this: IDBDatabase) {
-        this.addEventListener('versionchange', () => this.close())
-      },
-    })
-  })
+  await page.addInitScript({ content: deafDatabasesScript('closes') })
   await start(page)
   await openFiles(page)
   await upload(page, 'note.md', 'Plan my week around the allotment.\n')
@@ -243,7 +219,7 @@ test('with every database raised, turning search off deletes no index; "Delete e
     }
   })
   const raised = await versions()
-  expect(raised['agent-app-knowledge']).toBe(before['agent-app-knowledge']! + 1)
+  expect(raised[SEARCH_DB]).toBe(before[SEARCH_DB]! + 1)
 
   await page.getByRole('button', { name: 'Settings' }).click()
   await page.getByRole('tab', { name: 'Memory' }).click()
@@ -251,7 +227,7 @@ test('with every database raised, turning search off deletes no index; "Delete e
   await expect(page.getByTestId('local-search-off')).toBeVisible()
   // Long enough for a deletion to have gone through.
   await page.waitForTimeout(1500)
-  expect((await versions())['agent-app-knowledge']).toBe(raised['agent-app-knowledge'])
+  expect((await versions())[SEARCH_DB]).toBe(raised[SEARCH_DB])
   expect(await indexed(page)).toContain('file:/uploads/note.md')
 
   await page.getByRole('tab', { name: 'App and data' }).click()
@@ -261,7 +237,7 @@ test('with every database raised, turning search off deletes no index; "Delete e
     .getByRole('button', { name: 'Delete everything', exact: true })
     .click()
   await expect(page.getByRole('heading', { name: 'Your assistant, in this browser' })).toBeVisible()
-  await expect.poll(() => databases(page)).not.toContain('agent-app-knowledge')
+  await expect.poll(() => databases(page)).not.toContain(SEARCH_DB)
 })
 
 test('Settings → Memory: the switch is on by default; off, no search tools and the index is deleted - on again, it is back', async ({
@@ -282,7 +258,7 @@ test('Settings → Memory: the switch is on by default; off, no search tools and
   await expect(toggle).toBeChecked()
   await toggle.uncheck()
   await expect(page.getByTestId('local-search-off')).toContainText('the index is deleted')
-  await expect.poll(() => databases(page)).not.toContain('agent-app-knowledge')
+  await expect.poll(() => databases(page)).not.toContain(SEARCH_DB)
   await page.getByRole('button', { name: 'Back to the chat' }).click()
   const off = calls.length
   await send(page, 'Plan my week')
@@ -295,7 +271,7 @@ test('Settings → Memory: the switch is on by default; off, no search tools and
     expect(c.system, c.stage).not.toContain('search_files')
   }
   // Nothing built while off.
-  expect(await databases(page)).not.toContain('agent-app-knowledge')
+  expect(await databases(page)).not.toContain(SEARCH_DB)
 
   // On again: the tools are back and the index is built again from the files.
   await page.getByRole('button', { name: 'Settings' }).click()

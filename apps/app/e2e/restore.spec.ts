@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { discPng } from '../tests/helpers/files.ts'
 import { expect, test } from './test.ts'
+import { savedChats } from './saved.ts'
 import { connectGoogle, mockGemini, plan, type GeminiCall, type GeminiReply } from './providers.ts'
 import { LONG_ANSWER } from '../tests/helpers/long-answer.ts'
 
@@ -132,14 +133,7 @@ test('a saved chat with pictures opens at its end and stays there while they loa
   for (const text of TURNS) await send(page, text)
   await expect(page.locator('.awr-chat__body img')).toHaveCount(PICTURES)
   // The chat is saved once its run ended: the reload reads it back.
-  await expect
-    .poll(() =>
-      page.evaluate(async () => {
-        const dbs = await indexedDB.databases()
-        return dbs.some((d) => d.name === 'agent-app-chats')
-      }),
-    )
-    .toBe(true)
+  await expect.poll(async () => (await savedChats(page)).length).toBeGreaterThan(0)
   await page.waitForTimeout(500)
 
   await page.addInitScript(recordPainted)
