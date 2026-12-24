@@ -202,7 +202,7 @@ page that can move is moved, header and composer with it. For a transcript of yo
   start failure, an attachment the model can't take, a microphone error —
   dismissible;
 - **"+"**, **Ctrl+V** and **drag & drop** for files and images;
-- **"/" commands**: `/compact`, `/new`, `/stop`, `/autopilot`, `/ask`,
+- **"/" commands**: `/compact`, `/new` ([below](#what-new-does)), `/stop`, `/autopilot`, `/ask`,
   `/ask-all`, `/read-only`, `/think <level>`, and every skill as
   `/skill-name <goal>`; add your own with `commands`;
 - **run timer**, **running subagents** ("2 agents"), the **model + thinking**
@@ -214,6 +214,7 @@ page that can move is moved, header and composer with it. For a transcript of yo
 | `model` | `{ label, shortLabel?, options?, value?, onSelect? }` — chip and switcher. `shortLabel` is what the chip says when `label` would be cut (a phone: "Auto" for "Google AI · Auto"), measured, never while the full one fits; the full `label` stays the tooltip. An option is `{ id, label, group?, section? }`: `group` is a note at the end of its row; consecutive options with the same `section` go under one heading (a `role="group"` named by it), in the order given - see [below](#the-model-menu-sections-and-keys) |
 | `thinking` | `{ value, options?, onChange }` — shown next to the model; default levels `off` (the provider's default), `none` (thinking off), `low`, `medium`, `high` |
 | `commands` / `builtinCommands` / `skillCommands` | slash commands - your own are `SlashCommand`s ([below](#your-own-commands)) |
+| `onNewChat` / `newChatDisabled` | where chats are saved: what `/new` does, and when it is not offered ([below](#what-new-does)) |
 | `showCommands` | the "/" button that opens them (default `true`). Left out by itself when there are no commands at all (`builtinCommands` and `skillCommands` off - or an agent without skills - and no `commands`): a button that opens an empty list is never drawn. Typing "/" still lists the commands while there are any |
 | `attachments` | `false`, or `{ accept, maxBytes, imageMaxDimension, imageMaxPixels, maxSourceBytes, imageMaxSourcePixels, maxImages, maxTotalBytes }`. `maxBytes` (default 20 MB) is the size of what is SENT: an image the composer downscales is judged after downscaling, a file `convertFile` turns into text by the text; the original of either by `maxSourceBytes` (default 50 MB, never below `maxBytes`), and an image's by `imageMaxSourcePixels` (default 200 000 000, read from the file's header before anything is decoded). ONE message holds at most `maxImages` pictures (default 20) and `maxTotalBytes` (default 20 MB) of attachments together, counted as they go - see [below](#attachments-images-pdfs-files-urls) |
 | `convertFile` / `convert` | file → text (e.g. PDF → Markdown), `'when-needed'` or `'always'`; the `ConvertedFile` may carry a `note` for the chip and `images` (`{ name, blob }[]`, e.g. a scan's pages) that go as pictures - [below](#attachments-images-pdfs-files-urls) |
@@ -229,6 +230,20 @@ page that can move is moved, header and composer with it. For a transcript of yo
 | `compactWidth` | below this width (px) the toolbar chips show icons and numbers only (default 460) |
 | `renderAttachment` | render a pending attachment chip yourself |
 | `labels`, `placeholder`, `disabled`, `className` | |
+
+### What `/new` does
+
+- **Where chats are saved** (`<AgentChat history>`) `/new` is the chat list's **New chat**, and is
+  named so in the "/" menu: a new, empty chat. The chat left stays in the list, whole, with the
+  agent's memory of it; nothing is deleted. Like the button it is not offered while a run goes.
+- **Without saved chats** `/new` clears the conversation and the agent's memory of it (the agent's
+  `reset()`); with [an agent on a server](#an-agent-on-a-server-the-swarms-gateway) the next
+  message starts a new session.
+
+`<AgentChat>` wires this itself. A composer of your own beside chats you keep passes
+`onNewChat` - for `useChatHistory`, `<AgentComposer onNewChat={history.newChat} />`.
+`newChatDisabled` follows the button it stands for: by default true while a run goes; pass `false`
+when your button works then too.
 
 ### Your own commands
 
@@ -589,6 +604,9 @@ the workspace, the agent's memory, the saved chats. With a `memory` the tabs sha
   ones. A turn this tab only followed from the other tab is never saved from here (it is marked
   `remote: true` on its `ChatMessage`s and that tab saves its own, unclipped); a turn of this tab's
   own is saved even when such a run reached this tab before its save began (a frozen tab, waking).
+  A turn saved while it was answered is replaced later only while the stored message at its id is
+  still that turn: ids count up in every tab, so a restored backup may hold another one there, and
+  that one is kept.
   Reading the chat again never replaces this tab's own unsaved messages: when the other tab's save
   notice arrives, or a run this tab followed ends, while a turn of this tab's is in no saved record
   yet - even in the frame between its run's end and its save - that turn is saved first, merged
@@ -1718,6 +1736,10 @@ chats.newChat()  // start fresh
 chats.remove(id)
 ```
 
+`newChat()` - and not the agent's `reset()` - starts a new chat. `reset()` clears the view and the
+agent's memory of the session, but keeps the session id and leaves the saved chat where it is:
+what is sent next is saved into that same chat.
+
 **A store of your own.** `ChatRecordStore` is the interface the hook and the chat take, and these are
 all they ask of it: `list()` (newest first, no messages), `get(id)`, `save(view, base, texts?)` (the
 save of a chat open in a window: read what is stored and write the merge - `mergeChatRecord` - as one
@@ -1815,7 +1837,12 @@ gives the held chats back, for when nothing was replaced after all - or when wha
 merged with what is there, so that the held chats can be written after it.
 
 A page that loads itself again from a screen with no chat on it calls `saveUnsavedChats(store)`
-first: one more try for each held chat, `true` when none is left.
+first: one more try for each held chat, `true` when none is left. From a screen with a chat on it,
+it stops the run (`agent.stop()`) and calls `saveNow()`: what the screen shows is saved, the held
+chats are tried, and `true` means nothing is left to save. An answer still being written is not
+saved yet (`false`); a chat deleted elsewhere is not written back and holds nothing up. So a page
+told that another window restored a backup can save first and load after: what it saves is merged
+into the restored chats by the rules of [several tabs](#several-tabs).
 
 A save that a delete or such a call overtook is not lost. While a delete is under way, the save waits
 for how it ends (at most 4 s): made if it failed or did not end. One overtaken by
@@ -1850,6 +1877,7 @@ const chats = useChatHistory(agent, {
 })
 chats.unsaved        // [{ chatId, title, messages, error }], empty when all is saved
 chats.retrySave?.()  // try them again now; resolves false while any is unsaved
+chats.saveNow?.()    // the chat on screen and the held ones, now; false while any is unsaved
 chats.notDeleted     // the last chat that could not be deleted
 chats.notForgotten   // the last one deleted with the agent's memory of it left behind
 ```

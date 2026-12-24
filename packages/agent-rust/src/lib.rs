@@ -44,6 +44,7 @@ pub mod run_lease;
 pub mod sandbox;
 pub mod shared_limits;
 pub mod skills;
+pub mod storage;
 pub mod subagent;
 mod texts;
 pub mod thinking;

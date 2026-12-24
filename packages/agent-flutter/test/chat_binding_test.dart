@@ -8,7 +8,10 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sembast/sembast_memory.dart';
 
@@ -57,6 +60,12 @@ class _SessionController extends FakeController {
 
   @override
   Json snapshotOf(Json s) => {...super.snapshotOf(s), 'sessionId': session};
+
+  @override
+  void reset() {
+    super.reset();
+    apply(const ResetAction());
+  }
 
   @override
   void loadChat(String sessionId, {List<Json>? messages, Json? totalUsage}) {
@@ -177,11 +186,14 @@ void main() {
     final db = await tester.runAsync(() => databaseFactoryMemory.openDatabase(newChatId()));
     final store = ChatStore(db!);
     await tester.runAsync(() async {
-      for (final (id, text) in [(a, 'older topic'), (b, 'newer topic')]) {
+      // Times of their own: saved in one millisecond the two tie, and the older one's id sorts
+      // first, as the latest chat.
+      final before = DateTime.now().millisecondsSinceEpoch - 2;
+      for (final (at, id, text) in [(before, a, 'older topic'), (before + 1, b, 'newer topic')]) {
         await store.save(id, [
           {'id': '$id-0', 'role': 'user', 'content': text},
           {'id': '$id-1', 'role': 'assistant', 'content': 'Noted.'},
-        ]);
+        ], now: () => at);
       }
     });
     return (store, db);
@@ -230,6 +242,133 @@ void main() {
     expect(changes.last, (null, ChatChangeCause.newChat));
     expect(tester.takeException(), isNull);
     c.dispose();
+    await tester.runAsync(db.close);
+  });
+
+  testWidgets('AgentChat: "/new" is the New chat button where chats are saved - the old chat '
+      'stays whole, the next message goes into a new one', (tester) async {
+    final (store, db) = await storeWith(tester);
+    final c = _SessionController();
+    final changes = <(String?, String)>[];
+    await pump(
+      tester,
+      AgentChat(
+        controller: c,
+        history: store,
+        onChatChange: (id, cause) => changes.add((id, cause)),
+      ),
+    );
+    await settle(tester);
+    expect(c.session, b, reason: 'the latest chat opened');
+    final before = await tester.runAsync(() => store.get(b));
+    final input = find.byKey(const ValueKey('composer-input'));
+    final palette = find.byKey(const ValueKey('command-palette'));
+    Future<void> slashNew() async {
+      await tester.enterText(input, '/new');
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await settle(tester);
+    }
+
+    // A run under way, as the button: not offered, nothing cleared.
+    c.status('running');
+    await settle(tester);
+    await tester.enterText(input, '/new');
+    await tester.pump();
+    expect(find.descendant(of: palette, matching: find.text('/new')), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await settle(tester);
+    expect(c.session, b);
+    expect(c.calls, isNot(contains('reset')));
+    expect(c.calls, isNot(contains('send:/new')));
+    c.status('ready');
+    await settle(tester);
+    await tester.enterText(input, '/new');
+    await tester.pump();
+    expect(find.descendant(of: palette, matching: find.text('New chat')), findsOneWidget);
+    await slashNew();
+    expect(c.calls, isNot(contains('reset')));
+    expect(c.session, isNot(b));
+    expect(isChatId(c.session), isTrue);
+    expect(changes.last, (null, ChatChangeCause.newChat));
+    // The next message.
+    c.events([
+      {'type': 'run.start', 'goal': 'next topic'},
+    ]);
+    await settle(tester);
+    final after = await tester.runAsync(() => store.get(b));
+    expect(jsonEncode(after!.messages), jsonEncode(before!.messages), reason: 'the old chat');
+    final next = await tester.runAsync(() => store.get(c.session));
+    expect(jsonEncode(next!.messages), contains('next topic'));
+    expect(jsonEncode(next.messages), isNot(contains('newer topic')));
+    expect((await tester.runAsync(store.list))!, hasLength(3));
+    expect(tester.takeException(), isNull);
+    c.dispose();
+    await tester.runAsync(db.close);
+  });
+
+  testWidgets('AgentChat over a server with saved chats: "/new" is New chat there too - the chat '
+      'kept, the session forgotten, the app told', (tester) async {
+    final db = await tester.runAsync(() => databaseFactoryMemory.openDatabase(newChatId()));
+    final store = ChatStore(db!);
+    final stream = StreamController<List<int>>();
+    final client = MockClient.streaming((req, body) async {
+      await body.drain<void>();
+      final headers = {'agent-protocol-version': '1', 'content-type': 'application/json'};
+      if (req.method == 'GET') {
+        return http.StreamedResponse(stream.stream, 200, headers: headers);
+      }
+      final created = req.url.path == '/sessions';
+      return http.StreamedResponse(
+        Stream.value(utf8.encode(jsonEncode(created ? {'sessionId': fresh} : {}))),
+        created ? 201 : 202,
+        headers: headers,
+      );
+    });
+    final c = RemoteAgentController(
+      baseUrl: 'http://gw.invalid',
+      client: client,
+      newMessageId: () => 'm0',
+    );
+    final changes = <(String?, String)>[];
+    await pump(
+      tester,
+      AgentChat(
+        controller: c,
+        history: store,
+        // The chats are saved whether their list is shown or not.
+        showHistory: false,
+        onChatChange: (id, cause) => changes.add((id, cause)),
+      ),
+    );
+    await settle(tester);
+    unawaited(c.run('a server topic'));
+    await settle(tester);
+    const turn = {
+      'turn': 1,
+      'messageIds': ['m0'],
+    };
+    for (final (id, event) in [
+      ('1:0:0', {'type': 'turn.started', ...turn, 'input': 'a server topic'}),
+      ('1:0:1', {'type': 'turn.ended', ...turn, 'status': 'completed', 'text': 'Noted.'}),
+    ]) {
+      stream.add(utf8.encode('id: $id\ndata: ${jsonEncode({'event': event})}\n\n'));
+    }
+    await settle(tester);
+    expect(c.value.isRunning, isFalse);
+    expect(c.value.sessionId, fresh);
+    await tester.enterText(find.byKey(const ValueKey('composer-input')), '/new');
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await settle(tester);
+    expect(c.value.sessionId, isEmpty);
+    expect(c.value.messages, isEmpty);
+    expect(changes.last, (null, ChatChangeCause.newChat));
+    final kept = await tester.runAsync(() => store.get(fresh));
+    expect(jsonEncode(kept!.messages), contains('a server topic'));
+    expect(tester.takeException(), isNull);
+    c.dispose();
+    unawaited(stream.close());
     await tester.runAsync(db.close);
   });
 

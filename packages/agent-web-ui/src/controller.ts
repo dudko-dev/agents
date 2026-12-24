@@ -298,7 +298,12 @@ export interface AgentControllerActions {
   sendUndelivered: () => void
   /** Drop the `undelivered` messages. */
   discardUndelivered: () => void
-  /** Clear the whole conversation — transcript, current run, and the agent's memory. */
+  /**
+   * Clear the whole conversation — transcript, current run, and the agent's memory. This is not a
+   * new saved chat: an agent in the page keeps its session id, so what is sent afterwards is saved
+   * into the chat that was shown - a host that saves chats starts a new one with the history's
+   * `newChat()` (`loadChat` of a new id). An agent on a server forgets the session.
+   */
   reset: () => void
   /**
    * Clear the agent's memory of one conversation (`memory` of the config), open or not: a chat

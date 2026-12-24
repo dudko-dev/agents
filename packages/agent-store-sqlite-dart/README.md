@@ -16,7 +16,7 @@ command-line tool) calls the ports.
 
 ```yaml
 dependencies:
-  dudko_agent_store_sqlite: ^0.1.0
+  dudko_agent_store_sqlite: ^0.1.1
 ```
 
 ```dart
@@ -65,16 +65,26 @@ backend) and passes it in.** `dudko_agent_flutter` does exactly that.
   change counter per owner (`owner_state`), `legacy_key` columns for ids an older store had.
   `meta.schema_version` is the logical version, and the migrator stamps the same number in the
   file header (`PRAGMA user_version`). A database of a NEWER version than this code knows is
-  refused on opening (`schema_too_new`) and left as it is: the version is read from the header
-  before SQLite opens the file, then from `meta` before WAL is set, so a refused open writes
-  nothing (no byte, no `-wal`). Every write re-reads the header version under its lock, so a
-  process that another release migrated meanwhile answers `schema_too_new` and writes nothing.
-  Older versions are brought forward by the migrator, each step in its own transaction.
+  refused on opening (`schema_too_new`) and left as it is. With no log beside it, the version is
+  read from the header before SQLite opens the file; with one (`-wal`, `-shm`), through a
+  read-only connection, which neither checkpoints the log nor removes it; then from `meta` before
+  WAL is set. A refused open changes no byte of the database or its WAL; where a crash left a WAL
+  with no `-shm`, SQLite makes that index to read it. Every write re-reads the header version under
+  its lock, so a process that another release migrated meanwhile answers `schema_too_new` and
+  writes nothing. Older versions are brought forward by the migrator, each step in its own
+  transaction.
+- **Locks of a process.** On Linux, Android, macOS and iOS a file lock belongs to the process, and
+  closing any descriptor of a file drops all of them. So the package reads the database file itself
+  only when no opening of the process can hold a lock on it (one lock over openings, shared by all
+  isolates). The same holds for the app: **do not open, read or copy the database file yourself
+  while a store is open** in the process (to copy a database, close the store first).
 - **Blobs as files.** Bytes are not rows: they are files, `<db>-blobs/o-<owner hash>/<sha[0:2]>/<sha>/<n>.part`,
   written (temp file, flush, rename, then a flush of the directory that holds the new name, and of
   the parent of every directory the write created) inside the write's lock before it commits. A
-  directory flush that fails fails the write. `blobs` and `blob_refs` rows say what they are and
-  who holds them. A blob nobody holds is kept for 24 hours from the last time it was used
+  directory flush that fails fails the write. A `put` over an unfinished upload writes its bytes
+  before it touches the parts already stored and keeps those until it has committed, so one that
+  fails (a full disk) leaves the upload as it was. `blobs` and `blob_refs` rows say what they are
+  and who holds them. A blob nobody holds is kept for 24 hours from the last time it was used
   (`lastTouched`), then collected by `blobs.collect`; files with no row (a crash between the file
   and the commit) are swept the same way, and so are the temporary files a crash left.
 - **Bytes that are not what the row says are never read as if they were.** A complete blob must
@@ -126,6 +136,8 @@ Android, iOS, macOS, Windows and Linux.
 
 ## Known limits
 
+- SQLite must have its `memdb` VFS (the lock over openings lives there). Every build of 3.36 or
+  newer has it unless compiled with `SQLITE_OMIT_DESERIALIZE`; without it a store does not open.
 - The directory flush goes through `dart:ffi` (`open`, `fsync`, `close` from the C library that is
   already in the process) on Linux, Android, macOS and iOS. On Windows there is none to do (a
   rename is journaled by NTFS). A file system that refuses `fsync` on a directory makes writes of

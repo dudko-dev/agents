@@ -722,6 +722,7 @@ export const ChatScreen = ({
   workspace = true,
   runJs = true,
   chats,
+  keeping = false,
   operator,
   connected,
   picks,
@@ -772,6 +773,11 @@ export const ChatScreen = ({
   /** run_js on (default true): how the model is told to read the rest of a long PDF. */
   runJs?: boolean
   chats: UseChatHistoryReturn
+  /**
+   * Another tab restored a backup and this window has a turn it still has to save before it loads
+   * again: nothing new is started here.
+   */
+  keeping?: boolean
   operator: ProviderId
   connected: ProviderId[]
   /** The roles a run uses (Auto, Auto across providers, or one model in all three). */
@@ -852,7 +858,11 @@ export const ChatScreen = ({
     },
     [run],
   )
-  const controller = useMemo(() => ({ ...agent, run: tracked }), [agent, tracked])
+  // Nothing new is run by a tab that only stays to save: not what a stopped run left unsent either.
+  const controller = useMemo(
+    () => ({ ...agent, run: tracked, ...(keeping ? { sendUndelivered: () => {} } : {}) }),
+    [agent, tracked, keeping],
+  )
   // Dictation through the person's provider: the React package's recorder, then ONE call to that
   // provider's speech-to-text model with its key (decrypted at the call). The browser's own
   // service only when the person chose it (Settings: Voice).
@@ -1153,7 +1163,9 @@ export const ChatScreen = ({
         </span>
       }
       {...(pageContext ? { pageContext } : {})}
-      emptyState={<EmptyState disabled={!agent.isReady} onPick={(text) => void tracked(text)} />}
+      emptyState={
+        <EmptyState disabled={!agent.isReady || keeping} onPick={(text) => void tracked(text)} />
+      }
       // The assistant writes Markdown; what a person typed stays as typed. A run that failed on
       // a model the key cannot use says so in the UI language instead of the core's error text.
       renderContent={(m) =>
@@ -1294,6 +1306,7 @@ export const ChatScreen = ({
         </Suspense>
       )}
       composer={{
+        ...(keeping ? { disabled: true } : {}),
         // `/orchestrate <task>`: this one run lays the task out as a graph of agents. It needs its
         // task: picked from the "/" menu it waits in the box for it, an empty Enter says what to
         // type - with an example of a task a graph is for, one click into the box (not sent).

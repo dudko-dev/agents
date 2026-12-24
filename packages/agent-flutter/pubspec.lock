@@ -135,28 +135,28 @@ packages:
       path: "../agent-dart"
       relative: true
     source: path
-    version: "0.2.3"
+    version: "0.2.4"
   dudko_agent_store:
     dependency: "direct main"
     description:
       path: "../agent-store-dart"
       relative: true
     source: path
-    version: "0.1.0"
+    version: "0.1.1"
   dudko_agent_store_indexeddb:
     dependency: "direct dev"
     description:
       path: "../agent-store-indexeddb-dart"
       relative: true
     source: path
-    version: "0.1.0"
+    version: "0.1.1"
   dudko_agent_store_sqlite:
     dependency: "direct dev"
     description:
       path: "../agent-store-sqlite-dart"
       relative: true
     source: path
-    version: "0.1.0"
+    version: "0.1.1"
   fake_async:
     dependency: transitive
     description:

@@ -18,8 +18,9 @@ pnpm nx test:e2e app      # browser tests, every provider scripted
 The web app's build moves a person's data into `@dudko.dev/agent-store-indexeddb` at their first
 start with it (`src/switch/`). It is set in `vite.config.ts` and is on for `vite build`; a host's
 build (`APP_HOST`: the Chrome extension) and `vite dev` are without it, and
-`APP_STORAGE_SWITCH=on` or `off` says otherwise for the web app. The variable is part of the nx
-hash of every target that builds the app.
+`APP_STORAGE_SWITCH=on` or `off` says otherwise. The variable is part of the nx hash of every
+target that builds the app. The extension has a line of its own for it, off
+(`apps/chrome/MAINTAINERS.md`, "The storage switch").
 
 **Only forward.** The move raises the versions of the old databases, so a build without the switch
 is refused them on a moved device: it shows "a newer version of the app has taken it over" and

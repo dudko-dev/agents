@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.6.1
+
+_2026-12-24_
 
 - **A turn carries its run's id and can be shown as interrupted** (`ChatMessage.runId`, `interrupted`, the label `answerInterrupted`), as in the web UI: a saved turn that was never finished shows without a spinner, and a `run.start` takes the place of the loaded copy of the same run.
 - **What a saved turn was told or asked is read and shown** (`ChatMessage.queued`,
@@ -17,7 +19,7 @@
 - **A workspace file whose base64 has no padding is kept.** The move of the old database reads a
   file as the core does (`VirtualFile.bytes`), so one it used to set aside as "the content is not
   base64" (no `=` at its end, or line breaks in it) is moved and listed; what really is not base64
-  is still set aside. It takes a `dudko_agent` newer than 0.2.3, with which `PortVfsStore` stores
+  is still set aside. It takes `dudko_agent` 0.2.4, with which `PortVfsStore` stores
   such a file too. A file that a move has already set aside stays in the settings store
   (`sembast.files`).
 

@@ -21,6 +21,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:sembast/sembast_memory.dart';
 
+import 'helpers/vectors.dart';
+
 const _fixtures = '../../packages/agent-dart/test/fixtures/models';
 Object? _json(String name) => jsonDecode(File('$_fixtures/$name').readAsStringSync());
 
@@ -84,7 +86,13 @@ class Sources {
 
   late final sources = SearchSources(
     listFiles: () async => [
-      for (final e in files.entries) (path: e.key, size: e.value.length, updatedAt: times[e.key]!),
+      for (final e in files.entries)
+        (
+          path: e.key,
+          size: e.value.length,
+          updatedAt: times[e.key]!,
+          sig: '${e.value.length}:${times[e.key]}',
+        ),
     ],
     readFile: (path) async {
       final text = files[path];
@@ -816,19 +824,32 @@ void main() {
       await store.put('a|m|3', {'h1': v});
       // Another model's write while one is kept: nothing.
       await store.put('b|m|3', {'h2': v});
-      expect((await store.load('a|m|3')).keys, ['h1']);
-      expect(await store.load('b|m|3'), isEmpty);
-      expect((await store.load('a|m|3'))['h1']![2], closeTo(v[2], 1e-6));
+      expect((await readVectors(store, 'a|m|3')).keys, ['h1']);
+      expect(await readVectors(store, 'b|m|3'), isEmpty);
+      expect((await readVectors(store, 'a|m|3'))['h1']![2], closeTo(v[2], 1e-6));
       await store.put('a|m|3', {'h3': v});
       await store.retain('a|m|3', {'h3'});
-      expect((await store.load('a|m|3')).keys, ['h3']);
+      expect((await readVectors(store, 'a|m|3')).keys, ['h3']);
       await store.clear();
       expect(await store.model(), isNull);
-      expect(await store.load('a|m|3'), isEmpty);
+      expect(await readVectors(store, 'a|m|3'), isEmpty);
       // Bytes that are not a vector are not taken.
       await SembastVectorStore.store.record('model').put(db, 'a|m|3');
       await SembastVectorStore.store.record('v:bad').put(db, base64.encode(Uint8List(3)));
-      expect(await store.load('a|m|3'), isEmpty);
+      expect(await readVectors(store, 'a|m|3'), isEmpty);
+    });
+
+    test('the database\'s store is read a page at a time too', () async {
+      final db = await databaseFactoryMemory.openDatabase('vector-pages');
+      addTearDown(db.close);
+      final store = SembastVectorStore(db);
+      final v = unitVector([1, 2, 3])!;
+      await store.put('a|m|3', {for (var i = 0; i < 1100; i++) 'h$i': v});
+      final pages = <int>[];
+      await store.read('a|m|3', (page) async => pages.add(page.length));
+      expect(pages, [500, 500, 100]);
+      expect(await readVectors(store, 'a|m|3'), hasLength(1100));
+      await store.read('b|m|3', (page) async => fail('another model\'s are never read'));
     });
   });
 }

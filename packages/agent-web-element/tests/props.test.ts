@@ -243,6 +243,14 @@ test('sessionOfStorageChange: only the kept key; a removal, a clear or a non-id 
   })
 })
 
+test('composer: what "/new" does in a host with chats of its own passes through', () => {
+  const onNewChat = () => undefined
+  assert.deepEqual(pickOptions({ onNewChat, newChatDisabled: false }, COMPOSER_OPTION_KEYS), {
+    picked: { onNewChat, newChatDisabled: false },
+    dropped: [],
+  })
+})
+
 test('composer: showCommands passes through', () => {
   assert.deepEqual(pickOptions({ showCommands: false }, COMPOSER_OPTION_KEYS).picked, {
     showCommands: false,
