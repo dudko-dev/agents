@@ -160,12 +160,10 @@ impl<B: SearchIndexPort + VectorPort + ?Sized> StoredSearch<B> {
                 if !docs.contains_key(&row.doc) {
                     continue;
                 }
-                let of_doc = pieces.entry(row.doc).or_default();
-                let entry = (row.n == of_doc.len() as u64)
-                    .then(|| serde_json::from_str::<Terms>(&row.terms).ok())
-                    .flatten()
+                let entry = serde_json::from_str::<Terms>(&row.terms)
+                    .ok()
                     .and_then(|terms| terms.entry(row.text, row.text_hash));
-                of_doc.push(entry);
+                pieces.entry(row.doc).or_default().push(entry);
             }
             match found.next {
                 Some(next) => page.cursor = Some(next),
@@ -193,21 +191,13 @@ impl<B: SearchIndexPort + VectorPort + ?Sized> StoredSearch<B> {
             return Ok(());
         };
         self.index.set_model(Some(&model));
+        // Every one of them, also of a text no document holds now: it may come back, and is
+        // then not embedded again.
         let mut page = PageRequest::first(Limit::MAX);
         loop {
             let found = self.backend.list_vectors(&self.owner, page.clone()).await?;
-            let held = self.index.hashes();
-            let kept: Vec<(String, Vec<f32>)> = found
-                .items
-                .into_iter()
-                .filter(|item| held.contains(item.text_hash.as_str()))
-                .filter_map(|item| {
-                    let vector = from_bytes(&item.vec, item.dim)?;
-                    Some((item.text_hash, vector))
-                })
-                .collect();
-            for (hash, vector) in kept {
-                self.index.add_vector(hash, vector);
+            for item in found.items {
+                self.index.add_vector(item.text_hash, from_bytes(&item.vec));
             }
             match found.next {
                 Some(next) => page.cursor = Some(next),
@@ -326,7 +316,9 @@ impl<B: SearchIndexPort + VectorPort + ?Sized> StoredSearch<B> {
             .into_iter()
             .map(str::to_string)
             .collect();
-        self.backend.keep_vectors(&self.owner, hashes).await
+        let dropped = self.backend.keep_vectors(&self.owner, hashes).await?;
+        self.index.drop_unheld_vectors();
+        Ok(dropped)
     }
 
     /// The best pieces for a query.
@@ -335,15 +327,11 @@ impl<B: SearchIndexPort + VectorPort + ?Sized> StoredSearch<B> {
     }
 }
 
-/// A kept vector's numbers: `dim` little-endian float32.
-fn from_bytes(bytes: &[u8], dim: u32) -> Option<Vec<f32>> {
-    if dim == 0 || bytes.len() as u64 != u64::from(dim) * 4 {
-        return None;
-    }
-    Some(
-        bytes
-            .chunks_exact(4)
-            .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
-            .collect(),
-    )
+/// A kept vector's numbers: little-endian float32. One of another size than the query's is
+/// never compared with it.
+fn from_bytes(bytes: &[u8]) -> Vec<f32> {
+    bytes
+        .chunks_exact(4)
+        .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+        .collect()
 }

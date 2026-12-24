@@ -176,7 +176,7 @@ fn title_words(kind: DocKind, title: &str) -> Vec<String> {
         Some(dot) if dot + 1 < title.len() && !title[dot + 1..].contains('/') => &title[..dot],
         _ => title,
     };
-    tokenize(&stem.replace(['/', '_', '.', '-'], " "))
+    tokenize(stem)
 }
 
 /// Text in the order JavaScript compares it, by UTF-16 units: the web app's order of words and
@@ -381,6 +381,16 @@ impl SearchIndex {
             .map(|e| (e.text_hash.as_str(), e.piece.text.as_str()))
             .take(max)
             .collect()
+    }
+
+    /// Forget the vectors of texts no longer held.
+    pub(super) fn drop_unheld_vectors(&mut self) {
+        let held: HashSet<&str> = self
+            .slots
+            .values()
+            .map(|slot| slot.entry.text_hash.as_str())
+            .collect();
+        self.vectors.retain(|hash, _| held.contains(hash.as_str()));
     }
 
     /// The hashes of every text held.

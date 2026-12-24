@@ -8,8 +8,8 @@ use std::sync::Arc;
 
 use dudko_agent::storage::conformance::ConformanceBackend as _;
 use dudko_agent::storage::search::{
-    Content, Hit, Meaning, Query, Said, StoredSearch, TextFormat, cut_file, cut_message,
-    expands_as_prefix, fold, query_terms, text_hash, tokenize,
+    Content, Hit, Meaning, Query, Said, SearchIndex, StoredSearch, TextFormat, cut_file,
+    cut_message, expands_as_prefix, fold, query_terms, text_hash, tokenize, unit_vector,
 };
 use dudko_agent::storage::{
     Chunk, DocKind, Id, Limit, MemoryStorage, Owner, PageRequest, SearchDocPut, SearchIndexPort,
@@ -352,6 +352,10 @@ async fn a_kept_document_that_is_not_one_of_these_is_not_searched() {
     let mut terms: Value = serde_json::from_str(&no_line[0].terms).unwrap();
     terms["f"] = json!(0);
     no_line[0].terms = terms.to_string();
+    let mut backwards = chunks.clone();
+    let mut terms: Value = serde_json::from_str(&backwards[1].terms).unwrap();
+    terms["f"] = json!(9);
+    backwards[1].terms = terms.to_string();
     for (what, stamp, chunks) in [
         ("another format", other_format.to_string(), chunks.clone()),
         ("other words", other_words.to_string(), chunks.clone()),
@@ -359,6 +363,7 @@ async fn a_kept_document_that_is_not_one_of_these_is_not_searched() {
         ("terms that are not ours", stamp.clone(), bad_terms),
         ("a word without a count", stamp.clone(), short_counts),
         ("a line that is none", stamp.clone(), no_line),
+        ("lines that end before they start", stamp.clone(), backwards),
         ("a piece missing", stamp.clone(), chunks[..1].to_vec()),
     ] {
         keep(&store, &stamp, chunks).await;
@@ -457,4 +462,137 @@ async fn vectors_are_kept_at_unit_length_for_the_texts_held() {
         vector: vec![3.0, 4.0],
     });
     assert_eq!(search.search(&asked), []);
+}
+
+fn asked(model: &str, vector: &[f64]) -> Query {
+    let mut query = Query::new(DocKind::File, "nothing");
+    query.meaning = Some(Meaning {
+        model: model.to_string(),
+        vector: vector.to_vec(),
+    });
+    query
+}
+
+#[tokio::test]
+async fn a_text_that_comes_back_is_not_embedded_again_until_it_is_pruned() {
+    let store = Arc::new(MemoryStorage::new());
+    let mut search = open(&store).await;
+    let key = id("file:a");
+    search.put(key.clone(), "1", &note("alpha")).await.unwrap();
+    search.set_model("m").await.unwrap();
+    let vectors = vec![(text_hash("alpha"), vec![1.0, 0.0])];
+    search.put_vectors("m", vectors).await.unwrap();
+    search.remove(&key).await.unwrap();
+    let again = open(&store).await;
+    for mut search in [search, again] {
+        search.put(key.clone(), "2", &note("alpha")).await.unwrap();
+        assert_eq!(search.index().without_vector(9).len(), 0);
+        assert_eq!(search.search(&asked("m", &[1.0, 0.0])).len(), 1);
+        // A query's vector of another size is compared with none.
+        assert_eq!(search.search(&asked("m", &[1.0, 0.0, 0.0])), []);
+    }
+    let mut search = open(&store).await;
+    search.remove(&key).await.unwrap();
+    assert_eq!(search.prune_vectors().await.unwrap(), 1);
+    search.put(key, "3", &note("alpha")).await.unwrap();
+    assert_eq!(search.index().without_vector(9).len(), 1);
+}
+
+#[test]
+fn what_is_no_vector() {
+    assert_eq!(unit_vector(&[]), None);
+    assert_eq!(unit_vector(&[0.0, 0.0]), None);
+    assert_eq!(unit_vector(&[1.0, f64::NAN]), None);
+    assert_eq!(unit_vector(&[f64::INFINITY]), None);
+    assert_eq!(unit_vector(&vec![1.0; 4096]).map(|v| v.len()), Some(4096));
+    assert_eq!(unit_vector(&vec![1.0; 4097]), None);
+}
+
+// The web app's and the Flutter app's own hash, run over these texts: an index they share with
+// this crate keeps one vector for one text.
+#[test]
+fn a_text_has_the_apps_hash() {
+    for (text, hash) in [
+        (String::new(), "ztntfp.9zloz.0"),
+        ("alpha".to_string(), "pye36z.1gfnqdj.5"),
+        ("# One\nalpha".to_string(), "zoyqlc.n6pgsx.b"),
+        ("Привет 😀".to_string(), "91qbzw.11p7z5u.9"),
+        ("x".repeat(2000), "9gihvp.1atf8yu.1jk"),
+    ] {
+        assert_eq!(text_hash(&text), hash);
+    }
+}
+
+fn keys(index: &SearchIndex, query: &Query) -> Vec<String> {
+    index.search(query).into_iter().map(|h| h.doc).collect()
+}
+
+fn file(path: &str, body: &str) -> Content {
+    Content::File {
+        path: path.to_string(),
+        format: TextFormat::Text,
+        text: body.to_string(),
+    }
+}
+
+#[test]
+fn equal_scores_are_ordered_as_the_web_app_orders_ids() {
+    let mut index = SearchIndex::new();
+    // By UTF-16 units a pair of surrogates comes before U+FF01; by characters it comes after.
+    for key in ["\u{ff01}", "😀"] {
+        index.put(key, &file("same", "alpha"));
+    }
+    assert_eq!(
+        keys(&index, &Query::new(DocKind::File, "alpha")),
+        ["😀", "\u{ff01}"]
+    );
+}
+
+#[test]
+fn folders_and_limits_of_a_query() {
+    let mut index = SearchIndex::new();
+    index.put("abs", &file("/a/one.txt", "alpha"));
+    index.put("rel", &file("notes/two.txt", "alpha"));
+    let found = |paths: &[&str]| {
+        let mut query = Query::new(DocKind::File, "alpha");
+        query.paths = paths.iter().map(|p| p.to_string()).collect();
+        let mut found = keys(&index, &query);
+        found.sort();
+        found
+    };
+    assert_eq!(
+        found(&["/"]),
+        ["abs", "rel"],
+        "everything is under the root"
+    );
+    assert_eq!(found(&["notes//"]), ["rel"]);
+    assert_eq!(found(&["/a/one.txt"]), ["abs"], "a file by itself");
+    assert_eq!(found(&["/a/one"]), Vec::<String>::new());
+    let mut none = Query::new(DocKind::File, "alpha");
+    none.limit = 0;
+    assert_eq!(keys(&index, &none).len(), 1, "at least one");
+    for n in 0..30 {
+        index.put(&format!("k{n}"), &file("b", "alpha"));
+    }
+    let mut all = Query::new(DocKind::File, "alpha");
+    all.limit = 1000;
+    assert_eq!(keys(&index, &all).len(), 20);
+}
+
+#[test]
+fn a_document_put_again_scores_as_if_put_once() {
+    let body = "alpha beta gamma";
+    let mut once = SearchIndex::new();
+    once.put("a", &file("a", body));
+    once.put("b", &file("b", "alpha"));
+    let mut again = SearchIndex::new();
+    again.put("a", &file("a", "other words altogether, many more of them"));
+    again.put("b", &file("b", "alpha"));
+    again.put("a", &file("a", body));
+    let query = Query::new(DocKind::File, "alpha");
+    assert_eq!(again.search(&query), once.search(&query));
+    // Two places for words alone.
+    for hit in once.search(&query) {
+        assert_eq!(hit.score, (hit.score * 100.0).round() / 100.0);
+    }
 }
