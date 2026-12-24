@@ -4,6 +4,9 @@
 //
 //   flutter test --enable-vmservice benchmark/search_bench.dart
 //
+// `--dart-define=BENCH_SCALE=3` makes the corpus three times as large and lifts the cap on the
+// text (here only) to hold it: what a larger limit would cost. The cap on vectors stays.
+//
 // The store is the real SQLite one, in its own isolate as the app runs it, in a temporary
 // directory. The corpus is made from a fixed seed: 200 Markdown files and 150 chats of 20
 // messages, about 5,000 chunks and 4.7 million characters. Vectors come from a stand-in for a
@@ -17,15 +20,16 @@ import 'dart:isolate';
 import 'dart:math' as math;
 
 import 'package:dudko_agent/dudko_agent.dart' show AbortSignal, VirtualFileSystem;
-import 'package:dudko_agent_app/search/chats_source.dart';
 import 'package:dudko_agent_app/search/embed.dart';
 import 'package:dudko_agent_app/search/index.dart';
+import 'package:dudko_agent_app/search/limits.dart';
 import 'package:dudko_agent_app/storage/app_storage.dart';
 import 'package:dudko_agent_store_sqlite/dudko_agent_store_sqlite.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-const _files = 200;
-const _chats = 150;
+const _scale = int.fromEnvironment('BENCH_SCALE', defaultValue: 1);
+const _files = 200 * _scale;
+const _chats = 150 * _scale;
 const _messages = 20;
 const _queries = ['kalo mirpa', 'velo tunsa drimo', 'pimo'];
 
@@ -152,24 +156,29 @@ Future<int> _heap() async {
 ({LocalSearchIndex index, PortStorage storage}) _start(StorageBackend backend) {
   final storage = PortStorage(backend, erase: () async {});
   final files = VirtualFileSystem(store: storage.files, namespace: 'demo');
-  final chats = SearchableChats(storage.chats);
   final index = LocalSearchIndex(
-    SearchSources(
-      listFiles: () async => [
-        for (final f in await files.list()) (path: f.path, size: f.size, updatedAt: f.updatedAt),
-      ],
-      readFile: (path) async {
-        final f = await files.read(path);
-        return f == null
-            ? null
-            : (size: f.size, updatedAt: f.updatedAt, content: f.content, encoding: f.encoding);
-      },
-      listChats: chats.list,
-      chat: chats.one,
-    ),
+    storage.searchSources(files),
+    store: storage.searchIndex,
     vectorStore: storage.vectors,
+    maxTotalChars: SearchLimits.maxTotalChars * _scale,
   );
   return (index: index, storage: storage);
+}
+
+/// The longest the event loop was held while [work] ran: what a screen could not be drawn for.
+Future<int> _held(Future<void> Function() work) async {
+  final watch = Stopwatch()..start();
+  var last = 0;
+  var longest = 0;
+  final ticks = Timer.periodic(const Duration(milliseconds: 1), (_) {
+    final now = watch.elapsedMicroseconds;
+    longest = math.max(longest, now - last);
+    last = now;
+  });
+  await work();
+  longest = math.max(longest, watch.elapsedMicroseconds - last);
+  ticks.cancel();
+  return longest;
 }
 
 Future<void> _searchBoth(LocalSearchIndex index, String query) async {
@@ -220,8 +229,9 @@ void main() {
     sqlite = await open();
     var started = _start(sqlite);
     var watch = Stopwatch()..start();
-    await _searchBoth(started.index, _queries.first);
+    var held = await _held(() => _searchBoth(started.index, _queries.first));
     say('first search on this store ever: ${_ms(watch.elapsedMicroseconds)}');
+    say('  the event loop held at most: ${_ms(held)}');
     final status = started.index.status;
     say(
       'indexed: ${status.files} files, ${status.chats} chats, ${started.index.status.overCap} left out',
@@ -231,19 +241,22 @@ void main() {
 
     // The first search after a start, five starts.
     final after = <int>[];
+    final holds = <int>[];
     Map<String, int> asked = {};
     for (var i = 0; i < 5; i++) {
       sqlite = await open();
       final counted = _Counted(sqlite);
       started = _start(counted);
       watch = Stopwatch()..start();
-      await _searchBoth(started.index, _queries[i % _queries.length]);
+      held = await _held(() => _searchBoth(started.index, _queries[i % _queries.length]));
       after.add(watch.elapsedMicroseconds);
+      holds.add(held);
       asked = counted.calls;
       started.index.dispose();
       await sqlite.close();
     }
     say('first search after a start: ${_ms(_median(after))} (median of ${after.length})');
+    say('  the event loop held at most: ${_ms(_median(holds))} (median)');
     say('asked of the store: ${_calls(asked)}');
 
     // The memory the index holds, and how long the second search takes.
