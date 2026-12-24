@@ -44,7 +44,7 @@ export const stay: StartEnv['stay'] = {
   },
 }
 
-export const once: StartEnv['once'] = (what) => {
+export const once = (what: Parameters<StartEnv['once']>[0] | 'closed'): boolean => {
   try {
     if (sessionStorage.getItem(storageKey(`storage-once-${what}`)) !== null) return false
     sessionStorage.setItem(storageKey(`storage-once-${what}`), '1')
