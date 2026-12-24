@@ -827,7 +827,7 @@
     },
     "chats.delete": {
       "port": "records.chats",
-      "summary": "Delete a chat and its messages as tombstones (`deletedAt` set, each row a fresh `changeSeq`: the messages first, in order, then the header) and release their blob references, in one transaction. `deleted: false` (nothing written) for a chat that is absent or already deleted.",
+      "summary": "Delete a chat and its messages as tombstones (`deletedAt` set, each row a fresh `changeSeq`: the messages first, in order, then the header), release their blob references and remove the session of the same id (the owner's `session_messages` rows with that `sessionId`, physically: they keep no tombstone), in one transaction. `deleted: false` (nothing written or removed) for a chat that is absent or already deleted.",
       "params": {
         "properties": {
           "id": {
@@ -2956,7 +2956,7 @@
     "tombstones.scrub": {
       "global": true,
       "port": "housekeeping",
-      "summary": "Blanks what a tombstone still holds from before a tombstone was blank, or from an older build writing beside this one. Walks the synced tables of every owner in the order chats, messages, runs, files, skills, lessons, memory_facts, kv, each by primary key, looks at no more than `limit` rows (tombstones and live rows) after the place `cursor` names, and gives each tombstone among them that still holds something the values of model.schema.json `x-tombstone`. A live row is never written. Writes no `changeSeq`, `updatedAt` or `deletedAt`, sends no notice, and a row already blank is not written. Answers how many rows it changed, and `next` when rows are left to look at.",
+      "summary": "Blanks what a tombstone still holds from before a tombstone was blank, or from an older build writing beside this one. Walks the synced tables of every owner in the order chats, messages, runs, files, skills, lessons, memory_facts, kv, each by primary key, looks at no more than `limit` rows (tombstones and live rows) after the place `cursor` names, and gives each tombstone among them that still holds something the values of model.schema.json `x-tombstone`. A live row is never written. Then it walks `session_messages` by primary key, the same `limit` shared, and removes each row whose session id is that of a chat of the same owner which is a tombstone; a row with no such chat row, or a live one, stays. Writes no `changeSeq`, `updatedAt` or `deletedAt`, sends no notice, and a row already blank is not written. Answers how many rows it changed or removed, and `next` when rows are left to look at.",
       "params": {
         "properties": {
           "limit": {
