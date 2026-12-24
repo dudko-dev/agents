@@ -15,7 +15,8 @@ use crate::agent::{
 use crate::error::{Error, Result};
 use crate::memory::store::{ContextStore, StoredMessage};
 use crate::storage::{
-    Id, Limit, Ns, Owner, PageRequest, RecordKey, RunSave, StorageBackend, StorageError, legacy_id,
+    Id, Limit, Ns, Owner, PageRequest, PortContextStore, RecordKey, RunSave, StorageBackend,
+    StorageError, legacy_id,
 };
 use async_trait::async_trait;
 use serde_json::Value;
@@ -202,22 +203,9 @@ impl Common {
         Ok(found.items.is_empty())
     }
 
-    /// Every item of a session's context.
-    async fn items(&self, claim: &Claim, id: &Id) -> Result<Vec<Value>> {
-        let mut items = Vec::new();
-        let mut page = PageRequest::first(Limit::MAX);
-        loop {
-            let found = self
-                .backend
-                .read_session(&claim.owner, id, None, page.clone())
-                .await
-                .map_err(kept)?;
-            items.extend(found.items.into_iter().map(|i| i.json));
-            match found.next {
-                Some(next) => page.cursor = Some(next),
-                None => return Ok(items),
-            }
-        }
+    /// The owner's conversations in the ports.
+    fn context(&self, claim: &Claim) -> PortContextStore<dyn StorageBackend> {
+        PortContextStore::new(self.backend.clone(), claim.owner.clone())
     }
 }
 
@@ -341,28 +329,6 @@ impl RunJournal for Journal {
     }
 }
 
-/// An item of a session's context as a message; what is not one (another writer's item) is left
-/// out.
-fn message(item: &Value) -> Option<StoredMessage> {
-    let text = |field| item.get(field)?.as_str().map(str::to_string);
-    Some(StoredMessage {
-        role: text("role")?,
-        content: text("content")?,
-        // A JavaScript writer's time may carry a fraction.
-        ts: item.get("ts").and_then(|ts| {
-            ts.as_u64()
-                .or_else(|| ts.as_f64().filter(|t| *t >= 0.0).map(|t| t as u64))
-        }),
-    })
-}
-
-fn items(messages: &[StoredMessage]) -> Result<Vec<Value>> {
-    messages
-        .iter()
-        .map(|m| serde_json::to_value(m).map_err(|e| Error::msg(format!("gateway storage: {e}"))))
-        .collect()
-}
-
 struct Conversations {
     common: Arc<Common>,
     old: Arc<dyn ContextStore>,
@@ -374,34 +340,32 @@ impl ContextStore for Conversations {
         let claim = claimed(&self.common.conversations, session_id)?;
         let id = key(session_id)?;
         let _one = claim.writing.lock().await;
-        let found = self.common.items(&claim, &id).await?;
-        if found.is_empty() && !self.common.moved(&claim, &id).await? {
+        let found = self.common.context(&claim).load(session_id).await?;
+        // Nothing read may still be something held: another writer's items are left out.
+        if found.is_empty()
+            && !self.common.moved(&claim, &id).await?
+            && self.common.empty(&claim, &id).await?
+        {
             return self.old.load(session_id).await;
         }
-        Ok(found.iter().filter_map(message).collect())
+        Ok(found)
     }
 
     async fn append(&self, session_id: &str, message: StoredMessage) -> Result<()> {
         let claim = claimed(&self.common.conversations, session_id)?;
         let id = key(session_id)?;
         let _one = claim.writing.lock().await;
-        let backend = &self.common.backend;
+        let context = self.common.context(&claim);
         if !self.common.moved(&claim, &id).await? && self.common.empty(&claim, &id).await? {
             let mut all = self.old.load(session_id).await?;
             if !all.is_empty() {
                 // The old conversation and the message, in one write.
                 all.push(message);
-                backend
-                    .replace_session(&claim.owner, &id, items(&all)?)
-                    .await
-                    .map_err(kept)?;
+                context.replace(session_id, all).await?;
                 return self.common.mark(&claim, &id).await;
             }
         }
-        backend
-            .append_session(&claim.owner, &id, items(&[message])?)
-            .await
-            .map_err(kept)?;
+        context.append(session_id, message).await?;
         self.common.mark(&claim, &id).await
     }
 
@@ -409,17 +373,15 @@ impl ContextStore for Conversations {
         let claim = claimed(&self.common.conversations, session_id)?;
         let id = key(session_id)?;
         let _one = claim.writing.lock().await;
-        let items = items(&messages)?;
         // An empty session says nothing about the old store: one that holds messages and is
         // being emptied is marked first.
-        if items.is_empty() && !self.common.empty(&claim, &id).await? {
+        if messages.is_empty() && !self.common.empty(&claim, &id).await? {
             self.common.mark(&claim, &id).await?;
         }
         self.common
-            .backend
-            .replace_session(&claim.owner, &id, items)
-            .await
-            .map_err(kept)?;
+            .context(&claim)
+            .replace(session_id, messages)
+            .await?;
         self.common.mark(&claim, &id).await
     }
 
@@ -430,12 +392,7 @@ impl ContextStore for Conversations {
         // The one time the old store is written: a person's conversation is gone in both.
         self.old.clear(session_id).await?;
         self.common.mark(&claim, &id).await?;
-        self.common
-            .backend
-            .delete_session(&claim.owner, &id)
-            .await
-            .map_err(kept)?;
-        Ok(())
+        self.common.context(&claim).clear(session_id).await
     }
 }
 
@@ -574,10 +531,9 @@ mod tests {
     async fn a_copy_stopped_before_its_mark_is_not_made_twice() {
         let k = kit(&["a"]).await;
         // What a process leaves that stopped after it wrote the copy.
-        let items = items(&[said("a"), said("b")]).unwrap();
         let (operator, id) = (k.common.operator.clone(), Id::new("s").unwrap());
-        k.storage
-            .replace_session(&operator, &id, items)
+        PortContextStore::new(k.storage.clone(), operator.clone())
+            .replace("s", vec![said("a"), said("b")])
             .await
             .unwrap();
         k.memory.append("s", said("c")).await.unwrap();
@@ -594,6 +550,18 @@ mod tests {
         let (operator, id) = (k.common.operator.clone(), Id::new("s").unwrap());
         k.storage.delete_session(&operator, &id).await.unwrap();
         assert!(k.read_again().await.is_empty());
+    }
+
+    #[tokio::test]
+    async fn guard_a_session_holding_something_else_is_not_read_from_the_old_store() {
+        let k = kit(&["a"]).await;
+        let (operator, id) = (k.common.operator.clone(), Id::new("s").unwrap());
+        let item = vec![serde_json::json!({"kind": "note"})];
+        k.storage
+            .append_session(&operator, &id, item)
+            .await
+            .unwrap();
+        assert!(k.memory.load("s").await.unwrap().is_empty());
     }
 
     #[tokio::test]
@@ -616,9 +584,9 @@ mod tests {
         let k = kit(&["a"]).await;
         // A copy without its mark: emptying first and marking after would, if the process
         // stopped between the two, leave an empty session that reads the old store.
-        let (operator, id) = (k.common.operator.clone(), Id::new("s").unwrap());
-        k.storage
-            .replace_session(&operator, &id, items(&[said("a")]).unwrap())
+        let operator = k.common.operator.clone();
+        PortContextStore::new(k.storage.clone(), operator)
+            .replace("s", vec![said("a")])
             .await
             .unwrap();
         let mut notices = k.storage.notices();
