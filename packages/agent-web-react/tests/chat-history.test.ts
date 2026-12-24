@@ -217,6 +217,84 @@ const aRanT1 = async ({ a, dispatchA }: Tabs) => {
   assert.equal(a.result.current.agent.isRunning, true)
 }
 
+const OWN = ['hello', 'Hi.', 'first job', 'First.']
+
+test('chat history: an answer is saved once it is in, not once its run has ended - and only once', async (t) => {
+  const tabs = await twoTabs(t)
+  const { a, storeA, dispatchA } = tabs
+  // The run goes on after its answer: the agent's memory is written, a long one summarized.
+  await aRanT1(tabs)
+  await a.settle(() => storeA.writes > 0, 'the answer saved while its run goes on')
+  assert.equal(a.result.current.agent.isRunning, true)
+  assert.deepEqual(await tabs.stored(), OWN)
+  dispatchA(ready)
+  await a.settle()
+  await turn()
+  await a.settle()
+  assert.equal(storeA.writes, 1, 'nothing more to save when the run ends')
+})
+
+test('chat history: an answer saved before its run ends merges another tab’s turn - shown when the run is over, never over it', async (t) => {
+  const tabs = await twoTabs(t)
+  const { a, saveB, dispatchA, storeA } = tabs
+  await saveB()
+  await aRanT1(tabs)
+  await a.settle(() => storeA.writes > 0, 'A’s answer saved')
+  await a.settle()
+  await turn()
+  await a.settle()
+  assert.deepEqual(await tabs.stored(), ORDERED, 'A’s turn before B’s')
+  assert.deepEqual(contents(a.result.current.agent.messages), OWN, 'nothing loaded over the run')
+  dispatchA(ready)
+  await a.settle(() => a.result.current.agent.messages.length === 6, 'B’s turn shown')
+  await a.settle()
+  assert.deepEqual(await tabs.stored(), ORDERED)
+  assert.deepEqual(contents(a.result.current.agent.messages), ORDERED)
+  assert.equal(storeA.writes, 1, 'read, not written again')
+})
+
+test('chat history: another tab saves after the answer and before the run’s end - read when it is over', async (t) => {
+  const tabs = await twoTabs(t)
+  const { a, saveB, settleNotice, dispatchA, storeA } = tabs
+  await aRanT1(tabs)
+  await a.settle(() => storeA.writes > 0, 'A’s answer saved')
+  await saveB()
+  const reads = storeA.reads
+  settleNotice()
+  await a.settle()
+  assert.equal(storeA.reads, reads, 'not read while the run goes on')
+  assert.deepEqual(contents(a.result.current.agent.messages), OWN)
+  dispatchA(ready)
+  await a.settle(() => a.result.current.agent.messages.length === 6, 'B’s turn shown')
+  assert.deepEqual(await tabs.stored(), ORDERED)
+  assert.deepEqual(contents(a.result.current.agent.messages), ORDERED)
+  assert.equal(storeA.writes, 1)
+})
+
+test('chat history: an answer the store refuses before its run ends is held, and saved at the end', async (t) => {
+  let refuse = false
+  class Refusing extends TabStore {
+    override async putMerged(
+      id: string,
+      merge: (stored: ChatRecord | undefined) => ChatRecord,
+      options?: { draft?: boolean },
+    ): Promise<ChatRecord> {
+      if (refuse) throw new Error('refused by the test')
+      return super.putMerged(id, merge, options)
+    }
+  }
+  const tabs = await twoTabs(t, (db) => new Refusing({ dbName: db }))
+  const { a, storeA, dispatchA } = tabs
+  refuse = true
+  await aRanT1(tabs)
+  await a.settle(() => (a.result.current.history.unsaved?.length ?? 0) === 1, 'the chat held')
+  refuse = false
+  dispatchA(ready)
+  await a.settle(() => storeA.writes > 0, 'saved')
+  await a.settle(() => (a.result.current.history.unsaved?.length ?? 0) === 0, 'nothing held')
+  assert.deepEqual(await tabs.stored(), OWN)
+})
+
 test('chat history: window 1 - a followed run holds the save; the stale read at its end keeps this tab’s own unsaved turn', async (t) => {
   const tabs = await twoTabs(t)
   const { a, saveB, settleNotice, dispatchA, storeA } = tabs

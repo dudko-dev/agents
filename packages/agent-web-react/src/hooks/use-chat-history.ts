@@ -250,6 +250,18 @@ const progressOf = (messages: ChatMessage[]): { now: string; later: string } | u
 }
 
 /**
+ * The answer of this window's run is in and the run is not over yet. What a run does after its
+ * answer (the agent's memory, a summary of a long one) takes time, and a page left in it would
+ * lose the answer: it is saved then.
+ */
+const answeredHere = (agent: UseAgentReturn): boolean =>
+  agent.isRunning &&
+  !agent.remote?.running &&
+  !agent.sessionBusy &&
+  progressOf(agent.messages) === undefined &&
+  agent.messages.some((m) => m.id === agent.runMessageId && !m.remote)
+
+/**
  * The id each of `drafts` has in the record written: its own, unless a merge renumbered it. A
  * message is told by its run and role; two windows' unanswered turns read the same, so by what it
  * says only when it has no run id - the last such one, where a merge puts this window's.
@@ -654,8 +666,9 @@ export const useChatHistory = (
   const writeOpen = useCallback(
     async (id: string, at: number, retried: boolean) => {
       const current = agentRef.current
-      // A run going on here (this tab's or a followed one): its end comes back to this.
-      if (current.sessionId !== id || current.isRunning) return
+      // A run going on here (this tab's or a followed one) and no answer of it yet: its answer and
+      // its end come back to this.
+      if (current.sessionId !== id || (current.isRunning && !answeredHere(current))) return
       const { messages, totalUsage, remote } = current
       const base = baseOf(id)
       if (base?.gone && !saidSince(messages, base)) return
@@ -744,7 +757,15 @@ export const useChatHistory = (
       saved(id, again)
       await refresh()
       // What was saved holds the other tab's turn too: show that.
-      if (merged && !quiet && !moved && agentRef.current.sessionId === id) show(record, mark)
+      if (!merged || quiet || moved || agentRef.current.sessionId !== id) return
+      const screen = agentRef.current
+      // Never over a run that goes on here (`loadChat` stops it), nor over a view that has gone
+      // on since: the next save merges, and the run's end reads what was written.
+      if (!screen.isRunning && screen.messages.every((m) => messages.includes(m))) {
+        return show(record, mark)
+      }
+      took(view)
+      if (screen.isRunning) staleRef.current = id
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [store, kept, show, failed, saved],
@@ -1028,9 +1049,10 @@ export const useChatHistory = (
         openSaved = undefined
         const current = agentRef.current
         if (key === undefined || key !== current.sessionId) return
-        // Following that tab's run: read its saved transcript once the run is over here too. A
-        // run of THIS tab's will save what it shows (the other tab's turn included) - no reload.
-        if (current.remote?.running) staleRef.current = key
+        // Following that tab's run, or this tab's answer is saved already: read its saved
+        // transcript once the run is over here too. A run of THIS tab's with no answer yet will
+        // save what it shows (the other tab's turn included) - no reload.
+        if (current.remote?.running || answeredHere(current)) staleRef.current = key
         else if (!current.isRunning) void reread(key)
       },
     )
@@ -1073,6 +1095,14 @@ export const useChatHistory = (
     const timer = setTimeout(write, wait)
     return () => clearTimeout(timer)
   }, [enabled, loading, now, later, every, sessionId, serially, writeDraft])
+  // The answer is saved once it is in, not once its run is over (`answeredHere`). Once: what
+  // changes after it is saved at the run's end, below.
+  const answered = answeredHere(agent)
+  useEffect(() => {
+    if (!enabled || loading || !answered) return
+    const at = keptRef.current.now()
+    void serially(() => saveStep(sessionId, at)).catch(() => {})
+  }, [enabled, loading, answered, sessionId, serially, saveStep])
   useEffect(() => {
     if (!enabled || loading || isRunning) return
     // Another tab saved it while a run went on here: read it - this tab's own unsaved turn, if

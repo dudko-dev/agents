@@ -163,6 +163,43 @@ void main() {
     expect(identical(asLoaded(read.json), read.json), true);
   });
 
+  test('a call that waits for consent had not begun: read again it has no row', () {
+    final input = <String, Object?>{'code': '1 + 2'};
+    final call = {'type': 'step.tool-call', 'step': step, 'name': 'run_js', 'input': input};
+    Map<String, Object?> asks(String name, [Map<String, Object?>? args]) => {
+      'type': 'tool.approval-requested',
+      'id': 'a-$name',
+      'name': name,
+      'input': args ?? input,
+      'readOnly': false,
+      'step': step,
+    };
+    List<String> rows(List<Map<String, Object?>> events) => [
+      for (final c in AgentUiState(
+        reload(fold([...running(), ...events])),
+      ).messages.last.steps.single.toolCalls)
+        c.name,
+    ];
+    // Whichever of the two was told first.
+    expect(rows([call, asks('run_js')]), isEmpty);
+    expect(rows([asks('run_js'), call]), isEmpty);
+    // Asked by a call that was running already: it keeps its row.
+    expect(
+      rows([
+        call,
+        asks('write', {'path': '/a'}),
+      ]),
+      ['run_js'],
+    );
+    expect(
+      rows([
+        call,
+        asks('run_js', {'code': 'other'}),
+      ]),
+      ['run_js'],
+    );
+  });
+
   test('subagents nest into a tree; a helper asks through the run', () {
     final s = fold([
       {'type': 'run.start', 'goal': 'Go'},
