@@ -12,6 +12,8 @@
 //!   another window may have saved ([`plan_save`], [`plan_patch`]), keyset cursors ([`Keyset`]),
 //!   the text that names who holds a blob ([`ref_id`]), ids for keys of an older store
 //!   ([`legacy_id`]), the clock and the change notices.
+//! - [`search`] is what reads the search index and its vectors: the words, the pieces and the
+//!   ranking.
 //! - [`MemoryStorage`] is a backend in memory; [`conformance`] puts any backend through the
 //!   contract's shared scenarios.
 //!
@@ -27,6 +29,7 @@ mod memory;
 mod merge;
 mod ports;
 pub mod rows;
+pub mod search;
 #[cfg(feature = "storage-sqlite")]
 pub mod sqlite;
 mod types;
