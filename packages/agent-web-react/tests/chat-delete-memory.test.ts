@@ -5,12 +5,20 @@
 import { renderHook, turn } from './helpers/render-hook.ts'
 import 'fake-indexeddb/auto'
 import assert from 'node:assert/strict'
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { test, type TestContext } from 'node:test'
 import { defineTool, MemoryStore } from '@dudko.dev/agent-web'
 import { ChatHistoryStore, useAgent, useChatHistory } from '../dist/index.js'
 import { scriptedModel, stageOf, type Reply } from './helpers/scripted-model.ts'
 
 let dbs = 0
+
+// The core's test seam names the tab a caller is in: without it the other window's notices are this
+// tab's own, which are not heard. Outside `inTab` nothing changes.
+const als = new AsyncLocalStorage<string>()
+;(globalThis as Record<symbol, unknown>)[Symbol.for('@dudko.dev/agent-web:tab-test')] = () =>
+  als.getStore()
+const inTab = <T>(name: string, fn: () => T): T => als.run(name, fn)
 
 const noting = () =>
   scriptedModel((info): Reply => {
@@ -108,7 +116,7 @@ class Chats extends ChatHistoryStore {
 
 const mount = async (t: TestContext, ask = false) => {
   const db = `delete-memory-${process.pid}-${(dbs += 1)}`
-  const store = new Chats({ dbName: db })
+  const store = inTab('A', () => new Chats({ dbName: db }))
   const memory = new Sessions()
   const note = noteTool()
   const scripted = noting()
@@ -120,14 +128,18 @@ const mount = async (t: TestContext, ask = false) => {
     ...(ask ? { toolApproval: { mode: 'ask-all' as const } } : {}),
   }
   const failures: [string, string][] = []
-  const view = renderHook(() => {
-    const agent = useAgent(config)
-    const history = useChatHistory(agent, {
-      store,
-      onDeleteError: (error, id) => failures.push([id, (error as Error).message]),
-    })
-    return { agent, history }
-  }, undefined)
+  const view = renderHook(
+    (switched: ChatHistoryStore | undefined) => {
+      const agent = useAgent(config)
+      const history = useChatHistory(agent, {
+        store: switched ?? store,
+        onDeleteError: (error, id) => failures.push([id, (error as Error).message]),
+      })
+      return { agent, history }
+    },
+    undefined,
+    { within: (fn) => inTab('A', fn) },
+  )
   t.after(async () => {
     note.release()
     await view.unmount()
@@ -457,4 +469,63 @@ test('a chat put back before a run of the deleted one ends keeps what its memory
       assert.equal(now().history.notForgotten, undefined)
     })
   }
+})
+
+test('a chat deleted in another window once its answer is in, the run not over yet: its memory goes', async (t) => {
+  for (const savedThere of [false, true]) {
+    await t.test(savedThere ? 'saved there first' : 'deleted there', async (t) => {
+      const { view, now, store, memory, chat, rest, other } = await mount(t)
+      await chat('first')
+      now().history.newChat()
+      await view.settle(() => now().agent.messages.length === 0, 'a new chat')
+      const id = now().agent.sessionId
+      // The answer is in and saved; the write of its turn to the memory is kept waiting.
+      const write = memory.holdAnswer()
+      const done = now().agent.run('second')
+      let answered = false
+      await view.settle(() => {
+        void store.get(id).then((r) => {
+          answered = !!r?.messages.some((m) => m.role === 'assistant' && !m.pending)
+        })
+        return answered && write.asked()
+      }, 'the answer saved')
+      assert.equal(now().agent.isRunning, true)
+      const there = inTab('B', other)
+      if (savedThere) await inTab('B', async () => there.put((await there.get(id))!))
+      await inTab('B', () => there.delete(id))
+      await memory.clear(id)
+      // Past the wait that gathers a burst of the other window's notices.
+      await new Promise((r) => setTimeout(r, 300))
+      await rest()
+      write.release()
+      await done
+      await rest()
+      assert.equal(await store.get(id), undefined, 'the run’s end does not bring the chat back')
+      assert.deepEqual(await roles(memory, id), [])
+    })
+  }
+})
+
+test('the chat store switched once the answer is saved, the run not over yet: its memory stays', async (t) => {
+  const { view, now, store, memory, chat, rest } = await mount(t)
+  await chat('first')
+  now().history.newChat()
+  await view.settle(() => now().agent.messages.length === 0, 'a new chat')
+  const id = now().agent.sessionId
+  const write = memory.holdAnswer()
+  const done = now().agent.run('second')
+  let answered = false
+  await view.settle(() => {
+    void store.get(id).then((r) => {
+      answered = !!r?.messages.some((m) => m.role === 'assistant' && !m.pending)
+    })
+    return answered && write.asked()
+  }, 'the answer saved')
+  // The chat is not in the new store, and was not deleted from the one it is in.
+  await view.commit(inTab('A', () => new Chats({ dbName: `delete-memory-${process.pid}-next` })))
+  await rest()
+  write.release()
+  await done
+  await rest()
+  assert.ok((await contents(memory, id)).includes('second'))
 })

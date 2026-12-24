@@ -976,19 +976,27 @@ export const useChatHistory = (
     [store, kept, serially, show, showHeld],
   )
 
+  // Chats this window is deleting: `remove` sees to their memory itself.
+  const removingRef = useRef(new Set<string>())
+
   /**
-   * After a run here: its chat was deleted meanwhile (another window) and is not brought back, so
-   * the turn the run wrote into the agent's memory as it ended goes too.
+   * After a run here (`ran`), or once the chat was found deleted: gone from the store (deleted in
+   * another window) and not brought back, the turn the run wrote into the agent's memory as it
+   * ended goes too. Also a chat saved as it was answered, and deleted before its run was over.
    */
   const forgetIfGone = useCallback(
-    async (id: string) => {
+    async (id: string, ran: boolean) => {
       const base = baseRef.current?.id === id ? baseRef.current : undefined
       const { messages } = agentRef.current
-      if (!base?.gone || saidSince(messages, base)) return
+      // Only a chat read or saved here can be a deleted one, and not once the person said more.
+      if (!base || base.store !== store || !(ran || base.gone) || saidSince(messages, base)) return
       // Put back since: its memory stays (and stays too when the store cannot say). Looked, then
       // cleared: nothing is awaited between the two.
       await store.get(id).then(
-        (found) => (found ? undefined : forget(id, chatTitle(messages, textsRef.current), store)),
+        (found) =>
+          found || removingRef.current.has(id) || baseRef.current !== base
+            ? undefined
+            : forget(id, chatTitle(messages, textsRef.current), store),
         () => {},
       )
     },
@@ -1003,9 +1011,11 @@ export const useChatHistory = (
       await kept.waited(id, WAIT_MS)
       // While it is under way no write of this chat starts; once deleted, none asked before is made.
       const done = kept.deleting(id, WAIT_MS)
+      removingRef.current.add(id)
       try {
         await store.delete(id)
       } catch (error) {
+        removingRef.current.delete(id)
         done(false)
         setNotDeleted({ chatId: id, title, error })
         tell(onDeleteErrorRef.current, error, id)
@@ -1027,6 +1037,7 @@ export const useChatHistory = (
         baseRef.current = undefined
         newChat()
       }
+      removingRef.current.delete(id)
       await refresh()
       await forgotten
     },
@@ -1187,20 +1198,31 @@ export const useChatHistory = (
     const at = keptRef.current.now()
     void serially(() => saveStep(sessionId, at)).catch(() => {})
   }, [enabled, loading, answered, sessionId, serially, saveStep])
+  // The chat a run went on in since it was last looked into here (`forgetIfGone`).
+  const ranRef = useRef<string | undefined>(undefined)
   useEffect(() => {
-    if (!enabled || loading || isRunning) return
+    if (!enabled || loading) return
+    if (isRunning) {
+      ranRef.current = sessionId
+      return
+    }
+    const ran = ranRef.current === sessionId
+    ranRef.current = undefined
+    const after = () => forgetIfGone(sessionId, ran)
     // Another tab saved it while a run went on here: read it - this tab's own unsaved turn, if
     // any, saved first (`reread`).
     if (staleRef.current === sessionId) {
       staleRef.current = undefined
-      void reread(sessionId).catch(() => {})
+      void reread(sessionId)
+        .then(after)
+        .catch(() => {})
       return
     }
     // Nothing shown, and nothing saved as it was answered that would have to be taken back.
     if (messages.length === 0 && !baseRef.current?.drafts?.size) return
     const at = keptRef.current.now()
     void serially(() => saveStep(sessionId, at))
-      .then(() => forgetIfGone(sessionId))
+      .then(after)
       .catch(() => {})
   }, [
     enabled,
