@@ -25,6 +25,48 @@ it. Its row, for this build:
 | --- | --- | --- |
 | `page_run_js` | runs JavaScript the agent wrote in the page, as the DevTools console does: what it logs (it shows in the page's console too), the value of its last expression or the error it threw (DevTools) | **every time**, the whole code on the card - on an Allow site and in Auto too; refused in Read-only |
 
+## The storage switch
+
+The panel is a build of the app, so it can move its data to the new storage as the web app did
+(`apps/app/src/switch`). **It is off**: `export const STORAGE_SWITCH = 'off'` in
+[`scripts/storage-switch.mjs`](scripts/storage-switch.mjs). For a test or a local build:
+
+```bash
+pnpm nx run chrome:build-switch                  # → apps/chrome/dist-switch, the switch on
+CHROME_STORAGE_SWITCH=on pnpm nx build chrome    # apps/chrome/dist with it
+```
+
+The store's build (`pack:store`) takes the committed line only and refuses anything else.
+
+### Turning it on
+
+The owner's decision, made together with a store release: `STORAGE_SWITCH = 'on'` (and the pin in
+`tests/storage-switch.test.ts`) in a pull request of its own, then "Publishing" below.
+
+Before:
+
+1. The web app's move has been live with no open fault.
+2. `e2e/move.spec.ts` is green from the released version: `ci.yml` builds it (`CHROME_RELEASE`,
+   the commit of `chrome-v1.5.0`; while the switch is off, move it along with each release).
+3. Tried by hand in a desktop Chrome: the released tag's build loaded unpacked and used with a
+   real key, chats and files, then a build with the switch put into the same folder and the
+   extension reloaded.
+4. The owner has decided whether to ask for `unlimitedStorage` (the move needs twice what the old
+   data takes), and whether the waiting screens may go on saying "tab" in a side panel.
+
+After:
+
+- **Only forward.** Every later version has the switch on. A build without it is refused the moved
+  databases: the panel says a newer version has taken the data over, and nothing else
+  (`move.spec.ts`). The store takes no lower version, so a fault is fixed by a new version **with**
+  the switch.
+- The old databases stay (`agent-app*`), and the recovery script of `apps/app/MAINTAINERS.md`
+  ("Recovering data after the storage move") is pasted into the panel's console (right-click the
+  panel → Inspect).
+- Chrome installs a store update only while no page of the extension is open, and a reload closes
+  them all: no page of the old version is left to write beside the new store. So the extension
+  needs no `which-build` question to its windows, as the web's service worker asks.
+
 ## Publishing to the Chrome Web Store
 
 1. Bump `version` in `manifest.json` (a PR of its own; the store takes only a version higher than
@@ -158,6 +200,15 @@ scripts/build.mjs               esbuild → dist/ (worker, page scripts, mic pag
 pnpm nx test chrome       # node --test: guard, protocol, handlers on a fake chrome API, tools, site rules, page tools, manifest + dist
 pnpm nx test:e2e chrome   # Playwright: the unpacked extension in Chromium
 ```
+
+`e2e/move.spec.ts` is the storage move: one installed copy (`e2e/install.ts` - a folder Chrome
+loads and a profile) written through the screens by the build without the switch, then the build
+with it in the same folder, so the extension keeps its id and storage. Moved and shown the same;
+stopped part way (the panel closed, the browser killed, the extension reloaded); two panels at
+once; an update while a panel is open; a build without the switch afterwards. `test:e2e` builds
+both (`dist-previous`, `dist-switch`); `CHROME_OLD_DIST=<folder>` names another build to write the
+data with (CI: the released version). The other specs run on `dist/`; with
+`CHROME_STORAGE_SWITCH=on` they run on the new storage.
 
 The browser test loads `dist/` into a persistent Chromium context (`--load-extension`; Chromium's
 new headless mode - the headless shell cannot load extensions), opens

@@ -295,7 +295,10 @@ abstract class AgentController extends ChangeNotifier implements ValueListenable
     if (!_disposed) _thinking.offer(thinkingLevels: levels);
   }
 
-  /// Clear the whole conversation.
+  /// Clear the whole conversation: the view and the agent's memory of it. This is not a new saved
+  /// chat: an agent on the device keeps its session id, so what is sent afterwards is saved into the
+  /// chat that was shown - a host that saves chats starts a new one with `loadChat` of a new id
+  /// (`newChatId`). An agent on a server forgets the session.
   void reset();
 
   /// Build the agent again / open the stream again.

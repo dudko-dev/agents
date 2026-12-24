@@ -217,14 +217,16 @@ Orchid - each a theme, a skin and a block of `--awr-*` tokens to copy: see
 | `emptyState` | What shows before the first message: text, or a DOM node of yours (the `empty` slot wins) |
 | `history` | Saved chats: `true` (default: IndexedDB, the Chats panel), `false`, or a `ChatHistoryStore` (exported here: `new ChatHistoryStore({ dbName })`) - or any `ChatRecordStore` of your own (the interface is exported too). Every element on a page with `true` shares one store - give each its own to keep their lists apart |
 | `files` | The workspace: the core's `VirtualFileSystem` (the Files panel, file chips, attachments). Give the agent `createFileTools(files)` to work in it |
-| `composer` | `false` hides the message box; an object gives its options: `commands`, `builtinCommands`, `skillCommands`, `showCommands` (the "/" button; it also goes when there are no commands), `model`, `thinking`, `attachments`, `convertFile`, `speech`, `voiceMessage`, `longText`, `steering`, `showTimer`, `showAgents`, `showApprovalMode`, `draft`, `disabled`, `textOnly`, `dropZone` (`'self'` / `'window'`), … (`COMPOSER_OPTION_KEYS`) |
+| `composer` | `false` hides the message box; an object gives its options: `commands`, `builtinCommands`, `onNewChat` and `newChatDisabled` (what `/new` does in a page that keeps chats of its own: with `history` the element's own New chat already), `skillCommands`, `showCommands` (the "/" button; it also goes when there are no commands), `model`, `thinking`, `attachments`, `convertFile`, `speech`, `voiceMessage`, `longText`, `steering`, `showTimer`, `showAgents`, `showApprovalMode`, `draft`, `disabled`, `textOnly`, `dropZone` (`'self'` / `'window'`), … (`COMPOSER_OPTION_KEYS`) |
 | `options` | The other `<AgentChat>` props that are data: `show*` switches, `stoppableSubagents`, `activityOpen`, `htmlPreview`, `narrowWidth`, `defaultHistoryOpen`, `defaultFilesOpen`, `readAloud`, `imageViewer`, `classNames`, `className`, `mcpApps`, `appSandbox`, `appFullscreen`, `appDownloads`, `appSampling`, `appsCollapsed`, `appPanel`, `onAppPanel`, `elicitations`, `onElicitationAnswer`, `textOnly`, `allowRemember` (`CHAT_OPTION_KEYS`). Any other key is ignored, with a warning in the console |
 | `renderToolCard` | `(call, message) => Node \| string \| null`: a tool call as a card in the answer (a NEW node each call; a string is drawn as text, never as HTML; `null` for the calls you do not draw) |
 
 Read-only: `agent` (the core's `Agent`, once built), `status` (`'idle'` \| `'initializing'` \|
 `'ready'` \| `'running'` \| `'error'`). Methods: `run(goal, options?)` (as if the person sent it;
 resolves with the core's `RunResult`, or `undefined` when not ready or already running), `stop()`,
-`reset()`.
+`reset()` (clears the view and the agent's memory of the conversation; with saved chats it does not
+start a new one - the next message is saved into the chat that was shown. A person starts a new
+chat with New chat or `/new`).
 
 ## Attributes
 

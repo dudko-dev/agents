@@ -69,7 +69,7 @@ await local.run('Plan my week.');
 | `setApprovalMode(mode)` | `autopilot` / `ask-writes` / `ask-all` / `read-only` (a server decides its own) |
 | `setThinking(level)` | the thinking of the NEXT run: one of the snapshot's `thinkingLevels`; `false` for a level not offered (see [Thinking](#thinking)) |
 | `setThinkingLevels(levels)` | offer other levels on the live chat (a model changed): no new agent or session |
-| `reset()`, `loadChat(id, messages:)`, `sendUndelivered()`, `discardUndelivered()`, `reload()`, `dispose()` | |
+| `reset()`, `loadChat(id, messages:)`, `sendUndelivered()`, `discardUndelivered()`, `reload()`, `dispose()` | `reset()` clears the view and the agent's memory of the session, not a saved chat: where chats are saved, a new one is `loadChat(newChatId(), messages: const [])` |
 
 **`LocalAgentController(config)`** builds the core's agent from an `AgentConfig` and routes its
 consent requests and the model's questions into `pendingApprovals` / `pendingQuestions` (unless the
@@ -368,7 +368,12 @@ The React composer's behaviour, on agent-web-ui's `composer.ts` ported to Dart
   Tab / Enter / Escape: the built-ins `/compact` (`controller.compact()`: the core summarises the
   conversation now), `/new`, `/stop`, `/autopilot`, `/ask`, `/ask-all`, `/read-only` and `/think`
   (only with a thinking chip: `showThinking`, or your own) - `builtinCommands: false` leaves them out; the agent's skills as
-  "/skill-name …" (`skillCommands`); and the host's (`commands: [SlashCommand(...)]`). A command
+  "/skill-name …" (`skillCommands`); and the host's (`commands: [SlashCommand(...)]`). Where chats
+  are saved (`history:`), `/new` is the chat list's "New chat", and named so: a new, empty chat,
+  the one left whole in the list with the agent's memory of it; not offered while a run goes, as
+  the button. Without a history it is `controller.reset()`: the view and the agent's memory of the
+  session cleared. A composer of your own gives `agentCommands(..., onNewChat:)` to say what a
+  new chat is (`newChatDisabled:` to say when there is none). A command
   with `args: 'required'` (the Flutter app's `/orchestrate`, which runs one message as a graph of agents:
   `LocalAgentController.run(task, mode: 'orchestrator')`) puts "/name " in the box when picked and
   says what to type (`argsHint`) - Enter with nothing after the name keeps the box, never runs it

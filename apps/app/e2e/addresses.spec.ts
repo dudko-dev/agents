@@ -145,6 +145,26 @@ test('a chat saved by an earlier version keeps its address: chat-<time>-<random>
   await expect(lastAnswer(page)).toContainText('About alpha.')
 })
 
+test('/new is New chat: the address follows it, and the chat left stays whole', async ({
+  page,
+}) => {
+  await start(page)
+  const alpha = await chatAbout(page, 'alpha')
+  const box = page.getByRole('textbox', { name: 'Message' })
+  await box.fill('/new')
+  await expect(page.getByRole('option', { name: /\/new/ })).toContainText('New chat')
+  await box.press('Enter')
+  await expect.poll(() => pathOf(page)).toBe('/app/')
+  await expect(page.locator('.awr-msg')).toHaveCount(0)
+  const bravo = await chatAbout(page, 'bravo')
+  expect(bravo).not.toBe(alpha)
+  await expect(page.locator('.awr-msg--user')).toHaveCount(1)
+  await page.goBack()
+  await expect.poll(() => chatIdOf(page)).toBe(alpha)
+  await expect(lastAnswer(page)).toContainText('About alpha.')
+  await expect(page.locator('.awr-msg--user')).toHaveCount(1)
+})
+
 test('two tabs on two chats: each follows its own address', async ({ page, context }) => {
   await start(page)
   const alpha = await chatAbout(page, 'alpha')

@@ -393,11 +393,12 @@ impl SearchIndex {
         self.vectors.retain(|hash, _| held.contains(hash.as_str()));
     }
 
-    /// The hashes of every text held.
+    /// The hashes of every text held. A piece another writer left without one has no vector.
     pub(super) fn hashes(&self) -> HashSet<&str> {
         self.slots
             .values()
             .map(|slot| slot.entry.text_hash.as_str())
+            .filter(|hash| !hash.is_empty())
             .collect()
     }
 

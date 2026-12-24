@@ -1194,7 +1194,8 @@ store.close().await?;
 - **One SQLite** per file in a process: if your program also opens the store's file itself, do it
   with the same SQLite (the one `rusqlite` compiles in) and not while a store is being opened.
 - **Blobs** are files in a directory beside the database (`agent.db-blobs`), on the disk before
-  the row that names them is committed. Back up or move both together.
+  the row that names them is committed. Back up or move both together. The directory belongs to
+  that one database: two that share one delete each other's blobs.
 - **Deleted data does not stay** in the files: freed space is filled with zeros, and the
   write-ahead log is emptied when the store has been idle and when it closes.
 - **Versions:** an older store is migrated when it is opened; one a newer release wrote is refused

@@ -241,6 +241,9 @@ struct Failing {
     after: Mutex<Option<u32>>,
     /// The next replacement is done, and its answer is lost: a program that died right after it.
     lost: Mutex<bool>,
+    /// The next read is answered late, with what there was when it was made; `read` says it was.
+    slow: Mutex<bool>,
+    read: tokio::sync::Notify,
 }
 
 impl Failing {
@@ -277,7 +280,12 @@ impl SessionPort for Failing {
         from_seq: Option<u64>,
         page: PageRequest,
     ) -> StorageResult<Page<SessionItem>> {
-        self.kept.read_session(o, id, from_seq, page).await
+        let found = self.kept.read_session(o, id, from_seq, page).await;
+        if std::mem::take(&mut *self.slow.lock().unwrap()) {
+            self.read.notify_one();
+            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        }
+        found
     }
 
     async fn replace_session(&self, o: &Owner, id: &Id, items: Vec<Value>) -> StorageResult<u64> {
@@ -293,6 +301,41 @@ impl SessionPort for Failing {
         self.write()?;
         self.kept.delete_session(o, id).await
     }
+}
+
+/// A backend answers when it answers: what one call read of an unmoved session must still be so
+/// when it writes, so the next call waits for it.
+#[tokio::test]
+async fn guard_a_call_on_an_unmoved_session_waits_for_the_one_before() {
+    let dir = Dir::new();
+    let backend = Arc::new(Failing::default());
+    let context = PortContextStore::new(backend.clone(), Owner::local()).with_files(dir.memory());
+    let context = Arc::new(context);
+    // A call whose first read of the backend is slow, started and under way.
+    let slowly = async |session: &'static str, message: Option<StoredMessage>| {
+        dir.file(session, &[said("old")]);
+        *backend.slow.lock().unwrap() = true;
+        let context = context.clone();
+        let call = tokio::spawn(async move {
+            match message {
+                Some(message) => context.append(session, message).await.map(|()| Vec::new()),
+                None => context.load(session).await,
+            }
+        });
+        backend.read.notified().await;
+        call
+    };
+
+    let first = slowly("appended", Some(said("one"))).await;
+    context.append("appended", said("two")).await.unwrap();
+    first.await.unwrap().unwrap();
+    let kept = context.load("appended").await.unwrap();
+    assert_eq!(texts(&kept), ["old", "one", "two"]);
+
+    // Nor is the conversation missing while it moves.
+    let load = slowly("loaded", None).await;
+    context.append("loaded", said("new")).await.unwrap();
+    assert_eq!(texts(&load.await.unwrap().unwrap()), ["old"]);
 }
 
 #[tokio::test]

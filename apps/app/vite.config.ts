@@ -482,9 +482,10 @@ const appShell = (): Plugin => ({
 /**
  * Whether a build moves the app's data to the storage ports (`src/switch/`), set here and nowhere
  * outside the repository. The web app's build does (`nx build site` puts it at /app/). A host's
- * build (`APP_HOST`: the Chrome extension) never does, and `vite dev` does not by itself;
- * `APP_STORAGE_SWITCH=on` or `off` says otherwise for the web app. Off, nothing of the module is
- * in the build (`tests/switch-off.test.ts`; the extension's, `apps/chrome/tests/`).
+ * build (`APP_HOST`: the Chrome extension) does only when its own build says `on` (off there:
+ * `apps/chrome/scripts/storage-switch.mjs`), and `vite dev` does not by itself;
+ * `APP_STORAGE_SWITCH=on` or `off` says otherwise. Off, nothing of the module is in the build
+ * (`tests/switch-off.test.ts`; the extension's, `apps/chrome/tests/`).
  *
  * Data only goes forward: a page of a build without the switch is refused what a build with it has
  * moved (MAINTAINERS.md).
@@ -492,8 +493,9 @@ const appShell = (): Plugin => ({
 const storageSwitch = (): Plugin => ({
   name: 'app-storage-switch',
   config: (_config, { command }) => {
-    const asked = process.env.APP_STORAGE_SWITCH ?? (command === 'build' ? 'on' : 'off')
-    return { define: { __STORAGE_SWITCH__: JSON.stringify(!hostModule && asked === 'on') } }
+    const byItself = command === 'build' && !hostModule
+    const asked = process.env.APP_STORAGE_SWITCH ?? (byItself ? 'on' : 'off')
+    return { define: { __STORAGE_SWITCH__: JSON.stringify(asked === 'on') } }
   },
 })
 
