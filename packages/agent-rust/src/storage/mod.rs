@@ -12,6 +12,7 @@
 //!   another window may have saved ([`plan_save`], [`plan_patch`]), keyset cursors ([`Keyset`]),
 //!   the text that names who holds a blob ([`ref_id`]), ids for keys of an older store
 //!   ([`legacy_id`]), the clock and the change notices.
+//! - [`PortContextStore`] is the agent's session context (`config.memory`) on these ports.
 //! - [`search`] is what reads the search index and its vectors: the words, the pieces and the
 //!   ranking.
 //! - [`MemoryStorage`] is a backend in memory; [`conformance`] puts any backend through the
@@ -22,6 +23,7 @@
 
 mod clock;
 pub mod conformance;
+mod context;
 mod cursor;
 mod error;
 mod keys;
@@ -35,6 +37,7 @@ pub mod sqlite;
 mod types;
 
 pub use clock::Clock;
+pub use context::PortContextStore;
 pub use cursor::Keyset;
 pub use error::{ErrorCode, StorageError, StorageResult};
 pub use keys::{legacy_id, ref_id};
