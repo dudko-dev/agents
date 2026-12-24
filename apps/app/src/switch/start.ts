@@ -57,7 +57,8 @@ export interface StartEnv {
   deleteStore(): Promise<void>
   isComplete(backend: StorageBackend): Promise<boolean>
   markComplete(backend: StorageBackend): Promise<unknown>
-  probe(): Promise<OldFound>
+  /** `countRecords`: whether to look for records in the old stores (`probeOld`). */
+  probe(options: { countRecords: boolean }): Promise<OldFound>
   newestOfOld(): Promise<number | undefined>
   /**
    * The old databases named raised as the move raises them, with their stores; one raised already
@@ -136,7 +137,7 @@ const look = async (env: StartEnv): Promise<Look> => {
   }
   let old: OldFound
   try {
-    old = await env.probe()
+    old = await env.probe({ countRecords: !marker })
   } catch {
     // The old data cannot be looked at, so nothing is concluded from it.
     const plan: Plan = marker ? 'new' : flag === 'moved' ? 'error' : 'old'

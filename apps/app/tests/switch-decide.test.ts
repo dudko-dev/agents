@@ -103,6 +103,17 @@ describe('the start of a build with the storage switch', () => {
     }
   })
 
+  // A start does not count the old records where the marker is (`probeOld`).
+  test('with the marker, whether the old data has records changes nothing', () => {
+    for (const found of all)
+      if (found.store?.marker === true)
+        assert.equal(
+          decide({ ...found, old: { ...found.old, records: !found.old.records } }),
+          decide(found),
+          name(found),
+        )
+  })
+
   test('nothing is moved where a marker is, or was', () => {
     for (const found of all)
       if (found.flag === 'moved' || found.store?.marker === true)
