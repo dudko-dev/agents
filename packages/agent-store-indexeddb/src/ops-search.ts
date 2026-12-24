@@ -1,5 +1,5 @@
 // The derived data (the search index, the vectors), the progress of a move from an older store, the
-// collector of tombstones and the scrub of the old ones.
+// collector of tombstones and the scrub: of old tombstones and of deleted chats' sessions.
 import type { StoreCore, Tx } from './core.ts'
 import { encodeCursor, readCursor } from './cursor.ts'
 import { top } from './keys.ts'
@@ -21,6 +21,7 @@ export const opsOfSearch = (c: StoreCore): Record<string, Op> => {
   const vectors = table('vectors')
   const state = table('owner_state')
   const importT = table('import_state')
+  const chats = table('chats')
 
   // ---- the search index
 
@@ -261,22 +262,26 @@ export const opsOfSearch = (c: StoreCore): Record<string, Op> => {
     return { removed }
   }
 
-  // The scrub of old tombstones: table by table in key order, `limit` rows looked at a call. Its
-  // cursor is a place: the table and the key of the last row looked at.
-  const placeOf = (cursor: string): { table: number; pk: string[] } => {
+  // The scrub of old tombstones, and then of the sessions left beside a chat's: table by table in
+  // key order, `limit` rows looked at a call. Its cursor is a place: the table and the key of the
+  // last row looked at.
+  const SCRUBBED = [...SYNCED, 'session_messages'] as const
+  const placeOf = (cursor: string): { table: number; pk: (string | number)[] } => {
     const v = readCursor(cursor)
-    const i = Array.isArray(v) ? (SYNCED as readonly unknown[]).indexOf(v[2]) : -1
+    const i = Array.isArray(v) ? (SCRUBBED as readonly unknown[]).indexOf(v[2]) : -1
     if (
       !Array.isArray(v) ||
       v[0] !== 'tombstones.scrub' ||
       v[1] !== '' ||
       i < 0 ||
-      v.length !== 3 + table(SYNCED[i]!).pk.length ||
-      !v.slice(3).every((part) => typeof part === 'string')
+      v.length !== 3 + table(SCRUBBED[i]!).pk.length ||
+      !table(SCRUBBED[i]!).pk.every(
+        (column, part) => typeof v[3 + part] === (column === 'seq' ? 'number' : 'string'),
+      )
     ) {
       throw new StorageError(ErrorCode.invalidCursor, 'the cursor is not one this operation gave')
     }
-    return { table: i, pk: v.slice(3) as string[] }
+    return { table: i, pk: v.slice(3) as (string | number)[] }
   }
 
   const scrub: Op['run'] = async (tx, a) => {
@@ -284,9 +289,11 @@ export const opsOfSearch = (c: StoreCore): Record<string, Op> => {
     const from = typeof a.cursor === 'string' ? placeOf(a.cursor) : null
     let looked = 0
     let scrubbed = 0
-    let last: string[] = []
-    for (let i = from?.table ?? 0; i < SYNCED.length; i += 1) {
-      const name = SYNCED[i]!
+    let last: (string | number)[] = []
+    // The chat of the session rows at hand (they are side by side): whether it is a tombstone.
+    let judged: { owner: string; id: string; deleted: boolean } | null = null
+    for (let i = from?.table ?? 0; i < SCRUBBED.length; i += 1) {
+      const name = SCRUBBED[i]!
       const t = table(name)
       const resumed = from !== null && from.table === i
       const rows = await tx.scan(t, {
@@ -299,7 +306,24 @@ export const opsOfSearch = (c: StoreCore): Record<string, Op> => {
       for (const row of rows) {
         if (looked === limit) return { scrubbed, next: encodeCursor('tombstones.scrub', '', last) }
         looked += 1
-        last = [name, ...t.pk.map((k) => row[k] as string)]
+        last = [name, ...t.pk.map((k) => row[k] as string | number)]
+        if (name === 'session_messages') {
+          const owner = row.owner_id as string
+          const id = row.session_id as string
+          if (judged === null || judged.owner !== owner || judged.id !== id) {
+            // A tombstone and nothing else: a session with no chat row is not a deleted chat's.
+            const chat = await tx.get(chats, [owner, id])
+            judged = { owner, id, deleted: chat !== null && chat.deleted_at != null }
+          }
+          if (!judged.deleted) continue
+          tx.tick()
+          await tx.del(
+            t,
+            t.pk.map((k) => row[k] as string | number),
+          )
+          scrubbed += 1
+          continue
+        }
         if (row.deleted_at == null || isBlank(name, row)) continue
         tx.tick()
         await tx.put(t, blanked(name, row))
@@ -326,6 +350,6 @@ export const opsOfSearch = (c: StoreCore): Record<string, Op> => {
     'vectors.forget': writeOp(['vectors'], vectorsForget),
     'importState.set': writeOp(['import_state'], importSet),
     'tombstones.purge': writeOp([...SYNCED], purge),
-    'tombstones.scrub': writeOp([...SYNCED], scrub),
+    'tombstones.scrub': writeOp([...SCRUBBED], scrub),
   }
 }

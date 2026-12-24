@@ -4,7 +4,7 @@
 // row is ever removed: the ports are shared with the app, and a row nobody here wrote is none of
 // this move's to remove.
 import type { StorageBackend } from '../ports.ts'
-import { asObject, forEachPage } from './backend.ts'
+import { asObject, forEachPage, readAllPages } from './backend.ts'
 import { Target } from './item.ts'
 
 /**
@@ -61,12 +61,23 @@ export const listGroup = async (
 /**
  * Remove one row of the new store (a chat takes its messages with it). The vectors are not removed
  * one by one (the port has no such call): see `removeVectors`.
+ *
+ * A chat the move takes away leaves its transcript. That one is a record of the old store's own,
+ * which the sessions step keeps or removes - a step that does not run again where its old store
+ * did not change, not even when the chat comes back. `chats.delete` takes the transcript, so it
+ * is written back (beside the chat's tombstone, where the scrub finds it).
  */
 export const removeTarget = async (backend: StorageBackend, t: Target): Promise<void> => {
   switch (t.kind) {
-    case 'chats':
+    case 'chats': {
+      const session = await readAllPages(backend, 'session.read', { sessionId: t.a })
       await backend.call('chats.delete', { id: t.a })
+      if (session.length > 0) {
+        const items = session.map((row) => row.json)
+        await backend.call('session.replace', { sessionId: t.a, items })
+      }
       break
+    }
     case 'session':
       await backend.call('session.delete', { sessionId: t.a })
       break

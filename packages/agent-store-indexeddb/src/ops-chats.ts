@@ -107,6 +107,7 @@ const asMessage = (r: Row): Json => {
 export const opsOfChats = (c: StoreCore): Record<string, Op> => {
   const chats = table('chats')
   const messages = table('messages')
+  const session = table('session_messages')
 
   const chatRow = (tx: Tx, owner: string, id: string) => tx.get(chats, [owner, id])
   const messageRow = (tx: Tx, owner: string, chatId: string, msgId: string) =>
@@ -205,6 +206,9 @@ export const opsOfChats = (c: StoreCore): Record<string, Op> => {
       await c.dropRefs(tx, owner, 'message', refId(id, msgId), m.updated_at as number)
     }
     await c.tombstone(tx, 'chats', [owner, id], owner)
+    // The session of the same id goes with the chat: derived rows, which keep no tombstone.
+    tx.tick(await tx.count(session, { lower: [owner, id], upper: [owner, id, top] }))
+    await tx.delPrefix(session, [owner, id])
     tx.committed.push(() => c.counts.delete(countKey(owner, id)))
     tx.notice({ kind: 'chats', op: 'delete', key: id })
     return { deleted: true }
@@ -629,7 +633,7 @@ export const opsOfChats = (c: StoreCore): Record<string, Op> => {
     'messages.list': readOp(['messages'], messageList),
     'chats.put': writeOp(['chats', 'messages'], put),
     'chats.rename': writeOp(['chats', 'messages'], rename),
-    'chats.delete': deleteOp(ALL, del),
+    'chats.delete': deleteOp([...ALL, 'session_messages'], del),
     'messages.put': writeOp(ALL, messagePut),
     'messages.delete': deleteOp(ALL, messageDelete),
     'messages.saveChat': writeOp(ALL, saveChat),

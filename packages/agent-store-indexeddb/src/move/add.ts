@@ -140,7 +140,12 @@ const locked = async (o: AddOptions): Promise<AddReport> => {
         const held = (await lacks(o.backend, record)) ? null : await record.read()
         if (held === null) {
           const gone = record.target && deletedAt(record.target)
-          if (gone !== undefined && !(writtenAt(value) > gone)) {
+          // A transcript says no time of its own: it is deleted for as long as its chat is, and a
+          // chat this call brought back (the chats are added first) has it again.
+          const back =
+            record.target?.kind === 'session' &&
+            (await o.backend.call('chats.get', { id: record.target.a })) !== null
+          if (gone !== undefined && !back && !(writtenAt(value) > gone)) {
             report.left.push({ ...named(step.name, key), why: 'deleted in the new store since' })
             continue
           }

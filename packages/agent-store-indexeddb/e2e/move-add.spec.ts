@@ -154,6 +154,40 @@ test('a second look takes only what is new or changed since the first: what was 
   expect(got.second.aside).toEqual([{ store: 'agent-app-chats.chats', key: 'chat-turns' }])
 })
 
+test('a chat the previous release brought back has its transcript again, a deleted one none', async ({
+  lab,
+}) => {
+  await lab.evaluate(() => __old.seed())
+  await wipeOld(lab)
+  await lab.evaluate(async () => {
+    await __old.mutate.sayInChat('chat-again', 'first')
+    await __old.mutate.sayInChat('chat-gone', 'first')
+  })
+  const versions = await oldVersions(lab)
+  const got = await lab.evaluate(async (versions) => {
+    const backend = (globalThis as any).__backend
+    const parseSkill = __old.parseSkillMarkdown
+    const transcript = async (sessionId: string) =>
+      (await backend.call('session.read', { sessionId })).items.map((r: any) => r.json.content)
+    const first = await __lib.move.addFromIdb({ backend, versions, parseSkill })
+    // A tab on the new store deletes both: their transcripts go with them.
+    for (const id of ['chat-again', 'chat-gone']) await backend.call('chats.delete', { id })
+    const deleted = await transcript('chat-again')
+    // A tab of the previous release, still open, goes on with one; of the other a run of it
+    // writes the transcript and no chat is saved.
+    await __old.mutate.sayInChat('chat-again', 'second')
+    await __old.mutate.appendSession('chat-gone', 'no chat saved')
+    await __lib.move.addFromIdb({ backend, versions, parseSkill, seen: first.seen })
+    return {
+      deleted,
+      again: await transcript('chat-again'),
+      gone: await transcript('chat-gone'),
+    }
+  }, versions)
+
+  expect(got).toEqual({ deleted: [], again: ['first', 'second'], gone: [] })
+})
+
 test('a mark of a delete on a full store counts as its tombstone, by the same times', async ({
   lab,
 }) => {

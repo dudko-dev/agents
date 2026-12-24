@@ -148,8 +148,9 @@ export class IndexedDbStorage implements StorageBackend {
 
   /**
    * Blanks what tombstones still hold - rows deleted before a delete blanked them, or by an older
-   * build open beside this one - with `tombstones.scrub`, a batch a transaction and a turn of the
-   * event loop between them. Answers how many rows it blanked. `open` runs it once, after
+   * build open beside this one - and removes the sessions left beside a deleted chat, with
+   * `tombstones.scrub`, a batch a transaction and a turn of the event loop between them. Answers
+   * how many rows it blanked or removed. `open` runs it once, after
    * `scrubAfter`; stopped anywhere, the next run does what is left. It writes rows, so a full store
    * refuses it (`quota_exceeded`): it is not made again removing only, as a delete is.
    */
