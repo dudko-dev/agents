@@ -13,6 +13,8 @@
 //!   the text that names who holds a blob ([`ref_id`]), ids for keys of an older store
 //!   ([`legacy_id`]), the clock and the change notices. The limits on arguments that no type holds
 //!   are in [`checks`]: a backend calls them.
+//! - [`search`] is what reads the search index and its vectors: the words, the pieces and the
+//!   ranking.
 //! - [`MemoryStorage`] is a backend in memory; [`conformance`] puts any backend through the
 //!   contract's shared scenarios. `postgres::PostgresStorage` (cargo feature `storage-postgres`)
 //!   is the backend for a server.
@@ -32,6 +34,7 @@ mod ports;
 #[cfg(feature = "storage-postgres")]
 pub mod postgres;
 pub mod rows;
+pub mod search;
 #[cfg(feature = "storage-sqlite")]
 pub mod sqlite;
 mod types;

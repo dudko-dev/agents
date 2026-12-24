@@ -274,7 +274,7 @@ void main() {
       );
     }
 
-    void expectUntouched(String path, void Function() open) {
+    void expectUntouched(String path, void Function() open, {List<String> mayMake = const []}) {
       final before = look(path);
       expect(
         open,
@@ -283,8 +283,37 @@ void main() {
       final after = look(path);
       expect(after.bytes, before.bytes, reason: 'not one byte of the file changed');
       expect(after.modified, before.modified);
-      expect(after.files, before.files, reason: 'no -wal, no -shm, no journal was made');
+      expect(
+        after.files.where((f) => before.files.contains(f) || !mayMake.contains(f)),
+        before.files,
+        reason: 'no -wal, no -shm, no journal was made',
+      );
     }
+
+    /// A newer release's store as a crash of that release left it, copied to a directory of its
+    /// own: its last writes are in the WAL only. [inLog] writes them; [withIndex] takes the `-shm`
+    /// too, which a crash leaves and a copy may not.
+    String crashed(String name, List<String> inLog, {bool withIndex = false}) {
+      final path = '${dir.path}/$name.db';
+      StoreCore.open(path).close();
+      final raw = sqlite3.open(path);
+      addTearDown(raw.close);
+      raw.execute('PRAGMA journal_mode = WAL');
+      raw.execute('PRAGMA wal_autocheckpoint = 0');
+      for (final sql in inLog) {
+        raw.execute(sql);
+      }
+      final copy = '${dir.path}/$name-after-crash/s.db';
+      Directory('${dir.path}/$name-after-crash').createSync();
+      for (final end in ['', '-wal', if (withIndex) '-shm']) {
+        File('$path$end').copySync('$copy$end');
+      }
+      expect(File('$copy-wal').lengthSync(), greaterThan(0), reason: 'a WAL is waiting');
+      return copy;
+    }
+
+    const newerMeta = "UPDATE meta SET value = '2' WHERE key = 'schema_version'";
+    const newerHeader = 'PRAGMA user_version = 2';
 
     test('whose header says so is refused before the file is opened at all', () {
       final path = '${dir.path}/future.db';
@@ -298,28 +327,50 @@ void main() {
     });
 
     test('whose WAL a crash left is not recovered (and so not checkpointed) by a refused open', () {
-      final path = '${dir.path}/crashed.db';
-      StoreCore.open(path).close();
-      final raw = sqlite3.open(path);
-      addTearDown(raw.close);
-      raw.execute('PRAGMA journal_mode = WAL');
-      raw.execute('PRAGMA wal_autocheckpoint = 0');
-      raw.execute("UPDATE meta SET value = '2' WHERE key = 'schema_version'");
-      raw.execute('PRAGMA user_version = 2');
-      raw.execute('PRAGMA wal_checkpoint(TRUNCATE)');
-      // One more committed write, left in the WAL; and the files as a crash would leave them.
-      raw.execute(
+      // The header of the file says it too: one more committed write is left in the WAL.
+      final path = crashed('crashed', [
+        newerMeta,
+        newerHeader,
+        'PRAGMA wal_checkpoint(TRUNCATE)',
         "INSERT INTO kv (owner_id, ns, key, json, change_seq, updated_at) VALUES ('o','n','k','1',1,1)",
-      );
-      final crashed = '${dir.path}/after-crash/s.db';
-      Directory('${dir.path}/after-crash').createSync();
-      File(path).copySync(crashed);
-      File('$path-wal').copySync('$crashed-wal');
-      expect(File('$crashed-wal').lengthSync(), greaterThan(0), reason: 'a WAL is waiting');
-      final walBefore = File('$crashed-wal').readAsBytesSync();
-      expectUntouched(crashed, () => StoreCore.open(crashed));
-      expect(File('$crashed-wal').readAsBytesSync(), walBefore);
+      ]);
+      final walBefore = File('$path-wal').readAsBytesSync();
+      // A read-only connection makes the log's index, which no crash is needed to lose.
+      expectUntouched(path, () => StoreCore.open(path), mayMake: ['s.db-shm']);
+      expect(File('$path-wal').readAsBytesSync(), walBefore);
     });
+
+    for (final (what, inLog) in [
+      ('header and meta', [newerMeta, newerHeader]),
+      ('header', [newerHeader]),
+      ('meta', [newerMeta]),
+    ]) {
+      test('which only the WAL says ($what) is refused without a checkpoint', () {
+        final path = crashed('only-$what'.replaceAll(' ', '-'), inLog, withIndex: true);
+        final walBefore = File('$path-wal').readAsBytesSync();
+        expectUntouched(path, () => StoreCore.open(path));
+        expectUntouched(path, () => SqliteStore.open(path));
+        expect(File('$path-wal').readAsBytesSync(), walBefore);
+      });
+    }
+
+    test('which only a WAL with no index says is refused without a checkpoint', () {
+      final path = crashed('no-index', [newerMeta, newerHeader]);
+      final walBefore = File('$path-wal').readAsBytesSync();
+      expectUntouched(path, () => StoreCore.open(path), mayMake: ['s.db-shm']);
+      expect(File('$path-wal').readAsBytesSync(), walBefore);
+    });
+
+    test('which only the WAL says is refused through a symbolic link too', () {
+      final path = crashed('linked', [newerMeta, newerHeader], withIndex: true);
+      Directory('${dir.path}/links').createSync();
+      final link = '${dir.path}/links/link.db';
+      Link(link).createSync(path);
+      final walBefore = File('$path-wal').readAsBytesSync();
+      expectUntouched(path, () => StoreCore.open(link));
+      expect(File('$path-wal').readAsBytesSync(), walBefore);
+      expect(Directory('${dir.path}/links').listSync(), hasLength(1), reason: 'no log by the link');
+    }, testOn: '!windows');
 
     test('whose header carries no version but whose meta does is refused before WAL is set', () {
       final path = '${dir.path}/rollback.db';

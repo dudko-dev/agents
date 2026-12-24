@@ -26,7 +26,8 @@ changed THERE first, with its scenario; this package follows. `.pubignore` keeps
   production store REFUSES them; never move them into it.
 - `lib/src/core.dart` - `StoreCore`: opening (pragmas, migrator), the transaction wrappers
   (`_read`, `_write` = `BEGIN IMMEDIATE`), `Tx.tick()` (rows counted for `crashAfter`), keyset
-  paging, the per-owner counter, blob bookkeeping. `ops_chats.dart`, `ops_blobs.dart`,
+  paging, the per-owner counter, blob bookkeeping. `openings.dart` - the lock over openings,
+  shared by every isolate. `ops_chats.dart`, `ops_blobs.dart`,
   `ops_records.dart`, `ops_search.dart` hold the operations by port (they call `mergeChat` of
   `dudko_agent_store`).
 - `lib/src/schema.dart` - `schemaV1` (the DDL) and the `Migrator`. `table_defs.dart` maps columns
@@ -67,10 +68,22 @@ changed THERE first, with its scenario; this package follows. `.pubignore` keeps
 - **A notice goes out only after COMMIT**, once per call, and never for a failed call.
 - **A schema newer than the code is refused** (`schema_too_new`) and the file is not touched: the
   version is `PRAGMA user_version` (stamped by the migrator together with `meta.schema_version`),
-  read from the file header with `dart:io` before SQLite opens it, then from `meta` before
-  `journal_mode = WAL` or any lock. Every `_write` / `inWriteTx` re-reads it right after
+  read before any connection that can write is opened - from the file header with `dart:io` when no
+  `-wal` / `-shm` lies beside the path or its link's target, else through a read-only connection
+  (header and `meta`) - then from `meta` before `journal_mode = WAL` or any lock. Every `_write` / `inWriteTx` re-reads it right after
   `BEGIN IMMEDIATE` (another process may have migrated); the harness's `load` is the only
   exception and keeps the header in step with the `meta` it loads.
+- **The database file is never opened beside SQLite while this process may hold a lock on it**:
+  closing ANY descriptor of a file drops every POSIX lock the process has on it, and another
+  process then removes a log this one is writing to. `openings.dart` is a lock over openings for
+  the whole process (a `memdb` database whose name starts with `/`: isolates share no Dart memory):
+  shared by every opening, alone for the header read, which looks for a log again after waiting.
+  Do not add another `dart:io` / FFI open of the database file. `test/two_openings_test.dart` asks
+  `python3` (another process, the system's SQLite) who holds the lock and what is lost.
+- **A put keeps what it writes over until the commit** (`PartsSwap`): the new part is written and
+  flushed under a temporary name first, the stored parts are set aside (`<n>.old-<pid>`), put back
+  if the call does not commit (under the write lock - taken again after a failed COMMIT, unless
+  another call has completed the blob meanwhile) and deleted only after it.
 - **Opening asserts what it needs**: `journal_mode = WAL` must answer `wal`, and a `meta` table
   with data and no `schema_version` row is a corrupt store (`store_unusable`), never stamped as 1
   (an EMPTY one - what the harness's `load {}` leaves - is made version 1).
