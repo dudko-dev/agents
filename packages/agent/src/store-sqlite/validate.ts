@@ -43,7 +43,8 @@ const isType = (type: unknown, v: unknown): boolean => {
     case 'number':
       return typeof v === 'number' && Number.isFinite(v)
     case 'integer':
-      return Number.isInteger(v)
+      // Past 2^53 - 1 a number is not the one that was meant, and the column cannot be read back.
+      return Number.isSafeInteger(v)
     case 'array':
       return Array.isArray(v)
     case 'object':
@@ -62,15 +63,31 @@ const codePoints = (s: string): number => {
 
 type Doc = 'ports' | 'model'
 
-/** Why `value` is not what `schema` says, or undefined when it is. */
-const fault = (schema: Schema, value: unknown, at: string, doc: Doc): string | undefined => {
+// What names a row, or is compared to find one. SQLite keeps text as UTF-8, where every lone
+// surrogate becomes U+FFFD: two names that differ only there would be one row.
+const NAME_TYPES = new Set(['Id', 'Ns', 'Owner', 'LegacyKeyArg'])
+const NAME_FIELDS = new Set(['model', 'textHash', 'hashes', 'prefix', 'store', 'lastKey'])
+const LONE_SURROGATE = /\p{Surrogate}/u
+
+/** Why `value` is not what `schema` says, or undefined when it is. `naming`: it names a row. */
+const fault = (
+  schema: Schema,
+  value: unknown,
+  at: string,
+  doc: Doc,
+  naming: boolean = false,
+): string | undefined => {
   const name = at === '' ? '(arguments)' : at
+  if (naming && typeof value === 'string' && LONE_SURROGATE.test(value)) {
+    return `${name} is not well-formed Unicode (a lone surrogate)`
+  }
   if (typeof schema.$ref === 'string') {
     const [file, path] = schema.$ref.split('#') as [string, string]
     const next: Doc = file === '' ? doc : file === 'model.schema.json' ? 'model' : 'ports'
     let node: unknown = document[next]
     for (const part of path.split('/')) if (part !== '') node = (node as Schema)[part]
-    return fault(node as Schema, value, at, next)
+    const named = naming || NAME_TYPES.has(path.slice(path.lastIndexOf('/') + 1))
+    return fault(node as Schema, value, at, next, named)
   }
   if (Array.isArray(schema.anyOf)) {
     const ok = (schema.anyOf as Schema[]).some((s) => fault(s, value, at, doc) === undefined)
@@ -115,7 +132,7 @@ const fault = (schema: Schema, value: unknown, at: string, doc: Doc): string | u
     }
     if (isObject(schema.items)) {
       for (let i = 0; i < value.length; i += 1) {
-        const bad = fault(schema.items, value[i], `${at}/${i}`, doc)
+        const bad = fault(schema.items, value[i], `${at}/${i}`, doc, naming)
         if (bad !== undefined) return bad
       }
     }
@@ -132,7 +149,7 @@ const fault = (schema: Schema, value: unknown, at: string, doc: Doc): string | u
     }
     for (const [k, sub] of Object.entries(props)) {
       if (!Object.hasOwn(value, k)) continue
-      const bad = fault(sub, value[k], `${at}/${k}`, doc)
+      const bad = fault(sub, value[k], `${at}/${k}`, doc, NAME_FIELDS.has(k))
       if (bad !== undefined) return bad
     }
   }

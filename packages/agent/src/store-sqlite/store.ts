@@ -86,6 +86,8 @@ export class Store implements SqliteStore {
         ),
       )
     }
+    // From now, not from the turn of a call that has to wait behind others.
+    const until = performance.now() + this.core.options.busyTimeoutMs
     // `store.reopen` closes the database for a moment: nothing may run beside it.
     if (this.#tail === undefined && op !== 'store.reopen') {
       try {
@@ -96,7 +98,8 @@ export class Store implements SqliteStore {
     }
     return this.#enqueue(async () => {
       try {
-        return (await whileBusy(this.core.options.busyTimeoutMs, () => this.#run(op, clean))) as T
+        const { busyTimeoutMs } = this.core.options
+        return (await whileBusy(busyTimeoutMs, () => this.#run(op, clean), until)) as T
       } catch (e) {
         throw asStorageError(e)
       }

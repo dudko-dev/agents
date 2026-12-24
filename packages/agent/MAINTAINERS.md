@@ -23,6 +23,9 @@ backend and in the Dart one; CI runs it in the "Dart storage packages" job:
 AGENT_STORE_DART=dart node --experimental-strip-types --test tests/store-sqlite-dart.test.ts
 ```
 
+CI runs these tests a second time on Node 22.13, the oldest the store runs on (the "Checks (Node
+22)" job): its SQLite shows a lost file lock that newer ones hide.
+
 After a change to the contract's `spec/ports.json` or `spec/model.schema.json`:
 
 ```bash

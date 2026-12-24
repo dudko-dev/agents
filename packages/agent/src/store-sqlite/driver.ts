@@ -27,6 +27,12 @@ export const isBusy = (e: unknown): boolean => {
   return typeof code === 'number' && ((code & 0xff) === 5 || (code & 0xff) === 6)
 }
 
+/** `SQLITE_READONLY` or `SQLITE_CANTOPEN`: a connection that cannot write could not go on. */
+export const needsWriter = (e: unknown): boolean => {
+  const code = (e as { errcode?: unknown })?.errcode
+  return typeof code === 'number' && ((code & 0xff) === 8 || (code & 0xff) === 14)
+}
+
 /** A value of a column as this code binds it. */
 export type Value = string | number | bigint | Uint8Array | null
 
