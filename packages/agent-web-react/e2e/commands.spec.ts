@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 import { test } from './test.ts'
 import { startPageServer, type IPageServer } from './page-server.ts'
-import type { ComposerPageApi } from './fixtures/composer-page.ts'
+import type { ComposerPageApi, ComposerPageOptions } from './fixtures/composer-page.ts'
 
 /**
  * A command that needs its text (`SlashCommand.args: 'required'`, as the app's `/orchestrate
@@ -130,4 +130,62 @@ test('an action that needs nothing still runs at once from the menu', async ({ p
   await expect(box(page)).toHaveValue('')
   expect(await commandRuns(page)).toEqual(['ping '])
   await expect(notice(page)).toHaveCount(0)
+})
+
+const showComposer = async (page: Page, options: ComposerPageOptions) => {
+  await page.goto(site.url)
+  await expect(page.locator('#status')).toHaveText('ready')
+  await page.evaluate(
+    (o) => (window as unknown as { composerPage: ComposerPageApi }).composerPage.show(o),
+    options,
+  )
+  await expect(box(page)).toBeVisible()
+}
+const cleared = (page: Page): Promise<string[]> =>
+  page.evaluate(() =>
+    (window as unknown as { composerPage: ComposerPageApi }).composerPage.cleared(),
+  )
+const newOption = (page: Page) => page.getByRole('option', { name: /\/new/ })
+
+test('/new without saved chats clears the conversation, a run under way or not', async ({
+  page,
+}) => {
+  for (const running of [false, true]) {
+    await showComposer(page, { running })
+    await box(page).fill('/new')
+    await expect(newOption(page)).toContainText('Start a new conversation')
+    await newOption(page).click()
+    expect(await cleared(page)).toEqual(['reset'])
+  }
+})
+
+test('/new with saved chats is "New chat": it starts one and clears nothing', async ({ page }) => {
+  await showComposer(page, { chats: {} })
+  await box(page).fill('/new')
+  await expect(newOption(page)).toContainText('New chat')
+  await box(page).press('Enter')
+  await expect(box(page)).toHaveValue('')
+  expect(await cleared(page)).toEqual(['new-chat'])
+})
+
+test('/new with saved chats is off where the New chat button is', async ({ page }) => {
+  const others = page.getByRole('option', { name: /\/compact/ })
+  // A run under way, as the chat list's button: not offered - and never the clearing instead.
+  await showComposer(page, { running: true, chats: {} })
+  await box(page).fill('/')
+  await expect(others).toBeVisible()
+  await expect(newOption(page)).toHaveCount(0)
+  await box(page).fill('/new')
+  await box(page).press('Enter')
+  expect(await cleared(page)).toEqual([])
+  // A host whose button works mid-run says so.
+  await showComposer(page, { running: true, chats: { disabled: false } })
+  await box(page).fill('/new')
+  await newOption(page).click()
+  expect(await cleared(page)).toEqual(['new-chat'])
+  // And one whose button is off while idle.
+  await showComposer(page, { chats: { disabled: true } })
+  await box(page).fill('/')
+  await expect(others).toBeVisible()
+  await expect(newOption(page)).toHaveCount(0)
 })

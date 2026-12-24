@@ -145,12 +145,19 @@ class ComposerLongText {
 
 /// The built-in commands of an agent (`builtinCommands`): /compact /new /stop and the consent
 /// modes, /think with a thinking chip, and the agent's skills as "/skill-name …" (`skillCommands`).
+///
+/// Where chats are saved, give [onNewChat] - start a new, empty chat, as the chat list's "New chat"
+/// button does: "/new" then does that, is named "New chat", and is not offered while
+/// [newChatDisabled] (by default while a run goes, as the button). Without it "/new" is the
+/// controller's `reset()`. `AgentChat` with a `history` gives it.
 List<SlashCommand> agentCommands(
   AgentController c,
   AgentLabels l, {
   ComposerThinkingChip? thinking,
   bool builtins = true,
   bool skills = true,
+  VoidCallback? onNewChat,
+  bool? newChatDisabled,
 }) {
   final out = <SlashCommand>[];
   if (builtins) {
@@ -169,12 +176,13 @@ List<SlashCommand> agentCommands(
         group: cmd,
         run: (_) async => c.compact(),
       ),
-      SlashCommand(
-        name: 'new',
-        description: l.t('cmd.new'),
-        group: cmd,
-        run: (_) async => c.reset(),
-      ),
+      if (onNewChat == null || !(newChatDisabled ?? c.value.isRunning))
+        SlashCommand(
+          name: 'new',
+          description: l.t(onNewChat == null ? 'cmd.new' : 'newChat'),
+          group: cmd,
+          run: (_) async => onNewChat == null ? c.reset() : onNewChat(),
+        ),
       SlashCommand(
         name: 'stop',
         description: l.t('cmd.stop'),
