@@ -224,7 +224,8 @@ test('a run with nothing on the screen to answer holds it too', async ({ page, c
   await send(page, 'What is two plus two?')
   await expect(page.locator('.awr-status--running')).toHaveCount(1)
   await expect(box(page)).toHaveValue('')
-  expect(await ask(context)).toEqual(held)
+  // The hold is set by an effect, a moment after the status says the run goes.
+  await expect.poll(() => ask(context)).toEqual(held)
   answer()
   await expect(page.getByText('The answer is four.')).toBeVisible({ timeout: 30_000 })
 })
