@@ -27,6 +27,7 @@ import 'ops_chats.dart';
 import 'ops_records.dart';
 import 'ops_search.dart';
 import 'tables.dart';
+import 'tombstone.dart';
 
 /// An operation: the object stores its transaction covers, and what it does in it.
 final class Op {
@@ -593,9 +594,10 @@ final class StoreCore {
   Future<({int seq, int at})> stamp(Tx tx, String owner) async =>
       (seq: await nextSeq(tx, owner), at: now());
 
-  /// A write that names the key the old store had sets it; one that does not leaves what the row
-  /// has, so a later ordinary write cannot lose the original key.
-  String? legacyOf(Object? prev, Map<String, Object?> a, String key) {
+  /// A write that names the key the old store had sets it; one that does not leaves what the live
+  /// row has, so a later ordinary write cannot lose the original key. A tombstone has none to give
+  /// (an old one that still holds it included): a revival has what its write says.
+  String? legacyOf(Row? prev, Map<String, Object?> a, String key) {
     final given = a['legacyKey'];
     if (given is String) {
       if (legacyId(given) != key) {
@@ -606,7 +608,8 @@ final class StoreCore {
       }
       return given;
     }
-    return prev as String?;
+    if (prev == null || prev['deleted_at'] != null) return null;
+    return prev['legacy_key'] as String?;
   }
 
   /// A complete blob: its row says complete and its parts are what the row says (see
@@ -692,7 +695,8 @@ final class StoreCore {
     }
   }
 
-  /// Marks a row deleted: a fresh change number, `deletedAt` now.
+  /// Marks a row deleted: a fresh change number, `deletedAt` now, and nothing left of what it held,
+  /// in the one write (tombstone.dart).
   Future<void> tombstone(Tx tx, String tableName, List<Object> pk, String owner) async {
     final t = table(tableName);
     final s = await stamp(tx, owner);
@@ -702,7 +706,7 @@ final class StoreCore {
     row['change_seq'] = s.seq;
     row['updated_at'] = s.at;
     row['deleted_at'] = s.at;
-    await tx.put(t, row);
+    await tx.put(t, blanked(tableName, row));
   }
 
   /// A chat's header after its content changed. `contentAt` only moves forward: a window whose

@@ -87,7 +87,7 @@ final class ChatOps extends OpGroup {
   Future<Object?> _put(Tx tx, Map<String, Object?> a, String owner) async {
     final id = a['id']! as String;
     final prev = await _chatRow(tx, owner, id);
-    final legacy = c.legacyOf(prev?['legacy_key'], a, id);
+    final legacy = c.legacyOf(prev, a, id);
     final s = await c.stamp(tx, owner);
     tx.tick();
     final row = _chatOf(
@@ -198,7 +198,7 @@ final class ChatOps extends OpGroup {
       await c.requireBlob(tx, owner, sha);
     }
     final prev = await _messageRow(tx, owner, chatId, msgId);
-    final legacy = c.legacyOf(prev?['legacy_key'], a, msgId);
+    final legacy = c.legacyOf(prev, a, msgId);
     final s = await c.stamp(tx, owner);
     tx.tick();
     await tx.put(
@@ -381,7 +381,6 @@ final class ChatOps extends OpGroup {
       }
       final s = await c.stamp(tx, owner);
       tx.tick();
-      final old = await _messageRow(tx, owner, id, f.msgId);
       await tx.put(
         _messages,
         _messageOf(
@@ -390,7 +389,7 @@ final class ChatOps extends OpGroup {
           f.msgId,
           ord: ords[i],
           json: f.json,
-          legacy: old?['legacy_key'],
+          legacy: prev?['legacy_key'],
           seq: s.seq,
           at: s.at,
         ),
@@ -421,7 +420,7 @@ final class ChatOps extends OpGroup {
           contentAt: rec.contentAt,
           usage: rec.usage,
           source: rec.source,
-          legacy: chatRow?['legacy_key'],
+          legacy: storedChat?['legacy_key'],
           seq: s.seq,
           at: s.at,
         ),

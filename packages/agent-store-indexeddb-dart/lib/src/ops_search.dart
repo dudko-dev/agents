@@ -1,13 +1,15 @@
 // The derived data (the search index, the vectors), the progress of a move from an older store,
-// and the collector of tombstones.
+// the collector of tombstones and the scrub of the old ones.
 import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dudko_agent_store/ports.dart';
 
 import 'core.dart';
+import 'cursor.dart';
 import 'keys.dart';
 import 'tables.dart';
+import 'tombstone.dart';
 
 final class SearchOps extends OpGroup {
   SearchOps(super.c);
@@ -27,6 +29,7 @@ final class SearchOps extends OpGroup {
     'vectors.clear': Op.write(['vectors'], _vectorsClear),
     'importState.set': Op.write(['import_state'], _importSet),
     'tombstones.purge': Op.write(synced, _purge),
+    'tombstones.scrub': Op.write(synced, _scrub),
   };
 
   static final TableDef _docsT = table('search_docs');
@@ -237,18 +240,6 @@ final class SearchOps extends OpGroup {
     return {'store': a['store'], 'lastKey': a['lastKey'], 'done': a['done'] == true};
   }
 
-  /// The synced tables, whose rows are tombstoned and later purged.
-  static const List<String> synced = [
-    'chats',
-    'messages',
-    'runs',
-    'files',
-    'skills',
-    'lessons',
-    'memory_facts',
-    'kv',
-  ];
-
   Future<Object?> _purge(Tx tx, Map<String, Object?> a, String owner) async {
     final before = a['before']! as num;
     var removed = 0;
@@ -264,5 +255,58 @@ final class SearchOps extends OpGroup {
       removed += gone.length;
     }
     return {'removed': removed};
+  }
+
+  // The scrub of old tombstones: table by table in key order, `limit` rows looked at a call. Its
+  // cursor is a place: the table and the key of the last row looked at.
+  Future<Object?> _scrub(Tx tx, Map<String, Object?> a, String owner) async {
+    final limit = a['limit'] == null ? pageDefault : asInt(a['limit']);
+    final cursor = a['cursor'] as String?;
+    final from = cursor == null ? null : _placeOf(cursor);
+    var looked = 0;
+    var scrubbed = 0;
+    var last = <Object>[];
+    for (var i = from?.table ?? 0; i < synced.length; i++) {
+      final name = synced[i];
+      final t = table(name);
+      final resumed = from != null && from.table == i;
+      final rows = await tx.scan(
+        t,
+        lower: resumed ? from.pk : const [],
+        upper: [top],
+        lowerOpen: resumed,
+        // One more than there is room for says whether rows are left.
+        limit: limit - looked + 1,
+      );
+      for (final row in rows) {
+        if (looked == limit) {
+          return {'scrubbed': scrubbed, 'next': encodeCursor('tombstones.scrub', '', last)};
+        }
+        looked += 1;
+        last = [name, for (final k in t.pk) row[k]!];
+        if (row['deleted_at'] == null || isBlank(name, row)) continue;
+        tx.tick();
+        await tx.put(t, blanked(name, row));
+        scrubbed += 1;
+      }
+    }
+    return {'scrubbed': scrubbed};
+  }
+
+  static ({int table, List<Object> pk}) _placeOf(String cursor) {
+    final v = readCursor(cursor);
+    final i = v is List && v.length > 2 ? synced.indexOf('${v[2]}') : -1;
+    if (v is! List ||
+        i < 0 ||
+        v[0] != 'tombstones.scrub' ||
+        v[1] != '' ||
+        v.length != 3 + table(synced[i]).pk.length ||
+        !v.skip(3).every((part) => part is String)) {
+      throw StorageError(
+        StorageErrorCode.invalidCursor,
+        'the cursor is not one this operation gave',
+      );
+    }
+    return (table: i, pk: [for (final p in v.skip(3)) p! as Object]);
   }
 }

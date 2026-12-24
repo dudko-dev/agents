@@ -65,6 +65,9 @@ final class IndexedDbStorage implements StorageBackend {
   /// release that does.
   ///
   /// [idbVersion] is for tests: the IndexedDB version to open at, above the schema's.
+  ///
+  /// [scrubAfter] is how long after the opening the store blanks what old tombstones still hold
+  /// ([scrubTombstones]), so that it is not in the way of the first screen; null for not at all.
   static Future<IndexedDbStorage> open(
     String databaseName, {
     int Function()? clock,
@@ -72,17 +75,48 @@ final class IndexedDbStorage implements StorageBackend {
     String? instanceId,
     void Function()? onBlocked,
     int? idbVersion,
+    Duration? scrubAfter = const Duration(seconds: 3),
   }) async {
     final core = await StoreCore.open(
       databaseName,
       StoreOptions(clock: clock, onBlocked: onBlocked, idbVersion: idbVersion),
     );
-    return IndexedDbStorage._(
+    final store = IndexedDbStorage._(
       core,
       databaseName,
       instanceId ?? _newInstanceId(),
       broadcast ? _openChannel(databaseName) : null,
     );
+    if (scrubAfter != null) {
+      // A store that was closed or taken away meanwhile: the next opening goes on.
+      store._scrub = Timer(
+        scrubAfter,
+        () => store.scrubTombstones().then<void>((_) {}, onError: (Object _) {}),
+      );
+    }
+    return store;
+  }
+
+  /// Rows one transaction of the scrub looks at: what reads of the app wait behind.
+  static const int _scrubBatch = 200;
+
+  /// Blanks what tombstones still hold - rows deleted before a delete blanked them, or by an older
+  /// build open beside this one - with `tombstones.scrub`, a batch a transaction and a turn of the
+  /// event loop between them. Answers how many rows it blanked. [open] runs it once, after
+  /// `scrubAfter`; stopped anywhere, the next run does what is left.
+  Future<int> scrubTombstones() async {
+    var blanked = 0;
+    String? cursor;
+    while (!_closed) {
+      final r =
+          await _core.call('tombstones.scrub', {'limit': _scrubBatch, 'cursor': ?cursor})
+              as Map<String, Object?>;
+      blanked += (r['scrubbed']! as num).toInt();
+      cursor = r['next'] as String?;
+      if (cursor == null) break;
+      await Future<void>.delayed(Duration.zero);
+    }
+    return blanked;
   }
 
   /// Deletes the database [databaseName] and everything in it. Every connection to it, in any tab,
@@ -117,6 +151,7 @@ final class IndexedDbStorage implements StorageBackend {
   final StreamController<StorageNotice> _own = StreamController.broadcast(sync: true);
   final StreamController<RemoteNotice> _remote = StreamController.broadcast(sync: true);
   bool _closed = false;
+  Timer? _scrub;
 
   static String _newInstanceId() {
     final r = Random();
@@ -207,6 +242,7 @@ final class IndexedDbStorage implements StorageBackend {
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
+    _scrub?.cancel();
     _channel?.close();
     await _core.close();
     await _own.close();

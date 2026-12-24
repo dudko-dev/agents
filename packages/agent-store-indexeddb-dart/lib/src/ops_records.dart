@@ -146,7 +146,7 @@ final class RecordOps extends OpGroup {
 
   Future<Object?> _runSave(Tx tx, Map<String, Object?> a, String owner) async {
     final runId = a['runId']! as String;
-    final legacy = c.legacyOf((await _runRow(tx, owner, runId))?['legacy_key'], a, runId);
+    final legacy = c.legacyOf(await _runRow(tx, owner, runId), a, runId);
     final s = await c.stamp(tx, owner);
     tx.tick();
     await tx.put(_runs, {
@@ -302,7 +302,7 @@ final class RecordOps extends OpGroup {
       }
       size = blob['size']! as int;
     }
-    final legacy = c.legacyOf((await _fileRow(tx, owner, ns, path))?['legacy_key'], a, path);
+    final legacy = c.legacyOf(await _fileRow(tx, owner, ns, path), a, path);
     final s = await c.stamp(tx, owner);
     tx.tick();
     final row = <String, Object?>{
@@ -388,7 +388,7 @@ final class RecordOps extends OpGroup {
     String owner,
   ) async {
     final id = a['id']! as String;
-    final legacy = c.legacyOf((await _recordRow(tx, g.$2, owner, id))?['legacy_key'], a, id);
+    final legacy = c.legacyOf(await _recordRow(tx, g.$2, owner, id), a, id);
     final s = await c.stamp(tx, owner);
     tx.tick();
     await tx.put(table(g.$2), {
@@ -458,7 +458,7 @@ final class RecordOps extends OpGroup {
   Future<Object?> _kvPut(Tx tx, Map<String, Object?> a, String owner) async {
     final ns = a['ns']! as String;
     final key = a['key']! as String;
-    final legacy = c.legacyOf((await _kvRow(tx, owner, ns, key))?['legacy_key'], a, key);
+    final legacy = c.legacyOf(await _kvRow(tx, owner, ns, key), a, key);
     final s = await c.stamp(tx, owner);
     tx.tick();
     await tx.put(_kv, {
