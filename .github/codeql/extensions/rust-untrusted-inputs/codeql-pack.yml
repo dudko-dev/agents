@@ -1,0 +1,10 @@
+# What CodeQL's own Rust models do not know about packages/agent-rust: where a stranger's input
+# enters. A CodeQL model pack, loaded by the Rust analysis from this directory (no registry, no
+# flag: `codeql database analyze` takes what is under .github/codeql/extensions/).
+name: dudko-dev/rust-untrusted-inputs
+version: 0.0.0
+library: true
+extensionTargets:
+  codeql/rust-all: '*'
+dataExtensions:
+  - '*.model.yml'

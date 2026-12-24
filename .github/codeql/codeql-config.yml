@@ -1,6 +1,7 @@
-# CodeQL looks at the code that runs for someone: the packages, the apps, the examples' servers
-# and the workflows. Tests, browser tests, build scripts, fixtures and generated files run only on
-# our own inputs, and only made noise there (a test's regex over a page we wrote).
+# CodeQL looks at the code that runs for someone: the packages, the apps, the examples' servers,
+# the workflows and the scripts they run with credentials. Tests, browser tests, build scripts,
+# fixtures and generated files run only on our own inputs, and only made noise there (a test's
+# regex over a page we wrote); vendored code is upstream's.
 name: agents CodeQL config
 
 paths-ignore:
@@ -8,9 +9,18 @@ paths-ignore:
   - '**/e2e/**'
   - '**/test/**'
   - '**/*.test.ts'
+  - '**/*.test.mjs'
   - '**/*.spec.ts'
-  - '**/scripts/**'
+  # Build scripts only, by their place: `apps/site/src/scripts` ships to visitors' browsers and
+  # `.github/scripts` runs with publishing credentials, so `**/scripts/**` would hide both.
+  - 'apps/*/scripts/**'
+  - 'examples/*/scripts/**'
+  - 'packages/*/scripts/**'
+  - packages/agent-protocol/storage/scripts
   - '**/fixtures/**'
   - '**/dist/**'
   - '**/*.generated.*'
+  # QuickJS and SQLite. For C this only keeps their own files from being compiled: what a file of
+  # ours #includes is read with it, and codeql.yml drops the results there.
+  - '**/third_party/**'
   - packages/test-servers
