@@ -158,6 +158,50 @@ test('a message in the webview becomes a turn of the agent in the host; the answ
   await runner.dispose()
 })
 
+test('/new is the panel’s "New chat": an empty chat, the host told, also while a turn runs', async ({
+  page,
+}) => {
+  session = undefined
+  const { runner } = await workspaceAgent()
+  // A turn the test holds: under way until it is let go.
+  let release = () => {}
+  let held: Promise<void> | undefined
+  const gateway = createLocalGateway({
+    runTurn: async (...args) => {
+      await held
+      return runner.runTurn(...args)
+    },
+  })
+  await openView(page, gateway)
+  const chat = page.locator('dd-agent-chat')
+  const box = chat.getByRole('textbox')
+  const option = chat.getByRole('option', { name: /\/new/ })
+  const asked = chat.getByText('What does src/main.ts export?')
+  await box.fill('What does src/main.ts export?')
+  await box.press('Enter')
+  await expect(chat.getByText(/The file starts with: export const greeting/)).toBeVisible()
+  expect(session).toMatch(/^[0-9a-f-]{36}$/)
+
+  await box.fill('/new')
+  await expect(option).toContainText('New chat')
+  await box.press('Enter')
+  await expect(asked).toHaveCount(0)
+  await expect.poll(() => session).toBeUndefined()
+
+  // While a turn runs too, as the panel's button.
+  held = new Promise<void>((r) => (release = r))
+  await box.fill('What does src/main.ts export?')
+  await box.press('Enter')
+  await expect(chat.getByRole('button', { name: 'Stop' })).toBeVisible()
+  await box.fill('/new')
+  await option.click()
+  await expect(asked).toHaveCount(0)
+  await expect.poll(() => session).toBeUndefined()
+  release()
+  gateway.close()
+  await runner.dispose()
+})
+
 test('the chat follows VS Code’s theme (the body class)', async ({ page }) => {
   session = undefined
   const { gateway, runner } = await workspaceAgent()

@@ -708,6 +708,14 @@ const AgentChatInner = ({
   // The person's moves to another chat from the list here (see `<AgentComposer chatOpening>`).
   const [picks, setPicks] = useState(0)
   const chatOpening = chats?.loading || bound.opening ? picks + (chats?.moves ?? 0) : undefined
+  // A new chat, one way for the list's button and the composer's "/new".
+  const startNewChat = chats
+    ? () => {
+        bound.intend('new')
+        setPicks((n) => n + 1)
+        chats.newChat()
+      }
+    : undefined
 
   // Narrow panel → the side panels overlay the chat (and start closed).
   const rootRef = useRef<HTMLDivElement>(null)
@@ -1174,9 +1182,7 @@ const AgentChatInner = ({
                 return opened
               },
               newChat: () => {
-                bound.intend('new')
-                setPicks((n) => n + 1)
-                chats.newChat()
+                startNewChat?.()
                 if (narrow) setHistoryOpen(false)
               },
               remove: (id) => {
@@ -1366,6 +1372,7 @@ const AgentChatInner = ({
               {...(showPageContext ? {} : { showPageContext })}
               {...(showThinking && thinkingChip ? { thinking: thinkingChip } : {})}
               {...(chatOpening !== undefined ? { chatOpening } : {})}
+              {...(startNewChat ? { onNewChat: startNewChat } : {})}
               {...composer}
             />
           )}
