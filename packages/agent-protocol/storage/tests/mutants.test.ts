@@ -34,6 +34,7 @@ const CAUGHT_BY: Record<MemoryFault, string> = {
   utf16Order: 'files-catalogue',
   globalSeq: 'owners-and-sequence',
   collectKeepsIncomplete: 'crash-mid-write',
+  collectIgnoresRefs: 'blobs-gc-grace',
   commitSkipsHash: 'blobs-lifecycle',
   commitSkipsSize: 'blobs-lifecycle',
   commitSkipsGap: 'blobs-lifecycle',

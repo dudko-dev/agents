@@ -61,6 +61,7 @@ export type MemoryFault =
   | 'utf16Order'
   | 'globalSeq'
   | 'collectKeepsIncomplete'
+  | 'collectIgnoresRefs'
   | 'commitSkipsHash'
   | 'commitSkipsSize'
   | 'commitSkipsGap'
@@ -1253,7 +1254,7 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
     const held = new Set(rowsOf(tx.s, 'blob_refs', owner).map((r) => r.sha256))
     const removed: string[] = []
     for (const b of rowsOf(tx.s, 'blobs', owner)) {
-      if (held.has(b.sha256)) continue
+      if (held.has(b.sha256) && !faults.has('collectIgnoresRefs')) continue
       if (faults.has('collectKeepsIncomplete') && b.complete !== true) continue
       // The grace counts from the last time the bytes were used (a part written, a commit, a
       // reference released), so a long upload or an undo is not collected under its own feet.
