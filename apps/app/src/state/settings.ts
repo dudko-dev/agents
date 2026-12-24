@@ -664,23 +664,32 @@ export const parseSettings = (raw: string | null): AppSettings => {
 export const appearanceOf = (value: unknown): Appearance =>
   APPEARANCES.includes(value as Appearance) ? (value as Appearance) : 'standard'
 
-/**
- * The settings as localStorage holds them, whichever store the app is on: without asking for the
- * choice (`side.ts`), so it can come before it.
- */
-export const readLocalSettings = (): AppSettings => {
-  let settings: AppSettings
+const localCopy = (): AppSettings => {
   try {
-    settings = parseSettings(localStorage.getItem(KEY))
+    return parseSettings(localStorage.getItem(KEY))
   } catch {
-    settings = { ...DEFAULT_SETTINGS }
+    return { ...DEFAULT_SETTINGS }
   }
+}
+
+/**
+ * The look and the language as localStorage holds them, whichever store the app is on: without
+ * asking for the choice (`side.ts`), so they can come before it. The page is told nothing: after
+ * the storage switch's move this copy is old.
+ */
+export const readLocalLook = (): Pick<AppSettings, 'appearance' | 'language'> => {
+  const { appearance, language } = localCopy()
+  return { appearance, language }
+}
+
+export const readSettings = (): AppSettings => {
+  const ports = portSide()
+  if (ports) return ports.settings.read()
+  const settings = localCopy()
   // The servers' names, wherever a provider's name is shown, are the settings' as read now.
   setServers(settings.servers)
   return settings
 }
-
-export const readSettings = (): AppSettings => portSide()?.settings.read() ?? readLocalSettings()
 
 export const writeSettings = (settings: AppSettings): void => {
   const ports = portSide()

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import 'fake-indexeddb/auto'
 import { createMemoryBackend } from '../../../packages/agent-protocol/storage/reference/memory.ts'
-import { readLocalSettings, readSettings } from '../src/state/settings.ts'
+import { readLocalLook, readSettings } from '../src/state/settings.ts'
 import { choosePortSide } from '../src/state/side.ts'
 import { portStores } from '../src/storage/side.ts'
 import { storageKey } from '../src/storage.ts'
@@ -20,8 +20,8 @@ Object.defineProperty(globalThis, 'localStorage', {
   },
 })
 
-test('readLocalSettings reads localStorage and does not ask which store the app is on', () => {
-  assert.equal(readLocalSettings().language, 'de')
+test('readLocalLook reads localStorage and does not ask which store the app is on', () => {
+  assert.equal(readLocalLook().language, 'de')
   choosePortSide(portStores(createMemoryBackend()))
 })
 
