@@ -160,7 +160,7 @@ final class BlobOps extends OpGroup {
       return {'sha256': sha, 'size': bytes.length};
     }
     // A set that is not complete, or whose files are not there, is made whole from these bytes:
-    // its parts are replaced by one.
+    // its parts are replaced by one. They are gone only once the call has committed.
     tx.tick(c.blobs.partIndexes(owner, sha).length);
     tx.tick();
     final at = c.now();
@@ -171,10 +171,14 @@ final class BlobOps extends OpGroup {
       [owner, sha, bytes.length, have?.createdAt ?? at, at],
     );
     tx.tick();
-    tx.afterRowsDo(() {
-      c.blobs.deleteBlob(owner, sha);
-      c.blobs.writePart(owner, sha, 0, bytes);
+    final swap = c.blobs.swap(owner, sha);
+    tx.afterRowsDo(() => swap.write(bytes));
+    tx.onFailureDo((lockRetaken) {
+      // Finished by another call while the lock was free: its files are not ours to move.
+      if (lockRetaken && (_row(owner, sha)?.complete ?? false)) return;
+      swap.undo();
     });
+    tx.afterCommitDo(swap.drop);
     return {'sha256': sha, 'size': bytes.length};
   }
 

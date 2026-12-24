@@ -79,6 +79,16 @@
         "types": "./dist/pipeline-engine.d.cts",
         "default": "./dist/pipeline-engine.cjs"
       }
+    },
+    "./store-sqlite": {
+      "import": {
+        "types": "./dist/store-sqlite.d.ts",
+        "default": "./dist/store-sqlite.js"
+      },
+      "require": {
+        "types": "./dist/store-sqlite.d.cts",
+        "default": "./dist/store-sqlite.cjs"
+      }
     }
   },
   "main": "./dist/index.cjs",
@@ -96,8 +106,29 @@
     "build": "tsup && chmod +x dist/cli.js",
     "test": "node --test --experimental-strip-types --disable-warning=ExperimentalWarning tests/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\"",
-    "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\""
+    "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\" \"scripts/**/*.ts\"",
+    "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\" \"scripts/**/*.ts\""
+  },
+  "nx": {
+    "targets": {
+      "typecheck": {
+        "inputs": [
+          "default",
+          "^production",
+          "{workspaceRoot}/packages/agent-protocol/storage/**/*",
+          "{workspaceRoot}/packages/agent-store-indexeddb/src/ports.ts"
+        ]
+      },
+      "test": {
+        "inputs": [
+          "default",
+          "^production",
+          "{workspaceRoot}/packages/agent-protocol/storage/**/*",
+          "{workspaceRoot}/packages/agent-store-indexeddb/src/ports.ts",
+          "{workspaceRoot}/packages/agent-store-sqlite-dart/lib/src/schema.dart"
+        ]
+      }
+    }
   },
   "dependencies": {
     "@modelcontextprotocol/client": "^2.5.0",

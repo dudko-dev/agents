@@ -13,6 +13,28 @@ pnpm nx format:check @dudko.dev/agent  # prettier --check
 pnpm --filter @dudko.dev/agent format  # prettier --write
 ```
 
+## The SQLite store
+
+`src/store-sqlite/` runs the contract's shared scenarios in `pnpm test`
+(`tests/store-sqlite-*.test.ts`). One test needs the Dart SDK and opens one database file in this
+backend and in the Dart one; CI runs it in the "Dart storage packages" job:
+
+```bash
+AGENT_STORE_DART=dart node --experimental-strip-types --test tests/store-sqlite-dart.test.ts
+```
+
+CI runs these tests a second time on Node 22.13, the oldest the store runs on (the "Checks (Node
+22)" job): its SQLite shows a lost file lock that newer ones hide.
+
+After a change to the contract's `spec/ports.json` or `spec/model.schema.json`:
+
+```bash
+node --experimental-strip-types scripts/store-schema.ts   # rewrites src/store-sqlite/args-schema.gen.ts
+```
+
+A change to a rule listed in [CLAUDE.md](CLAUDE.md) needs its test and a mutation check: break the
+rule, watch a test fail, restore it; the pull request lists what was broken.
+
 ## Testing against a real model
 
 `npm test` never needs a key: the integration suite drives the whole loop over
