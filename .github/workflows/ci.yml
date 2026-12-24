@@ -50,6 +50,16 @@ jobs:
       - run: pnpm nx run-many -t typecheck format:check build test
       # The release scripts' own tests (what may be published, and when).
       - run: node --test .github/scripts/*.test.mjs
+      # The Node agent's SQLite store again on the oldest Node it runs on: its SQLite shows a lost
+      # file lock that newer ones hide.
+      - if: matrix.node-version == '22'
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22.13.0'
+          package-manager-cache: false
+      - if: matrix.node-version == '22'
+        working-directory: packages/agent
+        run: node --experimental-strip-types --test tests/store-sqlite-*.test.ts
 
   # On a pull request that changes Markdown only (READMEs, docs, changelogs), the browser suites
   # have nothing to test: they are skipped (a skipped job does not fail the run). On main, and

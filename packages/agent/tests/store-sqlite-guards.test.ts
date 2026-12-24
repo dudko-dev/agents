@@ -3,6 +3,7 @@
 // (MAINTAINERS.md, "SQLite store").
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
+import { syncBuiltinESMExports } from 'node:module'
 import {
   copyFileSync,
   existsSync,
@@ -10,6 +11,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   statSync,
   truncateSync,
@@ -19,7 +21,7 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { test } from 'node:test'
+import { mock, test } from 'node:test'
 import { StoreCore } from '../src/store-sqlite/core.ts'
 import { ownerDirName } from '../src/store-sqlite/blob-files.ts'
 import {
@@ -205,10 +207,101 @@ test('a newer store that a crash left with a WAL is refused without recovering i
   assert.ok(wal.length > 0)
 
   await rejects(openSqliteStore({ path: image }), 'schema_too_new', /version 7/)
-  // Opening it at all would recover the WAL, and closing would checkpoint it into the file.
-  assert.deepEqual(readdirSync(dirname(image)).sort(), ['store.db', 'store.db-wal'])
+  // Opening it for writing would recover the WAL, and closing would checkpoint it into the file.
+  // What a reader of a WAL adds is the index beside it (`-shm`), which holds nothing of the store.
+  assert.deepEqual(
+    readdirSync(dirname(image)).filter((f) => f !== 'store.db-shm'),
+    ['store.db', 'store.db-wal'],
+  )
   assert.ok(readFileSync(image).equals(database), 'the database changed')
   assert.ok(readFileSync(`${image}-wal`).equals(wal), 'the WAL changed')
+})
+
+// Said by the header or by `meta`, a newer version may be in the WAL alone.
+for (const [by, move] of [
+  ['the header', 'PRAGMA user_version = 7'],
+  ['meta', "UPDATE meta SET value = '7' WHERE key = 'schema_version'"],
+] as const) {
+  test(`a newer version that only the WAL holds in ${by}, or closed, is refused untouched`, async () => {
+    const path = newPath()
+    await (await open(path)).close()
+    const newer = raw(path)
+    newer.exec('PRAGMA wal_autocheckpoint = 0')
+    newer.exec(move)
+    const image = newPath()
+    mkdirSync(dirname(image), { recursive: true })
+    copyFileSync(path, image)
+    copyFileSync(`${path}-wal`, `${image}-wal`)
+    newer.close()
+    const database = readFileSync(image)
+    const wal = readFileSync(`${image}-wal`)
+    await rejects(openSqliteStore({ path: image }), 'schema_too_new', /version 7/)
+    assert.ok(readFileSync(image).equals(database), 'the database changed')
+    assert.ok(readFileSync(`${image}-wal`).equals(wal), 'the WAL changed')
+
+    // Closed cleanly (the last close moved the WAL in and removed it).
+    const closed = readFileSync(path)
+    await rejects(openSqliteStore({ path }), 'schema_too_new', /version 7/)
+    assert.ok(readFileSync(path).equals(closed), 'the database changed')
+    assert.equal(statSync(`${path}-wal`, { throwIfNoEntry: false })?.size ?? 0, 0)
+  })
+}
+
+test('a store with the journal of a write a crash cut is opened and rolled back', async () => {
+  const path = newPath()
+  await (await open(path)).close()
+  const db = raw(path)
+  db.exec('PRAGMA journal_mode = DELETE')
+  db.exec('CREATE TABLE filler (x)')
+  db.exec('PRAGMA cache_size = 1')
+  db.exec('BEGIN')
+  const insert = db.prepare('INSERT INTO filler VALUES (randomblob(1000))')
+  for (let i = 0; i < 500; i += 1) insert.run()
+  // As a killed process leaves them: pages of the unfinished write in the file, a journal beside.
+  const image = newPath()
+  mkdirSync(dirname(image), { recursive: true })
+  copyFileSync(path, image)
+  copyFileSync(`${path}-journal`, `${image}-journal`)
+  db.exec('ROLLBACK')
+  db.close()
+
+  const store = await open(image)
+  assert.deepEqual(await store.call('store.info'), { schemaVersion: 1 })
+  await store.close()
+  const after = raw(image)
+  assert.equal(after.prepare('SELECT count(*) AS n FROM filler').get()?.n, 0)
+  after.close()
+})
+
+test('the database and the files beside it are opened by SQLite alone', async () => {
+  const path = newPath()
+  await (await open(path)).close()
+  const fs = process.getBuiltinModule('node:fs')
+  const seen: string[] = []
+  const names = ['openSync', 'open', 'readFileSync', 'readFile', 'copyFileSync'] as const
+  for (const name of names) {
+    const real = fs[name] as (...args: unknown[]) => unknown
+    mock.method(fs, name, (...args: unknown[]) => {
+      seen.push(String(args[0]))
+      return real(...args)
+    })
+  }
+  syncBuiltinESMExports()
+  try {
+    const store = await open(path)
+    const second = await open(path)
+    await store.call('store.reopen')
+    await store.call('chats.put', chat('a'))
+    await second.close()
+    await store.close()
+  } finally {
+    mock.restoreAll()
+    syncBuiltinESMExports()
+  }
+  assert.deepEqual(
+    seen.filter((f) => [path, `${path}-wal`, `${path}-shm`, `${path}-journal`].includes(f)),
+    [],
+  )
 })
 
 test('a newer version that only meta says is refused too', async () => {
@@ -589,5 +682,124 @@ test('blobDir puts the bytes where the host says', async () => {
   await store.call('blobs.put', { data: Buffer.from('x').toString('base64') })
   assert.equal(readdirSync(blobs).length, 1)
   assert.ok(!existsSync(`${path}-blobs`))
+  await store.close()
+})
+
+// ---- review of the pull request: each was found broken and is kept by these
+
+test('a reopening that fails leaves a store that refuses every call, until one succeeds', async () => {
+  const path = newPath()
+  const store = await open(path)
+  await store.call('chats.put', chat('a'))
+  const db = raw(path)
+  db.exec("DELETE FROM meta WHERE key = 'schema_version'")
+  await rejects(store.call('store.reopen'), 'store_unusable')
+  await rejects(store.call('chats.put', chat('b')), 'store_unusable')
+  await rejects(store.call('chats.get', { id: 'a' }), 'store_unusable')
+  await rejects(store.call('store.info'), 'store_unusable')
+  assert.equal(db.prepare('SELECT count(*) AS n FROM chats').get()?.n, 1)
+  db.exec("INSERT INTO meta (key, value) VALUES ('schema_version', '1')")
+  await store.call('store.reopen')
+  await store.call('chats.put', chat('b'))
+  await store.close()
+  db.close()
+
+  // A file that cannot be opened at all: the calls still say why.
+  const gone = newPath()
+  const other = await open(gone)
+  // Another file in its place (closing the old connection must not write into it).
+  writeFileSync(`${gone}.other`, 'this is not a database '.repeat(500))
+  renameSync(`${gone}.other`, gone)
+  for (const end of ['-wal', '-shm']) rmSync(`${gone}${end}`, { force: true })
+  await rejects(other.call('store.reopen'), 'store_unusable')
+  await rejects(other.call('chats.list'), 'store_unusable', /cannot be opened/)
+  // Nor can a directory be, not even to be refused.
+  rmSync(gone)
+  mkdirSync(gone)
+  await rejects(other.call('store.reopen'), 'store_unusable', /cannot be opened/)
+  await rejects(other.call('chats.list'), 'store_unusable', /cannot be opened/)
+  await other.close()
+})
+
+test('closing a refused store does not move the WAL into the database', async () => {
+  const path = newPath()
+  const store = await open(path)
+  const db = raw(path)
+  db.exec("UPDATE meta SET value = '7' WHERE key = 'schema_version'")
+  await rejects(store.call('store.reopen'), 'schema_too_new')
+  const database = readFileSync(path)
+  await store.close()
+  assert.ok(readFileSync(path).equals(database), 'the database changed')
+  assert.ok(statSync(`${path}-wal`).size > 0)
+  db.close()
+})
+
+test('the busy timeout of a call counts from the call, not from its turn', async () => {
+  const path = newPath()
+  const timeout = 500
+  const store = await open(path, undefined, timeout)
+  const other = raw(path)
+  other.exec('BEGIN IMMEDIATE')
+  const started = performance.now()
+  const after = (p: Promise<unknown>) =>
+    p.then(
+      () => assert.fail('written under another lock'),
+      () => performance.now() - started,
+    )
+  const ends = await Promise.all(
+    [1, 2, 3, 4, 5].map((i) => after(store.call('kv.put', { ns: 't', key: `k${i}`, json: i }))),
+  )
+  // Each has its own 500 ms from the call, so they give up together: one after another they
+  // would end 2000 ms apart.
+  assert.ok(Math.max(...ends) - Math.min(...ends) < timeout * 2, String(ends))
+  assert.ok(Math.min(...ends) >= timeout - 5, String(ends))
+
+  // One whose time ran out while it waited its turn still has its one try.
+  const first = store.call('kv.put', { ns: 't', key: 'first', json: 1 })
+  const second = store.call('kv.put', { ns: 't', key: 'second', json: 2 })
+  await assert.rejects(first.finally(() => other.exec('ROLLBACK')))
+  await second
+  await store.close()
+  other.close()
+})
+
+test('a name that is not well-formed Unicode is refused: two of them would be one row', async () => {
+  const store = await open(newPath())
+  const bad = 'k\ud800'
+  const vec = Buffer.alloc(4).toString('base64')
+  const calls: [string, Record<string, unknown>][] = [
+    ['kv.put', { ns: 't', key: bad, json: 1 }],
+    ['kv.put', { ns: bad, key: 'k', json: 1 }],
+    ['kv.put', { ns: 't', key: 'k', json: 1, owner: bad }],
+    ['kv.list', { ns: 't', prefix: bad }],
+    ['chats.put', { ...chat(bad) }],
+    ['chats.put', { ...chat('a'), legacyKey: bad }],
+    ['files.put', { ns: 't', path: bad, inline: '' }],
+    ['session.append', { sessionId: bad, items: [{}] }],
+    ['messages.saveChat', { ...chat('a'), messages: [{ json: { id: bad, role: 'user' } }] }],
+    ['vectors.setModel', { model: bad }],
+    ['vectors.put', { model: 'm', items: [{ textHash: bad, dim: 1, vec }] }],
+    ['vectors.get', { model: 'm', hashes: [bad] }],
+    ['search.putDoc', { key: bad, kind: 'file', stamp: '1', chunks: [] }],
+    ['importState.set', { store: bad, lastKey: 'k', done: false }],
+    ['importState.set', { store: 's', lastKey: bad, done: false }],
+  ]
+  for (const [op, args] of calls) {
+    await rejects(store.call(op, args), 'invalid_argument', /not well-formed/)
+  }
+  // A pair of surrogates is one character, and what is not a name is kept as SQLite keeps it.
+  await store.call('kv.put', { ns: 't', key: '\ud83d\ude00', json: bad })
+  await store.call('chats.put', chat('b', { title: bad }))
+  await store.close()
+})
+
+test('a number past 2^53 - 1 is not one of the contract’s integers', async () => {
+  const store = await open(newPath())
+  const sha256 = sha(Buffer.from('big'))
+  await rejects(store.call('blobs.begin', { sha256, size: 2 ** 53 }), 'invalid_argument', /size/)
+  await rejects(store.call('blobs.begin', { sha256, size: 1e300 }), 'invalid_argument', /size/)
+  await rejects(store.call('chats.put', chat('a', { createdAt: 2 ** 53 })), 'invalid_argument')
+  await store.call('blobs.begin', { sha256, size: Number.MAX_SAFE_INTEGER })
+  assert.equal(await store.call('blobs.has', { sha256 }).then(() => true), true)
   await store.close()
 })

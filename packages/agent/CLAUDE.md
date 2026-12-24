@@ -680,8 +680,14 @@
     `node --experimental-strip-types scripts/store-schema.ts`; a test holds it current) and
     `validate.ts`. Rules, each with a test and a mutation check: every write is `BEGIN IMMEDIATE`;
     the connection's busy timeout is 0, always (a taken lock is retried from a timer for
-    `busyTimeoutMs`: the event loop is never blocked waiting); `secure_delete`, the WAL cut when quiet and at close; a newer schema is
-    refused before the file is opened and re-checked under every write lock; TEXT is read as bytes
+    `busyTimeoutMs`, counted from the call: the event loop is never blocked waiting);
+    `secure_delete`, the WAL cut when quiet and at close; a newer schema is refused by a READ-ONLY
+    connection before one that can write is opened, and re-checked under every write lock; the
+    database, `-wal` and `-shm` are opened by SQLite ALONE, never with `node:fs` (POSIX drops all
+    of a process's locks on a file when any descriptor of it is closed: data was lost that way;
+    Node 22.13's SQLite shows it, newer ones hide it, so CI runs these tests on both); an opening
+    that fails refuses every call until one succeeds; names are well-formed Unicode and integers
+    safe (`validate.ts`); TEXT is read as bytes
     (`text()` in `driver.ts`: Node 22 ends a text at its first NUL) - a new SELECT of a TEXT column
     goes through it, and its `ORDER BY` names the table; a blob is durable before its commit and
     judged by its files, not its row.

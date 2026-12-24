@@ -1,13 +1,14 @@
 // Several processes on one database file: nothing is lost, nothing fails, the file stays whole -
 // also when one of them is killed in the middle of its writes.
 import assert from 'node:assert/strict'
-import { spawn, type ChildProcess } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { Worker } from 'node:worker_threads'
 import { openSqliteStore, type SqliteStore } from '../src/store-sqlite/index.ts'
 
 const root = mkdtempSync(join(tmpdir(), 'store-processes-'))
@@ -154,3 +155,60 @@ test('a killed writer leaves a store that opens, is whole and takes writes', asy
   await store.call('kv.put', { ns: 'after', key: 'k', json: 1 })
   await store.close()
 })
+
+const visitor = fileURLToPath(new URL('./helpers/store-sqlite-visitor.ts', import.meta.url))
+
+// Another process opens the store, writes `key` if given, and closes: as the last one to close, it
+// would move the WAL into the database and delete it.
+const visit = (path: string, key?: string): void => {
+  execFileSync(
+    process.execPath,
+    [
+      '--experimental-strip-types',
+      '--disable-warning=ExperimentalWarning',
+      visitor,
+      path,
+      ...(key === undefined ? [] : [key]),
+    ],
+    { stdio: ['ignore', 'ignore', 'pipe'] },
+  )
+}
+
+const visitFromAThread = (path: string): Promise<void> =>
+  new Promise((resolve, reject) => {
+    const worker = new Worker(visitor, { workerData: { path } })
+    worker.on('error', reject)
+    worker.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`exit ${code}`))))
+  })
+
+// POSIX drops every lock a PROCESS holds on a file when it closes any descriptor of that file. An
+// opening that read the database's header through the file system did that to a store already open
+// here: the next process to close took itself for the last one and deleted a WAL that was in use,
+// and what was written after it was lost. The SQLite of Node 22.13 shows it (CI runs this file on
+// it too); newer ones hide it.
+for (const [who, another] of [
+  ['the same thread', async (path: string) => await openSqliteStore({ path })],
+  ['a worker thread', async (path: string) => void (await visitFromAThread(path))],
+] as const) {
+  test(`an opening by ${who} leaves the open store its locks: no write is lost`, async () => {
+    const path = join(root, `locks ${who}`, 'store.db')
+    const first = await openSqliteStore({ path })
+    const put = (key: string) => first.call('kv.put', { ns: 'visit', key, json: true })
+    await put('before')
+    const second = await another(path)
+    visit(path)
+    assert.ok(existsSync(`${path}-wal`), 'another process deleted the WAL that is in use')
+    for (const key of ['a', 'b', 'c']) await put(key)
+    visit(path, 'from-another-process')
+    await put('later')
+    await first.close()
+    await second?.close()
+    const again = await openSqliteStore({ path })
+    const found = await all<{ key: string }>(again, 'kv.list', { ns: 'visit' })
+    await again.close()
+    assert.deepEqual(
+      found.map((i) => i.key),
+      ['a', 'b', 'before', 'c', 'from-another-process', 'later'],
+    )
+  })
+}

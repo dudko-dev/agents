@@ -438,12 +438,13 @@ await store.close()
 | --- | --- | --- |
 | `path` | - | The database file, created with its directory when missing. |
 | `blobDir` | `<path>-blobs` | Where the bytes of blobs go, as files. |
-| `busyTimeoutMs` | `15000` | How long a write waits for another process before it fails. |
+| `busyTimeoutMs` | `15000` | How long a write waits for another process before it fails, counted from the call. |
 | `clock` | `Date.now` | The time stamped on rows, in milliseconds. |
 
 `store.call(operation, arguments)` takes JSON and answers JSON. An `undefined` property counts as
 absent, and arguments the contract does not allow are refused (`invalid_argument`) before anything
-is written.
+is written. So are an id, a key or a path that is not well-formed Unicode (a lone surrogate: SQLite
+would make two such names one row) and a whole number past `Number.MAX_SAFE_INTEGER`.
 
 | Group | Operations |
 | --- | --- |
@@ -469,12 +470,17 @@ What to know before using it:
   store in a `worker_thread`.
 - **Several processes may share a file** on a local disk (WAL; every write takes the lock before it
   reads). A network share is not supported.
+- **Leave the database file to the store while it is open.** Do not read or copy it (or its `-wal`
+  and `-shm`) with `node:fs` in the same process: on Linux and macOS, closing any descriptor of a
+  file drops every lock the process holds on it, and another process may then delete a write-ahead
+  log that is in use - with what you write afterwards. Copy the files after `close()`.
 - **Deleted content** is overwritten with zeros (`secure_delete`), and the write-ahead log is cut
   two seconds after the last call and at `close()`. Bytes of blobs go when you call
   `blobs.collect`, 24 hours after nothing refers to them.
 - **The files are not encrypted.** Protect them with the file system's permissions, and keep
   secrets out of them.
-- A database written by a newer release is refused (`schema_too_new`) and left as it is.
+- A database written by a newer release is refused (`schema_too_new`) and left as it is (finding
+  that out may leave SQLite's index file, `-shm`, beside it).
 
 ## Searching files and past chats
 

@@ -9,13 +9,13 @@
 //    must upgrade to a writer can be refused at once, without waiting, by another process);
 //  - a call changes everything or nothing: an error rolls the transaction back, and the files of
 //    blobs are written after the rows, inside the transaction's lock, before its commit;
-//  - a store of a newer schema is refused before the file is touched, and a write re-checks the
+//  - a store of a newer schema is refused before it is opened for writing, and a write re-checks the
 //    schema version under its lock (another process may have migrated since this one opened).
-import { closeSync, mkdirSync, openSync, readSync, statSync } from 'node:fs'
+import { mkdirSync, statSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { BlobFiles } from './blob-files.ts'
 import { bindingOf, decodeCursor, encodeCursor } from './cursor.ts'
-import { Db, isBusy, loadSqlite, text, type Row, type Value } from './driver.ts'
+import { Db, isBusy, loadSqlite, needsWriter, text, type Row, type Value } from './driver.ts'
 import {
   DEFAULT_OWNER,
   ErrorCode,
@@ -109,17 +109,18 @@ export interface PageSpec {
   keyOf: (r: Row) => (string | number)[]
 }
 
-const SQLITE_MAGIC = Buffer.from('SQLite format 3\0', 'latin1')
-
 export const sleep = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms))
 
-/** `attempt` again while it answers Busy, without blocking, for as long as the busy timeout. */
+/**
+ * `attempt` again while it answers Busy, without blocking, until `until`: the busy timeout from
+ * now, or from when the caller asked, for work that waited its turn. It is tried once in any case.
+ */
 export const whileBusy = async <T>(
   busyTimeoutMs: number,
   attempt: () => T,
+  until: number = performance.now() + busyTimeoutMs,
 ): Promise<Awaited<T>> => {
-  const until = performance.now() + busyTimeoutMs
   for (let wait = 1; ; wait = Math.min(wait * 2, 25)) {
     try {
       return await attempt()
@@ -151,8 +152,8 @@ export class StoreCore {
   readonly notices: StorageNotice[] = []
 
   /**
-   * Set when the database cannot be used (written by a newer release): every call but the opening
-   * is refused.
+   * Set when the database cannot be used (written by a newer release, or an opening of it failed):
+   * every call but the opening is refused with it.
    */
   #refused: StorageError | undefined
 
@@ -212,12 +213,10 @@ export class StoreCore {
     }
     try {
       mkdirSync(dirname(this.path), { recursive: true })
-      // A store a newer release wrote is refused before anything is written to it. Its version is
-      // read from the file's header before SQLite is asked to open the file at all (opening a
-      // database that a crash left a WAL for recovers it, and closing checkpoints it: writes to a
-      // store this code must leave alone) and then, still without a write or a lock, from `meta`.
-      // Setting WAL, or migrating, comes after.
-      this.#refuseNewerHeader()
+      // A store a newer release wrote is refused before anything is written to it: its version is
+      // read through a connection that cannot write, and again, still without a write or a lock,
+      // through the one this store keeps. Setting WAL, or migrating, comes after.
+      await this.#refuseNewerReadOnly(sqlite)
       const db = connect()
       await whileBusy(busyTimeoutMs, () => refuseNewer(db))
       // The change of a new file takes its read lock up to an exclusive one, and SQLite refuses
@@ -243,30 +242,44 @@ export class StoreCore {
               `the database ${this.path} cannot be opened: ${(e as Error).message}`,
               { cause: e },
             )
-      if (error.code === ErrorCode.schemaTooNew) {
-        this.#refused = error
-        if (keepRefused && this.#db === undefined) connect()
+      // Whatever it failed of, this is not a store to read or write until an opening succeeds.
+      this.#refused = error
+      if (keepRefused && this.#db === undefined) {
+        try {
+          connect()
+        } catch {
+          this.#closeDb()
+        }
       }
       throw error
     }
   }
 
-  // Refuses (`schema_too_new`) a file whose header says a newer release wrote it: the schema
-  // version is `user_version`, a big-endian 32-bit number at byte 60 of the first 100.
-  #refuseNewerHeader(): void {
-    const stat = statSync(this.path, { throwIfNoEntry: false })
-    if (!stat?.isFile() || stat.size < 100) return
-    const head = Buffer.alloc(100)
-    const fd = openSync(this.path, 'r')
-    let read = 0
+  // Refuses (`schema_too_new`) a store a newer release wrote, through a read-only connection: one
+  // that could write would recover the WAL such a release left, and checkpoint it when it closes.
+  // The file is never opened by any other means: on POSIX, closing any descriptor of a file drops
+  // every lock the PROCESS holds on it, those of another store open on it here too, and the next
+  // process to close would then delete a WAL that is in use. SQLite keeps a descriptor it closes
+  // open for as long as the process holds a lock on the file.
+  async #refuseNewerReadOnly(sqlite: ReturnType<typeof loadSqlite>): Promise<void> {
+    if (!statSync(this.path, { throwIfNoEntry: false })?.size) return
+    let db: Db | undefined
     try {
-      read = readSync(fd, head, 0, 100, 0)
+      const reader = new Db(new sqlite.DatabaseSync(this.path, { readOnly: true }))
+      db = reader
+      reader.exec('PRAGMA busy_timeout = 0')
+      await whileBusy(this.options.busyTimeoutMs, () => {
+        const stamped = userVersion(reader)
+        if (stamped > SCHEMA_VERSION) throw tooNew(stamped, SCHEMA_VERSION)
+        refuseNewer(reader)
+      })
+    } catch (e) {
+      // What only a writer can do first (roll back the journal of a write a crash cut) says
+      // nothing about the version: the ordinary opening goes on, and checks again.
+      if (!needsWriter(e)) throw e
     } finally {
-      closeSync(fd)
+      db?.close()
     }
-    if (read < 100 || !head.subarray(0, SQLITE_MAGIC.length).equals(SQLITE_MAGIC)) return
-    const version = head.readInt32BE(60)
-    if (version > SCHEMA_VERSION) throw tooNew(version, SCHEMA_VERSION)
   }
 
   #closeDb(): void {
@@ -298,7 +311,8 @@ export class StoreCore {
    */
   truncateWal(): boolean {
     const db = this.#db
-    if (db === undefined) return true
+    // A refused store is not read either: reading would take up its WAL, and closing move it.
+    if (db === undefined || this.#refused !== undefined) return true
     try {
       if (userVersion(db) > SCHEMA_VERSION) return true
       // With no busy timeout it does not wait for a reader, which would hold every writer up.

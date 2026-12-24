@@ -254,8 +254,8 @@ export const refuseNewer = (db: Db, target: number = SCHEMA_VERSION): void => {
  * each decision is taken inside `BEGIN IMMEDIATE`.
  *
  * The version is kept twice, and the two are written together: `meta.schema_version` and SQLite's
- * own `user_version` in the file header. The header one is what can be read without opening the
- * database and what every write re-checks under its lock.
+ * own `user_version` in the file header. The header one is what every write re-checks under its
+ * lock.
  */
 export const migrate = async (db: Db, options: MigratorOptions = {}): Promise<void> => {
   const target = options.target ?? SCHEMA_VERSION
