@@ -1797,3 +1797,67 @@ test('saveUnsavedChats: a saved chat that is gone meanwhile is not brought back'
   assert.equal(await saveUnsavedChats(store), true)
   assert.equal(store.contents(id), undefined)
 })
+
+test('saveNow: true only once what the screen shows is in the store', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new FailingStore()
+  const { a, now, say } = await mount(t, store)
+  const id = now().agent.sessionId
+  await say('first job', 'First.')
+  const saves = store.saves
+  assert.equal(await now().history.saveNow?.(), true)
+  assert.equal(store.saves, saves, 'nothing to write again')
+
+  store.failSave = full()
+  await say('second job', 'Second.')
+  assert.equal(await now().history.saveNow?.(), false, 'refused')
+  store.failSave = undefined
+  assert.equal(await now().history.saveNow?.(), true)
+  assert.equal(store.contents(id)?.length, 4)
+
+  now().agent.dispatch(turnOf('third job', 'Third.').slice(0, 3))
+  await a.settle(() => now().agent.messages.length === 6, 'a run going on')
+  assert.equal(await now().history.saveNow?.(), false, 'a turn still being written')
+  now().agent.dispatch([{ type: 'status', status: 'ready' }])
+  await a.settle()
+  assert.equal(await now().history.saveNow?.(), true)
+  assert.equal(store.contents(id)?.length, 6)
+})
+
+test('saveNow: a chat deleted elsewhere leaves nothing to wait for, and is not written back', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new FailingStore()
+  const { a, now, say } = await mount(t, store)
+  const id = now().agent.sessionId
+  await say('first job', 'First.')
+  store.failSave = full()
+  await say('second job', 'Second.')
+  store.chats.delete(id)
+  store.failSave = undefined
+  assert.equal(await now().history.saveNow?.(), true)
+  await a.settle()
+  assert.equal(await now().history.saveNow?.(), true)
+  assert.equal(store.chats.has(id), false)
+  assert.equal(now().agent.messages.length, 4, 'still on screen')
+})
+
+test('saveNow: saves what the screen shows, before the hook’s own save has had its turn', async (t) => {
+  const store = new FailingStore()
+  const { a, now } = await mount(t, store)
+  const id = now().agent.sessionId
+  now().agent.dispatch(turnOf('first job', 'First.'))
+  await a.commit()
+  assert.equal(store.saves, 0, 'the save effect has not run')
+  assert.equal(await now().history.saveNow?.(), true)
+  assert.deepEqual(store.contents(id), ['first job', 'First.'])
+})
+
+test('saveNow: tries the chats held back too, not only the one on screen', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = new FailingStore()
+  const { now, id } = await leftUnsaved(t, store)
+  assert.equal(await now().history.saveNow?.(), false, 'still refused')
+  store.failSave = undefined
+  assert.equal(await now().history.saveNow?.(), true)
+  assert.equal(store.contents(id)?.length, 4)
+})

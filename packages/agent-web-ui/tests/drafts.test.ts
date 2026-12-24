@@ -5,6 +5,7 @@ import {
   agentStateReducer,
   asLoaded,
   createInitialAgentState,
+  draftKey,
   mergeChatRecord,
   type AgentUiState,
   type ChatMessage,
@@ -167,6 +168,48 @@ test('drafts: what this tab saved unfinished is replaced where it lies, not adde
   const taken = mergeChatRecord(record([known], 30), stored, base)
   assert.deepEqual(contents(taken.record), ['earlier', 'theirs', 'their answer'])
   assert.equal(taken.record.totalUsage.totalTokens, 10)
+})
+
+test('drafts: another message at a draft’s id is not that draft: a restored chat keeps it', () => {
+  const known = msg('msg-0', 'user', 'earlier')
+  // Restored from a newer copy: another turn at the very ids this window's drafts were stored at.
+  const stored = record(
+    [
+      known,
+      msg('msg-1', 'user', 'elsewhere', { runId: 'other', startedAt: 2000 }),
+      msg('msg-2', 'assistant', 'its answer', { runId: 'other', startedAt: 2000 }),
+    ],
+    20,
+  )
+  const view = record(
+    [
+      known,
+      msg('msg-1', 'user', 'mine', { runId: 'r', startedAt: 1000 }),
+      msg('msg-2', 'assistant', 'half', { runId: 'r', startedAt: 1000 }),
+    ],
+    30,
+  )
+  const base = {
+    known: new Set([known]),
+    updatedAt: -1,
+    drafts: new Map([
+      ['msg-1', 'msg-1'],
+      ['msg-2', 'msg-2'],
+    ]),
+    draftKeys: new Map([
+      ['msg-1', draftKey(view.messages[1])],
+      ['msg-2', draftKey(view.messages[2])],
+    ]),
+  }
+  const { record: out } = mergeChatRecord(view, stored, base)
+  assert.deepEqual(contents(out), ['earlier', 'mine', 'half', 'elsewhere', 'its answer'])
+  assert.equal(new Set(out.messages.map((m) => m.id)).size, out.messages.length)
+  // Taken back here: still not this window's to remove.
+  assert.deepEqual(contents(mergeChatRecord(record([known], 30), stored, base).record), [
+    'earlier',
+    'elsewhere',
+    'its answer',
+  ])
 })
 
 test('drafts: a followed run keeps what is stored of its turn, however old the record is', () => {
