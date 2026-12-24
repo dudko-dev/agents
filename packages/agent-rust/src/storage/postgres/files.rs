@@ -325,6 +325,26 @@ async fn put_part_row(
 /// What a transaction over a blob settled on: its answer and the objects nothing names any more.
 type Settled<T> = Option<(T, Vec<String>)>;
 
+/// Above this many bytes a hash is made off the runtime's threads.
+const HASHED_IN_PLACE: usize = 1 << 20;
+
+/// Run `work` over `len` bytes: here, or on a thread for blocking work when they are many.
+async fn hashing<T: Send + 'static>(
+    len: usize,
+    work: impl FnOnce() -> T + Send + 'static,
+) -> StorageResult<T> {
+    if len <= HASHED_IN_PLACE {
+        return Ok(work());
+    }
+    tokio::task::spawn_blocking(work)
+        .await
+        .map_err(|_| StorageError::internal("postgres: hashing did not finish"))
+}
+
+fn keeps_changing(sha256: &str) -> StorageError {
+    StorageError::internal(format!("postgres: blob {sha256} keeps changing"))
+}
+
 impl PostgresStorage {
     /// The name of a new object. It starts with the time, which the collector reads.
     fn object_name(&self) -> String {
@@ -429,7 +449,13 @@ impl PostgresStorage {
                 .await
                 .map_err(byte_error)?;
             match read {
-                Some(bytes) if bytes.len() as u64 == part.size => hash.update(&bytes),
+                Some(bytes) if bytes.len() as u64 == part.size => {
+                    hash = hashing(bytes.len(), move || {
+                        hash.update(&bytes);
+                        hash
+                    })
+                    .await?;
+                }
                 _ => return Ok(None),
             }
         }
@@ -445,7 +471,7 @@ impl PostgresStorage {
         let now = self.clock.now().get();
         let old: Vec<_> = self
             .bytes
-            .list(&owner_key(owner))
+            .list(&self.store_id, &owner_key(owner))
             .await
             .map_err(byte_error)?
             .into_iter()
@@ -474,10 +500,14 @@ impl PostgresStorage {
                 .collect::<StorageResult<_>>()
         }
         .await)?;
+        let mut failed = None;
         for object in old.iter().filter(|o| !named.contains(&o.name)) {
-            self.bytes.remove(object).await.map_err(byte_error)?;
+            // One that cannot be removed does not keep the rest.
+            if let Err(e) = self.bytes.remove(object).await {
+                failed = Some(e);
+            }
         }
-        Ok(())
+        failed.map_or(Ok(()), |e| Err(byte_error(e)))
     }
 }
 
@@ -510,52 +540,69 @@ impl BlobPort for PostgresStorage {
         if i64::try_from(size).is_err() {
             return Err(StorageError::invalid("a blob that large cannot be kept"));
         }
-        // A complete blob whose bytes are gone or cut is begun again.
-        let damaged = match self.blob_and_parts(owner, sha).await? {
-            Some((blob, parts)) if blob.complete && blob.size == size => {
-                !self.intact(owner, sha, size, &parts).await?
-            }
-            _ => false,
-        };
-        let (begun, gone) = transact!(self, Mode::Write(owner), |tx| async {
-            let Some(blob) = blob(&mut tx, owner, sha).await? else {
-                begin(&mut tx, owner, sha, size).await?;
-                let begun = BlobBegun {
-                    state: BlobState::New,
-                    parts: 0,
+        for _ in 0..RETRIES {
+            // A complete blob whose bytes are gone or cut is begun again. The bytes are looked
+            // at before the transaction: its verdict holds for the objects it was formed over.
+            let looked = match self.blob_and_parts(owner, sha).await? {
+                Some((blob, parts)) if blob.complete && blob.size == size => {
+                    let damaged = !self.intact(owner, sha, size, &parts).await?;
+                    Some((objects(&parts), damaged))
+                }
+                _ => None,
+            };
+            let done: Settled<BlobBegun> = transact!(self, Mode::Write(owner), |tx| async {
+                let Some(blob) = blob(&mut tx, owner, sha).await? else {
+                    begin(&mut tx, owner, sha, size).await?;
+                    let begun = BlobBegun {
+                        state: BlobState::New,
+                        parts: 0,
+                    };
+                    return Ok(Some((begun, Vec::new())));
                 };
-                return Ok((begun, Vec::new()));
-            };
-            if blob.size != size {
-                return Err(StorageError::invalid(format!(
-                    "{sha} was begun with size {}",
-                    blob.size
-                )));
+                if blob.size != size {
+                    return Err(StorageError::invalid(format!(
+                        "{sha} was begun with size {}",
+                        blob.size
+                    )));
+                }
+                let mut gone = Vec::new();
+                let state = if blob.complete {
+                    let now = objects(&parts(&mut tx, owner, sha).await?);
+                    match &looked {
+                        Some((seen, damaged)) if *seen == now => {
+                            if *damaged {
+                                gone = drop_parts(&mut tx, owner, sha).await?;
+                                let n = tx
+                                    .exec(
+                                        "begin a blob again",
+                                        "UPDATE blobs SET complete = false \
+                                         WHERE owner_id = $1 AND sha256 = $2",
+                                        &[(&owner, Type::TEXT), (&sha, Type::TEXT)],
+                                    )
+                                    .await?;
+                                tx.wrote(n)?;
+                                BlobState::New
+                            } else {
+                                BlobState::Complete
+                            }
+                        }
+                        // Stored again, or completed, since we looked: look again.
+                        _ => return Ok(None),
+                    }
+                } else {
+                    BlobState::Incomplete
+                };
+                touch_blob(&mut tx, owner, sha).await?;
+                let parts = part_count(&mut tx, owner, sha).await?;
+                Ok::<_, StorageError>(Some((BlobBegun { state, parts }, gone)))
             }
-            let mut gone = Vec::new();
-            let state = if blob.complete && damaged {
-                gone = drop_parts(&mut tx, owner, sha).await?;
-                let n = tx
-                    .exec(
-                        "begin a blob again",
-                        "UPDATE blobs SET complete = false WHERE owner_id = $1 AND sha256 = $2",
-                        &[(&owner, Type::TEXT), (&sha, Type::TEXT)],
-                    )
-                    .await?;
-                tx.wrote(n)?;
-                BlobState::New
-            } else if blob.complete {
-                BlobState::Complete
-            } else {
-                BlobState::Incomplete
-            };
-            touch_blob(&mut tx, owner, sha).await?;
-            let parts = part_count(&mut tx, owner, sha).await?;
-            Ok((BlobBegun { state, parts }, gone))
+            .await)?;
+            if let Some((begun, gone)) = done {
+                self.remove_objects(owner, sha, &gone).await;
+                return Ok(begun);
+            }
         }
-        .await)?;
-        self.remove_objects(owner, sha, &gone).await;
-        Ok(begun)
+        Err(keeps_changing(sha))
     }
 
     async fn put_blob_part(
@@ -625,10 +672,17 @@ impl BlobPort for PostgresStorage {
             if total != size {
                 return Err(mismatch(format!("{sha}: {total} bytes, declared {size}")));
             }
-            if self.hash_parts(owner, sha, &have).await?.as_deref() != Some(sha) {
-                return Err(mismatch(format!("the parts do not hash to {sha}")));
-            }
             let hashed = objects(&have);
+            if self.hash_parts(owner, sha, &have).await?.as_deref() != Some(sha) {
+                // A part replaced while it was read - by the same bytes, sent again - is no
+                // mismatch: only the parts that still stand are judged.
+                match self.blob_and_parts(owner, sha).await? {
+                    Some((now, parts)) if !now.complete && objects(&parts) == hashed => {
+                        return Err(mismatch(format!("the parts do not hash to {sha}")));
+                    }
+                    _ => continue,
+                }
+            }
             // Complete only what was hashed: a part written meanwhile has another object.
             let done: Settled<u64> = transact!(self, Mode::Write(owner), |tx| async {
                 let now = parts(&mut tx, owner, sha).await?;
@@ -641,7 +695,8 @@ impl BlobPort for PostgresStorage {
                 let n = tx
                     .exec(
                         "complete a blob",
-                        "UPDATE blobs SET complete = true, last_touched = $3 \
+                        "UPDATE blobs SET complete = true, \
+                         last_touched = GREATEST(last_touched, $3) \
                          WHERE owner_id = $1 AND sha256 = $2",
                         &[
                             (&owner, Type::TEXT),
@@ -658,13 +713,15 @@ impl BlobPort for PostgresStorage {
                 return Ok(size);
             }
         }
-        Err(StorageError::internal(format!(
-            "postgres: blob {sha} keeps changing"
-        )))
+        Err(keeps_changing(sha))
     }
 
     async fn put_blob(&self, owner: &Owner, data: Vec<u8>) -> StorageResult<StoredBlob> {
-        let sha256 = BlobHash::of(&data);
+        let (data, sha256) = hashing(data.len(), move || {
+            let sha256 = BlobHash::of(&data);
+            (data, sha256)
+        })
+        .await?;
         let (owner, sha) = (owner.as_str(), sha256.as_str());
         let size = data.len() as u64;
         for _ in 0..RETRIES {
@@ -692,7 +749,8 @@ impl BlobPort for PostgresStorage {
                         "INSERT INTO blobs AS b (owner_id, sha256, size, complete, created_at, \
                          last_touched) VALUES ($1, $2, $3, true, $4, $4) \
                          ON CONFLICT (owner_id, sha256) DO UPDATE SET size = EXCLUDED.size, \
-                         complete = true, last_touched = EXCLUDED.last_touched",
+                         complete = true, \
+                         last_touched = GREATEST(b.last_touched, EXCLUDED.last_touched)",
                         &[
                             (&owner, Type::TEXT),
                             (&sha, Type::TEXT),
@@ -711,9 +769,7 @@ impl BlobPort for PostgresStorage {
                 return Ok(StoredBlob { sha256, size });
             }
         }
-        Err(StorageError::internal(format!(
-            "postgres: blob {sha} keeps changing"
-        )))
+        Err(keeps_changing(sha))
     }
 
     async fn get_blob(
@@ -789,10 +845,28 @@ impl BlobPort for PostgresStorage {
             self.remove_objects(owner, sha, gone).await;
         }
         // The blobs are gone whatever the byte store says now: what stays is swept next time.
-        let _ = self.sweep(owner).await;
+        if let (Err(e), Some(log)) = (self.sweep(owner).await, &self.logger) {
+            log(
+                "warn",
+                &format!("storage: orphans not all removed: {}", e.message),
+            );
+        }
         removed
             .into_iter()
             .map(|(sha, _)| BlobHash::new(sha))
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn many_bytes_are_hashed_off_the_runtime() {
+        let here = || std::thread::current().id();
+        let at = |len| hashing(len, here);
+        assert_eq!(at(HASHED_IN_PLACE).await.unwrap(), here());
+        assert_ne!(at(HASHED_IN_PLACE + 1).await.unwrap(), here());
     }
 }

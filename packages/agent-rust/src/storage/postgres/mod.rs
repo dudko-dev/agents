@@ -29,16 +29,18 @@ pub use s3::{S3ByteStore, S3Options};
 
 use super::conformance::CrashPoint;
 use super::{
-    BlobHash, Clock, ErrorCode, Millis, Notifier, SCHEMA_VERSION, Stamp, StorageError,
-    StorageResult, ref_id,
+    BlobHash, Clock, ErrorCode, Millis, Notice, Notifier, Owner, SCHEMA_VERSION, Stamp,
+    StorageError, StorageResult, ref_id,
 };
+use crate::LoggerSink;
 use conn::{Begin, Mode, Pool, Tx, column};
 use sha2::{Digest, Sha256};
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt::{self, Write};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use text::{corrupt, dec};
+use tokio::sync::{OwnedMutexGuard, broadcast};
 use tokio_postgres::types::Type;
 
 /// Times a transaction is run again after a serialization failure or a deadlock.
@@ -59,7 +61,7 @@ pub enum VectorStorage {
 }
 
 /// What a [`PostgresStorage`] is opened with.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct PostgresOptions {
     /// The schema of the tables (`a-z`, `0-9`, `_`): [`DEFAULT_SCHEMA`].
     pub schema: String,
@@ -69,10 +71,27 @@ pub struct PostgresOptions {
     /// pgvector tables at most (32): one per model and dimension, and past this the vectors of a
     /// new one are kept as bytes. A model's name is whatever an owner's app says it is.
     pub max_vector_tables: usize,
+    /// How long an operation waits for a lock in the database before it fails (30 s).
+    pub lock_timeout: Duration,
     /// Where the bytes of blobs are kept.
     pub bytes: Arc<dyn ByteStore>,
     /// What rows are stamped with.
     pub clock: Clock,
+    /// Where a failure goes that no operation returns: the collector's, in the byte store.
+    pub logger: Option<LoggerSink>,
+}
+
+impl fmt::Debug for PostgresOptions {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("PostgresOptions")
+            .field("schema", &self.schema)
+            .field("max_connections", &self.max_connections)
+            .field("vectors", &self.vectors)
+            .field("max_vector_tables", &self.max_vector_tables)
+            .field("lock_timeout", &self.lock_timeout)
+            .field("bytes", &self.bytes)
+            .finish_non_exhaustive()
+    }
 }
 
 impl PostgresOptions {
@@ -82,8 +101,10 @@ impl PostgresOptions {
             max_connections: 10,
             vectors: VectorStorage::Auto,
             max_vector_tables: 32,
+            lock_timeout: Duration::from_secs(30),
             bytes,
             clock: Clock::system(),
+            logger: None,
         }
     }
 }
@@ -133,14 +154,25 @@ pub struct PostgresStorage {
     schema: String,
     app_role: String,
     bytes: Arc<dyn ByteStore>,
+    /// The store's own id, the first segment of every object's path.
+    store_id: String,
     clock: Clock,
+    logger: Option<LoggerSink>,
     crash: CrashPoint,
     notifier: Notifier,
+    /// The notices of one owner, for those who listen for one.
+    listeners: Mutex<HashMap<String, broadcast::Sender<Notice>>>,
+    /// Where one owner's writes wait in this process, BEFORE they take a connection: many at
+    /// once of one owner would otherwise take them all and wait there for each other.
+    writers: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
+    lock_timeout: Duration,
     maintenance: Option<PostgresMaintenance>,
     /// pgvector's schema, quoted, when vectors go into its tables.
     pgvector: Option<String>,
     /// The vector tables known to be there.
     spaces: Mutex<HashSet<String>>,
+    /// The tables that could not be made, and when.
+    no_space: Mutex<HashMap<String, Instant>>,
     max_vector_tables: usize,
     /// Why the last reopening was refused: so is every operation until one is not.
     refused: Mutex<Option<String>>,
@@ -206,7 +238,8 @@ impl PostgresStorage {
                 mode: Mode::Read(""),
                 schema: &options.schema,
                 rows: CrashPoint::default().operation(),
-                now: Millis::ZERO,
+                clock: &options.clock,
+                lock_timeout: Some(options.lock_timeout),
                 knows: None,
             },
         )
@@ -216,19 +249,23 @@ impl PostgresStorage {
             let row = tx
                 .one(
                     "read the schema version",
-                    "SELECT value FROM meta WHERE key = 'schema_version'",
+                    "SELECT (SELECT value FROM meta WHERE key = 'schema_version'), \
+                     (SELECT value FROM meta WHERE key = 'store_id')",
                     &[],
                 )
                 .await?;
-            conn::refuse_newer(Some(&column::<String>(&row, 0)?), SCHEMA_VERSION)?;
+            let version: Option<String> = column(&row, 0)?;
+            conn::refuse_newer(version.as_deref(), SCHEMA_VERSION)?;
+            let store_id = column::<Option<String>>(&row, 1)?
+                .ok_or_else(|| corrupt("a store without an id: migrate it"))?;
             let pgvector = match options.vectors {
                 VectorStorage::Auto => schema::vector_extension(&mut tx).await?,
                 VectorStorage::Bytes => None,
             };
-            Ok::<_, StorageError>((role, pgvector))
+            Ok::<_, StorageError>((role, pgvector, store_id))
         }
         .await;
-        let (app_role, pgvector) = match checked {
+        let (app_role, pgvector, store_id) = match checked {
             Ok(found) => {
                 tx.commit().await?;
                 found
@@ -244,11 +281,17 @@ impl PostgresStorage {
             app_role,
             bytes: options.bytes,
             clock: options.clock,
+            logger: options.logger,
             crash: CrashPoint::default(),
             notifier: Notifier::default(),
+            listeners: Mutex::default(),
+            writers: Mutex::default(),
+            lock_timeout: options.lock_timeout,
+            store_id,
             maintenance: None,
             pgvector: pgvector.map(|extension| schema::quoted(&extension)),
             spaces: Mutex::default(),
+            no_space: Mutex::default(),
             max_vector_tables: options.max_vector_tables,
             refused: Mutex::default(),
         })
@@ -298,15 +341,37 @@ impl PostgresStorage {
         }
     }
 
+    /// The owner's turn to write, among this process's writes.
+    async fn turn(&self, owner: &str) -> OwnedMutexGuard<()> {
+        let queue = {
+            let mut writers = self.writers.lock().unwrap_or_else(PoisonError::into_inner);
+            if !writers.contains_key(owner) {
+                // Only the queues somebody holds or waits at are kept.
+                writers.retain(|_, queue| Arc::strong_count(queue) > 1);
+            }
+            writers.entry(owner.into()).or_default().clone()
+        };
+        queue.lock_owned().await
+    }
+
     async fn begin(&self, mode: Mode<'_>) -> StorageResult<Tx> {
         self.check_open()?;
+        let mut turn = match mode {
+            Mode::Write(owner) => Some(self.turn(owner).await),
+            Mode::Read(_) | Mode::Maintenance => None,
+        };
         let mut attempt = 0;
         loop {
             let begin = Begin {
                 mode,
                 schema: &self.schema,
                 rows: self.operation(mode),
-                now: self.clock.now(),
+                clock: &self.clock,
+                lock_timeout: match mode {
+                    Mode::Read(_) | Mode::Write(_) => Some(self.lock_timeout),
+                    // A migration may wait for another server's as long as that takes.
+                    Mode::Maintenance => None,
+                },
                 knows: Some(SCHEMA_VERSION),
             };
             let pool = match mode {
@@ -314,7 +379,10 @@ impl PostgresStorage {
                 Mode::Read(_) | Mode::Write(_) => &self.pool,
             };
             match Tx::begin(pool, begin).await {
-                Ok(tx) => return Ok(tx),
+                Ok(mut tx) => {
+                    tx.turn = turn.take();
+                    return Ok(tx);
+                }
                 Err(refused) if refused.retry && attempt < RETRIES => {
                     attempt += 1;
                     pause(attempt).await;
@@ -346,9 +414,39 @@ impl PostgresStorage {
         }
         self.crash.finish(&tx.rows);
         if result.is_ok() && tx.rows.written() > 0 {
-            self.notifier.send(tx.notices);
+            self.tell(tx.owner.as_deref(), &tx.notices);
+            self.notifier.send(std::mem::take(&mut tx.notices));
         }
         Some(result)
+    }
+}
+
+impl PostgresStorage {
+    /// The notices of one owner's writes through this store. [`notices`](super::StorePort::notices)
+    /// carries every owner's, and a notice names no owner: hand THIS one to who acts for a person.
+    pub fn notices_for(&self, owner: &Owner) -> broadcast::Receiver<Notice> {
+        let mut listeners = self
+            .listeners
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        listeners.retain(|_, sender| sender.receiver_count() > 0);
+        listeners
+            .entry(owner.as_str().into())
+            .or_insert_with(|| broadcast::channel(1024).0)
+            .subscribe()
+    }
+
+    fn tell(&self, owner: Option<&str>, notices: &[Notice]) {
+        let listeners = self
+            .listeners
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if let Some(sender) = owner.and_then(|owner| listeners.get(owner)) {
+            for notice in notices {
+                // An error says nobody listens any more.
+                let _ = sender.send(notice.clone());
+            }
+        }
     }
 }
 
@@ -360,7 +458,8 @@ async fn current_role(pool: &Arc<Pool>, schema: &str) -> StorageResult<String> {
             mode: Mode::Read(""),
             schema,
             rows: CrashPoint::default().operation(),
-            now: Millis::ZERO,
+            clock: &Clock::system(),
+            lock_timeout: None,
             knows: None,
         },
     )
@@ -481,6 +580,7 @@ fn byte_error(error: ByteStoreError) -> StorageError {
 impl PostgresStorage {
     fn object(&self, owner: &str, sha256: &str, name: &str) -> ObjectName {
         ObjectName {
+            store: self.store_id.clone(),
             owner: owner_key(owner),
             sha256: sha256.into(),
             name: name.into(),
@@ -497,7 +597,7 @@ impl PostgresStorage {
     ) -> StorageResult<bool> {
         let found = self
             .bytes
-            .sizes(&owner_key(owner), sha256)
+            .sizes(&self.store_id, &owner_key(owner), sha256)
             .await
             .map_err(byte_error)?;
         let mut total = 0;

@@ -3,12 +3,15 @@
 //! server's message (it may quote a value): an operation and an SQLSTATE only.
 
 use super::super::conformance::CrashRows;
-use super::super::{ErrorCode, Millis, Notice, NoticeKind, NoticeOp, StorageError, StorageResult};
+use super::super::{
+    Clock, ErrorCode, Millis, Notice, NoticeKind, NoticeOp, StorageError, StorageResult,
+};
 use super::text::corrupt;
 use std::str::FromStr;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
-use tokio::sync::{OwnedSemaphorePermit, Semaphore};
+use std::time::Duration;
+use tokio::sync::{OwnedMutexGuard, OwnedSemaphorePermit, Semaphore};
 use tokio_postgres::types::{FromSqlOwned, ToSql, Type};
 use tokio_postgres::{Client, Config, Row, error::SqlState};
 use tokio_postgres_rustls::MakeRustlsConnect;
@@ -21,6 +24,8 @@ pub(super) const OWNER_SETTING: &str = "agent_storage.owner";
 const OWNER_LOCKS: i32 = 0x7361_6731;
 /// The first key of the advisory lock of migrations and of new vector tables.
 pub(super) const SCHEMA_LOCKS: i32 = 0x7361_6732;
+/// The time a connection may take, unless the connection string says another.
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// A query's parameter with its type: typed queries need no statement prepared on the server,
 /// so they cost one round trip and work behind a transaction pooler.
@@ -62,6 +67,8 @@ fn tls() -> StorageResult<MakeRustlsConnect> {
 /// The connections to one database as one role.
 pub(super) struct Pool {
     config: Config,
+    /// For the whole of a connection, not the socket's alone as the driver's own.
+    connect_timeout: Duration,
     tls: MakeRustlsConnect,
     idle: Mutex<Vec<Client>>,
     permits: Arc<Semaphore>,
@@ -76,6 +83,7 @@ impl Pool {
             StorageError::invalid(format!("the {name} connection string does not parse"))
         })?;
         let pool = Arc::new(Pool {
+            connect_timeout: connect_timeout(&config),
             config,
             tls: tls()?,
             idle: Mutex::default(),
@@ -93,10 +101,10 @@ impl Pool {
     }
 
     async fn connect(&self) -> StorageResult<Client> {
-        let (client, connection) = self
-            .config
-            .connect(self.tls.clone())
+        let connecting = self.config.connect(self.tls.clone());
+        let (client, connection) = tokio::time::timeout(self.connect_timeout, connecting)
             .await
+            .map_err(|_| StorageError::internal("postgres: connect failed (no answer in time)"))?
             .map_err(|e| db_error("connect", &e))?;
         tokio::spawn(async move {
             // The client sees the end of it: every later query fails.
@@ -173,6 +181,13 @@ impl Pool {
     }
 }
 
+fn connect_timeout(config: &Config) -> Duration {
+    config
+        .get_connect_timeout()
+        .copied()
+        .unwrap_or(CONNECT_TIMEOUT)
+}
+
 pub(super) struct Lease {
     client: Option<Client>,
     pool: Arc<Pool>,
@@ -222,6 +237,10 @@ pub(super) struct Tx {
     pub now: Millis,
     /// A statement failed in a way that running the transaction again may not.
     pub retry: bool,
+    /// Whose rows a write is of: its notices are theirs.
+    pub owner: Option<String>,
+    /// The owner's turn among this process's writes, held until the transaction is dropped.
+    pub turn: Option<OwnedMutexGuard<()>>,
 }
 
 /// A transaction that did not open, and whether opening it again may.
@@ -251,7 +270,11 @@ pub(super) struct Begin<'a> {
     /// The schema, checked by [`schema::check_name`](super::schema::check_name).
     pub schema: &'a str,
     pub rows: CrashRows,
-    pub now: Millis,
+    /// Read once the transaction has what it waits for, so that a later write is not stamped
+    /// with an earlier time.
+    pub clock: &'a Clock,
+    /// How long a statement waits for a lock. `None`: as the server says.
+    pub lock_timeout: Option<Duration>,
     /// The newest schema this code knows; a database past it is refused. `None`: not looked at.
     pub knows: Option<u32>,
 }
@@ -277,18 +300,27 @@ impl Tx {
             mode,
             schema,
             rows,
-            now,
+            clock,
+            lock_timeout,
             knows,
         } = begin;
         let mut tx = Tx {
             lease,
             rows,
             notices: Vec::new(),
-            now,
+            now: Millis::ZERO,
             retry: false,
+            owner: match mode {
+                Mode::Write(owner) => Some(owner.into()),
+                Mode::Read(_) | Mode::Maintenance => None,
+            },
+            turn: None,
         };
-        match tx.set_up(mode, schema, knows).await {
-            Ok(()) => Ok(tx),
+        match tx.set_up(mode, schema, lock_timeout, knows).await {
+            Ok(()) => {
+                tx.now = clock.now();
+                Ok(tx)
+            }
             Err(error) => Err(NotBegun {
                 error,
                 retry: tx.retry,
@@ -300,6 +332,7 @@ impl Tx {
         &mut self,
         mode: Mode<'_>,
         schema: &str,
+        lock_timeout: Option<Duration>,
         knows: Option<u32>,
     ) -> StorageResult<()> {
         let path = format!("\"{schema}\", pg_temp");
@@ -311,12 +344,17 @@ impl Tx {
         // statement is read.
         let setup = format!(
             "SELECT set_config('search_path', $1, true), set_config('{OWNER_SETTING}', $2, true), \
-             {version}",
+             {version}{timeout}",
             version = match knows {
                 Some(_) =>
                     format!("(SELECT value FROM \"{schema}\".meta WHERE key = 'schema_version')"),
                 None => "NULL::text".into(),
             },
+            // At least 1: 0 would be no limit at all.
+            timeout = lock_timeout.map_or_else(String::new, |t| format!(
+                ", set_config('lock_timeout', '{}ms', true)",
+                t.as_millis().clamp(1, i32::MAX as u128)
+            )),
         );
         let row = self
             .one(
@@ -430,5 +468,18 @@ pub(super) fn refuse_newer(version: Option<&str>, knows: u32) -> StorageResult<(
             format!("schema {v} is newer than {knows}"),
         )),
         Err(_) => Err(corrupt("a schema version")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_connection_has_a_time_limit_unless_the_string_sets_one() {
+        let of = |url: &str| connect_timeout(&Config::from_str(url).unwrap());
+        assert_eq!(of("postgres://u@localhost/db"), CONNECT_TIMEOUT);
+        let set = of("postgres://u@localhost/db?connect_timeout=3");
+        assert_eq!(set, Duration::from_secs(3));
     }
 }

@@ -11,6 +11,9 @@ use std::path::{Path, PathBuf};
 /// One object. Every part is safe as a segment of a path or a key: lower case hex, digits, `-`.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ObjectName {
+    /// The id of the store the object belongs to, made at its migration: stores that share a
+    /// byte store share no object, and none collects another's.
+    pub store: String,
     /// The SHA-256 (hex) of the owner's id: an owner's id itself may hold anything, and file
     /// systems that ignore case would mix two owners up.
     pub owner: String,
@@ -26,8 +29,10 @@ pub struct ObjectName {
 pub struct ByteStoreError(pub String);
 
 /// A byte store of the Postgres backend: a directory ([`FsByteStore`]) or an S3 bucket
-/// ([`S3ByteStore`](super::S3ByteStore)). One byte store belongs to ONE database: the collector
-/// removes the objects of an owner that the database does not name.
+/// ([`S3ByteStore`](super::S3ByteStore)). The collector removes the objects under a store's id
+/// that the store's database does not name. Several stores (schemas, databases) may share a byte
+/// store, each under its own id - but a RESTORED or cloned copy of a database has the same id as
+/// its source: give such a copy a byte store of its own.
 #[async_trait]
 pub trait ByteStore: Send + Sync + fmt::Debug {
     /// Make the object with these bytes, durable when this returns.
@@ -44,6 +49,7 @@ pub trait ByteStore: Send + Sync + fmt::Debug {
     /// The sizes of one blob's objects, by name.
     async fn sizes(
         &self,
+        store: &str,
         owner: &str,
         sha256: &str,
     ) -> Result<HashMap<String, u64>, ByteStoreError>;
@@ -51,11 +57,12 @@ pub trait ByteStore: Send + Sync + fmt::Debug {
     /// Remove the object; one that is not there is removed already.
     async fn remove(&self, object: &ObjectName) -> Result<(), ByteStoreError>;
 
-    /// Every object of one owner.
-    async fn list(&self, owner: &str) -> Result<Vec<ObjectName>, ByteStoreError>;
+    /// Every object of one owner in one store.
+    async fn list(&self, store: &str, owner: &str) -> Result<Vec<ObjectName>, ByteStoreError>;
 }
 
-/// The bytes as files: `<root>/<owner>/<sha256>/<name>`, readable by this user only (Unix).
+/// The bytes as files: `<root>/<store>/<owner>/<sha256>/<name>`, readable by this user only
+/// (Unix).
 #[derive(Clone)]
 pub struct FsByteStore {
     root: PathBuf,
@@ -131,13 +138,17 @@ impl FsByteStore {
         Self { root: root.into() }
     }
 
-    fn blob_dir(&self, owner: &str, sha256: &str) -> io::Result<PathBuf> {
-        Ok(self.root.join(segment(owner)?).join(segment(sha256)?))
+    fn owner_dir(&self, store: &str, owner: &str) -> io::Result<PathBuf> {
+        Ok(self.root.join(segment(store)?).join(segment(owner)?))
+    }
+
+    fn blob_dir(&self, store: &str, owner: &str, sha256: &str) -> io::Result<PathBuf> {
+        Ok(self.owner_dir(store, owner)?.join(segment(sha256)?))
     }
 
     fn path(&self, object: &ObjectName) -> io::Result<PathBuf> {
         Ok(self
-            .blob_dir(&object.owner, &object.sha256)?
+            .blob_dir(&object.store, &object.owner, &object.sha256)?
             .join(segment(&object.name)?))
     }
 
@@ -159,7 +170,7 @@ impl ByteStore for FsByteStore {
     async fn write(&self, object: &ObjectName, data: &[u8]) -> Result<(), ByteStoreError> {
         let (object, data) = (object.clone(), data.to_vec());
         self.blocking("write", move |store| {
-            let dir = store.blob_dir(&object.owner, &object.sha256)?;
+            let dir = store.blob_dir(&object.store, &object.owner, &object.sha256)?;
             let path = dir.join(segment(&object.name)?);
             let mut options = std::fs::OpenOptions::new();
             options.write(true).create_new(true);
@@ -177,7 +188,7 @@ impl ByteStore for FsByteStore {
             file.write_all(&data)?;
             file.sync_all()?;
             // The file's name, and the names of the directories that may be new.
-            for dir in dir.ancestors().take(3) {
+            for dir in dir.ancestors().take(4) {
                 sync_dir(dir)?;
             }
             Ok(())
@@ -206,13 +217,14 @@ impl ByteStore for FsByteStore {
 
     async fn sizes(
         &self,
+        store: &str,
         owner: &str,
         sha256: &str,
     ) -> Result<HashMap<String, u64>, ByteStoreError> {
-        let (owner, sha256) = (owner.to_string(), sha256.to_string());
+        let (id, owner, sha256) = (store.to_string(), owner.to_string(), sha256.to_string());
         self.blocking("list", move |store| {
             let mut sizes = HashMap::new();
-            for (name, entry) in entries(&store.blob_dir(&owner, &sha256)?)? {
+            for (name, entry) in entries(&store.blob_dir(&id, &owner, &sha256)?)? {
                 if let Some(meta) = absent(entry.metadata())? {
                     sizes.insert(name, meta.len());
                 }
@@ -231,18 +243,29 @@ impl ByteStore for FsByteStore {
         .await
     }
 
-    async fn list(&self, owner: &str) -> Result<Vec<ObjectName>, ByteStoreError> {
-        let owner = owner.to_string();
+    async fn list(&self, store: &str, owner: &str) -> Result<Vec<ObjectName>, ByteStoreError> {
+        let (id, owner) = (store.to_string(), owner.to_string());
         self.blocking("list", move |store| {
             let mut found = Vec::new();
-            for (sha256, blob) in entries(&store.root.join(segment(&owner)?))? {
-                let objects = entries(&blob.path())?;
+            for (sha256, blob) in entries(&store.owner_dir(&id, &owner)?)? {
+                // What this store did not make is passed over, as is a directory that cannot be
+                // read: one of them must not end the collecting of the rest.
+                if segment(&sha256).is_err() || !blob.file_type().is_ok_and(|t| t.is_dir()) {
+                    continue;
+                }
+                let Ok(objects) = entries(&blob.path()) else {
+                    continue;
+                };
                 if objects.is_empty() {
                     // It fails when an object arrives meanwhile, which is right.
                     let _ = std::fs::remove_dir(blob.path());
                 }
-                for (name, _) in objects {
+                for (name, object) in objects {
+                    if segment(&name).is_err() || !object.file_type().is_ok_and(|t| t.is_file()) {
+                        continue;
+                    }
                     found.push(ObjectName {
+                        store: id.clone(),
                         owner: owner.clone(),
                         sha256: sha256.clone(),
                         name,
@@ -261,6 +284,7 @@ mod tests {
 
     fn object(owner: &str, sha256: &str, name: &str) -> ObjectName {
         ObjectName {
+            store: "s".into(),
             owner: owner.into(),
             sha256: sha256.into(),
             name: name.into(),
@@ -287,8 +311,15 @@ mod tests {
                 assert!(store.read(&named, 0, 1).await.is_err(), "{named:?}");
                 assert!(store.remove(&named).await.is_err(), "{named:?}");
             }
-            assert!(store.list(bad).await.is_err(), "{bad:?}");
-            assert!(store.sizes(bad, "ab").await.is_err(), "{bad:?}");
+            let elsewhere = ObjectName {
+                store: bad.into(),
+                ..object("ab", "cd", "1")
+            };
+            assert!(store.write(&elsewhere, b"x").await.is_err(), "{bad:?}");
+            assert!(store.list("s", bad).await.is_err(), "{bad:?}");
+            assert!(store.list(bad, "ab").await.is_err(), "{bad:?}");
+            assert!(store.sizes("s", bad, "ab").await.is_err(), "{bad:?}");
+            assert!(store.sizes(bad, "ab", "cd").await.is_err(), "{bad:?}");
         }
         assert!(!root.join("x").exists());
         let _ = std::fs::remove_dir_all(root);
@@ -305,22 +336,30 @@ mod tests {
         assert_eq!(store.read(&one, 1, 3).await.unwrap().unwrap(), b"ell");
         assert_eq!(store.read(&one, 4, 10).await.unwrap().unwrap(), b"o");
         assert_eq!(store.read(&one, 9, 1).await.unwrap().unwrap(), b"");
-        let sizes = store.sizes("aa", "bb").await.unwrap();
+        let sizes = store.sizes("s", "aa", "bb").await.unwrap();
         assert_eq!(sizes.get("1-x"), Some(&5));
-        assert_eq!(store.list("aa").await.unwrap(), vec![one.clone()]);
-        assert!(store.list("cc").await.unwrap().is_empty());
+        // A file or a directory this store did not make ends no listing.
+        std::fs::write(root.join("s/aa/stray"), b"x").unwrap();
+        std::fs::create_dir(root.join("s/aa/bb/2-dir")).unwrap();
+        std::fs::write(root.join("s/aa/bb/3.tmp"), b"x").unwrap();
+        assert_eq!(store.list("s", "aa").await.unwrap(), vec![one.clone()]);
+        assert!(store.list("s", "cc").await.unwrap().is_empty());
+        assert!(store.list("t", "aa").await.unwrap().is_empty());
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
             let mode = |path: &Path| std::fs::metadata(path).unwrap().permissions().mode() & 0o777;
-            assert_eq!(mode(&root.join("aa/bb/1-x")), 0o600);
-            assert_eq!(mode(&root.join("aa")), 0o700);
-            assert_eq!(mode(&root.join("aa/bb")), 0o700);
+            assert_eq!(mode(&root.join("s/aa/bb/1-x")), 0o600);
+            assert_eq!(mode(&root.join("s")), 0o700);
+            assert_eq!(mode(&root.join("s/aa")), 0o700);
+            assert_eq!(mode(&root.join("s/aa/bb")), 0o700);
         }
         store.remove(&one).await.unwrap();
         store.remove(&one).await.unwrap();
         assert!(store.read(&one, 0, 1).await.unwrap().is_none());
-        assert!(store.sizes("aa", "bb").await.unwrap().is_empty());
+        std::fs::remove_dir(root.join("s/aa/bb/2-dir")).unwrap();
+        std::fs::remove_file(root.join("s/aa/bb/3.tmp")).unwrap();
+        assert!(store.sizes("s", "aa", "bb").await.unwrap().is_empty());
         let _ = std::fs::remove_dir_all(root);
     }
 }

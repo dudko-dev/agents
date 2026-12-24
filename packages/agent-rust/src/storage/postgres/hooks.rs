@@ -83,7 +83,8 @@ impl PostgresStorage {
             mode: Mode::Maintenance,
             schema: &self.schema,
             rows: CrashPoint::default().operation(),
-            now: Millis::ZERO,
+            clock: &self.clock,
+            lock_timeout: None,
             knows: None,
         };
         Ok(Tx::begin(&self.maintenance()?.pool, begin).await?)
@@ -406,8 +407,13 @@ impl PostgresStorage {
             dump.vectors = Some(self.dump_vectors(tx, owners).await?);
         }
         if want(Table::Meta) {
+            // The store's own id is not a row of the model: it stays through a load.
             let rows = tx
-                .query("dump meta", "SELECT key, value FROM meta ORDER BY key", &[])
+                .query(
+                    "dump meta",
+                    "SELECT key, value FROM meta WHERE key <> $1 ORDER BY key",
+                    &[(&schema::STORE_ID, Type::TEXT)],
+                )
                 .await?;
             dump.meta = Some(
                 rows.iter()
@@ -530,9 +536,15 @@ impl PostgresStorage {
         spaces: &HashMap<String, HashMap<u32, String>>,
     ) -> StorageResult<()> {
         let mut tables: Vec<String> = schema::OWNER_TABLES.iter().map(|t| t.to_string()).collect();
-        tables.extend(["meta".into(), "import_state".into()]);
+        tables.push("import_state".into());
         let sql = format!("TRUNCATE {} CASCADE", tables.join(", "));
         tx.batch("empty the tables", &sql).await?;
+        tx.exec(
+            "empty the meta table",
+            "DELETE FROM meta WHERE key <> $1",
+            &[(&schema::STORE_ID, Type::TEXT)],
+        )
+        .await?;
         for r in t.chats.iter().flatten() {
             let usage = json_text(&r.usage)?;
             insert(
@@ -892,7 +904,6 @@ impl ConformanceBackend for PostgresStorage {
                 let made = schema::make_space(
                     &self.maintenance()?.pool,
                     &self.schema,
-                    &self.app_role,
                     &table,
                     row.dim,
                     self.max_vector_tables,

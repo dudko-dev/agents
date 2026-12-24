@@ -1329,27 +1329,43 @@ vectors of a new model are kept as bytes. In a URL that crosses a network, say `
 level security, enabled and forced: a row is visible and writable only in a transaction that named
 its owner, and that ends with the transaction, so a pooled connection carries nothing over.
 `connect` refuses a role this would not hold (a superuser, `BYPASSRLS`, the schema's owner or a
-member of it) and a schema where it was turned off. It guards against a query that forgets its
+member of it) and a schema where it was turned off, or whose policies are not exactly the ones it
+was made with. It guards against a query that forgets its
 owner, not against someone who holds the application's connection string: they can name any owner.
 Keep that string as secret as the data.
 
-**Bytes.** The content of blobs goes to a byte store, one object per part under the owner:
-`FsByteStore` (a directory) or `S3ByteStore` (S3 or a service that speaks its API; `https`, `http`
-on loopback only; signed with the same credential sources as Amazon Bedrock). Two users who store
-the same file get two objects. A byte store belongs to one database: `collect_blobs` removes what
-the database does not name. Back up both together.
+**Bytes.** The content of blobs goes to a byte store, one object per part, under the store's id and
+the owner: `FsByteStore` (a directory) or `S3ByteStore` (S3 or a service that speaks its API;
+`https`, `http` on loopback only; signed with the same credential sources as Amazon Bedrock). Two
+users who store the same file get two objects. The store's id is random, made when the schema is,
+so stores that share a byte store - two schemas, two databases - share no object. `collect_blobs`
+removes what its database does not name, so a **restored or cloned copy** of a database, which has
+the same id, needs a byte store of its own (a copy of the directory or the bucket): on the shared
+one its collector would remove what the source stored since. Back up both together. What the
+collector cannot remove is told to `PostgresOptions::logger` and tried again next time.
 
 **Vectors.** With [pgvector](https://github.com/pgvector/pgvector) (PostgreSQL License) installed,
 each model and dimension has a table of its own with a `vector` column, made when first used, 32 at
 most (`max_vector_tables`). Without the extension - and past that cap, over 16 000 dimensions, or
-for a `NaN` or infinite number - a vector is kept as its bytes. The ports answer the same either
-way; they have no similarity search of their own.
+for a `NaN` or infinite number - a vector is kept as its bytes, as it is for an application's role
+without `USAGE` on the extension's schema, and while the maintenance connection is down. A table
+made while the store runs is granted to whoever the `vectors` table is. The ports answer the same
+either way; they have no similarity search of their own.
 
 **How the data is stored.** JSON as `json`, not `jsonb`, so a value comes back as it was written;
 times as `bigint` milliseconds; strings ordered by code point (the database must be UTF8). Long ids
 are keyed by their SHA-256, and U+0000, which Postgres keeps in no text, is escaped and comes back
 as it was. Errors name the operation and the SQLSTATE, never a connection string, a value or the
-server's message. `notices()` tells of this process's own writes only.
+server's message.
+
+**Connections.** One owner's writes are one at a time; in a process they wait for each other before
+they take a connection, so they cannot use up the pool. An operation waits at most `lock_timeout`
+(30 s) for a lock, and a connection is given up on after 10 s (`connect_timeout` in the connection
+string says another).
+
+**Notices** tell of this process's own writes only. `StorePort::notices` carries those of **every**
+owner, and a notice names none: do not pass it on to a person. `PostgresStorage::notices_for(owner)`
+is that owner's.
 
 ## The HTTP + SSE gateway
 

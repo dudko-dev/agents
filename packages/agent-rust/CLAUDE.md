@@ -808,7 +808,17 @@ files `0600` / `0700`, an object never rewritten, parts read back only at their 
 collected only past the grace, S3 signed only over `https` (or loopback) with no redirect
 followed; the limits of `spec/ports.json` no type holds refused before anything is done
 (`checks`); a JSON column nested past `checks::MAX_DEPTH` not parsed, and one past `serde_json`'s
-127 levels parsed on a thread with the stack for it. A change to one needs its mutation check again. Those two concurrency tests hold the
+127 levels parsed on a thread with the stack for it; each store's objects under its own random id
+(`meta`, never remade, left out of the conformance dump and kept through a load), so a shared byte
+store is never collected across databases; exactly the expected policies on every table at
+`connect`; a blob begun again only when the objects judged damaged are still its objects, a commit
+called a mismatch only when the parts it hashed still stand, `lastTouched` only forward; the clock
+read after the owner's lock; one owner's writes queued in the process before they take a
+connection; a limit on a lock's wait and on connecting; a write given up takes its connection with
+it; one object the collector cannot remove keeps none of the others, and is logged; an S3 answer
+cut off is an error, never less data; `notices_for` is one owner's only; a vector table made at run
+time has the grants of `vectors`, and a role without `USAGE` on pgvector's schema keeps bytes. A
+change to one needs its mutation check again. Those two concurrency tests hold the
 tables back until every writer waits: a test that only starts them together passes without the
 lock it is there for.
 

@@ -1,5 +1,5 @@
 //! The bytes in an S3 bucket (or another service that speaks its API): objects
-//! `<prefix><owner>/<sha256>/<name>`, requests signed with the SigV4 the Bedrock provider has and
+//! `<prefix><store>/<owner>/<sha256>/<name>`, requests signed with the SigV4 the Bedrock provider has and
 //! with its credential sources. No redirect is followed; an error says the method and the status.
 
 use super::bytes::{ByteStore, ByteStoreError, ObjectName, segment};
@@ -169,15 +169,12 @@ impl S3ByteStore {
         })
     }
 
-    fn key(&self, owner: &str, sha256: &str, name: Option<&str>) -> Result<String, ByteStoreError> {
-        let part = |text| {
-            segment(text)
-                .map(str::to_string)
-                .map_err(|_| invalid("an object's name"))
-        };
-        let mut key = format!("{}{}/{}/", self.options.prefix, part(owner)?, part(sha256)?);
-        if let Some(name) = name {
-            key.push_str(&part(name)?);
+    /// The prefix and `parts`, each safe as a part of a key and followed by `/`.
+    fn key(&self, parts: &[&str]) -> Result<String, ByteStoreError> {
+        let mut key = self.options.prefix.clone();
+        for part in parts {
+            key.push_str(segment(part).map_err(|_| invalid("an object's name"))?);
+            key.push('/');
         }
         Ok(key)
     }
@@ -336,8 +333,9 @@ impl S3ByteStore {
     }
 
     fn object_path(&self, object: &ObjectName) -> Result<String, ByteStoreError> {
-        let key = self.key(&object.owner, &object.sha256, Some(&object.name))?;
-        Ok(format!("{}/{key}", self.base))
+        let key = self.key(&[&object.store, &object.owner, &object.sha256])?;
+        let name = segment(&object.name).map_err(|_| invalid("an object's name"))?;
+        Ok(format!("{}/{key}{name}", self.base))
     }
 }
 
@@ -381,10 +379,11 @@ impl ByteStore for S3ByteStore {
 
     async fn sizes(
         &self,
+        store: &str,
         owner: &str,
         sha256: &str,
     ) -> Result<HashMap<String, u64>, ByteStoreError> {
-        let prefix = self.key(owner, sha256, None)?;
+        let prefix = self.key(&[store, owner, sha256])?;
         Ok(self
             .keys(&prefix)
             .await?
@@ -405,9 +404,8 @@ impl ByteStore for S3ByteStore {
         }
     }
 
-    async fn list(&self, owner: &str) -> Result<Vec<ObjectName>, ByteStoreError> {
-        let owner = segment(owner).map_err(|_| invalid("an object's name"))?;
-        let prefix = format!("{}{owner}/", self.options.prefix);
+    async fn list(&self, store: &str, owner: &str) -> Result<Vec<ObjectName>, ByteStoreError> {
+        let prefix = self.key(&[store, owner])?;
         Ok(self
             .keys(&prefix)
             .await?
@@ -417,6 +415,7 @@ impl ByteStore for S3ByteStore {
                 // Only what this store names: an object someone else put there is not its to
                 // remove.
                 (segment(sha256).is_ok() && segment(name).is_ok()).then(|| ObjectName {
+                    store: store.to_string(),
                     owner: owner.to_string(),
                     sha256: sha256.to_string(),
                     name: name.to_string(),

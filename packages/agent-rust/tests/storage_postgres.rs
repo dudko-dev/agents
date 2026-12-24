@@ -9,20 +9,25 @@ mod common;
 mod pg_support;
 
 use common::{Reply, Seen, serve_with};
+use dudko_agent::AwsCredentials;
 use dudko_agent::providers::aws_credentials::{AwsCredentialProvider, ProvidedCredentials};
+use dudko_agent::providers::bedrock::sign_v4;
 use dudko_agent::storage::postgres::{
-    ByteStore, DEFAULT_SCHEMA, FsByteStore, ObjectName, PostgresMaintenance, PostgresOptions,
-    PostgresStorage, S3ByteStore, S3Options, VectorStorage,
+    ByteStore, ByteStoreError, DEFAULT_SCHEMA, FsByteStore, ObjectName, PostgresMaintenance,
+    PostgresOptions, PostgresStorage, S3ByteStore, S3Options, VectorStorage,
 };
 use dudko_agent::storage::*;
 use pg_support::url_for;
 use serde_json::{Value, json};
-use std::collections::{BTreeMap, BTreeSet};
+use sha2::{Digest, Sha256};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::PathBuf;
+use std::pin::Pin;
 use std::process::Command;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio_postgres::error::SqlState;
 use tokio_postgres::{Client, NoTls};
 
@@ -759,6 +764,29 @@ async fn guard_a_role_that_row_level_security_does_not_hold_is_refused() {
         refused(&db.app_url, "not enabled and forced").await;
         db.admin_do(mended).await;
     }
+    // A policy more, or one changed: the schema is not the one that was made.
+    let elsewhere = format!("ALTER POLICY owner_isolation ON kv TO {}", role("group"));
+    for (broken, mended, table) in [
+        (
+            "CREATE POLICY open ON chats USING (true)",
+            "DROP POLICY open ON chats",
+            "chats",
+        ),
+        (
+            elsewhere.as_str(),
+            "ALTER POLICY owner_isolation ON kv TO public",
+            "kv",
+        ),
+        (
+            "CREATE POLICY more ON meta FOR UPDATE USING (true)",
+            "DROP POLICY more ON meta",
+            "meta",
+        ),
+    ] {
+        db.admin_do(broken).await;
+        refused(&db.app_url, &format!("the policies of {table}")).await;
+        db.admin_do(mended).await;
+    }
     connect_as(&db.app_url).await.unwrap();
 }
 
@@ -808,21 +836,32 @@ async fn held(db: &Db, sql: &str) -> Client {
     holder
 }
 
-/// Let go once `waiting` connections of this database wait for a lock: what was started runs
-/// at the same time for sure, however fast or slow the machine is.
-async fn let_go(db: &Db, holder: Client, waiting: i64) {
-    let sql = "SELECT count(*) FROM pg_stat_activity \
-               WHERE datname = current_database() AND wait_event_type = 'Lock'";
+const WAITING: &str = "FROM pg_stat_activity \
+                       WHERE datname = current_database() AND wait_event_type = 'Lock'";
+
+/// Until `waiting` connections of this database wait for a lock.
+async fn wait_for_waiting(db: &Db, waiting: i64) {
+    let sql = format!("SELECT count(*) {WAITING}");
     let mut seen = 0;
     for _ in 0..1500 {
-        seen = db.admin.query_one(sql, &[]).await.unwrap().get(0);
+        seen = db.admin.query_one(&sql, &[]).await.unwrap().get(0);
         if seen >= waiting {
             break;
         }
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
     assert!(seen >= waiting, "only {seen} of {waiting} came to wait");
+}
+
+async fn release(holder: &Client) {
     holder.batch_execute("ROLLBACK").await.unwrap();
+}
+
+/// Let go once `waiting` connections wait: what was started runs at the same time for sure,
+/// however fast or slow the machine is.
+async fn let_go(db: &Db, holder: Client, waiting: i64) {
+    wait_for_waiting(db, waiting).await;
+    release(&holder).await;
 }
 
 #[tokio::test]
@@ -830,15 +869,13 @@ async fn guard_two_stores_writing_one_owner_lose_nothing_and_leave_no_gap() {
     let Some(db) = database(false).await else {
         return;
     };
-    let a = Arc::new(db.open().await);
-    let b = Arc::new(db.open().await);
-    let pick = |i: usize| {
-        if i.is_multiple_of(2) {
-            a.clone()
-        } else {
-            b.clone()
-        }
-    };
+    // Four processes: one of them lets one write of an owner at a time into the database.
+    let mut stores = Vec::new();
+    for _ in 0..4 {
+        stores.push(Arc::new(db.open().await));
+    }
+    let a = stores[0].clone();
+    let pick = |i: usize| stores[i % stores.len()].clone();
     let who = owner("alice");
 
     // `changeSeq`: every number once, none skipped.
@@ -860,8 +897,8 @@ async fn guard_two_stores_writing_one_owner_lose_nothing_and_leave_no_gap() {
     assert_eq!(seqs, (1..=40).collect::<Vec<u64>>());
 
     // A journal's numbers, a session's items and a chat's messages are all read before they
-    // are written. Every write is held back until all the writers wait, so that they have all
-    // read, or queued for their turn to.
+    // are written. Each round is held back until every process's write waits, so that they have
+    // all read, or queued for their turn to.
     let message = |mid: &str| SaveChatMessage {
         message: ChatMessage::new(json!({"id": mid, "role": "user", "content": mid})).unwrap(),
         blob_refs: BTreeSet::new(),
@@ -886,15 +923,13 @@ async fn guard_two_stores_writing_one_owner_lose_nothing_and_leave_no_gap() {
         change_seq: first.chat.change_seq,
         known: BTreeSet::from([0]),
     };
-    let holder = held(
-        &db,
-        &format!(
-            "LOCK TABLE {DEFAULT_SCHEMA}.owner_state, {DEFAULT_SCHEMA}.chats, \
-             {DEFAULT_SCHEMA}.messages, {DEFAULT_SCHEMA}.session_messages, \
-             {DEFAULT_SCHEMA}.run_journal IN EXCLUSIVE MODE"
-        ),
-    )
-    .await;
+    let tables = format!(
+        "LOCK TABLE {DEFAULT_SCHEMA}.owner_state, {DEFAULT_SCHEMA}.chats, \
+         {DEFAULT_SCHEMA}.messages, {DEFAULT_SCHEMA}.session_messages, \
+         {DEFAULT_SCHEMA}.run_journal IN EXCLUSIVE MODE"
+    );
+
+    let holder = held(&db, &tables).await;
     let appends: Vec<_> = (0..4)
         .map(|i| {
             let (store, who) = (pick(i), who.clone());
@@ -907,6 +942,15 @@ async fn guard_two_stores_writing_one_owner_lose_nothing_and_leave_no_gap() {
             })
         })
         .collect();
+    let_go(&db, holder, 4).await;
+    let mut given = Vec::new();
+    for append in appends {
+        given.push(append.await.unwrap());
+    }
+    given.sort_unstable();
+    assert_eq!(given, [1, 2, 3, 4]);
+
+    let holder = held(&db, &tables).await;
     let lasts: Vec<_> = (0..4)
         .map(|i| {
             let (store, who) = (pick(i), who.clone());
@@ -918,7 +962,16 @@ async fn guard_two_stores_writing_one_owner_lose_nothing_and_leave_no_gap() {
             })
         })
         .collect();
-    let saves: Vec<_> = (0..6)
+    let_go(&db, holder, 4).await;
+    let mut ends = Vec::new();
+    for last in lasts {
+        ends.push(last.await.unwrap());
+    }
+    ends.sort_unstable();
+    assert_eq!(ends, [2, 4, 6, 8]);
+
+    let holder = held(&db, &tables).await;
+    let saves: Vec<_> = (0..4)
         .map(|i| {
             let (store, who) = (pick(i), who.clone());
             let chat = save(
@@ -928,19 +981,7 @@ async fn guard_two_stores_writing_one_owner_lose_nothing_and_leave_no_gap() {
             tokio::spawn(async move { store.save_chat(&who, chat).await.unwrap() })
         })
         .collect();
-    let_go(&db, holder, 14).await;
-    let mut given = Vec::new();
-    for append in appends {
-        given.push(append.await.unwrap());
-    }
-    given.sort_unstable();
-    assert_eq!(given, [1, 2, 3, 4]);
-    let mut ends = Vec::new();
-    for last in lasts {
-        ends.push(last.await.unwrap());
-    }
-    ends.sort_unstable();
-    assert_eq!(ends, [2, 4, 6, 8]);
+    let_go(&db, holder, 4).await;
     for save in saves {
         save.await.unwrap();
     }
@@ -957,9 +998,9 @@ async fn guard_two_stores_writing_one_owner_lose_nothing_and_leave_no_gap() {
         .await
         .unwrap()
         .items;
-    assert_eq!(kept.len(), 7, "{kept:?}");
+    assert_eq!(kept.len(), 5, "{kept:?}");
     let ords: BTreeSet<u64> = kept.iter().map(|m| m.ord.to_bits()).collect();
-    assert_eq!(ords.len(), 7, "two messages share a place");
+    assert_eq!(ords.len(), 5, "two messages share a place");
 }
 
 #[tokio::test]
@@ -1065,7 +1106,7 @@ async fn guard_servers_starting_at_once_migrate_once() {
     assert_eq!(
         db.count(&format!("SELECT count(*) FROM {DEFAULT_SCHEMA}.meta"))
             .await,
-        1
+        2
     );
     // And again over what is there.
     db.open().await;
@@ -1079,7 +1120,8 @@ async fn guard_a_newer_schema_is_refused_and_left_as_it_is() {
     let store = db.open().await;
     let who = owner("alice");
     store.put_chat(&who, chat("c1", "t")).await.unwrap();
-    db.admin_do("UPDATE meta SET value = '99'").await;
+    db.admin_do("UPDATE meta SET value = '99' WHERE key = 'schema_version'")
+        .await;
     let too_new = |result: StorageResult<()>| {
         assert_eq!(result.unwrap_err().code, ErrorCode::SchemaTooNew);
     };
@@ -1098,7 +1140,9 @@ async fn guard_a_newer_schema_is_refused_and_left_as_it_is() {
             .await
             .map(drop),
     );
-    let version: i64 = db.count("SELECT value::bigint FROM meta").await;
+    let version: i64 = db
+        .count("SELECT value::bigint FROM meta WHERE key = 'schema_version'")
+        .await;
     assert_eq!(version, 99);
     assert_eq!(db.count("SELECT count(*) FROM chats").await, 1);
 }
@@ -1495,19 +1539,7 @@ async fn guard_the_collector_removes_an_object_no_row_names_only_past_the_grace(
         .await
         .unwrap();
     // What a write that never committed leaves: an object of the owner that no row names.
-    let named = object_files(&db.bytes).pop().unwrap();
-    let dir = named.parent().unwrap();
-    let orphan = ObjectName {
-        owner: dir
-            .parent()
-            .unwrap()
-            .file_name()
-            .unwrap()
-            .to_string_lossy()
-            .into(),
-        sha256: "ab".into(),
-        name: format!("{}-left", clock.now().get()),
-    };
+    let orphan = orphan(&db, "ab", &format!("{}-left", clock.now().get()));
     bytes.write(&orphan, b"left").await.unwrap();
     clock.advance(BLOB_GRACE_MS as u64);
     assert!(store.collect_blobs(&who).await.unwrap().is_empty());
@@ -1555,13 +1587,58 @@ fn percent_decoded(text: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+/// Whether the request's signature is the one of exactly what arrived: its method, path,
+/// query, body and the signed headers.
+fn signed(seen: &Seen) -> bool {
+    let (Some(said), Some(date), Some(hash), Some(host)) = (
+        seen.header("authorization"),
+        seen.header("x-amz-date"),
+        seen.header("x-amz-content-sha256"),
+        seen.header("host"),
+    ) else {
+        return false;
+    };
+    let of_body: String = Sha256::digest(&seen.raw)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    let (path, query) = seen.path.split_once('?').unwrap_or((&seen.path, ""));
+    let query = query
+        .split('&')
+        .filter_map(|p| p.split_once('='))
+        .map(|(k, v)| format!("{}={}", percent_decoded(k), percent_decoded(v)))
+        .collect::<Vec<_>>()
+        .join("&");
+    let headers = [
+        ("host".to_string(), host.to_string()),
+        ("x-amz-content-sha256".to_string(), hash.to_string()),
+    ];
+    let credentials = AwsCredentials {
+        access_key_id: ["test", "access", "id"].join("-"),
+        secret_access_key: ["test", "secret", "value"].join("-"),
+        session_token: None,
+    };
+    let expected = sign_v4(
+        &seen.method,
+        path,
+        &query,
+        &headers,
+        &seen.raw,
+        "eu-test-1",
+        "s3",
+        &credentials,
+        date,
+    );
+    hash == of_body
+        && expected
+            .iter()
+            .any(|(k, v)| k == "authorization" && v == said)
+}
+
 /// Enough of S3 for the store: objects by path, ranges, and a listing two keys a page.
 fn s3(objects: Objects) -> impl Fn(usize, &Seen) -> Reply + Send + Sync + 'static {
     move |_, seen| {
-        let signed = seen
-            .header("authorization")
-            .is_some_and(|a| a.starts_with("AWS4-HMAC-SHA256 Credential=test-access-id/"));
-        if !signed || seen.header("x-amz-content-sha256").is_none() {
+        if !signed(seen) {
             return Reply::json(403, Value::Null);
         }
         let mut objects = objects.lock().unwrap();
@@ -1647,6 +1724,7 @@ async fn the_s3_store_writes_reads_lists_and_removes_objects_under_their_owner()
     let server = serve_with(s3(objects.clone())).await;
     let store = s3_store(&server.url);
     let object = |sha256: &str, name: &str| ObjectName {
+        store: "s1".into(),
         owner: "aa".into(),
         sha256: sha256.into(),
         name: name.into(),
@@ -1658,17 +1736,18 @@ async fn the_s3_store_writes_reads_lists_and_removes_objects_under_their_owner()
         objects
             .lock()
             .unwrap()
-            .contains_key("/bucket/agent/aa/b1/1-a")
+            .contains_key("/bucket/agent/s1/aa/b1/1-a")
     );
     let one = object("b1", "1-a");
     assert_eq!(store.read(&one, 1, 3).await.unwrap().unwrap(), b"ell");
     assert_eq!(store.read(&one, 9, 1).await.unwrap().unwrap(), b"");
     // Three keys over two pages.
-    let sizes = store.sizes("aa", "b1").await.unwrap();
+    let sizes = store.sizes("s1", "aa", "b1").await.unwrap();
     assert_eq!(sizes.len(), 3);
     assert_eq!(sizes.get("1-c"), Some(&5));
-    assert_eq!(store.list("aa").await.unwrap().len(), 4);
-    assert!(store.list("bb").await.unwrap().is_empty());
+    assert_eq!(store.list("s1", "aa").await.unwrap().len(), 4);
+    assert!(store.list("s1", "bb").await.unwrap().is_empty());
+    assert!(store.list("s2", "aa").await.unwrap().is_empty());
     store.remove(&one).await.unwrap();
     store.remove(&one).await.unwrap();
     assert!(store.read(&one, 0, 1).await.unwrap().is_none());
@@ -1741,6 +1820,7 @@ async fn guard_the_s3_store_signs_only_for_https_or_loopback_and_follows_nothing
         serve_with(move |_, _| Reply::json(307, Value::Null).header("location", &target)).await;
     let store = s3_store(&redirect.url);
     let object = ObjectName {
+        store: "s1".into(),
         owner: "aa".into(),
         sha256: "bb".into(),
         name: "1-a".into(),
@@ -1750,6 +1830,637 @@ async fn guard_the_s3_store_signs_only_for_https_or_loopback_and_follows_nothing
     assert!(store.read(&object, 0, 1).await.is_err());
     assert!(store.remove(&object).await.is_err());
     assert!(elsewhere.requests().is_empty());
+}
+
+/// A service that says it sends more than it does: nothing of a cut answer is taken.
+#[tokio::test]
+async fn guard_a_cut_off_answer_of_s3_is_an_error_and_never_less_data() {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move {
+        loop {
+            let Ok((mut socket, _)) = listener.accept().await else {
+                return;
+            };
+            let mut request = [0u8; 4096];
+            let n = socket.read(&mut request).await.unwrap_or(0);
+            let body = if String::from_utf8_lossy(&request[..n]).contains("list-type=2") {
+                "<ListBucketResult><Contents><Key>agent/s1/aa/bb/1-a</Key><Size>5</Size></Contents>"
+            } else {
+                "hel"
+            };
+            let head = "HTTP/1.1 200 X\r\ncontent-length: 5000\r\nconnection: close\r\n\r\n";
+            let _ = socket.write_all(format!("{head}{body}").as_bytes()).await;
+            let _ = socket.shutdown().await;
+        }
+    });
+    let store = s3_store(&url);
+    let object = ObjectName {
+        store: "s1".into(),
+        owner: "aa".into(),
+        sha256: "bb".into(),
+        name: "1-a".into(),
+    };
+    let cut = "byte store: s3: an answer was cut off";
+    let read = store.read(&object, 0, 5).await.unwrap_err();
+    assert_eq!(read.to_string(), cut);
+    let sizes = store.sizes("s1", "aa", "bb").await.unwrap_err();
+    assert_eq!(sizes.to_string(), cut);
+    let list = store.list("s1", "aa").await.unwrap_err();
+    assert_eq!(list.to_string(), cut);
+    server.abort();
+}
+
+// ---- what another process does between two steps
+
+/// The name of an object no test made through the store: beside its owner's one object.
+fn orphan(db: &Db, sha256: &str, name: &str) -> ObjectName {
+    let named = object_files(&db.bytes).pop().unwrap();
+    let owner_dir = named.parent().unwrap().parent().unwrap();
+    let part = |path: &std::path::Path| path.file_name().unwrap().to_string_lossy().into_owned();
+    ObjectName {
+        store: part(owner_dir.parent().unwrap()),
+        owner: part(owner_dir),
+        sha256: sha256.into(),
+        name: name.into(),
+    }
+}
+
+type Step = Pin<Box<dyn Future<Output = ()> + Send>>;
+
+/// A byte store that does something else in the middle of one call, and can fail one removal.
+struct Hooked {
+    inner: FsByteStore,
+    hook: Mutex<Option<(&'static str, Step)>>,
+    fail_a_removal: AtomicBool,
+}
+
+impl std::fmt::Debug for Hooked {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Hooked")
+    }
+}
+
+impl Hooked {
+    fn new(db: &Db) -> Arc<Self> {
+        Arc::new(Self {
+            inner: FsByteStore::new(&db.bytes),
+            hook: Mutex::default(),
+            fail_a_removal: AtomicBool::new(false),
+        })
+    }
+
+    fn on(&self, at: &'static str, step: impl Future<Output = ()> + Send + 'static) {
+        *self.hook.lock().unwrap() = Some((at, Box::pin(step)));
+    }
+
+    async fn reached(&self, at: &str) {
+        let step = self.hook.lock().unwrap().take_if(|(when, _)| *when == at);
+        if let Some((_, step)) = step {
+            step.await;
+        }
+    }
+
+    fn done(&self) -> bool {
+        self.hook.lock().unwrap().is_none()
+    }
+}
+
+#[async_trait::async_trait]
+impl ByteStore for Hooked {
+    async fn write(&self, object: &ObjectName, data: &[u8]) -> Result<(), ByteStoreError> {
+        self.inner.write(object, data).await
+    }
+
+    async fn read(
+        &self,
+        object: &ObjectName,
+        offset: u64,
+        length: u64,
+    ) -> Result<Option<Vec<u8>>, ByteStoreError> {
+        self.reached("before read").await;
+        self.inner.read(object, offset, length).await
+    }
+
+    async fn sizes(
+        &self,
+        store: &str,
+        owner: &str,
+        sha256: &str,
+    ) -> Result<HashMap<String, u64>, ByteStoreError> {
+        self.reached("before sizes").await;
+        let sizes = self.inner.sizes(store, owner, sha256).await;
+        self.reached("after sizes").await;
+        sizes
+    }
+
+    async fn remove(&self, object: &ObjectName) -> Result<(), ByteStoreError> {
+        if self.fail_a_removal.swap(false, Ordering::SeqCst) {
+            return Err(ByteStoreError("byte store: remove: refused".into()));
+        }
+        self.inner.remove(object).await
+    }
+
+    async fn list(&self, store: &str, owner: &str) -> Result<Vec<ObjectName>, ByteStoreError> {
+        self.inner.list(store, owner).await
+    }
+}
+
+#[tokio::test]
+async fn guard_a_blob_stored_again_after_the_look_is_not_begun_again() {
+    let Some(db) = database(false).await else {
+        return;
+    };
+    let hooked = Hooked::new(&db);
+    let mut options = db.options();
+    options.bytes = hooked.clone();
+    let store = db.open_with(options).await;
+    let other = Arc::new(db.open().await);
+    let who = owner("alice");
+    let data = b"stored twice".to_vec();
+    let sha = other.put_blob(&who, data.clone()).await.unwrap().sha256;
+    // Stored again - the old object gone, a new one - either side of the look at the objects:
+    // before it, over a blob that was whole; after it, over one that was damaged.
+    for (when, damaged) in [("before sizes", false), ("after sizes", true)] {
+        let gone = object_files(&db.bytes);
+        assert_eq!(gone.len(), 1);
+        if damaged {
+            std::fs::remove_file(&gone[0]).unwrap();
+        }
+        let (again, who2, data2) = (other.clone(), who.clone(), data.clone());
+        hooked.on(when, async move {
+            let _ = std::fs::remove_file(&gone[0]);
+            again.put_blob(&who2, data2).await.unwrap();
+        });
+        let begun = store
+            .begin_blob(&who, &sha, data.len() as u64)
+            .await
+            .unwrap();
+        assert!(hooked.done(), "{when}");
+        assert_eq!(begun.state, BlobState::Complete, "{when}");
+        let back = store.get_blob(&who, &sha, 0, None).await.unwrap().unwrap();
+        assert_eq!(back.data, data, "{when}");
+    }
+}
+
+#[tokio::test]
+async fn guard_a_part_sent_again_while_it_is_hashed_is_no_mismatch() {
+    let Some(db) = database(false).await else {
+        return;
+    };
+    let hooked = Hooked::new(&db);
+    let mut options = db.options();
+    options.bytes = hooked.clone();
+    let store = db.open_with(options).await;
+    let other = Arc::new(db.open().await);
+    let who = owner("alice");
+    let data = b"sent by two at once".to_vec();
+    let sha = BlobHash::of(&data);
+    let size = data.len() as u64;
+    store.begin_blob(&who, &sha, size).await.unwrap();
+    store
+        .put_blob_part(&who, &sha, 0, data.clone())
+        .await
+        .unwrap();
+    let (again, who2, sha2, data2) = (other.clone(), who.clone(), sha.clone(), data.clone());
+    hooked.on("before read", async move {
+        again.put_blob_part(&who2, &sha2, 0, data2).await.unwrap();
+    });
+    assert_eq!(store.commit_blob(&who, &sha).await.unwrap(), size);
+    assert!(hooked.done());
+    assert!(store.has_blob(&who, &sha).await.unwrap());
+}
+
+#[tokio::test]
+async fn guard_last_touched_only_moves_forward() {
+    let Some(db) = database(false).await else {
+        return;
+    };
+    let early = Clock::manual(at(1_000_000));
+    let late = Clock::manual(at(1_100_000));
+    let open = async |clock: &Clock| {
+        let mut options = db.options();
+        options.clock = clock.clone();
+        db.open_with(options).await
+    };
+    let (ahead, behind) = (open(&late).await, open(&early).await);
+    let who = owner("alice");
+    let (in_parts, at_once) = (b"in parts".to_vec(), b"at once".to_vec());
+    for data in [&in_parts, &at_once] {
+        let size = data.len() as u64;
+        ahead
+            .begin_blob(&who, &BlobHash::of(data), size)
+            .await
+            .unwrap();
+    }
+    // Completed by a process whose clock is behind: by commit, and by put.
+    let sha = BlobHash::of(&in_parts);
+    behind
+        .put_blob_part(&who, &sha, 0, in_parts.clone())
+        .await
+        .unwrap();
+    behind.commit_blob(&who, &sha).await.unwrap();
+    behind.put_blob(&who, at_once).await.unwrap();
+    early.advance(BLOB_GRACE_MS as u64 + 50_000);
+    assert!(behind.collect_blobs(&who).await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn guard_stores_that_share_a_byte_store_collect_none_of_each_others_objects() {
+    let Some(db) = database(false).await else {
+        return;
+    };
+    let clock = Clock::manual(at(1_000_000));
+    let open = async |schema: &str| {
+        let mut options = db.options();
+        options.schema = schema.into();
+        options.clock = clock.clone();
+        db.open_with(options).await
+    };
+    let one = open(DEFAULT_SCHEMA).await;
+    let two = open("second").await;
+    let who = owner("alice");
+    let held = async |store: &PostgresStorage, data: &[u8]| {
+        let sha = store.put_blob(&who, data.to_vec()).await.unwrap().sha256;
+        let file = FilePut {
+            ns: ns("n"),
+            path: key("p"),
+            mime: None,
+            encoding: FileEncoding::Utf8,
+            content: FileContent::Blob(sha.clone()),
+        };
+        store.put_file(&who, file).await.unwrap();
+        sha
+    };
+    let first = held(&one, b"of the first").await;
+    let second = held(&two, b"of the second").await;
+    clock.advance(BLOB_GRACE_MS as u64 + 1);
+    one.collect_blobs(&who).await.unwrap();
+    two.collect_blobs(&who).await.unwrap();
+    assert!(one.has_blob(&who, &first).await.unwrap());
+    assert!(two.has_blob(&who, &second).await.unwrap());
+    // The id stays with the schema: opened again, it finds its objects.
+    let again = open(DEFAULT_SCHEMA).await;
+    assert!(again.has_blob(&who, &first).await.unwrap());
+}
+
+#[tokio::test]
+async fn guard_one_object_that_cannot_be_removed_keeps_none_of_the_others() {
+    let Some(db) = database(false).await else {
+        return;
+    };
+    let clock = Clock::manual(at(1_000_000));
+    let hooked = Hooked::new(&db);
+    let said: Arc<Mutex<Vec<String>>> = Arc::default();
+    let log = said.clone();
+    let mut options = db.options();
+    options.clock = clock.clone();
+    options.bytes = hooked.clone();
+    options.logger = Some(Arc::new(move |level: &str, message: &str| {
+        log.lock().unwrap().push(format!("{level} {message}"));
+    }));
+    let store = db.open_with(options).await;
+    let who = owner("alice");
+    store.put_blob(&who, b"one".to_vec()).await.unwrap();
+    // Two orphans as old as their names say; the blob beside them is young.
+    for name in ["1-a", "1-b"] {
+        hooked.write(&orphan(&db, "ab", name), b"x").await.unwrap();
+    }
+    clock.set(at(BLOB_GRACE_MS + 2));
+    hooked.fail_a_removal.store(true, Ordering::SeqCst);
+    assert!(store.collect_blobs(&who).await.unwrap().is_empty());
+    assert_eq!(object_files(&db.bytes).len(), 2, "one orphan is left");
+    let said = said.lock().unwrap().clone();
+    assert_eq!(
+        said,
+        ["warn storage: orphans not all removed: byte store: remove: refused"]
+    );
+}
+
+// ---- what waits, and who hears of it
+
+/// The advisory lock an owner's writes take (`OWNER_LOCKS` of the store).
+fn owner_lock(owner: &str) -> String {
+    format!("SELECT pg_advisory_xact_lock(1935763249, hashtext('{owner}'))")
+}
+
+async fn soon<T>(work: impl Future<Output = T>, what: &str) -> T {
+    tokio::time::timeout(Duration::from_secs(20), work)
+        .await
+        .unwrap_or_else(|_| panic!("{what}"))
+}
+
+#[tokio::test]
+async fn guard_a_write_that_waited_is_stamped_when_it_writes() {
+    let Some(db) = database(false).await else {
+        return;
+    };
+    let clock = Clock::manual(at(1_000_000));
+    let mut options = db.options();
+    options.clock = clock.clone();
+    let store = Arc::new(db.open_with(options).await);
+    let holder = held(&db, &owner_lock("alice")).await;
+    let write = tokio::spawn({
+        let store = store.clone();
+        async move {
+            store
+                .put_setting(&owner("alice"), &ns("n"), key("k"), json!(1))
+                .await
+                .unwrap()
+        }
+    });
+    wait_for_waiting(&db, 1).await;
+    clock.advance(5_000);
+    release(&holder).await;
+    assert_eq!(write.await.unwrap().updated_at, at(1_005_000));
+}
+
+#[tokio::test]
+async fn guard_a_write_waits_for_a_lock_only_so_long() {
+    let Some(db) = database(false).await else {
+        return;
+    };
+    let mut options = db.options();
+    options.lock_timeout = Duration::from_millis(200);
+    let store = db.open_with(options).await;
+    let who = owner("alice");
+    let holder = held(&db, &owner_lock("alice")).await;
+    let namespace = ns("n");
+    let write = store.put_setting(&who, &namespace, key("k"), json!(1));
+    let failed = soon(write, "it gives up").await.unwrap_err();
+    assert_eq!(failed.code, ErrorCode::Internal);
+    release(&holder).await;
+    store
+        .put_setting(&who, &ns("n"), key("k"), json!(1))
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn guard_one_owners_writes_take_one_connection_while_they_wait() {
+    let Some(db) = database(false).await else {
+        return;
+    };
+    let mut options = db.options();
+    options.max_connections = 2;
+    let store = Arc::new(db.open_with(options).await);
+    let holder = held(&db, &owner_lock("alice")).await;
+    let hers: Vec<_> = (0..4)
+        .map(|i| {
+            let store = store.clone();
+            tokio::spawn(async move {
+                let k = key(&format!("k{i}"));
+                store
+                    .put_setting(&owner("alice"), &ns("n"), k, json!(i))
+                    .await
+                    .unwrap()
+            })
+        })
+        .collect();
+    wait_for_waiting(&db, 1).await;
+    let (bob, namespace) = (owner("bob"), ns("n"));
+    let write = store.put_setting(&bob, &namespace, key("k"), json!(1));
+    soon(write, "another owner is not kept waiting")
+        .await
+        .unwrap();
+    let waiting = db.count(&format!("SELECT count(*) {WAITING}")).await;
+    assert_eq!(waiting, 1, "one of hers in the database, the rest here");
+    release(&holder).await;
+    for write in hers {
+        write.await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn guard_a_write_given_up_while_it_waits_leaves_nothing_and_no_connection() {
+    let Some(db) = database(false).await else {
+        return;
+    };
+    let mut options = db.options();
+    options.max_connections = 1;
+    let store = Arc::new(db.open_with(options).await);
+    let holder = held(&db, &owner_lock("alice")).await;
+    let write = tokio::spawn({
+        let store = store.clone();
+        async move {
+            store
+                .put_setting(&owner("alice"), &ns("n"), key("given-up"), json!(1))
+                .await
+        }
+    });
+    wait_for_waiting(&db, 1).await;
+    let pid: i32 = db
+        .admin
+        .query_one(&format!("SELECT pid {WAITING}"), &[])
+        .await
+        .unwrap()
+        .get(0);
+    write.abort();
+    assert!(write.await.unwrap_err().is_cancelled());
+    // The pool has its one connection to give again, while the old one still waits.
+    let (bob, alice) = (owner("bob"), owner("alice"));
+    let namespace = ns("n");
+    let read = id("k");
+    soon(
+        store.get_setting(&bob, &namespace, &read),
+        "the connection that waits is not used again",
+    )
+    .await
+    .unwrap();
+    release(&holder).await;
+    let alive = format!("SELECT count(*) FROM pg_stat_activity WHERE pid = {pid}");
+    for _ in 0..1500 {
+        if db.count(&alive).await == 0 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert_eq!(db.count(&alive).await, 0);
+    let written = store
+        .get_setting(&alice, &namespace, &id("given-up"))
+        .await
+        .unwrap();
+    assert!(written.is_none());
+    store
+        .put_setting(&alice, &namespace, key("k"), json!(1))
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn guard_the_notices_of_one_owner_are_of_their_writes_only() {
+    let Some(db) = database(false).await else {
+        return;
+    };
+    let store = db.open().await;
+    let (alice, bob) = (owner("alice"), owner("bob"));
+    let mut hers = store.notices_for(&alice);
+    let mut all = store.notices();
+    for (who, space) in [(&bob, "of-bob"), (&alice, "of-alice")] {
+        store
+            .put_setting(who, &ns(space), key("k"), json!(1))
+            .await
+            .unwrap();
+    }
+    assert_eq!(
+        hers.try_recv().unwrap().namespace.as_deref(),
+        Some("of-alice")
+    );
+    assert!(hers.try_recv().is_err());
+    for space in ["of-bob", "of-alice"] {
+        assert_eq!(all.try_recv().unwrap().namespace.as_deref(), Some(space));
+    }
+}
+
+/// The driver's own time limit is the socket's: a server that takes the connection and then
+/// says nothing would hold it for ever.
+#[tokio::test]
+async fn guard_a_server_that_never_answers_is_given_up_on() {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let silent = tokio::spawn(async move {
+        let mut held = Vec::new();
+        while let Ok((socket, _)) = listener.accept().await {
+            held.push(socket);
+        }
+    });
+    let url = format!("postgres://u:p@127.0.0.1:{port}/db?connect_timeout=1");
+    let bytes = Arc::new(FsByteStore::new(std::env::temp_dir().join("never-made")));
+    let connect = PostgresStorage::connect(&url, PostgresOptions::new(bytes));
+    let failed = soon(connect, "it gives up").await.unwrap_err();
+    assert_eq!(failed.code, ErrorCode::Internal);
+    silent.abort();
+}
+
+// ---- vector tables, made while the store runs
+
+const VECTOR_TABLES: &str =
+    "SELECT count(*) FROM pg_tables WHERE starts_with(tablename::text, 'vec_')";
+
+#[tokio::test]
+async fn guard_a_model_without_a_table_is_not_asked_for_one_again_at_once() {
+    let Some(db) = database(true).await else {
+        return;
+    };
+    let mut options = db.options();
+    options.max_vector_tables = 0;
+    let store = db.open_with(options).await;
+    let who = owner("alice");
+    store.set_vector_model(&who, "m").await.unwrap();
+    store
+        .put_vectors(&who, "m", vec![vector("a", &[1.0, 2.0])])
+        .await
+        .unwrap();
+    // The lock every new table waits for (`SCHEMA_LOCKS`), held: a second ask would wait.
+    let holder = held(
+        &db,
+        &format!("SELECT pg_advisory_xact_lock(1935763250, hashtext('{DEFAULT_SCHEMA}'))"),
+    )
+    .await;
+    let put = store.put_vectors(&who, "m", vec![vector("b", &[3.0, 4.0])]);
+    soon(put, "no table is asked for again").await.unwrap();
+    release(&holder).await;
+    let kept = store.list_vectors(&who, page(10)).await.unwrap().items;
+    assert_eq!(kept.len(), 2);
+}
+
+#[tokio::test]
+async fn guard_vectors_are_bytes_while_the_maintenance_connection_is_down() {
+    let Some(db) = database(true).await else {
+        return;
+    };
+    let store = db.open().await;
+    let who = owner("alice");
+    store.set_vector_model(&who, "m").await.unwrap();
+    let maint = &db.maint_role;
+    db.admin_do(&format!(
+        "ALTER ROLE {maint} NOLOGIN; \
+         SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename = '{maint}'"
+    ))
+    .await;
+    store
+        .put_vectors(&who, "m", vec![vector("a", &[1.0, 2.0])])
+        .await
+        .unwrap();
+    assert_eq!(db.count(VECTOR_TABLES).await, 0);
+    // And the failure is not remembered as "no table": the next call makes it.
+    db.admin_do(&format!("ALTER ROLE {maint} LOGIN")).await;
+    store
+        .put_vectors(&who, "m", vec![vector("b", &[3.0, 4.0])])
+        .await
+        .unwrap();
+    assert_eq!(db.count(VECTOR_TABLES).await, 1);
+    let kept = store.list_vectors(&who, page(10)).await.unwrap().items;
+    assert_eq!(kept.len(), 2);
+}
+
+#[tokio::test]
+async fn guard_a_table_made_later_is_reached_by_every_role_that_was_migrated_for() {
+    let Some(db) = database(true).await else {
+        return;
+    };
+    let first = db.open().await;
+    let second = format!("{}_two", db.app_role);
+    db.admin_do(&format!(
+        "CREATE ROLE {second} LOGIN PASSWORD '{}' NOSUPERUSER NOBYPASSRLS",
+        db.password
+    ))
+    .await;
+    PostgresMaintenance::connect(&db.maint_url, DEFAULT_SCHEMA)
+        .await
+        .unwrap()
+        .migrate(&second)
+        .await
+        .unwrap();
+    let who = owner("alice");
+    first.set_vector_model(&who, "m").await.unwrap();
+    first
+        .put_vectors(&who, "m", vec![vector("a", &[1.0, 2.0])])
+        .await
+        .unwrap();
+    assert_eq!(db.count(VECTOR_TABLES).await, 1);
+    let url = url_for(&db.admin_url, &second, &db.password, &db.name);
+    let other = PostgresStorage::connect(&url, db.options()).await.unwrap();
+    other
+        .put_vectors(&who, "m", vec![vector("b", &[3.0, 4.0])])
+        .await
+        .unwrap();
+    let kept = other.list_vectors(&who, page(10)).await.unwrap().items;
+    assert_eq!(kept.len(), 2);
+}
+
+#[tokio::test]
+async fn guard_a_role_that_may_not_name_pgvectors_types_keeps_vectors_as_bytes() {
+    let Some(db) = database(false).await else {
+        return;
+    };
+    let available = db
+        .count("SELECT count(*) FROM pg_available_extensions WHERE name = 'vector'")
+        .await;
+    if available == 0 {
+        assert!(std::env::var("CI").is_err(), "no pgvector on the server");
+        eprintln!("SKIPPED: no pgvector (install postgresql-<n>-pgvector)");
+        return;
+    }
+    // Installed in a schema the application's role has no right to.
+    db.admin
+        .batch_execute(&format!(
+            "CREATE SCHEMA ext; CREATE EXTENSION vector SCHEMA ext; \
+             GRANT USAGE ON SCHEMA ext TO {}",
+            db.maint_role
+        ))
+        .await
+        .unwrap();
+    let store = db.open().await;
+    let who = owner("alice");
+    store.set_vector_model(&who, "m").await.unwrap();
+    store
+        .put_vectors(&who, "m", vec![vector("a", &[1.0, 2.0])])
+        .await
+        .unwrap();
+    assert_eq!(db.count(VECTOR_TABLES).await, 0);
+    let kept = store.list_vectors(&who, page(10)).await.unwrap().items;
+    assert_eq!(kept, vec![vector("a", &[1.0, 2.0])]);
 }
 
 // ---- the arguments a backend refuses itself
