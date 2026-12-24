@@ -19,8 +19,9 @@ abstract class VectorStore {
   /// The model the vectors kept are of (null: none kept).
   Future<String?> model();
 
-  /// Every vector kept for [model], by its text's hash (none when another model is kept).
-  Future<Map<String, Float32List>> load(String model);
+  /// Every vector kept for [model], by its text's hash, a page at a time - never all of them at
+  /// once (none when another model is kept).
+  Future<void> read(String model, Future<void> Function(Map<String, Float32List> page) take);
 
   /// Keep [vectors] - only while [model] is still the one kept, or nothing is (then it becomes it).
   Future<void> put(String model, Map<String, Float32List> vectors);
@@ -41,8 +42,9 @@ class MemoryVectorStore implements VectorStore {
   Future<String?> model() async => _model;
 
   @override
-  Future<Map<String, Float32List>> load(String model) async =>
-      _model == model ? Map.of(_byHash) : {};
+  Future<void> read(String model, Future<void> Function(Map<String, Float32List> page) take) async {
+    if (_model == model && _byHash.isNotEmpty) await take(Map.of(_byHash));
+  }
 
   @override
   Future<void> put(String model, Map<String, Float32List> vectors) async {
@@ -84,16 +86,20 @@ class SembastVectorStore implements VectorStore {
     return m is String ? m : null;
   }
 
+  static const _page = 500;
+
   @override
-  Future<Map<String, Float32List>> load(String model) async {
-    if (await this.model() != model) return {};
-    final out = <String, Float32List>{};
-    for (final r in await store.find(db)) {
-      if (!r.key.startsWith('v:')) continue;
-      final v = _decode(r.value);
-      if (v != null) out[r.key.substring(2)] = v;
+  Future<void> read(String model, Future<void> Function(Map<String, Float32List> page) take) async {
+    if (await this.model() != model) return;
+    final keys = [
+      for (final k in await store.findKeys(db))
+        if (k.startsWith('v:')) k,
+    ];
+    for (var at = 0; at < keys.length; at += _page) {
+      final part = keys.sublist(at, at + _page < keys.length ? at + _page : keys.length);
+      final values = await store.records(part).get(db);
+      await take({for (var i = 0; i < part.length; i++) part[i].substring(2): ?_decode(values[i])});
     }
-    return out;
   }
 
   @override
