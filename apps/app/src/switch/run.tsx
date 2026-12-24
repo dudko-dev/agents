@@ -4,13 +4,18 @@
 // `__STORAGE_SWITCH__`.
 import type { ComponentType, ReactNode } from 'react'
 import { openAgentWebDB } from '@dudko.dev/agent-web'
+import { IndexedDbStorage, type StorageBackend } from '@dudko.dev/agent-store-indexeddb'
 import type { Locale } from '../i18n/detect.ts'
+import { startAgain } from '../state/other-tabs.ts'
+import { pageOutdated } from '../state/outdated.ts'
+import { mayReload } from '../state/reload-safety.ts'
 import { tellSettingsWritten } from '../state/settings.ts'
 import { choosePortSide } from '../state/side.ts'
 import { openVersion, useRaised } from '../state/versions.ts'
 import { SHARED_KEYS, STORAGE, onOtherTabChange, storageKey } from '../storage.ts'
 import { portStores } from '../storage/side.ts'
-import { browserEnv } from './env.ts'
+import { followDetached, LOOK_MS } from './detached.ts'
+import { browserEnv, once } from './env.ts'
 import { keepDeleted } from './keep-deleted.ts'
 import { KNOWN_VERSIONS } from './known.ts'
 import { raisedAmong } from './probe.ts'
@@ -40,8 +45,21 @@ const pin = async (names: readonly string[], version: (name: string) => number):
   for (const dbName of names) await openAgentWebDB({ dbName, version: version(dbName) })
 }
 
+/** The new store deleted or upgraded from outside while this page runs on it. */
+const watch = (backend: StorageBackend) => {
+  if (!(backend instanceof IndexedDbStorage)) return
+  followDetached(backend, {
+    startAgain,
+    mayReload,
+    outdated: () => pageOutdated(KNOWN_VERSIONS),
+    later: (act) => void setTimeout(act, LOOK_MS),
+    once: () => once('closed'),
+  })
+}
+
 const sides = (): Sides => ({
   async ports(backend) {
+    watch(backend)
     // The keys stay in the core's database, which the move raised.
     await pin([STORAGE.core], (name) => KNOWN_VERSIONS[name]!)
     keepDeleted([STORAGE.core])
