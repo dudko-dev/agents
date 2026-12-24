@@ -10,6 +10,7 @@ import {
   sidewaysScroll,
   type ChatReply,
 } from './providers.ts'
+import { turnSaved } from './saved.ts'
 
 /**
  * DeepSeek, Qwen (Alibaba Cloud Model Studio) and Kimi (Moonshot AI) in a real page: the real
@@ -287,6 +288,8 @@ test('DeepSeek: an empty balance (402 "Insufficient Balance") is said in words; 
   // The run ended at the planner (its two attempts): nothing went on to a step.
   expect(calls.every((c) => c.stage === 'planner')).toBe(true)
   expect(calls.length).toBeLessThanOrEqual(2)
+  // The refusal shows before it is saved (MAINTAINERS.md, "A reload right after an answer").
+  await expect.poll(() => turnSaved(page)).toBe(true)
   await page.reload()
   await expect(answer(page)).toContainText('(402)')
   for (const row of await everythingAtRest(page)) {
