@@ -962,6 +962,279 @@ test('a restore in one tab is not undone by another: it starts again with what w
   await expect(users(a)).toHaveText(['before the backup', 'after the restore'])
 })
 
+/** A backup downloaded in `page` (Settings → App and data), left on that screen. */
+const backUp = async (page: Page): Promise<string> => {
+  await openSettings(page, 'App and data')
+  await page.getByRole('button', { name: 'Back up', exact: true }).click()
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTestId('backup-dialog').getByRole('button', { name: 'Download the backup' }).click(),
+  ])
+  const file = (await download.path())!
+  await page.getByTestId('backup-dialog').getByRole('button', { name: 'Close' }).last().click()
+  return file
+}
+
+/** `file` restored from the screen `backUp` left, up to "Restored". */
+const restore = async (page: Page, file: string) => {
+  await page.getByRole('button', { name: 'Restore from a backup' }).click()
+  const dialog = page.getByTestId('restore-dialog')
+  await dialog.getByTestId('restore-file').setInputFiles(file)
+  await dialog.getByRole('button', { name: 'Restore', exact: true }).click()
+  await expect(dialog.getByText('Restored. Restart the app to see everything.')).toBeVisible()
+}
+
+const RESTORED =
+  'A backup was restored in another tab of the app, so this one started again with it.'
+
+test('a restore while another tab is in the middle of an answer: that turn is kept there', async ({
+  page: a,
+  context,
+}) => {
+  await holdStreams(a)
+  await mockGemini(a, (c) =>
+    c.stage === 'synthesizer' && c.user.includes('second')
+      ? { text: 'Half of it ⏸ and the rest.' }
+      : plainly(['first', 'second'])(c),
+  )
+  await startA(a)
+  await send(a, 'first')
+  await expect(answers(a).last()).toHaveText('Answer: first')
+  const b = await tab(context)
+  await mockGemini(b, plainly(['first']))
+  await openB(b)
+  const file = await backUp(b)
+
+  await send(a, 'second')
+  await expect(answers(a).last()).toContainText('Half of it')
+  await restore(b, file)
+
+  await expect(a.getByTestId('replaced-note')).toContainText(RESTORED)
+  await expect(users(a)).toHaveText(['first', 'second'])
+  await expect(answers(a).last()).toContainText('Half of it')
+  await expect(box(a)).toBeEnabled()
+})
+
+/** Saves refused from now on (a full disk), or taken again. */
+const refuse = (page: Page, on: boolean) =>
+  page.evaluate((v) => ((window as unknown as { refusePut: boolean }).refusePut = v), on)
+
+/** Tab A with a turn it could not save ("second"), and tab B with a backup made before it. */
+const unsavedInA = async (a: Page, context: BrowserContext) => {
+  await a.addInitScript({ content: refusalsScript })
+  await mockGemini(a, plainly(['first', 'second']))
+  await startA(a)
+  await send(a, 'first')
+  await expect(answers(a).last()).toHaveText('Answer: first')
+  const b = await tab(context)
+  await mockGemini(b, plainly(['first', 'second']))
+  await openB(b)
+  const file = await backUp(b)
+  await refuse(a, true)
+  await send(a, 'second')
+  await expect(answers(a).last()).toHaveText('Answer: second')
+  await expect(a.locator('.awr-unsaved')).toBeVisible()
+  return { b, file }
+}
+
+/** The turn of `unsavedInA` on screen, said to be unsaved; then saved, and the tab starts again. */
+const keptThenSaved = async (a: Page) => {
+  await expect(box(a)).toBeDisabled()
+  // Tried again, still refused: the tab stays, and says so.
+  await a.locator('.awr-unsaved').getByRole('button', { name: 'Try again' }).click()
+  await expect(a.locator('.awr-unsaved__status')).toContainText('Still not saved')
+  await expect(a.getByTestId('replaced-note')).toHaveCount(0)
+  await expect(users(a)).toHaveText(['first', 'second'])
+  await expect(answers(a).last()).toHaveText('Answer: second')
+
+  await refuse(a, false)
+  await a.locator('.awr-unsaved').getByRole('button', { name: 'Try again' }).click()
+  await expect(a.getByTestId('replaced-note')).toContainText(RESTORED)
+  await expect(users(a)).toHaveText(['first', 'second'])
+  await expect(answers(a).last()).toHaveText('Answer: second')
+  await expect(a.locator('.awr-unsaved')).toHaveCount(0)
+  await expect(box(a)).toBeEnabled()
+}
+
+test('a restore while another tab holds an answer it could not save: it is kept and said, and saved into the restored data when it can be', async ({
+  page: a,
+  context,
+}) => {
+  const { b, file } = await unsavedInA(a, context)
+  await restore(b, file)
+  await keptThenSaved(a)
+})
+
+test('a restore while another tab is on Settings with an answer it could not save: it is brought back to that chat', async ({
+  page: a,
+  context,
+}) => {
+  const { b, file } = await unsavedInA(a, context)
+  await openSettings(a, 'App and data')
+  await restore(b, file)
+  await expect(a.locator('.awr-unsaved')).toBeVisible()
+  await keptThenSaved(a)
+})
+
+test('a restore while another tab is on Settings with a turn it can save by then: saved, and the tab starts again', async ({
+  page: a,
+  context,
+}) => {
+  const { b, file } = await unsavedInA(a, context)
+  await openSettings(a, 'App and data')
+  await refuse(a, false)
+  await restore(b, file)
+  // A load opens on the chat, whichever screen it left: the turn is in the restored one.
+  await expect(a.getByTestId('replaced-note')).toContainText(RESTORED)
+  await expect(users(a)).toHaveText(['first', 'second'])
+  await expect(a.locator('.awr-unsaved')).toHaveCount(0)
+})
+
+test('a tab that stays to save a turn starts nothing new, not what it had left unsent either', async ({
+  page: a,
+  context,
+}) => {
+  await a.addInitScript({ content: refusalsScript })
+  await holdStreams(a)
+  const provider = await mockGemini(a, (c) =>
+    c.stage === 'synthesizer' && c.user.includes('second')
+      ? { text: 'Half of it ⏸ and the rest.' }
+      : plainly(['first', 'second'])(c),
+  )
+  await startA(a)
+  await send(a, 'first')
+  await expect(answers(a).last()).toHaveText('Answer: first')
+  const b = await tab(context)
+  await mockGemini(b, plainly(['first']))
+  await openB(b)
+  const file = await backUp(b)
+  await send(a, 'second')
+  await expect(answers(a).last()).toContainText('Half of it')
+  // Sent while the answer is written: it waits for the run, which the restore will stop.
+  await box(a).fill('and also')
+  await a.getByRole('button', { name: 'Send to the assistant' }).click()
+  await refuse(a, true)
+  await restore(b, file)
+
+  await expect(a.locator('.awr-unsaved')).toBeVisible()
+  await expect(box(a)).toBeDisabled()
+  const unsent = a.locator('.awr-queued__item--undelivered')
+  await expect(unsent).toContainText('and also')
+  const calls = provider.calls.length
+  await unsent.getByRole('button', { name: 'Send now' }).click()
+  await expect(unsent).toContainText('and also')
+  await expect(users(a)).toHaveText(['first', 'second'])
+  expect(provider.calls.length).toBe(calls)
+  // Nor by a suggestion, in a new chat of this tab.
+  await a.getByRole('button', { name: 'New chat' }).first().click()
+  const suggestions = a.locator('.empty__try button')
+  await expect(suggestions).toHaveCount(3)
+  for (const suggestion of await suggestions.all()) await expect(suggestion).toBeDisabled()
+})
+
+test('a restore while a message waits for the conversation: the tab starts again at once, and the message stays', async ({
+  page: a,
+  context,
+}) => {
+  await mockGemini(a, plainly(['first', 'second']))
+  await startA(a)
+  await send(a, 'first')
+  await expect(answers(a).last()).toHaveText('Answer: first')
+  const b = await tab(context)
+  await mockGemini(b, plainly(['first']))
+  await openB(b)
+  const file = await backUp(b)
+  // The conversation held elsewhere, as by another tab's run: what tab A sends waits for it.
+  const id = new URL(a.url()).pathname.split('/').at(-1)!
+  await b.evaluate(
+    (name) =>
+      new Promise<void>((held) => {
+        void navigator.locks.request(name, () => {
+          held()
+          return new Promise(() => {})
+        })
+      }),
+    `@dudko.dev/agent-web/session:agent-app:${id}`,
+  )
+  await send(a, 'second')
+  await expect.poll(async () => JSON.stringify(await savedChats(a))).toContain('second')
+  // The new page is slow to come: what the old one does meanwhile, having stopped the run, must
+  // not take the message back out of the store.
+  await a.route('**/app/**', async (route) => {
+    if (route.request().resourceType() === 'document') await new Promise((r) => setTimeout(r, 1500))
+    await route.fallback()
+  })
+  await restore(b, file)
+
+  await expect(a.getByTestId('replaced-note')).toContainText(RESTORED)
+  await expect(users(a)).toHaveText(['first', 'second'])
+})
+
+test('"Delete everything" still wins over a tab that waits to save what a restore found unsaved', async ({
+  page: a,
+  context,
+}) => {
+  const { b, file } = await unsavedInA(a, context)
+  await restore(b, file)
+  await expect(box(a)).toBeDisabled()
+  // A write would be taken again: nothing may make one.
+  await refuse(a, false)
+  await b.reload()
+  await expect(box(b)).toBeVisible()
+  await deleteEverything(b)
+  await expect(a.getByTestId('replaced-note')).toContainText(WIPED)
+  await expect(a.getByRole('heading', { name: 'Your assistant, in this browser' })).toBeVisible()
+  expect(await leftOf(b)).toEqual([])
+  const all = (await findAtRest(b, 'first')).where.concat((await findAtRest(b, 'second')).where)
+  expect(all).toEqual([])
+})
+
+test('a restore of a newer copy of the chat is not overwritten by the answer another tab was writing', async ({
+  page: a,
+  context,
+  browser,
+}) => {
+  await holdStreams(a)
+  await mockGemini(a, (c) =>
+    c.stage === 'synthesizer' && c.user.includes('second')
+      ? { text: 'Half of it ⏸ and the rest.' }
+      : plainly(['first', 'second'])(c),
+  )
+  await startA(a)
+  await send(a, 'first')
+  await expect(answers(a).last()).toHaveText('Answer: first')
+  const b = await tab(context)
+  await mockGemini(b, plainly(['first']))
+  await openB(b)
+  const early = await backUp(b)
+
+  // Another device with the same chat: the backup restored there.
+  const elsewhere = await browser.newContext()
+  const d = await openTab(elsewhere)
+  await mockGemini(d, plainly(['first', 'elsewhere']))
+  await startA(d)
+  await openSettings(d, 'App and data')
+  await restore(d, early)
+  await d.getByRole('button', { name: 'Restart the app' }).click()
+  await expect(answers(d).last()).toHaveText('Answer: first')
+
+  // Tab A is mid-answer when the other device goes on and is backed up: the newer copy, whose
+  // messages have the very ids of the ones tab A is writing.
+  await send(a, 'second')
+  await expect(answers(a).last()).toContainText('Half of it')
+  await send(d, 'elsewhere')
+  await expect(answers(d).last()).toHaveText('Answer: elsewhere')
+  const later = await backUp(d)
+
+  // (Its downloads go with that device's context: closed once the file is read.)
+  await restore(b, later)
+  await elsewhere.close()
+  await expect(a.getByTestId('replaced-note')).toContainText(RESTORED)
+  await expect(users(a)).toHaveText(['first', 'second', 'elsewhere'])
+  await expect(answers(a).nth(1)).toContainText('Half of it')
+  await expect(answers(a).nth(2)).toHaveText('Answer: elsewhere')
+})
+
 // ── phones, and what the notes look like ─────────────────────────────────────────────────────
 
 /** Where the renders go when asked for (`TABS_RENDERS=<dir>`): dark, at twice the pixels. */

@@ -1,5 +1,5 @@
 import '../zod-config.ts'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { TuneFocus } from '../nav.ts'
 import { thresholdRatioOf, type AgentPrefs, type ModelTunings } from '../agent/tuning.ts'
 import { chatThinkingOf } from '../agent/thinking-levels.ts'
@@ -17,7 +17,13 @@ import { LOCALE_META } from '../i18n/meta.ts'
 import { useI18n } from '../i18n/react.tsx'
 import type { ProviderListing, RolePicks } from '../models/rank.ts'
 import type { RoleModel } from '../models/roles.ts'
-import { isFrozen } from '../state/other-tabs.ts'
+import {
+  isFrozen,
+  isKeeping,
+  keepBeforeRestart,
+  restartKept,
+  watchKeeping,
+} from '../state/other-tabs.ts'
 import { approvalModeToSave, type PictureChoice } from '../state/settings.ts'
 import { getChats, type AppChats } from '../state/stores.ts'
 import { guardUnsavedChats } from '../state/unsaved-chats.ts'
@@ -230,10 +236,12 @@ export default function ChatRoute(props: {
   useEffect(() => onRunning(agent.isRunning), [agent.isRunning, onRunning])
 
   // Not once the tab is going away (`isFrozen`: another tab deleted everything or restored a
-  // backup, or this one wipes): the run it stopped would be saved - and the chats' database,
-  // which no longer waits for this tab to close (the libraries close on `versionchange`), would
-  // be made again with it, or the restored chat overwritten. Read at each render: the one after
-  // the stop already has it.
+  // backup, or this one wipes): a write of what this tab read before would bring it back - and the
+  // chats' database, which no longer waits for this tab to close (the libraries close on
+  // `versionchange`), would be made again with it. Read at each render: the one after the stop
+  // already has it. But for a restore with something unsaved here (`keeping`): the chats' saves go
+  // on, merged into the restored chats like another tab's, until the page may load again.
+  const keeping = useSyncExternalStore(watchKeeping, isKeeping)
   // A chat begun by a voice message is titled by its transcript once the run has it, else
   // "Voice message" in the UI language (the React package's `chatTitle`).
   const voiceMessage = t('chat.voiceMessage')
@@ -248,7 +256,7 @@ export default function ChatRoute(props: {
     store: savedChats(),
     // Only the app's own address opens the latest chat; one that names a chat opens that one.
     resumeLatest: startAt.kind === 'home',
-    enabled: !isFrozen(),
+    enabled: !isFrozen() || keeping,
     labels: titleLabels,
     // Saved while it is answered, whichever store the chats are in.
     drafts: true,
@@ -264,6 +272,29 @@ export default function ChatRoute(props: {
   const intent = useRef<{ to: string | 'new'; how: 'push' | 'replace' } | undefined>(undefined)
   const chatsRef = useRef(chats0)
   chatsRef.current = chats0
+  // ── A restore in another tab ────────────────────────────────────────────────
+  // This window loads again only once its turn is saved. A message that has not begun yet (it
+  // waits to be read, or for another tab) is not waited for: the stop would take it off the chat,
+  // while the save made when it was sent keeps it.
+  const agentRef = useRef(agent)
+  agentRef.current = agent
+  useEffect(
+    () =>
+      keepBeforeRestart(() => {
+        const { submitted, sessionBusy } = agentRef.current
+        return !chatsRef.current.loading && !submitted && !sessionBusy
+      }),
+    [],
+  )
+  // Stopped, its turn and the chats held are written, and the page starts again. What cannot be
+  // written stays on screen, said by the chat (Try again, Copy); once it is saved, this comes back.
+  const unsavedCount = chats0.unsaved?.length ?? 0
+  useEffect(() => {
+    if (!keeping || chats0.loading) return
+    void chatsRef.current.saveNow?.().then((saved) => {
+      if (saved) restartKept()
+    })
+  }, [keeping, chats0.loading, chats0.revision, unsavedCount, agent.messages])
   /** Open a saved chat this address named; false when it is not on this device. */
   const openNamed = async (id: string): Promise<boolean> => {
     const c = chatsRef.current
@@ -446,6 +477,7 @@ export default function ChatRoute(props: {
         workspace={props.features.workspace}
         runJs={props.features.runJs}
         chats={chats}
+        keeping={keeping}
         operator={props.operator}
         connected={props.connected}
         picks={props.picks}

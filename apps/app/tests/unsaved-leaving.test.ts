@@ -7,9 +7,17 @@ import { guardUnsavedChats, saveHeldChats, setAsideForRestore } from '../src/sta
 
 /**
  * Leaving the page while a chat could not be saved (`state/unsaved-chats.ts`): when it is asked
- * about, and when what was held goes with the data the person deleted or replaced. The window and
- * the held chats are stand-ins; the real ones are `e2e/unsaved-chat.spec.ts`.
+ * about, when what was held goes with the data the person deleted, and when a restore in another
+ * tab waits for it. The window and the held chats are stand-ins; the real ones are
+ * `e2e/unsaved-chat.spec.ts` and `e2e/tabs.spec.ts`.
  */
+
+const session = new Map<string, string>()
+;(globalThis as { sessionStorage?: unknown }).sessionStorage = {
+  getItem: (key: string) => session.get(key) ?? null,
+  setItem: (key: string, value: string) => void session.set(key, value),
+  removeItem: (key: string) => void session.delete(key),
+}
 
 /** `beforeunload` as a browser sends it: whether the page asked to stay. */
 const asks = (page: EventTarget): boolean => {
@@ -109,19 +117,63 @@ describe('closing or reloading while a chat is unsaved', () => {
     assert.equal(listeners(), 0)
   })
 
-  for (const what of ['wiped', 'restored'] as const) {
-    test(`data ${what} in another tab: what was held goes, and the reload asks nothing`, () => {
-      const { page } = aPage()
-      const held = heldChats()
-      const off = guardUnsavedChats(held.store, page, held.chats)
-      held.hold()
-      let asked: boolean | undefined
-      otherTabs.startAgain(what, () => (asked = asks(page)))
-      assert.equal(asked, false)
-      assert.equal(held.count(), 0)
-      off()
-    })
-  }
+  test('data wiped in another tab: what was held goes, and the reload asks nothing', () => {
+    const { page } = aPage()
+    const held = heldChats()
+    const off = guardUnsavedChats(held.store, page, held.chats)
+    held.hold()
+    let asked: boolean | undefined
+    otherTabs.startAgain('wiped', () => (asked = asks(page)))
+    assert.equal(asked, false)
+    assert.equal(held.count(), 0)
+    off()
+  })
+
+  test('data restored in another tab: what was held stays, and the reload waits for it', () => {
+    const { page } = aPage()
+    const held = heldChats()
+    const off = guardUnsavedChats(held.store, page, held.chats)
+    held.hold()
+    let reloads = 0
+    otherTabs.startAgain('restored', () => reloads++)
+    assert.equal(otherTabs.isFrozen(), true, 'nothing else of this tab is written')
+    assert.equal(otherTabs.isKeeping(), true)
+    assert.equal(held.count(), 1)
+    assert.equal(asks(page), true)
+    assert.equal(reloads, 0)
+    held.saved()
+    assert.equal(reloads, 0, 'the chat screen says when')
+    otherTabs.restartKept()
+    otherTabs.restartKept()
+    assert.equal(reloads, 1)
+    off()
+  })
+
+  test('data restored in another tab with nothing held: loaded again at once', () => {
+    const { page } = aPage()
+    const held = heldChats()
+    const off = guardUnsavedChats(held.store, page, held.chats)
+    let reloads = 0
+    otherTabs.startAgain('restored', () => reloads++)
+    assert.equal(reloads, 1)
+    assert.equal(otherTabs.isKeeping(), false)
+    off()
+  })
+
+  test('deleted while a restored tab still held a chat: it goes, and the reload asks nothing', () => {
+    const { page } = aPage()
+    const held = heldChats()
+    const off = guardUnsavedChats(held.store, page, held.chats)
+    held.hold()
+    otherTabs.startAgain('restored', () => assert.fail('it waits'))
+    let asked: boolean | undefined
+    otherTabs.startAgain('wiped', () => (asked = asks(page)))
+    assert.equal(asked, false)
+    assert.equal(held.count(), 0)
+    assert.equal(otherTabs.isKeeping(), false)
+    assert.equal(otherTabs.takeReplacedNote(), 'wiped')
+    off()
+  })
 
   test('"Delete everything" here (the tab freezes first): the same', () => {
     const { page } = aPage()
@@ -166,12 +218,12 @@ describe('closing or reloading while a chat is unsaved', () => {
     const held = heldChats()
     const off = guardUnsavedChats(held.store, page, held.chats)
     held.hold()
-    await saveHeldChats()
+    assert.equal(await saveHeldChats(), true)
     assert.equal(held.count(), 0)
     assert.equal(asks(page), false)
     held.refuse()
     held.hold()
-    await saveHeldChats()
+    assert.equal(await saveHeldChats(), false)
     assert.equal(held.count(), 1, 'still refused: still held')
     assert.equal(asks(page), true, 'and the reload asks')
     off()
