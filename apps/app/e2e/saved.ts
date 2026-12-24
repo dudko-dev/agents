@@ -81,6 +81,16 @@ const ready = async (page: Page) => {
 /** The app's settings as they are kept. */
 export const savedSettings = async (page: Page): Promise<Record<string, unknown>> => {
   await ready(page)
+  // On the new storage a choice is written a moment after the click. Until then it is kept beside
+  // the store too, from the click on (`src/storage/unwritten.ts`): the store is read once that is
+  // gone. One that stays (a write that failed) is not waited for.
+  await page
+    .waitForFunction(
+      () => !Object.keys(localStorage).some((k) => k.startsWith('agent-app:settings-unwritten:')),
+      undefined,
+      { timeout: 5_000 },
+    )
+    .catch(() => {})
   return page.evaluate(async () => {
     const see = (window as unknown as Seeing).e2eSaved
     if (!see.moved()) return JSON.parse(localStorage.getItem('agent-app:settings') ?? '{}')
@@ -917,4 +927,39 @@ export const storeLeftovers = async (page: Page): Promise<string[]> => {
     return out
   })
   return rows.filter((row) => !isFreshMark(row))
+}
+
+// ---- the end of a run -----------------------------------------------------------------------
+
+/** Where the agent's memory keeps a turn: the last thing a run writes, after its answer. */
+const MEMORY_STORES = ['sessions', 'session_messages']
+
+/**
+ * Holds the end of a run on a loaded page: a write of the agent's memory is made, but not said to
+ * be done until the returned function lets go. Nothing else waits for it - no transaction is kept
+ * open, the saved chats are written as ever.
+ */
+export const holdRunEnd = async (page: Page) => {
+  await page.evaluate((stores) => {
+    const begin = IDBDatabase.prototype.transaction
+    const waiting: (() => void)[] = []
+    let held = true
+    IDBDatabase.prototype.transaction = function (this: IDBDatabase, ...args) {
+      const tx = begin.apply(this, args)
+      const names = typeof args[0] === 'string' ? [args[0]] : [...args[0]]
+      if (args[1] !== 'readwrite' || !names.some((s) => stores.includes(s))) return tx
+      const listen = tx.addEventListener.bind(tx) as (type: string, listener: EventListener) => void
+      tx.addEventListener = (type: string, listener: EventListener) =>
+        listen(type, (event) => {
+          if (held && type === 'complete') waiting.push(() => listener.call(tx, event))
+          else listener.call(tx, event)
+        })
+      return tx
+    }
+    ;(window as unknown as { letRunsEnd: () => void }).letRunsEnd = () => {
+      held = false
+      for (const go of waiting.splice(0)) go()
+    }
+  }, MEMORY_STORES)
+  return () => page.evaluate(() => (window as unknown as { letRunsEnd: () => void }).letRunsEnd())
 }

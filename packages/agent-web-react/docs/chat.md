@@ -112,6 +112,11 @@ A page reloaded or closed meanwhile shows the turn as it was last saved, with
 `ChatMessage.interrupted` and the `answerInterrupted` label under it; nothing spins. The save at the
 run's end writes the same turn (`ChatMessage.runId`), and so does a tab that follows the run.
 
+**The answer** is saved as soon as it is in, not once its run is over: a run may still write its
+memory or compact a long conversation after the answer. The run's end saves again only when the save
+failed or something changed since. The write takes a moment of its own: a page reloaded within it
+still shows the turn as interrupted.
+
 - **At once:** the message as it is sent (a new chat is in the list right away), a message sent
   while the run works, and a request that waits for the person's consent.
 - **In their time:** finished steps, tool calls and answered requests - at least 3 s apart, further
@@ -124,13 +129,13 @@ run's end writes the same turn (`ChatMessage.runId`), and so does a tab that fol
 
 After a reload a message that was waiting is not in the transcript: the composer offers it as **not
 delivered** (`agent.undelivered`), to send again or discard. A request that waited reads as **not
-answered** (`consentUnanswered`), a tool call that had no result as **not finished**
-(`toolUnfinished`). A message that has to wait because another tab has the conversation is saved
+answered** (`consentUnanswered`) - the call it was for had not begun, so it has no row - and a tool
+call that had no result as **not finished** (`toolUnfinished`). A message that has to wait because another tab has the conversation is saved
 alone until its run begins, and leaves the saved chat if it is taken back. A chat deleted in another
 tab while it is answered stays deleted; what the person says in it afterwards saves it again.
 
-The agent's `memory` holds the question from the moment its run begins and the answer only once the
-run has ended: after an interruption the model sees what was asked, not the part of the answer the
+The agent's `memory` holds the question from the moment its run begins and the answer only once it
+is complete: after an interruption the model sees what was asked, not the part of the answer the
 screen still shows. Going on with an interrupted run is not offered.
 
 `useChatHistory(agent, { drafts })` sets this: `false` - none; `true` - as above; `{ intervalMs }` -
@@ -1753,8 +1758,9 @@ was sent while the list was being read (the composer takes a send as soon as it 
 conversation stays the open chat under its fresh id, its run is not stopped and nothing is loaded
 over it.
 
-Chats are saved when a run settles, not on every streamed token - and not again when a chat is
-just opened. The store tells the site's other tabs which chat changed once the write has committed
+Chats are saved when an answer is in and when its run settles, not on every streamed token (the
+[drafts](#transcript) of a running turn apart) - and not again when a chat is just
+opened. The store tells the site's other tabs which chat changed once the write has committed
 (a `chats` notice: the id, never a message; `store.dbName` is where): their lists follow, and an open
 chat another tab saved is read again - after this tab's own unsaved turn, if it has one, is saved
 (merged). Another tab deleting the database is never held up by this

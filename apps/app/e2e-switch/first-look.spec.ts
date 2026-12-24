@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '../e2e/test.ts'
 import { mockGemini } from '../e2e/providers.ts'
-import { begin, box, device, everything, saved, script, send } from './app.ts'
+import { begin, box, device, saved, script, send } from './app.ts'
 import { newBuild, oldBuild } from './builds.ts'
 
 /**
@@ -29,9 +29,6 @@ test('a look chosen after the move is the only one the next start shows', async 
   await expect(box(page)).toBeVisible()
   expect((await device(page)).note).toBe('moved')
   await choose(page, 'Glass')
-  // The look changes at once, the store a moment later: not before the reload below.
-  // The store's record holds the settings as a JSON string of their own.
-  await expect.poll(() => everything(page, 'agent-app-store')).toMatch(/appearance\W+glass/)
 
   // Every look the next start takes, from its first script on.
   await page.addInitScript(() => {

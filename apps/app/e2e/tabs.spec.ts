@@ -36,6 +36,7 @@ import {
   countSettingsWrites,
   deafDatabasesScript,
   missSettingsNotices,
+  refusalsScript,
   savedChats,
   savedSettings,
   storeLeftovers,
@@ -336,7 +337,9 @@ const savedTurns = async (page: Page) =>
 
 // The owner's second case (the same iPhone): one chat in two tabs. A runs a turn and is frozen
 // once that run is over - it has given the session back (the core's `track.end`, before `run()`
-// resolves), but its save of the chat has not started. B followed that turn (B never saves it),
+// resolves), but nothing of the answer is written. (The save starts as the answer shows; a frozen
+// page writes nothing, so the test refuses A's writes until it wakes.) B followed that turn (B
+// never saves it),
 // then the person writes in B: B's turn takes the free session, the agent's memory has A's turn,
 // and B saves the chat - without A's turn, which is not saved yet. A wakes and saves late. Its turn
 // used to land AFTER B's (the reloaded chat out of order) when A's save went first on waking; when
@@ -363,6 +366,9 @@ for (const waking of [
         return { text: 'First job done.' }
       }
       const a = await tab(context)
+      await a.addInitScript({ content: refusalsScript })
+      const writes = (refused: boolean) =>
+        a.evaluate((v) => Object.assign(window, { refusePut: v }), refused)
       const { calls: callsA } = await mockGemini(a, script)
       await startA(a)
       await send(a, 'hello')
@@ -383,6 +389,7 @@ for (const waking of [
       // A is frozen; its run goes on to its end and gives the session back - what A does after
       // that (the run resolving, the chat's save) waits for it to wake.
       await freeze(a)
+      await writes(true)
       step.open()
       await expect(answers(b).last()).toHaveText('First job done.')
       await expect(note(b)).toHaveCount(0)
@@ -416,6 +423,7 @@ for (const waking of [
       ])
 
       // A wakes and saves its turn late: in its place, before B's.
+      await writes(false)
       expect(await waking.wakeA(a)).toBeGreaterThan(0)
       const inOrder = [
         'user: hello',

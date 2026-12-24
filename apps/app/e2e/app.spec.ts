@@ -111,12 +111,10 @@ test('a chat run end to end; a reload keeps the key (vault) and the chat (histor
   expect(executor.system).toContain('Answer in the language of the user')
   expect(executor.tools).toEqual(expect.arrayContaining(['run_js', 'run_sql', 'sql_tables']))
 
-  // The answer shows while the run is still going; the chat is saved once it is over, and then
-  // the list beside it has it. A reload before that leaves the turn out.
+  // The answer is saved as it shows, and then the list beside the chat has it.
   await expect(page.locator('.awr-history__title')).toHaveText(['What is the capital of France?'])
-  // Not before the saved chat has the answer: it shows first, and a page loaded in between reads
-  // "Interrupted" - a save through the storage switch takes long enough to meet (a follow-up for
-  // the app, MAINTAINERS.md).
+  // Not before the saved chat has the answer: the write takes a moment, and a page loaded within
+  // it reads "Interrupted" (MAINTAINERS.md, "A reload right after an answer").
   await expect.poll(() => answerSaved(page, 'Paris is the capital of France.')).toBe(true)
   await page.reload()
   await expect(answer(page)).toHaveText('Paris is the capital of France.')

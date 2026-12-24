@@ -361,3 +361,74 @@ test('drafts: a finished turn that left a call or a request open is settled too'
   // Settled once: the next read changes nothing.
   assert.equal(asLoaded(read), read)
 })
+
+// The row of a call and the request to allow it are told apart, so a chat saved as the request came
+// may or may not hold the row. Read again, both are the same turn.
+const asks = (name: string, input: unknown, more: object = {}) =>
+  ({
+    type: 'tool.approval-requested',
+    id: `ask-${name}-${JSON.stringify(input)}`,
+    name,
+    input,
+    readOnly: false,
+    step,
+    ...more,
+  }) as unknown as AgentEvent
+const calls = (name: string, input: unknown) =>
+  ({ type: 'step.tool-call', step, name, input }) as AgentEvent
+const readBack = (...events: AgentEvent[]) => answerOf(reload(events.reduce(event, running())))
+const rows = (m: ChatMessage) =>
+  m.steps?.[0].toolCalls.map((c) => [c.name, c.input, c.unfinished ?? false])
+
+test('drafts: a call that waits for consent had not begun: read again it has no row, whichever was told first', () => {
+  const code = { code: '1 + 2' }
+  for (const events of [
+    [calls('run_js', code), asks('run_js', code)],
+    [asks('run_js', code), calls('run_js', code)],
+    [asks('run_js', code)],
+  ]) {
+    const read = readBack(...events)
+    assert.deepEqual(rows(read), [])
+    assert.deepEqual(
+      read.approvals?.map((a) => [a.name, a.status, a.unanswered]),
+      [['run_js', 'denied', true]],
+    )
+    assert.deepEqual([read.steps?.[0].status, read.steps?.[0].blocked], ['done', true])
+    assert.equal(asLoaded(read), read)
+  }
+  // A model on the device may name more than the tool takes: the request has what it takes.
+  const said = calls('run_js', { code: '1 + 2', why: 'to add' })
+  assert.deepEqual(rows(readBack(said, asks('run_js', code))), [])
+})
+
+test('drafts: only the call that waits is left out', () => {
+  const one = { path: '/1' }
+  const two = { path: '/2' }
+  // The same call made twice: the one that ran keeps its row.
+  const ran = { type: 'step.tool-result', step, name: 'write', output: 'ok', ok: true }
+  assert.deepEqual(
+    rows(readBack(calls('write', one), ran as AgentEvent, calls('write', one), asks('write', one))),
+    [['write', one, false]],
+  )
+  // Of two under way, the one asked about.
+  assert.deepEqual(rows(readBack(calls('write', one), calls('write', two), asks('write', one))), [
+    ['write', two, true],
+  ])
+  // Asked by a call that was running already - a program writing a file, under the file tool's
+  // name or about something else: that call stays, not finished.
+  const program = calls('run_js', { code: 'write()' })
+  assert.deepEqual(rows(readBack(program, asks('write', one))), [
+    ['run_js', { code: 'write()' }, true],
+  ])
+  assert.deepEqual(rows(readBack(calls('write', two), asks('write', one))), [['write', two, true]])
+  // A helper's request is not about this step's own calls.
+  const helper = { subagent: { id: 'h', depth: 1 } }
+  assert.deepEqual(rows(readBack(calls('write', one), asks('write', one, helper))), [
+    ['write', one, true],
+  ])
+  // Answered, the call began.
+  const allowed = { type: 'tool.approval-resolved', id: 'ask-write-{"path":"/1"}', approved: true }
+  assert.deepEqual(rows(readBack(calls('write', one), asks('write', one), allowed as AgentEvent)), [
+    ['write', one, true],
+  ])
+})
