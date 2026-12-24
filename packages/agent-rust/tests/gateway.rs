@@ -4284,7 +4284,9 @@ async fn guard_a_visitors_rows_are_under_the_visitors_own_owner() {
 async fn a_removed_session_s_conversation_leaves_the_storage_too() {
     // Removed by the process that ran it, and by one that only read it from the store.
     for restart in [false, true] {
-        let dir = store_dir("removed");
+        // A directory of its own: what one round left there would be restored by the next, and
+        // room would be made by removing that instead.
+        let dir = store_dir(&format!("removed-{restart}"));
         let (storage, setup) = in_storage(Some(dir.clone()));
         let one_room = |o: &mut GatewayOptions| o.max_sessions = 1;
         let mut s = served_with(one_room, setup.clone()).await;
@@ -4296,15 +4298,13 @@ async fn a_removed_session_s_conversation_leaves_the_storage_too() {
             s = served_with(one_room, setup).await;
         }
         let second = one_turn(&s).await;
-        for _ in 0..500 {
-            if stored(&storage, OPERATOR_OWNER, &first).await.is_empty() {
-                break;
-            }
-            tokio::time::sleep(Duration::from_millis(10)).await;
-        }
+        // The removal was queued before anything of the second session, and `shutdown` waits for
+        // the queue: nothing to wait for by the clock.
+        s.gateway.shutdown().await;
         assert!(
             stored(&storage, OPERATOR_OWNER, &first).await.is_empty(),
-            "{restart}"
+            "{restart} {:?}",
+            stored(&storage, OPERATOR_OWNER, &first).await
         );
         assert_eq!(stored(&storage, OPERATOR_OWNER, &second).await.len(), 2);
         drop(s);
