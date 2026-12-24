@@ -8,6 +8,7 @@
 import { patchEquivalence } from '../../agent-protocol/storage/src/patch-equivalence.ts'
 import { ConformanceStore } from '../src/conformance.ts'
 import { StoreCore } from '../src/core.ts'
+import * as full from '../src/full.ts'
 import * as idb from '../src/idb.ts'
 import * as lib from '../src/index.ts'
 import * as move from '../src/move/index.ts'
@@ -291,6 +292,7 @@ Object.assign(globalThis, {
     ConformanceStore,
     patchEquivalence,
     StoreCore,
+    full,
     Sha256,
     idb,
     harness,

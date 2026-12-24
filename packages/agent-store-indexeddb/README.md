@@ -98,6 +98,16 @@ need it: a call is one transaction. `./conformance` has `ConformanceStore`, the 
   another tab, are blanked by `tombstones.scrub`: `open` runs it once, 3 s after the opening
   (`scrubAfter`), 100 rows a transaction, and `scrubTombstones()` runs it on demand. What the
   browser's engine still holds on disk before it compacts is out of this package's reach.
+- **A delete goes through at the quota** (the contract, "A delete on a full store"). Chromium
+  there refuses any transaction that puts, however small, and takes one that only removes. A
+  refused delete (or scrub) is made again as removals only; the tombstones' marks are held in
+  `localStorage` under `dudko-agent-store:<database>:mark:…` until they are written (at once if
+  there is room, else by a later delete or opening). Without `localStorage` the delete answers
+  `quota_exceeded` and nothing of it happens: a host says so. A host that removes the database
+  itself, not through `deleteDatabase`, loses nothing: the marks of a database that is gone are
+  dropped at the next opening. Rows of a few tens of kilobytes live in the engine's own log, and
+  their room comes back only when the browser next compacts it; blob parts are files and go at
+  once.
 - **Cursors** are bound to their operation and to a hash of the owner and the arguments.
 - **Durability** is the browser's default (relaxed in Chromium): a committed call survives a crash
   of the page, a crash of the machine may lose the last moments. An app that cannot afford an
@@ -304,7 +314,8 @@ app's OWN modules that can write to the old data after the bump (`dropKnowledgeV
 `updateSettings`): `e2e/move-late.spec.ts` runs them after each store was moved.
 `e2e/move-room.spec.ts` (the estimate, `discard`) and `e2e/move-quota.spec.ts` (a real quota, lowered
 with the DevTools protocol, in a persistent context: the default one keeps IndexedDB in memory and
-does not enforce it) cover the room; `e2e/move-unreadable.spec.ts` the Blobs that cannot be read;
+does not enforce it) cover the room; `e2e/full.spec.ts` the deletes and the scrub at the quota,
+with the marks; `e2e/move-unreadable.spec.ts` the Blobs that cannot be read;
 `tests/move-versions.test.ts` reads the version constants out of the sources and compares them with
 `PREVIOUS_VERSIONS` and `OLD_DATABASES`, and `tests/move-resumable.test.ts` holds the run flag to the
 core's `resolveResume`.

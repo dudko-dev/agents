@@ -2,7 +2,7 @@
 // skills / lessons / memory facts, and settings.
 import type { StoreCore, Tx } from './core.ts'
 import { prefixUpperBound, top, type KeyPart } from './keys.ts'
-import { asInt, dec, enc, readOp, writeOp, type Op } from './op.ts'
+import { asInt, dec, deleteOp, enc, readOp, writeOp, type Op } from './op.ts'
 import {
   base64ToBytes,
   bytesToBase64,
@@ -324,7 +324,7 @@ export const opsOfRecords = (c: StoreCore): Record<string, Op> => {
     const prev = await fileRow(tx, owner, ns, path)
     if (prev === null || prev.deleted_at != null) return { deleted: false }
     await c.tombstone(tx, 'files', [owner, ns, path], owner)
-    await c.dropRefs(tx, owner, 'file', refId(ns, path))
+    await c.dropRefs(tx, owner, 'file', refId(ns, path), prev.updated_at as number)
     tx.notice({ kind: 'files', op: 'delete', key: path, namespace: ns })
     return { deleted: true }
   }
@@ -376,7 +376,7 @@ export const opsOfRecords = (c: StoreCore): Record<string, Op> => {
         tx.notice({ kind, op: 'put', key: id })
         return { changeSeq: s.seq, updatedAt: s.at }
       }),
-      [`${name}.delete`]: writeOp([tableName], async (tx, a, owner) => {
+      [`${name}.delete`]: deleteOp([tableName], async (tx, a, owner) => {
         const id: string = a.id
         const prev = await rowOf(tx, owner, id)
         if (prev === null || prev.deleted_at != null) return { deleted: false }
@@ -458,16 +458,16 @@ export const opsOfRecords = (c: StoreCore): Record<string, Op> => {
     'runs.listInterrupted': readOp(['runs'], runsListInterrupted),
     'runs.journalRead': readOp(['run_journal'], journalRead),
     'runs.save': writeOp(['runs'], runSave),
-    'runs.delete': writeOp(['runs', 'run_journal'], runDelete),
+    'runs.delete': deleteOp(['runs', 'run_journal'], runDelete),
     'runs.journalAppend': writeOp(['run_journal'], journalAppend),
     'files.get': readOp(['files'], fileGet),
     'files.list': readOp(['files'], fileList),
     'files.put': writeOp(['files', 'blobs', 'blob_parts', 'blob_refs'], filePut),
-    'files.delete': writeOp(['files', 'blobs', 'blob_refs'], fileDelete),
+    'files.delete': deleteOp(['files', 'blobs', 'blob_parts', 'blob_refs'], fileDelete),
     'kv.get': readOp(['kv'], kvGet),
     'kv.list': readOp(['kv'], kvList),
     'kv.put': writeOp(['kv'], kvPut),
-    'kv.delete': writeOp(['kv'], kvDelete),
+    'kv.delete': deleteOp(['kv'], kvDelete),
   }
   for (const g of GROUPS) Object.assign(ops, group(g))
   return ops

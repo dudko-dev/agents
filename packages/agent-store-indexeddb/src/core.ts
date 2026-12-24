@@ -46,7 +46,8 @@ import {
   type Row,
   type TableDef,
 } from './tables.ts'
-import { blanked } from './tombstone.ts'
+import { blanked, SYNCED } from './tombstone.ts'
+import { dropMarks, heldMarks, holdMarks, type Kept, type Mark } from './full.ts'
 import { intactBlob, lensOf, type Args, type Op } from './op.ts'
 import { ArgsValidator, requireArgs } from './validate.ts'
 
@@ -96,6 +97,13 @@ const rangeOf = (o: RangeOpts): IDBKeyRange | null => {
     throw e
   }
 }
+
+/** Tombstones one transaction writes from the marks of a delete on a full store. */
+const MARK_BATCH = 200
+
+/** The browser refused a transaction for lack of room. */
+const isFull = (e: unknown): boolean =>
+  e instanceof StorageError && e.code === ErrorCode.quotaExceeded
 
 /** The most chats whose number of messages is remembered. */
 export const COUNTS_MAX = 256
@@ -148,6 +156,8 @@ export class Tx {
   readonly pending: StorageNotice[] = []
   /** Run once the transaction has committed, and only then. */
   readonly committed: (() => void)[] = []
+  /** In a transaction that may only remove (full.ts): what it did not write; else null. */
+  kept: Kept | null = null
   readonly raw: RawTx
   readonly #crashAt: number | null
 
@@ -188,7 +198,35 @@ export class Tx {
    * reference counts a row.
    */
   async put(t: TableDef, r: Row): Promise<void> {
+    if (this.kept !== null) return this.#keepBack(t, r, false)
     await this.raw.objectStore(t.name).put(rowToStored(t, r))
+  }
+
+  /** `put` of a tombstone made now: kept back, it gets its change number when it is written. */
+  async bury(t: TableDef, r: Row): Promise<void> {
+    if (this.kept !== null) return this.#keepBack(t, r, true)
+    await this.put(t, r)
+  }
+
+  /**
+   * A write a delete makes, in a transaction that may only remove: a tombstone's row goes now and
+   * the tombstone is kept back as a mark. The owner's counter is taken again when it is written.
+   */
+  async #keepBack(t: TableDef, r: Row, stamp: boolean): Promise<void> {
+    const kept = this.kept!
+    if ((SYNCED as readonly string[]).includes(t.name) && r.deleted_at != null) {
+      kept.marks.push({ table: t.name, row: r, stamp })
+      await this.del(
+        t,
+        t.pk.map((column) => r[column] as KeyPart),
+      )
+    } else if (t.name === 'chats') {
+      kept.headers.push(r)
+    } else if (t.name === 'blobs') {
+      kept.touches.push(r)
+    } else if (t.name !== 'owner_state') {
+      throw new Error(`${t.name}: not a write that a delete makes`)
+    }
   }
 
   async del(t: TableDef, pk: KeyPart[]): Promise<void> {
@@ -308,6 +346,9 @@ export class StoreCore {
    * quota, a disk error). The call fails, and nothing of it is written or told.
    */
   abortBeforeCommit = false
+
+  /** Armed by a test: run between the transaction that only removes and the one of the marks. */
+  afterRemoveOnly: (() => void) | null = null
 
   /** The notices of committed calls, until someone takes them (only with `recordNotices`). */
   readonly notices: StorageNotice[] = []
@@ -433,6 +474,8 @@ export class StoreCore {
       }
       this.#db = db
       await this.#checkVersion()
+      // Before anything is read: what was deleted on a full store has its tombstone again.
+      await this.finishMarks()
     } catch (e) {
       if (e instanceof StorageError) {
         this.refused = e.message
@@ -560,7 +603,142 @@ export class StoreCore {
     const stores = def.write
       ? [...new Set([...def.stores, 'meta', 'owner_state'])]
       : [...def.stores]
-    return this.#run(stores, def.write, (tx) => def.run(tx, args, owner))
+    const run = () => this.#run(stores, def.write, (tx) => def.run(tx, args, owner))
+    if (!def.frees) return run()
+    let result: unknown
+    try {
+      result = await run()
+    } catch (e) {
+      if (!isFull(e)) throw e
+      return this.#removeOnly(stores, (tx) => def.run(tx, args, owner), e)
+    }
+    // There is room: what an earlier delete on a full store could not write goes in now.
+    await this.finishMarks()
+    return result
+  }
+
+  // ---- a full store (full.ts)
+
+  /**
+   * A delete the browser refused for lack of room, made again removing only. The marks of its
+   * tombstones are held before the transaction commits and dropped if it does not, so what was
+   * deleted is either whole or gone with its marks held; then they are written, if there is room
+   * now. Where the marks cannot be held the delete fails as it did.
+   */
+  async #removeOnly(
+    stores: string[],
+    body: (tx: Tx) => Promise<unknown>,
+    refused: unknown,
+  ): Promise<unknown> {
+    let key: string | null = null
+    let counters: [string, number][] = []
+    let kept: Kept = { marks: [], headers: [], touches: [] }
+    let result: unknown
+    try {
+      result = await this.#run(stores, true, async (tx) => {
+        tx.kept = { marks: [], headers: [], touches: [] }
+        const r = await body(tx)
+        kept = tx.kept
+        if (kept.marks.length > 0) {
+          counters = await this.#counters(tx, kept.marks)
+          key = holdMarks(this.name, counters, kept.marks)
+          if (key === null) throw refused
+        }
+        return r
+      })
+    } catch (e) {
+      if (key !== null) dropMarks(key)
+      throw isFull(e) ? refused : e
+    }
+    this.afterRemoveOnly?.()
+    if (key !== null) {
+      // No room yet: the marks stay, and the next opening or delete writes them.
+      await this.#writeMarks(key, counters, kept.marks, kept).catch(() => {})
+    }
+    return result
+  }
+
+  /** Each owner's change counter, as this transaction found it (it writes none). */
+  async #counters(tx: Tx, marks: Mark[]): Promise<[string, number][]> {
+    const out: [string, number][] = []
+    for (const owner of new Set(marks.map((m) => m.row.owner_id as string))) {
+      out.push([owner, await this.#counter(tx, owner)])
+    }
+    return out
+  }
+
+  async #counter(tx: Tx, owner: string): Promise<number> {
+    const row = await tx.get(table('owner_state'), [owner])
+    return (row?.change_seq as number | null | undefined) ?? 0
+  }
+
+  /**
+   * Writes the tombstones of the marks under `key`, a batch a transaction, and drops the entry. A
+   * mark writes only where no row has its key: the delete did not commit, or the person has made
+   * the same key again since - either way the row stays and the mark goes. `now` is what the call
+   * that made the marks also has to write.
+   */
+  async #writeMarks(
+    key: string,
+    counters: [string, number][],
+    marks: Mark[],
+    now?: Kept,
+  ): Promise<void> {
+    const stores = [...SYNCED, 'blobs', 'meta', 'owner_state']
+    for (let from = 0; from === 0 || from < marks.length; from += MARK_BATCH) {
+      await this.#run(stores, true, async (tx) => {
+        // Another database under this name (deleted, and made again): its counter began again.
+        for (const [owner, at] of counters) if ((await this.#counter(tx, owner)) < at) return
+        const sequences = new Map<string, Awaited<ReturnType<StoreCore['sequence']>>>()
+        const sequenceOf = async (owner: string) => {
+          let s = sequences.get(owner)
+          if (!s) sequences.set(owner, (s = await this.sequence(tx, owner)))
+          return s
+        }
+        for (const mark of marks.slice(from, from + MARK_BATCH)) {
+          const t = table(mark.table)
+          const pk = t.pk.map((column) => mark.row[column] as KeyPart)
+          if ((await tx.get(t, pk)) !== null) continue
+          const owner = mark.row.owner_id as string
+          const row = mark.stamp
+            ? { ...mark.row, change_seq: (await sequenceOf(owner)).stamp().seq }
+            : mark.row
+          tx.tick()
+          await tx.put(t, row)
+        }
+        if (now && from + MARK_BATCH >= marks.length) {
+          for (const header of now.headers) {
+            const t = table('chats')
+            const owner = header.owner_id as string
+            const chat = await tx.get(t, [owner, header.id as string])
+            if (chat === null || chat.deleted_at != null) continue
+            chat.content_at = Math.max(chat.content_at as number, header.content_at as number)
+            chat.change_seq = (await sequenceOf(owner)).stamp().seq
+            chat.updated_at = header.updated_at
+            await tx.put(t, chat)
+          }
+          for (const touch of now.touches) {
+            const t = table('blobs')
+            const blob = await tx.get(t, [touch.owner_id as string, touch.sha256 as string])
+            if (blob === null) continue
+            if ((touch.last_touched as number) <= (blob.last_touched as number)) continue
+            await tx.put(t, { ...blob, last_touched: touch.last_touched })
+          }
+        }
+        for (const s of sequences.values()) await s.save()
+      })
+    }
+    dropMarks(key)
+  }
+
+  /**
+   * Writes the tombstones that deletes on a full store left as marks, as far as there is room.
+   * Never fails: what cannot be written stays for the next time.
+   */
+  async finishMarks(): Promise<void> {
+    for (const { key, counters, marks } of heldMarks(this.name)) {
+      await this.#writeMarks(key, counters, marks).catch(() => {})
+    }
   }
 
   /**
@@ -812,13 +990,43 @@ export class StoreCore {
     return out
   }
 
-  /** Releases every reference `holder` held. */
-  async dropRefs(tx: Tx, owner: string, kind: string, holder: string): Promise<void> {
+  /**
+   * Releases every reference `holder` held. A delete says when the holder was last written: on a
+   * full store the bytes then go with it (`#freeBlob`); otherwise the collector takes them after
+   * the grace.
+   */
+  async dropRefs(
+    tx: Tx,
+    owner: string,
+    kind: string,
+    holder: string,
+    writtenAt?: number,
+  ): Promise<void> {
     for (const sha of await this.holderRefs(tx, owner, kind, holder)) {
       tx.tick()
       await tx.del(table('blob_refs'), [owner, sha, kind, holder])
+      const full = tx.kept !== null && writtenAt !== undefined
+      if (full && (await this.#freeBlob(tx, owner, sha, writtenAt))) continue
       await this.touchBlob(tx, owner, sha)
     }
+  }
+
+  /**
+   * The one exception to the grace, on a full store only: the bytes a delete has just released go
+   * in its own transaction, if nothing else references them and nothing has touched them since
+   * their holder was written - a set stored again and not yet referenced stays.
+   */
+  async #freeBlob(tx: Tx, owner: string, sha: string, writtenAt: number): Promise<boolean> {
+    const held = await tx.count(table('blob_refs'), {
+      lower: [owner, sha],
+      upper: [owner, sha, top],
+    })
+    if (held > 0) return false
+    const blob = await tx.get(table('blobs'), [owner, sha])
+    if (blob === null || (blob.last_touched as number) > writtenAt) return false
+    await tx.delPrefix(table('blob_parts'), [owner, sha])
+    await tx.del(table('blobs'), [owner, sha])
+    return true
   }
 
   /**
@@ -834,7 +1042,7 @@ export class StoreCore {
     row.change_seq = s.seq
     row.updated_at = s.at
     row.deleted_at = s.at
-    await tx.put(t, blanked(tableName, row))
+    await tx.bury(t, blanked(tableName, row))
   }
 
   /**

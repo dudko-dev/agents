@@ -114,6 +114,33 @@ value of its type, the `x-tombstone` of [`spec/model.schema.json`](spec/model.sc
   after a row is rewritten (free pages and the write-ahead log of SQLite, the files of IndexedDB
   before they are compacted) is the engine's, not the contract's.
 
+### A delete on a full store
+
+A delete has to go through when the engine refuses writes for lack of room: it is how a person
+makes room. A browser at its quota takes a transaction that only removes and no other, so a backend
+on IndexedDB makes a refused delete again that way (the delete of each kind, and the scrub):
+
+- **All of what one delete removes goes in that one transaction** - a chat, all its messages and
+  their references - so it is whole or gone, never part of it.
+- **The tombstones are written after**, from **marks** held outside the database before the
+  transaction commits: the keys, the times and `legacyKey`, the database's name, the owner's change
+  counter - nothing of what was deleted. A mark that is not written yet counts as its tombstone for
+  whoever asks what was deleted, and is written when there is room: at the latest at the next
+  opening.
+- **A mark never touches a live row.** It writes a tombstone only where no row has its key; where
+  there is one - the transaction failed after the mark was held, or the same key was made again -
+  the mark is dropped. A delete that fails drops its mark at once. A damaged mark is ignored, and
+  deleting the database removes its marks.
+- **Where marks cannot be held** (no `localStorage`: a worker, storage refused), the delete fails
+  with `quota_exceeded`, and nothing of it happens.
+- **The one exception to the collector's grace.** On a full store only, the bytes a delete releases
+  go with it, if nothing else references them and nothing has touched them since the record that
+  held them was written (bytes stored again and not yet referenced stay). A delete made this way
+  cannot be undone by writing the reference back.
+- What a delete on a full store may leave behind: a chat's header keeps its `contentAt` and
+  `changeSeq` where a single message was deleted and there was no room to write the header, and
+  the engine may give the room of small rows back only when it next compacts its files.
+
 ### Rules that are easy to get wrong
 
 - **Order is by Unicode code point** (the order of the UTF-8 bytes) for every id, path and key.
@@ -144,7 +171,8 @@ value of its type, the `x-tombstone` of [`spec/model.schema.json`](spec/model.sc
   holds - complete or not - once they have not been **touched for more than 24 hours** (exactly
   24 h is kept). A blob's `lastTouched` is renewed by: `begin` (a new set, or a resume), `putPart`,
   `commit`, the same bytes stored again (`blobs.put`), and the **release of a reference** (a file
-  deleted or replaced by other bytes, a message or chat deleted or changed). So an upload that
+  deleted or replaced by other bytes, a message or chat deleted or changed). (The one exception to
+  the grace is a delete on a full store, above.) So an upload that
   takes days, the time between a commit and the file that holds the bytes, and a deletion that is
   undone within the day, never lose data. It only moves forward (a clock that went back does not
   make it earlier).

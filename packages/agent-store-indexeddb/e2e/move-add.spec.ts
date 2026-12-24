@@ -154,6 +154,55 @@ test('a second look takes only what is new or changed since the first: what was 
   expect(got.second.aside).toEqual([{ store: 'agent-app-chats.chats', key: 'chat-turns' }])
 })
 
+test('a mark of a delete on a full store counts as its tombstone, by the same times', async ({
+  lab,
+}) => {
+  await lab.evaluate(() => __old.seed())
+  await wipeOld(lab)
+  await lab.evaluate(async () => {
+    await __old.mutate.putChat('chat-marked', 'deleted, the tombstone not written yet')
+    await __old.mutate.putChat('chat-again', 'written after it was deleted')
+    await __old.mutate.putChat('chat-other', 'never deleted')
+    await __old.workspace.write('/notes/marked.md', 'deleted', 'utf8')
+  })
+  const versions = await oldVersions(lab)
+  const got = await lab.evaluate(async (versions) => {
+    const backend = (globalThis as any).__backend
+    // What a delete on a full store leaves (full.ts) until there is room: no row, a mark.
+    const mark = (table: string, key: Record<string, string>, at: number) => ({
+      table,
+      row: { owner_id: 'local', ...key, deleted_at: at, updated_at: at, change_seq: 0 },
+      stamp: true,
+    })
+    const later = Date.now() + 60_000
+    __lib.full.holdMarks(
+      'agent-app-store',
+      [['local', 1]],
+      [
+        mark('chats', { id: 'chat-marked' }, later),
+        mark('files', { ns: 'workspace', path: '/notes/marked.md' }, later),
+        mark('chats', { id: 'chat-again' }, 1),
+      ],
+    )
+    const report = await __lib.move.addFromIdb({
+      backend,
+      versions,
+      parseSkill: __old.parseSkillMarkdown,
+    })
+    const there = async (id: string) => (await backend.call('chats.get', { id })) !== null
+    return {
+      marked: await there('chat-marked'),
+      again: await there('chat-again'),
+      other: await there('chat-other'),
+      file: await backend.call('files.get', { ns: 'workspace', path: '/notes/marked.md' }),
+      left: report.left.map((l: any) => l.why),
+    }
+  }, versions)
+
+  expect(got).toMatchObject({ marked: false, again: true, other: true, file: null })
+  expect(got.left.filter((why: string) => why === 'deleted in the new store since')).toHaveLength(2)
+})
+
 test('the report names what it could not take as it is: the unreadable apart, what is kept aside by key', async ({
   lab,
 }) => {

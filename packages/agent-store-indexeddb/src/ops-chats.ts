@@ -4,7 +4,7 @@
 import type { StoreCore, Tx } from './core.ts'
 import { top } from './keys.ts'
 import { mergeChat, placeOrds, type ChatRecord, type StoredChat } from './merge.ts'
-import { asInt, dec, enc, readOp, writeOp, type Args, type Op } from './op.ts'
+import { asInt, dec, deleteOp, enc, readOp, writeOp, type Args, type Op } from './op.ts'
 import {
   compareCodePoints,
   ErrorCode,
@@ -202,7 +202,7 @@ export const opsOfChats = (c: StoreCore): Record<string, Op> => {
     for (const m of rows) {
       const msgId = m.msg_id as string
       await c.tombstone(tx, 'messages', [owner, id, msgId], owner)
-      await c.dropRefs(tx, owner, 'message', refId(id, msgId))
+      await c.dropRefs(tx, owner, 'message', refId(id, msgId), m.updated_at as number)
     }
     await c.tombstone(tx, 'chats', [owner, id], owner)
     tx.committed.push(() => c.counts.delete(countKey(owner, id)))
@@ -265,9 +265,11 @@ export const opsOfChats = (c: StoreCore): Record<string, Op> => {
   const messageDelete: Op['run'] = async (tx, a, owner) => {
     const chatId: string = a.chatId
     const msgId: string = a.msgId
-    if (!live(await messageRow(tx, owner, chatId, msgId))) return { deleted: false }
+    const message = await messageRow(tx, owner, chatId, msgId)
+    if (!live(message)) return { deleted: false }
     await c.tombstone(tx, 'messages', [owner, chatId, msgId], owner)
-    await c.dropRefs(tx, owner, 'message', refId(chatId, msgId))
+    const writtenAt = message!.updated_at as number
+    await c.dropRefs(tx, owner, 'message', refId(chatId, msgId), writtenAt)
     if (live(await chatRow(tx, owner, chatId))) {
       await c.touchChat(tx, owner, chatId, asInt(a.contentAt))
     }
@@ -627,9 +629,9 @@ export const opsOfChats = (c: StoreCore): Record<string, Op> => {
     'messages.list': readOp(['messages'], messageList),
     'chats.put': writeOp(['chats', 'messages'], put),
     'chats.rename': writeOp(['chats', 'messages'], rename),
-    'chats.delete': writeOp(ALL, del),
+    'chats.delete': deleteOp(ALL, del),
     'messages.put': writeOp(ALL, messagePut),
-    'messages.delete': writeOp(ALL, messageDelete),
+    'messages.delete': deleteOp(ALL, messageDelete),
     'messages.saveChat': writeOp(ALL, saveChat),
     'messages.patchChat': writeOp(ALL, patchChat),
   }

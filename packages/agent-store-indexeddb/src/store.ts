@@ -2,6 +2,7 @@
 // to the other tabs on a BroadcastChannel.
 import { StoreCore } from './core.ts'
 import type { StoreDetached } from './detached.ts'
+import { dropAllMarks } from './full.ts'
 import { deleteDatabase, versionOf } from './idb.ts'
 import type { StorageBackend, StorageNotice } from './ports.ts'
 
@@ -169,12 +170,15 @@ export class IndexedDbStorage implements StorageBackend {
   }
 
   /**
-   * Deletes the database `databaseName` and everything in it. Every connection to it, in any tab,
-   * closes (the instances of this page are refused from then on); the answer comes when the browser
-   * has deleted it. `blocked` is told if something keeps it waiting.
+   * Deletes the database `databaseName` and everything in it, with the marks of deletes on a full
+   * store that localStorage holds for it. Every connection to it, in any tab, closes (the
+   * instances of this page are refused from then on); the answer comes when the browser has deleted
+   * it. `blocked` is told if something keeps it waiting.
    */
-  static deleteDatabase(databaseName: string, blocked?: () => void): Promise<void> {
-    return deleteDatabase(databaseName, blocked)
+  static async deleteDatabase(databaseName: string, blocked?: () => void): Promise<void> {
+    dropAllMarks(databaseName)
+    await deleteDatabase(databaseName, blocked)
+    dropAllMarks(databaseName)
   }
 
   /**
