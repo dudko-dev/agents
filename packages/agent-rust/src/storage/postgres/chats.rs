@@ -13,6 +13,7 @@ use super::{
     optional_text, require_blobs, reserve, set_refs, stamp, text, transact,
 };
 use crate::storage::BlobHash;
+use crate::storage::checks;
 use async_trait::async_trait;
 use std::collections::{BTreeSet, HashMap};
 use tokio_postgres::Row;
@@ -592,6 +593,7 @@ async fn patch(tx: &mut Tx, owner: &str, patch: &PatchChat) -> StorageResult<Pat
 #[async_trait]
 impl super::super::ChatPort for PostgresStorage {
     async fn put_chat(&self, owner: &Owner, chat: ChatPut) -> StorageResult<ChatHeader> {
+        checks::json(&chat.usage)?;
         let owner = owner.as_str();
         transact!(self, Mode::Write(owner), |tx| put(&mut tx, owner, &chat)
             .await)
@@ -645,6 +647,7 @@ impl super::super::ChatPort for PostgresStorage {
 #[async_trait]
 impl MessagePort for PostgresStorage {
     async fn put_message(&self, owner: &Owner, message: MessagePut) -> StorageResult<Stamp> {
+        checks::json(&message.json)?;
         let owner = owner.as_str();
         transact!(self, Mode::Write(owner), |tx| put_message(
             &mut tx, owner, &message
@@ -705,12 +708,14 @@ impl MessagePort for PostgresStorage {
     }
 
     async fn save_chat(&self, owner: &Owner, chat: SaveChat) -> StorageResult<SavedChat> {
+        checks::json(&chat.usage)?;
         let owner = owner.as_str();
         transact!(self, Mode::Write(owner), |tx| save(&mut tx, owner, &chat)
             .await)
     }
 
     async fn patch_chat(&self, owner: &Owner, patch_chat: PatchChat) -> StorageResult<Patched> {
+        checks::json(&patch_chat.usage)?;
         let owner = owner.as_str();
         transact!(self, Mode::Write(owner), |tx| patch(
             &mut tx,

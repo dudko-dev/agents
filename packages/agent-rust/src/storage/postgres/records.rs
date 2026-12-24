@@ -7,6 +7,7 @@ use super::super::{
 use super::conn::{Mode, Tx, column};
 use super::text::{enc, json_text, json_value};
 use super::{PostgresStorage, bigint, millis, number, optional_text, stamp, transact};
+use crate::storage::checks;
 use async_trait::async_trait;
 use serde_json::Value;
 use tokio_postgres::Row;
@@ -167,6 +168,7 @@ impl RecordPort for PostgresStorage {
         key: RecordKey,
         json: Value,
     ) -> StorageResult<Stamp> {
+        checks::json(&json)?;
         let owner = owner.as_str();
         transact!(self, Mode::Write(owner), |tx| put_record(
             &mut tx, owner, kind, &key, &json
@@ -331,6 +333,7 @@ impl SettingsPort for PostgresStorage {
         key: RecordKey,
         json: Value,
     ) -> StorageResult<Stamp> {
+        checks::json(&json)?;
         let owner = owner.as_str();
         transact!(self, Mode::Write(owner), |tx| put_setting(
             &mut tx,

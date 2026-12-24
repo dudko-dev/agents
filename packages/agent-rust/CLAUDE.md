@@ -223,8 +223,7 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   transaction's set-up: the search path and the owner, local to it; the owner's advisory lock),
   `schema` (the tables, the policies, the migrations, the check of the application's role, the
   vector tables), `text` (U+0000 and JSON), one file per group of ports (`chats`, `runs`, `files`,
-  `records`, `search`, `store`), `limits` (the arguments the contract refuses), `hooks` (the
-  conformance hooks), `bytes` (`ByteStore`,
+  `records`, `search`, `store`), `hooks` (the conformance hooks), `bytes` (`ByteStore`,
   `FsByteStore`) and `s3` (`S3ByteStore`, signed with the Bedrock provider's `sign_v4`).
   `src/bin/storage_postgres_harness.rs` serves it to the contract's runner;
   `tests/storage_postgres.rs` runs the runner with pgvector and without, the merge cases, the
@@ -360,8 +359,8 @@ version (0.1.0) is published by the owner by hand.
 What the `.crate` carries is `Cargo.toml`'s `exclude`: the library's sources, the README (its
 examples are doc tests, so they must compile from the packaged crate alone), `LICENSE`,
 `CHANGELOG.md` and `Cargo.lock`. The tests (Node helpers, `packages/test-servers`), `tools/`,
-`project.json` and EVERY binary stay out: `conformance_harness`, `gateway`, `storage_harness` and
-`storage_sqlite_harness` are agent-protocol's conformance fixtures (a scripted model id, a placeholder
+`project.json` and EVERY binary stay out: `conformance_harness`, `gateway`, `storage_harness`,
+`storage_sqlite_harness` and `storage_postgres_harness` are agent-protocol's conformance fixtures (a scripted model id, a placeholder
 key, toy tools, a test clock), not programs for `cargo install`; cargo drops a target whose file
 is not packaged (the warnings "ignoring test / binary ... not included in the published package"
 are expected), and the gateway ships as the library's `gateway` feature. Check a change to it with `cargo package
@@ -793,8 +792,8 @@ models past the cap kept as bytes; in the byte stores no part of a name leading 
 files `0600` / `0700`, an object never rewritten, parts read back only at their size, an orphan
 collected only past the grace, S3 signed only over `https` (or loopback) with no redirect
 followed; the limits of `spec/ports.json` no type holds refused before anything is done
-A change
-to one needs its mutation check again. Those two concurrency tests hold the
+(`checks`); a JSON column nested past `checks::MAX_DEPTH` not parsed, and one past `serde_json`'s
+127 levels parsed on a thread with the stack for it. A change to one needs its mutation check again. Those two concurrency tests hold the
 tables back until every writer waits: a test that only starts them together passes without the
 lock it is there for.
 

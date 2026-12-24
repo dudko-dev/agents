@@ -82,7 +82,7 @@ storage-sqlite = ["dep:rusqlite", "serde_json/unbounded_depth"]
 gateway-postgres = ["gateway", "dep:tokio-postgres", "dep:tokio-postgres-rustls", "dep:rustls", "dep:rustls-native-certs"]
 # The storage ports in Postgres (`dudko_agent::storage::postgres`). Off by default - pulls the
 # Postgres client in; no crate the shared gateway store does not use already.
-storage-postgres = ["dep:tokio-postgres", "dep:tokio-postgres-rustls", "dep:rustls", "dep:rustls-native-certs"]
+storage-postgres = ["dep:tokio-postgres", "dep:tokio-postgres-rustls", "dep:rustls", "dep:rustls-native-certs", "serde_json/unbounded_depth"]
 
 [dependencies]
 async-stream = "0.3"
