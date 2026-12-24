@@ -1169,6 +1169,37 @@ assert!(store.get_chat(&me, &Id::new("trip")?).await?.is_some());
 # }
 ```
 
+### In a SQLite file
+
+With the cargo feature `storage-sqlite` (off by default), `storage::sqlite::SqliteStorage` keeps
+all of it in one file. SQLite's C sources are compiled in, so the build needs a C compiler.
+
+```sh
+cargo add dudko-agent --features storage-sqlite
+```
+
+```rust,ignore
+use dudko_agent::storage::sqlite::SqliteStorage;
+use dudko_agent::storage::{ChatPort, Owner, PageRequest, StorePort};
+
+let store = SqliteStorage::open("data/agent.db").await?;
+let chats = store.list_chats(&Owner::local(), PageRequest::default()).await?;
+store.close().await?;
+```
+
+- **Several processes** may open one file: each write waits its turn
+  (`SqliteOptions::busy_timeout`, 15 seconds unless you say otherwise). Change notices
+  (`StorePort::notices`) tell of this process's own writes only.
+- **Blobs** are files in a directory beside the database (`agent.db-blobs`), on the disk before
+  the row that names them is committed. Back up or move both together.
+- **Deleted data does not stay** in the files: freed space is filled with zeros, and the
+  write-ahead log is emptied when the store has been idle and when it closes.
+- **Versions:** an older store is migrated when it is opened; one a newer release wrote is refused
+  (`schema_too_new`) and left untouched.
+- **The same file as in Dart:** the schema is that of the Dart package
+  `dudko_agent_store_sqlite`; a file either made opens in the other.
+- A value nested more than 127 deep is refused (`invalid_argument`): it could not be read back.
+
 The agent's own memory and the gateway keep their data as before: they do not use these ports yet.
 
 ## The HTTP + SSE gateway

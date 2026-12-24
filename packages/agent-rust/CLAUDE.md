@@ -216,6 +216,18 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   (`tests/helpers/storage_merge_cases.ts`), the merge, position and legacy-key fixtures, and the
   operations' arguments against `spec/ports.json`; it needs Node and `pnpm install`. Nothing else
   of the crate uses the ports yet.
+- `src/storage/sqlite/` — ONLY with the cargo feature `storage-sqlite` (rusqlite, SQLite compiled
+  in): `schema` (version 1, COPIED statement for statement from the Dart store's
+  `packages/agent-store-sqlite-dart/lib/src/schema.dart`, and the migrator: change the two
+  together, a new version with a step in each), `db` (the connection, its transactions, the
+  shared statements), `blob_files` (the Dart store's layout beside the database), `chats`,
+  `records`, `blobs`, `search`, `conformance` (the test hooks, on a second connection) and `mod`
+  (the store's one thread, which also scrubs old tombstones and empties the log when idle). Its
+  harness is `src/bin/storage_sqlite_harness.rs`; `tests/storage_sqlite.rs` runs the contract
+  over it, the guards, three processes on one file, and one file in Rust and Dart:
+  `tests/helpers/dart_store_harness.dart` is built in a temporary package around the Dart store.
+  That one test needs a Dart SDK and pub.dev; without `dart` (or `DART`) it says it was skipped,
+  and fails where `DUDKO_REQUIRE_DART` is set (the "Rust core" job).
 - `src/mcp/` — the MCP client (`connect_mcp_http`), hand-written on `reqwest` as the Dart port's
   is on `http` (no MCP SDK crate): `transport` (Streamable HTTP in both revisions and HTTP+SSE:
   the JSON-RPC exchange, the bounds, the deadlines, `mcp_http_client` - the client that follows
@@ -333,8 +345,8 @@ version (0.1.0) is published by the owner by hand.
 What the `.crate` carries is `Cargo.toml`'s `exclude`: the library's sources, the README (its
 examples are doc tests, so they must compile from the packaged crate alone), `LICENSE`,
 `CHANGELOG.md` and `Cargo.lock`. The tests (Node helpers, `packages/test-servers`), `tools/`,
-`project.json` and EVERY binary stay out: `conformance_harness`, `gateway` and
-`storage_harness` are agent-protocol's conformance fixtures (a scripted model id, a placeholder
+`project.json` and EVERY binary stay out: `conformance_harness`, `gateway`, `storage_harness` and
+`storage_sqlite_harness` are agent-protocol's conformance fixtures (a scripted model id, a placeholder
 key, toy tools, a test clock), not programs for `cargo install`; cargo drops a target whose file
 is not packaged (the warnings "ignoring test / binary ... not included in the published package"
 are expected), and the gateway ships as the library's `gateway` feature. Check a change to it with `cargo package
@@ -349,7 +361,9 @@ non-commercial. `tools/check_licenses.py` enforces it in CI; a new licence is ad
 on purpose, never to make a red job green. TLS is rustls with the system's roots (no OpenSSL, no
 bundled root list). The `sandbox` feature's `rquickjs` (MIT) carries QuickJS - quickjs-ng, MIT,
 compiled from its C sources by `rquickjs-sys`'s build script (without `quickjs-libc`: no `std` /
-`os`); its `.crate` also holds a vendored wasi-libc for wasm targets, never built here.
+`os`); its `.crate` also holds a vendored wasi-libc for wasm targets, never built here. The
+`storage-sqlite` feature's `rusqlite` / `libsqlite3-sys` (MIT) compile SQLite (public domain)
+from the sources in their `.crate` (the `bundled` feature), never the system's library.
 
 ## Security guards
 
@@ -732,6 +746,17 @@ persons' in one store: the contract's rules are guards (an owner sees nothing of
 operation is one transaction, a tombstone keeps nothing but its key, a blob is read only when
 complete and collected only when nothing holds it, the argument checks). The contract's scenarios
 and fixtures are their tests; a change to one needs its mutation check again.
+
+The SQLite store (`src/storage/sqlite/`, `tests/storage_sqlite.rs` and the modules' own tests,
+`guard_*`) adds the promises of a file, each with a test and a mutation check: WAL, a write starts
+with `BEGIN IMMEDIATE` and waits `busy_timeout`, a read never takes the write lock,
+`secure_delete` and `synchronous = FULL`, the log emptied when idle and on close without waiting
+for anyone, a newer store refused before anything of it is touched (by the header, then `meta`,
+and again under every write's lock), data without a version never stamped, a blob judged by its
+files (never empty bytes for one that is gone or cut; nothing may refer to it; new bytes heal it),
+files and their directories flushed before the commit, orphans and temporary files swept under
+the write lock, a value too deep to read back refused. A change to one needs its mutation check
+again.
 
 Never put a key in a test, a fixture or a log: `ProviderModelSpec`'s `Debug` leaves the key and the
 headers out, and the secret-scan test builds its key-shaped strings at run time.

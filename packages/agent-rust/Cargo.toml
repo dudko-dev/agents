@@ -44,10 +44,15 @@ path = "src/lib.rs"
 name = "conformance_harness"
 path = "src/bin/conformance_harness.rs"
 
-# The storage contract's harness over the backend in memory.
+# The storage contract's harness over the backend in memory, and over the SQLite one.
 [[bin]]
 name = "storage_harness"
 path = "src/bin/storage_harness.rs"
+
+[[bin]]
+name = "storage_sqlite_harness"
+path = "src/bin/storage_sqlite_harness.rs"
+required-features = ["storage-sqlite"]
 
 # The HTTP + SSE gateway of agent-protocol with the conformance profile's agent.
 [[bin]]
@@ -63,6 +68,9 @@ gateway = ["dep:axum", "dep:hyper", "dep:hyper-util", "dep:subtle"]
 # default - it compiles QuickJS's C sources (a C compiler at build time), and the default build
 # gains nothing.
 sandbox = ["dep:rquickjs"]
+# The storage ports over a SQLite file (`dudko_agent::storage::sqlite`). Off by default - it
+# compiles SQLite's C sources (a C compiler at build time), and the default build gains nothing.
+storage-sqlite = ["dep:rusqlite"]
 # A store several gateway processes share (`dudko_agent::gateway::postgres`): Postgres, as the
 # swarm keeps its sessions, runs and rate buckets. Off by default - pulls the Postgres client in.
 gateway-postgres = ["gateway", "dep:tokio-postgres", "dep:tokio-postgres-rustls", "dep:rustls", "dep:rustls-native-certs"]
@@ -90,6 +98,9 @@ icu_normalizer = { version = "2", default-features = false, features = ["compile
 # QuickJS's own C sources with `cc` (no `quickjs-libc`: no std / os module). `loader` for the
 # module resolver that refuses every path.
 rquickjs = { version = "0.15", default-features = false, features = ["std", "loader"], optional = true }
+# SQLite for the `storage-sqlite` feature: rusqlite (MIT) and libsqlite3-sys (MIT), which compiles
+# the SQLite it carries (public domain). `cache`: prepared statements are kept.
+rusqlite = { version = "0.44", default-features = false, features = ["bundled", "cache"], optional = true }
 # A private key as the signer of an enterprise client assertion (`mcp/enterprise_key.rs`). In the
 # tree already through rustls: no new crate, only direct use.
 ring = "0.17"

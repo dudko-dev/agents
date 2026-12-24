@@ -962,7 +962,8 @@ impl<B: ConformanceBackend> Harness<B> {
     }
 
     /// Serve the runner over stdio until stdin closes: a first line that names the backend, then
-    /// an answer for every request line. Nothing else may be written to stdout.
+    /// an answer for every request line. Nothing else may be written to stdout. The backend is
+    /// closed at the end.
     pub async fn serve(mut self, name: &str, version: &str) -> std::io::Result<()> {
         let mut out = tokio::io::stdout();
         let hello = json!({ "harness": { "backend": name, "version": version } });
@@ -1000,7 +1001,7 @@ impl<B: ConformanceBackend> Harness<B> {
             out.write_all(line(&reply).as_bytes()).await?;
             out.flush().await?;
         }
-        Ok(())
+        self.backend.close().await.map_err(std::io::Error::other)
     }
 }
 

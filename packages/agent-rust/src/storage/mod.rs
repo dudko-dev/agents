@@ -27,6 +27,8 @@ mod memory;
 mod merge;
 mod ports;
 pub mod rows;
+#[cfg(feature = "storage-sqlite")]
+pub mod sqlite;
 mod types;
 
 pub use clock::Clock;
