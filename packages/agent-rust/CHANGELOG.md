@@ -9,6 +9,9 @@
 - Cargo feature `storage-sqlite` (off by default): `storage::sqlite::SqliteStorage`, the storage
   ports over one SQLite file (compiled in through `rusqlite`), with blobs as files beside it. The
   schema is the Dart SQLite store's, so one file opens in both.
+- `storage::search`: search of files and past chats over the storage ports - the contract's words
+  (`t1-basic`) and pieces, BM25F, fusion with a ranking by vectors - with the order of results the
+  contract's fixtures hold (`StoredSearch`, `SearchIndex`).
 - `serde_json` is built with `float_roundtrip`: a number is read back as exactly the double it was
   written from (it could differ in the last bit).
 - `FileGatewayStore`: a gateway opened on the directory while the last one still wrote the run it interrupted could end that turn as failed (`cannot write ... .tmp: No such file or directory`) instead of going on with it. Each write has a temporary file of its own now.
