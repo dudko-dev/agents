@@ -231,6 +231,16 @@ export interface AgentControllerSnapshot extends AgentUiState {
 
 // ── the methods ──────────────────────────────────────────────────────────
 
+/** How `forgetSession` judges its second clear. */
+export interface ForgetSessionOptions {
+  /**
+   * Is the chat still deleted? Asked after a run or a compaction of it is over, right before the
+   * second clear: `false` - it was put back, by another window say - keeps the memory, and so
+   * does a check that fails. Without it the memory is cleared.
+   */
+  stillGone?: () => boolean | Promise<boolean>
+}
+
 /** What a view calls. Each keeps its identity for the controller's life. */
 export interface AgentControllerActions {
   /**
@@ -293,10 +303,10 @@ export interface AgentControllerActions {
   /**
    * Clear the agent's memory of one conversation (`memory` of the config), open or not: a chat
    * that was deleted. A run or a compaction of it under way here writes the memory as it ends, so
-   * it is cleared once more after that. Rejects when the memory could not be cleared. Nothing is
-   * shown or stopped by it.
+   * it is cleared once more after that - unless `stillGone` says otherwise by then. Rejects when
+   * the memory could not be cleared. Nothing is shown or stopped by it.
    */
-  forgetSession: (sessionId: string) => Promise<void>
+  forgetSession: (sessionId: string, options?: ForgetSessionOptions) => Promise<void>
   /** Rebuild the agent now (e.g. after the user stores a new API key). */
   reload: () => void
   /** Let a pending call run (`remember` → never ask for this tool again). */
@@ -880,15 +890,34 @@ export const createAgentController = (
     void config.memory?.clear(sessionId).catch(() => {})
   }
 
-  const forgetSession = async (id: string): Promise<void> => {
+  const forgetSession = async (id: string, options?: ForgetSessionOptions): Promise<void> => {
     const memory = config.memory
     if (!memory) return
     const under = [...writing].filter(([, of]) => of === id).map(([work]) => work)
     const cleared = memory.clear(id)
     if (under.length === 0) return cleared
     // Cleared now - the page may be closed before that is over - and once more after it.
-    await cleared.catch(() => {})
+    const failed = await cleared.then(
+      () => undefined,
+      (error: unknown) => ({ error }),
+    )
     await Promise.allSettled(under)
+    if (options?.stillGone) {
+      let gone: boolean | undefined
+      try {
+        gone = await options.stillGone()
+      } catch {
+        gone = undefined
+      }
+      // Back since: what its memory holds now is that chat's.
+      if (gone === false) return
+      // Nobody can say: kept. A clear that failed is still said.
+      if (gone === undefined) {
+        if (failed) throw failed.error
+        return
+      }
+    }
+    // Right after the answer, with nothing awaited between.
     await memory.clear(id)
   }
 

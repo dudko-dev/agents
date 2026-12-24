@@ -5,6 +5,7 @@ export type {
   AgentControllerOptions,
   AgentControllerSnapshot,
   AppToolCall,
+  ForgetSessionOptions,
   ApproveOptions,
   RunGoalOptions,
 } from '@dudko.dev/agent-web-ui/controller'

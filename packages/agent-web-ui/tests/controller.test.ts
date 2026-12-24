@@ -1070,6 +1070,91 @@ test('controller: forgetSession during a run of it clears at once, and again aft
   c.dispose()
 })
 
+test('controller: forgetSession asks before the second clear whether the chat is still gone', async (t) => {
+  // What the other window does while the run is held: its turn in the shared memory.
+  for (const [name, answer, kept] of [
+    ['put back meanwhile', () => false, true],
+    ['still gone', async () => true, false],
+    ['cannot be answered', async () => Promise.reject(new Error('no store')), true],
+    [
+      'the check throws',
+      () => {
+        throw new Error('no store')
+      },
+      true,
+    ],
+  ] as const) {
+    await t.test(name, async () => {
+      const memory = new MemoryStore()
+      const note = noteTool()
+      const c = createAgentController(
+        base(noting('done', 1).model, {
+          memory,
+          sessionId: 'open',
+          tools: { save_note: note.tool },
+        }),
+      )
+      await ready(c)
+      note.hold()
+      const done = c.run('Note')
+      await until(() => note.written.length === 1, 'the held call')
+      let asked = 0
+      const forgotten = c.forgetSession('open', {
+        stillGone: () => {
+          asked += 1
+          return answer()
+        },
+      })
+      await turn()
+      assert.equal(asked, 0, 'not asked while the run goes')
+      await memory.append('open', { role: 'user', content: 'said in the other window' })
+      note.release()
+      await done
+      await forgotten
+      assert.equal(asked, 1)
+      const said = (await memory.load('open')).map((m) => m.content)
+      assert.equal(said.includes('said in the other window'), kept, JSON.stringify(said))
+      if (!kept) assert.deepEqual(said, [])
+      c.dispose()
+    })
+  }
+})
+
+test('controller: forgetSession - a clear that failed is said, unless the chat is back', async (t) => {
+  for (const [name, answer, rejects] of [
+    ['back', () => false, false],
+    ['cannot be answered', () => Promise.reject(new Error('no store')), true],
+  ] as const) {
+    await t.test(name, async () => {
+      const memory = new MemoryStore()
+      const note = noteTool()
+      const c = createAgentController(
+        base(noting('done', 1).model, {
+          memory,
+          sessionId: 'open',
+          tools: { save_note: note.tool },
+        }),
+      )
+      await ready(c)
+      note.hold()
+      const done = c.run('Note')
+      await until(() => note.written.length === 1, 'the held call')
+      memory.clear = async () => {
+        throw new Error('stuck')
+      }
+      const forgotten = c.forgetSession('open', { stillGone: answer })
+      const outcome = forgotten.then(
+        () => 'resolved',
+        (error: Error) => error.message,
+      )
+      note.release()
+      await done
+      assert.equal(await outcome, rejects ? 'stuck' : 'resolved')
+      c.dispose()
+    })
+  }
+})
+
 test('controller: forgetSession during a compaction clears the summary it writes', async () => {
   const memory = new MemoryStore()
   for (let i = 0; i < 12; i += 1) {

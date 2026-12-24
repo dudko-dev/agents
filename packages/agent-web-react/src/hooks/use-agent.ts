@@ -185,9 +185,9 @@ export const useControllerStore = (
       discardUndelivered: () => later((made) => made.discardUndelivered()),
       reset: () => later((made) => made.reset()),
       // Before there is a controller: asked of it once it is made.
-      forgetSession: (sessionId) =>
+      forgetSession: (sessionId, forgetting) =>
         new Promise((resolve, reject) =>
-          later((made) => made.forgetSession(sessionId).then(resolve, reject)),
+          later((made) => made.forgetSession(sessionId, forgetting).then(resolve, reject)),
         ),
       reload: () => later((made) => made.reload()),
       approve: (id, opts) => c()?.approve(id, opts),

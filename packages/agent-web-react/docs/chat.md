@@ -1793,7 +1793,11 @@ it: the chat is then back in the list, and can be deleted again.
 A deleted chat takes the agent's memory of it (the config's `memory`; the chat's id is the
 session): `remove` clears it (`agent.forgetSession`), and once more when a run of that chat that was
 under way here is over, since a run writes its turn as it ends. A chat deleted in another tab while
-it is answered here has that turn cleared when the run ends, unless the chat was brought back. The
+it is answered here has that turn cleared when the run ends. A chat that was brought back by then
+(another tab saved it again) keeps what its memory holds: the store is asked right before that
+second clear (`forgetSession(id, { stillGone })`), and an answer that fails keeps the memory. A chat
+counts as back once it is saved: a turn written into its memory just before that save can still be
+cleared. The
 model then starts fresh: a window that still shows the deleted chat can save it again, with what is
 on screen, but the agent does not remember what was said before the delete - nothing that was
 deleted is sent to a model again. A memory that could not be cleared is said (`notForgotten`,

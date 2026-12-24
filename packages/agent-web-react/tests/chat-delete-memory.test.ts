@@ -62,6 +62,28 @@ const noteTool = () => {
 class Sessions extends MemoryStore {
   fail = false
   cleared: string[] = []
+  private answers?: { gate: Promise<void>; asked: () => void }
+  /** Keep the next answers from being written until released. */
+  holdAnswer() {
+    let release = () => {}
+    let asked = false
+    const gate = new Promise<void>((r) => (release = r))
+    this.answers = { gate, asked: () => (asked = true) }
+    return {
+      asked: () => asked,
+      release: () => {
+        this.answers = undefined
+        release()
+      },
+    }
+  }
+  override async append(...args: Parameters<MemoryStore['append']>): Promise<void> {
+    if (this.answers && args[1].role === 'assistant') {
+      this.answers.asked()
+      await this.answers.gate
+    }
+    await super.append(...args)
+  }
   override async clear(sessionId: string): Promise<void> {
     if (this.fail) throw new Error('the memory is stuck')
     this.cleared.push(sessionId)
@@ -395,4 +417,44 @@ test('a window still showing a deleted chat starts the session fresh', async (t)
   assert.deepEqual(await roles(memory, id), ['user', 'assistant', 'user', 'assistant'])
   // The chat is saved again, with what the window shows.
   assert.equal((await store.get(id))?.messages[0]?.content, 'the secret word')
+})
+
+const contents = async (memory: Sessions, id: string) =>
+  (await memory.load(id)).map((m) => m.content)
+
+test('a chat put back before a run of the deleted one ends keeps what its memory holds then', async (t) => {
+  for (const how of ['deleted here', 'deleted elsewhere and left']) {
+    await t.test(how, async (t) => {
+      const { view, now, store, memory, chat, underWay, rest, other, note } = await mount(t)
+      await chat('first')
+      const { id, done } = await underWay('note this')
+      const record = (await store.get(id))!
+      // The run is stopped by leaving the chat; the write of its turn is kept waiting.
+      const write = memory.holdAnswer()
+      let removed: Promise<void> | undefined
+      if (how === 'deleted here') {
+        removed = now().history.remove(id)
+      } else {
+        await other().delete(id)
+        await memory.clear(id)
+        await rest()
+        now().history.newChat()
+        await view.settle(() => now().agent.sessionId !== id, 'left')
+      }
+      await rest()
+      await view.settle(() => write.asked(), 'the run’s turn to be written')
+      // The other window puts the chat back and says something in it.
+      await other().put(record)
+      await memory.append(id, { role: 'user', content: 'said in the other window' })
+      write.release()
+      note.release()
+      await done
+      await removed
+      await rest()
+      assert.ok(await store.get(id))
+      const said = await contents(memory, id)
+      assert.ok(said.includes('said in the other window'), JSON.stringify(said))
+      assert.equal(now().history.notForgotten, undefined)
+    })
+  }
 })

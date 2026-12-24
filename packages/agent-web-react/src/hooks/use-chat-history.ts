@@ -515,10 +515,15 @@ export const useChatHistory = (
     }
   }, [store, listed])
 
-  /** The agent's memory of a deleted chat goes too; one that could not be cleared is said. */
-  const forget = useCallback(async (chatId: string, title: string) => {
+  /**
+   * The agent's memory of a deleted chat goes too; one that could not be cleared is said. A run of
+   * it may still write: before the clear that follows it, `from` is asked whether the chat is back.
+   */
+  const forget = useCallback(async (chatId: string, title: string, from: ChatRecordStore) => {
     try {
-      await agentRef.current.forgetSession?.(chatId)
+      await agentRef.current.forgetSession?.(chatId, {
+        stillGone: async () => !(await from.get(chatId)),
+      })
     } catch (error) {
       setNotForgotten({ chatId, title, error })
       tell(onDeleteErrorRef.current, error, chatId)
@@ -535,8 +540,10 @@ export const useChatHistory = (
       const base = baseRef.current
       // (A chat not saved yet is not a deleted one.)
       if (!isRunning || next === id || base?.id !== id || base.store !== storeRef.current) return
-      void storeRef.current.get(id).then(
-        (found) => (found ? undefined : forget(id, chatTitle(messages, textsRef.current))),
+      const from = storeRef.current
+      // Looked, then cleared: nothing is awaited between the two.
+      void from.get(id).then(
+        (found) => (found ? undefined : forget(id, chatTitle(messages, textsRef.current), from)),
         () => {},
       )
     },
@@ -957,9 +964,12 @@ export const useChatHistory = (
       const base = baseRef.current?.id === id ? baseRef.current : undefined
       const { messages } = agentRef.current
       if (!base?.gone || saidSince(messages, base)) return
-      // Put back since: its memory stays (and stays too when the store cannot say).
-      if (await store.get(id).catch(() => true)) return
-      await forget(id, chatTitle(messages, textsRef.current))
+      // Put back since: its memory stays (and stays too when the store cannot say). Looked, then
+      // cleared: nothing is awaited between the two.
+      await store.get(id).then(
+        (found) => (found ? undefined : forget(id, chatTitle(messages, textsRef.current), store)),
+        () => {},
+      )
     },
     [store, forget],
   )
@@ -990,7 +1000,7 @@ export const useChatHistory = (
       kept.drop(id)
       setNotDeleted((last) => (last?.chatId === id ? undefined : last))
       // A run of it under way here is stopped by the new chat, and may still write its turn.
-      const forgotten = forget(id, title)
+      const forgotten = forget(id, title, store)
       if (id === agentRef.current.sessionId) {
         // Seen to above: leaving it is nothing more to look into.
         baseRef.current = undefined

@@ -237,6 +237,34 @@ test('store: the methods reach the controller - approve, deny, answerQuestion, s
   asker.destroy()
 })
 
+test('store: forgetSession takes its check to the controller - asked once a run of the chat is over', async () => {
+  const note = noteTool()
+  const agent = made(
+    base(noting('done').model, {
+      tools: { save_note: note.tool },
+      toolApproval: { mode: 'ask-writes' },
+      memory: new IndexedDBStore({ dbName: unique('memory') }),
+    }),
+  )
+  const view = mount(agent)
+  await until(() => view.last().isReady, 'the agent')
+  const run = agent.run('Note it')
+  await until(() => get(agent.pendingApprovals).length > 0, 'a consent request')
+  let asked = 0
+  const forgotten = agent.forgetSession(get(agent).sessionId, {
+    stillGone: () => {
+      asked += 1
+      return false
+    },
+  })
+  agent.approve(get(agent.pendingApprovals)[0].id)
+  await run
+  await forgotten
+  assert.equal(asked, 1)
+  view.off()
+  agent.destroy()
+})
+
 test('store: calls made before the controller exists (an onMount) reach it; the ones that need a run answer as with none', async () => {
   const agent = createAgent(base(plain('ok').model))
   const view = mount(agent)

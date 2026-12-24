@@ -202,7 +202,8 @@ The contract:
   `sendUndelivered`, `discardUndelivered`, `reset`, `reload`, `loadChat`, `approve`, `deny`,
   `answerQuestion`, `setApprovalMode`, `setThinking`, `setThinkingLevels`, `approveAppToolCall`, `sampleForApp`, `compact`,
   `forgetSkill`, `forgetSession` (clear the memory of one conversation - a deleted chat; once more
-  after a run of it under way), and the `agent` getter (the built agent, once ready). They are what `useAgent`
+  after a run of it under way, unless `{ stillGone }`, asked right before that, says the chat is
+  back or cannot say), and the `agent` getter (the built agent, once ready). They are what `useAgent`
   returns, with the same meaning: see the React package's README.
 - `update(config, { options?, rebuild? })` takes a new config: by default it builds a new agent
   (a `deps` change of `useAgent`), the transcript kept; `rebuild: false` only takes the latest
