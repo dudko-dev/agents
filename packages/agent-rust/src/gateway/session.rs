@@ -427,6 +427,14 @@ pub(crate) struct Accepted202 {
     pub child: Option<Value>,
 }
 
+/// What a restored session was in the middle of ([`Session::unfinished`]).
+pub(crate) struct Unfinished {
+    running: Option<RunningRec>,
+    /// Subagent calls and pipeline calls of a parked turn that have no answer yet.
+    children: Vec<(String, SubagentCall)>,
+    pipelines: Vec<(String, SubagentCall)>,
+}
+
 /// What a running turn's run is: a fresh run or the resume of a parked or interrupted one.
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -2917,45 +2925,47 @@ impl Session {
 
     // ── a restart ──
 
+    /// What a restored session has to go on with. Read before anything can write to it: a
+    /// turn a write starts afterwards (a message, an answer that resumes a parked turn) is not
+    /// one to recover, and recovering it would run it twice.
+    pub fn unfinished(&self) -> Unfinished {
+        let s = self.state.lock().unwrap();
+        let waiting = |r: &&Request| {
+            s.parked
+                .as_ref()
+                .is_some_and(|p| p.children.contains(&r.request_id))
+                && !s.answers.contains_key(&r.request_id)
+        };
+        let requests = || s.parked.iter().flat_map(|p| p.requests.iter());
+        Unfinished {
+            running: s.running.clone_rec_opt(),
+            children: requests()
+                .filter(waiting)
+                .filter_map(|r| r.subagent.clone().map(|c| (r.request_id.clone(), c)))
+                .collect(),
+            pipelines: requests()
+                .filter(waiting)
+                .filter_map(|r| r.pipeline.clone().map(|c| (r.request_id.clone(), c)))
+                .collect(),
+        }
+    }
+
     /// A session read back from the store goes on: a turn that was running is planned again
     /// from its run's snapshot, and so is every child of a parked turn that had not answered.
-    pub fn recover(self: &Arc<Self>) {
+    pub fn recover(self: &Arc<Self>, left: Unfinished) {
+        let Unfinished {
+            running,
+            children,
+            pipelines,
+        } = left;
         let session = self.clone();
         tokio::spawn(async move {
-            let (running, children, pipelines) = {
-                let s = session.state.lock().unwrap();
-                let running = s.running.clone_rec_opt().map(|r| (r, s.stopping));
-                let children: Vec<(String, SubagentCall)> = s
-                    .parked
-                    .iter()
-                    .flat_map(|p| p.requests.iter())
-                    .filter(|r| {
-                        s.parked
-                            .as_ref()
-                            .is_some_and(|p| p.children.contains(&r.request_id))
-                            && !s.answers.contains_key(&r.request_id)
-                    })
-                    .filter_map(|r| r.subagent.clone().map(|c| (r.request_id.clone(), c)))
-                    .collect();
-                let pipelines: Vec<(String, SubagentCall)> = s
-                    .parked
-                    .iter()
-                    .flat_map(|p| p.requests.iter())
-                    .filter(|r| {
-                        s.parked
-                            .as_ref()
-                            .is_some_and(|p| p.children.contains(&r.request_id))
-                            && !s.answers.contains_key(&r.request_id)
-                    })
-                    .filter_map(|r| r.pipeline.clone().map(|c| (r.request_id.clone(), c)))
-                    .collect();
-                (running, children, pipelines)
-            };
             // A pipeline call goes on: its graph runs again, its finished visits from the record.
             for (item, call) in pipelines {
                 session.spawn_pipeline(item, call);
             }
-            if let Some((rec, stopping)) = running {
+            if let Some(rec) = running {
+                let stopping = session.state.lock().unwrap().stopping;
                 let plan = session
                     .plan(&rec.run_id, stopping, rec.answers.is_some())
                     .await;

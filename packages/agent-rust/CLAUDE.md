@@ -688,7 +688,9 @@ lease, a create never over another's); a process that lost a session writes noth
 holder and the fence in the same statement as the save, the append, the compaction, the
 removal) and a renew reports what it lost; the run lease held, renewed and released by its
 owner only, and running out; a turn on exactly one gateway (a write to a session another holds
-is forwarded, never run here); the owner and a bound token on every gateway (a replica's owner
+is forwarded, never run here); a session taken over recovers only what it held before a write
+could reach it, so the message or answer that brought it here runs its turn once
+(`Session::unfinished`); the owner and a bound token on every gateway (a replica's owner
 is the stored one); a command's size and the commands per session bounded, taken only by the
 holder; a session's rows only under its id (ids and stream names checked); errors with the
 operation and SQLSTATE only, a `Debug` without the connection string; the lease's bounds. A

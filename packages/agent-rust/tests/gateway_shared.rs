@@ -16,7 +16,8 @@ use dudko_agent::gateway::{
     StoredRow, TakenSession, VisitorAuth, VisitorClaims, bind, serve, sign_visitor_token,
 };
 use dudko_agent::{
-    AgentConfig, Planning, ProviderModelSpec, RunLeaseOptions, Synthesize, ToolMode,
+    AgentConfig, Planning, ProviderModelSpec, RunLeaseOptions, Synthesize, ToolApprovalConfig,
+    ToolMode, ToolPermission, define_tool,
 };
 use futures::StreamExt;
 use serde_json::{Value, json};
@@ -621,6 +622,104 @@ async fn guard_a_bound_token_reaches_only_its_session_on_every_gateway() {
     )
     .await;
     assert_eq!(status, 404);
+}
+
+/// A model that writes a note (asked, see [`noting`]) and then says so.
+async fn note_model() -> Arc<common::Server> {
+    Arc::new(
+        serve_with(|_, seen| {
+            let answered = seen.body["messages"]
+                .as_array()
+                .is_some_and(|m| m.iter().any(|m| m["role"] == "tool"));
+            if answered {
+                say(seen, "the note is saved")
+            } else {
+                common::openai_tool_call("write_note", json!({"text": "buy milk"}))
+            }
+        })
+        .await,
+    )
+}
+
+/// `config_of` with `write_note`, asked every time, counted in `notes`.
+fn noting(model: &common::Server, notes: &Arc<AtomicU32>) -> AgentConfig {
+    let mut config = config_of(model);
+    let count = notes.clone();
+    config.tools.insert(
+        "write_note".into(),
+        define_tool(
+            "Write a note.",
+            json!({"type": "object"}),
+            move |_input, _ctx| {
+                count.fetch_add(1, Ordering::SeqCst);
+                async { Ok(json!({"saved": true})) }
+            },
+        ),
+    );
+    let mut approval = ToolApprovalConfig::default();
+    approval
+        .rules
+        .insert("write_note".into(), ToolPermission::Ask);
+    config.tool_approval = Some(approval);
+    config
+}
+
+/// A session parked on `a`'s approval, which `a` then lets go of; returns its id and the item.
+async fn parked_and_let_go(a: &Node) -> (String, String) {
+    let id = create(&a.url, "write it").await;
+    let view = state_when(&a.url, &id, |v| v["status"] == "parked").await;
+    let item = view["parked"]["requests"][0]["requestId"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    a.gateway.shutdown().await;
+    (id, item)
+}
+
+// One thread: what the take-over spawns runs only after the write that brought the session here
+// has been applied, which is the order that once ran a turn twice.
+#[tokio::test]
+async fn guard_an_answer_to_a_session_taken_over_resumes_its_turn_once() {
+    let db = database!();
+    let model = note_model().await;
+    let notes = Arc::new(AtomicU32::new(0));
+    let a = node_on(&db, noting(&model, &notes), 5_000, |_| {}).await;
+    let b = node_on(&db, noting(&model, &notes), 5_000, |_| {}).await;
+    let (id, item) = parked_and_let_go(&a).await;
+    let (status, body) = post(
+        &format!("{}/sessions/{id}/answers/{item}", b.url),
+        json!({"approved": true}),
+    )
+    .await;
+    assert_eq!(status, 202, "{body}");
+    state_when(&b.url, &id, |v| v["status"] == "idle").await;
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(notes.load(Ordering::SeqCst), 1);
+    // The turn that parked, and its one resume.
+    assert_eq!(model.requests().len(), 2);
+}
+
+#[tokio::test]
+async fn guard_a_message_to_a_session_taken_over_starts_its_turn_once() {
+    let db = database!();
+    let model = model().await;
+    let a = node(&db, &model, 5_000, |_| {}).await;
+    let b = node(&db, &model, 5_000, |_| {}).await;
+    let id = create(&a.url, "hi").await;
+    state_when(&a.url, &id, |v| v["status"] == "idle").await;
+    a.gateway.shutdown().await;
+    let (status, body) = post(
+        &format!("{}/sessions/{id}/messages", b.url),
+        json!({"text": "AFTER-A"}),
+    )
+    .await;
+    assert_eq!(status, 202, "{body}");
+    state_when(&b.url, &id, |v| {
+        v["status"] == "idle" && v["turns"].as_array().is_some_and(|t| t.len() == 2)
+    })
+    .await;
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(asked(&model, "AFTER-A"), 1);
 }
 
 // ── the store itself ─────────────────────────────────────────────────────

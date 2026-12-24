@@ -11,6 +11,10 @@
   connection for what goes over all owners, the schema's own migrations, blobs' bytes in a
   directory (`FsByteStore`) or an S3 bucket (`S3ByteStore`), vectors in pgvector tables when the
   extension is there and as bytes when it is not.
+- Fixed, the gateway on a shared store: a session this process had to take over (its holder
+  stopped or let it go) could run a turn twice - the message or the answer that brought it here
+  started the turn, and the recovery of the take-over started it again, so an approved tool call
+  ran twice.
 - `serde_json` is built with `float_roundtrip`: a number is read back as exactly the double it was
   written from (it could differ in the last bit).
 - `FileGatewayStore`: a gateway opened on the directory while the last one still wrote the run it interrupted could end that turn as failed (`cannot write ... .tmp: No such file or directory`) instead of going on with it. Each write has a temporary file of its own now.

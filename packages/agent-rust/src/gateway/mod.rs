@@ -483,7 +483,7 @@ impl GatewayBuilder {
             }
         }
         for session in restored {
-            session.recover();
+            session.recover(session.unfinished());
             session.watch_idle();
         }
         Ok(gateway)
@@ -1082,6 +1082,8 @@ impl Gateway {
                 return Err(HttpError::internal());
             }
         };
+        // Read before a write can find it in the map.
+        let left = session.unfinished();
         let existing = {
             let mut sessions = self.0.sessions.lock().unwrap();
             match sessions.get(&id) {
@@ -1095,7 +1097,7 @@ impl Gateway {
         if let Some(existing) = existing {
             return Ok(existing);
         }
-        session.recover();
+        session.recover(left);
         session.watch_idle();
         Ok(session)
     }
