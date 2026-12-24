@@ -12,6 +12,9 @@
 // permission chosen STRICTER than what is stored (`stricter.ts`) stays, in this page, for this
 // visit, and is not written over the other tab's choice until the person chooses it again.
 //
+// The write comes a moment after the choice. Until it commits the choice is in `unwritten.ts` as
+// well, so that a reload does not lose it.
+//
 // A window of the release before writes its settings to its own key still (`takeOver`): the text
 // it had when last looked at is kept as `kv` `settings`/`previous-window`, first written by the move.
 import { encodeStored, unplain } from '@dudko.dev/agent-store-indexeddb'
@@ -26,6 +29,7 @@ import {
 import { onStoreSettings, tellStoreSettings } from '../storage.ts'
 import { asObject, locked, turns, type PortBackend } from './ports.ts'
 import { BUDGETED, STRICTER, takenOver, type Tighten } from './stricter.ts'
+import { carried, Unwritten, type EntryStorage } from './unwritten.ts'
 
 const NS = 'settings'
 
@@ -80,6 +84,7 @@ export class PortSettings {
   private readonly backend: PortBackend
   private readonly dbName?: string
   private readonly turn = turns()
+  private readonly unwritten?: Unwritten
   /** The row as last read or written here. */
   private row: Row = { raw: null, seq: 0 }
   /** A load has succeeded: what `read` answers is the person's, not the defaults. */
@@ -94,10 +99,14 @@ export class PortSettings {
   private readonly written = new Set<(settings: AppSettings) => void>()
   private readonly failed = new Set<(error: unknown) => void>()
 
-  /** `dbName`: what the tabs share the store under, for the notices and the lock. */
-  constructor(backend: PortBackend, options: { dbName?: string } = {}) {
+  /**
+   * `dbName`: what the tabs share the store under, for the notices and the lock. `unwritten`:
+   * where a choice is kept until the store has it (`localStorage`).
+   */
+  constructor(backend: PortBackend, options: { dbName?: string; unwritten?: EntryStorage } = {}) {
     this.backend = backend
     this.dbName = options.dbName
+    if (options.unwritten) this.unwritten = new Unwritten(options.unwritten)
   }
 
   private async stored(key: 'app' | 'last-backup' | 'previous-window') {
@@ -167,12 +176,45 @@ export class PortSettings {
     return this.kept ? apply(stored, this.kept.values) : stored
   }
 
+  /** This page's entry in `unwritten`: every field chosen and not stored, and what it held. */
+  private note(): void {
+    if (!this.unwritten || isFrozen()) return
+    let made = this.base()
+    const before = [parseSettings(this.row.raw), made]
+    const chosen = new Set(Object.keys(this.kept?.values ?? {}))
+    for (const change of this.queued) {
+      const fields = change(made)
+      for (const k of Object.keys(fields)) chosen.add(k)
+      made = apply(made, fields)
+      before.push(made)
+    }
+    before.pop()
+    const fields = [...(chosen as Set<keyof AppSettings>)].map((k) => [
+      k,
+      { from: before.map((s) => s[k]), to: made[k] },
+    ])
+    this.unwritten.note(Object.fromEntries(fields))
+  }
+
+  /** What another page chose and did not store, written before the settings are used. */
+  private async adopt(): Promise<void> {
+    const left = this.unwritten?.others() ?? []
+    if (!left.length || isFrozen()) return
+    const entries = left.map(([, entry]) => entry)
+    if (Object.keys(carried(this.base(), entries)).length)
+      this.keep((stored) => carried(stored, entries))
+    // This page's entry has it now.
+    this.unwritten?.remove(left.map(([key]) => key))
+    await this.flush()
+  }
+
   /**
    * Read what is stored; false where it cannot be read, and what is held stays (at first: the
-   * defaults).
+   * defaults). The first read also writes what a page before this one did not (`adopt`).
    */
-  load(): Promise<boolean> {
-    return this.turn.write(async () => {
+  async load(): Promise<boolean> {
+    const first = !this.loaded
+    const read = await this.turn.write(async () => {
       try {
         const row = await this.storedRow()
         const last = Number((await this.stored('last-backup'))?.json)
@@ -185,6 +227,8 @@ export class PortSettings {
         return false
       }
     })
+    if (read && first) await this.adopt()
+    return read
   }
 
   /**
@@ -231,6 +275,7 @@ export class PortSettings {
             const put = asObject(await this.backend.call('kv.put', { ns: NS, key: 'app', json }))
             this.row = { raw: tried, seq: Number(put?.changeSeq) }
             this.kept = undefined
+            this.note()
             next = this.read()
             tellStoreSettings(this.dbName)
           }
@@ -265,6 +310,7 @@ export class PortSettings {
 
   private keep(change: Change): void {
     this.queued.push(change)
+    this.note()
     void this.turn.write(async () => {
       let attempt: Kept | undefined
       // Out of the queue in the same step its change is stored or kept: read between the two, it
@@ -294,6 +340,7 @@ export class PortSettings {
           }
           this.kept = undefined
           taken()
+          this.note()
           tellStoreSettings(this.dbName)
         })
       } catch (error) {
@@ -319,6 +366,7 @@ export class PortSettings {
     if (!this.loaded) throw new Error('the settings have not been read')
     const whole = JSON.parse(JSON.stringify(settings)) as Record<string, unknown>
     this.held = {}
+    this.unwritten?.strike(Object.keys(STRICTER))
     // Every field is chosen: the ones it does not have are taken away.
     this.keep((stored) =>
       Object.fromEntries(Object.keys({ ...stored, ...whole }).map((k) => [k, whole[k]])),
@@ -339,8 +387,12 @@ export class PortSettings {
     const change: Change = (stored) =>
       typeof patch === 'function' ? patch(tightened(stored, saw as Fields)) : patch
     const now = this.read()
-    const next = apply(now, change(now))
-    if (!isFrozen()) this.keep(change)
+    const fields = change(now)
+    const next = apply(now, fields)
+    if (!isFrozen()) {
+      this.unwritten?.strike(Object.keys(fields))
+      this.keep(change)
+    }
     setServers(next.servers)
     for (const listener of this.written) listener(next)
     return next

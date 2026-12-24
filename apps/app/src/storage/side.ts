@@ -17,7 +17,10 @@ import { portClips } from './voices.ts'
 export const portStores = (under: PortBackend) => {
   // The bytes of deleted files go at quiet moments (`blobs.ts`).
   const backend = collectingBlobs(under)
-  const settings = new PortSettings(backend, { dbName: STORAGE.store })
+  const settings = new PortSettings(backend, {
+    dbName: STORAGE.store,
+    unwritten: typeof localStorage === 'undefined' ? undefined : localStorage,
+  })
   return {
     chats: new PortChatHistory(backend, { dbName: STORAGE.chats }),
     sessions: new PortSessionStore(backend, { dbName: STORAGE.core }),

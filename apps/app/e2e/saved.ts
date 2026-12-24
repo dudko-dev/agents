@@ -81,6 +81,16 @@ const ready = async (page: Page) => {
 /** The app's settings as they are kept. */
 export const savedSettings = async (page: Page): Promise<Record<string, unknown>> => {
   await ready(page)
+  // On the new storage a choice is written a moment after the click. Until then it is kept beside
+  // the store too, from the click on (`src/storage/unwritten.ts`): the store is read once that is
+  // gone. One that stays (a write that failed) is not waited for.
+  await page
+    .waitForFunction(
+      () => !Object.keys(localStorage).some((k) => k.startsWith('agent-app:settings-unwritten:')),
+      undefined,
+      { timeout: 5_000 },
+    )
+    .catch(() => {})
   return page.evaluate(async () => {
     const see = (window as unknown as Seeing).e2eSaved
     if (!see.moved()) return JSON.parse(localStorage.getItem('agent-app:settings') ?? '{}')
