@@ -245,6 +245,11 @@ async fn guard_vectors_of_a_model_that_is_not_current_are_never_answered() {
 mod limits;
 
 #[tokio::test]
+async fn a_value_as_deep_as_allowed_is_kept_in_memory() {
+    limits::keeps_a_value_as_deep_as_allowed(&MemoryStorage::new()).await;
+}
+
+#[tokio::test]
 async fn guard_the_memory_backend_refuses_what_the_contract_refuses() {
     limits::refuses_what_the_contract_refuses(&MemoryStorage::new()).await;
 }

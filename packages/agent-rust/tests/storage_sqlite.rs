@@ -755,25 +755,11 @@ async fn guard_vectors_of_a_model_that_is_not_current_are_never_answered() {
     store.close().await.unwrap();
 }
 
-fn nested(depth: usize) -> Value {
-    (0..depth).fold(json!(1), |value, _| json!([value]))
-}
-
 #[tokio::test]
-async fn guard_a_value_that_could_not_be_read_back_is_refused() {
+async fn guard_a_value_as_deep_as_allowed_is_read_back() {
     let scratch = Scratch::new();
     let store = open(&scratch, quiet()).await;
-    put_setting(&store, "deep", nested(127)).await.unwrap();
-    let read = store
-        .get_setting(&Owner::local(), &ns(), &id("deep"))
-        .await
-        .unwrap()
-        .unwrap();
-    assert_eq!(read.json, nested(127));
-    let error = put_setting(&store, "deeper", nested(128))
-        .await
-        .unwrap_err();
-    assert_eq!(error.code, ErrorCode::InvalidArgument);
+    limits::keeps_a_value_as_deep_as_allowed(&store).await;
     store.close().await.unwrap();
 }
 
