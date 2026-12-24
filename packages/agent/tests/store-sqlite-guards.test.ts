@@ -273,6 +273,31 @@ test('a store with the journal of a write a crash cut is opened and rolled back'
   after.close()
 })
 
+// The read-only check cannot read behind such a journal, so the writing connection must judge.
+test('a newer store behind the journal of a crash is refused before WAL is set', async () => {
+  const path = newPath()
+  await (await open(path)).close()
+  const db = raw(path)
+  db.exec('PRAGMA journal_mode = DELETE')
+  db.exec("UPDATE meta SET value = '7' WHERE key = 'schema_version'")
+  db.exec('PRAGMA user_version = 7')
+  db.exec('CREATE TABLE filler (x)')
+  db.exec('PRAGMA cache_size = 1')
+  db.exec('BEGIN')
+  const insert = db.prepare('INSERT INTO filler VALUES (randomblob(1000))')
+  for (let i = 0; i < 500; i += 1) insert.run()
+  const image = newPath()
+  mkdirSync(dirname(image), { recursive: true })
+  copyFileSync(path, image)
+  copyFileSync(`${path}-journal`, `${image}-journal`)
+  db.exec('ROLLBACK')
+  db.close()
+
+  await rejects(openSqliteStore({ path: image }), 'schema_too_new', /version 7/)
+  // Bytes 18 and 19 of the header: 1 is a rollback journal, 2 is WAL.
+  assert.deepEqual([...readFileSync(image).subarray(18, 20)], [1, 1])
+})
+
 test('the database and the files beside it are opened by SQLite alone', async () => {
   const path = newPath()
   await (await open(path)).close()
@@ -721,18 +746,24 @@ test('a reopening that fails leaves a store that refuses every call, until one s
   await other.close()
 })
 
-test('closing a refused store does not move the WAL into the database', async () => {
-  const path = newPath()
-  const store = await open(path)
-  const db = raw(path)
-  db.exec("UPDATE meta SET value = '7' WHERE key = 'schema_version'")
-  await rejects(store.call('store.reopen'), 'schema_too_new')
-  const database = readFileSync(path)
-  await store.close()
-  assert.ok(readFileSync(path).equals(database), 'the database changed')
-  assert.ok(statSync(`${path}-wal`).size > 0)
-  db.close()
-})
+// Refused already, or newer since the last call: either way the WAL is the newer release's.
+for (const [when, sql, refused] of [
+  ['a refused store', "UPDATE meta SET value = '7' WHERE key = 'schema_version'", true],
+  ['a store that turned newer while open', 'PRAGMA user_version = 7', false],
+] as const) {
+  test(`closing ${when} does not move the WAL into the database`, async () => {
+    const path = newPath()
+    const store = await open(path)
+    const db = raw(path)
+    db.exec(sql)
+    if (refused) await rejects(store.call('store.reopen'), 'schema_too_new')
+    const database = readFileSync(path)
+    await store.close()
+    assert.ok(readFileSync(path).equals(database), 'the database changed')
+    assert.ok(statSync(`${path}-wal`).size > 0)
+    db.close()
+  })
+}
 
 test('the busy timeout of a call counts from the call, not from its turn', async () => {
   const path = newPath()
