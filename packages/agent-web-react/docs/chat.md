@@ -1790,6 +1790,15 @@ the save asks inside its own transaction whether the chat was deleted. With a st
 asks right before the write, so a write already under way when the chat is deleted may land after
 it: the chat is then back in the list, and can be deleted again.
 
+A deleted chat takes the agent's memory of it (the config's `memory`; the chat's id is the
+session): `remove` clears it (`agent.forgetSession`), and once more when a run of that chat that was
+under way here is over, since a run writes its turn as it ends. A chat deleted in another tab while
+it is answered here has that turn cleared when the run ends, unless the chat was brought back. The
+model then starts fresh: a window that still shows the deleted chat can save it again, with what is
+on screen, but the agent does not remember what was said before the delete - nothing that was
+deleted is sent to a model again. A memory that could not be cleared is said (`notForgotten`,
+`onDeleteError`, a line above the composer); the chat stays deleted.
+
 A window that deletes or replaces chats itself (a `clear`, a restore from a backup, "delete
 everything") says so with `forgetUnsavedChats(store)`, before it does. It returns a function that
 gives the held chats back, for when nothing was replaced after all - or when what was written was
@@ -1832,6 +1841,7 @@ const chats = useChatHistory(agent, {
 chats.unsaved        // [{ chatId, title, messages, error }], empty when all is saved
 chats.retrySave?.()  // try them again now; resolves false while any is unsaved
 chats.notDeleted     // the last chat that could not be deleted
+chats.notForgotten   // the last one deleted with the agent's memory of it left behind
 ```
 
 `saveFailureReason(error)` reads `'full'`, `'outdated'` or `'other'` from a failure, and
@@ -2722,7 +2732,7 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
 - **A chat that could not be saved:** `chatUnsaved` *(map by `full` / `outdated` / `other`)*,
   `chatUnsavedElsewhere` *(fn: title)*, `chatUnsavedOpen`, `chatCopy`, `chatCopied`,
   `chatCopySpeakers` *(map by role)*, `chatSaveRetry`, `chatPageReload`, `chatNotDeleted` *(fn: title)*,
-  `chatUnsavedMany` *(fn: count)*, `chatReloadLoses`, `chatStillUnsaved`, `chatSaveReasons` *(map by
+  `chatNotForgotten` *(fn: title)*, `chatUnsavedMany` *(fn: count)*, `chatReloadLoses`, `chatStillUnsaved`, `chatSaveReasons` *(map by
   `full` / `outdated` / `other`)*, `chatCopiedFile` *(fn: name)*, `chatFileName`.
 - **Model tiers:** `tierNames` *(map by tier: `light` / `standard` / `strong`)*, `tierReasons` *(map by
   `planned` / `default` / `fallback`)*, `escalationReasons` *(map by `blocked` / `empty-result` /

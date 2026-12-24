@@ -27,7 +27,8 @@ export interface UnsavedChatNoticeProps {
  * What a chat that could not be saved says, for as long as it is not: why (no room, a page out of
  * date, anything else), a copy of the text, and the way on. One chat: its own words, the open one
  * or one left for another. Several: how many, each with its copy and the way back to it. What
- * "Try again" and a copy did is said under it. A delete that failed has its own line.
+ * "Try again" and a copy did is said under it. A delete that failed, and one that left the
+ * agent's memory of the chat behind, have their own lines.
  */
 export const UnsavedChatNotice = ({ history, messages, labels: L }: UnsavedChatNoticeProps) => {
   // The messages that were copied: "Copied" stays only while they are what there is.
@@ -38,8 +39,8 @@ export const UnsavedChatNotice = ({ history, messages, labels: L }: UnsavedChatN
   const held = history.unsaved ?? []
   const open = held.find((chat) => chat.chatId === history.currentId)
   const first = open ?? held[0]
-  const { notDeleted } = history
-  if (!first && !notDeleted) return null
+  const { notDeleted, notForgotten } = history
+  if (!first && !notDeleted && !notForgotten) return null
 
   const reasons = held.map((chat) => saveFailureReason(chat.error))
   // Several: what asks for a reload first, then what asks for room.
@@ -149,6 +150,20 @@ export const UnsavedChatNotice = ({ history, messages, labels: L }: UnsavedChatN
             aria-label={L.dismiss}
             title={L.dismiss}
             onClick={history.dismissNotDeleted}
+          >
+            <XIcon size={14} />
+          </button>
+        </div>
+      )}
+      {notForgotten && (
+        <div className="awr-notice awr-notice--warn awr-unsaved" role="alert">
+          <p className="awr-unsaved__text">{L.chatNotForgotten(notForgotten.title)}</p>
+          <button
+            type="button"
+            className="awr-iconbtn"
+            aria-label={L.dismiss}
+            title={L.dismiss}
+            onClick={history.dismissNotForgotten}
           >
             <XIcon size={14} />
           </button>
