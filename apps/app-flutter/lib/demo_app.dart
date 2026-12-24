@@ -59,7 +59,6 @@ import 'mcp_apps.dart';
 import 'mcp_screen.dart';
 import 'page_context_option.dart';
 import 'search/embed.dart';
-import 'search/chats_source.dart';
 import 'search/index.dart';
 import 'search/semantic_ui.dart';
 import 'search/device/catalog.dart';
@@ -317,26 +316,14 @@ class DemoAppState extends State<DemoApp> {
   );
 
   /// The index "Search my files and chats" searches (Settings → Memory): the workspace's text
-  /// files and the saved chats, in memory, brought up to date by each search.
+  /// files and the saved chats, brought up to date by each search, and on the storage ports kept
+  /// between launches.
   late final LocalSearchIndex _searchIndex = LocalSearchIndex(
-    SearchSources(
-      listFiles: () async => [
-        for (final f in await _files.list()) (path: f.path, size: f.size, updatedAt: f.updatedAt),
-      ],
-      readFile: (path) async {
-        final f = await _files.read(path);
-        return f == null
-            ? null
-            : (size: f.size, updatedAt: f.updatedAt, content: f.content, encoding: f.encoding);
-      },
-      listChats: _searchChats.list,
-      chat: _searchChats.one,
-    ),
+    _deps.storage.searchSources(_files),
+    store: _deps.storage.searchIndex,
     // Search by meaning's vectors: in the demo's database, never in a backup.
     vectorStore: _deps.storage.vectors,
   );
-
-  late final _searchChats = SearchableChats(_chats);
 
   /// SQL tables (`run_sql`, `sql_tables`, `sql_load_file` on the workspace): one in-memory
   /// database per run, ended when the run ends (the app's `SqlSessions.closeAll`).
@@ -935,7 +922,7 @@ class DemoAppState extends State<DemoApp> {
     );
     // The classifier asked from now on: loaded at once, so the first question finds it ready.
     if (config.decision != null) _deps.decisionModel?.warm();
-    if (!_settings.localSearch) _searchIndex.clear();
+    if (!_settings.localSearch) unawaited(_searchIndex.clear());
     final noted = _settings.learning ? _withMemory(config) : config;
     // The app's order: "How you compute" (only while the tools are there), the pictures (what
     // generate_image is, the drawing, the rules of Settings → Images), the line about searching
@@ -2288,6 +2275,8 @@ class DemoAppState extends State<DemoApp> {
     await _consent.load();
     if (!mounted) return;
     _listings.clear();
+    // Nothing of the old files and chats stays in memory either.
+    unawaited(_searchIndex.clear());
     setState(() {
       _settings = DemoSettings();
       _choice = const ModelChoice();

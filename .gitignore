@@ -31,4 +31,6 @@ apps/chrome/agent-chrome.zip
 
 # The build with the storage switch, for its browser tests.
 dist-switch/
+# The extension without it, for the same tests (apps/chrome `build-previous`).
+apps/chrome/dist-previous/
 dist-recovery/

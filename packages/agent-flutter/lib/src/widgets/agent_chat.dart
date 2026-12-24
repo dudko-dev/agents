@@ -1352,6 +1352,8 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
           thinking: thinkingChip,
           builtins: widget.builtinCommands,
           skills: widget.skillCommands,
+          // Saved chats: "/new" is the list's "New chat", whether the list is shown or not.
+          onNewChat: widget.history == null ? null : _newChat,
         ),
         ...widget.commands,
       ],

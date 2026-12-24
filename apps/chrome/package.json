@@ -6,6 +6,8 @@
   "description": "Agent by dudko.dev: the app (apps/app) in Chrome's side panel, with tools for the browser's tabs, windows and pages. An unpacked extension, built locally; never published.",
   "scripts": {
     "build": "node scripts/build.mjs",
+    "build-previous": "node scripts/build.mjs --out=dist-previous --storage-switch=off",
+    "build-switch": "node scripts/build.mjs --out=dist-switch --storage-switch=on",
     "icons": "node scripts/icons.mjs",
     "pack:store": "node scripts/pack.mjs",
     "typecheck": "tsc --noEmit",
@@ -33,9 +35,58 @@
   },
   "nx": {
     "targets": {
+      "build": {
+        "inputs": [
+          "production",
+          "^production",
+          {
+            "env": "CHROME_STORAGE_SWITCH"
+          }
+        ],
+        "parallelism": false
+      },
+      "build-previous": {
+        "dependsOn": [
+          "^build"
+        ],
+        "inputs": [
+          "production",
+          "^production"
+        ],
+        "outputs": [
+          "{projectRoot}/dist-previous"
+        ],
+        "cache": true,
+        "parallelism": false
+      },
+      "build-switch": {
+        "dependsOn": [
+          "^build"
+        ],
+        "inputs": [
+          "production",
+          "^production"
+        ],
+        "outputs": [
+          "{projectRoot}/dist-switch"
+        ],
+        "cache": true,
+        "parallelism": false
+      },
+      "test": {
+        "inputs": [
+          "default",
+          "^production",
+          {
+            "env": "CHROME_STORAGE_SWITCH"
+          }
+        ]
+      },
       "test:e2e": {
         "dependsOn": [
-          "build"
+          "build",
+          "build-previous",
+          "build-switch"
         ]
       }
     }

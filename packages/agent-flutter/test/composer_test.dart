@@ -4,6 +4,7 @@
 // downscaled, text inlined, a refusal said), the long-text rule (a paste over the limit attached
 // whole), a send before the agent is ready - at 320 and 390 px with the accessibility guidelines.
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
@@ -67,6 +68,42 @@ void main() {
       await enter(tester);
       expect(c.calls, contains('compact'));
       expect(find.byKey(const ValueKey('command-palette')), findsNothing);
+    });
+
+    testWidgets('/new without saved chats clears the conversation, a run under way or not', (
+      tester,
+    ) async {
+      final c = FakeController(status: 'running');
+      await pumpChat(tester, AgentChat(controller: c));
+      await type(tester, '/new');
+      expect(find.text('Clear this conversation'), findsOneWidget);
+      expect(find.text('New chat'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('command-new')));
+      await tester.pump();
+      expect(c.calls, contains('reset'));
+    });
+
+    test('agentCommands: "/new" in a composer of your own', () {
+      final l = AgentLabels.forLocale('en');
+      final idle = FakeController();
+      final busy = FakeController(status: 'running');
+      var started = 0;
+      SlashCommand? of(FakeController c, {bool chats = true, bool? disabled}) => agentCommands(
+        c,
+        l,
+        onNewChat: chats ? () => started++ : null,
+        newChatDisabled: disabled,
+      ).where((x) => x.name == 'new').firstOrNull;
+
+      expect(of(idle)!.description, 'New chat');
+      unawaited(of(idle)!.run!(''));
+      expect(started, 1);
+      expect(idle.calls, isEmpty);
+      expect(of(busy), isNull);
+      expect(of(busy, disabled: false), isNotNull);
+      expect(of(idle, disabled: true), isNull);
+      // Without saved chats there is nothing to disable.
+      expect(of(busy, chats: false, disabled: true)!.description, 'Clear this conversation');
     });
 
     testWidgets('a consent mode, /new and /stop from the menu; Escape closes it', (tester) async {

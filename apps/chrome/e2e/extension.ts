@@ -34,15 +34,23 @@ export interface Extension {
  * default) is what the person loads; `tests/manifest.test.ts` pins it.
  */
 export const launchExtension = async (
-  opts: { granted?: boolean; deviceScaleFactor?: number; args?: string[] } = {},
+  opts: {
+    granted?: boolean
+    deviceScaleFactor?: number
+    args?: string[]
+    /** The unpacked extension to load (`dist/` by default), and the browser's profile: given, both stay. */
+    dir?: string
+    profile?: string
+  } = {},
 ): Promise<Extension> => {
-  if (!existsSync(join(DIST, 'manifest.json')))
-    throw new Error('dist/ is missing: build the extension first (pnpm nx build chrome)')
-  const profile = mkdtempSync(join(tmpdir(), 'dd-agent-chrome-'))
-  let dir = DIST
+  const source = opts.dir ?? DIST
+  if (!existsSync(join(source, 'manifest.json')))
+    throw new Error(`no extension at ${source}: build it first (pnpm nx build chrome)`)
+  const profile = opts.profile ?? mkdtempSync(join(tmpdir(), 'dd-agent-chrome-'))
+  let dir = source
   if (opts.granted) {
     dir = mkdtempSync(join(tmpdir(), 'dd-agent-chrome-dist-'))
-    cpSync(DIST, dir, { recursive: true })
+    cpSync(source, dir, { recursive: true })
     const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'))
     manifest.host_permissions = manifest.optional_host_permissions
     manifest.permissions = [...manifest.permissions, ...(manifest.optional_permissions ?? [])]
@@ -70,8 +78,8 @@ export const launchExtension = async (
     url: (path) => `chrome-extension://${id}/${path}`,
     close: async () => {
       await context.close()
-      rmSync(profile, { recursive: true, force: true })
-      if (dir !== DIST) rmSync(dir, { recursive: true, force: true })
+      if (!opts.profile) rmSync(profile, { recursive: true, force: true })
+      if (dir !== source) rmSync(dir, { recursive: true, force: true })
     },
   }
 }

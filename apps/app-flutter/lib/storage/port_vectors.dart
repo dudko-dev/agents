@@ -26,22 +26,20 @@ class PortVectorStore implements VectorStore {
   }
 
   @override
-  Future<Map<String, Float32List>> load(String model) async {
-    if (await this.model() != model) return {};
-    final out = <String, Float32List>{};
+  Future<void> read(String model, Future<void> Function(Map<String, Float32List> page) take) async {
+    if (await this.model() != model) return;
     String? cursor;
     do {
       final page = await backend.call('vectors.list', {'limit': _pageMax, 'cursor': ?cursor});
       if (page is! Map) break;
-      for (final x in (page['items'] as List<Object?>? ?? const [])) {
-        if (x is! Map || x['textHash'] is! String) continue;
-        final v = decodeVector(x['vec']);
-        if (v != null) out[x['textHash']! as String] = v;
-      }
+      await take({
+        for (final x in (page['items'] as List<Object?>? ?? const []))
+          if (x case {'textHash': final String hash, 'vec': final Object? vec})
+            hash: ?decodeVector(vec),
+      });
       final next = page['next'];
       cursor = next is String ? next : null;
     } while (cursor != null);
-    return out;
   }
 
   /// Whether the store holds a vector at all (a model with none kept is as good as no model).

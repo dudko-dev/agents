@@ -98,10 +98,12 @@ has (the app's Voice is not here yet):
   text files (Markdown, text, CSV, JSON, HTML; up to 2 MB each) and the saved chats, newest first
   up to 8 million characters. Matching is by words: case and accents folded, bigrams for scripts
   written without spaces, a prefix for a longer word, ranked by BM25F (`lib/search/`, held to the
-  app's own results by `test/local_search_test.dart`; `tool/gen_search_text.mjs` writes the fold
-  table and the cases from the app). Every result is marked as data, its lines cleaned; the chat
-  the run is in is left out. Unlike the app's, the index lives in memory and is brought up to date
-  when a search asks, and words come from the app's fallback rule (no word segmentation in Dart).
+  app's own results by `test/local_search_test.dart`, `tool/gen_search_text.mjs` writing the fold
+  table and the cases from the app, and to the storage contract's search fixtures by
+  `test/search_contract_test.dart`). Every result is marked as data, its lines cleaned; the chat
+  the run is in is left out. The index is brought up to date when a search asks (the app's after
+  each change) and kept between launches ("The search index" under [Storage](#storage)). Words
+  come from the app's fallback rule (no word segmentation in Dart).
   - **Search by meaning** (under it, off until you turn it on), as the app's: each part of the
     index (cut at 2,000 characters) made into a vector by a connected provider's embedding model
     with its own key - Google (`gemini-embedding-*`, 768 numbers), OpenAI (`text-embedding-3-*`
@@ -230,6 +232,25 @@ with the blobs in it. `lib/storage/start_web.dart` opens it; it imports neither 
 `dart:io` (`test/storage_start_test.dart` checks it, and that each platform's start reaches only its
 own backend). "On the web" below says what is the web's own; everything else in this section is
 both.
+
+**The search index is kept** ("Search my files and chats"; `lib/search/index_store.dart`). A
+search writes what it indexes through the ports (`search_docs`, `search_chunks`: a document's
+pieces and their words), signing each document with its source's change counter (a file's and a
+chat's `changeSeq`). The next launch reads the index back and reads again only the files and chats
+whose counter changed; a listing reads no file content and no message. It is derived data, never
+in a backup: a document of another format or tokenizer, of an older version of its source, or whose
+rows do not add up is made again from the source, and a store that takes no write (it is full)
+leaves the search working in memory, without the older version of that document. The work gives
+the event loop back every few dozen pieces, so the screen keeps being drawn. "Search by meaning"'s
+vectors are read a page at a time (500), for the model in use only, and only those of texts the
+index holds stay in memory. **What is deleted or written over leaves the index in the same call**
+(`lib/storage/deindexing.dart`: a chat deleted or restored over, a message removed, a file deleted
+or written over lose their rows before and after it). On a device the database overwrites what it
+frees and empties its log two seconds after its last call; in a browser IndexedDB decides when the
+bytes go. Turning the search off deletes every row. On the old database (a move that could not be
+finished) nothing is kept: the index is in memory only. Tests: `test/search_store_test.dart`,
+`test/web/search_store_web_test.dart`; `benchmark/search_bench.dart` measures what it costs
+(`flutter test --enable-vmservice benchmark/search_bench.dart`, not part of `flutter test`).
 
 **The move of an old database (once).** Every release before this one kept everything in a sembast
 database, `dudko-agent-demo.db` (`runAgentApp`'s `databaseName`): a file in the app's support
