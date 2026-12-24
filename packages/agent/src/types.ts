@@ -31,6 +31,7 @@ import type { IMcpRoot, IMcpSamplingOptions } from './mcp-sampling.ts'
 import type { IRunLease, RunLeaseLostReason } from './run-lease.ts'
 import type { ISharedLimits, ModelCallStage } from './shared-limits.ts'
 import type { ISubagentsConfig } from './subagent-dynamic-shared.ts'
+import type { ContextStore } from './context-store.ts'
 import type {
   AskUserAnswer,
   AskUserContext,
@@ -699,6 +700,13 @@ export interface IAgentConfig {
   stageThinking?: Partial<Record<AgentStage, ThinkingSetting>>
   // History / trace compaction and the model-visible tool-output cap.
   compaction?: ICompactionConfig
+  // The agent's own memory of a conversation, kept between runs: a run reads its session from here
+  // (when it is given no `history`), adds what was asked and answered, and compacts it. Off unless
+  // set. MemoryStore keeps it in this process; @dudko.dev/agent/store-sqlite has one on a file.
+  // Never a helper's (spawn_subagent, a graph node): they keep nothing. See the README.
+  memory?: ContextStore
+  // The session of a run that names none. Default 'default'.
+  sessionId?: string
   // Skills the planner can pick and the executor can load on demand.
   skills?: ISkill[]
   // Tool-call consent. Default: autopilot (every call runs).
@@ -1261,6 +1269,9 @@ export interface IAgentRunOptions {
   // original prompt).
   input: string
   history?: IConversationTurn[]
+  // With config.memory: the session this run reads and adds to, over config.sessionId. A resumed
+  // run keeps the session it was started in.
+  sessionId?: string
   // Audio the user attached (needs config.media.transcriptionModel; anything else is refused):
   // each file is transcribed once and its text is put under the input, marked as the content of
   // the user's file. Ignored on resume (the saved input already carries the transcripts).
@@ -1400,6 +1411,8 @@ export interface IRunSnapshot {
   status: 'executing' | 'waiting' | 'complete' | 'failed' | 'cancelled'
   input: string
   history?: IConversationTurn[]
+  // With config.memory: the run's session. A resume adds its answer there.
+  sessionId?: string
   plan?: IPlan
   trace: IStepResult[]
   usage: IUsage

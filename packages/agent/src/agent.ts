@@ -3,6 +3,7 @@ import { resolveDecisionModel } from './decision-provider.ts'
 import { createApprovalController, isReadOnlyTool } from './approval.ts'
 import { compactionMaxTokens, noteStageModels, withRunThinking } from './call-options.ts'
 import { compactHistory, resolveCompaction } from './compaction.ts'
+import { assertContextStore, DEFAULT_SESSION_ID, SessionLog, sessionIdOf } from './context-store.ts'
 import type { IAgentInternalContext, IExecutorTiers } from './internal.ts'
 import { runContext } from './context.ts'
 import { connectMcpServers, filterTools } from './mcp.ts'
@@ -90,9 +91,12 @@ export interface ICloseOptions {
 }
 
 export interface ICompactOptions {
-  history: IConversationTurn[]
+  // The turns to compact. Without them: the stored session (config.memory), rewritten in place.
+  history?: IConversationTurn[]
+  // With config.memory and no `history`: the session to compact, over config.sessionId.
+  sessionId?: string
   signal?: AbortSignal
-  // Compact even below the threshold.
+  // Compact even below the threshold. Default false for a `history`, true for a stored session.
   force?: boolean
 }
 
@@ -130,7 +134,7 @@ export interface IAgent {
   // Summarise all but the most recent turns of a history into one summary
   // turn (the synthesizer model writes it). Never throws; the input array is
   // never mutated. Without `force`, only above the compaction threshold.
-  compact: (options: ICompactOptions) => Promise<ICompactResult>
+  compact: (options?: ICompactOptions) => Promise<ICompactResult>
   // The Orchestrator mode for a host that runs the graph itself (a durable workflow): lay a
   // request out as a graph (`planGraph`), and ask the graph editor about one pause between waves
   // (`proposeGraphEdit`). The same planner, editor, checks and `config.orchestrator` as a run;
@@ -198,6 +202,8 @@ export const createAgent = async (
   const lease = resolveRunLease(config.runLease)
   checkSharedLimits(config.sharedLimits)
   checkJournal(config.persistence)
+  assertContextStore(config.memory)
+  sessionIdOf(config.sessionId, 'config.sessionId')
   // The request shows the input AFTER inputSanitizer (idempotent by
   // contract); a throwing sanitizer redacts rather than leaks.
   const sanitizeForApproval = async (name: string, input: unknown): Promise<unknown> => {
@@ -636,6 +642,24 @@ export const createAgent = async (
 
   // What this agent has spent (see IAgent.usage).
   const spent: IUsage = normalizeUsage(undefined)
+  // config.memory, for what is asked outside a run.
+  const sessionLog = (sessionId: string | undefined): SessionLog | undefined =>
+    config.memory
+      ? new SessionLog(
+          config.memory,
+          sessionIdOf(sessionId, 'sessionId') ?? config.sessionId ?? DEFAULT_SESSION_ID,
+          (message) => log('warn', message),
+        )
+      : undefined
+  // chooseMode and planGraph weigh a request with its conversation, as a run does.
+  const withStoredHistory = async <T extends { history?: IConversationTurn[]; sessionId?: string }>(
+    options: T,
+  ): Promise<T> => {
+    const stored =
+      options.history === undefined ? await sessionLog(options.sessionId)?.read() : undefined
+    return stored?.turns.length ? { ...options, history: stored.turns } : options
+  }
+
   const ctx: IAgentInternalContext = {
     config,
     onUsage: (usage) => accumulateUsage(spent, usage),
@@ -875,21 +899,26 @@ export const createAgent = async (
     },
     listLearnedSkills: () => (learning ? learning.learned().map((s) => ({ ...s })) : []),
     forgetSkill: async (name: string) => (learning ? learning.forget(name) : false),
-    chooseMode: (options: IChooseModeOptions) => chooseMode(ctx, options),
-    planGraph: (options: IPlanGraphOptions) =>
-      planGraph(ctx, resolveOrchestrator(config.orchestrator), options),
+    chooseMode: async (options: IChooseModeOptions) =>
+      chooseMode(ctx, await withStoredHistory(options)),
+    planGraph: async (options: IPlanGraphOptions) =>
+      planGraph(ctx, resolveOrchestrator(config.orchestrator), await withStoredHistory(options)),
     proposeGraphEdit: (options: IProposeGraphEditOptions) =>
       proposeGraphEdit(ctx, resolveOrchestrator(config.orchestrator), options),
-    compact: async (options: ICompactOptions): Promise<ICompactResult> => {
+    compact: async (options: ICompactOptions = {}): Promise<ICompactResult> => {
+      // Without a history of the caller's: the stored session, rewritten in place.
+      const session = options.history === undefined ? sessionLog(options.sessionId) : undefined
+      const stored = await session?.read()
+      const turns = stored?.turns ?? options.history ?? []
       const r = await compactHistory(
-        options.history,
+        turns,
         stageModel(ctx, 'compaction', ctx.config.compaction?.model ?? ctx.synthesizerModel),
         {
           thresholdTokens: compaction.thresholdTokens,
           keepRecentTurns: compaction.keepRecentTurns,
           summaryMaxTokens: compactionMaxTokens(config, compaction.summaryMaxTokens),
           maxInputTokens: Math.floor(compaction.contextWindowTokens * 0.6),
-          force: options.force,
+          force: options.force ?? (session ? true : undefined),
           signal: options.signal,
           timeoutMs: config.llmTimeoutMs,
           onUsage: (usage) => {
@@ -898,6 +927,15 @@ export const createAgent = async (
           },
         },
       )
+      // A session that moved while it was summarised is left as it is.
+      if (r.compacted && stored && !(await session?.rewrite(stored, r.history))) {
+        return {
+          history: turns,
+          beforeTokens: r.beforeTokens,
+          afterTokens: r.beforeTokens,
+          compacted: false,
+        }
+      }
       if (r.compacted) {
         emit({
           type: 'context.compacted',

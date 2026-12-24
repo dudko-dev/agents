@@ -482,10 +482,12 @@ export const runOrchestratedGraph = async (
       maxTotalTokens: _legacy,
       persistence: _none,
       runLease: _noLease,
+      memory: _memory,
+      sessionId: _session,
       mode: _mode,
       ...inherited
     } = ctx.config
-    void [_legacy, _none, _noLease, _mode]
+    void [_legacy, _none, _noLease, _memory, _session, _mode]
     const config: IAgentConfig = {
       ...inherited,
       maxIterations: budget.maxIterations,

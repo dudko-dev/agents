@@ -285,6 +285,8 @@ const history = [
 await agent.run({ input: 'Got a contact?', history })
 ```
 
+Or let the agent keep the conversation itself: [session memory](#session-memory).
+
 ### What a turn did: the action record
 
 An answer says what the agent SAID it did; a later turn that reads only answers takes a vague or
@@ -328,6 +330,73 @@ try {
   change). A compaction summary keeps the records of the turns it folds in after the model's text.
 - The REPL keeps it this way (a cancelled turn too, when a tool ran). The browser sibling writes it
   into its session memory itself; the format is the same file in both packages.
+
+## Session memory
+
+Off by default. With `config.memory` the agent keeps the conversation itself - what the model sees,
+not what your interface shows - and you pass no `history`:
+
+```ts
+import { createAgent, MemoryStore } from '@dudko.dev/agent'
+
+const agent = await createAgent({ ...config, memory: new MemoryStore() })
+await agent.run({ input: 'Who maintains the docs server?', sessionId: 'chat-7' })
+await agent.run({ input: 'Got a contact?', sessionId: 'chat-7' }) // reads the turn before
+```
+
+The names are the ones the browser, Dart and Rust cores use. `memory` is a `ContextStore`:
+
+```ts
+interface ContextStore {
+  load(sessionId: string): Promise<StoredMessage[]> // oldest first
+  append(sessionId: string, message: StoredMessage): Promise<void>
+  replace(sessionId: string, messages: StoredMessage[]): Promise<void> // compaction
+  clear(sessionId: string): Promise<void>
+}
+interface StoredMessage {
+  role: 'system' | 'user' | 'assistant' // 'system' is a summary of earlier turns
+  content: string
+  ts?: number
+}
+```
+
+`MemoryStore` keeps sessions in the process. `PortContextStore` keeps them in a file, on the
+[SQLite store](#storing-chats-and-files-the-sqlite-store):
+
+```ts
+import { openSqliteStore, PortContextStore } from '@dudko.dev/agent/store-sqlite'
+
+const storage = await openSqliteStore({ path: 'agent.db' })
+const agent = await createAgent({ ...config, memory: new PortContextStore(storage) })
+```
+
+**The session of a run** is `run({ sessionId })`, else `config.sessionId`, else `'default'`. A
+resumed run keeps the session it started in (it is in the run's snapshot).
+
+**What a run does with it:**
+
+- A fresh run reads the session before anything else. A `history` you pass is read instead; the
+  run's turns are still added to the session.
+- The request is added before planning, with the [page context](#page-context-what-the-user-is-looking-at)'s
+  one-line note; a message sent with [`control.send`](#steering-a-run-that-is-already-going) is
+  added when the model is given it.
+- The answer is added with the run's [action record](#what-a-turn-did-the-action-record). A run
+  that failed or was stopped adds a turn only when a tool ran; a [parked](#parking-a-run-a-persons-answer-or-a-result-from-outside)
+  run adds its answer when it is resumed.
+- A session that no longer fits is [compacted](#compaction), before planning or after the answer,
+  and rewritten: the summary is one `system` message. `result.compactedHistory` is not set for it.
+- `chooseMode` and `planGraph` read the session when given no `history`; they add nothing.
+
+`agent.compact({ sessionId? })` compacts a stored session now, whatever its size
+(`force: false` to leave a small one). To forget a session, call your store's `clear`.
+
+**What keeps nothing:** helpers the model starts and the nodes of an Orchestrator graph. A node of
+a [pipeline](#pipelines) built by `nodeResolver` has a session of its own, `<sessionId>:<node id>`.
+A worker subagent cannot be given a store.
+
+**Limits.** A store that fails is logged (`log` events, `[memory] …`) and the run goes on. Sessions
+are not locked: run one run of a session at a time (runs in one process do not lose each other's
+writes, but each reads the session as it was when it started).
 
 ## Storing chats and files: the SQLite store
 
@@ -505,7 +574,7 @@ compaction: {
 }
 ```
 
-- **History, at run start.** When the history no longer fits (see below), all but the last `keepRecentTurns` turns become ONE assistant turn starting with `[Summary of earlier conversation]`. The run works on the compacted copy; your array is never mutated, and the result carries it as `result.compactedHistory` so you can store it instead. The records of what the folded turns did (`[done: …]`, see [Conversation history](#what-a-turn-did-the-action-record)) are kept after the summary as they were.
+- **History, at run start.** When the history no longer fits (see below), all but the last `keepRecentTurns` turns become ONE assistant turn starting with `[Summary of earlier conversation]`. The run works on the compacted copy; your array is never mutated, and the result carries it as `result.compactedHistory` so you can store it instead (a [stored session](#session-memory) is rewritten by the agent itself). The records of what the folded turns did (`[done: …]`, see [Conversation history](#what-a-turn-did-the-action-record)) are kept after the summary as they were.
 - **Trace, before each executor / replanner / synthesizer call.** When it no longer fits, every step but the last `keepRecentSteps` is folded into a running summary; prompts show `Summary of earlier steps: …` followed by the recent steps verbatim. The trace itself stays intact in the result, the events and persistence; the summary is saved in the snapshot (`traceSummary`, `traceSummaryUpTo`) so a resumed run keeps it.
 - **Tool results.** Every tool (MCP, native, built-in) gets a `toModelOutput` that clips what the model sees to `maxToolOutputChars` with a `… [truncated N chars]` marker. A tool's own `toModelOutput` runs first. The raw output still lands in the trace and in `step.tool-result`.
 - **Stale tool results inside a step** (context editing, like Anthropic's `clear_tool_uses` and Claude Code's micro-compaction). Once a step's tool loop grows past `clearToolResultsAfterTokens`, the oldest results are replaced with a one-line stub (`[<tool> result cleared to save context — call the tool again if you still need it]`), keeping the newest `keepToolResults` - and every result of the last round, which the model has not read yet (a round that read seven files was shown three and four stubs, and read the four again, round after round). A call made again for a result it cleared raises the trigger by its own size, up to three times it: the loop needs more in view than the trigger left it. The calls stay, so the model knows what it did. Clearing is sticky (the cached prefix doesn't flip back) and keyed by position, so servers that repeat tool-call ids are fine. A picture or a file in a tool result (a tool's `toModelOutput` content) counts 1 600 tokens in the loop's estimate, never its bytes as text. `createToolResultClearer` is exported. Such an edit would make Anthropic refuse the thinking blocks after it (a block's signature binds it to everything before it: "Invalid `signature` in `thinking` block"), so the loop drops the signed thinking of the assistant turns after the first edited message, and keeps the rest - the same for a picture taken out of a tool result and for a change of the active tools; text, tool calls and other providers' reasoning are never touched (`createSignedThinkingGuard`, `isSignedReasoningPart`, exported). With a thinking budget (Anthropic's manual mode, where the turn being continued must start with its thinking) a step makes no such edit at all: nothing is cleared, a picture stays, the tools stay those of the step's start (`isManualThinking`).
@@ -516,7 +585,7 @@ compaction: {
 
 Each compaction emits `context.compacted` (`scope: 'history' | 'trace' | 'tool-results'`, `beforeTokens`, `afterTokens`); the summary call's usage is reported as `usage` with `phase: 'compact'` and counts toward the run. The synthesizer model writes the summaries.
 
-Manual: `agent.compact({ history, force?, signal? })` returns `{ history, summary?, beforeTokens, afterTokens, compacted }`; the CLI's `/compact` does exactly that for the REPL history. `compactHistory(turns, model, opts)` is exported for use without an agent. Compaction never throws — on any failure the input comes back unchanged.
+Manual: `agent.compact({ history, force?, signal? })` returns `{ history, summary?, beforeTokens, afterTokens, compacted }`; the CLI's `/compact` does exactly that for the REPL history. Without a `history` it compacts the [stored session](#session-memory). `compactHistory(turns, model, opts)` is exported for use without an agent. Compaction never throws — on any failure the input comes back unchanged.
 
 ## Usage: what a session has spent
 
