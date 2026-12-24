@@ -301,15 +301,17 @@ void main() {
     });
 
     test('old messages are swept; one posted before a listener opened is not for it', () async {
-      final channel = FileSyncChannel(
-        Directory('${dir.path}/mb'),
-        'writer',
-        options: const FileSyncOptions(ttlMs: 100),
-      );
-      channel.post({'old': true});
-      await pump(300);
+      // A message of an hour ago, put there by hand. (Not a short time to live: a write slower than
+      // it sweeps its own message, and the reader waits for ever.)
+      final mailbox = await Directory('${dir.path}/mb').create();
+      final old = DateTime.now().subtract(const Duration(hours: 1)).microsecondsSinceEpoch;
+      final name = '${old.toString().padLeft(16, '0')}-gone-0000000001.json';
+      await File('${mailbox.path}/$name').writeAsString('{"old":true}');
+      final channel = FileSyncChannel(mailbox, 'writer');
       final heard = <Object?>[];
-      final reader = FileSyncChannel(Directory('${dir.path}/mb'), 'reader')..onMessage = heard.add;
+      final reader = FileSyncChannel(mailbox, 'reader')..onMessage = heard.add;
+      // Some looks into the mailbox while the old one is there: the next post sweeps it.
+      await pump(200);
       channel.post({'new': true});
       while (heard.isEmpty) {
         await pump();
@@ -317,7 +319,9 @@ void main() {
       expect(heard, [
         {'new': true},
       ]);
-      final left = Directory('${dir.path}/mb').listSync().whereType<File>().length;
+      // The sweep comes after the message is in place: heard is not swept yet.
+      await channel.flush();
+      final left = mailbox.listSync().whereType<File>().length;
       expect(left, 1, reason: 'the old one was swept on the next post');
       reader.close();
       channel.close();
