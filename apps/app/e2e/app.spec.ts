@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { findAtRest, findInReact } from './at-rest.ts'
 import { expect, test } from './test.ts'
-import { CHAT_ROWS, answerSaved, isFreshMark, putChats, savedChats } from './saved.ts'
+import { CHAT_ROWS, answerSaved, isFreshMark, putChats, savedChats, turnSaved } from './saved.ts'
 import {
   connectGoogle,
   fixture,
@@ -297,6 +297,8 @@ test("a provider error mid-run is said in the UI's words; neither the key nor th
   )
   await expect(page.getByText(PROVIDER_TEXT)).toHaveCount(0)
   // Saved with the chat and in the agent's memory: the marker at most, never the text or the key.
+  // The end of the run shows before it is saved (MAINTAINERS.md, "A reload right after an answer").
+  await expect.poll(() => turnSaved(page)).toBe(true)
   await page.reload()
   await expect(answer(page)).toContainText('(401)')
   const stored = await everythingStored(page)
@@ -346,6 +348,7 @@ test('a page that fails to render offers Reload and Reset this chat - never a bl
   await page.getByRole('button', { name: 'Start chatting' }).click()
   await send(page, 'Hello')
   await expect(answer(page)).toHaveText('A fine answer.')
+  await expect.poll(() => turnSaved(page)).toBe(true)
   // A saved chat whose content is not what the page expects (an old or damaged record).
   const [chat] = await savedChats(page)
   for (const m of chat!.messages) if (m.role === 'assistant') m.content = { broken: true }

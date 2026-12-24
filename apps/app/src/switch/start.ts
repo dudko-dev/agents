@@ -96,6 +96,11 @@ export interface StartEnv {
   reload(): void
   /** "Not now", kept for this tab over one load: it stays on the data as it is. */
   stay: { keep(): void; take(): boolean }
+  /**
+   * That a move ran out of room part way, kept on the device until "Try again": the check of room
+   * let it through and would again, so a start that tried by itself would repeat it every time.
+   */
+  ranOut: { read(): boolean; write(on: boolean): void }
   /** True the first time it is asked in this tab. */
   once(what: 'detached'): boolean
 }
@@ -150,6 +155,7 @@ const look = async (env: StartEnv): Promise<Look> => {
 
 const newSide = (env: StartEnv, backend: StorageBackend, restore?: boolean): Started => {
   env.flag.write('moved')
+  env.ranOut.write(false)
   return { side: 'new', backend, ...(restore ? { restore } : {}) }
 }
 
@@ -267,6 +273,7 @@ const move = async (
         env.reload()
         return new Promise<never>(() => {})
       }
+      if (error instanceof MoveNoRoom && error.reason === 'ranOut') env.ranOut.write(true)
       return oldSide(env, show, whyOf(error))
     } finally {
       stopWaiting()
@@ -358,7 +365,10 @@ const follow = async (env: StartEnv, show: Show, seen: Look): Promise<Started> =
   if (plan === 'old') return oldSide(env, show, 'wontOpen')
   if (plan === 'error' || !backend) return stuck(env, show)
   if (plan === 'new') return newSide(env, backend)
-  if (plan === 'move') return move(env, show, backend, { resumed: flag === 'moving', note: true })
+  if (plan === 'move') {
+    if (env.ranOut.read()) return oldSide(env, show, 'ranOut')
+    return move(env, show, backend, { resumed: flag === 'moving', note: true })
+  }
   if (plan === 'gone') {
     const answer = await asked<'restore' | 'empty'>(show, (answer) => ({ kind: 'gone', answer }))
     return answered(env, show, plan, async (now) => {

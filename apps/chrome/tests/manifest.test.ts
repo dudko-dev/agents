@@ -157,3 +157,22 @@ test('the service worker bundle carries no model, no key handling and no agent',
   assert.doesNotMatch(js, /generativelanguage|api\.anthropic|api\.openai|openrouter/)
   assert.doesNotMatch(js, /indexedDB|AES-GCM/)
 })
+
+test('the package holds nothing of the storage switch (mutation: a host build with the switch → fails)', () => {
+  // The web app's build moves a person's data to the new storage (apps/app's vite.config.ts); a
+  // host's build does not. These are what only that module says (apps/app tests/switch-off).
+  const marks = [
+    'agent-app-old-data',
+    'agent-app-answer',
+    'agent-app-move',
+    'reload-shut-out',
+    'storage-stay',
+    'Moving your data to the new storage',
+  ]
+  const scripts = filesOf('.').filter((name) => /\.m?js$/.test(name))
+  assert.ok(scripts.length > 10, `only ${scripts.length} scripts`)
+  for (const f of scripts) {
+    const text = readFileSync(join(DIST, f), 'utf8')
+    for (const mark of marks) assert.ok(!text.includes(mark), `${f}: ${mark}`)
+  }
+})

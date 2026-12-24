@@ -13,6 +13,21 @@ pnpm nx test app          # unit tests
 pnpm nx test:e2e app      # browser tests, every provider scripted
 ```
 
+## The storage switch
+
+The web app's build moves a person's data into `@dudko.dev/agent-store-indexeddb` at their first
+start with it (`src/switch/`). It is set in `vite.config.ts` and is on for `vite build`; a host's
+build (`APP_HOST`: the Chrome extension) and `vite dev` are without it, and
+`APP_STORAGE_SWITCH=on` or `off` says otherwise for the web app. The variable is part of the nx
+hash of every target that builds the app.
+
+**Only forward.** The move raises the versions of the old databases, so a build without the switch
+is refused them on a moved device: it shows "a newer version of the app has taken it over" and
+nothing else, with no way back for that person. So once a build with the switch has been deployed,
+none without it may be - not a rollback to an earlier deployment either. A fault is fixed by
+deploying a new build **with** the switch. A device whose move did not happen (no room, another tab,
+a failure) is on the old databases in the same build, and is moved by a later start.
+
 ## The model licences of "Chat on this device"
 
 The licence each row names is read from Hugging Face's model API into
@@ -34,9 +49,18 @@ every user an export, their keys entered again and a reinstalled PWA.
 An answer shows before the chat that holds it is saved: the save starts from an effect after the
 paint. A page reloaded or closed in between reads "Interrupted before the answer was finished" for
 that turn. The window is short on the old databases and longer through the storage switch. Idea to
-check: start the save from the run's end event, before the paint. The two browser tests that
-reload right after an answer wait for the saved chat first (`e2e/app.spec.ts`,
-`e2e/addresses.spec.ts`).
+check: start the save from the run's end event, before the paint. A browser test that reloads
+right after an answer waits for the saved chat first (`answerSaved` in `e2e/saved.ts`).
+
+## A permission question and a reload
+
+A call that waits for permission can read "not finished" beside "not answered" after a reload. The
+call's row and the request are two events (`step.tool-call`, from the model's stream;
+`tool.approval-requested`, from inside the tool), and the chat is saved when the request appears:
+it holds the row only where the call was already in. Seen 3 times of 40, on the old databases too;
+`e2e/interrupted.spec.ts`, "a request waiting for an answer is saved with the plan", fails then.
+Idea to check: a loaded turn drops a call that is still calling and whose request was not answered
+(`asLoaded` in agent-web-ui). A later change.
 
 ## Recovering data after the storage move
 

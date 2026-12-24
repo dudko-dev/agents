@@ -27,6 +27,8 @@ interface Device {
   lateAnswer?: number
   /** What "Not now" left for the next load of this tab. */
   stayed?: boolean
+  /** A move ran out of room on this device, and "Try again" was not pressed since. */
+  ranOut?: boolean
   /** Another tab has the old data to itself: it is moving. */
   moving?: boolean
   /** What another tab's move leaves behind, once it has been waited for. */
@@ -154,6 +156,12 @@ const env = (d: Device): { env: StartEnv; log: string[] } => {
         return was
       },
     },
+    ranOut: {
+      read: () => d.ranOut === true,
+      write: (on) => {
+        d.ranOut = on
+      },
+    },
     once: () => {
       if (d.detached) return false
       d.detached = true
@@ -263,6 +271,34 @@ describe('a start of a build with the storage switch', () => {
       const out = await run(device({ fails: error }))
       assert.equal(sideOf(out.started), `old ${why}`)
       assert.deepEqual(out.log.slice(-2), ['old data given back', 'old data held'])
+    })
+  }
+
+  test('a move that ran out of room is not tried again by a start: said, on the old data', async () => {
+    const d = device({
+      fails: () => new MoveNoRoom('ranOut', { measured: 1, discarded: true }),
+    })
+    assert.equal(sideOf((await run(d)).started), 'old ranOut')
+    delete d.fails
+    const next = await run(d)
+    assert.equal(sideOf(next.started), 'old ranOut')
+    assert.deepEqual(next.log, ['old data held'])
+    assert.deepEqual(next.screens, [])
+    // "Try again" takes the note back: the next start moves, and leaves none behind.
+    d.ranOut = false
+    assert.equal(sideOf((await run(d)).started), 'new')
+    assert.equal(d.ranOut, false)
+  })
+
+  for (const [why, error] of [
+    ['noRoom', () => new MoveNoRoom('noRoom', { measured: 1, discarded: false })],
+    ['failed', () => new Error('anything')],
+  ] as const) {
+    test(`a move that fails otherwise (${why}) is tried again by the next start`, async () => {
+      const d = device({ fails: error })
+      await run(d)
+      delete d.fails
+      assert.equal(sideOf((await run(d)).started), 'new')
     })
   }
 

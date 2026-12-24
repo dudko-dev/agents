@@ -362,8 +362,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Install Chromium
         run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && pnpm --filter @dudko.dev/agent-web-react exec playwright install --with-deps chromium
-      # The app (/app/) over its built dist: every provider answered by a scripted route, the
-      # service worker, installability and the languages. Same Playwright, same Chromium.
+      # The app (/app/) over its built dist, as it is deployed (with the storage switch): every
+      # provider answered by a scripted route, the service worker, installability and the
+      # languages. Same Playwright, same Chromium.
       - run: pnpm nx run app:build
       - run: pnpm --filter app exec playwright test --shard=${{ matrix.shard }}/5
       - name: Upload traces on failure
@@ -374,8 +375,9 @@ jobs:
           path: apps/app/test-results/
           retention-days: 7
 
-  # The app built WITH the storage switch (off in the released build): the move from what the
-  # build without it wrote, the screens a start shows, and the app on the new store.
+  # The app built WITH the storage switch, as it is released: the move from what a release before
+  # it wrote, the screens a start shows, and what stands in the move's way. First the one kind of
+  # build that keeps it off.
   e2e-app-switch:
     name: Browser (app, storage switch)
     needs: changes
@@ -392,19 +394,27 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Install Chromium
         run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && pnpm --filter @dudko.dev/agent-web-react exec playwright install --with-deps chromium
+      # Without the switch (`APP_STORAGE_SWITCH=off`; a host's build is checked by its own tests):
+      # nothing of it is in the build, and the app's suite has one test about such a build.
       - run: pnpm nx run app:build
+        env:
+          APP_STORAGE_SWITCH: 'off'
+      - run: pnpm --filter app exec node --test --experimental-strip-types tests/switch-off.test.ts
+        env:
+          APP_STORAGE_SWITCH: 'off'
+      - run: pnpm --filter app exec playwright test which-build
       - run: pnpm --filter app exec vite build --outDir dist-switch
         env:
           APP_STORAGE_SWITCH: 'on'
-      # The releases a window may still run when the switch is deployed, built from their commits:
-      # the live one, which saves a turn while it is answered (#679: move.spec.ts moves one left
-      # unfinished) and says which build it is (#682), and one from before pages could say, which
-      # is never loaded again. Move LIVE_RELEASE on to what is deployed before the switch is
-      # turned on.
+      # The releases a window may still run when the switch is first deployed, built from their
+      # commits: the last one without it, which saves a turn while it is answered (#679:
+      # move.spec.ts moves one left unfinished) and says which build it is (#682), and one from
+      # before pages could say, which is never loaded again. LIVE_RELEASE is what was deployed
+      # when the switch was turned on: it stays.
       - name: Build the releases before the switch
         env:
-          # What /app/ serves: main up to #690.
-          LIVE_RELEASE: 4967f1bbc8357d1cbb19752f632cac59522a3a10
+          # The last release without the switch: main up to #693.
+          LIVE_RELEASE: b639b81a2c45ce9d0bed02239fc3031d176a7978
           SILENT_RELEASE: 4705b83b953f4ee66a8559be9378870624c73067
         run: |
           for release in "live:$LIVE_RELEASE" "silent:$SILENT_RELEASE"; do
@@ -457,8 +467,8 @@ jobs:
           APP_STORAGE_SWITCH: 'on'
       - name: Build the live release
         env:
-          # What /app/ serves: main up to #690.
-          LIVE_RELEASE: 4967f1bbc8357d1cbb19752f632cac59522a3a10
+          # The last release without the switch: main up to #693.
+          LIVE_RELEASE: b639b81a2c45ce9d0bed02239fc3031d176a7978
         run: |
           git fetch --no-tags --depth=1 origin "$LIVE_RELEASE"
           git worktree add --detach "$RUNNER_TEMP/release-live" "$LIVE_RELEASE"

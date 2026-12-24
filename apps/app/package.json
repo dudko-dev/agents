@@ -61,10 +61,21 @@
     "vite": "^8.4.2"
   },
   "nx": {
+    "namedInputs": {
+      "production": [
+        "default",
+        "!{projectRoot}/tests/**/*",
+        "!{projectRoot}/e2e/**/*",
+        "!{projectRoot}/**/*.md",
+        {
+          "env": "APP_STORAGE_SWITCH"
+        }
+      ]
+    },
     "targets": {
-      "build": {
+      "test": {
         "inputs": [
-          "production",
+          "default",
           "^production",
           {
             "env": "APP_STORAGE_SWITCH"
