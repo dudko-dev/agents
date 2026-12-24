@@ -793,6 +793,13 @@ const local = () => {
 }
 
 describe('a change not in the store yet, at a reload', () => {
+  let dead = 0
+  /**
+   * The lock name of a page that will be gone: a dead page holds no lock, and here (Node 24 has
+   * Web Locks) its write hangs holding one.
+   */
+  const gone = () => ({ dbName: `gone-${(dead += 1)}` })
+
   const device = () => {
     const backend = createMemoryBackend()
     const storage = local()
@@ -804,7 +811,7 @@ describe('a change not in the store yet, at a reload', () => {
           call: (op, args) =>
             op === 'kv.put' && state.dies ? new Promise(() => {}) : backend.call(op, args),
         },
-        { unwritten: storage },
+        { unwritten: storage, ...(options.dies ? gone() : {}) },
       )
       await settings.load()
       state.dies = options.dies === true
@@ -917,7 +924,7 @@ describe('a change not in the store yet, at a reload', () => {
               ? d.backend.call(op, args).then(() => new Promise(() => {}))
               : new Promise(() => {}),
       },
-      { unwritten: d.storage },
+      { unwritten: d.storage, ...gone() },
     )
     await a.load()
     a.update({ runSql: true })
