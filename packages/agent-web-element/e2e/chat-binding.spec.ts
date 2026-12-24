@@ -101,6 +101,26 @@ test('a page binding to #chat= round-trips a save, a reload, a new chat, a pick 
   expect((await changes(page)).length).toBe(told)
 })
 
+test('/new is the New chat button: a new saved chat, told as one; the old one stays', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await mockGemini(page, answers('Noted.'))
+  const body = '<dd-agent-chat id="chat" style="height: 800px"></dd-agent-chat>'
+  await openPage(page, site, 'new-command.html', { body, setup: BINDING })
+  const chat = page.locator('#chat')
+  await send(chat, 'first topic')
+  await expect(chat.locator('.awr-msg--assistant')).toContainText('Noted.')
+  await expect.poll(async () => (await changes(page)).length).toBe(1)
+
+  await chat.getByRole('textbox').fill('/new')
+  await chat.getByRole('textbox').press('Enter')
+  await expect(chat.locator('.awr-msg')).toHaveCount(0)
+  await expect.poll(async () => (await changes(page)).at(-1)).toEqual({ cause: 'new' })
+  await send(chat, 'second topic')
+  await expect(chat.locator('.awr-history__title')).toHaveText(['second topic', 'first topic'])
+})
+
 test('a chat not on this device: said in words, nothing created; hostile values ignored', async ({
   page,
 }) => {

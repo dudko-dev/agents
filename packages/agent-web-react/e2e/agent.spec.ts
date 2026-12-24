@@ -72,6 +72,52 @@ test('a run shows each tool call, tokens by kind, and is saved as a chat', async
   await expect(page.locator('.awr-history__item')).toHaveCount(1)
 })
 
+test('/new starts a new chat: the old one stays in the list, whole, and nothing comes back', async ({
+  page,
+}) => {
+  const calls = await mockGemini(page, (c) =>
+    c.stage === 'planner' ? plan('Answer') : { text: 'Noted.' },
+  )
+  await openWithKey(page)
+  const said = page.locator('.awr-msg--user .awr-msg__bubble')
+  const answered = page.locator('.awr-msg--assistant .awr-msg__bubble')
+  const box = page.getByRole('textbox', { name: 'Message' })
+
+  await send(page, 'The otter swims')
+  await expect(answered).toHaveText(['Noted.'])
+
+  // Where chats are saved the command is the "New chat" button, said in its words.
+  await box.fill('/new')
+  await expect(page.getByRole('option', { name: /\/new/ })).toContainText('New chat')
+  await box.press('Enter')
+  await expect(page.locator('.awr-msg')).toHaveCount(0)
+  await expect(box).toHaveValue('')
+
+  const before = calls.length
+  await send(page, 'The badger digs')
+  await expect(answered).toHaveText(['Noted.'])
+  // The new chat's agent knows nothing of the old one…
+  for (const c of calls.slice(before)) expect(c.system + c.user).not.toContain('otter')
+
+  // …and after a reload nothing of it is back.
+  await page.reload()
+  await expect(said).toHaveText(['The badger digs'])
+
+  // The old chat is in the list, whole, and its agent still remembers it.
+  await page.getByRole('button', { name: 'Show chats' }).click()
+  await expect(page.locator('.awr-history__title')).toHaveText([
+    'The badger digs',
+    'The otter swims',
+  ])
+  await page.locator('.awr-history__title', { hasText: 'The otter swims' }).click()
+  await expect(said).toHaveText(['The otter swims'])
+  await expect(answered).toHaveText(['Noted.'])
+  const reopened = calls.length
+  await send(page, 'And then?')
+  await expect(answered).toHaveText(['Noted.', 'Noted.'])
+  expect(calls.slice(reopened).some((c) => (c.system + c.user).includes('otter'))).toBe(true)
+})
+
 test('an attached image is shown in the chat, sent to the model and saved in the workspace', async ({
   page,
 }) => {

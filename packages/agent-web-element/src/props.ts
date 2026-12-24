@@ -193,6 +193,8 @@ export const COMPOSER_OPTION_KEYS = [
   'thinking',
   'commands',
   'builtinCommands',
+  'onNewChat',
+  'newChatDisabled',
   'skillCommands',
   'showCommands',
   'attachments',

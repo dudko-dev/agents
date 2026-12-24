@@ -251,7 +251,7 @@ See [docs/chat.md](docs/chat.md#page-context-what-the-person-is-looking-at).
 | `sendUndelivered()` / `discardUndelivered()` | send, or drop, what a stopped run never showed the agent |
 | `send(text, { context? })`, `stopSubagent(id)` | Say something to the running agent (shown to the model at its next boundary; the replanner re-checks the plan; with the page context of that moment) / stop one subagent. `queued`, `notes` and `undelivered` show where a message is — see [docs/chat.md](docs/chat.md#talking-to-the-agent-while-it-works). `send` is this tab's run only; another tab's is `sendRemote` |
 | `remote`, `sessionBusy` | several tabs: `remote` (`{ running, runId?, ended? }`) - the run in view is another tab's, followed live (its steps, answer and usage fill the rest of the state; `isRunning` is true meanwhile; its consent requests are shown, never answered here); `sessionBusy` (`{ heldBy, goal? }`) - this tab's run waits for the conversation's other run (its goal shown as queued; a stop of the wait gives it back to the composer). See [docs/chat.md](docs/chat.md#several-tabs) |
-| `reset()` | Clear the whole conversation (and the agent's memory of it) |
+| `reset()` | Clear the whole conversation (and the agent's memory of it). Not a new saved chat: the session id stays, so with saved chats use the history's `newChat()` - see [Saved chats](docs/chat.md#saved-chats-indexeddb) |
 | `reload()` | Rebuild the agent (e.g. after storing a new key) |
 | `status` | `idle` \| `initializing` \| `ready` \| `running` \| `error` |
 | `isReady` / `isRunning` | convenience booleans |

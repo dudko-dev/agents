@@ -10,8 +10,9 @@ import {
   rmSync,
   statSync,
 } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { storageSwitchOf } from './storage-switch.mjs'
 
 /**
  * Builds the unpacked extension into `dist/`: the manifest, the icons, the service worker
@@ -20,12 +21,22 @@ import { fileURLToPath } from 'node:url'
  * `dist/app/`: Vite, run in the app's folder with `APP_HOST` naming the host module and a relative
  * base. Every byte of code is in the package (Manifest V3 runs no remote code). Load `dist/` in
  * chrome://extensions with "Load unpacked".
+ *
+ * `--out=<dir>` writes another folder than `dist/` (the tests' second build), and
+ * `--storage-switch=on|off` or `CHROME_STORAGE_SWITCH` says whether this build moves the data to
+ * the new storage (`storage-switch.mjs`: off unless asked).
  */
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 // `--store`: the Chrome Web Store's build - `page_run_js` left out (`src/edition.ts`).
 const edition = process.argv.includes('--store') ? 'store' : ''
-const out = join(root, 'dist')
+const option = (name) =>
+  process.argv.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3)
+const storageSwitch = storageSwitchOf({
+  store: edition === 'store',
+  asked: option('storage-switch') ?? process.env.CHROME_STORAGE_SWITCH,
+})
+const out = join(root, option('out') ?? 'dist')
 const appRoot = join(root, '..', 'app')
 
 rmSync(out, { recursive: true, force: true })
@@ -96,6 +107,8 @@ execFileSync(
       APP_HOST: join(root, 'src', 'app-host', 'index.ts'),
       APP_BASE: './',
       APP_HOST_EDITION: edition,
+      // Always said, so a variable set for the web app's build never reaches this one.
+      APP_STORAGE_SWITCH: storageSwitch,
     },
   },
 )
@@ -109,5 +122,5 @@ const size = (dir) =>
   }, 0)
 const manifest = JSON.parse(readFileSync(join(out, 'manifest.json'), 'utf8'))
 console.log(
-  `chrome${edition ? ` (${edition} build)` : ''}: ${manifest.name} ${manifest.version} → dist (${(size(out) / 1024).toFixed(0)} KiB)`,
+  `chrome${edition ? ` (${edition} build)` : ''}: ${manifest.name} ${manifest.version} → ${basename(out)} (${(size(out) / 1024).toFixed(0)} KiB, storage switch ${storageSwitch})`,
 )

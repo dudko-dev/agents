@@ -498,6 +498,38 @@ async fn a_text_that_comes_back_is_not_embedded_again_until_it_is_pruned() {
     assert_eq!(search.index().without_vector(9).len(), 1);
 }
 
+/// A piece the contract takes may name no hash; `vectors.keep` takes no empty one.
+#[tokio::test]
+async fn pieces_without_a_hash_do_not_stop_a_prune() {
+    let store = Arc::new(MemoryStorage::new());
+    let owner = Owner::local();
+    open(&store)
+        .await
+        .put(id("k"), "1", &note("alpha"))
+        .await
+        .unwrap();
+    let page = PageRequest::default;
+    let chunks = store
+        .list_search_chunks(&owner, None, page())
+        .await
+        .unwrap();
+    let doc = &store.list_search_docs(&owner, page()).await.unwrap().items[0];
+    let put = SearchDocPut {
+        key: id("k"),
+        kind: doc.kind,
+        stamp: doc.stamp.clone(),
+        chunks: vec![Chunk {
+            text: chunks.items[0].text.clone(),
+            terms: chunks.items[0].terms.clone(),
+            text_hash: String::new(),
+        }],
+    };
+    store.put_search_doc(&owner, put).await.unwrap();
+    let mut search = open(&store).await;
+    assert_eq!(found(&search, "alpha").len(), 1);
+    assert_eq!(search.prune_vectors().await.unwrap(), 0);
+}
+
 /// The contract's case of this has paragraphs so long that the hard limit cuts them in the same
 /// places; these are short enough to fit in one piece.
 #[test]

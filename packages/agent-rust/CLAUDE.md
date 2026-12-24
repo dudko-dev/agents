@@ -207,7 +207,9 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   `Notifier`), `types` (names and times checked when made, arguments and answers), `rows` (the
   model's rows, `Dump`), `merge` (the chat merge, ported from `reference/merge.ts`, and
   `plan_save` / `plan_patch`: what a save writes and in which order, the same for every backend),
-  `cursor` (`Keyset`), `keys` (`ref_id`, `legacy_id`), `clock`, `error`, `memory`
+  `cursor` (`Keyset`), `keys` (`ref_id`, `legacy_id`), `clock`, `error`, `checks` (the limits of
+  `spec/ports.json` no type holds: EVERY backend calls them, the harness does not check for it -
+  `tests/helpers/storage_limits.rs` asks each backend), `memory`
   (`MemoryStorage`, following `reference/memory.ts`), `conformance` (`ConformanceBackend`,
   `CrashPoint`, the operations by name and the stdio `Harness`). A backend implements the traits
   and `ConformanceBackend`, and a `[[bin]]` serves it: `Harness::new(..).serve(..)`, as
@@ -766,7 +768,9 @@ the write lock, a value too deep to read back refused, the database file never o
 SQLite while this process may have it open (closing any descriptor of a file drops the process's
 POSIX locks on it: the header is read raw only with no log there and alone, `db::OPENINGS` -
 never add another `File::open` of the database), a call's wait for another process counted from
-when it was made. A change to one needs its mutation check again.
+when it was made, a `blobs.put` writes the new bytes before it removes the old parts, the
+orphan sweep under the write lock, half a surrogate pair in a JSON column read as U+FFFD. A change
+to one needs its mutation check again.
 
 Never put a key in a test, a fixture or a log: `ProviderModelSpec`'s `Debug` leaves the key and the
 headers out, and the secret-scan test builds its key-shaped strings at run time.

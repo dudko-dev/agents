@@ -180,8 +180,7 @@ pub(super) fn put_blob(tx: &mut Tx<'_>, owner: &Owner, data: &[u8]) -> StorageRe
         params![o, sha, integer("size", size)?, tx.now.get()],
     )?;
     tx.rows.row()?;
-    tx.files.delete_blob(o, sha)?;
-    tx.files.write_part(o, sha, 0, data)?;
+    tx.files.replace(o, sha, data)?;
     Ok(StoredBlob { sha256, size })
 }
 
@@ -241,4 +240,38 @@ pub(super) fn collect_blobs(tx: &mut Tx<'_>, owner: &Owner) -> StorageResult<Vec
     // The files go once the rows are gone for good.
     tx.sweep = Some(owner.to_string());
     unused.into_iter().map(BlobHash::new).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::db::Core;
+    use super::*;
+    use crate::storage::conformance::CrashPoint;
+    use std::time::Duration;
+
+    /// `blobs.put` over an unfinished upload, on a disk that is full.
+    #[test]
+    fn guard_a_put_that_fails_leaves_the_parts_of_an_upload() {
+        let dir = std::env::temp_dir().join(format!("dudko-put-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut core = Core::open(
+            dir.join("store.db"),
+            dir.join("blobs"),
+            Duration::from_secs(5),
+            Clock::system(),
+            CrashPoint::default(),
+            Notifier::default(),
+        )
+        .unwrap();
+        let (owner, sha256) = (Owner::local(), BlobHash::of(b"whole"));
+        core.write(|tx| begin_blob(tx, &owner, &sha256, 5)).unwrap();
+        core.write(|tx| put_blob_part(tx, &owner, &sha256, 0, b"wh"))
+            .unwrap();
+        core.files.write_file = |_, _| Err(std::io::Error::other("no space"));
+        assert!(core.write(|tx| put_blob(tx, &owner, b"whole")).is_err());
+        let parts = core.files.parts(owner.as_str(), sha256.as_str()).unwrap();
+        assert_eq!(parts, [(0, 2)]);
+        drop(core);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 }

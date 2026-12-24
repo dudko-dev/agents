@@ -53,7 +53,10 @@ pub struct SqliteOptions {
     /// How long a call waits for another process that holds the file, counted from when it was
     /// made: the calls behind one that waited do not each wait as long again.
     pub busy_timeout: Duration,
-    /// Where the bytes of blobs are kept; none: the database's path with `-blobs` after it.
+    /// Where the bytes of blobs are kept; none: the database's path with `-blobs` after it. The
+    /// directory belongs to one database: a collection removes what that database has no row for,
+    /// so one that two databases share loses the other's blobs. The same goes for opening one
+    /// database by two paths (a link and its target): each path would name a directory.
     pub blob_dir: Option<PathBuf>,
     /// The time after the opening at which the store blanks what old tombstones still hold
     /// (`tombstones.scrub`); none: never by itself.
@@ -359,6 +362,7 @@ impl SessionPort for SqliteStorage {
         session_id: &Id,
         items: Vec<Value>,
     ) -> StorageResult<u64> {
+        checks::appended(&items)?;
         let (owner, session_id) = (owner.clone(), session_id.clone());
         self.write(move |tx| records::append_session(tx, &owner, &session_id, items))
             .await
@@ -371,6 +375,7 @@ impl SessionPort for SqliteStorage {
         from_seq: Option<u64>,
         page: PageRequest,
     ) -> StorageResult<Page<SessionItem>> {
+        checks::from_one("fromSeq", from_seq)?;
         let (owner, session_id) = (owner.clone(), session_id.clone());
         self.read(move |db, _| records::read_session(db, &owner, &session_id, from_seq, page))
             .await
@@ -446,6 +451,7 @@ impl RunPort for SqliteStorage {
         from_n: Option<u64>,
         page: PageRequest,
     ) -> StorageResult<Page<JournalItem>> {
+        checks::from_one("fromN", from_n)?;
         let (owner, run_id) = (owner.clone(), run_id.clone());
         self.read(move |db, _| records::read_journal(db, &owner, &run_id, from_n, page))
             .await
@@ -673,6 +679,7 @@ impl SearchIndexPort for SqliteStorage {
 impl VectorPort for SqliteStorage {
     async fn set_vector_model(&self, owner: &Owner, model: &str) -> StorageResult<VectorModelSet> {
         let (owner, model) = (owner.clone(), model.to_string());
+        checks::model(&model)?;
         self.write(move |tx| search::set_vector_model(tx, &owner, &model))
             .await
     }
@@ -690,6 +697,7 @@ impl VectorPort for SqliteStorage {
         items: Vec<VectorItem>,
     ) -> StorageResult<u64> {
         let (owner, model) = (owner.clone(), model.to_string());
+        checks::vectors(&model, &items)?;
         self.write(move |tx| search::put_vectors(tx, &owner, &model, items))
             .await
     }
@@ -706,6 +714,7 @@ impl VectorPort for SqliteStorage {
 
     async fn keep_vectors(&self, owner: &Owner, hashes: Vec<String>) -> StorageResult<u64> {
         let owner = owner.clone();
+        checks::hashes(&hashes)?;
         self.write(move |tx| search::keep_vectors(tx, &owner, hashes))
             .await
     }
@@ -729,12 +738,15 @@ impl VectorPort for SqliteStorage {
         hashes: Vec<String>,
     ) -> StorageResult<Vec<VectorItem>> {
         let (owner, model) = (owner.clone(), model.to_string());
+        checks::model(&model)?;
+        checks::some_hashes(&hashes)?;
         self.read(move |db, _| search::get_vectors(db, &owner, &model, hashes))
             .await
     }
 
     async fn delete_vectors(&self, owner: &Owner, hashes: Vec<String>) -> StorageResult<u64> {
         let owner = owner.clone();
+        checks::some_hashes(&hashes)?;
         self.write(move |tx| search::delete_vectors(tx, &owner, hashes))
             .await
     }
@@ -747,12 +759,14 @@ impl StorePort for SqliteStorage {
     }
 
     async fn import_state(&self, store: &str) -> StorageResult<Option<ImportState>> {
+        checks::store_name(store)?;
         let store = store.to_string();
         self.read(move |db, _| search::import_state(db, &store))
             .await
     }
 
     async fn set_import_state(&self, state: ImportState) -> StorageResult<ImportState> {
+        checks::store_name(&state.store)?;
         self.write(move |tx| search::set_import_state(tx, state))
             .await
     }

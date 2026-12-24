@@ -80,6 +80,8 @@ fn wait(made: Instant, busy: Duration) -> Duration {
 /// Whether there is a log beside the database: a connection has it open, or one did not close
 /// it. Without one the header is the whole truth, and no connection has the file open.
 fn has_log(path: &Path) -> StorageResult<bool> {
+    // SQLite names them after a link's target.
+    let path = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
     for suffix in ["-shm", "-wal"] {
         let mut file = path.as_os_str().to_owned();
         file.push(suffix);
@@ -471,7 +473,40 @@ pub(super) fn to_text(value: &Value) -> StorageResult<String> {
 pub(super) fn json_at(row: &Row<'_>, i: usize) -> rusqlite::Result<Value> {
     let text: String = row.get(i)?;
     serde_json::from_str(&text)
+        .or_else(|e| serde_json::from_str(&without_lone_surrogates(&text)).map_err(|_| e))
         .map_err(|e| rusqlite::Error::FromSqlConversionFailure(i, Type::Text, Box::new(e)))
+}
+
+/// JSON text with each escape of half a surrogate pair as that of U+FFFD. Dart and JavaScript
+/// write such escapes (a string cut inside an emoji); a Rust string cannot hold what they stand
+/// for, and one of them would fail every list with its row.
+fn without_lone_surrogates(text: &str) -> String {
+    let bytes = text.as_bytes();
+    // The unit of the `\uXXXX` at `at`, if one is there.
+    let unit = |at: usize| -> Option<u16> {
+        let digits = bytes.get(at..at + 6)?.strip_prefix(b"\\u")?;
+        u16::from_str_radix(std::str::from_utf8(digits).ok()?, 16).ok()
+    };
+    let mut out = bytes.to_vec();
+    let mut at = 0;
+    while at < bytes.len() {
+        // A backslash is only ever inside a string, where it starts an escape.
+        if bytes[at] != b'\\' {
+            at += 1;
+            continue;
+        }
+        match unit(at) {
+            Some(0xd800..=0xdbff) if matches!(unit(at + 6), Some(0xdc00..=0xdfff)) => at += 12,
+            Some(0xd800..=0xdfff) => {
+                out[at..at + 6].copy_from_slice(b"\\ufffd");
+                at += 6;
+            }
+            Some(_) => at += 6,
+            // `\\`, `\"` and the like: the second character starts nothing.
+            None => at += 2,
+        }
+    }
+    String::from_utf8(out).unwrap_or_else(|_| text.to_string())
 }
 
 /// A time column.
@@ -787,8 +822,7 @@ pub(super) fn complete_blob(
 
 #[cfg(test)]
 mod tests {
-    use super::{connect, prefix_upper_bound};
-    use std::time::Duration;
+    use super::*;
 
     /// What no other program can see of the store's own connection.
     #[test]
@@ -804,6 +838,55 @@ mod tests {
         assert_eq!(pragma("synchronous"), 2);
         assert_eq!(pragma("busy_timeout"), 1234);
         drop(db);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn half_a_surrogate_pair_is_read_as_the_replacement_character() {
+        for (stored, read) in [
+            (r#""cut \ud83d""#, "cut \u{fffd}"),
+            (r#""\udc00 tail""#, "\u{fffd} tail"),
+            (r#""\ud83d\ud83d\ude00""#, "\u{fffd}\u{1f600}"),
+            (r#""\ud83d\ude00 \u00e9""#, "\u{1f600} \u{e9}"),
+            // Escaped backslashes before the same letters are text, not an escape.
+            (r#""\\ud83d""#, "\\ud83d"),
+            (r#""\\\ud83d""#, "\\\u{fffd}"),
+            (r#""\"\ud800""#, "\"\u{fffd}"),
+        ] {
+            let got: String = serde_json::from_str(&without_lone_surrogates(stored)).unwrap();
+            assert_eq!(got, read, "{stored}");
+        }
+        // What is no JSON stays none, without a panic.
+        for text in ["\\", "\"\\", "\"\\u", "\"\\ud8", "\"\\\u{e9}"] {
+            assert!(serde_json::from_str::<Value>(&without_lone_surrogates(text)).is_err());
+        }
+    }
+
+    /// An upload in another process is between its files and its row while it holds the write
+    /// lock: a sweep that did not take it would delete the files.
+    #[test]
+    fn guard_a_sweep_takes_the_write_lock() {
+        let dir = std::env::temp_dir().join(format!("dudko-sweep-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut core = Core::open(
+            dir.join("store.db"),
+            dir.join("blobs"),
+            Duration::from_millis(50),
+            Clock::system(),
+            CrashPoint::default(),
+            Notifier::default(),
+        )
+        .unwrap();
+        let sha256 = "ab".repeat(32);
+        let other = Connection::open(dir.join("store.db")).unwrap();
+        other.execute_batch("BEGIN IMMEDIATE").unwrap();
+        core.files
+            .write_part("local", &sha256, 0, b"upload")
+            .unwrap();
+        assert!(core.sweep_one("local", &sha256).is_err());
+        assert_eq!(core.files.parts("local", &sha256).unwrap().len(), 1);
+        drop(other);
+        drop(core);
         std::fs::remove_dir_all(dir).unwrap();
     }
 

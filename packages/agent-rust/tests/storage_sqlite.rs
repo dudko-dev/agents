@@ -136,6 +136,96 @@ fn length(path: &Path) -> u64 {
 
 // ---- the file
 
+#[path = "helpers/storage_limits.rs"]
+mod limits;
+
+#[tokio::test]
+async fn guard_the_sqlite_backend_refuses_what_the_contract_refuses() {
+    let scratch = Scratch::new();
+    let store = open(&scratch, quiet()).await;
+    limits::refuses_what_the_contract_refuses(&store).await;
+    store.close().await.unwrap();
+}
+
+/// What Dart writes of a string cut inside an emoji is read, and does not stop the rows beside it
+/// from being listed or saved.
+#[tokio::test]
+async fn a_text_cut_inside_a_surrogate_pair_is_read() {
+    let scratch = Scratch::new();
+    let store = open(&scratch, quiet()).await;
+    let owner = Owner::local();
+    let message = |name: &str| SaveChatMessage {
+        message: ChatMessage::new(json!({ "id": name, "role": "user", "text": "fine" })).unwrap(),
+        blob_refs: Default::default(),
+    };
+    let chat = SaveChat {
+        id: id("c"),
+        title: "t".into(),
+        created_at: Millis::ZERO,
+        content_at: Millis::ZERO,
+        usage: json!({}),
+        source: None,
+        messages: vec![message("m1"), message("m2")],
+        base: None,
+        voice_message: None,
+    };
+    store.save_chat(&owner, chat.clone()).await.unwrap();
+    let key = RecordKey::new(id("a"));
+    store
+        .put_record(&owner, RecordKind::Memory, key, json!({}))
+        .await
+        .unwrap();
+    let other = raw(&scratch.db());
+    other
+        .execute_batch(
+            r#"UPDATE messages SET json = '{"id":"m2","role":"user","text":"cut \ud83d"}'
+                 WHERE msg_id = 'm2';
+               UPDATE memory_facts SET json = '{"note":"cut \ud83d"}';"#,
+        )
+        .unwrap();
+    drop(other);
+    let query = MessageQuery {
+        chat_id: id("c"),
+        from_ord: None,
+        to_ord: None,
+    };
+    let listed = store
+        .list_messages(&owner, query, PageRequest::default())
+        .await
+        .unwrap();
+    assert_eq!(listed.items[1].json["text"], "cut \u{fffd}");
+    let records = store
+        .list_records(&owner, RecordKind::Memory, PageRequest::default())
+        .await
+        .unwrap();
+    assert_eq!(records.items[0].json["note"], "cut \u{fffd}");
+    let more = SaveChat {
+        messages: vec![message("m1"), message("m2"), message("m3")],
+        ..chat
+    };
+    store.save_chat(&owner, more).await.unwrap();
+    store.close().await.unwrap();
+}
+
+/// SQLite names the log after a link's target: looked for beside the link there is none, and the
+/// header would be read while this process has the store open.
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn guard_a_linked_database_file_keeps_the_first_openings_lock() {
+    let scratch = Scratch::new();
+    let data = scratch.0.join("data");
+    std::fs::create_dir(&data).unwrap();
+    std::os::unix::fs::symlink(data.join("store.db"), scratch.db()).unwrap();
+    let first = open(&scratch, quiet()).await;
+    put_setting(&first, "before", json!(1)).await.unwrap();
+    assert!(data.join("store.db-wal").exists());
+    assert!(locked_by_this_process(&scratch.db()));
+    let second = open(&scratch, quiet()).await;
+    assert!(locked_by_this_process(&scratch.db()));
+    second.close().await.unwrap();
+    first.close().await.unwrap();
+}
+
 #[tokio::test]
 async fn guard_the_database_is_in_wal_mode() {
     let scratch = Scratch::new();

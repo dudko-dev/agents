@@ -337,6 +337,39 @@ test('session-persist="browser": two tabs on one conversation; a new chat in one
   await other.close()
 })
 
+test('/new: the session is forgotten - or what a page with chats of its own does (`onNewChat`)', async ({
+  page,
+}) => {
+  await openRemote(page, 'remote-new.html')
+  const chat = page.locator('#chat')
+  const box = chat.getByRole('textbox')
+  const option = chat.getByRole('option', { name: /\/new/ })
+  await send(chat, 'hello')
+  await expect(chat.getByText('You said: hello')).toBeVisible()
+
+  await box.fill('/new')
+  await expect(option).toContainText('Start a new conversation')
+  await box.press('Enter')
+  await expect(chat.getByText('You said: hello')).toHaveCount(0)
+  expect(await page.evaluate(() => sessionStorage.getItem('support-chat'))).toBeNull()
+
+  await send(chat, 'again')
+  await expect(chat.getByText('You said: again')).toBeVisible()
+  await page.evaluate(() => {
+    const el = document.getElementById('chat') as never as { composer: unknown }
+    const w = window as unknown as { newChats: number }
+    w.newChats = 0
+    el.composer = { onNewChat: () => void w.newChats++ }
+  })
+  await box.fill('/new')
+  await expect(option).toContainText('New chat')
+  await box.press('Enter')
+  await expect(box).toHaveValue('')
+  expect(await page.evaluate(() => (window as unknown as { newChats: number }).newChats)).toBe(1)
+  // The page decides what a new chat is: the element cleared nothing of its own.
+  await expect(chat.getByText('You said: again')).toBeVisible()
+})
+
 test('the default (session-persist="tab"): each tab its own conversation', async ({ page }) => {
   const other = await page.context().newPage()
   await openRemote(page, 'remote-tab.html')

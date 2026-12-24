@@ -40,10 +40,7 @@ const bridge = createBridgeFetch((message) => vscode.postMessage(message))
 const setup = createSetupUi((message) => vscode.postMessage(message))
 const chats = createChatsUi(
   (message) => vscode.postMessage(message),
-  () => {
-    newConversation()
-    chats.setCurrent(undefined)
-  },
+  () => startNewChat(),
 )
 
 /** The theme VS Code draws: `vscode-light`, `vscode-dark`, `vscode-high-contrast(-light)`. */
@@ -53,11 +50,16 @@ const themeOf = (body: HTMLElement): 'light' | 'dark' =>
     : 'dark'
 
 let chat: ChatElement | undefined
-/** A new conversation: the chat's own reset (a new session with the next message). */
-const newConversation = (): void => {
-  if (!chat) return
-  if (typeof chat.reset === 'function') chat.reset()
-  else chat.session = undefined
+/**
+ * A new chat: the chat's own reset (a new session with the next message), and no past chat marked
+ * open. What the panel's "New chat", the view's command and `/new` do.
+ */
+const startNewChat = (): void => {
+  if (chat) {
+    if (typeof chat.reset === 'function') chat.reset()
+    else chat.session = undefined
+  }
+  chats.setCurrent(undefined)
 }
 /** The header: past chats and the gear (the models are in its settings panel). */
 const header = (): HTMLElement => {
@@ -125,6 +127,9 @@ const composerOf = () => {
   shownQuick = JSON.stringify(quick ?? null)
   return {
     commands: [reviewCommand],
+    // `/new` is "New chat": the host keeps the chat left. Offered during a turn, as the button is.
+    onNewChat: startNewChat,
+    newChatDisabled: false,
     ...(quick ? { model: { ...quick, onSelect: (id: string) => setup.pickQuick(id) } } : {}),
   }
 }
@@ -254,8 +259,7 @@ window.addEventListener('message', (event: MessageEvent<unknown>) => {
     // "Agent: Review Changes": the same as typing `/review`.
     void chat?.run?.(`/${REVIEW_COMMAND}`)
   } else if (message.type === 'new-chat') {
-    newConversation()
-    chats.setCurrent(undefined)
+    startNewChat()
   } else if (message.type === 'chats') {
     chats.receive(message)
   } else if (message.type === 'open-chat') {
