@@ -913,7 +913,12 @@ Object.assign(scenarios, {
     await write(page, 'last')
     same(await lists(page), [], 'a day on')
     await page.evaluate(async () => {
-      localStorage.setItem('dudko-agent-store:full:free:cut', '{')
+      // One the opening keeps (`openAndDelete` opens first): a release of a moment ago.
+      const releases = [['someone', '0'.repeat(64), 0, Date.now()]]
+      localStorage.setItem(
+        'dudko-agent-store:full:free:else',
+        JSON.stringify({ v: 1, database: 'full', releases }),
+      )
       await __full.must(__dart.close())
       await __full.must(__dart.openAndDelete('full'))
     })
