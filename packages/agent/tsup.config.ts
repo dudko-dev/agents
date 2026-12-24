@@ -27,7 +27,13 @@ export default defineConfig([
     // The types of `./pipeline-engine` too: its JS is built below, but its d.ts must come from
     // THIS build - the d.ts build of a block with `clean` deletes every d.ts in dist when it
     // starts, the ones another block has already written included.
-    dts: { entry: { index: 'src/index.ts', 'pipeline-engine': 'src/pipeline-engine.ts' } },
+    dts: {
+      entry: {
+        index: 'src/index.ts',
+        'pipeline-engine': 'src/pipeline-engine.ts',
+        'store-sqlite': 'src/store-sqlite/index.ts',
+      },
+    },
     // The subagent tool resolves its worker entry with
     // `new URL('./subagent-worker.js', import.meta.url)`; the shim gives the
     // CJS build a real import.meta.url (pathToFileURL(__filename)).
@@ -61,6 +67,16 @@ export default defineConfig([
     // main block's (see there).
     clean: false,
     entry: { 'pipeline-engine': 'src/pipeline-engine.ts' },
+    format: ['esm', 'cjs'],
+  },
+  {
+    ...shared,
+    // `@dudko.dev/agent/store-sqlite`: the storage backend on the built-in node:sqlite. A build of
+    // its own (no chunk shared with the main entry), so nothing of it is in `dist/index.*`; it asks
+    // for node:sqlite at run time only, when a store is opened
+    // (tests/store-sqlite-package.test.ts). Its d.ts is the main block's.
+    clean: false,
+    entry: { 'store-sqlite': 'src/store-sqlite/index.ts' },
     format: ['esm', 'cjs'],
   },
   {

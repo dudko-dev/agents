@@ -693,6 +693,34 @@ test('chat history: a message taken back does not take a chat another tab wrote 
   assert.deepEqual(contents((await storeA.get(id))?.messages), ['taken back', '', 'theirs'])
 })
 
+test('chat history: a message taken back removes nothing another turn has at its id', async (t) => {
+  const tabs = await twoTabs(t)
+  const { a, dispatchA, storeA } = tabs
+  a.result.current.history.newChat()
+  await a.settle(() => a.result.current.agent.messages.length === 0, 'a new chat')
+  const id = a.result.current.agent.sessionId
+  dispatchA([running, { type: 'submitted', goal: 'taken back' }])
+  await a.flush()
+  await a.until(() => storeA.drafts > 0, 'saved as sent')
+  await a.settle()
+  // A restored copy: another turn at the very ids this window's message was saved at.
+  const other = new ChatHistoryStore({ dbName: storeA.dbName })
+  await other.putMerged(id, (stored) => ({
+    ...stored!,
+    updatedAt: stored!.updatedAt + 1,
+    messages: stored!.messages.map((m) => ({
+      ...m,
+      content: m.role === 'user' ? 'restored' : 'its answer',
+      pending: false,
+      runId: 'other',
+    })),
+  }))
+  dispatchA([{ type: 'event', event: { type: 'stopped' } as AgentEvent }, ready])
+  await a.settle()
+  await a.settle()
+  assert.deepEqual(contents((await storeA.get(id))?.messages), ['restored', 'its answer'])
+})
+
 test('chat history: a message taken back before its run began leaves no chat of its own', async (t) => {
   const tabs = await twoTabs(t)
   const { a, dispatchA, storeA } = tabs

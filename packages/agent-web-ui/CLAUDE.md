@@ -215,7 +215,9 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
   closed on `versionchange`, let go on `close`: another tab's deletion or upgrade is never held
   up), `chatTitle`, and the merge of two tabs' saves (`mergeChatRecord`, `saveChat` - one
   readwrite transaction, `putMerged` -, `unchangedSince`, `ownUnsaved`): this tab's new messages by
-  identity, each placed by when its turn began (`ChatMessage.startedAt`), only inserts.
+  identity, each placed by when its turn began (`ChatMessage.startedAt`), only inserts. A draft of
+  an earlier save is replaced only while the stored message at its id is still that draft
+  (`draftKey`: ids count up in every window, and a restored backup puts other turns at them).
 - `src/chat-binding.ts` — `createChatBinding` (the saved chat shown bound to a host: `request` /
   `update` / `intend` / `onChange`, `notHere` and `opening` as a snapshot), `isChatId` (the chat-id
   rule: a lower-case UUID or `chat-<time>-<random>`, `MAX_CHAT_ID`), `chatIdOf`,

@@ -3,7 +3,10 @@
 Monorepo (pnpm workspaces + Nx) of five published packages, one private test
 package, six private apps and private examples (with their shared package):
 
-- `packages/agent` — `@dudko.dev/agent`, the Node / server agent.
+- `packages/agent` — `@dudko.dev/agent`, the Node / server agent. Its `./store-sqlite` entry is
+  the storage contract (below) on the built-in `node:sqlite` (Node ≥22.13; the main entry never
+  loads it): the SAME database file as `agent-store-sqlite-dart`, so a schema step or a change of
+  the blob layout is made in both.
 - `packages/agent-web` — `@dudko.dev/agent-web`, the in-browser agent (the core of the next two).
 - `packages/agent-web-ui` — `@dudko.dev/agent-web-ui`, the framework-free UI logic of the in-browser
   agent: the event → UI state reducer and its view types, the labels, the pure helpers of the
@@ -242,7 +245,11 @@ package, six private apps and private examples (with their shared package):
   is picked (`loadAppLanguage`; compiled in, they put `main.dart.wasm` over the site's 8 MiB
   budget); its `--check` is in
   `flutter:gen-check`, and `test/i18n_test.dart` holds keys, placeholders, plurals, 320 px in each
-  language and a scan for English literals a person reads. Start-up options (`backend`, `ask`, `preset`,
+  language and a scan for English literals a person reads. "Search my files and
+  chats" (`lib/search/`) keeps its index in the storage (`search_docs` / `search_chunks`) between
+  launches; what is deleted or written over leaves it in the same call (`lib/storage/deindexing.dart`
+  - a new way of removing a file's or a chat's text goes through it).
+  Start-up options (`backend`, `ask`, `preset`,
   `theme`, `lang`) from the web's query string or `--dart-define`; the web build's page context
   (`context`, `contextFrom`: off by default) from `--dart-define` only (`lib/page_context_option.dart`). The ENGINES live here, never in
   the two packages (`lib/engines/`): a model on the device - on the web the browser's built-in one

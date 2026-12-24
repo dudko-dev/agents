@@ -510,11 +510,23 @@ export interface ChatBase {
    * when the view no longer has it (a message taken back before its run began).
    */
   drafts?: ReadonlyMap<string, string>
+  /**
+   * What each of those drafts was (`draftKey`), by the stored id. A stored message at that id that
+   * is another one - a restored backup, another window - is neither replaced nor taken out.
+   */
+  draftKeys?: ReadonlyMap<string, string>
 }
 
 /** This tab's view holds a message of its own (not another tab's, relayed) it never read or wrote. */
 export const ownUnsaved = (messages: ChatMessage[], base: ChatBase | undefined): boolean =>
   messages.some((m) => !m.remote && !base?.known.has(m))
+
+/**
+ * What a message written as it was answered is told by: its turn (role and `runId`), or - for one
+ * no run has taken yet - its role and words.
+ */
+export const draftKey = ({ role, runId, content }: ChatMessage): string =>
+  JSON.stringify(runId ? [role, runId] : [role, '', content])
 
 /** This tab's view says nothing new (every message is one it read or wrote). */
 export const unchangedSince = (messages: ChatMessage[], base: ChatBase | undefined): boolean =>
@@ -565,7 +577,9 @@ export const mergeChatRecord = (
   const gone: ChatMessage[] = []
   const kept: ChatMessage[] = []
   for (const theirs of stored.messages) {
-    const from = drafted.get(theirs.id)
+    const was = base?.draftKeys?.get(theirs.id)
+    // Not the draft once written here, but another message at its id: it is left as it is.
+    const from = was !== undefined && draftKey(theirs) !== was ? undefined : drafted.get(theirs.id)
     const again = unsaved.get(turnOf(theirs))
     if (from === undefined && !again) {
       kept.push(theirs)

@@ -6,6 +6,7 @@ import {
   asLoaded,
   byRecency,
   chatTitle,
+  draftKey,
   isDraft,
   followOtherTabs,
   mergeChatRecord,
@@ -108,6 +109,13 @@ export interface UseChatHistoryReturn {
   unsaved?: UnsavedChat[]
   /** Try every unsaved chat's save again, now. Resolves `false` while any is still unsaved. */
   retrySave?: () => Promise<boolean | void>
+  /**
+   * Save what this window shows and holds now - for a host about to load the page again. Resolves
+   * `true` when nothing of this window's is left unsaved; `false` when something is: an answer
+   * still being written here (it is saved once it is in), or a chat that could not be saved
+   * (`unsaved`). Absent while the history is switched off.
+   */
+  saveNow?: () => Promise<boolean>
   /**
    * Changes when the list was read again - a chat saved for good, or removed - and not when a
    * draft moved one line of it: what to watch to read all the chats again.
@@ -329,6 +337,7 @@ const deletedUnder = <B extends ChatBase>(base: B, messages: ChatMessage[]): B =
   ...base,
   gone: true,
   drafts: undefined,
+  draftKeys: undefined,
   mark: undefined,
   known: new Set(messages),
 })
@@ -422,6 +431,8 @@ export const useChatHistory = (
   const handedRef = useRef<{ messages: ChatMessage[]; store: ChatRecordStore }>(undefined)
   // How many times the screen was given a record here (`show`, `showHeld`).
   const shownRef = useRef(0)
+  // The very messages a save last found deleted elsewhere: nothing of them is left to write.
+  const goneRef = useRef<ChatMessage[]>(undefined)
   /**
    * `view` was written after the screen was given its chat anew: what the write took is not new to
    * the next save, and that one merges onto it rather than replacing it.
@@ -617,9 +628,12 @@ export const useChatHistory = (
    */
   const withdraw = async (id: string, base: ChatBase) => {
     const drafted = new Set(base.drafts?.values())
+    // By what it is too: another window, or a restored backup, may have put a message at that id.
+    const written = (m: ChatMessage) =>
+      drafted.has(m.id) && (base.draftKeys?.get(m.id) ?? draftKey(m)) === draftKey(m)
     try {
       const record = await store.get(id)
-      if (!record || !record.messages.every((m) => drafted.has(m.id))) return
+      if (!record || !record.messages.every(written)) return
       await store.delete(id)
       if (baseRef.current === base) baseRef.current = undefined
       await refresh()
@@ -693,6 +707,7 @@ export const useChatHistory = (
       const { record, merged, mark } = out
       const open = agentRef.current.sessionId
       if (open === id || baseRef.current?.id !== open) {
+        const ids = storedIds(record, drafts)
         baseRef.current = {
           id,
           store,
@@ -702,7 +717,13 @@ export const useChatHistory = (
           // only what changed would take the other window's messages for removed.
           updatedAt: merged ? MERGE : record.updatedAt,
           ...(merged ? {} : { mark }),
-          drafts: storedIds(record, drafts),
+          drafts: ids,
+          draftKeys: new Map(
+            drafts.flatMap((m) => {
+              const at = ids.get(m.id)
+              return at === undefined ? [] : [[at, draftKey(m)] as const]
+            }),
+          ),
         }
       }
       // Its own line, from what was written: no draft reads all the chats again.
@@ -782,6 +803,7 @@ export const useChatHistory = (
       }
       // Deleted in another tab: the chat stays on screen, and its next change saves it again.
       if (out === GONE) {
+        goneRef.current = messages
         if (drafted && base && baseRef.current === base) {
           baseRef.current = deletedUnder(base, messages)
         }
@@ -900,6 +922,21 @@ export const useChatHistory = (
     for (const id of of.ids()) await within(retryRef.current(id), WAIT_MS)
     return of.ids().length === 0
   }, [])
+
+  const saveNow = useCallback(async () => {
+    // After the saves already asked for, and of what the screen shows now.
+    await serially(async () => {
+      // Found deleted elsewhere, and nothing said since: writing it again would bring it back.
+      if (!enabledRef.current || goneRef.current === agentRef.current.messages) return
+      await saveStep(agentRef.current.sessionId)
+    })
+    const none = await retrySave()
+    const { messages, sessionId } = agentRef.current
+    const base = baseOf(sessionId)
+    // A chat deleted elsewhere stays on screen and is not written: there is nothing to wait for.
+    const deleted = goneRef.current === messages || (!!base?.gone && !saidSince(messages, base))
+    return none && (deleted || !unsavedHere(messages, sessionId))
+  }, [serially, saveStep, retrySave])
 
   /** Open a chat whose save failed as this window has it (the stored one is older). */
   const showHeld = useCallback(
@@ -1249,6 +1286,7 @@ export const useChatHistory = (
     // Also when switched off: what is held exists nowhere else.
     unsaved,
     retrySave: enabled ? retrySave : undefined,
+    saveNow: enabled ? saveNow : undefined,
     revision,
     notDeleted: enabled ? notDeleted : undefined,
     notForgotten: enabled ? notForgotten : undefined,

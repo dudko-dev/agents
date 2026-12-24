@@ -24,6 +24,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'helpers/old_database.dart';
 import 'helpers/sqlite_backend.dart';
 import 'helpers/start_files.dart';
+import 'helpers/vectors.dart';
 
 void main() {
   useLaunchDir();
@@ -322,7 +323,7 @@ void main() {
       expect(await s.facts.all(), isEmpty);
       expect(await s.skills.all(), isEmpty);
       expect(await VirtualFileSystem(store: s.files, namespace: 'demo').list(), isEmpty);
-      expect(await s.vectors.load('a|m|2'), isEmpty);
+      expect(await readVectors(s.vectors, 'a|m|2'), isEmpty);
       expect(File(oldPath).existsSync(), isFalse, reason: 'the old data is deleted too');
     });
 

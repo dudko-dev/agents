@@ -4,7 +4,8 @@
 //
 // A part is written to a temporary name, flushed, and renamed, so a part file is whole or absent;
 // then its directory is flushed too (and the parent of every directory the write created), so the
-// NAME survives a power loss as well as the bytes. The `blobs` and `blob_refs` tables are what
+// NAME survives a power loss as well as the bytes. Parts that a whole file replaces are set aside,
+// not removed, until the call has committed ([PartsSwap]). The `blobs` and `blob_refs` tables are what
 // decides what exists; a directory with no `blobs` row is an orphan (a crash between the file and
 // the commit) and the collector removes it. A complete blob whose files are not what its row says
 // (gone, cut short) is not [intact]: the store answers `blob_missing` for it and a new upload
@@ -105,6 +106,10 @@ final class BlobFiles {
     }
   }
 
+  /// A test's look at a temporary file that is written and not yet flushed (it can throw: what a
+  /// disk that fills up does).
+  static void Function(File temp)? whileWriting;
+
   /// A test's look at the moment between the flushed temporary file and the rename that makes it
   /// the part.
   static void Function(File temp, File part)? beforeRename;
@@ -116,15 +121,26 @@ final class BlobFiles {
   /// A test's look at the removal of a blob's directory (it can throw: a removal that fails).
   static void Function(String owner, String sha)? beforeDelete;
 
-  static final RegExp _tempName = RegExp(r'^[0-9]+\.tmp-[0-9]+$');
+  /// A temporary file (`.tmp-`) or a part set aside (`.old-`).
+  static final RegExp _leftoverName = RegExp(r'^[0-9]+\.(tmp|old)-[0-9]+$');
 
   /// Writes a part. Durable when it returns: the file is flushed, renamed, and the directory that
   /// holds the new name is flushed, as is the parent of each directory this call had to create. A
   /// failure to flush is a failure to write (the caller's transaction rolls back).
   void writePart(String owner, String sha, int index, Uint8List bytes) {
+    final (dir, created) = _makeDir(owner, sha);
+    final tmp = _writeTemp(dir, index, bytes);
+    _rename(tmp, File('${dir.path}/$index.part'));
+    _syncNames(dir, created);
+  }
+
+  /// The replacement of every part of a blob by one that holds all of it.
+  PartsSwap swap(String owner, String sha) => PartsSwap._(this, owner, sha);
+
+  /// The blob's directory, made if need be, and the directories made for it, outermost first:
+  /// each one's name lives in its parent, which has to be flushed too.
+  (Directory, List<Directory>) _makeDir(String owner, String sha) {
     final dir = Directory(dirOf(owner, sha));
-    // The directories this write brings into being, outermost first: each one's name lives in its
-    // parent, which has to be flushed too.
     final created = <Directory>[];
     for (var d = dir; !d.existsSync(); d = d.parent) {
       created.insert(0, d);
@@ -132,33 +148,64 @@ final class BlobFiles {
     for (final d in created) {
       d.createSync();
     }
+    return (dir, created);
+  }
+
+  /// A flushed temporary file that holds [bytes]. Nothing is left of it if it cannot be written
+  /// (a full disk).
+  File _writeTemp(Directory dir, int index, Uint8List bytes) {
     // Under the write lock nobody else is writing this blob's files: a temporary is what a crash
     // left, and it is removed (its index may never be written again).
     _removeTemps(dir);
     final tmp = File('${dir.path}/$index.tmp-$pid');
-    final raf = tmp.openSync(mode: FileMode.write);
     try {
-      raf.writeFromSync(bytes);
-      raf.flushSync();
-    } finally {
-      raf.closeSync();
+      final raf = tmp.openSync(mode: FileMode.write);
+      try {
+        raf.writeFromSync(bytes);
+        whileWriting?.call(tmp);
+        raf.flushSync();
+      } finally {
+        raf.closeSync();
+      }
+    } catch (_) {
+      _discard(tmp);
+      rethrow;
     }
-    final part = File('${dir.path}/$index.part');
-    beforeRename?.call(tmp, part);
-    tmp.renameSync(part.path);
+    return tmp;
+  }
+
+  void _rename(File tmp, File part) {
+    try {
+      beforeRename?.call(tmp, part);
+      tmp.renameSync(part.path);
+    } catch (_) {
+      _discard(tmp);
+      rethrow;
+    }
+  }
+
+  void _syncNames(Directory dir, List<Directory> created) {
     syncDir(dir.path);
     for (final d in created.reversed) {
       syncDir(d.parent.path);
     }
   }
 
-  /// Removes the temporary files a crash left in a blob's directory.
+  static void _discard(File file) {
+    try {
+      file.deleteSync();
+    } on FileSystemException {
+      // Left for the next write or collection.
+    }
+  }
+
+  /// Removes what a crash left in a blob's directory: temporary files and parts set aside.
   void removeTemps(String owner, String sha) => _removeTemps(Directory(dirOf(owner, sha)));
 
   void _removeTemps(Directory dir) {
     if (!dir.existsSync()) return;
     for (final e in dir.listSync(followLinks: false)) {
-      if (e is File && _tempName.hasMatch(e.uri.pathSegments.last)) e.deleteSync();
+      if (e is File && _leftoverName.hasMatch(e.uri.pathSegments.last)) e.deleteSync();
     }
   }
 
@@ -201,6 +248,70 @@ final class BlobFiles {
     if (!dir.existsSync()) return;
     for (final e in dir.listSync(followLinks: false)) {
       e.deleteSync(recursive: true);
+    }
+  }
+}
+
+/// Every part of a blob replaced by one, in a way that can be taken back: the new file is written
+/// before anything is touched, the old parts are set aside (not removed), and they go only once
+/// the call has committed.
+final class PartsSwap {
+  PartsSwap._(this._files, this._owner, this._sha);
+
+  /// A test's look at the moment before a stored part is set aside, or put back.
+  static void Function(File from)? beforeMove;
+
+  final BlobFiles _files;
+  final String _owner;
+  final String _sha;
+
+  /// Where each part that was set aside is, and where it was.
+  final List<(File, String)> _aside = [];
+  File? _whole;
+
+  /// Makes [bytes] the only part. Durable when it returns, like [BlobFiles.writePart]; if it
+  /// throws, [undo] is still owed.
+  void write(Uint8List bytes) {
+    final (dir, created) = _files._makeDir(_owner, _sha);
+    // The step a full disk fails at.
+    final tmp = _files._writeTemp(dir, 0, bytes);
+    // Highest first: a process killed here leaves parts with no gap, which `begin` counts right.
+    for (final i in _files.partIndexes(_owner, _sha).reversed) {
+      final part = File('${dir.path}/$i.part');
+      beforeMove?.call(part);
+      _aside.add((part.renameSync('${dir.path}/$i.old-$pid'), part.path));
+    }
+    final whole = File('${dir.path}/0.part');
+    _files._rename(tmp, whole);
+    _whole = whole;
+    _files._syncNames(dir, created);
+  }
+
+  /// Puts the blob's parts back as they were. As much as can be done is done.
+  void undo() {
+    final whole = _whole;
+    if (whole != null) BlobFiles._discard(whole);
+    // Lowest first, for the same reason.
+    for (final (aside, part) in _aside.reversed) {
+      try {
+        beforeMove?.call(aside);
+        aside.renameSync(part);
+      } on FileSystemException {
+        // Gone, or in the way: the others still go back.
+      }
+    }
+    if (whole == null && _aside.isEmpty) return;
+    try {
+      BlobFiles.syncDir(_files.dirOf(_owner, _sha));
+    } on FileSystemException {
+      // The names are back; only their flush failed.
+    }
+  }
+
+  /// Removes what was set aside, after the commit.
+  void drop() {
+    for (final (aside, _) in _aside) {
+      BlobFiles._discard(aside);
     }
   }
 }

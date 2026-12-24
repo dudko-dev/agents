@@ -2160,13 +2160,25 @@ pnpm nx typecheck app && pnpm nx format:check app
   - "Delete everything" / a restore (`wiped` / `restored`, the `device` notice, posted last -
     after the Web Storage was cleared and every deletion asked for, or after the restore's
     writes): the other tabs `startAgain` (`state/other-tabs.ts`): frozen (`writeSettings`,
-    `writeRecords`, `putModels` / `deleteModels` refuse; the run stopped; no chat saved), the reason kept,
+    `writeRecords`, `putModels` / `deleteModels` refuse; the run stopped), the reason kept,
     reloaded, said on the new page (`tabs.wiped` / `tabs.restored`, `data-testid="replaced-note"`).
+    **A deletion** saves no chat and drops what the tab holds (`onDiscard`). **A restore is not a
+    deletion**: a tab whose chat screen has read its chat, or that holds one it could not save
+    (`keepBeforeRestart`), does not load at once (`isKeeping`): its chat saves stay on, the turn on
+    screen and the held chats are merged into the restored data as another tab's would be
+    (`saveNow`), and only then it loads (`restartKept`). What cannot be written stays on screen,
+    said by the chat as any chat that could not be saved ("Try again", "Copy chat"), and nothing new
+    is run there (composer and suggestions off, "Send now" does nothing); on another screen the held
+    chats are tried from there, else the chat is opened (`App.tsx`). A deletion wins over that at
+    any time. A message that has not begun (`submitted` / `sessionBusy`) is not waited for: it was
+    saved as it was sent, and a stop would take it off the chat. The tab that restored waits for
+    nobody. A draft written before the restore is replaced only while the stored message at its id
+    is still that draft (`draftKey`): a restored chat may hold another turn there.
     A tab that hears no notice learns of a deletion from its own models connection
     (`onversionchange`). The libraries close THEIR connections on `versionchange` (the core's
     stores, the chats), so those deletions go through at once and a later write would make a new
     database: a frozen tab therefore saves no chat either (`useChatHistory({ enabled:
-    !isFrozen() })` in `ui/ChatRoute.tsx`).
+    !isFrozen() || keeping })` in `ui/ChatRoute.tsx`).
   - A notice is somebody else's message (any page of the origin can post one): the listener gets
     no argument and only reads its own store again; nothing of a notice is used (not even a
     provider's name). No key, header value, message or file content crosses: the core's notices

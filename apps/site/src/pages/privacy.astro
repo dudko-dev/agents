@@ -131,6 +131,11 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
           <strong>Your chats, files, settings</strong>, the assistant's notes and lessons (memory),
           your own skills and the list of your MCP servers (their addresses, not their secrets).
         </li>
+        <li>
+          <strong>A search index of your chats and files</strong>, while "Search my files and
+          chats" is on: their text in pieces, kept so that a search does not read everything again.
+          Deleting a chat or a file takes its part out, and turning the search off takes all of it.
+        </li>
         <li><strong>Models you chose to download</strong> to run on your device.</li>
       </ul>
       <p>
@@ -278,13 +283,13 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
       <h3 id="mobile">AI Agent by dudko.dev for Android and iOS</h3>
       <p>
         The app keeps its data in its own storage on the device: keys and MCP sign-in tokens in the
-        system's secure storage (above), everything else - chats, files, notes, lessons and
-        settings - in an SQLite database file and a folder of file contents in the app's private
-        folder, and downloaded models in that folder too. Data an earlier version kept in its old
-        database file stays in that folder for three more releases, so an earlier version still
-        finds it; "Delete everything on this device" removes it as well. It talks only to the
-        providers, servers and sites you set up. It contains no analytics, advertising or
-        crash-reporting library.
+        system's secure storage (above), everything else - chats, files, notes, lessons, settings
+        and the search index - in an SQLite database file and a folder of file contents in the
+        app's private folder, and downloaded models in that folder too. Data an earlier version
+        kept in its old database file stays in that folder for three more releases, so an earlier
+        version still finds it; "Delete everything on this device" removes it as well. It talks
+        only to the providers, servers and sites you set up. It contains no analytics, advertising
+        or crash-reporting library.
       </p>
       <p>
         <strong>An MCP server's app</strong> (its interface, a switch of that server, off by
