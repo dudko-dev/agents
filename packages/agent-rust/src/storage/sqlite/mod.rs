@@ -50,7 +50,8 @@ use tokio::sync::{broadcast, oneshot};
 /// How a [`SqliteStorage`] is opened.
 #[derive(Clone, Debug)]
 pub struct SqliteOptions {
-    /// How long a call waits for another process that holds the file.
+    /// How long a call waits for another process that holds the file, counted from when it was
+    /// made: the calls behind one that waited do not each wait as long again.
     pub busy_timeout: Duration,
     /// Where the bytes of blobs are kept; none: the database's path with `-blobs` after it.
     pub blob_dir: Option<PathBuf>,
@@ -119,6 +120,7 @@ impl Chores {
     /// Do what is due, one batch at most.
     fn run(&mut self, core: &mut Core) {
         let now = Instant::now();
+        core.made = now;
         if let Some((_, cursor)) = self.scrub.take_if(|(at, _)| *at <= now) {
             let page = PageRequest {
                 limit: Limit::new(SCRUB_BATCH).unwrap_or_default(),
@@ -231,7 +233,9 @@ impl SqliteStorage {
         f: impl FnOnce(&mut Core) -> StorageResult<T> + Send + 'static,
     ) -> StorageResult<T> {
         let (answer, waiting) = oneshot::channel();
+        let made = Instant::now();
         let job: Job = Box::new(move |core| {
+            core.made = made;
             let _ = answer.send(f(core));
         });
         self.jobs.send(Request::Job(job)).map_err(|_| closed())?;
