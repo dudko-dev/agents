@@ -326,6 +326,19 @@ async fn guard_a_store_another_release_migrated_is_no_longer_written() {
     drop(other);
 }
 
+// Migrated while this store sits idle: it has not met the new version in any call when it closes.
+#[tokio::test]
+async fn guard_the_log_of_a_newer_store_is_left_to_it_on_close() {
+    let scratch = Scratch::new();
+    let store = open(&scratch, quiet()).await;
+    put_setting(&store, "k", json!(1)).await.unwrap();
+    let other = raw(&scratch.db());
+    other.execute_batch("PRAGMA user_version = 2").unwrap();
+    store.close().await.unwrap();
+    assert!(length(&scratch.file("-wal")) > 0);
+    drop(other);
+}
+
 #[tokio::test]
 async fn guard_data_without_a_version_is_never_stamped() {
     let scratch = Scratch::new();
