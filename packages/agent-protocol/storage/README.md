@@ -139,7 +139,7 @@ on IndexedDB makes a refused delete again that way:
   deleting the database removes its marks.
 - **Where marks cannot be held** (no `localStorage`: a worker, storage refused), the delete fails
   with `quota_exceeded`, and nothing of it happens.
-- **The one exception to the collector's grace.** On a full store only, the bytes a delete releases
+- **An exception to the collector's grace.** On a full store only, the bytes a delete releases
   go with it, if nothing else references them, nothing has touched them since the record that held
   them was written, and that touch is at least 60 seconds old by the store's clock: bytes stored a
   moment ago may be about to be referenced, and the collector takes those. A delete made this way
@@ -147,6 +147,31 @@ on IndexedDB makes a refused delete again that way:
 - What a delete on a full store may leave behind: a chat's header keeps its `contentAt` and
   `changeSeq` where a single message was deleted and there was no room to write the header, and
   the engine may give the room of small rows back only when it next compacts its files.
+
+### A write refused for room
+
+The bytes of what was deleted stay until the collector takes them, so a browser that is nearly full
+takes a delete and then refuses the next save. A backend on IndexedDB therefore does not answer a
+refused write at once: it makes room and tries that write once more.
+
+- **One transaction, removals only,** takes at most 100 blobs and looks at no more than 500 of each
+  of these two, in this order:
+  - what deletes released (listed in `localStorage` as
+    `dudko-agent-store:<database>:free:<id>`: owner, hash, two times), where nothing references it,
+    nothing has touched it since the release, and its last touch before the release is at least 60
+    seconds old by the store's clock;
+  - then blobs nothing references that nobody has touched for more than an hour.
+- **Never a hash the refused call names.** What a running flow has put and not referenced yet is
+  younger than either rule takes.
+- **One retry.** With nothing to take the write answers as it did, after that one look.
+- **The list only hurries.** It shares the marks' room and gives way to them; an entry is kept a
+  day; one older, and a damaged one, is removed at the opening, after a `blobs.collect` and by a
+  refused write (from `localStorage` alone); deleting the database removes them all. Without it (no
+  `localStorage`, no room in it) a delete goes as ever, and the second rule reaches the bytes an
+  hour on.
+- These are the other exceptions to the collector's 24 hours. `tombstones.scrub` makes no room.
+  SQLite makes none either: a write refused there answers as before, and bytes leave with
+  `blobs.collect`.
 
 ### Rules that are easy to get wrong
 
@@ -178,8 +203,8 @@ on IndexedDB makes a refused delete again that way:
   holds - complete or not - once they have not been **touched for more than 24 hours** (exactly
   24 h is kept). A blob's `lastTouched` is renewed by: `begin` (a new set, or a resume), `putPart`,
   `commit`, the same bytes stored again (`blobs.put`), and the **release of a reference** (a file
-  deleted or replaced by other bytes, a message or chat deleted or changed). (The one exception to
-  the grace is a delete on a full store, above.) So an upload that
+  deleted or replaced by other bytes, a message or chat deleted or changed). (The exceptions to the
+  grace, on a full store, are above.) So an upload that
   takes days, the time between a commit and the file that holds the bytes, and a deletion that is
   undone within the day, never lose data. It only moves forward (a clock that went back does not
   make it earlier).

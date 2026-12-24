@@ -124,7 +124,8 @@ function inPage(): void {
   /** The clock of the store `seed` opens: `later` moves it past the minute a full store waits. */
   let skew = 0
   const now = () => Date.now() + skew
-  const later = () => void (skew += 61_000)
+  const later = (ms = 61_000) => void (skew += ms)
+  const lists = (): string[] => Object.keys(localStorage).filter((k) => k.includes(':free:'))
   /** Waits until the origin takes a write again (the browser keeps the room it saw a while). */
   const room = async (): Promise<void> => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -145,7 +146,7 @@ function inPage(): void {
   }
 
   Object.assign(globalThis, {
-    __full: { text, data, code, fill, rows, marks, now, later, room },
+    __full: { text, data, code, fill, rows, marks, lists, now, later, room },
   })
 }
 
@@ -696,8 +697,12 @@ test('the scrub of earlier deletes takes nothing on a full store, and goes on wh
           })),
         },
       })
-      const store = await __lib.StoreCore.open('full')
+      // A clock two hours behind: to the wall's, the bytes nothing holds are old enough for a
+      // refused write to take them.
+      const store = await __lib.StoreCore.open('full', { clock: () => Date.now() - 7_200_000 })
       ;(globalThis as any).__store = store
+      const { sha256 } = await store.call('blobs.put', { data: __full.data(200_000) })
+      localStorage.setItem('old', sha256)
       await __full.fill(store)
     })
     await overfull(page, limit)
@@ -707,14 +712,16 @@ test('the scrub of earlier deletes takes nothing on a full store, and goes on wh
       await __lib.t.sleep(500)
       const said = await __full.code(() => store.scrubTombstones())
       const rows = await __full.rows('full')
+      const old = await store.call('blobs.has', { sha256: localStorage.getItem('old') })
       await store.close()
       return {
         said,
+        old: old.exists,
         rows: rows.files.filter((r: any) => r.inline?.byteLength > 0).length,
         marks: __full.marks(),
       }
     })
-    expect(out).toEqual({ said: 'quota_exceeded', rows: 60, marks: [] })
+    expect(out).toEqual({ said: 'quota_exceeded', old: true, rows: 60, marks: [] })
     await limit(QUOTA * 2)
     await page.evaluate(() => __full.room())
     await page.evaluate(async () => {
@@ -741,5 +748,329 @@ test('the scrub of earlier deletes takes nothing on a full store, and goes on wh
       rows.map((r: any) => r.stamps).sort((a: number[], b: number[]) => a[0]! - b[0]!),
     ).toEqual(Array.from({ length: 60 }, (_, i) => [i + 1, 900, 900]))
     expect(await page.evaluate(() => __full.marks())).toEqual([])
+  })
+})
+
+/** Deletes `big.bin` twenty seconds after `seed` put it, with room, and fills the origin. */
+const releasedThenFull = async (page: Page): Promise<void> => {
+  await page.evaluate(() => __full.later(20_000))
+  expect(await call(page, 'files.delete', { ns: 'w', path: 'big.bin' })).toBe('ok')
+  await page.evaluate(() => __full.fill((globalThis as any).__store))
+}
+
+/** How many blobs the database holds. */
+const blobCount = (page: Page, name: string): Promise<number> =>
+  page.evaluate(async (name) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const r = indexedDB.open(name)
+      r.onsuccess = () => resolve(r.result)
+      r.onerror = () => reject(r.error)
+    })
+    const n = await new Promise<number>((resolve, reject) => {
+      const r = db.transaction('blobs', 'readonly').objectStore('blobs').count()
+      r.onsuccess = () => resolve(r.result)
+      r.onerror = () => reject(r.error)
+    })
+    db.close()
+    return n
+  }, name)
+
+/** A write that needs some hundred kilobytes: what `big.bin` held is room for it. */
+const WRITE: [string, Record<string, unknown>] = [
+  'kv.put',
+  { ns: 'n', key: 'after', json: 'x'.repeat(100_000) },
+]
+
+test('a write refused for room takes the bytes a delete released, once they are a minute old', async () => {
+  await onDevice(async ({ tab }) => {
+    const page = await tab()
+    const sha = await seed(page, 'full')
+    // Released too, but the chat's message still holds these.
+    expect(await call(page, 'files.delete', { ns: 'w', path: 'shared.bin' })).toBe('ok')
+    await releasedThenFull(page)
+    expect(await left(page, sha)).toMatchObject({ big: false, bigBytes: true })
+    expect(await call(page, ...WRITE)).toBe('quota_exceeded')
+    expect(await left(page, sha)).toMatchObject({ bigBytes: true })
+    expect(await page.evaluate(() => __full.lists())).toHaveLength(1)
+    // A minute after they were put, not after they were released.
+    await page.evaluate(() => __full.later(41_000))
+    expect(await call(page, ...WRITE)).toBe('ok')
+    expect(await left(page, sha)).toMatchObject({ bigBytes: false, sharedBytes: true })
+    expect(await page.evaluate(() => __full.lists())).toEqual([])
+  })
+})
+
+test('bytes a delete on a full store leaves are listed, and go a minute on', async () => {
+  await onDevice(async ({ tab }) => {
+    const page = await tab()
+    await seed(page, 'full')
+    const sha256 = await page.evaluate(async () => {
+      const store = (globalThis as any).__store
+      const sha256 = (await store.call('blobs.put', { data: __full.data(2_000_000) })).sha256
+      await store.call('files.put', { ns: 'w', path: 'young.bin', sha256 })
+      await __full.fill(store)
+      return sha256
+    })
+    // Too young for the delete itself to take them.
+    expect(await call(page, 'files.delete', { ns: 'w', path: 'young.bin' })).toBe('ok')
+    expect(await call(page, ...WRITE)).toBe('quota_exceeded')
+    await page.evaluate(() => __full.later())
+    expect(await call(page, ...WRITE)).toBe('ok')
+    expect(await call(page, 'files.put', { ns: 'w', path: 'gone.bin', sha256 })).toBe(
+      'blob_missing',
+    )
+  })
+})
+
+test('two writes refused beside each other both take the room one of them made', async () => {
+  await onDevice(async ({ tab }) => {
+    const page = await tab()
+    await seed(page, 'full')
+    await releasedThenFull(page)
+    await page.evaluate(() => __full.later(41_000))
+    const said = await page.evaluate(async () => {
+      const store = (globalThis as any).__store
+      const put = (key: string) =>
+        __full.code(() => store.call('kv.put', { ns: 'n', key, json: 'x'.repeat(100_000) }))
+      return Promise.all([put('one'), put('two')])
+    })
+    expect(said).toEqual(['ok', 'ok'])
+  })
+})
+
+test('a refused write takes at most a hundred blobs, the released ones first', async () => {
+  await onDevice(async ({ tab }) => {
+    const page = await tab()
+    const sha = await seed(page, 'full')
+    await page.evaluate(() => __full.later(20_000))
+    expect(await call(page, 'files.delete', { ns: 'w', path: 'big.bin' })).toBe('ok')
+    await page.evaluate(async () => {
+      const store = (globalThis as any).__store
+      // Touched later than the released bytes: newest first, they would use the pass up.
+      for (let i = 0; i < 120; i += 1) await store.call('blobs.put', { data: __full.data(100) })
+      await __full.fill(store)
+      __full.later(3_700_000)
+    })
+    const before = await blobCount(page, 'full')
+    expect(await call(page, ...WRITE)).toBe('ok')
+    expect(await left(page, sha)).toMatchObject({ bigBytes: false, sharedBytes: true })
+    expect(before - (await blobCount(page, 'full'))).toBe(100)
+  })
+})
+
+test('where no release is listed, bytes nobody has touched for an hour make the room', async () => {
+  await onDevice(async ({ tab }) => {
+    const page = await tab()
+    const sha = await seed(page, 'full')
+    await releasedThenFull(page)
+    await page.evaluate(() => {
+      for (const key of __full.lists()) localStorage.removeItem(key)
+    })
+    await page.evaluate(() => __full.later(3_500_000))
+    expect(await call(page, ...WRITE)).toBe('quota_exceeded')
+    expect(await left(page, sha)).toMatchObject({ bigBytes: true })
+    await page.evaluate(() => __full.later(200_000))
+    expect(await call(page, ...WRITE)).toBe('ok')
+    expect(await left(page, sha)).toMatchObject({ bigBytes: false, sharedBytes: true })
+  })
+})
+
+test('the bytes of a flow that is still running all come through a refusal in its middle', async () => {
+  await onDevice(async ({ tab }) => {
+    const page = await tab()
+    await seed(page, 'full')
+    // Bytes a delete released, that the flow below puts again.
+    const again = await page.evaluate(async () => {
+      const store = (globalThis as any).__store
+      const data = __full.data(500_000)
+      const sha256 = (await store.call('blobs.put', { data })).sha256
+      await store.call('files.put', { ns: 'w', path: 'again.bin', sha256 })
+      return { data, sha256 }
+    })
+    await page.evaluate(() => __full.later())
+    expect(await call(page, 'files.delete', { ns: 'w', path: 'again.bin' })).toBe('ok')
+    const first = await page.evaluate(async ({ data }) => {
+      const store = (globalThis as any).__store
+      const put = async (data: string) => (await store.call('blobs.put', { data })).sha256
+      await put(data)
+      return put(__full.data(400_000))
+    }, again)
+    // Another delete's release, a minute old only when the flow finds no room.
+    const other = await page.evaluate(async () => {
+      const store = (globalThis as any).__store
+      const sha256 = (await store.call('blobs.put', { data: __full.data(2_000_000) })).sha256
+      await store.call('files.put', { ns: 'w', path: 'other.bin', sha256 })
+      return sha256
+    })
+    expect(await call(page, 'files.delete', { ns: 'w', path: 'other.bin' })).toBe('ok')
+    await page.evaluate(() => __full.fill((globalThis as any).__store))
+    await page.evaluate(() => __full.later())
+    const out = await page.evaluate(
+      async ({ first, again }) => {
+        const store = (globalThis as any).__store
+        const second = (await store.call('blobs.put', { data: __full.data(400_000) })).sha256
+        const third = (await store.call('blobs.put', { data: __full.data(400_000) })).sha256
+        await store.call('messages.saveChat', {
+          id: 'flow',
+          title: 'flow',
+          createdAt: 1,
+          contentAt: 2,
+          messages: [{ json: { id: 'f', role: 'user' }, blobRefs: [first, second, third, again] }],
+        })
+        return Promise.all(
+          [first, second, third, again].map(
+            async (sha256) => (await store.call('blobs.has', { sha256 })).exists,
+          ),
+        )
+      },
+      { first, again: again.sha256 },
+    )
+    expect(out).toEqual([true, true, true, true])
+    expect(
+      await page.evaluate(
+        (sha256) => (globalThis as any).__store.call('blobs.has', { sha256 }),
+        other,
+      ),
+    ).toEqual({ exists: false })
+  })
+})
+
+test('a refused write never takes the bytes it names', async () => {
+  await onDevice(async ({ tab }) => {
+    const page = await tab()
+    const sha = await seed(page, 'full')
+    await releasedThenFull(page)
+    await page.evaluate(() => __full.later(3_700_000))
+    // The fill's own bytes are as old: they go first, being touched last.
+    const named = ['files.put', { ns: 'w', path: 'named.bin', sha256: sha.big }] as const
+    expect(await call(page, ...named)).toBe('ok')
+    expect(await left(page, sha)).toMatchObject({ bigBytes: true })
+  })
+})
+
+test('a list of releases lasts a day, a damaged one goes, the database takes them along', async () => {
+  await onDevice(async ({ tab }) => {
+    const page = await tab()
+    const sha = await seed(page, 'full')
+    await releasedThenFull(page)
+    await page.evaluate(() => {
+      localStorage.setItem('dudko-agent-store:full:free:cut', '{')
+      localStorage.setItem(
+        'dudko-agent-store:full:free:odd',
+        '{"v":1,"database":"full","releases":[[1]]}',
+      )
+      // Another owner's: no write here takes it, so only its age can.
+      const releases = [['someone', '0'.repeat(64), 0, __full.now()]]
+      localStorage.setItem(
+        'dudko-agent-store:full:free:else',
+        JSON.stringify({ v: 1, database: 'full', releases }),
+      )
+      __full.later(41_000)
+    })
+    expect(await call(page, ...WRITE)).toBe('ok')
+    expect(await left(page, sha)).toMatchObject({ bigBytes: false })
+    expect(await call(page, 'files.delete', { ns: 'w', path: 'shared.bin' })).toBe('ok')
+    // The damaged two went with that look; the other owner's and the new one are there.
+    expect(await page.evaluate(() => __full.lists())).toHaveLength(2)
+    await page.evaluate(() => __full.later(86_400_000))
+    await page.evaluate(() => __full.fill((globalThis as any).__store))
+    await call(page, 'kv.put', { ns: 'n', key: 'last', json: 'x'.repeat(100_000) })
+    expect(await page.evaluate(() => __full.lists())).toEqual([])
+    await page.evaluate(async () => {
+      localStorage.setItem('dudko-agent-store:full:free:cut', '{')
+      await (globalThis as any).__store.close()
+      await __lib.IndexedDbStorage.deleteDatabase('full')
+    })
+    expect(await page.evaluate(() => __full.lists())).toEqual([])
+  })
+})
+
+test('a store that never fills up keeps no old or damaged release: opening and collect', async () => {
+  await onDevice(async ({ tab }) => {
+    const page = await tab()
+    await seed(page, 'full')
+    const damaged = () =>
+      page.evaluate(() => localStorage.setItem('dudko-agent-store:full:free:cut', '{'))
+    const lists = async () => (await page.evaluate(() => __full.lists())).length
+    const remove = (path: string) => call(page, 'files.delete', { ns: 'w', path })
+    const aDayOn = () => page.evaluate(() => __full.later(86_400_000))
+    const reopen = () =>
+      page.evaluate(async () => {
+        await (globalThis as any).__store.close()
+        ;(globalThis as any).__store = await __lib.StoreCore.open('full', { clock: __full.now })
+      })
+
+    expect(await remove('big.bin')).toBe('ok')
+    await damaged()
+    await reopen()
+    // The release of a moment ago stays.
+    expect(await lists()).toBe(1)
+    await aDayOn()
+    await reopen()
+    expect(await lists()).toBe(0)
+
+    expect(await remove('shared.bin')).toBe('ok')
+    await aDayOn()
+    await damaged()
+    expect(await lists()).toBe(2)
+    expect(await call(page, 'blobs.collect', {})).toBe('ok')
+    expect(await lists()).toBe(0)
+  })
+})
+
+test('bytes a delete on a full store takes itself leave no release listed', async () => {
+  await onDevice(async ({ tab, limit }) => {
+    const page = await tab()
+    await seed(page, 'full')
+    const sha = await page.evaluate(async () => {
+      const store = (globalThis as any).__store
+      const sha = (await store.call('blobs.put', { data: __full.data(10_000) })).sha256
+      await store.call('messages.saveChat', {
+        id: 'twice',
+        title: 'twice',
+        createdAt: 1,
+        contentAt: 2,
+        messages: [0, 1].map((i) => ({
+          json: { id: `twice-${i}`, role: 'user' },
+          blobRefs: [sha],
+        })),
+      })
+      return sha as string
+    })
+    await page.evaluate(() => __full.later())
+    await page.evaluate(() => __full.fill((globalThis as any).__store))
+    await overfull(page, limit)
+    expect(await call(page, 'chats.delete', { id: 'twice' })).toBe('ok')
+    const has = await page.evaluate(
+      (sha) => (globalThis as any).__store.call('blobs.has', { sha256: sha }),
+      sha,
+    )
+    expect(has).toEqual({ exists: false })
+    expect(await page.evaluate(() => __full.lists())).toEqual([])
+  })
+})
+
+test('a list of releases takes the room of the marks only where they leave it', async () => {
+  await onDevice(async ({ tab, limit }) => {
+    const page = await tab()
+    const sha = await seed(page, 'full')
+    // No room for one more list: the delete goes as ever.
+    await page.evaluate(() => {
+      localStorage.setItem('dudko-agent-store:full:mark:held', 'x'.repeat(999_900))
+    })
+    expect(await call(page, 'files.delete', { ns: 'w', path: 'big.bin' })).toBe('ok')
+    expect(await page.evaluate(() => __full.lists())).toEqual([])
+    // Lists that fill the room give way to the marks of a delete.
+    await page.evaluate(() => {
+      localStorage.removeItem('dudko-agent-store:full:mark:held')
+      localStorage.setItem('dudko-agent-store:full:free:held', 'x'.repeat(999_900))
+    })
+    await page.evaluate(() => __full.fill((globalThis as any).__store))
+    await overfull(page, limit)
+    expect(await call(page, 'chats.delete', { id: 'gone' })).toBe('ok')
+    expect(await left(page, sha)).toMatchObject({ gone: false, goneMessages: 0 })
+    expect(await page.evaluate(() => __full.lists())).not.toContain(
+      'dudko-agent-store:full:free:held',
+    )
   })
 })

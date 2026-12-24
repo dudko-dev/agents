@@ -102,6 +102,7 @@ test('no name of the demo, the core or the React package defaults is used', () =
 test('"delete everything" takes the keys a delete on a full store left, and no key of another', () => {
   assert.equal(isOwnKey(`${STORAGE.prefix}settings`), true)
   assert.equal(isOwnKey('dudko-agent-store:agent-app-store:mark:abc'), true)
+  assert.equal(isOwnKey('dudko-agent-store:agent-app-store:free:abc'), true)
   assert.equal(isOwnKey('dudko-agent-store:agent-app-store-2:mark:abc'), false)
   assert.equal(isOwnKey('dudko-agent-store:other:mark:abc'), false)
   assert.equal(isOwnKey('demo-key'), false)

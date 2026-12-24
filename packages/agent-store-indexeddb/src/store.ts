@@ -2,7 +2,7 @@
 // to the other tabs on a BroadcastChannel.
 import { StoreCore } from './core.ts'
 import type { StoreDetached } from './detached.ts'
-import { dropAllMarks } from './full.ts'
+import { dropAllHeld } from './full.ts'
 import { deleteDatabase, versionOf } from './idb.ts'
 import type { StorageBackend, StorageNotice } from './ports.ts'
 
@@ -177,9 +177,9 @@ export class IndexedDbStorage implements StorageBackend {
    * it. `blocked` is told if something keeps it waiting.
    */
   static async deleteDatabase(databaseName: string, blocked?: () => void): Promise<void> {
-    dropAllMarks(databaseName)
+    dropAllHeld(databaseName)
     await deleteDatabase(databaseName, blocked)
-    dropAllMarks(databaseName)
+    dropAllHeld(databaseName)
   }
 
   /**
