@@ -125,9 +125,9 @@ final class IndexedDbStorage implements StorageBackend {
   /// closes (the instances of this page are refused from then on); the answer comes when the
   /// browser has deleted it. [blocked] is told if something keeps it waiting.
   static Future<void> deleteDatabase(String databaseName, {void Function()? blocked}) async {
-    dropAllMarks(databaseName);
+    dropAllHeld(databaseName);
     await idb.deleteDatabase(databaseName, blocked: blocked);
-    dropAllMarks(databaseName);
+    dropAllHeld(databaseName);
   }
 
   /// Whether a database named [databaseName] exists, by the browser's list of databases

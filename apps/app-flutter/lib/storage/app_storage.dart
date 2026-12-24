@@ -26,6 +26,7 @@ import 'package:sembast/sembast.dart';
 import 'package:sembast/utils/database_utils.dart' show getNonEmptyStoreNames;
 
 import '../search/semantic.dart';
+import 'blob_collect.dart';
 import 'port_chat.dart';
 import 'full.dart';
 import 'port_vectors.dart';
@@ -159,6 +160,12 @@ class PortStorage extends AppStorage {
   @override
   bool get onPorts => true;
 
+  BlobCollector? _collector;
+
+  /// The bytes of deleted files go from now on (`blob_collect.dart`). Asked for once the first
+  /// screen is up.
+  void collectBlobs() => _collector ??= BlobCollector(backend);
+
   @override
   Future<void> putChat(ChatRecord record) async {
     await putChatRecord(_told, record);
@@ -194,7 +201,10 @@ class PortStorage extends AppStorage {
   }
 
   @override
-  Future<void> close() => backend.close();
+  Future<void> close() {
+    _collector?.dispose();
+    return backend.close();
+  }
 }
 
 /// The sembast database.

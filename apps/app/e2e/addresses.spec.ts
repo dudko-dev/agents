@@ -35,6 +35,8 @@ const chatAbout = async (page: Page, word: string) => {
   await send(page, `Tell me about ${word}`)
   await expect(lastAnswer(page)).toContainText(`About ${word}.`)
   await expect.poll(() => chatIdOf(page)).toBeTruthy()
+  // The answer shows before it is saved (MAINTAINERS.md, "A reload right after an answer").
+  await expect.poll(() => answerSaved(page, `About ${word}.`)).toBe(true)
   return chatIdOf(page)!
 }
 

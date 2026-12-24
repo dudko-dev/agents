@@ -76,6 +76,9 @@ changed THERE first, with its scenario; this package follows. `.pubignore` keeps
   delete has to be one `Tx._keepBack` knows, or a full store refuses the delete (`tool/full.mjs` is
   where to add it). Only a person's delete is made this way, never the scrub: the marks of a
   database are bounded (`_markRoom`), because localStorage is the app's too.
+- **A refused write makes room once** (`_makeRoom`): removals only, one bounded transaction, what
+  deletes released before what is an hour old, never a hash the call names; then one retry. An
+  operation whose arguments name a blob in another way than by its hash would break that last rule.
 - **A cursor is bound** to its operation and to a hash of its owner and arguments.
 - **The counter is per owner** (`owner_state`); a refused or empty call takes none. Reading the
   counter and writing with it happen in the same transaction (never split them: two tabs would

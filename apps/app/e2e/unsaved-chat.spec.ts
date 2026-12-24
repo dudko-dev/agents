@@ -158,12 +158,10 @@ test('closing or reloading asks first while a chat is unsaved, from any screen, 
   await backToChat(page)
   await expect(line(page)).toContainText('The storage is full')
   await expect(answers(page)).toHaveCount(2)
-  // The screen tries by itself as it comes back, more than once, and may try again a few seconds
-  // later: all of that is refused first, or one of them takes the room below and the button goes
-  // from under the click.
+  // The screen tries once by itself as it comes back: refused first, or it takes the room below
+  // and the button goes from under the click. So does the hook's own try, after 5 seconds, once.
   await expect.poll(tries).toBeGreaterThan(tried)
   await page.waitForTimeout(6000)
-  await expect(line(page)).toBeVisible()
   await refuse(page, 'refusePut', false)
   await line(page).getByRole('button', { name: 'Try again' }).click()
   await expect(line(page)).toHaveCount(0)
@@ -454,6 +452,13 @@ test('a real full quota: the line, Settings and back, a file deleted, saved', as
   await other.getByRole('button', { name: 'Delete /uploads/big.bin' }).click()
   await expect(other.locator('.awr-filelist__path')).toHaveCount(files - 1)
   await other.close()
+
+  // The new storage takes a deleted file's bytes at a refused write only a minute after they were
+  // put, and this file was added seconds ago: this tab's clock goes on by one.
+  await page.evaluate(() => {
+    const now = Date.now
+    Date.now = () => now() + 61_000
+  })
 
   // Back: it is tried once by itself - whole, and once.
   await backToChat(page)

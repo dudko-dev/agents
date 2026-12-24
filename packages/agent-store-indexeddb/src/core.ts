@@ -47,7 +47,18 @@ import {
   type TableDef,
 } from './tables.ts'
 import { blanked, SYNCED } from './tombstone.ts'
-import { anyMarks, dropMarks, heldMarks, holdMarks, type Kept, type Mark } from './full.ts'
+import {
+  anyMarks,
+  dropMarks,
+  heldMarks,
+  heldReleases,
+  holdMarks,
+  holdReleases,
+  keepReleases,
+  type Kept,
+  type Mark,
+  type Release,
+} from './full.ts'
 import { intactBlob, lensOf, type Args, type Op } from './op.ts'
 import { ArgsValidator, requireArgs } from './validate.ts'
 
@@ -103,6 +114,23 @@ const MARK_BATCH = 200
 
 /** How old the last touch of released bytes has to be for a delete on a full store to take them. */
 const FREE_AFTER_MS = 60_000
+
+/** The most blobs one refused write takes; and the most it looks at of each of its two sources. */
+const ROOM_TAKES = 100
+const ROOM_LOOKS = 500
+
+/** How long nobody must have touched an unreferenced blob for a refused write to take it. */
+const ROOM_UNTOUCHED_MS = 3_600_000
+
+/** Every string in `value` that has the shape of a blob's name. */
+const hashesIn = (value: unknown, into = new Set<string>()): Set<string> => {
+  if (typeof value === 'string') {
+    if (value.length === 64 && /^[0-9a-f]{64}$/.test(value)) into.add(value)
+  } else if (value !== null && typeof value === 'object') {
+    for (const v of Object.values(value)) hashesIn(v, into)
+  }
+  return into
+}
 
 /** The browser refused a transaction for lack of room. */
 const isFull = (e: unknown): boolean =>
@@ -161,6 +189,8 @@ export class Tx {
   readonly committed: (() => void)[] = []
   /** In a transaction that may only remove (full.ts): what it did not write; else null. */
   kept: Kept | null = null
+  /** What a delete released and did not take, by owner and hash. */
+  readonly released = new Map<string, Release>()
   readonly raw: RawTx
   readonly #crashAt: number | null
 
@@ -379,6 +409,8 @@ export class StoreCore {
 
   /** What this connection knows of the chats' numbers of messages. */
   readonly counts = new Counts()
+  /** How many times this connection has made room for a refused write. */
+  #roomMade = 0
 
   private constructor(name: string, options: StoreOptions) {
     this.name = name
@@ -479,6 +511,7 @@ export class StoreCore {
       await this.#checkVersion()
       // Before anything is read: what was deleted on a full store has its tombstone again.
       await this.finishMarks()
+      heldReleases(this.name, this.now())
     } catch (e) {
       if (e instanceof StorageError) {
         this.refused = e.message
@@ -606,23 +639,112 @@ export class StoreCore {
     const stores = def.write
       ? [...new Set([...def.stores, 'meta', 'owner_state'])]
       : [...def.stores]
-    const run = () => this.#run(stores, def.write, (tx) => def.run(tx, args, owner))
-    if (!def.frees) {
-      // A key made again has to find its tombstone, and the spelling it holds, not the gap a
-      // delete on a full store left.
-      if (def.write && anyMarks(this.name)) await this.finishMarks()
-      return run()
+    const body = (tx: Tx) => def.run(tx, args, owner)
+    const run = async () => {
+      let released: Release[] = []
+      const result = await this.#run(stores, def.write, async (tx) => {
+        const r = await body(tx)
+        released = [...tx.released.values()]
+        return r
+      })
+      holdReleases(this.name, released)
+      if (op === 'blobs.collect') heldReleases(this.name, this.now())
+      return result
     }
-    let result: unknown
+    const attempt = async () => {
+      if (!def.frees) {
+        // A key made again has to find its tombstone, and the spelling it holds, not the gap a
+        // delete on a full store left.
+        if (def.write && anyMarks(this.name)) await this.finishMarks()
+        return run()
+      }
+      let result: unknown
+      try {
+        result = await run()
+      } catch (e) {
+        if (!isFull(e)) throw e
+        return this.#removeOnly(stores, body, e)
+      }
+      // There is room: what an earlier delete on a full store could not write goes in now.
+      await this.finishMarks()
+      return result
+    }
+    // The scrub is nobody's request: refused, it waits for the next opening.
+    if (!def.write || op === 'tombstones.scrub') return attempt()
+    const before = this.#roomMade
     try {
-      result = await run()
+      return await attempt()
     } catch (e) {
       if (!isFull(e)) throw e
-      return this.#removeOnly(stores, (tx) => def.run(tx, args, owner), e)
+      // Made here, or for a call refused beside this one: worth one more try.
+      const made = await this.#makeRoom(owner, args).catch(() => false)
+      if (!made && before === this.#roomMade) throw e
+      return attempt()
     }
-    // There is room: what an earlier delete on a full store could not write goes in now.
-    await this.finishMarks()
-    return result
+  }
+
+  /**
+   * A write was refused for lack of room: bytes nothing references go, in one transaction that only
+   * removes. First what deletes released (full.ts), where nothing has touched it since and it was
+   * put a minute ago or more; then what nobody has touched for an hour. Never a hash the refused
+   * call names. Answers whether anything went.
+   */
+  async #makeRoom(owner: string, args: Args): Promise<boolean> {
+    const named = hashesIn(args)
+    const now = this.now()
+    const listed = heldReleases(this.name, now)
+    const releases = listed
+      .flatMap((entry) => entry.releases)
+      .filter((r) => r.owner === owner && !named.has(r.sha256))
+      .sort((a, b) => a.put - b.put)
+      .slice(0, ROOM_LOOKS)
+    /** Releases there is nothing more to wait for. */
+    const done = new Set<Release>()
+    let taken = 0
+    await this.#run(['meta', 'blobs', 'blob_parts', 'blob_refs'], true, async (tx) => {
+      const blobs = table('blobs')
+      const held = async (sha: string) =>
+        (await tx.count(table('blob_refs'), {
+          lower: [owner, sha],
+          upper: [owner, sha, top],
+        })) > 0
+      const take = async (sha: string) => {
+        await tx.delPrefix(table('blob_parts'), [owner, sha])
+        await tx.del(blobs, [owner, sha])
+        taken += 1
+      }
+      for (const release of releases) {
+        if (taken === ROOM_TAKES) return
+        const blob = await tx.get(blobs, [owner, release.sha256])
+        const used = blob === null || (blob.last_touched as number) > release.at
+        if (used || (await held(release.sha256))) {
+          done.add(release)
+        } else if (now - release.put >= FREE_AFTER_MS) {
+          await take(release.sha256)
+          done.add(release)
+        }
+      }
+      // Newest first: the oldest of the untouched are what has been referred to for long, and from
+      // that end they would use up the looks before an unreferenced one is reached.
+      const untouched = await tx.scan(blobs, {
+        index: 'touched',
+        lower: [owner],
+        upper: [owner, now - ROOM_UNTOUCHED_MS],
+        desc: true,
+        limit: ROOM_LOOKS,
+      })
+      for (const blob of untouched) {
+        if (taken === ROOM_TAKES) return
+        const sha = blob.sha256 as string
+        if (!named.has(sha) && !(await held(sha))) await take(sha)
+      }
+    })
+    for (const { key, releases } of listed) {
+      const left = releases.filter((r) => !done.has(r))
+      if (left.length < releases.length) keepReleases(this.name, key, left)
+    }
+    if (taken > 0) this.#roomMade += 1
+    return taken > 0
   }
 
   // ---- a full store (full.ts)
@@ -641,12 +763,14 @@ export class StoreCore {
     let key: string | null = null
     let counters: [string, number][] = []
     let kept: Kept = { marks: [], headers: [], touches: [] }
+    let released: Release[] = []
     let result: unknown
     try {
       result = await this.#run(stores, true, async (tx) => {
         tx.kept = { marks: [], headers: [], touches: [] }
         const r = await body(tx)
         kept = tx.kept
+        released = [...tx.released.values()]
         if (kept.marks.length > 0) {
           counters = await this.#counters(tx, kept.marks)
           key = holdMarks(this.name, counters, kept.marks)
@@ -659,6 +783,7 @@ export class StoreCore {
       throw isFull(e) ? refused : e
     }
     this.afterRemoveOnly?.()
+    holdReleases(this.name, released)
     if (key !== null) {
       // No room yet: the marks stay, and the next opening or delete writes them.
       await this.#writeMarks(key, counters, kept.marks, kept).catch(() => {})
@@ -922,14 +1047,15 @@ export class StoreCore {
   }
 
   /** The bytes were used now: the collector's grace counts from the last time. */
-  async touchBlob(tx: Tx, owner: string, sha: string): Promise<void> {
+  async touchBlob(tx: Tx, owner: string, sha: string): Promise<number | null> {
     const t = table('blobs')
     const b = await tx.get(t, [owner, sha])
-    if (b === null) return
+    if (b === null) return null
     tx.tick()
     const at = this.now()
     if (at > b.last_touched) b.last_touched = at
     await tx.put(t, b)
+    return b.last_touched as number
   }
 
   /** Makes `holder`'s references exactly `want` (sha256 names); each must be a complete blob. */
@@ -1014,9 +1140,27 @@ export class StoreCore {
       tx.tick()
       await tx.del(table('blob_refs'), [owner, sha, kind, holder])
       const full = tx.kept !== null && writtenAt !== undefined
-      if (full && (await this.#freeBlob(tx, owner, sha, writtenAt))) continue
-      await this.touchBlob(tx, owner, sha)
+      if (full && (await this.#freeBlob(tx, owner, sha, writtenAt))) {
+        // Another holder of this delete may have listed them.
+        tx.released.delete(`${owner}/${sha}`)
+        continue
+      }
+      if (writtenAt === undefined) await this.touchBlob(tx, owner, sha)
+      else await this.#release(tx, owner, sha)
     }
+  }
+
+  /**
+   * Touches the bytes a delete releases, and notes them for a write that finds no room later: when
+   * they were put, and when they were released.
+   */
+  async #release(tx: Tx, owner: string, sha: string): Promise<void> {
+    const b = await tx.get(table('blobs'), [owner, sha])
+    const at = await this.touchBlob(tx, owner, sha)
+    if (b === null || at === null) return
+    const name = `${owner}/${sha}`
+    const put = tx.released.get(name)?.put ?? (b.last_touched as number)
+    tx.released.set(name, { owner, sha256: sha, put, at })
   }
 
   /**

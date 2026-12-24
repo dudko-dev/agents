@@ -261,6 +261,12 @@ export const answerSaved = async (page: Page, text: string) =>
     chat.messages.some((m) => m.role === 'assistant' && !m.pending && m.content === text),
   )
 
+/** Whether the one saved chat ends in a finished answer, whatever it says. */
+export const turnSaved = async (page: Page) => {
+  const last = (await savedChats(page))[0]?.messages.at(-1)
+  return last?.role === 'assistant' && !last.pending
+}
+
 /**
  * Writes chats as the app keeps them: a new one, or one read with `savedChats` and changed. Ids
  * are plain ASCII (the store's keys are then the ids themselves).
@@ -486,6 +492,13 @@ export const refusalsScript = `(${(() => {
     const { name } = this.transaction.db
     if (name === 'agent-app-chats' && flags.refuseDelete) refuse()
     if (name === 'agent-app-memory' && flags.refuseForget) refuse()
+    if (name === 'agent-app-store') {
+      // A store that takes no room makes a delete again with removals only: refused too, or the
+      // delete would go through.
+      const chats = this.name === 'chats' || this.name === 'messages'
+      if (chats && flags.refuseDelete) refuse()
+      if (this.name === 'memory_facts' && flags.refuseForget) refuse()
+    }
     return real.delete.call(this, key)
   }
 }).toString()})()`

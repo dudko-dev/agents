@@ -19,7 +19,7 @@ import { noteReload, pageOutdated } from './state/outdated.ts'
 import {
   followSettings,
   onSettingsWritten,
-  readLocalSettings,
+  readLocalLook,
   readSettings,
   updateSettings,
   type AppSettings,
@@ -64,7 +64,7 @@ const boot = async () => {
   // As `localStorage` holds them: the look and the language before any database is opened. A
   // build with the storage switch reads them again from the side it chooses; after the move what
   // the last start kept goes over the old copy.
-  const local = readLocalSettings()
+  const local = readLocalLook()
   const stored = __STORAGE_SWITCH__ ? { ...local, ...readLook() } : local
   // The look before the first paint (the static shell above it is the standard one).
   applyAppearance(stored.appearance)

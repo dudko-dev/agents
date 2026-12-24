@@ -91,6 +91,9 @@ final class Tx {
   /// kept here instead.
   Kept? kept;
 
+  /// What a delete released and did not take, by owner and hash.
+  final Map<String, Release> released = {};
+
   /// A row is about to be written: the armed crash fires here (the call is rolled back).
   void tick([int rows = 1]) {
     for (var i = 0; i < rows; i++) {
@@ -403,6 +406,7 @@ final class StoreCore {
       }).toJS;
       await _checkVersion();
       await finishMarks();
+      heldReleases(name, now());
     } on StorageError catch (e) {
       refused = e.message;
       refusedCode = e.code;
@@ -528,23 +532,147 @@ final class StoreCore {
     final owner = ownerOf(args);
     // Every write stamps (`owner_state`) and re-checks the schema (`meta`).
     final stores = def.write ? {...def.stores, 'meta', 'owner_state'}.toList() : def.stores;
-    Future<Object?> run() => _run(stores, def.write, (tx) => def.run(tx, args, owner));
-    if (!def.frees) {
-      // A key made again has to find its tombstone, and the spelling it holds, not the gap a
-      // delete on a full store left.
-      if (def.write && anyMarks(name)) await finishMarks();
-      return run();
+    Future<Object?> body(Tx tx) => def.run(tx, args, owner);
+    Future<Object?> run() async {
+      var released = const <Release>[];
+      final result = await _run(stores, def.write, (tx) async {
+        final r = await body(tx);
+        released = [...tx.released.values];
+        return r;
+      });
+      holdReleases(name, released);
+      if (op == 'blobs.collect') heldReleases(name, now());
+      return result;
     }
-    final Object? result;
+
+    Future<Object?> attempt() async {
+      if (!def.frees) {
+        // A key made again has to find its tombstone, and the spelling it holds, not the gap a
+        // delete on a full store left.
+        if (def.write && anyMarks(name)) await finishMarks();
+        return run();
+      }
+      final Object? result;
+      try {
+        result = await run();
+      } on StorageError catch (e) {
+        if (!_isFull(e)) rethrow;
+        return _removeOnly(stores, body, e);
+      }
+      // There is room: what an earlier delete on a full store could not write goes in now.
+      await finishMarks();
+      return result;
+    }
+
+    // The scrub is nobody's request: refused, it waits for the next opening.
+    if (!def.write || op == 'tombstones.scrub') return attempt();
+    final before = _roomMade;
     try {
-      result = await run();
+      return await attempt();
     } on StorageError catch (e) {
       if (!_isFull(e)) rethrow;
-      return _removeOnly(stores, (tx) => def.run(tx, args, owner), e);
+      var made = false;
+      try {
+        made = await _makeRoom(owner, args);
+      } catch (_) {
+        // No room made: the write answers as it did.
+      }
+      // Made here, or for a call refused beside this one: worth one more try.
+      if (!made && before == _roomMade) rethrow;
+      return attempt();
     }
-    // There is room: what an earlier delete on a full store could not write goes in now.
-    await finishMarks();
-    return result;
+  }
+
+  /// How many times this connection has made room for a refused write.
+  int _roomMade = 0;
+
+  /// The most blobs one refused write takes; and the most it looks at of each of its two sources.
+  static const int _roomTakes = 100;
+  static const int _roomLooks = 500;
+
+  /// How long nobody must have touched an unreferenced blob for a refused write to take it.
+  static const int _roomUntouchedMs = 3600000;
+
+  static final RegExp _hash = RegExp(r'^[0-9a-f]{64}$');
+
+  /// Every string in [value] that has the shape of a blob's name.
+  static Set<String> _hashesIn(Object? value, Set<String> into) {
+    if (value is String) {
+      if (value.length == 64 && _hash.hasMatch(value)) into.add(value);
+    } else if (value is Map) {
+      for (final v in value.values) {
+        _hashesIn(v, into);
+      }
+    } else if (value is Iterable) {
+      for (final v in value) {
+        _hashesIn(v, into);
+      }
+    }
+    return into;
+  }
+
+  /// A write was refused for lack of room: bytes nothing references go, in one transaction that
+  /// only removes. First what deletes released (full.dart), where nothing has touched it since and
+  /// it was put a minute ago or more; then what nobody has touched for an hour. Never a hash the
+  /// refused call names. Answers whether anything went.
+  Future<bool> _makeRoom(String owner, Map<String, Object?> args) async {
+    final named = _hashesIn(args, {});
+    final at = now();
+    final listed = heldReleases(name, at);
+    final releases = [
+      for (final entry in listed)
+        for (final r in entry.releases)
+          if (r.owner == owner && !named.contains(r.sha256)) r,
+    ]..sort((a, b) => a.put.compareTo(b.put));
+    // Releases there is nothing more to wait for.
+    final done = <Release>{};
+    var taken = 0;
+    await _run(['meta', 'blobs', 'blob_parts', 'blob_refs'], true, (tx) async {
+      final blobs = table('blobs');
+      Future<bool> held(String sha) async =>
+          await tx.count(table('blob_refs'), lower: [owner, sha], upper: [owner, sha, top]) > 0;
+      Future<void> take(String sha) async {
+        await tx.delPrefix(table('blob_parts'), [owner, sha]);
+        await tx.del(blobs, [owner, sha]);
+        taken += 1;
+      }
+
+      for (final release in releases.take(_roomLooks)) {
+        if (taken == _roomTakes) return;
+        final blob = await tx.get(blobs, [owner, release.sha256]);
+        final used = blob == null || (blob['last_touched']! as int) > release.at;
+        if (used || await held(release.sha256)) {
+          done.add(release);
+        } else if (at - release.put >= _freeAfterMs) {
+          await take(release.sha256);
+          done.add(release);
+        }
+      }
+      // Newest first: the oldest of the untouched are what has been referred to for long, and from
+      // that end they would use up the looks before an unreferenced one is reached.
+      final untouched = await tx.scan(
+        blobs,
+        index: 'touched',
+        lower: [owner],
+        upper: [owner, at - _roomUntouchedMs],
+        desc: true,
+        limit: _roomLooks,
+      );
+      for (final blob in untouched) {
+        if (taken == _roomTakes) return;
+        final sha = blob['sha256']! as String;
+        if (!named.contains(sha) && !await held(sha)) await take(sha);
+      }
+    });
+    for (final (:key, :releases) in listed) {
+      final left = [
+        for (final r in releases)
+          if (!done.contains(r)) r,
+      ];
+      if (left.length < releases.length) keepReleases(name, key, left);
+    }
+    if (taken > 0) _roomMade += 1;
+    return taken > 0;
   }
 
   // ---- a full store (full.dart)
@@ -569,12 +697,14 @@ final class StoreCore {
     String? key;
     Counters counters = const [];
     var kept = Kept();
+    var released = const <Release>[];
     final Object? result;
     try {
       result = await _run(stores, true, (tx) async {
         final k = tx.kept = Kept();
         final r = await body(tx);
         kept = k;
+        released = [...tx.released.values];
         if (k.marks.isNotEmpty) {
           counters = await _counters(tx, k.marks);
           key = holdMarks(name, counters, k.marks);
@@ -588,6 +718,7 @@ final class StoreCore {
       rethrow;
     }
     afterRemoveOnly?.call();
+    holdReleases(name, released);
     if (key != null) {
       try {
         await _writeMarks(key!, counters, kept.marks, kept);
@@ -812,14 +943,15 @@ final class StoreCore {
   }
 
   /// The bytes were used now: the collector's grace counts from the last time.
-  Future<void> touchBlob(Tx tx, String owner, String sha) async {
+  Future<int?> touchBlob(Tx tx, String owner, String sha) async {
     final t = table('blobs');
     final b = await tx.get(t, [owner, sha]);
-    if (b == null) return;
+    if (b == null) return null;
     tx.tick();
     final at = now();
     if (at > (b['last_touched']! as int)) b['last_touched'] = at;
     await tx.put(t, b);
+    return b['last_touched']! as int;
   }
 
   /// Makes [holder]'s references exactly [want] (sha256 names); each must be a complete blob.
@@ -867,9 +999,28 @@ final class StoreCore {
       tx.tick();
       await tx.del(table('blob_refs'), [owner, sha, kind, holder]);
       final full = tx.kept != null && writtenAt != null;
-      if (full && await _freeBlob(tx, owner, sha, writtenAt)) continue;
-      await touchBlob(tx, owner, sha);
+      if (full && await _freeBlob(tx, owner, sha, writtenAt)) {
+        // Another holder of this delete may have listed them.
+        tx.released.remove('$owner/$sha');
+        continue;
+      }
+      if (writtenAt == null) {
+        await touchBlob(tx, owner, sha);
+      } else {
+        await _release(tx, owner, sha);
+      }
     }
+  }
+
+  /// Touches the bytes a delete releases, and notes them for a write that finds no room later:
+  /// when they were put, and when they were released.
+  Future<void> _release(Tx tx, String owner, String sha) async {
+    final b = await tx.get(table('blobs'), [owner, sha]);
+    final at = await touchBlob(tx, owner, sha);
+    if (b == null || at == null) return;
+    final key = '$owner/$sha';
+    final put = tx.released[key]?.put ?? b['last_touched']! as int;
+    tx.released[key] = (owner: owner, sha256: sha, put: put, at: at);
   }
 
   /// The one exception to the grace, on a full store only: the bytes a delete has just released go

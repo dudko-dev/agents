@@ -759,7 +759,10 @@ Future<StorageStart> _ports(
   final storage = _portsOver(store, names, detach);
   return StorageStart(
     storage,
-    afterFirstFrame: () => _lookAtOld(storage.backend, names, o),
+    afterFirstFrame: () {
+      storage.collectBlobs();
+      return _lookAtOld(storage.backend, names, o);
+    },
     detached: detach.stream,
   );
 }

@@ -44,6 +44,25 @@ export const stay: StartEnv['stay'] = {
   },
 }
 
+/** On the device, over every start: see `StartEnv.ranOut`. */
+export const ranOut: StartEnv['ranOut'] = {
+  read: () => {
+    try {
+      return localStorage.getItem(storageKey('storage-ran-out')) !== null
+    } catch {
+      return false
+    }
+  },
+  write: (on) => {
+    try {
+      if (on) localStorage.setItem(storageKey('storage-ran-out'), '1')
+      else localStorage.removeItem(storageKey('storage-ran-out'))
+    } catch {
+      /* no Web Storage, or no room in it: the next start tries the move again */
+    }
+  },
+}
+
 export const once = (what: Parameters<StartEnv['once']>[0] | 'closed'): boolean => {
   try {
     if (sessionStorage.getItem(storageKey(`storage-once-${what}`)) !== null) return false
@@ -125,6 +144,7 @@ export const browserEnv = (): StartEnv => {
     },
     reload: () => window.location.reload(),
     stay,
+    ranOut,
     once,
   }
 }

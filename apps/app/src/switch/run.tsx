@@ -2,6 +2,8 @@
 // side is chosen, the side set up (`state/side.ts`, `state/versions.ts`), and what the app then
 // shows about it. The only module of the switch the app imports, and only behind
 // `__STORAGE_SWITCH__`.
+// The core and the store bring zod in: before any of them.
+import '../zod-config.ts'
 import type { ComponentType, ReactNode } from 'react'
 import { openAgentWebDB } from '@dudko.dev/agent-web'
 import { IndexedDbStorage, type StorageBackend } from '@dudko.dev/agent-store-indexeddb'

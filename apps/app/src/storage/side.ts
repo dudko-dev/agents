@@ -2,6 +2,7 @@
 // start has chosen the ports. The names under which the tabs hear of changes are the old stores'
 // (`storage.ts`), so what follows them follows these.
 import { HOST_NOTICES, STORAGE } from '../storage.ts'
+import { collectingBlobs } from './blobs.ts'
 import { PortChatHistory } from './chats.ts'
 import { PortVfsStore } from './files.ts'
 import { PortFactsStore } from './memory.ts'
@@ -13,7 +14,9 @@ import { PortSessionStore } from './sessions.ts'
 import { PortSettings } from './settings.ts'
 import { portClips } from './voices.ts'
 
-export const portStores = (backend: PortBackend) => {
+export const portStores = (under: PortBackend) => {
+  // The bytes of deleted files go at quiet moments (`blobs.ts`).
+  const backend = collectingBlobs(under)
   const settings = new PortSettings(backend, { dbName: STORAGE.store })
   return {
     chats: new PortChatHistory(backend, { dbName: STORAGE.chats }),

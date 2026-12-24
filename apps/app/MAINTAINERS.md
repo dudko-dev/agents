@@ -13,6 +13,21 @@ pnpm nx test app          # unit tests
 pnpm nx test:e2e app      # browser tests, every provider scripted
 ```
 
+## The storage switch
+
+The web app's build moves a person's data into `@dudko.dev/agent-store-indexeddb` at their first
+start with it (`src/switch/`). It is set in `vite.config.ts` and is on for `vite build`; a host's
+build (`APP_HOST`: the Chrome extension) and `vite dev` are without it, and
+`APP_STORAGE_SWITCH=on` or `off` says otherwise for the web app. The variable is part of the nx
+hash of every target that builds the app.
+
+**Only forward.** The move raises the versions of the old databases, so a build without the switch
+is refused them on a moved device: it shows "a newer version of the app has taken it over" and
+nothing else, with no way back for that person. So once a build with the switch has been deployed,
+none without it may be - not a rollback to an earlier deployment either. A fault is fixed by
+deploying a new build **with** the switch. A device whose move did not happen (no room, another tab,
+a failure) is on the old databases in the same build, and is moved by a later start.
+
 ## The model licences of "Chat on this device"
 
 The licence each row names is read from Hugging Face's model API into
@@ -34,12 +49,20 @@ every user an export, their keys entered again and a reinstalled PWA.
 The chat is saved as soon as the answer is in (`answeredHere` in the React package's
 `use-chat-history.ts`), not once the run is over: after its answer a run still writes its memory and
 may compact the conversation, which takes a model call. What is left is the write itself: about
-10 ms from the finished answer on the old databases and about 40 ms through the storage switch,
-whose save reads before it writes (headless Chromium, a scripted model). A page reloaded or closed
+40 ms from the finished answer through the storage switch, whose save reads before it writes, and
+about 10 ms on the old databases (headless Chromium, a scripted model). A page reloaded or closed
 within it still reads "Interrupted before the answer was finished" for that turn. Through the switch
-a run that ends at once gains nothing: that write is the whole window.
-`e2e/interrupted.spec.ts` holds the run's end and reloads; the browser tests that reload right
-after an answer wait for the saved chat first (`e2e/app.spec.ts`, `e2e/addresses.spec.ts`).
+a run that ends at once gains nothing: that write is the whole window. A browser test that reloads
+right after an answer waits for the saved chat first (`answerSaved` / `turnSaved` in
+`e2e/saved.ts`); `e2e/interrupted.spec.ts` holds the run's end and reloads.
+
+## A permission question and a reload
+
+A call's row and its permission question are two events (`step.tool-call`, from the model's stream;
+`tool.approval-requested`, from inside the tool), so a chat saved as the question appears may or may
+not hold the row. Read again, it has no row for a call still waiting (`asLoaded` in agent-web-ui):
+that call never began. A question carries no call id: the row is the last one of its step with the
+same tool and arguments.
 
 ## Recovering data after the storage move
 

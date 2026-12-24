@@ -378,6 +378,53 @@ test('no room for a second copy: said, nothing raised, the app on its data; move
   expect((await device(page)).databases).toMatchObject(MOVED)
 })
 
+test('room that runs out part way: said, not tried again by itself, the app on its data; "Try again" moves', async ({
+  page,
+}) => {
+  await mockGemini(page, script)
+  await oldBuild(page)
+  await begin(page)
+  await send(page, 'alpha')
+  await saved(page, 'agent-app-chats', 'About alpha.')
+  await newBuild(page)
+  // The browser's estimate says there is room and there is none: the new store takes no message,
+  // as at a full quota.
+  await page.addInitScript(() => {
+    const w = window as unknown as { refused: number }
+    w.refused = 0
+    const { put } = IDBObjectStore.prototype
+    IDBObjectStore.prototype.put = function (this: IDBObjectStore, ...args: [unknown]) {
+      const full = localStorage.getItem('zz-full') !== null
+      if (full && this.name === 'messages' && this.transaction.db.name === 'agent-app-store') {
+        w.refused += 1
+        throw new DOMException('full, says the test', 'QuotaExceededError')
+      }
+      return put.apply(this, args)
+    }
+  })
+  const refused = () => page.evaluate(() => (window as unknown as { refused: number }).refused)
+  await page.evaluate(() => localStorage.setItem('zz-full', '1'))
+  await page.reload()
+  await shows(page, ['Tell me about alpha', 'About alpha.'])
+  await expect(page.getByTestId('storage-note')).toContainText('not enough free space')
+  expect(await refused()).toBeGreaterThan(0)
+
+  // The next start does not move by itself: it would end the same way, after as long.
+  await page.reload()
+  await shows(page, ['Tell me about alpha', 'About alpha.'])
+  await expect(page.getByTestId('storage-note')).toContainText('not enough free space')
+  expect(await refused()).toBe(0)
+  // The app goes on with the data.
+  await send(page, 'bravo')
+  await saved(page, 'agent-app-chats', 'About bravo.')
+
+  await page.evaluate(() => localStorage.removeItem('zz-full'))
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(page.getByTestId('storage-note')).toHaveCount(0)
+  await shows(page, texts)
+  expect((await device(page)).databases).toMatchObject(MOVED)
+})
+
 test('"Try again" beside another tab on the old data: it lets go where nothing is lost, and both are moved', async ({
   context,
   page,

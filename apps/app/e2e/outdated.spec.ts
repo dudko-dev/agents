@@ -100,29 +100,29 @@ const render = async (page: Page, other: Page, name: string) => {
 }
 
 // With the storage switch a start chooses its side before it draws, and reads none of the person's
-// data for that: the new store's two marks, how many records each old database holds (opened
-// without a version, never read), the keys' database at the version the move left it, and the app's
-// own settings, which say how to draw. Without the switch: nothing at all.
-const OLD_STORES: [string, string[]][] = [
-  ['agent-app', ['sessions', 'runs', 'files', 'secrets']],
-  ['agent-app-files', ['files']],
-  ['agent-app-lessons', ['files']],
-  ['agent-app-skills', ['files']],
-  ['agent-app-chats', ['chats']],
-  ['agent-app-models', ['models']],
-  ['agent-app-memory', ['facts']],
-  ['agent-app-voices', ['clips']],
-  ['agent-app-knowledge', ['vectors']],
+// data for that: the new store's two marks, the versions of the old databases (opened without one,
+// never read), the keys' database at the version the move left it, and the app's own settings,
+// which say how to draw. Without the switch: nothing at all.
+const OLD_WITHOUT_KEYS = [
+  'agent-app-files',
+  'agent-app-lessons',
+  'agent-app-skills',
+  'agent-app-chats',
+  'agent-app-models',
+  'agent-app-memory',
+  'agent-app-voices',
+  'agent-app-knowledge',
 ]
 const CHOOSING = MOVES
   ? [
       'open agent-app-store 1',
       'get agent-app-store/meta ["schema_version"]',
       'get agent-app-store/import_state ["idb:@complete"]',
-      ...OLD_STORES.flatMap(([db, stores]) => [
-        `open ${db} null`,
-        ...stores.map((store) => `count ${db}/${store} null`),
-      ]),
+      // Whether any key is left there (`switch/probe.ts`).
+      'open agent-app null',
+      'count agent-app/secrets null',
+      // The others for their versions only: no record is counted where the move's mark is.
+      ...OLD_WITHOUT_KEYS.map((db) => `open ${db} null`),
       'open agent-app 4',
       ...['app', 'last-backup', 'previous-window'].map(
         (key) => `get agent-app-store/kv ["local","settings","${key}"]`,
