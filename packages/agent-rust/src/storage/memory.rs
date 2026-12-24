@@ -1036,6 +1036,7 @@ impl SessionPort for MemoryStorage {
         session_id: &Id,
         items: Vec<Value>,
     ) -> StorageResult<u64> {
+        checks::appended(&items)?;
         self.write(|tx| {
             let last = session_keys(&tx.s, owner, session_id)
                 .last()
@@ -1053,6 +1054,7 @@ impl SessionPort for MemoryStorage {
         from_seq: Option<u64>,
         page: PageRequest,
     ) -> StorageResult<Page<SessionItem>> {
+        checks::from_one("fromSeq", from_seq)?;
         self.read(|s| {
             let keyset = Keyset::new("session.read", Some(owner), &(session_id, from_seq));
             let items = s
@@ -1258,6 +1260,7 @@ impl RunPort for MemoryStorage {
         from_n: Option<u64>,
         page: PageRequest,
     ) -> StorageResult<Page<JournalItem>> {
+        checks::from_one("fromN", from_n)?;
         self.read(|s| {
             let keyset = Keyset::new("runs.journalRead", Some(owner), &(run_id, from_n));
             let items = journal_of(s, owner, run_id)
@@ -1926,6 +1929,7 @@ fn vector_out(r: &VectorRow) -> VectorItem {
 #[async_trait]
 impl VectorPort for MemoryStorage {
     async fn set_vector_model(&self, owner: &Owner, model: &str) -> StorageResult<VectorModelSet> {
+        checks::model(model)?;
         self.write(|tx| {
             let o = owner.as_str();
             let mut cleared = 0;
@@ -1950,6 +1954,7 @@ impl VectorPort for MemoryStorage {
         model: &str,
         items: Vec<VectorItem>,
     ) -> StorageResult<u64> {
+        checks::vectors(model, &items)?;
         self.write(|tx| {
             let o = owner.as_str();
             let current = tx.s.vectors_model(o);
@@ -2005,6 +2010,7 @@ impl VectorPort for MemoryStorage {
     }
 
     async fn keep_vectors(&self, owner: &Owner, hashes: Vec<String>) -> StorageResult<u64> {
+        checks::hashes(&hashes)?;
         let keep: HashSet<String> = hashes.into_iter().collect();
         self.write(|tx| tx.remove_vectors(owner.as_str(), |v| !keep.contains(&v.text_hash)))
     }
@@ -2032,6 +2038,8 @@ impl VectorPort for MemoryStorage {
         model: &str,
         hashes: Vec<String>,
     ) -> StorageResult<Vec<VectorItem>> {
+        checks::model(model)?;
+        checks::some_hashes(&hashes)?;
         self.read(|s| {
             let o = owner.as_str();
             if s.vectors_model(o).as_deref() != Some(model) {
@@ -2047,6 +2055,7 @@ impl VectorPort for MemoryStorage {
     }
 
     async fn delete_vectors(&self, owner: &Owner, hashes: Vec<String>) -> StorageResult<u64> {
+        checks::some_hashes(&hashes)?;
         let gone: HashSet<String> = hashes.into_iter().collect();
         self.write(|tx| tx.remove_vectors(owner.as_str(), |v| gone.contains(&v.text_hash)))
     }
@@ -2064,6 +2073,7 @@ impl StorePort for MemoryStorage {
     }
 
     async fn import_state(&self, store: &str) -> StorageResult<Option<ImportState>> {
+        checks::store_name(store)?;
         self.read(|s| {
             Ok(s.import_state.get(store).map(|r| ImportState {
                 store: r.store.clone(),
@@ -2074,6 +2084,7 @@ impl StorePort for MemoryStorage {
     }
 
     async fn set_import_state(&self, state: ImportState) -> StorageResult<ImportState> {
+        checks::store_name(&state.store)?;
         self.write(|tx| {
             tx.rows.row()?;
             tx.s.import_state.insert(

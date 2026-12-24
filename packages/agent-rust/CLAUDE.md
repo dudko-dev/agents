@@ -207,7 +207,9 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   `Notifier`), `types` (names and times checked when made, arguments and answers), `rows` (the
   model's rows, `Dump`), `merge` (the chat merge, ported from `reference/merge.ts`, and
   `plan_save` / `plan_patch`: what a save writes and in which order, the same for every backend),
-  `cursor` (`Keyset`), `keys` (`ref_id`, `legacy_id`), `clock`, `error`, `memory`
+  `cursor` (`Keyset`), `keys` (`ref_id`, `legacy_id`), `clock`, `error`, `checks` (the limits of
+  `spec/ports.json` no type holds: EVERY backend calls them, the harness does not check for it -
+  `tests/helpers/storage_limits.rs` asks each backend), `memory`
   (`MemoryStorage`, following `reference/memory.ts`), `conformance` (`ConformanceBackend`,
   `CrashPoint`, the operations by name and the stdio `Harness`). A backend implements the traits
   and `ConformanceBackend`, and a `[[bin]]` serves it: `Harness::new(..).serve(..)`, as
