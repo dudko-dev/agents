@@ -16,25 +16,25 @@
     "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\" \"e2e/**/*.ts\" \"scripts/*.mjs\" playwright.config.ts"
   },
   "dependencies": {
-    "@ai-sdk/anthropic": "^4.0.120",
-    "@ai-sdk/google": "^4.0.139",
+    "@ai-sdk/anthropic": "^4.0.125",
+    "@ai-sdk/google": "^4.0.146",
     "@dudko.dev/agent": "workspace:*",
-    "ai": "^7.1.5",
+    "ai": "^7.1.8",
     "swarm-cloudflare": "workspace:*",
     "swarm-shared": "workspace:*",
     "workers-ai-provider": "^4.0.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "5.20261210.1",
+    "@cloudflare/workers-types": "5.20261217.1",
     "@dudko.dev/agent-web": "workspace:*",
     "@dudko.dev/agent-web-element": "workspace:*",
     "@dudko.dev/agent-web-ui": "workspace:*",
-    "@playwright/test": "^1.66.0",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^22.9.0",
-    "prettier": "^3.10.2",
+    "prettier": "^3.10.3",
     "typescript": "^6.0.3",
-    "wrangler": "4.173.1"
+    "wrangler": "4.176.0"
   },
   "engines": {
     "node": ">=22.12.0"
