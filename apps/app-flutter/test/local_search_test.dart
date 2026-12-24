@@ -48,14 +48,27 @@ class _World {
       if (broken) throw StateError('the store is gone');
       return [
         for (final e in files.entries)
-          (path: e.key, size: e.value.size, updatedAt: e.value.updatedAt),
+          (
+            path: e.key,
+            size: e.value.size,
+            updatedAt: e.value.updatedAt,
+            sig: '${e.value.size}:${e.value.updatedAt}',
+          ),
       ];
     },
     readFile: (path) async {
       reads++;
       return files[path];
     },
-    listChats: () async => chats.values.toList(),
+    listChats: () async => [
+      for (final c in chats.values)
+        (
+          id: c.id,
+          title: c.title,
+          updatedAt: c.updatedAt,
+          sig: '${c.updatedAt}:${c.messages.length}',
+        ),
+    ],
     chat: (id) async {
       chatReads++;
       return chats[id];
@@ -268,7 +281,7 @@ void main() {
       final index = LocalSearchIndex(w.sources);
       await index.refresh();
       expect(index.status.files, 1);
-      index.clear();
+      await index.clear();
       expect(index.status.files, 0);
     });
   });

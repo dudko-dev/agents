@@ -242,7 +242,11 @@ package, six private apps and private examples (with their shared package):
   is picked (`loadAppLanguage`; compiled in, they put `main.dart.wasm` over the site's 8 MiB
   budget); its `--check` is in
   `flutter:gen-check`, and `test/i18n_test.dart` holds keys, placeholders, plurals, 320 px in each
-  language and a scan for English literals a person reads. Start-up options (`backend`, `ask`, `preset`,
+  language and a scan for English literals a person reads. "Search my files and
+  chats" (`lib/search/`) keeps its index in the storage (`search_docs` / `search_chunks`) between
+  launches; what is deleted or written over leaves it in the same call (`lib/storage/deindexing.dart`
+  - a new way of removing a file's or a chat's text goes through it).
+  Start-up options (`backend`, `ask`, `preset`,
   `theme`, `lang`) from the web's query string or `--dart-define`; the web build's page context
   (`context`, `contextFrom`: off by default) from `--dart-define` only (`lib/page_context_option.dart`). The ENGINES live here, never in
   the two packages (`lib/engines/`): a model on the device - on the web the browser's built-in one

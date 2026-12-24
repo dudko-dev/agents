@@ -20,13 +20,18 @@
 
 import 'dart:async';
 
-import 'package:dudko_agent/dudko_agent.dart' show ContextStore, SkillStore, VfsStore;
+import 'package:dudko_agent/dudko_agent.dart'
+    show ContextStore, SkillStore, VfsStore, VirtualFileSystem;
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:sembast/sembast.dart';
 import 'package:sembast/utils/database_utils.dart' show getNonEmptyStoreNames;
 
+import '../search/index.dart';
+import '../search/index_store.dart';
 import '../search/semantic.dart';
+import '../search/sources.dart';
 import 'blob_collect.dart';
+import 'deindexing.dart';
 import 'port_chat.dart';
 import 'full.dart';
 import 'port_vectors.dart';
@@ -74,6 +79,12 @@ abstract class AppStorage {
 
   /// "Search by meaning"'s vectors.
   VectorStore get vectors;
+
+  /// Where "Search my files and chats" keeps its index between launches (null: in memory only).
+  IndexStore? get searchIndex;
+
+  /// The files of [files] and the chats as that search reads them.
+  SearchSources searchSources(VirtualFileSystem files);
 
   /// The settings, the chosen model, the consents, when the last backup was made.
   Records get settings;
@@ -127,8 +138,9 @@ class PortStorage extends AppStorage {
   final _lock = ChangeLock();
 
   /// What every store of the app is over: [backend], reporting a write the device refused for want
-  /// of room (`full.dart`) whoever dropped the error.
-  late final StorageBackend _told = ToldBackend(backend);
+  /// of room (`full.dart`) whoever dropped the error, and taking the search index's copy of what
+  /// is deleted or written over with it (`deindexing.dart`).
+  late final StorageBackend _told = ToldBackend(DeindexingBackend(backend));
 
   @override
   late final PortChatStore chats = PortChatStore(_told);
@@ -144,6 +156,13 @@ class PortStorage extends AppStorage {
 
   @override
   late final vectors = PortVectorStore(_told);
+
+  @override
+  late final IndexStore searchIndex = PortIndexStore(_told);
+
+  @override
+  SearchSources searchSources(VirtualFileSystem files) =>
+      portSearchSources(backend: _told, chats: chats, files: files);
 
   @override
   late final settings = KvRecords(_told, 'main', _lock);
@@ -242,6 +261,13 @@ class SembastStorage extends AppStorage {
 
   @override
   late final vectors = SembastVectorStore(db);
+
+  @override
+  IndexStore? get searchIndex => null;
+
+  @override
+  SearchSources searchSources(VirtualFileSystem files) =>
+      listedSearchSources(chats: chats, files: files);
 
   @override
   late final settings = SembastRecords.main(db);

@@ -325,7 +325,8 @@ void main() {
       final index = LocalSearchIndex(
         SearchSources(
           listFiles: () async => [
-            for (final f in await vfs.list()) (path: f.path, size: f.size, updatedAt: f.updatedAt),
+            for (final f in await vfs.list())
+              (path: f.path, size: f.size, updatedAt: f.updatedAt, sig: '${f.updatedAt}'),
           ],
           readFile: (path) async {
             final f = await vfs.read(path);
