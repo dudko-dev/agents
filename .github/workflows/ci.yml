@@ -182,6 +182,16 @@ jobs:
       # shell cannot), `channel: 'chromium'` in e2e/extension.ts.
       - name: Install Chromium
         run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && pnpm --filter chrome exec playwright install --with-deps chromium
+      # The storage move's tests (e2e/move.spec.ts) write their profile with the release people
+      # have, published without the switch (chrome-v1.5.0), and move it with this tree's build.
+      - name: Build the released extension
+        env:
+          CHROME_RELEASE: 21728289edeffc7b02d25355b7338894a5298839
+        run: |
+          git fetch --no-tags --depth=1 origin "$CHROME_RELEASE"
+          git worktree add --detach "$RUNNER_TEMP/release-chrome" "$CHROME_RELEASE"
+          (cd "$RUNNER_TEMP/release-chrome" && pnpm install --frozen-lockfile && pnpm nx run chrome:build)
+          echo "CHROME_OLD_DIST=$RUNNER_TEMP/release-chrome/apps/chrome/dist" >> "$GITHUB_ENV"
       # The unpacked extension (apps/chrome/dist, built first by nx) in a persistent context: the
       # side panel page, a key through its form, the chat and the tab tools against a scripted
       # Gemini - every other request is aborted and fails the test.
