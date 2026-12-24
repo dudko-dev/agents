@@ -152,7 +152,16 @@ class VectorIndex {
   String? model;
   final _byId = <String, _Entry>{};
 
+  /// The vectors held, by their text's hash (the same vectors, not copies).
+  final _byText = <String, Float32List>{};
+
   int get size => _byId.length;
+
+  /// The vector of a text already held - of another chunk of it, or of one since removed.
+  Float32List? of(String hash) => _byText[hash];
+
+  /// Forget the texts that are not among [hashes].
+  void keep(Set<String> hashes) => _byText.removeWhere((hash, _) => !hashes.contains(hash));
 
   /// The length of the vectors held (they are all one length), or null when there are none.
   int? get dimensions => _byId.values.firstOrNull?.v.length;
@@ -160,7 +169,10 @@ class VectorIndex {
   /// Whether [id] has a vector of its text as it is now.
   bool has(String id, String hash) => _byId[id]?.hash == hash;
 
-  void put(String id, String doc, String hash, Float32List v) => _byId[id] = _Entry(doc, hash, v);
+  void put(String id, String doc, String hash, Float32List v) {
+    _byId[id] = _Entry(doc, hash, v);
+    _byText[hash] = v;
+  }
 
   /// The ids of a document's vectors.
   List<String> idsOf(String doc) => [
@@ -172,6 +184,7 @@ class VectorIndex {
 
   void clear([String? model]) {
     _byId.clear();
+    _byText.clear();
     this.model = model;
   }
 
