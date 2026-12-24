@@ -26,14 +26,18 @@ String encodeCursor(String op, String bind, List<Object> key) =>
 
 StorageError _bad(String why) => StorageError(StorageErrorCode.invalidCursor, why);
 
-/// The sort key a cursor holds. [types] names each part: `n` a number, `s` a string.
-List<Object> decodeCursor(String op, String bind, String types, String cursor) {
-  Object? v;
+/// What a cursor's text says, unchecked.
+Object? readCursor(String cursor) {
   try {
-    v = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(cursor))));
+    return jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(cursor))));
   } on FormatException {
     throw _bad('the cursor is not one this operation gave');
   }
+}
+
+/// The sort key a cursor holds. [types] names each part: `n` a number, `s` a string.
+List<Object> decodeCursor(String op, String bind, String types, String cursor) {
+  final v = readCursor(cursor);
   if (v is! List || v.length != types.length + 2 || v[0] != op || v[1] != bind) {
     throw _bad('the cursor is not one these arguments gave');
   }

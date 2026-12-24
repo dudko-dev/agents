@@ -1,5 +1,6 @@
-// What a tombstone holds (spec/model.schema.json `x-tombstone`): its key, `change_seq`,
-// `updated_at` and `deleted_at`. Every other column is empty. The delete blanks them in its own
+// What a tombstone holds (spec/model.schema.json `x-tombstone`): its key (and `legacy_key`, the
+// same key as the old store spelled it), `change_seq`, `updated_at` and `deleted_at`. Every other
+// column is empty. The delete blanks them in its own
 // transaction (core.dart), `tombstones.scrub` the rows deleted before (ops_search.dart).
 import 'dart:typed_data';
 
@@ -19,31 +20,17 @@ const List<String> synced = [
 
 /// The columns a tombstone of [name] empties, as a row of the store holds them.
 Row _empty(String name) => switch (name) {
-  'chats' => {
-    'title': '',
-    'created_at': 0,
-    'content_at': 0,
-    'usage_json': null,
-    'source': null,
-    'legacy_key': null,
-  },
-  'messages' => {'ord': 0.0, 'json': 'null', 'legacy_key': null},
-  'runs' => {
-    'session_id': null,
-    'status': '',
-    'resumable': 0,
-    'snapshot_json': 'null',
-    'legacy_key': null,
-  },
+  'chats' => {'title': '', 'created_at': 0, 'content_at': 0, 'usage_json': null, 'source': null},
+  'messages' => {'ord': 0.0, 'json': 'null'},
+  'runs' => {'session_id': null, 'status': '', 'resumable': 0, 'snapshot_json': 'null'},
   'files' => {
     'size': 0,
     'mime': null,
     'encoding': 'utf8',
     'sha256': null,
     'inline': Uint8List(0),
-    'legacy_key': null,
   },
-  'skills' || 'lessons' || 'memory_facts' || 'kv' => {'json': 'null', 'legacy_key': null},
+  'skills' || 'lessons' || 'memory_facts' || 'kv' => {'json': 'null'},
   _ => throw ArgumentError.value(name, 'name', 'not a synced table'),
 };
 

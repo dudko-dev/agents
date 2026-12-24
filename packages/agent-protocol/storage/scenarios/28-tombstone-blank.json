@@ -1,7 +1,7 @@
 {
   "protocolVersion": "1",
   "name": "tombstone-blank",
-  "description": "A delete takes what was written with it, in the same call, on every path that deletes (a delete of each kind, a message a save drops): the tombstone keeps its key, `changeSeq`, `updatedAt` and `deletedAt`, and every other field holds the value spec/model.schema.json names (`x-tombstone`). A write to the key brings back what it says and nothing of what was there, the key of an older store included.",
+  "description": "A delete takes what was written with it, in the same call, on every path that deletes (a delete of each kind, a message a save drops): the tombstone keeps its key (and `legacyKey`, the same key as an older store spelled it), `changeSeq`, `updatedAt` and `deletedAt`, and every other field holds the value spec/model.schema.json names (`x-tombstone`). A write to the key brings back what it says and nothing of what was there.",
   "steps": [
     { "op": "clock.set", "args": { "now": 1000 } },
     { "op": "blobs.put", "args": { "data": "aGVsbG8=" } },
@@ -29,24 +29,24 @@
     { "op": "memory.delete", "args": { "id": "f%0A1" }, "expect": { "deleted": true } },
     { "op": "kv.delete", "args": { "ns": "settings", "key": "k%0A1" }, "expect": { "deleted": true } },
     { "op": "kv.delete", "args": { "owner": "alice", "ns": "settings", "key": "hers" }, "expect": { "deleted": true } },
-    { "op": "conformance.dump", "args": { "tables": ["chats", "messages", "runs", "files", "skills", "lessons", "memory_facts", "kv", "blob_refs"] }, "expect": { "tables": { "chats": [{ "id": "c%0A1", "title": "", "createdAt": 0, "contentAt": 0, "usage": null, "source": null, "legacyKey": null, "deletedAt": 2000, "updatedAt": 2000 }, { "id": "saved", "title": "Saved", "deletedAt": null }], "messages": [{ "chatId": "c%0A1", "msgId": "m%0A1", "ord": 0, "json": null, "legacyKey": null, "deletedAt": 2000 }, { "chatId": "saved", "msgId": "a", "ord": 0, "json": null, "legacyKey": null, "deletedAt": 2000 }, { "chatId": "saved", "msgId": "b", "ord": 0, "json": null, "legacyKey": null, "deletedAt": 2000 }, { "chatId": "saved", "msgId": "c", "ord": 0, "json": null, "legacyKey": null, "deletedAt": 2000 }], "runs": [{ "runId": "r%0A1", "sessionId": null, "status": "", "resumable": false, "snapshot": null, "legacyKey": null, "deletedAt": 2000 }], "files": [{ "path": "notes%0Aa", "size": 0, "mime": null, "encoding": "utf8", "sha256": null, "inline": "", "legacyKey": null, "deletedAt": 2000 }, { "path": "pic.png", "size": 0, "mime": null, "encoding": "utf8", "sha256": null, "inline": "", "legacyKey": null, "deletedAt": 2000 }], "skills": [{ "id": "s%0A1", "json": null, "legacyKey": null, "deletedAt": 2000 }], "lessons": [{ "id": "l%0A1", "json": null, "legacyKey": null, "deletedAt": 2000 }], "memory_facts": [{ "id": "f%0A1", "json": null, "legacyKey": null, "deletedAt": 2000 }], "kv": [{ "ownerId": "alice", "key": "hers", "json": null, "legacyKey": null, "deletedAt": 2000 }, { "ownerId": "local", "key": "k%0A1", "json": null, "legacyKey": null, "deletedAt": 2000 }], "blob_refs": [] } }, "note": "each tombstone: its key, its number and its times, and nothing that was written" },
+    { "op": "conformance.dump", "args": { "tables": ["chats", "messages", "runs", "files", "skills", "lessons", "memory_facts", "kv", "blob_refs"] }, "expect": { "tables": { "chats": [{ "id": "c%0A1", "title": "", "createdAt": 0, "contentAt": 0, "usage": null, "source": null, "legacyKey": "c\n1", "deletedAt": 2000, "updatedAt": 2000 }, { "id": "saved", "title": "Saved", "deletedAt": null }], "messages": [{ "chatId": "c%0A1", "msgId": "m%0A1", "ord": 0, "json": null, "legacyKey": "m\n1", "deletedAt": 2000 }, { "chatId": "saved", "msgId": "a", "ord": 0, "json": null, "deletedAt": 2000 }, { "chatId": "saved", "msgId": "b", "ord": 0, "json": null, "deletedAt": 2000 }, { "chatId": "saved", "msgId": "c", "ord": 0, "json": null, "deletedAt": 2000 }], "runs": [{ "runId": "r%0A1", "sessionId": null, "status": "", "resumable": false, "snapshot": null, "legacyKey": "r\n1", "deletedAt": 2000 }], "files": [{ "path": "notes%0Aa", "size": 0, "mime": null, "encoding": "utf8", "sha256": null, "inline": "", "legacyKey": "notes\na", "deletedAt": 2000 }, { "path": "pic.png", "size": 0, "mime": null, "encoding": "utf8", "sha256": null, "inline": "", "legacyKey": null, "deletedAt": 2000 }], "skills": [{ "id": "s%0A1", "json": null, "legacyKey": "s\n1", "deletedAt": 2000 }], "lessons": [{ "id": "l%0A1", "json": null, "legacyKey": "l\n1", "deletedAt": 2000 }], "memory_facts": [{ "id": "f%0A1", "json": null, "legacyKey": "f\n1", "deletedAt": 2000 }], "kv": [{ "ownerId": "alice", "key": "hers", "json": null, "deletedAt": 2000 }, { "ownerId": "local", "key": "k%0A1", "json": null, "legacyKey": "k\n1", "deletedAt": 2000 }], "blob_refs": [] } }, "note": "each tombstone: its key (as the old store spelled it too), its number and its times, and nothing that was written" },
     { "op": "clock.set", "args": { "now": 3000 } },
-    { "op": "chats.put", "args": { "id": "c%0A1", "title": "New", "createdAt": 3000, "contentAt": 3000 }, "expect": { "title": "New", "usage": null, "source": null, "legacyKey": null, "messageCount": 0 }, "note": "a revival has what its write says" },
+    { "op": "chats.put", "args": { "id": "c%0A1", "title": "New", "createdAt": 3000, "contentAt": 3000 }, "expect": { "title": "New", "usage": null, "source": null, "legacyKey": "c\n1", "messageCount": 0 }, "note": "a revival has what its write says, and the key as it was spelled" },
     { "op": "messages.put", "args": { "chatId": "c%0A1", "msgId": "m%0A1", "ord": 1, "json": { "id": "m%0A1" }, "contentAt": 3000 } },
-    { "op": "messages.get", "args": { "chatId": "c%0A1", "msgId": "m%0A1" }, "expect": { "ord": 1, "json": { "id": "m%0A1" }, "legacyKey": null } },
+    { "op": "messages.get", "args": { "chatId": "c%0A1", "msgId": "m%0A1" }, "expect": { "ord": 1, "json": { "id": "m%0A1" }, "legacyKey": "m\n1" } },
     { "op": "chats.delete", "args": { "id": "saved" }, "expect": { "deleted": true } },
     { "op": "messages.saveChat", "args": { "id": "saved", "title": "Saved", "createdAt": 100, "contentAt": 3000, "messages": [{ "json": { "id": "a", "role": "user", "content": "new", "startedAt": 4 } }] }, "expect": { "messages": [{ "msgId": "a", "legacyKey": null, "json": { "content": "new" } }] } },
     { "op": "runs.save", "args": { "runId": "r%0A1", "status": "done", "resumable": false, "snapshot": {} } },
-    { "op": "runs.get", "args": { "runId": "r%0A1" }, "expect": { "sessionId": null, "status": "done", "snapshot": {}, "legacyKey": null } },
+    { "op": "runs.get", "args": { "runId": "r%0A1" }, "expect": { "sessionId": null, "status": "done", "snapshot": {}, "legacyKey": "r\n1" } },
     { "op": "files.put", "args": { "ns": "workspace", "path": "notes%0Aa", "inline": "bmV3" } },
-    { "op": "files.get", "args": { "ns": "workspace", "path": "notes%0Aa" }, "expect": { "inline": "bmV3", "size": 3, "mime": null, "legacyKey": null } },
+    { "op": "files.get", "args": { "ns": "workspace", "path": "notes%0Aa" }, "expect": { "inline": "bmV3", "size": 3, "mime": null, "legacyKey": "notes\na" } },
     { "op": "skills.put", "args": { "id": "s%0A1", "json": 1 } },
-    { "op": "skills.get", "args": { "id": "s%0A1" }, "expect": { "json": 1, "legacyKey": null } },
+    { "op": "skills.get", "args": { "id": "s%0A1" }, "expect": { "json": 1, "legacyKey": "s\n1" } },
     { "op": "lessons.put", "args": { "id": "l%0A1", "json": 2 } },
-    { "op": "lessons.get", "args": { "id": "l%0A1" }, "expect": { "json": 2, "legacyKey": null } },
-    { "op": "memory.put", "args": { "id": "f%0A1", "json": 3, "legacyKey": "f\n1" } },
-    { "op": "memory.get", "args": { "id": "f%0A1" }, "expect": { "json": 3, "legacyKey": "f\n1" }, "note": "a revival that names the old key has it" },
+    { "op": "lessons.get", "args": { "id": "l%0A1" }, "expect": { "json": 2, "legacyKey": "l\n1" } },
+    { "op": "memory.put", "args": { "id": "f%0A1", "json": 3 } },
+    { "op": "memory.get", "args": { "id": "f%0A1" }, "expect": { "json": 3, "legacyKey": "f\n1" } },
     { "op": "kv.put", "args": { "ns": "settings", "key": "k%0A1", "json": 4 } },
-    { "op": "kv.get", "args": { "ns": "settings", "key": "k%0A1" }, "expect": { "json": 4, "legacyKey": null } }
+    { "op": "kv.get", "args": { "ns": "settings", "key": "k%0A1" }, "expect": { "json": 4, "legacyKey": "k\n1" } }
   ]
 }

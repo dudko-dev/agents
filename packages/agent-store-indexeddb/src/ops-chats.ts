@@ -15,6 +15,9 @@ import {
 } from './ports.ts'
 import { table, type Row } from './tables.ts'
 
+/** Above this many new rows of a save, the old rows are read in one go. */
+const MANY = 32
+
 /** A request asked for and awaited later: its failure is not unhandled until then. */
 const asked = <T>(p: Promise<T>): Promise<T> => {
   p.catch(() => undefined)
@@ -138,7 +141,7 @@ export const opsOfChats = (c: StoreCore): Record<string, Op> => {
   const put: Op['run'] = async (tx, a, owner) => {
     const id: string = a.id
     const prev = await chatRow(tx, owner, id)
-    const legacy = c.legacyOf(prev, a, id)
+    const legacy = c.legacyOf(prev?.legacy_key, a, id)
     const s = await c.stamp(tx, owner)
     tx.tick()
     const row = chatOf(owner, id, {
@@ -218,7 +221,7 @@ export const opsOfChats = (c: StoreCore): Record<string, Op> => {
     const want: string[] = a.blobRefs ?? []
     for (const sha of want) await c.requireBlob(tx, owner, sha)
     const prev = await messageRow(tx, owner, chatId, msgId)
-    const legacy = c.legacyOf(prev, a, msgId)
+    const legacy = c.legacyOf(prev?.legacy_key, a, msgId)
     const s = await c.stamp(tx, owner)
     tx.tick()
     await tx.put(
@@ -370,6 +373,17 @@ export const opsOfChats = (c: StoreCore): Record<string, Op> => {
     // read each, not one a message - a save of one more turn of a long chat is bounded by that turn.
     const rows = new Map<string, Row>(liveIds)
     const refs = await c.refsUnder(tx, owner, 'message', refId(id, ''))
+    // A row that is not live can be a deleted one, whose key the new row keeps: asked for one by
+    // one, or all at once when many are new.
+    const fresh = fin.filter((f) => !liveIds.has(f.msgId))
+    const before = new Map<string, Row | null>()
+    if (fresh.length > MANY) {
+      for (const r of await tx.prefixRows(messages, [owner, id])) {
+        before.set(r.msg_id as string, r)
+      }
+    } else {
+      for (const f of fresh) before.set(f.msgId, await messageRow(tx, owner, id, f.msgId))
+    }
     // Numbers for the rows of this save, the store's counter written once; and the rows' writes
     // asked for without waiting for one another (they are written in the order asked).
     const seqs = await c.sequence(tx, owner)
@@ -383,10 +397,11 @@ export const opsOfChats = (c: StoreCore): Record<string, Op> => {
       if (prev && jsonEquals(dec(prev.json), f.json) && prev.ord === ords[i] && sameRefs) continue
       const s = seqs.stamp()
       tx.tick()
+      const old = prev ?? before.get(f.msgId)
       const row = messageOf(owner, id, f.msgId, {
         ord: ords[i],
         json: f.json,
-        legacy: prev?.legacy_key,
+        legacy: old?.legacy_key,
         seq: s.seq,
         at: s.at,
       })
@@ -419,7 +434,7 @@ export const opsOfChats = (c: StoreCore): Record<string, Op> => {
           contentAt: rec.contentAt,
           usage: rec.usage,
           source: rec.source,
-          legacy: storedChat?.legacy_key,
+          legacy: chatR?.legacy_key,
           seq: s.seq,
           at: s.at,
         }),
@@ -569,7 +584,7 @@ export const opsOfChats = (c: StoreCore): Record<string, Op> => {
         messageOf(owner, id, msgId, {
           ord: ords.get(msgId),
           json: p.json,
-          legacy: live(old) ? old!.legacy_key : null,
+          legacy: old?.legacy_key,
           seq: s.seq,
           at: s.at,
         }),

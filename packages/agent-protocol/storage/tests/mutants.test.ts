@@ -75,7 +75,7 @@ const CAUGHT_BY: Record<MemoryFault, string> = {
   putDropsLegacyKey: 'legacy-keys',
   listIgnoresSession: 'runs-journal',
   toOrdInclusive: 'messages-order',
-  // A tombstone holds nothing, a revival brings nothing back, and the scrub of old ones.
+  // A tombstone holds nothing but its key, and the scrub of old ones.
   'keepsTombstone:chats': 'tombstone-blank',
   'keepsTombstone:messages': 'tombstone-blank',
   'keepsTombstone:runs': 'tombstone-blank',
@@ -84,7 +84,7 @@ const CAUGHT_BY: Record<MemoryFault, string> = {
   'keepsTombstone:lessons': 'tombstone-blank',
   'keepsTombstone:memory_facts': 'tombstone-blank',
   'keepsTombstone:kv': 'tombstone-blank',
-  reviveKeepsLegacyKey: 'tombstone-scrub',
+  tombstoneDropsLegacyKey: 'tombstone-blank',
   scrubTouchesLive: 'tombstone-scrub',
   scrubStamps: 'tombstone-scrub',
   scrubOneOwner: 'tombstone-scrub',

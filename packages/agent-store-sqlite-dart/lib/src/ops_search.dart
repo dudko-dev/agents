@@ -1,10 +1,13 @@
 // The derived data (the search index, the vectors), the progress of a move from an older store,
-// and the collector of tombstones.
+// the collector of tombstones and the scrub of the old ones.
 import 'dart:convert';
 
 import 'package:dudko_agent_store/ports.dart';
 
 import 'core.dart';
+import 'cursor.dart';
+import 'table_defs.dart';
+import 'tombstone.dart';
 
 final class SearchOps extends OpGroup {
   SearchOps(super.c);
@@ -28,6 +31,7 @@ final class SearchOps extends OpGroup {
     'vectors.clear': _vectorsClear,
     'importState.set': _importSet,
     'tombstones.purge': _purge,
+    'tombstones.scrub': _scrub,
   };
 
   // ---- the search index
@@ -228,18 +232,6 @@ final class SearchOps extends OpGroup {
     return {'store': a['store'], 'lastKey': a['lastKey'], 'done': a['done'] == true};
   }
 
-  /// The synced tables, whose rows are tombstoned and later purged.
-  static const List<String> synced = [
-    'chats',
-    'messages',
-    'runs',
-    'files',
-    'skills',
-    'lessons',
-    'memory_facts',
-    'kv',
-  ];
-
   Object? _purge(Tx tx, Map<String, Object?> a, String owner) {
     var removed = 0;
     for (final table in synced) {
@@ -258,5 +250,65 @@ final class SearchOps extends OpGroup {
       removed += n;
     }
     return {'removed': removed};
+  }
+
+  // The scrub of old tombstones: table by table in primary-key order, `limit` rows looked at a
+  // call. Its cursor is a place: the table and the key of the last row looked at.
+  Object? _scrub(Tx tx, Map<String, Object?> a, String owner) {
+    final limit = a['limit'] == null ? pageDefault : (a['limit']! as num).toInt();
+    final cursor = a['cursor'] as String?;
+    final from = cursor == null ? null : _placeOf(cursor);
+    var looked = 0;
+    var scrubbed = 0;
+    var last = <Object>[];
+    for (var i = from?.table ?? 0; i < synced.length; i++) {
+      final name = synced[i];
+      final keys = _keysOf(name);
+      final columns = keys.join(', ');
+      final marks = List.filled(keys.length, '?').join(', ');
+      final resumed = from != null && from.table == i;
+      final rows = c.q(
+        'SELECT $columns, deleted_at IS NOT NULL AND (${holdsSomething(name)}) AS held FROM $name '
+        '${resumed ? 'WHERE ($columns) > ($marks) ' : ''}ORDER BY $columns LIMIT ?',
+        // One more than there is room for says whether rows are left.
+        [if (resumed) ...from.pk, limit - looked + 1],
+      );
+      for (final row in rows) {
+        if (looked == limit) {
+          return {'scrubbed': scrubbed, 'next': encodeCursor('tombstones.scrub', '', last)};
+        }
+        looked += 1;
+        last = [name, for (final k in keys) row[k]! as Object];
+        if (row['held'] != 1) continue;
+        tx.tick();
+        // `deleted_at` again: no statement here may blank a live row.
+        c.x(
+          'UPDATE $name SET ${blankSet(name)} WHERE ${keys.map((k) => '$k = ?').join(' AND ')} '
+          'AND deleted_at IS NOT NULL',
+          [for (final k in keys) row[k]],
+        );
+        scrubbed += 1;
+      }
+    }
+    return {'scrubbed': scrubbed};
+  }
+
+  static List<String> _keysOf(String name) => tableDefs.firstWhere((t) => t.name == name).order;
+
+  static ({int table, List<Object> pk}) _placeOf(String cursor) {
+    final v = readCursor(cursor);
+    final i = v is List && v.length > 2 ? synced.indexOf('${v[2]}') : -1;
+    if (v is! List ||
+        i < 0 ||
+        v[0] != 'tombstones.scrub' ||
+        v[1] != '' ||
+        v.length != 3 + _keysOf(synced[i]).length ||
+        !v.skip(3).every((part) => part is String)) {
+      throw StorageError(
+        StorageErrorCode.invalidCursor,
+        'the cursor is not one this operation gave',
+      );
+    }
+    return (table: i, pk: [for (final p in v.skip(3)) p! as Object]);
   }
 }

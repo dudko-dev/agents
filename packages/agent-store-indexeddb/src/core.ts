@@ -694,11 +694,10 @@ export class StoreCore {
   }
 
   /**
-   * A write that names the key the old store had sets it; one that does not leaves what the live
-   * row has, so a later ordinary write cannot lose the original key. A tombstone has none to give
-   * (an old one that still holds it included): a revival has what its write says.
+   * A write that names the key the old store had sets it; one that does not leaves what the row
+   * has, so a later ordinary write cannot lose the original key.
    */
-  legacyOf(prev: Row | null | undefined, a: Args, key: string): string | null {
+  legacyOf(prev: unknown, a: Args, key: string): string | null {
     const given = a.legacyKey
     if (typeof given === 'string') {
       if (legacyId(given) !== key) {
@@ -709,8 +708,7 @@ export class StoreCore {
       }
       return given
     }
-    if (prev == null || prev.deleted_at != null) return null
-    return (prev.legacy_key as string | null) ?? null
+    return (prev as string | null | undefined) ?? null
   }
 
   /**

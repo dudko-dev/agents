@@ -594,10 +594,9 @@ final class StoreCore {
   Future<({int seq, int at})> stamp(Tx tx, String owner) async =>
       (seq: await nextSeq(tx, owner), at: now());
 
-  /// A write that names the key the old store had sets it; one that does not leaves what the live
-  /// row has, so a later ordinary write cannot lose the original key. A tombstone has none to give
-  /// (an old one that still holds it included): a revival has what its write says.
-  String? legacyOf(Row? prev, Map<String, Object?> a, String key) {
+  /// A write that names the key the old store had sets it; one that does not leaves what the row
+  /// has, so a later ordinary write cannot lose the original key.
+  String? legacyOf(Object? prev, Map<String, Object?> a, String key) {
     final given = a['legacyKey'];
     if (given is String) {
       if (legacyId(given) != key) {
@@ -608,8 +607,7 @@ final class StoreCore {
       }
       return given;
     }
-    if (prev == null || prev['deleted_at'] != null) return null;
-    return prev['legacy_key'] as String?;
+    return prev as String?;
   }
 
   /// A complete blob: its row says complete and its parts are what the row says (see

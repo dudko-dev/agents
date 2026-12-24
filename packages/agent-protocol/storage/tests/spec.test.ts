@@ -67,7 +67,14 @@ test('every field of a synced row is either kept by its tombstone or has the val
   const synced = rowDefs.filter(([, def]) => def['x-synced'])
   assert.equal(synced.length, 6)
   for (const [name, def] of synced) {
-    const kept = new Set([...def['x-key'], 'ownerId', 'changeSeq', 'updatedAt', 'deletedAt'])
+    const kept = new Set([
+      ...def['x-key'],
+      'legacyKey',
+      'ownerId',
+      'changeSeq',
+      'updatedAt',
+      'deletedAt',
+    ])
     for (const [field, p] of Object.entries<Schema>(def.properties)) {
       assert.equal('x-tombstone' in p, !kept.has(field), `${name}.${field}: what a tombstone holds`)
       if (!('x-tombstone' in p)) continue

@@ -1,5 +1,6 @@
-// What a tombstone holds (spec/model.schema.json `x-tombstone`): its key, `change_seq`,
-// `updated_at` and `deleted_at`. Every other column is empty. The delete blanks them in its own
+// What a tombstone holds (spec/model.schema.json `x-tombstone`): its key (and `legacy_key`, the
+// same key as the old store spelled it), `change_seq`, `updated_at` and `deleted_at`. Every other
+// column is empty. The delete blanks them in its own
 // transaction (core.ts), `tombstones.scrub` the rows deleted before (ops-search.ts).
 import type { Row } from './tables.ts'
 
@@ -17,27 +18,19 @@ export const SYNCED = [
 
 type Synced = (typeof SYNCED)[number]
 
-const record = { json: 'null', legacy_key: null }
+const record = { json: 'null' }
 
 /** The columns a tombstone empties, as a row of the store holds them. */
 const BLANK: Record<Synced, Row> = {
-  chats: {
-    title: '',
-    created_at: 0,
-    content_at: 0,
-    usage_json: null,
-    source: null,
-    legacy_key: null,
-  },
-  messages: { ord: 0, json: 'null', legacy_key: null },
-  runs: { session_id: null, status: '', resumable: 0, snapshot_json: 'null', legacy_key: null },
+  chats: { title: '', created_at: 0, content_at: 0, usage_json: null, source: null },
+  messages: { ord: 0, json: 'null' },
+  runs: { session_id: null, status: '', resumable: 0, snapshot_json: 'null' },
   files: {
     size: 0,
     mime: null,
     encoding: 'utf8',
     sha256: null,
     inline: new Uint8Array(0),
-    legacy_key: null,
   },
   skills: record,
   lessons: record,

@@ -87,10 +87,10 @@ export type MemoryFault =
   | 'putDropsLegacyKey'
   | 'listIgnoresSession'
   | 'toOrdInclusive'
-  // What a tombstone keeps: one table's delete (or all of them) leaving what was there, a revival
-  // that carries something of it, and what the scrub of old tombstones must not do.
+  // What a tombstone keeps: one table's delete leaving what was there, or taking the key's old
+  // spelling too, and what the scrub of old tombstones must not do.
   | `keepsTombstone:${SyncedTable}`
-  | 'reviveKeepsLegacyKey'
+  | 'tombstoneDropsLegacyKey'
   | 'scrubTouchesLive'
   | 'scrubStamps'
   | 'scrubOneOwner'
@@ -172,22 +172,15 @@ const SYNCED = [
 ] as const satisfies readonly Table[]
 type SyncedTable = (typeof SYNCED)[number]
 
-// What a tombstone holds in every column that is not its key, `changeSeq`, `updatedAt` or
-// `deletedAt`. Written here a second time on purpose: the runner holds a dump to the `x-tombstone`
-// of spec/model.schema.json, and this list is what has to agree with it.
-const RECORD_BLANK: Row = { json: null, legacyKey: null }
+// What a tombstone holds in every column that is not its key (`legacyKey` with it), `changeSeq`,
+// `updatedAt` or `deletedAt`. Written here a second time on purpose: the runner holds a dump to the
+// `x-tombstone` of spec/model.schema.json, and this list is what has to agree with it.
+const RECORD_BLANK: Row = { json: null }
 const BLANK: Record<SyncedTable, Row> = {
-  chats: { title: '', createdAt: 0, contentAt: 0, usage: null, source: null, legacyKey: null },
-  messages: { ord: 0, json: null, legacyKey: null },
-  runs: { sessionId: null, status: '', resumable: false, snapshot: null, legacyKey: null },
-  files: {
-    size: 0,
-    mime: null,
-    encoding: 'utf8',
-    sha256: null,
-    inline: '',
-    legacyKey: null,
-  },
+  chats: { title: '', createdAt: 0, contentAt: 0, usage: null, source: null },
+  messages: { ord: 0, json: null },
+  runs: { sessionId: null, status: '', resumable: false, snapshot: null },
+  files: { size: 0, mime: null, encoding: 'utf8', sha256: null, inline: '' },
   skills: RECORD_BLANK,
   lessons: RECORD_BLANK,
   memory_facts: RECORD_BLANK,
@@ -417,15 +410,8 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
     updatedAt: r.updatedAt,
   })
 
-  // The old store's key a write that names none keeps: a live row's. A tombstone has none to give -
-  // a revival has what its write says.
-  const keptKey = (row: Row | undefined): string | null =>
-    row !== undefined && (row.deletedAt === null || faults.has('reviveKeepsLegacyKey'))
-      ? ((row.legacyKey as string | null | undefined) ?? null)
-      : null
-
   // A write that names the key the old store had (spec: "Legacy keys") sets it; one that does not
-  // leaves what the live row has, so a later ordinary write cannot lose the original key.
+  // leaves what the row has, so a later ordinary write cannot lose the original key.
   const legacyOf = (prev: Row | undefined, a: Args, key: string): string | null => {
     if (typeof a.legacyKey === 'string') {
       // The key given is the encoding of the one kept: anything else is a mistake of the caller.
@@ -434,7 +420,9 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
       }
       return a.legacyKey
     }
-    return faults.has('putDropsLegacyKey') ? null : keptKey(prev)
+    return faults.has('putDropsLegacyKey')
+      ? null
+      : ((prev?.legacyKey as string | null | undefined) ?? null)
   }
 
   const clone = <T>(v: T): T => structuredClone(v)
@@ -503,7 +491,8 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
   // The mark and the blanking are one write: what was deleted is not there after the call.
   const tombstone = (tx: Tx, table: SyncedTable, key: string, row: Row, owner: string): void => {
     const dead = { ...row, ...stamp(tx, owner), deletedAt: clock }
-    tx.put(table, key, faults.has(`keepsTombstone:${table}`) ? dead : blanked(table, dead))
+    const kept = faults.has(`keepsTombstone:${table}`) ? dead : blanked(table, dead)
+    tx.put(table, key, faults.has('tombstoneDropsLegacyKey') ? { ...kept, legacyKey: null } : kept)
   }
 
   // A chat's header after its content changed.
@@ -782,7 +771,9 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
         ord: ords[i],
         json: clone(f.json),
         // What the old store called it is not the merge's to change.
-        legacyKey: faults.has('saveDropsLegacyKey') ? null : keptKey(tx.s.tables.messages.get(key)),
+        legacyKey: faults.has('saveDropsLegacyKey')
+          ? null
+          : (tx.s.tables.messages.get(key)?.legacyKey ?? null),
         ...stamp(tx, owner),
         deletedAt: null,
       })
@@ -806,7 +797,7 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
       contentAt: out.record.contentAt,
       usage: out.record.usage ?? null,
       source: out.record.source ?? null,
-      legacyKey: faults.has('saveDropsLegacyKey') ? null : keptKey(chatRow),
+      legacyKey: faults.has('saveDropsLegacyKey') ? null : (chatRow?.legacyKey ?? null),
     }
     const unchanged =
       storedChat !== undefined &&
@@ -912,7 +903,7 @@ export const createMemoryBackend = (o: IMemoryOptions = {}): IStorageBackend => 
         msgId: id,
         ord: ords[i],
         json: clone(p.json),
-        legacyKey: keptKey(tx.s.tables.messages.get(key)),
+        legacyKey: tx.s.tables.messages.get(key)?.legacyKey ?? null,
         ...stamp(tx, owner),
         deletedAt: null,
       })

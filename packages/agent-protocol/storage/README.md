@@ -79,29 +79,30 @@ they differ: `usage` -> `usage_json`).
 ### What a tombstone holds
 
 A tombstone keeps what a later sync, a revival and the move from the old stores need - `ownerId`,
-the columns of its key, `changeSeq`, `updatedAt`, `deletedAt` - and nothing a person wrote or made.
-The delete blanks the rest **in the same transaction as the mark**, on every path that deletes (a
-delete of each kind, the messages of a deleted chat, a message a save drops). No column is added or
-made nullable: each takes the empty value of its type, the `x-tombstone` of
-[`spec/model.schema.json`](spec/model.schema.json).
+the columns of its key (and `legacyKey`, the same key as the old store spelled it), `changeSeq`,
+`updatedAt`, `deletedAt` - and nothing a person wrote or made. The delete blanks the rest **in the
+same transaction as the mark**, on every path that deletes (a delete of each kind, the messages of
+a deleted chat, a message a save drops). No column is added or made nullable: each takes the empty
+value of its type, the `x-tombstone` of [`spec/model.schema.json`](spec/model.schema.json).
 
-| Table | Key, which stays | Blank in a tombstone |
+| Table | Stays, besides the shared columns and `legacyKey` | Blank in a tombstone |
 | --- | --- | --- |
-| `chats` | `id` | `title` `""`, `createdAt` 0, `contentAt` 0, `usage`, `source`, `legacyKey` null |
-| `messages` | `chatId`, `msgId` | `ord` 0, `json`, `legacyKey` null |
-| `runs` | `runId` | `sessionId` null, `status` `""`, `resumable` false, `snapshot`, `legacyKey` null |
-| `files` | `ns`, `path` | `size` 0, `mime` null, `encoding` `"utf8"`, `sha256` null, `inline` empty, `legacyKey` null |
-| `skills`, `lessons`, `memory_facts` | `id` | `json`, `legacyKey` null |
-| `kv` | `ns`, `key` | `json`, `legacyKey` null |
+| `chats` | `id` | `title` `""`, `createdAt` 0, `contentAt` 0, `usage` null, `source` null |
+| `messages` | `chatId`, `msgId` | `ord` 0, `json` null |
+| `runs` | `runId` | `sessionId` null, `status` `""`, `resumable` false, `snapshot` null |
+| `files` | `ns`, `path` | `size` 0, `mime` null, `encoding` `"utf8"`, `sha256` null, `inline` empty |
+| `skills`, `lessons`, `memory_facts` | `id` | `json` null |
+| `kv` | `ns`, `key` | `json` null |
 
 - **A key can be the person's own text, and it stays.** The ids of chats, messages, runs and facts
   are ones the apps make. A file's `ns` and `path`, the name of a skill or a lesson, and a settings
-  key (the web app keys a lesson's undo record by the lesson's name) are readable in the tombstone,
-  and so is an old key that had to be encoded (`legacyId` can be read back). That is a limit of the
-  contract: a hash in their place would break the revival and the order of `changeSeq` a sync reads.
-  Only `tombstones.purge` takes the row away.
-- **A revival has what its write says**: a field the write does not name is empty, and the
-  `legacyKey` of the tombstone's past is not carried.
+  key (the web app keys a lesson's undo record by the lesson's name) are readable in the tombstone.
+  That is a limit of the contract: a hash in their place would break the revival and the order of
+  keys a sync reads. Only `tombstones.purge` takes the row away.
+- **`legacyKey` stays because it is that key**, not something else: the spelling the id was made
+  from (`legacyId` only escapes control characters and `%`, and cuts a key over 1024 characters).
+  A revival reads it from the tombstone, so that a message saved again keeps the key it had.
+- **A revival has what its write says**: every other field a write does not name is empty.
 - **Rows deleted before this rule** - and rows an older build still open beside deletes - hold what
   they held. `tombstones.scrub { limit?, cursor? }` blanks them: every owner, table by table in key
   order, at most `limit` rows looked at per call (one transaction), `next` while rows are left.
@@ -168,7 +169,7 @@ made nullable: each takes the empty value of its type, the `x-tombstone` of
   `legacyKey` for each row where the id differs (ids the new code makes itself are not encoded:
   it must not make an id that looks like an encoding of a control character); a write that names
   `legacyKey` sets it (and it must be the key the id was made from, else `invalid_argument`), one
-  that does not leaves what the live row has (a tombstone has none); every read returns it (`null` for ordinary rows); a **backup writes the
+  that does not leaves it (a tombstone keeps it); every read returns it (`null` for ordinary rows); a **backup writes the
   key back, not the id**. The expected ids are [`fixtures/legacy/ids.json`](fixtures/legacy/ids.json),
   made by separate code, and any port must give them. A key that is not well-formed Unicode (a lone
   surrogate) cannot be held by every backend: the migration reports it, it is not encoded.
@@ -517,9 +518,9 @@ file has its reference..., and every tombstone is blank).
 | `owners-and-sequence` | one counter per owner shared by the tables; refused and empty operations use none; owners are invisible to each other |
 | `chats-list-order`, `cursors`, `page-size` | list order, a rename does not lift, keyset cursors bound to their arguments, limits, the default page of 50 |
 | `chats-tombstone`, `tombstone-purge` | tombstones, revival (a rename does not revive), the device collector |
-| `tombstone-blank` | what every delete, and a message a save drops, leaves: the key, the number, the times and nothing else; a revival brings back what is written and nothing old |
+| `tombstone-blank` | what every delete, and a message a save drops, leaves: the key, the number, the times and nothing else; a revival brings back what is written and the key as it was spelled |
 | `tombstone-scrub` | tombstones written before: bounded, resumed after a crash, idempotent, every owner; live rows, numbers and times unchanged; no notice |
-| `tombstone-patch` (optional) | the same for a save by what changed: a removal leaves a blank tombstone, a revival carries nothing |
+| `tombstone-patch` (optional) | the same for a save by what changed: a removal leaves a blank tombstone, a revival carries nothing but the key |
 | `messages-order` | `ord`, `fromOrd` / `toOrd`, ties by id, page breaks inside a tie, code-point order, `contentAt` never lowered |
 | `session-context`, `runs-journal` | the derived sequences, idempotent journal, the interrupted runs of one session |
 | `files-catalogue` | literal prefixes, code-point order, the 65 536 limit, tombstones |
