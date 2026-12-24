@@ -216,8 +216,10 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   `src/bin/storage_harness.rs` does for `MemoryStorage`. `tests/storage.rs` runs the contract's
   runner over that binary (`--require-all`), the merge cases through `messages.saveChat`
   (`tests/helpers/storage_merge_cases.ts`), the merge, position and legacy-key fixtures, and the
-  operations' arguments against `spec/ports.json`; it needs Node and `pnpm install`. Nothing else
-  of the crate uses the ports yet.
+  operations' arguments against `spec/ports.json`; it needs Node and `pnpm install`. `context`
+  (`PortContextStore`) is `ContextStore` on `SessionPort`, with the reading of the files
+  `FileGatewayStore` wrote (`tests/storage_context.rs`; change the file's shape or name there and
+  here together). The gateway itself does not use the ports.
   `postgres/` (ONLY with the feature `storage-postgres`): `PostgresStorage` - `mod` (the store,
   `PostgresMaintenance`, the `transact!` loop, what the ports share), `conn` (the pool, a
   transaction's set-up: the search path and the owner, local to it; the owner's advisory lock),
@@ -767,6 +769,12 @@ persons' in one store: the contract's rules are guards (an owner sees nothing of
 operation is one transaction, a tombstone keeps nothing but its key, a blob is read only when
 complete and collected only when nothing holds it, the argument checks). The contract's scenarios
 and fixtures are their tests; a change to one needs its mutation check again.
+
+The session context on the ports (`src/storage/context.rs`, `tests/storage_context.rs`) reads a
+person's older conversations from files: only an id the file store could have written names a
+file, a file is never rewritten, a session once moved is never read from its file again, an
+emptied one not either, a failed write leaves the conversation as it was, `clear` removes the file
+before its mark, moving is one at a time. A change to one needs its mutation check again.
 
 The SQLite store (`src/storage/sqlite/`, `tests/storage_sqlite.rs` and the modules' own tests,
 `guard_*`) adds the promises of a file, each with a test and a mutation check: WAL, a write starts

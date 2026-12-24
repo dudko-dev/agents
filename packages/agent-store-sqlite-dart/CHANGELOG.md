@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.1.1
+
+_2026-12-24_
 
 - Opening a store no longer drops the locks of a store already open on the same file in the same
   process (a second window, another isolate). The package read the file's header through a

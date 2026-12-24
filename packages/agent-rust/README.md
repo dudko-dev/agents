@@ -1244,7 +1244,48 @@ assert_eq!((hits[0].from, hits[0].to), (1, 3));
 - It does not cap what you give it: how large a file or how many chats to index is yours to
   decide.
 
-The agent's own memory and the gateway keep their data as before: they do not use these ports yet.
+### The agent's session context
+
+`storage::PortContextStore` is `AgentConfig::memory` on these ports: a session's messages are kept
+in your backend, for one owner, a message per item.
+
+```rust
+use std::sync::Arc;
+
+use dudko_agent::storage::{MemoryStorage, Owner, PortContextStore};
+use dudko_agent::{ContextStore, StoredMessage};
+
+# async fn demo() -> Result<(), dudko_agent::Error> {
+let store = Arc::new(MemoryStorage::new()); // or a SqliteStorage
+let memory = PortContextStore::new(store, Owner::local());
+// config.memory = Some(Arc::new(memory));
+memory.append("trip", StoredMessage::new("user", "A week in June")).await?;
+assert_eq!(memory.load("trip").await?.len(), 1);
+# Ok(())
+# }
+# tokio::runtime::Runtime::new().unwrap().block_on(demo()).unwrap();
+```
+
+If your conversations are in the files of `FileGatewayStore`, name their directory and they are
+still read:
+
+```rust,ignore
+let memory = PortContextStore::new(store, Owner::local()).with_files("gateway-data/memory");
+```
+
+- A session the backend holds nothing of is read from its file, `<session>.json`. The first
+  message added to it brings the whole conversation into the backend, and the file is not read
+  again.
+- The file is not rewritten. An empty `<session>.json.moved` beside it marks it as moved, so the
+  directory has to be writable. Delete the directory when you no longer need it; `clear` removes a
+  session's file and mark itself.
+- The files are a copy as of the move: an older program that reads them does not see later
+  messages, and what it writes there is not read here.
+- One process at a time may move a directory's sessions, as with `FileGatewayStore` itself.
+- Delete a session through this store while it has a file: the ports know nothing of the files.
+
+The agent's own memory is `MemoryStore` unless you set this one, and the gateway keeps its data as
+before: it does not use these ports.
 
 ### In Postgres
 

@@ -11,6 +11,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ComponentType,
 } from 'react'
 import { flushSync } from 'react-dom'
@@ -60,7 +61,7 @@ import {
 } from './providers/types.ts'
 import { useInstall } from './pwa/use-install.ts'
 import { useUpdate } from './pwa/use-update.ts'
-import type { Replaced } from './state/other-tabs.ts'
+import { isKeeping, restartKept, watchKeeping, type Replaced } from './state/other-tabs.ts'
 import { holdReload, SAVE_GRACE_MS } from './state/reload-safety.ts'
 import {
   followSettings,
@@ -837,6 +838,19 @@ export const App = ({
   }, [close, t])
   // Back in the chat after Close: the focus goes to the message field, once it is there.
   const inChat = screen.name === 'home' && Boolean(operator)
+  // Another tab restored a backup while a chat this one could not save is held, and no chat is on
+  // screen to save it or to say so (`ChatRoute` does, in the chat): tried from here, else the
+  // chat is opened. (With no provider there is no chat to open: the browser asks before the load.)
+  const keeping = useSyncExternalStore(watchKeeping, isKeeping)
+  useEffect(() => {
+    if (!keeping || inChat) return
+    void import('./state/unsaved-chats.ts')
+      .then(({ saveHeldChats }) => saveHeldChats({ voiceMessage: t('chat.voiceMessage') }))
+      .then((saved) => {
+        if (saved || !operator) restartKept()
+        else close()
+      })
+  }, [keeping, inChat, operator, close, t])
   useEffect(() => {
     if (!inChat || !focusComposer.current) return
     let frames = 0

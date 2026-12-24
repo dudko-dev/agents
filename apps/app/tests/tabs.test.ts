@@ -499,6 +499,61 @@ describe('"Delete everything" or a restore in another tab: this one writes nothi
     otherTabs._resetOtherTabs()
   })
 
+  test('a restore with a turn to save: stopped at once, loaded again only when it says so', () => {
+    otherTabs._resetOtherTabs()
+    session.clear()
+    let stopped = 0
+    let reloads = 0
+    let told = 0
+    let discarded = 0
+    let unsaved = true
+    otherTabs.onFreeze(() => stopped++)
+    otherTabs.onDiscard(() => discarded++)
+    otherTabs.keepBeforeRestart(() => unsaved)
+    otherTabs.watchKeeping(() => told++)
+    otherTabs.startAgain('restored', () => reloads++)
+    otherTabs.startAgain('restored', () => reloads++)
+    assert.deepEqual([stopped, reloads, told, discarded], [1, 0, 1, 0])
+    assert.equal(otherTabs.isKeeping(), true)
+    assert.equal(otherTabs.takeReplacedNote(), 'restored', 'kept for a load by any way')
+    unsaved = false
+    otherTabs.restartKept()
+    assert.equal(reloads, 1)
+  })
+
+  test('"Delete everything" wins over a tab that waits to save: its chat goes, one reload', () => {
+    otherTabs._resetOtherTabs()
+    session.clear()
+    let stopped = 0
+    let reloads = 0
+    let discarded = 0
+    otherTabs.onFreeze(() => stopped++)
+    otherTabs.onDiscard(() => discarded++)
+    otherTabs.keepBeforeRestart(() => true)
+    otherTabs.startAgain('restored', () => assert.fail('it waits'))
+    otherTabs.startAgain('wiped', () => reloads++)
+    otherTabs.startAgain('wiped', () => reloads++)
+    otherTabs.restartKept()
+    assert.deepEqual([stopped, reloads, discarded], [1, 1, 1])
+    assert.equal(otherTabs.isKeeping(), false)
+    assert.equal(otherTabs.takeReplacedNote(), 'wiped')
+    otherTabs._resetOtherTabs()
+  })
+
+  test('"Delete everything" here, while this tab waits to save: nothing waits any more', () => {
+    otherTabs._resetOtherTabs()
+    session.clear()
+    let discarded = 0
+    otherTabs.onDiscard(() => discarded++)
+    otherTabs.keepBeforeRestart(() => true)
+    otherTabs.startAgain('restored', () => assert.fail('not from a tab that deletes here'))
+    otherTabs.freeze()
+    assert.equal(otherTabs.isKeeping(), false)
+    otherTabs.restartKept()
+    assert.equal(discarded, 1)
+    otherTabs._resetOtherTabs()
+  })
+
   test('a note is only one of the two reasons', () => {
     session.setItem(storageKey('replaced-elsewhere'), '<b>forged</b>')
     assert.equal(otherTabs.takeReplacedNote(), undefined)
@@ -560,11 +615,11 @@ describe('one place for every channel', () => {
     assert.doesNotMatch(vault, /vault\.(setSecret|deleteSecret)\(\s*credentialRef/)
   })
 
-  test('a tab going away saves no chat: the history is off once frozen', () => {
+  test('a tab going away saves no chat: the history is off once frozen, unless one waits', () => {
     const route = readFileSync(join(SRC, 'ui/ChatRoute.tsx'), 'utf8')
     // The call's options, on one line or several.
     const calls = [...route.matchAll(/useChatHistory\(\w+, \{([\s\S]*?)\}\)/g)].map((m) => m[1])
     assert.equal(calls.length, 1)
-    assert.match(calls[0], /enabled: !isFrozen\(\)/)
+    assert.match(calls[0], /enabled: !isFrozen\(\) \|\| keeping,/)
   })
 })

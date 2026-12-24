@@ -186,11 +186,14 @@ void main() {
     final db = await tester.runAsync(() => databaseFactoryMemory.openDatabase(newChatId()));
     final store = ChatStore(db!);
     await tester.runAsync(() async {
-      for (final (id, text) in [(a, 'older topic'), (b, 'newer topic')]) {
+      // Times of their own: saved in one millisecond the two tie, and the older one's id sorts
+      // first, as the latest chat.
+      final before = DateTime.now().millisecondsSinceEpoch - 2;
+      for (final (at, id, text) in [(before, a, 'older topic'), (before + 1, b, 'newer topic')]) {
         await store.save(id, [
           {'id': '$id-0', 'role': 'user', 'content': text},
           {'id': '$id-1', 'role': 'assistant', 'content': 'Noted.'},
-        ]);
+        ], now: () => at);
       }
     });
     return (store, db);

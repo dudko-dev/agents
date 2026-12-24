@@ -18,7 +18,7 @@ operations, the same answers, the same errors.
 
 ```yaml
 dependencies:
-  dudko_agent_store_indexeddb: ^0.1.0
+  dudko_agent_store_indexeddb: ^0.1.1
 ```
 
 ```dart

@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.1.1
+
+_2026-12-24_
 
 - Deleting a chat removes the agent's session of the same id in the same transaction, at the browser's quota too. It
   used to stay, with what was said in the chat. `tombstones.scrub` removes the sessions left beside

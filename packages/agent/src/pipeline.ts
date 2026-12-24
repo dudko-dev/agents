@@ -584,5 +584,9 @@ export const nodeResolver =
         config.mcpServers[key] = lookup(node, 'MCP server', options.mcpServers, key)
       }
     }
+    // A node keeps its own conversation across visits; two nodes must not share one.
+    if (config.memory) {
+      config.sessionId = `${config.sessionId ?? 'default'}:${node.id}`
+    }
     return options.configure ? options.configure(config, node) : config
   }
