@@ -1047,8 +1047,16 @@ const keptThenSaved = async (a: Page) => {
   await expect(users(a)).toHaveText(['first', 'second'])
   await expect(answers(a).last()).toHaveText('Answer: second')
 
-  await refuse(a, false)
-  await a.locator('.awr-unsaved').getByRole('button', { name: 'Try again' }).click()
+  // Saving works again and "Try again" is pressed in one go: a failed save is also tried once by
+  // itself some seconds later, and between two steps that could save first and take the button
+  // away before the press.
+  await a
+    .locator('.awr-unsaved')
+    .getByRole('button', { name: 'Try again' })
+    .evaluate((button: HTMLButtonElement) => {
+      ;(window as unknown as { refusePut: boolean }).refusePut = false
+      button.click()
+    })
   await expect(a.getByTestId('replaced-note')).toContainText(RESTORED)
   await expect(users(a)).toHaveText(['first', 'second'])
   await expect(answers(a).last()).toHaveText('Answer: second')
