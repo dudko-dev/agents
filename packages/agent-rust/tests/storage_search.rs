@@ -498,6 +498,28 @@ async fn a_text_that_comes_back_is_not_embedded_again_until_it_is_pruned() {
     assert_eq!(search.index().without_vector(9).len(), 1);
 }
 
+/// The contract's case of this has paragraphs so long that the hard limit cuts them in the same
+/// places; these are short enough to fit in one piece.
+#[test]
+fn a_piece_is_closed_at_a_blank_line_once_it_has_its_target() {
+    let text = ["a".repeat(700), "b".repeat(600), "c".repeat(100)];
+    let [a, b, c] = text;
+    let pieces = cut_file(&format!("{a}\n\n{b}\n\n{c}"), TextFormat::Text);
+    let ranges: Vec<_> = pieces.iter().map(|p| (p.from, p.to)).collect();
+    assert_eq!(ranges, [(1, 3), (5, 5)]);
+}
+
+/// A comment may hold a `>`, which would end a tag.
+#[test]
+fn a_comment_of_html_is_gone_whole() {
+    let pieces = cut_file("<!-- a > hidden -->\nshown", TextFormat::Html);
+    let text: String = pieces.iter().map(|p| p.text.as_str()).collect();
+    assert!(
+        text.contains("shown") && !text.contains("hidden"),
+        "{text:?}"
+    );
+}
+
 #[test]
 fn what_is_no_vector() {
     assert_eq!(unit_vector(&[]), None);

@@ -115,3 +115,28 @@ pub(super) fn cut(mut scored: Vec<Scored>, floor: f64) -> Vec<Scored> {
     scored.truncate(CANDIDATES);
     scored
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn meaning_brings_in_only_so_many_pieces() {
+        let scored = (0..CANDIDATES + 10)
+            .map(|n| Scored {
+                id: n.to_string(),
+                score: 0.9,
+            })
+            .collect();
+        assert_eq!(cut(scored, 0.65).len(), CANDIDATES);
+    }
+
+    #[test]
+    fn each_model_has_its_floor_and_an_unknown_one_the_usual() {
+        assert_eq!(semantic_floor("someone|new-model|768"), 0.65);
+        assert_eq!(semantic_floor("device|embeddinggemma-2@main|768"), 0.75);
+        assert_eq!(semantic_floor("device|embeddinggemma-2|768"), 0.75);
+        // A later model of a longer name is not the one that was measured.
+        assert_eq!(semantic_floor("device|embeddinggemma-20@main|768"), 0.65);
+    }
+}
