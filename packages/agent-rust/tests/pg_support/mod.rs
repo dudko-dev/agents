@@ -160,3 +160,49 @@ pub async fn database() -> Option<String> {
         format!("{base}/{name}?{query}")
     })
 }
+
+/// `server`'s URL with another user and database.
+pub fn url_for(server: &str, user: &str, password: &str, database: &str) -> String {
+    let (scheme, rest) = server.split_once("://").expect("a URL");
+    let (place, query) = rest.split_once('?').unwrap_or((rest, ""));
+    let authority = place.split('/').next().unwrap_or(place);
+    let host = authority.rsplit_once('@').map_or(authority, |(_, h)| h);
+    let query = if query.is_empty() {
+        String::new()
+    } else {
+        format!("?{query}")
+    };
+    format!("{scheme}://{user}:{password}@{host}/{database}{query}")
+}
+
+/// A database as the Postgres storage needs it: UTF8, owned by a maintenance role, with an
+/// application's role that owns nothing. `(the application's URL, the maintenance URL)`, or
+/// `None` as [`database`].
+pub async fn storage_database() -> Option<(String, String)> {
+    let url = database().await?;
+    let place = url.split_once('?').map_or(url.as_str(), |(place, _)| place);
+    let tag = place.rsplit('/').next().expect("a database").to_string();
+    let (client, connection) = tokio_postgres::connect(&url, tokio_postgres::NoTls)
+        .await
+        .expect("connect to the test database");
+    tokio::spawn(connection);
+    let password = uuid::Uuid::new_v4().simple().to_string();
+    let (name, maint, app) = (format!("s_{tag}"), format!("m_{tag}"), format!("a_{tag}"));
+    for statement in [
+        format!("CREATE ROLE {maint} LOGIN PASSWORD '{password}' NOSUPERUSER NOBYPASSRLS"),
+        format!("CREATE ROLE {app} LOGIN PASSWORD '{password}' NOSUPERUSER NOBYPASSRLS"),
+        format!(
+            "CREATE DATABASE {name} OWNER {maint} ENCODING 'UTF8' LC_COLLATE 'C' LC_CTYPE 'C' \
+             TEMPLATE template0"
+        ),
+    ] {
+        client
+            .batch_execute(&statement)
+            .await
+            .expect("set up the database");
+    }
+    Some((
+        url_for(&url, &app, &password, &name),
+        url_for(&url, &maint, &password, &name),
+    ))
+}
