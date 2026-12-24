@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.2.4
+
+_2026-12-24_
 
 - **A base64 file with no padding opens.** `VirtualFile.bytes` and `.text` read an
   `encoding: 'base64'` file as the browser's `atob` does - no `=` needed, ASCII whitespace ignored,

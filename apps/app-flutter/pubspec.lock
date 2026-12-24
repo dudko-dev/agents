@@ -199,14 +199,14 @@ packages:
       path: "../../packages/agent-dart"
       relative: true
     source: path
-    version: "0.2.3"
+    version: "0.2.4"
   dudko_agent_flutter:
     dependency: "direct main"
     description:
       path: "../../packages/agent-flutter"
       relative: true
     source: path
-    version: "0.6.0"
+    version: "0.6.1"
   dudko_agent_flutter_llamadart:
     dependency: "direct main"
     description:
@@ -234,21 +234,21 @@ packages:
       path: "../../packages/agent-store-dart"
       relative: true
     source: path
-    version: "0.1.0"
+    version: "0.1.1"
   dudko_agent_store_indexeddb:
     dependency: "direct main"
     description:
       path: "../../packages/agent-store-indexeddb-dart"
       relative: true
     source: path
-    version: "0.1.0"
+    version: "0.1.1"
   dudko_agent_store_sqlite:
     dependency: "direct main"
     description:
       path: "../../packages/agent-store-sqlite-dart"
       relative: true
     source: path
-    version: "0.1.0"
+    version: "0.1.1"
   fake_async:
     dependency: transitive
     description:
