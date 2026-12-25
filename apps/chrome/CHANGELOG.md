@@ -2,11 +2,12 @@
 
 The extension's own versions (`manifest.json`), newest first. Not published on the site.
 
-## Unreleased
+## 1.6.0 / 2026-12-25
 
 - **Your data moves to a new storage format at the first start.** The panel says "Moving your data
   to the new storage" and opens the chat when it is done. Keep the panel open until then; if it is
-  closed, or Chrome stops, the move goes on the next time you open it.
+  closed, or Chrome stops, the move goes on the next time you open it. With a lot of data the first
+  start can take a few minutes.
 - **Nothing is deleted.** The copy the earlier version kept stays on your device, until "Delete
   everything on this device" or until you remove the extension. So what you delete from now on can
   still be in that copy.

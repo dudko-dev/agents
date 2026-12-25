@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.1.1
+
+_2026-12-25_
 
 - **The memory limit covers what the engine queues outside the guest's heap.** A program that sets
   and clears timers without end no longer grows the process (the queue for the host stays bounded,

@@ -1,3 +1,8 @@
+# 1.8.1 / 2026-12-25
+
+### :bug: Fixes
+- On `@dudko.dev/agent-web-ui` 1.13.0: a run stopped by `loadChat` or `reset` no longer writes into the chat switched to; a session a gateway forgot under a turn no longer leaves the chat running for good
+
 # 1.8.0 / 2026-12-25
 
 ### :tada: Enhancements

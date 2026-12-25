@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
+
+_2026-12-25_
 
 - Storage: a merged chat's total (`messages.saveChat` of a chat another window saved meanwhile)
   lacked the media and decision calls of the turns merged in (`mediaCalls`, `imagesGenerated`,
@@ -72,6 +74,7 @@
 - **Breaking for a `VisitorAuth` written as a full literal:** it has a new public field,
   `allow_thinking`. A visitor's `thinking` is now ignored unless that is set (off by default); an
   operator's is always taken.
+
 Speed of the storage backends; the ports answer as before.
 
 - Postgres: a page of a list in the order of names (files, settings, records, search documents,

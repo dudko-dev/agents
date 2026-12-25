@@ -1,7 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
 
+_2026-12-25_
+
+- **Needs `dudko_agent` 0.3.0**, whose `McpTransportAuth.unauthorized` takes `refused:` (only a host
+  with its own implementation of that interface has to change anything).
 - **Hostile text no longer freezes the chat.** The Markdown parser is linear: a long run of blanks
   or marks in a heading, a list, a quote or a bare address, and a very wide table, could stop the
   app for seconds or far longer. A table's rule line now needs as many cells as its header (GFM); a

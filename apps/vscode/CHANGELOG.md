@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.0 / 2026-12-25
 
 - **Files that start with a byte-order mark** (common in Windows projects): the agent no longer
   reads the mark as a character of the first line, so an edit there does not fail on it, and a
