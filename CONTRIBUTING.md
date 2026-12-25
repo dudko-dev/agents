@@ -79,6 +79,9 @@ wanted.
 - Push a draft as often as needed: a newer run of a pull request cancels the older one.
 - A job that no runner took (macOS often) is not a failure of the change: a run that failed only
   for that is run again once, by itself (`ci-rerun.yml`).
+- `autoupdate.yml` and `claude.yml` merge their own pull requests by `CI result` of the full run
+  they dispatch, with the live model's, CodeQL's and other apps' checks (the skill's watcher with
+  `--merge`, read from `main`), and wait up to three hours for it.
 - A new job goes into `ci-scope.mjs` (which changes run it at each level) and into the `needs` of
   `CI result`, waits for the gate and stops the run like the others; `ci-scope.test.mjs` fails
   until it does.

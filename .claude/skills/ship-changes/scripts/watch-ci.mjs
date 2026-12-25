@@ -13,6 +13,13 @@
  * not the failure), and a newer run of a workflow replaces an older one for the same commit.
  * A job no runner took is run again once its run has ended, up to 10 times. Tested:
  * .github/scripts/watch-ci.test.mjs.
+ *
+ * With `--merge` it is what autoupdate.yml and claude.yml merge by (they read this one file from
+ * main, so it imports nothing but Node). Only the runs they start by hand (ci.yml, live-model.yml),
+ * CodeQL's and other apps' checks count, and a run of ci.yml must be among them. A red answer comes
+ * only when all of them have ended, so that the logs of every failure are there. Runner queues are
+ * waited out (no 40-minute rule), three hours in all, asking once a minute: a workflow's token has
+ * 1000 requests an hour for the whole repository.
  */
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
@@ -22,18 +29,34 @@ const FINE = ['success', 'skipped', 'neutral']
 /** The job that sums the others up: named only when nothing else explains a red run. */
 const VERDICT = 'CI result'
 
+const CI = '.github/workflows/ci.yml'
+// What a merge by a workflow goes by.
+const counts = (run) =>
+  run.path === '.github/workflows/codeql.yml' ||
+  (run.event === 'workflow_dispatch' && [CI, '.github/workflows/live-model.yml'].includes(run.path))
+
 const steps = (job) => job.steps ?? []
 // A job whose own step failed: also when the run's cancellation reached it before it ended.
 const broken = (job) =>
   RED.includes(job.conclusion) || steps(job).some((step) => step.conclusion === 'failure')
 
-/** The newest run of each workflow: an older one of the same commit was replaced by it. */
-export const current = (runs) => {
-  const newest = new Map()
-  for (const run of runs)
-    if (!(newest.get(run.workflow_id)?.id > run.id)) newest.set(run.workflow_id, run)
-  return [...newest.values()]
+// Of several with one key, the one made last.
+const newest = (items, key) => {
+  const found = new Map()
+  for (const item of items) if (!(found.get(key(item))?.id > item.id)) found.set(key(item), item)
+  return [...found.values()]
 }
+
+/**
+ * The newest run of each workflow: an older one of the same commit was replaced by it. A pull
+ * request run that waits for somebody's approval has run nothing and is no verdict: GitHub queues
+ * one for what a bot or a workflow's token pushes.
+ */
+export const current = (runs) =>
+  newest(
+    runs.filter((run) => run.conclusion !== 'action_required'),
+    (run) => run.workflow_id,
+  )
 
 /**
  * @param {object} state
@@ -86,38 +109,52 @@ export const judge = ({ runs, jobs, checks = [] }) => {
 /**
  * @param {object} options
  * @param {(path: string, ...args: string[]) => any} options.api  `gh api` of the repository
- * @param {() => Promise<void>} options.sleep  half a minute
+ * @param {() => Promise<void>} options.sleep  half a minute, a minute for a merge
+ * @param {boolean} [options.merge]  the verdict a workflow merges by
  * @returns {Promise<number>} the exit code
  */
-export const watch = async ({ sha, api, sleep, log = console.log }) => {
+export const watch = async ({ sha, api, sleep, merge = false, log = console.log }) => {
+  const all = (path, key) => api(path, '--paginate', '--slurp').flatMap((page) => page[key])
+  const turns = merge ? 180 : 360
   let tries = 0
   let still = 0
   let before
   let waiting = 'no run has started'
-  for (let turn = 0; turn < 360; turn++) {
+  for (let turn = 0; turn < turns; turn++) {
     if (turn > 0) await sleep()
     let runs, jobs, checks
     try {
-      runs = current(api(`actions/runs?head_sha=${sha}&per_page=100`).workflow_runs)
+      const listed = all(`actions/runs?head_sha=${sha}&per_page=100`, 'workflow_runs')
+      runs = current(merge ? listed.filter(counts) : listed)
       jobs = new Map(
         runs.map((run) => [
           run.id,
-          api(
-            `actions/runs/${run.id}/jobs?filter=latest&per_page=100`,
-            '--paginate',
-            '--slurp',
-          ).flatMap((page) => page.jobs),
+          all(`actions/runs/${run.id}/jobs?filter=latest&per_page=100`, 'jobs'),
         ]),
       )
-      checks = api(`commits/${sha}/check-runs?per_page=100`).check_runs.filter(
-        (check) => check.app?.slug !== 'github-actions',
+      // What other apps report (code scanning, site builds); Actions' own jobs are read above.
+      checks = newest(
+        all(`commits/${sha}/check-runs?per_page=100`, 'check_runs').filter(
+          (check) => check.app?.slug !== 'github-actions',
+        ),
+        (check) => check.name,
       )
     } catch (error) {
       log(`could not ask GitHub: ${error.message.split('\n')[0]}`)
       continue
     }
+    // The run it was dispatched for appears at once; without one there is nothing to wait for.
+    if (merge && turn >= 10 && !runs.some((run) => run.path === CI)) {
+      log(`NO CI RUN: nobody started ${CI} for ${sha}`)
+      return 1
+    }
     const answer = judge({ runs, jobs, checks })
-    if (answer.state === 'green' || answer.state === 'red') {
+    const open = [
+      ...runs.flatMap((run) => jobs.get(run.id).filter((job) => job.status !== 'completed')),
+      ...checks.filter((check) => check.status !== 'completed'),
+    ]
+    const ended = open.length === 0 && runs.every((run) => run.status === 'completed')
+    if (answer.state === 'green' || (answer.state === 'red' && (!merge || ended))) {
       log(answer.message)
       return answer.state === 'green' ? 0 : 1
     }
@@ -128,6 +165,11 @@ export const watch = async ({ sha, api, sleep, log = console.log }) => {
           return 1
         }
         try {
+          // Not for a commit its branch has left: the run again would cancel the newer one's.
+          if (api(`git/ref/heads/${run.head_branch}`).object.sha !== sha) {
+            log(`CANCELLED run ${run.id} ${run.name}: ${run.head_branch} has moved on`)
+            return 1
+          }
           api(`actions/runs/${run.id}/rerun-failed-jobs`, '-X', 'POST')
           log(`run again (no runner took a job): ${run.id} ${run.name}`)
         } catch {
@@ -135,12 +177,10 @@ export const watch = async ({ sha, api, sleep, log = console.log }) => {
         }
       }
     }
-    const open = runs.flatMap((run) =>
-      (jobs.get(run.id) ?? [])
-        .filter((job) => job.status !== 'completed')
-        .map((job) => `${job.status} ${job.name}`),
-    )
-    waiting = open.join(', ') || runs.map((run) => `${run.status} ${run.name}`).join(', ')
+    waiting =
+      open.map((job) => `${job.status} ${job.name}`).join(', ') ||
+      runs.map((run) => `${run.status} ${run.name}`).join(', ')
+    if (merge && turn % 10 === 0) log(`waiting: ${waiting || 'no run has started'}`)
     const seen = JSON.stringify([
       runs.map((run) => [run.id, run.status, run.run_attempt]),
       [...jobs.values()].flat().map((job) => [job.id, job.status]),
@@ -148,27 +188,32 @@ export const watch = async ({ sha, api, sleep, log = console.log }) => {
     ])
     still = seen === before ? still + 1 : 0
     before = seen
-    if (still >= 80) break
+    if (!merge && still >= 80) break
   }
   log(`STUCK: ${waiting || 'no run has started'}`)
   return 2
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const [sha, repo = 'dudko-dev/agents'] = process.argv.slice(2)
+  const args = process.argv.slice(2)
+  const merge = args.includes('--merge')
+  const [sha, repo = process.env.GITHUB_REPOSITORY || 'dudko-dev/agents'] = args.filter(
+    (arg) => arg !== '--merge',
+  )
   if (!/^[0-9a-f]{40}$/.test(sha ?? '')) {
-    console.error('usage: watch-ci.mjs <full head sha> [owner/repo]')
+    console.error('usage: watch-ci.mjs [--merge] <full head sha> [owner/repo]')
     process.exitCode = 2
   } else {
-    const api = (path, ...args) =>
+    const api = (path, ...more) =>
       JSON.parse(
-        execFileSync('gh', ['api', `repos/${repo}/${path}`, ...args], {
+        execFileSync('gh', ['api', `repos/${repo}/${path}`, ...more], {
           encoding: 'utf8',
           maxBuffer: 1 << 26,
           stdio: ['ignore', 'pipe', 'pipe'],
         }) || 'null',
       )
-    const sleep = () => new Promise((resolve) => setTimeout(resolve, 30_000))
-    process.exitCode = await watch({ sha, api, sleep })
+    const pause = merge ? 60_000 : 30_000
+    const sleep = () => new Promise((resolve) => setTimeout(resolve, pause))
+    process.exitCode = await watch({ sha, api, sleep, merge })
   }
 }

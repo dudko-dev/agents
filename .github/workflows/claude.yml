@@ -44,9 +44,10 @@ jobs:
       (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude')) ||
       (github.event_name == 'issues' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))
     runs-on: ubuntu-latest
-    # Claude (capped below) plus up to 20 minutes waiting on the checks it
-    # dispatched. At 30 the wait could be killed before it ever merged.
-    timeout-minutes: 60
+    # Claude (capped below) plus up to three hours waiting on the full run it
+    # dispatched, runner queues included. A shorter limit kills the wait before
+    # it ever merges.
+    timeout-minutes: 240
     permissions:
       contents: write
       pull-requests: write
@@ -234,26 +235,18 @@ jobs:
             echo "PR is no longer open (merged or superseded), nothing to do"
             exit 0
           fi
-          # Poll check-runs, not `gh pr checks`: the approval-gated pull_request
-          # run shows up as a permanently-pending check in the status rollup but
-          # produces no check runs, so this view sees only jobs that really ran.
+          # Not `gh pr checks`: the approval-gated pull_request run shows up there
+          # as a check that stays pending for ever. watch-ci.mjs goes by "CI
+          # result" of the run dispatched above, with the live model's, CodeQL's
+          # and other apps' checks. It is read from main: Claude and the branch's
+          # code have run in this working tree.
           SHA=$(gh pr view "$PR_URL" --json headRefOid --jq .headRefOid)
-          for i in $(seq 1 40); do
-            ALL=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs" --jq .check_runs)
-            # Keep only the newest run of each check name. A check can appear
-            # several times on one commit: autoupdate dispatches CI, then
-            # claude.yml dispatches it again, and CI's concurrency group
-            # cancels the earlier one. Those cancelled leftovers are not a
-            # verdict on the code, but counting them lost a fully green PR.
-            RUNS=$(jq 'group_by(.name) | map(max_by(.id))' <<<"$ALL")
-            TOTAL=$(jq length <<<"$RUNS")
-            PENDING=$(jq '[.[] | select(.status != "completed")] | length' <<<"$RUNS")
-            [ "$TOTAL" -gt 0 ] && [ "$PENDING" -eq 0 ] && break
-            sleep 30
-          done
-          FAILED=$(jq '[.[] | select(.conclusion != null and (.conclusion | IN("success","neutral","skipped") | not))] | length' <<<"$RUNS")
-          echo "checks: total=$TOTAL pending=$PENDING failed=$FAILED"
-          if [ "$TOTAL" -eq 0 ] || [ "$PENDING" -ne 0 ] || [ "$FAILED" -ne 0 ]; then
+          GATE="$(mktemp -d)/watch-ci.mjs"
+          gh api "repos/$GITHUB_REPOSITORY/contents/.claude/skills/ship-changes/scripts/watch-ci.mjs?ref=main" \
+            -H 'Accept: application/vnd.github.raw+json' > "$GATE"
+          set -o pipefail
+          if ! node "$GATE" --merge "$SHA" | tee "$GATE.log"; then
+            WHY=$(grep -m1 -E '^(FAILED|CANCELLED|STUCK|NO )' "$GATE.log" || echo "no verdict")
             # Claude verifies on this runner; CI is the judge. Stopping at the
             # first red CI left every such PR open for good, so feed the CI
             # logs back to a fresh attempt, a bounded number of times. A new
@@ -268,11 +261,11 @@ jobs:
                 -f attempt="$((ATTEMPT + 1))"
             else
               echo "checks are still not green after $ATTEMPT attempts: leaving the PR for a maintainer"
-              gh pr comment "$PR_URL" --body "CI is still red on \`$SHA\` after $ATTEMPT Claude fix attempts (checks: total=$TOTAL pending=$PENDING failed=$FAILED), so this PR is left open for a maintainer. Next week's autoupdate supersedes it if nobody picks it up." || true
+              gh pr comment "$PR_URL" --body "CI is still red on \`$SHA\` after $ATTEMPT Claude fix attempts ($WHY), so this PR is left open for a maintainer. Next week's autoupdate supersedes it if nobody picks it up." || true
             fi
             exit 0
           fi
-          gh pr merge "$PR_URL" --squash --delete-branch
+          gh pr merge "$PR_URL" --squash --delete-branch --match-head-commit "$SHA"
           # GITHUB_TOKEN merges fire no `push` run, so CI never runs on main and
           # the release.yml chained to it never fires. Dispatch it directly;
           # it skips a version npm already has.

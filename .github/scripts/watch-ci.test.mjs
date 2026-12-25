@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 import { current, judge, watch } from '../../.claude/skills/ship-changes/scripts/watch-ci.mjs'
 
 let ids = 100
@@ -96,36 +99,169 @@ test('a newer run of a workflow replaces the older one of the same commit', () =
   assert.deepEqual(runs.map((r) => r.id).toSorted(), [2, 3])
 })
 
-test('the watch: the gate, then the rest, then an end', async () => {
-  const answers = [
-    one(null, job('Gate', null)),
-    one('failure', job('Flutter', 'cancelled', []), job('CI result', 'failure')),
-    one('success', job('Flutter', 'success'), job('CI result', 'success')),
-  ]
-  const posted = []
+// `gh api` of a repository: one look at it per state, the last one for ever.
+const github = (states, { head = 'a', posted = [] } = {}) => {
   let now
-  const api = (path, ...args) => {
+  return (path, ...args) => {
     if (path.startsWith('actions/runs?')) {
-      now = answers.shift() ?? now
-      return { workflow_runs: now.runs }
+      now = states.shift() ?? now
+      return [{ workflow_runs: now.runs }]
     }
     if (args.includes('POST')) return posted.push(path)
-    if (path.includes('/jobs?')) return [{ jobs: now.jobs.get(1) }]
-    return { check_runs: [{ app: { slug: 'github-actions' }, conclusion: 'failure' }] }
+    if (path.startsWith('git/ref/')) return { object: { sha: head } }
+    const jobs = /^actions\/runs\/(\d+)\/jobs/.exec(path)
+    if (jobs) return [{ jobs: now.jobs.get(Number(jobs[1])) }]
+    // Two pages, and GitHub's own jobs among them.
+    const [first = [], second = []] = now.pages ?? []
+    const own = { id: 1, name: 'x', app: { slug: 'github-actions' }, conclusion: 'failure' }
+    return [{ check_runs: [own, ...first] }, { check_runs: second }]
   }
+}
+const look = async (states, options = {}) => {
   const said = []
-  const code = await watch({ sha: 'a', api, sleep: async () => {}, log: (t) => said.push(t) })
-  assert.equal(code, 0, said.join('\n'))
+  let turns = 0
+  const code = await watch({
+    sha: 'a',
+    api: github(states, options),
+    sleep: async () => void turns++,
+    merge: options.merge,
+    log: (line) => said.push(line),
+  })
+  return { code, turns, last: said.at(-1), said }
+}
+const check = (name, conclusion, id = 5) => ({
+  id,
+  name,
+  app: { slug: 'some-app' },
+  status: conclusion ? 'completed' : 'in_progress',
+  conclusion,
+})
+
+test('the watch: the gate, then the rest, then an end', async () => {
+  const posted = []
+  const green = one('success', job('Flutter', 'success'), job('CI result', 'success'))
+  const seen = await look(
+    [
+      one(null, job('Gate', null)),
+      one('failure', job('Flutter', 'cancelled', []), job('CI result', 'failure')),
+      green,
+    ],
+    { posted },
+  )
+  assert.equal(seen.code, 0, seen.said.join('\n'))
   assert.deepEqual(posted, ['actions/runs/1/rerun-failed-jobs'])
-  assert.match(said.at(-1), /^GREEN/)
+  assert.match(seen.last, /^GREEN/)
 
   // Nothing moves: it gives up and says what it waits for.
-  const stuck = one(null, job('Flutter', null))
-  now = stuck
-  answers.length = 0
-  let turns = 0
-  const sleep = async () => void turns++
-  assert.equal(await watch({ sha: 'a', api, sleep, log: (t) => said.push(t) }), 2)
-  assert.equal(said.at(-1), 'STUCK: in_progress Flutter')
-  assert.equal(turns, 80)
+  const stuck = await look([one(null, job('Flutter', null))])
+  assert.equal(stuck.code, 2)
+  assert.equal(stuck.last, 'STUCK: in_progress Flutter')
+  assert.equal(stuck.turns, 80)
+})
+
+test('a job no runner took is not run again for a commit its branch has left', async () => {
+  const posted = []
+  const lost = one('cancelled', job('Gate', 'success'), job('Flutter', 'cancelled', []))
+  const seen = await look([lost], { head: 'b', posted })
+  assert.equal(seen.code, 1)
+  assert.match(seen.last, /^CANCELLED run 1 CI/)
+  assert.deepEqual(posted, [])
+})
+
+test('a check of another app counts on every page, its newest one', async () => {
+  const state = (...pages) => ({
+    ...one('success', job('CI result', 'success')),
+    pages,
+  })
+  const red = await look([state([], [check('CodeQL', 'failure')])])
+  assert.match(red.last, /^FAILED check 5 CodeQL/)
+  const again = await look([state([check('Site', 'failure', 5)], [check('Site', 'success', 6)])])
+  assert.equal(again.code, 0)
+})
+
+test('an approval-gated run is no verdict', async () => {
+  const dispatched = one('success', job('CI result', 'success'))
+  // Newer than the run that counts, of the same workflow, and without a job.
+  dispatched.runs.unshift({ ...run(9, 'action_required'), event: 'pull_request' })
+  dispatched.jobs.set(9, [])
+  assert.deepEqual(
+    current(dispatched.runs).map((r) => r.id),
+    [1],
+  )
+  assert.equal((await look([dispatched])).code, 0)
+})
+
+const CI_PATH = '.github/workflows/ci.yml'
+const dispatched = (id, conclusion, path = CI_PATH) => ({
+  ...run(id, conclusion, path),
+  path,
+  event: 'workflow_dispatch',
+})
+const state = (...entries) => ({
+  runs: entries.map(([entry]) => entry),
+  jobs: new Map(entries.map(([entry, ...jobs]) => [entry.id, jobs])),
+})
+const merge = (states) => look(states, { merge: true })
+
+test('a merge goes by "CI result" of the run started by hand, nothing less', async () => {
+  const ci = [dispatched(2, 'success'), job('CI result', 'success')]
+  // A light run of the pull request, red: not the one a merge goes by; nor enough when green.
+  const light = [
+    { ...run(3, 'failure', CI_PATH), path: CI_PATH, event: 'pull_request' },
+    job('Gate', 'failure'),
+  ]
+  assert.equal((await merge([state(ci, light)])).code, 0)
+  const only = await merge([
+    state([
+      { ...run(3, 'success', CI_PATH), path: CI_PATH, event: 'pull_request' },
+      job('CI result', 'success'),
+    ]),
+  ])
+  assert.equal(only.code, 1)
+  assert.match(only.last, /^NO CI RUN/)
+  assert.equal(only.turns, 10)
+  // The live model and CodeQL, where they ran.
+  for (const path of ['.github/workflows/live-model.yml', '.github/workflows/codeql.yml']) {
+    const red = await merge([state(ci, [dispatched(4, 'failure', path), job('smoke', 'failure')])])
+    assert.equal(red.code, 1, path)
+    assert.match(red.last, /smoke/)
+  }
+  // Without the verdict job: never green.
+  const none = await merge([state([dispatched(2, 'success'), job('Gate', 'success')])])
+  assert.equal(none.code, 2)
+})
+
+test('a merge says red only when everything has ended, and waits out the runner queue', async () => {
+  const half = state([dispatched(2, null), job('Gate', 'failure'), job('Flutter', null)])
+  const done = state([
+    dispatched(2, 'failure'),
+    job('Gate', 'failure'),
+    job('Flutter', 'success'),
+    job('CI result', 'failure'),
+  ])
+  const red = await merge([half, half, done])
+  assert.equal(red.code, 1)
+  assert.equal(red.turns, 2)
+  // Three hours at one look a minute, however long nothing moves.
+  const queued = await merge([state([dispatched(2, null), job('Flutter', null)])])
+  assert.equal(queued.code, 2)
+  assert.equal(queued.turns, 179)
+})
+
+test('guard: autoupdate.yml and claude.yml merge by this script, as main has it', () => {
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
+  const script = '.claude/skills/ship-changes/scripts/watch-ci.mjs'
+  assert.ok(existsSync(join(root, script)))
+  // Read from main it is one file: an import of a neighbour would not be there.
+  for (const [, from] of readFileSync(join(root, script), 'utf8').matchAll(/from '([^']+)'/g))
+    assert.match(from, /^node:/)
+  for (const name of ['autoupdate', 'claude']) {
+    const text = readFileSync(join(root, `.github/workflows/${name}.yml`), 'utf8')
+    assert.ok(text.includes(`contents/${script}?ref=main"`), name)
+    assert.ok(text.includes('node "$GATE" --merge "$SHA"'), name)
+    assert.ok(text.includes('--delete-branch --match-head-commit "$SHA"'), name)
+    assert.doesNotMatch(text, /commits\/\$SHA\/check-runs/, name)
+    // The job outlives the three hours it may wait.
+    assert.ok(Number(/^ {4}timeout-minutes: (\d+)$/m.exec(text)[1]) >= 210, name)
+  }
 })
