@@ -62,3 +62,45 @@ test('the release with the switch is downloaded and the network goes: "Reload" m
     server.close()
   }
 })
+
+test('a lazy import that failed: the page is loaded again for another version, not with no network', async ({
+  page,
+}) => {
+  const served = { build: 'switch' as 'switch' | 'before' | 'down' }
+  const server = await serveBuilds(() => served.build)
+  try {
+    await page.goto(server.url)
+    await page.evaluate(() => navigator.serviceWorker.ready)
+    await page.reload()
+    await expect(
+      page.getByRole('heading', { name: 'Your assistant, in this browser' }),
+    ).toBeVisible()
+    await page.evaluate(() => Object.assign(window, { before: true }))
+    let answered = 0
+    const count = (request: { url: () => string }) => {
+      if (request.url().endsWith('?deployed')) answered++
+    }
+    page.on('requestfinished', count)
+    page.on('requestfailed', count)
+    /** What Vite raises for such an import. */
+    const fail = () =>
+      page.evaluate(() => void window.dispatchEvent(new Event('vite:preloadError')))
+    const samePage = () => page.evaluate(() => 'before' in window).catch(() => false)
+    for (const [times, build] of [
+      [1, 'switch'],
+      [2, 'down'],
+    ] as const) {
+      served.build = build
+      await fail()
+      await expect.poll(() => answered).toBe(times)
+      // A reload would follow the answer at once: a moment for one that should not come.
+      await page.waitForTimeout(1_000)
+      expect(await samePage(), build).toBe(true)
+    }
+    served.build = 'before'
+    await fail()
+    await expect.poll(samePage, { timeout: 30_000 }).toBe(false)
+  } finally {
+    server.close()
+  }
+})

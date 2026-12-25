@@ -39,7 +39,7 @@ const signedIn = captureOAuthReturn()
 // from now on such a change in another tab starts this page again (`state/other-tabs.ts`).
 const replaced = takeReplacedNote()
 followReplacements()
-reloadOnStaleChunks()
+reloadOnStaleChunks(import.meta.env.BASE_URL)
 // The PWA's service worker: the web app's only (an extension's files are its own shell).
 if (host.features.pwa) registerServiceWorker()
 // A worker of a later release asks which build a window is of before it loads one again.

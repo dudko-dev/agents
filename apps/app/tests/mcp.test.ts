@@ -619,7 +619,18 @@ describe('the Content-Security-Policy of /app/*, and what it relies on', () => {
     // `device-chat/gate.ts`: the fetch of "Chat on this device"'s worker - CLOSED until the person agreed to
     // one download, then GET / HEAD of that model's own files only (`tests/device-chat.test.ts`, with
     // mutation checks); the worker and the page's side of it call no `fetch` themselves.
-    assert.deepEqual(callers.sort(), ['device-chat/gate.ts', 'providers/http.ts', 'pwa/sw.ts'])
+    // `stale-chunks.ts`: one question, to the app's own address - whether another version was
+    // deployed, asked after a lazy import failed (`tests/stale-chunks.test.ts`).
+    assert.deepEqual(callers.sort(), [
+      'device-chat/gate.ts',
+      'providers/http.ts',
+      'pwa/sw.ts',
+      'stale-chunks.ts',
+    ])
+    assert.deepEqual(read('stale-chunks.ts').match(/(?<![.\w])fetch\([^,)]*/g), [
+      'fetch(`${base}?deployed`',
+    ])
+    assert.match(read('main.tsx'), /reloadOnStaleChunks\(import\.meta\.env\.BASE_URL\)/)
     assert.match(
       read('device-chat/gate.ts'),
       /if \(!allowed\) throw new DownloadGateError\('closed'\)/,
