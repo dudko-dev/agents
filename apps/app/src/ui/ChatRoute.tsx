@@ -1,6 +1,6 @@
 import '../zod-config.ts'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import type { TuneFocus } from '../nav.ts'
+import { entryOf, type TuneFocus } from '../nav.ts'
 import { thresholdRatioOf, type AgentPrefs, type ModelTunings } from '../agent/tuning.ts'
 import { chatThinkingOf } from '../agent/thinking-levels.ts'
 import type { ThinkingChoice } from '@dudko.dev/agent-web-ui'
@@ -122,6 +122,11 @@ export default function ChatRoute(props: {
   onModels: () => void
   /** A run is going (the update notice waits for it). */
   onRunning: (running: boolean) => void
+  /**
+   * Another screen (Settings, the models) is over the chat, which is kept under it: a run goes on
+   * and a draft stays. Nothing of it is shown, and the address is the screen's.
+   */
+  covered: boolean
   install: ReturnType<typeof useInstall>
   /** What the page shows above the chat (offline, an update ready). */
   banner: React.ReactNode
@@ -225,7 +230,7 @@ export default function ChatRoute(props: {
 
   // The consent mode the user picks in the composer outlives the page. One changed in another tab
   // comes in through the settings (`props.approvalMode`) and is the agent's to take, not to undo.
-  const { onApprovalMode, onRunning } = props
+  const { onApprovalMode, onRunning, covered } = props
   const shownMode = useRef(agent.approvalMode as ToolApprovalMode)
   useEffect(() => {
     const now = agent.approvalMode as ToolApprovalMode
@@ -234,6 +239,7 @@ export default function ChatRoute(props: {
     if (save) onApprovalMode(save)
   }, [agent.approvalMode, props.approvalMode, onApprovalMode])
   useEffect(() => onRunning(agent.isRunning), [agent.isRunning, onRunning])
+  useEffect(() => () => onRunning(false), [onRunning])
 
   // Not once the tab is going away (`isFrozen`: another tab deleted everything or restored a
   // backup, or this one wipes): a write of what this tab read before would bring it back - and the
@@ -317,9 +323,22 @@ export default function ChatRoute(props: {
   }, [chats0.loading, opening])
   // A move of the person's by Back / Forward, counted with the chat's own (`chats.moves`).
   const [popped, setPopped] = useState(0)
+  // The screen over the chat being left by this very Back: its entry named the chat as it was when
+  // the screen opened - the app's own address, for a chat that was saved only since.
+  const uncovering = useRef(covered)
+  useEffect(() => {
+    if (covered) {
+      uncovering.current = true
+      return
+    }
+    const timer = setTimeout(() => (uncovering.current = false))
+    return () => clearTimeout(timer)
+  }, [covered])
   // Back / Forward between chats (the screens' entries are App's).
   useEffect(() => {
-    const onPop = () => {
+    const onPop = (e: PopStateEvent) => {
+      // To a screen over the chat, not to a chat.
+      if ((entryOf(e.state)?.screen.name ?? 'home') !== 'home') return
       setPopped((n) => n + 1)
       const at = address.read()
       const c = chatsRef.current
@@ -337,6 +356,7 @@ export default function ChatRoute(props: {
         return
       }
       if (at.kind === 'home') {
+        if (uncovering.current) return
         // The app's own address is a new chat: shown unless one is shown already.
         if (c.chats.some((x) => x.id === c.currentId)) {
           intent.current = { to: 'new', how: 'replace' }
@@ -356,7 +376,7 @@ export default function ChatRoute(props: {
   const savedHere = chats0.chats.some((x) => x.id === chats0.currentId)
   const shownId = savedHere ? chats0.currentId : undefined
   useEffect(() => {
-    if (chats0.loading || opening !== undefined) return
+    if (covered || chats0.loading || opening !== undefined) return
     const now = address.read()
     const nowId = now.kind === 'chat' ? now.id : undefined
     const asked = intent.current
@@ -365,7 +385,7 @@ export default function ChatRoute(props: {
     const how = asked && asked.to === (shownId ?? 'new') ? asked.how : 'replace'
     address.write(shownId, how)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shownId, chats0.loading, opening])
+  }, [shownId, chats0.loading, opening, covered])
   // What the chat screen gets: the hook's chats, with the person's own moves noted for the
   // address, and "restoring" while the chat the address named is read.
   const chats = useMemo(
@@ -444,8 +464,8 @@ export default function ChatRoute(props: {
   )
 
   // The window fitted to the chat as it appears (before its first paint) and as it goes (once it
-  // is out of the page): no resize tells `watchViewport` that the chat came or left.
-  useLayoutEffect(() => refitViewport(), [])
+  // is out of the page or under a screen): no resize tells `watchViewport` that it came or left.
+  useLayoutEffect(() => refitViewport(), [covered])
   useEffect(() => () => refitViewport(), [])
 
   // The manifest's "New chat" shortcut: /app/?action=new-chat.
@@ -458,7 +478,7 @@ export default function ChatRoute(props: {
   }, [chats0])
 
   return (
-    <div className="app">
+    <div className={covered ? 'app-covered' : 'app'} hidden={covered}>
       {props.banner}
       {notHere && (
         <p className="offline update" role="status" data-testid="chat-not-here">

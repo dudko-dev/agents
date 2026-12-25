@@ -866,6 +866,15 @@ export const App = ({
   }, [close, t])
   // Back in the chat after Close: the focus goes to the message field, once it is there.
   const inChat = screen.name === 'home' && Boolean(operator)
+  // Whether the chat was left with a run going or a message half written (see `chat` below).
+  const chatKept = useRef(false)
+  const wasInChat = useRef(false)
+  if (inChat !== wasInChat.current) {
+    wasInChat.current = inChat
+    chatKept.current =
+      !inChat &&
+      (running || Boolean(document.querySelector<HTMLTextAreaElement>(COMPOSER)?.value.trim()))
+  }
   // Another tab restored a backup while a chat this one could not save is held, and no chat is on
   // screen to save it or to say so (`ChatRoute` does, in the chat): tried from here, else the
   // chat is opened. (With no provider there is no chat to open: the browser asks before the load.)
@@ -899,10 +908,9 @@ export const App = ({
       if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return
       if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
       if (e.target instanceof HTMLSelectElement) return
-      if (
-        document.querySelector('dialog[open], [role="dialog"], [role="menu"], [aria-modal="true"]')
-      )
-        return
+      const open = ['dialog[open]', '[role="dialog"]', '[role="menu"]', '[aria-modal="true"]']
+      // (one of the chat kept under this screen is not on it)
+      if (document.querySelector(open.map((s) => `${s}:not([hidden] *)`).join())) return
       e.preventDefault()
       leave()
     }
@@ -942,251 +950,263 @@ export const App = ({
 
   if (!connections.loaded || !started) return <StartSplash />
 
-  if (screen.name === 'connect' && PROVIDERS[screen.provider].onDevice) {
-    return (
-      <Page install={install} head={head(t('device.title'))}>
-        {banner}
-        <Suspense fallback={<Splash />}>
-          <OnDeviceSetup
-            connected={connected.includes(screen.provider)}
-            onReady={() => connections.connect(screen.provider, {})}
-            onRecheck={() => connections.recheck(screen.provider)}
-            onRemove={() => connections.remove(screen.provider)}
-            onDone={() => open({ name: 'tiers', provider: screen.provider }, true)}
-          />
-        </Suspense>
-      </Page>
-    )
-  }
-
-  if (screen.name === 'connect') {
-    return (
-      <Page
+  // The chat stays mounted under another screen while it has something to lose: an answer being
+  // written (its agent lives there), or a message typed and not sent.
+  const chat = operator && (inChat || chatKept.current) && (
+    <Suspense fallback={<Splash />}>
+      <ChatRoute
+        operator={operator}
+        connected={connected}
+        versions={connections.versions}
+        listings={listings}
+        picks={answering.picks}
+        listing={!all.loaded || all.entries.some((e) => e.refreshing && !e.record)}
+        autoPicks={roles.plain.picks}
+        acrossPicks={connected.length > 1 ? roles.wide.picks : undefined}
+        across={across}
+        chatModel={answering.single}
+        onChatModel={setChatModel}
+        onAuto={setAuto}
+        image={image}
+        pictures={settings.pictures}
+        search={search}
+        decision={decision}
+        voice={routedVoice.voice}
+        voicePending={routedVoice.pending}
+        voiceOn={{
+          speechToText: voice.switches.dictation || voice.switches.voiceMessages,
+          readAloud: voice.switches.readAloud,
+        }}
+        onVoiceSettings={() => {
+          setSettingsTab('voice')
+          open({ name: 'settings' })
+        }}
+        skillsOff={settings.skillsOff}
+        memory={settings.memory}
+        subagents={settings.subagents}
+        features={features}
+        localSearch={settings.localSearch}
+        approvalMode={settings.approvalMode}
+        onApprovalMode={setApprovalMode}
+        tuning={tuningProps}
+        onTune={openTune}
+        thinking={settings.thinking}
+        onThinking={setThinking}
+        onSettings={() => open({ name: 'settings' })}
+        onSearchSettings={() => {
+          setSettingsTab('search')
+          open({ name: 'settings' })
+        }}
+        onModels={() => open({ name: 'tiers', provider: operator })}
+        onRunning={setRunning}
+        covered={!inChat}
         install={install}
-        head={head(
-          isServerProvider(screen.provider) && connected.includes(screen.provider)
-            ? t('srv.editTitle', { server: PROVIDERS[screen.provider].label })
-            : t('key.title', { provider: PROVIDERS[screen.provider].label }),
-        )}
-      >
-        {banner}
-        {isServerProvider(screen.provider) ? (
-          <ServerKeyForm
-            key={screen.provider}
-            provider={screen.provider}
-            connected={connected.includes(screen.provider)}
-            onConnect={(credential) => connect(screen.provider, credential)}
-            onName={(name) => nameServer(screen.provider, name)}
-          />
-        ) : (
-          <KeyForm
-            provider={screen.provider}
-            onConnect={(credential) => connect(screen.provider, credential)}
-          />
-        )}
-      </Page>
-    )
-  }
+        banner={inChat ? banner : null}
+      />
+    </Suspense>
+  )
 
-  if (screen.name === 'models' && ownModels) {
-    const m = viewedModels
-    const { provider } = screen
-    return (
-      <Page
-        install={install}
-        wide
-        head={head(t('tiers.providerTitle', { provider: PROVIDERS[provider].label }))}
-      >
-        {banner}
-        {m.record && roles.inUse.picks ? (
-          <ProviderModelsScreen
-            provider={provider}
-            picks={roles.inUse.picks}
-            fallbacks={roles.inUse.fallbacks}
-            listings={listings}
-            choices={choices}
-            onChoice={setRoleModel}
-            onRoles={() => open({ name: 'tiers', provider })}
-            onContinue={leave}
-            onTune={openTune}
-          />
-        ) : (
-          <Splash />
-        )}
-      </Page>
-    )
-  }
+  const over = (): React.ReactNode => {
+    if (screen.name === 'connect' && PROVIDERS[screen.provider].onDevice) {
+      return (
+        <Page install={install} head={head(t('device.title'))}>
+          {banner}
+          <Suspense fallback={<Splash />}>
+            <OnDeviceSetup
+              connected={connected.includes(screen.provider)}
+              onReady={() => connections.connect(screen.provider, {})}
+              onRecheck={() => connections.recheck(screen.provider)}
+              onRemove={() => connections.remove(screen.provider)}
+              onDone={() => open({ name: 'tiers', provider: screen.provider }, true)}
+            />
+          </Suspense>
+        </Page>
+      )
+    }
 
-  if (screen.name === 'tiers' || screen.name === 'models') {
-    const m = viewedModels
-    return (
-      <Page install={install} wide head={head(t('tiers.title'))}>
-        {banner}
-        {m.record && viewed && roles.inUse.picks ? (
-          <TiersScreen
-            provider={viewed}
-            connected={connected}
-            picks={roles.inUse.picks}
-            fallbacks={roles.inUse.fallbacks}
-            listings={listings}
-            choices={choices}
-            onChoice={setRoleModel}
+    if (screen.name === 'connect') {
+      return (
+        <Page
+          install={install}
+          head={head(
+            isServerProvider(screen.provider) && connected.includes(screen.provider)
+              ? t('srv.editTitle', { server: PROVIDERS[screen.provider].label })
+              : t('key.title', { provider: PROVIDERS[screen.provider].label }),
+          )}
+        >
+          {banner}
+          {isServerProvider(screen.provider) ? (
+            <ServerKeyForm
+              key={screen.provider}
+              provider={screen.provider}
+              connected={connected.includes(screen.provider)}
+              onConnect={(credential) => connect(screen.provider, credential)}
+              onName={(name) => nameServer(screen.provider, name)}
+            />
+          ) : (
+            <KeyForm
+              provider={screen.provider}
+              onConnect={(credential) => connect(screen.provider, credential)}
+            />
+          )}
+        </Page>
+      )
+    }
+
+    if (screen.name === 'models' && ownModels) {
+      const m = viewedModels
+      const { provider } = screen
+      return (
+        <Page
+          install={install}
+          wide
+          head={head(t('tiers.providerTitle', { provider: PROVIDERS[provider].label }))}
+        >
+          {banner}
+          {m.record && roles.inUse.picks ? (
+            <ProviderModelsScreen
+              provider={provider}
+              picks={roles.inUse.picks}
+              fallbacks={roles.inUse.fallbacks}
+              listings={listings}
+              choices={choices}
+              onChoice={setRoleModel}
+              onRoles={() => open({ name: 'tiers', provider })}
+              onContinue={leave}
+              onTune={openTune}
+            />
+          ) : (
+            <Splash />
+          )}
+        </Page>
+      )
+    }
+
+    if (screen.name === 'tiers' || screen.name === 'models') {
+      const m = viewedModels
+      return (
+        <Page install={install} wide head={head(t('tiers.title'))}>
+          {banner}
+          {m.record && viewed && roles.inUse.picks ? (
+            <TiersScreen
+              provider={viewed}
+              connected={connected}
+              picks={roles.inUse.picks}
+              fallbacks={roles.inUse.fallbacks}
+              listings={listings}
+              choices={choices}
+              onChoice={setRoleModel}
+              across={across}
+              onAcross={setAcross}
+              onContinue={leave}
+              onTune={openTune}
+            />
+          ) : (
+            <Splash />
+          )}
+        </Page>
+      )
+    }
+
+    if (screen.name === 'tune') {
+      const raw = all.listings
+        .find((l) => l.provider === screen.provider)
+        ?.models.find((m) => m.id === screen.model)
+      return (
+        <Page install={install} head={head(t('tune.title'))}>
+          {banner}
+          <Suspense fallback={<Splash />}>
+            <ModelTuneScreen
+              key={`${screen.provider}|${screen.model}`}
+              provider={screen.provider}
+              modelId={screen.model}
+              model={raw}
+              tuning={tuningOf(settings.modelTuning, screen.provider, screen.model)}
+              focus={screen.focus}
+              onTune={(patch) => setTuning(screen.provider, screen.model, patch)}
+            />
+          </Suspense>
+        </Page>
+      )
+    }
+
+    if (screen.name === 'settings') {
+      return (
+        <Page install={install} wide head={head(t('set.title'))}>
+          {banner}
+          <SettingsScreen
+            tab={settingsTab}
+            onTab={setSettingsTab}
+            skillsOff={settings.skillsOff}
+            onSkillsOff={setSkillsOff}
+            approvalMode={settings.approvalMode}
+            memory={settings.memory}
+            onMemory={setMemory}
+            subagents={settings.subagents}
+            onSubagents={setSubagents}
+            features={features}
+            onFeatures={setFeatures}
+            localSearch={settings.localSearch}
+            onLocalSearch={setLocalSearch}
+            semantic={semanticSettings}
+            single={answering.single}
+            roles={roles.inUse}
+            decision={decisionSettings}
             across={across}
             onAcross={setAcross}
-            onContinue={leave}
-            onTune={openTune}
+            connected={connected}
+            imageProvider={imageProvider}
+            onImageProvider={setImageProvider}
+            imageDevice={imageDeviceSettings}
+            pictures={settings.pictures}
+            onPictures={setPictures}
+            appearance={settings.appearance}
+            onAppearance={(appearance) => update({ appearance })}
+            search={searchSettings}
+            voice={voice.settings}
+            install={install}
+            answering={answeringProviders}
+            onUse={useForChat}
+            onConnect={(id) => open({ name: 'connect', provider: id })}
+            onRoles={() => operator && open({ name: 'tiers', provider: operator })}
+            onModels={(id) => open({ name: 'models', provider: id })}
+            onRecheck={connections.recheck}
+            onRemove={connections.remove}
+            onDeleteEverything={deleteEverything}
+            advanced={{
+              prefs: settings.agentPrefs ?? {},
+              onPrefs: setPrefs,
+              summarisers,
+              answering: answering.picks?.smart.model.label,
+            }}
           />
-        ) : (
-          <Splash />
-        )}
-      </Page>
-    )
-  }
+        </Page>
+      )
+    }
 
-  if (screen.name === 'tune') {
-    const raw = all.listings
-      .find((l) => l.provider === screen.provider)
-      ?.models.find((m) => m.id === screen.model)
+    if (operator) return null
+
     return (
-      <Page install={install} head={head(t('tune.title'))}>
+      <Page install={install}>
         {banner}
-        <Suspense fallback={<Splash />}>
-          <ModelTuneScreen
-            key={`${screen.provider}|${screen.model}`}
-            provider={screen.provider}
-            modelId={screen.model}
-            model={raw}
-            tuning={tuningOf(settings.modelTuning, screen.provider, screen.model)}
-            focus={screen.focus}
-            onTune={(patch) => setTuning(screen.provider, screen.model, patch)}
-          />
+        <OnboardingIntro />
+        <ProviderPicker
+          connected={connected}
+          onPick={(provider) => open({ name: 'connect', provider })}
+        />
+        <p className="muted small">{t('onb.more')}</p>
+        <Suspense fallback={null}>
+          <RestoreStart open={openRestore} />
         </Suspense>
+        <LegalLinks />
       </Page>
-    )
-  }
-
-  if (screen.name === 'settings') {
-    return (
-      <Page install={install} wide head={head(t('set.title'))}>
-        {banner}
-        <SettingsScreen
-          tab={settingsTab}
-          onTab={setSettingsTab}
-          skillsOff={settings.skillsOff}
-          onSkillsOff={setSkillsOff}
-          approvalMode={settings.approvalMode}
-          memory={settings.memory}
-          onMemory={setMemory}
-          subagents={settings.subagents}
-          onSubagents={setSubagents}
-          features={features}
-          onFeatures={setFeatures}
-          localSearch={settings.localSearch}
-          onLocalSearch={setLocalSearch}
-          semantic={semanticSettings}
-          single={answering.single}
-          roles={roles.inUse}
-          decision={decisionSettings}
-          across={across}
-          onAcross={setAcross}
-          connected={connected}
-          imageProvider={imageProvider}
-          onImageProvider={setImageProvider}
-          imageDevice={imageDeviceSettings}
-          pictures={settings.pictures}
-          onPictures={setPictures}
-          appearance={settings.appearance}
-          onAppearance={(appearance) => update({ appearance })}
-          search={searchSettings}
-          voice={voice.settings}
-          install={install}
-          answering={answeringProviders}
-          onUse={useForChat}
-          onConnect={(id) => open({ name: 'connect', provider: id })}
-          onRoles={() => operator && open({ name: 'tiers', provider: operator })}
-          onModels={(id) => open({ name: 'models', provider: id })}
-          onRecheck={connections.recheck}
-          onRemove={connections.remove}
-          onDeleteEverything={deleteEverything}
-          advanced={{
-            prefs: settings.agentPrefs ?? {},
-            onPrefs: setPrefs,
-            summarisers,
-            answering: answering.picks?.smart.model.label,
-          }}
-        />
-      </Page>
-    )
-  }
-
-  if (operator) {
-    return (
-      <Suspense fallback={<Splash />}>
-        <ChatRoute
-          operator={operator}
-          connected={connected}
-          versions={connections.versions}
-          listings={listings}
-          picks={answering.picks}
-          listing={!all.loaded || all.entries.some((e) => e.refreshing && !e.record)}
-          autoPicks={roles.plain.picks}
-          acrossPicks={connected.length > 1 ? roles.wide.picks : undefined}
-          across={across}
-          chatModel={answering.single}
-          onChatModel={setChatModel}
-          onAuto={setAuto}
-          image={image}
-          pictures={settings.pictures}
-          search={search}
-          decision={decision}
-          voice={routedVoice.voice}
-          voicePending={routedVoice.pending}
-          voiceOn={{
-            speechToText: voice.switches.dictation || voice.switches.voiceMessages,
-            readAloud: voice.switches.readAloud,
-          }}
-          onVoiceSettings={() => {
-            setSettingsTab('voice')
-            open({ name: 'settings' })
-          }}
-          skillsOff={settings.skillsOff}
-          memory={settings.memory}
-          subagents={settings.subagents}
-          features={features}
-          localSearch={settings.localSearch}
-          approvalMode={settings.approvalMode}
-          onApprovalMode={setApprovalMode}
-          tuning={tuningProps}
-          onTune={openTune}
-          thinking={settings.thinking}
-          onThinking={setThinking}
-          onSettings={() => open({ name: 'settings' })}
-          onSearchSettings={() => {
-            setSettingsTab('search')
-            open({ name: 'settings' })
-          }}
-          onModels={() => open({ name: 'tiers', provider: operator })}
-          onRunning={setRunning}
-          install={install}
-          banner={banner}
-        />
-      </Suspense>
     )
   }
 
   return (
-    <Page install={install}>
-      {banner}
-      <OnboardingIntro />
-      <ProviderPicker
-        connected={connected}
-        onPick={(provider) => open({ name: 'connect', provider })}
-      />
-      <p className="muted small">{t('onb.more')}</p>
-      <Suspense fallback={null}>
-        <RestoreStart open={openRestore} />
-      </Suspense>
-      <LegalLinks />
-    </Page>
+    <>
+      {chat}
+      {over()}
+    </>
   )
 }

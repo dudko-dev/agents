@@ -72,9 +72,12 @@ export const entryOf = (state: unknown): Entry | undefined => {
 const TYPED =
   'input:not([type]), input[type="text"], input[type="password"], input[type="url"], textarea'
 
-/** Whether a form under `root` holds text that was typed and not saved (a key, an address, a draft). */
+/**
+ * Whether a form under `root` holds text that was typed and not saved (a key, an address, a
+ * draft). Not one of the chat kept under the screen: it is still there afterwards.
+ */
 export const hasUnsavedInput = (root: ParentNode): boolean =>
-  [...root.querySelectorAll('form')].some((form) =>
+  [...root.querySelectorAll('form:not([hidden] *)')].some((form) =>
     [...form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(TYPED)].some(
       (field) => field.value.trim() !== '',
     ),
