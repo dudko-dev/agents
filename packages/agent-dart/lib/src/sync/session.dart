@@ -540,6 +540,8 @@ SessionRelay? startSessionRelay({
       ended = true;
       post({'t': 'run', 'state': 'idle', if (stopped) 'stopped': true});
       unlisten();
+      // The host's signal keeps no listener for a run that is over.
+      runSignal.dispose();
     },
   );
 }

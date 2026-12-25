@@ -75,10 +75,16 @@ class OpenAICompatibleModel extends LanguageModel {
         : own is String
         ? own
         : (isCustomReasoning(o.reasoning) && o.reasoning != 'none' ? o.reasoning : null);
+    // OpenAI's reasoning models take the output cap as `max_completion_tokens` and refuse
+    // `max_tokens`; a temperature only where the model takes one (the AI SDK's rules).
+    final reasons = providerName == 'openai' && openaiReasoningEfforts(modelId) != null;
+    final noTemperature =
+        _fixedSampling ||
+        (providerName == 'openai' && !openaiChatTakesTemperature(modelId, effort));
     return compact({
       'model': modelId,
-      'max_tokens': o.maxOutputTokens,
-      'temperature': _fixedSampling ? null : o.temperature,
+      reasons ? 'max_completion_tokens' : 'max_tokens': o.maxOutputTokens,
+      'temperature': noTemperature ? null : o.temperature,
       'reasoning_effort': effort,
       // OpenAI's cache routing key (`promptCaching`): OpenAI's own API only - another endpoint
       // may refuse a field it does not know.

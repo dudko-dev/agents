@@ -299,10 +299,19 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
 
               FutureOr<Object?> run() {
                 if (writes == null) return call();
-                return Future.sync(call).then((value) {
-                  recordWrite(writes, name, input, value);
-                  return value;
-                });
+                final signal = options.abortSignal;
+                final settle = beginWrite(writes, name, input);
+                return Future.sync(call).then(
+                  (value) {
+                    settle((output: value));
+                    return value;
+                  },
+                  onError: (Object err, StackTrace stack) {
+                    // A call the step was stopped under has an unknown outcome.
+                    settle(null, signal?.aborted ?? false);
+                    Error.throwWithStackTrace(err, stack);
+                  },
+                );
               }
 
               if (builtin) return run();

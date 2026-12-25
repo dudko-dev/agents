@@ -116,8 +116,17 @@ class ToolLoopResult {
   final String? finishReason;
 }
 
-Future<ToolLoopResult> runToolLoop(LanguageModel model, ToolLoopOptions opts) =>
-    opts.mode == 'prompted' ? _runPrompted(model, opts) : _runNative(model, opts);
+Future<ToolLoopResult> runToolLoop(LanguageModel model, ToolLoopOptions opts) async {
+  // One watchdog for the WHOLE call, let go when it is over.
+  final bound = scopedTimeout(opts.abortSignal, opts.timeoutMs);
+  try {
+    return opts.mode == 'prompted'
+        ? await _runPrompted(model, opts, bound.signal)
+        : await _runNative(model, opts, bound.signal);
+  } finally {
+    bound.done();
+  }
+}
 
 List<String>? _activeOf(ToolLoopOptions o) => o.activeTools?.call();
 
@@ -143,10 +152,13 @@ class NoSuchToolError extends NamedError {
       "Model tried to call unavailable tool '$toolName'. Available tools: ${available.join(', ')}.";
 }
 
-Future<ToolLoopResult> _runNative(LanguageModel model, ToolLoopOptions opts) async {
+Future<ToolLoopResult> _runNative(
+  LanguageModel model,
+  ToolLoopOptions opts,
+  AbortSignal? signal,
+) async {
   final toolCalls = <ToolCall>[];
   final maxSteps = opts.maxSteps ?? 4;
-  final signal = timeoutSignal(opts.abortSignal, opts.timeoutMs);
   final clear = opts.clearToolResults != null
       ? createToolResultClearer(opts.clearToolResults!, opts.callbacks.onToolResultsCleared)
       : null;
@@ -294,13 +306,17 @@ Future<ToolLoopResult> _runNative(LanguageModel model, ToolLoopOptions opts) asy
           }
           final tool = opts.tools[p.call.toolName]!;
           try {
-            final out = await tool.execute!(
-              p.input,
-              ToolCallOptions(
-                toolCallId: p.call.toolCallId,
-                abortSignal: signal,
-                messages: List.unmodifiable(messages),
+            // A tool that does not watch the signal is not waited for once it fires.
+            final out = await unlessAborted(
+              () => tool.execute!(
+                p.input,
+                ToolCallOptions(
+                  toolCallId: p.call.toolCallId,
+                  abortSignal: signal,
+                  messages: List.unmodifiable(messages),
+                ),
               ),
+              signal,
             );
             return (p: p, ok: true, output: out);
           } catch (err) {
@@ -372,7 +388,11 @@ String _toolResultsPrompt(List<ToolCall> results, String newTools, List<String> 
       '- Otherwise emit ONLY the remaining or corrective calls — never repeat a successful call.';
 }
 
-Future<ToolLoopResult> _runPrompted(LanguageModel model, ToolLoopOptions opts) async {
+Future<ToolLoopResult> _runPrompted(
+  LanguageModel model,
+  ToolLoopOptions opts,
+  AbortSignal? signal,
+) async {
   final maxRounds = (opts.maxSteps ?? 4) < 1 ? 1 : (opts.maxSteps ?? 4);
   ToolSet callable() {
     final active = _activeOf(opts);
@@ -384,8 +404,6 @@ Future<ToolLoopResult> _runPrompted(LanguageModel model, ToolLoopOptions opts) a
           };
   }
 
-  // One watchdog for the WHOLE call.
-  final signal = timeoutSignal(opts.abortSignal, opts.timeoutMs);
   final messages = <ModelMessage>[...?opts.messages];
   if (opts.messages == null) messages.add(ModelMessage.user(opts.prompt ?? ''));
   final toolCalls = <ToolCall>[];

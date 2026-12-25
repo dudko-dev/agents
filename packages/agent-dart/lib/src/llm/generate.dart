@@ -9,6 +9,7 @@ import '../abort.dart';
 import '../loop_types.dart';
 import '../parse.dart';
 import '../tools/schema.dart';
+import '../util.dart';
 import 'model.dart';
 
 /// Options shared by the helpers. Give [prompt] OR [messages].
@@ -66,9 +67,25 @@ class GenerateResult {
   final String reasoning;
 }
 
+// One call of the model under [GenerateOptions.timeoutMs], its timer let go when it answered.
+Future<ModelResponse> _bounded(
+  LanguageModel model,
+  GenerateOptions opts, [
+  JsonResponseFormat? responseFormat,
+]) async {
+  final bound = scopedTimeout(opts.abortSignal, opts.timeoutMs);
+  try {
+    return await model.doGenerate(
+      opts.toCall(responseFormat: responseFormat, signal: bound.signal),
+    );
+  } finally {
+    bound.done();
+  }
+}
+
 /// One-shot text generation.
 Future<GenerateResult> generate(LanguageModel model, GenerateOptions opts) async {
-  final r = await model.doGenerate(opts.toCall());
+  final r = await _bounded(model, opts);
   return GenerateResult(
     text: r.text,
     usage: r.usage,
@@ -78,8 +95,14 @@ Future<GenerateResult> generate(LanguageModel model, GenerateOptions opts) async
 }
 
 /// Streaming text generation: the model's parts, under the call's time limit.
-Stream<StreamPart> stream(LanguageModel model, GenerateOptions opts) =>
-    model.doStream(opts.toCall());
+Stream<StreamPart> stream(LanguageModel model, GenerateOptions opts) async* {
+  final bound = scopedTimeout(opts.abortSignal, opts.timeoutMs);
+  try {
+    yield* model.doStream(opts.toCall(signal: bound.signal));
+  } finally {
+    bound.done();
+  }
+}
 
 /// A structured answer that is not the object (unparsable, off the schema, no text).
 class NoObjectGeneratedError implements Exception {
@@ -118,7 +141,7 @@ Future<StructuredResult> generateStructured(
   Map<String, Object?> schema,
   GenerateOptions opts,
 ) async {
-  final r = await model.doGenerate(opts.toCall(responseFormat: JsonResponseFormat(schema: schema)));
+  final r = await _bounded(model, opts, JsonResponseFormat(schema: schema));
   if (r.text.trim().isEmpty) {
     throw NoObjectGeneratedError(
       message: 'No object generated: the model did not return a response.',

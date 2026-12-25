@@ -2,6 +2,8 @@
 // the port of `page-context-shared.ts` and the runner's use of it. The values are written by a
 // page, not by the operator or the user: every guard has a test here (named `guard: ...`).
 
+import 'dart:io';
+
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:test/test.dart';
 
@@ -24,6 +26,23 @@ String userText(ModelCallOptions o) => [
   for (final m in o.messages)
     if (m.role == 'user') m.text,
 ].join('\n');
+
+/// A memory several instances of one app share, so a run has a session relay.
+class SharedMemory implements ContextStore, SharedStore {
+  @override
+  final SyncScope? sync = SyncScope(MemorySyncOrigin().tab(), 'db');
+  final messages = <StoredMessage>[];
+  @override
+  Future<List<StoredMessage>> load(String sessionId) async => List.of(messages);
+  @override
+  Future<void> append(String sessionId, StoredMessage message) async => messages.add(message);
+  @override
+  Future<void> replace(String sessionId, List<StoredMessage> next) async => messages
+    ..clear()
+    ..addAll(next);
+  @override
+  Future<void> clear(String sessionId) async => messages.clear();
+}
 
 void main() {
   group('cleanPageContext', () {
@@ -181,6 +200,42 @@ void main() {
       await agent.run('Go', const RunOptions(context: {'title': 'T', 'token': 'abc123'}));
       for (final o in model.sent) {
         expect('${o.system}\n${userText(o)}', isNot(contains('abc123')));
+      }
+    });
+
+    test('the context reaches the model when the memory is shared (the relay\'s signal)', () async {
+      final model = EchoModel();
+      final agent = await createAgent(
+        AgentConfig(model: model, memory: SharedMemory(), logLevel: 'silent'),
+      );
+      final events = <AgentEvent>[];
+      final result = await agent.run(
+        'What is on this page?',
+        RunOptions(context: {'title': 'ORDER-42'}, onEvent: events.add),
+      );
+      expect(model.sent.any((o) => userText(o).contains('| title: ORDER-42')), isTrue);
+      expect(events.whereType<PageContextEvent>(), hasLength(1));
+      expect(result.pageNote, '(page: ORDER-42)');
+    });
+
+    // The run's options are copied to give them the relay's signal: a field the copy forgets is
+    // lost without a word, only for a host with a shared memory. Read from the source, so a new
+    // field of RunOptions is seen without being named here.
+    test('the copy that takes the relay\'s signal keeps every field of RunOptions', () {
+      final source = File('lib/src/agent/runner.dart').readAsStringSync();
+      final declared = RegExp(r'class RunOptions \{.*?\n\}', dotAll: true).stringMatch(source)!;
+      final fields = [
+        for (final m in RegExp(r'^  final [^;(]*?(\w+);', multiLine: true).allMatches(declared))
+          m.group(1)!,
+      ];
+      expect(fields, containsAll(['signal', 'context', 'onEvent', 'thinking']));
+      final copy = RegExp(
+        r'^RunOptions _withSignal\(.*?^\);',
+        multiLine: true,
+        dotAll: true,
+      ).stringMatch(source)!;
+      for (final f in fields) {
+        expect(copy, contains(f == 'signal' ? '  signal: signal,' : '  $f: o.$f,'), reason: f);
       }
     });
   });

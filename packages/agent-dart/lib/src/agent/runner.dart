@@ -1958,6 +1958,8 @@ class Agent implements HelperAgent {
         }
       }
 
+      // The writes of a step that failed, for the step a revised plan puts in its place.
+      StepWrites? replaced;
       while (remaining.isNotEmpty && iter < cfg.maxIterations) {
         if (isAborted()) return await stop();
         final hit = breach();
@@ -1993,9 +1995,27 @@ class Agent implements HelperAgent {
           escalations: null,
         );
         List<ToolCall> Function() made = () => const [];
+        // The step's writes (tiers.dart): what another attempt at it must not make again. A step
+        // that takes the place of a failed one is such an attempt.
+        final writes = replaced ?? StepWrites();
+        replaced = null;
+        stepWrites = writes;
+        // Set when the step fails: what its summary says of the writes it had made.
+        StepWrites? failedWrites;
+        var lost = '';
         try {
           if (t == null || routed == null) {
-            final out = await executeStep(ctx, text, step, stepNo, total, done);
+            final calls = <ToolCall>[];
+            made = () => calls;
+            final out = await executeStep(
+              ctx,
+              text,
+              step,
+              stepNo,
+              total,
+              done,
+              StepAttempt(calls: calls),
+            );
             bumpUsage(out.usage, 'execute');
             stepResult = out.result;
           } else {
@@ -2008,9 +2028,6 @@ class Agent implements HelperAgent {
                 escalationCount < t.escalation.maxPerRun &&
                 !isAborted() &&
                 breach() == null;
-            if (t.escalation.enabled && nextStrongerTier(tier, t.configured) != null) {
-              stepWrites = StepWrites();
-            }
             for (;;) {
               final calls = <ToolCall>[];
               reached = (
@@ -2070,8 +2087,7 @@ class Agent implements HelperAgent {
               );
               escalations.add(StepEscalation(from: tier, to: next, reason: reason));
               escalationCount += 1;
-              final w = stepWrites;
-              if (w != null) w.attempt += 1;
+              writes.attempt += 1;
               log.info('step $stepNo escalated ${tier.name} → ${next.name} (${reason.wire})');
               emit(
                 StepEscalatedEvent(
@@ -2090,17 +2106,33 @@ class Agent implements HelperAgent {
           // A model that refuses the attachments can't do any step: end the run.
           if (err is AttachmentsNotSupportedError) rethrow;
           emit(ErrorEvent(phase: 'execute', error: errorMessage(err)));
+          final toolCalls = made();
+          // The replanner and the answer are told what the step had already changed.
+          lost = failedStepNote([
+            for (final c in toolCalls)
+              if (c.ok &&
+                  !isReplayedToolOutput(c.output) &&
+                  (c.name == spawnSubagentTool ||
+                      (!builtinNames.contains(c.name) && baseTools[c.name]?.readOnly != true)))
+                WriteCall(c.name, c.input),
+          ], List.of(writes.open));
           stepResult = StepResult(
             step: step,
-            summary: isStepTimeout(err)
-                ? '${errorMessage(err)}\n$timedOutStepNote'
-                : errorMessage(err),
-            toolCalls: made(),
+            // A step its time limit ended may have lost a write it was streaming: say so.
+            summary: [
+              lost.isNotEmpty
+                  ? clipForLog(errorMessage(err), _findingChars ~/ 2)
+                  : errorMessage(err),
+              lost,
+              if (isStepTimeout(err)) timedOutStepNote,
+            ].where((s) => s.isNotEmpty).join('\n'),
+            toolCalls: toolCalls,
             blocked: true,
             tier: reached.tier,
             model: reached.model,
             escalations: reached.escalations,
           );
+          failedWrites = writes;
         } finally {
           currentStep = null;
           stepWrites = null;
@@ -2121,8 +2153,9 @@ class Agent implements HelperAgent {
         final counts = stepResult.toolCalls.isNotEmpty
             ? ' [$applied tool call(s) ok${failed > 0 ? ', $failed failed' : ''}]'
             : '';
+        // The note of a failed step's writes is never what the clip takes out.
         done.add(
-          '${step.description} — ${clipForLog(stepResult.summary, _findingChars)}$counts${stepResult.blocked ? ' [blocked]' : ''}',
+          '${step.description} — ${clipForLog(stepResult.summary, _findingChars + lost.length)}$counts${stepResult.blocked ? ' [blocked]' : ''}',
         );
         for (final c in stepResult.toolCalls) {
           if (!c.ok || builtinNames.contains(c.name)) continue;
@@ -2263,6 +2296,12 @@ class Agent implements HelperAgent {
                 decision.reason,
               ),
             );
+            // The first step of the revised plan stands in for the one that failed: an identical
+            // write there is answered from what that one did.
+            if (failedWrites != null) {
+              failedWrites.attempt += 1;
+              replaced = failedWrites;
+            }
           }
         }
         // The checkpoint: a boundary a resume can pick up from. Not reached after a `finish`
@@ -2409,6 +2448,7 @@ RunOptions _withSignal(RunOptions o, AbortSignal signal) => RunOptions(
   images: o.images,
   files: o.files,
   thinking: o.thinking,
+  context: o.context,
 );
 
 /// `splitComplexityTag` with the parse module's shape.

@@ -20,7 +20,8 @@ class AbortSignal {
   /// A signal that is already aborted.
   factory AbortSignal.aborted([Object? reason]) => AbortSignal._().._abort(reason ?? AbortError());
 
-  /// Aborts after [ms] milliseconds with a [TimeoutError].
+  /// Aborts after [ms] milliseconds with a [TimeoutError]. The timer is pending until then:
+  /// [dispose] the signal when the work it bounds is over.
   factory AbortSignal.timeout(int ms) {
     final s = AbortSignal._();
     s._timer = Timer(Duration(milliseconds: ms), () {
@@ -38,7 +39,7 @@ class AbortSignal {
         s._abort(other.reason ?? AbortError());
         break;
       }
-      other.addListener(() => s._abort(other.reason ?? AbortError()));
+      s._held.add(other.addListener(() => s._abort(other.reason ?? AbortError())));
     }
     return s;
   }
@@ -47,6 +48,8 @@ class AbortSignal {
   Object? _reason;
   Timer? _timer;
   final List<void Function()> _listeners = [];
+  // What lets go of the places on the signals this one follows.
+  final List<void Function()> _held = [];
   Completer<void>? _done;
 
   bool get aborted => _aborted;
@@ -69,6 +72,20 @@ class AbortSignal {
     return () => _listeners.remove(listener);
   }
 
+  /// Let go of the timer and of the places on the signals this one follows, once the work it
+  /// bounded is over: a signal that has not fired by then never does on its own. Without it a
+  /// timer keeps the process alive until it runs out, and a long-lived signal keeps a listener
+  /// for every signal made from it.
+  void dispose() {
+    _timer?.cancel();
+    _timer = null;
+    final held = List.of(_held);
+    _held.clear();
+    for (final release in held) {
+      release();
+    }
+  }
+
   /// Throws [reason] when aborted.
   void throwIfAborted() {
     if (_aborted) throw _reason ?? AbortError();
@@ -78,7 +95,7 @@ class AbortSignal {
     if (_aborted) return;
     _aborted = true;
     _reason = reason;
-    _timer?.cancel();
+    dispose();
     final listeners = List.of(_listeners);
     _listeners.clear();
     for (final l in listeners) {
@@ -111,11 +128,18 @@ class TimeoutError implements Exception {
 }
 
 /// Combine a caller's signal with a timeout so a hung call cannot freeze a run (`timeoutSignal`).
+/// What it returns for a positive [ms] is new: [AbortSignal.dispose] it after the call.
 AbortSignal? timeoutSignal(AbortSignal? signal, int? ms) {
   if (ms == null || ms <= 0) return signal;
   final timeout = AbortSignal.timeout(ms);
   if (signal == null) return timeout;
-  return AbortSignal.any([signal, timeout]);
+  final both = AbortSignal.any([signal, timeout]);
+  if (both.aborted) {
+    timeout.dispose();
+  } else {
+    both._held.add(timeout.dispose);
+  }
+  return both;
 }
 
 /// Wait for [future], or throw the signal's reason when it aborts first.

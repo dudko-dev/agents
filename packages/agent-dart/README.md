@@ -539,9 +539,13 @@ core is here, or has an analogue under "Where the Dart port differs".
 
 - **No AI SDK in Dart**: the tool loop runs the rounds itself (the AI SDK's `streamText` with
   `stopWhen: stepCountIs(n)`), and an invalid tool input or an unknown tool is a failed call the
-  model is shown - as the SDK does.
+  model is shown - as the SDK does. A tool has half a second to wind down after a stop or the
+  time limit; one still going then is no longer waited for, and is, here, a failed call in the
+  step's `toolCalls` (the SDK leaves such a call without a result).
 - **OpenAI** is spoken over Chat Completions (the AI SDK's OpenAI provider defaults to the
   Responses API).
+- **A provider's stream is bounded**: one line or one Server-Sent Event of it takes at most
+  64 MiB, past which the call fails. The SDK has no such bound.
 - **Anthropic structured output and tool choice** follow `@ai-sdk/anthropic` 4.0.115
   (`anthropic_structured.dart`): a model that takes native structured output gets
   `output_config.format` (the schema relaxed as the SDK relaxes it: objects closed, `oneOf` as

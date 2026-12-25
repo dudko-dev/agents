@@ -232,11 +232,63 @@ String toolCallKey(String name, Object? input) {
   }
 }
 
-/// The writes of the step in flight, kept while it may be escalated (`IStepWrites`).
+/// A call by name and arguments: a write that has no result (`IWriteCall`).
+class WriteCall {
+  const WriteCall(this.name, this.input);
+  final String name;
+  final Object? input;
+}
+
+/// The writes of the step in flight (`IStepWrites`). Another attempt at it - on a stronger
+/// tier, or as the step a revised plan puts in the place of one that failed - does not make a
+/// write again that already succeeded in an EARLIER attempt: it gets the earlier result back.
 class StepWrites {
+  /// 0 for the first attempt, +1 per further one.
   int attempt = 0;
   final Map<String, ({int attempt, Object? output})> done = {};
+
+  /// Writes started and not answered. One that never is has an unknown outcome: it is not in
+  /// [done], so it is reported rather than held back.
+  final Set<WriteCall> open = {};
 }
+
+/// Settles a write that was started: with its result, or with none when it failed (it may then
+/// run again). [cutOff]: it failed because the step was stopped under it, so what it did is
+/// unknown and it stays listed.
+typedef SettleWrite = void Function([({Object? output})? result, bool cutOff]);
+
+/// A write is about to run (`beginWrite`): call the returned function once, when it settles.
+SettleWrite beginWrite(StepWrites? writes, String name, Object? input) {
+  if (writes == null) return ([result, cutOff = false]) {};
+  final call = WriteCall(name, input);
+  // The attempt it STARTED in: a late result must not count as the next attempt's own call.
+  final attempt = writes.attempt;
+  writes.open.add(call);
+  return ([result, cutOff = false]) {
+    if (!cutOff) writes.open.remove(call);
+    if (result != null) {
+      writes.done[toolCallKey(name, input)] = (attempt: attempt, output: result.output);
+    }
+  };
+}
+
+const _noteCalls = 8;
+const _noteInputChars = 120;
+
+String _listed(List<WriteCall> calls) => [
+  for (final c in calls.take(_noteCalls)) '${c.name} ${_asText(c.input, _noteInputChars)}',
+  if (calls.length > _noteCalls) 'and ${calls.length - _noteCalls} more',
+].join('; ');
+
+/// What the summary of a step that failed says of the writes it had made, for the replanner and
+/// the answer: '' when it made none (`failedStepNote`, the same words in the siblings).
+String failedStepNote(List<WriteCall> done, List<WriteCall> unfinished) => [
+  if (done.isNotEmpty)
+    '[already done by this step before it failed, do not do it again: ${_listed(done)}]',
+  if (unfinished.isNotEmpty)
+    '[started by this step with no result: whether it took effect is unknown, check before '
+        'doing it again: ${_listed(unfinished)}]',
+].join('\n');
 
 /// The earlier result to hand back instead of running the call, or null to run it.
 ({Object? output})? replayedWrite(StepWrites? writes, String name, Object? input) {

@@ -201,6 +201,162 @@ void main() {
     expect(selectToolMode(ListModel((n, o) => [], provider: 'web-llm'), 'native'), 'native');
   });
 
+  group('a tool that ignores its signal', () {
+    AgentTool deaf(Future<Object?> answer, Completer<void> started) => defineTool(
+      description: 'Never looks at its signal',
+      inputSchema: const {'type': 'object'},
+      execute: (_, _) {
+        started.complete();
+        return answer;
+      },
+    );
+
+    for (final mode in ['native', 'prompted']) {
+      test('guard: a stop is not held by it ($mode)', () async {
+        final answer = Completer<Object?>();
+        final started = Completer<void>();
+        final stop = AbortController();
+        final m = ListModel(
+          (n, o) => mode == 'native'
+              ? [
+                  call('echo', {'v': 'a'}, 'c1'),
+                  call('wait', const {}, 'c2'),
+                  finish('tool-calls'),
+                ]
+              : [
+                  n == 0
+                      ? text('{"actions":[{"tool":"echo","args":{"v":"a"}}]}')
+                      : text('{"actions":[{"tool":"wait","args":{}}]}'),
+                  finish(),
+                ],
+        );
+        final seen = <String>[];
+        final run = runToolLoop(
+          m,
+          ToolLoopOptions(
+            mode: mode,
+            prompt: 'go',
+            tools: {'echo': echo, 'wait': deaf(answer.future, started)},
+            abortSignal: stop.signal,
+            callbacks: ToolLoopCallbacks(onToolResult: (n, o, ok) => seen.add('$n $ok')),
+          ),
+        );
+        unawaited(started.future.then((_) => stop.abort()));
+        if (mode == 'native') {
+          await expectLater(run.timeout(const Duration(seconds: 5)), throwsA(isA<AbortError>()));
+        } else {
+          // The prompted loop ends with what it has, as the browser core's does.
+          await run.timeout(const Duration(seconds: 5));
+        }
+        // What had finished is still reported; the one let go of is a failed call.
+        expect(seen, ['echo true', 'wait false']);
+        // Its late failure is dropped: an unhandled error would fail this test.
+        answer.completeError(StateError('late'));
+        await pumpEventQueue();
+      });
+    }
+  });
+
+  test('a tool that finishes while the run is stopped is recorded as it ended', () async {
+    for (final answer in <FutureOr<Object?> Function(AbortController)>[
+      // Stopped by the tool itself, answering at once.
+      (stop) async {
+        stop.abort();
+        return 'saved';
+      },
+      // One that watches the signal and needs a moment to wind down.
+      (stop) async {
+        stop.abort();
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        return 'saved';
+      },
+    ]) {
+      final stop = AbortController();
+      final m = ListModel((n, o) => [call('save', const {}), finish('tool-calls')]);
+      final seen = <String>[];
+      await expectLater(
+        runToolLoop(
+          m,
+          ToolLoopOptions(
+            mode: 'native',
+            prompt: 'go',
+            tools: {
+              'save': defineTool(
+                description: 'Save',
+                inputSchema: const {'type': 'object'},
+                execute: (_, _) => answer(stop),
+              ),
+            },
+            abortSignal: stop.signal,
+            callbacks: ToolLoopCallbacks(onToolResult: (n, o, ok) => seen.add('$n $o $ok')),
+          ),
+        ),
+        throwsA(isA<AbortError>()),
+      );
+      expect(seen, ['save saved true']);
+    }
+  });
+
+  group('the time limit of a call', () {
+    // Every timer started under [body], to see which are still pending when it is over.
+    Future<List<Timer>> timersOf(Future<void> Function() body) async {
+      final timers = <Timer>[];
+      await runZoned(
+        body,
+        zoneSpecification: ZoneSpecification(
+          createTimer: (self, parent, zone, duration, f) {
+            final timer = parent.createTimer(zone, duration, f);
+            if (duration >= const Duration(seconds: 30)) timers.add(timer);
+            return timer;
+          },
+        ),
+      );
+      return timers;
+    }
+
+    test('leaves no timer and no listener behind once the call is over', () async {
+      final calls = <String, Future<void> Function(LanguageModel, AbortSignal)>{
+        'generate': (m, signal) =>
+            generate(m, GenerateOptions(prompt: 'go', abortSignal: signal, timeoutMs: 60000)),
+        'stream': (m, signal) => stream(
+          m,
+          GenerateOptions(prompt: 'go', abortSignal: signal, timeoutMs: 60000),
+        ).drain<void>(),
+        'runToolLoop': (m, signal) => runToolLoop(
+          m,
+          ToolLoopOptions(
+            mode: 'native',
+            prompt: 'go',
+            tools: {},
+            abortSignal: signal,
+            timeoutMs: 60000,
+          ),
+        ),
+      };
+      for (final MapEntry(key: name, value: run) in calls.entries) {
+        final m = ListModel((n, o) => [text('ok'), finish()]);
+        final outer = AbortController();
+        final timers = await timersOf(() => run(m, outer.signal));
+        expect(timers, isNotEmpty, reason: name);
+        expect(timers.where((t) => t.isActive), isEmpty, reason: name);
+        // Let go of the caller's signal too: it no longer reaches what the call was given.
+        outer.abort();
+        expect(m.sent.single.abortSignal!.aborted, isFalse, reason: name);
+      }
+    });
+
+    test('a signal disposed of does not fire; one that fired lets go by itself', () async {
+      final outer = AbortController();
+      final timers = await timersOf(() async {
+        timeoutSignal(outer.signal, 60000)!.dispose();
+        timeoutSignal(outer.signal, 60000);
+        outer.abort();
+      });
+      expect(timers.length, 2);
+      expect(timers.where((t) => t.isActive), isEmpty);
+    });
+  });
+
   group('wait clock', () {
     test('a deadline does not run while a person is asked', () async {
       final clock = WaitClock();
