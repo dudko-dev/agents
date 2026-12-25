@@ -12,7 +12,8 @@ import { parseMarkdown, type MarkdownBlock } from './parse.js'
  *    - it is nothing but marker characters so far (`#`, `-`, `1.`, `>`, `` ` ``, `|`, `*`, `---`);
  *    - inside a code block, it may be the closing fence (or, still blank, its indent);
  *    - it starts with `|` and may be a table's header (held with the rule line under it, until
- *      that line is complete: then it is a table, or two lines of text).
+ *      that line is complete: then it is a table, or two lines of text);
+ *    - it may be the rule line under a header that does not start with `|`.
  * 2. An inline construct open where the text ends is drawn as if it closed there (`parseMarkdownInline`'s
  *    `tail`): emphasis and code at once, a link as its text until its address is whole; a run of
  *    markers at the very end waits.
@@ -70,6 +71,16 @@ export const markdownSettled = (text: string): string => {
   )
     return cut(2)
   if (lastLine.trimStart().startsWith('|') && !inTable(n - 2)) return cut(1)
+  // The rule line under a header that does not start with `|`: until it has the header's cells it
+  // is no table, and must not show as text or as a rule across meanwhile.
+  if (
+    n >= 2 &&
+    pipes(lines[n - 2]) &&
+    lastLine.includes('-') &&
+    RULE_SO_FAR.test(lastLine) &&
+    !inTable(n - 3)
+  )
+    return cut(1)
   if (lastLine && MARKERS_ONLY.test(lastLine)) return cut(1)
   return text
 }

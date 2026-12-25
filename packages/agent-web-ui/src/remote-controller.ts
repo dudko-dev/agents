@@ -278,6 +278,8 @@ class GatewayError extends Error {
     readonly status: number,
     readonly code: string | undefined,
     message: string,
+    /** The host's headers the request went with, as one string. */
+    readonly sent?: string,
   ) {
     super(message)
     this.name = 'GatewayError'
@@ -407,11 +409,14 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
   let quietTimer: ReturnType<typeof setTimeout> | undefined
   let maxTimer: ReturnType<typeof setTimeout> | undefined
   let holdTimer: ReturnType<typeof setTimeout> | undefined
-  const restored = (): void => {
+  const clearReplayTimers = (): void => {
     if (quietTimer !== undefined) clearTimeout(quietTimer)
     if (maxTimer !== undefined) clearTimeout(maxTimer)
     if (holdTimer !== undefined) clearTimeout(holdTimer)
     quietTimer = maxTimer = holdTimer = undefined
+  }
+  const restored = (): void => {
+    clearReplayTimers()
     if (!restoring) return
     restoring = false
     changed()
@@ -455,7 +460,10 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
   // ── the turn in view ──
   // The state before the turn's start (`turn.started`) and every action of the turn since: a
   // later attempt writing a part again folds the turn once more without the earlier copy.
-  let turn: { number: number; start: AgentUiState; entries: TurnEntry[] } | undefined
+  // `parts`: the lowest attempt that wrote each part, so no event is checked against them all.
+  let turn:
+    | { number: number; start: AgentUiState; entries: TurnEntry[]; parts: Map<string, number> }
+    | undefined
   // The message ids of the turn in view, and what it has shown (an answer).
   let turnIds: string[] = []
   let turnFinal = false
@@ -468,19 +476,23 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
   const turnIsOurs = (): boolean => turnIds.some((id) => sentHere.has(id))
   // `run` calls waiting for their turn's end, by message id.
   const runs = new Map<string, (result: RunResult | undefined) => void>()
+  // The chat in view, counted up by `reset` / `loadChat`: a request made for an earlier one
+  // must not write into this one.
+  let views = 0
 
   const fold = (action: AgentAction, attempt = 0, scope?: string): void => {
     if (turn) {
-      if (
-        scope !== undefined &&
-        turn.entries.some((e) => e.scope === scope && e.attempt < attempt)
-      ) {
-        // A later attempt writes this part again: the earlier copy goes, the turn is folded anew.
-        turn.entries = turn.entries.filter((e) => !(e.scope === scope && e.attempt < attempt))
-        let s = turn.start
-        for (const e of turn.entries) s = agentStateReducer(s, e.action)
-        state = s
-        changed()
+      if (scope !== undefined) {
+        const first = turn.parts.get(scope) ?? attempt
+        if (first < attempt) {
+          // A later attempt writes this part again: the earlier copy goes, the turn is folded anew.
+          turn.entries = turn.entries.filter((e) => !(e.scope === scope && e.attempt < attempt))
+          let s = turn.start
+          for (const e of turn.entries) s = agentStateReducer(s, e.action)
+          state = s
+          changed()
+        }
+        turn.parts.set(scope, first < attempt ? attempt : Math.min(first, attempt))
       }
       turn.entries.push({ action, attempt, ...(scope !== undefined ? { scope } : {}) })
     }
@@ -579,7 +591,7 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
       frameInfo = info()
       turnFinal = false
       apply({ type: 'status', status: 'running' })
-      turn = { number: cursor?.turn ?? 0, start: state, entries: [] }
+      turn = { number: cursor?.turn ?? 0, start: state, entries: [], parts: new Map() }
       const goal = typeof raw.input === 'string' ? raw.input : ''
       fold(event({ type: 'run.start', goal }))
       queueShown()
@@ -608,23 +620,28 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
   }
 
   // ── requests ──
-  const headersFor = async (extra: Record<string, string>): Promise<Headers> => {
-    const given = typeof options.headers === 'function' ? await options.headers() : options.headers
-    const headers = new Headers(given ?? {})
+  /** A request's headers, and the host's own of them as one string (to tell them from others). */
+  const headersFor = async (
+    extra: Record<string, string>,
+  ): Promise<{ headers: Headers; given: string }> => {
+    const host = typeof options.headers === 'function' ? await options.headers() : options.headers
+    const headers = new Headers(host ?? {})
+    const given = JSON.stringify([...headers])
     for (const [k, v] of Object.entries(extra)) headers.set(k, v)
-    return headers
+    return { headers, given }
   }
   const request = async (
     path: string,
     init: { method: 'GET' | 'POST'; body?: unknown; headers?: Record<string, string> },
     signal?: AbortSignal,
   ): Promise<Response> => {
+    const { headers, given } = await headersFor({
+      ...(init.body !== undefined ? { 'content-type': 'application/json' } : {}),
+      ...init.headers,
+    })
     const res = await doFetch(`${base}${path}`, {
       method: init.method,
-      headers: await headersFor({
-        ...(init.body !== undefined ? { 'content-type': 'application/json' } : {}),
-        ...init.headers,
-      }),
+      headers,
       ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
       credentials: options.credentials ?? 'same-origin',
       ...(signal ? { signal } : {}),
@@ -645,12 +662,14 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
       } catch {
         /* no JSON body */
       }
-      throw new GatewayError(res.status, code, message)
+      throw new GatewayError(res.status, code, message, given)
     }
     return res
   }
   const post = async (path: string, body: unknown): Promise<unknown> => {
     const res = await request(path, { method: 'POST', body })
+    // A request is taken again: a stream that was refused may be too.
+    if (denied !== undefined) reopen()
     try {
       return await res.json()
     } catch {
@@ -673,8 +692,11 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
   let serverRetry = 0
   // Which open: a newer one (another session, dispose) makes an older one's frames moot.
   let streamGeneration = 0
+  // The host's headers the stream was refused with (400 / 401 / 403): not asked for with the same.
+  let denied: string | undefined
 
   const closeStream = (): void => {
+    denied = undefined
     streamGeneration += 1
     streamAbort?.abort()
     streamAbort = undefined
@@ -685,10 +707,25 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
     if (disposed || generation !== streamGeneration || retryTimer !== undefined) return
     const delay = Math.min(maxWait, Math.max(wait, serverRetry))
     wait = Math.min(maxWait, Math.max(minWait, wait * 2) || minWait)
-    retryTimer = setTimeout(() => {
+    retryTimer = setTimeout(async () => {
       retryTimer = undefined
+      if (denied !== undefined) {
+        const now = await headersFor({}).then(
+          (h) => h.given,
+          () => denied,
+        )
+        if (now === denied) return scheduleReconnect(generation)
+      }
       if (generation === streamGeneration) void openStream(generation)
     }, delay)
+  }
+  /** Ask for the stream at once, whatever was waited for (nothing when one is open). */
+  const reopen = (): void => {
+    if (disposed || !sessionId) return
+    if (retryTimer !== undefined) clearTimeout(retryTimer)
+    retryTimer = undefined
+    wait = minWait
+    void openStream()
   }
   const openStream = async (generation = streamGeneration): Promise<void> => {
     const sid = sessionId
@@ -711,6 +748,7 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
       )
       const reader = res.body?.getReader()
       if (!reader) throw new Error('the event stream has no body')
+      denied = undefined
       quietSoon()
       cancelBody = () => void reader.cancel().catch(() => {})
       if (ac.signal.aborted) cancelBody()
@@ -747,14 +785,17 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
         if (err instanceof GatewayError && err.status === 404) {
           // The gateway does not know the session (any more): a new one starts with the next
           // message.
-          forgetSession()
+          loseSession()
           return
         }
         if (
           err instanceof GatewayError &&
           (err.status === 400 || err.status === 401 || err.status === 403)
         ) {
-          sayError(err)
+          // Said once. Asked for again when the host's headers are others, a request is taken,
+          // the session is another, or at `reload()`.
+          if (denied === undefined) sayError(err)
+          denied = err.sent
         }
       }
     } finally {
@@ -783,7 +824,25 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
     lastCursor = undefined
     turn = undefined
     turnIds = []
+    turnFinal = false
     setSession(undefined)
+  }
+  // The session is gone: under a turn too, whose end will never come. It ends here - what was
+  // asked of the person is closed, the words no turn took come back to be sent again.
+  const loseSession = (): void => {
+    const running = state.status === 'running'
+    const left = waiting.map((w) => w.text)
+    const view = views
+    forgetSession()
+    // (`onSessionId` may have reset the chat: nothing of the old one belongs to it then.)
+    if (!running || view !== views) return
+    waiting = []
+    answering.clear()
+    for (const [id, done] of runs) (runs.delete(id), done(undefined))
+    fold(event({ type: 'stopped' }))
+    if (left.length > 0) fold({ type: 'undelivered', texts: [...state.undelivered, ...left] })
+    apply({ type: 'status', status: 'ready' })
+    sayError(new Error('the agent’s server no longer knows this conversation: the turn is lost'))
   }
 
   // ── the methods ──
@@ -804,6 +863,7 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
     if (!text.trim()) return undefined
     const id = newMessageId()
     const shown = runOptions?.label?.trim() ? runOptions.label : text
+    const view = views
     apply({ type: 'status', status: 'running' })
     apply({ type: 'submitted', goal: shown })
     waiting.push({ id, text })
@@ -815,8 +875,12 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
         runOptions?.context === false
           ? undefined
           : (runOptions?.context ?? (await pageContexts.collect({ ask: true })))
-      await sendMessage(id, text, context)
+      // `reset` / `loadChat` while the context was read: the words were for the chat that went.
+      if (view === views) await sendMessage(id, text, view, context)
     } catch (err) {
+      // No longer waiting here: the chat went, a turn took the words, or they were given back
+      // already (`stop`, a lost session).
+      if (!waiting.some((w) => w.id === id)) return ended
       runs.delete(id)
       waiting = waiting.filter((w) => w.id !== id)
       // What was shown as sent goes; the words come back to be sent again.
@@ -836,7 +900,12 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
   }
 
   // A message to the session: the first starts one; a session that has ended starts a new one.
-  const sendMessage = async (id: string, text: string, context?: PageContext): Promise<void> => {
+  const sendMessage = async (
+    id: string,
+    text: string,
+    view: number,
+    context?: PageContext,
+  ): Promise<void> => {
     const sid = sessionId
     const withContext = {
       ...(context && Object.keys(context).length ? { context } : {}),
@@ -850,14 +919,15 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
         const gone =
           err instanceof GatewayError &&
           (err.status === 404 || (err.status === 409 && err.code === 'session_ended'))
-        if (!gone || sessionId !== sid) throw err
+        if (!gone || sessionId !== sid || view !== views) throw err
         forgetSession()
       }
     }
     const made = (await post('/sessions', { message: text, id, ...withContext })) as {
       sessionId?: unknown
     }
-    if (disposed) return
+    // `reset` / `loadChat` made meanwhile: the new session is not the one in view.
+    if (disposed || view !== views) return
     if (typeof made?.sessionId !== 'string')
       throw new Error('the agent’s server started no session')
     closeStream()
@@ -900,6 +970,7 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
         throw err
       })
       .catch((err) => {
+        if (!waiting.some((w) => w.id === id)) return
         waiting = waiting.filter((w) => w.id !== id)
         fold({ type: 'undelivered', texts: [...state.undelivered, clean], keepQueued: true })
         sayError(err)
@@ -969,6 +1040,7 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
 
   const reset = (): void => {
     if (disposed) return
+    views += 1
     for (const [id, done] of runs) (runs.delete(id), done(undefined))
     waiting = []
     answering.clear()
@@ -993,9 +1065,7 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
   const dispose = (): void => {
     if (disposed) return
     disposed = true
-    if (quietTimer !== undefined) clearTimeout(quietTimer)
-    if (maxTimer !== undefined) clearTimeout(maxTimer)
-    quietTimer = maxTimer = undefined
+    clearReplayTimers()
     closeStream()
     for (const [id, done] of runs) (runs.delete(id), done(undefined))
     listeners.clear()
@@ -1054,11 +1124,9 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
     forgetSession: async () => {},
     // Opens the stream again at once (after the network came back, say).
     reload: () => {
-      if (disposed || !sessionId) return
-      if (retryTimer !== undefined) clearTimeout(retryTimer)
-      retryTimer = undefined
-      wait = minWait
-      void openStream()
+      // Asked for by hand: a refusal is said again.
+      denied = undefined
+      reopen()
     },
     approve,
     deny,

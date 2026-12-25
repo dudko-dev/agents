@@ -126,6 +126,16 @@ describe('the last line, while it cannot be told what it is', () => {
     // Its rows arrive as rows, the one being written included.
     const [, table] = stream(`Text.\n\n${head}\n${rule}\n| orders | 48\n| ref`)
     assert.equal(table.t === 'table' && table.rows.length, 2)
+    // The same for a header that does not start with `|`: its rule is not one until it has as
+    // many cells, and must not be drawn as text or as a line across on the way.
+    const rules = '---------------- | ---'
+    for (let n = 1; n < '---------------- | -'.length; n++)
+      assert.deepEqual(
+        kinds(stream(`Text.\n\nTable | Rows of it\n${rules.slice(0, n)}`)),
+        ['p', 'p'],
+        rules.slice(0, n),
+      )
+    assert.deepEqual(kinds(stream(`Text.\n\nTable | Rows of it\n${rules}\n`)), ['p', 'table'])
     // A line of pipes that is not a table's header is text as soon as the next line says so.
     assert.deepEqual(kinds(stream('| not a table |\nnext line')), ['p'])
     assert.equal(markdownSettled('| not a table |\nnext line'), '| not a table |\nnext line')

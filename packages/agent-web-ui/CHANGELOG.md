@@ -1,3 +1,11 @@
+# Unreleased
+
+### :bug: Fixes
+- **Markdown: parsing time now grows with the length of the text**, on large and unusual answers too, so that one no longer holds up the tab. With it: a table needs a rule row of as many cells as its header (GFM) and has at most 64 columns (a wider one is text); rows far shorter than the header are padded only as far as their text pays for, and the table ends there; emphasis nests at most 32 deep; a very long line in a list item no longer throws `RangeError`; lines holding U+2028 are read as headings, lists and quotes like any other
+- **Controller: a run stopped by `loadChat` or `reset` no longer writes into the chat switched to.** Its events and its end stay out of the new view (`onEvent` still hears them), and what its record offered as `undelivered` is kept. Words said to it that it never took are offered when that chat is loaded again, until sent or discarded; `reset` drops them with the conversation, and now stops the run
+- **Remote controller: a session the gateway forgot under a turn no longer leaves the chat running for good.** The turn ends stopped, the error says why, the words no turn took come back in `undelivered`, and the next message starts a new session
+- Remote controller: a stream refused with 400, 401 or 403 is said once and not asked for again with the same headers (a request that is accepted, another session or `reload()` open it again). A `reset` or `loadChat` made while a session is being started or a message is leaving is no longer overwritten by it, and a request that fails afterwards says nothing in the new chat. `dispose` during a replay leaves no timer. A long turn is folded in time that grows with its events, not their square
+
 # 1.12.0 / 2026-12-25
 
 ### :tada: Enhancements
