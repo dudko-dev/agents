@@ -313,9 +313,9 @@ const workerFiles = (): Plugin => ({
  * The PWA: `manifest.webmanifest` from the typed manifest (src/pwa/manifest.ts), and the service
  * worker `sw.js` (src/pwa/sw.ts) built as a chunk of its own, then given the build's plan - its
  * version (a hash of every file name, which carry content hashes, and of the page) and the app
- * shell to cache on install: the page, its entry scripts and styles, the icons, and the files the
- * two workers need (`workerFiles`). Provider SDKs and the UI language's chunk are cached when
- * first used instead.
+ * shell to cache on install: the page, its entry scripts and styles, the icons, the files the
+ * two workers need (`workerFiles`), and what an agent on your server loads. The other provider
+ * SDKs and the UI language's chunk are cached when first used instead.
  */
 const appShell = (): Plugin => ({
   name: 'app-shell',
@@ -340,13 +340,13 @@ const appShell = (): Plugin => ({
 
     // The entry page's scripts and styles, followed through their static imports.
     const shell = new Set<string>()
-    const add = (chunk: Rolldown.OutputChunk) => {
-      if (shell.has(chunk.fileName)) return
-      shell.add(chunk.fileName)
-      for (const css of chunk.viteMetadata?.importedCss ?? []) shell.add(css)
+    const add = (chunk: Rolldown.OutputChunk, to = shell) => {
+      if (to.has(chunk.fileName)) return
+      to.add(chunk.fileName)
+      for (const css of chunk.viteMetadata?.importedCss ?? []) to.add(css)
       for (const name of chunk.imports) {
         const next = bundle[name]
-        if (next?.type === 'chunk') add(next)
+        if (next?.type === 'chunk') add(next, to)
       }
     }
     for (const c of chunks) if (c.isEntry && c !== sw) add(c)
@@ -372,6 +372,26 @@ const appShell = (): Plugin => ({
     for (const c of chunks)
       if (/\/src\/switch\/(run\.tsx|known\.ts)$/.test(c.facadeModuleId ?? '')) add(c)
     for (const name of WORKER_FILES) if (bundle[name]) shell.add(name)
+    // What an agent on your server loads as it is built - its SDK (`providers/local.ts`) and the
+    // core's `run_js` sandbox - lazy, so dropped by an update: that server answers with the app's
+    // origin out of reach, and the app has to start its agent from the install.
+    for (const facade of [
+      /\/@ai-sdk\/openai-compatible\/dist\/index\.m?js$/,
+      /\/agent-web\/dist\/sandbox-[\w-]+\.js$/,
+    ]) {
+      const found = chunks.filter((c) => facade.test(c.facadeModuleId ?? ''))
+      if (!found.length)
+        throw new Error(`app-shell: no chunk for an agent on your server: ${facade}`)
+      for (const c of found) add(c)
+    }
+    // The page's own chunks that start "Chat on this device" (`AppHost.deviceChat.load`) are lazy
+    // as its worker is: they go with it (`ShellPlan.deviceChat`). Never a file of the shell: the
+    // last model's deletion takes `deviceChat`'s out of the caches.
+    const chatStart = new Set<string>()
+    for (const c of chunks)
+      if (c.facadeModuleId?.endsWith('/src/device-chat/index.ts')) add(c, chatStart)
+    if (!chatStart.size) throw new Error('app-shell: no chunk for the chat on this device')
+    const chatFiles = [...DEVICE_CHAT_FILES, ...[...chatStart].filter((f) => !shell.has(f))]
 
     const html = bundle['index.html']
     const names = Object.keys(bundle).sort()
@@ -407,7 +427,7 @@ const appShell = (): Plugin => ({
         .filter((m) => m.device === 'webgpu')
         .map((m) => modelPrefix(m))
         .sort(),
-      deviceChat: [...DEVICE_CHAT_FILES]
+      deviceChat: chatFiles
         .filter((f) => bundle[f])
         .sort()
         .map((f) => `${base}${f}`),
@@ -415,18 +435,10 @@ const appShell = (): Plugin => ({
     if (!plan.deviceChat.some((u) => /\/assets\/device-chat\.worker-[\w-]+\.js$/.test(u)))
       throw new Error('app-shell: the chat on this device has no worker in the plan')
     // The size the consent says is kept beside the model (`CHAT_RUNTIME_BYTES`), within 1 %.
-    const chatRuntime = [...DEVICE_CHAT_FILES].reduce((n, f) => {
-      const file = bundle[f]
-      if (!file) return n
-      if (file.type === 'chunk') return n + Buffer.byteLength(file.code)
-      return (
-        n +
-        (typeof file.source === 'string' ? Buffer.byteLength(file.source) : file.source.byteLength)
-      )
-    }, 0)
+    const chatRuntime = chatFiles.reduce((n, f) => n + (bundle[f] ? assetBytes(bundle[f]) : 0), 0)
     if (Math.abs(chatRuntime - CHAT_RUNTIME_BYTES) > CHAT_RUNTIME_BYTES / 100)
       throw new Error(
-        `app-shell: the chat's worker is ${chatRuntime} bytes, CHAT_RUNTIME_BYTES says ${CHAT_RUNTIME_BYTES} (src/device-chat/offline.ts)`,
+        `app-shell: the chat's files are ${chatRuntime} bytes, CHAT_RUNTIME_BYTES says ${CHAT_RUNTIME_BYTES} (src/device-chat/offline.ts)`,
       )
     if (!plan.ondevice.some((u) => u.endsWith('.wasm')))
       throw new Error('app-shell: the on-device runtime has no WebAssembly in the plan')

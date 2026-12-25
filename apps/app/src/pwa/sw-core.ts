@@ -11,7 +11,10 @@ export interface ShellPlan {
   version: string
   /** The app's path, e.g. `/app/`. */
   scope: string
-  /** Same-origin URLs to cache on install: the page, its entry scripts and styles, the workers, the icons. */
+  /**
+   * Same-origin URLs to cache on install: the page, its entry scripts and styles, the workers, the
+   * icons, and what an agent on your server loads.
+   */
   precache: string[]
   /**
    * The on-device models' runtime (its worker's script and chunks - transformers.js,
@@ -35,9 +38,10 @@ export interface ShellPlan {
   g2pModels: string[]
   /**
    * "Chat on this device"'s worker (`device-chat/device-chat.worker.ts`: WebLLM, ~6 MB of
-   * JavaScript): cached on install ONLY while a chat model's download is recorded on the device
-   * (`deviceChatKept`), at a download (`sync-device-chat`), and taken out of the app's caches when
-   * the last one goes - never for everyone.
+   * JavaScript) and the page's chunks that start it (none of the shell's): cached on install ONLY
+   * while a chat model's download is recorded on the device (`deviceChatKept`), at a download
+   * (`sync-device-chat`), and taken out of the app's caches when the last one goes - never for
+   * everyone.
    */
   deviceChat: string[]
 }
