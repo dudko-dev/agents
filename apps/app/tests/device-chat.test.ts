@@ -1373,6 +1373,12 @@ describe('offline across updates: the chat’s worker kept while a chat model is
       vite,
       /if \(Math\.abs\(chatRuntime - CHAT_RUNTIME_BYTES\) > CHAT_RUNTIME_BYTES \/ 100\)/,
     )
-    assert.match(vite, /deviceChat: \[\.\.\.DEVICE_CHAT_FILES\]/)
+    assert.match(vite, /deviceChat: chatFiles\b/)
+    // The worker's files and the page's lazy ones, none of the shell's: the last model's deletion
+    // takes the plan's files out of the caches.
+    assert.match(
+      vite,
+      /const chatFiles = \[\.\.\.DEVICE_CHAT_FILES, \.\.\.\[\.\.\.chatStart\]\.filter\(\(f\) => !shell\.has\(f\)\)\]/,
+    )
   })
 })
