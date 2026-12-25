@@ -1,5 +1,6 @@
 // The site preview's loader (protocol.js has the rules). Framed by Pipeline Studio with a nonce in
-// its address (`#n=<nonce>`): it clears every earlier preview's files, starts the service worker
+// its address (`#n=<nonce>`): it clears this tab's earlier preview's files (and any a day old: another
+// tab's preview stays), starts the service worker
 // (sw.js, scoped to /site-preview/v1/), tells Studio it is ready, takes ONE list of files from
 // its parent on a Studio origin with that nonce, keeps them under a new random session and opens
 // the session's entry page - which the service worker answers, so relative paths resolve. It says
@@ -34,21 +35,40 @@
     return
   }
 
+  // A session's name starts with the second it was made in (8 hex digits), then 96 random bits.
   var sessionId = function () {
-    var bytes = new Uint8Array(16)
+    var bytes = new Uint8Array(12)
     crypto.getRandomValues(bytes)
-    var out = ''
+    var out = ('0000000' + Math.floor(Date.now() / 1000).toString(16)).slice(-8)
     for (var i = 0; i < bytes.length; i++) out += (bytes[i] + 0x100).toString(16).slice(1)
     return out
   }
 
-  // Nothing of an earlier preview is kept: every cache of the previews goes first.
+  // This tab's last session: sessionStorage is one per tab.
+  var LAST = 'site-preview-v1-session'
+  var lastSession = function (id) {
+    try {
+      if (id) sessionStorage.setItem(LAST, id)
+      return sessionStorage.getItem(LAST)
+    } catch (e) {
+      return null // no storage: the age alone clears
+    }
+  }
+
+  // This tab's earlier preview goes first, and every one a day old. The rest may be on screen in
+  // another tab of Studio.
+  var KEEP_SECONDS = 24 * 60 * 60
   var clear = function () {
+    var own = P.CACHE_PREFIX + lastSession()
+    var now = Date.now() / 1000
     return caches.keys().then(function (names) {
       return Promise.all(
         names
           .filter(function (n) {
-            return n.indexOf(P.CACHE_PREFIX) === 0
+            if (n.indexOf(P.CACHE_PREFIX) !== 0) return false
+            var age = now - parseInt(n.substr(P.CACHE_PREFIX.length, 8), 16)
+            // Not a time of ours (a name of an earlier form) is old too.
+            return n === own || !(age > -60 && age < KEEP_SECONDS)
           })
           .map(function (n) {
             return caches.delete(n)
@@ -65,6 +85,7 @@
     taken = true
     window.removeEventListener('message', onMessage)
     var id = sessionId()
+    lastSession(id)
     var base = new URL('s/' + id + '/', location.href)
     caches
       .open(P.CACHE_PREFIX + id)

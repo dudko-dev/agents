@@ -382,8 +382,21 @@ test("guard: the service worker answers a session's files with its OWN headers",
 
 // ── The loader ───────────────────────────────────────────────────────────────────────────
 
-const loader = (hash = `#n=${NONCE}`, framed = true, seed: string[] = []) => {
-  const caches = fakeCaches()
+/** sessionStorage of one tab. */
+const tabStorage = () => {
+  const items = new Map<string, string>()
+  return {
+    getItem: (k: string) => items.get(k) ?? null,
+    setItem: (k: string, v: string) => void items.set(k, v),
+  }
+}
+
+const loader = (
+  hash = `#n=${NONCE}`,
+  framed = true,
+  seed: string[] = [],
+  { caches = fakeCaches(), sessionStorage = tabStorage() } = {},
+) => {
   for (const name of seed) caches.store.set(name, new Map())
   const posted: { message: any; origin: string }[] = []
   const listeners = new Map<string, (e: any) => void>()
@@ -392,6 +405,7 @@ const loader = (hash = `#n=${NONCE}`, framed = true, seed: string[] = []) => {
   const registered: unknown[] = []
   const ctx: any = {
     caches,
+    sessionStorage,
     URL,
     Request,
     Response,
@@ -429,6 +443,39 @@ test('the loader: earlier previews cleared, the worker started, then ready - to 
       origin: STUDIO,
     },
   ])
+})
+
+/** A loader in the given tab, handed a site: the name of the cache it made. */
+const preview = async (tab: { caches: any; sessionStorage: any }) => {
+  const before = [...tab.caches.store.keys()]
+  const l = loader(`#n=${NONCE}`, true, [], tab)
+  await l.settle()
+  l.listeners.get('message')!({ source: l.studio, origin: STUDIO, data: filesMessage() })
+  await l.settle()
+  return [...tab.caches.store.keys()].find((n: string) => !before.includes(n)) as string
+}
+
+test("guard: a preview clears its tab's last one, never another tab's", async () => {
+  const caches = fakeCaches()
+  const one = { caches, sessionStorage: tabStorage() }
+  const two = { caches, sessionStorage: tabStorage() }
+  const first = await preview(one)
+  const other = await preview(two)
+  assert.deepEqual([...caches.store.keys()], [first, other], "the first tab's is still there")
+  const again = await preview(one)
+  assert.deepEqual([...caches.store.keys()], [other, again])
+})
+
+test('a preview a day old, or one not named by its time, is cleared by any tab', async () => {
+  const name = (secondsAgo: number) =>
+    `site-preview-v1-${Math.floor(Date.now() / 1000 - secondsAgo)
+      .toString(16)
+      .padStart(8, '0')}${'a'.repeat(24)}`
+  const [young, old] = [name(23 * 3600), name(25 * 3600)]
+  const before = `site-preview-v1-${'f'.repeat(32)}`
+  const l = loader(`#n=${NONCE}`, true, [young, old, before, 'someone-elses-cache'])
+  await l.settle()
+  assert.deepEqual([...l.caches.store.keys()], [young, 'someone-elses-cache'])
 })
 
 test('guard: the loader ignores a message from a wrong origin or window, then takes the right one once', async () => {

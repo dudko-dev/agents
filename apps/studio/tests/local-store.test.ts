@@ -4,7 +4,7 @@
 import 'fake-indexeddb/auto'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { IDBFactory } from 'fake-indexeddb'
+import { IDBFactory, IDBIndex, IDBObjectStore } from 'fake-indexeddb'
 import { emptyPipelineDocument } from '@dudko.dev/agent-web-ui/pipeline-format'
 import {
   DB_VERSION,
@@ -104,16 +104,46 @@ test('runs: newest first, per pipeline, the oldest dropped past the cap; state k
   assert.equal((await s.run('other'))!.status, 'failed')
 })
 
+test('runs: pruned by their keys alone - writing a run reads no run', async (t) => {
+  const s = fresh()
+  for (let i = 0; i < RUNS_KEPT; i++) await s.putRun(run(`r${i}`, 'alpha', i))
+  // Every read of the runs store that answers a record.
+  const read: string[] = []
+  for (const proto of [IDBIndex.prototype, IDBObjectStore.prototype]) {
+    for (const m of ['get', 'getAll', 'openCursor'] as const) {
+      const original = proto[m] as (...args: unknown[]) => unknown
+      t.mock.method(proto, m, function (this: any, ...args: unknown[]) {
+        if ((this.objectStore ?? this).name === 'runs') read.push(m)
+        return original.apply(this, args)
+      })
+    }
+  }
+  await s.putRun(run('newest', 'alpha', RUNS_KEPT))
+  assert.deepEqual(read, [])
+  t.mock.restoreAll()
+  assert.equal(await s.run('r0'), undefined)
+  assert.equal((await s.runs('alpha')).length, RUNS_KEPT)
+})
+
 test('a run left running by a page that went away is interrupted; the live one is not', async () => {
   const s = fresh()
   await s.putRun(run('stale', 'alpha', 1, 'running'))
   await s.putRun(run('live', 'alpha', 2, 'running'))
   await s.putRun(run('fine', 'alpha', 3, 'done'))
-  assert.equal(await s.interruptStale((id) => id === 'live'), 1)
+  // Asked through a promise, as the Web Lock of another tab's run is.
+  assert.equal(await s.interruptStale(async (id) => id === 'live'), 1)
   assert.equal((await s.run('stale'))!.status, 'interrupted')
   assert.ok((await s.run('stale'))!.endedAt)
   assert.equal((await s.run('live'))!.status, 'running')
   assert.equal((await s.run('fine'))!.status, 'done')
+  // One that ends while it is asked about keeps how it ended.
+  await s.putRun(run('ending', 'alpha', 4, 'running'))
+  const marked = await s.interruptStale(async (id) => {
+    if (id === 'ending') await s.putRun(run('ending', 'alpha', 4, 'done'))
+    return id === 'live'
+  })
+  assert.equal(marked, 0)
+  assert.equal((await s.run('ending'))!.status, 'done')
 })
 
 test('remove: the pipeline, its versions and its runs', async () => {
