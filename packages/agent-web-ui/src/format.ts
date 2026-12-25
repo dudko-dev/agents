@@ -1,4 +1,18 @@
-/** Compact one-line preview of a tool input/output value, truncated. */
+/**
+ * `text` with its runs of whitespace as one space, trimmed - for a text much longer than `max`, a
+ * beginning of that which is still longer than `max`: a preview does not read all of a long text.
+ */
+const collapsed = (text: string, max: number): string => {
+  for (let take = max > 0 ? max * 2 + 16 : Infinity; ; take *= 4) {
+    const out = text.slice(0, take).replace(/\s+/g, ' ').trim()
+    if (out.length > max || !(take < text.length)) return out
+  }
+}
+
+/**
+ * Compact one-line preview of a tool input/output value, truncated. An object is serialised whole
+ * each time: keep the result when the same value is drawn again (`useMemo` by the value).
+ */
 export const previewValue = (value: unknown, max = 140): string => {
   if (value === undefined) return ''
   let text: string
@@ -10,7 +24,7 @@ export const previewValue = (value: unknown, max = 140): string => {
       text = String(value)
     }
   }
-  text = text.replace(/\s+/g, ' ').trim()
+  text = collapsed(text, max)
   return text.length > max ? `${text.slice(0, max - 1)}…` : text
 }
 

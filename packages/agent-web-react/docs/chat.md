@@ -126,6 +126,10 @@ still shows the turn as interrupted.
   the other tabs which chat it was (a `host` notice of the namespace `chat-draft`, not a `chats`
   one; a tab reads that one record once), and leaves `revision` as it is - so an index keyed on it
   does nothing until the run ends.
+- A save of a settled chat reads one chat too: its line is made from the record written (and a
+  notice from another tab reads the chat it names). The whole list is read at mount, after a
+  clear, and when the number of saved chats is not the list's (chats put or deleted through the
+  store in this tab, past the hook). A store of your own is asked for `list()`, as before.
 
 After a reload a message that was waiting is not in the transcript: the composer offers it as **not
 delivered** (`agent.undelivered`), to send again or discard. A request that waited reads as **not
@@ -2626,6 +2630,15 @@ rendering as `fallback`:
   renderFileContent={(file, text) => undefined}
 />
 ```
+
+**When a message is drawn again** — `<MessageList>` keeps what it drew of a message until the
+message is another object (the agent's state makes a new one for a message that changed) or a prop
+it can use is another one, so a streamed answer does not redraw a long transcript. A render prop
+that closes over changing state is a new function then, and its messages are drawn again - a
+`useCallback` is not needed to be up to date, it only saves the redraw. What a render prop reads
+from outside React (a mutable object, a ref) is not noticed: close over state, or give the function
+a new identity. `renderMessage` is asked for every message and `renderToolCard` for every tool
+call, at every draw of the list.
 
 **Slots** — `slots={{ header, headerStart, headerEnd, beforeMessages,
 afterMessages, footerStart, sidebar }}` (`header: false` hides it).

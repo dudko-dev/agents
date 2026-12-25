@@ -117,8 +117,9 @@ export interface UseChatHistoryReturn {
    */
   saveNow?: () => Promise<boolean>
   /**
-   * Changes when the list was read again - a chat saved for good, or removed - and not when a
-   * draft moved one line of it: what to watch to read all the chats again.
+   * Changes when a chat was saved for good or removed, here or in another tab, or the list was
+   * read again - and not when a draft moved one line of it: what to watch to read all the chats
+   * again.
    */
   revision?: number
   /** The last chat that could not be deleted (it is still in `chats`). */
@@ -160,6 +161,16 @@ type Written = Awaited<ReturnType<typeof saveChat>>
 /** A `ChatHistoryStore` whose `save` is its own: written in one transaction with the delete check. */
 const savesItself = (store: ChatRecordStore): store is ChatHistoryStore =>
   store instanceof ChatHistoryStore && store.save === ChatHistoryStore.prototype.save
+
+/**
+ * A `ChatHistoryStore` that reads and writes as the class does: a chat's line of the list is
+ * `summaryOf` its record, so the one chat read or written says all that changed. A store with a
+ * `list`, `get` or `save` of its own may list another way: it is asked for the list.
+ */
+const keepsLines = (store: ChatRecordStore): store is ChatHistoryStore =>
+  savesItself(store) &&
+  store.list === ChatHistoryStore.prototype.list &&
+  store.get === ChatHistoryStore.prototype.get
 
 /**
  * One write of a chat, asked at `at`; nothing here deletes. A record that was saved before and is
@@ -393,14 +404,21 @@ export const useChatHistory = (
     [options.store],
   )
   const [chats, setChats] = useState<ChatSummary[]>([])
+  // The list as it was last set: a line is changed in it before the render that shows it.
   const chatsRef = useRef(chats)
-  chatsRef.current = chats
-  const [revision, setRevision] = useState(0)
-  /** The list as it was just read. */
-  const listed = useCallback((list: ChatSummary[]) => {
+  const draw = useCallback((list: ChatSummary[]) => {
+    chatsRef.current = list
     setChats(list)
-    setRevision((n) => n + 1)
   }, [])
+  const [revision, setRevision] = useState(0)
+  /** The list as it now is in the store. */
+  const listed = useCallback(
+    (list: ChatSummary[]) => {
+      draw(list)
+      setRevision((n) => n + 1)
+    },
+    [draw],
+  )
   const [loading, setLoading] = useState(enabled)
   const createdRef = useRef(new Map<string, number>())
   const agentRef = useRef(agent)
@@ -539,6 +557,29 @@ export const useChatHistory = (
   }, [store, listed])
 
   /**
+   * The chat `id` was saved as `record`, or deleted (`undefined`): its line of the list follows,
+   * and no other chat is read. A store of another kind is asked for the list.
+   */
+  const relist = useCallback(
+    async (id: string, record: ChatRecord | undefined) => {
+      if (!keepsLines(store)) return refresh()
+      let count: number
+      try {
+        count = await store.count()
+      } catch {
+        return refresh()
+      }
+      if (storeRef.current !== store) return
+      const others = chatsRef.current.filter((c) => c.id !== id)
+      const list = record ? withLine(others, summaryOf(record)) : others
+      // Chats came or went past this hook (a call of the store's in this tab sends it no notice).
+      if (list.length !== count) return refresh()
+      listed(list)
+    },
+    [store, refresh, listed],
+  )
+
+  /**
    * The agent's memory of a deleted chat goes too; one that could not be cleared is said. A run of
    * it may still write: before the clear that follows it, `from` is asked whether the chat is back.
    */
@@ -636,7 +677,7 @@ export const useChatHistory = (
       if (!record || !record.messages.every(written)) return
       await store.delete(id)
       if (baseRef.current === base) baseRef.current = undefined
-      await refresh()
+      await relist(id, undefined)
     } catch (error) {
       console.warn('[agent-web-react] a message taken back is still saved:', error)
     }
@@ -727,7 +768,7 @@ export const useChatHistory = (
         }
       }
       // Its own line, from what was written: no draft reads all the chats again.
-      setChats((list) => withLine(list, summaryOf(record)))
+      draw(withLine(chatsRef.current, summaryOf(record)))
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [store, kept],
@@ -830,7 +871,7 @@ export const useChatHistory = (
             }
       }
       saved(id, again)
-      await refresh()
+      await relist(id, record)
       // What was saved holds the other tab's turn too: show that.
       if (!merged || quiet || moved || agentRef.current.sessionId !== id) return
       const screen = agentRef.current
@@ -897,7 +938,7 @@ export const useChatHistory = (
     if (out === SKIPPED) return kept.skipped(held, at)
     if (out === GONE) return kept.drop(id)
     saved(id, true)
-    await refresh()
+    await relist(id, out.record)
     const now = agentRef.current
     if (now.sessionId !== id || now.isRunning) return
     // Show what was written, unless the screen has gone on from it.
@@ -1075,10 +1116,10 @@ export const useChatHistory = (
         newChat()
       }
       removingRef.current.delete(id)
-      await refresh()
+      await relist(id, undefined)
       await forgotten
     },
-    [store, kept, stopRetry, newChat, refresh, serially, saveStep, forget],
+    [store, kept, stopRetry, newChat, refresh, relist, serially, saveStep, forget],
   )
   const dismissNotDeleted = useCallback(() => setNotDeleted(undefined), [])
   const dismissNotForgotten = useCallback(() => setNotForgotten(undefined), [])
@@ -1135,9 +1176,11 @@ export const useChatHistory = (
   // when it was saved there - not while something runs here (then once it is over).
   useEffect(() => {
     if (!enabled) return
-    // A burst of notices (a tab saving on every settled turn) is one read, ~100 ms after the last.
+    // A burst of notices (a tab saving on every settled turn) is one read, ~100 ms after the last:
+    // of the chats it names, or of the whole list (a clear, a store of another kind).
     let openSaved: string | undefined
     let all = false
+    const named = new Set<string>()
     // Chats another tab is answering (`CHAT_DRAFT_NOTICE`): each is read alone, once - after that
     // a draft only moves its line, until the list is read again.
     const drafted = new Set<string>()
@@ -1145,11 +1188,29 @@ export const useChatHistory = (
     let active = true
     const moveUp = async (id: string) => {
       const line = read.has(id) ? chatsRef.current.find((c) => c.id === id) : undefined
-      if (line) return setChats((list) => withLine(list, { ...line, updatedAt: Date.now() }))
+      if (line) return draw(withLine(chatsRef.current, { ...line, updatedAt: Date.now() }))
       const record = await store.get(id).catch(() => undefined)
       if (!record || !active) return
       read.add(id)
-      setChats((list) => withLine(list, summaryOf(record)))
+      draw(withLine(chatsRef.current, summaryOf(record)))
+    }
+    /** The lines of the chats a notice named, each read alone: saved again, or gone. */
+    const reline = async (ids: string[]) => {
+      let records: (ChatRecord | undefined)[]
+      try {
+        records = await Promise.all(ids.map((id) => store.get(id)))
+      } catch {
+        return
+      }
+      if (!active) return
+      let list = chatsRef.current
+      ids.forEach((id, i) => {
+        read.delete(id)
+        const record = records[i]
+        list = list.filter((c) => c.id !== id)
+        if (record) list = withLine(list, summaryOf(record))
+      })
+      listed(list)
     }
     const off = followOtherTabs(
       loadAgentCore,
@@ -1164,19 +1225,24 @@ export const useChatHistory = (
         if (change.kind !== 'chats') return false
         if (change.op === 'put' && change.key !== undefined) keptRef.current.restored(change.key)
         if (change.op === 'put' && change.key === agentRef.current.sessionId) openSaved = change.key
-        all = true
+        if (change.op !== 'clear' && change.key !== undefined && keepsLines(store)) {
+          named.add(change.key)
+        } else all = true
         return true
       },
       () => {
         const ids = [...drafted]
         drafted.clear()
-        if (!all) {
-          for (const id of ids) void moveUp(id)
-          return
+        const lines = [...named]
+        named.clear()
+        if (all) {
+          all = false
+          read.clear()
+          void refresh()
+        } else {
+          for (const id of ids) if (!lines.includes(id)) void moveUp(id)
+          if (lines.length > 0) void reline(lines)
         }
-        all = false
-        read.clear()
-        void refresh()
         const key = openSaved
         openSaved = undefined
         const current = agentRef.current
@@ -1192,7 +1258,7 @@ export const useChatHistory = (
       active = false
       off()
     }
-  }, [enabled, store, refresh, reread])
+  }, [enabled, store, refresh, reread, draw, listed])
 
   // Save the open chat whenever its transcript settles (not on every streamed token).
   const { messages, totalUsage, sessionId, isRunning, remote } = agent

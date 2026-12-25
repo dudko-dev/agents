@@ -1,3 +1,12 @@
+# Unreleased
+
+### :bug: Fixes
+- **A merged turn's media and decision calls are in the chat's total.** `mergeChatRecord` added up the token counts only, so `totalUsage` of a chat saved by two windows lacked `mediaCalls`, `imagesGenerated`, `speechCharacters`, `transcriptionSeconds` and `decisionCalls` of the turn merged in
+- `previewValue` collapses the whitespace of a beginning of a long text only, not of all of it (the same result)
+
+### :tada: Enhancements
+- `ChatHistoryStore.count()`: how many chats are saved, none of them read
+
 # 1.12.0 / 2026-12-25
 
 ### :tada: Enhancements
