@@ -17,12 +17,11 @@ on:
   # Lets a maintainer re-run the suite from the Actions tab without pushing.
   workflow_dispatch:
 
-# A newer run of a pull request cancels the older one. Adding any other label must cancel
-# nothing: such a run gets a group of its own, and every job of it is skipped.
+# A newer run of a pull request cancels the older one. Adding a label other than `full-ci` cancels
+# nothing: its run waits behind the one going, and repeats it.
 concurrency:
-  group: >-
-    ${{ github.workflow }} @ ${{ github.event.pull_request.number || github.ref }}${{ github.event.action == 'labeled' && github.event.label.name != 'full-ci' && format(' (label event {0})', github.run_id) || '' }}
-  cancel-in-progress: true
+  group: '${{ github.workflow }} @ ${{ github.event.pull_request.number || github.ref }}'
+  cancel-in-progress: ${{ github.event.action != 'labeled' || github.event.label.name == 'full-ci' }}
 
 permissions:
   contents: read
@@ -37,7 +36,6 @@ permissions:
 jobs:
   checks:
     name: Checks (Node ${{ matrix.node-version }})
-    if: github.event.action != 'labeled' || github.event.label.name == 'full-ci'
     runs-on: ubuntu-latest
     # The site's build compiles the Flutter app (apps/site/scripts/flutter-app.mjs): a few
     # minutes more than the JavaScript alone.
@@ -100,7 +98,6 @@ jobs:
   # (.github/scripts/ci-scope.mjs). A job left out here is skipped on purpose; "CI result" knows.
   changes:
     name: What changed
-    if: github.event.action != 'labeled' || github.event.label.name == 'full-ci'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -855,9 +852,10 @@ jobs:
   # The one check to require, in a branch rule or the merge queue. It runs after every job, also
   # after a failed one, and fails unless each succeeded or was left out on purpose. A cancelled
   # pull request run skips it (waiting for a runner would hold up the run that replaces it); the
-  # merge queue's run is never skipped.
+  # merge queue's run is never skipped. The name is plain text: a job that never ran shows an
+  # expression unexpanded.
   result:
-    name: ${{ github.event.action == 'labeled' && github.event.label.name != 'full-ci' && 'CI result (label event)' || 'CI result' }}
+    name: CI result
     needs:
       - changes
       - checks
@@ -885,9 +883,7 @@ jobs:
       - swarm-cloudflare
       - pipelines
       - support-cloudflare
-    if: >-
-      always() && (github.event_name == 'merge_group' || !cancelled()) &&
-      (github.event.action != 'labeled' || github.event.label.name == 'full-ci')
+    if: always() && (github.event_name == 'merge_group' || !cancelled())
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

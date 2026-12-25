@@ -55,6 +55,8 @@ The `CI` workflow has two levels; `.github/scripts/ci-scope.mjs` decides what ea
 - **A green light run is not the whole suite.** It has no macOS or Windows build, no Firefox or
   WebKit, one Node version and few browser suites. Merge after a full run: through a batch, with
   the label `full-ci`, or through the merge queue.
+- Adding the label `full-ci` starts the full run at once (any other label runs CI once more, after
+  the run that is going).
 - The label `full-ci` also starts the platform builds (`flutter-platforms.yml`,
   `dart-store-platforms.yml`) where the change is theirs.
 - Push a draft as often as needed: a newer run of a pull request cancels the older one.

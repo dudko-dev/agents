@@ -254,7 +254,9 @@ test('guard: ci.yml has the jobs of the plan, each held to it, and "CI result" n
       .filter((id) => id !== 'result')
       .toSorted(),
   )
-  assert.match(jobs.result, /if: >-\n {6}always\(\) && /)
+  assert.match(jobs.result, /^ {4}if: always\(\) && /m)
+  // The name a branch rule requires. Plain text: a cancelled job shows an expression as written.
+  assert.match(jobs.result, /^ {4}name: CI result$/m)
   for (const id of planned.filter((id) => id !== 'checks')) {
     const condition = `if: contains(fromJSON(needs.changes.outputs.jobs || '[]'), '${id}')\n`
     assert.ok(jobs[id].includes(condition), id)
@@ -302,7 +304,12 @@ test('guard: a superseded run of a pull request is cancelled in every workflow',
   for (const name of started) {
     const concurrency = /^concurrency:\n(?: {2}.*\n)+/m.exec(workflow(name))?.[0]
     assert.ok(concurrency, name)
-    assert.match(concurrency, /^ {2}cancel-in-progress: true$/m, name)
+    // ci.yml alone lets a run go on, when a label that changes nothing is added.
+    const cancel =
+      name === 'ci.yml'
+        ? "${{ github.event.action != 'labeled' || github.event.label.name == 'full-ci' }}"
+        : 'true'
+    assert.ok(concurrency.includes(`\n  cancel-in-progress: ${cancel}\n`), name)
     // By number: two forks' branches of one name are not one pull request.
     assert.ok(concurrency.includes('github.event.pull_request.number'), name)
   }
