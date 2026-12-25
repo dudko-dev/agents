@@ -127,9 +127,22 @@ test('a second tab leaves a live run alone; a reload interrupts its own', async 
     return tab.locator('.st-runs tbody tr')
   }
   const other = await context.newPage()
+  // What the second tab writes over a run: the first tab's next write would hide it.
+  await other.addInitScript(() => {
+    const marked: string[] = []
+    Object.assign(window, { marked })
+    const put = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function (value: { status?: string }, key?: IDBValidKey) {
+      if (this.name === 'runs' && value.status === 'interrupted') marked.push(this.name)
+      return put.call(this, value, key)
+    }
+  })
   await other.goto('./')
   const rows = await runsOf(other)
   await expect(rows.first().locator('.st-chip')).toHaveClass(/st-chip--running/)
+  expect(await other.evaluate(() => (window as unknown as { marked: string[] }).marked)).toEqual([])
+  // Still going in the first tab: the second one looked while it was.
+  await expect(status(page)).not.toHaveText('Finished')
   await other.close()
   await expect(status(page)).toHaveText('Finished', { timeout: 60_000 })
 
