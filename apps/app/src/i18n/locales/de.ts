@@ -564,6 +564,9 @@ const de: Catalog = {
   'bk.fl.settings':
     'Eigene Schalter der Flutter-App, erlaubte Webhosts und von Hand eingegebene Modelle.',
   'bk.fl.keysLeft': 'Schlüssel ohne Anbieter hier, ausgelassen: {count}',
+  'bk.unread': 'Ausgelassen, weil eine Wiederherstellung sie nicht übernehmen kann: {count}',
+  'bk.leftOut':
+    'Nicht in der Datei, weil eine Wiederherstellung sie nicht übernehmen würde ({count}): {names}',
   'bk.merge':
     'Chats und Dateien kommen neben Ihre, nichts von Ihnen wird überschrieben. Ein Chat, der in beiden ist, bleibt in seiner neueren Fassung.',
   'bk.keysInside': 'Die Schlüssel sind in dieser Sicherung, geschützt durch eine Passphrase.',

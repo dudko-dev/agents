@@ -556,6 +556,8 @@ const nl: Catalog = {
   'bk.fl.settings':
     'De eigen schakelaars van de Flutter-app, toegestane webhosts en met de hand getypte modellen.',
   'bk.fl.keysLeft': 'Sleutels zonder aanbieder hier, weggelaten: {count}',
+  'bk.unread': 'Weggelaten, omdat terugzetten ze niet kan overnemen: {count}',
+  'bk.leftOut': 'Niet in het bestand, omdat terugzetten ze niet zou overnemen ({count}): {names}',
   'bk.merge':
     'Chats en bestanden komen naast de jouwe en niets van jou wordt overschreven. Een chat die aan beide kanten staat, blijft in zijn nieuwste versie.',
   'bk.keysInside': 'De sleutels zitten in deze back-up, beschermd met een wachtwoordzin.',

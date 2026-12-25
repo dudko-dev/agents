@@ -142,6 +142,11 @@ void main() {
     expect(chatTitle([user('  a\n b  ')]), 'a b');
     expect(chatTitle([user('x' * 80)]).length, 60);
     expect(chatTitle(const []), 'New chat');
+    // Pasted terminal or PDF text leaves no control character in a title.
+    expect(
+      chatTitle([user('\u001b[31mERROR\u001b[0m in the\u0002 build')]),
+      '[31mERROR[0m in the build',
+    );
   });
 
   test('the memory store keeps a session transcript per session', () async {

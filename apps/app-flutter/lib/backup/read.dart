@@ -1,8 +1,9 @@
 // Reading a backup a person picked (the app's `backup/read.ts`): the file is somebody else's
 // bytes. It goes through the demo's ZIP reader (`unzip.dart`: its caps, its refusals) with the
 // backup's caps, every entry must be one a backup has, the manifest must say exactly what the
-// archive holds, and each part is checked whole (`format.dart`) before anything is written. A
-// part that fails is left out WHOLE; what makes the file itself unreadable is a [BackupError].
+// archive holds, and each part is checked (`format.dart`) before anything is written. A part that
+// fails is left out WHOLE (chats and files: one by one, counted); what makes the file itself
+// unreadable is a [BackupError].
 
 import 'dart:convert';
 import 'dart:typed_data';
@@ -81,7 +82,19 @@ Map<String, Uint8List> _unzip(Uint8List archive, bool Function(String name) acce
 }
 
 Part<List<T>>? _counted<T>(Part<List<T>> part, int count) =>
-    part.ok && part.value!.length != count ? Part<List<T>>.fail() : part;
+    part.ok && part.value!.length + part.left != count ? Part<List<T>>.fail() : part;
+
+/// This app's skills: one that a built-in skill has since taken the name of stays out, counted;
+/// the others are checked as the store would keep them.
+Part<List<SkillDraft>> _ownSkills(Object? value, Iterable<String> builtin) {
+  if (value is! List) return const Part.fail();
+  final own = [
+    for (final v in value)
+      if (!(v is Map && builtin.contains(v['name']))) v,
+  ];
+  final part = checkSkills(own, builtin);
+  return part.ok ? Part.ok(part.value!, left: value.length - own.length) : part;
+}
 
 /// Read a backup: the directory, the manifest (another format, or a newer version, refused in
 /// words), the parts. Every file of the workspace is unpacked once here and checked (its size,
@@ -160,17 +173,14 @@ OpenedBackup openBackup(Uint8List archive, {required Iterable<String> builtinSki
 
   final opened = OpenedBackup(manifest, archive)..web = notes;
   if (manifest['chats'] > 0) {
-    final values = <Object?>[];
-    var ok = true;
-    for (var n = 1; n <= manifest['chats'] && ok; n++) {
-      final read = _json(json[chatEntry(n)]);
-      if (read.ok) {
-        values.add(notes != null ? webChat(read.value, notes) : read.value);
-      } else {
-        ok = false;
-      }
-    }
-    opened.chats = ok ? checkChats(values) : const Part.fail();
+    // One that cannot be read is one left out ([checkChats] counts it), not all of them.
+    opened.chats = checkChats([
+      for (var n = 1; n <= manifest['chats']; n++)
+        if (_json(json[chatEntry(n)]) case (ok: true, :final value))
+          notes != null ? webChat(value, notes) : value
+        else
+          null,
+    ]);
   }
   Object? partOf(String entry) {
     final read = _json(json[entry]);
@@ -191,7 +201,7 @@ OpenedBackup openBackup(Uint8List archive, {required Iterable<String> builtinSki
     if (has(Entry.skills)) {
       final v = partOf(Entry.skills);
       opened.skills = _counted(
-        v is _Bad ? const Part.fail() : checkSkills(v, builtinSkills),
+        v is _Bad ? const Part.fail() : _ownSkills(v, builtinSkills),
         manifest['skills'],
       );
     }
@@ -224,7 +234,7 @@ OpenedBackup openBackup(Uint8List archive, {required Iterable<String> builtinSki
         for (final file in unzipEach(
           archive,
           limits: backupUnzipLimits,
-          accept: (n) => entryKind(n)?.kind == 'file',
+          accept: byEntry.containsKey,
         )) {
           final info = byEntry[file.name];
           if (info == null ||

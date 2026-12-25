@@ -567,6 +567,9 @@ const fr: Catalog = {
   'bk.fl.settings':
     "Les réglages propres à l'application Flutter, les hôtes web autorisés et les modèles saisis à la main.",
   'bk.fl.keysLeft': 'Clés sans fournisseur ici, laissées de côté : {count}',
+  'bk.unread': 'Laissés de côté, car une restauration ne peut pas les reprendre : {count}',
+  'bk.leftOut':
+    'Absents du fichier, car une restauration ne les reprendrait pas ({count}) : {names}',
   'bk.merge':
     'Les discussions et les fichiers s’ajoutent aux vôtres, rien des vôtres n’est écrasé. Une discussion présente des deux côtés reste dans sa version la plus récente.',
   'bk.keysInside': 'Les clés sont dans cette sauvegarde, protégées par une phrase secrète.',

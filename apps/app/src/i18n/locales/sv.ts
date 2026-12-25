@@ -554,6 +554,9 @@ const sv: Catalog = {
   'bk.fl.settings':
     'Flutter-appens egna reglage, tillåtna webbvärdar och modeller inskrivna för hand.',
   'bk.fl.keysLeft': 'Nycklar utan leverantör här, utelämnade: {count}',
+  'bk.unread': 'Utelämnade, eftersom en återställning inte kan ta emot dem: {count}',
+  'bk.leftOut':
+    'Finns inte i filen, eftersom en återställning inte skulle ta emot dem ({count}): {names}',
   'bk.merge':
     'Chattar och filer läggs bredvid dina, och inget av ditt skrivs över. En chatt som finns på båda ställena behålls i sin nyaste version.',
   'bk.keysInside': 'Nycklarna finns i den här säkerhetskopian, skyddade av en lösenfras.',

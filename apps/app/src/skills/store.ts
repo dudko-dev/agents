@@ -121,16 +121,44 @@ export class SkillsStore {
     } catch {
       return 'name'
     }
-    await this.removeFiles(draft.name)
-    await this.files.write(`/${draft.name}/SKILL.md`, skillMarkdownOf(draft), {
-      mimeType: 'text/markdown',
-    })
-    for (const file of draft.files)
-      await this.files.write(`/${draft.name}/${file.path}`, file.content, {
-        mimeType: 'text/plain',
-      })
+    await this.writeFiles(draft)
     await this.reload()
     return undefined
+  }
+
+  /**
+   * The draft's files over the skill's: written first, then what is no longer part of it removed.
+   * A write that is refused (a full quota) puts the skill back as it was and throws.
+   */
+  private async writeFiles(draft: SkillDraft): Promise<void> {
+    const before = new Map<string, string>()
+    for (const info of await this.files.list(`/${draft.name}`)) {
+      const file = await this.files.read(info.path)
+      if (file) before.set(info.path, file.content)
+    }
+    // SKILL.md last: until it is written, the skill says what it said.
+    const next = [
+      ...draft.files.map((f) => ({ ...f, mimeType: 'text/plain' })),
+      { path: 'SKILL.md', content: skillMarkdownOf(draft), mimeType: 'text/markdown' },
+    ]
+    const written: string[] = []
+    try {
+      for (const { path, content, mimeType } of next) {
+        const info = await this.files.write(`/${draft.name}/${path}`, content, { mimeType })
+        written.push(info.path)
+      }
+    } catch (err) {
+      // What was new goes first: it gives back the room the old files take.
+      for (const path of written)
+        if (!before.has(path)) await this.files.delete(path).catch(() => {})
+      for (const path of written) {
+        const old = before.get(path)
+        if (old !== undefined) await this.files.write(path, old).catch(() => {})
+      }
+      await this.reload()
+      throw err
+    }
+    for (const path of before.keys()) if (!written.includes(path)) await this.files.delete(path)
   }
 
   private async removeFiles(name: string): Promise<void> {

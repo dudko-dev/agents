@@ -155,8 +155,10 @@ export const encryptKeys = async (
   }
 }
 
+// A server's `headers` field is its whole set as one JSON text (8 values of 4096 characters,
+// escaped): each value's own cap is `checkKeys`'.
 const KeysPlainSchema = z.strictObject({
-  providers: z.record(z.string().max(64), z.record(z.string().max(64), z.string().max(8192))),
+  providers: z.record(z.string().max(64), z.record(z.string().max(64), z.string().max(131_072))),
   mcpHeaders: z.record(z.string().max(64), z.record(z.string().max(64), z.string().max(8192))),
 })
 

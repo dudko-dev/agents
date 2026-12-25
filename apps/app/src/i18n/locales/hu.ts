@@ -557,6 +557,8 @@ const hu: Catalog = {
   'bk.fl.settings':
     'A Flutter-alkalmazás saját kapcsolói, az engedélyezett webhelyek és a kézzel beírt modellek.',
   'bk.fl.keysLeft': 'Itt szolgáltató nélküli kulcsok, kihagyva: {count}',
+  'bk.unread': 'Kimaradt, mert a visszaállítás nem tudja átvenni: {count}',
+  'bk.leftOut': 'Nincs benne a fájlban, mert a visszaállítás nem venné át ({count}): {names}',
   'bk.merge':
     'A csevegések és a fájlok az önéi mellé kerülnek, és semmi sem íródik felül. Az a csevegés, amely mindkét helyen megvan, az újabb változatában marad.',
   'bk.keysInside': 'A kulcsok ebben a mentésben vannak, jelmondattal védve.',

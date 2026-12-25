@@ -374,7 +374,8 @@ void _tests() {
       final b = open(
         edited(fixture('v3.zip'), chatEntry(1), (v) => {...v! as Map, 'id': '../escape'}),
       );
-      expect(b.chats!.ok, isFalse);
+      expect(b.chats!.value!.map((c) => c.id), isNot(contains('../escape')));
+      expect(b.chats!.left, 1);
       expect(b.settings!.ok, isTrue);
     });
 
@@ -435,6 +436,22 @@ void _tests() {
         expect(open(withOrigin((o) => {...o, 'kind': 'operator'})).lessons!.ok, isFalse);
       },
     );
+
+    test('as many tool rules as the web app keeps for one server are taken', () {
+      final b = open(
+        edited(fixture('v3.zip'), Entry.mcp, (v) {
+          final list = (v! as List).cast<Map<Object?, Object?>>();
+          return [
+            {
+              ...list.first,
+              'toolPermissions': {for (var i = 0; i < webMaxToolPermissions; i++) 't$i': 'allow'},
+            },
+            ...list.skip(1),
+          ];
+        }),
+      );
+      expect(b.mcp!.ok, isTrue);
+    });
 
     group('keys', () {
       final b = open(fixture('v3.zip'));
@@ -514,6 +531,23 @@ void _tests() {
         damaged(
           plain({
             'local:srv00001': {'baseUrl': 'https://llm.example.test/v1', 'tools': 'native\n'},
+          }),
+        );
+      });
+
+      test('a server\'s set of extra headers may be longer than one value', () {
+        final headers = jsonEncode({for (var i = 0; i < 3; i++) 'x-h$i': 'v' * 2000});
+        final ok = checkWebKeys(
+          plain({
+            'local:srv00001': {'baseUrl': 'https://llm.example.test/v1', 'headers': headers},
+          }),
+          servers,
+          b.web!,
+        );
+        expect(ok.model['ownServerUrl'], 'https://llm.example.test/v1');
+        damaged(
+          plain({
+            'anthropic': {'apiKey': 'F' * 5000},
           }),
         );
       });

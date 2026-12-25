@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import type { DetachReason, StoreDetached } from '@dudko.dev/agent-store-indexeddb'
-import { followDetached } from '../src/switch/detached.ts'
+import { CLOSED_RELOAD_MS, followDetached, reloadTurn } from '../src/switch/detached.ts'
 
 const signal = (reason: DetachReason): StoreDetached => ({
   reason,
@@ -32,7 +32,7 @@ const device = (already?: DetachReason) => {
         return at.outdated
       },
       later: (act) => waiting.push(act),
-      once: () => {
+      turn: () => {
         const first = at.first
         at.first = false
         return first
@@ -106,7 +106,7 @@ describe('the store taken from under the page', () => {
     assert.deepEqual(d.started, ['updated'])
   })
 
-  test('closed by the browser: loaded again when it loses nothing, and once in a tab', async () => {
+  test('closed by the browser: loaded again when it loses nothing, and not again at once', async () => {
     const d = device()
     d.at.outdated = false
     d.at.may = false
@@ -117,11 +117,39 @@ describe('the store taken from under the page', () => {
     assert.deepEqual(d.started, ['updated'])
     assert.equal(d.at.asked, 0)
 
+    // Closed again soon after that reload: waited for, then loaded.
     const again = device()
     again.at.first = false
     await again.detach('closedByBrowser')
+    await again.tick()
     assert.deepEqual(again.started, [])
+    again.at.first = true
+    await again.tick()
+    assert.deepEqual(again.started, ['updated'])
     assert.equal(again.waiting.length, 0)
+  })
+
+  test('a reload for a closed database: one in a few minutes, over reloads of the tab', () => {
+    const map = new Map<string, string>()
+    const notes = () => ({
+      getItem: (key: string) => map.get(key) ?? null,
+      setItem: (key: string, value: string) => void map.set(key, value),
+    })
+    const at = Date.UTC(2026, 11, 1)
+    assert.equal(reloadTurn(notes, 'k', at), true)
+    assert.equal(reloadTurn(notes, 'k', at + 1000), false)
+    assert.equal(reloadTurn(notes, 'k', at + CLOSED_RELOAD_MS - 1), false)
+    assert.equal(reloadTurn(notes, 'k', at + CLOSED_RELOAD_MS), true)
+    // A clock set back an hour does not hold the next one for an hour.
+    assert.equal(reloadTurn(notes, 'k', at - 3_600_000), true)
+    // The note an earlier build left (`1`) does not hold it.
+    map.set('k', '1')
+    assert.equal(reloadTurn(notes, 'k', at), true)
+    // No Web Storage: a second could not be told from the first, so none.
+    const none = () => {
+      throw new Error('denied')
+    }
+    assert.equal(reloadTurn(none, 'k', at), false)
   })
 
   test('taken before anyone listened: acted on, and only once', async () => {

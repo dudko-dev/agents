@@ -542,6 +542,8 @@ const ht: Catalog = {
   'bk.fl.settings':
     'Pwòp bouton aplikasyon Flutter la, sit wèb ki otorize yo ak modèl ki tape alamen yo.',
   'bk.fl.keysLeft': 'Kle ki pa gen founisè isit la, kite deyò: {count}',
+  'bk.unread': 'Kite deyò, paske yon restorasyon pa ka pran yo: {count}',
+  'bk.leftOut': 'Yo pa nan fichye a, paske yon restorasyon pa t ap pran yo ({count}): {names}',
   'bk.merge':
     'Chat ak fichye yo ajoute bò kote pa ou yo, epi anyen pa ou pa efase. Yon chat ki nan toude rete nan vèsyon ki pi resan an.',
   'bk.keysInside': 'Kle yo nan sovgad sa a, pwoteje ak yon fraz sekrè.',

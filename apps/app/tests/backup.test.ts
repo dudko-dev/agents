@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { inflateRawSync } from 'node:zlib'
 import { describe, test } from 'node:test'
 import {
+  BACKUP_LIMITS,
   BACKUP_UNZIP_LIMITS,
   BACKUP_VERSION,
   ENTRY,
@@ -10,6 +11,7 @@ import {
   entryKind,
   fileEntry,
 } from '../src/backup/format.ts'
+import { normalizePath } from '@dudko.dev/agent-web'
 import {
   checkFiles,
   checkKeys,
@@ -21,10 +23,13 @@ import {
 import { memoryOf, restoreBackup, type RestoreChoice } from '../src/backup/restore.ts'
 import { decryptKeys, KeysError } from '../src/backup/keys.ts'
 import { BackupError, makeBackup, packFor } from '../src/backup/write.ts'
+import { FILE_LIMITS } from '../src/files/limits.ts'
 import { listZip } from '../src/files/unzip.ts'
 import { ZIP_LIMITS } from '../src/files/zip.ts'
 import { legacyRoleModels } from '../src/models/roles.ts'
+import { serverNameOf } from '../src/mcp/servers.ts'
 import { DEFAULT_SETTINGS, SETTINGS_VERSION } from '../src/state/settings.ts'
+import type { ProviderId } from '../src/providers/types.ts'
 import {
   FAKE_HEADER,
   FAKE_KEY,
@@ -455,7 +460,7 @@ describe('reading a backup: the file is untrusted', () => {
     assert.ok(archive.length < BACKUP_UNZIP_LIMITS.maxArchiveBytes)
   })
 
-  test('a part that fails its schema is left out WHOLE; the others restore', async () => {
+  test('a part that fails its schema is left out WHOLE; a chat, alone; the others restore', async () => {
     const { archive } = await made(fullWorld(), { passphrase: PASS })
     const bad = await alter(archive, (e) => {
       const chat = asJson(e.get(chatEntry(2))) as { messages: { content: unknown }[] }
@@ -465,17 +470,18 @@ describe('reading a backup: the file is untrusted', () => {
       e.set(ENTRY.settings, jsonBytes('not an object'))
     })
     const opened = await open(bad)
-    assert.equal(opened.chats?.ok, false, 'one bad chat: the chats part is out')
+    assert.ok(opened.chats?.ok)
+    assert.equal(opened.chats.left, 1, 'one bad chat: that one is out')
     assert.equal(opened.models?.ok, false)
     assert.equal(opened.settings?.ok, false)
     assert.equal(opened.skills?.ok, true)
     assert.equal(opened.files?.ok, true)
     const to = new World()
     const result = await restoreInto(to, opened)
-    assert.equal(to.chats.size, 0, 'not even the good chat of a failed part')
+    assert.deepEqual([...to.chats.keys()], ['chat-a'])
     assert.equal(to.models.size, 0)
     assert.equal(to.writes.filter((w) => w.startsWith('settings')).length, 0)
-    assert.equal(result.chats, undefined)
+    assert.equal(result.chats?.ok, true)
     assert.equal(to.skills.size, 1)
   })
 
@@ -489,7 +495,8 @@ describe('reading a backup: the file is untrusted', () => {
           e.set(chatEntry(1), jsonBytes(chat))
         }),
       )
-      return opened.chats?.ok
+      // Whether the edited chat was taken.
+      return opened.chats?.ok === true && !opened.chats.left
     }
     assert.equal(await chatWith(() => {}), true)
     assert.equal(
@@ -513,7 +520,7 @@ describe('reading a backup: the file is untrusted', () => {
     assert.equal(await chatWith((c) => (c.messages[1].later = { x: 1 })), true)
   })
 
-  test('file paths: workspacePath exactly - never "..", a backslash, a control character, too long', async () => {
+  test('file paths: never "..", a backslash or a path written another way; a name no restore takes is left out alone', async () => {
     const { archive } = await made(fullWorld())
     const withPath = async (path: string) => {
       const opened = await open(
@@ -523,9 +530,25 @@ describe('reading a backup: the file is untrusted', () => {
           e.set(ENTRY.files, jsonBytes(index))
         }),
       )
-      return opened.files?.ok
+      return opened.files
     }
-    assert.equal(await withPath('/media/ok name.png'), true)
+    for (const path of ['/media/ok name.png', `/uploads/${'n'.repeat(81)}`]) {
+      const part = await withPath(path)
+      assert.ok(part?.ok && !part.left, path)
+    }
+    for (const path of [
+      '/uploads/bad\u0000.txt',
+      '/uploads/rtl\u202e.txt',
+      `/${'a'.repeat(250)}`,
+    ]) {
+      const part = await withPath(path)
+      assert.ok(part?.ok, JSON.stringify(path))
+      assert.equal(part.left, 1, JSON.stringify(path))
+      assert.equal(
+        part.value.some((f) => f.path === path),
+        false,
+      )
+    }
     for (const path of [
       '../outside.txt',
       '/uploads/../../outside.txt',
@@ -533,13 +556,9 @@ describe('reading a backup: the file is untrusted', () => {
       '/uploads/a\\b.txt',
       '/uploads//double.txt',
       '/uploads/./dot.txt',
-      '/uploads/bad\u0000.txt',
-      '/uploads/rtl‮.txt',
-      `/${'a'.repeat(250)}`,
-      `/uploads/${'n'.repeat(81)}`,
       '',
     ])
-      assert.equal(await withPath(path), false, JSON.stringify(path))
+      assert.equal((await withPath(path))?.ok, false, JSON.stringify(path))
     // The same path twice, an index that names a number the archive lacks, a lying size.
     const index = (edit: (i: Record<string, unknown>[]) => void) =>
       alter(archive, (e) => {
@@ -550,10 +569,9 @@ describe('reading a backup: the file is untrusted', () => {
     assert.equal((await open(await index((i) => (i[1].path = i[0].path)))).files?.ok, false)
     assert.equal((await open(await index((i) => (i[1].n = 7)))).files?.ok, false)
     assert.equal((await open(await index((i) => (i[0].size = 3)))).files?.ok, false)
-    assert.equal(
-      (await open(await index((i) => (i[0].mimeType = 'text/html; x')))).files?.ok,
-      false,
-    )
+    // A media type is a label: cleaned, never a reason to refuse the files.
+    const typed = (await open(await index((i) => (i[0].mimeType = 'text/html; x')))).files
+    assert.equal(typed?.ok && typed.value[0].mimeType, 'text/html')
     assert.equal(
       (await open(await index((i) => (i[0].size = ZIP_LIMITS.maxTotalBytes)))).files?.ok,
       false,
@@ -668,6 +686,191 @@ describe('reading a backup: the file is untrusted', () => {
       }),
     )
     assert.equal(opened.keys?.ok, false)
+  })
+})
+
+describe('what is written is what a restore takes', () => {
+  /** A title as terminal output pasted as the first message leaves it. */
+  const COLOURED = '\u001b[31mERROR'
+  const readClean = '[31mERROR'
+
+  test('a chat titled from terminal output: written and read clean', async () => {
+    const from = fullWorld()
+    from.chats.set('chat-esc', { ...chatRecord('chat-esc', 4_000_000), title: `${COLOURED}\u0002` })
+    const backup = await made(from)
+    assert.deepEqual(backup.leftOut, [])
+    const opened = await open(backup.archive)
+    assert.ok(opened.chats?.ok && !opened.chats.left)
+    assert.equal(opened.chats.value.find((c) => c.id === 'chat-esc')?.title, readClean)
+  })
+
+  test('a backup made before: such a title comes back clean, one unusable chat stays out alone', async () => {
+    const { archive } = await made(fullWorld())
+    const old = await alter(archive, (e) => {
+      const one = asJson(e.get(chatEntry(1))) as Record<string, unknown>
+      e.set(chatEntry(1), jsonBytes({ ...one, title: COLOURED }))
+      const two = asJson(e.get(chatEntry(2))) as Record<string, unknown>
+      e.set(chatEntry(2), jsonBytes({ ...two, updatedAt: -1 }))
+    })
+    const opened = await open(old)
+    assert.ok(opened.chats?.ok)
+    assert.deepEqual(
+      opened.chats.value.map((c) => [c.id, c.title]),
+      [['chat-a', readClean]],
+    )
+    assert.equal(opened.chats.left, 1)
+    const to = new World()
+    await restoreInto(to, opened)
+    assert.deepEqual([...to.chats.keys()], ['chat-a'])
+  })
+
+  test('a chat over the size an entry may be: left out and named, the rest written', async () => {
+    const from = fullWorld()
+    const big = chatRecord('chat-big', 4_000_000, 'Huge')
+    big.messages = [
+      { id: 'm', role: 'user', content: 'x'.repeat(BACKUP_LIMITS.maxEntryBytes), pending: false },
+    ]
+    from.chats.set('chat-big', big)
+    const backup = await made(from)
+    assert.deepEqual(backup.leftOut, [{ kind: 'chat', name: 'Huge' }])
+    assert.equal(backup.manifest.contents.chats, 2)
+    const opened = await open(backup.archive)
+    assert.ok(opened.chats?.ok)
+    assert.deepEqual(
+      opened.chats.value.map((c) => c.id),
+      ['chat-a', 'chat-b'],
+    )
+  })
+
+  test('files: long names and any media type come back; what no restore takes is named', async () => {
+    const from = fullWorld()
+    const long = `/notes/${'n'.repeat(81)}.md`
+    const file = (content: string | Uint8Array, mimeType: string) => ({
+      content,
+      mimeType,
+      updatedAt: 1,
+    })
+    from.files.set(long, file('long', 'text/markdown'))
+    from.files.set('/page.html', file('<p>', 'text/html; charset=utf-8'))
+    from.files.set('/odd', file('x', 'whatever'))
+    from.files.set('/bad\u0001name.txt', file('x', 'text/plain'))
+    const huge = new Uint8Array(FILE_LIMITS.maxFileBytes + 1)
+    from.files.set('/big.bin', file(huge, 'application/octet-stream'))
+    const backup = await made(from)
+    assert.deepEqual(backup.leftOut, [
+      { kind: 'file', name: '/bad\u0001name.txt' },
+      { kind: 'file', name: '/big.bin' },
+    ])
+    const opened = await open(backup.archive)
+    assert.ok(opened.files?.ok && !opened.files.left)
+    const types = Object.fromEntries(opened.files.value.map((f) => [f.path, f.mimeType]))
+    assert.equal(types[long], 'text/markdown')
+    assert.equal(types['/page.html'], 'text/html')
+    assert.equal(types['/odd'], 'application/octet-stream')
+    // Written so too, not only read so: a copy of the app not yet updated refuses any other.
+    let listed: { path: string; mimeType: string }[] = []
+    await alter(backup.archive, (e) => {
+      listed = asJson(e.get(ENTRY.files)) as typeof listed
+    })
+    assert.equal(listed.find((f) => f.path === '/page.html')?.mimeType, 'text/html')
+    const to = new World()
+    assert.equal((await restoreInto(to, opened)).files?.ok, true)
+    assert.ok(to.files.has(long))
+  })
+
+  test('MCP: a second server of a long name is never numbered `__2`, and one that was comes back', async () => {
+    const long = `${'x'.repeat(20)}_yyy`
+    assert.equal(serverNameOf(long, 'https://a.example', [long]), `${'x'.repeat(20)}_2`)
+    const from = fullWorld()
+    from.mcp[0] = { ...from.mcp[0]!, name: long }
+    from.mcp[1] = { ...from.mcp[1]!, name: `${'x'.repeat(20)}__2` }
+    const opened = await open((await made(from)).archive)
+    assert.ok(opened.mcp?.ok)
+    assert.deepEqual(
+      opened.mcp.value.map((r) => r.name),
+      [long, `${'x'.repeat(20)}_2`],
+    )
+  })
+
+  test('keys: a long set of extra headers comes back; a stale field or provider costs no other key', async () => {
+    const from = fullWorld()
+    const headers = JSON.stringify(
+      Object.fromEntries([0, 1, 2].map((i) => [`x-h${i}`, 'v'.repeat(2000)])),
+    )
+    // Stored before the form had "Reference pictures" (`imageEdits`).
+    from.credentials.set('local:srv00001' as ProviderId, {
+      baseUrl: 'https://llm.example.test/v1',
+      tools: 'prompted',
+      images: 'no',
+      headers,
+    })
+    from.credentials.set('google', { apiKey: FAKE_KEY, gone: 'x', region: '' })
+    from.credentials.set('cloudflare' as ProviderId, { apiKey: FAKE_KEY })
+    const backup = await made(from, { passphrase: PASS })
+    assert.deepEqual(backup.leftOut, [{ kind: 'key', name: 'cloudflare' }])
+    const opened = await open(backup.archive)
+    assert.ok(opened.keys?.ok && opened.mcp?.ok)
+    const plain = await decryptKeys(opened.keys.value, PASS, opened.manifest.id)
+    const keys = checkKeys(plain, opened.mcp.value)
+    assert.deepEqual(keys.providers.google, { apiKey: FAKE_KEY })
+    const server = keys.providers['local:srv00001' as ProviderId]
+    assert.equal(server?.headers, headers)
+    assert.equal(server?.imageEdits, 'no')
+  })
+
+  test('a model id no restore takes is left out and named', async () => {
+    const from = fullWorld()
+    from.models.set('google', {
+      provider: 'google',
+      overrides: { cheap: 'gemini-3.8-flash', smart: 'y'.repeat(201) },
+    })
+    const backup = await made(from)
+    assert.equal(backup.leftOut.length, 1)
+    assert.equal(backup.leftOut[0]!.kind, 'model')
+    const opened = await open(backup.archive)
+    assert.ok(opened.models?.ok)
+    assert.deepEqual(opened.models.value[0]!.overrides, { cheap: 'gemini-3.8-flash' })
+  })
+
+  test('a skill a built-in one now has the name of stays out alone, counted', async () => {
+    const { archive } = await made(fullWorld())
+    const old = await alter(archive, (e) => {
+      const skills = asJson(e.get(ENTRY.skills)) as Record<string, unknown>[]
+      e.set(ENTRY.skills, jsonBytes([...skills, { ...skills[0], name: 'sql' }]))
+      const manifest = asJson(e.get(ENTRY.manifest)) as { contents: { skills: number } }
+      manifest.contents.skills = 2
+      e.set(ENTRY.manifest, jsonBytes(manifest))
+    })
+    const opened = await open(old)
+    assert.ok(opened.skills?.ok)
+    assert.deepEqual(
+      opened.skills.value.map((s) => s.name),
+      ['house-style'],
+    )
+    assert.equal(opened.skills.left, 1)
+  })
+
+  test('whatever the stores hold as a title, a name or a type: taken whole, or named', async () => {
+    const awkward = [
+      ...['', ' ', '\u0000', '\u0007bell', 'a\tb\nc', '\u007f\u009f', COLOURED],
+      ...['\u202etxt.exe', '\u200b', '\ud800', 'é😀', '__proto__', 'constructor'],
+      ...['x'.repeat(81), 'x'.repeat(1001), '..', 'a b;c=d', 'text/plain; q=1'],
+    ]
+    const from = fullWorld()
+    for (const [i, value] of awkward.entries()) {
+      from.chats.set(`chat-${i}`, { ...chatRecord(`chat-${i}`, 5_000_000 + i), title: value })
+      const path = normalizePath(`/odd/${i}-${value}`)
+      from.files.set(path, { content: 'x', mimeType: value, updatedAt: 1 })
+    }
+    const backup = await made(from)
+    const opened = await open(backup.archive)
+    const left = (kind: string) => backup.leftOut.filter((l) => l.kind === kind).length
+    assert.ok(opened.chats?.ok && !opened.chats.left)
+    assert.equal(opened.chats.value.length + left('chat'), from.chats.size)
+    assert.ok(opened.files?.ok && !opened.files.left)
+    assert.equal(opened.files.value.length + left('file'), from.files.size)
+    for (const part of ['settings', 'models', 'skills', 'mcp', 'facts', 'lessons'] as const)
+      assert.equal(opened[part]?.ok, true, part)
   })
 })
 

@@ -558,6 +558,8 @@ const pl: Catalog = {
   'bk.fl.settings':
     'Własne przełączniki aplikacji we Flutterze, dozwolone hosty WWW i modele wpisane ręcznie.',
   'bk.fl.keysLeft': 'Klucze bez dostawcy tutaj, pominięte: {count}',
+  'bk.unread': 'Pominięte, bo przywracanie nie może ich przyjąć: {count}',
+  'bk.leftOut': 'Nie ma w pliku, bo przywracanie by ich nie przyjęło ({count}): {names}',
   'bk.merge':
     'Czaty i pliki zostaną dodane obok twoich, nic twojego nie zostanie nadpisane. Czat, który jest w obu miejscach, zostaje w nowszej wersji.',
   'bk.keysInside': 'Klucze są w tej kopii, chronione frazą hasła.',

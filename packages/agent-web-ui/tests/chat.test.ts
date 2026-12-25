@@ -705,6 +705,13 @@ test('ChatHistoryStore (memory): put, list newest first without messages, get, d
   assert.deepEqual(await store.list(), [])
 })
 
+test('chatTitle leaves no control character in a title', () => {
+  // The escape codes of pasted terminal output, the stray bytes of a PDF's text.
+  const pasted = '\u001b[31mERROR\u001b[0m\u0002 in\u0008 the\u0000 build\u007f'
+  assert.equal(chatTitle([msg('1', 'user', pasted)]), '[31mERROR[0m in the build')
+  assert.equal(chatTitle([msg('1', 'user', '\u0002\u0003')]), 'New chat')
+})
+
 test('chatTitle uses the first user message; newChatId is unique', () => {
   assert.equal(chatTitle([]), 'New chat')
   assert.equal(

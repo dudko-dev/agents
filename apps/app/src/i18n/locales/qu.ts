@@ -564,6 +564,9 @@ const qu: Catalog = {
   'bk.fl.settings':
     'Flutter aplicacionpa kikin interruptorninkuna, saqisqa web hostkuna, makiwan qillqasqa modelokuna.',
   'bk.fl.keysLeft': 'Kaypi mana quqniyuq llavekuna, hawapi qhepan: {count}',
+  'bk.unread': 'Hawapi qhepan, kutichiy mana chaskiyta atisqanrayku: {count}',
+  'bk.leftOut':
+    'Willayniqpi mana kanchu, kutichiy mana chaskinmanchu karqan chayrayku ({count}): {names}',
   'bk.merge':
     'Chatkunapas archivokunapas qampaqkuna ladonpi yapakunku, qampaqmanta manam imapas hawanpi qillqakunchu. Iskayninpi kaq chatqa aswan musuq versionninpi qhepan.',
   'bk.keysInside': 'Clavekunaqa kay copiapi kanku, pakasqa rimaywan amachasqa.',

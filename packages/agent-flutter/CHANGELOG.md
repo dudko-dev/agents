@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **No control character in a chat's title** (`chatTitle`): escape and other control characters of
+  pasted terminal or PDF text are dropped from the first message before it becomes the title.
+
 ## 0.6.1
 
 _2026-12-24_

@@ -188,6 +188,11 @@ export class KnowledgeService {
   private readonly options: KnowledgeServiceOptions
   private client: WorkerClient | undefined
   private manifest = new Map<string, ManifestEntry>()
+  /**
+   * What a pass looked at and did not index, by key: too long for the room left (`chars`), or
+   * nothing to index (no `chars`).
+   */
+  private readonly unkept = new Map<string, { sig: string; chars?: number }>()
   private opened: Promise<boolean> | undefined
   private enabled = false
   /** The worker ended by itself (see `open`). */
@@ -274,6 +279,7 @@ export class KnowledgeService {
     this.opened = undefined
     client?.close()
     this.manifest.clear()
+    this.unkept.clear()
     this.fileList = undefined
     this.chatList = undefined
     this.embedAbort?.abort()
@@ -368,6 +374,7 @@ export class KnowledgeService {
       this.client = undefined
       this.opened = undefined
       this.manifest.clear()
+      this.unkept.clear()
       this.gone = true
     })
     this.client = client
@@ -437,12 +444,23 @@ export class KnowledgeService {
       const known = this.manifest.get(c.key)
       if (known && known.sig === c.sig) {
         if (total + known.chars > cap) {
+          this.unkept.set(c.key, { sig: c.sig, chars: known.chars })
           overCap++
           continue
         }
         total += known.chars
         keep.add(c.key)
         continue
+      }
+      // Read before and not indexed: not read again while it stands as it was and still would
+      // not be. Room that appears (something was deleted) has it looked at again.
+      const seen = this.unkept.get(c.key)
+      if (seen && seen.sig === c.sig) {
+        if (seen.chars === undefined) continue
+        if (total + seen.chars > cap) {
+          overCap++
+          continue
+        }
       }
       // A file whose bytes are already more than the room left cannot fit (a character is a byte or more).
       if (c.kind === 'file' && total + Math.ceil(c.size / 4) > cap) {
@@ -463,9 +481,13 @@ export class KnowledgeService {
         keep.add(c.key)
         continue
       }
-      if (doc === null) continue
+      if (doc === null) {
+        this.unkept.set(c.key, { sig: c.sig })
+        continue
+      }
       const chars = docChars(doc)
       if (total + chars > cap) {
+        this.unkept.set(c.key, { sig: doc.sig, chars })
         overCap++
         continue
       }
@@ -480,8 +502,11 @@ export class KnowledgeService {
       })
       total += r.chars
       keep.add(c.key)
+      this.unkept.delete(c.key)
       await yieldToPage()
     }
+    const listed = new Set(all.map((c) => c.key))
+    for (const key of this.unkept.keys()) if (!listed.has(key)) this.unkept.delete(key)
     const gone = [...this.manifest.keys()].filter((k) => !keep.has(k))
     if (gone.length) {
       if (!writable()) return false

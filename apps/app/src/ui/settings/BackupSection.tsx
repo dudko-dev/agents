@@ -109,6 +109,7 @@ export const BackupDialog = ({
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | undefined>()
   const [saved, setSaved] = useState<string | undefined>()
+  const [leftOut, setLeftOut] = useState<string[]>([])
 
   useEffect(() => {
     let active = true
@@ -137,6 +138,7 @@ export const BackupDialog = ({
     const el = event.currentTarget
     setProblem(undefined)
     setSaved(undefined)
+    setLeftOut([])
     const passphrase = valueOf(el, 'passphrase')
     if (passphrase || valueOf(el, 'passphrase-again')) {
       if ([...passphrase].length < PASSPHRASE_MIN)
@@ -158,6 +160,7 @@ export const BackupDialog = ({
       el.reset()
       look()
       setSaved(t('bk.saved', { name: made.name }))
+      setLeftOut(made.leftOut.map((l) => l.name))
       onSaved()
     } catch (err) {
       setProblem(
@@ -220,6 +223,14 @@ export const BackupDialog = ({
             {saved}
           </p>
         )}
+        {leftOut.length > 0 && (
+          <p className="error" role="alert" data-testid="backup-left-out">
+            {t('bk.leftOut', {
+              count: leftOut.length,
+              names: `${leftOut.slice(0, 10).join(', ')}${leftOut.length > 10 ? ', …' : ''}`,
+            })}
+          </p>
+        )}
         <div className="prow__actions dialog__actions">
           <button type="submit" className="btn btn--primary" disabled={busy} aria-busy={busy}>
             {busy ? t('common.working') : t('bk.download')}
@@ -263,29 +274,34 @@ const COUNTED = {
   models: 'bk.part.models',
 } as const
 
-/** What the summary says of a part: its line, and whether it can be restored. */
+/**
+ * What the summary says of a part: its line, whether it can be restored, and how many of its
+ * things a restore leaves out.
+ */
 const partLine = (
   opened: OpenedBackup,
   part: keyof PartChoice,
   t: ReturnType<typeof useI18n>['t'],
   locale: string,
-): { label: string; ok: boolean } | undefined => {
+): { label: string; ok: boolean; left?: number } | undefined => {
   const p = opened[part]
   if (!p) return undefined
   if (part === 'settings') return { label: t('bk.part.settings'), ok: p.ok }
   // A part that failed its checks is counted as the manifest says (nothing of it is used).
   const count = p.ok ? (p.value as unknown[]).length : (opened.manifest.contents[part] ?? 0)
+  const left = p.ok ? (p.left ?? 0) : 0
   // Nothing of a kind in the backup: no line for it.
-  if (p.ok && count === 0) return undefined
+  if (p.ok && count === 0 && !left) return undefined
+  const more = left ? { left } : {}
   if (part === 'files') {
     const files = opened.files?.ok ? opened.files.value : []
     const size = formatBytes(
       locale,
       files.reduce((n, f) => n + f.size, 0),
     )
-    return { label: t('bk.filesCount', { count, size }), ok: p.ok }
+    return { label: t('bk.filesCount', { count, size }), ok: p.ok, ...more }
   }
-  return { label: t(COUNTED[part], { count }), ok: p.ok }
+  return { label: t(COUNTED[part], { count }), ok: p.ok, ...more }
 }
 
 /** The result of a restore, one line per part. */
@@ -323,9 +339,12 @@ const resultLines = (
     text: () => string,
   ) => {
     // A part with nothing in it (no line in the summary) has nothing to say either.
-    if (!outcome || !partLine(opened, part, t, locale)) return
+    const line = partLine(opened, part, t, locale)
+    if (!outcome || !line) return
     if (outcome.ok) lines.push({ text: text(), ok: true })
     else failed(part)
+    if (line.left)
+      lines.push({ text: `${line.label} - ${t('bk.unread', { count: line.left })}`, ok: false })
   }
   said(r.chats, 'chats', () => (r.chats?.ok ? t('bk.res.chats', r.chats.counts) : ''))
   said(r.files, 'files', () => (r.files?.ok ? t('bk.res.files', r.files.counts) : ''))
@@ -551,6 +570,11 @@ export const RestoreDialog = ({ onClose }: { onClose: () => void }) => {
                     <span>{line.label}</span>
                   </label>
                   {!line.ok && <p className="error">{t('bk.part.bad')}</p>}
+                  {line.left && (
+                    <p className="error" data-testid="restore-left">
+                      {t('bk.unread', { count: line.left })}
+                    </p>
+                  )}
                 </li>
               )
             })}

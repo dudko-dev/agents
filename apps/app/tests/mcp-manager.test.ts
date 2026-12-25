@@ -423,6 +423,36 @@ describe('MCP manager: the person’s per-tool permissions, wired', () => {
     })
   })
 
+  test('switching and removing a server the browser refuses to store changes nothing, and is said', async () => {
+    const server = await serve()
+    const manager = managerOf()
+    const id = await add(manager, server.url)
+    const stored = JSON.stringify(readRecords())
+    const before = JSON.stringify(viewOf(manager, id))
+    const notSaved = { key: 'mcp.err.notSaved' }
+    refuse = quotaExceeded
+    try {
+      for (const change of [
+        () => manager.setEnabled(id, false),
+        () => manager.setSkills(id, true),
+        () => manager.setApps(id, true),
+        () => manager.remove(id),
+      ]) {
+        assert.deepEqual(await change(), notSaved)
+        assert.equal(JSON.stringify(readRecords()), stored)
+        // Still on and connected, as the stored list says.
+        assert.equal(JSON.stringify(viewOf(manager, id)), before)
+      }
+    } finally {
+      refuse = undefined
+    }
+    assert.equal(await manager.setEnabled(id, false), undefined)
+    assert.equal(viewOf(manager, id).status, 'off')
+    assert.equal(await manager.remove(id), undefined)
+    assert.deepEqual(readRecords(), [])
+    assert.deepEqual(manager.getSnapshot().servers, [])
+  })
+
   test('guard: a server the browser refuses to store is not added - said in words', async () => {
     const server = await serve()
     const manager = managerOf()

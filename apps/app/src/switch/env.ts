@@ -63,7 +63,7 @@ export const ranOut: StartEnv['ranOut'] = {
   },
 }
 
-export const once = (what: Parameters<StartEnv['once']>[0] | 'closed'): boolean => {
+export const once = (what: Parameters<StartEnv['once']>[0]): boolean => {
   try {
     if (sessionStorage.getItem(storageKey(`storage-once-${what}`)) !== null) return false
     sessionStorage.setItem(storageKey(`storage-once-${what}`), '1')

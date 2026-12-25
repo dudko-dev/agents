@@ -1,3 +1,8 @@
+# Unreleased
+
+### :bug: Fixes
+- `chatTitle` (and so the title a save writes) has no control characters: the escape codes of pasted terminal output or the stray bytes of a PDF's text stayed in a title, where a reader of the record may refuse them
+
 # 1.12.0 / 2026-12-25
 
 ### :tada: Enhancements
