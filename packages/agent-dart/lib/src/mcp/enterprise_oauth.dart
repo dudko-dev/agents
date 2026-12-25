@@ -1050,7 +1050,7 @@ class McpEnterpriseTransportAuth implements McpTransportAuth {
   Future<String?> accessToken() async => (await provider.tokens())?['access_token'] as String?;
 
   @override
-  Future<bool> unauthorized(McpAuthChallenge? challenge) async {
+  Future<bool> unauthorized(McpAuthChallenge? challenge, {String? refused}) async {
     await provider.invalidateCredentials('tokens');
     try {
       await provider.authorize(

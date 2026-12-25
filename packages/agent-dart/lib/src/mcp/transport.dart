@@ -12,6 +12,7 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:http/http.dart' as http;
 
@@ -118,8 +119,10 @@ abstract class McpTransportAuth {
   Future<String?> accessToken();
 
   /// A 401 arrived: renew (a refresh) and answer true to send the request again once, or answer
-  /// false - the request then fails with [McpUnauthorizedError].
-  Future<bool> unauthorized(McpAuthChallenge? challenge);
+  /// false - the request then fails with [McpUnauthorizedError]. [refused] is the access token
+  /// the request carried (`''`: none): when the stored one is another by now, nothing needs to be
+  /// renewed.
+  Future<bool> unauthorized(McpAuthChallenge? challenge, {String? refused});
 }
 
 /// One Server-Sent Event.
@@ -131,14 +134,32 @@ class _Event {
   final int? retry;
 }
 
-/// Server-Sent Events read from bytes, each event's data at most [max] bytes.
+/// [bytes] as they are, refused once more than [max] of them came with no line end: the line
+/// splitter holds a line until it ends, so the bound has to count before it.
+Stream<List<int>> _boundedLines(Stream<List<int>> bytes, int max) {
+  // A line is its data plus the field name (and, the first one, a byte order mark).
+  final limit = max + 16;
+  var length = 0;
+  return bytes.map((chunk) {
+    for (final b in chunk) {
+      if (b == 0x0a || b == 0x0d) {
+        length = 0;
+      } else if (++length > limit) {
+        throw McpMessageTooLargeError(max);
+      }
+    }
+    return chunk;
+  });
+}
+
+/// Server-Sent Events read from bytes, each event's data (and each line) at most [max] bytes.
 Stream<_Event> _readEvents(Stream<List<int>> bytes, int max) async* {
   String? event;
   String? id;
   int? retry;
   final data = <String>[];
   var size = 0;
-  final lines = bytes.transform(utf8.decoder).transform(const LineSplitter());
+  final lines = _boundedLines(bytes, max).transform(utf8.decoder).transform(const LineSplitter());
   await for (final line in lines) {
     if (line.isEmpty) {
       if (data.isNotEmpty) yield _Event(event, data.join('\n'), id, retry);
@@ -507,7 +528,11 @@ class McpTransport {
       if (res.statusCode == 401) {
         final challenge = McpAuthChallenge.parse(res.headers['www-authenticate']);
         await _drain(res);
-        if (attempt == 0 && auth != null && await auth!.unauthorized(challenge)) continue;
+        if (attempt == 0 &&
+            auth != null &&
+            await auth!.unauthorized(challenge, refused: token ?? '')) {
+          continue;
+        }
         throw McpUnauthorizedError(
           'the MCP server requires an authorization${auth == null ? '' : ' - a person must sign in'}',
         );
@@ -676,7 +701,11 @@ class McpTransport {
       if (res.statusCode == 401) {
         final challenge = McpAuthChallenge.parse(res.headers['www-authenticate']);
         await _drain(res);
-        if (attempt == 0 && auth != null && await auth!.unauthorized(challenge)) continue;
+        if (attempt == 0 &&
+            auth != null &&
+            await auth!.unauthorized(challenge, refused: token ?? '')) {
+          continue;
+        }
         throw McpUnauthorizedError(
           'the MCP server requires an authorization${auth == null ? '' : ' - a person must sign in'}',
         );
@@ -784,6 +813,9 @@ class McpTransport {
     Completer<Map<String, Object?>>? waiter;
     if (expectId != null) {
       waiter = Completer<Map<String, Object?>>();
+      // The stream may fail while the POST is still under way, before anything listens here: the
+      // failure is read below, and is no unhandled error meanwhile.
+      waiter.future.ignore();
       _waiting['$expectId'] = waiter;
     }
     try {
@@ -804,7 +836,11 @@ class McpTransport {
         if (res.statusCode == 401) {
           final challenge = McpAuthChallenge.parse(res.headers['www-authenticate']);
           await _drain(res);
-          if (attempt == 0 && auth != null && await auth!.unauthorized(challenge)) continue;
+          if (attempt == 0 &&
+              auth != null &&
+              await auth!.unauthorized(challenge, refused: token ?? '')) {
+            continue;
+          }
           throw McpUnauthorizedError(
             'the MCP server requires an authorization${auth == null ? '' : ' - a person must sign in'}',
           );
@@ -844,6 +880,12 @@ class McpTransport {
   static const getGrowFactor = 1.5;
   static const getMaxRetries = 5;
 
+  /// The least a server's `retry` is taken for, and how long a notice stream with no event has to
+  /// stay open for the attempts to start afresh: a server that closes at once is not asked again
+  /// in a loop.
+  static const getMinRetryMs = 1000;
+  static const getStableMs = 5000;
+
   /// Open the server's notice stream (the 2025 revisions' GET), and open it again when it ends.
   /// A server that answers 405 offers none.
   void openNoticeStream() {
@@ -879,10 +921,15 @@ class McpTransport {
         await _drain(res);
         throw McpHttpError(res.statusCode, 'HTTP ${res.statusCode}');
       }
-      _getAttempts = 0;
+      final open = Stopwatch()..start();
+      void settled() {
+        if (open.elapsedMilliseconds >= getStableMs) _getAttempts = 0;
+      }
+
       final done = Completer<void>();
       _getStream = _readEvents(res.stream, maxMessageBytes).listen(
         (ev) {
+          _getAttempts = 0;
           if (ev.id != null) _lastEventId = ev.id;
           if (ev.retry != null) _retryHint = ev.retry;
           try {
@@ -892,9 +939,11 @@ class McpTransport {
           }
         },
         onError: (Object e) {
+          settled();
           if (!done.isCompleted) done.completeError(e);
         },
         onDone: () {
+          settled();
           if (!done.isCompleted) done.complete();
         },
         cancelOnError: true,
@@ -917,7 +966,10 @@ class McpTransport {
       log?.call('warn', '$why; gave up after $_getAttempts attempts');
       return;
     }
-    final delay = _retryHint ?? mcpSseReconnectDelay(reconnection, _getAttempts);
+    final hint = _retryHint;
+    final delay = hint == null
+        ? mcpSseReconnectDelay(reconnection, _getAttempts)
+        : math.max(hint, getMinRetryMs);
     _getAttempts += 1;
     log?.call('info', '$why; reconnecting in $delay ms');
     _getRetry = Timer(Duration(milliseconds: delay), () => unawaited(_openGet()));

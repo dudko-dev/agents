@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased
+
+- **Two OAuth renewals at once no longer sign the person out.** A server's silent renewals take
+  turns; a call whose token was renewed meanwhile uses the new one; after `invalid_grant` the
+  tokens are deleted only while the refresh token that was sent is still the stored one (another
+  tab's new pair stays). No turn is held while a person signs in. `McpTransportAuth.unauthorized`
+  takes `refused:`, the access token of the refused request (a host's own implementation has to
+  add it); `mcpAuth` takes an optional `staleToken`.
+- **Tokens and the registered client are bound to the authorization server that issued them.** Both
+  are stored with its `issuer` (the MCP SDK's SEP-2352 stamp); when the MCP server names another
+  authorization server they are read as absent there, and the client is registered anew. Records
+  saved before are bound to the server on record at their first use, so nobody is signed out.
+  Authorization server metadata is taken only if its `issuer` is the address it was looked up at
+  (RFC 8414 3.3); for a server already on record, what is stored stays in use.
+- **A client the authorization server no longer knows is registered again in the same flow**,
+  instead of the person being sent there with the deleted id.
+- **The message size bound also covers a line with no end** in an event stream.
+- **A server that closes its notice stream at once is not asked again in a loop**: its `retry`
+  counts as at least 1 s, and the attempts start afresh only after an event or 5 s of an open
+  stream.
+- An HTTP+SSE stream that ends while a request is being posted no longer leaves an unhandled error.
+- A protected resource's `resource` must be the server's URL or a parent of it by whole path
+  segments.
+
 ## 0.2.4
 
 _2026-12-24_

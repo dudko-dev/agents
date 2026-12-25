@@ -518,11 +518,17 @@ Future<ConnectedMcp> connectMcpHttp(
             }
           }
           auth = McpEnterpriseTransportAuth(provider, client, opts.onLog);
-        } else if (provider is McpOAuthProvider && await provider.isAccessTokenExpired()) {
+        } else if (provider is McpOAuthProvider) {
+          // Read before the expiry check: a refresh made meanwhile then shows as a change.
           final held = await provider.tokens();
-          if (held?['refresh_token'] is String) {
+          if (await provider.isAccessTokenExpired() && held?['refresh_token'] is String) {
             try {
-              final r = await mcpAuth(provider, client: client, refreshOnly: true);
+              final r = await mcpAuth(
+                provider,
+                client: client,
+                refreshOnly: true,
+                staleToken: '${held!['access_token'] ?? ''}',
+              );
               if (r != 'AUTHORIZED') {
                 log(
                   'info',
