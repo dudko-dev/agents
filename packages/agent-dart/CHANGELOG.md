@@ -48,6 +48,10 @@
   memory without limit; past 64 MiB it is now refused with an `ApiCallError`.
 - Response bodies of the decision, model listing and MCP calls are collected as bytes, not as a
   list of integers (8 bytes a byte).
+- **A `VfsStore` can list its files without their content** (`VfsHeaderStore`, its
+  `infos(prefix)`): `VirtualFileSystem.list` - the `fs_list` tool, a host's file list - asks it in
+  place of `all`, which reads every file. Optional: a store without it works as before.
+  `VirtualFileSystem.delete` also removes a file whose content can no longer be read.
 
 ## 0.2.4
 

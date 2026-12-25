@@ -1,6 +1,7 @@
 // What the web chat's `format.ts` does for a view: tokens, durations, a value's one-line preview.
 
 import 'dart:convert';
+import 'dart:math';
 
 /// 1234 → "1.2k", 12345 → "12k" (`formatTokens`).
 String formatTokens(num n) =>
@@ -14,12 +15,91 @@ String formatDuration(num ms) {
   return '${s ~/ 60}m ${s % 60}s';
 }
 
-/// A one-line preview of a tool's input or output, cut at [max] (`previewValue`).
+/// A one-line preview of a tool's input or output, cut at [max] (`previewValue`). A row asks for it
+/// on every rebuild and an input may be a whole file: the value is encoded only as far as the
+/// preview shows it.
 String previewValue(Object? value, [int max = 140]) {
   if (value == null) return '';
-  var text = value is String ? value : _json(value);
-  text = text.replaceAll(RegExp(r'\s+'), ' ').trim();
+  var line = _Line(max);
+  try {
+    if (value is String) {
+      line.add(value);
+    } else {
+      _encodeInto(line, value);
+    }
+  } catch (_) {
+    // Not JSON (a number that is none, an object of the host's): its own words.
+    line = _Line(max)..add('$value');
+  }
+  final text = line.text;
   return text.length > max ? '${text.substring(0, max - 1)}…' : text;
+}
+
+final _blank = RegExp(r'\s');
+
+/// One line built up to just past [max]: a run of blanks is one space, none at either end.
+class _Line {
+  _Line(this.max);
+  final int max;
+  final _out = StringBuffer();
+  bool _space = false;
+
+  /// There is more than the preview shows: nothing further needs to be read.
+  bool get full => _out.length > max;
+
+  void add(String s) {
+    for (var i = 0; i < s.length && !full; i++) {
+      final c = s.codeUnitAt(i);
+      if (c == 32 || (c >= 9 && c <= 13) || (c > 127 && _blank.hasMatch(s[i]))) {
+        _space = _out.isNotEmpty;
+        continue;
+      }
+      if (_space) _out.write(' ');
+      _space = false;
+      _out.writeCharCode(c);
+    }
+  }
+
+  String get text => _out.toString();
+}
+
+/// [value] as `jsonEncode` writes it, a piece at a time, until [line] is full.
+void _encodeInto(_Line line, Object? value) {
+  if (line.full) return;
+  switch (value) {
+    case final String s:
+      line.add('"');
+      // In pieces that never cut a surrogate pair (half of one is written as an escape).
+      for (var at = 0; at < s.length && !line.full;) {
+        var end = min(at + 64, s.length);
+        if (end < s.length && (s.codeUnitAt(end - 1) & 0xfc00) == 0xd800) end++;
+        final piece = jsonEncode(s.substring(at, end));
+        line.add(piece.substring(1, piece.length - 1));
+        at = end;
+      }
+      line.add('"');
+    case final Map<Object?, Object?> map:
+      line.add('{');
+      var first = true;
+      for (final MapEntry(:key, value: entry) in map.entries) {
+        if (line.full) return;
+        if (!first) line.add(',');
+        first = false;
+        _encodeInto(line, key as String);
+        line.add(':');
+        _encodeInto(line, entry);
+      }
+      line.add('}');
+    case final List<Object?> items:
+      line.add('[');
+      for (var i = 0; i < items.length && !line.full; i++) {
+        if (i > 0) line.add(',');
+        _encodeInto(line, items[i]);
+      }
+      line.add(']');
+    default:
+      line.add(jsonEncode(value));
+  }
 }
 
 /// A value as indented JSON, for the details of a call.
@@ -29,14 +109,6 @@ String prettyValue(Object? value) {
     return const JsonEncoder.withIndent('  ').convert(value);
   } catch (_) {
     return '$value';
-  }
-}
-
-String _json(Object? v) {
-  try {
-    return jsonEncode(v);
-  } catch (_) {
-    return '$v';
   }
 }
 

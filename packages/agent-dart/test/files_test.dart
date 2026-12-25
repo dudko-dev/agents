@@ -19,6 +19,31 @@ Future<Object?> call(
   ToolRunContext? run,
 ]) => Future.value(tools[name]!.execute!(args, ToolCallOptions(toolCallId: 'c', agentRun: run)));
 
+/// A [MemoryVfsStore] that lists headers, and counts how it was listed.
+class _Headers extends MemoryVfsStore implements VfsHeaderStore {
+  int listedByHeader = 0;
+  int listedWithContent = 0;
+  String? broken;
+
+  @override
+  Future<List<VirtualFileInfo>> infos(String prefix) async {
+    listedByHeader++;
+    return [for (final f in await super.all(prefix)) f.info];
+  }
+
+  @override
+  Future<List<VirtualFile>> all(String prefix) async {
+    listedWithContent++;
+    return super.all(prefix);
+  }
+
+  @override
+  Future<VirtualFile?> get(String key) async {
+    if (key == broken) throw StateError('the content is gone');
+    return super.get(key);
+  }
+}
+
 void main() {
   test('normalizePath: absolute, collapsed, and never above the root', () {
     expect(normalizePath('notes/./a//b.md'), '/notes/a/b.md');
@@ -29,6 +54,27 @@ void main() {
       throwsA(predicate((e) => '$e'.contains('escapes the root'))),
     );
     expect(() => normalizePath('/'), throwsA(predicate((e) => '$e'.contains('required'))));
+  });
+
+  test('a store that lists headers is never asked for content to list', () async {
+    final store = _Headers();
+    final vfs = VirtualFileSystem(store: store, namespace: 'ns');
+    await vfs.write('/b.txt', 'two');
+    await vfs.write('/dir/a.txt', 'one');
+    await VirtualFileSystem(store: store, namespace: 'other').write('/c.txt', 'no');
+    expect([for (final f in await vfs.list()) f.path], ['/b.txt', '/dir/a.txt']);
+    expect([for (final f in await vfs.list('/dir')) f.path], ['/dir/a.txt']);
+    expect((await vfs.list()).first.size, 3);
+    expect(store.listedWithContent, 0);
+    expect(store.listedByHeader, 3);
+    // Listed and not readable: still removed, and said.
+    store.broken = 'ns:/b.txt';
+    await expectLater(vfs.read('/b.txt'), throwsStateError);
+    final changes = <VfsChange>[];
+    vfs.changes.listen(changes.add);
+    expect(await vfs.delete('/b.txt'), isTrue);
+    expect(changes, [(type: 'delete', path: '/b.txt')]);
+    expect([for (final f in await vfs.list()) f.path], ['/dir/a.txt']);
   });
 
   test('write, read, list by prefix, data URLs, delete, change events', () async {

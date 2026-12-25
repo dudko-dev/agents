@@ -161,7 +161,8 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
 - **Files**: `VirtualFileSystem` (a port of the browser core's workspace: absolute POSIX-like
   paths, never above the root, a size cap per file, namespaces, data URLs, a change stream; where it
   keeps the files is a `VfsStore` - in memory by default, the Flutter package's on the device's
-  database) and `createFileTools(vfs)` (`fs_list`, `fs_read` with `startLine` / `endLine`,
+  database; one that can list without reading content is also a `VfsHeaderStore` (`infos`), which
+  `list` then asks - an addition to the browser core's interface) and `createFileTools(vfs)` (`fs_list`, `fs_read` with `startLine` / `endLine`,
   `fs_write` with `append` - writes to one path one after another -, `fs_delete`; the reads marked
   read-only; `file.written` / `file.deleted` events). A listing is ordered by the path case folded,
   then by its code units (the browser's `localeCompare` is ICU's).

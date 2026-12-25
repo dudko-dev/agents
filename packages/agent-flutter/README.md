@@ -71,6 +71,11 @@ await local.run('Plan my week.');
 | `setThinkingLevels(levels)` | offer other levels on the live chat (a model changed): no new agent or session |
 | `reset()`, `loadChat(id, messages:)`, `sendUndelivered()`, `discardUndelivered()`, `reload()`, `dispose()` | `reset()` clears the view and the agent's memory of the session, not a saved chat: where chats are saved, a new one is `loadChat(newChatId(), messages: const [])` |
 
+`loadChat` and `reset` stop a run under way, and nothing of it reaches the new view (`onEvent` still
+hears it). What was said to a run that `loadChat` stopped and it never took is offered in
+`undelivered` when its chat is loaded again, until sent or discarded; `reset` drops it with the
+conversation.
+
 **`LocalAgentController(config)`** builds the core's agent from an `AgentConfig` and routes its
 consent requests and the model's questions into `pendingApprovals` / `pendingQuestions` (unless the
 config has its own `onRequest` / `onQuestion`); `update(config)` builds it again. `pageContext:` (a
@@ -85,7 +90,10 @@ message typed while a turn runs goes INTO it: `steer: true`, or an ordinary mess
 that answers `steer_not_allowed`), `/answers/:id` (an approval `{ approved, reason? }`, a question
 `{ output: answer }`), `/stop`, and the SSE stream `GET /sessions/:id/events`, resumed with
 `Last-Event-ID` after a drop (frames at or before the last cursor skipped, a later attempt's copy
-of a step replacing the earlier one). Each message - the first, a later one, a steer - carries the
+of a step replacing the earlier one). A session forgotten under a turn (404) ends that turn (stopped,
+the error says why), and the words no turn took come back in `undelivered`. A stream refused with
+400 / 401 / 403 is said once and not asked for again until the headers are others, a request is
+accepted, the session changes, or `reload()`. Each message - the first, a later one, a steer - carries the
 person's thinking level as `thinking` (nothing for `'auto'`). Every answer of the gateway names the protocol version
 (`agent-protocol-version`); a server of another major version is refused with a clear error and
 nothing more is sent to it. `sessionId:` continues a session (its stream is read back, the view
@@ -589,8 +597,9 @@ dark accent as a link is 3.9:1 on a notice).
 ### Markdown
 
 `AgentMarkdown` draws an answer with agent-web-ui's Markdown parser, ported to Dart (`parse.dart`):
-paragraphs, headings, lists, code blocks, quotes, rules, GFM tables, bold / italic / struck / code,
-links and bare URLs; an answer still being written is drawn as it will stay (`markdownSettled`).
+paragraphs, headings, lists, code blocks, quotes, rules, GFM tables (at most 64 columns), bold /
+italic / struck / code, links and bare URLs; an answer still being written is drawn as it will stay
+(`markdownSettled`).
 The Dart tree equals the TypeScript parser's on a corpus of 110 documents (hostile links, raw HTML,
 images, every block). Model output is untrusted: raw HTML is text, a link only for http(s) /
 mailto (never decoded), a file only for a workspace path (decoded BEFORE the check), no picture
@@ -1023,7 +1032,8 @@ connects what is on.
   in the frame" is a press on it within 5 s - a pointer down that Flutter sees (Android, iOS, the
   web's frame taking the focus), or, in the WebView's page, the page's own transient activation
   (`navigator.userActivation.isActive`, which a click in the app's frame gives every ancestor)
-  read by its relay as the app's message arrives, beside the message and never from it: on macOS
+  read by its relay as the app's message arrives, beside the message and never from it (Dart reads
+  only what that relay sent, not what a frame writes to the WebView's channel itself): on macOS
   the WebView is a native view that gets the mouse, and Flutter sees no press there (a WebKit
   without `navigator.userActivation`, before Safari 16.4 / macOS 13.3, has no full screen on a
   Mac); the side panel (`variant: 'panel'`) is not ported - full screen is; the host context's
