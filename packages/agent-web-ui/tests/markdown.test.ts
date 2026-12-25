@@ -7,6 +7,7 @@ import {
   workspaceLinkPath,
   emptyMarkdownStream,
   parseMarkdownStreaming,
+  markdownPlainText,
   type MarkdownBlock,
   type MarkdownInline,
   type MarkdownListBlock,
@@ -678,6 +679,7 @@ describe('time, more shapes', () => {
     ['a line of "#"', (n) => repeat('#', n)],
     ['a line of "<"', (n) => repeat('<', n)],
     ['nested ordered lists', (n) => repeat('1. a\n   1. b\n      1. c\n', n)],
+    ['mixed items under one item', (n) => '- a\n' + repeat('  - b\n  1. c\n   d\n', n)],
     ['items with continuation lines', (n) => repeat('- a\n   b\n', n)],
     ['fences opened and never closed', (n) => repeat('```\n', n)],
   ]
@@ -729,6 +731,85 @@ describe('time, more shapes', () => {
     assert.equal(depth, 9)
     const words = runsOf(parseMarkdown(doc)).map((r) => ('v' in r ? r.v : ''))
     assert.deepEqual(words.join(','), Array.from({ length: 12 }, (_, i) => i).join(','))
+  })
+})
+
+describe('nested lists', () => {
+  /** An item as its words, with the items under it. */
+  type Tree = string | [string, Tree[]]
+  const tree = (list: MarkdownListBlock): Tree[] =>
+    list.items.map((it) => {
+      const words = markdownPlainText(it.c)
+      return it.sub ? [words, tree(it.sub)] : words
+    })
+  const lists = (doc: string) => (parseMarkdown(doc) as MarkdownListBlock[]).map(tree)
+
+  test('an item indented less than the first one under the same item is its sibling', () => {
+    assert.deepEqual(lists('- a\n    - b\n  - c'), [[['a', ['b', 'c']]]])
+    assert.deepEqual(lists('- a\n      - b\n   - c\n- d'), [[['a', ['b', 'c']], 'd']])
+  })
+
+  test('bulleted and numbered items under one item are all kept, as one list of the first kind', () => {
+    assert.deepEqual(lists('- a\n   - x\n   1. y'), [[['a', ['x', 'y']]]])
+    const [list] = parseMarkdown('1. a\n   1. x\n      - deep\n   - y\n   2. z\n2. b') as [
+      MarkdownListBlock,
+    ]
+    assert.deepEqual(tree(list), [['a', [['x', ['deep']], 'y', 'z']], 'b'])
+    assert.equal(list.items[0].sub?.ordered, true)
+  })
+
+  test('a wrapped line stays with the item above it, and the items after it are kept', () => {
+    assert.deepEqual(lists('- a\n  - b\n    more of b\n  - c\n tail of c\n- d'), [
+      [['a', ['b more of b', 'c tail of c']], 'd'],
+    ])
+  })
+
+  test('a line under an item that reads as a rule, a heading or a table is kept as words', () => {
+    assert.deepEqual(lists('- a\n  - - -\n  - b'), [[['a', ['- -', 'b']]]])
+    assert.deepEqual(lists('- a\n  - b\n    ## \n  - c'), [[['a', ['b ##', 'c']]]])
+    assert.deepEqual(lists('- a\n  - b | c\n  |--|--|\n  - d'), [[['a', ['b | c |--|--|', 'd']]]])
+  })
+
+  /** Nested lists of every shape: any indent, any marker, wrapped lines, blank and stray lines. */
+  const documents = (count: number) => {
+    let seed = 20261225
+    const random = (n: number) => {
+      seed = (seed * 48271) % 2147483647
+      return seed % n
+    }
+    const pick = <T>(of: T[]) => of[random(of.length)]
+    return Array.from({ length: count }, () => {
+      let word = 0
+      const words = () => Array.from({ length: 1 + random(2) }, () => `w${++word}`).join(' ')
+      return Array.from({ length: 1 + random(14) }, () => {
+        const kind = random(20)
+        const indent = ' '.repeat(random(12))
+        if (kind === 0) return ''
+        if (kind === 1) return words()
+        if (kind === 2) return indent + pick(['## ', '##', '- - -', '***', '---', '> ', '|--|'])
+        if (kind < 7) return ' ' + indent + words()
+        return `${indent}${pick(['-', '*', '+', '1.', '7)'])} ${words()}`
+      }).join('\n')
+    })
+  }
+  const wordsOf = (blocks: MarkdownBlock[]) =>
+    runsOf(blocks).flatMap((r) => (r.t === 'text' ? (r.v.match(/w\d*/g) ?? []) : []))
+
+  test('random nested lists: the words of every line are in the tree, in order', () => {
+    for (const doc of documents(5000)) {
+      assert.deepEqual(wordsOf(parseMarkdown(doc)), doc.match(/w\d*/g) ?? [], JSON.stringify(doc))
+    }
+  })
+
+  test('random nested lists while written: no prefix loses a word', () => {
+    for (const doc of documents(400)) {
+      let parse = emptyMarkdownStream()
+      for (let at = 1; at <= doc.length; at++) {
+        const text = doc.slice(0, at)
+        parse = parseMarkdownStreaming(parse, text)
+        assert.deepEqual(wordsOf(parse.blocks), text.match(/w\d*/g) ?? [], JSON.stringify(text))
+      }
+    }
   })
 })
 

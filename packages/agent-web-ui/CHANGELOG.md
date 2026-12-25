@@ -1,6 +1,7 @@
 # Unreleased
 
 ### :bug: Fixes
+- **Markdown: a nested list no longer loses lines.** An item indented less than the first one under the same item was cut past its marker; bulleted and numbered items mixed under one item showed only the first run (they are one list now, of the first one's kind); and a wrapped line under a nested item hid the nested items before it
 - **Markdown: parsing time now grows with the length of the text**, on large and unusual answers too, so that one no longer holds up the tab. With it: a table needs a rule row of as many cells as its header (GFM) and has at most 64 columns (a wider one is text); rows far shorter than the header are padded only as far as their text pays for, and the table ends there; emphasis nests at most 32 deep; a very long line in a list item no longer throws `RangeError`; lines holding U+2028 are read as headings, lists and quotes like any other
 - **Controller: a run stopped by `loadChat` or `reset` no longer writes into the chat switched to.** Its events and its end stay out of the new view (`onEvent` still hears them), and what its record offered as `undelivered` is kept. Words said to it that it never took are offered when that chat is loaded again, until sent or discarded; `reset` drops them with the conversation, and now stops the run
 - **Remote controller: a session the gateway forgot under a turn no longer leaves the chat running for good.** The turn ends stopped, the error says why, the words no turn took come back in `undelivered`, and the next message starts a new session
