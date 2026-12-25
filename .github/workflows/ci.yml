@@ -1,16 +1,30 @@
 name: CI
 
+# Two levels (.github/scripts/ci-scope.mjs decides, CONTRIBUTING.md describes):
+#  - light: an ordinary pull request - the gate and the suites of the folders it touches;
+#  - full: a pull request of a `batch/**` branch or with the label `full-ci`, the merge queue, a
+#    push to main and a run by hand.
+# Two stages in a pull request and the merge queue: the gate (the jobs "Gate (...)"), and every
+# other job only after it is green. The first job that fails there cancels the run (pull requests
+# of this repository and the merge queue). A push to main and a run by hand have no gate and
+# cancel nothing.
+# "CI result" is the one check to require: it fails unless every job that had to run succeeded.
 on:
   pull_request:
     branches: [main]
+    # `labeled`: the label `full-ci` starts the full level at once.
+    types: [opened, synchronize, reopened, labeled]
+  merge_group:
   push:
     branches: [main]
   # Lets a maintainer re-run the suite from the Actions tab without pushing.
   workflow_dispatch:
 
+# A newer run of a pull request cancels the older one. Adding a label other than `full-ci` cancels
+# nothing: its run waits behind the one going, and repeats it.
 concurrency:
-  group: '${{ github.workflow }} @ ${{ github.event.pull_request.head.ref || github.ref }}'
-  cancel-in-progress: true
+  group: '${{ github.workflow }} @ ${{ github.event.pull_request.number || github.ref }}'
+  cancel-in-progress: ${{ github.event.action != 'labeled' || github.event.label.name == 'full-ci' }}
 
 permissions:
   contents: read
@@ -23,20 +37,157 @@ permissions:
 # from it, and when it answers 403 ("no longer signed") `apt-get update` failed the job before
 # any test ran.
 jobs:
+  # Which jobs run: by the level and, on a pull request or a merge group, by the changed files
+  # (.github/scripts/ci-scope.mjs). A job left out here is skipped on purpose; "CI result" knows.
+  changes:
+    name: What changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      level: ${{ steps.plan.outputs.level }}
+      jobs: ${{ steps.plan.outputs.jobs }}
+      checks: ${{ steps.plan.outputs.checks }}
+      gates: ${{ steps.plan.outputs.gates }}
+      node: ${{ steps.plan.outputs.node }}
+      flutter: ${{ steps.plan.outputs.flutter }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          HEAD_REF: ${{ github.head_ref }}
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          TARGET: ${{ github.event.merge_group.base_ref }}
+        run: |
+          set -euo pipefail
+          # A merge group: everything queued that main does not have yet, not only the last entry,
+          # so that the jobs cover how the queued changes meet.
+          if [ "$EVENT" = merge_group ]; then
+            git fetch -q --no-tags --depth=1 origin "$TARGET"
+          fi
+          case "$EVENT" in
+            pull_request) git diff --name-only --no-renames HEAD^1 HEAD ;;
+            merge_group) git diff --name-only --no-renames FETCH_HEAD HEAD ;;
+          esac | node .github/scripts/ci-scope.mjs plan | tee -a "$GITHUB_OUTPUT"
+
+  # Stage 1, the gate: what fails fast - typecheck, format, build and unit tests of what changed, on
+  # one Node version, and the same for Dart and Rust where they are touched. The commands are in
+  # ci-scope.mjs (`gate`): batch.mjs runs the same ones before it pushes a batch.
+  gate-js:
+    name: Gate (JavaScript)
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'gate-js')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # A pull request's checkout is its merge commit: the first parent is the base.
+          fetch-depth: 2
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node .github/scripts/ci-scope.mjs gate js
+        env:
+          CHECKS: ${{ needs.changes.outputs.checks }}
+          BASE: HEAD^1
+
+  gate-dart:
+    name: Gate (Dart)
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'gate-dart')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: pnpm
+      # Flutter first: the pinned Dart SDK below is then the `dart` of the pure Dart packages.
+      - uses: ./.github/actions/flutter-sdk
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: 3.14.3
+      - run: pnpm install --frozen-lockfile
+      - run: node .github/scripts/ci-scope.mjs gate dart
+        env:
+          CHECKS: ${{ needs.changes.outputs.gates }}
+          BASE: HEAD^1
+
+  gate-rust:
+    name: Gate (Rust)
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'gate-rust')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_INCREMENTAL: '0'
+      # Line tables are enough for a test's backtrace; full debuginfo made the cache over 3 GB.
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: pnpm
+      # Restored by every run, saved by main only (below): a copy per pull request filled the
+      # repository's 10 GB of caches and pushed the others out.
+      - id: cargo-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            packages/agent-rust/target
+          key: rust-core-v2-${{ runner.os }}-${{ hashFiles('packages/agent-rust/rust-toolchain.toml', 'packages/agent-rust/Cargo.lock') }}
+          restore-keys: rust-core-v2-${{ runner.os }}-
+      - name: Install the pinned toolchain
+        working-directory: packages/agent-rust
+        run: |
+          rustup toolchain install || rustup show
+          cargo --version && cargo clippy --version && cargo fmt --version
+      - run: pnpm install --frozen-lockfile
+      - run: node .github/scripts/ci-scope.mjs gate rust
+
+  # Stage 2 from here on.
+  # Every package and the demo on the other Node versions: typecheck, format, build, unit and
+  # integration tests. nx orders them by the dependency graph (a package's dist is built before what
+  # consumes it). 22 is the minimum the packages support, 24 is what builds and releases run on, 26
+  # is the newest line: a break there is caught before users meet it. After a gate, Node 24 is the
+  # gate and "Checks (site)"; without one (a push to main, a run by hand) it is a third job here.
   checks:
     name: Checks (Node ${{ matrix.node-version }})
+    needs: [changes, gate-js, gate-dart, gate-rust]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'checks')
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write # the last step only
     # The site's build compiles the Flutter app (apps/site/scripts/flutter-app.mjs): a few
     # minutes more than the JavaScript alone.
     timeout-minutes: 25
     strategy:
-      fail-fast: false
+      fail-fast: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
       matrix:
-        # 22 is the minimum the packages support, 24 is what builds and releases run on, 26 is
-        # the newest line: a break there is caught before users meet it.
-        node-version: ['22', '24', '26']
+        node-version: ${{ fromJSON(needs.changes.outputs.node || '["24"]') }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -45,8 +196,6 @@ jobs:
       # The site's build needs Flutter (the Flutter app at /app-flutter/): the pinned SDK.
       - uses: ./.github/actions/flutter-sdk
       - run: pnpm install --frozen-lockfile
-      # Every package and the demo: typecheck, format, build, unit + integration tests. nx orders
-      # them by the dependency graph (a package's dist is built before what consumes it).
       - run: pnpm nx run-many -t typecheck format:check build test
       # The release scripts' own tests (what may be published, and when).
       - run: node --test .github/scripts/*.test.mjs
@@ -60,47 +209,37 @@ jobs:
       - if: matrix.node-version == '22'
         working-directory: packages/agent
         run: node --experimental-strip-types --test tests/store-sqlite-*.test.ts
+      # A failed job stops the run: nothing more is spent on what is known to be red.
+      - if: failure() && (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: ./.github/actions/stop-run
 
-  # On a pull request, the jobs that cannot see its changes are skipped (a skipped job does not
-  # fail the run): Markdown only, or packages the browser suites do not depend on
-  # (.github/scripts/ci-scope.mjs). On main, and whenever anything else changed, they all run.
-  changes:
-    name: What changed
+  # The site, on Node 24, after a gate that leaves it out: its build compiles the Flutter app.
+  checks-site:
+    name: Checks (site)
+    needs: [changes, gate-js, gate-dart, gate-rust]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'checks-site')
     runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      code: ${{ steps.diff.outputs.code }}
-      others: ${{ steps.diff.outputs.others }}
-      web: ${{ steps.diff.outputs.web }}
-      move: ${{ steps.diff.outputs.move }}
+    permissions:
+      contents: read
+      actions: write # the last step only
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
-      - id: diff
-        env:
-          EVENT: ${{ github.event_name }}
-          BASE: ${{ github.event.pull_request.base.sha }}
-        run: |
-          set -euo pipefail
-          if [ "$EVENT" != pull_request ]; then
-            { echo code=true; echo others=true; echo web=true; echo move=true; } >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          # What the move of the old data depends on: the new store, what writes the old data, the
-          # app's side of the switch, and this file.
-          paths='^(packages/agent-store-indexeddb/|apps/app/(e2e-switch/|playwright|vite\.config\.ts'
-          paths+='|src/(switch|storage|state|knowledge|memory|voice-clone|models|backup|pwa)/|src/(storage|main)\.tsx?$)'
-          paths+='|packages/agent-web/src/(storage|files|memory|secrets)/|packages/agent-web-ui/src/chat-history'
-          paths+='|\.github/workflows/ci\.yml|pnpm-lock\.yaml)'
-          if git diff --name-only "$BASE"...HEAD | grep -qE "$paths"; then
-            echo move=true >> "$GITHUB_OUTPUT"
-          else
-            echo move=false >> "$GITHUB_OUTPUT"
-          fi
-          # Markdown only, the Rust crate only, or nothing a browser package depends on: the jobs
-          # that cannot see the change are skipped (.github/scripts/ci-scope.mjs says which).
-          git diff --name-only "$BASE"...HEAD | node .github/scripts/ci-scope.mjs | tee -a "$GITHUB_OUTPUT"
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: pnpm
+      - uses: ./.github/actions/flutter-sdk
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm nx run-many -t typecheck format:check build test -p site
+      # A failed job stops the run: nothing more is spent on what is known to be red.
+      - if: failure() && (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: ./.github/actions/stop-run
 
   # The browser suites run as jobs side by side: in one job they took ~20 minutes and the job's
   # limit cancelled a green run on main (the release after it was skipped). The three long ones
@@ -110,16 +249,23 @@ jobs:
   # names below are the checks a PR shows.
   e2e:
     name: Browser (demo ${{ matrix.shard }}/3)
-    needs: changes
-    if: needs.changes.outputs.web == 'true'
+    needs: [changes, gate-js, gate-dart, gate-rust]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'e2e')
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: write # the last step only
     timeout-minutes: 20
     strategy:
-      fail-fast: false
+      fail-fast: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
       matrix:
         shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -140,15 +286,25 @@ jobs:
           name: playwright-traces-demo-${{ matrix.shard }}
           path: packages/agent-web-react/test-results/
           retention-days: 7
+      # A failed job stops the run: nothing more is spent on what is known to be red.
+      - if: failure() && (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: ./.github/actions/stop-run
 
   e2e-element:
     name: Browser (element)
-    needs: changes
-    if: needs.changes.outputs.web == 'true'
+    needs: [changes, gate-js, gate-dart, gate-rust]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'e2e-element')
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: write # the last step only
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -171,15 +327,25 @@ jobs:
             packages/agent-web-element/test-results/
             packages/agent-web-vue/test-results/
           retention-days: 7
+      # A failed job stops the run: nothing more is spent on what is known to be red.
+      - if: failure() && (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: ./.github/actions/stop-run
 
   e2e-chrome:
     name: Browser (chrome extension)
-    needs: changes
-    if: needs.changes.outputs.web == 'true'
+    needs: [changes, gate-js, gate-dart, gate-rust]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'e2e-chrome')
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: write # the last step only
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -211,14 +377,24 @@ jobs:
           name: playwright-traces-chrome
           path: apps/chrome/test-results/
           retention-days: 7
+      # A failed job stops the run: nothing more is spent on what is known to be red.
+      - if: failure() && (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: ./.github/actions/stop-run
   e2e-vscode:
     name: VS Code extension
-    needs: changes
-    if: needs.changes.outputs.others == 'true'
+    needs: [changes, gate-js, gate-dart, gate-rust]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'e2e-vscode')
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: write # the last step only
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -247,15 +423,25 @@ jobs:
           name: playwright-traces-vscode
           path: apps/vscode/test-results/
           retention-days: 7
+      # A failed job stops the run: nothing more is spent on what is known to be red.
+      - if: failure() && (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: ./.github/actions/stop-run
 
   e2e-site-widget:
     name: Browser (site)
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
+    needs: [changes, gate-js, gate-dart, gate-rust]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'e2e-site-widget')
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: write # the last step only
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -278,17 +464,27 @@ jobs:
           name: playwright-traces-site-widget
           path: apps/site/test-results/
           retention-days: 7
+      # A failed job stops the run: nothing more is spent on what is known to be red.
+      - if: failure() && (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: ./.github/actions/stop-run
 
   e2e-studio:
     name: Browser (studio)
-    needs: changes
-    if: needs.changes.outputs.web == 'true'
+    needs: [changes, gate-js, gate-dart, gate-rust]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'e2e-studio')
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: write # the last step only
     timeout-minutes: 20
     env:
       WRANGLER_SEND_METRICS: 'false'
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -307,15 +503,25 @@ jobs:
           name: playwright-traces-studio
           path: apps/studio/test-results/
           retention-days: 7
+      # A failed job stops the run: nothing more is spent on what is known to be red.
+      - if: failure() && (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: ./.github/actions/stop-run
 
   e2e-angular:
     name: Browser (angular)
-    needs: changes
-    if: needs.changes.outputs.web == 'true'
+    needs: [changes, gate-js, gate-dart, gate-rust]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'e2e-angular')
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: write # the last step only
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -333,15 +539,25 @@ jobs:
           name: playwright-traces-angular
           path: packages/agent-web-angular/test-results/
           retention-days: 7
+      # A failed job stops the run: nothing more is spent on what is known to be red.
+      - if: failure() && (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: ./.github/actions/stop-run
 
   e2e-svelte:
     name: Browser (svelte)
-    needs: changes
-    if: needs.changes.outputs.web == 'true'
+    needs: [changes, gate-js, gate-dart, gate-rust]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'e2e-svelte')
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: write # the last step only
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -359,19 +575,29 @@ jobs:
           name: playwright-traces-svelte
           path: packages/agent-web-svelte/test-results/
           retention-days: 7
+      # A failed job stops the run: nothing more is spent on what is known to be red.
+      - if: failure() && (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: ./.github/actions/stop-run
 
   e2e-app:
     name: Browser (app ${{ matrix.shard }}/5)
-    needs: changes
-    if: needs.changes.outputs.web == 'true'
+    needs: [changes, gate-js, gate-dart, gate-rust]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'e2e-app')
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: write # the last step only
     timeout-minutes: 20
     strategy:
-      fail-fast: false
+      fail-fast: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
       matrix:
         shard: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -392,18 +618,28 @@ jobs:
           name: playwright-traces-app-${{ matrix.shard }}
           path: apps/app/test-results/
           retention-days: 7
+      # A failed job stops the run: nothing more is spent on what is known to be red.
+      - if: failure() && (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: ./.github/actions/stop-run
 
   # The app built WITH the storage switch, as it is released: the move from what a release before
   # it wrote, the screens a start shows, and what stands in the move's way. First the one kind of
   # build that keeps it off.
   e2e-app-switch:
     name: Browser (app, storage switch)
-    needs: changes
-    if: needs.changes.outputs.web == 'true'
+    needs: [changes, gate-js, gate-dart, gate-rust]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'e2e-app-switch')
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: write # the last step only
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -451,21 +687,32 @@ jobs:
           name: playwright-traces-app-switch
           path: apps/app/test-results/
           retention-days: 7
+      # A failed job stops the run: nothing more is spent on what is known to be red.
+      - if: failure() && (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: ./.github/actions/stop-run
 
-  # The move in the other two engines, when what it depends on changed: the store's move specs and
-  # the app's (`e2e-switch/move.spec.ts`). Everything else of the switch runs in Chromium above.
+  # The move in the other two engines, at the full level and when what it depends on changed: the
+  # store's move specs and the app's (`e2e-switch/move.spec.ts`). The rest of the switch runs in
+  # Chromium above.
   e2e-move-engines:
     name: Browser (the move, ${{ matrix.browser }})
-    needs: changes
-    if: needs.changes.outputs.move == 'true'
+    needs: [changes, gate-js, gate-dart, gate-rust]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'e2e-move-engines')
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: write # the last step only
     timeout-minutes: 30
     strategy:
-      fail-fast: false
+      fail-fast: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
       matrix:
         browser: [firefox, webkit]
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -503,19 +750,29 @@ jobs:
           name: playwright-traces-move-${{ matrix.browser }}
           path: apps/app/test-results/
           retention-days: 7
+      # A failed job stops the run: nothing more is spent on what is known to be red.
+      - if: failure() && (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: ./.github/actions/stop-run
 
   e2e-site:
     name: Browser (app under the site's headers ${{ matrix.shard }}/5)
-    needs: changes
-    if: needs.changes.outputs.web == 'true'
+    needs: [changes, gate-js, gate-dart, gate-rust]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'e2e-site')
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: write # the last step only
     timeout-minutes: 25
     strategy:
-      fail-fast: false
+      fail-fast: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
       matrix:
         shard: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -537,6 +794,9 @@ jobs:
           name: playwright-traces-site-${{ matrix.shard }}
           path: apps/app/test-results/
           retention-days: 7
+      # A failed job stops the run: nothing more is spent on what is known to be red.
+      - if: failure() && (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: ./.github/actions/stop-run
 
   # The Dart port of the core (packages/agent-dart: pure Dart, no Flutter): analyze, format, its
   # unit and end-to-end tests (a scripted OpenAI-compatible endpoint it starts itself), and the
@@ -544,12 +804,19 @@ jobs:
   # targets are named `dart:*` so that the Checks job (no Dart there) never runs them.
   dart:
     name: Dart core
-    needs: changes
-    if: needs.changes.outputs.others == 'true'
+    needs: [changes, gate-js, gate-dart, gate-rust]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'dart')
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write # the last step only
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -561,6 +828,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm nx run-many -t dart:analyze dart:format-check dart:gen-check dart:test -p agent-dart --parallel=1
       - run: pnpm nx run agent-dart:dart:conformance
+      # A failed job stops the run: nothing more is spent on what is known to be red.
+      - if: failure() && (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: ./.github/actions/stop-run
 
   # The storage contract in Dart, in two packages. packages/agent-store-dart (`dudko_agent_store`) is
   # the pure-Dart ports - `StorageBackend`, the key rule, the merge of a chat two windows save, the
@@ -573,12 +843,19 @@ jobs:
   # SQLite package is built and run on macOS, Windows, iOS and Android by dart-store-platforms.yml.
   dart-store:
     name: Dart storage packages
-    needs: changes
-    if: needs.changes.outputs.others == 'true'
+    needs: [changes, gate-js, gate-dart, gate-rust]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'dart-store')
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write # the last step only
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -594,6 +871,9 @@ jobs:
       - run: node --experimental-strip-types --disable-warning=ExperimentalWarning --test --test-timeout=300000 packages/agent/tests/store-sqlite-dart.test.ts
         env:
           AGENT_STORE_DART: dart
+      # A failed job stops the run: nothing more is spent on what is known to be red.
+      - if: failure() && (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: ./.github/actions/stop-run
 
   # The IndexedDB store (packages/agent-store-indexeddb-dart: the storage contract in the browser).
   # Analyze and format, then its tests: the engine's own in Chrome (`dart test -p chrome`, as
@@ -603,12 +883,19 @@ jobs:
   # once (tool/two_tabs.mjs). Its own job on the browser image: it needs a browser.
   dart-store-web:
     name: Dart storage on IndexedDB
-    needs: changes
-    if: needs.changes.outputs.others == 'true'
+    needs: [changes, gate-js, gate-dart, gate-rust]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'dart-store-web')
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: write # the last step only
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -621,6 +908,9 @@ jobs:
       - name: Install Chromium
         run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && pnpm --filter @dudko.dev/agent-web-react exec playwright install --with-deps chromium
       - run: pnpm nx run-many -t dart:analyze dart:format-check dart:test dart:test-wasm -p agent-store-indexeddb-dart --parallel=1
+      # A failed job stops the run: nothing more is spent on what is known to be red.
+      - if: failure() && (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: ./.github/actions/stop-run
 
   # The IndexedDB store in TypeScript (packages/agent-store-indexeddb: the storage contract in the
   # browser, the backend of the web app). Its pure parts run in the Checks job; this one has the
@@ -631,12 +921,19 @@ jobs:
   # the browser image: it needs a browser.
   store-web:
     name: Browser (storage on IndexedDB)
-    needs: changes
-    if: needs.changes.outputs.web == 'true'
+    needs: [changes, gate-js, gate-dart, gate-rust]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'store-web')
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: write # the last step only
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -647,6 +944,9 @@ jobs:
         run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && pnpm --filter @dudko.dev/agent-store-indexeddb exec playwright install --with-deps chromium
       - run: pnpm --filter @dudko.dev/agent-store-indexeddb run schema:check
       - run: pnpm nx run @dudko.dev/agent-store-indexeddb:test:e2e
+      # A failed job stops the run: nothing more is spent on what is known to be red.
+      - if: failure() && (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: ./.github/actions/stop-run
 
   # The Rust port of the core (packages/agent-rust: the crate `dudko-agent`): clippy with warnings
   # as errors, rustfmt, the licences of every crate in Cargo.lock, its unit and end-to-end tests (a
@@ -657,29 +957,41 @@ jobs:
   # `rust:*` so that the Checks job (no Rust there) never runs them.
   rust:
     name: Rust core
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
+    needs: [changes, gate-js, gate-dart, gate-rust]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'rust')
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write # the last step only
     timeout-minutes: 20
     env:
       CARGO_TERM_COLOR: always
       CARGO_INCREMENTAL: '0'
+      # Line tables are enough for a test's backtrace; full debuginfo made the cache over 3 GB.
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: pnpm
-      - uses: actions/cache@v6
+      # Restored by every run, saved by main only (below): a copy per pull request filled the
+      # repository's 10 GB of caches and pushed the others out.
+      - id: cargo-cache
+        uses: actions/cache/restore@v6
         with:
           path: |
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             ~/.cargo/git/db
             packages/agent-rust/target
-          key: rust-core-${{ runner.os }}-${{ hashFiles('packages/agent-rust/rust-toolchain.toml', 'packages/agent-rust/Cargo.lock') }}
-          restore-keys: rust-core-${{ runner.os }}-
+          key: rust-core-v2-${{ runner.os }}-${{ hashFiles('packages/agent-rust/rust-toolchain.toml', 'packages/agent-rust/Cargo.lock') }}
+          restore-keys: rust-core-v2-${{ runner.os }}-
       - name: Install the pinned toolchain
         working-directory: packages/agent-rust
         run: |
@@ -708,6 +1020,18 @@ jobs:
         env:
           RUSTDOCFLAGS: -D warnings
         run: cargo doc --locked --all-features --no-deps
+      - if: github.ref == 'refs/heads/main' && steps.cargo-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            packages/agent-rust/target
+          key: ${{ steps.cargo-cache.outputs.cache-primary-key }}
+      # A failed job stops the run: nothing more is spent on what is known to be red.
+      - if: failure() && (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: ./.github/actions/stop-run
 
   # The Flutter package (packages/agent-flutter: `dudko_agent_flutter`, on the Dart core): analyze,
   # format, its unit and widget tests - with agent-protocol's client traces replayed frame by
@@ -719,13 +1043,26 @@ jobs:
   # nx targets are `flutter:*`, never run by the Checks job (the site's build compiles the app for
   # /app-flutter/ itself: its own target `site:flutter-app`).
   flutter:
-    name: Flutter
-    needs: changes
-    if: needs.changes.outputs.others == 'true'
+    name: Flutter (${{ matrix.part }})
+    needs: [changes, gate-js, gate-dart, gate-rust]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'flutter')
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write # the last step only
     timeout-minutes: 35
+    strategy:
+      fail-fast: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
+      matrix:
+        # `all` (the full level) is every step below. The light level splits it by what changed,
+        # `package` and / or `app`, and leaves the app's web run and both builds to the full one.
+        part: ${{ fromJSON(needs.changes.outputs.flutter || '["all"]') }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -738,19 +1075,243 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm nx run-many -t flutter:analyze flutter:format-check -p agent-flutter app-flutter --parallel=1
       # The Flutter app's providers are generated from apps/app's (`tool/gen_providers.mjs`): stale = red.
-      - run: pnpm nx run app-flutter:flutter:gen-check
-      - run: pnpm nx run agent-flutter:flutter:test
-      - run: pnpm nx run agent-flutter:flutter:test-web
+      - if: matrix.part != 'package'
+        run: pnpm nx run app-flutter:flutter:gen-check
+      - if: matrix.part != 'app'
+        run: pnpm nx run agent-flutter:flutter:test
+      - if: matrix.part != 'app'
+        run: pnpm nx run agent-flutter:flutter:test-web
       # The move of the old web database with real tabs (Playwright's Chromium, as the browser
       # jobs have it): a tab of the previous release open and writing, tabs of this one moving it.
       - name: Install Chromium
+        if: matrix.part != 'app'
         run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && pnpm --filter @dudko.dev/agent-web-react exec playwright install --with-deps chromium
-      - run: pnpm nx run agent-flutter:flutter:test-tabs
-      - run: pnpm nx run app-flutter:flutter:test
+      - if: matrix.part != 'app'
+        run: pnpm nx run agent-flutter:flutter:test-tabs
+      - if: matrix.part != 'package'
+        run: pnpm nx run app-flutter:flutter:test
       # The store build (`--dart-define=STORE=true`, lib/distribution.dart): its guards as built.
-      - run: pnpm nx run app-flutter:flutter:test-store
-      - run: pnpm nx run app-flutter:flutter:test-web
-      - run: pnpm nx run app-flutter:flutter:build-web
+      - if: matrix.part != 'package'
+        run: pnpm nx run app-flutter:flutter:test-store
+      - if: matrix.part == 'all'
+        run: pnpm nx run app-flutter:flutter:test-web
+      - if: matrix.part == 'all'
+        run: pnpm nx run app-flutter:flutter:build-web
       - name: Install the Linux desktop toolchain
+        if: matrix.part == 'all'
         run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && sudo apt-get update -q && sudo apt-get install -y -q clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev libwebkit2gtk-4.1-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
-      - run: pnpm nx run app-flutter:flutter:build-linux
+      - if: matrix.part == 'all'
+        run: pnpm nx run app-flutter:flutter:build-linux
+      # A failed job stops the run: nothing more is spent on what is known to be red.
+      - if: failure() && (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: ./.github/actions/stop-run
+
+  # The workflows of other files (ci-scope.mjs `CALLED` says when): the examples, the Dart engines,
+  # the on-device and live models, the platform builds. They start by themselves only for a push to
+  # main and by hand: for a pull request they are here, after the gate, and in "CI result".
+  swarm:
+    name: Swarm
+    needs: [changes, gate-js, gate-dart, gate-rust]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'swarm')
+    uses: ./.github/workflows/swarm.yml
+
+  swarm-aws:
+    name: Swarm on AWS
+    needs: [changes, gate-js, gate-dart, gate-rust]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'swarm-aws')
+    uses: ./.github/workflows/swarm-aws.yml
+
+  swarm-gcp:
+    name: Swarm on Google Cloud
+    needs: [changes, gate-js, gate-dart, gate-rust]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'swarm-gcp')
+    uses: ./.github/workflows/swarm-gcp.yml
+
+  swarm-cloudflare:
+    name: Swarm on Cloudflare
+    needs: [changes, gate-js, gate-dart, gate-rust]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'swarm-cloudflare')
+    uses: ./.github/workflows/swarm-cloudflare.yml
+
+  pipelines:
+    name: Pipelines executor
+    needs: [changes, gate-js, gate-dart, gate-rust]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'pipelines')
+    uses: ./.github/workflows/pipelines.yml
+
+  support-cloudflare:
+    name: Support chat on Cloudflare
+    needs: [changes, gate-js, gate-dart, gate-rust]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'support-cloudflare')
+    uses: ./.github/workflows/support-cloudflare.yml
+
+  dart-quickjs:
+    name: Dart QuickJS
+    needs: [changes, gate-js, gate-dart, gate-rust]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'dart-quickjs')
+    uses: ./.github/workflows/dart-quickjs.yml
+
+  dart-sqlite:
+    name: Dart SQLite
+    needs: [changes, gate-js, gate-dart, gate-rust]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'dart-sqlite')
+    uses: ./.github/workflows/dart-sqlite.yml
+
+  flutter-on-device:
+    name: Flutter on-device model
+    needs: [changes, gate-js, gate-dart, gate-rust]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'flutter-on-device')
+    uses: ./.github/workflows/flutter-on-device.yml
+
+  live-model:
+    name: Live model
+    needs: [changes, gate-js, gate-dart, gate-rust]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'live-model')
+    uses: ./.github/workflows/live-model.yml
+
+  flutter-platforms:
+    name: Flutter platform builds
+    needs: [changes, gate-js, gate-dart, gate-rust]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'flutter-platforms')
+    uses: ./.github/workflows/flutter-platforms.yml
+
+  dart-store-platforms:
+    name: Dart store platforms
+    needs: [changes, gate-js, gate-dart, gate-rust]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'dart-store-platforms')
+    uses: ./.github/workflows/dart-store-platforms.yml
+
+  # A failed job of ci.yml cancels the run from its own last step. A called workflow has no right
+  # to (and gets none: release.yml calls the live model too), so these do it for them, once all of a
+  # group have ended.
+  stop-examples:
+    name: Stop the run (examples)
+    needs: [swarm, swarm-aws, swarm-gcp, swarm-cloudflare, pipelines, support-cloudflare]
+    if: >-
+      !cancelled() && contains(needs.*.result, 'failure') &&
+      (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/stop-run
+
+  stop-engines:
+    name: Stop the run (engines and models)
+    needs: [dart-quickjs, dart-sqlite, flutter-on-device, live-model]
+    if: >-
+      !cancelled() && contains(needs.*.result, 'failure') &&
+      (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/stop-run
+
+  stop-platforms:
+    name: Stop the run (platforms)
+    needs: [flutter-platforms, dart-store-platforms]
+    if: >-
+      !cancelled() && contains(needs.*.result, 'failure') &&
+      (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/stop-run
+
+  # The one check to require, in a branch rule or the merge queue. It runs after every job, also
+  # after a failed one, and fails unless each succeeded or was left out on purpose. A cancelled run
+  # leaves it out and it reads "cancelled", which no rule counts as passed: waiting for a runner
+  # there would hold the newer run up. That is also a run stopped by a failed job: the job that
+  # cancels its own run ends "cancelled" itself (its failed step and the annotation tell). The merge
+  # queue's run always gets its answer. The name is plain text: a job that never ran shows an
+  # expression unexpanded.
+  result:
+    name: CI result
+    needs:
+      - changes
+      - gate-js
+      - gate-dart
+      - gate-rust
+      - checks
+      - checks-site
+      - e2e
+      - e2e-element
+      - e2e-chrome
+      - e2e-vscode
+      - e2e-site-widget
+      - e2e-studio
+      - e2e-angular
+      - e2e-svelte
+      - e2e-app
+      - e2e-app-switch
+      - e2e-move-engines
+      - e2e-site
+      - dart
+      - dart-store
+      - dart-store-web
+      - store-web
+      - rust
+      - flutter
+      - swarm
+      - swarm-aws
+      - swarm-gcp
+      - swarm-cloudflare
+      - pipelines
+      - support-cloudflare
+      - dart-quickjs
+      - dart-sqlite
+      - flutter-on-device
+      - live-model
+      - flutter-platforms
+      - dart-store-platforms
+    if: >-
+      always() &&
+      (!cancelled() || github.event_name == 'merge_group' || contains(needs.*.result, 'failure'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: node .github/scripts/ci-scope.mjs result
+        env:
+          NEEDS: ${{ toJSON(needs) }}

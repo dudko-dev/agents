@@ -20,7 +20,9 @@ jobs:
     # Only where the packages live: a fork has no business opening release PRs.
     if: github.repository == 'dudko-dev/agents'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # The update and its checks, up to three hours for the full run dispatched on it (runner
+    # queues included), then the release before the swarm image.
+    timeout-minutes: 270
 
     steps:
       - name: Checkout repo
@@ -154,36 +156,22 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_URL: ${{ steps.pr_success.outputs.pr_url }}
         run: |
-          # Poll the check-runs API instead of `gh pr checks --watch`.
-          # The pull_request run GitHub queues for a bot-authored PR is gated on
-          # manual approval and sits in `action_required` forever. It surfaces in
-          # the status rollup that `gh pr checks` reads, so `--watch` waited on a
-          # check that can never complete and this step hung until the job timed
-          # out, never reaching `gh pr merge`. Gated runs create no check runs, so
-          # this view sees only jobs that actually execute -- among them the run
-          # the previous step dispatched explicitly.
+          # Not `gh pr checks --watch`: the pull_request run GitHub queues for a
+          # bot-authored PR is gated on manual approval and sits in
+          # `action_required` for ever, so that step hung until the job timed out.
+          # watch-ci.mjs goes by "CI result" of the run dispatched above, with
+          # the live model's, CodeQL's and other apps' checks. It is read from
+          # main: the updated dependencies have run in this working tree.
           SHA=$(gh pr view "$PR_URL" --json headRefOid --jq .headRefOid)
-          for i in $(seq 1 40); do
-            ALL=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs" --jq .check_runs)
-            # Keep only the newest run of each check name. A check can appear
-            # several times on one commit: autoupdate dispatches CI, then
-            # claude.yml dispatches it again, and CI's concurrency group
-            # cancels the earlier one. Those cancelled leftovers are not a
-            # verdict on the code, but counting them lost a fully green PR.
-            RUNS=$(jq 'group_by(.name) | map(max_by(.id))' <<<"$ALL")
-            TOTAL=$(jq length <<<"$RUNS")
-            PENDING=$(jq '[.[] | select(.status != "completed")] | length' <<<"$RUNS")
-            [ "$TOTAL" -gt 0 ] && [ "$PENDING" -eq 0 ] && break
-            sleep 30
-          done
-          FAILED=$(jq '[.[] | select(.conclusion != null and (.conclusion | IN("success","neutral","skipped") | not))] | length' <<<"$RUNS")
-          echo "checks: total=$TOTAL pending=$PENDING failed=$FAILED"
-          if [ "$TOTAL" -eq 0 ] || [ "$PENDING" -ne 0 ] || [ "$FAILED" -ne 0 ]; then
+          GATE="$(mktemp -d)/watch-ci.mjs"
+          gh api "repos/$GITHUB_REPOSITORY/contents/.claude/skills/ship-changes/scripts/watch-ci.mjs?ref=main" \
+            -H 'Accept: application/vnd.github.raw+json' > "$GATE"
+          if ! node "$GATE" --merge "$SHA"; then
             echo "not merging: checks are not green"
             echo "ci_sha=$SHA" >> "$GITHUB_OUTPUT"
             exit 1
           fi
-          gh pr merge "$PR_URL" --squash --delete-branch
+          gh pr merge "$PR_URL" --squash --delete-branch --match-head-commit "$SHA"
           # GITHUB_TOKEN merges fire no `push` run, so CI never runs on main and
           # the release.yml chained to it never fires. Dispatch it directly;
           # it skips a version npm already has.

@@ -10,16 +10,8 @@ name: Flutter platform builds
 # identity). Not a required check: a runner image that moved (Xcode, the Android SDK, Visual
 # Studio) can turn it red with no change of ours.
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - 'packages/agent-dart/**'
-      - 'packages/agent-flutter/**'
-      - 'packages/agent-flutter-llamadart/**'
-      - 'packages/agent-dart-sqlite/**'
-      - 'packages/agent-dart-quickjs/**'
-      - 'apps/app-flutter/**'
-      - '.github/workflows/flutter-platforms.yml'
+  # ci.yml calls it for a pull request and the merge queue, after its gate.
+  workflow_call:
   push:
     branches: [main]
     paths:
@@ -33,7 +25,8 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: '${{ github.workflow }} @ ${{ github.event.pull_request.head.ref || github.ref }}'
+  # A literal name: under workflow_call `github.workflow` is the caller's.
+  group: 'flutter-platforms @ ${{ github.event.pull_request.number || github.ref }}'
   cancel-in-progress: true
 
 permissions:
@@ -132,9 +125,11 @@ jobs:
           restore-keys: |
             flutter-pub-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-
 
-      # Gradle's distribution and the Android dependencies.
-      - if: matrix.platform == 'android'
-        uses: actions/cache@v6
+      # Gradle's distribution and the Android dependencies: restored by every run, saved by main
+      # only (below) - a copy per pull request, at 3 GB, pushed the other caches out.
+      - id: gradle-cache
+        if: matrix.platform == 'android'
+        uses: actions/cache/restore@v6
         with:
           path: |
             ~/.gradle/caches
@@ -244,6 +239,14 @@ jobs:
             DUDKO_ORT_NUPKG="$HOME/.cache/dudko-agents/onnxruntime/microsoft.ml.onnxruntime.1.31.1.nupkg" \
             flutter test test/e5_engine_test.dart test/ort_telemetry_test.dart test/ort_apple_test.dart \
               test/ort_accelerator_real_test.dart
+
+      - if: matrix.platform == 'android' && github.ref == 'refs/heads/main' && steps.gradle-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
 
       # What the native model engine put into the build: the evidence that llama.cpp is in it.
       - name: The llama.cpp libraries in the build

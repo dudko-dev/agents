@@ -1,0 +1,14 @@
+name: Stop the run
+description: >-
+  Cancels this workflow run, so that a run known to be red spends no more machines. The job needs
+  `actions: write`; the caller decides when (a pull request of this repository, never main).
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        echo "::error title=The run is stopped::the job '$GITHUB_JOB' failed: the other jobs of this run are cancelled"
+        gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/cancel" >/dev/null ||
+          echo "::warning::the run could not be cancelled: its other jobs go on"

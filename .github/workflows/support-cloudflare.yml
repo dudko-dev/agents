@@ -8,20 +8,8 @@ name: Support chat on Cloudflare example
 # Cloudflare account is used: there are no Cloudflare secrets in this workflow, and none must be
 # added.
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - 'examples/support-cloudflare/**'
-      - 'examples/swarm-cloudflare/**'
-      - 'examples/swarm-shared/**'
-      - 'packages/agent/**'
-      - 'packages/agent-web/**'
-      - 'packages/agent-web-ui/**'
-      - 'packages/agent-web-react/**'
-      - 'packages/agent-web-element/**'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - '.github/workflows/support-cloudflare.yml'
+  # ci.yml calls it for a pull request and the merge queue, after its gate.
+  workflow_call:
   push:
     branches: [main]
     paths:
@@ -39,7 +27,8 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: '${{ github.workflow }} @ ${{ github.event.pull_request.head.ref || github.ref }}'
+  # A literal name: under workflow_call `github.workflow` is the caller's.
+  group: 'support-cloudflare @ ${{ github.event.pull_request.number || github.ref }}'
   cancel-in-progress: true
 
 permissions:

@@ -12,16 +12,8 @@ name: Swarm on AWS example
 # credentials in this workflow - no access key, no role to assume, no OIDC - and none must be
 # added. Deploying is the owner's, by hand (the example's README).
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - 'examples/swarm-aws/**'
-      - 'examples/swarm-shared/**'
-      - 'packages/agent/**'
-      - 'packages/test-servers/**'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - '.github/workflows/swarm-aws.yml'
+  # ci.yml calls it for a pull request and the merge queue, after its gate.
+  workflow_call:
   push:
     branches: [main]
     paths:
@@ -35,7 +27,8 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: '${{ github.workflow }} @ ${{ github.event.pull_request.head.ref || github.ref }}'
+  # A literal name: under workflow_call `github.workflow` is the caller's.
+  group: 'swarm-aws @ ${{ github.event.pull_request.number || github.ref }}'
   cancel-in-progress: true
 
 permissions:

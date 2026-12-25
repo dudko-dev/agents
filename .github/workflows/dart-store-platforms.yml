@@ -23,14 +23,8 @@ name: Dart SQLite store on every platform
 # package's own library (the default of the hook), and packages/agent-store-sqlite-dart/README.md
 # and CLAUDE.md say why.
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - 'packages/agent-store-sqlite-dart/**'
-      - 'packages/agent-store-dart/**'
-      - 'packages/agent-dart-sqlite/**'
-      - 'packages/agent-protocol/storage/**'
-      - '.github/workflows/dart-store-platforms.yml'
+  # ci.yml calls it for a pull request and the merge queue, after its gate.
+  workflow_call:
   push:
     branches: [main]
     paths:
@@ -42,7 +36,8 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: '${{ github.workflow }} @ ${{ github.event.pull_request.head.ref || github.ref }}'
+  # A literal name: under workflow_call `github.workflow` is the caller's.
+  group: 'dart-store-platforms @ ${{ github.event.pull_request.number || github.ref }}'
   cancel-in-progress: true
 
 permissions:
@@ -268,9 +263,18 @@ jobs:
           flutter create --platforms=android --project-name native_check --org dev.dudko.nativecheck .
           rm -f test/widget_test.dart
           flutter pub get
+      # Gradle downloads from Maven, which answers 429 at times: such a failure, and no other, is
+      # tried again, after a pause.
       - name: Build
         working-directory: packages/agent-store-sqlite-dart/tool/native_check
-        run: flutter build apk --debug --target-platform android-arm64,android-x64
+        run: |
+          set -o pipefail
+          for pause in 60 180 0; do
+            flutter build apk --debug --target-platform android-arm64,android-x64 2>&1 | tee "$RUNNER_TEMP/build.log" && exit 0
+            grep -qE 'Received status code (429|5[0-9][0-9])' "$RUNNER_TEMP/build.log" || exit 1
+            sleep "$pause"
+          done
+          exit 1
       # Built from the amalgamation, for each ABI, next to the shim's library.
       - name: Both libraries are in the apk
         working-directory: packages/agent-store-sqlite-dart/tool/native_check

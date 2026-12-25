@@ -12,13 +12,8 @@ name: Dart SQLite engine
 # Linux only, as `dart-quickjs.yml`: the hook's macOS / Windows builds are not exercised here.
 # Not a required check.
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - 'packages/agent-dart-sqlite/**'
-      - 'packages/agent-dart/**'
-      - 'apps/app/src/tools/sql/**'
-      - '.github/workflows/dart-sqlite.yml'
+  # ci.yml calls it for a pull request and the merge queue, after its gate.
+  workflow_call:
   push:
     branches: [main]
     paths:
@@ -29,7 +24,8 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: '${{ github.workflow }} @ ${{ github.event.pull_request.head.ref || github.ref }}'
+  # A literal name: under workflow_call `github.workflow` is the caller's.
+  group: 'dart-sqlite @ ${{ github.event.pull_request.number || github.ref }}'
   cancel-in-progress: true
 
 permissions:

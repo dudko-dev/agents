@@ -19,20 +19,12 @@ on:
         required: false
         default: ''
   workflow_dispatch:
-  pull_request:
-    branches: [main]
-    # Dependency bumps (including the autoupdate flow's) are the realistic
-    # source of drift; ordinary source PRs are covered by the scripted suite.
-    # The gate's own definition is in the list because the first version of it
-    # shipped broken and could not be exercised until it was already on main
-    # blocking a publish — if you edit the gate, run the gate.
-    paths:
-      - 'packages/agent/package.json'
-      - 'pnpm-lock.yaml'
-      - '.github/workflows/live-model.yml'
-      - 'packages/agent/tests/live-model.test.ts'
-      - 'packages/agent/tests/helpers/**'
-      - 'packages/test-servers/**'
+
+# A newer push cancels a pull request's run. A call from the release and a run by hand each get a
+# group of their own and cancel nothing.
+concurrency:
+  group: 'live-model @ ${{ github.event.pull_request.number || github.run_id }}'
+  cancel-in-progress: true
 
 # Pinned so a rerun behaves the same. Bump deliberately.
 #
