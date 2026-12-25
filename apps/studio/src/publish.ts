@@ -342,21 +342,23 @@ export const publish = (
 // ── The approval ─────────────────────────────────────────────────────────────────────────
 
 /**
- * What the person approved on the Deploy card, handed to the deploy tool ONCE: `approve` is called
- * by the card's approve button only, `take` by the tool's `execute` (which the core's approval gate
- * runs only after that same answer). Nothing else publishes.
+ * What the person approved on the Deploy card, handed to the deploy tool ONCE, for the call that
+ * was asked about (`callId`: the model's tool call id - deploy nodes side by side each get their
+ * own): `approve` is called by the card's answer only, `take` by the tool's `execute` (which the
+ * core's approval gate runs only after that same answer). Nothing else publishes.
  */
 export class PublishGate {
-  private approved: PublishTarget | undefined
-  approve(target: PublishTarget | undefined): void {
-    this.approved = target
+  private readonly approved = new Map<string, PublishTarget>()
+  approve(target: PublishTarget | undefined, callId = ''): void {
+    if (target) this.approved.set(callId, target)
+    else this.approved.delete(callId)
   }
   clear(): void {
-    this.approved = undefined
+    this.approved.clear()
   }
-  take(): PublishTarget | undefined {
-    const t = this.approved
-    this.approved = undefined
+  take(callId = ''): PublishTarget | undefined {
+    const t = this.approved.get(callId)
+    this.approved.delete(callId)
     return t
   }
 }

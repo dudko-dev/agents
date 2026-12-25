@@ -15,8 +15,8 @@ nothing of them passes through a script), Pipeline Studio's **site preview** at
 `/site-preview/v1/` (`public/`): the page Studio (https://agent.dudko.dev/studio/) frames to RUN a
 site its pipeline built - its scripts, its web components - on this origin instead of its own. The
 Studio posts the site's files as bytes (`postMessage`); the loader takes them from its parent on
-`https://agent.dudko.dev` with the nonce of its address only, deletes every earlier preview's
-files, keeps these in the visitor's Cache Storage under a random session and opens its
+`https://agent.dudko.dev` with the nonce of its address only, deletes its tab's earlier preview's
+files (and any preview's a day old), keeps these in the visitor's Cache Storage under a random session and opens its
 `index.html`; the service worker (`sw.js`, scope `/site-preview/v1/`) answers that session's paths
 - so relative paths resolve - each with a policy it makes itself: `default-src 'self' blob: data:;
 script-src 'self' blob:; connect-src 'none'` (nothing the site runs reaches the network), no

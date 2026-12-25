@@ -30,8 +30,10 @@ from the site's (`apps/worker`): its own `wrangler.jsonc`, its own Workers Build
   static assets (`"assets": { "directory": "./public" }`): free, the Worker is not invoked for
   them. No `run_worker_first`, no assets binding, no `not_found_handling` (`tests/site-preview.test.ts`
   pins it; every other path still reaches the script, which 404s it). Its rules: files taken ONLY
-  from the frame's parent on `https://agent.dudko.dev` with the nonce in the loader's address; every
-  earlier preview's cache deleted on each load; the service worker takes no message, fetches
+  from the frame's parent on `https://agent.dudko.dev` with the nonce in the loader's address; on
+  each load this tab's last preview cache is deleted (its name in `sessionStorage`) and every one a
+  day old (the session's name starts with its time) - never all, another tab's preview may be on
+  screen; the service worker takes no message, fetches
   nothing and answers a session's paths with headers it makes itself (`sitePolicy`: `connect-src
   'none'`, `frame-ancestors https://agent.dudko.dev`), never the cached ones. A security boundary:
   a test in `tests/site-preview.test.ts` for every guard and a mutation check for any change; the
@@ -39,8 +41,8 @@ from the site's (`apps/worker`): its own `wrangler.jsonc`, its own Workers Build
   files under the other loopback name, swapping only the Studio origin). Plain classic scripts, no
   build: what is in `public/` is what is deployed.
 - **Keeps nothing, says nothing.** No binding, no secret, no outbound request, no `console`, no
-  observability; the script stores nothing (the site preview keeps one preview's files in the
-  visitor's own Cache Storage, cleared on the next preview).
+  observability; the script stores nothing (the site preview keeps a preview's files in the
+  visitor's own Cache Storage: cleared on the tab's next preview, or by any preview a day later).
 - **The hosts are configuration.** `vars.ALLOWED_HOST_ORIGINS` in `wrangler.jsonc`; the test pins
   it. A new host of the demo (a renamed Worker, another domain) goes there, not in code.
 - **The tests run the code that is deployed**: the source and the bundle `main` names.
