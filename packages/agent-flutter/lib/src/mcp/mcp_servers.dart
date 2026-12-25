@@ -430,6 +430,8 @@ class McpServers extends ChangeNotifier {
   final _connections = <String, ConnectedMcp>{};
   final _providers = <String, McpOAuthProvider>{};
   final _changed = <String>{};
+  // How many connects each server has had begun: only the last one's connection is kept.
+  final _attempts = <String, int>{};
   late final ElicitationQueue _questions;
   bool _disposed = false;
   int _version = 0;
@@ -649,6 +651,7 @@ class McpServers extends ChangeNotifier {
         tools: view.tools,
         protocol: view.protocol,
         hasHeaders: view.hasHeaders,
+        skillCount: view.skillCount,
       );
     }
     await _saveList();
@@ -682,6 +685,7 @@ class McpServers extends ChangeNotifier {
   }
 
   Future<void> _connect(McpServerSpec spec) async {
+    final attempt = _attempts[spec.name] = (_attempts[spec.name] ?? 0) + 1;
     await _close(spec.name);
     _views[spec.name] = McpServerView(spec: spec, status: McpServerStatus.connecting);
     _touch();
@@ -747,6 +751,7 @@ class McpServers extends ChangeNotifier {
       );
     } catch (e) {
       // A configuration error (an address, a protocol): said, nothing connected.
+      if (_attempts[spec.name] != attempt) return;
       _views[spec.name] = McpServerView(
         spec: spec,
         status: McpServerStatus.error,
@@ -756,8 +761,11 @@ class McpServers extends ChangeNotifier {
       _touch();
       return;
     }
-    // Removed or switched off while it connected: let it go.
-    if (_disposed || _specs[spec.name]?.enabled != true || _specs[spec.name]?.url != spec.url) {
+    // Removed, switched off or connected anew while it connected: let it go.
+    if (_disposed ||
+        _attempts[spec.name] != attempt ||
+        _specs[spec.name]?.enabled != true ||
+        _specs[spec.name]?.url != spec.url) {
       await c.close();
       return;
     }

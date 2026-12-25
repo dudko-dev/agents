@@ -11,12 +11,73 @@ import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 import 'helpers/mcp_servers.dart';
 
 const _redirect = 'dudkoagent://oauth/callback';
 
+/// The least of a 2025 MCP server: a session per `initialize`, one tool; which were ended.
+class _Sessions {
+  var made = 0;
+  final ended = <String>{};
+
+  late final client = MockClient((req) async {
+    if (req.method == 'DELETE') {
+      ended.add(req.headers['mcp-session-id']!);
+      return http.Response('', 200);
+    }
+    if (req.method != 'POST') return http.Response('', 405);
+    final message = jsonDecode(req.body) as Map;
+    if (message['id'] == null) return http.Response('', 202);
+    final first = message['method'] == 'initialize';
+    return http.Response(
+      jsonEncode({
+        'jsonrpc': '2.0',
+        'id': message['id'],
+        'result': first
+            ? {
+                'protocolVersion': '2025-06-18',
+                'capabilities': {'tools': <String, Object?>{}},
+                'serverInfo': {'name': 'sessions', 'version': '1'},
+              }
+            : {
+                'tools': [
+                  {
+                    'name': 'look',
+                    'inputSchema': {'type': 'object'},
+                  },
+                ],
+              },
+      }),
+      200,
+      headers: {'content-type': 'application/json', if (first) 'mcp-session-id': 's${++made}'},
+    );
+  });
+}
+
 void main() {
+  test('two connects of one server at once keep one connection and end the other', () async {
+    final server = _Sessions();
+    final m = McpServers(
+      vault: MemoryVaultForTests(),
+      redirectUrl: _redirect,
+      httpClient: server.client,
+    );
+    await m.add(McpServerSpec(name: 'x', url: 'https://mcp.invalid/mcp'));
+    expect(m.server('x')!.status, McpServerStatus.connected, reason: m.server('x')!.error);
+    await Future.wait([m.reconnect('x'), m.reconnect('x')]);
+    expect(server.made, 3);
+    // The first one, and whichever of the two lost its place: one session is left.
+    expect(server.ended, hasLength(2));
+    expect(server.ended, contains('s1'));
+    expect(m.server('x')!.status, McpServerStatus.connected);
+    expect(m.tools.keys, ['x__look']);
+    m.dispose();
+    await pumpEventQueue();
+    expect(server.ended, {'s1', 's2', 's3'});
+  });
+
   test('HTTP+SSE: a server on the deprecated transport connects, the choice is kept', () async {
     final mcp = await LocalMcp.start({'sse': true});
     addTearDown(mcp.close);
@@ -122,6 +183,9 @@ void main() {
       expect(m.server('docs')!.status, McpServerStatus.connected, reason: m.server('docs')!.error);
       expect(m.server('docs')!.skillCount, greaterThan(0));
       expect(jsonDecode(vault.raw['mcp-servers']!), [containsPair('skills', true)]);
+      final skills = m.server('docs')!.skillCount;
+      await m.setToolPermission('docs', 'docs__search', ToolPermission.ask);
+      expect(m.server('docs')!.skillCount, skills, reason: 'a rule changes no count');
       final agent = await createAgent(
         m.applyTo(
           AgentConfig(

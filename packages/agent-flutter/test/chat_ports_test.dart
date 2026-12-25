@@ -4,6 +4,7 @@
 // messages, a chat saved per message with the base of its last save, another window's turns kept,
 // and a save that fails reported, never thrown.
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
@@ -30,6 +31,19 @@ class _SessionController extends FakeController {
     super.loadChat(sessionId, messages: messages, totalUsage: totalUsage);
     session = sessionId;
     apply(LoadAction(messages ?? const []));
+  }
+}
+
+/// A store whose reads of one chat wait while [gate] is open.
+class _Gated extends PortChatStore {
+  _Gated(super.backend);
+  Completer<void>? gate;
+
+  @override
+  Future<ChatRecord?> get(String id) async {
+    final record = await super.get(id);
+    await gate?.future;
+    return record;
   }
 }
 
@@ -159,6 +173,27 @@ void main() {
     expect(find.text('newer topic'), findsNWidgets(2), reason: 'the list and the transcript');
     expect(tester.widget<ChatHistoryList>(find.byType(ChatHistoryList)).activeId, b);
     expect(c.value.messages, hasLength(2));
+    c.dispose();
+  });
+
+  testWidgets('AgentChat: a message sent while a picked chat is read: the chat shown stays', (
+    tester,
+  ) async {
+    await storeWith(tester);
+    final store = _Gated(backend);
+    final c = _SessionController();
+    await pump(tester, AgentChat(controller: c, history: store));
+    await settle(tester);
+    expect(c.session, b);
+    final gate = store.gate = Completer<void>();
+    await tester.tap(find.text('older topic'));
+    await settle(tester);
+    c.status('running');
+    await tester.pump();
+    gate.complete();
+    await settle(tester);
+    expect(c.session, b, reason: 'opening the other chat would stop the run');
+    expect(c.calls, isNot(contains('load:$a')));
     c.dispose();
   });
 

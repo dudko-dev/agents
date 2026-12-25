@@ -20,6 +20,7 @@ import 'package:dudko_agent/dudko_agent.dart'
         McpAppsConnection,
         ToolDeniedError;
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
+import 'package:dudko_agent_flutter/src/mcp/mcp_app_surface.dart' show McpAppRelay;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -878,15 +879,41 @@ void main() {
     expect(readRelayMessage('{"p":true,"o":5,"d":"1"}'), isNull);
   });
 
+  test('guard: what reaches the channel without the page\'s key is not the relay\'s', () {
+    final relay = McpAppRelay();
+    expect(relay.key, matches(RegExp(r'^[0-9a-f]{32}$')));
+    expect(McpAppRelay().key, isNot(relay.key), reason: 'each surface its own');
+    expect(
+      relay.page('<p></p>', '$sandboxOrigin/sandbox/v1/abc'),
+      contains('<script data-key="${relay.key}">$mcpAppHostRelay</script>'),
+    );
+    // What a frame of the page can write to the channel itself: every field but the key.
+    final forged = {
+      'p': true,
+      'o': sandboxOrigin,
+      'd': jsonEncode({'method': 'ui/request-display-mode'}),
+      'u': true,
+    };
+    for (final k in [null, '', 'x', McpAppRelay().key]) {
+      expect(relay.read(jsonEncode({...forged, 'k': ?k})), isNull, reason: '$k');
+      expect(relay.read(jsonEncode({'loaded': true, 'k': ?k})), isNull, reason: '$k');
+    }
+    expect(relay.read(jsonEncode({...forged, 'k': relay.key}))!.message!.activated, isTrue);
+    expect(relay.read(jsonEncode({'loaded': true, 'k': relay.key}))!.loaded, isTrue);
+  });
+
   group('the WebView page\'s relay, run in Node', () {
     /// Runs [mcpAppHostRelay] with [navigator] (a JavaScript expression), delivers [events] (a
     /// JavaScript array of `message` events) and returns what it handed Dart, read.
-    List<McpAppSurfaceMessage> run(String navigator, String events) {
+    List<McpAppSurfaceMessage> run(String navigator, String events, {String? key}) {
+      final element = key == null
+          ? 'undefined'
+          : '{getAttribute:function(n){return n==="data-key"?${jsonEncode(key)}:null}}';
       final code =
           'var sent=[],listeners={};'
           'var proxy={postMessage:function(){}};'
           'var frame={contentWindow:{frames:[proxy]},addEventListener:function(){}};'
-          'var doc={getElementById:function(){return frame}};'
+          'var doc={getElementById:function(){return frame},currentScript:$element};'
           'var channel={postMessage:function(s){sent.push(s)}};'
           'new Function("navigator","DudkoMcpApp","document","addEventListener","window",'
           '${jsonEncode(mcpAppHostRelay)})($navigator,channel,doc,'
@@ -897,13 +924,19 @@ void main() {
       expect(r.exitCode, 0, reason: '${r.stderr}');
       return [
         for (final s in jsonDecode(r.stdout as String) as List)
-          readRelayMessage(s as String)!.message!,
+          readRelayMessage(s as String, key: key)!.message!,
       ];
     }
 
     const request =
         '{source:"proxy",origin:"$sandboxOrigin",'
         'data:{jsonrpc:"2.0",id:1,method:"ui/request-display-mode",params:{mode:"fullscreen"}}}';
+
+    test('the relay signs what it sends with the key of its script element', () {
+      final relay = McpAppRelay();
+      final got = run('{userActivation:{isActive:true}}', '[$request]', key: relay.key);
+      expect(got.single.activated, isTrue);
+    });
 
     test('guard: the page\'s own activation goes beside the message', () {
       final got = run('{userActivation:{isActive:true}}', '[$request]');

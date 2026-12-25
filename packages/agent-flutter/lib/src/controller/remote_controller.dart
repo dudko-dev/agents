@@ -50,6 +50,12 @@ class GatewayError implements Exception {
   String toString() => message;
 }
 
+/// A request the server refused, with the host's headers it went with (to tell them from others).
+class _Refused extends GatewayError {
+  const _Refused(super.status, super.code, super.message, this.sent);
+  final String sent;
+}
+
 /// A server whose protocol version this controller does not speak.
 class RemoteProtocolError implements Exception {
   const RemoteProtocolError(this.message);
@@ -79,6 +85,8 @@ class _Turn {
   final int number;
   final Json start;
   List<_TurnEntry> entries = [];
+  // The lowest attempt that wrote each part, so no event is checked against them all.
+  final parts = <String, int>{};
 }
 
 class _Waiting {
@@ -152,6 +160,10 @@ class RemoteAgentController extends AgentController {
   _Turn? _turn;
   List<String> _turnIds = [];
   bool _turnFinal = false;
+  // The chat in view, counted up by [reset] / [loadChat]: a request made for an earlier one must
+  // not write into this one.
+  int _view = 0;
+
   List<_Waiting> _waiting = [];
   final Set<String> _sentHere = {};
   RemoteEventInfo? _frameInfo;
@@ -165,6 +177,8 @@ class RemoteAgentController extends AgentController {
   late int _wait;
   int _serverRetry = 0;
   int _streamGeneration = 0;
+  // The host's headers the stream was refused with (400 / 401 / 403): not asked for with the same.
+  String? _denied;
 
   // Set once a server named a protocol version this controller does not speak: nothing more is
   // sent to it, and its stream is not opened again.
@@ -238,16 +252,20 @@ class RemoteAgentController extends AgentController {
   void _fold(AgentAction action, [int attempt = 0, String? scope]) {
     final turn = _turn;
     if (turn != null) {
-      if (scope != null && turn.entries.any((e) => e.scope == scope && e.attempt < attempt)) {
-        turn.entries = [
-          for (final e in turn.entries)
-            if (!(e.scope == scope && e.attempt < attempt)) e,
-        ];
-        var s = turn.start;
-        for (final e in turn.entries) {
-          s = agentStateReducer(s, e.action);
+      if (scope != null) {
+        if ((turn.parts[scope] ?? attempt) < attempt) {
+          // A later attempt writes this part again: the earlier copy goes, the turn is folded anew.
+          turn.entries = [
+            for (final e in turn.entries)
+              if (!(e.scope == scope && e.attempt < attempt)) e,
+          ];
+          var s = turn.start;
+          for (final e in turn.entries) {
+            s = agentStateReducer(s, e.action);
+          }
+          setState(s);
         }
-        setState(s);
+        turn.parts[scope] = attempt;
       }
       turn.entries.add(_TurnEntry(action, attempt, scope));
     }
@@ -378,9 +396,13 @@ class RemoteAgentController extends AgentController {
 
   // ── requests ──
 
-  Future<Map<String, String>> _headersFor(Map<String, String> extra) async {
-    final given = headers == null ? const <String, String>{} : await headers!();
-    return {...given, ...extra};
+  /// A request's headers, and the host's own of them as one string (to tell them from others).
+  Future<(Map<String, String>, String)> _headersFor(Map<String, String> extra) async {
+    final host = headers == null ? const <String, String>{} : await headers!();
+    final given = [
+      for (final e in host.entries) jsonEncode([e.key.toLowerCase(), e.value]),
+    ]..sort();
+    return ({...host, ...extra}, given.join());
   }
 
   Future<http.StreamedResponse> _request(
@@ -391,9 +413,11 @@ class RemoteAgentController extends AgentController {
     Future<void>? abort,
   }) async {
     final req = http.AbortableRequest(method, Uri.parse('$_base$path'), abortTrigger: abort);
-    req.headers.addAll(
-      await _headersFor({if (body != null) 'content-type': 'application/json', ...extraHeaders}),
-    );
+    final (sending, given) = await _headersFor({
+      if (body != null) 'content-type': 'application/json',
+      ...extraHeaders,
+    });
+    req.headers.addAll(sending);
     if (body != null) req.body = jsStringify(body);
     final res = await _client.send(req);
     final versionProblem = remoteProtocolProblem(res.headers[remoteProtocolHeader]);
@@ -413,13 +437,15 @@ class RemoteAgentController extends AgentController {
       } catch (_) {
         // no JSON body
       }
-      throw GatewayError(res.statusCode, code, message);
+      throw _Refused(res.statusCode, code, message, given);
     }
     return res;
   }
 
   Future<Object?> _post(String path, Object body) async {
     final res = await _request(path, method: 'POST', body: body);
+    // A request is taken again: a stream that was refused may be too.
+    if (_denied != null) _reopen();
     try {
       return jsonDecode(await res.stream.bytesToString());
     } catch (_) {
@@ -433,6 +459,7 @@ class RemoteAgentController extends AgentController {
   // ── the stream ──
 
   void _closeStream() {
+    _denied = null;
     _streamGeneration += 1;
     final abort = _streamAbort;
     _streamAbort = null;
@@ -446,10 +473,31 @@ class RemoteAgentController extends AgentController {
     final delay = min(_maxWait, max(_wait, _serverRetry));
     final doubled = max(_minWait, _wait * 2);
     _wait = min(_maxWait, doubled == 0 ? _minWait : doubled);
-    _retryTimer = Timer(Duration(milliseconds: delay), () {
+    _retryTimer = Timer(Duration(milliseconds: delay), () async {
       _retryTimer = null;
+      if (_denied != null) {
+        var now = _denied;
+        try {
+          now = (await _headersFor(const {})).$2;
+        } catch (_) {
+          // none to compare: as the same
+        }
+        if (now == _denied) {
+          _scheduleReconnect(generation);
+          return;
+        }
+      }
       if (generation == _streamGeneration) unawaited(_openStream(generation));
     });
+  }
+
+  /// Ask for the stream at once, whatever was waited for (nothing when one is open).
+  void _reopen() {
+    if (disposed || _sessionId == null) return;
+    _retryTimer?.cancel();
+    _retryTimer = null;
+    _wait = _minWait;
+    unawaited(_openStream());
   }
 
   Future<void> _openStream([int? gen]) async {
@@ -472,6 +520,7 @@ class RemoteAgentController extends AgentController {
         extraHeaders: {'accept': 'text/event-stream', 'last-event-id': ?_cursor},
         abort: abort.future,
       );
+      if (generation == _streamGeneration) _denied = null;
       _quietSoon();
       final parser = SseParser((frame) {
         if (generation != _streamGeneration) return;
@@ -510,10 +559,15 @@ class RemoteAgentController extends AgentController {
     } on GatewayError catch (err) {
       if (generation == _streamGeneration && !disposed) {
         if (err.status == 404) {
-          _forgetSession();
+          _lostSession();
           return;
         }
-        if (err.status == 400 || err.status == 401 || err.status == 403) _sayError(err);
+        if (err.status == 400 || err.status == 401 || err.status == 403) {
+          // Said once. Asked for again when the host's headers are others, a request is taken,
+          // the session is another, or at [reload].
+          if (_denied == null) _sayError(err);
+          _denied = err is _Refused ? err.sent : '';
+        }
       }
     } catch (_) {
       // a dropped connection: reconnect below
@@ -551,7 +605,34 @@ class RemoteAgentController extends AgentController {
     _lastCursor = null;
     _turn = null;
     _turnIds = [];
+    _turnFinal = false;
     _setSession(null);
+  }
+
+  /// The stream answered 404: the server no longer knows the session, so nothing more of it will
+  /// come. What was under way ends here - the answer as stopped, the runs that wait with no
+  /// result, the words no turn took back to the person - and the next message starts a new session.
+  void _lostSession() {
+    final busy =
+        state['status'] == 'running' || _turn != null || _waiting.isNotEmpty || _runs.isNotEmpty;
+    final left = [for (final w in _waiting) w.text];
+    final view = _view;
+    _forgetSession();
+    // (`onSessionId` may have reset the chat: nothing of the old one belongs to it then.)
+    if (!busy || view != _view) return;
+    final runs = [..._runs.values];
+    _waiting = [];
+    _runs.clear();
+    _answering.clear();
+    _fold(_event({'type': 'stopped'}));
+    if (left.isNotEmpty) {
+      _fold(UndeliveredAction([...list(state, 'undelivered').map((x) => '$x'), ...left]));
+    }
+    apply(const StatusAction('ready'));
+    _sayError('the agent’s server no longer knows this conversation: the turn is lost');
+    for (final done in runs) {
+      if (!done.isCompleted) done.complete(null);
+    }
   }
 
   // ── the methods ──
@@ -579,9 +660,11 @@ class RemoteAgentController extends AgentController {
     if (text.trim().isEmpty) return null;
     // What the person is looking at (the message's `context`; the gateway keeps only the keys
     // its operator allows). Read before anything is shown, as the web's controller does.
+    final view = _view;
     final got = pageContextFor(context);
     final pageCtx = got is Future ? await got : got;
-    if (disposed || state['status'] == 'running') return null;
+    // New chat, or another one, while it was read: the words were for the chat that went.
+    if (disposed || view != _view || state['status'] == 'running') return null;
     final id = _newId();
     final shown = (label?.trim().isNotEmpty ?? false) ? label! : text;
     apply(const StatusAction('running'));
@@ -591,8 +674,14 @@ class RemoteAgentController extends AgentController {
     final ended = Completer<ChatRunResult?>();
     _runs[id] = ended;
     try {
-      await _sendMessage(id, text, pageCtx);
+      // Not before the caller has the word back: after a [reset] made right away, the words were
+      // for the chat that went, and nothing is sent.
+      await Future<void>.value();
+      if (view == _view) await _sendMessage(id, text, pageCtx);
     } catch (err) {
+      // No longer waiting here: the chat went, a turn took the words, or they were given back
+      // already (Stop, a lost session).
+      if (!_waiting.any((w) => w.id == id)) return ended.future;
       _runs.remove(id);
       _waiting = [
         for (final w in _waiting)
@@ -615,6 +704,7 @@ class RemoteAgentController extends AgentController {
 
   Future<void> _sendMessage(String id, String text, Map<String, Object?>? context) async {
     final sid = _sessionId;
+    final view = _view;
     final thinking = {..._thinkingField(), 'context': ?context};
     if (sid != null) {
       try {
@@ -626,12 +716,13 @@ class RemoteAgentController extends AgentController {
         return;
       } on GatewayError catch (err) {
         final gone = err.status == 404 || (err.status == 409 && err.code == 'session_ended');
-        if (!gone || _sessionId != sid) rethrow;
+        if (!gone || _sessionId != sid || view != _view) rethrow;
         _forgetSession();
       }
     }
     final made = await _post('/sessions', {'message': text, 'id': id, ...thinking});
-    if (disposed) return;
+    // [reset] / [loadChat] meanwhile: the new session is not the one in view.
+    if (disposed || view != _view) return;
     final newSid = made is Map ? made['sessionId'] : null;
     if (newSid is! String) throw StateError('the agent’s server started no session');
     _closeStream();
@@ -672,6 +763,8 @@ class RemoteAgentController extends AgentController {
         .then(
           (_) {},
           onError: (Object err) {
+            // No longer waiting (taken by a turn, or handed back by Stop or a lost session).
+            if (!_waiting.any((w) => w.id == id)) return;
             _waiting = [
               for (final w in _waiting)
                 if (w.id != id) w,
@@ -767,6 +860,7 @@ class RemoteAgentController extends AgentController {
   @override
   void reset() {
     if (disposed) return;
+    _view += 1;
     for (final done in _runs.values) {
       if (!done.isCompleted) done.complete(null);
     }
@@ -781,11 +875,9 @@ class RemoteAgentController extends AgentController {
   /// Opens the stream again at once.
   @override
   void reload() {
-    if (disposed || _sessionId == null) return;
-    _retryTimer?.cancel();
-    _retryTimer = null;
-    _wait = _minWait;
-    unawaited(_openStream());
+    // Asked for by hand: a refusal is said again.
+    _denied = null;
+    _reopen();
   }
 
   /// Continue another session: its stream is read back from the start.

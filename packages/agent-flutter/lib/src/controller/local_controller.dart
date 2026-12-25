@@ -128,6 +128,15 @@ class LocalAgentController extends AgentController {
   Agent? _agent;
   AbortController? _abort;
   RunControl? _control;
+  // The chat in view, counted up by [loadChat] / [reset]: a run of an earlier one says nothing
+  // into this one's state.
+  int _view = 0;
+  // The runs under way or about to be: the session each writes, and whether [reset] dropped that
+  // conversation.
+  final _lives = <_Live>{};
+  // What the person told a run that [loadChat] stopped and that never took it, by session: offered
+  // in `undelivered` whenever that chat is in view, until they send or discard it.
+  final _owed = <String, List<String>>{};
   int _generation = 0;
   int _build0 = 0;
   ({String status, String? error}) _buildStatus = (status: 'idle', error: null);
@@ -242,8 +251,9 @@ class LocalAgentController extends AgentController {
   Future<CompactResult?> compact() async {
     final current = _agent;
     if (disposed || current == null || _abort != null) return null;
+    final view = _view;
     final result = await current.compact(sessionId: _sessionId);
-    if (result.compacted && !disposed) {
+    if (result.compacted && !disposed && view == _view) {
       _dispatchEvent({
         'type': 'context.compacted',
         'scope': 'history',
@@ -270,14 +280,28 @@ class LocalAgentController extends AgentController {
     String? resumeFromRunId,
     Map<String, Object?>? context,
   }) async {
+    // The conversation this run belongs to: another one may be shown before it is over
+    // ([loadChat], [reset]), and nothing of this one goes there.
+    final view = _view;
+    final mine = _Live(_sessionId);
+    _lives.add(mine);
     // What the person is looking at, read before the run starts (a resume has its own goal).
     Map<String, Object?>? pageCtx;
     if (resumeFromRunId == null && _agent != null && _abort == null && !disposed) {
       final got = pageContextFor(context);
       pageCtx = got is Future ? await got : got;
     }
+    if (!disposed && view != _view) {
+      // The chat was left while the context was read: as a run stopped before it began.
+      _lives.remove(mine);
+      _owe(mine, [if ((label ?? goal).trim().isNotEmpty) label ?? goal]);
+      return null;
+    }
     final current = _agent;
-    if (disposed || current == null || _abort != null) return null;
+    if (disposed || current == null || _abort != null) {
+      _lives.remove(mine);
+      return null;
+    }
     final controller = AbortController();
     _abort = controller;
     final control = createRunControl();
@@ -314,13 +338,16 @@ class LocalAgentController extends AgentController {
             var json = event.toJson();
             final start = json['type'] == 'run.start';
             if (start) {
-              began = true;
+              // (A start heard once the chat has left the view is nothing that chat saw.)
+              if (view == _view) began = true;
               if (label != null) json = {...json, 'goal': label};
             }
-            _dispatchEvent(
-              json,
-              attachments: start && (attachments?.isNotEmpty ?? false) ? attachments : null,
-            );
+            if (view == _view) {
+              _dispatchEvent(
+                json,
+                attachments: start && (attachments?.isNotEmpty ?? false) ? attachments : null,
+              );
+            }
             try {
               onEvent?.call(event);
             } catch (_) {
@@ -340,13 +367,15 @@ class LocalAgentController extends AgentController {
       );
     } catch (err) {
       left = control.pending();
-      apply(
-        EventAction({
-          'type': 'error',
-          'phase': 'run',
-          'error': errorText(err),
-        }, maxEvents: maxEvents),
-      );
+      if (view == _view) {
+        apply(
+          EventAction({
+            'type': 'error',
+            'phase': 'run',
+            'error': errorText(err),
+          }, maxEvents: maxEvents),
+        );
+      }
       return null;
     } finally {
       _abort = null;
@@ -354,18 +383,21 @@ class LocalAgentController extends AgentController {
       _approvalQueue.settleAll(const ToolApprovalDecision(false, reason: 'the run ended'));
       _questionQueue.cancel();
       apply(StatusAction(_buildStatus.status, _buildStatus.error));
-      if (stopped && !began && shownAtAll && shownGoal.trim().isNotEmpty) {
+      _lives.remove(mine);
+      final gone = view != _view;
+      // Stopped while it waited for the session: what the user sent goes back to them.
+      if ((stopped || gone) && !began && shownAtAll && shownGoal.trim().isNotEmpty) {
         left = [shownGoal, ...left];
       }
-      if (left.isNotEmpty) {
-        if (!controller.signal.aborted && !stopped && followUp) {
-          apply(const UndeliveredAction([], settle: true));
-          unawaited(run(left.join('\n\n')));
-        } else {
-          apply(UndeliveredAction(left));
-        }
-      } else {
+      if (gone) {
+        _owe(mine, left);
+      } else if (left.isEmpty) {
         apply(const UndeliveredAction([]));
+      } else if (!controller.signal.aborted && !stopped && followUp) {
+        apply(const UndeliveredAction([], settle: true));
+        unawaited(run(left.join('\n\n')));
+      } else {
+        apply(UndeliveredAction(left));
       }
     }
   }
@@ -480,9 +512,43 @@ class LocalAgentController extends AgentController {
     changed();
   }
 
+  /// Another conversation takes the view: the run of the one shown is stopped, since nobody could
+  /// answer or stop it from here on, and nothing more is said to it or shown of it.
+  void _leave() {
+    if (_abort != null) stop();
+    _control = null;
+    _view += 1;
+  }
+
+  /// What the chat of [run] was told and no run took stays that chat's ([reset] drops the
+  /// conversation, these words with it).
+  void _owe(_Live run, List<String> left) {
+    if (left.isEmpty || run.dropped) return;
+    _owed[run.session] = [...?_owed[run.session], ...left];
+    if (run.session == _sessionId) _offerOwed();
+  }
+
+  /// Offer what the chat in view was told and no run took ([_owed]); what its saved record offered
+  /// already is not offered twice.
+  void _offerOwed() {
+    final have = [for (final x in list(state, 'undelivered')) '$x'];
+    final offered = [...have];
+    final more = [
+      for (final text in _owed[_sessionId] ?? const <String>[])
+        if (!offered.remove(text)) text,
+    ];
+    if (more.isEmpty) return;
+    apply(UndeliveredAction([...have, ...more], keepQueued: true));
+  }
+
   @override
   void reset() {
     if (disposed) return;
+    for (final run in _lives) {
+      if (run.session == _sessionId) run.dropped = true;
+    }
+    _owed.remove(_sessionId);
+    _leave();
     apply(const ResetAction());
     unawaited(_config.memory?.clear(_sessionId).catchError((Object _) {}));
   }
@@ -518,20 +584,29 @@ class LocalAgentController extends AgentController {
   @override
   void loadChat(String sessionId, {List<Json>? messages, Json? totalUsage}) {
     if (disposed) return;
-    _abort?.abort();
+    _leave();
     final switched = sessionId != _sessionId;
     _sessionId = sessionId;
     final before = state;
     apply(LoadAction(messages ?? const [], totalUsage));
     if (switched && identical(state, before)) changed();
+    _offerOwed();
   }
 
   @override
   void sendUndelivered() {
     final texts = [for (final x in list(state, 'undelivered')) '$x'];
-    if (disposed || texts.isEmpty) return;
+    // (A run that is under way or still winding down takes no other: the words stay offered.)
+    if (disposed || _abort != null || texts.isEmpty) return;
+    _owed.remove(_sessionId);
     apply(const UndeliveredAction([], settle: true));
     unawaited(run(texts.join('\n\n')));
+  }
+
+  @override
+  void discardUndelivered() {
+    _owed.remove(_sessionId);
+    super.discardUndelivered();
   }
 
   @override
@@ -544,4 +619,10 @@ class LocalAgentController extends AgentController {
     _agent = null;
     super.dispose();
   }
+}
+
+class _Live {
+  _Live(this.session);
+  final String session;
+  bool dropped = false;
 }
