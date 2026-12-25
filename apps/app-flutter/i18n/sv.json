@@ -283,5 +283,16 @@
   "fl.storage.deleteFailedTitle": "Allt raderades inte",
   "fl.storage.deleteFailed": "En del av data kunde inte raderas: {error}. Försöka igen?",
   "fl.storage.folder": "Datafilerna finns i den här mappen: {folder}",
-  "fl.storage.exportTooLarge": "Datan är för stor för att sparas som en enda kopia. Kopiera den här mappen manuellt: {folder}"
+  "fl.storage.exportTooLarge": "Datan är för stor för att sparas som en enda kopia. Kopiera den här mappen manuellt: {folder}",
+  "fl.link.serverTitle": "Anslut till den här servern?",
+  "fl.link.serverText": "Länken du öppnade ber appen att ansluta till en agent på den här servern: {address}. Det du skriver skulle skickas dit. Anslut bara om du litar på den.",
+  "fl.link.mcpTitle": "Lägg till den här MCP-servern?",
+  "fl.link.mcpText": "Länken du öppnade ber appen att lägga till en MCP-server: {address}. Assistenten kan skicka det du skriver till den. Lägg bara till den om du litar på den.",
+  "fl.mcp.plainHttpTitle": "Lägg till en server utan kryptering?",
+  "fl.mcp.plainHttp": "{address} använder http, inte https, och finns inte i ditt eget nätverk: det som skickas dit kan läsas och ändras på vägen.",
+  "fl.mcp.notAdded": "Servern lades inte till.",
+  "fl.mcp.loadFailed": "Dina sparade MCP-servrar kunde inte läsas, så alla är inte anslutna.",
+  "fl.delete.left": "finns kvar på den här enheten: {what}",
+  "fl.delete.leftKeys": "sparade API-nycklar",
+  "fl.delete.leftMcp": "MCP-servrarnas inställningar och inloggningar"
 }

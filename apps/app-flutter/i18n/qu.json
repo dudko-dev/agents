@@ -283,5 +283,16 @@
   "fl.storage.deleteFailedTitle": "Manam llapanchu qichusqa karqan",
   "fl.storage.deleteFailed": "Wakin willakuykunaqa manam qichuyta atirqanchu: {error}. Huk kutita ruwasunchu?",
   "fl.storage.folder": "Willakuy archivokunaqa kay carpetapi kachkan: {folder}",
-  "fl.storage.exportTooLarge": "Willakuykunaqa hatunmi huk kopiallapi waqaychanapaq. Kay carpetata makiykiwan kopiay: {folder}"
+  "fl.storage.exportTooLarge": "Willakuykunaqa hatunmi huk kopiallapi waqaychanapaq. Kay carpetata makiykiwan kopiay: {folder}",
+  "fl.link.serverTitle": "¿Kay servidorwan tinkinakuyta munankichu?",
+  "fl.link.serverText": "Kichasqayki tinkiyqa aplicacionmanta mañan kay servidorpi huk agentewan tinkinakunanta: {address}. Qillqasqaykiqa payman apachisqa kanman. Paypi confiaspallayki tinkinakuy.",
+  "fl.link.mcpTitle": "¿Kay MCP servidorta yapayta munankichu?",
+  "fl.link.mcpText": "Kichasqayki tinkiyqa aplicacionmanta mañan huk MCP servidorta yapananta: {address}. Yanapaqqa qillqasqaykita payman apachinman. Paypi confiaspallayki yapay.",
+  "fl.mcp.plainHttpTitle": "¿Mana cifrasqa servidorta yapayta munankichu?",
+  "fl.mcp.plainHttp": "{address} nisqaqa http nisqatan llamk'achin, manan https nisqatachu, manan redniykipichu kashan: payman apachisqaykiqa ñanpi ñawinchasqa, tikrasqa ima kanman.",
+  "fl.mcp.notAdded": "Servidorqa manan yapasqachu karqan.",
+  "fl.mcp.loadFailed": "Waqaychasqa MCP servidorniykikunaqa manan ñawinchayta atikurqanchu, chaymi llapanqa mana tinkisqachu.",
+  "fl.delete.left": "kay aparatopiraqmi kashan: {what}",
+  "fl.delete.leftKeys": "waqaychasqa API llavekuna",
+  "fl.delete.leftMcp": "MCP servidorkunapa churasqankuna, yaykusqankuna ima"
 }

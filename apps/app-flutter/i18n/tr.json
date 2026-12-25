@@ -283,5 +283,16 @@
   "fl.storage.deleteFailedTitle": "Her şey silinmedi",
   "fl.storage.deleteFailed": "Verilerin bir kısmı silinemedi: {error}. Tekrar denensin mi?",
   "fl.storage.folder": "Veri dosyaları şu klasörde: {folder}",
-  "fl.storage.exportTooLarge": "Veriler tek bir kopya olarak kaydedilemeyecek kadar büyük. Bu klasörü elle kopyalayın: {folder}"
+  "fl.storage.exportTooLarge": "Veriler tek bir kopya olarak kaydedilemeyecek kadar büyük. Bu klasörü elle kopyalayın: {folder}",
+  "fl.link.serverTitle": "Bu sunucuya bağlanılsın mı?",
+  "fl.link.serverText": "Açtığınız bağlantı, uygulamanın bu sunucudaki bir aracıya bağlanmasını istiyor: {address}. Yazdıklarınız ona gönderilir. Yalnızca güveniyorsanız bağlanın.",
+  "fl.link.mcpTitle": "Bu MCP sunucusu eklensin mi?",
+  "fl.link.mcpText": "Açtığınız bağlantı, uygulamanın bir MCP sunucusu eklemesini istiyor: {address}. Asistan yazdıklarınızı ona gönderebilir. Yalnızca güveniyorsanız ekleyin.",
+  "fl.mcp.plainHttpTitle": "Şifrelemesiz sunucu eklensin mi?",
+  "fl.mcp.plainHttp": "{address} https değil http kullanıyor ve kendi ağınızda değil: ona gönderilenler yolda okunabilir ve değiştirilebilir.",
+  "fl.mcp.notAdded": "Sunucu eklenmedi.",
+  "fl.mcp.loadFailed": "Kayıtlı MCP sunucularınız okunamadı, bu yüzden hepsi bağlı değil.",
+  "fl.delete.left": "bu cihazda hâlâ duruyor: {what}",
+  "fl.delete.leftKeys": "kayıtlı API anahtarları",
+  "fl.delete.leftMcp": "MCP sunucu ayarları ve oturum açmaları"
 }

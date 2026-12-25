@@ -18,11 +18,15 @@ Future<void> openElicitationLink(Uri url) async {
 }
 
 class McpScreen extends StatelessWidget {
-  const McpScreen({super.key, required this.servers, this.tryAtStart});
+  const McpScreen({super.key, required this.servers, this.tryAtStart, this.callAtStart = false});
   final McpServers servers;
 
-  /// A tool to call once it is mounted (a start-up option, for a link or a screenshot).
+  /// A tool picked once its server is connected (a start-up option, for a link or a screenshot).
   final String? tryAtStart;
+
+  /// Whether [tryAtStart] is also called then, without a press: the build's own option only,
+  /// never a link's.
+  final bool callAtStart;
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +38,11 @@ class McpScreen extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, box) {
             final panel = McpServersPanel(servers: servers, showTitle: false);
-            final tryIt = _TryTool(servers: servers, tryAtStart: tryAtStart);
+            final tryIt = _TryTool(
+              servers: servers,
+              tryAtStart: tryAtStart,
+              callAtStart: callAtStart,
+            );
             if (box.maxWidth < 760) {
               return Column(
                 children: [
@@ -61,9 +69,10 @@ class McpScreen extends StatelessWidget {
 }
 
 class _TryTool extends StatefulWidget {
-  const _TryTool({required this.servers, this.tryAtStart});
+  const _TryTool({required this.servers, this.tryAtStart, required this.callAtStart});
   final McpServers servers;
   final String? tryAtStart;
+  final bool callAtStart;
 
   @override
   State<_TryTool> createState() => _TryToolState();
@@ -88,7 +97,11 @@ class _TryToolState extends State<_TryTool> {
     if (_tried || name == null || widget.servers.tools[name] == null) return;
     _tried = true;
     _tool = name;
-    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_call()));
+    if (widget.callAtStart) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_call()));
+    } else if (mounted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => setState(() {}));
+    }
   }
 
   Future<void> _call() async {

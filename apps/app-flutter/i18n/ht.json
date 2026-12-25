@@ -283,5 +283,16 @@
   "fl.storage.deleteFailedTitle": "Se pa tout bagay ki efase",
   "fl.storage.deleteFailed": "Pa t ka efase yon pati nan done yo: {error}. Eseye ankò?",
   "fl.storage.folder": "Dosye done yo nan dosye sa a: {folder}",
-  "fl.storage.exportTooLarge": "Done yo twò gwo pou anrejistre yo nan yon sèl kopi. Kopye dosye sa a ak men: {folder}"
+  "fl.storage.exportTooLarge": "Done yo twò gwo pou anrejistre yo nan yon sèl kopi. Kopye dosye sa a ak men: {folder}",
+  "fl.link.serverTitle": "Konekte ak sèvè sa a?",
+  "fl.link.serverText": "Lyen ou louvri a ap mande aplikasyon an pou l konekte ak yon ajan sou sèvè sa a: {address}. Sa ou tape ap voye ba li. Konekte sèlman si ou fè l konfyans.",
+  "fl.link.mcpTitle": "Ajoute sèvè MCP sa a?",
+  "fl.link.mcpText": "Lyen ou louvri a ap mande aplikasyon an pou l ajoute yon sèvè MCP: {address}. Asistan an ka voye ba li sa ou tape. Ajoute l sèlman si ou fè l konfyans.",
+  "fl.mcp.plainHttpTitle": "Ajoute yon sèvè san chifreman?",
+  "fl.mcp.plainHttp": "{address} sèvi ak http, pa https, e li pa sou pwòp rezo ou: yo ka li epi chanje sa ou voye ba li pandan l sou wout.",
+  "fl.mcp.notAdded": "Yo pa t ajoute sèvè a.",
+  "fl.mcp.loadFailed": "Pa t ka li sèvè MCP ou te anrejistre yo, kidonk yo pa tout konekte.",
+  "fl.delete.left": "toujou sou aparèy sa a: {what}",
+  "fl.delete.leftKeys": "kle API ki anrejistre",
+  "fl.delete.leftMcp": "paramèt ak koneksyon sèvè MCP yo"
 }

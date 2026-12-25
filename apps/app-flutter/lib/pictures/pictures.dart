@@ -10,9 +10,10 @@
 // - Janus-Pro, FLUX.2 klein and SANA-Sprint on the web: the web app's own code in the picture
 //   worker on WebGPU ([GpuPictures], `gpu_web.dart`).
 //
-// The runtime is let go once the picture is made, stopped, failed or past its bound (the memory
-// it holds - gigabytes - is given back at once). The description goes to that runtime and nowhere
-// else; the picture comes back as a provider's would (a PNG, `png.dart`).
+// The runtime is let go once the picture is made, stopped, failed or past its bound: the memory
+// it holds - gigabytes - is given back (off the web when the step it is on ends,
+// `ondevice/engine_isolate.dart`). The description goes to that runtime and nowhere else; the
+// picture comes back as a provider's would (a PNG, `png.dart`).
 
 import 'dart:async';
 import 'dart:math' as math;
@@ -118,9 +119,9 @@ class DevicePicturesController extends DeviceFilesController {
   /// is the download's.
   VoidCallback? _stop;
 
-  /// Stop the picture being made, and only it: its runtime is closed at once (its memory goes with
-  /// it), the call fails as stopped - the model reads that the person stopped it - and the answer
-  /// goes on. Nothing happens while no picture is made.
+  /// Stop the picture being made, and only it: its runtime is closed at once (and releases its
+  /// memory), the call fails as stopped - the model reads that the person stopped it - and the
+  /// answer goes on. Nothing happens while no picture is made.
   void stopPicture() => _stop?.call();
 
   @override

@@ -283,5 +283,16 @@
   "fl.storage.deleteFailedTitle": "Ndaha’éi opa mba’e oñemboguepa",
   "fl.storage.deleteFailed": "Peteĩ ñemoñe’ẽ marandu rehegua ndaikatúi oñemboguepa: {error}. Eha’ã jey?",
   "fl.storage.folder": "Umi marandu rehegua archivo oĩ ko carpeta-pe: {folder}",
-  "fl.storage.exportTooLarge": "Pe marandu tuichave ojeñongatu hag̃ua peteĩ kopiápe. Emoñe’ẽ ko carpeta ne po rupi: {folder}"
+  "fl.storage.exportTooLarge": "Pe marandu tuichave ojeñongatu hag̃ua peteĩ kopiápe. Emoñe’ẽ ko carpeta ne po rupi: {folder}",
+  "fl.link.serverTitle": "Eñembojoaju piko ko servidor rehe?",
+  "fl.link.serverText": "Pe joajuha reipe’avaʼekue ojerure aplikasiõme oñembojoaju hag̃ua peteĩ agente ndive ko servidor-pe: {address}. Pe rehaíva ojeguerahaukáta chupe. Eñembojoaju rejerovia ramo añoite hese.",
+  "fl.link.mcpTitle": "Embojoapy piko ko servidor MCP?",
+  "fl.link.mcpText": "Pe joajuha reipe’avaʼekue ojerure aplikasiõme ombojoapy hag̃ua peteĩ servidor MCP: {address}. Pe pytyvõhára ikatu ombou chupe pe rehaíva. Embojoapy rejerovia ramo añoite hese.",
+  "fl.mcp.plainHttpTitle": "Embojoapy peteĩ servidor oñeñongatu’ỹva?",
+  "fl.mcp.plainHttp": "{address} oipuru http, ndaha’éi https, ha ndaipóri nde rédpe: pe ojeguerahaukáva chupe ikatu oñemoñe’ẽ ha oñemoambue tapépe.",
+  "fl.mcp.notAdded": "Ndojejapyhýi pe servidor.",
+  "fl.mcp.loadFailed": "Ndaikatúi oñemoñe’ẽ ne servidor MCP ñongatupyre, upévare ndaha’éi opavave ojoajúva.",
+  "fl.delete.left": "opyta gueteri ko aparato-pe: {what}",
+  "fl.delete.leftKeys": "API llave ñongatupyre",
+  "fl.delete.leftMcp": "servidor MCP ñemboheko ha ñeikejey"
 }

@@ -290,5 +290,16 @@
   "fl.storage.deleteFailedTitle": "No se eliminó todo",
   "fl.storage.deleteFailed": "No se pudieron eliminar algunos datos: {error}. ¿Reintentar?",
   "fl.storage.folder": "Los archivos de datos están en esta carpeta: {folder}",
-  "fl.storage.exportTooLarge": "Los datos son demasiado grandes para guardarlos en una sola copia. Copia esta carpeta a mano: {folder}"
+  "fl.storage.exportTooLarge": "Los datos son demasiado grandes para guardarlos en una sola copia. Copia esta carpeta a mano: {folder}",
+  "fl.link.serverTitle": "¿Conectar con este servidor?",
+  "fl.link.serverText": "El enlace que abriste le pide a la aplicación que se conecte con un agente en este servidor: {address}. Lo que escribas se le enviaría. Conéctate solo si confías en él.",
+  "fl.link.mcpTitle": "¿Agregar este servidor MCP?",
+  "fl.link.mcpText": "El enlace que abriste le pide a la aplicación que agregue un servidor MCP: {address}. El asistente puede enviarle lo que escribas. Agrégalo solo si confías en él.",
+  "fl.mcp.plainHttpTitle": "¿Agregar un servidor sin cifrado?",
+  "fl.mcp.plainHttp": "{address} usa http, no https, y no está en tu propia red: lo que se le envíe puede leerse y modificarse en el camino.",
+  "fl.mcp.notAdded": "No se agregó el servidor.",
+  "fl.mcp.loadFailed": "No se pudieron leer los servidores MCP guardados, así que no están todos conectados.",
+  "fl.delete.left": "sigue en este dispositivo: {what}",
+  "fl.delete.leftKeys": "claves de API guardadas",
+  "fl.delete.leftMcp": "configuración e inicios de sesión de servidores MCP"
 }

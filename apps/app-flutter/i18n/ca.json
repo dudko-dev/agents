@@ -290,5 +290,16 @@
   "fl.storage.deleteFailedTitle": "No s’ha suprimit tot",
   "fl.storage.deleteFailed": "No s’han pogut suprimir algunes dades: {error}. Voleu tornar-ho a provar?",
   "fl.storage.folder": "Els fitxers de dades són en aquesta carpeta: {folder}",
-  "fl.storage.exportTooLarge": "Les dades són massa grans per desar-les en una sola còpia. Copieu aquesta carpeta a mà: {folder}"
+  "fl.storage.exportTooLarge": "Les dades són massa grans per desar-les en una sola còpia. Copieu aquesta carpeta a mà: {folder}",
+  "fl.link.serverTitle": "Voleu connectar-vos a aquest servidor?",
+  "fl.link.serverText": "L’enllaç que heu obert demana a l’aplicació que es connecti a un agent d’aquest servidor: {address}. El que escriviu s’hi enviaria. Connecteu-vos-hi només si hi confieu.",
+  "fl.link.mcpTitle": "Voleu afegir aquest servidor MCP?",
+  "fl.link.mcpText": "L’enllaç que heu obert demana a l’aplicació que afegeixi un servidor MCP: {address}. L’assistent li pot enviar el que escriviu. Afegiu-lo només si hi confieu.",
+  "fl.mcp.plainHttpTitle": "Voleu afegir un servidor sense xifratge?",
+  "fl.mcp.plainHttp": "{address} fa servir http, no https, i no és a la vostra xarxa: el que s’hi envia es pot llegir i canviar pel camí.",
+  "fl.mcp.notAdded": "El servidor no s’ha afegit.",
+  "fl.mcp.loadFailed": "No s’han pogut llegir els servidors MCP desats, de manera que no tots estan connectats.",
+  "fl.delete.left": "encara en aquest dispositiu: {what}",
+  "fl.delete.leftKeys": "claus d’API desades",
+  "fl.delete.leftMcp": "configuració i inicis de sessió dels servidors MCP"
 }

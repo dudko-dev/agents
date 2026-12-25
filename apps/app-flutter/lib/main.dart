@@ -6,12 +6,17 @@
 // the platform's parts.
 //
 // Start-up options, for a link or a screenshot (the web's query string, or --dart-define
-// elsewhere): `backend` (connect to that server at once), `ask` (send this first message),
-// `preset`, `theme` (`auto` | `light` | `dark`), `lang`, `mcp` (`open`: the MCP servers screen at
-// once; an https or loopback address: add it as the server `demo`), `mcpTry` (with `mcp`: call that
-// tool of the server `demo` from the screen's "Try a tool" once it is connected), and on the web
-// `context` / `contextFrom` (the page context of a chat embedded in a host page, off by default:
-// `page_context_option.dart`; from --dart-define only, never the address).
+// elsewhere; `start_options.dart`): `backend` (connect to that server at once), `ask` (send this
+// first message), `preset`, `theme` (`auto` | `light` | `dark`), `lang`, `mcp` (`open`: the MCP
+// servers screen at once; an https or loopback address: add it as the server `demo`), `mcpTry`
+// (with `mcp`: call that tool of the server `demo` from the screen's "Try a tool" once it is
+// connected), and on the web `context` / `contextFrom` (the page context of a chat embedded in a
+// host page, off by default: `page_context_option.dart`; from --dart-define only, never the
+// address).
+//
+// A link's `backend` and `mcp` are not acted on by themselves: an address the person has not
+// saved is shown and asked about, a link's `backend` is never kept as their choice, and a link
+// never calls a tool (`mcpTry` only picks it). The build's --dart-define is acted on as it is.
 
 import 'dart:async';
 
@@ -42,6 +47,7 @@ import 'tts/tts_model.dart';
 import 'tts/tts_platform.dart';
 import 'device_models.dart';
 import 'distribution.dart';
+import 'mcp_address.dart';
 import 'mcp_apps.dart';
 import 'engines/llama.dart';
 import 'engines/prompt_api.dart';
@@ -59,38 +65,7 @@ import 'oauth_client.dart';
 import 'sign_in_sheet.dart';
 import 'backup/pick.dart';
 import 'skills/pick.dart';
-
-String? _option(String name) {
-  // The page context (`context`, `contextFrom`) is the build's, never a link's: what the chat
-  // shares and who may post into it is the deployer's choice.
-  final fromUrl = name.startsWith('context') ? null : Uri.base.queryParameters[name];
-  if (fromUrl != null && fromUrl.isNotEmpty) return fromUrl;
-  final defined = switch (name) {
-    'backend' => const String.fromEnvironment('backend'),
-    'ask' => const String.fromEnvironment('ask'),
-    'preset' => const String.fromEnvironment('preset'),
-    'theme' => const String.fromEnvironment('theme'),
-    'lang' => const String.fromEnvironment('lang'),
-    'mcp' => const String.fromEnvironment('mcp'),
-    'mcpTry' => const String.fromEnvironment('mcpTry'),
-    'context' => const String.fromEnvironment('context'),
-    'contextFrom' => const String.fromEnvironment('contextFrom'),
-    _ => '',
-  };
-  return defined.isEmpty ? null : defined;
-}
-
-const _optionNames = [
-  'backend',
-  'ask',
-  'preset',
-  'theme',
-  'lang',
-  'mcp',
-  'mcpTry',
-  'context',
-  'contextFrom',
-];
+import 'start_options.dart';
 
 Future<void> main() => runAgentApp();
 
@@ -116,9 +91,10 @@ Future<void> runAgentApp({
   registerPdfLicences();
   // ONNX Runtime's notices and the on-device embedding model's licence.
   registerDeviceModelLicences();
+  final launch = startOptions(Uri.base, options);
   // The words of the language the app starts in (a link's, else the device's), read while the
   // database opens; one kept in the settings is read before the first screen (`DemoApp`).
-  final startLanguage = options['lang'] ?? _option('lang') ?? deviceLanguage();
+  final startLanguage = launch.options['lang'] ?? deviceLanguage();
   final words = loadAppLanguage(startLanguage);
   // What this device offers pictures (the browser's graphics chip, or a computer), asked while
   // the database opens - never a download.
@@ -174,7 +150,7 @@ Future<void> runAgentApp({
     vault: vault ?? defaultVault(namespace: 'dudko-agent-demo'),
     // An attached PDF's text: pdfrx on PDFium, off the UI isolate (`engines/pdf_engine.dart`).
     pdf: PdfrxTextEngine(),
-    mcp: McpServers(
+    mcp: AppMcpServers(
       vault: mcpVault ?? defaultVault(namespace: 'dudko-agent-demo-mcp'),
       redirectUrl: signIn.redirect,
       loopbackSignIn: signIn.loopback,
@@ -218,7 +194,8 @@ Future<void> runAgentApp({
         : defaultTargetPlatform == TargetPlatform.linux
         ? linuxVoiceWords
         : deviceVoiceWords,
-    options: {for (final name in _optionNames) name: ?_option(name), ...options},
+    options: launch.options,
+    linked: launch.linked,
     pickSkillFile: pickSkillFile,
     saveBackup: saveBackupFile,
     pickBackup: pickBackupFile,

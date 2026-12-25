@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 
+import '../mcp_address.dart';
 import '../memory/facts.dart';
 import '../memory/store.dart';
 import '../settings/demo_settings.dart';
@@ -205,7 +206,10 @@ class DemoBackupIo implements BackupIo {
 
   @override
   Future<void> addServer(McpServerSpec spec, Map<String, String>? headers) =>
-      mcpServers.add(spec, headers: headers);
+      // A server as the person kept it: restored without the question of a new one.
+      mcpServers is AppMcpServers
+      ? (mcpServers as AppMcpServers).addAllowed(spec, headers: headers)
+      : mcpServers.add(spec, headers: headers);
 
   @override
   Future<void> removeServer(String name) => mcpServers.remove(name);

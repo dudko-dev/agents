@@ -283,5 +283,16 @@
   "fl.storage.deleteFailedTitle": "Kaikkea ei poistettu",
   "fl.storage.deleteFailed": "Osaa tiedoista ei voitu poistaa: {error}. Yritetäänkö uudelleen?",
   "fl.storage.folder": "Datatiedostot ovat tässä kansiossa: {folder}",
-  "fl.storage.exportTooLarge": "Tiedot ovat liian suuret tallennettavaksi yhtenä kopiona. Kopioi tämä kansio käsin: {folder}"
+  "fl.storage.exportTooLarge": "Tiedot ovat liian suuret tallennettavaksi yhtenä kopiona. Kopioi tämä kansio käsin: {folder}",
+  "fl.link.serverTitle": "Yhdistetäänkö tähän palvelimeen?",
+  "fl.link.serverText": "Avaamasi linkki pyytää sovellusta yhdistämään tällä palvelimella olevaan agenttiin: {address}. Kirjoittamasi lähetettäisiin sille. Yhdistä vain, jos luotat siihen.",
+  "fl.link.mcpTitle": "Lisätäänkö tämä MCP-palvelin?",
+  "fl.link.mcpText": "Avaamasi linkki pyytää sovellusta lisäämään MCP-palvelimen: {address}. Avustaja voi lähettää sille kirjoittamasi. Lisää se vain, jos luotat siihen.",
+  "fl.mcp.plainHttpTitle": "Lisätäänkö palvelin ilman salausta?",
+  "fl.mcp.plainHttp": "{address} käyttää http- eikä https-yhteyttä eikä ole omassa verkossasi: sille lähetetyn voi matkalla lukea ja muuttaa.",
+  "fl.mcp.notAdded": "Palvelinta ei lisätty.",
+  "fl.mcp.loadFailed": "Tallennettuja MCP-palvelimia ei voitu lukea, joten kaikkia ei ole yhdistetty.",
+  "fl.delete.left": "yhä tällä laitteella: {what}",
+  "fl.delete.leftKeys": "tallennetut API-avaimet",
+  "fl.delete.leftMcp": "MCP-palvelinten asetukset ja kirjautumiset"
 }

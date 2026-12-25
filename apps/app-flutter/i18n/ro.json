@@ -290,5 +290,16 @@
   "fl.storage.deleteFailedTitle": "Nu s-a șters tot",
   "fl.storage.deleteFailed": "O parte din date nu a putut fi ștearsă: {error}. Încerci din nou?",
   "fl.storage.folder": "Fișierele de date sunt în acest folder: {folder}",
-  "fl.storage.exportTooLarge": "Datele sunt prea mari pentru a fi salvate într-o singură copie. Copiază acest folder manual: {folder}"
+  "fl.storage.exportTooLarge": "Datele sunt prea mari pentru a fi salvate într-o singură copie. Copiază acest folder manual: {folder}",
+  "fl.link.serverTitle": "Vă conectați la acest server?",
+  "fl.link.serverText": "Linkul pe care l-ați deschis cere aplicației să se conecteze la un agent de pe acest server: {address}. Ce scrieți i-ar fi trimis. Conectați-vă numai dacă aveți încredere în el.",
+  "fl.link.mcpTitle": "Adăugați acest server MCP?",
+  "fl.link.mcpText": "Linkul pe care l-ați deschis cere aplicației să adauge un server MCP: {address}. Asistentul îi poate trimite ce scrieți. Adăugați-l numai dacă aveți încredere în el.",
+  "fl.mcp.plainHttpTitle": "Adăugați un server fără criptare?",
+  "fl.mcp.plainHttp": "{address} folosește http, nu https, și nu este în rețeaua dvs.: ce i se trimite poate fi citit și modificat pe drum.",
+  "fl.mcp.notAdded": "Serverul nu a fost adăugat.",
+  "fl.mcp.loadFailed": "Serverele MCP salvate nu au putut fi citite, așa că nu sunt toate conectate.",
+  "fl.delete.left": "încă pe acest dispozitiv: {what}",
+  "fl.delete.leftKeys": "cheile API salvate",
+  "fl.delete.leftMcp": "setările și autentificările serverelor MCP"
 }
