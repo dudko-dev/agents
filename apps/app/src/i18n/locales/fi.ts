@@ -554,6 +554,8 @@ const fi: Catalog = {
   'bk.fl.settings':
     'Flutter-sovelluksen omat kytkimet, sallitut verkkopalvelimet ja käsin kirjoitetut mallit.',
   'bk.fl.keysLeft': 'Avaimet, joille ei ole palveluntarjoajaa täällä, jätetty pois: {count}',
+  'bk.unread': 'Jätetty pois, koska palautus ei voi ottaa niitä vastaan: {count}',
+  'bk.leftOut': 'Eivät ole tiedostossa, koska palautus ei ottaisi niitä vastaan ({count}): {names}',
   'bk.merge':
     'Keskustelut ja tiedostot lisätään omiesi rinnalle, eikä mitään omaasi kirjoiteta yli. Molemmissa oleva keskustelu jää uudempaan versioonsa.',
   'bk.keysInside': 'Avaimet ovat tässä varmuuskopiossa salalauseen suojaamina.',

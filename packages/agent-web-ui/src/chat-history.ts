@@ -379,12 +379,19 @@ export const attachmentsText = (
     ? (texts.voiceMessage ?? 'Voice message')
     : attachments.map((a) => a.name).join(', ')
 
-const oneLine = (text: string | undefined): string => (text ?? '').replace(/\s+/g, ' ').trim()
+// The C0 controls that are not white space, and DEL: the escape codes of pasted terminal output,
+// what a PDF's text carries. Nothing draws them, and a reader of the record may refuse them.
+// eslint-disable-next-line no-control-regex
+const CONTROL = /[\u0000-\u0008\u000e-\u001f\u007f]/g
+
+const oneLine = (text: string | undefined): string =>
+  (text ?? '').replace(CONTROL, '').replace(/\s+/g, ' ').trim()
 
 /**
- * A chat's title: its first user message, trimmed. A first message of attachments only is named
- * by what was said in it once the run has transcribed it (the next answer's transcript of an
- * attachment), else by `attachmentsText` - "Voice message", or the files' names.
+ * A chat's title: its first user message on one line, with no control character, trimmed. A first
+ * message of attachments only is named by what was said in it once the run has transcribed it (the
+ * next answer's transcript of an attachment), else by `attachmentsText` - "Voice message", or the
+ * files' names.
  */
 export const chatTitle = (messages: ChatMessage[], texts: AttachmentTexts = {}): string => {
   const at = messages.findIndex((m) => m.role === 'user')

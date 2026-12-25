@@ -562,6 +562,8 @@ const ca: Catalog = {
   'bk.fl.settings':
     "Els interruptors propis de l'app de Flutter, els amfitrions web permesos i els models escrits a mà.",
   'bk.fl.keysLeft': 'Claus sense proveïdor aquí, omeses: {count}',
+  'bk.unread': 'Omesos perquè una restauració no els pot admetre: {count}',
+  'bk.leftOut': 'No són al fitxer, perquè una restauració no els admetria ({count}): {names}',
   'bk.merge':
     'Els xats i els fitxers s’afegeixen al costat dels teus i no se sobreescriu res teu. Un xat que sigui als dos llocs queda en la versió més recent.',
   'bk.keysInside': 'Les claus són en aquesta còpia, protegides amb una frase de pas.',

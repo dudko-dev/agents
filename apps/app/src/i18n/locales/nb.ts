@@ -550,6 +550,8 @@ const nb: Catalog = {
   'bk.fl.settings':
     'Flutter-appens egne brytere, tillatte nettverter og modeller skrevet inn for hånd.',
   'bk.fl.keysLeft': 'Nøkler uten leverandør her, utelatt: {count}',
+  'bk.unread': 'Utelatt, fordi en gjenoppretting ikke kan ta dem: {count}',
+  'bk.leftOut': 'Ikke i filen, fordi en gjenoppretting ikke ville ta dem ({count}): {names}',
   'bk.merge':
     'Chatter og filer legges ved siden av dine, og ingenting av ditt overskrives. En chat som finnes begge steder, beholdes i den nyeste utgaven.',
   'bk.keysInside': 'Nøklene er i denne sikkerhetskopien, beskyttet av en passordfrase.',

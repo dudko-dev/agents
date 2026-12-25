@@ -52,9 +52,15 @@ export interface FlutterNotes {
   ownServerUrl?: string
   /** The Flutter app's server names, as this app's record ids. */
   serverIds: Record<string, string>
+  /** Its servers left out here (over SSE): their header values are left out with them. */
+  sseServers: Set<string>
 }
 
-export const flutterNotes = (): FlutterNotes => ({ leftOut: {}, serverIds: {} })
+export const flutterNotes = (): FlutterNotes => ({
+  leftOut: {},
+  serverIds: {},
+  sseServers: new Set(),
+})
 
 const note = (notes: FlutterNotes, kind: FlutterLeftOut, n = 1) => {
   if (n > 0) notes.leftOut[kind] = (notes.leftOut[kind] ?? 0) + n
@@ -482,6 +488,7 @@ export const flutterMcp = (value: unknown, notes: FlutterNotes): unknown[] | und
     if (!Array.isArray(headerNames)) return undefined
     if (v.transport === 'sse') {
       note(notes, 'sse')
+      notes.sseServers.add(name)
       continue
     }
     const id = `flutter-mcp-${i + 1}`
@@ -588,6 +595,7 @@ export const checkFlutterKeys = (
   }
   const mcpHeaders: KeysPlain['mcpHeaders'] = {}
   for (const [name, headers] of Object.entries(plain.mcpHeaders)) {
+    if (notes.sseServers.has(name)) continue
     const id = notes.serverIds[name]
     if (!id) throw damaged()
     mcpHeaders[id] = headers

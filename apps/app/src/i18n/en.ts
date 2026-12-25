@@ -571,6 +571,8 @@ export const en = {
   'bk.fl.server': "Your server's address comes back only with the keys.",
   'bk.fl.settings': "The Flutter app's own switches, allowed web hosts and models typed by hand.",
   'bk.fl.keysLeft': 'Keys with no provider here, left out: {count}',
+  'bk.unread': 'Left out, as a restore cannot take them: {count}',
+  'bk.leftOut': 'Not in the file, as a restore would not take them ({count}): {names}',
   'bk.merge':
     'Chats and files are added beside yours, and nothing of yours is overwritten. A chat that is in both stays in its newer version.',
   'bk.keysInside': 'Keys are in this backup, under a passphrase.',

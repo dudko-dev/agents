@@ -749,52 +749,62 @@ export class McpManager {
     return { id: made.record.id }
   }
 
-  /** On: connected, its tools the assistant's. Off: neither, with everything of it kept. */
-  async setEnabled(id: string, enabled: boolean): Promise<void> {
+  /**
+   * On: connected, its tools the assistant's. Off: neither, with everything of it kept. As for
+   * every change below: a write of the list that is refused changes nothing, and is returned for
+   * the card to say (`mcp.err.notSaved`).
+   */
+  async setEnabled(id: string, enabled: boolean): Promise<McpProblem | undefined> {
     this.sync()
-    this.records = this.records.map((r) => (r.id === id ? { ...r, enabled } : r))
-    writeRecords(this.records)
-    if (enabled) return this.connect(id)
-    await this.close(id)
-    this.setView(id, { status: 'off', tools: [] })
+    if (!this.commit(this.records.map((r) => (r.id === id ? { ...r, enabled } : r))))
+      return { key: 'mcp.err.notSaved' }
+    if (enabled) await this.connect(id)
+    else {
+      await this.close(id)
+      this.setView(id, { status: 'off', tools: [] })
+    }
+    return undefined
   }
 
   /**
    * The server's skills on or off (Settings → MCP servers): kept in its record, and the server
    * connected again when it is on - the extension is asked for in the handshake.
    */
-  async setSkills(id: string, skills: boolean): Promise<void> {
+  async setSkills(id: string, skills: boolean): Promise<McpProblem | undefined> {
     this.sync()
-    this.records = this.records.map((r) => (r.id === id ? { ...r, skills } : r))
-    writeRecords(this.records)
+    if (!this.commit(this.records.map((r) => (r.id === id ? { ...r, skills } : r))))
+      return { key: 'mcp.err.notSaved' }
     this.publish()
     if (this.records.find((r) => r.id === id)?.enabled) await this.connect(id)
+    return undefined
   }
 
   /**
    * The server's apps on or off (Settings → MCP servers): kept in its record, and the server
    * connected again when it is on - the extension is declared in the handshake.
    */
-  async setApps(id: string, apps: boolean): Promise<void> {
+  async setApps(id: string, apps: boolean): Promise<McpProblem | undefined> {
     this.sync()
-    this.records = this.records.map((r) => (r.id === id ? { ...r, apps } : r))
-    writeRecords(this.records)
+    if (!this.commit(this.records.map((r) => (r.id === id ? { ...r, apps } : r))))
+      return { key: 'mcp.err.notSaved' }
     this.publish()
     if (this.records.find((r) => r.id === id)?.enabled) await this.connect(id)
+    return undefined
   }
 
   /** Forget a server: its connection, its header values and its sign-in, all of it. */
-  async remove(id: string): Promise<void> {
+  async remove(id: string): Promise<McpProblem | undefined> {
     this.sync()
     const record = this.records.find((r) => r.id === id)
-    if (!record) return
+    if (!record) return undefined
+    // Out of the list first: refused, it stays as it was - connected, its secrets kept.
+    if (!this.commit(this.records.filter((r) => r.id !== id))) return { key: 'mcp.err.notSaved' }
     await this.close(id)
     await this.forgetSecrets(record)
     this.live.delete(id)
     this.views.delete(id)
-    this.records = readRecords().filter((r) => r.id !== id)
-    writeRecords(this.records)
     this.publish()
+    return undefined
   }
 
   private async forgetSecrets(record: McpServerRecord): Promise<void> {

@@ -121,10 +121,14 @@ abstract interface class ChatHistory {
   Stream<List<ChatRecord>> watch();
 }
 
-String _oneLine(Object? text) => text is String ? text.replaceAll(RegExp(r'\s+'), ' ').trim() : '';
+// Control characters that are not white space: pasted terminal or PDF text brings them.
+final _controls = RegExp(r'[\u0000-\u0008\u000e-\u001f\u007f]');
 
-/// A conversation's title: its first user message on one line, at most 60 characters
-/// (`chatTitle`); `fallback` when there is none.
+String _oneLine(Object? text) =>
+    text is String ? text.replaceAll(_controls, '').replaceAll(RegExp(r'\s+'), ' ').trim() : '';
+
+/// A conversation's title: its first user message on one line, without control characters, at
+/// most 60 characters (`chatTitle`); `fallback` when there is none.
 String chatTitle(List<Json> messages, {String fallback = 'New chat'}) {
   final user = messages.where((m) => m['role'] == 'user').firstOrNull;
   var first = _oneLine(user?['content']);

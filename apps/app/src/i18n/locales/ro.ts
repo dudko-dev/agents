@@ -560,6 +560,8 @@ const ro: Catalog = {
   'bk.fl.settings':
     'Comutatoarele proprii ale aplicației Flutter, gazdele web permise și modelele tastate de mână.',
   'bk.fl.keysLeft': 'Chei fără furnizor aici, omise: {count}',
+  'bk.unread': 'Omise, pentru că o restaurare nu le poate prelua: {count}',
+  'bk.leftOut': 'Nu sunt în fișier, pentru că o restaurare nu le-ar prelua ({count}): {names}',
   'bk.merge':
     'Conversațiile și fișierele se adaugă lângă ale dvs. și nimic de-al dvs. nu este suprascris. O conversație care există în ambele rămâne în versiunea mai nouă.',
   'bk.keysInside': 'Cheile sunt în această copie, protejate de o frază de acces.',

@@ -563,6 +563,9 @@ const es: Catalog = {
   'bk.fl.settings':
     'Los interruptores propios de la app de Flutter, los hosts web permitidos y los modelos escritos a mano.',
   'bk.fl.keysLeft': 'Claves sin proveedor aquí, omitidas: {count}',
+  'bk.unread': 'Omitidos, porque una restauración no puede admitirlos: {count}',
+  'bk.leftOut':
+    'No están en el archivo, porque una restauración no los admitiría ({count}): {names}',
   'bk.merge':
     'Los chats y los archivos se añaden junto a los tuyos y no se sobrescribe nada tuyo. Un chat que esté en los dos lados se queda en su versión más reciente.',
   'bk.keysInside': 'Las claves están en esta copia, protegidas con una frase de contraseña.',

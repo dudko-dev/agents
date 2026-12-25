@@ -750,6 +750,98 @@ describe('kept up to date: written, renamed, deleted; chats saved and deleted', 
     assert.deepEqual(r.indexed, { files: 1 })
     service.stop()
   })
+  test('what a pass left out is not read again while it stands as it was', async () => {
+    // Room for one of the two; the third has no words to index.
+    const text: Record<string, string> = {
+      '/old.md': `oldest ${'x'.repeat(50)}`,
+      '/new.md': `newest ${'y'.repeat(50)}`,
+      '/blank.md': '   ',
+    }
+    const at: Record<string, number> = { '/old.md': 1, '/new.md': 2, '/blank.md': 3 }
+    const info = (path: string) => ({
+      path,
+      size: text[path].length,
+      updatedAt: at[path],
+      mimeType: 'text/markdown',
+    })
+    let reads: string[] = []
+    const service = new KnowledgeService({
+      worker: inPage().make,
+      files: {
+        list: async () => Object.keys(text).map(info),
+        read: async (path) => {
+          reads.push(path)
+          return { ...info(path), content: text[path], encoding: 'utf8' as const }
+        },
+      },
+      chats: chatsOf(),
+      settleMs: 0,
+      startDelayMs: 0,
+      maxTotalChars: 100,
+    })
+    const pass = async () => {
+      service.changed('files')
+      await service.idle()
+    }
+    service.setEnabled(true)
+    await service.idle()
+    assert.deepEqual(reads.sort(), ['/blank.md', '/new.md', '/old.md'])
+    reads = []
+    await pass()
+    await pass()
+    assert.deepEqual(reads, [])
+    assert.equal(service.status().overCap, 1, 'still counted')
+    // Written again: looked at again.
+    text['/blank.md'] = '  '
+    at['/blank.md'] = 4
+    await pass()
+    assert.deepEqual(reads, ['/blank.md'])
+    // Room appears: the one left out is read and indexed.
+    reads = []
+    delete text['/new.md']
+    await pass()
+    assert.deepEqual(reads, ['/old.md'])
+    assert.deepEqual([service.status().files, service.status().overCap], [1, 0])
+    service.stop()
+  })
+  test('pushed out by a newer one, a document is not read again either', async () => {
+    const text: Record<string, string> = { '/old.md': `oldest ${'x'.repeat(50)}` }
+    const at: Record<string, number> = { '/old.md': 1, '/new.md': 2 }
+    const info = (path: string) => ({
+      path,
+      size: text[path].length,
+      updatedAt: at[path],
+      mimeType: 'text/markdown',
+    })
+    let reads: string[] = []
+    const service = new KnowledgeService({
+      worker: inPage().make,
+      files: {
+        list: async () => Object.keys(text).map(info),
+        read: async (path) => {
+          reads.push(path)
+          return { ...info(path), content: text[path], encoding: 'utf8' as const }
+        },
+      },
+      chats: chatsOf(),
+      settleMs: 0,
+      startDelayMs: 0,
+      maxTotalChars: 100,
+    })
+    const pass = async () => {
+      service.changed('files')
+      await service.idle()
+    }
+    service.setEnabled(true)
+    await service.idle()
+    text['/new.md'] = `newest ${'y'.repeat(50)}`
+    reads = []
+    await pass()
+    await pass()
+    assert.deepEqual(reads, ['/new.md'])
+    assert.equal(service.status().overCap, 1)
+    service.stop()
+  })
   test('a file over the size cap is counted in the answer, never read', async () => {
     const { files, service, call } = setup()
     service.setEnabled(true)

@@ -34,6 +34,8 @@
 - **An MCP App's WebView (Android, iOS, macOS) is heard only through its page's own relay.**
 - **Two connects of one MCP server at once keep one connection**, and changing a tool's permission
   keeps the server's skill count.
+- **No control character in a chat's title** (`chatTitle`): escape and other control characters of
+  pasted terminal or PDF text are dropped from the first message before it becomes the title.
 
 ## 0.6.1
 

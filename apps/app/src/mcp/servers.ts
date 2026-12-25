@@ -128,7 +128,8 @@ export const serverNameOf = (typed: string, url: string, taken: readonly string[
   const base = clean(typed) || clean(host) || 'server'
   if (!taken.includes(base)) return base
   for (let n = 2; ; n++) {
-    const name = `${base.slice(0, MCP_LIMITS.maxNameChars - 3)}_${n}`
+    // A cut that ends at `_` would give `__`, which parts a server's name from its tool's.
+    const name = `${base.slice(0, MCP_LIMITS.maxNameChars - 3).replace(/_+$/, '')}_${n}`
     if (!taken.includes(name)) return name
   }
 }

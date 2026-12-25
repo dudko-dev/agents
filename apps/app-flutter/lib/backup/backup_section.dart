@@ -455,6 +455,9 @@ class _BackupBodyState extends State<_BackupBody> {
   String? _problem;
   String? _saved;
 
+  /// What the last backup made here does not hold, said under it.
+  List<LeftOut> _leftOut = const [];
+
   @override
   void initState() {
     super.initState();
@@ -487,6 +490,7 @@ class _BackupBodyState extends State<_BackupBody> {
     setState(() {
       _problem = null;
       _saved = null;
+      _leftOut = const [];
     });
     final passphrase = _first.text;
     if (passphrase.isNotEmpty || _again.text.isNotEmpty) {
@@ -517,7 +521,10 @@ class _BackupBodyState extends State<_BackupBody> {
         // The passphrase leaves its fields too.
         _first.clear();
         _again.clear();
-        setState(() => _saved = tr('fl.bk.saved', {'name': made.name}));
+        setState(() {
+          _saved = tr('fl.bk.saved', {'name': made.name});
+          _leftOut = made.leftOut;
+        });
       }
     } on BackupError catch (err) {
       if (!mounted) return;
@@ -602,6 +609,13 @@ class _BackupBodyState extends State<_BackupBody> {
           _line(context, _problem!, tone: 'error', key: const ValueKey('backup-error')),
         if (_saved != null)
           _line(context, _saved!, tone: 'ok', key: const ValueKey('backup-saved')),
+        if (_leftOut.isNotEmpty)
+          _line(
+            context,
+            _leftOutLine(_leftOut),
+            tone: 'error',
+            key: const ValueKey('backup-left-out'),
+          ),
         _actions([
           AppButton(
             key: const ValueKey('backup-download'),
@@ -651,16 +665,38 @@ bool? _okOf(OpenedBackup b, String part) => switch (part) {
   _ => null,
 };
 
-/// What the summary says of a part, and whether it can be restored (`partLine`); null: no line.
-({String label, bool ok})? partLine(OpenedBackup b, String part) {
+/// What a backup left out, by name: the first ten.
+String _leftOutLine(List<LeftOut> leftOut) {
+  final names = [for (final l in leftOut.take(10)) l.name].join(', ');
+  return tr('bk.leftOut', {
+    'count': leftOut.length,
+    'names': leftOut.length > 10 ? '$names, …' : names,
+  });
+}
+
+/// How many records of a part that is taken are not.
+int _leftOf(OpenedBackup b, String part) =>
+    switch (part) {
+      'chats' => b.chats?.left,
+      'skills' => b.skills?.left,
+      'files' => b.files?.left,
+      _ => null,
+    } ??
+    0;
+
+/// What the summary says of a part, whether it can be restored (`partLine`) and how many records
+/// of it cannot; null: no line.
+({String label, bool ok, int left})? partLine(OpenedBackup b, String part) {
   final ok = _okOf(b, part);
   if (ok == null) return null;
-  if (part == 'settings') return (label: tr('bk.part.settings'), ok: ok);
+  if (part == 'settings') return (label: tr('bk.part.settings'), ok: ok, left: 0);
   final count = _countOf(b, part);
-  if (ok && count == 0) return null;
+  final left = _leftOf(b, part);
+  if (ok && count == 0 && left == 0) return null;
   if (part == 'files') {
     final size = (b.files?.value ?? const <BackupFileInfo>[]).fold(0, (n, f) => n + f.size);
-    return (label: tr('bk.filesCount', {'count': count, 'size': backupBytes(size)}), ok: ok);
+    final label = tr('bk.filesCount', {'count': count, 'size': backupBytes(size)});
+    return (label: label, ok: ok, left: left);
   }
   final label = switch (part) {
     'chats' => tr('bk.part.chats', {'count': count}),
@@ -670,7 +706,7 @@ bool? _okOf(OpenedBackup b, String part) => switch (part) {
     'mcp' => tr('bk.part.mcp', {'count': count}),
     _ => tr('bk.part.models', {'count': count}),
   };
-  return (label: label, ok: ok);
+  return (label: label, ok: ok, left: left);
 }
 
 /// The result of a restore, a line per part (`resultLines`).
@@ -688,6 +724,9 @@ List<({String text, bool ok})> resultLines(
     lines.add(
       o.ok ? (text: text(o), ok: true) : (text: '${line.label} - $_writeFailed', ok: false),
     );
+    if (line.left > 0) {
+      lines.add((text: '${line.label} - ${tr('bk.unread', {'count': line.left})}', ok: false));
+    }
   }
 
   said(
@@ -983,6 +1022,13 @@ class _RestoreBodyState extends State<_RestoreBody> {
                           : (v) => setState(() => _chosen[part] = v),
                     ),
                     if (!line.ok) _line(context, _partBad, tone: 'error'),
+                    if (line.left > 0)
+                      _line(
+                        context,
+                        tr('bk.unread', {'count': line.left}),
+                        tone: 'error',
+                        key: ValueKey('restore-left-$part'),
+                      ),
                   ],
                 ),
           ],
