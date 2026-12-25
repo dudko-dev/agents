@@ -79,7 +79,7 @@ export const speakableText = (markdown: string, options: SpeakableOptions = {}):
     }
     fenceSaid = false
     // A table's rule line, a thematic break: nothing to say.
-    if (/^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(line)) continue
+    if (/^\s*(?:\|\s*)?:?-{2,}:?\s*(?:\|\s*:?-{2,}:?\s*)*(?:\|\s*)?$/.test(line)) continue
     if (/^\s*([-*_])\s*(\1\s*){2,}$/.test(line)) continue
     let text = line
       .replace(/^\s{0,3}#{1,6}\s+/, '')
@@ -93,10 +93,7 @@ export const speakableText = (markdown: string, options: SpeakableOptions = {}):
         .map((c) => c.trim())
         .filter(Boolean)
         .join(', ')
-    text = text
-      .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
-      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-      .replace(/<(https?:\/\/[^>\s]+)>/g, (_m, url: string) => hostOf(url))
+    text = angleHosts(linkWords(linkWords(text, '!['), '['))
       .replace(/\bhttps?:\/\/[^\s)]+/g, (url) => hostOf(url))
       .replace(/`+([^`]*)`+/g, '$1')
       .replace(/(\*\*|__)(.+?)\1/g, '$2')
@@ -118,11 +115,12 @@ export const speakableText = (markdown: string, options: SpeakableOptions = {}):
  */
 const dropTags = (text: string): string => {
   let out = ''
+  let end = 0 // the next `>` (looked for once: none left is none for every `<` after)
   for (let i = 0; i < text.length; i++) {
     const c = text[i]!
     if (c === '<') {
       const next = text[i + 1] === '/' ? text[i + 2] : text[i + 1]
-      const end = text.indexOf('>', i + 1)
+      if (end >= 0 && end <= i) end = text.indexOf('>', i + 1)
       if (next && /[a-z]/i.test(next) && end > i) {
         i = end
         continue
@@ -131,6 +129,53 @@ const dropTags = (text: string): string => {
     } else out += c === '>' ? ' ' : c
   }
   return out
+}
+
+/**
+ * `[words](address)` (`open` `[`) or `![alt](address)` (`![`) as its words: what
+ * `/\[([^\]]+)\]\([^)]*\)/g` finds, in one pass - the next `]` and `)` are each looked for once,
+ * so a long text of brackets takes time that grows with its length only.
+ */
+const linkWords = (text: string, open: '[' | '!['): string => {
+  let out = ''
+  let copied = 0
+  let close = -1
+  let end = -1
+  for (let at = text.indexOf(open); at >= 0; at = text.indexOf(open, at)) {
+    const from = at + open.length
+    if (close < from) close = text.indexOf(']', from)
+    if (close < 0) break
+    // A link has words; a picture's text may be empty.
+    if ((open === '[' && close === from) || text[close + 1] !== '(') {
+      at++
+      continue
+    }
+    if (end < close + 2) end = text.indexOf(')', close + 2)
+    if (end < 0) break
+    out += text.slice(copied, at) + text.slice(from, close)
+    copied = at = end + 1
+  }
+  return out + text.slice(copied)
+}
+
+/** `<https://address>` as its host, in one pass. */
+const angleHosts = (text: string): string => {
+  const stops = /[>\s]/g
+  let out = ''
+  let copied = 0
+  let stop = -1
+  for (const m of text.matchAll(/<https?:\/\//g)) {
+    const from = m.index + m[0].length
+    if (stop < from) {
+      stops.lastIndex = from
+      stop = stops.exec(text)?.index ?? -1
+    }
+    if (stop < 0) break
+    if (m.index < copied || stop === from || text[stop] !== '>') continue
+    out += text.slice(copied, m.index) + hostOf(text.slice(m.index + 1, stop))
+    copied = stop + 1
+  }
+  return out + text.slice(copied)
 }
 
 const hostOf = (url: string): string => {

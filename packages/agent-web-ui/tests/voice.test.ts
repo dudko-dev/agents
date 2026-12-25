@@ -372,6 +372,30 @@ test('an answer is read as words: no markers, links as text, code blocks not rea
   assert.equal(speakableText('Text\n~~~\nsecret code'), 'Text.')
 })
 
+test('speakableText: hostile shapes are read in time that grows with the text', () => {
+  const shapes = [
+    ['[a](', ''],
+    [' ', 'x'],
+    ['![', ''],
+    ['![a](', ''],
+    ['[a', ''],
+    ['<https://a', ''],
+    ['<a', ''],
+    ['<', ''],
+  ]
+  for (const [unit, tail] of shapes)
+    for (const start of ['', '|--']) {
+      const text = start + unit.repeat(Math.floor((100 * 1024) / unit.length)) + tail
+      const from = performance.now()
+      splitForSpeech(speakableText(text))
+      assert.ok(performance.now() - from < 1500, JSON.stringify([start, unit]))
+    }
+  assert.equal(
+    speakableText('See [the docs](https://a.dev) ![a chart](b.png) <https://www.c.dev/x>'),
+    'See the docs a chart c.dev.',
+  )
+})
+
 test('a long text goes in pieces cut after a sentence, each at most the limit', () => {
   const text = 'One two three. Four five six seven! Eight nine ten eleven twelve thirteen.'
   const pieces = splitForSpeech(text, 40)
