@@ -1424,3 +1424,294 @@ async fn guard_an_adapter_that_sends_a_tool_result_as_text_is_never_shown_one() 
     );
     let _ = std::fs::remove_dir_all(root);
 }
+
+// ── a run inside a run writes into the run's directory ───────────────────────
+
+/// The tool results a request carries.
+fn results_of(seen: &Seen) -> Vec<String> {
+    seen.body["messages"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|m| m["role"] == "tool")
+        .filter_map(|m| m["content"].as_str().map(str::to_string))
+        .collect()
+}
+
+fn path_in(result: &str) -> Option<String> {
+    let value: Value = serde_json::from_str(result).ok()?;
+    value["path"].as_str().map(str::to_string)
+}
+
+/// The inner run makes a picture and answers; then the outer one uses it as a reference.
+/// `inner(request)` says whose request it is, `hand_off` is the call that starts the inner run.
+async fn picture_handed_up(
+    inner: fn(&Seen) -> bool,
+    hand_off: (&'static str, Value),
+) -> (common::Server, Arc<Mutex<Option<String>>>) {
+    let made: Arc<Mutex<Option<String>>> = Arc::default();
+    let at = made.clone();
+    let server = serve_with(move |_, seen| {
+        if !system_of(seen).contains("You are the EXECUTOR") {
+            return say(seen, "done");
+        }
+        let results = results_of(seen);
+        if inner(seen) {
+            return match results.first() {
+                None => openai_tool_call("generate_image", json!({"prompt": "a"})),
+                Some(r) => {
+                    *at.lock().unwrap() = path_in(r);
+                    say(seen, "made it")
+                }
+            };
+        }
+        match results.len() {
+            0 => openai_tool_call(hand_off.0, hand_off.1.clone()),
+            1 => {
+                let path = at.lock().unwrap().clone().unwrap_or_default();
+                openai_tool_call("generate_image", json!({"prompt": "b", "images": [path]}))
+            }
+            _ => say(seen, "used it"),
+        }
+    })
+    .await;
+    (server, made)
+}
+
+fn picture_media(model: Arc<FakeImage>) -> MediaConfig {
+    MediaConfig {
+        image_model: Some(MediaModelRef::Model(model)),
+        ..Default::default()
+    }
+}
+
+fn referencing_model() -> Arc<FakeImage> {
+    let mut model = FakeImage::new(png());
+    model.takes_images = Some(true);
+    Arc::new(model)
+}
+
+fn inside_task(seen: &Seen) -> bool {
+    let messages = seen.body["messages"].to_string();
+    messages.contains("INNER-TASK") && !messages.contains("OUTER-GOAL")
+}
+
+#[tokio::test]
+async fn a_file_a_helper_made_is_there_for_its_caller_and_goes_with_the_run() {
+    let (server, made) = picture_handed_up(
+        inside_task,
+        (
+            "spawn_subagent",
+            json!({"task": "INNER-TASK", "tools": ["generate_image"]}),
+        ),
+    )
+    .await;
+    let root = tmp("helper");
+    let model = referencing_model();
+    let mut config = agent_config("openai-compatible", "m", &server.url);
+    config.sandbox_root = Some(root.clone());
+    config.subagents = Some(dudko_agent::DynamicSubagentsConfig::default());
+    config.media = Some(picture_media(model.clone()));
+    let result = run_agent(config, "OUTER-GOAL", vec![])
+        .await
+        .result
+        .unwrap();
+    let path = PathBuf::from(made.lock().unwrap().clone().expect("the helper made it"));
+    assert!(path.starts_with(root.join(&result.run_id)), "{path:?}");
+    assert_eq!(model.calls.0.load(Ordering::SeqCst), 2, "{result:?}");
+    assert!(
+        std::fs::read_dir(&root).unwrap().next().is_none(),
+        "nothing is left once the run ended"
+    );
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[tokio::test]
+async fn a_file_a_graph_node_made_is_there_for_the_next_node() {
+    let made: Arc<Mutex<Option<String>>> = Arc::default();
+    let at = made.clone();
+    let graph = json!({
+        "thought": "Make, then use.",
+        "entry": "make",
+        "nodes": [
+            {"id": "make", "role": "Painter", "instructions": "Paint.", "tools": ["generate_image"]},
+            {"id": "use", "role": "User", "instructions": "Use it.", "tools": ["generate_image"]},
+        ],
+        "edges": [{"from": "make", "to": "use"}],
+    });
+    let server = serve_with(move |_, seen| {
+        let system = system_of(seen);
+        if system.contains("You are the Orchestrator") {
+            return openai_json(&graph.to_string());
+        }
+        if !system.contains("You are the EXECUTOR") {
+            return say(seen, "done");
+        }
+        let results = results_of(seen);
+        let maker = seen.body["messages"]
+            .to_string()
+            .contains("You are the node \\\"make\\\"");
+        match (maker, results.first()) {
+            (true, None) => openai_tool_call("generate_image", json!({"prompt": "a"})),
+            (true, Some(r)) => {
+                *at.lock().unwrap() = path_in(r);
+                say(seen, "made it")
+            }
+            (false, None) => {
+                let path = at.lock().unwrap().clone().unwrap_or_default();
+                openai_tool_call("generate_image", json!({"prompt": "b", "images": [path]}))
+            }
+            (false, Some(_)) => say(seen, "used it"),
+        }
+    })
+    .await;
+    let root = tmp("graph");
+    let model = referencing_model();
+    let mut config = agent_config("openai-compatible", "m", &server.url);
+    config.mode = dudko_agent::AgentMode::Orchestrator;
+    config.sandbox_root = Some(root.clone());
+    config.media = Some(picture_media(model.clone()));
+    let result = run_agent(config, "OUTER-GOAL", vec![])
+        .await
+        .result
+        .unwrap();
+    assert!(made.lock().unwrap().is_some(), "{result:?}");
+    assert_eq!(model.calls.0.load(Ordering::SeqCst), 2, "{result:?}");
+    assert!(std::fs::read_dir(&root).unwrap().next().is_none());
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[tokio::test]
+async fn a_file_a_host_subagent_made_is_there_for_its_caller() {
+    for worker in [false, true] {
+        let made: Arc<Mutex<Option<PathBuf>>> = Arc::default();
+        let there: Arc<Mutex<bool>> = Arc::default();
+        let (at, found) = (made.clone(), there.clone());
+        let picture = base64::engine::general_purpose::STANDARD.encode(png());
+        let server = serve_with(move |_, seen| {
+            if seen.path.ends_with("/images/generations") {
+                return Reply::json(200, json!({"data": [{"b64_json": picture}]}));
+            }
+            if !system_of(seen).contains("You are the EXECUTOR") {
+                return say(seen, "done");
+            }
+            let results = results_of(seen);
+            match (inside_task(seen), results.first()) {
+                (true, None) => openai_tool_call("generate_image", json!({"prompt": "a"})),
+                (true, Some(r)) => {
+                    *at.lock().unwrap() = path_in(r).map(PathBuf::from);
+                    say(seen, "made it")
+                }
+                (false, None) => openai_tool_call("painter", json!({"task": "INNER-TASK"})),
+                // The caller goes on, the child having ended.
+                (false, Some(_)) => {
+                    *found.lock().unwrap() =
+                        at.lock().unwrap().as_ref().is_some_and(|p| p.is_file());
+                    say(seen, "used it")
+                }
+            }
+        })
+        .await;
+        let root = tmp("subagent");
+        let mut config = agent_config("openai-compatible", "m", &server.url);
+        config.sandbox_root = Some(root.clone());
+        let mut child = config.clone();
+        // The child names no directory of its own.
+        child.sandbox_root = None;
+        child.media = Some(MediaConfig {
+            image_model: Some(MediaModelRef::Spec(spec(
+                "openai",
+                "gpt-image-1",
+                &format!("{}/v1", server.url),
+            ))),
+            ..Default::default()
+        });
+        let options = if worker {
+            dudko_agent::SubagentToolOptions::worker("painter", "Paints.", child)
+        } else {
+            dudko_agent::SubagentToolOptions::in_process("painter", "Paints.", child)
+        };
+        config.tools.insert(
+            "painter".into(),
+            dudko_agent::create_subagent_tool(options).unwrap(),
+        );
+        let result = run_agent(config, "OUTER-GOAL", vec![])
+            .await
+            .result
+            .unwrap();
+        let path = made.lock().unwrap().clone().expect("the child made it");
+        assert!(path.starts_with(root.join(&result.run_id)), "{path:?}");
+        assert!(*there.lock().unwrap(), "worker: {worker}, {result:?}");
+        assert!(std::fs::read_dir(&root).unwrap().next().is_none());
+        let _ = std::fs::remove_dir_all(root);
+    }
+}
+
+#[tokio::test]
+async fn a_worker_child_that_outlives_its_caller_leaves_no_directory_behind() {
+    let made: Arc<Mutex<Option<PathBuf>>> = Arc::default();
+    let at = made.clone();
+    let picture = base64::engine::general_purpose::STANDARD.encode(png());
+    let server = serve_with(move |_, seen| {
+        if seen.path.ends_with("/images/generations") {
+            return Reply::json(200, json!({"data": [{"b64_json": picture}]}));
+        }
+        if !system_of(seen).contains("You are the EXECUTOR") {
+            return say(seen, "done");
+        }
+        let results = results_of(seen);
+        match (inside_task(seen), results.first()) {
+            // After the caller's step has run out of time and its run has ended.
+            (true, None) => openai_tool_call("generate_image", json!({"prompt": "a"})).late(2_000),
+            (true, Some(r)) => {
+                *at.lock().unwrap() = path_in(r).map(PathBuf::from);
+                say(seen, "made it")
+            }
+            (false, _) => openai_tool_call("painter", json!({"task": "INNER-TASK"})),
+        }
+    })
+    .await;
+    let root = tmp("outlived");
+    let mut config = agent_config("openai-compatible", "m", &server.url);
+    config.sandbox_root = Some(root.clone());
+    let mut child = config.clone();
+    child.sandbox_root = None;
+    child.media = Some(MediaConfig {
+        image_model: Some(MediaModelRef::Spec(spec(
+            "openai",
+            "gpt-image-1",
+            &format!("{}/v1", server.url),
+        ))),
+        ..Default::default()
+    });
+    config.chat_timeout_ms = Some(700);
+    config.tools.insert(
+        "painter".into(),
+        dudko_agent::create_subagent_tool(dudko_agent::SubagentToolOptions::worker(
+            "painter", "Paints.", child,
+        ))
+        .unwrap(),
+    );
+    run_agent(config, "OUTER-GOAL", vec![])
+        .await
+        .result
+        .unwrap();
+    assert!(
+        made.lock().unwrap().is_none(),
+        "the child has not made it yet"
+    );
+    let waited = std::time::Instant::now();
+    loop {
+        let left = std::fs::read_dir(&root).map_or(0, |d| d.count());
+        if made.lock().unwrap().is_some() && left == 0 {
+            break;
+        }
+        assert!(
+            waited.elapsed().as_secs() < 20,
+            "made {:?}, {left} left",
+            made.lock().unwrap()
+        );
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    let _ = std::fs::remove_dir_all(root);
+}

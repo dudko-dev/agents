@@ -607,7 +607,7 @@ pub fn create_subagent_tool(opts: SubagentToolOptions) -> Result<AgentTool> {
                     }
                     SubagentIsolation::Worker { config, tools } => {
                         let base = (**config).clone();
-                        let child = match profile.as_ref().and_then(|(_, p)| p.apply.clone()) {
+                        let mut child = match profile.as_ref().and_then(|(_, p)| p.apply.clone()) {
                             Some(apply) => apply(base),
                             None => base,
                         };
@@ -618,6 +618,8 @@ pub fn create_subagent_tool(opts: SubagentToolOptions) -> Result<AgentTool> {
                                 &format!("subagent \"{name}\": profile \"{pname}\" config"),
                             )?;
                         }
+                        // The files it writes go into the calling run's directory.
+                        child.run_dir = run.as_ref().and_then(|r| r.shared.run_dir());
                         // The calling run's hooks in force, asked for the child's calls under
                         // the root run's id.
                         let limits = run.as_ref().and_then(|r| {
@@ -787,6 +789,7 @@ async fn run_in_process(
             journal: r.journal.clone(),
             ..r.shared.outer.clone()
         });
+        child.run_dir = r.shared.run_dir();
     }
     if cancel.is_cancelled() {
         return Err(Error::aborted());

@@ -11,7 +11,7 @@ use crate::decision::{
 use crate::error::{Error, Result};
 use crate::events::AgentEvent;
 use crate::llm::context_editing::ToolResultClearing;
-use crate::llm::generate::{generate_structured, generate_text, stream_text};
+use crate::llm::generate::{Streaming, generate_structured, generate_text, stream_retrying};
 use crate::llm::model::{FinishReason, StreamPart};
 use crate::llm::tool_loop::{ToolLoopObserver, ToolLoopOptions, run_tool_loop};
 use crate::loop_types::{BLOCKER_TOKEN, Plan, PlanStep, StepResult, ToolCall, Usage};
@@ -372,9 +372,8 @@ fn active_tool_names(ctx: &RunCtx, step: &PlanStep) -> Option<Vec<String>> {
 struct StepObserver<'a> {
     ctx: &'a RunCtx,
     step: &'a PlanStep,
-    /// The calls of this attempt as they finish (kept when the attempt fails).
-    calls: Option<Arc<Mutex<Vec<ToolCall>>>>,
-    in_flight: Vec<(String, Value)>,
+    /// [`StepAttempt::calls`].
+    calls: Arc<Mutex<Vec<ToolCall>>>,
     /// The stage streams its thoughts (not with `include_thoughts: Some(false)`).
     thoughts: bool,
 }
@@ -401,9 +400,19 @@ impl ToolLoopObserver for StepObserver<'_> {
             name: name.into(),
             input: input.clone(),
         });
-        if self.calls.is_some() {
-            self.in_flight.push((name.to_string(), input.clone()));
-        }
+    }
+    fn tool_settled(&mut self, call: ToolCall) {
+        self.calls.lock().unwrap().push(call);
+    }
+    fn shows_reasoning(&self) -> bool {
+        self.thoughts
+    }
+    fn stream_retry(&mut self, retry: u32, error: &Error) {
+        self.ctx.emit(AgentEvent::Retry {
+            phase: "execute".into(),
+            retry,
+            error: error.to_string(),
+        });
     }
     fn tool_results_cleared(&mut self, info: &crate::llm::context_editing::ClearedInfo) {
         self.ctx.log(
@@ -420,16 +429,6 @@ impl ToolLoopObserver for StepObserver<'_> {
         });
     }
     fn tool_result(&mut self, name: &str, output: &Value, ok: bool) {
-        if let Some(calls) = &self.calls {
-            let at = self.in_flight.iter().position(|(n, _)| n == name);
-            let input = at.map_or(Value::Null, |i| self.in_flight.remove(i).1);
-            calls.lock().unwrap().push(ToolCall {
-                name: name.to_string(),
-                input,
-                output: output.clone(),
-                ok,
-            });
-        }
         self.ctx.emit(AgentEvent::StepToolResult {
             step: self.step.clone(),
             name: name.into(),
@@ -451,7 +450,8 @@ pub(crate) struct StepOutcome {
 pub(crate) struct StepAttempt {
     pub tier: Option<ModelTier>,
     pub earlier: Vec<EarlierAttempt>,
-    pub calls: Option<Arc<Mutex<Vec<ToolCall>>>>,
+    /// The attempt's calls, each as it ends: what is left of it when it fails.
+    pub calls: Arc<Mutex<Vec<ToolCall>>>,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -595,7 +595,6 @@ pub(crate) async fn execute_step(
         ctx,
         step,
         calls: attempt.calls.clone(),
-        in_flight: vec![],
         thoughts: ctx.emits_thoughts(Stage::Executor),
     };
     // The step's time limit runs on the wait clock: time spent waiting for a person is not the
@@ -876,27 +875,38 @@ async fn stream_answer(ctx: &RunCtx, parts: &PromptParts) -> Result<Streamed> {
     let (mut text, mut shown, mut verdict) = (String::new(), false, 0u8);
     let model = &*ctx.synthesizer_model;
     let thoughts = ctx.emits_thoughts(Stage::Synthesizer);
-    let mut on_part = |part: &StreamPart| match part {
-        StreamPart::ReasoningDelta(t) if !t.is_empty() && thoughts => {
-            ctx.emit(AgentEvent::FinalReasoningDelta { delta: t.clone() })
+    // Answers whether anyone was shown the part: until then a failed stream is asked again.
+    let mut on = |event: Streaming<'_>| match event {
+        Streaming::Retry(retry, error) => {
+            (text, verdict) = (String::new(), 0);
+            ctx.emit(AgentEvent::Retry {
+                phase: "synthesize".into(),
+                retry,
+                error: error.to_string(),
+            });
+            false
         }
-        StreamPart::TextDelta(delta) => {
+        Streaming::Part(StreamPart::ReasoningDelta(t)) if !t.is_empty() && thoughts => {
+            ctx.emit(AgentEvent::FinalReasoningDelta { delta: t.clone() });
+            true
+        }
+        Streaming::Part(StreamPart::TextDelta(delta)) => {
             text.push_str(delta);
             if verdict == 0 {
                 let lead = text.trim_start();
                 if lead.is_empty() {
-                    return;
+                    return false;
                 }
                 let close = THINK_CLOSE.find(&text);
                 if THINK_OPEN.is_match(lead) && close.is_none() {
-                    return;
+                    return false;
                 }
                 let visible = match close {
                     Some(m) => text[m.end()..].trim_start(),
                     None => text.as_str(),
                 };
                 if visible.is_empty() {
-                    return;
+                    return false;
                 }
                 verdict = if looks_like_json(visible) { 2 } else { 1 };
                 if verdict == 1 {
@@ -905,19 +915,23 @@ async fn stream_answer(ctx: &RunCtx, parts: &PromptParts) -> Result<Streamed> {
                         delta: visible.to_string(),
                     });
                 }
+                verdict == 1
             } else if verdict == 1 && !delta.is_empty() {
                 shown = true;
                 ctx.emit(AgentEvent::FinalTextDelta {
                     delta: delta.clone(),
                 });
+                true
+            } else {
+                false
             }
         }
-        _ => {}
+        _ => false,
     };
-    let result = stream_text(
+    let result = stream_retrying(
         model,
         &call.generate_seen(ctx, parts.prompt.clone()),
-        &mut on_part,
+        &mut on,
     )
     .await
     .map_err(|e| context_overflow_of(ctx.image_refusal(e, model), model))?;

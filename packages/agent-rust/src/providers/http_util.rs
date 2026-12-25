@@ -164,12 +164,19 @@ pub struct SseEvent {
     pub data: String,
 }
 
-/// An incremental parser of a `text/event-stream` body: feed it bytes as they arrive.
+/// The most one line of a provider's stream, or one event's data, may take. Generous: one event
+/// can carry a whole base64 picture.
+pub const MAX_SSE_EVENT_BYTES: usize = 64 * 1024 * 1024;
+
+/// An incremental parser of a `text/event-stream` body: feed it bytes as they arrive. A line or
+/// an event past [`MAX_SSE_EVENT_BYTES`] is refused ([`SseParser::refused`]).
 #[derive(Debug, Default)]
 pub struct SseParser {
     buffer: Vec<u8>,
     event: Option<String>,
-    data: Vec<String>,
+    /// The `data` lines of the event so far, joined.
+    data: Option<String>,
+    refused: bool,
 }
 
 impl SseParser {
@@ -180,14 +187,13 @@ impl SseParser {
     fn line(&mut self, line: &str, out: &mut Vec<SseEvent>) {
         let line = line.strip_suffix('\r').unwrap_or(line);
         if line.is_empty() {
-            if !self.data.is_empty() {
+            if let Some(data) = self.data.take() {
                 out.push(SseEvent {
                     event: self.event.take(),
-                    data: self.data.join("\n"),
+                    data,
                 });
             }
             self.event = None;
-            self.data.clear();
             return;
         }
         if line.starts_with(':') {
@@ -197,19 +203,54 @@ impl SseParser {
         let value = value.strip_prefix(' ').unwrap_or(value);
         match field {
             "event" => self.event = Some(value.to_string()),
-            "data" => self.data.push(value.to_string()),
+            "data" => {
+                let held = self.data.as_ref().map_or(0, |d| d.len() + 1);
+                if held + value.len() > MAX_SSE_EVENT_BYTES {
+                    return self.refuse();
+                }
+                match &mut self.data {
+                    Some(data) => {
+                        data.push('\n');
+                        data.push_str(value);
+                    }
+                    None => self.data = Some(value.to_string()),
+                }
+            }
             _ => {}
         }
     }
 
+    /// Whether a line or an event passed [`MAX_SSE_EVENT_BYTES`]: nothing more is read.
+    pub fn refused(&self) -> bool {
+        self.refused
+    }
+
+    fn refuse(&mut self) {
+        *self = SseParser {
+            refused: true,
+            ..Default::default()
+        };
+    }
+
     /// The events completed by `chunk`.
     pub fn push(&mut self, chunk: &[u8]) -> Vec<SseEvent> {
-        self.buffer.extend_from_slice(chunk);
         let mut out = vec![];
-        while let Some(at) = self.buffer.iter().position(|b| *b == b'\n') {
-            let line: Vec<u8> = self.buffer.drain(..=at).collect();
-            let line = String::from_utf8_lossy(&line[..line.len() - 1]).into_owned();
-            self.line(&line, &mut out);
+        let mut rest = chunk;
+        // Only the new bytes are searched, so a long line costs what it is long.
+        while !self.refused {
+            let end = rest.iter().position(|b| *b == b'\n');
+            let more = &rest[..end.unwrap_or(rest.len())];
+            // Counted before it is kept (a line is its data and the field's name): one that
+            // never ends is refused, not buffered.
+            if self.buffer.len() + more.len() > MAX_SSE_EVENT_BYTES + 16 {
+                self.refuse();
+                break;
+            }
+            self.buffer.extend_from_slice(more);
+            let Some(end) = end else { break };
+            rest = &rest[end + 1..];
+            let line = std::mem::take(&mut self.buffer);
+            self.line(&String::from_utf8_lossy(&line), &mut out);
         }
         out
     }
@@ -221,10 +262,10 @@ impl SseParser {
             let line = String::from_utf8_lossy(&std::mem::take(&mut self.buffer)).into_owned();
             self.line(&line, &mut out);
         }
-        if !self.data.is_empty() {
+        if let Some(data) = self.data.take() {
             out.push(SseEvent {
                 event: self.event.take(),
-                data: std::mem::take(&mut self.data).join("\n"),
+                data,
             });
         }
         out
@@ -235,6 +276,7 @@ impl SseParser {
 pub fn sse_events(res: reqwest::Response) -> impl futures::Stream<Item = Result<SseEvent>> + Send {
     use futures::StreamExt;
     let url = res.url().to_string();
+    let status = res.status().as_u16();
     async_stream::try_stream! {
         let mut parser = SseParser::new();
         let mut bytes = res.bytes_stream();
@@ -248,11 +290,28 @@ pub fn sse_events(res: reqwest::Response) -> impl futures::Stream<Item = Result<
             for ev in parser.push(&chunk) {
                 yield ev;
             }
+            within_bounds(&parser, status, &url)?;
         }
         for ev in parser.finish() {
             yield ev;
         }
+        within_bounds(&parser, status, &url)?;
     }
+}
+
+// The status is the reply's own, a 2xx: not a failure that is asked again.
+fn within_bounds(parser: &SseParser, status: u16, url: &str) -> Result<()> {
+    if !parser.refused() {
+        return Ok(());
+    }
+    Err(Error::Api {
+        message: format!(
+            "The provider sent a Server-Sent Event larger than {MAX_SSE_EVENT_BYTES} bytes; refused"
+        ),
+        status: Some(status),
+        body: None,
+        url: url.to_string(),
+    })
 }
 
 /// `{k: v}` without the null values.

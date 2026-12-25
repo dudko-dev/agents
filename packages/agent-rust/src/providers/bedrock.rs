@@ -11,7 +11,7 @@
 use crate::error::{Error, Result};
 use crate::llm::model::{
     CallOptions, ContentPart, FinishReason, LanguageModel, ModelResponse, ModelToolCall,
-    PartStream, Role, StreamPart, ToolChoice, ToolContentPart, ToolFileData,
+    PartStream, Role, StreamPart, StreamRetry, ToolChoice, ToolContentPart, ToolFileData,
 };
 use crate::loop_types::Usage;
 use crate::providers::aws_credentials::{
@@ -792,6 +792,23 @@ fn s(v: Option<&Value>) -> String {
     v.and_then(Value::as_str).unwrap_or_default().to_string()
 }
 
+/// The HTTP status an exception inside a stream stands for, so that it is treated as the same
+/// answer before the stream would be. `None` (asked again): `modelStreamErrorException`, which
+/// says to retry, and a name that is not known here.
+fn stream_error_status(name: &str) -> Option<u16> {
+    Some(match name.to_ascii_lowercase().as_str() {
+        "validationexception" | "servicequotaexceededexception" => 400,
+        "accessdeniedexception" | "unrecognizedclientexception" | "expiredtokenexception" => 403,
+        "resourcenotfoundexception" => 404,
+        "modeltimeoutexception" => 408,
+        "modelerrorexception" => 424,
+        "throttlingexception" | "modelnotreadyexception" => 429,
+        "internalserverexception" => 500,
+        "serviceunavailableexception" => 503,
+        _ => return None,
+    })
+}
+
 #[async_trait::async_trait]
 impl LanguageModel for BedrockModel {
     fn provider(&self) -> &str {
@@ -800,6 +817,10 @@ impl LanguageModel for BedrockModel {
 
     fn model_id(&self) -> &str {
         &self.model_id
+    }
+
+    fn stream_retry(&self) -> Option<StreamRetry> {
+        Some(StreamRetry::of(&self.http))
     }
 
     async fn do_generate(&self, o: CallOptions) -> Result<ModelResponse> {
@@ -882,7 +903,7 @@ impl LanguageModel for BedrockModel {
                             .unwrap_or_default();
                         Err(Error::Api {
                             message: format!("{name}: {text}"),
-                            status: None,
+                            status: stream_error_status(&name),
                             body: Some(String::from_utf8_lossy(&msg.payload).to_string()),
                             url: url.clone(),
                         })?;

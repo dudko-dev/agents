@@ -4,7 +4,7 @@
 use crate::error::{Error, Result};
 use crate::llm::model::{
     CallOptions, ContentPart, FinishReason, LanguageModel, ModelResponse, ModelToolCall,
-    PartStream, Role, StreamPart, ToolChoice,
+    PartStream, Role, StreamPart, StreamRetry, ToolChoice,
 };
 use crate::loop_types::Usage;
 use crate::providers::http_util::{
@@ -304,6 +304,25 @@ fn s(v: Option<&Value>) -> String {
     v.and_then(Value::as_str).unwrap_or_default().to_string()
 }
 
+/// The HTTP status an `error` event of a stream stands for, so that it is treated as the same
+/// answer before the stream would be (asked again or not, an auth failure or not). `None`: a
+/// type that is not known here.
+fn stream_error_status(event: &Value) -> Option<u16> {
+    Some(match event.pointer("/error/type")?.as_str()? {
+        "invalid_request_error" => 400,
+        "authentication_error" => 401,
+        "billing_error" => 402,
+        "permission_error" => 403,
+        "not_found_error" => 404,
+        "request_too_large" => 413,
+        "rate_limit_error" => 429,
+        "api_error" => 500,
+        "timeout_error" => 504,
+        "overloaded_error" => 529,
+        _ => return None,
+    })
+}
+
 #[async_trait::async_trait]
 impl LanguageModel for AnthropicModel {
     fn provider(&self) -> &str {
@@ -312,6 +331,10 @@ impl LanguageModel for AnthropicModel {
 
     fn model_id(&self) -> &str {
         &self.model_id
+    }
+
+    fn stream_retry(&self) -> Option<StreamRetry> {
+        Some(StreamRetry::of(&self.http))
     }
 
     async fn do_generate(&self, o: CallOptions) -> Result<ModelResponse> {
@@ -395,7 +418,7 @@ impl LanguageModel for AnthropicModel {
                     Some("error") => {
                         Err(Error::Api {
                             message: d.pointer("/error/message").and_then(Value::as_str).map_or_else(|| ev.data.clone(), str::to_string),
-                            status: None,
+                            status: stream_error_status(&d),
                             body: Some(ev.data.clone()),
                             url: url.clone(),
                         })?;

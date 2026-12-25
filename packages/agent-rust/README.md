@@ -158,8 +158,13 @@ failure, the step is reported as blocked and the replanner decides what is next.
   Chat Completions (`openai`, `xai`, `deepseek`, `openai-compatible`), Anthropic Messages, Google
   Gemini, Amazon Bedrock's Converse API (`amazon-bedrock`, see below) - streaming, tool calls, structured output, thinking (a level mapped per model: the
   copies of the AI SDK's tables the Dart port carries), 408 / 409 / 429 / 5xx and network
-  failures sent again (`Retry-After` honoured), a stop that ends a call at once. The seam is the
-  `LanguageModel` trait: `ModelRef::Model(Arc<dyn LanguageModel>)` takes a host's own model.
+  failures sent again (`Retry-After` honoured), a stop that ends a call at once. A reply stream
+  that breaks, or carries an error event, before any of it was handed on is asked for again
+  within the same `max_retries` and delays (an error event's type stands for a status, so a
+  400-class one is not repeated): the same round only, after which the step's earlier tool calls
+  are not run again, and a `retry` event says so. The seam is the `LanguageModel` trait:
+  `ModelRef::Model(Arc<dyn LanguageModel>)` takes a host's own model; its broken streams are
+  retried only if it answers `stream_retry()`.
 - **Amazon Bedrock** (`provider_type: "amazon-bedrock"`, `BedrockModel`): Converse and
   ConverseStream (AWS's binary event stream, its checksums verified) at
   `https://bedrock-runtime.<region>.amazonaws.com` or the spec's `base_url`. Authorized as the
@@ -622,7 +627,9 @@ server's pipe too). For the agent's own `mcp_servers` the new list is taken BETW
 under a run, which keeps the tools it started with; a run waits for a refresh in flight.
 `Agent::reconnect()` connects every server afresh (only with no run in flight; the agent's
 approvals, usage, reasoning and memory are kept) and closes the old connections after the new
-ones are in place; a failed reconnect leaves the agent as it was. `Agent::close_with`
+ones are in place; a failed reconnect leaves the agent as it was. When none of the configured
+servers connects, that is a failed reconnect, whatever `fail_on_no_tools` says; when only some
+do, the new set is taken and a warning names the others. `Agent::close_with`
 (`CloseOptions { wait_for_runs, timeout_ms }`, default `false` / 30 s): no run starts after it;
 with `wait_for_runs` the runs in flight are waited for, and the MCP teardown gets what is left of
 the one budget - past it, the transports are abandoned, saying so.
@@ -909,7 +916,10 @@ config.media = Some(MediaConfig {
 
 The files go to the RUN'S OWN DIRECTORY, `<sandbox_root>/<run id>/media/` (`sandbox_root`
 defaults to `<temp dir>/agent-sandbox`), removed when the run ends unless `keep_sandbox` - or to
-`media.dir` when the host names one. A name is the tool's (`image-<id>.png`), never the model's;
+`media.dir` when the host names one. The runs inside a run - a helper's, an in-process or worker
+subagent's, a graph node's - write into the directory of the run the host started, which alone
+removes it, so the caller can read a file they made (a child that should keep its files
+elsewhere names its own `media.dir`). A name is the tool's (`image-<id>.png`), never the model's;
 a file is created new, never replaced; what is written is checked by its bytes (PNG / JPEG / GIF /
 WebP, MP3 / WAV / OGG / FLAC / AAC / M4A / WebM; never SVG) and its size. A file a tool reads
 (`transcribe_audio`'s `path`, `generate_image`'s reference `images`) must be a file of that
@@ -1756,8 +1766,18 @@ Nothing of these is in the public API, half-made or as a stub:
   `ToolRun::model(model, stage)`: the Node core does it for every model called inside a tool call.
 - **Cancellation** is a `CancellationToken` (`RunOptions.cancel`, `ToolCallContext.cancel`, the
   handlers' second argument), not an AbortSignal.
+- **A step that fails keeps what it wrote**, with or without executor tiers: its calls are in its
+  result, its summary names the writes that succeeded and those with no result (cut off by the
+  time limit: check before doing them again), and the first step of the plan the replanner then
+  revises gets an identical write (the same tool with the same arguments) from the record. A
+  resume keeps that record (the snapshot's `heldWrites`: digests and results). Later steps, and
+  the writes of a step that went through, are made when asked again. There is no
+  `on_step_start` abort here, so a step is never stopped on its own.
+- **A reply stream that failed is asked for again** (`LanguageModel::stream_retry`, above): the
+  same round, not the whole step (the Node core restarts the step, under its write guard).
 - **`shared_limits` is asked once per call, its retries included**: a provider's retries of a
-  failed request are made inside the call (`HttpSettings`), where the Node core's AI SDK goes
+  failed request are made inside the call (`HttpSettings`; a broken stream asked for again is a
+  call of its own), where the Node core's AI SDK goes
   through its middleware - and so asks `beforeModelCall` - again on each. The lease and the hooks
   are traits (`RunLease`, `SharedLimits`) whose methods answer a `Result`; a lease's renews run
   on a tokio task, its timers on tokio's clock (no test seam of its own).

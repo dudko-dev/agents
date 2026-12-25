@@ -134,6 +134,14 @@ pub const INPUT_SANITIZER_PLACEHOLDER: &str = "[input redacted: sanitizer failed
 /// What a sanitizer that failed leaves in place of the output (the Node core's words).
 pub const OUTPUT_SANITIZER_PLACEHOLDER: &str = "[output redacted: sanitizer failed]";
 
+/// The directory of the run the host started, as a run inside it is given it.
+#[derive(Debug, Clone)]
+pub(crate) struct RunDir {
+    pub(crate) path: std::path::PathBuf,
+    /// Set once the run that owns it has removed it.
+    pub(crate) removed: Arc<std::sync::atomic::AtomicBool>,
+}
+
 /// Everything an agent is made of. Only `model` is required.
 #[derive(Clone)]
 pub struct AgentConfig {
@@ -328,6 +336,10 @@ pub struct AgentConfig {
     /// The run this agent runs inside (a helper, a graph node, an in-process subagent): its
     /// root run's id and its hooks. Out of band, like the seed.
     pub(crate) outer_run: Option<crate::shared_limits::OuterRun>,
+    /// For a run inside another (a helper, a graph node, a subagent): the directory of the run
+    /// the host started. Its files are written there and that run alone removes it, so that what
+    /// one made is still there for its caller. Out of band, like the seed.
+    pub(crate) run_dir: Option<RunDir>,
     pub(crate) seed: Option<crate::subagent::SpawnSeed>,
     /// The question channel of the run that called this agent as a host-defined subagent
     /// (`routeAskUser`): used instead of a channel of its own when `ask_user` is set. Out of
@@ -412,6 +424,7 @@ impl AgentConfig {
             run_lease: None,
             shared_limits: None,
             outer_run: None,
+            run_dir: None,
             seed: None,
             ask_route: None,
         }

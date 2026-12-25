@@ -168,6 +168,42 @@ pub const OPENAI_NO_FUNCTION_TOOLS_WITH_REASONING: &[&str] = &[
     "gpt-5.4-nano",
 ];
 
+/// Listed reasoning models that take a `temperature` when the effort is `none` (the catalog's
+/// `samplingAtReasoningEffortNone`). No other reasoning model takes one.
+pub const OPENAI_SAMPLING_AT_REASONING_EFFORT_NONE: &[&str] = &[
+    "gpt-6.1-terra",
+    "gpt-6-luna",
+    "gpt-6-sol",
+    "gpt-5.6",
+    "gpt-5.6-luna",
+    "gpt-5.6-sol",
+    "gpt-5.6-terra",
+    "gpt-5.5",
+    "gpt-5.5-2026-04-23",
+    "gpt-5.4",
+    "gpt-5.4-2026-03-05",
+    "gpt-5.4-mini",
+    "gpt-5.4-mini-2026-03-17",
+    "gpt-5.4-nano",
+    "gpt-5.4-nano-2026-03-17",
+    "gpt-5.3-codex",
+    "gpt-5.2",
+    "gpt-5.2-2025-12-11",
+    "gpt-5.1",
+    "gpt-5.1-2025-11-13",
+    "gpt-5.1-codex",
+    "gpt-5.1-codex-max",
+    "gpt-5.1-codex-mini",
+];
+
+/// Listed models that take no `temperature`, reasoning or not (`chatTemperature: false`).
+pub const OPENAI_NO_CHAT_TEMPERATURE: &[&str] = &[
+    "gpt-4o-mini-search-preview",
+    "gpt-4o-mini-search-preview-2025-03-11",
+    "gpt-4o-search-preview",
+    "gpt-4o-search-preview-2025-03-11",
+];
+
 /// Whether a listed Gemini model takes files in a function response (the catalog's
 /// `functionTools` has `multimodal-responses`) - from `@ai-sdk/google` 4.0.139 itself (the Dart
 /// port has no such table): an id not listed goes by `uses_gemini3_features`.

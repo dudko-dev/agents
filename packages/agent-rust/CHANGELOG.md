@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: a step without executor tiers that failed after its tool calls had run forgot them.
+  Its `StepResult.tool_calls` (and `applied` and the trace) now has them, a step cut off by its
+  time limit included; its summary names the writes it made and those started with no result,
+  whose outcome is unknown; and if the replanner revises the plan, the first step of the new one
+  gets the result of an identical write from the record instead of running it again.
+- Fixed: a reply stream that broke, or carried an error event after the 200, ended the step or
+  the answer at once. The same round is now asked again within `max_retries`, before anything of
+  it was handed on, and not for a 400-class error; a `retry` event says so.
+- Fixed: a file made by a helper, a subagent or a graph node was removed when that inner run
+  ended, before its caller could use it. They write into the directory of the run the host
+  started, which alone removes it (a worker subagent still running after that run has ended
+  removes what it made again).
+- Fixed: `Agent::reconnect` with every configured server unreachable replaced the working tools
+  with none and answered `Ok`. It now returns an error and keeps the old connections; with only
+  some unreachable it warns with their names.
+- Fixed: the `openai` provider sent a reasoning model `max_tokens`, which it refuses, and a
+  temperature it does not take. It gets `max_completion_tokens`, and `temperature` only where the
+  model takes one (the rules of `@ai-sdk/openai` 4.0.134). Other compatible endpoints are sent
+  what they were.
+- Fixed: a line or an event of a provider's stream that never ends was buffered without limit.
+  Past 64 MiB (`MAX_SSE_EVENT_BYTES`) the reply is refused; `SseParser::refused` says so.
+
 ## 0.4.1
 
 _2026-12-25_

@@ -4,13 +4,20 @@
 mod common;
 
 use common::{Reply, openai_text, serve};
+use dudko_agent::llm::generate::{GenerateOptions, stream_text};
 use dudko_agent::llm::model::{
     CallOptions, ContentPart, FinishReason, JsonResponseFormat, LanguageModel, ModelMessage,
     ModelResponse, OutputKind, Role, ToolChoice, ToolResultOutput, ToolSpec,
 };
-use dudko_agent::providers::http_util::{HttpSettings, retry_delay};
-use dudko_agent::{AnthropicModel, Error, GoogleModel, OpenAICompatibleModel};
+use dudko_agent::llm::tool_loop::{NoObserver, ToolLoopOptions, run_tool_loop};
+use dudko_agent::providers::http_util::{
+    HttpSettings, MAX_SSE_EVENT_BYTES, SseEvent, SseParser, retry_delay,
+};
+use dudko_agent::tools::tool::ToolSet;
+use dudko_agent::{AnthropicModel, Error, GoogleModel, OpenAICompatibleModel, define_tool};
 use serde_json::{Value, json};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
 use tokio_util::sync::CancellationToken;
 
 fn fast() -> HttpSettings {
@@ -705,4 +712,372 @@ async fn openai_a_tool_result_with_a_picture_is_its_json_text() {
     let parts: Value = serde_json::from_str(content).unwrap();
     assert_eq!(parts[0], json!({"type": "text", "text": "The radar:"}));
     assert_eq!(parts[1]["mediaType"], "image/png");
+}
+
+// ── a stream that fails after the 200 ────────────────────────────────────────────────────────
+
+fn openai_at(server: &common::Server, http: HttpSettings) -> OpenAICompatibleModel {
+    OpenAICompatibleModel::new("m1", &server.url).http(http)
+}
+
+/// A stream that breaks off before it said anything.
+fn broken() -> Reply {
+    Reply::sse(&[json!({"choices": [{"index": 0, "delta": {"role": "assistant"}}]})]).cut()
+}
+
+fn prompt() -> GenerateOptions {
+    GenerateOptions {
+        prompt: Some("go".into()),
+        ..Default::default()
+    }
+}
+
+#[tokio::test]
+async fn a_round_whose_stream_broke_is_asked_again_and_no_tool_runs_twice() {
+    let server = serve(vec![
+        common::openai_tool_call("note", json!({})),
+        broken(),
+        openai_text("done"),
+    ])
+    .await;
+    let runs = Arc::new(AtomicU32::new(0));
+    let counted = runs.clone();
+    let mut tools = ToolSet::new();
+    tools.insert(
+        "note".into(),
+        define_tool(
+            "Write a note.",
+            json!({"type": "object"}),
+            move |_input, _ctx| {
+                counted.fetch_add(1, Ordering::SeqCst);
+                async { Ok(json!("written")) }
+            },
+        ),
+    );
+    let out = run_tool_loop(
+        &openai_at(&server, fast()),
+        ToolLoopOptions::new("go", &tools),
+        &mut NoObserver,
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        (out.text.as_str(), runs.load(Ordering::SeqCst)),
+        ("done", 1)
+    );
+    let requests = server.requests();
+    assert_eq!(requests.len(), 3);
+    assert_eq!(
+        requests[1].body, requests[2].body,
+        "the same round, the round before it included"
+    );
+}
+
+#[tokio::test]
+async fn a_stream_that_keeps_breaking_gets_max_retries_more_requests() {
+    let server = serve(vec![broken()]).await;
+    let out = stream_text(&openai_at(&server, fast()), &prompt(), &mut |_| {}).await;
+    assert!(
+        matches!(out, Err(Error::Api { status: None, .. })),
+        "{out:?}"
+    );
+    assert_eq!(server.requests().len(), 3, "the first try and two retries");
+}
+
+#[tokio::test]
+async fn a_stream_that_broke_after_a_delta_is_not_asked_again() {
+    for part in ["content", "reasoning_content"] {
+        let cut =
+            || Reply::sse(&[json!({"choices": [{"index": 0, "delta": {part: "Par"}}]})]).cut();
+        let server = serve(vec![cut(), cut(), openai_text("Paris.")]).await;
+        let model = openai_at(&server, fast());
+        let mut seen = 0;
+        let out = stream_text(&model, &prompt(), &mut |_| seen += 1).await;
+        assert!(out.is_err(), "{part}");
+        assert_eq!((seen, server.requests().len()), (1, 1), "{part}");
+
+        let tools = ToolSet::new();
+        let out = run_tool_loop(&model, ToolLoopOptions::new("go", &tools), &mut NoObserver).await;
+        assert!(out.is_err(), "{part}");
+        assert_eq!(server.requests().len(), 2, "{part}");
+    }
+}
+
+#[tokio::test]
+async fn a_stop_during_the_wait_for_a_retry_ends_at_once() {
+    let server = serve(vec![broken()]).await;
+    let slow = HttpSettings {
+        retry_base_ms: 600_000,
+        ..Default::default()
+    };
+    let model = openai_at(&server, slow);
+    let stop = CancellationToken::new();
+    let options = GenerateOptions {
+        cancel: stop.clone(),
+        ..prompt()
+    };
+    tokio::spawn(async move {
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        stop.cancel();
+    });
+    let out = tokio::time::timeout(
+        std::time::Duration::from_secs(10),
+        stream_text(&model, &options, &mut |_| {}),
+    )
+    .await
+    .expect("the stop ends the wait");
+    assert!(matches!(out, Err(Error::Aborted(_))), "{out:?}");
+    assert_eq!(server.requests().len(), 1);
+}
+
+#[tokio::test]
+async fn an_error_event_of_a_stream_is_retried_or_not_by_what_it_says() {
+    let anthropic = |kind: &str| {
+        Reply::sse(&[
+            json!({"type": "message_start", "message": {"usage": {}}}),
+            json!({"type": "error", "error": {"type": kind, "message": "no"}}),
+        ])
+    };
+    let anthropic_ok = Reply::sse(&[
+        json!({"type": "content_block_start", "index": 0, "content_block": {"type": "text", "text": "ok"}}),
+        json!({"type": "message_delta", "delta": {"stop_reason": "end_turn"}}),
+    ]);
+    let openai = |error: Value| Reply::sse(&[json!({"error": error})]);
+    let google = |error: Value| Reply::sse(&[json!({"error": error})]);
+    let google_ok = Reply::sse(&[
+        json!({"candidates": [{"content": {"parts": [{"text": "ok"}]}, "finishReason": "STOP"}]}),
+    ]);
+    // (the provider, the failed reply, the reply after it, the status the event stands for)
+    let cases = [
+        (
+            "anthropic",
+            anthropic("overloaded_error"),
+            anthropic_ok.clone(),
+            Some(529),
+        ),
+        (
+            "anthropic",
+            anthropic("api_error"),
+            anthropic_ok.clone(),
+            Some(500),
+        ),
+        (
+            "anthropic",
+            anthropic("something_new"),
+            anthropic_ok.clone(),
+            None,
+        ),
+        (
+            "anthropic",
+            anthropic("invalid_request_error"),
+            anthropic_ok.clone(),
+            Some(400),
+        ),
+        (
+            "anthropic",
+            anthropic("authentication_error"),
+            anthropic_ok.clone(),
+            Some(401),
+        ),
+        (
+            "openai",
+            openai(json!({"message": "no", "type": "server_error"})),
+            openai_text("ok"),
+            Some(500),
+        ),
+        (
+            "openai",
+            openai(json!({"message": "no", "code": 502})),
+            openai_text("ok"),
+            Some(502),
+        ),
+        (
+            "openai",
+            openai(json!({"message": "no"})),
+            openai_text("ok"),
+            None,
+        ),
+        (
+            "openai",
+            openai(json!({"message": "no", "type": "invalid_request_error"})),
+            openai_text("ok"),
+            Some(400),
+        ),
+        (
+            "openai",
+            openai(json!({"message": "no", "code": "invalid_api_key"})),
+            openai_text("ok"),
+            Some(401),
+        ),
+        (
+            "google",
+            google(json!({"message": "no", "code": 503, "status": "UNAVAILABLE"})),
+            google_ok.clone(),
+            Some(503),
+        ),
+        (
+            "google",
+            google(json!({"message": "no", "status": "RESOURCE_EXHAUSTED"})),
+            google_ok.clone(),
+            Some(429),
+        ),
+        (
+            "google",
+            google(json!({"message": "no", "status": "INVALID_ARGUMENT"})),
+            google_ok.clone(),
+            Some(400),
+        ),
+        (
+            "google",
+            google(json!({"message": "no", "code": 403})),
+            google_ok.clone(),
+            Some(403),
+        ),
+    ];
+    for (provider, failed, then, status) in cases {
+        let body = failed.body.clone();
+        let server = serve(vec![failed, then]).await;
+        let model: Box<dyn LanguageModel> = match provider {
+            "anthropic" => Box::new(
+                AnthropicModel::new("claude-test")
+                    .api_key("test-key")
+                    .base_url(format!("{}/v1", server.url))
+                    .http(fast()),
+            ),
+            "google" => Box::new(
+                GoogleModel::new("gemini-test")
+                    .api_key("test-key")
+                    .base_url(format!("{}/v1beta", server.url))
+                    .http(fast()),
+            ),
+            _ => Box::new(openai_at(&server, fast())),
+        };
+        let out = stream_text(&*model, &prompt(), &mut |_| {}).await;
+        let again = status.is_none_or(|s| s == 429 || s >= 500);
+        assert_eq!(server.requests().len(), if again { 2 } else { 1 }, "{body}");
+        match out {
+            Ok(r) => assert!(again && r.text == "ok", "{body}: {}", r.text),
+            Err(Error::Api { status: s, .. }) => assert!(!again && s == status, "{body}: {s:?}"),
+            Err(other) => panic!("{body}: {other:?}"),
+        }
+    }
+}
+
+// ── OpenAI's reasoning models ────────────────────────────────────────────────────────────────
+
+#[test]
+fn an_openai_reasoning_model_gets_max_completion_tokens_and_a_temperature_only_where_it_takes_one()
+{
+    let body = |provider: &str, id: &str, level: Option<&str>| {
+        OpenAICompatibleModel::named(provider, id, "http://127.0.0.1:1/v1")
+            .request_body(
+                &CallOptions {
+                    messages: vec![ModelMessage::user("x")],
+                    max_output_tokens: Some(100),
+                    temperature: Some(0.2),
+                    reasoning: level.map(str::to_string),
+                    ..Default::default()
+                },
+                false,
+            )
+            .unwrap()
+    };
+    let sent = |b: &Value| {
+        (
+            b.get("max_tokens").and_then(Value::as_u64),
+            b.get("max_completion_tokens").and_then(Value::as_u64),
+            b.get("temperature").and_then(Value::as_f64),
+        )
+    };
+    let reasoning = (None, Some(100), None);
+    for id in [
+        "gpt-5.4-mini",
+        "gpt-5",
+        "o4-mini",
+        "gpt-5-2099-01-01",
+        "gpt-7",
+    ] {
+        assert_eq!(sent(&body("openai", id, None)), reasoning, "{id}");
+    }
+    assert_eq!(sent(&body("openai", "gpt-5.2", Some("high"))), reasoning);
+    // Reasoning off: the models that sample then take the temperature, no other one does.
+    let off = body("openai", "gpt-5.2", Some("none"));
+    assert_eq!(off["reasoning_effort"], "none");
+    assert_eq!(sent(&off), (None, Some(100), Some(0.2)));
+    assert_eq!(sent(&body("openai", "gpt-5", Some("none"))), reasoning);
+    for id in ["gpt-4o", "gpt-4.1-mini", "gpt-5-chat-latest", "my-model"] {
+        assert_eq!(
+            sent(&body("openai", id, None)),
+            (Some(100), None, Some(0.2)),
+            "{id}"
+        );
+    }
+    for id in [
+        "gpt-4o-search-preview",
+        "gpt-4o-mini-search-preview-2025-03-11",
+    ] {
+        assert_eq!(
+            sent(&body("openai", id, None)),
+            (Some(100), None, None),
+            "{id}"
+        );
+    }
+    for provider in ["xai", "openrouter", "openai-compatible"] {
+        assert_eq!(
+            sent(&body(provider, "gpt-5", None)),
+            (Some(100), None, Some(0.2)),
+            "{provider}"
+        );
+    }
+}
+
+// ── the bound of a stream's line and event ────────────────────────────────────────────────────
+
+/// Feed `head`, `times` copies of `piece` and `tail` to a parser; its events and whether it
+/// refused.
+fn parsed(head: &[u8], piece: &[u8], times: usize, tail: &[u8]) -> (Vec<SseEvent>, bool) {
+    let mut parser = SseParser::new();
+    let mut events = parser.push(head);
+    for _ in 0..times {
+        events.extend(parser.push(piece));
+    }
+    events.extend(parser.push(tail));
+    events.extend(parser.finish());
+    (events, parser.refused())
+}
+
+#[test]
+fn a_24_mib_event_passes_and_a_line_or_an_event_past_the_bound_is_refused() {
+    let mib = vec![b'a'; 1 << 20];
+    let (events, refused) = parsed(b"data: ", &mib, 24, b"\n\n");
+    assert!(!refused);
+    assert_eq!((events.len(), events[0].data.len()), (1, 24 << 20));
+    let past = MAX_SSE_EVENT_BYTES / mib.len() + 1;
+    // A line that does not end: refused while it arrives, not when it is over.
+    let mut parser = SseParser::new();
+    parser.push(b"data: ");
+    for _ in 0..past {
+        parser.push(&mib);
+    }
+    assert!(parser.refused());
+    assert!(parser.push(b"\n\ndata: after\n\n").is_empty());
+    assert!(parser.finish().is_empty());
+    // An event that does not end, of lines that each do.
+    let mut line = b"data: ".to_vec();
+    line.extend(&mib);
+    line.push(b'\n');
+    let (events, refused) = parsed(b"", &line, past, b"\n");
+    assert!(refused && events.is_empty(), "{}", events.len());
+}
+
+#[tokio::test]
+async fn a_reply_past_the_bound_fails_and_is_not_asked_for_again() {
+    let mut endless = Reply::sse(&[]);
+    endless.body = format!("data: {}", "a".repeat(MAX_SSE_EVENT_BYTES + (1 << 20)));
+    let server = serve(vec![endless]).await;
+    let err = stream_text(&openai_at(&server, fast()), &prompt(), &mut |_| {})
+        .await
+        .unwrap_err();
+    assert!(err.to_string().contains("larger than"), "{err}");
+    assert_eq!(server.requests().len(), 1);
 }

@@ -687,6 +687,8 @@ pub(crate) fn create_spawn_tool(default_tools: SubagentDefaultTools) -> AgentToo
                 journal: run.journal.clone(),
                 ..run.shared.outer.clone()
             });
+            // What it writes is for its caller: it goes into the run's directory, and stays.
+            config.run_dir = run.shared.run_dir();
             // A helper runs on the run's models, its tiers (and their escalation) included.
             config.executor_tiers = deps.tiers.as_deref().map(|t| t.as_config());
             config.mode = Default::default();

@@ -6,10 +6,12 @@ use crate::llm::model::{
     StreamPart,
 };
 use crate::loop_types::Usage;
+use crate::providers::http_util::retry_delay;
 use crate::tools::schema::validate_json_schema;
 use futures::StreamExt;
 use serde_json::{Map, Value};
 use std::future::Future;
+use std::time::Duration;
 use tokio_util::sync::CancellationToken;
 
 /// What every primitive takes.
@@ -97,21 +99,82 @@ pub async fn generate_text(
         .map(result_of)
 }
 
-/// One reply, streamed: `on_part` gets every text and reasoning delta as it arrives.
+/// The wait before a reply whose stream failed with `err` is asked for again, `retries` asks
+/// after the first. `None`: it is not - the failure would not pass, the model's retries are
+/// spent, or the model has none.
+pub(crate) fn stream_retry_wait(
+    model: &dyn LanguageModel,
+    err: &Error,
+    retries: u32,
+) -> Option<Duration> {
+    let policy = model.stream_retry()?;
+    (err.is_retryable() && retries < policy.max_retries)
+        .then(|| retry_delay(None, retries, policy.base_ms))
+}
+
+/// One reply, streamed: `on_part` gets every text and reasoning delta as it arrives. A stream
+/// that fails before the first delta is asked for again ([`LanguageModel::stream_retry`]); one
+/// that fails later is an error, since what `on_part` was given cannot be taken back.
 pub async fn stream_text(
     model: &dyn LanguageModel,
     options: &GenerateOptions,
     on_part: &mut (dyn FnMut(&StreamPart) + Send),
 ) -> Result<GenerateResult> {
-    let run = async {
-        let mut stream = model.do_stream(call_options(options)).await?;
-        let mut out = ModelResponse::default();
-        while let Some(part) = stream.next().await {
-            let part = part?;
-            on_part(&part);
-            out.push(part);
+    stream_retrying(model, options, &mut |event| match event {
+        Streaming::Part(part) => {
+            on_part(part);
+            matches!(part, StreamPart::TextDelta(d) | StreamPart::ReasoningDelta(d) if !d.is_empty())
         }
-        Ok(result_of(out))
+        Streaming::Retry(..) => false,
+    })
+    .await
+}
+
+/// What [`stream_retrying`] tells its caller.
+pub(crate) enum Streaming<'a> {
+    Part(&'a StreamPart),
+    /// The stream failed with nothing shown and the reply is asked for again (the retry's
+    /// number, the failure): what the parts so far built up is to be dropped.
+    Retry(u32, &'a Error),
+}
+
+/// [`stream_text`] for a caller that shows only some of what arrives: `on` answers whether it
+/// showed the part to anyone, and until it did, a failed stream is asked for again.
+pub(crate) async fn stream_retrying(
+    model: &dyn LanguageModel,
+    options: &GenerateOptions,
+    on: &mut (dyn FnMut(Streaming<'_>) -> bool + Send),
+) -> Result<GenerateResult> {
+    let run = async {
+        let mut retries = 0;
+        loop {
+            let mut stream = model.do_stream(call_options(options)).await?;
+            let mut out = ModelResponse::default();
+            let (mut shown, mut broke) = (false, None);
+            while let Some(part) = stream.next().await {
+                match part {
+                    Ok(part) => {
+                        shown |= on(Streaming::Part(&part));
+                        out.push(part);
+                    }
+                    Err(err) => {
+                        broke = Some(err);
+                        break;
+                    }
+                }
+            }
+            drop(stream);
+            let Some(err) = broke else {
+                return Ok(result_of(out));
+            };
+            let Some(wait) = stream_retry_wait(model, &err, retries).filter(|_| !shown) else {
+                return Err(err);
+            };
+            retries += 1;
+            on(Streaming::Retry(retries, &err));
+            // A stop ends the wait with the rest of the call (`guarded`).
+            tokio::time::sleep(wait).await;
+        }
     };
     guarded(&options.cancel, options.timeout_ms, run).await
 }

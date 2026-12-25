@@ -18,7 +18,7 @@ use crate::tools::tool::{
 use crate::tools::wait_clock::WaitClock;
 use crate::util::{len16, take16};
 use std::collections::HashSet;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use tokio_util::sync::CancellationToken;
 
@@ -174,6 +174,8 @@ pub struct RunShared {
     /// The run's own directory (`<sandbox_root>/<run_id>/`): where its media tools write, and
     /// the only files they read. Made on first use, removed with the run unless `keep_sandbox`.
     pub(crate) sandbox_dir: Option<std::path::PathBuf>,
+    /// Set once the run that owns `sandbox_dir` has removed it.
+    pub(crate) sandbox_removed: Arc<AtomicBool>,
     /// The run's media budget and the pictures waiting for its model (`config.media`).
     pub(crate) media: Arc<crate::media::MediaRunState>,
     /// The run's usage so far (a resumed run's earlier spend included).
@@ -183,6 +185,14 @@ pub struct RunShared {
 }
 
 impl RunShared {
+    /// The run's directory, as a run started inside this one is given it.
+    pub(crate) fn run_dir(&self) -> Option<crate::config::RunDir> {
+        Some(crate::config::RunDir {
+            path: self.sandbox_dir.clone()?,
+            removed: self.sandbox_removed.clone(),
+        })
+    }
+
     /// The input as a request or a parked item shows it: after `input_sanitizer` (idempotent);
     /// a sanitizer that fails leaves the placeholder, never the raw input.
     pub(crate) async fn shown_input(
@@ -284,6 +294,7 @@ impl ToolRun {
                     journal: None,
                 },
                 sandbox_dir: None,
+                sandbox_removed: Arc::default(),
                 media: Arc::default(),
                 usage_now: Arc::new(Usage::default),
                 input_sanitizer: None,
@@ -687,14 +698,27 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                         },
                         journal: call.clone(),
                     });
-                    inner(
+                    // Listed while it runs: a step ended under it does not know what it did.
+                    let begun = (!read_only).then(|| input.clone());
+                    if let Some(begun) = &begun
+                        && let Some(w) = shared.step_writes.lock().unwrap().as_mut()
+                    {
+                        w.begin(&name, begun);
+                    }
+                    let out = inner(
                         input,
                         ToolCallContext {
                             run: Some(run),
                             ..ctx
                         },
                     )
-                    .await
+                    .await;
+                    if let Some(begun) = &begun
+                        && let Some(w) = shared.step_writes.lock().unwrap().as_mut()
+                    {
+                        w.settle(&name, begun);
+                    }
+                    out
                     }
                     .await;
                     // Parked: a question of the gate waits, or a run inside the call parked.

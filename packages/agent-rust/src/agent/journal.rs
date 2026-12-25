@@ -41,7 +41,7 @@ use crate::error::{Error, Result};
 use crate::events::AgentEvent;
 use crate::llm::model::{
     CallOptions, ContentPart, FinishReason, LanguageModel, ModelMessage, ModelResponse,
-    ModelToolCall, OutputKind, PartStream, StreamPart, ToolChoice,
+    ModelToolCall, OutputKind, PartStream, StreamPart, StreamRetry, ToolChoice,
 };
 use crate::loop_types::Usage;
 use crate::tools::wrap::Emit;
@@ -1798,6 +1798,10 @@ impl LanguageModel for JournaledModel {
 
     fn context_window_tokens(&self) -> Option<u64> {
         self.inner.context_window_tokens()
+    }
+
+    fn stream_retry(&self) -> Option<StreamRetry> {
+        self.inner.stream_retry()
     }
 
     async fn do_stream(&self, options: CallOptions) -> Result<PartStream> {
