@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pipelines.schema.json",
+  "title": "Saved pipelines as rows of `kv`",
+  "description": "The `json` of the rows of three namespaces of `kv`, and their keys (README, \"Pipelines\"). `x-namespace` is the namespace of a definition's rows. The writer's rules (the order of the writes, what a reader takes) are reference/pipelines.ts.",
+  "$defs": {
+    "Id": {
+      "description": "A pipeline's id: the key of its header. No slash: a version's key is `<id>/<version>`.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^[^/\\u0000-\\u001f\\u007f]+$"
+    },
+    "Name": {
+      "description": "A pipeline's name, as in the pipeline format. Unique among the pipelines of an owner: the writer's duty.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+    },
+    "Version": { "type": "integer", "minimum": 1, "maximum": 9999999999 },
+    "VersionKey": {
+      "description": "`<id>/<version in 10 digits>`: the rows of one pipeline are those with the prefix `<id>/`, in version order.",
+      "type": "string",
+      "pattern": "^[^/\\u0000-\\u001f\\u007f]+/[0-9]{10}$"
+    },
+    "Header": {
+      "x-namespace": "pipelines",
+      "description": "One row a pipeline, keyed by its id. Written last: it commits a save.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "$ref": "#/$defs/Name" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "latest": {
+          "$ref": "#/$defs/Version",
+          "description": "The versions of the pipeline are 1..latest."
+        },
+        "createdAt": { "type": "integer", "minimum": 0 },
+        "savedAt": { "type": "integer", "minimum": 0 }
+      },
+      "required": ["name", "latest", "createdAt", "savedAt"]
+    },
+    "Summary": {
+      "x-namespace": "pipelines.versions",
+      "description": "One row a version, keyed by VersionKey: what a list of versions shows.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "version": { "$ref": "#/$defs/Version" },
+        "savedAt": { "type": "integer", "minimum": 0 },
+        "title": { "type": "string" },
+        "nodes": { "type": "integer", "minimum": 0 }
+      },
+      "required": ["version", "savedAt", "nodes"]
+    },
+    "Document": {
+      "x-namespace": "pipelines.documents",
+      "description": "One row a version, keyed by VersionKey: the pipeline document (`@dudko.dev/agent-web-ui/pipeline-format`, which has its own schema and limits). Never rewritten once a header names its version.",
+      "type": "object"
+    }
+  }
+}
