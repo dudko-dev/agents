@@ -3,6 +3,7 @@ import { fileToolBindingOf } from '../files/tools.js'
 import {
   isTextMime,
   normalizePath,
+  textContentOf,
   type VirtualFileInfo,
   type VirtualFileSystem,
 } from '../files/vfs.js'
@@ -73,7 +74,7 @@ export const readWorkspaceText = async (
   if (f.encoding === 'base64' && !isTextMime(f.mimeType)) {
     throw new Error(`"${path}" is a binary file (${f.mimeType}) and cannot be read as text`)
   }
-  const text = f.encoding === 'base64' ? atob(f.content) : f.content
+  const text = textContentOf(f)
   if (text.length > maxChars) {
     throw new Error(`"${path}" is ${text.length} characters; the sandbox reads at most ${maxChars}`)
   }
