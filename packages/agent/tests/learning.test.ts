@@ -328,3 +328,22 @@ test('earlier lessons are loaded at start - and the operator wins a name clash',
     ['old-lesson'],
   )
 })
+
+test('forget: two at once remove the one lesson each asked for, nothing else', async () => {
+  const inner = new MemorySkillStore()
+  inner.save(lesson({ name: 'first' }))
+  inner.save(lesson({ name: 'second' }))
+  inner.save(lesson({ name: 'third' }))
+  const store = {
+    list: () => inner.list(),
+    save: (skill: ISkill) => inner.save(skill),
+    // A store with I/O: the removal is over after the list may have changed.
+    remove: async (name: string) => inner.remove(name),
+  }
+  const { skills, learning } = await make({ store: store as never })
+  await Promise.all([learning.forget('first'), learning.forget('second')])
+  assert.deepEqual(
+    skills.map((s) => s.name),
+    ['third'],
+  )
+})

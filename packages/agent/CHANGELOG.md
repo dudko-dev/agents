@@ -1,3 +1,14 @@
+# Unreleased
+
+### :bug: Fixes
+- A file made by a helper, a subagent or a graph node was removed when that nested run ended, before its caller could use it. A nested run now works in the outer run's directory (a worker-thread subagent too), and only the outer run removes it; `generate_image` and `transcribe_audio` of the caller take the path
+- `FileOAuthStore`: every provider makes its own instance on the same default file, and parallel writes through two of them could lose tokens. The write queue is now one per file, and the temporary file has a random name. A file that cannot be read for any reason other than being absent is now an error instead of an empty store, so the next write cannot replace it
+- `agent.reconnect()` with every configured server down dropped the working tools and reported success. It now throws and keeps the old connections and tools; with only some servers down it behaves as before. An agent closed while it was connecting stays closed
+- `learning`: two `forget` calls at once could drop another lesson from the list
+- A stop seen between two steps now emits the `error` event and records the run as `cancelled`, as other stops do
+- CLI: an approval question whose arguments are cut says how much is not shown, and `v` shows all of them. Terminal control characters (except newline and tab) are removed from everything the REPL prints
+- A helper stopped while it waited for a free slot no longer counts against `maxChildren`
+
 # 1.10.0 / 2026-12-25
 
 ### :tada: Enhancements

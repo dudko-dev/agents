@@ -293,12 +293,17 @@ export const createLearning = async (
   }
 
   const forget = async (rawName: string): Promise<boolean> => {
-    const at = skills.findIndex((s) => s.name === rawName && s.origin?.kind === 'learned')
-    if (at < 0) {
+    const find = (): number =>
+      skills.findIndex((s) => s.name === rawName && s.origin?.kind === 'learned')
+    if (find() < 0) {
       return false
     }
     await store.remove(rawName)
-    skills.splice(at, 1)
+    // Looked up again: the list may have changed while the store worked.
+    const at = find()
+    if (at >= 0) {
+      skills.splice(at, 1)
+    }
     ;(runContext.getStore()?.emit ?? emit)({ type: 'skill.forgotten', name: rawName })
     return true
   }

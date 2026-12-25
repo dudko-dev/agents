@@ -649,6 +649,34 @@ test("children: a run starts at most maxChildren helpers, its helpers' helpers i
   assert.equal(SUBAGENT_DEFAULTS.maxChildren, 8)
 })
 
+test('children: a helper aborted while it waits for a slot is not counted as started', async () => {
+  let snapshot: RunSnapshot | undefined
+  const ac = new AbortController()
+  const stop = defineTool({
+    description: 'Stop the run.',
+    inputSchema: z.object({}),
+    readOnly: true,
+    execute: async () => {
+      ac.abort()
+      return 'stopped'
+    },
+  })
+  const r = await rig(
+    {
+      root: { exec: callsThen(spawn({ task: '[[A]] a' }), spawn({ task: '[[B]] b' })) },
+      A: { exec: callsThen({ name: 'stop', args: {} }) },
+    },
+    {
+      tools: { stop },
+      subagents: { dynamic: { maxConcurrent: 1 } },
+      persistence: { onRunComplete: (s) => void (snapshot = s) },
+    },
+  )
+  await r.go({ signal: ac.signal })
+  assert.equal(of(r.events, 'subagent.start').length, 1, 'the second was still waiting')
+  assert.equal(snapshot?.subagentsSpawned, 1)
+})
+
 test('concurrency: at most maxConcurrent helpers of one parent run at once; the rest wait', async () => {
   for (const [maxConcurrent, peak] of [
     [1, 1],

@@ -297,7 +297,7 @@ The agent emits OTel spans for `agent.run`, `agent.plan`, `agent.execute_step`, 
 
 ### Reconnecting MCP
 
-Use `getHeaders` on a server config to inject fresh credentials at connect time, then call `agent.reconnect()` after a token rotation. Reconnect refuses while runs are in flight.
+Use `getHeaders` on a server config to inject fresh credentials at connect time, then call `agent.reconnect()` after a token rotation. Reconnect refuses while runs are in flight. When none of the configured servers connects, it throws and the tools you had stay; when only some fail, it succeeds and their tools are gone until a later reconnect.
 
 `getHeaders` is resolved **once per connect**, so it cannot save a token that expires mid-run — for that, use OAuth.
 
@@ -659,7 +659,7 @@ A single agent instance supports concurrent `run()` calls — each gets its own 
 Top-level exports beyond `createAgent`:
 
 - `getCurrentRunId(): string | undefined` — read the active run's id from any code reachable from `agent.run()` (planner, executor, MCP `execute`, retry sleeps, …). Useful for correlating logs/metrics across concurrent runs on a single agent instance.
-- `getCurrentRunSandbox(): string | undefined` — absolute path to the active run's sandbox directory. Native tools that need to spill binary output should write into this path so files are auto-cleaned when the run completes (set `keepSandbox: true` to retain).
+- `getCurrentRunSandbox(): string | undefined` — absolute path to the active run's sandbox directory. Native tools that need to spill binary output should write into this path so files are auto-cleaned when the run completes (set `keepSandbox: true` to retain). A run started inside another one (a helper, a subagent in either isolation, a graph node) works in the same directory, so its caller can read what it made; the directory is removed when the outer run ends, by that run's `keepSandbox`.
 - `redactHeaders(headers)` — small helper for masking `Authorization`, `X-Api-Key`, `Cookie`, etc. when logging request headers (e.g. inside an `outputSanitizer` or your own MCP transport wrapper).
 - `isAuthError(err): boolean` — whether an error is refused credentials: a `401` / `403` `statusCode` or `status` on the error or anywhere down its `cause` / `lastError` chain (the AI SDK's `RetryError` keeps the last attempt there). The test the agent itself uses to let such a failure through instead of degrading on it (a failed replanner, for one); a host that retries runs can use it to tell "the key is wrong" from "try again".
 - `createSubagentTool(options)` — [subagents](docs/capabilities.md#subagents-worker_threads); `REMOTE_SUBAGENT_LIMITS` — what a [remote](docs/capabilities.md#remote-subagents-isolation-remote) child may send back.

@@ -1,3 +1,8 @@
+# Unreleased
+
+### :bug: Fixes
+- A helper stopped while it waited for a free slot no longer counts against `maxChildren`
+
 # 1.10.0 / 2026-12-25
 
 ### :tada: Enhancements

@@ -8,7 +8,7 @@ import {
   type OAuthTokens,
 } from '@modelcontextprotocol/client'
 import { randomBytes } from 'node:crypto'
-import { chmod, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 
@@ -35,29 +35,43 @@ export interface IOAuthStore {
 
 const DEFAULT_STORE_PATH = path.join(os.homedir(), '.agent', 'mcp-oauth.json')
 
+// One queue per file, across instances: every provider makes its own FileOAuthStore, on the same
+// default path, and two read-modify-writes at once would drop one of them.
+const fileQueues = new Map<string, Promise<unknown>>()
+
 /**
  * A JSON file, written 0600 in a 0700 directory (tokens are bearer credentials:
  * anything that can read the file can act as the user). Each write goes through
  * a temp file + rename, so a reader never sees a half-written store and a crash
  * cannot lose one.
  *
- * Writes are serialized in-process only. Two PROCESSES sharing one file can
+ * Writes are serialized in-process only, over all the stores of one path. Two PROCESSES sharing one file can
  * still lose an update (both read, both write, the later wins) - the default
  * path is shared, so give each process its own `filePath` when they authorize
  * against different servers concurrently.
  */
 export class FileOAuthStore implements IOAuthStore {
   private readonly filePath: string
-  private queue: Promise<unknown> = Promise.resolve()
 
   constructor(filePath: string = DEFAULT_STORE_PATH) {
-    this.filePath = filePath
+    this.filePath = path.resolve(filePath)
   }
 
   private async readAll(): Promise<Record<string, string>> {
+    let text: string
     try {
-      const parsed: unknown = JSON.parse(await readFile(this.filePath, 'utf8'))
-      // Missing, unparseable, or parseable-but-not-an-object (a file holding
+      text = await readFile(this.filePath, 'utf8')
+    } catch (err) {
+      // No store yet. Any other failure is thrown: read as an empty store, the next write would
+      // replace the file and lose every token in it.
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
+        return {}
+      }
+      throw err
+    }
+    try {
+      const parsed: unknown = JSON.parse(text)
+      // Unparseable, or parseable-but-not-an-object (a file holding
       // `null` would otherwise make every get/set throw forever).
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
         return {}
@@ -75,17 +89,25 @@ export class FileOAuthStore implements IOAuthStore {
    * token in the store.
    */
   private async writeAll(all: Record<string, string>): Promise<void> {
-    const tmp = `${this.filePath}.${process.pid}.tmp`
-    await writeFile(tmp, JSON.stringify(all, null, 2), { mode: 0o600 })
-    await chmod(tmp, 0o600).catch(() => {})
-    await rename(tmp, this.filePath)
+    const tmp = `${this.filePath}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`
+    try {
+      await writeFile(tmp, JSON.stringify(all, null, 2), { mode: 0o600, flag: 'wx' })
+      await chmod(tmp, 0o600).catch(() => {})
+      await rename(tmp, this.filePath)
+    } catch (err) {
+      await rm(tmp, { force: true }).catch(() => {})
+      throw err
+    }
   }
 
   // Serialize read-modify-write so two saves in the same tick can't clobber
   // each other (saveTokens and saveClientInformation often land together).
   private enqueue<T>(fn: () => Promise<T>): Promise<T> {
-    const next = this.queue.then(fn, fn)
-    this.queue = next.catch(() => undefined)
+    const next = (fileQueues.get(this.filePath) ?? Promise.resolve()).then(fn, fn)
+    fileQueues.set(
+      this.filePath,
+      next.catch(() => undefined),
+    )
     return next
   }
 
