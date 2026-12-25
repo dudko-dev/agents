@@ -10,6 +10,11 @@
 // `Microsoft.ML.OnnxRuntime`, pinned in `tool/ort_apple.sh`). Used only inside the engine's isolate
 // (`engine_native.dart`), never on the UI isolate.
 //
+// A session and an environment are objects on the library's own heap: the end of an isolate frees
+// neither. They are released by the isolate that made them ([OrtLibrary.releaseAll],
+// `lib/ondevice/engine_isolate.dart`), and each session carries a finalizer as well, which the VM
+// runs when the isolate ends without having released it (a kill, an error).
+//
 // The C API is a table of function pointers (`OrtApi`) reached through `OrtGetApiBase()->GetApi`;
 // a function's index is its place in `onnxruntime_c_api.h` (a table only ever grows, so an older
 // API version's indices hold in every newer library).
@@ -135,6 +140,14 @@ class OrtProvider {
   String toString() => 'OrtProvider($name)';
 }
 
+/// A session this isolate made and has not released, with the finalizer attached to it: kept for
+/// as long as the isolate lives, so that only its end can run the finalizer.
+class _Session implements Finalizable {
+  _Session(this.library, this.pointer);
+  final OrtLibrary library;
+  final Pointer<Void> pointer;
+}
+
 /// A loaded ONNX Runtime library and its API table.
 class OrtLibrary {
   OrtLibrary._(this._api);
@@ -157,6 +170,29 @@ class OrtLibrary {
   final Pointer<Pointer<Void>> _api;
 
   Pointer<NativeFunction<T>> _fn<T extends Function>(int index) => _api[index].cast();
+
+  // What this isolate holds (top-level and static values are each isolate's own). The environments
+  // are each a reference on the library's one; they get no finalizer - finalizers run in no order,
+  // and an environment must outlive its sessions - so an isolate ended without releasing leaves a
+  // reference, which holds no model.
+  static final _sessions = <int, _Session>{};
+  static final _envs = <(OrtLibrary, Pointer<Void>)>[];
+
+  late final _sessionFinalizer = NativeFinalizer(_api[_releaseSession].cast());
+
+  /// Release everything this isolate made: the sessions first, then the environments.
+  static void releaseAll() {
+    for (final s in _sessions.values.toList()) {
+      s.library.releaseSession(s.pointer);
+    }
+    for (final (library, env) in _envs.toList()) {
+      library.releaseEnv(env);
+    }
+  }
+
+  /// A released (or unknown) session must not reach the library: it would read freed memory.
+  Pointer<Void> _live(Pointer<Void> session) =>
+      _sessions.containsKey(session.address) ? session : throw OrtError('the session is released');
 
   late final _errorMessage = _fn<Pointer<Utf8> Function(_Status)>(
     _getErrorMessage,
@@ -196,6 +232,7 @@ class OrtLibrary {
         _disableTelemetryEvents,
       ).asFunction<_Status Function(Pointer<Void>)>()(env),
     );
+    _envs.add((this, env));
     return env;
   });
 
@@ -296,7 +333,10 @@ class OrtLibrary {
               _Status Function(Pointer<Void>, Pointer<Void>, Pointer<Void>, Pointer<Pointer<Void>>)
             >()(env, name, options, out),
       );
-      return out.value;
+      final session = _Session(this, out.value);
+      _sessionFinalizer.attach(session, session.pointer, detach: session);
+      _sessions[session.pointer.address] = session;
+      return session.pointer;
     } finally {
       _release(_releaseSessionOptions, options);
     }
@@ -307,7 +347,7 @@ class OrtLibrary {
     check(
       _fn<_Status Function(Pointer<Void>, Pointer<Size>)>(
         countFn,
-      ).asFunction<_Status Function(Pointer<Void>, Pointer<Size>)>()(session, count),
+      ).asFunction<_Status Function(Pointer<Void>, Pointer<Size>)>()(_live(session), count),
     );
     final alloc = arena<Pointer<Void>>();
     check(
@@ -430,7 +470,7 @@ class OrtLibrary {
                 int,
                 Pointer<Pointer<Void>>,
               )
-            >()(session, nullptr, names, ptrs, inputs.length, outName, 1, outValue),
+            >()(_live(session), nullptr, names, ptrs, inputs.length, outName, 1, outValue),
       );
       result = outValue.value;
       final typeShape = arena<Pointer<Void>>();
@@ -587,7 +627,16 @@ class OrtLibrary {
               int,
               Pointer<Pointer<Void>>,
             )
-          >()(session, nullptr, names, values, inputs.length, outNames, outputs.length, outValues),
+          >()(
+        _live(session),
+        nullptr,
+        names,
+        values,
+        inputs.length,
+        outNames,
+        outputs.length,
+        outValues,
+      ),
     );
     return [for (var k = 0; k < outputs.length; k++) outValues[k]];
   });
@@ -656,6 +705,20 @@ class OrtLibrary {
   });
 
   void releaseValue(Pointer<Void> value) => _release(_releaseValue, value);
-  void releaseSession(Pointer<Void> session) => _release(_releaseSession, session);
-  void releaseEnv(Pointer<Void> env) => _release(_releaseEnv, env);
+
+  /// Release a session this isolate made; once (a second time does nothing).
+  void releaseSession(Pointer<Void> session) {
+    final held = _sessions.remove(session.address);
+    if (held == null) return;
+    held.library._sessionFinalizer.detach(held);
+    _release(_releaseSession, session);
+  }
+
+  /// Release an environment this isolate made; once (a second time does nothing).
+  void releaseEnv(Pointer<Void> env) {
+    final i = _envs.indexWhere((e) => e.$2 == env);
+    if (i < 0) return;
+    _envs.removeAt(i);
+    _release(_releaseEnv, env);
+  }
 }

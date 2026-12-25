@@ -297,5 +297,16 @@
   "fl.storage.deleteFailedTitle": "Nie wszystko zostało usunięte",
   "fl.storage.deleteFailed": "Nie udało się usunąć części danych: {error}. Spróbować ponownie?",
   "fl.storage.folder": "Pliki danych znajdują się w tym folderze: {folder}",
-  "fl.storage.exportTooLarge": "Danych jest za dużo, aby zapisać je jako jedną kopię. Skopiuj ten folder ręcznie: {folder}"
+  "fl.storage.exportTooLarge": "Danych jest za dużo, aby zapisać je jako jedną kopię. Skopiuj ten folder ręcznie: {folder}",
+  "fl.link.serverTitle": "Połączyć z tym serwerem?",
+  "fl.link.serverText": "Otwarty link prosi aplikację o połączenie z agentem na tym serwerze: {address}. To, co wpiszesz, byłoby do niego wysyłane. Połącz się tylko, jeśli mu ufasz.",
+  "fl.link.mcpTitle": "Dodać ten serwer MCP?",
+  "fl.link.mcpText": "Otwarty link prosi aplikację o dodanie serwera MCP: {address}. Asystent może wysyłać mu to, co wpiszesz. Dodaj go tylko, jeśli mu ufasz.",
+  "fl.mcp.plainHttpTitle": "Dodać serwer bez szyfrowania?",
+  "fl.mcp.plainHttp": "{address} używa http, a nie https, i nie należy do Twojej sieci: to, co jest do niego wysyłane, można po drodze odczytać i zmienić.",
+  "fl.mcp.notAdded": "Serwer nie został dodany.",
+  "fl.mcp.loadFailed": "Nie udało się odczytać zapisanych serwerów MCP, więc nie wszystkie są połączone.",
+  "fl.delete.left": "nadal na tym urządzeniu: {what}",
+  "fl.delete.leftKeys": "zapisane klucze API",
+  "fl.delete.leftMcp": "ustawienia i logowania serwerów MCP"
 }

@@ -283,5 +283,16 @@
   "fl.storage.deleteFailedTitle": "Not everything was deleted",
   "fl.storage.deleteFailed": "Some of the data couldn’t be deleted: {error}. Try again?",
   "fl.storage.folder": "The data files are in this folder: {folder}",
-  "fl.storage.exportTooLarge": "The data is too large to save as one copy. Copy this folder by hand: {folder}"
+  "fl.storage.exportTooLarge": "The data is too large to save as one copy. Copy this folder by hand: {folder}",
+  "fl.link.serverTitle": "Connect to this server?",
+  "fl.link.serverText": "The link you opened asks the app to connect to an agent on this server: {address}. What you type would be sent to it. Connect only if you trust it.",
+  "fl.link.mcpTitle": "Add this MCP server?",
+  "fl.link.mcpText": "The link you opened asks the app to add an MCP server: {address}. The assistant may send it what you type. Add it only if you trust it.",
+  "fl.mcp.plainHttpTitle": "Add a server without encryption?",
+  "fl.mcp.plainHttp": "{address} uses http, not https, and is not on your own network: what is sent to it can be read and changed on the way.",
+  "fl.mcp.notAdded": "The server was not added.",
+  "fl.mcp.loadFailed": "Your saved MCP servers could not be read, so they are not all connected.",
+  "fl.delete.left": "still on this device: {what}",
+  "fl.delete.leftKeys": "saved API keys",
+  "fl.delete.leftMcp": "MCP server settings and sign-ins"
 }

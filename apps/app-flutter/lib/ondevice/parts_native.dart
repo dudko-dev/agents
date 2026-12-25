@@ -3,8 +3,9 @@
 // or first on the execution provider `accelerator.dart` picks for a part, the CPU when that one
 // does not open or fails a run (`ort_ffi.dart`, the library opened with its telemetry off first; a
 // graph's weights read from beside it, where the store keeps them) - and runs what the loop hands
-// it. [PartsRuntime.close] kills the isolate at once. A file that is not its pinned self is
-// deleted and the model reported missing.
+// it. [PartsRuntime.close] fails what waits at once and asks the isolate to release its sessions
+// and end (`engine_isolate.dart`: after the load or the run it is in). A file that is not its
+// pinned self is deleted and the model reported missing.
 
 import 'dart:async';
 import 'dart:ffi' show Pointer, Void;
@@ -21,6 +22,7 @@ import '../search/device/store_native.dart';
 import '../speech/asr.dart';
 import '../speech/stt_engine_native.dart' show NativeSttSessions;
 import 'accelerator.dart';
+import 'engine_isolate.dart';
 import 'parts.dart';
 
 PartsRuntime nativePartsRuntime(OrtPartsModel model, FileModelStore store) =>
@@ -30,9 +32,7 @@ class _NativeParts extends PartsRuntime {
   _NativeParts(this.model, this.store);
   final OrtPartsModel model;
   final FileModelStore store;
-  Isolate? _isolate;
-  SendPort? _to;
-  ReceivePort? _from;
+  EngineIsolate? _engine;
   var _next = 0;
   final _waiting = <int, Completer<Map<String, SttTensor>>>{};
   Completer<Map<String, Uint8List>>? _ready;
@@ -40,9 +40,9 @@ class _NativeParts extends PartsRuntime {
   @override
   Future<Map<String, Uint8List>> start() async {
     final ready = _ready = Completer<Map<String, Uint8List>>();
-    final from = ReceivePort();
-    _from = from;
-    from.listen((Object? message) {
+    // Closed while starting: the error is the caller's, at the await below.
+    ready.future.ignore();
+    final engine = EngineIsolate((Object? message) {
       if (message == null) {
         _fail('failed');
         return;
@@ -50,8 +50,6 @@ class _NativeParts extends PartsRuntime {
       if (message is! Map) return;
       switch (message['op']) {
         case 'ready':
-          final to = message['port'] as SendPort;
-          _to = to;
           final texts = <String, Uint8List>{
             for (final MapEntry(:key, :value) in (message['texts'] as Map).entries)
               key as String: (value as TransferableTypedData).materialize().asUint8List(),
@@ -75,17 +73,16 @@ class _NativeParts extends PartsRuntime {
           _waiting.remove(message['id'])?.completeError(const PartsError('failed'));
       }
     });
+    _engine = engine;
     final lib = ortLibraryPath();
     if (lib == null) throw const PartsError('failed');
     // Each file at its own address (a file of another repository at its own commit).
     final files = <String, (String, String)>{
       for (final f in model.files) f.path: (store.pathOf(fileUrl(model, f)), f.sha256),
     };
-    _isolate = await Isolate.spawn(
+    await engine.spawn(
       _partsMain,
-      (from.sendPort, lib, files, model.parts, model.texts, model.id, Platform.operatingSystem),
-      errorsAreFatal: true,
-      onExit: from.sendPort,
+      (out) => (out, lib, files, model.parts, model.texts, model.id, Platform.operatingSystem),
     );
     return ready.future;
   }
@@ -97,11 +94,8 @@ class _NativeParts extends PartsRuntime {
       c.completeError(PartsError(kind));
     }
     _waiting.clear();
-    _isolate?.kill(priority: Isolate.immediate);
-    _isolate = null;
-    _to = null;
-    _from?.close();
-    _from = null;
+    _engine?.close();
+    _engine = null;
     if (kind == 'missing') unawaited(deleteBroken(model, store));
   }
 
@@ -112,13 +106,15 @@ class _NativeParts extends PartsRuntime {
     List<String> fetch = const [],
     Map<String, String> keep = const {},
   }) {
-    final to = _to;
-    if (to == null) return Future.error(const PartsError('failed'));
+    final engine = _engine;
+    if (engine == null || !(_ready?.isCompleted ?? false)) {
+      return Future.error(const PartsError('failed'));
+    }
     if (keep.isNotEmpty) return Future.error(ArgumentError('nothing is kept here'));
     final id = _next++;
     final c = Completer<Map<String, SttTensor>>();
     _waiting[id] = c;
-    to.send({
+    engine.send({
       'id': id,
       'part': part,
       'feeds': [
@@ -165,7 +161,7 @@ void _partsMain(
     String,
   )
   args,
-) async {
+) => serveEngine(args.$1, (inbox) async {
   final (out, lib, files, parts, texts, modelId, os) = args;
   final NativeSttSessions sessions;
   final OrtLibrary ort;
@@ -178,13 +174,13 @@ void _partsMain(
     for (final MapEntry(key: name, value: (path, sum)) in files.entries) {
       if (!File(path).existsSync()) {
         out.send({'op': 'dead', 'kind': 'missing'});
-        return;
+        return null;
       }
       final bytes = texts.contains(name) ? await File(path).readAsBytes() : null;
       final got = bytes != null ? sha256.convert(bytes).toString() : await _sha256Of(path);
       if (got != sum) {
         out.send({'op': 'dead', 'kind': 'missing'});
-        return;
+        return null;
       }
       if (bytes != null) small[name] = TransferableTypedData.fromList([bytes]);
     }
@@ -205,12 +201,10 @@ void _partsMain(
     sessions = NativeSttSessions(ort, opened);
   } catch (_) {
     out.send({'op': 'dead', 'kind': 'failed'});
-    return;
+    return null;
   }
-  final inbox = ReceivePort();
-  out.send({'op': 'ready', 'port': inbox.sendPort, 'texts': small});
-  await for (final message in inbox) {
-    if (message is! Map) continue;
+  out.send({'op': 'ready', 'texts': small});
+  return (message) async {
     final id = message['id'];
     try {
       final feeds = <String, SttFeed>{
@@ -230,7 +224,7 @@ void _partsMain(
         part,
         () => sessions.run(part, feeds, fetch: fetch),
         reopenOnCpu: () {
-          ort.releaseSession(sessions.parts[part]!);
+          ort.releaseSession(sessions.parts.remove(part)!);
           sessions.parts[part] = ort.createSession(
             env,
             files[parts[part]!]!.$1,
@@ -254,8 +248,8 @@ void _partsMain(
     } catch (_) {
       out.send({'op': 'error', 'id': id});
     }
-  }
-}
+  };
+});
 
 TypedData _typed(String type, ByteBuffer b) => switch (type) {
   'float32' => b.asFloat32List(),

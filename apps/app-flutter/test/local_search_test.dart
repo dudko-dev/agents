@@ -26,6 +26,12 @@ class _World {
   int chatReads = 0;
   bool broken = false;
 
+  /// Listed, and read as nothing (null): paths and chat ids.
+  final unreadable = <String>{};
+
+  /// Paths whose read fails.
+  final failing = <String>{};
+
   void file(String path, String text, {int at = 1000, String encoding = 'utf8'}) => files[path] = (
     size: encoding == 'utf8' ? utf8.encode(text).length : base64.decode(text).length,
     updatedAt: at,
@@ -58,7 +64,8 @@ class _World {
     },
     readFile: (path) async {
       reads++;
-      return files[path];
+      if (failing.contains(path)) throw StateError('cannot read now');
+      return unreadable.contains(path) ? null : files[path];
     },
     listChats: () async => [
       for (final c in chats.values)
@@ -71,7 +78,7 @@ class _World {
     ],
     chat: (id) async {
       chatReads++;
-      return chats[id];
+      return unreadable.contains(id) ? null : chats[id];
     },
   );
 }
@@ -250,6 +257,28 @@ void main() {
       expect(await index.searchChats('needle'), isEmpty);
       expect(await index.searchChats('last'), hasLength(1));
       expect(index.status.partialChats, 1);
+    });
+
+    test('what reads as nothing is not read again until it changes', () async {
+      final w = _World()
+        ..file('/gone.md', 'needle')
+        ..chat('c1', 'Lost', [('user', 'needle')])
+        ..unreadable.addAll(['/gone.md', 'c1'])
+        ..file('/later.md', 'needle')
+        ..failing.add('/later.md');
+      final index = LocalSearchIndex(w.sources);
+      for (var i = 0; i < 3; i++) {
+        await index.refresh();
+      }
+      // A read that failed is another matter: tried every time.
+      expect((w.reads, w.chatReads), (1 + 3, 1));
+      w
+        ..unreadable.clear()
+        ..failing.clear()
+        ..file('/gone.md', 'needle here', at: 2000)
+        ..chat('c1', 'Lost', [('user', 'needle'), ('assistant', 'yes')], at: 2000);
+      expect(await index.searchFiles('needle'), hasLength(2));
+      expect(await index.searchChats('needle'), hasLength(1));
     });
 
     test('paths narrow the files', () async {

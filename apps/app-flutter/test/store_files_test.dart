@@ -84,7 +84,9 @@ void main() {
 
       test('Info.plist: exempt encryption, the words a person sees', () {
         expect(plistValue(info, 'ITSAppUsesNonExemptEncryption'), '<false/>');
+        // The microphone records voice messages too, not only dictation.
         expect(plistValue(info, 'NSMicrophoneUsageDescription'), contains('dictate'));
+        expect(plistValue(info, 'NSMicrophoneUsageDescription'), contains('voice message'));
         expect(plistValue(info, 'NSSpeechRecognitionUsageDescription'), contains('dictate'));
         for (final key in ['CFBundleName', 'CFBundleDisplayName']) {
           final v = plistValue(info, key);
@@ -95,6 +97,10 @@ void main() {
           // networking is the one exception App Transport Security is given - never arbitrary
           // loads, never a domain.
           expect(plistValue(info, 'NSAllowsLocalNetworking'), '<true/>');
+          // Asked for by the system when an MCP server is on the local network, and by the
+          // picker of pictures: each with its words, or the app is stopped or refused.
+          expect(plistValue(info, 'NSLocalNetworkUsageDescription'), contains('local network'));
+          expect(plistValue(info, 'NSPhotoLibraryUsageDescription'), contains('pick'));
           expect(info, isNot(contains('NSAllowsArbitraryLoads')));
           expect(info, isNot(contains('NSExceptionDomains')));
         }

@@ -182,7 +182,7 @@ void main() {
         expect(opened.files!.value!.single.path, '/notes/plan.md');
 
         final to = await world();
-        final plain = decryptKeys(
+        final plain = await decryptKeys(
           opened.keys!.value,
           passphrase,
           opened.manifest.id,
@@ -277,7 +277,7 @@ void main() {
           derive: fastDerive,
         );
         final opened = openBackup(made.bytes, builtinSkills: builtin);
-        final plain = decryptKeys(
+        final plain = await decryptKeys(
           opened.keys!.value,
           passphrase,
           opened.manifest.id,
@@ -297,8 +297,8 @@ void main() {
           derive: fastDerive,
         );
         final opened = openBackup(made.bytes, builtinSkills: builtin);
-        expect(
-          () => decryptKeys(
+        await expectLater(
+          decryptKeys(
             opened.keys!.value,
             'not the passphrase at all',
             opened.manifest.id,
@@ -318,8 +318,8 @@ void main() {
           derive: fastDerive,
         );
         final opened = openBackup(made.bytes, builtinSkills: builtin);
-        expect(
-          () => decryptKeys(
+        await expectLater(
+          decryptKeys(
             opened.keys!.value,
             passphrase,
             '00000000-0000-4000-8000-000000000000',
@@ -374,7 +374,7 @@ void main() {
         final w = await filled();
         final made = await makeBackup(w.io, includeFiles: false, passphrase: passphrase);
         final opened = openBackup(made.bytes, builtinSkills: builtin);
-        final plain = decryptKeys(
+        final plain = await decryptKeys(
           opened.keys!.value,
           passphrase,
           opened.manifest.id,
@@ -586,7 +586,7 @@ void main() {
         expect(opened.files!.left, 0);
         expect(files.keys, unorderedEquals([long, '/notes/plan.md', '/page.html']));
         expect(files['/page.html'], 'text/html');
-        final plain = decryptKeys(
+        final plain = await decryptKeys(
           opened.keys!.value,
           passphrase,
           opened.manifest.id,
@@ -675,7 +675,7 @@ void main() {
             );
             final otherKey = 'AIza${'Mine' * 9}';
             await to.keys.saveKey(ref: 'google', providerType: 'google', apiKey: otherKey);
-            final plain = decryptKeys(
+            final plain = await decryptKeys(
               opened.keys!.value,
               passphrase,
               opened.manifest.id,
@@ -736,38 +736,74 @@ void main() {
       },
     );
 
-    test('guard: keys made with one form open with the other', () {
-      final envelope = encryptKeys(plain, nfd, id, backupFormat: backupFormat, derive: fastDerive);
-      final opened = decryptKeys(envelope, nfc, id, backupFormat: backupFormat, derive: fastDerive);
+    test('guard: keys made with one form open with the other', () async {
+      final envelope = await encryptKeys(
+        plain,
+        nfd,
+        id,
+        backupFormat: backupFormat,
+        derive: fastDerive,
+      );
+      final opened = await decryptKeys(
+        envelope,
+        nfc,
+        id,
+        backupFormat: backupFormat,
+        derive: fastDerive,
+      );
       expect(opened.providers['app:google']?['key'], 'FAKE-not-real-0001');
-      final back = encryptKeys(plain, nfc, id, backupFormat: backupFormat, derive: fastDerive);
-      final reopened = decryptKeys(back, nfd, id, backupFormat: backupFormat, derive: fastDerive);
+      final back = await encryptKeys(
+        plain,
+        nfc,
+        id,
+        backupFormat: backupFormat,
+        derive: fastDerive,
+      );
+      final reopened = await decryptKeys(
+        back,
+        nfd,
+        id,
+        backupFormat: backupFormat,
+        derive: fastDerive,
+      );
       expect(reopened.providers['app:google']?['key'], 'FAKE-not-real-0001');
     });
 
-    test('the key is made from the NFC form (what the web app derives from)', () {
+    test('the key is made from the NFC form (what the web app derives from)', () async {
       final seen = <String>[];
       Uint8List spy(String p, Uint8List salt, int n) {
         seen.add(p);
         return fastDerive(p, salt, n);
       }
 
-      encryptKeys(plain, nfd, id, backupFormat: backupFormat, derive: spy);
+      await encryptKeys(plain, nfd, id, backupFormat: backupFormat, derive: spy);
       expect(seen, [nfc]);
     });
 
-    test('a backup made before the change (the passphrase as typed) still opens', () {
+    test('a backup made before the change (the passphrase as typed) still opens', () async {
       // The old writer derived from the passphrase as typed: an NFD passphrase made an NFD key.
       Uint8List asTyped(String p, Uint8List salt, int n) => fastDerive(nfd, salt, n);
-      final old = encryptKeys(plain, nfd, id, backupFormat: backupFormat, derive: asTyped);
-      final opened = decryptKeys(old, nfd, id, backupFormat: backupFormat, derive: fastDerive);
+      final old = await encryptKeys(plain, nfd, id, backupFormat: backupFormat, derive: asTyped);
+      final opened = await decryptKeys(
+        old,
+        nfd,
+        id,
+        backupFormat: backupFormat,
+        derive: fastDerive,
+      );
       expect(opened.providers['app:google']?['key'], 'FAKE-not-real-0001');
     });
 
-    test('a wrong passphrase still opens nothing', () {
-      final envelope = encryptKeys(plain, nfc, id, backupFormat: backupFormat, derive: fastDerive);
-      expect(
-        () => decryptKeys(
+    test('a wrong passphrase still opens nothing', () async {
+      final envelope = await encryptKeys(
+        plain,
+        nfc,
+        id,
+        backupFormat: backupFormat,
+        derive: fastDerive,
+      );
+      await expectLater(
+        decryptKeys(
           envelope,
           'another passphrase 1',
           id,

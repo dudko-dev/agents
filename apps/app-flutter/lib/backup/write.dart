@@ -132,7 +132,7 @@ Future<({String name, Uint8List bytes, List<LeftOut> leftOut})> makeBackup(
   required bool includeFiles,
   String? passphrase,
   DateTime? now,
-  DeriveKey derive = pbkdf2Sha256,
+  DeriveKey derive = deriveBackupKey,
   Future<void> Function()? pause,
   // Fixtures made by this writer for the web app's tests: a seeded id, salt and IV.
   Random? random,
@@ -234,7 +234,7 @@ Future<({String name, Uint8List bytes, List<LeftOut> leftOut})> makeBackup(
       derive: derive,
       random: random,
     );
-    entries.add((Entry.keys, _jsonBytes(envelope)));
+    entries.add((Entry.keys, _jsonBytes(await envelope)));
     keys = true;
   }
   final manifest = Manifest(

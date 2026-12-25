@@ -290,5 +290,16 @@
   "fl.storage.deleteFailedTitle": "Nije sve izbrisano",
   "fl.storage.deleteFailed": "Dio podataka nije bilo moguće izbrisati: {error}. Pokušati ponovno?",
   "fl.storage.folder": "Datoteke s podacima nalaze se u ovoj mapi: {folder}",
-  "fl.storage.exportTooLarge": "Podataka je previše da bi se spremili u jednu kopiju. Kopirajte ovu mapu ručno: {folder}"
+  "fl.storage.exportTooLarge": "Podataka je previše da bi se spremili u jednu kopiju. Kopirajte ovu mapu ručno: {folder}",
+  "fl.link.serverTitle": "Povezati se s ovim poslužiteljem?",
+  "fl.link.serverText": "Poveznica koju ste otvorili traži da se aplikacija poveže s agentom na ovom poslužitelju: {address}. Ono što upišete slalo bi se njemu. Povežite se samo ako mu vjerujete.",
+  "fl.link.mcpTitle": "Dodati ovaj MCP poslužitelj?",
+  "fl.link.mcpText": "Poveznica koju ste otvorili traži da aplikacija doda MCP poslužitelj: {address}. Asistent mu može slati ono što upišete. Dodajte ga samo ako mu vjerujete.",
+  "fl.mcp.plainHttpTitle": "Dodati poslužitelj bez šifriranja?",
+  "fl.mcp.plainHttp": "{address} koristi http, a ne https, i nije na vašoj mreži: ono što mu se šalje može se putem čitati i mijenjati.",
+  "fl.mcp.notAdded": "Poslužitelj nije dodan.",
+  "fl.mcp.loadFailed": "Spremljeni MCP poslužitelji nisu se mogli pročitati pa nisu svi povezani.",
+  "fl.delete.left": "još na ovom uređaju: {what}",
+  "fl.delete.leftKeys": "spremljeni API ključevi",
+  "fl.delete.leftMcp": "postavke i prijave MCP poslužitelja"
 }

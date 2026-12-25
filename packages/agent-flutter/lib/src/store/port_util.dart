@@ -89,7 +89,8 @@ const int blobPartBytes = 1024 * 1024;
 /// is not written again; a set that was begun before (an earlier try that did not finish) is
 /// carried on from the parts it holds, not started again - and written afresh from the first part
 /// when its parts are not the bytes (another writer cut them differently), which `blobs.commit`
-/// says (`blob_mismatch`: the set is left as it was).
+/// says (`blob_mismatch`: the set is left as it was). A blob another writer of the same bytes (a
+/// second window) completes meanwhile is stored all the same.
 Future<String> putBlob(StorageBackend backend, Uint8List bytes) async {
   final sha = sha256.convert(bytes).toString();
   final begun = answerObject(
@@ -112,14 +113,26 @@ Future<String> putBlob(StorageBackend backend, Uint8List bytes) async {
     }
   }
 
-  await write(held);
+  Future<void> finish() async {
+    await write(held);
+    try {
+      await backend.call('blobs.commit', {'sha256': sha});
+    } on StorageError catch (e) {
+      if (e.code != StorageErrorCode.blobMismatch || held == 0) rethrow;
+      // What an earlier try left was not these bytes' parts: every part again, then the commit.
+      await write(0);
+      await backend.call('blobs.commit', {'sha256': sha});
+    }
+  }
+
   try {
-    await backend.call('blobs.commit', {'sha256': sha});
+    await finish();
   } on StorageError catch (e) {
-    if (e.code != StorageErrorCode.blobMismatch || held == 0) rethrow;
-    // What an earlier try left was not these bytes' parts: every part again, then the commit.
-    await write(0);
-    await backend.call('blobs.commit', {'sha256': sha});
+    // A complete set takes no more parts (`invalid_argument`): when it is these bytes that are
+    // complete by now, there is nothing left to do.
+    if (e.code != StorageErrorCode.invalidArgument) rethrow;
+    final now = answerObject(await backend.call('blobs.has', {'sha256': sha}));
+    if (now?['exists'] != true) rethrow;
   }
   return sha;
 }

@@ -45,7 +45,7 @@ class BackupDeps {
     required this.readLast,
     required this.writeLast,
     required this.onRestored,
-    this.derive = pbkdf2Sha256,
+    this.derive = deriveBackupKey,
   });
   final BackupIo io;
   final SaveBackupFile? save;
@@ -504,7 +504,7 @@ class _BackupBodyState extends State<_BackupBody> {
       }
     }
     setState(() => _setBusy(true));
-    // The label says "Working…" before the key is derived (on the web it holds the page).
+    // The label says "Working…" before the work (the key is derived off the UI thread).
     await _turn();
     try {
       final made = await makeBackup(
@@ -894,13 +894,14 @@ class _RestoreBodyState extends State<_RestoreBody> {
       }
       try {
         final web = backup.web;
-        final plain = decryptKeys(
+        final plain = await decryptKeys(
           envelope.value,
           passphrase,
           backup.manifest.id,
           backupFormat: keysFormatFor(web != null),
           derive: widget.deps.derive,
         );
+        if (!mounted) return;
         final servers = _chosen['mcp']! && (backup.mcp?.ok ?? false)
             ? backup.mcp!.value!
             : const <BackupServer>[];
@@ -920,12 +921,14 @@ class _RestoreBodyState extends State<_RestoreBody> {
           keys = checkKeys(plain.providers, servers.isEmpty ? const {} : plain.mcpHeaders, servers);
         }
       } on KeysError catch (err) {
+        if (!mounted) return;
         setState(() {
           _problem = err.code == 'passphrase' ? tr('bk.err.passphrase') : _openProblem('damaged');
           _setBusy(false);
         });
         return;
       } on Object {
+        if (!mounted) return;
         setState(() {
           _problem = _openProblem('damaged');
           _setBusy(false);

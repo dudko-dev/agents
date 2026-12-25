@@ -181,6 +181,8 @@ Future<DemoAppState> pumpApp(
   BuiltInProbe? builtIn,
   WebDeviceChat? webChat,
   Map<String, String> options = const {},
+  // The names of [options] a link gave.
+  Set<String> linked = const {},
   PickSkillFile? pickSkillFile,
   SaveBackupFile? saveBackup,
   PickBackupFile? pickBackup,
@@ -230,6 +232,7 @@ Future<DemoAppState> pumpApp(
     builtIn: builtIn,
     webChat: webChat,
     options: options,
+    linked: linked,
     pickSkillFile: pickSkillFile,
     saveBackup: saveBackup,
     pickBackup: pickBackup,

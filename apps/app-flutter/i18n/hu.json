@@ -283,5 +283,16 @@
   "fl.storage.deleteFailedTitle": "Nem minden lett törölve",
   "fl.storage.deleteFailed": "Az adatok egy részét nem sikerült törölni: {error}. Megpróbálod újra?",
   "fl.storage.folder": "Az adatfájlok ebben a mappában vannak: {folder}",
-  "fl.storage.exportTooLarge": "Az adatok túl nagyok ahhoz, hogy egyetlen másolatként el lehessen menteni őket. Másold át ezt a mappát kézzel: {folder}"
+  "fl.storage.exportTooLarge": "Az adatok túl nagyok ahhoz, hogy egyetlen másolatként el lehessen menteni őket. Másold át ezt a mappát kézzel: {folder}",
+  "fl.link.serverTitle": "Csatlakozik ehhez a szerverhez?",
+  "fl.link.serverText": "A megnyitott hivatkozás arra kéri az alkalmazást, hogy csatlakozzon egy ügynökhöz ezen a szerveren: {address}. Amit beír, azt oda küldenék. Csak akkor csatlakozzon, ha megbízik benne.",
+  "fl.link.mcpTitle": "Hozzáadja ezt az MCP-szervert?",
+  "fl.link.mcpText": "A megnyitott hivatkozás arra kéri az alkalmazást, hogy adjon hozzá egy MCP-szervert: {address}. Az asszisztens elküldheti neki, amit beír. Csak akkor adja hozzá, ha megbízik benne.",
+  "fl.mcp.plainHttpTitle": "Titkosítás nélküli szervert ad hozzá?",
+  "fl.mcp.plainHttp": "A(z) {address} http-t használ, nem https-t, és nincs a saját hálózatán: amit oda küld, útközben elolvasható és módosítható.",
+  "fl.mcp.notAdded": "A szerver nem lett hozzáadva.",
+  "fl.mcp.loadFailed": "A mentett MCP-szerverek nem olvashatók, ezért nem mindegyik csatlakozik.",
+  "fl.delete.left": "még az eszközön van: {what}",
+  "fl.delete.leftKeys": "mentett API-kulcsok",
+  "fl.delete.leftMcp": "MCP-szerverek beállításai és bejelentkezései"
 }
