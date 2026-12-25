@@ -6,6 +6,7 @@
 // (`tests/process.test.ts`); `vscode-host.ts` mirrors the output into a terminal the person sees.
 import { spawn, execFile } from 'node:child_process'
 import path from 'node:path'
+import { StringDecoder } from 'node:string_decoder'
 import { stripInvisible } from './invisible.ts'
 
 export const PROCESS_LIMITS = {
@@ -56,6 +57,9 @@ const ANSI =
   /\u001b\[[0-?]*[ -/]*[@-~]|\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)|\u001b[PX^_][^\u001b]*\u001b\\|\u001b[@-Z\\-_]|\u009b[0-?]*[ -/]*[@-~]/g
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g
+// The start of an escape sequence at the very end of a read.
+// eslint-disable-next-line no-control-regex
+const PARTIAL_ESCAPE = /\u001b(?:\[[0-?]*[ -/]*|\][^\u0007\u001b]*)?$/
 
 /** Terminal output → plain text: escapes out, `\r\n` → `\n`, a line redrawn by `\r` kept last. */
 export const cleanOutput = (raw: string): string =>
@@ -186,8 +190,12 @@ export interface ProcessHandle {
   done: Promise<RunResult>
   /** Whether it is still running. */
   running(): boolean
-  /** Its output so far, cleaned (the full buffer: the head and the most recent part). */
-  output(): string
+  /**
+   * What it printed after `mark` (0: from the start), cleaned, and the mark to read on from. Only
+   * the start and the most recent part are kept: `lost` counts the characters after `mark` that
+   * are gone (the text has `…` in their place).
+   */
+  read(mark: number): { text: string; mark: number; lost: number }
   /** Stop it and everything it started. */
   stop(): void
 }
@@ -202,7 +210,7 @@ export const runProcess = (req: RunRequest): Promise<RunResult> => startProcess(
 export const startProcess = (req: RunRequest): ProcessHandle => {
   let ended = false
   let stopIt: () => void = () => {}
-  let rawNow: () => string = () => ''
+  let readNow: ProcessHandle['read'] = () => ({ text: '', mark: 0, lost: 0 })
   const done = new Promise<RunResult>((resolve) => {
     let raw = ''
     let dropped = 0
@@ -221,8 +229,8 @@ export const startProcess = (req: RunRequest): ProcessHandle => {
       // cmd.exe takes its command line as written (no quoting by Node): `spawnArgsOf` quotes it.
       windowsVerbatimArguments: spec.verbatim,
     })
-    const take = (chunk: Buffer) => {
-      const text = chunk.toString('utf8')
+    const take = (text: string) => {
+      if (!text) return
       req.onData?.(text)
       raw += text
       if (raw.length > PROCESS_LIMITS.bufferChars) {
@@ -233,8 +241,12 @@ export const startProcess = (req: RunRequest): ProcessHandle => {
         raw = head + raw.slice(PROCESS_LIMITS.headChars + cut)
       }
     }
-    child.stdout?.on('data', take)
-    child.stderr?.on('data', take)
+    // A character may arrive in two chunks: each stream keeps its own half until the rest comes.
+    for (const stream of [child.stdout, child.stderr]) {
+      const decoder = new StringDecoder('utf8')
+      stream?.on('data', (chunk: Buffer) => take(decoder.write(chunk)))
+      stream?.on('end', () => take(decoder.end()))
+    }
 
     let graceTimer: ReturnType<typeof setTimeout> | undefined
     const end = (why: 'timeout' | 'stop') => {
@@ -251,7 +263,24 @@ export const startProcess = (req: RunRequest): ProcessHandle => {
       req.timeoutMs > 0 ? setTimeout(() => end('timeout'), Math.max(1, req.timeoutMs)) : undefined
     const onAbort = () => end('stop')
     stopIt = onAbort
-    rawNow = () => raw
+    readNow = (mark) => {
+      // An escape sequence cut off at the end waits for the rest of it.
+      const held = ended ? 0 : (PARTIAL_ESCAPE.exec(raw.slice(-256))?.[0].length ?? 0)
+      const next = raw.length + dropped - held
+      const from = Math.min(mark, next)
+      // With something dropped `raw` is the first `head` characters and the most recent ones.
+      const head = PROCESS_LIMITS.headChars
+      const end = raw.length - held
+      if (!dropped || from >= head + dropped) {
+        return { text: cleanOutput(raw.slice(from - dropped, end)), mark: next, lost: 0 }
+      }
+      const before = from < head ? `${cleanOutput(raw.slice(from, head))}\n…\n` : ''
+      return {
+        text: before + cleanOutput(raw.slice(head, end)),
+        mark: next,
+        lost: head + dropped - Math.max(from, head),
+      }
+    }
     if (req.signal?.aborted) onAbort()
     else req.signal?.addEventListener('abort', onAbort, { once: true })
 
@@ -301,7 +330,7 @@ export const startProcess = (req: RunRequest): ProcessHandle => {
   return {
     done,
     running: () => !ended,
-    output: () => cleanOutput(rawNow()),
+    read: (mark) => readNow(mark),
     stop: () => stopIt(),
   }
 }

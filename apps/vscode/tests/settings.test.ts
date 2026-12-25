@@ -1,5 +1,6 @@
 // The stages' settings → the models, and the keys in the secret storage.
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import { cleanKey, createKeyStore, secretNameOf } from '../src/keys.ts'
 import {
@@ -8,6 +9,7 @@ import {
   buildModel,
   checkBaseUrl,
   contextWindowOf,
+  ownAddresses,
   providersOf,
   resolveStages,
   type AgentSettings,
@@ -126,4 +128,57 @@ test('the context window: a positive number within its bounds, else the core def
   assert.equal(contextWindowOf(32768.7), 32768)
   assert.equal(contextWindowOf(100), 4096)
   assert.equal(contextWindowOf(1e9), 2_000_000)
+})
+
+test('guard: a custom address is used only with the provider the person set it for', () => {
+  const PROXY = 'https://proxy.example/v1'
+  const SERVER = 'http://localhost:11434/v1'
+  const of = (provider: string, baseUrl = '', id = 'm') => ({ provider, id, baseUrl })
+  const user = s({ model: of('anthropic', PROXY) })
+  // The workspace picks another provider: its model, and no custom address.
+  const other = ownAddresses(s({ model: of('openai', PROXY) }), user, SERVER)
+  assert.equal(other.settings.model.id, 'm')
+  assert.equal(resolveStages(other.settings).executor.baseURL, undefined)
+  assert.equal(resolveStages(other.settings).planner.baseURL, undefined)
+  assert.deepEqual(other.withheld, ['main'])
+  // Another model of the same provider: the address stays.
+  const same = ownAddresses(s({ model: of('anthropic', PROXY, 'big') }), user)
+  assert.equal(same.settings.model.baseUrl, PROXY)
+  assert.deepEqual(same.withheld, [])
+  // A role's own address, set while it followed the model: not for another provider of its own.
+  const role = ownAddresses(
+    s({ model: of('anthropic', PROXY), planner: of('openai', 'https://two.example/v1') }),
+    user,
+  )
+  assert.equal(role.settings.planner.baseUrl, '')
+  assert.equal(role.settings.model.baseUrl, PROXY)
+  assert.deepEqual(role.withheld, ['planner'])
+  // A role the person put on a provider keeps its address when a workspace moves the model.
+  const mine = { model: of('anthropic'), synthesizer: of('openai', PROXY) }
+  const moved = ownAddresses(s({ ...mine, model: of('google') }), s(mine))
+  assert.equal(moved.settings.synthesizer.baseUrl, PROXY)
+  assert.deepEqual(moved.withheld, [])
+  // The OpenAI-compatible server has an address of its own.
+  const local = ownAddresses(s({ model: of('openai-compatible', PROXY) }), user, SERVER)
+  assert.equal(resolveStages(local.settings).executor.baseURL, SERVER)
+  assert.equal(resolveStages(local.settings).planner.baseURL, SERVER)
+  const helper = ownAddresses(
+    s({ model: of('anthropic', PROXY), planner: of('openai-compatible') }),
+    user,
+    SERVER,
+  )
+  assert.equal(resolveStages(helper.settings).planner.baseURL, SERVER)
+  assert.deepEqual(helper.withheld, [])
+})
+
+test('guard: an untrusted workspace has no say in the providers or their models', async () => {
+  const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')) as {
+    capabilities: { untrustedWorkspaces: { restrictedConfigurations: string[] } }
+  }
+  const restricted = pkg.capabilities.untrustedWorkspaces.restrictedConfigurations
+  for (const role of ['model', 'planner', 'synthesizer']) {
+    for (const key of ['provider', 'id', 'baseUrl']) {
+      assert.ok(restricted.includes(`dudkoAgent.${role}.${key}`), `${role}.${key}`)
+    }
+  }
 })

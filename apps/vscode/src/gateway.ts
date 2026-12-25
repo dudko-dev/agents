@@ -23,7 +23,12 @@
 // A turn is framed by the swarm's markers: `turn.started` (cursor `<turn>:0:0`, `input`,
 // `messageIds`) and `turn.ended` (cursor `<turn>:2147483647:0`, `status`: completed | stopped |
 // failed, `text`, `usage`, `error`), the agent's events between them (`<turn>:<attempt>:<n>`).
+//
+// A turn that was stopped or failed stays in the conversation too: what the person asked, and a
+// note of what was done before it ended, so that "continue" has something to go on from.
 
+import { actionRecordOf, withActionRecord } from '@dudko.dev/agent'
+import { isWriteTool } from './tools/write-tools.ts'
 import { TURN_THINKING_LEVELS, turnThinkingOf, type TurnThinking } from './thinking.ts'
 
 /** One turn of a conversation, as the agent's `history` takes it. */
@@ -95,6 +100,8 @@ export interface TurnOutput {
   usage?: unknown
   /** What goes into the history as the assistant's turn (default `text`). */
   historyText?: string
+  /** The core's record of the tools the turn called (a turn stopped as it answered keeps it). */
+  actionRecord?: string
 }
 
 /** Runs one turn (the agent): resolves with the answer, rejects on failure or stop. */
@@ -111,6 +118,10 @@ export const GATEWAY_LIMITS = {
   queue: 16,
   /** Turns kept in the history given to the agent (the agent compacts it further). */
   historyTurns: 40,
+  /** Characters kept of what was asked in a turn that did not finish (it may be what failed). */
+  unfinishedChars: 20_000,
+  /** Changed files named in the note of a turn that did not finish. */
+  noteFiles: 20,
   /** Approvals one turn may wait on at once. */
   approvals: 16,
 } as const
@@ -222,6 +233,40 @@ const tagSteering = (
   return event
 }
 
+const CHANGES = ['created', 'edited', 'renamed', 'deleted'] as const
+
+/** The file a tool call changed, off a write tool's result (a helper's too). */
+const changeOf = (event: { type?: unknown; [key: string]: unknown }): string | undefined => {
+  if (event.type === 'subagent.event') {
+    return changeOf((event.event ?? {}) as { type?: unknown })
+  }
+  if (event.type !== 'step.tool-result' || !isWriteTool(String(event.name))) return undefined
+  const out = (event.output ?? {}) as Record<string, unknown>
+  for (const how of CHANGES) {
+    if (typeof out[how] !== 'string') continue
+    const to = how === 'renamed' && typeof out.to === 'string' ? ` to ${out.to}` : ''
+    // One line each: a file's name is not part of the note's shape.
+    return `${how} ${out[how]}${to}`.replace(/[\u0000-\u001f]+/g, ' ')
+  }
+  return undefined
+}
+
+/** What the chat keeps in place of the answer of a turn that was stopped or failed. */
+const unfinishedNote = (how: 'stopped' | 'failed', changed: readonly string[]): string => {
+  const lines = [
+    how === 'stopped'
+      ? '(The run was stopped before it answered.)'
+      : '(The run failed before it answered.)',
+  ]
+  if (changed.length) {
+    const more = changed.length - GATEWAY_LIMITS.noteFiles
+    lines.push(
+      `Files changed before that: ${changed.slice(0, GATEWAY_LIMITS.noteFiles).join(', ')}${more > 0 ? `, and ${more} more` : ''}.`,
+    )
+  }
+  return lines.join('\n')
+}
+
 const errorText = (err: unknown): string =>
   (err instanceof Error ? err.message : String(err)).slice(0, 2000) || 'the turn failed'
 
@@ -245,7 +290,7 @@ export interface LocalGatewayOptions {
   runTurn: TurnRunner
   /** Makes a session id (default `crypto.randomUUID()`). */
   newId?: () => string
-  /** A turn completed (the chat's history keeps it). */
+  /** A turn ended, however it did (the chat's history keeps it). */
   onTurnEnded?: (
     sessionId: string,
     turn: { input: string; text: string; historyText?: string },
@@ -303,8 +348,11 @@ export const createLocalGateway = (options: LocalGatewayOptions): LocalGateway =
     )
     let seq = 0
     const history = s.history.slice(-GATEWAY_LIMITS.historyTurns)
+    const changed: string[] = []
     const emit: TurnInput['emit'] = (event) => {
       if (s.running?.turn !== turn) return
+      const change = changeOf(event)
+      if (change) changed.push(change)
       seq += 1
       // One delivery attempt per turn: this gateway never resumes a turn. An event's own
       // `attempt` is NOT the cursor's - the core's `retry` event carries the retry's number, and
@@ -357,6 +405,32 @@ export const createLocalGateway = (options: LocalGatewayOptions): LocalGateway =
       s.touched = ++clock
       queueMicrotask(() => startNext(s))
     }
+    // The turn in the conversation: the agent's history and the host's record of the chat. What
+    // the person said into the turn is part of what they asked.
+    const keep = (text: string, historyText?: string, max?: number) => {
+      const said = running.sent.filter((m) => running.delivered.has(m.id)).map((m) => m.text)
+      const asked = [input, ...said].join('\n\n').slice(0, max)
+      s.history.push(
+        { role: 'user', content: asked },
+        { role: 'assistant', content: historyText ?? text },
+      )
+      try {
+        options.onTurnEnded?.(s.id, {
+          input: asked,
+          text,
+          ...(historyText !== undefined ? { historyText } : {}),
+        })
+      } catch {
+        /* keeping the chat must not fail the turn */
+      }
+    }
+    // Stopped or failed. The agent's history also gets `record`, the core's own account of the
+    // tools it called.
+    const unfinished = (how: 'stopped' | 'failed', record: string | undefined) => {
+      const note = unfinishedNote(how, changed)
+      const known = record ? withActionRecord(note, record) : undefined
+      keep(note, known, GATEWAY_LIMITS.unfinishedChars)
+    }
     Promise.resolve()
       .then(() =>
         options.runTurn({
@@ -376,22 +450,12 @@ export const createLocalGateway = (options: LocalGatewayOptions): LocalGateway =
       )
       .then(
         (out) => {
-          if (controller.signal.aborted) return end({ status: 'stopped' })
-          // What the person said into the turn is part of its input in the history.
-          const said = running.sent.filter((m) => running.delivered.has(m.id)).map((m) => m.text)
-          s.history.push(
-            { role: 'user', content: [input, ...said].join('\n\n') },
-            { role: 'assistant', content: out.historyText ?? out.text },
-          )
-          try {
-            options.onTurnEnded?.(s.id, {
-              input,
-              text: out.text,
-              ...(out.historyText !== undefined ? { historyText: out.historyText } : {}),
-            })
-          } catch {
-            /* keeping the chat must not fail the turn */
+          if (controller.signal.aborted) {
+            // Stopped as it was answering: the answer is not shown, what it did still counts.
+            unfinished('stopped', out.actionRecord)
+            return end({ status: 'stopped' })
           }
+          keep(out.text, out.historyText)
           end({
             status: 'completed',
             text: out.text,
@@ -400,8 +464,9 @@ export const createLocalGateway = (options: LocalGatewayOptions): LocalGateway =
           })
         },
         (err: unknown) => {
-          if (controller.signal.aborted) return end({ status: 'stopped' })
-          end({ status: 'failed', error: errorText(err) })
+          const how = controller.signal.aborted ? 'stopped' : 'failed'
+          unfinished(how, actionRecordOf(err))
+          end(how === 'stopped' ? { status: how } : { status: how, error: errorText(err) })
         },
       )
   }

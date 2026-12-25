@@ -324,13 +324,95 @@ test('the approved text is written byte for byte (no change of its own)', async 
   const write = diskWrite()
   const reviews = createReviewStore()
   const tools = createWriteTools({ host, write, reviews })
-  const input = { path: 'src/c.ts', content: 'const  x=1\r\n\tno format\n' }
+  const input = { path: 'src/c.ts', content: 'const  x=1  \n\tno format\n\n\n' }
   put(reviews, await planChange({ host, write }, 'create_file', input), {
     finalText: () => undefined,
     close: async () => {},
   })
   await tools.create_file!.execute!(input, call('t'))
   assert.equal(await readFile(path.join(root, 'src', 'c.ts'), 'utf8'), input.content)
+})
+
+/** A run of one write as the chat makes it: planned, shown, allowed; what the file then holds. */
+const writeOnce = async (
+  before: string | undefined,
+  input: Record<string, unknown>,
+  options: { eol?: string; left?: (proposed: string) => string } = {},
+) => {
+  const { root } = await setup()
+  const host = fsHost([{ name: 'ws', path: root }])
+  const write = diskWrite()
+  if (options.eol) write.eol = () => options.eol
+  const reviews = createReviewStore()
+  const tools = createWriteTools({ host, write, reviews })
+  const file = path.join(root, 'src', 'e.txt')
+  if (before !== undefined) await writeFile(file, before)
+  const name = before === undefined ? 'create_file' : 'edit_file'
+  const full = { path: 'src/e.txt', ...input }
+  const shown = await planChange({ host, write }, name, full)
+  assert.ok(shown.kind === 'create' || shown.kind === 'edit')
+  put(reviews, shown, {
+    finalText: () => options.left?.(shown.after),
+    close: async () => {},
+  })
+  const out = (await tools[name]!.execute!(full, call('t'))) as Record<string, unknown>
+  return { shown: shown.after, written: await readFile(file, 'utf8'), out }
+}
+
+test('a CRLF file: lines matched as read_file shows them, and the file stays CRLF', async () => {
+  const before = 'one\r\ntwo\r\nthree\r\n'
+  // Several lines in oldText, as the model read them (LF).
+  const multi = await writeOnce(before, {
+    edits: [{ oldText: 'one\ntwo', newText: 'ONE\nTWO' }],
+  })
+  assert.equal(multi.written, 'ONE\r\nTWO\r\nthree\r\n')
+  assert.equal(multi.written, multi.shown)
+  // One line in, several out.
+  const grown = await writeOnce(before, { edits: [{ oldText: 'two', newText: 'a\nb' }] })
+  assert.equal(grown.written, 'one\r\na\r\nb\r\nthree\r\n')
+  // The whole content.
+  const whole = await writeOnce(before, { content: 'one\nnew\n' })
+  assert.equal(whole.written, 'one\r\nnew\r\n')
+  // CRLF in the model's own words matches too, and an LF file takes none of it.
+  const lf = await writeOnce('one\ntwo\n', {
+    edits: [{ oldText: 'one\r\ntwo', newText: '1\r\n2' }],
+  })
+  assert.equal(lf.written, '1\n2\n')
+})
+
+test('a file of mixed line endings keeps the untouched lines as they were', async () => {
+  const before = 'a\r\nb\r\nc\nd\r\ne\n'
+  const edited = await writeOnce(before, { edits: [{ oldText: 'b', newText: 'B\nB2' }] })
+  assert.equal(edited.written, 'a\r\nB\r\nB2\r\nc\nd\r\ne\n')
+  const whole = await writeOnce(before, { content: 'new\na\nb\nc\nd\nlast\ne\n' })
+  assert.equal(whole.written, 'new\r\na\r\nb\r\nc\nd\r\nlast\r\ne\n')
+  // The editor's document has one ending for all: left alone, that is not the person's edit.
+  const input = { edits: [{ oldText: 'b', newText: 'B' }] }
+  const normalized = (text: string) => text.replace(/\r?\n/g, '\r\n')
+  const untouched = await writeOnce(before, input, { left: normalized })
+  assert.equal(untouched.written, untouched.shown)
+  assert.equal(untouched.out['editedByPerson'], undefined)
+  // A line the person changed there is written, the others as they were.
+  const changed = await writeOnce(before, input, {
+    left: (text) => normalized(text).replace('d', 'D'),
+  })
+  assert.equal(changed.written, 'a\r\nB\r\nc\nD\r\ne\n')
+  assert.equal(changed.out['editedByPerson'], true)
+})
+
+test('a new file takes files.eol, else LF; a file of one line too', async () => {
+  const content = 'x\ny\r\n'
+  assert.equal((await writeOnce(undefined, { content })).written, 'x\ny\n')
+  assert.equal((await writeOnce(undefined, { content }, { eol: 'auto' })).written, 'x\ny\n')
+  const crlf = await writeOnce(undefined, { content }, { eol: '\r\n' })
+  assert.equal(crlf.written, 'x\r\ny\r\n')
+  assert.equal(crlf.written, crlf.shown)
+  const one = await writeOnce(
+    'only',
+    { edits: [{ oldText: 'only', newText: 'on\nly' }] },
+    { eol: '\r\n' },
+  )
+  assert.equal(one.written, 'on\r\nly')
 })
 
 test('guard: the review store - held per call, a second change to a file under review is seen (busy)', async () => {

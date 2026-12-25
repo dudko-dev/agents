@@ -216,6 +216,12 @@ export const setupStateOf = (raw: unknown): SetupState | undefined => {
     if (u === undefined) return undefined
     out.baseUrl = u
   }
+  if (raw.addressNotUsed !== undefined) {
+    const roles = raw.addressNotUsed
+    if (!Array.isArray(roles) || roles.length > MODEL_ROLES.length) return undefined
+    if (!roles.every(isRole)) return undefined
+    out.addressNotUsed = roles
+  }
   if (raw.missing !== undefined) {
     if (raw.missing !== 'provider' && raw.missing !== 'key' && raw.missing !== 'model') {
       return undefined

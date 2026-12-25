@@ -616,3 +616,23 @@ test('past chats: kept as turns end, a new chat, an old one opened again (replay
   h2.gateway.close()
   await h.runner.dispose()
 })
+
+test('a custom address left aside in this workspace is said on the setup card and in the settings', async ({
+  page,
+}) => {
+  const h = await host()
+  h.setup.state = ((state) => async () => ({
+    ...(await state()),
+    addressNotUsed: ['main' as const],
+  }))(h.setup.state)
+  await openView(page, h)
+  await applyTheme(page, 'dark-modern')
+  const said = /custom address \(Base URL\) is not used here for: Model\./
+  await expect(page.getByText(said)).toBeVisible()
+  await shot(page, 'address-card')
+  await h.setup.saveKey('anthropic', 'sk-ant-test-key')
+  await page.reload()
+  await applyTheme(page, 'dark-modern')
+  await page.locator('#settings-button').click()
+  await expect(page.locator('#settings-panel').getByText(said)).toBeVisible()
+})

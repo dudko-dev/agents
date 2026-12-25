@@ -1,6 +1,7 @@
 // The chats kept for a workspace (`src/chat-history.ts`) and a past chat brought back into the
 // gateway (`restore`): its transcript replayed to the chat, its turns the next turn's history.
 import assert from 'node:assert/strict'
+import { readFile, writeFile } from 'node:fs/promises'
 import test from 'node:test'
 import { createRemoteAgentController } from '@dudko.dev/agent-web-ui/controller'
 import {
@@ -11,6 +12,9 @@ import {
   type SavedChat,
 } from '../src/chat-history.ts'
 import { createLocalGateway, type TurnInput } from '../src/gateway.ts'
+import { chain, pending, script, settings, until } from './helpers/chain.ts'
+import { fsHost, tempDir } from './helpers/fs-host.ts'
+import { scriptedModel } from './helpers/scripted-model.ts'
 
 const memory = () => {
   let value: unknown
@@ -111,7 +115,7 @@ test('a past chat restored: replayed to the chat, and the next turn gets its his
   gateway.close()
 })
 
-test('a completed turn is told to the host (the chat is kept); a failed one is not', async () => {
+test('a completed turn is told to the host (the chat is kept), and so is a failed one', async () => {
   const ended: [string, string][] = []
   let fail = false
   const gateway = createLocalGateway({
@@ -134,7 +138,119 @@ test('a completed turn is told to the host (the chat is kept); a failed one is n
   assert.deepEqual(ended, [[sessionId, 'q1|A: q1|h']])
   fail = true
   await post(`/sessions/${sessionId}/messages`, { text: 'q2' })
-  await new Promise((r) => setTimeout(r, 50))
-  assert.equal(ended.length, 1)
+  await until(2)
+  assert.deepEqual(ended[1], [sessionId, 'q2|(The run failed before it answered.)|undefined'])
   gateway.close()
+})
+
+test('a stopped turn stays: what was asked and said into it, what was done, after a reload too', async () => {
+  const seen: TurnInput[] = []
+  const m = memory()
+  const chats = createChatHistory(m.storage, m.now)
+  const gateway = createLocalGateway({
+    runTurn: async (turn) => {
+      seen.push(turn)
+      if (turn.turn > 1) return { text: 'Going on.' }
+      turn.setSteer!(() => true)
+      return new Promise((_resolve, reject) => {
+        const done = (name: string, output: unknown) =>
+          turn.emit({ type: 'step.tool-result', name, output, ok: true })
+        turn.signal.addEventListener('abort', () => {
+          // As the core throws: its record of the tools on the error.
+          const err = new Error('stopped')
+          Object.defineProperty(err, 'actionRecord', { value: '[done: create_file; edit_file]' })
+          reject(err)
+        })
+        // The message steered in is taken by the run.
+        setTimeout(() => {
+          turn.emit({ type: 'message.queued', id: 'c1', text: 'and b.ts' })
+          turn.emit({ type: 'message.delivered', id: 'c1', text: 'and b.ts', at: 'step' })
+          done('create_file', { created: 'a.ts', lines: 1 })
+          done('edit_file', { error: 'refused' })
+          done('read_file', { path: 'c.ts' })
+          turn.emit({
+            type: 'subagent.event',
+            event: { type: 'step.tool-result', name: 'edit_file', output: { edited: 'b.ts' } },
+          })
+        }, 20)
+      })
+    },
+    onTurnEnded: (id, t) => void chats.addTurn(id, t),
+  })
+  const post = (path: string, body: unknown) =>
+    gateway.handle(new Request(`https://x${path}`, { method: 'POST', body: JSON.stringify(body) }))
+  const { sessionId } = (await (await post('/sessions', { message: 'Make a.ts' })).json()) as {
+    sessionId: string
+  }
+  const pause = () => new Promise((r) => setTimeout(r, 10))
+  await pause()
+  await post(`/sessions/${sessionId}/messages`, { text: 'and b.ts', steer: true })
+  await new Promise((r) => setTimeout(r, 60))
+  await post(`/sessions/${sessionId}/stop`, {})
+  await pause()
+  const note = [
+    '(The run was stopped before it answered.)',
+    'Files changed before that: created a.ts, edited b.ts.',
+  ].join('\n')
+  const known = `${note}\n[done: create_file; edit_file]`
+  const saved = chats.get(sessionId)!
+  assert.deepEqual(saved.turns, [
+    { input: 'Make a.ts\n\nand b.ts', text: note, historyText: known },
+  ])
+  await post(`/sessions/${sessionId}/messages`, { text: 'continue' })
+  await pause()
+  assert.deepEqual(seen[1]!.history, historyOf(saved))
+  assert.deepEqual(historyOf(saved), [
+    { role: 'user', content: 'Make a.ts\n\nand b.ts' },
+    { role: 'assistant', content: known },
+  ])
+  gateway.close()
+})
+
+test('a turn stopped at a card: the next turn knows what the real run did before it', async () => {
+  const root = await tempDir()
+  const prompts: string[] = []
+  const { model } = scriptedModel((call) => {
+    prompts.push(call.user)
+    return script(
+      [
+        { name: 'create_file', input: { path: 'a.txt', content: 'a\n' } },
+        { name: 'create_file', input: { path: 'b.txt', content: 'b\n' } },
+      ],
+      ['create_file'],
+    )(call)
+  })
+  const { chat, close } = chain({
+    settings,
+    key: async () => undefined,
+    host: fsHost([{ name: 'p', path: root }]),
+    modelOverride: () => model,
+    trusted: () => true,
+    approvalMode: () => 'ask-writes',
+    write: {
+      readText: (abs) => readFile(abs, 'utf8'),
+      apply: async (c) => {
+        if (c.kind === 'create') await writeFile(c.target.absolute, c.after)
+      },
+    },
+    review: async () => ({ finalText: () => undefined, close: async () => {} }),
+  })
+  try {
+    void chat.run('Write two files')
+    await until(() => pending(chat).length === 1, 'the first card')
+    chat.approve(pending(chat)[0]!.id)
+    await until(() => pending(chat).length === 1, 'the second card')
+    chat.stop()
+    await until(() => !chat.getSnapshot().isRunning, 'the stop')
+    prompts.length = 0
+    void chat.run('continue')
+    await until(() => prompts.length > 0, 'the next turn')
+    assert.match(prompts[0]!, /Write two files/)
+    assert.match(prompts[0]!, /The run was stopped before it answered/)
+    assert.match(prompts[0]!, /Files changed before that: created a\.txt\./)
+    assert.match(prompts[0]!, /\[done: create_file/)
+    chat.stop()
+  } finally {
+    await close()
+  }
 })

@@ -246,7 +246,12 @@ test('guard: setup messages from the host - a known shape only (a key never fits
     ),
     /sk-secret/,
   )
+  const aside = hostMessageOf({ type: 'setup', state: { ...state, addressNotUsed: ['main'] } })
+  assert.deepEqual((aside as { state: { addressNotUsed?: string[] } }).state.addressNotUsed, [
+    'main',
+  ])
   for (const bad of [
+    { ...state, addressNotUsed: ['boss'] },
     { ...state, keys: { evil: true } },
     { ...state, main: { provider: 'anthropic', model: 'a b' } },
     { ...state, prefs: { 'model.baseUrl': 'https://x' } },

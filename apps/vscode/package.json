@@ -56,11 +56,17 @@
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": "limited",
-      "description": "In Restricted Mode the agent only reads: it writes no file, runs no command or git, and reads none of the project's own instructions, skills or settings. The workspace's own settings never change the providers' addresses, the files never sent to a model, the approval mode, the shell, the commands that run unasked what of the editor is shared, or whether and where the code index sends the code.",
+      "description": "In Restricted Mode the agent only reads: it writes no file, runs no command or git, and reads none of the project's own instructions, skills or settings. The workspace's own settings never change the providers, their models or addresses, the files never sent to a model, the approval mode, the shell, the commands that run unasked what of the editor is shared, or whether and where the code index sends the code.",
       "restrictedConfigurations": [
+        "dudkoAgent.model.provider",
+        "dudkoAgent.model.id",
         "dudkoAgent.model.baseUrl",
         "dudkoAgent.openaiCompatible.baseUrl",
+        "dudkoAgent.planner.provider",
+        "dudkoAgent.planner.id",
         "dudkoAgent.planner.baseUrl",
+        "dudkoAgent.synthesizer.provider",
+        "dudkoAgent.synthesizer.id",
         "dudkoAgent.synthesizer.baseUrl",
         "dudkoAgent.decisionModel",
         "dudkoAgent.files.deny",
