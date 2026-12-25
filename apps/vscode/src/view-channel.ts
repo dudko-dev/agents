@@ -60,11 +60,11 @@ export interface ViewChannelOptions {
   context?: () => Record<string, string>
   /** The quick start, and the settings panel (`setup.ts`). */
   setup?: Setup
-  /** The past chats (`chat-history.ts`, through `extension.ts`). */
+  /** The past chats (`chat-store.ts`, through `extension.ts`). */
   chats?: {
-    list: () => HostMessage & { type: 'chats' }
+    list: () => Promise<HostMessage & { type: 'chats' }>
     /** Bring one back (the gateway's session): its id, or undefined when it is gone. */
-    open: (id: string) => string | undefined
+    open: (id: string) => Promise<string | undefined>
     remove: (id: string) => Promise<void>
   }
   /** The MCP servers (the panel's section). */
@@ -139,6 +139,9 @@ export const createViewChannel = (o: ViewChannelOptions) => {
     }
     await postSetup()
   }
+  const postChats = () => {
+    void o.chats?.list().then(o.post, () => {})
+  }
   return {
     /** "Agent: Review Changes": the chat sends `/review` - now, or once the page is ready. */
     review: () => {
@@ -152,7 +155,7 @@ export const createViewChannel = (o: ViewChannelOptions) => {
     },
     /** A turn ended: the list of chats shows it. */
     refreshChats: () => {
-      if (o.chats) o.post(o.chats.list())
+      postChats()
     },
     receive: (raw: unknown): void => {
       const message = webviewMessageOf(raw)
@@ -163,7 +166,7 @@ export const createViewChannel = (o: ViewChannelOptions) => {
           o.post({ type: 'init', lang: o.lang(), ...(sessionId ? { sessionId } : {}) })
           if (o.context) o.post({ type: 'context', context: o.context() })
           void postSetup()
-          if (o.chats) o.post(o.chats.list())
+          postChats()
           if (o.mcp) void o.mcp.state().then(o.post, () => {})
           ready = true
           if (reviewPending) {
@@ -173,21 +176,20 @@ export const createViewChannel = (o: ViewChannelOptions) => {
           return
         }
         case 'list-chats':
-          if (o.chats) o.post(o.chats.list())
+          postChats()
           return
-        case 'open-chat': {
-          const id = o.chats?.open(message.id)
-          if (id) {
-            o.setSession(id)
-            o.post({ type: 'open-chat', sessionId: id })
-          }
+        case 'open-chat':
+          void o.chats?.open(message.id).then(
+            (id) => {
+              if (!id) return
+              o.setSession(id)
+              o.post({ type: 'open-chat', sessionId: id })
+            },
+            () => {},
+          )
           return
-        }
         case 'delete-chat':
-          if (o.chats) {
-            const chats = o.chats
-            void chats.remove(message.id).then(() => o.post(chats.list()))
-          }
+          void o.chats?.remove(message.id).then(postChats, () => {})
           return
         case 'mcp-enable':
         case 'mcp-sign-in':

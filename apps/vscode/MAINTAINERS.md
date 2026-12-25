@@ -314,7 +314,13 @@ used only when it is http on loopback, said as 127.0.0.1 - else the URI handler 
 registration. The site's build (`assemble.mjs`) holds `oauth/vscode.json` to that one redirect and
 refuses a custom scheme in it. The messages (`protocol.test.ts`): server
 names and the view's commands from a closed set. Chats (`chat-history.test.ts`): bounded, a bad id
-or stored record dropped; a restored chat replayed and its turns the next turn's history. Your
+or stored record dropped; a restored chat replayed and its turns the next turn's history. The chat
+database (`chat-store.test.ts`): the move from the workspace state (cut at every call of it and made
+again), two processes on one file, a deleted chat staying deleted (here and by another window,
+during a turn too), a damaged file, a locked one and no `node:sqlite`, a delete leaving none of the
+chat's text in the file. `node:sqlite` was run in the extension host of VS Code 1.104 (Node 22.18,
+SQLite 3.50), the desktop's and the server's (glibc and musl): the old way is for a host without
+it. Your
 skills (`web-search.test.ts`): an absolute folder read, a relative one skipped. Web search: the
 provider's own tool, only for a provider that has one, never without a key.
 

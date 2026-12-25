@@ -10,6 +10,7 @@ import { createKeyStore } from '../src/keys.ts'
 import type { HostMessage } from '../src/protocol.ts'
 import { createSetup } from '../src/setup.ts'
 import { createChatHistory, type SavedChat } from '../src/chat-history.ts'
+import { createStoredChatHistory, openChatStore, viewChats } from '../src/chat-store.ts'
 import type { McpItem } from '../src/protocol.ts'
 import { createViewChannel, webviewHtml } from '../src/view-channel.ts'
 import { fsHost, tempDir } from '../tests/helpers/fs-host.ts'
@@ -254,7 +255,16 @@ const host = async () => {
     modelOverride: () => (settings.get('model.id') ? model : undefined),
   })
   let saved: SavedChat[] = []
-  const chats = createChatHistory({ get: () => saved, set: async (v) => void (saved = v) })
+  const database = await tempDir()
+  const chats = createStoredChatHistory({
+    open: () => openChatStore(database),
+    workspace: 'ws-e2e',
+    old: createChatHistory({ get: () => saved, set: async (v) => void (saved = v) }),
+    deletions: { get: () => [], set: async () => {} },
+    warn: (reason) => {
+      throw new Error(reason)
+    },
+  })
   let refresh: () => void = () => {}
   const gateway = createLocalGateway({
     runTurn: runner.runTurn,
@@ -311,17 +321,7 @@ const openView = async (page: Page, h: Awaited<ReturnType<typeof host>>) => {
     setSession: (id) => void (session = id),
     onCommand: () => {},
     setup: h.setup,
-    chats: {
-      list: () => ({ type: 'chats', items: h.chats.list() }),
-      open: (id) => {
-        if (h.gateway.sessionIds().includes(id)) return id
-        const c = h.chats.get(id)
-        if (!c) return undefined
-        h.gateway.restore(id, c.turns)
-        return id
-      },
-      remove: (id) => h.chats.remove(id),
-    },
+    chats: viewChats(h.chats, h.gateway),
     mcp: {
       state: async () => ({ type: 'mcp', servers: h.mcpServers, skipped: [] }),
       enable: async (name, enabled) => {
@@ -575,7 +575,7 @@ test('past chats: kept as turns end, a new chat, an old one opened again (replay
   await expect(list.locator('.chats-item')).toHaveCount(2)
   await shot(page, 'chats')
   // The first chat again, as after a reload of VS Code: brought back from what was kept.
-  const first = h.chats.list().find((c) => c.title.startsWith('What does'))!
+  const first = (await h.chats.list()).find((c) => c.title.startsWith('What does'))!
   h.gateway.close()
   const h2 = { ...h, gateway: createLocalGateway({ runTurn: h.runner.runTurn }) }
   const page2 = await page.context().newPage()
@@ -587,6 +587,15 @@ test('past chats: kept as turns end, a new chat, an old one opened again (replay
   const chat2 = page2.locator('dd-agent-chat')
   await expect(chat2.getByText('What does src/main.ts export?')).toBeVisible()
   await expect(chat2.getByText(/The file starts with: export const greeting/)).toBeVisible()
+  // The chat on screen deleted: gone from the list, and the view starts a new one.
+  await page2.locator('#chats-button').click()
+  await page2
+    .locator(`[data-chat="${first.id}"]`)
+    .getByRole('button', { name: /^Delete/ })
+    .click()
+  await expect(page2.locator('.chats-item')).toHaveCount(1)
+  await expect(chat2.getByText('What does src/main.ts export?')).toHaveCount(0)
+  await page2.getByRole('button', { name: 'Close the chats' }).click()
 
   // The settings panel's MCP section: what each runs, its state, its switch, Sign in.
   await page2.locator('#settings-button').click()

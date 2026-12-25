@@ -95,7 +95,11 @@ export const createChatsUi = (post: Post, onNew: () => void): ChatsUi => {
       const del = el('button', 'setup-small', 'Delete')
       del.type = 'button'
       del.setAttribute('aria-label', `Delete "${c.title}"`)
-      del.addEventListener('click', () => post({ type: 'delete-chat', id: c.id }))
+      del.addEventListener('click', () => {
+        post({ type: 'delete-chat', id: c.id })
+        // The chat on screen is gone with it: what is said next is a new one.
+        if (c.id === current) onNew()
+      })
       li.append(pick, del)
       list.append(li)
     }
