@@ -7,11 +7,12 @@ mod common;
 
 use common::{Reply, Seen, openai_json, openai_text, openai_tool_call, serve_with, system_of};
 use dudko_agent::gateway::{
-    AdmitError, AdmitHook, AdmitRoute, AnonymousVisitors, BearerCheck, CheckContextHook, ChildAsk,
-    FileGatewayStore, Gateway, GatewayAuth, GatewayOptions, GatewayPipeline, GatewaySubagent,
-    HttpError, ParkedKind, RateDecision, RateLimiter, RateRule, Route, VisitorAuth, VisitorClaims,
-    bind, check_bind, constant_time_equal, is_id, match_route, parse_cursor, serve,
-    sign_anonymous_cookie, sign_visitor_token,
+    AdmissionGiveBack, AdmitError, AdmitGiveBackHook, AdmitHook, AdmitRoute, AnonymousVisitors,
+    BearerCheck, CheckContextHook, ChildAsk, FileGatewayStore, Gateway, GatewayAuth,
+    GatewayOptions, GatewayPipeline, GatewaySubagent, HttpError, ParkedKind, RateDecision,
+    RateLimiter, RateRule, Route, VisitorAuth, VisitorClaims, bind, check_bind,
+    constant_time_equal, is_id, match_route, parse_cursor, serve, sign_anonymous_cookie,
+    sign_visitor_token,
 };
 use dudko_agent::storage::conformance::ConformanceBackend;
 use dudko_agent::storage::{Id, Limit, MemoryStorage, Owner, PageRequest, RunPort, SessionPort};
@@ -73,6 +74,8 @@ struct Setup {
     research: bool,
     /// The host's admission of a write.
     admit: Option<AdmitHook>,
+    /// One that counts and can give back.
+    admit_counting: Option<AdmitGiveBackHook>,
     /// The host's check of a page context.
     check_context: Option<CheckContextHook>,
     /// The planner on (the tests' agents run without it).
@@ -257,6 +260,9 @@ async fn start(
     }
     if let Some(admit) = &setup.admit {
         builder = builder.admit(admit.clone());
+    }
+    if let Some(admit) = &setup.admit_counting {
+        builder = builder.admit_with_give_back(admit.clone());
     }
     if let Some(check) = &setup.check_context {
         builder = builder.check_context(check.clone());
@@ -4590,4 +4596,147 @@ async fn guard_a_session_that_left_memory_is_not_made_anew_by_its_token() {
     );
     drop(s);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+// ── the order of the limits, a visitor's thinking ──
+
+/// A bucket of `capacity` that does not refill while a test runs.
+fn only(capacity: f64) -> Option<RateRule> {
+    Some(RateRule {
+        capacity,
+        refill_per_second: 0.000_001,
+    })
+}
+
+/// `POST /sessions` as this visitor.
+async fn start_as(s: &Served, user: &str, captcha: bool) -> Answered {
+    let token = format!("Bearer {}", visitor_token(user, None, 600));
+    let mut headers = vec![("authorization", token.as_str())];
+    if captcha {
+        headers.push(("x-captcha", "ok"));
+    }
+    call(
+        "POST",
+        &format!("{}/sessions", s.url),
+        &headers,
+        Some(json!({})),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn guard_a_request_the_admission_refuses_uses_up_nothing_all_visitors_share() {
+    let admit: AdmitHook = Arc::new(|a| {
+        let verdict = match a.headers.contains_key("x-captcha") {
+            true => Ok(()),
+            false => Err(AdmitError::Refused(HttpError::new(
+                403,
+                "captcha_required",
+                "solve the captcha first",
+            ))),
+        };
+        async move { verdict }.boxed()
+    });
+    let s = served_with(
+        |o| o.auth = visitor_auth(|v| v.rate.global = only(1.0)),
+        Setup {
+            admit: Some(admit),
+            ..Setup::default()
+        },
+    )
+    .await;
+    for _ in 0..3 {
+        assert_eq!(start_as(&s, "ada", false).await.status, 403);
+    }
+    // The one request everybody shares is still there.
+    assert_eq!(start_as(&s, "ada", true).await.status, 201);
+    assert_eq!(start_as(&s, "bob", true).await.status, 429);
+}
+
+#[tokio::test]
+async fn guard_the_caller_s_buckets_come_before_the_admission_the_shared_ones_after() {
+    let (asked, counted) = (Arc::new(AtomicU32::new(0)), Arc::new(AtomicU32::new(0)));
+    let (a, c) = (asked.clone(), counted.clone());
+    let admit: AdmitGiveBackHook = Arc::new(move |_| {
+        a.fetch_add(1, Ordering::SeqCst);
+        c.fetch_add(1, Ordering::SeqCst);
+        let c = c.clone();
+        let back: AdmissionGiveBack = async move {
+            c.fetch_sub(1, Ordering::SeqCst);
+        }
+        .boxed();
+        async move { Ok(Some(back)) }.boxed()
+    });
+    let s = served_with(
+        |o| {
+            o.auth = visitor_auth(|v| {
+                v.rate.per_user = only(1.0);
+                v.rate.global = only(2.0);
+            })
+        },
+        Setup {
+            admit_counting: Some(admit),
+            ..Setup::default()
+        },
+    )
+    .await;
+    let now = || (asked.load(Ordering::SeqCst), counted.load(Ordering::SeqCst));
+    assert_eq!(start_as(&s, "ada", false).await.status, 201);
+    // Refused by the caller's own bucket: the admission is not asked.
+    assert_eq!(start_as(&s, "ada", false).await.status, 429);
+    assert_eq!(now(), (1, 1));
+    assert_eq!(start_as(&s, "bob", false).await.status, 201);
+    // Admitted, then refused by the bucket all share: what was counted is given back.
+    assert_eq!(start_as(&s, "eve", false).await.status, 429);
+    assert_eq!(now(), (3, 2));
+}
+
+#[tokio::test]
+async fn guard_a_visitor_s_thinking_is_ignored_unless_the_operator_allows_it() {
+    for allowed in [false, true] {
+        let s = served(|o| o.auth = visitor_auth(|v| v.allow_thinking = allowed)).await;
+        let visitor = format!("Bearer {}", visitor_token("ada", None, 600));
+        let operator = format!("Bearer {OPERATOR}");
+        let write = |token: &str, url: String, body: Value| {
+            let token = token.to_string();
+            async move { call("POST", &url, &[("authorization", &token)], Some(body)).await }
+        };
+        // What the model was asked with, once it was asked `n` times.
+        let effort = |n: usize| {
+            let model = s.model.clone();
+            async move {
+                for _ in 0..400 {
+                    if let Some(seen) = model.requests().get(n - 1) {
+                        return seen.body["reasoning_effort"].clone();
+                    }
+                    tokio::time::sleep(Duration::from_millis(15)).await;
+                }
+                panic!("the model was not asked {n} times")
+            }
+        };
+        let visitors = |level: &str| match allowed {
+            true => json!(level),
+            false => Value::Null,
+        };
+        let body = json!({"message": "hi", "thinking": "high"});
+        let made = write(&visitor, format!("{}/sessions", s.url), body).await;
+        assert_eq!(made.status, 201, "{}", made.body);
+        assert_eq!(effort(1).await, visitors("high"));
+        let id = made.body["sessionId"].as_str().unwrap();
+        let messages = format!("{}/sessions/{id}/messages", s.url);
+        let body = json!({"text": "again", "thinking": "low"});
+        assert_eq!(write(&visitor, messages.clone(), body).await.status, 202);
+        assert_eq!(effort(2).await, visitors("low"));
+        // Ignored is ignored: a level there is none of is not a visitor's error either.
+        let body = json!({"text": "more", "thinking": "enormous"});
+        let status = write(&visitor, messages.clone(), body).await.status;
+        assert_eq!(status, if allowed { 400 } else { 202 });
+        let asked = if allowed { 2 } else { 3 };
+        if !allowed {
+            assert_eq!(effort(3).await, Value::Null);
+        }
+        let body = json!({"text": "me", "thinking": "medium"});
+        assert_eq!(write(&operator, messages, body).await.status, 202);
+        assert_eq!(effort(asked + 1).await, json!("medium"));
+    }
 }

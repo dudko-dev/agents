@@ -126,8 +126,10 @@ pub enum AdmitRoute {
 }
 
 /// What an [`AdmitHook`] is asked about: a write that can make the model work, AFTER the
-/// credential, the session's owner and the visitors' rate buckets - a request that fails any of
-/// them spends nothing there. The body is not read yet (and is not given).
+/// credential, the session's owner and the caller's own rate buckets (visitor, address,
+/// network) - a request that fails any of them spends nothing there - and BEFORE the buckets all
+/// visitors share, so a request it refuses uses up nothing of those. The body is not read yet
+/// (and is not given).
 #[derive(Debug, Clone)]
 pub struct Admission {
     pub principal: Principal,
@@ -153,6 +155,23 @@ pub enum AdmitError {
 pub type AdmitHook = Arc<
     dyn Fn(Admission) -> futures::future::BoxFuture<'static, std::result::Result<(), AdmitError>>
         + Send
+        + Sync,
+>;
+
+/// What an [`AdmitGiveBackHook`] hands over with its yes: run to give back what it counted for
+/// this request, when a bucket all visitors share then refuses it (or its limiter fails); else
+/// dropped. A failure in it is the hook's to report - the refusal stands.
+pub type AdmissionGiveBack = futures::future::BoxFuture<'static, ()>;
+
+/// An [`AdmitHook`] that counts something and can give it back
+/// ([`GatewayBuilder::admit_with_give_back`]).
+pub type AdmitGiveBackHook = Arc<
+    dyn Fn(
+            Admission,
+        ) -> futures::future::BoxFuture<
+            'static,
+            std::result::Result<Option<AdmissionGiveBack>, AdmitError>,
+        > + Send
         + Sync,
 >;
 
@@ -364,7 +383,7 @@ struct Inner {
     visitor: Option<VisitorSettings>,
     operator: Option<BearerCheck>,
     limiter: Arc<dyn RateLimiter>,
-    admit: Option<AdmitHook>,
+    admit: Option<AdmitGiveBackHook>,
     check_context: Option<CheckContextHook>,
     env: Arc<Env>,
     /// What a session read from a shared store is built on: it never writes, never runs.
@@ -440,7 +459,7 @@ pub struct GatewayBuilder {
     store: Option<Arc<dyn GatewayStore>>,
     shared: Option<Arc<dyn SharedGatewayStore>>,
     limiter: Option<Arc<dyn RateLimiter>>,
-    admit: Option<AdmitHook>,
+    admit: Option<AdmitGiveBackHook>,
     check_context: Option<CheckContextHook>,
     storage: Option<(Arc<dyn StorageBackend>, Owner)>,
 }
@@ -496,7 +515,16 @@ impl GatewayBuilder {
     }
 
     /// The host's admission of a write (see [`AdmitHook`]).
-    pub fn admit(mut self, hook: AdmitHook) -> Self {
+    pub fn admit(self, hook: AdmitHook) -> Self {
+        self.admit_with_give_back(Arc::new(move |admission| {
+            let asked = hook(admission);
+            async move { asked.await.map(|()| None) }.boxed()
+        }))
+    }
+
+    /// [`GatewayBuilder::admit`] for a hook that counts (see [`AdmitGiveBackHook`]). The gateway
+    /// has one admission: the last of the two set.
+    pub fn admit_with_give_back(mut self, hook: AdmitGiveBackHook) -> Self {
         self.admit = Some(hook);
         self
     }
@@ -2005,7 +2033,14 @@ async fn route(
         matched,
         Route::Create | Route::Message(_) | Route::Answer(..)
     ) {
-        rate_limited(inner, &principal, &parts).await?;
+        // The caller's own buckets, the host's admission, then what all visitors share: a
+        // request the admission refuses uses up nothing of the last.
+        let (shared_buckets, own_buckets): (Vec<_>, Vec<_>) =
+            visitor_buckets(inner, &principal, &parts)
+                .into_iter()
+                .partition(|(key, _)| key.starts_with("all:"));
+        take_each(inner, &own_buckets).await?;
+        let mut give_back = None;
         if let Some(admit) = &inner.admit {
             let admission = Admission {
                 principal: principal.clone(),
@@ -2018,13 +2053,29 @@ async fn route(
                 headers: parts.headers.clone(),
                 peer: peer_of(&parts),
             };
-            match admit(admission).await {
-                Ok(()) => {}
+            give_back = match admit(admission).await {
+                Ok(give_back) => give_back,
                 Err(AdmitError::Refused(err)) => return Err(err),
                 Err(AdmitError::Failed(_)) => return Err(unavailable()),
+            };
+        }
+        if let Err(refused) = take_each(inner, &shared_buckets).await {
+            if let Some(give_back) = give_back {
+                give_back.await;
             }
+            return Err(refused);
         }
     }
+    // A visitor does not choose how hard the model thinks, unless the operator lets visitors:
+    // the field is taken off, as if it had not been sent.
+    let keeps_thinking = !matches!(principal, Principal::Visitor { .. })
+        || visitor.is_some_and(|v| v.allow_thinking);
+    let asked_by = |mut body: Map<String, Value>| {
+        if !keeps_thinking {
+            body.remove("thinking");
+        }
+        body
+    };
     let max_chars = match (&principal, visitor.and_then(|v| v.message_max_chars)) {
         (Principal::Visitor { .. }, Some(limit)) => limit.min(inner.options.message_max_chars),
         _ => inner.options.message_max_chars,
@@ -2049,7 +2100,10 @@ async fn route(
     match matched {
         Route::Healthz | Route::Readyz => unreachable!("answered above"),
         Route::Create => {
-            let body = object_body(read_json(gateway, &parts.headers, body).await?, false)?;
+            let body = asked_by(object_body(
+                read_json(gateway, &parts.headers, body).await?,
+                false,
+            )?);
             if !matches!(body.get("steer"), None | Some(Value::Bool(false))) {
                 return Err(HttpError::new(
                     400,
@@ -2088,7 +2142,10 @@ async fn route(
             Ok(json_response(201, &answer, &headers))
         }
         Route::Message(id) => {
-            let body = object_body(read_json(gateway, &parts.headers, body).await?, true)?;
+            let body = asked_by(object_body(
+                read_json(gateway, &parts.headers, body).await?,
+                true,
+            )?);
             let steer = steer_of(&body)?;
             if steer && !inner.options.steer {
                 return Err(HttpError::new(
@@ -2538,20 +2595,28 @@ fn own_session(
     Ok(())
 }
 
-/// A visitor's write that can make the model work: one token of each bucket, or 429. A limiter
-/// that fails refuses (503): never an open door.
-async fn rate_limited(
+/// The rate buckets a visitor's write that can make the model work draws from, in order.
+fn visitor_buckets(
     inner: &Inner,
     principal: &Principal,
     parts: &axum::http::request::Parts,
-) -> std::result::Result<(), HttpError> {
+) -> Vec<(String, RateRule)> {
     let (Principal::Visitor { user_id, .. }, Some(v)) = (principal, &inner.visitor) else {
-        return Ok(());
+        return vec![];
     };
     let peer = peer_of(parts);
     let ip = v.client_ip.as_ref().and_then(|f| f(&parts.headers, peer));
-    for (key, rule) in v.buckets(user_id, ip.as_deref()) {
-        match inner.limiter.take(&key, rule).await {
+    v.buckets(user_id, ip.as_deref())
+}
+
+/// One token of each bucket, in order, or 429. A limiter that fails refuses (503): never an open
+/// door.
+async fn take_each(
+    inner: &Inner,
+    buckets: &[(String, RateRule)],
+) -> std::result::Result<(), HttpError> {
+    for (key, rule) in buckets {
+        match inner.limiter.take(key, *rule).await {
             Ok(RateDecision::Ok) => {}
             Ok(RateDecision::Wait { retry_after_ms }) => {
                 return Err(visitor::too_many_requests(retry_after_ms));

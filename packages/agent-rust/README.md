@@ -1498,9 +1498,12 @@ doubling, at most 30 s; a refused model call (`shared_limits`) or refused creden
 
 **The host's hooks** (`Gateway::builder(..)`): `admit(hook)` (swarm-shared's `admit`) is asked
 about every write that can make the model work (create, message, answer) after the credential,
-the session's owner and the visitors' rate buckets - the request's principal, route, session,
-headers and peer address; `AdmitError::Refused(HttpError)` reaches the client as it is, any
-other failure is a `503` that names nothing (`retry-after: 2`). `check_context(hook)`
+the session's owner and the caller's own rate buckets (visitor, address, network), and before
+the buckets all visitors share - so a request it refuses uses up nothing of those - with the
+request's principal, route, session, headers and peer address; `AdmitError::Refused(HttpError)`
+reaches the client as it is, any other failure is a `503` that names nothing (`retry-after: 2`).
+A hook that counts something is set with `admit_with_give_back(hook)`: what it hands over with
+its yes is run when a shared bucket then refuses the request. `check_context(hook)`
 (`checkContext`) sees a message's page context after `context_keys` and the caps and may only
 narrow it (its answer is cleaned and capped again; an `Err` drops the context, not the message).
 `cors_allow_headers` adds header names (`[a-z0-9][a-z0-9-]*`, checked at build) to the
@@ -1546,7 +1549,9 @@ one visitor holds at most a quarter of `sse_max_connections` (4 at least);
 its writes (create, message, answer) are rate-limited per user, per address (an IPv6 address by
 its /64), per network (/48) and across all visitors, per minute and per day (`VisitorRates`,
 `MemoryRateLimiter` by default, or a `RateLimiter` of your own through
-`Gateway::builder(..).rate_limiter(..)`: one that fails refuses, `503`). `operator_tokens` reach
+`Gateway::builder(..).rate_limiter(..)`: one that fails refuses, `503`). A visitor's `thinking`
+is ignored unless `allow_thinking` is set (a higher level costs more per turn); an operator's is
+always taken. `operator_tokens` reach
 every session next to the visitors. The settings Node refuses are refused here (a secret under
 32 characters, a cookie name without `__Host-`, a rate rule that never refills, CORS `*` with
 credentials, ...): `bind` / `build` answer `Error::Config`. Visitor auth counts as auth for
@@ -1586,8 +1591,9 @@ token checked field by field (tag, user id, session id, canonical expiry and sig
 secret of a rotation, its expiry and its maximum lifetime; a cookie sent twice counts as none; a
 cookie only from a listed or the gateway's own origin, a new visitor only on create, no renewal
 on a stream; a token in the URL only on a stream, bound and short-lived; only the visitor's own
-sessions, a bound token only its session; the answer kinds; the message limit; the rate rules
-and their keys; a limiter that fails refuses; the settings that cannot be safe are refused.
+sessions, a bound token only its session; the answer kinds; the message limit; a visitor's
+thinking; the rate rules and their keys, the caller's before `admit` and the shared ones after
+it, its count given back when one of those refuses; a limiter that fails refuses; the settings that cannot be safe are refused.
 
 Both 408s are the reference server's: its `node:http` answers a request that does not arrive in
 time with a bare `408 Request Timeout` and `Connection: close` - no JSON body, because the
