@@ -610,8 +610,9 @@ test('a key connected or removed in one tab: the other tab’s providers, roles 
   await expect(a.getByRole('heading', { name: 'Models' })).toBeVisible()
 
   // B, not reloaded: connected there too. To know it, B read the vault's list of refs and A's
-  // listing - it decrypted nothing and asked no provider anything.
-  await expect(row.locator('.badge')).toHaveText('Connected')
+  // listing - it decrypted nothing and asked no provider anything. One of its models has a role
+  // (Auto across providers, below): it answers in the chat.
+  await expect(row.locator('.badge')).toHaveText('Answers in the chat')
   await expect(row.getByRole('button', { name: 'Remove the key' })).toBeVisible()
   expect(await decryptsOf(b)).toBe(decrypts)
   expect(deepseekB.requests).toEqual([])
