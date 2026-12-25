@@ -12,6 +12,9 @@ import {
   createInitialRemoteSnapshot,
   createSseParser,
   remoteEventScope,
+  REPLAY_HOLD_MS,
+  REPLAY_MAX_MS,
+  REPLAY_QUIET_MS,
   type AgentController,
   type RemoteAgentOptions,
 } from '../dist/controller.js'
@@ -692,4 +695,276 @@ test('remote: guard - the person`s message keeps its identity from the send to t
   await turn('a fresh start')
   assert.equal(gw.requests.filter((r) => r.path === '/sessions').length, 2)
   chat.dispose()
+})
+
+/** The gateway forgets a session: the open stream drops, and the next one is answered 404. */
+const forget = (gw: ScriptedGateway, sid: string): void => {
+  gw.sessions.delete(sid)
+  gw.dropStreams()
+}
+
+/** `gw.fetch`, a request that matches held until `release` (and `held` says it arrived). */
+const holding = (gw: ScriptedGateway, matches: (method: string, path: string) => boolean) => {
+  let release = (): void => {}
+  const gate = new Promise<void>((r) => (release = r))
+  let held = 0
+  const doFetch: typeof fetch = async (input, init) => {
+    if (matches(init?.method ?? 'GET', new URL(String(input)).pathname)) {
+      held += 1
+      await gate
+    }
+    return gw.fetch(input, init)
+  }
+  return { fetch: doFetch, release: () => release(), held: () => held }
+}
+
+test('remote: a session forgotten under a turn ends it; what no turn took comes back; the next message starts anew', async () => {
+  const gw = createScriptedGateway({ script: true })
+  const { chat, sessions } = make(gw)
+  const done = chat.run('slow one')
+  await until(() => chat.getSnapshot().steps.length === 1, 'the step')
+  assert.equal(chat.send('and this'), true)
+  await until(() => gw.requests.some((r) => r.path.endsWith('/messages')), 'the steer')
+  forget(gw, 'session-1')
+  assert.equal(await done, undefined)
+  const snap = chat.getSnapshot()
+  assert.equal(snap.status, 'ready')
+  assert.equal(snap.stopped, true)
+  assert.match(snap.error ?? '', /no longer knows this conversation/)
+  assert.deepEqual(snap.undelivered, ['and this'])
+  assert.deepEqual(snap.queued, [])
+  assert.equal(snap.sessionId, '')
+  assert.equal(snap.messages.at(-1)?.pending, false)
+  assert.deepEqual(sessions, ['session-1', undefined])
+  assert.equal((await chat.run('hi'))?.final, 'You said: hi')
+  assert.equal(chat.getSnapshot().sessionId, 'session-2')
+  chat.dispose()
+})
+
+test('remote: a session forgotten under a parked approval closes the question', async () => {
+  const gw = createScriptedGateway({ script: true })
+  const { chat } = make(gw)
+  const done = chat.run('approve it')
+  await until(() => chat.getSnapshot().pendingApprovals.length === 1, 'the request')
+  forget(gw, 'session-1')
+  await done
+  assert.deepEqual(chat.getSnapshot().pendingApprovals, [])
+  assert.equal(chat.getSnapshot().isRunning, false)
+  chat.dispose()
+})
+
+test('remote: a session forgotten before the turn began gives the message back once, also with its POST still out', async () => {
+  // Accepted, no turn yet (this gateway plays none).
+  const gw = createScriptedGateway()
+  const sid = gw.createSession()
+  const { chat } = make(gw, { sessionId: sid })
+  await until(() => gw.openStreams() === 1, 'the stream')
+  const done = chat.run('are you there')
+  await until(() => gw.requests.some((r) => r.path.endsWith('/messages')), 'the POST')
+  forget(gw, sid)
+  assert.equal(await done, undefined)
+  assert.deepEqual(chat.getSnapshot().undelivered, ['are you there'])
+  assert.deepEqual(texts(chat), [])
+  assert.equal(chat.getSnapshot().isReady, true)
+  chat.dispose()
+  // The POST answers (404) only after the stream already said so.
+  const late = createScriptedGateway()
+  const other = late.createSession()
+  const held = holding(late, (method, path) => method === 'POST' && path.endsWith('/messages'))
+  const second = make(late, { sessionId: other, fetch: held.fetch }).chat
+  await until(() => late.openStreams() === 1, 'the stream')
+  const pending = second.run('once')
+  await until(() => held.held() === 1, 'the POST')
+  forget(late, other)
+  await until(() => second.getSnapshot().isReady, 'the 404')
+  held.release()
+  assert.equal(await pending, undefined)
+  assert.deepEqual(second.getSnapshot().undelivered, ['once'])
+  assert.match(second.getSnapshot().error ?? '', /no longer knows/)
+  assert.equal(late.requests.filter((r) => r.path === '/agent/sessions').length, 0)
+  second.dispose()
+})
+
+test('remote: a refused stream is said once and asked again only with other headers', async () => {
+  const gw = createScriptedGateway({ token: 'right' })
+  const sid = gw.createSession()
+  let token = 'stale'
+  let asked = 0
+  const { chat } = make(gw, {
+    sessionId: sid,
+    headers: () => ((asked += 1), { authorization: `Bearer ${token}` }),
+  })
+  let errors = 0
+  chat.subscribe(() => (errors += chat.getSnapshot().error ? 1 : 0))
+  // Several waits go by: the headers are read, nothing is sent with the same ones.
+  await until(() => asked > 8, 'the waits')
+  const streams = () => gw.requests.filter((r) => r.path.endsWith('/events')).length
+  assert.equal(streams(), 1)
+  assert.equal(errors, 1)
+  assert.equal(chat.getSnapshot().error, 'a valid bearer token is required')
+  token = 'right'
+  await until(() => gw.openStreams() === 1, 'the stream with the new token')
+  assert.equal(streams(), 2)
+  chat.dispose()
+})
+
+test('remote: a refused stream is opened again by reload, another session, or a request taken', async () => {
+  // A cookie, say: the gateway takes it again while the headers stay the same.
+  const gw = createScriptedGateway({ script: true })
+  const sid = gw.createSession()
+  let refuse = true
+  const doFetch: typeof fetch = async (input, init) =>
+    refuse && String(input).endsWith('/events')
+      ? new Response('{}', { status: 403, headers: { 'content-type': 'application/json' } })
+      : gw.fetch(input, init)
+  let calls = 0
+  const counted: typeof fetch = (input, init) => (
+    (calls += String(input).endsWith('/events') ? 1 : 0),
+    doFetch(input, init)
+  )
+  const { chat } = make(gw, { sessionId: sid, fetch: counted })
+  await until(() => Boolean(chat.getSnapshot().error), 'the refusal')
+  await new Promise((r) => setTimeout(r, 40))
+  assert.equal(calls, 1)
+  chat.reload()
+  await until(() => calls === 2, 'the reload')
+  refuse = false
+  // A message is taken: its turn has to be heard.
+  const done = chat.run('hi')
+  await until(() => calls === 3, 'the stream after the message')
+  assert.equal((await done)?.final, 'You said: hi')
+  chat.dispose()
+  // Another session is asked for at once.
+  refuse = true
+  calls = 0
+  const two = make(gw, { sessionId: sid, fetch: counted }).chat
+  await until(() => calls === 1, 'the refusal')
+  two.loadChat({ sessionId: gw.createSession() })
+  await until(() => calls === 2, 'the other session')
+  two.dispose()
+})
+
+test('remote: reset or loadChat while a session is being made keeps the new session out of the view', async () => {
+  for (const switchTo of ['reset', 'loadChat'] as const) {
+    const gw = createScriptedGateway({ script: true })
+    const other = gw.createSession()
+    const held = holding(gw, (method, path) => method === 'POST' && path.endsWith('/sessions'))
+    const { chat, sessions } = make(gw, { fetch: held.fetch })
+    const done = chat.run('first')
+    await until(() => held.held() === 1, 'the POST')
+    if (switchTo === 'reset') chat.reset()
+    else chat.loadChat({ sessionId: other })
+    held.release()
+    assert.equal(await done, undefined)
+    await new Promise((r) => setTimeout(r, 20))
+    assert.equal(chat.getSnapshot().sessionId, switchTo === 'reset' ? '' : other, switchTo)
+    assert.deepEqual(sessions, switchTo === 'reset' ? [] : [other])
+    assert.deepEqual(texts(chat), [])
+    assert.equal(gw.openStreams(), switchTo === 'reset' ? 0 : 1)
+    chat.dispose()
+  }
+})
+
+test('remote: a request that fails after the chat was left says nothing in the new one', async () => {
+  const gw = createScriptedGateway()
+  let release = (): void => {}
+  const gate = new Promise<void>((r) => (release = r))
+  const { chat } = make(gw, {
+    fetch: async () => {
+      await gate
+      throw new TypeError('network down')
+    },
+  })
+  const done = chat.run('lost')
+  await new Promise((r) => setTimeout(r, 10))
+  chat.reset()
+  release()
+  assert.equal(await done, undefined)
+  assert.equal(chat.getSnapshot().error, undefined)
+  assert.deepEqual(chat.getSnapshot().undelivered, [])
+  chat.dispose()
+})
+
+test('remote: a reset before the message left sends nothing', async () => {
+  const gw = createScriptedGateway({ script: true })
+  const { chat } = make(gw)
+  const done = chat.run('never')
+  chat.reset()
+  assert.equal(await done, undefined)
+  assert.equal(gw.requests.length, 0)
+  chat.dispose()
+})
+
+test('remote: guard - dispose while a long replay comes in leaves no timer', async () => {
+  const gw = createScriptedGateway()
+  const sid = gw.createSession()
+  gw.push(sid, { turn: 1, attempt: 0, seq: 0 }, { type: 'turn.started', input: 'x' })
+  const realSet = globalThis.setTimeout
+  const realClear = globalThis.clearTimeout
+  // The replay's timers (its quiet, its hold, its longest), and which are still pending.
+  const pending = new Map<unknown, number>()
+  globalThis.setTimeout = ((fn: () => void, ms?: number) => {
+    const t = realSet(() => {
+      pending.delete(t)
+      fn()
+    }, ms)
+    pending.set(t, ms ?? 0)
+    return t
+  }) as typeof setTimeout
+  globalThis.clearTimeout = ((t: unknown) => {
+    pending.delete(t)
+    realClear(t as never)
+  }) as typeof clearTimeout
+  try {
+    const { chat } = make(gw, { sessionId: sid })
+    await until(() => [...pending.values()].includes(REPLAY_HOLD_MS), 'the hold timer')
+    chat.dispose()
+    const replay = [REPLAY_QUIET_MS, REPLAY_HOLD_MS, REPLAY_MAX_MS]
+    assert.deepEqual(
+      [...pending.values()].filter((ms) => replay.includes(ms)),
+      [],
+    )
+  } finally {
+    globalThis.setTimeout = realSet
+    globalThis.clearTimeout = realClear
+  }
+})
+
+test('remote: a long turn is folded in time that grows with its events, not their square', async () => {
+  // Every event of a part (a step, the answer) was checked against all the turn's events.
+  const fold = async (count: number): Promise<number> => {
+    const encoder = new TextEncoder()
+    const frames = [
+      `id: 1:0:0\ndata: ${JSON.stringify({ event: { type: 'turn.started', input: 'x' } })}\n\n`,
+    ]
+    const step = { id: 's1', description: 'd' }
+    for (let i = 1; i <= count; i++) {
+      const event = { type: 'step.text-delta', step, delta: '' }
+      frames.push(`id: 1:1:${i}\ndata: ${JSON.stringify({ event })}\n\n`)
+    }
+    const whole = encoder.encode(frames.join(''))
+    let seen = 0
+    const started = performance.now()
+    const chat = createRemoteAgentController({
+      baseUrl: BASE,
+      sessionId: 's',
+      fetch: async () =>
+        new Response(new ReadableStream({ start: (controller) => controller.enqueue(whole) }), {
+          status: 200,
+        }),
+      onEvent: (event) => {
+        if (event.type === 'step.text-delta') seen += 1
+      },
+    })
+    await until(() => seen === count, 'the events')
+    const ms = performance.now() - started
+    chat.dispose()
+    return ms
+  }
+  await fold(2000)
+  const few = await fold(8000)
+  const many = await fold(64_000)
+  // Eight times the events: about 8 times the time when linear, 64 when each is checked
+  // against all.
+  assert.ok(many < Math.max(few, 20) * 28, `${few.toFixed(0)} ms -> ${many.toFixed(0)} ms`)
 })

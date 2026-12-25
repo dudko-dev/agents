@@ -685,6 +685,122 @@ test('controller: a second run while one is in flight does not start', async () 
   c.dispose()
 })
 
+/** A run held in a tool call of chat A, with words said to it that it has not taken. */
+const heldRun = async (options: Parameters<typeof createAgentController>[1] = {}) => {
+  const note = noteTool()
+  const c = createAgentController(
+    base(noting('done', 1).model, {
+      tools: { save_note: note.tool },
+      sessionId: 'chat-a',
+      toolApproval: 'auto',
+    }),
+    options,
+  )
+  await ready(c)
+  note.hold()
+  const done = c.run('Note')
+  await until(() => note.written.length === 1, 'the held call')
+  assert.equal(c.send('Queued for A.'), true)
+  return { c, note, done }
+}
+
+/** Another saved chat, whose last run never took a message said to it. */
+const chatB = {
+  sessionId: 'chat-b',
+  messages: [
+    { id: 'b1', role: 'user' as const, content: 'old', pending: false },
+    {
+      id: 'b2',
+      role: 'assistant' as const,
+      content: 'answer',
+      pending: false,
+      queued: [{ id: 'q', text: 'Offered by B.' }],
+    },
+  ],
+}
+
+test('controller: a run stopped by loadChat writes nothing into the chat switched to; the host still hears it', async () => {
+  const heard: string[] = []
+  const { c, note, done } = await heldRun({ onEvent: (e) => heard.push(e.type) })
+  const ofA = c.getSnapshot().messages
+  c.loadChat(chatB)
+  assert.equal(c.send('For B?'), false, 'nothing more is said to the run of A')
+  const loaded = c.getSnapshot()
+  const before = heard.length
+  // The run of A is still winding down: nothing can be sent yet, so nothing is taken.
+  c.sendUndelivered()
+  assert.deepEqual(c.getSnapshot().undelivered, ['Offered by B.'])
+  note.release()
+  assert.equal((await done)?.stopped, true)
+  const s = c.getSnapshot()
+  assert.ok(heard.length > before, 'the host’s onEvent hears the rest of the run')
+  assert.deepEqual(s.messages, loaded.messages)
+  assert.deepEqual(s.events, [])
+  assert.deepEqual(s.steps, [])
+  assert.deepEqual(s.undelivered, ['Offered by B.'], 'what B’s record offered stays')
+  assert.equal(s.isRunning, false)
+  assert.equal(s.isReady, true)
+  // A's words are A's: offered when it is loaded again - once, whether its saved record has them
+  // as queued or not - until they are sent or discarded.
+  assert.ok(ofA.at(-1)?.queued?.some((q) => q.text === 'Queued for A.'))
+  c.loadChat({ sessionId: 'chat-a', messages: ofA })
+  assert.deepEqual(c.getSnapshot().undelivered, ['Queued for A.'])
+  c.loadChat(chatB)
+  assert.deepEqual(c.getSnapshot().undelivered, ['Offered by B.'])
+  c.loadChat({ sessionId: 'chat-a', messages: [] })
+  assert.deepEqual(c.getSnapshot().undelivered, ['Queued for A.'], 'without a saved record')
+  c.discardUndelivered()
+  c.loadChat({ sessionId: 'chat-a', messages: [] })
+  assert.deepEqual(c.getSnapshot().undelivered, [])
+  c.dispose()
+})
+
+test('controller: back in the chat before its stopped run ends, its words are offered there', async () => {
+  const { c, note, done } = await heldRun()
+  c.loadChat(chatB)
+  c.loadChat({ sessionId: 'chat-a', messages: [] })
+  assert.deepEqual(c.getSnapshot().undelivered, [])
+  note.release()
+  await done
+  const s = c.getSnapshot()
+  assert.deepEqual(s.undelivered, ['Queued for A.'])
+  assert.deepEqual(s.messages, [])
+  assert.equal(s.isRunning, false)
+  c.dispose()
+})
+
+test('controller: a run stopped by loadChat before it began keeps its goal for its own chat', async () => {
+  const c = createAgentController(base(plain('never').model, { sessionId: 'chat-a' }))
+  await ready(c)
+  const done = c.run('The goal')
+  c.loadChat({ sessionId: 'chat-b', messages: [] })
+  await done
+  assert.deepEqual(c.getSnapshot().messages, [])
+  assert.deepEqual(c.getSnapshot().undelivered, [])
+  c.loadChat({ sessionId: 'chat-a', messages: [] })
+  assert.deepEqual(c.getSnapshot().undelivered, ['The goal'])
+  // Sent from there: no longer owed.
+  c.sendUndelivered()
+  await until(() => c.getSnapshot().isReady, 'the run of the goal')
+  c.loadChat({ sessionId: 'chat-a', messages: [] })
+  assert.deepEqual(c.getSnapshot().undelivered, [])
+  c.dispose()
+})
+
+test('controller: reset during a run stops it; nothing of it comes into the new conversation', async () => {
+  const { c, note, done } = await heldRun()
+  c.reset()
+  note.release()
+  assert.equal((await done)?.stopped, true)
+  const s = c.getSnapshot()
+  assert.deepEqual([s.messages, s.events, s.undelivered], [[], [], []])
+  assert.equal(s.isReady, true)
+  c.loadChat({ sessionId: 'chat-b', messages: [] })
+  c.loadChat({ sessionId: 'chat-a', messages: [] })
+  assert.deepEqual(c.getSnapshot().undelivered, [], 'dropped with the conversation')
+  c.dispose()
+})
+
 // ── reset, reload, update, loadChat ──────────────────────────────────────
 
 test('controller: reset clears the view and the memory of the session; loadChat switches the session', async () => {

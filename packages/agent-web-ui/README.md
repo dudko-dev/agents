@@ -205,6 +205,10 @@ The contract:
   after a run of it under way, unless `{ stillGone }`, asked right before that, says the chat is
   back or cannot say), and the `agent` getter (the built agent, once ready). They are what `useAgent`
   returns, with the same meaning: see the React package's README.
+- `loadChat` and `reset` stop a run under way, and nothing of it reaches the new view (the
+  `onEvent` option still hears it). What was said to a run that `loadChat` stopped and it never
+  took is offered in `undelivered` when its chat is loaded again, until sent or discarded; `reset`
+  drops it with the conversation.
 - `update(config, { options?, rebuild? })` takes a new config: by default it builds a new agent
   (a `deps` change of `useAgent`), the transcript kept; `rebuild: false` only takes the latest
   config and options and applies what is live (a new `toolApproval.mode`, another store to follow
@@ -333,7 +337,10 @@ The options (`RemoteAgentOptions`):
   plan replaces the earlier one (`remoteEventScope`): delivery is at-least-once.
 - `sessionId` - a session to continue: its stream is replayed, the transcript comes back. 404:
   forgotten; 409 `session_ended`: the next message starts a new one. `onSessionId` is told every
-  change.
+  change. A session forgotten under a turn ends that turn (stopped, the error says why), and the
+  words no turn took come back in `undelivered`. A stream refused with 400 / 401 / 403 is said
+  once and not asked for again until the headers are others, a request is accepted, the session
+  changes, or `reload()`.
 - `pendingApprovals` - a call the server's policy asks about parks the turn; `approve(id)` /
   `deny(id, reason)` post `{ approved }` to `POST /sessions/:id/answers/:requestId` (no
   `remember`: every call is decided on its own on a server). `stop()` is
@@ -660,9 +667,9 @@ const blocksOf = (text: string, pending: boolean): MarkdownBlock[] =>
 ```
 
 What it reads: paragraphs with their line breaks, headings, lists (nested, at most 9 levels),
-fenced code (at any indentation), quotes, rules, GFM tables, `**bold**`, `*italic*`,
-`~~struck~~`, `` `code` ``, links and bare `http(s)` URLs. While an answer is written
-(`parseMarkdownStreaming`) nothing already drawn changes its kind or gets shorter: the last line
+fenced code (at any indentation), quotes, rules, GFM tables (at most 64 columns),
+`**bold**`, `*italic*`, `~~struck~~`, `` `code` ``, links and bare `http(s)` URLs. While an answer
+is written (`parseMarkdownStreaming`) nothing already drawn changes its kind or gets shorter: the last line
 waits while it is only markers, emphasis open at the end is drawn closed, a link is its words
 until its address is whole, and the finished blocks are kept as the same objects.
 
