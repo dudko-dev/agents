@@ -515,9 +515,19 @@ class LocalSearchIndex {
         overCap++;
         continue;
       }
-      final read = await _read(c);
+      final _Read? read;
+      try {
+        read = await _read(c);
+      } catch (_) {
+        if (c.kind != 'file') rethrow;
+        continue; // The store failed, which says nothing about the file: tried again.
+      }
       if (generation != _generation) return false;
-      if (read == null) continue;
+      if (read == null) {
+        // Nothing there to read: not read again while it stands as it was (memory only).
+        _skipped[c.key] = (sig: c.sig, chars: 0);
+        continue;
+      }
       stay.add(c.storeKey);
       if (read.chunks.isEmpty) {
         await _skip(c, 0);
@@ -570,16 +580,11 @@ class LocalSearchIndex {
     partial: partial,
   );
 
-  /// A candidate read and chunked, or null when it cannot be read (it is tried again).
+  /// A candidate read and chunked, or null when its source gives nothing for it.
   Future<_Read?> _read(_Candidate c) async {
     const nothing = (chunks: <Chunk>[], chars: 0, partial: false);
     if (c.kind == 'file') {
-      final SearchFileRecord? file;
-      try {
-        file = await sources.readFile(c.name);
-      } catch (_) {
-        return null;
-      }
+      final file = await sources.readFile(c.name);
       if (file == null) return null;
       final text = fileText(file);
       if (text == null || text.trim().isEmpty) return nothing;

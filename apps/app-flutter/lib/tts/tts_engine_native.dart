@@ -2,8 +2,9 @@
 // model against its pinned SHA-256 (the phonemes' data too), opens its ONNX parts as ONNX Runtime
 // sessions on the CPU (`ort_ffi.dart`, the library opened with its telemetry off first) and runs
 // the model's loop there (`sayers.dart`), the phonemes made there as well. Stop, or a piece past
-// its bound, ends the isolate (the next piece starts it again). A file that is not its pinned self
-// is deleted and the model reported missing.
+// its bound, closes the isolate: it stops before its next run, releases its sessions and ends
+// (`engine_isolate.dart`); the next piece starts another. A file that is not its pinned self is
+// deleted and the model reported missing.
 
 import 'dart:async';
 import 'dart:io';
@@ -13,6 +14,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:dudko_agent/dudko_agent.dart' show AbortError, AbortSignal;
 
+import '../ondevice/engine_isolate.dart';
 import '../search/device/catalog.dart';
 import '../search/device/engine_native.dart' show deleteBroken, ortLibraryPath;
 import '../search/device/ort_ffi.dart';
@@ -33,32 +35,28 @@ class _NativeTtsEngine implements TtsEngine {
   final DeviceTtsModel model;
   final FileModelStore store;
   final Future<G2pAssets> Function() assets;
-  Isolate? _isolate;
-  SendPort? _to;
-  ReceivePort? _from;
+  EngineIsolate? _engine;
+  Completer<void>? _ready;
   Future<void>? _starting;
   var _next = 0;
   final _waiting = <int, Completer<SaidAudio>>{};
 
   Future<void> _start() async {
-    final from = ReceivePort();
-    _from = from;
-    final ready = Completer<SendPort>();
-    from.listen((Object? message) {
+    final ready = _ready = Completer<void>();
+    // Closed while starting: the error is the caller's, at the await below.
+    ready.future.ignore();
+    final engine = EngineIsolate((Object? message) {
       if (message == null) {
-        if (!ready.isCompleted) ready.completeError(const TtsEngineError('failed'));
         _fail('failed');
         return;
       }
-      if (message is SendPort) {
-        ready.complete(message);
+      if (message is! Map) return;
+      if (message['op'] == 'ready') {
+        if (!ready.isCompleted) ready.complete();
         return;
       }
-      if (message is! Map) return;
       if (message['op'] == 'dead') {
-        final kind = message['kind'] as String? ?? 'failed';
-        if (!ready.isCompleted) ready.completeError(TtsEngineError(kind));
-        _fail(kind);
+        _fail(message['kind'] as String? ?? 'failed');
         return;
       }
       final c = _waiting.remove(message['id']);
@@ -70,6 +68,7 @@ class _NativeTtsEngine implements TtsEngine {
         c.completeError(const TtsEngineError('failed'));
       }
     });
+    _engine = engine;
     final lib = ortLibraryPath();
     if (lib == null) throw const TtsEngineError('failed');
     final a = await assets();
@@ -77,32 +76,29 @@ class _NativeTtsEngine implements TtsEngine {
       for (final f in model.files)
         fileKey(f): (path: store.pathOf(fileUrl(model, f)), sha256: f.sha256),
     };
-    _isolate = await Isolate.spawn(
+    await engine.spawn(
       _ttsMain,
-      (
-        from.sendPort,
+      (out) => (
+        out,
         lib,
         model.id,
         files,
         TransferableTypedData.fromList([a.rules]),
         TransferableTypedData.fromList([a.tagger]),
       ),
-      errorsAreFatal: true,
-      onExit: from.sendPort,
     );
-    _to = await ready.future;
+    await ready.future;
   }
 
   void _fail(String kind) {
+    final ready = _ready;
+    if (ready != null && !ready.isCompleted) ready.completeError(TtsEngineError(kind));
     for (final c in _waiting.values) {
       c.completeError(TtsEngineError(kind));
     }
     _waiting.clear();
-    _isolate?.kill(priority: Isolate.immediate);
-    _isolate = null;
-    _to = null;
-    _from?.close();
-    _from = null;
+    _engine?.close();
+    _engine = null;
     _starting = null;
     if (kind == 'missing') unawaited(deleteBroken(model, store));
   }
@@ -115,7 +111,7 @@ class _NativeTtsEngine implements TtsEngine {
     required AbortSignal signal,
   }) async {
     if (signal.aborted) throw signal.reason ?? AbortError();
-    if (_to == null) {
+    if (_engine == null || !(_ready?.isCompleted ?? false)) {
       _starting ??= _start();
       try {
         await _starting;
@@ -135,7 +131,7 @@ class _NativeTtsEngine implements TtsEngine {
 
     final bound = Timer(sayBound(text.length), () => stop(const TtsEngineError('timeout')));
     final off = signal.addListener(() => stop(signal.reason ?? AbortError()));
-    _to!.send({'id': id, 'text': text, 'voice': voice, 'language': language});
+    _engine!.send({'id': id, 'text': text, 'voice': voice, 'language': language});
     try {
       return await c.future;
     } finally {
@@ -161,7 +157,7 @@ void _ttsMain(
     TransferableTypedData,
   )
   args,
-) async {
+) => serveEngine(args.$1, (inbox) async {
   final (out, lib, modelId, files, rules, tagger) = args;
   final Sayer sayer;
   try {
@@ -171,14 +167,14 @@ void _ttsMain(
     for (final MapEntry(key: key, value: f) in files.entries) {
       if (!File(f.path).existsSync()) {
         out.send({'op': 'dead', 'kind': 'missing'});
-        return;
+        return null;
       }
       final small = !key.endsWith('.onnx');
       final b = small ? await File(f.path).readAsBytes() : null;
       final got = b != null ? sha256.convert(b).toString() : await _sha256Of(f.path);
       if (got != f.sha256) {
         out.send({'op': 'dead', 'kind': 'missing'});
-        return;
+        return null;
       }
       if (b != null) bytes[key] = b;
     }
@@ -189,7 +185,7 @@ void _ttsMain(
     final sessions = NativeSttSessions(ort, {
       for (final MapEntry(:key, :value) in ttsParts(model).entries)
         key: ort.createSession(env, files[fileKey(value)]!.path, threads: threads),
-    });
+    }, before: inbox.heard);
     final assets = (
       rules: rules.materialize().asUint8List(),
       tagger: tagger.materialize().asUint8List(),
@@ -202,12 +198,10 @@ void _ttsMain(
     );
   } catch (_) {
     out.send({'op': 'dead', 'kind': 'failed'});
-    return;
+    return null;
   }
-  final inbox = ReceivePort();
-  out.send(inbox.sendPort);
-  await for (final message in inbox) {
-    if (message is! Map) continue;
+  out.send({'op': 'ready'});
+  return (message) async {
     final id = message['id'];
     try {
       final said = await sayer.say(
@@ -223,5 +217,5 @@ void _ttsMain(
     } catch (_) {
       out.send({'id': id, 'error': 'failed'});
     }
-  }
-}
+  };
+});

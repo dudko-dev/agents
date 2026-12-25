@@ -309,7 +309,7 @@ void main() {
       expect(b.files!.ok, isTrue);
     }
     final withKeys = openBackup(made['v1_keys.zip']!, builtinSkills: builtin);
-    final plain = decryptKeys(
+    final plain = await decryptKeys(
       withKeys.keys!.value!,
       passphrase,
       withKeys.manifest.id,

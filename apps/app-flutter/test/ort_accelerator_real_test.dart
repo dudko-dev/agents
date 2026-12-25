@@ -8,7 +8,8 @@
 // of 255 on average - stricter than the app's own picture fixture (`lcm_run.json`: under 4). With
 // DUDKO_E5_ROOT holding e5's float16 weights (checked by their pinned SHA-256), they run on this
 // machine's plan (CoreML on macOS, which must take them; the CPU on Linux) and on the CPU: the
-// same vectors.
+// same vectors. And on the same library, models made by the test: closing an engine frees its
+// model (`support/ort_release.dart`).
 @TestOn('linux || mac-os')
 library;
 
@@ -26,8 +27,11 @@ import 'package:dudko_agent_app/search/device/ort_ffi.dart';
 import 'package:dudko_agent_app/search/device/store_native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/ort_release.dart';
+
 void main() {
   final lib = Platform.environment['DUDKO_ORT_LIBRARY'];
+  releaseTests(lib);
   final vae = Platform.environment['DUDKO_LCM_VAE'];
   final e5Root = Platform.environment['DUDKO_E5_ROOT'];
   final e5 = e5Root == null

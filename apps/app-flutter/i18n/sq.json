@@ -283,5 +283,16 @@
   "fl.storage.deleteFailedTitle": "Jo gjithçka u fshi",
   "fl.storage.deleteFailed": "Një pjesë e të dhënave nuk u fshi dot: {error}. Të provohet përsëri?",
   "fl.storage.folder": "Skedarët e të dhënave ndodhen në këtë dosje: {folder}",
-  "fl.storage.exportTooLarge": "Të dhënat janë shumë të mëdha për t’u ruajtur si një kopje e vetme. Kopjo këtë dosje me dorë: {folder}"
+  "fl.storage.exportTooLarge": "Të dhënat janë shumë të mëdha për t’u ruajtur si një kopje e vetme. Kopjo këtë dosje me dorë: {folder}",
+  "fl.link.serverTitle": "Të lidhet me këtë server?",
+  "fl.link.serverText": "Lidhja që hapët i kërkon aplikacionit të lidhet me një agjent në këtë server: {address}. Ajo që shkruani do t’i dërgohej. Lidhuni vetëm nëse i besoni.",
+  "fl.link.mcpTitle": "Të shtohet ky server MCP?",
+  "fl.link.mcpText": "Lidhja që hapët i kërkon aplikacionit të shtojë një server MCP: {address}. Asistenti mund t’i dërgojë atë që shkruani. Shtojeni vetëm nëse i besoni.",
+  "fl.mcp.plainHttpTitle": "Të shtohet një server pa enkriptim?",
+  "fl.mcp.plainHttp": "{address} përdor http, jo https, dhe nuk është në rrjetin tuaj: ajo që i dërgohet mund të lexohet dhe të ndryshohet rrugës.",
+  "fl.mcp.notAdded": "Serveri nuk u shtua.",
+  "fl.mcp.loadFailed": "Serverat MCP të ruajtur nuk u lexuan dot, ndaj nuk janë lidhur të gjithë.",
+  "fl.delete.left": "ende në këtë pajisje: {what}",
+  "fl.delete.leftKeys": "çelësat API të ruajtur",
+  "fl.delete.leftMcp": "cilësimet dhe hyrjet e serverave MCP"
 }

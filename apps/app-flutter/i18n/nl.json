@@ -283,5 +283,16 @@
   "fl.storage.deleteFailedTitle": "Niet alles is verwijderd",
   "fl.storage.deleteFailed": "Een deel van de gegevens kon niet worden verwijderd: {error}. Opnieuw proberen?",
   "fl.storage.folder": "De gegevensbestanden staan in deze map: {folder}",
-  "fl.storage.exportTooLarge": "De gegevens zijn te groot om als één kopie te bewaren. Kopieer deze map met de hand: {folder}"
+  "fl.storage.exportTooLarge": "De gegevens zijn te groot om als één kopie te bewaren. Kopieer deze map met de hand: {folder}",
+  "fl.link.serverTitle": "Verbinden met deze server?",
+  "fl.link.serverText": "De link die je hebt geopend vraagt de app om verbinding te maken met een agent op deze server: {address}. Wat je typt, wordt ernaartoe gestuurd. Verbind alleen als je hem vertrouwt.",
+  "fl.link.mcpTitle": "Deze MCP-server toevoegen?",
+  "fl.link.mcpText": "De link die je hebt geopend vraagt de app om een MCP-server toe te voegen: {address}. De assistent kan er naartoe sturen wat je typt. Voeg hem alleen toe als je hem vertrouwt.",
+  "fl.mcp.plainHttpTitle": "Een server zonder versleuteling toevoegen?",
+  "fl.mcp.plainHttp": "{address} gebruikt http, niet https, en staat niet op je eigen netwerk: wat ernaartoe wordt gestuurd, kan onderweg worden gelezen en gewijzigd.",
+  "fl.mcp.notAdded": "De server is niet toegevoegd.",
+  "fl.mcp.loadFailed": "Je opgeslagen MCP-servers konden niet worden gelezen, dus niet allemaal zijn ze verbonden.",
+  "fl.delete.left": "nog op dit apparaat: {what}",
+  "fl.delete.leftKeys": "opgeslagen API-sleutels",
+  "fl.delete.leftMcp": "instellingen en aanmeldingen van MCP-servers"
 }

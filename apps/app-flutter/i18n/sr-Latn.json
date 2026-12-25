@@ -290,5 +290,16 @@
   "fl.storage.deleteFailedTitle": "Nije sve obrisano",
   "fl.storage.deleteFailed": "Deo podataka nije bilo moguće obrisati: {error}. Pokušati ponovo?",
   "fl.storage.folder": "Datoteke sa podacima nalaze se u ovom folderu: {folder}",
-  "fl.storage.exportTooLarge": "Podataka je previše da bi se sačuvali u jednoj kopiji. Kopirajte ovaj folder ručno: {folder}"
+  "fl.storage.exportTooLarge": "Podataka je previše da bi se sačuvali u jednoj kopiji. Kopirajte ovaj folder ručno: {folder}",
+  "fl.link.serverTitle": "Povezati se sa ovim serverom?",
+  "fl.link.serverText": "Link koji ste otvorili traži da se aplikacija poveže sa agentom na ovom serveru: {address}. Ono što ukucate slalo bi se njemu. Povežite se samo ako mu verujete.",
+  "fl.link.mcpTitle": "Dodati ovaj MCP server?",
+  "fl.link.mcpText": "Link koji ste otvorili traži da aplikacija doda MCP server: {address}. Asistent može da mu šalje ono što ukucate. Dodajte ga samo ako mu verujete.",
+  "fl.mcp.plainHttpTitle": "Dodati server bez šifrovanja?",
+  "fl.mcp.plainHttp": "{address} koristi http, a ne https, i nije na vašoj mreži: ono što mu se šalje može usput da se pročita i izmeni.",
+  "fl.mcp.notAdded": "Server nije dodat.",
+  "fl.mcp.loadFailed": "Sačuvani MCP serveri nisu mogli da se pročitaju, pa nisu svi povezani.",
+  "fl.delete.left": "još na ovom uređaju: {what}",
+  "fl.delete.leftKeys": "sačuvani API ključevi",
+  "fl.delete.leftMcp": "podešavanja i prijave MCP servera"
 }

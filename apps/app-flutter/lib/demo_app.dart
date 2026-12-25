@@ -55,6 +55,7 @@ import 'engines/js.dart';
 import 'engines/pdf_engine.dart';
 import 'files/pdf.dart';
 import 'engines/sql.dart';
+import 'mcp_address.dart';
 import 'mcp_apps.dart';
 import 'mcp_screen.dart';
 import 'page_context_option.dart';
@@ -76,7 +77,7 @@ import 'pictures/pictures_ui.dart';
 import 'search/tools.dart';
 import 'backup/backup_section.dart';
 import 'backup/io.dart';
-import 'backup/keys.dart' show DeriveKey, pbkdf2Sha256;
+import 'backup/keys.dart' show DeriveKey, deriveBackupKey;
 import 'privacy/consent.dart';
 import 'privacy/privacy_ui.dart';
 import 'settings/agent_config.dart';
@@ -116,6 +117,7 @@ class DemoDeps {
     this.audioPlayer,
     this.voiceWords,
     this.options = const {},
+    this.linked = const {},
     this.createAgentWith,
     this.pickSkillFile,
     this.saveBackup,
@@ -214,6 +216,10 @@ class DemoDeps {
 
   /// Start-up options: `backend`, `ask`, `preset`, `theme`, `lang`, `mcp`, `mcpTry`.
   final Map<String, String> options;
+
+  /// The names of [options] that came from the page's address - a link anybody can write - and
+  /// not from the build.
+  final Set<String> linked;
 
   /// Builds the agent (a test's scripted one).
   final Future<Agent> Function(AgentConfig config)? createAgentWith;
@@ -337,6 +343,13 @@ class DemoAppState extends State<DemoApp> {
         : null,
     server: _deps.distribution.serverMode,
   );
+
+  /// A link's `backend`, in use for this visit: its address, and the choice saved before it,
+  /// which the link never replaces (`_kept`).
+  ({String address, String id, String backend})? _link;
+
+  /// What a link asks for was put to the person (once a visit).
+  bool _linkAsked = false;
   final _navigator = GlobalKey<NavigatorState>();
   final _messenger = GlobalKey<ScaffoldMessengerState>();
   final _screensKey = GlobalKey<NavigatorState>();
@@ -417,7 +430,7 @@ class DemoAppState extends State<DemoApp> {
     readLast: () => readLastBackup(_deps.storage.settings),
     writeLast: (at) => writeLastBackup(_deps.storage.settings, at),
     onRestored: _restart,
-    derive: _deps.backupDerive ?? pbkdf2Sha256,
+    derive: _deps.backupDerive ?? deriveBackupKey,
   );
 
   /// Why the last Undo of a memory card did not go through, by the card.
@@ -442,6 +455,7 @@ class DemoAppState extends State<DemoApp> {
     super.initState();
     _stopHearingStorageFull = StorageFull.listen(_tellStorageFull);
     _deps.mcp.addListener(_changed);
+    if (_deps.mcp case final AppMcpServers mcp) mcp.askPlainHttp = _askPlainHttp;
     _deps.device?.addListener(_changed);
     _deps.models?.addListener(_changed);
     // Search by meaning's model on this device: its state read now, and followed - a model
@@ -490,7 +504,13 @@ class DemoAppState extends State<DemoApp> {
       'lang': ?o['lang'],
     });
     // A store build has no agent on a server: its start-up option is not read.
-    final backend = _deps.distribution.serverMode ? o['backend'] : null;
+    var backend = _deps.distribution.serverMode ? o['backend'] : null;
+    // A link's address is not the person's: asked about below, and never kept.
+    String? linkBackend;
+    if (backend != null && _deps.linked.contains('backend')) {
+      linkBackend = backend;
+      backend = null;
+    }
     if (backend != null) choice = choice.copyWith(id: serverModelOptionId, backend: backend);
     // The words of the language kept, read before the first screen is drawn in it.
     await loadAppLanguage(settings.lang);
@@ -501,7 +521,7 @@ class DemoAppState extends State<DemoApp> {
       _savedKeys = saved;
       _loaded = true;
     });
-    unawaited(_loadMcp());
+    final mcpLoaded = _loadMcp();
     if (_deps.storageFailed) WidgetsBinding.instance.addPostFrameCallback((_) => _tellStorage());
     if (backend != null) {
       _connectServer(backend, ask: o['ask']);
@@ -509,6 +529,12 @@ class DemoAppState extends State<DemoApp> {
       _apply();
     }
     if (o['mcp'] != null) WidgetsBinding.instance.addPostFrameCallback((_) => _openMcp());
+    if (!_linkAsked) {
+      _linkAsked = true;
+      unawaited(_askForLink(linkBackend, mcpLoaded));
+    } else {
+      unawaited(mcpLoaded);
+    }
     if (_deps.listOnOpen) {
       for (final p in _cloudConnected) {
         if (_listings.of(p) == null) unawaited(_refresh(p).catchError((Object _) {}));
@@ -765,12 +791,114 @@ class DemoAppState extends State<DemoApp> {
     return askConsent(context, r, openLink: _openLink);
   }
 
-  Future<void> _loadMcp() async {
-    await _deps.mcp.load();
-    final add = _deps.options['mcp'];
-    if (add != null && add != 'open' && _deps.mcp.server('demo') == null) {
-      await _deps.mcp.add(McpServerSpec(name: 'demo', url: add, protocol: 'auto'));
+  /// The saved MCP servers read and connected, and the build's own added. False when what was
+  /// saved could not be read (said to the person; nothing is added over it then).
+  Future<bool> _loadMcp() async {
+    try {
+      await _deps.mcp.load();
+    } catch (e, st) {
+      // The type alone: a damaged record's text may be part of the message.
+      developer.log(
+        'The saved MCP servers could not be read: ${e.runtimeType}',
+        name: 'mcp',
+        stackTrace: st,
+      );
+      WidgetsBinding.instance.addPostFrameCallback((_) => _tellMcpUnread());
+      return false;
     }
+    final add = _deps.options['mcp'];
+    if (add != null && add != 'open' && !_deps.linked.contains('mcp')) await _addDemo(add);
+    return true;
+  }
+
+  void _tellMcpUnread() {
+    if (!mounted) return;
+    _messenger.currentState?.showSnackBar(
+      SnackBar(content: Text(tr('fl.mcp.loadFailed')), duration: const Duration(seconds: 12)),
+    );
+  }
+
+  /// The start-up option `mcp`'s address as the server `demo`, unless there is one.
+  Future<void> _addDemo(String url) async {
+    final mcp = _deps.mcp;
+    if (mcp.server('demo') != null) return;
+    final spec = McpServerSpec(name: 'demo', url: url, protocol: 'auto');
+    await (mcp is AppMcpServers ? mcp.addAllowed(spec) : mcp.add(spec));
+  }
+
+  /// What a link asks for that reaches another machine, put to the person: its `backend`, then
+  /// its `mcp` address.
+  Future<void> _askForLink(String? backend, Future<bool> mcpLoaded) async {
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    if (backend != null) await _askLinkServer(backend);
+    final add = _deps.options['mcp'];
+    if (await mcpLoaded && add != null && _deps.linked.contains('mcp') && mounted) {
+      await _askLinkMcp(add);
+    }
+  }
+
+  /// A link's `backend`: connected to for this visit, never kept as the person's choice. An
+  /// address that is not the one saved is shown and asked about first.
+  Future<void> _askLinkServer(String address) async {
+    final url = address.trim();
+    if (serverOriginOf(url) == null) {
+      setState(() => _problem = tr('fl.server.httpsOnly'));
+      return;
+    }
+    if (url != _choice.backend.trim()) {
+      final context = _navigator.currentContext;
+      if (context == null) return;
+      final yes = await confirmDialog(
+        context,
+        title: tr('fl.link.serverTitle'),
+        text: tr('fl.link.serverText', {'address': url}),
+        confirm: tr('key.connect'),
+      );
+      if (!yes || !mounted) return;
+    }
+    _link = (address: url, id: _choice.id, backend: _choice.backend);
+    setState(() => _choice = _choice.copyWith(id: serverModelOptionId, backend: url));
+    _connectServer(url, ask: _deps.options['ask']);
+    unawaited(_keysChanged());
+  }
+
+  /// A link's `mcp` address: added as the server `demo`, and kept, only on the person's yes.
+  Future<void> _askLinkMcp(String url) async {
+    if (url == 'open' || mcpServerUrlProblem(url, McpAuthKind.none) != null) return;
+    if (_deps.mcp.server('demo') != null || _deps.mcp.servers.any((s) => s.spec.url == url)) return;
+    final context = _navigator.currentContext;
+    if (context == null) return;
+    final yes = await confirmDialog(
+      context,
+      title: tr('fl.link.mcpTitle'),
+      text: [
+        tr('fl.link.mcpText', {'address': url}),
+        if (plainHttpBeyondLocal(url)) tr('fl.mcp.plainHttp', {'address': url}),
+      ].join('\n\n'),
+      confirm: tr('mcp.add'),
+    );
+    if (yes && mounted) await _addDemo(url);
+  }
+
+  /// A server on another machine over plain `http`: said, and added only on a yes.
+  Future<bool> _askPlainHttp(String url) async {
+    final context = _navigator.currentContext;
+    if (context == null || !mounted) return false;
+    return confirmDialog(
+      context,
+      title: tr('fl.mcp.plainHttpTitle'),
+      text: tr('fl.mcp.plainHttp', {'address': url}),
+      confirm: tr('mcp.add'),
+    );
+  }
+
+  /// [c] as it is kept: a link's server is for this visit alone, so while the address is still
+  /// the link's, what was saved before it stays.
+  ModelChoice _kept(ModelChoice c) {
+    final link = _link;
+    if (link == null || c.backend != link.address) return c;
+    return c.copyWith(backend: link.backend, id: c.id == serverModelOptionId ? link.id : c.id);
   }
 
   /// Which keys are in the vault, for the provider and endpoint each model names. Asked of the
@@ -1726,7 +1854,9 @@ class DemoAppState extends State<DemoApp> {
       _choice = next;
       _problem = null;
     });
-    unawaited(_store.saveModel(next));
+    // Another address typed: the link's is no longer in use.
+    if (next.backend != _link?.address) _link = null;
+    unawaited(_store.saveModel(_kept(next)));
     // A key is bound to its endpoint: another address is another key.
     if (endpointChanged) {
       unawaited(_keysChanged());
@@ -1745,7 +1875,11 @@ class DemoAppState extends State<DemoApp> {
       _choice = _choice.copyWith(id: id);
       _problem = null;
     });
-    unawaited(_store.saveModel(_choice));
+    // A model the person picks while on a link's server is theirs to keep.
+    if (_link case final link? when id != serverModelOptionId) {
+      _link = (address: link.address, id: id, backend: link.backend);
+    }
+    unawaited(_store.saveModel(_kept(_choice)));
     if (_model.runtime == ModelRuntime.server) {
       // The chat stays on its agent until a server is connected.
       return;
@@ -1967,7 +2101,7 @@ class DemoAppState extends State<DemoApp> {
       sessions[url] = id;
     }
     _choice = _choice.copyWith(sessions: sessions);
-    unawaited(_store.saveModel(_choice));
+    unawaited(_store.saveModel(_kept(_choice)));
   }
 
   void _disconnectServer() {
@@ -1986,10 +2120,13 @@ class DemoAppState extends State<DemoApp> {
     openSettings('mcp');
     final tryTool = _deps.options['mcpTry'];
     if (tryTool == null) return;
+    // A link never calls a tool by itself: it picks it, and the person presses Call.
+    final call = !_deps.linked.contains('mcp') && !_deps.linked.contains('mcpTry');
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => _screensKey.currentState?.push(
         MaterialPageRoute<void>(
-          builder: (_) => McpScreen(servers: _deps.mcp, tryAtStart: 'demo__$tryTool'),
+          builder: (_) =>
+              McpScreen(servers: _deps.mcp, tryAtStart: 'demo__$tryTool', callAtStart: call),
         ),
       ),
     );
@@ -2025,6 +2162,9 @@ class DemoAppState extends State<DemoApp> {
     _stopHearingStorageFull?.call();
     _searchIndex.dispose();
     _deps.mcp.removeListener(_changed);
+    if (_deps.mcp case final AppMcpServers mcp when mcp.askPlainHttp == _askPlainHttp) {
+      mcp.askPlainHttp = null;
+    }
     _deps.device?.removeListener(_changed);
     _deps.models?.removeListener(_changed);
     _deps.embeddingModel?.removeListener(_embeddingModelChanged);
@@ -2169,6 +2309,7 @@ class DemoAppState extends State<DemoApp> {
   /// MCP servers - as the app's page reload does.
   Future<void> _restart() async {
     _disconnectServer();
+    _link = null;
     await _facts.reload();
     await _skills.reload();
     if (!mounted) return;
@@ -2258,13 +2399,44 @@ class DemoAppState extends State<DemoApp> {
     }
   }
 
+  /// Every secret of the two vaults, removed. What would not go is named in the error it throws
+  /// (`_deleteEverything` says it and offers to try again).
   Future<void> _forgetKeys() async {
-    for (final b in await _keys.bindings().catchError((Object _) => <CredentialBinding>[])) {
-      await _keys.deleteKey(b.ref);
-    }
+    // The servers first: their connections are closed, their headers and sign-ins removed. A
+    // removal that fails is judged by the sweep below.
     for (final s in [..._deps.mcp.servers]) {
-      await _deps.mcp.remove(s.spec.name);
+      await _deps.mcp.remove(s.spec.name).catchError((Object _) {});
     }
+    try {
+      for (final b in await _keys.bindings()) {
+        await _keys.deleteKey(b.ref);
+      }
+    } catch (_) {
+      // Judged by the sweep too.
+    }
+    // Whatever else either vault holds, a record that could not be read among it.
+    final left = [
+      if (!await _emptied(_deps.vault)) tr('fl.delete.leftKeys'),
+      if (!await _emptied(_deps.mcp.vault)) tr('fl.delete.leftMcp'),
+    ];
+    if (left.isNotEmpty) throw _SecretsLeft(left.join(', '));
+  }
+
+  /// False when something of [vault] could not be listed or removed.
+  static Future<bool> _emptied(SecretVault vault) async {
+    var all = true;
+    try {
+      for (final id in await vault.listSecretIds()) {
+        try {
+          await vault.deleteSecret(id);
+        } catch (_) {
+          all = false;
+        }
+      }
+    } catch (_) {
+      return false;
+    }
+    return all;
   }
 
   /// The page after everything was deleted: every store read again (empty), the settings back to
@@ -2280,6 +2452,7 @@ class DemoAppState extends State<DemoApp> {
     setState(() {
       _settings = DemoSettings();
       _choice = const ModelChoice();
+      _link = null;
       _controller = null;
       _source = null;
       _activeId = null;
@@ -2485,6 +2658,9 @@ class DemoAppState extends State<DemoApp> {
             onDeviceStart: _apply,
             serverConnected: _controller is RemoteAgentController,
             onConnectServer: (address) {
+              // The person's own press: the address is theirs now, a link's too.
+              _link = null;
+              unawaited(_store.saveModel(_choice));
               if (_choice.id != serverModelOptionId) _selectModel(serverModelOptionId);
               _connectServer(address);
               if (_source != null) setState(() => _stack = []);
@@ -2534,12 +2710,21 @@ class DemoAppState extends State<DemoApp> {
       _setChoice(_choice.copyWith(regions: {..._choice.regions, type: region}));
     }
     final spec = modelSpecOf(option, _choice);
-    await _keys.saveKey(
-      ref: option.credentialRef!,
-      providerType: type,
-      baseURL: spec?.baseURL,
-      apiKey: key,
-    );
+    // A keychain that refuses (a build not signed for it, a locked keyring) is said: nothing
+    // below may treat the key as saved.
+    try {
+      await _keys.saveKey(
+        ref: option.credentialRef!,
+        providerType: type,
+        baseURL: spec?.baseURL,
+        apiKey: key,
+      );
+    } on CredentialRefused catch (e) {
+      return e.message;
+    } catch (e) {
+      developer.log('The key could not be saved: ${e.runtimeType}', name: 'vault');
+      return tr('fl.key.saveFailed');
+    }
     await _listings.put(listing);
     await _keysChanged();
     if (!mounted) return null;
@@ -2968,36 +3153,40 @@ class DemoAppState extends State<DemoApp> {
     final provider = on || (saved == deviceProvider && device != null)
         ? saved
         : resolveEmbeddingProvider(chosen: saved, operator: _inUse?.id, connected: connected);
-    if (_settings.localSearch) unawaited(_searchIndex.refresh().catchError((Object _) {}));
-    return SemanticSearch(
-      on: on,
-      connected: connected,
-      provider: provider,
-      // The model saved belongs to the provider saved: another provider shown starts at its own.
-      model: provider == saved ? _settings.semanticModel : '',
-      stopped: SemanticOff.decode(_settings.semanticOff),
-      listingOf: (id) {
-        final l = _listings.of(id);
-        return l == null ? null : (models: l.models, unread: l.embeddingsUnread);
-      },
-      settled: (id) => _listings.of(id) != null && !_listings.isReading(id),
-      nameOf: _nameOf,
-      progress: _searchIndex.progress,
-      onSuggest: (id, model) => _update({'semanticProvider': id, 'semanticModel': model}),
-      onTurnOn: (id, model) => unawaited(_semanticTo(id, model)),
-      onOff: () => _update({'semanticSearch': false, 'semanticOff': ''}),
-      onRefresh: (id) => unawaited(_refresh(id).catchError((Object _) {})),
-      onStop: _searchIndex.pause,
-      onResume: _searchIndex.resume,
-      onRetry: _searchIndex.retry,
-      device: device == null
-          ? null
-          : DeviceChoice(
-              controller: device,
-              runtimeNote: deviceRuntimeNote,
-              keptWhere: deviceKeptWhere,
-              onOpenLink: (href) => _openLink(href),
-            ),
+    // Read the files and chats once when the section is shown, never at each build.
+    return _WhenShown(
+      enabled: _settings.localSearch,
+      run: () => unawaited(_searchIndex.refresh().catchError((Object _) {})),
+      child: SemanticSearch(
+        on: on,
+        connected: connected,
+        provider: provider,
+        // The model saved belongs to the provider saved: another provider shown starts at its own.
+        model: provider == saved ? _settings.semanticModel : '',
+        stopped: SemanticOff.decode(_settings.semanticOff),
+        listingOf: (id) {
+          final l = _listings.of(id);
+          return l == null ? null : (models: l.models, unread: l.embeddingsUnread);
+        },
+        settled: (id) => _listings.of(id) != null && !_listings.isReading(id),
+        nameOf: _nameOf,
+        progress: _searchIndex.progress,
+        onSuggest: (id, model) => _update({'semanticProvider': id, 'semanticModel': model}),
+        onTurnOn: (id, model) => unawaited(_semanticTo(id, model)),
+        onOff: () => _update({'semanticSearch': false, 'semanticOff': ''}),
+        onRefresh: (id) => unawaited(_refresh(id).catchError((Object _) {})),
+        onStop: _searchIndex.pause,
+        onResume: _searchIndex.resume,
+        onRetry: _searchIndex.retry,
+        device: device == null
+            ? null
+            : DeviceChoice(
+                controller: device,
+                runtimeNote: deviceRuntimeNote,
+                keptWhere: deviceKeptWhere,
+                onOpenLink: (href) => _openLink(href),
+              ),
+      ),
     );
   }
 
@@ -3602,4 +3791,41 @@ class _ScreenRoute extends PageRoute<void> {
   @override
   Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> _) =>
       _child;
+}
+
+/// Secrets "Delete everything" could not remove: [what] is still on this device.
+class _SecretsLeft implements Exception {
+  const _SecretsLeft(this.what);
+  final String what;
+  @override
+  String toString() => tr('fl.delete.left', {'what': what});
+}
+
+/// Calls [run] when it is first shown with [enabled] true, and each time [enabled] turns true
+/// while it is shown - not at each build.
+class _WhenShown extends StatefulWidget {
+  const _WhenShown({required this.enabled, required this.run, required this.child});
+  final bool enabled;
+  final VoidCallback run;
+  final Widget child;
+
+  @override
+  State<_WhenShown> createState() => _WhenShownState();
+}
+
+class _WhenShownState extends State<_WhenShown> {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.enabled) widget.run();
+  }
+
+  @override
+  void didUpdateWidget(_WhenShown old) {
+    super.didUpdateWidget(old);
+    if (widget.enabled && !old.enabled) widget.run();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

@@ -3,7 +3,7 @@
 // envelope and the same cryptography (pointycastle, MIT, in place of WebCrypto):
 //
 // - PBKDF2 with HMAC-SHA-256, [KeyKdf.iterations] rounds, a random 16-byte salt per backup, makes
-//   a 256-bit AES-GCM key;
+//   a 256-bit AES-GCM key - off the UI thread (`derive.dart`: it is seconds of work);
 // - AES-GCM with a random 12-byte IV and its 128-bit tag: a wrong passphrase, or a changed byte of
 //   the salt, the IV or the ciphertext, opens nothing (one refusal for all of them);
 // - the additional data binds the keys to the backup they were made with (its manifest's random
@@ -17,6 +17,7 @@
 // differently - on another device, or in the web app - opens the same keys. Backups made before
 // this normalised nothing, so a passphrase that is not NFC is also tried as it was typed.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
@@ -24,6 +25,10 @@ import 'dart:typed_data';
 import 'package:unorm_dart/unorm_dart.dart' as unorm;
 
 import 'package:pointycastle/export.dart';
+
+import 'derive.dart';
+
+export 'derive.dart' show deriveBackupKey;
 
 class KeyKdf {
   const KeyKdf._();
@@ -70,8 +75,12 @@ final _random = Random.secure();
 Uint8List _randomBytes(int n, [Random? random]) =>
     Uint8List.fromList([for (var i = 0; i < n; i++) (random ?? _random).nextInt(256)]);
 
-/// How the key is made from the passphrase; a seam for the tests (a cheaper derivation).
-typedef DeriveKey = Uint8List Function(String passphrase, Uint8List salt, int iterations);
+/// How the key is made from the passphrase: [deriveBackupKey] in the app, a seam for the tests (a
+/// cheaper derivation).
+typedef DeriveKey = FutureOr<Uint8List> Function(String passphrase, Uint8List salt, int iterations);
+
+/// PBKDF2-HMAC-SHA-256 in Dart, on the calling isolate (seconds at the backup's rounds: the app
+/// calls [deriveBackupKey]).
 
 Uint8List pbkdf2Sha256(String passphrase, Uint8List salt, int iterations) {
   final kdf = PBKDF2KeyDerivator(HMac(SHA256Digest(), 64))
@@ -91,20 +100,20 @@ Uint8List _gcm(bool encrypt, Uint8List key, Uint8List iv, Uint8List aad, Uint8Li
 }
 
 /// The keys, encrypted under [passphrase] for the backup [backupId].
-Map<String, Object?> encryptKeys(
+Future<Map<String, Object?>> encryptKeys(
   KeysPlain plain,
   String passphrase,
   String backupId, {
   required String backupFormat,
-  DeriveKey derive = pbkdf2Sha256,
+  DeriveKey derive = deriveBackupKey,
   // Seeded only for the fixtures of the web app's tests; the secure generator otherwise.
   Random? random,
-}) {
+}) async {
   if (passphrase.runes.length < passphraseMin) throw const KeysError('passphrase', 'too short');
   final format = keysFormatOf(backupFormat);
   final salt = _randomBytes(KeyKdf.saltBytes, random);
   final iv = _randomBytes(KeyCipher.ivBytes, random);
-  final key = derive(unorm.nfc(passphrase), salt, KeyKdf.iterations);
+  final key = await derive(unorm.nfc(passphrase), salt, KeyKdf.iterations);
   final data = _gcm(
     true,
     key,
@@ -178,7 +187,7 @@ KeysEnvelope parseKeysEnvelope(Object? value, {required String backupFormat}) {
   return KeysEnvelope(iterations, salt, iv, sealed);
 }
 
-Map<String, Map<String, String>> _stringMaps(Object? v) {
+Map<String, Map<String, String>> _stringMaps(Object? v, int maxValue) {
   const damaged = KeysError('damaged', 'not the keys of a backup');
   if (v is! Map) throw damaged;
   final out = <String, Map<String, String>>{};
@@ -188,7 +197,7 @@ Map<String, Map<String, String>> _stringMaps(Object? v) {
     final m = <String, String>{};
     for (final f in inner.entries) {
       if (f.key is! String || (f.key as String).length > 64) throw damaged;
-      if (f.value is! String || (f.value as String).length > 8192) throw damaged;
+      if (f.value is! String || (f.value as String).length > maxValue) throw damaged;
       m[f.key as String] = f.value as String;
     }
     out[e.key as String] = m;
@@ -198,13 +207,13 @@ Map<String, Map<String, String>> _stringMaps(Object? v) {
 
 /// The keys back, with the passphrase. A wrong passphrase and a changed file are one refusal
 /// (`passphrase`): AES-GCM's tag cannot tell them apart, and nothing is opened either way.
-KeysPlain decryptKeys(
+Future<KeysPlain> decryptKeys(
   Object? envelope,
   String passphrase,
   String backupId, {
   required String backupFormat,
-  DeriveKey derive = pbkdf2Sha256,
-}) {
+  DeriveKey derive = deriveBackupKey,
+}) async {
   final checked = parseKeysEnvelope(envelope, backupFormat: backupFormat);
   final aad = _aad(keysFormatOf(backupFormat), backupId);
   final normalised = unorm.nfc(passphrase);
@@ -212,14 +221,10 @@ KeysPlain decryptKeys(
   // NFC first (the web app and this app since the change); then, only when it differs, the
   // passphrase as typed (a backup this app made before it normalised).
   for (final p in {normalised, passphrase}) {
+    // A derivation that fails is not a wrong passphrase: it is the caller's error.
+    final key = await derive(p, checked.salt, checked.iterations);
     try {
-      plain = _gcm(
-        false,
-        derive(p, checked.salt, checked.iterations),
-        checked.iv,
-        aad,
-        checked.data,
-      );
+      plain = _gcm(false, key, checked.iv, aad, checked.data);
       break;
     } on Object {
       continue;
@@ -238,8 +243,11 @@ KeysPlain decryptKeys(
     throw const KeysError('damaged', 'not the keys of a backup');
   }
   return KeysPlain(
-    providers: _stringMaps(value['providers']),
-    mcpHeaders: _stringMaps(value['mcpHeaders']),
+    // A web server's `headers` field is its whole set as one JSON text (8 values of 4096
+    // characters, escaped), as the web app's reader takes it: each value's own cap is
+    // `checkKeys`'.
+    providers: _stringMaps(value['providers'], 131072),
+    mcpHeaders: _stringMaps(value['mcpHeaders'], 8192),
   );
 }
 

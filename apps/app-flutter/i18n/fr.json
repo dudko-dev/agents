@@ -290,5 +290,16 @@
   "fl.storage.deleteFailedTitle": "Tout n’a pas été supprimé",
   "fl.storage.deleteFailed": "Une partie des données n’a pas pu être supprimée : {error}. Réessayer ?",
   "fl.storage.folder": "Les fichiers de données se trouvent dans ce dossier : {folder}",
-  "fl.storage.exportTooLarge": "Les données sont trop volumineuses pour tenir dans une seule copie. Copiez ce dossier à la main : {folder}"
+  "fl.storage.exportTooLarge": "Les données sont trop volumineuses pour tenir dans une seule copie. Copiez ce dossier à la main : {folder}",
+  "fl.link.serverTitle": "Se connecter à ce serveur ?",
+  "fl.link.serverText": "Le lien que vous avez ouvert demande à l’application de se connecter à un agent sur ce serveur : {address}. Ce que vous saisissez lui serait envoyé. Ne vous connectez que si vous lui faites confiance.",
+  "fl.link.mcpTitle": "Ajouter ce serveur MCP ?",
+  "fl.link.mcpText": "Le lien que vous avez ouvert demande à l’application d’ajouter un serveur MCP : {address}. L’assistant peut lui envoyer ce que vous saisissez. Ne l’ajoutez que si vous lui faites confiance.",
+  "fl.mcp.plainHttpTitle": "Ajouter un serveur sans chiffrement ?",
+  "fl.mcp.plainHttp": "{address} utilise http et non https, et n’est pas sur votre réseau : ce qui lui est envoyé peut être lu et modifié en chemin.",
+  "fl.mcp.notAdded": "Le serveur n’a pas été ajouté.",
+  "fl.mcp.loadFailed": "Vos serveurs MCP enregistrés n’ont pas pu être lus : ils ne sont pas tous connectés.",
+  "fl.delete.left": "encore sur cet appareil : {what}",
+  "fl.delete.leftKeys": "les clés d’API enregistrées",
+  "fl.delete.leftMcp": "les réglages et connexions des serveurs MCP"
 }

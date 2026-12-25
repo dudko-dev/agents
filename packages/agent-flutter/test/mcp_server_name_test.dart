@@ -23,4 +23,9 @@ void main() {
     final long = 'b' * 40;
     expect(mcpServerNameOf(long, 'https://x', [long]), '${'b' * 37}_2');
   });
+
+  test('a long name cut at `_` is numbered without `__`', () {
+    final long = '${'b' * 36}_cc';
+    expect(mcpServerNameOf(long, 'https://x', [long]), '${'b' * 36}_2');
+  });
 }

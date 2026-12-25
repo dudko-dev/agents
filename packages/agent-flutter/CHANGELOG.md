@@ -36,6 +36,10 @@
   keeps the server's skill count.
 - **No control character in a chat's title** (`chatTitle`): escape and other control characters of
   pasted terminal or PDF text are dropped from the first message before it becomes the title.
+- **A large file that two windows write at once is stored** (`putBlob`): when another writer of the
+  same bytes completes it meanwhile, the refused part no longer fails the write.
+- **A long server name that is numbered never holds `__`** (`mcpServerNameOf`), which parts a
+  server's name from its tool's.
 
 ## 0.6.1
 

@@ -330,7 +330,8 @@ String mcpServerNameOf(String typed, String url, Iterable<String> taken) {
   final used = taken.toSet();
   if (!used.contains(base)) return base;
   for (var n = 2; ; n++) {
-    final cut = base.length > 37 ? base.substring(0, 37) : base;
+    // A cut that ends at `_` would give `__`, which parts a server's name from its tool's.
+    final cut = (base.length > 37 ? base.substring(0, 37) : base).replaceAll(RegExp(r'_+$'), '');
     final name = '${cut}_$n';
     if (!used.contains(name)) return name;
   }

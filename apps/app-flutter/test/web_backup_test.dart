@@ -218,7 +218,7 @@ void _tests() {
       final w = await world();
       final b = open(fixture('v3_keys.zip'));
       expect(b.keys!.ok, isTrue);
-      final plain = decryptKeys(
+      final plain = await decryptKeys(
         b.keys!.value,
         webPassphrase,
         b.manifest.id,
@@ -465,8 +465,8 @@ void _tests() {
         throwsA(isA<BackupError>().having((e) => e.code, 'code', 'damaged')),
       );
 
-      test('guard: bound to the web format and to the backup\'s id', () {
-        final envelope = encryptKeys(
+      test('guard: bound to the web format and to the backup\'s id', () async {
+        final envelope = await encryptKeys(
           plain({
             'anthropic': {'apiKey': 'FAKE-1'},
           }),
@@ -475,16 +475,16 @@ void _tests() {
           backupFormat: webBackupFormat,
           derive: fastDerive,
         );
-        KeysPlain opened(String id, String format) =>
+        Future<KeysPlain> opened(String id, String format) =>
             decryptKeys(envelope, webPassphrase, id, backupFormat: format, derive: fastDerive);
-        expect(opened(b.manifest.id, keysFormatFor(true)).providers.keys, ['anthropic']);
-        expect(
-          () => opened('00000000-0000-4000-8000-000000000000', keysFormatFor(true)),
+        expect((await opened(b.manifest.id, keysFormatFor(true))).providers.keys, ['anthropic']);
+        await expectLater(
+          opened('00000000-0000-4000-8000-000000000000', keysFormatFor(true)),
           throwsA(isA<KeysError>()),
         );
-        expect(() => opened(b.manifest.id, keysFormatFor(false)), throwsA(isA<KeysError>()));
-        expect(
-          () => decryptKeys(
+        await expectLater(opened(b.manifest.id, keysFormatFor(false)), throwsA(isA<KeysError>()));
+        await expectLater(
+          decryptKeys(
             envelope,
             'another passphrase here',
             b.manifest.id,

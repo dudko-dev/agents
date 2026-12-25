@@ -136,7 +136,8 @@ has (the app's Voice is not here yet):
   An imported file is data: at most 20,000 characters, no redirect followed, nothing its text
   names is read, and a text with a credential in it is refused.
 - **MCP servers**: the switches (MCP servers, MCP apps) and your servers - an https address (http
-  only on this device), the protocol, no authorization, a header kept in the vault, or OAuth
+  too without authorization: asked about first unless it is on this device or a private network),
+  the protocol, no authorization, a header kept in the vault, or OAuth
   (Sign in opens the server's page in the browser; on the web it comes back through
   `web/auth.html`) - switch them off, connect again, set a rule per tool. Their tools go to an
   agent on this device; their questions show as a card in the chat. To a server the app is "AI
@@ -206,8 +207,10 @@ has (the app's Voice is not here yet):
   cloned voices, a search-by-meaning provider it does not embed with, the web's fine settings -
   is left out and said in the restore's preview. A web backup from a newer version is refused in
   words. The passphrase is NFC-normalised in both apps (one typed with accents composed
-  differently opens the same keys); on the web the key derivation runs on the page's thread
-  (the dialog says "Working…" for a second or two).
+  differently opens the same keys). The key derivation runs off the UI thread while the dialog
+  says "Working…": on a device on an isolate of its own, in Dart (600,000 rounds took about 9 s in
+  a release build on a 4-core x86-64 Linux VM; a phone is likely slower), on the web by the
+  browser's WebCrypto (about 0.2 s in desktop Chromium on the same VM).
 
 The settings and the chosen model are kept in the app's database on the device (see "Storage",
 below) and come back at the next start (the record is versioned: an older one is read with the
@@ -1143,6 +1146,8 @@ What the platforms need for it (already in this app):
   and, in `<queries>`, `<intent><action android:name="android.speech.RecognitionService"/></intent>`.
 - iOS and macOS, `Info.plist`: `NSMicrophoneUsageDescription` and
   `NSSpeechRecognitionUsageDescription` (without them the system ends the app at the first tap).
+  iOS's also has `NSLocalNetworkUsageDescription` (an MCP or agent server on the local network)
+  and `NSPhotoLibraryUsageDescription` (the picker of pictures).
 - macOS, both `.entitlements`: `com.apple.security.device.audio-input`.
 
 ## Voice
@@ -1378,12 +1383,15 @@ What the platform folders set for the plugins:
   `/.well-known/apple-app-site-association`).
 - **macOS** (`macos/Runner/*.entitlements`): the sandbox with `network.client` (the provider, the
   server, the web views), `network.server` (the MCP sign-in's loopback listener, 127.0.0.1 only) and `files.user-selected.read-write` (`file_picker`: attach a file, save
-  one).
+  one). No `keychain-access-groups`: the vault's data protection keychain takes its access group
+  from the application identifier of a provisioning-profile signature (Apple's TN3137); a build
+  signed without one (`flutter build macos` with no team) is refused by that keychain, and the app
+  says a key was not saved.
 - **iOS**: nothing beyond the template (a custom scheme needs no entry for
   `ASWebAuthenticationSession`).
 
 Start-up options, for a link or a screenshot - the web page's query string, or `--dart-define` on
-the other platforms: `backend` (connect to that server at once), `ask` (send this first message),
+any platform: `backend` (connect to that server at once), `ask` (send this first message),
 `preset`, `theme` (`auto` | `light` | `dark`), `lang`, `mcp` (`open` opens Settings → MCP servers;
 an address adds it as the server `demo` and opens that tab), `mcpTry` (with `mcp`: call that tool
 of `demo` once it is connected), and in the WEB build the page context of a chat embedded in a host
@@ -1391,7 +1399,12 @@ page (off by default; the composer's "Sharing: …" chip shows what goes): `cont
 by name: `path title selection focus ...` - a field's value never) and `contextFrom` (the exact
 origins of the host page around an iframe whose posted context is taken) - both `--dart-define`
 only, never from the address: what the chat shares and who may post into it is the deployer's
-choice, and the site's own build sets neither:
+choice, and the site's own build sets neither.
+
+Anybody can write a link, so what its `backend` and `mcp` ask for is not done by itself
+(`--dart-define` is): a `backend` other than the saved one is shown and connected to only on a
+yes, and is never kept as your choice (pressing Connect yourself keeps it); an `mcp` address is
+shown and added only on a yes; `mcpTry` from a link picks the tool and waits for your press:
 
 ```
 http://localhost:8080/?backend=http://127.0.0.1:4000&ask=Hello&preset=paper

@@ -283,5 +283,16 @@
   "fl.storage.deleteFailedTitle": "Ikke alt ble slettet",
   "fl.storage.deleteFailed": "Noen av dataene kunne ikke slettes: {error}. Prøve igjen?",
   "fl.storage.folder": "Datafilene ligger i denne mappen: {folder}",
-  "fl.storage.exportTooLarge": "Dataene er for store til å lagres som én kopi. Kopier denne mappen manuelt: {folder}"
+  "fl.storage.exportTooLarge": "Dataene er for store til å lagres som én kopi. Kopier denne mappen manuelt: {folder}",
+  "fl.link.serverTitle": "Koble til denne serveren?",
+  "fl.link.serverText": "Lenken du åpnet ber appen om å koble til en agent på denne serveren: {address}. Det du skriver, blir sendt til den. Koble bare til hvis du stoler på den.",
+  "fl.link.mcpTitle": "Legge til denne MCP-serveren?",
+  "fl.link.mcpText": "Lenken du åpnet ber appen om å legge til en MCP-server: {address}. Assistenten kan sende det du skriver til den. Legg den bare til hvis du stoler på den.",
+  "fl.mcp.plainHttpTitle": "Legge til en server uten kryptering?",
+  "fl.mcp.plainHttp": "{address} bruker http, ikke https, og er ikke på ditt eget nettverk: det som sendes dit, kan leses og endres underveis.",
+  "fl.mcp.notAdded": "Serveren ble ikke lagt til.",
+  "fl.mcp.loadFailed": "De lagrede MCP-serverne kunne ikke leses, så ikke alle er koblet til.",
+  "fl.delete.left": "fortsatt på denne enheten: {what}",
+  "fl.delete.leftKeys": "lagrede API-nøkler",
+  "fl.delete.leftMcp": "innstillinger og pålogginger for MCP-servere"
 }

@@ -283,5 +283,16 @@
   "fl.storage.deleteFailedTitle": "Ikke alt blev slettet",
   "fl.storage.deleteFailed": "Nogle af dataene kunne ikke slettes: {error}. Vil du prøve igen?",
   "fl.storage.folder": "Datafilerne ligger i denne mappe: {folder}",
-  "fl.storage.exportTooLarge": "Dataene er for store til at gemme som én kopi. Kopiér denne mappe manuelt: {folder}"
+  "fl.storage.exportTooLarge": "Dataene er for store til at gemme som én kopi. Kopiér denne mappe manuelt: {folder}",
+  "fl.link.serverTitle": "Opret forbindelse til denne server?",
+  "fl.link.serverText": "Det link, du åbnede, beder appen om at oprette forbindelse til en agent på denne server: {address}. Det, du skriver, bliver sendt til den. Opret kun forbindelse, hvis du stoler på den.",
+  "fl.link.mcpTitle": "Tilføj denne MCP-server?",
+  "fl.link.mcpText": "Det link, du åbnede, beder appen om at tilføje en MCP-server: {address}. Assistenten kan sende det, du skriver, til den. Tilføj den kun, hvis du stoler på den.",
+  "fl.mcp.plainHttpTitle": "Tilføj en server uden kryptering?",
+  "fl.mcp.plainHttp": "{address} bruger http, ikke https, og er ikke på dit eget netværk: det, der sendes til den, kan læses og ændres undervejs.",
+  "fl.mcp.notAdded": "Serveren blev ikke tilføjet.",
+  "fl.mcp.loadFailed": "Dine gemte MCP-servere kunne ikke læses, så de er ikke alle forbundet.",
+  "fl.delete.left": "stadig på denne enhed: {what}",
+  "fl.delete.leftKeys": "gemte API-nøgler",
+  "fl.delete.leftMcp": "MCP-servernes indstillinger og logins"
 }

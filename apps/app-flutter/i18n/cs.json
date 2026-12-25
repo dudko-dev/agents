@@ -297,5 +297,16 @@
   "fl.storage.deleteFailedTitle": "Nebylo smazáno všechno",
   "fl.storage.deleteFailed": "Část dat se nepodařilo smazat: {error}. Zkusit znovu?",
   "fl.storage.folder": "Datové soubory jsou v této složce: {folder}",
-  "fl.storage.exportTooLarge": "Dat je příliš mnoho, než aby se dala uložit jako jedna kopie. Zkopírujte tuto složku ručně: {folder}"
+  "fl.storage.exportTooLarge": "Dat je příliš mnoho, než aby se dala uložit jako jedna kopie. Zkopírujte tuto složku ručně: {folder}",
+  "fl.link.serverTitle": "Připojit k tomuto serveru?",
+  "fl.link.serverText": "Odkaz, který jste otevřeli, žádá aplikaci o připojení k agentovi na tomto serveru: {address}. To, co napíšete, by se odesílalo na něj. Připojte se, jen pokud mu důvěřujete.",
+  "fl.link.mcpTitle": "Přidat tento server MCP?",
+  "fl.link.mcpText": "Odkaz, který jste otevřeli, žádá aplikaci o přidání serveru MCP: {address}. Asistent mu může posílat to, co napíšete. Přidejte ho, jen pokud mu důvěřujete.",
+  "fl.mcp.plainHttpTitle": "Přidat server bez šifrování?",
+  "fl.mcp.plainHttp": "{address} používá http, ne https, a není ve vaší síti: to, co se na něj odesílá, lze cestou číst a měnit.",
+  "fl.mcp.notAdded": "Server nebyl přidán.",
+  "fl.mcp.loadFailed": "Uložené servery MCP se nepodařilo načíst, takže nejsou připojeny všechny.",
+  "fl.delete.left": "v tomto zařízení stále zůstávají: {what}",
+  "fl.delete.leftKeys": "uložené klíče API",
+  "fl.delete.leftMcp": "nastavení a přihlášení serverů MCP"
 }

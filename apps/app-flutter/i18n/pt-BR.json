@@ -290,5 +290,16 @@
   "fl.storage.deleteFailedTitle": "Nem tudo foi excluído",
   "fl.storage.deleteFailed": "Não foi possível excluir parte dos dados: {error}. Tentar novamente?",
   "fl.storage.folder": "Os arquivos de dados estão nesta pasta: {folder}",
-  "fl.storage.exportTooLarge": "Os dados são grandes demais para salvar em uma única cópia. Copie esta pasta manualmente: {folder}"
+  "fl.storage.exportTooLarge": "Os dados são grandes demais para salvar em uma única cópia. Copie esta pasta manualmente: {folder}",
+  "fl.link.serverTitle": "Conectar a este servidor?",
+  "fl.link.serverText": "O link que você abriu pede ao app que se conecte a um agente neste servidor: {address}. O que você digitar seria enviado a ele. Conecte só se confiar nele.",
+  "fl.link.mcpTitle": "Adicionar este servidor MCP?",
+  "fl.link.mcpText": "O link que você abriu pede ao app que adicione um servidor MCP: {address}. O assistente pode enviar a ele o que você digitar. Adicione só se confiar nele.",
+  "fl.mcp.plainHttpTitle": "Adicionar um servidor sem criptografia?",
+  "fl.mcp.plainHttp": "{address} usa http, não https, e não está na sua rede: o que for enviado a ele pode ser lido e alterado no caminho.",
+  "fl.mcp.notAdded": "O servidor não foi adicionado.",
+  "fl.mcp.loadFailed": "Não foi possível ler os servidores MCP salvos, por isso nem todos estão conectados.",
+  "fl.delete.left": "ainda neste dispositivo: {what}",
+  "fl.delete.leftKeys": "chaves de API salvas",
+  "fl.delete.leftMcp": "configurações e logins de servidores MCP"
 }
