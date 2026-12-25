@@ -324,6 +324,12 @@ export class ChatHistoryStore implements ChatRecordStore {
     return all.map(summaryOf).sort(byRecency)
   }
 
+  /** How many chats are saved, none of them read. */
+  async count(): Promise<number> {
+    if (this.memory) return this.memory.size
+    return req((await this.tx('readonly')).count())
+  }
+
   async get(id: string): Promise<ChatRecord | undefined> {
     if (this.memory) return this.memory.get(id)
     return req((await this.tx('readonly')).get(id) as IDBRequest<ChatRecord | undefined>)
@@ -423,22 +429,33 @@ export const newChatId = (): string => {
 
 // ── Two tabs, one chat: the merge of a save ─────────────────────────────────
 
-const USAGE_KEYS = [
+/** The token counts: a total has all six, zero or not. */
+const TOKEN_KEYS = new Set([
   'inputTokens',
   'outputTokens',
   'totalTokens',
   'reasoningTokens',
   'cachedInputTokens',
   'cacheWriteTokens',
-] as const
+])
 
+/**
+ * `base` plus each of `more`, counter by counter - every number a usage holds, so the media and
+ * decision calls of a turn merged in are counted too. A counter that is not a token count is left
+ * out once it comes to nothing (a usage without media has no such field).
+ */
 const sumUsage = (base: IUsage | undefined, more: (IUsage | undefined)[]): IUsage => {
   const out = { ...(base ?? {}) } as Record<string, number>
+  const summed = new Set<string>()
   for (const u of more) {
-    if (!u) continue
-    for (const k of USAGE_KEYS) out[k] = (out[k] ?? 0) + (u[k] ?? 0)
+    for (const [k, n] of Object.entries(u ?? {})) {
+      if (typeof n !== 'number' || !Number.isFinite(n)) continue
+      out[k] = (out[k] ?? 0) + n
+      summed.add(k)
+    }
   }
-  for (const k of USAGE_KEYS) out[k] ??= 0
+  for (const k of summed) if (!TOKEN_KEYS.has(k) && !(out[k] > 0)) delete out[k]
+  for (const k of TOKEN_KEYS) out[k] ??= 0
   return out as unknown as IUsage
 }
 
@@ -449,7 +466,10 @@ const holdsFollowed = (stored: ChatRecord, view: ChatRecord): boolean => {
 }
 
 const negated = (usage: IUsage | undefined): IUsage | undefined =>
-  usage && (Object.fromEntries(USAGE_KEYS.map((k) => [k, -(usage[k] ?? 0)])) as unknown as IUsage)
+  usage &&
+  (Object.fromEntries(
+    Object.entries(usage).map(([k, n]) => [k, typeof n === 'number' ? -n : n]),
+  ) as unknown as IUsage)
 
 /** Ids for messages appended after `after`'s: past its highest `msg-<n>`, so none collide. */
 const renumber = (own: ChatMessage[], after: ChatMessage[]): ChatMessage[] => {

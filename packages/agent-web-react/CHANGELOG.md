@@ -1,3 +1,9 @@
+# Unreleased
+
+### :bug: Fixes
+- **A long chat no longer slows the streamed answer down.** `<MessageList>` drew every message again for each piece of the answer, and `<StepList>` serialised the whole input of every earlier tool call twice to show its first 140 characters. A message is now drawn again only when its object, or a prop it can use, is another one. `renderMessage` is still asked for every message and `renderToolCard` for every tool call, at every draw; the other render props count by identity - a new function draws the messages it can draw something in again, so one that closes over changing state is up to date. What one reads from outside React (a mutable object, a ref) without a new identity, and a message object changed in place, are not picked up
+- **A saved turn no longer reads every saved chat.** After a save or a delete, and on a notice from another tab, `useChatHistory` reads the one chat concerned and updates its line (with a `ChatHistoryStore` whose `list`, `get` and `save` are its own; any other store is asked for `list()` as before). The whole list is read at mount, after a clear, and when the number of saved chats is not the list's
+
 # 1.11.0 / 2026-12-25
 
 ### :tada: Enhancements
