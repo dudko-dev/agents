@@ -1,3 +1,12 @@
+# 1.12.0 / 2026-12-25
+
+### :bug: Fixes
+- **An MCP app whose server connects after the chat is drawn is shown by itself**, for example after a reload of the page (`@dudko.dev/agent-web-react` 1.12.0)
+- **The line under an answer ("in 12k · out 456") is in the chat's language**, not always in English
+- **An attached file keeps its name in any script**; letters other than Latin became `_` (`@dudko.dev/agent-web-ui` 1.14.0)
+- `/think` with a level the model does not have keeps the text and says which levels there are
+- Esc closes "Agents of this run" while the focus is on its button
+
 # 1.11.1 / 2026-12-25
 
 ### :bug: Fixes

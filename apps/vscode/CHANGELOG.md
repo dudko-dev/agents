@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.2 / 2026-12-25
+
+- The line under an answer ("in 12k · out 456") is in the chat's language, not always in English.
+- `/think` with a level the model does not have keeps the text and says which levels there are.
+- Attached files keep their names in any language.
+
 ## 1.5.1 / 2026-12-25
 
 - **Claude Opus 5.6 and Sonnet 5.6** are supported.
