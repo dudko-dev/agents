@@ -17,6 +17,7 @@
 //! child) that was running is planned again from its run's snapshot - as the swarm's `planTurn`
 //! does: resumed, reported parked, done, or started afresh under its next run id.
 
+use super::common::{Common, Leaving};
 use super::rules::{
     Cursor, HttpError, Incoming, ParkedKind, TURN_END_ATTEMPT, TURN_START_ATTEMPT, answer_kind_of,
     answer_problem,
@@ -125,7 +126,9 @@ pub(crate) type NodeAgentOf =
 pub(crate) enum Write {
     State(String, Value),
     Row(String, StoredRow),
-    Remove(String),
+    /// With what the gateway claimed for it in the storage ports, removed once the store let
+    /// the session go.
+    Remove(String, Option<Leaving>),
     /// A stream's stored copy rewritten to exactly these rows (the ones kept).
     Compact(String, Option<String>, Vec<StoredRow>),
     /// A shared store: the session's lease given up (after everything written before it).
@@ -138,7 +141,7 @@ impl Write {
         match self {
             Write::State(id, _)
             | Write::Row(id, _)
-            | Write::Remove(id)
+            | Write::Remove(id, _)
             | Write::Compact(id, ..)
             | Write::Release(id) => Some(id),
             Write::Barrier(_) => None,
@@ -251,6 +254,8 @@ pub(crate) struct Env {
     /// session is (or may be) another process's - this one gives it up (`lose`), interrupted,
     /// and writes nothing more of it.
     pub lose: Option<LoseSession>,
+    /// Runs and conversations in the storage ports: it is told whose each id is.
+    pub common: Option<Arc<Common>>,
 }
 
 /// What a session that lost a run's lease calls (by its id).
@@ -427,6 +432,14 @@ pub(crate) struct Accepted202 {
     pub child: Option<Value>,
 }
 
+/// What a restored session was in the middle of ([`Session::unfinished`]).
+pub(crate) struct Unfinished {
+    running: Option<RunningRec>,
+    /// Subagent calls and pipeline calls of a parked turn that have no answer yet.
+    children: Vec<(String, SubagentCall)>,
+    pipelines: Vec<(String, SubagentCall)>,
+}
+
 /// What a running turn's run is: a fresh run or the resume of a parked or interrupted one.
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -514,6 +527,17 @@ struct Log {
     /// Rows in the store's copy of the stream (an appended file keeps the ones the bound
     /// dropped here): once they are twice what is kept, the store's copy is rewritten.
     stored: usize,
+}
+
+/// The parked turn, while `item`'s child is still to be started for it: waited for, not
+/// answered and not at work already. What a recovery read may no longer be so - a stop or an
+/// answer came in between.
+fn parked_for_child<'a>(s: &'a State, item: &str) -> Option<&'a Parked> {
+    s.parked.as_ref().filter(|p| {
+        p.children.iter().any(|c| c == item)
+            && !s.answers.contains_key(item)
+            && !s.children.contains_key(item)
+    })
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -714,6 +738,21 @@ impl Session {
             .items
             .get(item)
             .is_some_and(|row| row.by == By::Pipeline)
+    }
+
+    /// Say whose the run `id` is, before the core is handed it
+    /// ([`GatewayBuilder::storage`](super::GatewayBuilder::storage)).
+    fn claim_run(&self, id: &str) {
+        if let Some(common) = &self.env.common {
+            common.claim_run(id, &self.id, self.owner().as_deref());
+        }
+    }
+
+    /// Say whose the conversation `id` is, likewise.
+    pub fn claim_conversation(&self, id: &str) {
+        if let Some(common) = &self.env.common {
+            common.claim_conversation(id, &self.id, self.owner().as_deref());
+        }
     }
 
     /// The visitor who started the session.
@@ -1544,6 +1583,8 @@ impl Session {
             None => self.id.clone(),
             Some(item) => format!("{}-{item}", self.id),
         };
+        self.claim_conversation(&session_id);
+        self.claim_run(&start.run_id);
         let options = RunOptions {
             on_event: Some(on_event),
             cancel: Some(cancel),
@@ -2193,7 +2234,7 @@ impl Session {
         let cancel = CancellationToken::new();
         let workflow_id = {
             let mut s = self.state.lock().unwrap();
-            let Some(p) = &s.parked else {
+            let Some(p) = parked_for_child(&s, &item) else {
                 return;
             };
             let workflow_id = pipeline_workflow_id(&self.id, &p.run_id, &item);
@@ -2484,7 +2525,7 @@ impl Session {
         let wake = Arc::new(tokio::sync::Notify::new());
         {
             let mut s = self.state.lock().unwrap();
-            let Some(p) = &s.parked else {
+            let Some(p) = parked_for_child(&s, &item) else {
                 return;
             };
             let parent = (p.turn, p.run_id.clone());
@@ -2917,45 +2958,47 @@ impl Session {
 
     // ── a restart ──
 
+    /// What a restored session has to go on with. Read before anything can write to it: a
+    /// turn a write starts afterwards (a message, an answer that resumes a parked turn) is not
+    /// one to recover, and recovering it would run it twice.
+    pub fn unfinished(&self) -> Unfinished {
+        let s = self.state.lock().unwrap();
+        let waiting = |r: &&Request| {
+            s.parked
+                .as_ref()
+                .is_some_and(|p| p.children.contains(&r.request_id))
+                && !s.answers.contains_key(&r.request_id)
+        };
+        let requests = || s.parked.iter().flat_map(|p| p.requests.iter());
+        Unfinished {
+            running: s.running.clone_rec_opt(),
+            children: requests()
+                .filter(waiting)
+                .filter_map(|r| r.subagent.clone().map(|c| (r.request_id.clone(), c)))
+                .collect(),
+            pipelines: requests()
+                .filter(waiting)
+                .filter_map(|r| r.pipeline.clone().map(|c| (r.request_id.clone(), c)))
+                .collect(),
+        }
+    }
+
     /// A session read back from the store goes on: a turn that was running is planned again
     /// from its run's snapshot, and so is every child of a parked turn that had not answered.
-    pub fn recover(self: &Arc<Self>) {
+    pub fn recover(self: &Arc<Self>, left: Unfinished) {
+        let Unfinished {
+            running,
+            children,
+            pipelines,
+        } = left;
         let session = self.clone();
         tokio::spawn(async move {
-            let (running, children, pipelines) = {
-                let s = session.state.lock().unwrap();
-                let running = s.running.clone_rec_opt().map(|r| (r, s.stopping));
-                let children: Vec<(String, SubagentCall)> = s
-                    .parked
-                    .iter()
-                    .flat_map(|p| p.requests.iter())
-                    .filter(|r| {
-                        s.parked
-                            .as_ref()
-                            .is_some_and(|p| p.children.contains(&r.request_id))
-                            && !s.answers.contains_key(&r.request_id)
-                    })
-                    .filter_map(|r| r.subagent.clone().map(|c| (r.request_id.clone(), c)))
-                    .collect();
-                let pipelines: Vec<(String, SubagentCall)> = s
-                    .parked
-                    .iter()
-                    .flat_map(|p| p.requests.iter())
-                    .filter(|r| {
-                        s.parked
-                            .as_ref()
-                            .is_some_and(|p| p.children.contains(&r.request_id))
-                            && !s.answers.contains_key(&r.request_id)
-                    })
-                    .filter_map(|r| r.pipeline.clone().map(|c| (r.request_id.clone(), c)))
-                    .collect();
-                (running, children, pipelines)
-            };
             // A pipeline call goes on: its graph runs again, its finished visits from the record.
             for (item, call) in pipelines {
                 session.spawn_pipeline(item, call);
             }
-            if let Some((rec, stopping)) = running {
+            if let Some(rec) = running {
+                let stopping = session.state.lock().unwrap().stopping;
                 let plan = session
                     .plan(&rec.run_id, stopping, rec.answers.is_some())
                     .await;
@@ -3028,6 +3071,7 @@ impl Session {
         let Some(memory) = self.env.memories.get(&agent.map(str::to_string)) else {
             return;
         };
+        self.claim_conversation(memory_session);
         let Ok(mut messages) = memory.load(memory_session).await else {
             return;
         };
@@ -3059,6 +3103,7 @@ impl Session {
         has_answers: bool,
         retry: bool,
     ) -> Plan {
+        self.claim_run(run_id);
         let snapshot = match self.env.runs.load_run(run_id).await {
             Ok(Some(s)) => s,
             Ok(None) => return Plan::Fresh,
@@ -3338,8 +3383,16 @@ impl crate::pipeline::PipelineNodeRunner for GatewayNodes {
             let agent = (session.env.node_agent_of)(self.pipeline.clone(), node_id.clone()).await?;
             // The visit's run on the gateway's runs: one a restart cut short resumes from its
             // own journal (swarm's visit workflow), its recorded calls not made again.
-            let (run_id, resume) =
-                visit_run(&*session.env.runs, &session.id, &self.item, &node_id, visit).await?;
+            let claim = |id: &str| session.claim_run(id);
+            let (run_id, resume) = visit_run(
+                &*session.env.runs,
+                &claim,
+                &session.id,
+                &self.item,
+                &node_id,
+                visit,
+            )
+            .await?;
             let failure: Arc<Mutex<Option<String>>> = Arc::default();
             let on_event = {
                 let (session, item, stream, seen) = (
@@ -3459,6 +3512,7 @@ impl crate::pipeline::PipelineNodeRunner for GatewayNodes {
 /// (`pv-<session>-<item>-<node>-<visit>`), a digest of it when that would be too long.
 async fn visit_run(
     runs: &dyn RunPersistence,
+    claim: &(dyn Fn(&str) + Send + Sync),
     session: &str,
     item: &str,
     node: &str,
@@ -3479,6 +3533,7 @@ async fn visit_run(
         } else {
             format!("{base}-{k}")
         };
+        claim(&id);
         let Some(snapshot) = runs.load_run(&id).await? else {
             return Ok((id, false));
         };
@@ -3498,6 +3553,12 @@ mod tests {
     use futures::FutureExt;
 
     fn session() -> Arc<Session> {
+        session_with(HashMap::new())
+    }
+
+    fn session_with(
+        pipelines: HashMap<String, Arc<crate::pipeline::PipelinePlan>>,
+    ) -> Arc<Session> {
         let env = Env {
             agent_of: Arc::new(|_| {
                 async { Err(Error::Config("no agent in these tests".into())) }.boxed()
@@ -3520,8 +3581,9 @@ mod tests {
                 idle_timeout_ms: 0,
                 max_turn_attempts: 1,
             },
-            pipelines: HashMap::new(),
+            pipelines,
             lose: None,
+            common: None,
             node_agent_of: Arc::new(|_, _| {
                 async { Err(Error::Config("no agent in these tests".into())) }.boxed()
             }),
@@ -3638,6 +3700,64 @@ mod tests {
             .unwrap_err();
         assert_eq!(refused.status, 404);
         assert!(s.state.lock().unwrap().answers.is_empty());
+    }
+
+    /// A recovery reads what was waited for before the session can be written to; a stop or
+    /// an answer in between makes that stale.
+    #[tokio::test]
+    async fn guard_a_child_is_started_only_while_its_turn_still_waits_for_it() {
+        let definition = json!({"version": 1, "entry": "a", "nodes": [{"id": "a"}], "edges": []});
+        let plan = Arc::new(crate::pipeline::prepare_pipeline(&definition).unwrap());
+        for pipeline in [false, true] {
+            let s = session_with(HashMap::from([("flow".to_string(), plan.clone())]));
+            let call = SubagentCall {
+                name: if pipeline { "flow" } else { "research" }.into(),
+                task: "look it up".into(),
+                profile: None,
+            };
+            let spawn = |s: &Arc<Session>| {
+                if pipeline {
+                    s.spawn_pipeline("t-1".into(), call.clone());
+                } else {
+                    s.spawn_child("t-1".into(), call.clone(), 1, None);
+                }
+            };
+            let waits_for = |ids: &[&str]| {
+                let mut st = s.state.lock().unwrap();
+                st.parked.as_mut().unwrap().children = ids.iter().map(|i| i.to_string()).collect();
+            };
+            let at_work = || s.state.lock().unwrap().children.get("t-1").cloned();
+            with_running_turn(&s);
+            park(&s, 1, vec![approval("a-1")]);
+            // Another turn's park: it does not wait for this one.
+            spawn(&s);
+            assert!(at_work().is_none(), "pipeline: {pipeline}");
+            // Answered in between.
+            waits_for(&["t-1"]);
+            let held = Answer {
+                value: answer(json!({"output": "done"})),
+                by: By::Subagent,
+                at: 1,
+            };
+            s.state.lock().unwrap().answers.insert("t-1".into(), held);
+            spawn(&s);
+            assert!(at_work().is_none(), "pipeline: {pipeline}");
+            s.state.lock().unwrap().answers.clear();
+            // At work already: its token stays the one that stops it.
+            let mine = CancellationToken::new();
+            s.state
+                .lock()
+                .unwrap()
+                .children
+                .insert("t-1".into(), mine.clone());
+            spawn(&s);
+            mine.cancel();
+            assert!(at_work().unwrap().is_cancelled(), "pipeline: {pipeline}");
+            // Waited for: started.
+            s.state.lock().unwrap().children.clear();
+            spawn(&s);
+            assert!(!at_work().unwrap().is_cancelled(), "pipeline: {pipeline}");
+        }
     }
 
     #[test]

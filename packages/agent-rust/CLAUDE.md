@@ -151,6 +151,14 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   `mod`'s shared half: `start_shared` (renew, commands, sweep), `find` / `for_write` (a session
   here, a replica read from the store, or its holder), `forward`, `apply_write`,
   `store_event_stream`, `shutdown`.
+  `common` (`GatewayBuilder::storage`: the runs, journal and conversations of the gateway's agents
+  in the storage ports. The core's traits name an id, not a person, so the gateway CLAIMS whose
+  each run and conversation id is before it hands it to the core (`claim_run`,
+  `claim_conversation` in `session.rs`): an id nobody, or two owners, claimed is refused. New
+  code that hands the core a run or conversation id claims it first. What the gateway's store
+  already holds is read, never changed: a snapshot new-else-old, the journal old then new, a
+  conversation old until the first write copies it and marks it (`settings`, ns
+  `gateway.moved`); the mark is why an emptied or removed conversation stays empty).
 `src/bin/gateway.rs` is the conformance profile
   (`--store <dir>` for the file store; `GATEWAY_POSTGRES_URL` + `--lease-ttl-ms` with
   `gateway-postgres`).
@@ -219,7 +227,8 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   operations' arguments against `spec/ports.json`; it needs Node and `pnpm install`. `context`
   (`PortContextStore`) is `ContextStore` on `SessionPort`, with the reading of the files
   `FileGatewayStore` wrote (`tests/storage_context.rs`; change the file's shape or name there and
-  here together). The gateway itself does not use the ports.
+  here together). In the crate only the gateway uses the ports, when asked to
+  (`gateway/common.rs`, which keeps a conversation through `PortContextStore`).
   `postgres/` (ONLY with the feature `storage-postgres`): `PostgresStorage` - `mod` (the store,
   `PostgresMaintenance`, the `transact!` loop, what the ports share), `conn` (the pool, a
   transaction's set-up: the search path and the owner, local to it; the owner's advisory lock),
@@ -712,11 +721,23 @@ lease, a create never over another's); a process that lost a session writes noth
 holder and the fence in the same statement as the save, the append, the compaction, the
 removal) and a renew reports what it lost; the run lease held, renewed and released by its
 owner only, and running out; a turn on exactly one gateway (a write to a session another holds
-is forwarded, never run here); the owner and a bound token on every gateway (a replica's owner
+is forwarded, never run here); a session taken over recovers only what it held before a write
+could reach it, so the message or answer that brought it here runs its turn once
+(`Session::unfinished`), and starts no child that a stop or an answer has since ended the wait
+for (`parked_for_child`); the owner and a bound token on every gateway (a replica's owner
 is the stored one); a command's size and the commands per session bounded, taken only by the
 holder; a session's rows only under its id (ids and stream names checked); errors with the
 operation and SQLSTATE only, a `Debug` without the connection string; the lease's bounds. A
 change to one needs its mutation check again.
+
+The gateway on the storage ports (`src/gateway/common.rs` and its `tests` module, `guard_*` in
+`tests/gateway.rs`) keeps many persons' data: a visitor's rows are under the visitor's owner, a
+child's and a node's too; an id nobody or two owners claimed is refused; the operator's owner is
+never a possible visitor id; an emptied, cleared or removed conversation never comes back from
+the old store (marked before it is emptied); a session the store did not let go keeps its
+conversation; a removed session's claims leave it at once, and a session of its id waits for the
+removal before it touches the conversation; messages added at once while a conversation is copied
+are all kept. A change to one needs its mutation check again.
 
 The decision model (`src/decision.rs`, `tests/decision.rs`, `guard_*`) is never a security
 control, but what it may decide is held: only one of the question's options (the triage's

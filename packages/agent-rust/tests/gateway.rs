@@ -13,6 +13,8 @@ use dudko_agent::gateway::{
     bind, check_bind, constant_time_equal, is_id, match_route, parse_cursor, serve,
     sign_anonymous_cookie, sign_visitor_token,
 };
+use dudko_agent::storage::conformance::ConformanceBackend;
+use dudko_agent::storage::{Id, Limit, MemoryStorage, Owner, PageRequest, RunPort, SessionPort};
 use dudko_agent::{
     AgentConfig, AgentMode, AskUserAnswer, AskUserConfig, Planning, ProviderModelSpec, Synthesize,
     ToolApprovalConfig, ToolMode, ToolPermission, define_tool,
@@ -81,6 +83,8 @@ struct Setup {
     review: bool,
     /// `review`'s `limits.maxRuns`.
     review_max_runs: Option<u32>,
+    /// Runs and conversations in these storage ports, an operator's under `OPERATOR_OWNER`.
+    storage: Option<Arc<MemoryStorage>>,
 }
 
 /// The pipeline `review`: `draft` (no tools) then `polish` (`write_note` only).
@@ -259,6 +263,9 @@ async fn start(
     }
     if let Some(dir) = &setup.store {
         builder = builder.store(Arc::new(FileGatewayStore::new(dir).unwrap()));
+    }
+    if let Some(storage) = &setup.storage {
+        builder = builder.storage(storage.clone(), Owner::new(OPERATOR_OWNER).unwrap());
     }
     let gateway = builder.open().await.unwrap();
     let shutdown = CancellationToken::new();
@@ -4079,4 +4086,247 @@ async fn without_an_idle_timeout_a_session_stays() {
     tokio::time::sleep(Duration::from_millis(400)).await;
     let (status, _) = get(&format!("{}/sessions/{id}", s.url)).await;
     assert_eq!(status, 200);
+}
+
+// ── runs and conversations in the storage ports (`GatewayBuilder::storage`) ──
+
+const OPERATOR_OWNER: &str = "gateway:operator";
+
+/// A session's conversation in the storage, as `role: content` lines.
+async fn stored(storage: &MemoryStorage, owner: &str, session: &str) -> Vec<String> {
+    storage
+        .read_session(
+            &Owner::new(owner).unwrap(),
+            &Id::new(session).unwrap(),
+            None,
+            PageRequest::first(Limit::MAX),
+        )
+        .await
+        .unwrap()
+        .items
+        .into_iter()
+        .map(|i| {
+            format!(
+                "{}: {}",
+                i.json["role"].as_str().unwrap(),
+                i.json["content"].as_str().unwrap()
+            )
+        })
+        .collect()
+}
+
+/// A run's status and its journal's length in the storage.
+async fn stored_run(storage: &MemoryStorage, owner: &str, run: &str) -> (Option<String>, usize) {
+    let (owner, run) = (Owner::new(owner).unwrap(), Id::new(run).unwrap());
+    let status = storage
+        .get_run(&owner, &run)
+        .await
+        .unwrap()
+        .map(|r| r.status);
+    let journal = storage
+        .read_journal(&owner, &run, None, PageRequest::first(Limit::MAX))
+        .await
+        .unwrap()
+        .items
+        .len();
+    (status, journal)
+}
+
+fn in_storage(store: Option<PathBuf>) -> (Arc<MemoryStorage>, Setup) {
+    let storage = Arc::new(MemoryStorage::new());
+    let setup = Setup {
+        store,
+        storage: Some(storage.clone()),
+        ..Setup::default()
+    };
+    (storage, setup)
+}
+
+#[tokio::test]
+async fn a_gateway_s_runs_journal_and_conversation_are_kept_in_the_storage() {
+    let (storage, setup) = in_storage(None);
+    let s = served_with(|_| {}, setup).await;
+    let (id, item) = waiting_for_approval(&s).await;
+    let run = format!("run-{id}-1");
+    let (status, journal) = stored_run(&storage, OPERATOR_OWNER, &run).await;
+    assert_eq!(status.as_deref(), Some("waiting"));
+    assert!(journal > 0);
+    let (status, _) = post(
+        &format!("{}/sessions/{id}/answers/{item}", s.url),
+        json!({"approved": true}),
+    )
+    .await;
+    assert_eq!(status, 202);
+    state_when(&s, &id, |v| v["status"] == "idle").await;
+    let (status, after) = stored_run(&storage, OPERATOR_OWNER, &run).await;
+    assert_eq!(status.as_deref(), Some("complete"));
+    assert!(after > journal);
+    let said = stored(&storage, OPERATOR_OWNER, &id).await;
+    assert_eq!(said.len(), 2, "{said:?}");
+    assert_eq!(said[0], "user: WRITE-THE-NOTE");
+    assert!(
+        said[1].starts_with("assistant: the note is saved"),
+        "{said:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_run_parked_before_the_switch_goes_on_after_it_and_the_old_rows_stay() {
+    let dir = store_dir("switch");
+    let before = Setup {
+        store: Some(dir.clone()),
+        ..Setup::default()
+    };
+    let s = served_with(|_| {}, before).await;
+    let (id, item) = waiting_for_approval(&s).await;
+    s.gateway.flush().await;
+    let run = format!("run-{id}-1");
+    let runs = dir.join("runs");
+    let old = [
+        dir.join("memory").join(format!("{id}.json")),
+        runs.join(format!("{run}.json")),
+        runs.join(format!("{run}.journal.jsonl")),
+    ];
+    let kept: Vec<String> = old
+        .iter()
+        .map(|p| std::fs::read_to_string(p).unwrap())
+        .collect();
+
+    let (storage, after) = in_storage(Some(dir.clone()));
+    let s = restarted(s, after.clone()).await;
+    let view = state_when(&s, &id, |v| v["status"] == "parked").await;
+    assert_eq!(view["parked"]["requests"][0]["requestId"], item);
+    let (status, _) = post(
+        &format!("{}/sessions/{id}/answers/{item}", s.url),
+        json!({"approved": true}),
+    )
+    .await;
+    assert_eq!(status, 202);
+    let events = events_until(&format!("{}/sessions/{id}/events", s.url), ended).await;
+    // The journal of the old store answered the calls already made: the note is written once,
+    // after its approval.
+    assert_eq!(events.last().unwrap()["text"], "the note is saved");
+    assert_eq!(s.notes.load(Ordering::SeqCst), 1);
+    state_when(&s, &id, |v| v["status"] == "idle").await;
+
+    // The conversation was copied whole with the first message written after the switch.
+    let said = stored(&storage, OPERATOR_OWNER, &id).await;
+    assert_eq!(said.len(), 2, "{said:?}");
+    assert_eq!(said[0], "user: WRITE-THE-NOTE");
+    assert!(
+        said[1].starts_with("assistant: the note is saved"),
+        "{said:?}"
+    );
+    let (status, _) = stored_run(&storage, OPERATOR_OWNER, &run).await;
+    assert_eq!(status.as_deref(), Some("complete"));
+    // The old files are as the old gateway left them.
+    for (path, was) in old.iter().zip(&kept) {
+        assert_eq!(&std::fs::read_to_string(path).unwrap(), was, "{path:?}");
+    }
+    drop(s);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
+async fn guard_a_visitors_rows_are_under_the_visitors_own_owner() {
+    let (storage, mut setup) = in_storage(None);
+    setup.research = true;
+    let s = served_with(|o| o.auth = visitor_auth(|_| {}), setup).await;
+    let alice = visitor_token("alice", None, 600);
+    let id = visitor_session(&s, &alice, "ASK-RESEARCH").await;
+    let auth = bearer(&alice);
+    for _ in 0..500 {
+        let view = call(
+            "GET",
+            &format!("{}/sessions/{id}", s.url),
+            &[("authorization", &auth)],
+            None,
+        )
+        .await;
+        if view.body["status"] == "idle" {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    let said = stored(&storage, "alice", &id).await;
+    assert_eq!(said.len(), 2, "{said:?}");
+    let (status, _) = stored_run(&storage, "alice", &format!("run-{id}-1")).await;
+    assert_eq!(status.as_deref(), Some("complete"));
+    // Nothing of hers is anybody else's: not the operator's, not another visitor's.
+    for other in [OPERATOR_OWNER, "bob"] {
+        assert!(stored(&storage, other, &id).await.is_empty());
+        let (status, journal) = stored_run(&storage, other, &format!("run-{id}-1")).await;
+        assert_eq!((status, journal), (None, 0));
+    }
+    // The child's too: its conversation and its run are the session's owner's.
+    let dump = storage.dump(None, None).await.unwrap();
+    let runs = dump.runs.unwrap_or_default();
+    let said = dump.session_messages.unwrap_or_default();
+    let journal = dump.run_journal.unwrap_or_default();
+    let owners: HashSet<&str> = runs
+        .iter()
+        .map(|r| r.owner_id.as_str())
+        .chain(said.iter().map(|r| r.owner_id.as_str()))
+        .chain(journal.iter().map(|r| r.owner_id.as_str()))
+        .collect();
+    assert_eq!(owners, HashSet::from(["alice"]));
+    assert!(
+        runs.iter()
+            .any(|r| r.run_id.starts_with(&format!("sub-{id}-")))
+    );
+    assert!(
+        said.iter()
+            .any(|r| r.session_id.starts_with(&format!("{id}-")))
+    );
+}
+
+#[tokio::test]
+async fn a_removed_session_s_conversation_leaves_the_storage_too() {
+    // Removed by the process that ran it, and by one that only read it from the store.
+    for restart in [false, true] {
+        // A directory of its own: what one round left there would be restored by the next, and
+        // room would be made by removing that instead.
+        let dir = store_dir(&format!("removed-{restart}"));
+        let (storage, setup) = in_storage(Some(dir.clone()));
+        let one_room = |o: &mut GatewayOptions| o.max_sessions = 1;
+        let mut s = served_with(one_room, setup.clone()).await;
+        let first = one_turn(&s).await;
+        assert_eq!(stored(&storage, OPERATOR_OWNER, &first).await.len(), 2);
+        if restart {
+            s.gateway.shutdown().await;
+            drop(s);
+            s = served_with(one_room, setup).await;
+        }
+        let second = one_turn(&s).await;
+        // The removal was queued before anything of the second session, and `shutdown` waits for
+        // the queue: nothing to wait for by the clock.
+        s.gateway.shutdown().await;
+        assert!(
+            stored(&storage, OPERATOR_OWNER, &first).await.is_empty(),
+            "{restart} {:?}",
+            stored(&storage, OPERATOR_OWNER, &first).await
+        );
+        assert_eq!(stored(&storage, OPERATOR_OWNER, &second).await.len(), 2);
+        drop(s);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[tokio::test]
+async fn guard_the_operator_s_owner_is_never_a_possible_visitor_id() {
+    let model = common::serve_with(|_, seen| say(seen, "hello")).await;
+    let open = |owner: &str, auth: GatewayAuth| {
+        let options = GatewayOptions {
+            auth,
+            ..GatewayOptions::default()
+        };
+        Gateway::builder(config_of(&model), options)
+            .storage(Arc::new(MemoryStorage::new()), Owner::new(owner).unwrap())
+            .open()
+    };
+    let err = open("alice", visitor_auth(|_| {})).await.err().unwrap();
+    assert!(err.to_string().contains("visitor id"), "{err}");
+    assert!(open(OPERATOR_OWNER, visitor_auth(|_| {})).await.is_ok());
+    // Without visitors there is nobody to be mistaken for.
+    assert!(open("alice", GatewayAuth::None).await.is_ok());
 }

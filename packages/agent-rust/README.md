@@ -1174,6 +1174,10 @@ assert!(store.get_chat(&me, &Id::new("trip")?).await?.is_some());
 # tokio::runtime::Runtime::new().unwrap().block_on(demo()).unwrap();
 ```
 
+The agent's own memory uses them through [`PortContextStore`](#the-agents-session-context), and
+the gateway can keep its runs and conversations in them: see
+[Runs and conversations in the storage ports](#runs-and-conversations-in-the-storage-ports).
+
 ### In a SQLite file
 
 With the cargo feature `storage-sqlite` (off by default), `storage::sqlite::SqliteStorage` keeps
@@ -1284,8 +1288,9 @@ let memory = PortContextStore::new(store, Owner::local()).with_files("gateway-da
 - One process at a time may move a directory's sessions, as with `FileGatewayStore` itself.
 - Delete a session through this store while it has a file: the ports know nothing of the files.
 
-The agent's own memory is `MemoryStore` unless you set this one, and the gateway keeps its data as
-before: it does not use these ports.
+The agent's own memory is `MemoryStore` unless you set this one. The gateway has an option of its
+own for its conversations:
+[Runs and conversations in the storage ports](#runs-and-conversations-in-the-storage-ports).
 
 ### In Postgres
 
@@ -1630,6 +1635,46 @@ holder; a session's rows read only under its own id (ids and stream names checke
 pattern); the store's errors name the operation and the SQLSTATE only - never the connection
 string, a password, a value or the server's message - and its `Debug` neither; the lease's life
 bounded.
+
+### Runs and conversations in the storage ports
+
+The gateway can keep what its agents write - run snapshots, the call journal and the
+conversations - in the [storage ports](#storage) instead of its own store, each row under the
+person it belongs to. It is opt-in; without it nothing changes.
+
+```rust,ignore
+use dudko_agent::storage::Owner;
+
+let gateway = Gateway::builder(config, options)
+    .store(Arc::new(FileGatewayStore::new(dir)?))      // or .shared_store(postgres)
+    .storage(backend, Owner::new("gateway:operator")?) // any StorageBackend
+    .open()
+    .await?;
+```
+
+- The gateway's store keeps the sessions, their events, and (shared) their leases, commands and
+  rate counters. `backend` keeps the runs, the journal and the session context (`PostgresStorage`
+  for a server; `MemoryStorage` keeps nothing across a restart).
+- A visitor's session is the visitor's (the token's `user_id`); a session without a visitor is
+  the operator owner's, the second argument. With visitor auth the gateway refuses an operator
+  owner that a visitor could be named (give it a `:`).
+- A `persistence` or `memory` you set on an `AgentConfig` yourself still wins, as before.
+- Removing a session (to make room for another) deletes its conversation in both places. Runs
+  and journals are kept, as the gateway's stores keep them.
+
+**An installation that already has data** needs no migration run:
+
+- a run's snapshot is read from the ports, else from the gateway's store;
+- a run's journal is the old entries, then the new ones, so a call made before the switch is not
+  made again;
+- a conversation is read from the gateway's store until the first message written after the
+  switch, which copies it whole into the ports; from then on only the ports are read.
+
+The move deletes and changes nothing in the old store, and a process that stops half-way goes on
+where it was. The gateway marks what it moved in the ports, not beside the files, so do not also
+give its `memory` directory to `PortContextStore::with_files`, which keeps a mark of its own. It is **one way**: a gateway started again without `.storage` does not see what was
+written to the ports, and would start such a turn over. So do not run processes with and without
+it on one database - stop them all, then start them all with the same backend and operator owner.
 
 ### What still differs from the Node gateway
 
