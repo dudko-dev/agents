@@ -3,8 +3,8 @@
 // executor's call of the write tool, the tool's result - is REPLAYED, not done again: the model is
 // not asked again for a call on record, the write does not run twice.
 //
-//   (a) the step throws: after the write, the provider fails the next step's call (a 500, past
-//       the AI SDK's own retries), the run fails, the engine retries the step - the next attempt
+//   (a) the step throws: after the write, the provider fails the next step's call (a 500, and
+//       no retries of it: the settings say 0), the run fails, the engine retries the step - the next attempt
 //       resumes the run from its checkpoint, and the planner and the step that wrote are not asked
 //       again;
 //   (b) the Worker dies: `wrangler dev` (wrangler and workerd) is killed while the step waits for
@@ -28,8 +28,8 @@ import {
 } from './harness.ts'
 
 let stack: IStack
-// Per note: how many of its step-b calls fail (the AI SDK retries a 500 itself, twice: three
-// failures fail the first attempt), and whether the executor's second round is slow the first time
+// Per note: how many of its step-b calls fail (with AGENT_LLM_MAX_RETRIES=0 nothing retries a
+// call: one failure fails the first attempt), and whether the executor's second round is slow the first time
 // it is asked.
 const failing = new Map<string, number>()
 const slowOnce = new Set<string>()
@@ -82,7 +82,7 @@ const asked = (note: string, stage: string, round?: number, step = 'a'): number 
   ).length
 
 test('(a) the step throws after the write: the retried step replays the journal, nothing runs twice', async () => {
-  failing.set('alpha', 3)
+  failing.set('alpha', 1)
   const client = api(stack)
   const { body } = await client.post('/sessions', { message: 'note: alpha' })
   const sessionId = body.sessionId as string
@@ -99,7 +99,7 @@ test('(a) the step throws after the write: the retried step replays the journal,
   assert.equal(asked('alpha', 'planner'), 1, 'the planner was not asked again')
   assert.equal(asked('alpha', 'executor', 0), 1, 'the step that wrote was not asked again')
   assert.equal(asked('alpha', 'executor', 1), 1)
-  assert.equal(asked('alpha', 'executor', undefined, 'b'), 4, 'the failed call, again, live')
+  assert.equal(asked('alpha', 'executor', undefined, 'b'), 2, 'the failed call, again, live')
   // The second attempt is in the stream, after the first.
   assert.ok(done.events.some((e) => e.data.event.attempt === 2))
   assert.equal(end.attempt, 2)

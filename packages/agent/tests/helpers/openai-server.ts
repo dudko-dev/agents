@@ -43,7 +43,7 @@ export interface IScriptedReply {
   /**
    * Answer with this HTTP status and an OpenAI-shaped error body instead of a completion (a
    * provider that is down, or that refuses the key). Sent with `retry-after-ms: 1`, so the
-   * SDK's own retries of a 5xx / 429 do not slow a test down.
+   * agent's retries of a 5xx / 429 do not slow a test down.
    */
   status?: number
   /** Break the connection in the middle of a streamed answer (status 200 already sent). */
