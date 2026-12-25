@@ -278,7 +278,7 @@ List<Widget> rolesScreen(
                           '${l.provider}|${row.model.id}',
                           row.reason == null
                               ? row.model.label
-                              : '${row.model.label} (${_whyText(row.reason!)})',
+                              : '${row.model.label} (${whyText(row.reason!)})',
                           group: several ? input.nameOf(l.provider) : null,
                         ),
                   ],
@@ -312,7 +312,7 @@ List<Widget> rolesScreen(
   ];
 }
 
-String _whyText(String reason) => switch (reason) {
+String whyText(String reason) => switch (reason) {
   'not-chat' => tr('models.whyNotChat'),
   'no-tools' => tr('models.whyNoTools'),
   _ => tr('models.whyTooSmall'),
@@ -401,7 +401,7 @@ List<Widget> providerModelsScreen(
                       '$provider|${row.model.id}',
                       row.reason == null
                           ? row.model.label
-                          : '${row.model.label} (${_whyText(row.reason!)})',
+                          : '${row.model.label} (${whyText(row.reason!)})',
                     ),
               ],
               onChanged: (v) => onChoice(r.tier, _choiceOf(v)),

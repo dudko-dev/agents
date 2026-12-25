@@ -127,10 +127,12 @@ test('Auto is the three tiers; a model chosen in the menu does every stage; back
   expect(modelsOf(calls, from).executor).not.toContain('gemini-4-carbon')
   expect((await savedSettings(page)).chatModel).toBeUndefined()
 
-  // "All models…" leads to the provider's models.
+  // "All models…" opens every model: one pressed answers, no trip to Settings.
   await chip(page).click()
   await item(page, /^All models…$/).click()
-  await expect(page.getByRole('heading', { name: 'Models' })).toBeVisible()
+  await page.getByTestId('model-picker').locator('[data-model="gemini-4-hydrogen"]').click()
+  await expect(page.getByTestId('model-picker')).toHaveCount(0)
+  await expect(chipLabel(page)).toHaveText('Google AI · Gemini 4 Hydrogen')
 })
 
 test('two providers: a model of either from its section; the choice is one, for every chat', async ({

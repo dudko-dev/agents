@@ -63,6 +63,15 @@ export const modelsStore = {
     }
   },
 
+  /** The listings a day old are read again (a page left open: called when it is looked at again). */
+  refreshOld(): void {
+    for (const [provider, entry] of entries) {
+      const at = entry.record?.listing.fetchedAt
+      if (at !== undefined && !entry.refreshing && isStale(at, Date.now()))
+        void modelsStore.refresh(provider).catch(() => {})
+    }
+  },
+
   /** Read the provider's models again, with its credential (decrypted for this call). */
   async refresh(provider: ProviderId): Promise<void> {
     set(provider, { refreshing: true, error: undefined })

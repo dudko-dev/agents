@@ -33,11 +33,12 @@ import { effectivePicks } from './models/quick.ts'
 import {
   acrossOn,
   legacyRoleModels,
+  providersOf,
   resolveRoles,
   singleRolePicks,
   type RoleModel,
 } from './models/roles.ts'
-import { useListings, useModels } from './models/store.ts'
+import { modelsStore, useListings, useModels } from './models/store.ts'
 import { eligibleModels, pickTiers } from './models/tiers.ts'
 import {
   modelOverridesOf,
@@ -347,6 +348,33 @@ export const App = ({
     [update],
   )
   const setAcross = useCallback((on: boolean) => update({ autoAcross: on }), [update])
+  // "Use for the chat" (Settings → Providers): this provider answers from now on, alone - no one
+  // model or role on another provider, not Auto across providers.
+  const useForChat = useCallback(
+    (provider: ProviderId) => {
+      setChatProvider(provider)
+      update((stored) => ({
+        chatModel: undefined,
+        autoAcross: false,
+        roleModels: Object.fromEntries(
+          Object.entries(stored.roleModels ?? choices).filter(([, c]) => c?.provider === provider),
+        ),
+      }))
+    },
+    [setChatProvider, choices, update],
+  )
+  // Whose models answer: the roles' providers, or the one of the model chosen.
+  const answeringProviders = useMemo<readonly ProviderId[]>(
+    () => (answering.picks ? providersOf(answering.picks) : operator ? [operator] : []),
+    [answering.picks, operator],
+  )
+  useEffect(() => {
+    const seen = () => {
+      if (document.visibilityState === 'visible') modelsStore.refreshOld()
+    }
+    document.addEventListener('visibilitychange', seen)
+    return () => document.removeEventListener('visibilitychange', seen)
+  }, [])
   // A role's model (Settings → Models): written with the other choices - the first change since
   // version 4 writes down the earlier ones too.
   const setRoleModel = useCallback(
@@ -1062,7 +1090,6 @@ export const App = ({
           across={across}
           onAcross={setAcross}
           connected={connected}
-          operator={operator}
           imageProvider={imageProvider}
           onImageProvider={setImageProvider}
           imageDevice={imageDeviceSettings}
@@ -1073,7 +1100,8 @@ export const App = ({
           search={searchSettings}
           voice={voice.settings}
           install={install}
-          onUse={setChatProvider}
+          answering={answeringProviders}
+          onUse={useForChat}
           onConnect={(id) => open({ name: 'connect', provider: id })}
           onRoles={() => operator && open({ name: 'tiers', provider: operator })}
           onModels={(id) => open({ name: 'models', provider: id })}

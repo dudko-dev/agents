@@ -1352,7 +1352,7 @@ export const ChatScreen = ({
           onSelect: (id) => {
             const choice = parseQuickId(id)
             if (!choice) return
-            if (choice.kind === 'all') onModels()
+            if (choice.kind === 'all') setPicking(true)
             else if (choice.kind === 'showAll') setShowAll((on) => !on)
             else if (choice.kind === 'search') setPicking(true)
             else if (choice.kind === 'auto') onAuto(false)

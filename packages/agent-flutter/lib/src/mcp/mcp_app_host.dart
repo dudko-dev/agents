@@ -90,18 +90,20 @@ bool isApprovalOfApp(Map<String, Object?> approval, McpAppRef app) {
 }
 
 /// The agent's consent gate for an app's call (`LocalAgentController.approveAppToolCall`).
-typedef AppToolCallGate =
-    Future<void> Function(AppToolCallRequest call, {String? frame, AbortSignal? signal});
+typedef AppToolCallGate = Future<void> Function(
+  AppToolCallRequest call, {
+  String? frame,
+  AbortSignal? signal,
+});
 
 /// The agent's seam for an app's sampling request (`LocalAgentController.sampleForApp`).
-typedef AppSampler =
-    Future<Map<String, Object?>> Function({
-      required String server,
-      required String resourceUri,
-      required Object? params,
-      required Future<bool> Function(AppSamplingView view) approve,
-      AbortSignal? signal,
-    });
+typedef AppSampler = Future<Map<String, Object?>> Function({
+  required String server,
+  required String resourceUri,
+  required Object? params,
+  required Future<bool> Function(AppSamplingView view) approve,
+  AbortSignal? signal,
+});
 
 /// Saves a file the person accepted. Called from their press only.
 typedef AppFileSaver = Future<void> Function(String name, String? mimeType, Uint8List bytes);
@@ -145,11 +147,18 @@ class McpAppHost extends ChangeNotifier {
     this.pageOrigin,
     this.sandboxTimeoutMs,
     this.allowFullscreen = true,
-  });
+    this.connections,
+  }) {
+    connections?.addListener(_changed);
+  }
 
   /// The apps' side of a server's connection, or null when it is not connected with apps on.
   final McpAppsConnection? Function(String server) connectionOf;
   final AppToolCallGate? approve;
+
+  /// Tells when a server connects or leaves (the `McpServers`): an app drawn before its server
+  /// was connected - after a restart of the host app - is then shown on its own.
+  final Listenable? connections;
 
   /// Opens an accepted link (without it, `ui/open-link` is always refused).
   final AppLinkOpener? openUrl;
@@ -203,6 +212,7 @@ class McpAppHost extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    connections?.removeListener(_changed);
     for (final w in [..._waiting.values]) {
       w.done(false);
     }

@@ -1630,10 +1630,94 @@ void main() {
       for (final s in [c.model, c.planner, c.synthesizer]) (s! as ProviderModelSpec).model,
     ].join(',');
     expect(ids(h.config), ids(across));
-    // "All models…" opens the roles.
+    // "All models…" opens every model of both providers: one pressed answers, back in the chat.
     chatOf(tester).model!.onSelect!(Quick.all);
     await settle(tester);
-    expect(app.screens, ['tiers']);
+    expect(app.screens, ['pick']);
+    await type(tester, 'picker-search', 'haiku');
+    final row = find.byWidgetPredicate(
+      (w) => w.key is ValueKey && '${(w.key! as ValueKey).value}'.startsWith('pick-model-'),
+    );
+    expect(row, findsWidgets);
+    final id = '${(tester.widget(row.first).key! as ValueKey).value}'.split('|').last;
+    expect(id, contains('haiku'));
+    await tap(tester, row);
+    expect(app.screens, isEmpty);
+    expect((h.config.model as ProviderModelSpec).model, id);
+    expect(app.listings.chatModel?.provider, 'anthropic');
+  });
+
+  testWidgets('Settings → Providers names who answers; "Use for the chat" makes it so', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    await h.keys.saveKey(ref: 'anthropic', providerType: 'anthropic', apiKey: 'test-anthropic');
+    final app = await pumpApp(tester, h);
+    // The chat is on Google; one Anthropic model is chosen in the menu, and a role pinned to it.
+    final claude = chatOf(
+      tester,
+    ).model!.options.firstWhere((o) => parseQuickId(o.id)?.choice?.provider == 'anthropic');
+    final choice = parseQuickId(claude.id)!.choice!;
+    await tester.runAsync(() => app.listings.choose('smart', choice));
+    chatOf(tester).model!.onSelect!(claude.id);
+    await settle(tester);
+    Finder badge(String p) => find.descendant(
+      of: find.byKey(ValueKey('prow-$p')),
+      matching: find.text('Answers in the chat'),
+    );
+    await openSettings(tester, 'providers');
+    expect(badge('anthropic'), findsOneWidget);
+    expect(badge('google'), findsNothing);
+    expect(find.byKey(const ValueKey('use-anthropic')), findsNothing);
+    await tap(tester, find.byKey(const ValueKey('use-google')));
+    expect(badge('google'), findsOneWidget);
+    expect(badge('anthropic'), findsNothing);
+    for (final s in [h.config.model, h.config.planner, h.config.synthesizer]) {
+      expect((s! as ProviderModelSpec).providerType, 'google');
+    }
+  });
+
+  testWidgets('a listing a day old is read again when the app opens or comes back', (tester) async {
+    final h = await harness(tester);
+    final app = await pumpApp(tester, h);
+    Future<void> age() => tester.runAsync(() async {
+      final l = app.listings.of('google')!;
+      await app.listings.put(
+        Listing(
+          provider: 'google',
+          models: l.models,
+          fetchedAt: DateTime.now().millisecondsSinceEpoch - listingMaxAgeMs - 1000,
+        ),
+      );
+    });
+    Future<void> back() async {
+      for (final s in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(s);
+      }
+      await settle(tester);
+    }
+
+    var n = h.listings.requests.length;
+    await back();
+    expect(h.listings.requests.length, n, reason: 'fresh: not read');
+    await age();
+    await back();
+    expect(h.listings.requests.length, greaterThan(n));
+    expect(
+      isStale(app.listings.of('google')!.fetchedAt, DateTime.now().millisecondsSinceEpoch),
+      isFalse,
+    );
+    n = h.listings.requests.length;
+    await age();
+    await pumpApp(tester, h);
+    expect(h.listings.requests.length, greaterThan(n));
   });
 
   testWidgets('the chat\'s menu: your own server, and back to a provider\'s model', (tester) async {

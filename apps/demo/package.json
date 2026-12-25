@@ -11,7 +11,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@ai-sdk/anthropic": "^4.0.125",
+    "@ai-sdk/anthropic": "^4.0.128",
     "@ai-sdk/cerebras": "^3.0.110",
     "@ai-sdk/google": "^4.0.146",
     "@ai-sdk/groq": "^4.0.99",

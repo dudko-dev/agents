@@ -209,7 +209,7 @@
   },
   "devDependencies": {
     "@ai-sdk/amazon-bedrock": "^5.0.168",
-    "@ai-sdk/anthropic": "^4.0.125",
+    "@ai-sdk/anthropic": "^4.0.128",
     "@ai-sdk/azure": "^4.0.149",
     "@ai-sdk/deepseek": "^3.0.102",
     "@ai-sdk/google": "^4.0.146",

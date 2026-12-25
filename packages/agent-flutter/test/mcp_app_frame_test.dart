@@ -95,7 +95,8 @@ class World {
     this.denied = false,
     this.connectDomains = const ['https://api.weather.example'],
   });
-  final bool connected;
+  bool connected;
+  final servers = ValueNotifier(0);
   final String? sandboxUrl;
   final bool denied;
   final List<String> connectDomains;
@@ -105,6 +106,7 @@ class World {
   final opened = <Uri>[];
   final saved = <(String, String?, Uint8List)>[];
   late final McpAppHost host = McpAppHost(
+    connections: servers,
     connectionOf: (server) => connected && server == 'weather' ? connection : null,
     approve: (call, {frame, signal}) async {
       gated.add((call: call, frame: frame));
@@ -691,6 +693,16 @@ void main() {
     await pumpFrame(tester, w);
     expect(find.textContaining('is not connected'), findsOneWidget);
     expect(w.surfaces, isEmpty);
+    // Another server's news changes nothing; its own connection shows the app, no press needed.
+    w.servers.value++;
+    await tester.pump();
+    expect(w.surfaces, isEmpty);
+    w.connected = true;
+    w.servers.value++;
+    await tester.pump();
+    await tester.pump();
+    expect(find.textContaining('is not connected'), findsNothing);
+    expect(w.surfaces, hasLength(1));
   });
 
   testWidgets('a covered "yes" never arms; uncovered, it does', (tester) async {

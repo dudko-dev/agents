@@ -43,6 +43,7 @@ McpAppHost appMcpAppHost({
   required AppLinkOpener openUrl,
 }) => McpAppHost(
   connectionOf: servers.appsOf,
+  connections: servers,
   approve: controller.approveAppToolCall,
   sampler: controller.sampleForApp,
   openUrl: openUrl,

@@ -16,7 +16,7 @@
     "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\" \"e2e/**/*.ts\" \"scripts/*.mjs\" playwright.config.ts"
   },
   "dependencies": {
-    "@ai-sdk/anthropic": "^4.0.125",
+    "@ai-sdk/anthropic": "^4.0.128",
     "@ai-sdk/google": "^4.0.146",
     "@dudko.dev/agent": "workspace:*",
     "ai": "^7.1.8",

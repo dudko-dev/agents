@@ -80,8 +80,8 @@ class AnthropicThinkingModel {
   /// Takes native structured output (`output_config.format`, a JSON schema).
   final bool nativeStructuredOutput;
 
-  /// Takes a forced `tool_choice` (`any` / `tool`); Opus 5.5, Sonnet 5.5 and Fable 5.1 / 5.2
-  /// answer 400.
+  /// Takes a forced `tool_choice` (`any` / `tool`); Opus and Sonnet 5.5 / 5.6 and Fable 5.1 /
+  /// 5.2 answer 400.
   final bool forcedToolUse;
 
   bool get supportsXhighEffort => efforts?.contains('xhigh') ?? false;
@@ -187,7 +187,9 @@ const _legacy = AnthropicThinkingModel(
 
 // The SDK's family rules, in its order: the first match decides. A listed id matches its own row.
 final _families = <(bool Function(String id), AnthropicThinkingModel)>[
+  ((id) => id.contains('claude-sonnet-5-6'), _adaptiveOnly),
   ((id) => id.contains('claude-sonnet-5-5'), _sonnet55),
+  ((id) => id.contains('claude-opus-5-6'), _adaptiveOnly),
   ((id) => id.contains('claude-opus-5-5'), _adaptiveOnly),
   ((id) => id.contains('claude-haiku-5-5'), _haiku55),
   ((id) => id.contains('claude-opus-5'), _opus5),
