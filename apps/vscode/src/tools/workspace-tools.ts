@@ -147,7 +147,11 @@ export const createWorkspaceTools = (
         if (bytes.subarray(0, TOOL_LIMITS.binarySniff).includes(0)) {
           return { error: `"${resolved.display}" looks binary: it is not read` }
         }
-        const lines = bytes.toString('utf8').split(/\r?\n/)
+        // A byte-order mark is not part of the text (the write host keeps the file's own).
+        const lines = bytes
+          .toString('utf8')
+          .replace(/^\ufeff/, '')
+          .split(/\r?\n/)
         if (lines.length > 1 && lines.at(-1) === '') lines.pop()
         const total = lines.length
         const first = Math.min(startLine ?? 1, Math.max(total, 1))

@@ -172,6 +172,9 @@ folder skipped, regular expressions refused (`fallback-search.test.ts`); the rea
 refusal (`tools.test.ts`); a capped listing always the first files by path (`tools.test.ts`, 20
 runs).
 
+A file with a byte-order mark keeps it, once, through `read_file` and the shipped write host
+(`write-bom.test.ts`).
+
 Writing (`write-paths.test.ts`) - the reading guard first; the deny list by name and by the real
 folder; `.git` and `.claude/settings*.json` protected; nothing through a link; a linked folder
 out, or into a denied / protected folder, refused; must / must not exist; exact-once edits; the

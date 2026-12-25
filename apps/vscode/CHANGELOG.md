@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Files that start with a byte-order mark** (common in Windows projects): the agent no longer
+  reads the mark as a character of the first line, so an edit there does not fail on it, and a
+  rewrite of the file does not write it twice.
 - **Editing files with Windows line endings** (CRLF) works: an edit of several lines no longer
   fails, and the file keeps its line endings. A new file takes your `files.eol`, else LF.
 - **A command that is still running keeps its terminal.** Before, a background command (a dev
