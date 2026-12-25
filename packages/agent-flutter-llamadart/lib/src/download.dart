@@ -148,8 +148,13 @@ String modelFilePath(Uri url, String directory) {
   return file;
 }
 
+/// The download under way of each file, by its path.
+final _underWay = <String, Completer<void>>{};
+
 /// Download the model at [url] into the policy's directory and give the file's path. A file that
 /// is already there (complete, and verified when [sha256Hex] is given) is not downloaded again.
+/// Downloads of one address into one directory take turns (they would write one part file): the
+/// next one finds the file, or takes the part up where the one before stopped.
 ///
 /// [client] is closed by the caller; without one a client is made and closed here.
 Future<String> downloadModel(
@@ -171,6 +176,36 @@ Future<String> downloadModel(
   abortSignal?.throwIfAborted();
 
   final path = modelFilePath(url, policy.directory);
+  while (_underWay.containsKey(path)) {
+    await raceAbort(_underWay[path]!.future, abortSignal);
+  }
+  final done = _underWay[path] = Completer<void>();
+  try {
+    return await _download(
+      url,
+      path,
+      policy,
+      expected,
+      onProgress: onProgress,
+      abortSignal: abortSignal,
+      client: client,
+    );
+  } finally {
+    _underWay.remove(path);
+    done.complete();
+  }
+}
+
+/// [downloadModel] once the address has passed and [path] is this call's alone.
+Future<String> _download(
+  Uri url,
+  String path,
+  ModelDownloadPolicy policy,
+  String? expected, {
+  ModelDownloadProgress? onProgress,
+  AbortSignal? abortSignal,
+  http.Client? client,
+}) async {
   await Directory(p.dirname(path)).create(recursive: true);
   final file = File(path);
   final mark = File('$path.sha256');
