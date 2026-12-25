@@ -74,17 +74,24 @@ export class FileOAuthStore implements IOAuthStore {
       }
       throw err
     }
-    try {
-      const parsed: unknown = JSON.parse(text)
-      // Unparseable, or parseable-but-not-an-object (a file holding
-      // `null` would otherwise make every get/set throw forever).
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        return {}
-      }
-      return parsed as Record<string, string>
-    } catch {
+    // A blank file holds nothing to lose.
+    if (!text.trim()) {
       return {}
     }
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(text)
+    } catch {
+      // Damaged or edited by hand, it may still hold tokens: thrown, so that no write replaces it.
+      // The parser's message is not passed on: it quotes the text.
+      throw new Error(`FileOAuthStore: ${this.filePath} is not JSON; it is left as it is`)
+    }
+    // JSON that is not an object holds no record (a file holding `null` would otherwise make
+    // every get/set throw forever).
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return {}
+    }
+    return parsed as Record<string, string>
   }
 
   /**

@@ -631,7 +631,8 @@ refused config (a name clash, `fail_on_no_tools`) closes what it connected; the 
 for a refresh in flight, a closed or reconnecting agent refuses a run, `reconnect` only with no
 run (and never twice at once), `close` waits only when asked and within its one budget; the token file
 (`guard_file_storage_*`): 0600 / 0700, a wider file replaced, the rename, the server's namespace
-and one read-modify-write at a time in a process, no token, key or path in its errors; a held key (`guard_enterprise_key_*`): signs only under an algorithm it is a key for,
+and one read-modify-write at a time per file in a process, a file that cannot be read or is not
+JSON never replaced, no token, key or path in its errors; a held key (`guard_enterprise_key_*`): signs only under an algorithm it is a key for,
 refused unless a fitting private key (a P-521 JWK's public point checked as `ring` checks the
 others; `from_pkcs8_pem` takes PKCS#8 only), nothing of it in `Debug` or an error, its private members
 struck out of what a server says back, in the provider's errors and log, on both hops. A change to one needs its mutation check again. A mutation check that
