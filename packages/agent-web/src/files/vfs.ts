@@ -103,6 +103,12 @@ const byteLength = (content: string, encoding: VirtualFile['encoding']): number 
     ? Math.floor((content.replace(/(?<!=)=+$/, '').length * 3) / 4)
     : new TextEncoder().encode(content).length
 
+/** A stored file's text. Base64 holds the file's bytes, read as UTF-8 (`atob` alone reads bytes). */
+export const textContentOf = (file: Pick<VirtualFile, 'content' | 'encoding'>): string =>
+  file.encoding === 'base64'
+    ? new TextDecoder().decode(Uint8Array.from(atob(file.content), (c) => c.charCodeAt(0)))
+    : file.content
+
 // Where a file system keeps its store. A symbol, not a name: a subclass may have a member called
 // `store`; and not a `#` private, which a view made over an instance (`Object.create(vfs)`, a
 // proxy) could not read - hosts make such views to override one method. `Symbol.for`, so that two

@@ -1,5 +1,4 @@
 import {
-  auth,
   Client,
   SdkError,
   SdkErrorCode,
@@ -61,6 +60,7 @@ import {
   type McpSkillsSetting,
 } from './skills.js'
 import { assertSecureOAuthUrl } from './oauth.js'
+import { authWithTurns, RefreshOnlyAbort, renewTokens } from './refresh.js'
 import {
   cleanMcpInstructions,
   dropStructuredDuplicates,
@@ -651,59 +651,6 @@ const asEnterpriseProvider = (
     : undefined
 }
 
-/** Thrown by the refresh-only view when the SDK reaches for a redirect. */
-class RefreshOnlyAbort extends Error {}
-
-/**
- * A view of the provider that can renew a token but can never start an
- * interactive authorization.
- *
- * `auth()` does not have a refresh-only mode: when a refresh fails for a reason
- * it deems recoverable (a 5xx from the token endpoint, a network blip) it falls
- * through to a brand-new authorization — issuing a state and a PKCE verifier,
- * overwriting the stored pair, and calling `redirectToAuthorization`. The
- * transport then does its own `auth()` on the first 401, overwriting them
- * again, so the user comes back holding a code the second pair can't verify.
- * Blocking the three redirect-path methods aborts the escalation before
- * anything is overwritten; the transport's 401 handling stays the single owner
- * of interactive authorization.
- */
-const refreshOnly = (p: OAuthClientProvider): OAuthClientProvider => ({
-  // Must stay truthy: `auth()` reads a missing redirectUrl as "non-interactive
-  // grant" and would try to fetch a token without one.
-  get redirectUrl() {
-    return p.redirectUrl
-  },
-  get clientMetadata() {
-    return p.clientMetadata
-  },
-  get clientMetadataUrl() {
-    return p.clientMetadataUrl
-  },
-  // The second argument is the authorization server the SDK resolved: a
-  // provider that keeps credentials per issuer reads and writes by it.
-  clientInformation: (ctx) => p.clientInformation(ctx),
-  saveClientInformation: p.saveClientInformation?.bind(p),
-  tokens: (ctx) => p.tokens(ctx),
-  saveTokens: (t, ctx) => p.saveTokens(t, ctx),
-  invalidateCredentials: p.invalidateCredentials?.bind(p),
-  addClientAuthentication: p.addClientAuthentication?.bind(p),
-  validateResourceURL: p.validateResourceURL?.bind(p),
-  // What a refresh request is made of, when the provider says so.
-  scopeForRefresh: p.scopeForRefresh?.bind(p),
-  dpop: p.dpop?.bind(p),
-  codeVerifier: () => p.codeVerifier(),
-  state: () => {
-    throw new RefreshOnlyAbort()
-  },
-  saveCodeVerifier: () => {
-    throw new RefreshOnlyAbort()
-  },
-  redirectToAuthorization: () => {
-    throw new RefreshOnlyAbort()
-  },
-})
-
 /**
  * An access token that is already expired produces a guaranteed 401 on the
  * first request. When the provider tells us so AND we hold a refresh token,
@@ -727,8 +674,10 @@ const refreshIfExpired = async (
   const check = (provider as { isAccessTokenExpired?: () => boolean | Promise<boolean> })
     .isAccessTokenExpired
   if (typeof check !== 'function') return
-  if (!(await check.call(provider))) return
   const enterprise = asEnterpriseProvider(provider)
+  // Read before the expiry check: a refresh made meanwhile then shows as a change.
+  const held = enterprise ? undefined : await provider.tokens()
+  if (!(await check.call(provider))) return
   if (enterprise) {
     // No human step and no refresh token (the ID-JAG replaces it): get the
     // token now. A refusal by the IdP or the authorization server is final -
@@ -744,11 +693,10 @@ const refreshIfExpired = async (
     }
     return
   }
-  const tokens = await provider.tokens()
   // Nothing to refresh with: let the 401 path ask for a new authorization.
-  if (!tokens?.refresh_token) return
+  if (!held?.refresh_token) return
   try {
-    await auth(refreshOnly(provider), { serverUrl, fetchFn })
+    await renewTokens(provider, held.access_token, { serverUrl, fetchFn })
   } catch (err) {
     log(
       'info',
@@ -1046,6 +994,17 @@ const connectAndList = async (
     (cfg.authProvider &&
       asEnterpriseProvider(cfg.authProvider)?.transportFetch(cfg.fetch, opts.onLog)) ||
     cfg.fetch
+  // An interactive provider rotates refresh tokens: the connector answers a 401 itself, one
+  // refresh at a time (`./refresh`). Without a human step there is none to spend twice, and a
+  // DPoP provider has to be the transport's own.
+  const turns =
+    cfg.authProvider?.redirectUrl &&
+    !cfg.authProvider.dpop &&
+    !asEnterpriseProvider(cfg.authProvider)
+      ? authWithTurns(cfg.authProvider, transportFetch)
+      : undefined
+  const authProvider = turns?.authProvider ?? cfg.authProvider
+  const wireFetch = turns?.fetch ?? transportFetch
   // The deprecated HTTP+SSE transport (2024-11-05): the same headers, OAuth and fetch. The SDK's
   // SSE transport has no `onInsufficientScope`: a 403 `insufficient_scope` fails the call, never a
   // new authorization.
@@ -1053,12 +1012,12 @@ const connectAndList = async (
     httpTransport === 'sse'
       ? new SSEClientTransport(new URL(cfg.url), {
           requestInit: headers ? { headers } : undefined,
-          authProvider: cfg.authProvider,
-          fetch: transportFetch,
+          authProvider,
+          fetch: wireFetch,
         })
       : new StreamableHTTPClientTransport(new URL(cfg.url), {
           requestInit: headers ? { headers } : undefined,
-          authProvider: cfg.authProvider,
+          authProvider,
           // A 403 `insufficient_scope` in the middle of a session. A provider
           // without a human step (no `redirectUrl`: the enterprise one) may ask
           // again for the wider scope, once per request - the SDK's cap. One WITH a
@@ -1068,7 +1027,7 @@ const connectAndList = async (
           // the tool again. The call fails with the scope the server asked for, and
           // the host decides. The Node sibling's rule.
           onInsufficientScope: cfg.authProvider?.redirectUrl ? 'throw' : 'reauthorize',
-          fetch: transportFetch,
+          fetch: wireFetch,
           reconnectionOptions: { ...DEFAULT_RECONNECTION, ...cfg.reconnection },
         })
   // Without these, a dropped SSE stream or a transport-level protocol error

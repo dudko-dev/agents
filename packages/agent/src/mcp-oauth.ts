@@ -11,6 +11,7 @@ import { randomBytes } from 'node:crypto'
 import { chmod, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import { authInTurn, REFRESH_KEY } from './mcp-refresh.ts'
 
 /**
  * OAuth 2.1 for remote MCP servers, from Node.
@@ -45,6 +46,10 @@ const DEFAULT_STORE_PATH = path.join(os.homedir(), '.agent', 'mcp-oauth.json')
  * still lose an update (both read, both write, the later wins) - the default
  * path is shared, so give each process its own `filePath` when they authorize
  * against different servers concurrently.
+ *
+ * Token refreshes take turns in one process only. Another process's new pair is
+ * used all the same: the file is read again before a refresh and before tokens
+ * are deleted (`./mcp-refresh.ts`).
  */
 export class FileOAuthStore implements IOAuthStore {
   private readonly filePath: string
@@ -112,6 +117,23 @@ export class FileOAuthStore implements IOAuthStore {
       await this.writeAll(all)
     })
   }
+}
+
+// Providers over one store and one server take turns to refresh (`./mcp-refresh.ts`). Two
+// `FileOAuthStore`s of one file are one store: each provider makes its own by default.
+const storeIds = new WeakMap<IOAuthStore, string>()
+let stores = 0
+const refreshKeyOf = (store: IOAuthStore, ns: string): string => {
+  let id = storeIds.get(store)
+  if (id === undefined) {
+    stores += 1
+    id =
+      store instanceof FileOAuthStore
+        ? `file:${path.resolve(store['filePath'])}`
+        : `store:${stores}`
+    storeIds.set(store, id)
+  }
+  return `${id} ${ns}`
 }
 
 /** Non-persistent store: tokens die with the process. */
@@ -379,6 +401,7 @@ export class NodeOAuthProvider implements OAuthClientProvider {
     this.serverUrl = opts.serverUrl
     this.store = opts.store ?? new FileOAuthStore()
     this.ns = namespaceFor(opts.serverUrl)
+    Object.defineProperty(this, REFRESH_KEY, { value: refreshKeyOf(this.store, this.ns) })
     this._redirectUrl = opts.redirectUrl
     this.skewMs = (opts.expirySkewSeconds ?? DEFAULT_SKEW_SECONDS) * 1000
     this.onAuthorizationUrl = opts.onAuthorizationUrl
@@ -642,7 +665,9 @@ export class NodeOAuthProvider implements OAuthClientProvider {
    * `invalid_client` (the AS forgot our dynamic registration) - what discovery
    * found is kept on purpose, the SDK checks the next callback against it.
    * `'verifier'` and `'discovery'` are in its type and handled the same way:
-   * one key each. `'all'` is what {@link reset} asks for.
+   * one key each. `'all'` is what {@link reset} asks for. It drops what it is
+   * asked to: the refreshes this package makes ask for `'tokens'` only while
+   * the refused ones are still stored (`./mcp-refresh.ts`).
    */
   async invalidateCredentials(
     scope: 'all' | 'client' | 'tokens' | 'verifier' | 'discovery',
@@ -697,7 +722,11 @@ export const beginMcpOAuth = async (
   opts: IOAuthRequestOptions = {},
 ): Promise<'AUTHORIZED' | 'REDIRECT'> => {
   provider.authorizationUrl = undefined
-  return auth(provider, { serverUrl: provider.serverUrl, fetchFn: opts.fetch })
+  // The silent renewal takes its turn with every other refresh of this server.
+  return authInTurn(provider, (await provider.tokens())?.access_token, {
+    serverUrl: provider.serverUrl,
+    fetchFn: opts.fetch,
+  })
 }
 
 /**

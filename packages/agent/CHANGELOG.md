@@ -1,3 +1,9 @@
+# Unreleased
+
+### :bug: Fixes
+- **Two token refreshes at once no longer sign you out of an MCP server.** With an authorization server that rotates refresh tokens, two tool calls or two connections that met an expired token each sent the same refresh token: the second was refused, and the tokens the first had saved were deleted. Refreshes of one server's tokens now take turns in the process, the one that waited uses the new tokens, and a refused refresh deletes tokens only while they are still the ones refused. An authorization that waits for the person holds no turn; a refresh that does not answer gives its turn up after 30 s. Several processes on one token file take no turns with each other: each reads the file again before a refresh and before tokens are deleted
+- `web_fetch` / `htmlToText`: a page with "İ" (U+0130) is no longer garbled from that letter on, and `&constructor;` stays text
+
 # 1.10.0 / 2026-12-25
 
 ### :tada: Enhancements

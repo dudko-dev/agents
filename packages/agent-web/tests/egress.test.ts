@@ -374,6 +374,15 @@ test('htmlToText: no scripts, styles, comments or markup; entities decoded; odd 
   assert.equal(htmlToText('a &unknown; &#99999999;').text, 'a &unknown; &#99999999;')
 })
 
+test('htmlToText: a letter that lower-cases to two units shifts nothing; only its own entities', () => {
+  const page = htmlToText(
+    '<head><title>İİ index</title></head><p>İİİİİ</p><SCRIPT>secret()</SCRIPT><P>tail</P>',
+  )
+  assert.equal(page.title, 'İİ index')
+  assert.equal(page.text.replace(/\s+/g, ' '), 'İİİİİ tail')
+  assert.equal(htmlToText('&constructor; &amp; &AMP;').text, '&constructor; & &')
+})
+
 test('guard: htmlToText is linear - unclosed comments, titles, scripts and tags never rescan the page', () => {
   const started = performance.now()
   for (const evil of [

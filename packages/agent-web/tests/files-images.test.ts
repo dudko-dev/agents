@@ -104,6 +104,22 @@ test('createFileTools: list / read / write / delete, read-only tools marked, bin
   ])
 })
 
+test('fs_read: a text file stored as base64 is its UTF-8 text, not one character per byte', async () => {
+  const vfs = new VirtualFileSystem({ memory: true })
+  const text = 'Привет, 世界\nsecond line'
+  await vfs.write('/ru.txt', Buffer.from(text).toString('base64'), {
+    encoding: 'base64',
+    mimeType: 'text/plain',
+  })
+  const tools = createFileTools(vfs)
+
+  assert.equal(await callTool(tools, 'fs_read', { path: '/ru.txt' }), text)
+  assert.match(
+    String(await callTool(tools, 'fs_read', { path: '/ru.txt', startLine: 1, endLine: 1 })),
+    /Привет, 世界$/,
+  )
+})
+
 test('fs_write append: a long file in parts - adds to a text file, creates a missing one, refuses a binary one, never past the size cap', async () => {
   const vfs = new VirtualFileSystem({ memory: true, maxFileBytes: 16 })
   const tools = createFileTools(vfs)

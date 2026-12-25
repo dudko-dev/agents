@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { loadAgentCore } from '@dudko.dev/agent-web-ui'
+import { attachmentKindOf, loadAgentCore } from '@dudko.dev/agent-web-ui'
 import type { VirtualFileInfo, VirtualFileSystem } from '@dudko.dev/agent-web'
 import { followOtherTabs } from '@dudko.dev/agent-web-ui'
 
@@ -8,7 +8,7 @@ export interface UseVirtualFilesReturn {
   loading: boolean
   error?: string
   refresh: () => Promise<void>
-  /** Save a browser File (text as text, anything else as base64). */
+  /** Save a browser File (text as text - by its type, or by its name when it has none - else base64). */
   upload: (file: File, dir?: string) => Promise<void>
   remove: (path: string) => Promise<void>
   /** A data URL of a file (for previews and downloads). */
@@ -75,8 +75,12 @@ export const useVirtualFiles = (
       if (!vfs) return
       const path = `${dir.replace(/\/$/, '')}/${file.name.replace(/[^\w.-]+/g, '_') || 'file'}`
       const type = file.type || 'application/octet-stream'
-      if (type.startsWith('text/') || /json|xml|yaml|markdown|csv/.test(type)) {
-        await vfs.write(path, await file.text(), { mimeType: type })
+      const textType = type.startsWith('text/') || /json|xml|yaml|markdown|csv/.test(type)
+      // The composer's list of what is text. The name counts only when the browser named no type:
+      // a `.ts` it calls a video stays bytes.
+      const untyped = type === 'application/octet-stream'
+      if (textType || attachmentKindOf(type, untyped ? file.name : '') === 'text') {
+        await vfs.write(path, await file.text(), { mimeType: untyped ? 'text/plain' : type })
       } else {
         await vfs.writeDataUrl(path, await readDataUrl(file))
       }
