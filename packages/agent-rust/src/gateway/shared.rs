@@ -116,6 +116,18 @@ pub trait SharedGatewayStore: GatewayStore {
     /// Bumped whenever something may have changed: an event, a command, an answer (or the
     /// store's notifications were lost and everything should look again).
     fn changes(&self) -> watch::Receiver<u64>;
+    /// [`SharedGatewayStore::changes`] for one session: a new event of it, the answer to a
+    /// command for it. What its streams, and a write sent to its holder, wait on. The default
+    /// wakes for every session's.
+    fn session_changes(&self, session_id: &str) -> watch::Receiver<u64> {
+        let _ = session_id;
+        self.changes()
+    }
+    /// [`SharedGatewayStore::changes`] for commands alone: what the holder waits on. The
+    /// default wakes for everything.
+    fn command_changes(&self) -> watch::Receiver<u64> {
+        self.changes()
+    }
     /// The runs' lease (`config.run_lease` of the gateway's agents).
     fn run_lease(&self) -> Arc<dyn RunLease>;
     /// Housekeeping (commands nobody read, rate buckets that refilled): now and then.

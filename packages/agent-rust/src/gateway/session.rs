@@ -17,7 +17,7 @@
 //! child) that was running is planned again from its run's snapshot - as the swarm's `planTurn`
 //! does: resumed, reported parked, done, or started afresh under its next run id.
 
-use super::common::{Common, Leaving};
+use super::common::Common;
 use super::rules::{
     Cursor, HttpError, Incoming, ParkedKind, TURN_END_ATTEMPT, TURN_START_ATTEMPT, answer_kind_of,
     answer_problem,
@@ -126,9 +126,6 @@ pub(crate) type NodeAgentOf =
 pub(crate) enum Write {
     State(String, Value),
     Row(String, StoredRow),
-    /// With what the gateway claimed for it in the storage ports, removed once the store let
-    /// the session go.
-    Remove(String, Option<Leaving>),
     /// A stream's stored copy rewritten to exactly these rows (the ones kept).
     Compact(String, Option<String>, Vec<StoredRow>),
     /// A shared store: the session's lease given up (after everything written before it).
@@ -141,7 +138,6 @@ impl Write {
         match self {
             Write::State(id, _)
             | Write::Row(id, _)
-            | Write::Remove(id, _)
             | Write::Compact(id, ..)
             | Write::Release(id) => Some(id),
             Write::Barrier(_) => None,
@@ -589,6 +585,21 @@ struct State {
     /// The gateway is shutting down: what runs is interrupted, not stopped.
     #[serde(skip)]
     closing: bool,
+    /// This process gave this copy of the session up: a write that still has it is refused.
+    #[serde(skip)]
+    retired: bool,
+    /// The run number of each child started again after a restart (absent: its first run).
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
+    child_runs: HashMap<String, u32>,
+}
+
+/// Nothing runs or waits in it: it may leave memory to make room.
+fn idle(s: &State) -> bool {
+    s.ended
+        || (s.running.is_none()
+            && s.parked.is_none()
+            && s.inbox.is_empty()
+            && s.children.is_empty())
 }
 
 /// What became of a message.
@@ -606,6 +617,9 @@ pub(crate) struct Session {
     state: Mutex<State>,
     /// Bumped on every new row: what an event stream waits on.
     rows: watch::Sender<u64>,
+    /// Cancelled once this copy of the session is closed: its event streams end, and their
+    /// clients connect again with their cursor.
+    closed: CancellationToken,
 }
 
 fn ended(id: &str) -> HttpError {
@@ -677,6 +691,7 @@ impl Session {
                 ..State::default()
             }),
             rows: watch::channel(0).0,
+            closed: CancellationToken::new(),
         });
         session.save(&session.state.lock().unwrap());
         session
@@ -694,6 +709,7 @@ impl Session {
             env,
             state: Mutex::new(State::default()),
             rows: watch::channel(0).0,
+            closed: CancellationToken::new(),
         });
         for row in rows {
             let log = state.logs.entry(row.stream.clone()).or_default();
@@ -860,9 +876,42 @@ impl Session {
         self.rows.subscribe()
     }
 
-    pub fn is_idle_or_ended(&self) -> bool {
+    /// `None` while something runs or waits in it. Else where it stands among the sessions
+    /// that may leave memory to make room - `(streamed, not ended, last active)`, the smallest
+    /// goes first: those nobody streams, the ended ones and then the longest idle, and only
+    /// then streamed ones (a stream closed for room comes back and reads its session in again).
+    pub fn spare_rank(&self) -> Option<(bool, bool, u64)> {
         let s = self.state.lock().unwrap();
-        s.ended || (s.running.is_none() && s.parked.is_none() && s.inbox.is_empty())
+        idle(&s).then(|| (self.rows.receiver_count() > 0, !s.ended, s.active_at))
+    }
+
+    /// [`Session::retire`], only when nothing runs or waits in it - decided under the lock a
+    /// write takes, so no write is accepted into a copy that leaves.
+    pub fn retire_if_idle(&self) -> bool {
+        {
+            let mut s = self.state.lock().unwrap();
+            if !idle(&s) {
+                return false;
+            }
+            s.retired = true;
+        }
+        self.close();
+        true
+    }
+
+    /// This process gives this copy up: it is closed, and a write that still has it is refused.
+    pub fn retire(&self) {
+        self.state.lock().unwrap().retired = true;
+        self.close();
+    }
+
+    pub fn is_retired(&self) -> bool {
+        self.state.lock().unwrap().retired
+    }
+
+    /// Cancelled once this copy is closed.
+    pub fn closed(&self) -> &CancellationToken {
+        &self.closed
     }
 
     /// The item `request_id` of this session, as the answers route sees it.
@@ -886,6 +935,9 @@ impl Session {
         };
         let offered = {
             let mut s = self.state.lock().unwrap();
+            if s.retired {
+                return Err(super::unavailable());
+            }
             if s.ended || s.ending {
                 return Err(ended(&self.id));
             }
@@ -936,18 +988,29 @@ impl Session {
             if sent {
                 return Ok(Accepted::Steered);
             }
-            // The run was over already: an ordinary message after all.
-            let mut s = self.state.lock().unwrap();
-            if let Some(running) = s.running.as_mut() {
-                running.steering.retain(|x| x.id != message.id);
-                if let Some(live) = running.live.as_mut() {
-                    live.awaiting_queued.retain(|x| *x != message.id);
-                }
-            }
-            s.inbox.push(message);
-            self.save(&s);
+            self.not_steered(message);
         }
         Ok(Accepted::Queued)
+    }
+
+    /// A message offered to a run that was over already: an ordinary message after all. A turn
+    /// that ended in between has put it back in the queue itself (or dropped it, stopped): only
+    /// a message still offered is queued here.
+    fn not_steered(&self, message: Message) {
+        let mut s = self.state.lock().unwrap();
+        let Some(running) = s.running.as_mut() else {
+            return;
+        };
+        let offered = running.steering.len();
+        running.steering.retain(|x| x.id != message.id);
+        if running.steering.len() == offered {
+            return;
+        }
+        if let Some(live) = running.live.as_mut() {
+            live.awaiting_queued.retain(|x| *x != message.id);
+        }
+        s.inbox.push(message);
+        self.save(&s);
     }
 
     /// The client's answer to an item. `Ok(held)`: taken - `held` when its item is not on
@@ -963,6 +1026,9 @@ impl Session {
     ) -> std::result::Result<Accepted202, HttpError> {
         let refused = |kind: ParkedKind| allowed.is_some_and(|kinds| !kinds.contains(&kind));
         let mut s = self.state.lock().unwrap();
+        if s.retired {
+            return Err(super::unavailable());
+        }
         let missing = || {
             HttpError::not_found(format!(
                 "no parked turn of session {} waits for {request_id}",
@@ -1139,6 +1205,9 @@ impl Session {
     pub fn accept_stop(self: &Arc<Self>, end: bool) -> std::result::Result<(), HttpError> {
         {
             let mut s = self.state.lock().unwrap();
+            if s.retired {
+                return Err(super::unavailable());
+            }
             if s.ended {
                 return Err(ended(&self.id));
             }
@@ -2530,6 +2599,10 @@ impl Session {
             };
             let parent = (p.turn, p.run_id.clone());
             s.children.insert(item.clone(), cancel.clone());
+            // On record before the run starts: a later restart plans THIS run.
+            if run_no > 1 {
+                s.child_runs.insert(item.clone(), run_no);
+            }
             s.child_wakes.insert(item.clone(), wake.clone());
             // The child's own stream: its turn.started (written once).
             let started = json!({
@@ -2541,6 +2614,9 @@ impl Session {
                 "itemId": item,
             });
             self.append_to(&mut s, Some(&item), (1, TURN_START_ATTEMPT, 0), &started);
+            if run_no > 1 {
+                self.save(&s);
+            }
         }
         let session = self.clone();
         tokio::spawn(async move {
@@ -2849,6 +2925,7 @@ impl Session {
         }
         s.children.remove(item);
         s.child_wakes.remove(item);
+        s.child_runs.remove(item);
         // Whatever it waited for is closed with it.
         if let Some(w) = s.child_waits.get_mut(item) {
             w.closed = true;
@@ -3040,7 +3117,15 @@ impl Session {
                 session.spawn_turn(begun, Some(plan));
             }
             for (item, call) in children {
-                let run_id = child_run_id(&session.id, &item, 1);
+                let run_no = session
+                    .state
+                    .lock()
+                    .unwrap()
+                    .child_runs
+                    .get(&item)
+                    .copied()
+                    .unwrap_or(1);
+                let run_id = child_run_id(&session.id, &item, run_no);
                 let plan = session.plan(&run_id, false, false).await;
                 let plan = match plan {
                     Plan::Done(Outcome::Parked(_)) if !session.env.limits.child_ask_park => Plan::Done(Outcome::Failed(
@@ -3055,8 +3140,8 @@ impl Session {
                         .await;
                 }
                 match plan {
-                    Plan::Fresh => session.spawn_child(item, call, 2, Some(Plan::Fresh)),
-                    plan => session.spawn_child(item, call, 1, Some(plan)),
+                    Plan::Fresh => session.spawn_child(item, call, run_no + 1, Some(Plan::Fresh)),
+                    plan => session.spawn_child(item, call, run_no, Some(plan)),
                 }
             }
             session.pump();
@@ -3129,6 +3214,22 @@ impl Session {
         }
     }
 
+    /// [`Session::watch_idle`]'s end, at once: a session read back past its idle time.
+    pub fn end_if_overdue(self: &Arc<Self>) {
+        let idle = self.env.limits.idle_timeout_ms;
+        let overdue = {
+            let s = self.state.lock().unwrap();
+            idle > 0
+                && !s.ended
+                && s.running.is_none()
+                && s.children.is_empty()
+                && s.active_at.saturating_add(idle) <= now_ms()
+        };
+        if overdue {
+            let _ = self.accept_stop(true);
+        }
+    }
+
     /// End the session once it has had nothing to do for `idle_timeout_ms` (swarm's
     /// `SESSION_IDLE_TIMEOUT_MS`): never while a turn or a child runs; a turn that waits for a
     /// person then ends as stopped, as `end` does. Nothing with a timeout of 0.
@@ -3188,6 +3289,7 @@ impl Session {
         for token in s.children.values() {
             token.cancel();
         }
+        self.closed.cancel();
     }
 }
 
@@ -3944,5 +4046,121 @@ mod tests {
         let s = child_waits();
         assert_eq!(ok(&s).unwrap(), ParkedKind::Approval);
         assert!(!s.state.lock().unwrap().answers.contains_key("q-1"));
+    }
+
+    #[test]
+    fn a_steered_message_the_turn_s_end_already_queued_is_not_queued_again() {
+        let s = session();
+        with_running_turn(&s);
+        let message: Message =
+            serde_json::from_value(json!({"id": "m-2", "text": "also this", "at": 1})).unwrap();
+        // Offered to the run; the turn ends before the run's control answers that it is over.
+        {
+            let mut st = s.state.lock().unwrap();
+            st.running.as_mut().unwrap().steering.push(message.clone());
+        }
+        let completed = Outcome::Completed {
+            text: "done".into(),
+            usage: Usage::default(),
+        };
+        s.finish_turn(1, completed);
+        s.not_steered(message);
+        let st = s.state.lock().unwrap();
+        let queued: Vec<&str> = st.inbox.iter().map(|m| m.id.as_str()).collect();
+        assert_eq!(queued, ["m-2"]);
+    }
+
+    #[test]
+    fn guard_a_session_that_left_memory_takes_no_write() {
+        let message = || Incoming {
+            id: "m".into(),
+            text: "hi".into(),
+            thinking: None,
+            context: None,
+        };
+        let s = session();
+        with_running_turn(&s);
+        assert!(!s.retire_if_idle());
+        assert!(!s.is_retired() && !s.closed().is_cancelled());
+        let s = session();
+        assert!(s.retire_if_idle());
+        assert!(s.closed().is_cancelled());
+        assert_eq!(s.accept_message(message(), false).unwrap_err().status, 503);
+        assert_eq!(s.accept_stop(false).unwrap_err().status, 503);
+        let approved = answer(json!({"approved": true}));
+        assert_eq!(
+            s.accept_answer("a-1", approved, None).unwrap_err().status,
+            503
+        );
+    }
+
+    /// The runs a session asks for, none of them on record.
+    #[derive(Default)]
+    struct Asked(Mutex<Vec<String>>);
+
+    #[async_trait::async_trait]
+    impl RunPersistence for Asked {
+        async fn on_run_start(&self, _: &crate::agent::RunSnapshot) -> Result<()> {
+            Ok(())
+        }
+        async fn on_step_complete(&self, _: &crate::agent::RunSnapshot) -> Result<()> {
+            Ok(())
+        }
+        async fn on_run_complete(&self, _: &crate::agent::RunSnapshot) -> Result<()> {
+            Ok(())
+        }
+        async fn load_run(&self, run_id: &str) -> Result<Option<crate::agent::RunSnapshot>> {
+            self.0.lock().unwrap().push(run_id.to_string());
+            Ok(None)
+        }
+    }
+
+    #[tokio::test]
+    async fn a_child_started_again_after_two_restarts_takes_a_run_id_of_its_own() {
+        // A session with a parked subagent call, as a store gives it back.
+        let first = session();
+        with_running_turn(&first);
+        let call = ParkedItem::Tool {
+            id: "t-1".into(),
+            tool_name: "research".into(),
+            input: json!({"task": "look it up"}),
+            note: None,
+            step: None,
+            subagent: None,
+        };
+        park(&first, 1, vec![call]);
+        let mut state = {
+            let mut st = first.state.lock().unwrap();
+            st.running = None;
+            st.parked.as_mut().unwrap().children = vec!["t-1".into()];
+            serde_json::to_value(&*st).unwrap()
+        };
+        let mut asked_of = vec![];
+        for _restart in 0..2 {
+            let runs = Arc::new(Asked::default());
+            let (persist, mut writes) = mpsc::unbounded_channel();
+            let mut env = (*first.env).clone();
+            env.runs = runs.clone();
+            env.persist = Some(persist);
+            // The child's agent never comes: the child stays at work.
+            env.agent_of = Arc::new(|_| std::future::pending().boxed());
+            let stored = StoredSession {
+                id: "s-1".into(),
+                state: state.clone(),
+                rows: vec![],
+            };
+            let s = Session::restore(stored, Arc::new(env)).unwrap();
+            s.recover(s.unfinished());
+            tokio::time::sleep(Duration::from_millis(200)).await;
+            while let Ok(write) = writes.try_recv() {
+                if let Write::State(_, saved) = write {
+                    state = saved;
+                }
+            }
+            asked_of.push(runs.0.lock().unwrap().clone());
+        }
+        assert_eq!(asked_of[0], ["sub-s-1-t-1"]);
+        // The second restart plans the run the first one started, not the first run again.
+        assert_eq!(asked_of[1], ["sub-s-1-t-1-2"]);
     }
 }

@@ -83,12 +83,13 @@ use futures::FutureExt;
 use rules::{message_of, object_body, steer_of};
 use serde_json::{Map, Value, json};
 use session::{Accepted, AgentOf, Env, LoseSession, Session, SessionLimits, Write};
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::sync::{OnceCell, mpsc, oneshot};
+use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 use visitor::VisitorSettings;
 
@@ -125,8 +126,10 @@ pub enum AdmitRoute {
 }
 
 /// What an [`AdmitHook`] is asked about: a write that can make the model work, AFTER the
-/// credential, the session's owner and the visitors' rate buckets - a request that fails any of
-/// them spends nothing there. The body is not read yet (and is not given).
+/// credential, the session's owner and the caller's own rate buckets (visitor, address,
+/// network) - a request that fails any of them spends nothing there - and BEFORE the buckets all
+/// visitors share, so a request it refuses uses up nothing of those. The body is not read yet
+/// (and is not given).
 #[derive(Debug, Clone)]
 pub struct Admission {
     pub principal: Principal,
@@ -152,6 +155,23 @@ pub enum AdmitError {
 pub type AdmitHook = Arc<
     dyn Fn(Admission) -> futures::future::BoxFuture<'static, std::result::Result<(), AdmitError>>
         + Send
+        + Sync,
+>;
+
+/// What an [`AdmitGiveBackHook`] hands over with its yes: run to give back what it counted for
+/// this request, when a bucket all visitors share then refuses it (or its limiter fails); else
+/// dropped. A failure in it is the hook's to report - the refusal stands.
+pub type AdmissionGiveBack = futures::future::BoxFuture<'static, ()>;
+
+/// An [`AdmitHook`] that counts something and can give it back
+/// ([`GatewayBuilder::admit_with_give_back`]).
+pub type AdmitGiveBackHook = Arc<
+    dyn Fn(
+            Admission,
+        ) -> futures::future::BoxFuture<
+            'static,
+            std::result::Result<Option<AdmissionGiveBack>, AdmitError>,
+        > + Send
         + Sync,
 >;
 
@@ -203,10 +223,15 @@ pub struct GatewayOptions {
     pub message_max_chars: usize,
     /// Messages waiting in a session at most (default 10); more are dropped and counted.
     pub max_queued_messages: usize,
-    /// Sessions in memory at most (default 1000); a new one is then refused (503) unless an
-    /// ended or idle one can make room.
+    /// Sessions in memory at most (default 1000). Room is made by a session nothing runs or
+    /// waits in: those nobody streams leave first, the ended ones and then the longest idle; a
+    /// streamed one (its client connects again at once, and it is read back) only when there is
+    /// no other. With none to spare the new one is refused (503). With a store the session only leaves memory and
+    /// is read back on its next use - the gateway removes nothing from the store. Without one
+    /// it is removed.
     pub max_sessions: usize,
-    /// Open event streams at most (default 64); more: 503.
+    /// Open event streams at most (default 64); more: 503. One visitor has a share of them: a
+    /// quarter, 4 at least.
     pub sse_max_connections: usize,
     /// The keep-alive comment of an idle stream (default 15000 ms).
     pub sse_keep_alive_ms: u64,
@@ -359,7 +384,7 @@ struct Inner {
     visitor: Option<VisitorSettings>,
     operator: Option<BearerCheck>,
     limiter: Arc<dyn RateLimiter>,
-    admit: Option<AdmitHook>,
+    admit: Option<AdmitGiveBackHook>,
     check_context: Option<CheckContextHook>,
     env: Arc<Env>,
     /// What a session read from a shared store is built on: it never writes, never runs.
@@ -369,19 +394,30 @@ struct Inner {
     /// others are read from the store and written through their holder.
     shared: Option<Arc<dyn SharedGatewayStore>>,
     streams: AtomicUsize,
+    /// The open streams of each visitor.
+    visitor_streams: Mutex<HashMap<String, usize>>,
     closing: CancellationToken,
-    /// A write to the store failed: `/readyz` says the backend is down.
-    store_failed: Arc<AtomicBool>,
+    unsaved: Unsaved,
+    /// This process's own durable store: what left memory is read back from it.
+    store: Option<Arc<dyn GatewayStore>>,
+    /// The sessions that store has and memory does not. Locked after `sessions`.
+    evicted: Mutex<HashSet<String>>,
+    /// One session read back at a time.
+    loading: tokio::sync::Mutex<()>,
 }
 
 type Sessions = Arc<Mutex<indexmap::IndexMap<String, Arc<Session>>>>;
+
+/// The sessions with writes the store has not taken yet: `/readyz` says the backend is down
+/// while there is one.
+type Unsaved = Arc<Mutex<HashSet<String>>>;
 
 /// A session this process gives up (a shared store: its lease is another's now, or a run's lease
 /// could not be held): out of memory, what runs interrupted - nothing more of it is written.
 fn evict(sessions: &Sessions, common: Option<&Common>, id: &str) {
     let session = sessions.lock().unwrap().shift_remove(id);
     if let Some(session) = session {
-        session.close();
+        session.retire();
         if let Some(common) = common {
             common.forget(id);
         }
@@ -392,13 +428,27 @@ fn evict(sessions: &Sessions, common: Option<&Common>, id: &str) {
 #[derive(Clone)]
 pub struct Gateway(Arc<Inner>);
 
-/// One open event stream, counted until it is dropped.
-struct StreamSlot(Arc<Inner>);
+/// One open event stream, counted until it is dropped - and, a visitor's, in their share.
+struct StreamSlot(Arc<Inner>, Option<String>);
 
 impl Drop for StreamSlot {
     fn drop(&mut self) {
         self.0.streams.fetch_sub(1, Ordering::SeqCst);
+        if let Some(user) = &self.1 {
+            let mut open = self.0.visitor_streams.lock().unwrap();
+            if let Some(n) = open.get_mut(user) {
+                *n -= 1;
+                if *n == 0 {
+                    open.remove(user);
+                }
+            }
+        }
     }
+}
+
+/// How many of the `max` open streams one visitor may have: a quarter, 4 at least.
+fn visitor_share(max: usize) -> usize {
+    (max / 4).max(4).min(max)
 }
 
 /// How a gateway is put together: its agent, its options, its static subagents, its store.
@@ -410,7 +460,7 @@ pub struct GatewayBuilder {
     store: Option<Arc<dyn GatewayStore>>,
     shared: Option<Arc<dyn SharedGatewayStore>>,
     limiter: Option<Arc<dyn RateLimiter>>,
-    admit: Option<AdmitHook>,
+    admit: Option<AdmitGiveBackHook>,
     check_context: Option<CheckContextHook>,
     storage: Option<(Arc<dyn StorageBackend>, Owner)>,
 }
@@ -466,7 +516,16 @@ impl GatewayBuilder {
     }
 
     /// The host's admission of a write (see [`AdmitHook`]).
-    pub fn admit(mut self, hook: AdmitHook) -> Self {
+    pub fn admit(self, hook: AdmitHook) -> Self {
+        self.admit_with_give_back(Arc::new(move |admission| {
+            let asked = hook(admission);
+            async move { asked.await.map(|()| None) }.boxed()
+        }))
+    }
+
+    /// [`GatewayBuilder::admit`] for a hook that counts (see [`AdmitGiveBackHook`]). The gateway
+    /// has one admission: the last of the two set.
+    pub fn admit_with_give_back(mut self, hook: AdmitGiveBackHook) -> Self {
         self.admit = Some(hook);
         self
     }
@@ -493,15 +552,32 @@ impl GatewayBuilder {
         };
         let stored = store.load_sessions().await?;
         let mut restored = vec![];
+        for one in stored {
+            restored.push(Session::restore(one, gateway.0.env.clone())?);
+        }
+        // Memory keeps what has something to do, then the latest active, `max_sessions` in
+        // all; the others are read back when they are used.
+        restored.sort_by_cached_key(|s| {
+            std::cmp::Reverse(match s.spare_rank() {
+                None => (true, true, u64::MAX),
+                Some((_, live, active_at)) => (false, live, active_at),
+            })
+        });
+        let max = gateway.0.options.max_sessions;
+        let mut kept = vec![];
         {
             let mut sessions = gateway.0.sessions.lock().unwrap();
-            for one in stored {
-                let session = Session::restore(one, gateway.0.env.clone())?;
-                sessions.insert(session.id.clone(), session.clone());
-                restored.push(session);
+            let mut evicted = gateway.0.evicted.lock().unwrap();
+            for session in restored {
+                if sessions.len() < max || session.spare_rank().is_none() {
+                    sessions.insert(session.id.clone(), session.clone());
+                    kept.push(session);
+                } else {
+                    evicted.insert(session.id.clone());
+                }
             }
         }
-        for session in restored {
+        for session in kept {
             session.recover(session.unfinished());
             session.watch_idle();
         }
@@ -720,14 +796,14 @@ impl GatewayBuilder {
         let operator = visitor
             .as_ref()
             .map(|v| BearerCheck::new(&v.operator_tokens));
-        let store_failed = Arc::new(AtomicBool::new(false));
+        let unsaved = Unsaved::default();
         let sessions: Sessions = Arc::default();
         let persist = store.clone().map(|store| {
             writer(
                 store,
                 shared.clone(),
                 sessions.clone(),
-                store_failed.clone(),
+                unsaved.clone(),
                 common.clone(),
             )
         });
@@ -774,6 +850,7 @@ impl GatewayBuilder {
         replica_env.lose = None;
         Ok(Gateway(Arc::new(Inner {
             replica_env: Arc::new(replica_env),
+            store: store.filter(|_| shared.is_none()),
             shared,
             options,
             bearer,
@@ -785,60 +862,154 @@ impl GatewayBuilder {
             env,
             sessions,
             streams: AtomicUsize::new(0),
+            visitor_streams: Mutex::default(),
             closing: CancellationToken::new(),
-            store_failed,
+            unsaved,
+            evicted: Mutex::default(),
+            loading: tokio::sync::Mutex::new(()),
         })))
     }
 }
 
-/// The store's writer: one task, the writes in the order they were made. On a shared store a
-/// write refused because the session's lease is lost gives the session up here (it is
-/// another process's now); any other failure makes `/readyz` answer 503.
+/// The store's writer: one task, the writes in the order they were made. A write the store
+/// does not take is kept - and every later write of its session behind it - and tried again
+/// until it is taken: while the process lives nothing is lost or reordered, and `/readyz`
+/// answers 503 while anything waits. On a shared store a write refused because the session's
+/// lease is lost gives the session up here (it is another process's now), and what waited of it
+/// goes with it.
 fn writer(
     store: Arc<dyn GatewayStore>,
     shared: Option<Arc<dyn SharedGatewayStore>>,
     sessions: Sessions,
-    failed: Arc<AtomicBool>,
+    unsaved: Unsaved,
     common: Option<Arc<Common>>,
 ) -> mpsc::UnboundedSender<Write> {
     let (tx, mut rx) = mpsc::unbounded_channel::<Write>();
+    let writer = Writer {
+        store,
+        shared,
+        sessions,
+        common,
+    };
     tokio::spawn(async move {
-        while let Some(write) = rx.recv().await {
-            let id = write.session_id().map(str::to_string);
-            let done = match write {
-                Write::Release(id) => match &shared {
-                    Some(shared) => shared.release_session(&id).await,
-                    None => Ok(()),
+        let mut waiting = Waiting::new();
+        let (mut pause, mut retry_at) = (RETRY_MIN, Instant::now());
+        loop {
+            let write = tokio::select! {
+                write = rx.recv() => match write {
+                    Some(write) => write,
+                    None => break,
                 },
-                Write::State(id, state) => store.save_session(&id, &state).await,
-                Write::Row(id, row) => store.append_event(&id, &row).await,
-                Write::Remove(id, leaving) => match (store.remove_session(&id).await, leaving) {
-                    // Only once the store let it go: a lost lease leaves it to its holder.
-                    (Ok(()), Some(leaving)) => match &common {
-                        Some(common) => common.remove(leaving).await,
-                        None => Ok(()),
-                    },
-                    (done, _) => done,
-                },
-                Write::Compact(id, stream, rows) => {
-                    store.rewrite_stream(&id, stream.as_deref(), &rows).await
-                }
-                Write::Barrier(tx) => {
-                    let _ = tx.send(());
-                    Ok(())
+                _ = tokio::time::sleep_until(retry_at), if !waiting.is_empty() => {
+                    pause = if writer.retry(&mut waiting).await {
+                        RETRY_MIN
+                    } else {
+                        (pause * 2).min(RETRY_MAX)
+                    };
+                    retry_at = Instant::now() + pause;
+                    report(&unsaved, &waiting);
+                    continue;
                 }
             };
-            if done.is_err() {
-                match (&shared, &id) {
-                    (Some(shared), Some(id)) if !shared.holds(id) => {
-                        evict(&sessions, common.as_deref(), id);
-                    }
-                    _ => failed.store(true, Ordering::SeqCst),
+            if let Write::Barrier(done) = write {
+                writer.retry(&mut waiting).await;
+                report(&unsaved, &waiting);
+                let _ = done.send(());
+                continue;
+            }
+            let Some(id) = write.session_id().map(str::to_string) else {
+                continue;
+            };
+            if let Some(queue) = waiting.get_mut(&id) {
+                // A state says all of the one before it: only the latest of a row is kept.
+                match (queue.back_mut(), &write) {
+                    (Some(last @ Write::State(..)), Write::State(..)) => *last = write,
+                    _ => queue.push_back(write),
                 }
+            } else if !writer.apply(&write).await && !writer.lost(&id) {
+                if waiting.is_empty() {
+                    (pause, retry_at) = (RETRY_MIN, Instant::now() + RETRY_MIN);
+                }
+                waiting.insert(id, VecDeque::from([write]));
+                report(&unsaved, &waiting);
             }
         }
+        writer.retry(&mut waiting).await;
     });
     tx
+}
+
+/// How long a write that failed waits for its next try: doubled while the store takes nothing.
+const RETRY_MIN: Duration = Duration::from_millis(200);
+const RETRY_MAX: Duration = Duration::from_secs(5);
+
+/// The writes the store has not taken, per session, oldest first.
+type Waiting = indexmap::IndexMap<String, VecDeque<Write>>;
+
+fn report(unsaved: &Unsaved, waiting: &Waiting) {
+    let mut unsaved = unsaved.lock().unwrap();
+    unsaved.clear();
+    unsaved.extend(waiting.keys().cloned());
+}
+
+struct Writer {
+    store: Arc<dyn GatewayStore>,
+    shared: Option<Arc<dyn SharedGatewayStore>>,
+    sessions: Sessions,
+    common: Option<Arc<Common>>,
+}
+
+impl Writer {
+    /// Whether the store took the write. Each one may be made again: it says the same twice.
+    async fn apply(&self, write: &Write) -> bool {
+        let done = match write {
+            Write::Release(id) => match &self.shared {
+                Some(shared) => shared.release_session(id).await,
+                None => Ok(()),
+            },
+            Write::State(id, state) => self.store.save_session(id, state).await,
+            Write::Row(id, row) => self.store.append_event(id, row).await,
+            Write::Compact(id, stream, rows) => {
+                self.store.rewrite_stream(id, stream.as_deref(), rows).await
+            }
+            Write::Barrier(_) => Ok(()),
+        };
+        done.is_ok()
+    }
+
+    /// A shared store: the session's lease is another's now - it is given up here.
+    fn lost(&self, id: &str) -> bool {
+        let lost = self.shared.as_ref().is_some_and(|shared| !shared.holds(id));
+        if lost {
+            evict(&self.sessions, self.common.as_deref(), id);
+        }
+        lost
+    }
+
+    /// Each session's waiting writes, in order, up to the first the store does not take.
+    /// Whether any was taken.
+    async fn retry(&self, waiting: &mut Waiting) -> bool {
+        let mut taken = false;
+        let ids: Vec<String> = waiting.keys().cloned().collect();
+        for id in ids {
+            while let Some(write) = waiting.get(&id).and_then(VecDeque::front) {
+                if self.apply(write).await {
+                    taken = true;
+                    if let Some(queue) = waiting.get_mut(&id) {
+                        queue.pop_front();
+                    }
+                } else if self.lost(&id) {
+                    waiting.shift_remove(&id);
+                } else {
+                    break;
+                }
+            }
+            if waiting.get(&id).is_some_and(VecDeque::is_empty) {
+                waiting.shift_remove(&id);
+            }
+        }
+        taken
+    }
 }
 
 /// The agents: the session's (built once, for every session) and each subagent's.
@@ -1055,7 +1226,7 @@ impl Gateway {
             let (weak, shared, closing) =
                 (Arc::downgrade(&self.0), shared.clone(), closing.clone());
             tokio::spawn(async move {
-                let mut changes = shared.changes();
+                let mut changes = shared.command_changes();
                 loop {
                     changes.borrow_and_update();
                     let Some(inner) = weak.upgrade() else {
@@ -1161,7 +1332,7 @@ impl Gateway {
             return Ok(Target::Local(session));
         }
         let Some(shared) = &self.0.shared else {
-            return Err(HttpError::not_found(format!("no session {id}")));
+            return self.reload(id).await.map(Target::Local);
         };
         match shared.read_session(id).await {
             Ok(Some(record)) => self.replica(id, record.state).map(Target::Remote),
@@ -1188,8 +1359,20 @@ impl Gateway {
         if let Ok(session) = self.session(id) {
             return Ok(Target::Local(session));
         }
+        if self.0.shared.is_none() {
+            return self.reload(id).await.map(Target::Local);
+        }
+        // In a task of its own: a request dropped half-way must not leave a session taken and
+        // not served - its lease renewed, every write sent here and never applied.
+        let (gateway, id) = (self.clone(), id.to_string());
+        tokio::spawn(async move { gateway.take(&id).await })
+            .await
+            .unwrap_or_else(|_| Err(HttpError::internal()))
+    }
+
+    async fn take(&self, id: &str) -> std::result::Result<Target, HttpError> {
         let Some(shared) = &self.0.shared else {
-            return Err(HttpError::not_found(format!("no session {id}")));
+            return Err(HttpError::internal());
         };
         match shared.take_session(id).await {
             Ok(TakenSession::Taken(stored)) => self.adopt(stored).map(Target::Local),
@@ -1199,20 +1382,132 @@ impl Gateway {
         }
     }
 
+    /// A session this process's store has and memory does not: read back, once what was
+    /// written before it left is in the store.
+    async fn reload(&self, id: &str) -> std::result::Result<Arc<Session>, HttpError> {
+        let missing = || HttpError::not_found(format!("no session {id}"));
+        let Some(store) = &self.0.store else {
+            return Err(missing());
+        };
+        if !self.0.evicted.lock().unwrap().contains(id) {
+            // Maybe read back by another request a moment ago.
+            return self.session(id);
+        }
+        let _one = self.0.loading.lock().await;
+        if let Ok(session) = self.session(id) {
+            return Ok(session);
+        }
+        self.flush().await;
+        if self.0.unsaved.lock().unwrap().contains(id) {
+            return Err(unavailable());
+        }
+        let Some(stored) = store.load_session(id).await.map_err(|_| unavailable())? else {
+            self.0.evicted.lock().unwrap().remove(id);
+            return Err(missing());
+        };
+        let session =
+            Session::restore(stored, self.0.env.clone()).map_err(|_| HttpError::internal())?;
+        let left = session.unfinished();
+        {
+            let mut sessions = self.0.sessions.lock().unwrap();
+            self.make_room(&mut sessions)?;
+            sessions.insert(id.to_string(), session.clone());
+            self.0.evicted.lock().unwrap().remove(id);
+        }
+        session.recover(left);
+        // Idle past its time while it was out of memory: ended before it is used.
+        session.end_if_overdue();
+        session.watch_idle();
+        Ok(session)
+    }
+
+    /// Room for one more session in memory, in the order of [`Session::spare_rank`]: one nobody
+    /// streams before a streamed one, an ended one before the longest idle; one with something
+    /// to do never leaves. With a store it
+    /// only leaves memory (a shared one's lease is given up); without one it is removed. 503
+    /// when there is no room to make.
+    fn make_room(
+        &self,
+        sessions: &mut indexmap::IndexMap<String, Arc<Session>>,
+    ) -> std::result::Result<(), HttpError> {
+        let max = self.0.options.max_sessions;
+        if sessions.len() < max {
+            return Ok(());
+        }
+        let mut spare: Vec<((bool, bool, u64), String)> = {
+            let unsaved = self.0.unsaved.lock().unwrap();
+            sessions
+                .iter()
+                .filter(|(id, _)| !unsaved.contains(*id))
+                .filter_map(|(id, s)| s.spare_rank().map(|rank| (rank, id.clone())))
+                .collect()
+        };
+        // Nothing leaves when that would not make room.
+        if sessions.len() - spare.len() >= max {
+            return Err(unavailable());
+        }
+        spare.sort();
+        for (_, id) in spare {
+            if sessions.len() < max {
+                break;
+            }
+            let Some(session) = sessions.get(&id).cloned() else {
+                continue;
+            };
+            if !session.retire_if_idle() {
+                continue;
+            }
+            sessions.shift_remove(&id);
+            let common = self.0.env.common.clone();
+            if self.0.shared.is_some() || self.0.store.is_some() {
+                if let Some(common) = &common {
+                    common.forget(&id);
+                }
+                if self.0.store.is_some() {
+                    self.0.evicted.lock().unwrap().insert(id.clone());
+                }
+                if self.0.shared.is_some()
+                    && let Some(tx) = &self.0.env.persist
+                {
+                    let _ = tx.send(Write::Release(id));
+                }
+            } else if let Some(common) = common {
+                session.claim_conversation(&id);
+                // Its claims leave with it, now: a session of this id may come at once.
+                let leaving = common.take(&id);
+                tokio::spawn(async move {
+                    let _ = common.remove(leaving).await;
+                });
+            }
+        }
+        if sessions.len() < max {
+            Ok(())
+        } else {
+            Err(unavailable())
+        }
+    }
+
     /// A write for a session: applied here, or sent to the process that holds it and its
     /// answer awaited (10 s; then `503`, and the write expires unapplied).
     async fn write(&self, id: &str, body: Value) -> std::result::Result<Value, HttpError> {
-        match self.for_write(id).await? {
-            Target::Local(session) => apply_write(&session, &body),
-            Target::Remote(_) | Target::Holder => self.forward(id, body).await,
+        // A copy this process gave up between the look-up and the write is looked up again.
+        for _ in 0..3 {
+            match self.for_write(id).await? {
+                Target::Local(session) => match apply_write(&session, &body) {
+                    Err(_) if session.is_retired() => continue,
+                    done => return done,
+                },
+                Target::Remote(_) | Target::Holder => return self.forward(id, body).await,
+            }
         }
+        Err(unavailable())
     }
 
     async fn forward(&self, id: &str, body: Value) -> std::result::Result<Value, HttpError> {
         let Some(shared) = &self.0.shared else {
             return Err(HttpError::internal());
         };
-        let mut changes = shared.changes();
+        let mut changes = shared.session_changes(id);
         let command = shared
             .send_command(id, &body, FORWARD_MS)
             .await
@@ -1266,25 +1561,7 @@ impl Gateway {
             if sessions.contains_key(&id) {
                 return Err(exists(&id));
             }
-            if sessions.len() >= self.0.options.max_sessions {
-                // Room: a session nothing runs or waits in is given up (it stays in the store).
-                let spare = sessions
-                    .iter()
-                    .find(|(_, s)| s.is_idle_or_ended())
-                    .map(|(id, _)| id.clone());
-                let Some(spare) = spare else {
-                    return Err(unavailable());
-                };
-                if let Some(s) = sessions.shift_remove(&spare) {
-                    s.close();
-                    if let Some(common) = &self.0.env.common {
-                        common.forget(&spare);
-                    }
-                }
-                if let Some(tx) = &self.0.env.persist {
-                    let _ = tx.send(Write::Release(spare));
-                }
-            }
+            self.make_room(&mut sessions)?;
         }
         match shared
             .create_session(
@@ -1326,44 +1603,11 @@ impl Gateway {
         let mut sessions = self.0.sessions.lock().unwrap();
         // A session-bound token starts the session it names - once, never one that is there.
         if let Some(id) = &id
-            && sessions.contains_key(id)
+            && (sessions.contains_key(id) || self.0.evicted.lock().unwrap().contains(id))
         {
             return Err(exists(id));
         }
-        if sessions.len() >= self.0.options.max_sessions {
-            // Room is made only by a session nothing runs or waits in; else the new one is
-            // refused.
-            let spare = sessions
-                .iter()
-                .find(|(_, s)| s.is_idle_or_ended())
-                .map(|(id, _)| id.clone());
-            match spare {
-                Some(id) => {
-                    let common = self.0.env.common.clone();
-                    let mut leaving = None;
-                    if let Some(spare) = sessions.shift_remove(&id) {
-                        spare.claim_conversation(&id);
-                        // Its claims leave with it, now: a session of this id may come at once.
-                        leaving = common.as_ref().map(|common| common.take(&id));
-                    }
-                    if let Some(tx) = &self.0.env.persist {
-                        let _ = tx.send(Write::Remove(id, leaving));
-                    } else if let (Some(common), Some(leaving)) = (common, leaving) {
-                        tokio::spawn(async move {
-                            let _ = common.remove(leaving).await;
-                        });
-                    }
-                }
-                None => {
-                    return Err(HttpError::new(
-                        503,
-                        "unavailable",
-                        "the service is unavailable: try again shortly",
-                    )
-                    .header("retry-after", "2"));
-                }
-            }
-        }
+        self.make_room(&mut sessions)?;
         let session = Session::new(id.unwrap_or_else(random_uuid), self.0.env.clone(), owner);
         session.watch_idle();
         sessions.insert(session.id.clone(), session.clone());
@@ -1742,7 +1986,7 @@ async fn route(
     match matched {
         Route::Healthz => return Ok(json_response(200, &json!({"status": "ok"}), cors)),
         Route::Readyz => {
-            let down = inner.store_failed.load(Ordering::SeqCst);
+            let down = !inner.unsaved.lock().unwrap().is_empty();
             return Ok(json_response(
                 if down { 503 } else { 200 },
                 &json!({
@@ -1791,7 +2035,14 @@ async fn route(
         matched,
         Route::Create | Route::Message(_) | Route::Answer(..)
     ) {
-        rate_limited(inner, &principal, &parts).await?;
+        // The caller's own buckets, the host's admission, then what all visitors share: a
+        // request the admission refuses uses up nothing of the last.
+        let (shared_buckets, own_buckets): (Vec<_>, Vec<_>) =
+            visitor_buckets(inner, &principal, &parts)
+                .into_iter()
+                .partition(|(key, _)| key.starts_with("all:"));
+        take_each(inner, &own_buckets).await?;
+        let mut give_back = None;
         if let Some(admit) = &inner.admit {
             let admission = Admission {
                 principal: principal.clone(),
@@ -1804,13 +2055,29 @@ async fn route(
                 headers: parts.headers.clone(),
                 peer: peer_of(&parts),
             };
-            match admit(admission).await {
-                Ok(()) => {}
+            give_back = match admit(admission).await {
+                Ok(give_back) => give_back,
                 Err(AdmitError::Refused(err)) => return Err(err),
                 Err(AdmitError::Failed(_)) => return Err(unavailable()),
+            };
+        }
+        if let Err(refused) = take_each(inner, &shared_buckets).await {
+            if let Some(give_back) = give_back {
+                give_back.await;
             }
+            return Err(refused);
         }
     }
+    // A visitor does not choose how hard the model thinks, unless the operator lets visitors:
+    // the field is taken off, as if it had not been sent.
+    let keeps_thinking = !matches!(principal, Principal::Visitor { .. })
+        || visitor.is_some_and(|v| v.allow_thinking);
+    let asked_by = |mut body: Map<String, Value>| {
+        if !keeps_thinking {
+            body.remove("thinking");
+        }
+        body
+    };
     let max_chars = match (&principal, visitor.and_then(|v| v.message_max_chars)) {
         (Principal::Visitor { .. }, Some(limit)) => limit.min(inner.options.message_max_chars),
         _ => inner.options.message_max_chars,
@@ -1835,7 +2102,10 @@ async fn route(
     match matched {
         Route::Healthz | Route::Readyz => unreachable!("answered above"),
         Route::Create => {
-            let body = object_body(read_json(gateway, &parts.headers, body).await?, false)?;
+            let body = asked_by(object_body(
+                read_json(gateway, &parts.headers, body).await?,
+                false,
+            )?);
             if !matches!(body.get("steer"), None | Some(Value::Bool(false))) {
                 return Err(HttpError::new(
                     400,
@@ -1874,7 +2144,10 @@ async fn route(
             Ok(json_response(201, &answer, &headers))
         }
         Route::Message(id) => {
-            let body = object_body(read_json(gateway, &parts.headers, body).await?, true)?;
+            let body = asked_by(object_body(
+                read_json(gateway, &parts.headers, body).await?,
+                true,
+            )?);
             let steer = steer_of(&body)?;
             if steer && !inner.options.steer {
                 return Err(HttpError::new(
@@ -1958,27 +2231,13 @@ async fn route(
             ))
         }
         Route::PipelineEvents(id, item, visit) => {
-            events(
-                gateway,
-                &parts,
-                cors,
-                &id,
-                target,
-                Some(Stream::Pipeline(item, visit)),
-            )
-            .await
+            let wanted = Some(Stream::Pipeline(item, visit));
+            events(gateway, &parts, cors, &principal, &id, target, wanted).await
         }
-        Route::Events(id) => events(gateway, &parts, cors, &id, target, None).await,
+        Route::Events(id) => events(gateway, &parts, cors, &principal, &id, target, None).await,
         Route::SubagentEvents(id, item) => {
-            events(
-                gateway,
-                &parts,
-                cors,
-                &id,
-                target,
-                Some(Stream::Child(item)),
-            )
-            .await
+            let wanted = Some(Stream::Child(item));
+            events(gateway, &parts, cors, &principal, &id, target, wanted).await
         }
     }
 }
@@ -2001,6 +2260,7 @@ async fn events(
     gateway: &Gateway,
     parts: &axum::http::request::Parts,
     cors: &[(&'static str, String)],
+    principal: &Principal,
     id: &str,
     target: Option<Target>,
     stream: Option<Stream>,
@@ -2009,12 +2269,23 @@ async fn events(
     let from = cursor_of(parts)?;
     // The slot is taken before the session is looked at: the cap holds under a race.
     let open = inner.streams.fetch_add(1, Ordering::SeqCst);
-    let slot = StreamSlot(inner.clone());
+    let mut slot = StreamSlot(inner.clone(), None);
+    let too_many = || {
+        HttpError::new(503, "too_many_streams", "too many open event streams")
+            .header("retry-after", "5")
+    };
     if open >= inner.options.sse_max_connections {
-        return Err(
-            HttpError::new(503, "too_many_streams", "too many open event streams")
-                .header("retry-after", "5"),
-        );
+        return Err(too_many());
+    }
+    // And one visitor no more than their share of them.
+    if let Principal::Visitor { user_id, .. } = principal {
+        let mut visitors = inner.visitor_streams.lock().unwrap();
+        let mine = visitors.entry(user_id.clone()).or_default();
+        if *mine >= visitor_share(inner.options.sse_max_connections) {
+            return Err(too_many());
+        }
+        *mine += 1;
+        slot.1 = Some(user_id.clone());
     }
     let no_stream = || HttpError::not_found(format!("no such stream: {id}"));
     let (session, remote) = match target {
@@ -2325,20 +2596,28 @@ fn own_session(
     Ok(())
 }
 
-/// A visitor's write that can make the model work: one token of each bucket, or 429. A limiter
-/// that fails refuses (503): never an open door.
-async fn rate_limited(
+/// The rate buckets a visitor's write that can make the model work draws from, in order.
+fn visitor_buckets(
     inner: &Inner,
     principal: &Principal,
     parts: &axum::http::request::Parts,
-) -> std::result::Result<(), HttpError> {
+) -> Vec<(String, RateRule)> {
     let (Principal::Visitor { user_id, .. }, Some(v)) = (principal, &inner.visitor) else {
-        return Ok(());
+        return vec![];
     };
     let peer = peer_of(parts);
     let ip = v.client_ip.as_ref().and_then(|f| f(&parts.headers, peer));
-    for (key, rule) in v.buckets(user_id, ip.as_deref()) {
-        match inner.limiter.take(&key, rule).await {
+    v.buckets(user_id, ip.as_deref())
+}
+
+/// One token of each bucket, in order, or 429. A limiter that fails refuses (503): never an open
+/// door.
+async fn take_each(
+    inner: &Inner,
+    buckets: &[(String, RateRule)],
+) -> std::result::Result<(), HttpError> {
+    for (key, rule) in buckets {
+        match inner.limiter.take(key, *rule).await {
             Ok(RateDecision::Ok) => {}
             Ok(RateDecision::Wait { retry_after_ms }) => {
                 return Err(visitor::too_many_requests(retry_after_ms));
@@ -2417,6 +2696,8 @@ fn event_stream(
                 changed = news.changed() => if changed.is_err() { break },
                 _ = tokio::time::sleep(keep_alive) => yield Ok(": keep-alive\n\n".to_string()),
                 _ = closing.cancelled() => break,
+                // Out of memory here: the client connects again with its cursor.
+                _ = session.closed().cancelled() => break,
             }
         }
     }
@@ -2434,6 +2715,7 @@ fn frame(at: Cursor, json: &str) -> String {
 /// A stream of a session another process holds, read from the shared store: woken by its
 /// notifications and read again every second besides (a notification can be missed). A store
 /// that cannot be read ends the stream - the client reconnects with its cursor.
+#[allow(clippy::too_many_arguments)]
 fn store_event_stream(
     shared: Arc<dyn SharedGatewayStore>,
     id: String,
@@ -2446,7 +2728,7 @@ fn store_event_stream(
     async_stream::stream! {
         let _slot = slot;
         let mut cursor = from;
-        let mut changes = shared.changes();
+        let mut changes = shared.session_changes(&id);
         let mut quiet_since = tokio::time::Instant::now();
         yield Ok("retry: 2000\n\n".to_string());
         loop {
@@ -2529,4 +2811,44 @@ pub async fn serve(
         gateway.shutdown().await;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ProviderModelSpec;
+
+    #[tokio::test]
+    async fn a_gateway_opened_on_its_store_keeps_no_more_sessions_in_memory_than_it_may() {
+        let dir = std::env::temp_dir().join(format!("dudko-agent-open-{}", random_uuid()));
+        let store = Arc::new(FileGatewayStore::new(&dir).unwrap());
+        for id in ["s1", "s2", "s3"] {
+            let state = Session::initial_state(None);
+            store.save_session(id, &state).await.unwrap();
+        }
+        // One with a message waiting: it stays whatever the bound says.
+        let mut busy = Session::initial_state(None);
+        busy["inbox"] = json!([{"id": "m", "text": "hi", "at": 1}]);
+        store.save_session("s4", &busy).await.unwrap();
+        let config = AgentConfig::new(
+            ProviderModelSpec::new("openai-compatible", "m")
+                .base_url("http://127.0.0.1:9/v1")
+                .api_key("test"),
+        );
+        let options = GatewayOptions {
+            max_sessions: 2,
+            ..GatewayOptions::default()
+        };
+        let gateway = Gateway::builder(config, options)
+            .store(store)
+            .open()
+            .await
+            .unwrap();
+        let held: Vec<String> = gateway.0.sessions.lock().unwrap().keys().cloned().collect();
+        assert_eq!(held.len(), 2, "{held:?}");
+        assert!(held.contains(&"s4".to_string()), "{held:?}");
+        assert_eq!(gateway.0.evicted.lock().unwrap().len(), 2);
+        gateway.close();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
