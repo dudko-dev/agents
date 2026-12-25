@@ -1,13 +1,14 @@
 // The git tools' `GitHost` over VS Code's built-in git extension (`vscode.git`, its API v1): the
-// repositories it found, status from its state, diff / log / blame / add / commit / branch / push
-// through its methods (no shell). Stash has no API method: `git stash push` is run with the git
-// the extension uses (`api.git.path`), arguments as an array, no shell. A push is confirmed by the
-// person in a modal dialog every time.
+// repositories it found, status from its state, log / blame / add / commit / branch / push through
+// its methods (no shell). Diffs (their format must not follow the person's git config) and stash
+// (no API method) are run with the git the extension uses (`api.git.path`), arguments as an array,
+// no shell. A push is confirmed by the person in a modal dialog every time.
 import { execFile } from 'node:child_process'
 import path from 'node:path'
 import * as vscode from 'vscode'
 import { isInside, type WorkspaceFolder } from './tools/paths.ts'
 import {
+  gitDiffArgs,
   pickRepository,
   type GitHost,
   type GitRepo,
@@ -36,7 +37,6 @@ interface ApiRepository {
   }
   /** Refresh `state` from disk (the extension updates it on its own, later). */
   status?(): Promise<void>
-  diff(cached?: boolean): Promise<string>
   log(options?: {
     maxEntries?: number
     path?: string
@@ -75,14 +75,18 @@ const STATUS = [
   'conflict',
 ]
 
-const run = (git: string, args: string[], cwd: string): Promise<string> =>
+/** A diff is read whole (every section judged) and cut for the model after. */
+const DIFF_BYTES = 64 * 1024 * 1024
+
+const run = (
+  git: string,
+  args: string[],
+  cwd: string,
+  maxBuffer = 8 * 1024 * 1024,
+): Promise<string> =>
   new Promise((resolve, reject) => {
-    execFile(
-      git,
-      args,
-      { cwd, maxBuffer: 8 * 1024 * 1024, timeout: 60_000 },
-      (err, stdout, stderr) =>
-        err ? reject(new Error(String(stderr || err.message).slice(0, 500))) : resolve(stdout),
+    execFile(git, args, { cwd, maxBuffer, timeout: 60_000 }, (err, stdout, stderr) =>
+      err ? reject(new Error(String(stderr || err.message).slice(0, 500))) : resolve(stdout),
     )
   })
 
@@ -116,9 +120,10 @@ const repoOf = (api: GitApi, r: ApiRepository): GitRepo => {
       }
     },
     // The whole diff; the tool keeps the sections of the path asked for (and filters the rest).
-    diff: ({ staged }) => r.diff(staged),
+    diff: ({ staged }) =>
+      run(api.git.path, gitDiffArgs(...(staged ? ['--cached'] : [])), root, DIFF_BYTES),
     // `base` is checked by the tool (`checkRef`: no option, no range) before it gets here.
-    diffBase: (base) => run(api.git.path, ['diff', `${base}...HEAD`], root),
+    diffBase: (base) => run(api.git.path, gitDiffArgs(`${base}...HEAD`), root, DIFF_BYTES),
     defaultBase: async () => {
       for (const ref of ['origin/HEAD', 'origin/main', 'main', 'origin/master', 'master']) {
         const ok = await run(

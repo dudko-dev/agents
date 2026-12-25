@@ -170,10 +170,20 @@ export interface SetupState {
   synthesizer?: RoleModel
   /** The OpenAI-compatible server's address, once saved (it is not a secret). */
   baseUrl?: string
+  /** Roles whose custom address is not used here: this workspace picks another provider. */
+  addressNotUsed?: ModelRole[]
   /** Ready to chat; else why not. */
   ready: boolean
   missing?: 'provider' | 'key' | 'model'
   prefs: Record<string, boolean | string>
+}
+
+/** Why a custom address is left aside, in words (nothing when none is). */
+export const addressText = (state: SetupState): string | undefined => {
+  const roles = state.addressNotUsed ?? []
+  if (!roles.length) return undefined
+  const names = roles.map((r) => ROLE_LABELS[r].replace(/ \(.*/, '')).join(', ')
+  return `Your custom address (Base URL) is not used here for: ${names}. This workspace's settings pick another provider than your user settings, and an address is only used with the provider you set it for.`
 }
 
 /** Why the chat is not ready, in words. */

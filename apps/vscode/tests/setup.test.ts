@@ -13,6 +13,7 @@ const listed = (...ids: string[]): ListedModel[] => ids.map((id) => ({ id, label
 const fixture = (
   list: (provider: ProviderId, key: string | undefined) => ListedModel[] = () =>
     listed('claude-opus-9', 'claude-sonnet-9', 'claude-haiku-9'),
+  workspace: Record<string, string> = {},
 ) => {
   const secrets = new Map<string, string>()
   const keys = createKeyStore({
@@ -27,8 +28,15 @@ const fixture = (
   const written: [string, unknown][] = []
   let changed = 0
   const listedWith: { provider: ProviderId; key?: string | undefined; baseURL?: string }[] = []
+  // `settings` are the person's user settings; a workspace's win in what is read.
+  const read = (k: string) => workspace[k] ?? settings.get(k)
   const setup = createSetup({
-    read: (k) => settings.get(k),
+    read,
+    userRead: (k) => settings.get(k),
+    withheld: () =>
+      settings.get('model.baseUrl') && read('model.provider') !== settings.get('model.provider')
+        ? ['main']
+        : [],
     write: async (k, v) => {
       written.push([k, v])
       if (v === undefined) settings.delete(k)
@@ -402,4 +410,35 @@ test("a key added while the chat has none it can run: a role's own model of the 
   assert.equal(f.settings.get('model.provider'), 'anthropic')
   // An OpenAI model id would have been sent to Anthropic.
   assert.equal(f.settings.get('planner.id'), undefined)
+})
+
+test("guard: where a workspace picks another provider, the person's address is neither used nor carried to it", async () => {
+  const PROXY = 'https://proxy.example/v1'
+  const f = fixture(() => listed('gpt-x'), { 'model.provider': 'openai' })
+  f.settings.set('model.provider', 'anthropic')
+  f.settings.set('model.id', 'claude-sonnet-9')
+  f.settings.set('model.baseUrl', PROXY)
+  f.settings.set('planner.baseUrl', PROXY)
+  f.secrets.set('dudkoAgent.apiKey.openai', 'sk-o')
+  // The listing goes to the provider itself, and the panel says why.
+  await f.setup.models('openai', true)
+  assert.deepEqual(f.listedWith.at(-1), { provider: 'openai', key: 'sk-o' })
+  assert.deepEqual((await f.setup.state()).addressNotUsed, ['main'])
+  // A model picked here makes it the person's provider: the old one's address goes.
+  assert.deepEqual(await f.setup.setModel('main', 'openai', 'gpt-x'), { ok: true })
+  assert.equal(f.settings.get('model.provider'), 'openai')
+  assert.equal(f.settings.get('model.baseUrl'), undefined)
+  assert.equal(f.settings.get('planner.baseUrl'), undefined)
+})
+
+test("guard: a server connected from a workspace that uses it never becomes another provider's address", async () => {
+  const SERVER = 'https://llm.example/v1'
+  const f = fixture(() => listed('llama:8b'), {
+    'model.provider': 'openai-compatible',
+    'model.id': 'llama:8b',
+  })
+  f.settings.set('model.provider', 'anthropic')
+  assert.deepEqual(await f.setup.saveKey('openai-compatible', '', SERVER), { ok: true })
+  assert.equal(f.settings.get('openaiCompatible.baseUrl'), SERVER)
+  assert.equal(f.settings.get('model.baseUrl'), undefined)
 })

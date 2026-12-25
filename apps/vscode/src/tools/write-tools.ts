@@ -10,6 +10,7 @@ import { readFile } from 'node:fs/promises'
 import { withApprovalSummary } from '@dudko.dev/agent'
 import { tool, type Tool, type ToolSet } from 'ai'
 import { z } from 'zod'
+import { hasMixedEndings, toLf, withEndings, type Eol } from './eol.ts'
 import { PathRefusedError, createDenyList, type DenyList, type WorkspaceFolder } from './paths.ts'
 import { resolveWritePath, type WriteTarget } from './write-paths.ts'
 import type { WorkspaceHost } from './workspace-tools.ts'
@@ -42,6 +43,8 @@ export interface WriteHost {
   readText(absolute: string): Promise<string>
   /** Apply a change (in the editor: one undoable `WorkspaceEdit`, saved). */
   apply(change: FileChange): Promise<void>
+  /** The `files.eol` setting for a path (`\n`, `\r\n` or `auto`), where the host has one. */
+  eol?(absolute: string): string | undefined
 }
 
 /** A change shown to the person: the text they left in the proposal (they may revert hunks). */
@@ -162,26 +165,37 @@ const readExisting = async (
   return write.readText(target.absolute)
 }
 
-/** Apply `edit_file`'s replacements to `before`, or a refusal the model reads. */
-export const applyEdits = (before: string, edits: z.infer<typeof editSchema>[]): string => {
+/** The ending of a new file, and of the lines added to a file of a single line. */
+const eolFor = (write: WriteHost, absolute: string): Eol =>
+  write.eol?.(absolute) === '\r\n' ? '\r\n' : '\n'
+
+/**
+ * Apply `edit_file`'s replacements to `before`, or a refusal the model reads. Matched in LF (what
+ * `read_file` showed), written with the file's own endings.
+ */
+export const applyEdits = (
+  before: string,
+  edits: z.infer<typeof editSchema>[],
+  eol: Eol = '\n',
+): string => {
   if (edits.length === 0) throw new PathRefusedError('give at least one edit, or "content"')
   if (edits.length > WRITE_LIMITS.edits) {
     throw new PathRefusedError(`at most ${WRITE_LIMITS.edits} edits a call`)
   }
-  let text = before
+  let text = toLf(before)
   edits.forEach((e, i) => {
-    const n = countOf(text, e.oldText)
+    const oldText = toLf(e.oldText)
+    const newText = toLf(e.newText)
+    const n = countOf(text, oldText)
     if (n === 0) throw new PathRefusedError(`edit ${i + 1}: "oldText" is not in the file`)
     if (n > 1 && !e.replaceAll) {
       throw new PathRefusedError(
         `edit ${i + 1}: "oldText" is in the file ${n} times - give more context, or replaceAll`,
       )
     }
-    text = e.replaceAll
-      ? text.split(e.oldText).join(e.newText)
-      : text.replace(e.oldText, () => e.newText)
+    text = e.replaceAll ? text.split(oldText).join(newText) : text.replace(oldText, () => newText)
   })
-  return text
+  return withEndings(before, text, eol)
 }
 
 /**
@@ -203,7 +217,8 @@ export const planChange = async (
       const input = createInput.parse(rawInput)
       checkContent(input.content)
       const target = await resolveWritePath(folders, input.path, deny, { mustNotExist: true })
-      return { kind: 'create', target, after: input.content }
+      const after = withEndings('', toLf(input.content), eolFor(write, target.absolute))
+      return { kind: 'create', target, after }
     }
     case 'edit_file': {
       const input = editInput.parse(rawInput)
@@ -212,8 +227,11 @@ export const planChange = async (
       if (input.content !== undefined && input.edits?.length) {
         throw new PathRefusedError('give "edits" or "content", not both')
       }
+      const eol = eolFor(write, target.absolute)
       const after =
-        input.content !== undefined ? input.content : applyEdits(before, input.edits ?? [])
+        input.content !== undefined
+          ? withEndings(before, toLf(input.content), eol)
+          : applyEdits(before, input.edits ?? [], eol)
       checkContent(after)
       if (after === before) throw new PathRefusedError('the edit changes nothing')
       return { kind: 'edit', target, before, after }
@@ -354,9 +372,11 @@ export const createWriteTools = (options: WriteToolsOptions): ToolSet => {
       // What the person left in the diff is what is written - exactly.
       let applied = change
       let editedByPerson = false
-      const text = review.finalText()
+      let text = review.finalText()
       if (text !== undefined && (change.kind === 'edit' || change.kind === 'create')) {
         checkContent(text)
+        // The editor gives a file of mixed endings one for all: lines left alone keep theirs.
+        if (hasMixedEndings(change.after)) text = withEndings(change.after, toLf(text), '\n')
         if (text !== change.after) {
           editedByPerson = true
           applied = { ...change, after: text }

@@ -20,7 +20,7 @@ import {
   type CommandPlan,
   type CommandSettings,
 } from '../src/tools/command-tools.ts'
-import { runProcess, shellOf, startProcess } from '../src/tools/process.ts'
+import { PROCESS_LIMITS, runProcess, shellOf, startProcess } from '../src/tools/process.ts'
 import { fsHost, tempDir } from './helpers/fs-host.ts'
 
 const POSIX = process.platform === 'win32' ? 'POSIX shells only' : false
@@ -385,3 +385,42 @@ test('a foreground command stopped at its time limit says how to run a server', 
   assert.equal(out.timedOut, true)
   assert.match(String(out.hint), /background: true/)
 })
+
+test(
+  'background: output is still read after more than the kept buffer, and what was dropped is said',
+  { skip: process.platform === 'win32' },
+  async () => {
+    const { host } = await project()
+    const b = backgroundRunner()
+    const store = createCommandStore()
+    const jobs = createBackgroundJobs()
+    const o = { host, settings: settingsOf(), commandDeny: () => [] }
+    const tools = createCommandTools({ ...o, commands: b.host, store, jobs })
+    const fill = `head -c ${PROCESS_LIMITS.bufferChars + 100_000} /dev/zero | tr '\\0' a; echo`
+    const input = {
+      command: `echo start; sleep 1.5; ${fill}; echo first; sleep 2.5; echo second; sleep 30`,
+      background: true,
+      waitSeconds: 1,
+    }
+    store.hold('c1', await planCommand(o, 'run_command', input))
+    const read = async (name: 'run_command' | 'command_output' | 'stop_command', args: unknown) =>
+      (await tools[name]!.execute!(args, { toolCallId: 'c1', messages: [] } as never)) as {
+        output: string
+        dropped?: string
+      }
+    try {
+      const start = await read('run_command', input)
+      assert.match(start.output, /start/)
+      assert.equal(start.dropped, undefined)
+      const first = await read('command_output', { id: 'bg1', waitSeconds: 2 })
+      assert.match(first.output, /first/)
+      assert.match(first.dropped!, /^\d+ characters printed since the last read were not kept$/)
+      // Past the cap the buffer no longer grows: what comes next is still read.
+      const second = await read('command_output', { id: 'bg1', waitSeconds: 3 })
+      assert.equal(second.output, 'second\n')
+      assert.equal(second.dropped, undefined)
+    } finally {
+      await read('stop_command', { id: 'bg1' })
+    }
+  },
+)

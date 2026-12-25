@@ -13,6 +13,7 @@ import { ListingError, chatModels, pickDefaultModel, type ListedModel } from './
 import { SettingsError, checkBaseUrl } from './providers.ts'
 import {
   MODEL_ID,
+  MODEL_ROLES,
   PREF_KEYS,
   PROVIDERS,
   LOCAL_SERVER_SETTING,
@@ -29,6 +30,10 @@ import {
 export interface SetupDeps {
   /** A setting's value now (`dudkoAgent.<key>`). */
   read: (key: string) => unknown
+  /** The same as the person's user settings give it (`read` when nothing else sets it). */
+  userRead?: (key: string) => unknown
+  /** The roles whose custom address is not used here (`ownAddresses` in `providers.ts`). */
+  withheld?: () => readonly ModelRole[]
   /** Write a setting to the person's user settings (`undefined`: back to its default). */
   write: (key: string, value: unknown) => Promise<void>
   keys: KeyStore
@@ -49,6 +54,15 @@ const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
 export const createSetup = (deps: SetupDeps) => {
   const now = deps.now ?? Date.now
   const listings = new Map<ProviderId, { at: number; models: ListedModel[] }>()
+  const userRead = deps.userRead ?? deps.read
+
+  /** A role's custom address, where it may be used: a key is only ever sent where it was set for. */
+  const addressOf = (role: ModelRole): string =>
+    deps.withheld?.().includes(role) ? '' : str(deps.read(`${ROLE_SETTING[role]}.baseUrl`))
+
+  /** The provider an address in the user settings was set for. */
+  const ownProvider = (role: ModelRole): string =>
+    str(userRead(`${ROLE_SETTING[role]}.provider`)) || str(userRead('model.provider'))
 
   /**
    * The OpenAI-compatible server's address: its own setting (written by the setup card), else the
@@ -56,9 +70,7 @@ export const createSetup = (deps: SetupDeps) => {
    */
   const localServer = (): string | undefined =>
     str(deps.read(LOCAL_SERVER_SETTING)) ||
-    (str(deps.read('model.provider')) === 'openai-compatible'
-      ? str(deps.read('model.baseUrl'))
-      : '') ||
+    (str(deps.read('model.provider')) === 'openai-compatible' ? addressOf('main') : '') ||
     undefined
 
   /** The address a provider's listing is read from: the server's, or the model's proxy. */
@@ -66,7 +78,7 @@ export const createSetup = (deps: SetupDeps) => {
     provider === 'openai-compatible'
       ? localServer()
       : str(deps.read('model.provider')) === provider
-        ? str(deps.read('model.baseUrl')) || undefined
+        ? addressOf('main') || undefined
         : undefined
 
   /**
@@ -79,14 +91,9 @@ export const createSetup = (deps: SetupDeps) => {
     if (server) await deps.write(LOCAL_SERVER_SETTING, server)
   }
 
-  /** The roles that run on the local server: its own provider, or the main one's. */
+  /** The roles whose address in the user settings is the local server's. */
   const rolesOnServer = (): ModelRole[] =>
-    (['main', 'planner', 'synthesizer'] as const).filter((role) => {
-      const prefix = ROLE_SETTING[role]
-      const own = str(deps.read(`${prefix}.provider`))
-      const main = str(deps.read('model.provider'))
-      return (role === 'main' ? main : own || main) === 'openai-compatible'
-    })
+    MODEL_ROLES.filter((role) => ownProvider(role) === 'openai-compatible')
 
   /** The provider's chat models (cached), read with its key. */
   const models = async (provider: ProviderId, fresh = false): Promise<ListedModel[]> => {
@@ -156,6 +163,7 @@ export const createSetup = (deps: SetupDeps) => {
       ...(planner ? { planner } : {}),
       ...(synthesizer ? { synthesizer } : {}),
       ...(baseUrl ? { baseUrl } : {}),
+      ...(deps.withheld?.().length ? { addressNotUsed: [...deps.withheld()] } : {}),
       ready: !missing,
       ...(missing ? { missing } : {}),
       prefs,
@@ -231,7 +239,7 @@ export const createSetup = (deps: SetupDeps) => {
       // the old provider's (this key must never go to it) - as `setModel` does. A model of their
       // own was the old provider's, which has no key: they take the new model's.
       for (const r of ['planner', 'synthesizer'] as const) {
-        if (!str(deps.read(`${ROLE_SETTING[r]}.provider`))) {
+        if (!str(userRead(`${ROLE_SETTING[r]}.provider`))) {
           await deps.write(`${ROLE_SETTING[r]}.baseUrl`, undefined)
           if (str(deps.read(`${ROLE_SETTING[r]}.id`))) {
             await deps.write(`${ROLE_SETTING[r]}.id`, undefined)
@@ -289,13 +297,15 @@ export const createSetup = (deps: SetupDeps) => {
       return { ok: false, error: 'no key is saved for that provider' }
     }
     const main = str(deps.read('model.provider'))
-    const mainBase = str(deps.read('model.baseUrl'))
+    const mainBase = addressOf('main')
     const local = provider === 'openai-compatible'
     const server = local ? localServer() : undefined
     if (local && !server) return { ok: false, error: "the server's address is not saved" }
     await pinLocalServer()
     // The provider this role ran on until now (a role without its own: the main model's).
     const was = role === 'main' ? main : str(deps.read(`${prefix}.provider`)) || main
+    // And the one a kept address was set for (a workspace may have the role on another).
+    const keptFor = ownProvider(role)
     // A role on the local server names it itself: its address must never follow the main model
     // to another provider (and that provider's key to the server).
     await deps.write(
@@ -306,7 +316,15 @@ export const createSetup = (deps: SetupDeps) => {
     // The address goes with the provider: the local server's own, and another provider's (a proxy)
     // never carried over to this one. The same provider keeps what the person set.
     if (local) await deps.write(`${prefix}.baseUrl`, server)
-    else if (was !== provider) await deps.write(`${prefix}.baseUrl`, undefined)
+    else if (was !== provider || keptFor !== provider) {
+      await deps.write(`${prefix}.baseUrl`, undefined)
+    }
+    if (role === 'main' && was === provider && keptFor !== provider) {
+      for (const r of ['planner', 'synthesizer'] as const) {
+        if (str(userRead(`${ROLE_SETTING[r]}.provider`))) continue
+        await deps.write(`${ROLE_SETTING[r]}.baseUrl`, undefined)
+      }
+    }
     if (role === 'main' && was !== provider) {
       // The roles that follow the main model follow it to the new provider: an address they kept
       // was the old provider's. A role with a model of its own (the same provider as the model,
@@ -317,9 +335,7 @@ export const createSetup = (deps: SetupDeps) => {
         if (str(deps.read(`${p}.provider`))) continue
         if (str(deps.read(`${p}.id`)) && isProvider(was)) {
           await deps.write(`${p}.provider`, was)
-          const own =
-            str(deps.read(`${p}.baseUrl`)) ||
-            (was === 'openai-compatible' ? localServer() : mainBase)
+          const own = addressOf(r) || (was === 'openai-compatible' ? localServer() : mainBase)
           await deps.write(`${p}.baseUrl`, own || undefined)
         } else {
           await deps.write(`${p}.baseUrl`, undefined)

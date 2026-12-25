@@ -458,7 +458,11 @@ export const agentConfig = (
 
   let tools = createWorkspaceTools(host, nested ? { nested } : {})
   if (options.code) {
-    tools = { ...tools, ...createCodeTools(host, options.code, options.reviewComments) }
+    const reviewing = () => turnScope.getStore()
+    tools = {
+      ...tools,
+      ...createCodeTools(host, options.code, options.reviewComments, reviewing),
+    }
   }
   // Read-only; every hit through the reading guard (with a project's Read deny rules: `host`).
   if (options.semantic) {
@@ -768,6 +772,7 @@ export const createAgentRunner = (options: AgentRunnerOptions): AgentRunner => {
         ...(result.runId ? { runId: result.runId } : {}),
         usage: result.usage,
         historyText: withActionRecord(result.text, result.actionRecord),
+        ...(result.actionRecord ? { actionRecord: result.actionRecord } : {}),
       }
     },
     invalidate: () => {

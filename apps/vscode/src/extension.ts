@@ -39,7 +39,13 @@ import { COMMAND_LIMITS } from './tools/command-policy.ts'
 import type { CommandSettings } from './tools/command-tools.ts'
 import { shellOf } from './tools/process.ts'
 import { createKeyStore } from './keys.ts'
-import { PROVIDERS, PROVIDER_LABELS, isProvider, type AgentSettings } from './providers.ts'
+import {
+  PROVIDERS,
+  PROVIDER_LABELS,
+  isProvider,
+  ownAddresses,
+  type AgentSettings,
+} from './providers.ts'
 import { listModels } from './models.ts'
 import { createSetup } from './setup.ts'
 import { createChatHistory } from './chat-history.ts'
@@ -113,11 +119,31 @@ interface ConventionsReport {
   facts: boolean
 }
 
-const readSettings = (): AgentSettings => {
+/** A setting as the person's user settings give it: what a workspace sets is left out. */
+const userSetting = (key: string): unknown => {
+  const i = vscode.workspace.getConfiguration('dudkoAgent').inspect(key)
+  return i?.globalValue ?? i?.defaultValue
+}
+
+/** The settings in use, each custom address only with the provider it was set for. */
+const readAddresses = () => {
+  const c = vscode.workspace.getConfiguration('dudkoAgent')
+  const user = readStages((key) => userSetting(key) as string | undefined)
+  const server = c.get<string>('openaiCompatible.baseUrl') ?? ''
+  return ownAddresses(
+    readStages((key) => c.get<string>(key)),
+    user,
+    server,
+  )
+}
+
+const readSettings = (): AgentSettings => readAddresses().settings
+
+const readStages = (get: (key: string) => string | undefined): AgentSettings => {
   const c = vscode.workspace.getConfiguration('dudkoAgent')
   const stage = (name: string) => ({
-    provider: c.get<string>(`${name}.provider`) ?? '',
-    id: c.get<string>(`${name}.id`) ?? '',
+    provider: get(`${name}.provider`) ?? '',
+    id: get(`${name}.id`) ?? '',
     baseUrl: c.get<string>(`${name}.baseUrl`) ?? '',
   })
   return {
@@ -284,6 +310,8 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
   const config = () => vscode.workspace.getConfiguration('dudkoAgent')
   const setup = createSetup({
     read: (key) => config().get(key),
+    userRead: userSetting,
+    withheld: () => readAddresses().withheld,
     // The person's user settings only: a workspace's are never written from the chat.
     write: async (key, value) => {
       await config().update(key, value, vscode.ConfigurationTarget.Global)

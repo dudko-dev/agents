@@ -17,7 +17,7 @@ export {
   keyOptional,
   type ProviderId,
 } from './setup-names.ts'
-import { isProvider, type ProviderId } from './setup-names.ts'
+import { isProvider, type ModelRole, type ProviderId } from './setup-names.ts'
 
 /** One stage's settings as read (empty strings = inherit). */
 export interface StageSetting {
@@ -95,6 +95,35 @@ export const checkBaseUrl = (raw: string, setting: string): string | undefined =
     return value.replace(/(?<!\/)\/+$/, '')
   throw new SettingsError(`${setting} must be https:// (or http:// on localhost)`)
 }
+
+/**
+ * A custom address belongs to the provider the person set it for in their user settings (`user`).
+ * Where the effective provider (`now`: a workspace's settings win) is another one, that address is
+ * not used, so no key goes to an address meant for another provider; an OpenAI-compatible server
+ * has its own setting (`localServer`). `withheld`: the roles whose address was set aside.
+ */
+export const ownAddresses = (
+  now: AgentSettings,
+  user: AgentSettings,
+  localServer = '',
+): { settings: AgentSettings; withheld: ModelRole[] } => {
+  const providerOf = (s: AgentSettings, of: keyof typeof ROLES) =>
+    s[of].provider.trim() || s.model.provider.trim()
+  const settings = { ...now }
+  const withheld: ModelRole[] = []
+  for (const stage of ['model', 'planner', 'synthesizer'] as const) {
+    const provider = providerOf(now, stage)
+    if (provider === providerOf(user, stage)) continue
+    if (now[stage].baseUrl.trim()) withheld.push(ROLES[stage])
+    // A role on the model's provider takes the model's address (`resolveStages`).
+    const own = stage === 'model' || provider !== providerOf(now, 'model')
+    const baseUrl = provider === 'openai-compatible' && own ? localServer : ''
+    settings[stage] = { ...now[stage], baseUrl }
+  }
+  return { settings, withheld }
+}
+
+const ROLES = { model: 'main', planner: 'planner', synthesizer: 'synthesizer' } as const
 
 /** The three stages: the planner and the synthesizer inherit what they leave empty. */
 export const resolveStages = (s: AgentSettings): Record<Stage, StageModel> => {

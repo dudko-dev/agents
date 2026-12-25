@@ -108,7 +108,7 @@ export interface BackgroundJob {
   id: string
   plan: CommandPlan
   handle: ProcessHandle
-  /** Characters of its output already handed to the model. */
+  /** Where the next read of its output starts (`ProcessHandle.read`). */
   read: number
   result?: RunResult
 }
@@ -418,10 +418,9 @@ export const createCommandTools = (options: CommandToolsOptions): ToolSet => {
   const readJob = (id: string) => {
     const job = options.jobs?.get(id)
     if (!job) return { error: `no background command "${id}"` }
-    const all = job.handle.output()
-    const fresh = all.length >= job.read ? all.slice(job.read) : all
-    job.read = all.length
-    const capped = capOutput(fresh)
+    const fresh = job.handle.read(job.read)
+    job.read = fresh.mark
+    const capped = capOutput(fresh.text)
     const running = job.handle.running()
     return {
       note: COMMAND_NOTE,
@@ -437,7 +436,10 @@ export const createCommandTools = (options: CommandToolsOptions): ToolSet => {
             ...(job.result?.error ? { error: job.result.error } : {}),
           }),
       output: capped.text,
-      ...(capped.truncated ? { truncated: true } : {}),
+      ...(capped.truncated || fresh.lost ? { truncated: true } : {}),
+      ...(fresh.lost
+        ? { dropped: `${fresh.lost} characters printed since the last read were not kept` }
+        : {}),
     }
   }
   const summarize = (name: CommandToolName) => async (input: unknown) => {
