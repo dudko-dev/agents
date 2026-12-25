@@ -1,7 +1,8 @@
-// The workspace and its snapshots (local-store.ts): one taken after each node visit of a run, one
+// The workspace and its snapshots (local-store.ts, port-store.ts): one taken after each node visit of a run, one
 // put back for "Run again from here".
 import type { VirtualFileSystem } from '@dudko.dev/agent-web'
-import type { LocalSnapshot, LocalStudioStore, SnapshotInput } from './local-store.ts'
+import type { LocalSnapshot, SnapshotInput } from './local-store.ts'
+import type { StudioStore } from './port-store.ts'
 
 /** More than a browser rounds `Date.now()` by: a file written this close to a snapshot is read. */
 const CLOCK_ROUNDING_MS = 100
@@ -12,7 +13,7 @@ const CLOCK_ROUNDING_MS = 100
  */
 export const takeSnapshot = async (
   vfs: Pick<VirtualFileSystem, 'list' | 'read'>,
-  store: Pick<LocalStudioStore, 'snapshots' | 'putSnapshot'>,
+  store: Pick<StudioStore, 'snapshots' | 'putSnapshot'>,
   runId: string,
   at: { nodeId?: string; visit?: number },
 ): Promise<LocalSnapshot[]> => {
@@ -41,7 +42,7 @@ export const takeSnapshot = async (
  */
 export const restoreWorkspace = async (
   vfs: Pick<VirtualFileSystem, 'list' | 'write' | 'delete'>,
-  store: Pick<LocalStudioStore, 'blob'>,
+  store: Pick<StudioStore, 'blob'>,
   snapshot: LocalSnapshot,
 ): Promise<void> => {
   const files = await Promise.all(

@@ -2,7 +2,8 @@
 // (the core's VirtualFileSystem), or a snapshot of it after a node visit (local-store.ts) - the same
 // three reads either way, so the same screens show both.
 import type { VirtualFileSystem } from '@dudko.dev/agent-web'
-import type { LocalSnapshot, LocalStudioStore } from './local-store.ts'
+import type { LocalSnapshot } from './local-store.ts'
+import type { StudioStore } from './port-store.ts'
 import { zip } from './zip.ts'
 
 export interface SourceFileInfo {
@@ -43,7 +44,10 @@ export const dataUrlOf = (f: SourceFile): string =>
     : `data:${f.mimeType};charset=utf-8,${encodeURIComponent(f.content)}`
 
 /** The workspace as it was in a snapshot: read-only, the contents from the store. */
-export const snapshotSource = (store: LocalStudioStore, snapshot: LocalSnapshot): FileSource => {
+export const snapshotSource = (
+  store: Pick<StudioStore, 'blob'>,
+  snapshot: LocalSnapshot,
+): FileSource => {
   const read = async (path: string): Promise<SourceFile | undefined> => {
     const info = snapshot.files.find((f) => f.path === path)
     if (!info) return undefined

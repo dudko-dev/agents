@@ -18,27 +18,31 @@ export interface StoredSkill extends Skill {
  * The stored skills, each checked by the core (`defineSkill`); a broken one is dropped. So is one
  * that bears a built-in's name without being its copy: a built-in is replaced only on purpose.
  */
+export const checkedSkills = (list: unknown): StoredSkill[] => {
+  if (!Array.isArray(list)) return []
+  const out: StoredSkill[] = []
+  for (const s of list) {
+    try {
+      const { name, description, content } = defineSkill(s as Skill)
+      const copyOf = (s as StoredSkill).copyOf
+      if (isBuiltinSkill(name) && copyOf !== name) continue
+      if (out.some((o) => o.name === name)) continue
+      out.push(
+        isBuiltinSkill(name)
+          ? { name, description, content, copyOf }
+          : { name, description, content },
+      )
+    } catch {
+      // not a skill
+    }
+  }
+  return out
+}
+
+/** The stored skills as localStorage held them: a JSON list. */
 export const parseSkills = (raw: string | null | undefined): StoredSkill[] => {
   try {
-    const list = JSON.parse(raw ?? '[]') as unknown
-    if (!Array.isArray(list)) return []
-    const out: StoredSkill[] = []
-    for (const s of list) {
-      try {
-        const { name, description, content } = defineSkill(s as Skill)
-        const copyOf = (s as StoredSkill).copyOf
-        if (isBuiltinSkill(name) && copyOf !== name) continue
-        if (out.some((o) => o.name === name)) continue
-        out.push(
-          isBuiltinSkill(name)
-            ? { name, description, content, copyOf }
-            : { name, description, content },
-        )
-      } catch {
-        // not a skill
-      }
-    }
-    return out
+    return checkedSkills(JSON.parse(raw ?? '[]'))
   } catch {
     return []
   }
