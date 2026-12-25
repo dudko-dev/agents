@@ -221,13 +221,22 @@ export const isEscalatableError = (err: unknown): boolean => {
   return !statusIn(err, (s) => s === 401 || s === 403 || s === 429)
 }
 
-// One attempt at a step that a stronger model now continues.
+// A call by name and arguments: a write that has no result.
+export interface IWriteCall {
+  name: string
+  input: unknown
+}
+
+// One attempt at a step that another attempt now continues.
 export interface IEarlierAttempt {
-  tier: ModelTier
+  // The weaker tier that made it; absent for a retry after a failed model call.
+  tier?: ModelTier
   reason: EscalationReason
   // What the attempt said (its summary, or the error it died of).
   summary: string
   toolCalls: IStepResult['toolCalls']
+  // Writes it started that had no result when it ended.
+  unfinished?: IWriteCall[]
 }
 
 const INPUT_CHARS = 400
@@ -252,7 +261,7 @@ const WHY: Record<EscalationReason, string> = {
 }
 
 /**
- * What the stronger model is shown of the attempts before it - in the USER prompt, so the system
+ * What an attempt is shown of the attempts before it - in the USER prompt, so the system
  * prompt stays run-stable. It names every tool call with its arguments and result, because the
  * calls that succeeded HAPPENED: the step continues from them, it does not start over.
  */
@@ -261,23 +270,28 @@ export const renderEarlierAttempts = (attempts: IEarlierAttempt[]): string => {
     return ''
   }
   const blocks = attempts.map((a, i) => {
-    const calls = a.toolCalls.length
-      ? a.toolCalls
-          .map(
-            (c) =>
-              `    - ${c.name} ${asText(c.input, INPUT_CHARS)} -> ${c.ok ? 'ok' : 'FAILED'}: ${asText(c.output, OUTPUT_CHARS)}`,
-          )
-          .join('\n')
-      : '    (no tool calls)'
+    const calls = [
+      ...a.toolCalls.map(
+        (c) =>
+          `    - ${c.name} ${asText(c.input, INPUT_CHARS)} -> ${c.ok ? 'ok' : 'FAILED'}: ${asText(c.output, OUTPUT_CHARS)}`,
+      ),
+      ...(a.unfinished ?? []).map(
+        (c) =>
+          `    - ${c.name} ${asText(c.input, INPUT_CHARS)} -> NO RESULT: whether it took effect is unknown, check before making it again`,
+      ),
+    ].join('\n')
     return [
-      `Attempt ${i + 1} (${a.tier} model) stopped because ${WHY[a.reason]}.`,
+      `Attempt ${i + 1}${a.tier ? ` (${a.tier} model)` : ''} stopped because ${WHY[a.reason]}.`,
       `  It said: ${asText(a.summary, OUTPUT_CHARS) || '(nothing)'}`,
       '  Tool calls it made:',
-      calls,
+      calls || '    (no tool calls)',
     ].join('\n')
   })
+  const who = attempts.some((a) => a.tier)
+    ? 'a smaller model started this step and did not finish it'
+    : 'this step was started and did not finish'
   return [
-    'EARLIER ATTEMPT AT THIS STEP - a smaller model started this step and did not finish it. You are continuing it, not starting over.',
+    `EARLIER ATTEMPT AT THIS STEP - ${who}. You are continuing it, not starting over.`,
     'Every tool call below marked ok was REALLY executed and its effect is already in place: do not make it again, use its result. Redo only what FAILED or is still missing.',
     ...blocks,
   ].join('\n')
@@ -307,20 +321,76 @@ export const toolCallKey = (name: string, input: unknown): string => {
 }
 
 /**
- * The writes of the step in flight, kept while it may be escalated. A stronger model continuing
- * the step is TOLD what was already done; this is what makes it true even if it does not listen:
- * a call to a tool that is not read-only, with the same arguments as a call that already
- * succeeded in an EARLIER attempt at this step, is not executed again - it gets the earlier
- * result back. Within one attempt nothing changes (a model may repeat a call there as it always
- * could), and read-only tools are never held back.
+ * The writes of the step in flight. Another attempt at it - after a transient model error, on a
+ * stronger tier, or as the step a revised plan puts in the place of one that failed - is TOLD
+ * what was already done; this is what makes it true even if it does not listen: a call to a tool
+ * that is not read-only, with the same arguments as a call that already succeeded in an EARLIER
+ * attempt, is not executed again - it gets the earlier result back. Within one attempt nothing
+ * changes (a model may repeat a call there as it always could), and read-only tools are never
+ * held back.
  */
 export interface IStepWrites {
-  // 0 for the first attempt, +1 per escalation.
+  // 0 for the first attempt, +1 per further one.
   attempt: number
   done: Map<string, { attempt: number; output: unknown }>
+  // Writes started and not answered. One that never is has an unknown outcome: it is not in
+  // `done`, so it is reported rather than held back.
+  open: Set<IWriteCall>
 }
 
-export const createStepWrites = (): IStepWrites => ({ attempt: 0, done: new Map() })
+export const createStepWrites = (): IStepWrites => ({
+  attempt: 0,
+  done: new Map(),
+  open: new Set(),
+})
+
+// A write is about to run. The returned function is called once, when it settles: with its
+// result, or with none when it failed (it may then run again). `cutOff`: it failed because the
+// step was stopped under it, so what it did is unknown and it stays listed.
+export const beginWrite = (
+  writes: IStepWrites | undefined,
+  name: string,
+  input: unknown,
+): ((result?: { output: unknown }, cutOff?: boolean) => void) => {
+  if (!writes) {
+    return () => {}
+  }
+  const call = { name, input }
+  // The attempt it STARTED in: a late result must not count as the next attempt's own call.
+  const attempt = writes.attempt
+  writes.open.add(call)
+  return (result, cutOff) => {
+    if (!cutOff) {
+      writes.open.delete(call)
+    }
+    if (result) {
+      writes.done.set(toolCallKey(name, input), { attempt, output: result.output })
+    }
+  }
+}
+
+const NOTE_CALLS = 8
+const NOTE_INPUT_CHARS = 120
+
+const listed = (calls: IWriteCall[]): string =>
+  [
+    ...calls.slice(0, NOTE_CALLS).map((c) => `${c.name} ${asText(c.input, NOTE_INPUT_CHARS)}`),
+    ...(calls.length > NOTE_CALLS ? [`and ${calls.length - NOTE_CALLS} more`] : []),
+  ].join('; ')
+
+// What the summary of a step that failed says of the writes it had made, for the replanner and
+// the answer: '' when it made none. The same words in the Node sibling.
+export const failedStepNote = (done: IWriteCall[], unfinished: IWriteCall[]): string =>
+  [
+    done.length
+      ? `[already done by this step before it failed, do not do it again: ${listed(done)}]`
+      : '',
+    unfinished.length
+      ? `[started by this step with no result: whether it took effect is unknown, check before doing it again: ${listed(unfinished)}]`
+      : '',
+  ]
+    .filter(Boolean)
+    .join('\n')
 
 // The earlier result to hand back instead of running the call, or undefined to run it.
 export const replayedWrite = (

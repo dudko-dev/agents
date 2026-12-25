@@ -28,8 +28,9 @@ import {
 } from './compaction.ts'
 import { DEFAULT_SESSION_ID, SessionLog, sessionIdOf } from './context-store.ts'
 import { portOf, type RunControlPort } from './control.ts'
+import { isReadOnlyTool } from './approval.ts'
 import { runContext } from './context.ts'
-import { executeStepAttempt } from './executor.ts'
+import { executeStepAttempt, sanitizeForEvent } from './executor.ts'
 import { checkLimits, resolveLimits } from './limits.ts'
 import { createInitialPlan, filterPlanSkills, planStepCap } from './planner.ts'
 import { triageMode, triageRun } from './triage.ts'
@@ -61,11 +62,15 @@ import { synthesizeAnswer } from './synthesizer.ts'
 import {
   createStepWrites,
   escalationReasonOf,
+  failedStepNote,
   isEscalatableError,
+  isReplayedToolOutput,
   nextStrongerTier,
   pickTier,
   type IEarlierAttempt,
+  type IStepWrites,
 } from './tiers.ts'
+import { SPAWN_SUBAGENT_TOOL } from './subagent-dynamic-shared.ts'
 import { resolveToolStrategy } from './tool-search.ts'
 import type { EffectiveToolStrategy, IAgentInternalContext, IRunState } from './internal.ts'
 import type {
@@ -1383,6 +1388,20 @@ const runAgentLoopInner = async (
     stepIndex = currentPlan.steps.length
   }
 
+  // The writes of a step that failed, for the step a revised plan puts in its place.
+  let replaced: IStepWrites | undefined
+  // A successful call that changed something (a helper's work counts).
+  const isAppliedWrite = (c: IStepResult['toolCalls'][number]): boolean => {
+    if (!c.ok || isReplayedToolOutput(c.output)) {
+      return false
+    }
+    const tool = ctx.tools[c.name]
+    return (
+      c.name === SPAWN_SUBAGENT_TOOL ||
+      (!ctx.builtinTools?.[c.name] && !(tool && isReadOnlyTool(tool)))
+    )
+  }
+
   while (!orchestrator && iterations < ctx.config.maxIterations) {
     markBoundary()
     if (signal?.aborted) {
@@ -1448,12 +1467,31 @@ const runAgentLoopInner = async (
     }
     const stepSignal = combineSignals([signal, stepAC.signal])
 
+    // The step's writes (tiers.ts): what another attempt at it must not make again. A step that
+    // takes the place of a failed one is such an attempt.
+    const writes = replaced ?? createStepWrites()
+    replaced = undefined
+    let failed: IStepWrites | undefined
+    state.stepWrites = writes
+    // The calls made so far, should the step end by throwing.
+    let made: () => IStepResult['toolCalls'] = () => []
     let result: IStepResult
     try {
       await maybeCompactTrace(trace)
       if (!tiers || !routed) {
+        const calls: IStepResult['toolCalls'] = []
+        made = () => calls
         result = (
-          await executeStepAttempt(input, currentPlan, step, trace, history, proxiedCtx, stepSignal)
+          await executeStepAttempt(
+            input,
+            currentPlan,
+            step,
+            trace,
+            history,
+            proxiedCtx,
+            stepSignal,
+            { calls },
+          )
         ).result
       } else {
         // ESCALATION: an attempt that failed in a way a stronger model could fix is retried on
@@ -1470,82 +1508,74 @@ const runAgentLoopInner = async (
           (state.escalations ?? 0) < tiers.escalation.maxPerRun &&
           !stepSignal.aborted &&
           !budgetBreach()
-        if (tiers.escalation.enabled && nextStrongerTier(tier, tiers.configured)) {
-          state.stepWrites = createStepWrites()
-        }
-        try {
-          for (;;) {
-            const calls: IStepResult['toolCalls'] = []
-            let attempt: Awaited<ReturnType<typeof executeStepAttempt>> | undefined
-            let failure: { error: unknown } | undefined
-            try {
-              attempt = await executeStepAttempt(
-                input,
-                currentPlan,
-                step,
-                trace,
-                history,
-                proxiedCtx,
-                stepSignal,
-                { model: tiers.models[tier], calls, ...(earlier.length ? { earlier } : {}) },
-              )
-            } catch (err) {
-              failure = { error: err }
-            }
-            const next = mayEscalate() ? nextStrongerTier(tier, tiers.configured) : undefined
-            const reason = !next
-              ? undefined
-              : failure
-                ? isEscalatableError(failure.error)
-                  ? ('error' as const)
-                  : undefined
-                : escalationReasonOf(attempt!.outcome)
-            if (!next || !reason) {
-              if (failure) {
-                throw failure.error
-              }
-              const last = attempt!.result
-              result = {
-                ...last,
-                // Every attempt's calls, in order: all of them happened.
-                toolCalls: [...earlier.flatMap((a) => a.toolCalls), ...last.toolCalls],
-                durationMs: Date.now() - startedAt,
-                tier,
-                model: tiers.ids[tier],
-                ...(escalations.length ? { escalations } : {}),
-              }
-              break
-            }
-            earlier.push({
-              tier,
-              reason,
-              summary: failure ? asError(failure.error).message : attempt!.result.summary,
-              toolCalls: failure ? calls : attempt!.result.toolCalls,
-            })
-            if (failure) {
-              proxiedCtx.emit({
-                type: 'log',
-                level: 'warn',
-                message: `[step] the ${tier} model failed on step "${step.id}", retrying on ${next}: ${clipText(asError(failure.error).message, 300)}`,
-              })
-            }
-            escalations.push({ from: tier, to: next, reason })
-            state.escalations = (state.escalations ?? 0) + 1
-            if (state.stepWrites) {
-              state.stepWrites.attempt++
-            }
-            proxiedCtx.emit({
-              type: 'step.escalated',
+        for (;;) {
+          const calls: IStepResult['toolCalls'] = []
+          made = () => [...earlier.flatMap((a) => a.toolCalls), ...calls]
+          let attempt: Awaited<ReturnType<typeof executeStepAttempt>> | undefined
+          let failure: { error: unknown } | undefined
+          try {
+            attempt = await executeStepAttempt(
+              input,
+              currentPlan,
               step,
-              from: tier,
-              to: next,
-              model: tiers.ids[next] ?? '',
-              reason,
-            })
-            tier = next
+              trace,
+              history,
+              proxiedCtx,
+              stepSignal,
+              { model: tiers.models[tier], calls, ...(earlier.length ? { earlier } : {}) },
+            )
+          } catch (err) {
+            failure = { error: err }
           }
-        } finally {
-          state.stepWrites = undefined
+          const next = mayEscalate() ? nextStrongerTier(tier, tiers.configured) : undefined
+          const reason = !next
+            ? undefined
+            : failure
+              ? isEscalatableError(failure.error)
+                ? ('error' as const)
+                : undefined
+              : escalationReasonOf(attempt!.outcome)
+          if (!next || !reason) {
+            if (failure) {
+              throw failure.error
+            }
+            const last = attempt!.result
+            result = {
+              ...last,
+              // Every attempt's calls, in order: all of them happened.
+              toolCalls: [...earlier.flatMap((a) => a.toolCalls), ...last.toolCalls],
+              durationMs: Date.now() - startedAt,
+              tier,
+              model: tiers.ids[tier],
+              ...(escalations.length ? { escalations } : {}),
+            }
+            break
+          }
+          earlier.push({
+            tier,
+            reason,
+            summary: failure ? asError(failure.error).message : attempt!.result.summary,
+            toolCalls: failure ? calls : attempt!.result.toolCalls,
+          })
+          if (failure) {
+            proxiedCtx.emit({
+              type: 'log',
+              level: 'warn',
+              message: `[step] the ${tier} model failed on step "${step.id}", retrying on ${next}: ${clipText(asError(failure.error).message, 300)}`,
+            })
+          }
+          escalations.push({ from: tier, to: next, reason })
+          state.escalations = (state.escalations ?? 0) + 1
+          writes.attempt++
+          proxiedCtx.emit({
+            type: 'step.escalated',
+            step,
+            from: tier,
+            to: next,
+            model: tiers.ids[next] ?? '',
+            reason,
+          })
+          tier = next
         }
       }
     } catch (err) {
@@ -1571,18 +1601,29 @@ const runAgentLoopInner = async (
           level: 'info',
           message: `[step] aborted via onStepStart callback; replanner will decide what to do`,
         })
+        const toolCalls = made()
+        const unfinished = await Promise.all(
+          [...writes.open].map(async (c) => ({
+            name: c.name,
+            input: await sanitizeForEvent(proxiedCtx, c.name, c.input),
+          })),
+        )
+        const note = failedStepNote(toolCalls.filter(isAppliedWrite), unfinished)
         result = {
           step,
-          summary: '[step aborted by caller]',
-          toolCalls: [],
+          summary: note ? `[step aborted by caller]\n${note}` : '[step aborted by caller]',
+          toolCalls,
           durationMs: 0,
           blocked: true,
         }
+        failed = writes
       } else {
         proxiedCtx.emit({ type: 'error', error: asError(err), phase: 'execute' })
         await callPersistence('onRunComplete', stoppedSnapshot('failed', (err as Error).message))
         throw err
       }
+    } finally {
+      state.stepWrites = undefined
     }
     if (journal?.session.stopped) {
       const stopped = await journalStop('execute')
@@ -1766,6 +1807,12 @@ const runAgentLoopInner = async (
       proxiedCtx.emit({ type: 'plan.revised', plan: currentPlan, reason: decision.reason })
       await activatePlanned(currentPlan.skills)
       stepIndex = 0
+      // The first step of the revised plan stands in for the one that failed: an identical write
+      // there is answered from what that one did.
+      if (failed) {
+        failed.attempt++
+        replaced = failed
+      }
       await persistCheckpoint()
       continue
     }

@@ -14,6 +14,7 @@ import { normalizeUsage, usageOfError, type ISdkUsageLike } from './utils.ts'
 type CallProviderOptions = Record<string, Record<string, JSONValue>>
 
 export interface IStageCallOptions {
+  maxRetries: number
   instructions: string | SystemModelMessage
   reasoning?: ThinkingLevel
   providerOptions?: CallProviderOptions
@@ -246,6 +247,8 @@ export const stageCallOptions = (
   ) as CallProviderOptions | undefined
   const maxOutputTokens = stageOutputCap(config, stage).tokens
   return {
+    // withRetry owns the retry budget (config.llmMaxRetries): the SDK's own would add to it.
+    maxRetries: 0,
     instructions: buildInstructions(system, caching),
     ...(thinking.reasoning ? { reasoning: thinking.reasoning } : {}),
     ...(providerOptions ? { providerOptions } : {}),

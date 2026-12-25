@@ -1,3 +1,8 @@
+# Unreleased
+
+### :bug: Fixes
+- A step that failed for good (an error past its retries, the step time limit) listed no tool calls, so the replanner could plan a write that had already happened again, or the answer said nothing was done. The blocked step now keeps its calls and says which writes were made and which had no result; if the replanner revises the plan, the first step of the new one gets the result of an identical write from the record instead of running it again
+
 # 1.10.0 / 2026-12-25
 
 ### :tada: Enhancements

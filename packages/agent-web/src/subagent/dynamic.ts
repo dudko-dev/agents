@@ -21,7 +21,7 @@ import { FORGET_SKILL_TOOL, SAVE_SKILL_TOOL } from '../learning.js'
 import type { McpSkillSource } from '../mcp/skills.js'
 import type { StageInput } from '../providers/types.js'
 import type { Skill } from '../skills.js'
-import { recordWrite, replayOutput, replayedWrite, type IStepWrites } from '../tiers.js'
+import { beginWrite, replayOutput, replayedWrite, type IStepWrites } from '../tiers.js'
 import { isReadOnlyTool, markReadOnly, type ApprovalState } from '../tools/approval.js'
 import type { AskUserChannel } from '../tools/ask-user.js'
 import type { AgentTool, AgentToolSet } from '../tools/types.js'
@@ -199,8 +199,8 @@ export const createDynamicSubagentTool = (deps: DynamicSubagentDeps): AgentTool 
       if (!runCtx || !scope) {
         throw new Error(`${SPAWN_SUBAGENT_TOOL} can only be called inside a run`)
       }
-      // A helper that FINISHED in an earlier attempt at this step (escalation) did its work then:
-      // the stronger model's identical call gets that answer back, the helper does not run twice.
+      // A helper that FINISHED in an earlier attempt at this step did its work then: the next
+      // attempt's identical call gets that answer back, the helper does not run twice.
       const earlier = replayedWrite(scope.stepWrites(), SPAWN_SUBAGENT_TOOL, raw)
       if (earlier) return replayOutput(earlier.output)
       const input = cleanSpawnInput(raw)
@@ -247,6 +247,7 @@ export const createDynamicSubagentTool = (deps: DynamicSubagentDeps): AgentTool 
       let spent: IUsage = emptyUsage()
       let calls = 0
       let started = false
+      let settle: ReturnType<typeof beginWrite> = () => {}
       try {
         // ── its budgets: a share of what is left of this run's ───────────
         const budget = shareSubagentBudget(
@@ -374,6 +375,9 @@ export const createDynamicSubagentTool = (deps: DynamicSubagentDeps): AgentTool 
             controller.abort()
           },
         )
+        // The helper's work is a write of this step: one that is stopped under it has an unknown
+        // outcome.
+        settle = beginWrite(scope.stepWrites(), SPAWN_SUBAGENT_TOOL, raw)
         // The helper starts from the task alone: no memory, none of the parent's steps.
         const agent = await deps.createAgent(config)
         let runError: string | undefined
@@ -393,9 +397,10 @@ export const createDynamicSubagentTool = (deps: DynamicSubagentDeps): AgentTool 
         if (result.stopped) throw abortError()
         if (runError) throw new Error(runError)
         emit({ type: 'subagent.complete', id, name, text: result.final, usage: { ...spent } })
-        recordWrite(scope.stepWrites(), SPAWN_SUBAGENT_TOOL, raw, result.final)
+        settle({ output: result.final })
         return result.final
       } catch (err) {
+        settle(undefined, parentSignal?.aborted)
         if (!started) {
           // Refused before it began (the budget): nothing was announced, nothing ran.
           scope.root.spawned = Math.max(0, scope.root.spawned - 1)
