@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { APICallError, RetryError } from 'ai'
 import { combineSignals, redactHeaders, withRetry, withTimeout } from '../src/utils.ts'
 
 test('withRetry retries on 5xx and eventually succeeds', async () => {
@@ -170,4 +171,45 @@ test('combineSignals returns the lone signal unchanged', () => {
   const a = new AbortController()
   const out = combineSignals([undefined, a.signal])
   assert.equal(out, a.signal)
+})
+
+const apiError = (statusCode: number, responseHeaders?: Record<string, string>) =>
+  new APICallError({
+    message: `status ${statusCode}`,
+    url: 'http://127.0.0.1/',
+    requestBodyValues: {},
+    statusCode,
+    ...(responseHeaders ? { responseHeaders } : {}),
+  })
+
+const attemptsOf = async (error: unknown): Promise<number> => {
+  let attempts = 0
+  await assert.rejects(
+    withRetry(
+      async () => {
+        attempts++
+        throw error
+      },
+      { maxRetries: 2, baseDelayMs: 0 },
+    ),
+  )
+  return attempts
+}
+
+test('withRetry reads the SDK retry wrapper and an answer that did not arrive whole', async () => {
+  const wrapped = new RetryError({
+    message: 'failed after 3 attempts',
+    reason: 'maxRetriesExceeded',
+    errors: [apiError(503)],
+  })
+  assert.equal(await attemptsOf(wrapped), 3)
+  assert.equal(await attemptsOf(apiError(200)), 3)
+  assert.equal(await attemptsOf(apiError(408)), 3)
+  assert.equal(await attemptsOf(apiError(400)), 1)
+})
+
+test('withRetry waits as long as the provider asked', async () => {
+  const started = Date.now()
+  assert.equal(await attemptsOf(apiError(429, { 'Retry-After-Ms': '150' })), 3)
+  assert.ok(Date.now() - started >= 290, 'two waits of 150 ms')
 })

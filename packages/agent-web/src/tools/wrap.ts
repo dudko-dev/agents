@@ -12,7 +12,7 @@ import {
   type ApprovalState,
   type ApprovalSummarizer,
 } from './approval.js'
-import { recordWrite, replayOutput, replayedWrite, type IStepWrites } from '../tiers.js'
+import { beginWrite, replayOutput, replayedWrite, type IStepWrites } from '../tiers.js'
 import { promptHintOf } from './types.js'
 import type { SpawnRun } from '../subagent/dynamic.js'
 import type { IWaitClock } from '../wait-clock.js'
@@ -191,25 +191,37 @@ export interface WrapToolsOptions {
 const isAsyncIterable = (v: unknown): v is AsyncIterable<unknown> =>
   typeof v === 'object' && v !== null && Symbol.asyncIterator in v
 
-/** Record a call's result once it is known, without changing what `execute` returns or when. */
-const recording = (out: unknown, record: (value: unknown) => void): unknown => {
+/** Settle a call once its result is known, without changing what `execute` returns or when. */
+const recording = (out: unknown, done: (value: unknown) => void, failed: () => void): unknown => {
   if (isAsyncIterable(out)) {
     return (async function* () {
       let last: unknown
-      for await (const value of out) {
-        last = value
-        yield value
+      let over = false
+      try {
+        for await (const value of out) {
+          last = value
+          yield value
+        }
+        over = true
+        done(last)
+      } finally {
+        if (!over) failed()
       }
-      record(last)
     })()
   }
   if (out && typeof (out as { then?: unknown }).then === 'function') {
-    return (out as Promise<unknown>).then((value) => {
-      record(value)
-      return value
-    })
+    return (out as Promise<unknown>).then(
+      (value) => {
+        done(value)
+        return value
+      },
+      (err: unknown) => {
+        failed()
+        throw err
+      },
+    )
   }
-  record(out)
+  done(out)
   return out
 }
 
@@ -301,8 +313,19 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
           }
           return execute.call(t, input, { ...(options as object), agentRun })
         }
-        const run = (): unknown =>
-          writes ? recording(call(), (value) => recordWrite(writes, name, input, value)) : call()
+        const run = (): unknown => {
+          if (!writes) return call()
+          const signal = (options as { abortSignal?: AbortSignal } | undefined)?.abortSignal
+          const settle = beginWrite(writes, name, input)
+          // A call the step was stopped under has an unknown outcome.
+          const failed = (): void => settle(undefined, signal?.aborted)
+          try {
+            return recording(call(), (value) => settle({ output: value }), failed)
+          } catch (err) {
+            failed()
+            throw err
+          }
+        }
         if (builtin) return run()
         const permission = decideToolPermission({
           toolName: name,

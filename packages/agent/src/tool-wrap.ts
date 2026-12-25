@@ -17,7 +17,7 @@ import {
   runJournaledToolCall,
   type IJournalToolHooks,
 } from './journal.ts'
-import { recordWrite, replayOutput, replayedWrite, toolCallKey } from './tiers.ts'
+import { beginWrite, recordWrite, replayOutput, replayedWrite, toolCallKey } from './tiers.ts'
 
 export interface IToolWrapDeps {
   approval: IApprovalController
@@ -129,8 +129,8 @@ export const wrapTool = (
       throw err
     }
   }
-  // The step's writes, while the step may be escalated to a stronger tier (else undefined, and
-  // nothing below does anything). A read-only or built-in tool is never held back or recorded.
+  // The writes of the step in flight (undefined outside a step, and then nothing below does
+  // anything). A read-only or built-in tool is never held back or recorded.
   const writes = () => (readOnly || builtIn ? undefined : runContext.getStore()?.state?.stepWrites)
   // persistence.journal: what this call is to the journal (journal.ts). A built-in runs again on
   // a replay (its effects are on the run's own state), and so does a tool that runs a run inside
@@ -188,18 +188,26 @@ export const wrapTool = (
             const result = await runJournaledToolCall(
               call,
               hooksOf(input, options, async () => {
-                const earlier = replayedWrite(writes(), name, input)
+                const step = writes()
+                const earlier = replayedWrite(step, name, input)
                 if (earlier) {
                   return replayOutput(earlier.output)
                 }
                 await before(input, options)
+                const settle = beginWrite(step, name, input)
                 let last: unknown
-                for await (const value of inner(input, options) as AsyncIterable<unknown>) {
-                  last = value
-                  values.push(value)
-                }
-                if (!isDeferredResult(last)) {
-                  recordWrite(writes(), name, input, last)
+                let over = false
+                try {
+                  for await (const value of inner(input, options) as AsyncIterable<unknown>) {
+                    last = value
+                    values.push(value)
+                  }
+                  over = true
+                } finally {
+                  settle(
+                    over && !isDeferredResult(last) ? { output: last } : undefined,
+                    !over && options?.abortSignal?.aborted,
+                  )
                 }
                 return last
               }),
@@ -211,33 +219,46 @@ export const wrapTool = (
             return
           }
           // Before the budget and the consent gate: a call that is not made costs neither.
-          const earlier = replayedWrite(writes(), name, input)
+          const step = writes()
+          const earlier = replayedWrite(step, name, input)
           if (earlier) {
             yield replayOutput(earlier.output)
             return
           }
           await before(input, options)
+          const settle = beginWrite(step, name, input)
           let last: unknown
-          for await (const value of inner(input, options) as AsyncIterable<unknown>) {
-            if (isDeferredResult(value)) {
-              throw new DeferRefusedError(name)
+          let over = false
+          try {
+            for await (const value of inner(input, options) as AsyncIterable<unknown>) {
+              if (isDeferredResult(value)) {
+                throw new DeferRefusedError(name)
+              }
+              last = value
+              yield value
             }
-            last = value
-            yield value
+            over = true
+          } finally {
+            settle(over ? { output: last } : undefined, !over && options?.abortSignal?.aborted)
           }
-          recordWrite(writes(), name, input, last)
         }
       : async (input: unknown, options: ToolExecutionOptions<unknown>) => {
           const live = async (): Promise<unknown> => {
-            const earlier = replayedWrite(writes(), name, input)
+            const step = writes()
+            const earlier = replayedWrite(step, name, input)
             if (earlier) {
               return replayOutput(earlier.output)
             }
             await before(input, options)
-            const output = await inner(input, options)
-            if (!isDeferredResult(output)) {
-              recordWrite(writes(), name, input, output)
+            const settle = beginWrite(step, name, input)
+            let output: unknown
+            try {
+              output = await inner(input, options)
+            } catch (err) {
+              settle(undefined, options?.abortSignal?.aborted)
+              throw err
             }
+            settle(isDeferredResult(output) ? undefined : { output })
             return output
           }
           const call = beginJournalToolCall(name, input, options?.toolCallId)

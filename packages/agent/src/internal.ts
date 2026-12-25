@@ -81,8 +81,8 @@ export interface IRunState {
   pageContext?: CleanPageContext
   // Escalations made so far in the run (escalation.maxPerRun).
   escalations?: number
-  // The writes of the step in flight, set only while that step may be escalated: the tool wrapper
-  // records them and hands an earlier attempt's result back instead of writing twice (tiers.ts).
+  // The writes of the step in flight: the tool wrapper records them and hands an earlier
+  // attempt's result back instead of writing twice (tiers.ts).
   stepWrites?: IStepWrites
   // Helpers the model started in this run, its helpers' helpers included (maxChildren). Counted
   // on the state of the run the host started.

@@ -596,11 +596,12 @@ its own reasons stays the replanner's.
 and then got stuck is the dangerous case: handing the same step to a stronger model "from the
 top" would write again. Two layers. The prompt: the stronger model gets every earlier call with
 its arguments and result, appended to the user prompt in `executeStep` itself so a host's own
-`prompts.executor` cannot drop it. The guard: while a step may be escalated, the tool wrapper
-records each successful call of a tool that is not read-only, and an identical call in a LATER
-attempt returns the recorded result instead of executing. It sits before the consent gate and the
-call budget (a call that is not made costs neither) and it is scoped to the step: within an
-attempt, and across steps, a model may repeat a call as it always could. It cannot recognise a
+`prompts.executor` cannot drop it. The guard: the tool wrapper records each successful call of
+a tool that is not read-only in the step in flight, and an identical call in a LATER attempt
+returns the recorded result instead of executing. It sits before the consent gate and the call
+budget (a call that is not made costs neither) and it is scoped to the step: within an attempt,
+and across steps, a model may repeat a call as it always could. The one step counted as a later
+attempt of another is the first step of a revised plan when the step before it failed. It cannot recognise a
 write repeated with different arguments; that is what the prompt and read-only marks are for.
 
 ## Dynamic subagents: a helper is derived, never configured

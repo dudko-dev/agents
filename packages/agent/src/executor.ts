@@ -110,6 +110,7 @@ export interface IStepAttempt {
   earlier?: IEarlierAttempt[]
   // Every tool call the attempt makes is also pushed here as it completes, so a caller still has
   // them when the attempt THROWS (the calls happened either way).
+  // A transient error retries the attempt: the calls of the failed ones stay in it too.
   calls?: IStepResult['toolCalls']
 }
 
@@ -148,33 +149,63 @@ export const executeStepAttempt = async (
     },
     async (span) => {
       const startedAt = Date.now()
+      const writes = ctx.run?.stepWrites
+      // Every call of this step on this model, the retried attempts' included: all happened.
+      const made = attempt.calls ?? []
+      const from = made.length
+      let told = from
+      const retried: IEarlierAttempt[] = []
       const outcome = await withRetry(
-        () => runOnce(input, plan, step, trace, history, ctx, signal, attempt),
+        () =>
+          runOnce(input, plan, step, trace, history, ctx, signal, {
+            ...attempt,
+            calls: made,
+            ...(retried.length ? { earlier: [...(attempt.earlier ?? []), ...retried] } : {}),
+          }),
         {
           maxRetries: ctx.config.llmMaxRetries ?? 2,
           signal,
-          onRetry: (attempt, err) =>
-            ctx.emit({ type: 'retry', phase: 'execute', attempt, error: (err as Error).message }),
+          onRetry: (n, err) => {
+            // The next attempt CONTINUES the step: it is told what this one did, and the tool
+            // wrapper does not make its writes again (state.stepWrites). An attempt that did
+            // nothing is simply asked again, in the same words.
+            const calls = made.slice(told)
+            const unfinished = [...(writes?.open ?? [])]
+            told = made.length
+            if (calls.length || unfinished.length) {
+              retried.push({
+                reason: 'error',
+                summary: (err as Error).message,
+                toolCalls: calls,
+                unfinished,
+              })
+            }
+            if (writes) {
+              writes.attempt++
+            }
+            ctx.emit({ type: 'retry', phase: 'execute', attempt: n, error: (err as Error).message })
+          },
         },
       )
+      const toolCalls = made.slice(from)
       // Emit usage exactly once per executeStep, with the usage of the *successful*
       // attempt. Doing this inside withRetry would over-count when retries fire.
       ctx.emit({ type: 'usage', phase: 'execute', usage: outcome.usage })
       span.setAttribute(ATTR.USAGE_TOTAL_TOKENS, outcome.usage.totalTokens)
       span.setAttribute(ATTR.STEP_BLOCKED, outcome.blocked)
-      span.setAttribute(ATTR.TOOL_COUNT, outcome.toolCalls.length)
+      span.setAttribute(ATTR.TOOL_COUNT, toolCalls.length)
       return {
         result: {
           step,
           summary: outcome.cut ? `${outcome.summary}\n${CUT_STEP_NOTE}` : outcome.summary,
-          toolCalls: outcome.toolCalls,
+          toolCalls,
           durationMs: Date.now() - startedAt,
           // A step the cap cut off did not finish, whatever its text says: blocked, so the
           // replanner runs and is told why - a lost tool call must never read as a success.
           blocked: outcome.blocked || outcome.cut,
         },
         outcome: {
-          toolCalls: outcome.toolCalls,
+          toolCalls,
           blocked: outcome.blocked,
           empty: outcome.empty,
           cut: outcome.cut,
@@ -226,6 +257,33 @@ export const buildExecutorTools = (
   return strategy === 'plan-narrowed' ? { tools, activeTools: Object.keys(tools) } : { tools }
 }
 
+// A call's input as events and the trace show it (`config.inputSanitizer`).
+export const sanitizeForEvent = async (
+  ctx: IAgentInternalContext,
+  toolName: string,
+  raw: unknown,
+): Promise<unknown> => {
+  const fn = ctx.config.inputSanitizer
+  if (!fn) {
+    return raw
+  }
+  try {
+    return await fn(toolName, raw)
+  } catch (err) {
+    // Mirror the mcp.ts policy: a buggy sanitizer must not leak the raw
+    // input through the event channel. We log once and keep the run going
+    // with a placeholder; the executor will get a deterministic error from
+    // the MCP wrapper (which also runs the sanitizer and bails to the
+    // same placeholder).
+    ctx.emit({
+      type: 'log',
+      level: 'warn',
+      message: `[executor] inputSanitizer threw for ${toolName} - ${(err as Error).message}; event input redacted`,
+    })
+    return '[input redacted: sanitizer failed]'
+  }
+}
+
 const runOnce = async (
   input: string,
   plan: IPlan,
@@ -242,33 +300,24 @@ const runOnce = async (
     attempt.calls?.push(call)
   }
   const toolInputs = new Map<string, { name: string; input: unknown }>()
+  const earlier =
+    attempt.earlier &&
+    (await Promise.all(
+      attempt.earlier.map(async (a) => ({
+        ...a,
+        unfinished: await Promise.all(
+          (a.unfinished ?? []).map(async (c) => ({
+            name: c.name,
+            input: await sanitizeForEvent(ctx, c.name, c.input),
+          })),
+        ),
+      })),
+    ))
 
   const { tools, activeTools, active } = buildExecutorTools(ctx, step)
   const run = ctx.run
   if (run) {
     run.stepActive = active
-  }
-
-  const sanitizeForEvent = async (toolName: string, raw: unknown): Promise<unknown> => {
-    const fn = ctx.config.inputSanitizer
-    if (!fn) {
-      return raw
-    }
-    try {
-      return await fn(toolName, raw)
-    } catch (err) {
-      // Mirror the mcp.ts policy: a buggy sanitizer must not leak the raw
-      // input through the event channel. We log once and keep the run going
-      // with a placeholder; the executor will get a deterministic error from
-      // the MCP wrapper (which also runs the sanitizer and bails to the
-      // same placeholder).
-      ctx.emit({
-        type: 'log',
-        level: 'warn',
-        message: `[executor] inputSanitizer threw for ${toolName} - ${(err as Error).message}; event input redacted`,
-      })
-      return '[input redacted: sanitizer failed]'
-    }
   }
 
   // Stop conditions: the per-step LLM-step cap, plus the run-level token /
@@ -433,7 +482,7 @@ const runOnce = async (
             history,
             view,
             run?.userUpdates.map((u) => u.text),
-            attempt.earlier,
+            earlier,
             run?.pageContext,
           )
         : buildExecutorUserPrompt(
@@ -444,7 +493,7 @@ const runOnce = async (
             history,
             view,
             run?.userUpdates.map((u) => u.text),
-            attempt.earlier,
+            earlier,
             run?.pageContext,
           ),
       abortSignal: deadline.signal ?? new AbortController().signal,
@@ -463,7 +512,7 @@ const runOnce = async (
           }
           break
         case 'tool-call': {
-          const sanitizedInput = await sanitizeForEvent(part.toolName, part.input)
+          const sanitizedInput = await sanitizeForEvent(ctx, part.toolName, part.input)
           toolInputs.set(part.toolCallId, { name: part.toolName, input: sanitizedInput })
           ctx.emit({ type: 'step.tool-call', step, name: part.toolName, input: sanitizedInput })
           break
@@ -478,7 +527,8 @@ const runOnce = async (
           // Fallback path is defensive (tool-result before tool-call should
           // not happen). Sanitize the raw fallback input so an out-of-order
           // event still doesn't leak secrets.
-          const recordedInput = known?.input ?? (await sanitizeForEvent(part.toolName, part.input))
+          const recordedInput =
+            known?.input ?? (await sanitizeForEvent(ctx, part.toolName, part.input))
           record({
             name: part.toolName,
             input: recordedInput,
@@ -497,7 +547,8 @@ const runOnce = async (
         }
         case 'tool-error': {
           const known = toolInputs.get(part.toolCallId)
-          const recordedInput = known?.input ?? (await sanitizeForEvent(part.toolName, part.input))
+          const recordedInput =
+            known?.input ?? (await sanitizeForEvent(ctx, part.toolName, part.input))
           record({
             name: part.toolName,
             input: recordedInput,

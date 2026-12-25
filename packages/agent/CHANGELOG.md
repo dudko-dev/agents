@@ -10,6 +10,9 @@
 - A stop seen between two steps now emits the `error` event and records the run as `cancelled`, as other stops do
 - CLI: an approval question whose arguments are cut says how much is not shown, and `v` shows all of them. Terminal control characters (except newline and tab) are removed from everything the REPL prints
 - A helper stopped while it waited for a free slot no longer counts against `maxChildren`
+- A step retried after a transient error started from nothing, so a write it had already made (an email sent, a record created) could run again. Every step now has the guard that `executorTiers` escalation had: the new attempt is told what already ran and an identical call is answered from the record. A write that was started and got no result is reported as of unknown outcome. Two identical writes made on purpose within one attempt both run
+- A step stopped by the caller lost its tool calls, so the replanner could plan the same write again, or the answer said nothing was done. The calls stay on the blocked step, and if the replanner revises the plan, the first step of the new one does not repeat a write that succeeded
+- A failed model call is now retried `llmMaxRetries` times in all (default 2). Before, the AI SDK made two retries of its own for each call: `llmMaxRetries` had no effect on an ordinary 429 / 5xx, and a host that set `0` still got those two. Now `0` gets none, so a host that set `0` and relied on them sets a number. A connection lost in the middle of an answer is retried too, and `Retry-After` is still respected. A rate limit that hits a later round of a step now restarts the step, under the guard above, instead of repeating only that model call
 
 # 1.10.0 / 2026-12-25
 
