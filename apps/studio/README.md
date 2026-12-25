@@ -76,10 +76,18 @@ The Studio opens straight into work - no executor, no account:
   with its severity, so the run reaches the deliverable and you see what was not fixed.
   Each example is laid out to read at **Fit** on a laptop (three columns, no edge over a card).
   The canvas, saved or not, is kept across a reload.
-- **Pipelines and versions on this device**: IndexedDB, a database of the Studio's own
-  (`agent-studio-local`). Save version writes the canvas as the next version
+- **Pipelines and versions on this device**: IndexedDB, in the repository's shared storage
+  (database `agent-studio-store`, through `@dudko.dev/agent-store-indexeddb`), with the runs, the
+  workspace and your skills. Save version writes the canvas as the next version
   (v1, v2, ...) after the format's validator passed it (a secret VALUE is refused, as an executor
   refuses it); a version never changes after.
+- **The move from an older Studio** (once, on the first start): what was kept in
+  `agent-studio-local`, `agent-studio-files` and localStorage is copied, read back and compared,
+  and only then used. Nothing old is deleted; the key vault is not touched. A tab still running an
+  older build can no longer write the old databases. With too little free space, a failed copy, a
+  run going on in another tab or another tab still on the old data, the Studio says which and goes
+  on with the old data, with **Retry** and **Download my pipelines** (JSON); it tries again at the
+  next start. In a browser without Web Locks the old data is shown read-only.
 - **The model**: Google Gemini, Anthropic, OpenAI, OpenRouter with your own key, or your own
   OpenAI-compatible server (Ollama, LM Studio, llama.cpp, vLLM: http on this machine, or https).
   The key is kept in the core's encrypted vault (`VaultCredentialStore`, database `agent-studio`,
@@ -225,7 +233,7 @@ The Studio opens straight into work - no executor, no account:
   model, every node visit with all of the above - written after EVERY visit, not only at the end,
   so a run a closed page left behind (**Interrupted**; one still going in another tab is left
   alone, where the browser has Web Locks) keeps what it had -, and the
-  workspace files after each visit (IndexedDB stores `snapshots` and `blobs`, each distinct
+  workspace files after each visit (each distinct
   content kept once; dropped with the run). A failed, cancelled, interrupted or stopped-at-a-limit
   run has **Run again** (the whole pipeline, the same request), and every visit has **Run again
   from here**: the workspace put back as it was before that visit, and the run started at that

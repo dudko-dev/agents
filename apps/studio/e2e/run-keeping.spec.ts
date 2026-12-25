@@ -92,13 +92,14 @@ test('a store that refuses a write is said, and the run goes on', async ({ page 
   await page.addInitScript(() => {
     const put = IDBObjectStore.prototype.put
     IDBObjectStore.prototype.put = function (value: unknown, key?: IDBValidKey) {
-      if (this.name === 'snapshots') throw new DOMException('no room', 'QuotaExceededError')
+      if (this.name === 'kv' && (value as { ns?: string }).ns === 'studio.snapshots')
+        throw new DOMException('no room', 'QuotaExceededError')
       return put.call(this, value, key)
     }
   })
   await mockGemini(page, script())
   await run(page)
-  await expect(page.locator('.st-error')).toContainText('could not keep the run: no room')
+  await expect(page.locator('.st-error')).toContainText(/could not keep the run: .*no room/)
   await expect(status(page)).toHaveText('Finished', { timeout: 60_000 })
 })
 
