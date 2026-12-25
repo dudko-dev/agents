@@ -1,0 +1,120 @@
+{
+  "description": "Actions of a writer of saved pipelines on an empty store, and the live rows of `kv` they leave (storage/README.md, \"Pipelines\"). Written by hand.",
+  "actions": [
+    {
+      "save": {
+        "id": "p-research",
+        "name": "research",
+        "title": "Research",
+        "description": "Finds and sums up",
+        "nodes": 1,
+        "savedAt": 1000,
+        "document": {
+          "format": "agent-pipeline",
+          "schemaVersion": 1,
+          "name": "research",
+          "title": "Research",
+          "description": "Finds and sums up",
+          "nodes": [{ "id": "find" }],
+          "edges": []
+        }
+      },
+      "answers": { "id": "p-research", "version": 1 }
+    },
+    {
+      "save": {
+        "id": "unused-the-name-has-one",
+        "name": "research",
+        "title": "Research",
+        "nodes": 2,
+        "savedAt": 2000,
+        "document": {
+          "format": "agent-pipeline",
+          "schemaVersion": 1,
+          "name": "research",
+          "title": "Research",
+          "nodes": [{ "id": "find" }, { "id": "sum" }],
+          "edges": [{ "id": "e1", "from": "find", "to": "sum" }]
+        }
+      },
+      "answers": { "id": "p-research", "version": 2 }
+    },
+    {
+      "save": {
+        "id": "p-draft",
+        "name": "draft",
+        "nodes": 1,
+        "savedAt": 3000,
+        "document": {
+          "format": "agent-pipeline",
+          "schemaVersion": 1,
+          "name": "draft",
+          "nodes": [{ "id": "only" }],
+          "edges": []
+        }
+      },
+      "answers": { "id": "p-draft", "version": 1 }
+    },
+    {
+      "save": {
+        "id": "p-other",
+        "name": "research",
+        "create": true,
+        "nodes": 1,
+        "savedAt": 4000,
+        "document": { "format": "agent-pipeline", "schemaVersion": 1, "name": "research" }
+      },
+      "answers": null
+    },
+    { "delete": "p-draft", "answers": true }
+  ],
+  "rows": {
+    "pipelines": [
+      {
+        "key": "p-research",
+        "json": {
+          "name": "research",
+          "title": "Research",
+          "latest": 2,
+          "createdAt": 1000,
+          "savedAt": 2000
+        }
+      }
+    ],
+    "pipelines.versions": [
+      {
+        "key": "p-research/0000000001",
+        "json": { "version": 1, "savedAt": 1000, "title": "Research", "nodes": 1 }
+      },
+      {
+        "key": "p-research/0000000002",
+        "json": { "version": 2, "savedAt": 2000, "title": "Research", "nodes": 2 }
+      }
+    ],
+    "pipelines.documents": [
+      {
+        "key": "p-research/0000000001",
+        "json": {
+          "format": "agent-pipeline",
+          "schemaVersion": 1,
+          "name": "research",
+          "title": "Research",
+          "description": "Finds and sums up",
+          "nodes": [{ "id": "find" }],
+          "edges": []
+        }
+      },
+      {
+        "key": "p-research/0000000002",
+        "json": {
+          "format": "agent-pipeline",
+          "schemaVersion": 1,
+          "name": "research",
+          "title": "Research",
+          "nodes": [{ "id": "find" }, { "id": "sum" }],
+          "edges": [{ "id": "e1", "from": "find", "to": "sum" }]
+        }
+      }
+    ]
+  }
+}

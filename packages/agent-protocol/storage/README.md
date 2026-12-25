@@ -12,6 +12,7 @@ calls the ports. A backend is done when every scenario below passes on it.
 | --- | --- |
 | The model: every table's row (JSON Schema 2020-12) | [`spec/model.schema.json`](spec/model.schema.json) |
 | The ports: every operation, its arguments, answer, errors and notice | [`spec/ports.json`](spec/ports.json) |
+| Saved pipelines as rows of `kv`: the rows, the writer's rules as code, the rows some actions leave | ["Pipelines"](#pipelines), [`spec/pipelines.schema.json`](spec/pipelines.schema.json), [`reference/pipelines.ts`](reference/pipelines.ts), [`fixtures/pipelines/rows.json`](fixtures/pipelines/rows.json) |
 | Scenarios: operations and what they must answer | [`scenarios/*.json`](scenarios) |
 | The runner (in process, or over stdio) | [`src/runner.ts`](src/runner.ts), [`src/process-backend.ts`](src/process-backend.ts), [`src/cli.ts`](src/cli.ts) |
 | The reference backend (everything in memory) and its stdio harness | [`reference/memory.ts`](reference/memory.ts), [`reference/harness.ts`](reference/harness.ts) |
@@ -55,7 +56,7 @@ backend's.
 | `files` | The catalogue: `(ns, path)`, inline bytes (at most 65 536) or a SHA-256 | yes |
 | `blobs`, `blob_parts`, `blob_refs` | The byte store (content-addressed per owner; the bytes are rows of parts) and who holds each blob | no |
 | `skills`, `lessons`, `memory_facts` | Three tables of one shape | yes |
-| `kv` | Settings: `(ns, key)` -> JSON | yes |
+| `kv` | Settings: `(ns, key)` -> JSON; [saved pipelines](#pipelines) | yes |
 | `search_docs`, `search_chunks`, `vectors` | The search index and the embeddings: derived, rebuildable, not in a backup | no |
 | `meta`, `owner_state`, `import_state` | The store's own facts; the per-owner counter; the progress of a one-time move | no |
 
@@ -368,6 +369,51 @@ the vectors of up to 500 text hashes, only while the model it names is current, 
 `vectors.delete` removes those of up to 500; a hash with no vector is left out and is no error.
 A backend without them answers `invalid_argument` "not implemented: <op>"; a host that needs them
 says so and goes without, it does not stand a listing or `clear` in for `forget`.
+
+## Pipelines
+
+Saved pipelines and their versions are rows of `kv`, in three namespaces. No operation is of their
+own: every backend holds them already. The rows are
+[`spec/pipelines.schema.json`](spec/pipelines.schema.json).
+
+| `ns` | `key` | `json` |
+| --- | --- | --- |
+| `pipelines` | `<id>` | the header: `{ name, title?, description?, latest, createdAt, savedAt }` |
+| `pipelines.versions` | `<id>/<version in 10 digits>` | what a list of versions shows: `{ version, savedAt, title?, nodes }` |
+| `pipelines.documents` | the same | the version: a pipeline document (`@dudko.dev/agent-web-ui/pipeline-format`) |
+
+- **The id** is the pipeline's identity: 1..200 characters, no slash and no control character. It is
+  not the name, so a name deleted and used again never takes over the rows of the old pipeline, and
+  a tombstone keeps no name (ids and version numbers are all that its key holds).
+- **The name** is the format's (`^[a-z][a-z0-9_-]{0,63}$`) and unique among an owner's pipelines.
+- **The versions** of a pipeline are `1..latest`. A version is never rewritten once a header names
+  it. Rows above `latest` are what a save that did not finish left: a reader does not take them,
+  the next save writes over them.
+
+The store does not hold these rules: **the writer does**, and
+[`reference/pipelines.ts`](reference/pipelines.ts) is them as code.
+
+- **One writer at a time.** A save and a delete (and a sweep) take one exclusive lock that every
+  writer of the database and owner takes - in a browser the Web Lock
+  `dudko-pipelines:<database>:<owner>`, waited for with a time limit, never for ever. Where there is
+  no lock that holds across writers (no Web Locks), a host only reads.
+- **Save:** the summary, the document, then the header with `latest` - the header is the commit. No
+  document is ever without a summary.
+- **Delete:** the header first - the commit - then for each version its document, then its summary.
+- **Sweep:** summaries whose header is not there, and their documents, are what a delete or a first
+  save that stopped left; a writer removes them when it likes.
+- **Reading:** `kv.list` is ascending by key, so the versions of one pipeline (the prefix `<id>/`)
+  come oldest first; a list of pipelines is ordered by its reader (the reference: newest `savedAt`
+  first).
+- **Sizes.** The contract limits no value. A browser does (Chromium: 133,169,152 bytes of a
+  serialised value): the largest document the pipeline format accepts, about 23 million characters,
+  is under it, so a document is one value.
+- **Not in a backup**: the backup format has no part for pipelines.
+
+A host in another language leaves the rows of
+[`fixtures/pipelines/rows.json`](fixtures/pipelines/rows.json) for the same actions (written by
+hand). A writer that cannot take such a lock (a server with several instances) needs a port that
+does a save in one transaction; it would go over these rows, so none would be moved.
 
 ## Search
 
