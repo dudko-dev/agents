@@ -1,4 +1,4 @@
-import { Fragment } from 'react'
+import { Fragment, memo } from 'react'
 import type { ReactNode } from 'react'
 import { useLabels, type AgentLabels, type AgentLabelsOverride } from '../labels.js'
 import { imageExtensionOf, ImageThumb } from './ImageViewer.js'
@@ -74,6 +74,7 @@ export const ToolCallRow = ({
       : call.ok === false
         ? 'failed'
         : 'ok'
+  const preview = previewValue(call.input)
   const images = call.ok === false ? [] : imagesInOutput(call.output).slice(0, 4)
   const search =
     showSearchResults && call.name === WEB_SEARCH && call.status === 'done' && call.ok !== false
@@ -93,9 +94,7 @@ export const ToolCallRow = ({
       <div className="awr-tool__row">
         <ToolIcon size={13} className="awr-tool__icon" />
         <code className="awr-tool__name">{call.name}</code>
-        {previewValue(call.input) && (
-          <span className="awr-tool__args">{previewValue(call.input)}</span>
-        )}
+        {preview && <span className="awr-tool__args">{preview}</span>}
         {call.status === 'calling' && <SpinnerIcon size={12} className="awr-tool__spin" />}
         {call.status === 'done' && call.ok === false && (
           <span className="awr-tool__badge">{call.unfinished ? L.toolUnfinished : L.failed}</span>
@@ -177,6 +176,13 @@ export const ToolCallRow = ({
     </li>
   )
 }
+
+/**
+ * The row `<StepList>` draws: again only for another call object (or other labels). A call's input
+ * can be long and its output hold pictures or a search's answer - read once, not at every piece
+ * of an answer that streams below.
+ */
+const KeptToolCallRow = memo(ToolCallRow)
 
 /** What the user said while the run was going, and where it reached the agent. */
 export const UserNoteRow = ({
@@ -334,7 +340,7 @@ const StepItem = ({
       <ul className="awr-step__tools">
         {step.toolCalls.map((call, i) => {
           const row = (
-            <ToolCallRow
+            <KeptToolCallRow
               key={i}
               call={call}
               showUsage={showUsage}

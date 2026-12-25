@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from 'react'
+import { memo, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { IUsage, VirtualFileSystem } from '@dudko.dev/agent-web'
 import { useLabels, type AgentLabels, type AgentLabelsOverride } from '../labels.js'
 import type {
@@ -7,6 +7,7 @@ import type {
   ChatMessage,
   GraphView,
   MediaView,
+  ReadAloudState,
   ToolCallView,
   WrittenFileView,
 } from '@dudko.dev/agent-web-ui'
@@ -273,12 +274,17 @@ export const AttachmentView = ({
     </span>
   )
 
+type ToolCard = { key: string; node: ReactNode }
+
+/** No card: one list for every answer without one, so that its row is not drawn again for it. */
+const NO_CARDS: ToolCard[] = []
+
 /** The cards the host draws for an answer's tool calls (`renderToolCard`): only what it returned. */
 const toolCardsOf = (
   m: ChatMessage,
   render: (call: ToolCallView, message: ChatMessage) => ReactNode,
-): { key: string; node: ReactNode }[] =>
-  (m.steps ?? []).flatMap((step, s) =>
+): ToolCard[] => {
+  const cards = (m.steps ?? []).flatMap((step, s) =>
     step.toolCalls.flatMap((call, c) => {
       const node = render(call, m)
       return node === null || node === undefined || node === false
@@ -286,6 +292,8 @@ const toolCardsOf = (
         : [{ key: `${s}:${c}`, node }]
     }),
   )
+  return cards.length > 0 ? cards : NO_CARDS
+}
 
 const toolCallCount = (m: ChatMessage): number =>
   (m.steps ?? []).reduce((n, s) => n + s.toolCalls.length, 0)
@@ -397,6 +405,369 @@ const useEnteringMessages = (messages: readonly ChatMessage[]): ReadonlySet<stri
   return entered.current
 }
 
+/** What the rows' Listen buttons call: one object for the list's life. */
+type Listen = Pick<UseReadAloudReturn, 'start' | 'pause' | 'resume' | 'stop'> & {
+  /** The words read of an answer (`ReadAloudOptions.textOf`), asked at the click. */
+  textOf: (message: ChatMessage, L: AgentLabels) => string
+}
+
+/** The switches of the list a row reads, their defaults resolved by `MessageList`. */
+type RowSwitch =
+  | 'showGraph'
+  | 'showActivity'
+  | 'showToolCalls'
+  | 'showUsage'
+  | 'showThoughts'
+  | 'showNotes'
+  | 'showLearned'
+  | 'showTiers'
+  | 'showReplanFailed'
+  | 'showDecisions'
+  | 'showSearchResults'
+  | 'showSubagents'
+  | 'showMedia'
+  | 'showFileChips'
+  | 'showNamedFiles'
+  | 'showApps'
+  | 'activityOpen'
+
+/** The list's props a row reads - each given only to a message that can use it. */
+type RowProp =
+  | 'files'
+  | 'htmlPreview'
+  | 'labels'
+  | 'liveExtra'
+  | 'onOpenGraph'
+  | 'onShowFiles'
+  | 'onStopSubagent'
+  | 'renderApp'
+  | 'renderAttachment'
+  | 'renderContent'
+  | 'renderFile'
+  | 'renderFileContent'
+  | 'renderMedia'
+  | 'renderSubagent'
+  | 'renderToolCall'
+
+type MessageColumnProps = Required<Pick<MessageListProps, RowSwitch>> &
+  Pick<MessageListProps, RowProp> & {
+    message: ChatMessage
+    L: AgentLabels
+    cards: ToolCard[]
+    /** A finished answer that can be read aloud; the rest says where its reading is. */
+    listen?: Listen
+    mine: boolean
+    readingState?: ReadAloudState
+    readingFailed?: UseReadAloudReturn['failed']
+  }
+
+/**
+ * What is inside one message's element. Drawn again only when one of its props is another one: the
+ * reducer keeps the object of a message that did not change, so a streamed token draws the answer
+ * it belongs to and none of the earlier ones. (The element itself is the list's: a host's
+ * `renderMessage` is asked for every message at every draw of the list, and gets it as before.)
+ */
+const MessageColumn = memo(
+  ({
+    message: m,
+    L,
+    cards,
+    listen,
+    mine,
+    readingState,
+    readingFailed,
+    files,
+    htmlPreview,
+    labels,
+    liveExtra,
+    onOpenGraph,
+    onShowFiles,
+    onStopSubagent,
+    renderApp,
+    renderAttachment,
+    renderContent,
+    renderFile,
+    renderFileContent,
+    renderMedia,
+    renderSubagent,
+    renderToolCall,
+    showGraph,
+    showActivity,
+    showToolCalls,
+    showUsage,
+    showThoughts,
+    showNotes,
+    showLearned,
+    showTiers,
+    showReplanFailed,
+    showDecisions,
+    showSearchResults,
+    showSubagents,
+    showMedia,
+    showFileChips,
+    showNamedFiles,
+    showApps,
+    activityOpen,
+  }: MessageColumnProps) => {
+    const steps = m.steps ?? []
+    const hasActivity =
+      showActivity &&
+      (steps.length > 0 ||
+        (m.subagents?.length ?? 0) > 0 ||
+        (m.graph?.run.visits.length ?? 0) > 0 ||
+        (m.pending && !!liveExtra) ||
+        (showDecisions && (m.decisions?.length ?? 0) > 0))
+    const usage = showUsage ? usageLine(m.usage, m.durationMs) : ''
+    return (
+      <div className="awr-msg__col">
+        {m.role === 'assistant' && m.graph && showGraph && onOpenGraph && (
+          <button type="button" className="awr-graph-open" onClick={() => onOpenGraph(m.id)}>
+            <BotIcon size={14} /> {L.graphOpen} ·{' '}
+            {L.graphVersion(m.graph.versions[m.graph.versions.length - 1]?.version ?? 1)}
+          </button>
+        )}
+        {m.role === 'assistant' && hasActivity && (
+          <details className="awr-activity" open={m.pending || activityOpen}>
+            <summary className="awr-activity__summary">
+              {activitySummary(
+                m,
+                showToolCalls,
+                showLearned,
+                showTiers,
+                showFileChips,
+                L,
+                showApps && Boolean(renderApp),
+              )}
+            </summary>
+            {m.pending && liveExtra}
+            {!m.pending &&
+              showDecisions &&
+              m.decisions?.map((d, i) => (
+                <p
+                  key={i}
+                  className={`awr-step__decision${d.accepted ? '' : ' awr-step__decision--fallback'}`}
+                >
+                  {decisionNote(d, L)}
+                </p>
+              ))}
+            {m.graph && (
+              <GraphVisitRows
+                graph={m.graph}
+                L={L}
+                {...(showGraph && onOpenGraph
+                  ? { onOpen: (focus) => onOpenGraph(m.id, focus) }
+                  : {})}
+              />
+            )}
+            <StepList
+              steps={steps}
+              subagents={m.graph ? undefined : m.subagents}
+              approvals={m.approvals}
+              notes={m.notes}
+              showNotes={showNotes}
+              onStopSubagent={m.pending ? onStopSubagent : undefined}
+              showToolCalls={showToolCalls}
+              showUsage={showUsage}
+              showThoughts={showThoughts}
+              showTiers={showTiers}
+              showReplanFailed={showReplanFailed}
+              showDecisions={showDecisions}
+              showSearchResults={showSearchResults}
+              showSubagents={showSubagents}
+              renderToolCall={renderToolCall}
+              renderSubagent={renderSubagent}
+              labels={labels}
+            />
+            {showLearned && m.fetches?.length ? (
+              <ul className="awr-fetches">
+                {m.fetches.map((f, i) => (
+                  <li key={i} className={`awr-fetch${f.allowed ? '' : ' awr-fetch--refused'}`}>
+                    <GlobeIcon size={12} /> <code>{f.url}</code>{' '}
+                    <span className="awr-fetch__result">
+                      {f.allowed ? (f.status ?? 'ok') : L.fetchRefused(f.reason ?? '')}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {showLearned && m.learned?.length ? (
+              <p className="awr-learned">
+                <BookIcon size={12} /> {L.learnedNow(m.learned.join(', '))}
+              </p>
+            ) : null}
+            {showThoughts && m.reasoning?.trim() && (
+              <details className="awr-thought">
+                <summary>
+                  <BrainIcon size={13} /> {L.answerThoughts}
+                </summary>
+                <p className="awr-thought__text">{m.reasoning.trim()}</p>
+              </details>
+            )}
+          </details>
+        )}
+        {cards.length > 0 && (
+          <div className="awr-msg__cards">
+            {cards.map((card) => (
+              <div key={card.key} className="awr-msg__card">
+                {card.node}
+              </div>
+            ))}
+          </div>
+        )}
+        {showApps && renderApp && m.role === 'assistant' && m.apps?.length ? (
+          <div className="awr-msg__apps">
+            {m.apps.map((app) => (
+              <div key={app.id} className="awr-msg__app">
+                {renderApp(app, m)}
+              </div>
+            ))}
+          </div>
+        ) : null}
+        {showMedia && m.transcripts?.length ? (
+          <div className="awr-msg__transcripts">
+            {m.transcripts.map((t, i) => (
+              <TranscriptBlock key={i} transcript={t} labels={labels} />
+            ))}
+          </div>
+        ) : null}
+        {(m.content || m.pending || !m.attachments?.length) && (
+          <div className="awr-msg__bubble">
+            {m.content ? (
+              renderContent ? (
+                renderContent(m)
+              ) : (
+                m.content
+              )
+            ) : m.stopped && !m.pending ? (
+              <span className="awr-msg__stopped">{L.answerStopped}</span>
+            ) : null}
+            {m.pending && !m.content && <SpinnerIcon size={14} className="awr-msg__pending" />}
+            {m.interrupted && (
+              <span className="awr-msg__stopped awr-msg__interrupted">{L.answerInterrupted}</span>
+            )}
+          </div>
+        )}
+        {/* Listen right under the text it reads - not under a picture, a file or an
+          attachment of the answer, where it looked like theirs. */}
+        {listen && (
+          <ReadAloudControl
+            id={m.id}
+            text={() => listen.textOf(m, L)}
+            mine={mine}
+            state={readingState}
+            failed={readingFailed}
+            reader={listen}
+            labels={L}
+          />
+        )}
+        {showMedia && m.media?.length ? (
+          <div className="awr-msg__media">
+            {m.media.map((item, i) => {
+              const built = <GeneratedMedia key={i} media={item} files={files} labels={labels} />
+              return renderMedia ? (
+                <span key={i} className="awr-msg__mediaitem">
+                  {renderMedia(item, m, built)}
+                </span>
+              ) : (
+                built
+              )
+            })}
+          </div>
+        ) : null}
+        {showFileChips && m.role === 'assistant' && m.writtenFiles?.length ? (
+          <FileChips
+            written={m.writtenFiles}
+            files={files}
+            htmlPreview={htmlPreview}
+            onShowFiles={onShowFiles}
+            renderFile={renderFile ? (f, fallback) => renderFile(f, m, fallback) : undefined}
+            renderFileContent={renderFileContent}
+            labels={labels}
+          />
+        ) : null}
+        {showNamedFiles && files && m.role === 'assistant' && !m.pending && m.content ? (
+          <NamedFileChips
+            text={m.content}
+            files={files}
+            // Left out: what has a chip of its own here - the written files while their
+            // chips are shown, the media while they are.
+            exclude={[
+              ...(showFileChips ? (m.writtenFiles ?? []).map((f) => f.path) : []),
+              ...(showMedia ? (m.media ?? []).map((x) => x.path) : []),
+            ]}
+            htmlPreview={htmlPreview}
+            renderFile={renderFile ? (f, fallback) => renderFile(f, m, fallback) : undefined}
+            renderFileContent={renderFileContent}
+            labels={labels}
+          />
+        ) : null}
+        {m.attachments?.length ? (
+          <div
+            className="awr-msg__attachments"
+            role="group"
+            // A message of attachments only has no text: the group says what it is.
+            aria-label={
+              m.content.trim()
+                ? L.attachments
+                : attachmentsText(m.attachments, { voiceMessage: L.voiceMessage })
+            }
+          >
+            {m.attachments.map((a, i) => (
+              <span key={i} className="awr-msg__attachment">
+                {renderAttachment ? (
+                  renderAttachment(a, m)
+                ) : (
+                  <AttachmentView attachment={a} files={files} labels={labels} />
+                )}
+              </span>
+            ))}
+          </div>
+        ) : null}
+        {m.role === 'assistant' && usage && !m.pending && (
+          <div className="awr-msg__usage" title={L.usageTitle}>
+            {usage}
+          </div>
+        )}
+      </div>
+    )
+  },
+)
+MessageColumn.displayName = 'MessageColumn'
+
+/**
+ * A host's handler under one identity for as long as there is one: a row only calls it on a click,
+ * so a new closure of the host's need not draw the rows again - and the latest one is called.
+ */
+const useHandler = <A extends unknown[]>(
+  handler: ((...args: A) => void) | undefined,
+): ((...args: A) => void) | undefined => {
+  const latest = useRef(handler)
+  latest.current = handler
+  const [stable] = useState(
+    () =>
+      (...args: A) =>
+        latest.current?.(...args),
+  )
+  return handler ? stable : undefined
+}
+
+/** `value`, or the one before while it says the same (a `{ scripts: true }` written in place). */
+const useSameValue = <T,>(value: T): T => {
+  const last = useRef(value)
+  const was = last.current as Record<string, unknown>
+  const is = value as Record<string, unknown>
+  const same =
+    was === is ||
+    (typeof was === 'object' &&
+      typeof is === 'object' &&
+      !!was &&
+      !!is &&
+      Object.keys(was).length === Object.keys(is).length &&
+      Object.keys(is).every((k) => Object.is(was[k], is[k])))
+  if (!same) last.current = value
+  return last.current
+}
+
 /**
  * The chat transcript. User turns show their text and attachments (image
  * thumbnails, file chips); every assistant turn keeps its own activity — the
@@ -450,6 +821,27 @@ export const MessageList = ({
   const L = useLabels(labels)
   const reader = useReadAloud(readAloud?.speak, readAloud?.lang)
   const entering = useEnteringMessages(messages)
+  const openGraph = useHandler(onOpenGraph)
+  const showFiles = useHandler(onShowFiles)
+  const stopSubagent = useHandler(onStopSubagent)
+  const preview = useSameValue(htmlPreview)
+  const readAloudRef = useRef(readAloud)
+  readAloudRef.current = readAloud
+  const listen = useMemo<Listen>(
+    () => ({
+      start: reader.start,
+      pause: reader.pause,
+      resume: reader.resume,
+      stop: reader.stop,
+      textOf: (m, L) =>
+        readAloudRef.current?.textOf
+          ? readAloudRef.current.textOf(m)
+          : speakableText(m.content, { code: L.readAloudCode }),
+    }),
+    // `pause` / `resume` are new functions each render that do the same (they read a ref).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [reader.start, reader.stop],
+  )
   if (messages.length === 0) {
     return empty ? <div className="awr-messages__empty">{empty}</div> : null
   }
@@ -460,257 +852,71 @@ export const MessageList = ({
       // One listing of the workspace for every answer's chips, not one per answer.
       files={showFileChips || showNamedFiles ? files : undefined}
       // A link to a workspace file in an answer (`WorkspaceFileLink`) previews as the chips do.
-      htmlPreview={htmlPreview}
+      htmlPreview={preview}
       renderFileContent={renderFileContent}
     >
       <div className={['awr-messages', className].filter(Boolean).join(' ')}>
         {messages.map((m) => {
-          const steps = m.steps ?? []
-          const hasActivity =
-            showActivity &&
-            (steps.length > 0 ||
-              (m.subagents?.length ?? 0) > 0 ||
-              (m.graph?.run.visits.length ?? 0) > 0 ||
-              (m.pending && !!liveExtra) ||
-              (showDecisions && (m.decisions?.length ?? 0) > 0))
-          const usage = showUsage ? usageLine(m.usage, m.durationMs) : ''
-          const cards =
-            showToolCards && renderToolCard && m.role === 'assistant'
-              ? toolCardsOf(m, renderToolCard)
-              : []
+          const assistant = m.role === 'assistant'
+          const calls = (m.steps ?? []).some((step) => step.toolCalls.length > 0)
+          const readable = Boolean(readAloud && assistant && m.content && !m.pending && !m.error)
+          const mine = readable && reader.current === m.id
+          const column = (
+            <MessageColumn
+              message={m}
+              L={L}
+              labels={labels}
+              files={files}
+              // Asked at every draw of the list, as before: its cards may read what no prop says.
+              cards={
+                showToolCards && renderToolCard && assistant
+                  ? toolCardsOf(m, renderToolCard)
+                  : NO_CARDS
+              }
+              // A prop only some messages read goes to those: a host's new closure then draws
+              // again the messages it can change, and no other.
+              renderContent={m.content ? renderContent : undefined}
+              renderAttachment={m.attachments?.length ? renderAttachment : undefined}
+              renderMedia={m.media?.length ? renderMedia : undefined}
+              renderApp={m.apps?.length ? renderApp : undefined}
+              renderToolCall={calls ? renderToolCall : undefined}
+              renderSubagent={m.subagents?.length ? renderSubagent : undefined}
+              renderFile={assistant ? renderFile : undefined}
+              renderFileContent={assistant ? renderFileContent : undefined}
+              htmlPreview={assistant ? preview : undefined}
+              onShowFiles={assistant ? showFiles : undefined}
+              onOpenGraph={m.graph ? openGraph : undefined}
+              onStopSubagent={m.pending ? stopSubagent : undefined}
+              liveExtra={m.pending ? liveExtra : undefined}
+              listen={readable ? listen : undefined}
+              mine={mine}
+              readingState={mine ? reader.state : undefined}
+              readingFailed={readable && reader.failed?.id === m.id ? reader.failed : undefined}
+              showGraph={showGraph}
+              showActivity={showActivity}
+              showToolCalls={showToolCalls}
+              showUsage={showUsage}
+              showThoughts={showThoughts}
+              showNotes={showNotes}
+              showLearned={showLearned}
+              showTiers={showTiers}
+              showReplanFailed={showReplanFailed}
+              showDecisions={showDecisions}
+              showSearchResults={showSearchResults}
+              showSubagents={showSubagents}
+              showMedia={showMedia}
+              showFileChips={showFileChips}
+              showNamedFiles={showNamedFiles}
+              showApps={showApps}
+              activityOpen={activityOpen}
+            />
+          )
           const node = (
             <div
               key={m.id}
               className={`awr-msg awr-msg--${m.role}${m.error ? ' awr-msg--error' : ''}${m.pending ? ' is-pending' : ''}${m.interrupted ? ' awr-msg--interrupted' : ''}${entering.has(m.id) ? ' awr-msg--enter' : ''}`}
             >
-              <div className="awr-msg__col">
-                {m.role === 'assistant' && m.graph && showGraph && onOpenGraph && (
-                  <button
-                    type="button"
-                    className="awr-graph-open"
-                    onClick={() => onOpenGraph(m.id)}
-                  >
-                    <BotIcon size={14} /> {L.graphOpen} ·{' '}
-                    {L.graphVersion(m.graph.versions[m.graph.versions.length - 1]?.version ?? 1)}
-                  </button>
-                )}
-                {m.role === 'assistant' && hasActivity && (
-                  <details className="awr-activity" open={m.pending || activityOpen}>
-                    <summary className="awr-activity__summary">
-                      {activitySummary(
-                        m,
-                        showToolCalls,
-                        showLearned,
-                        showTiers,
-                        showFileChips,
-                        L,
-                        showApps && Boolean(renderApp),
-                      )}
-                    </summary>
-                    {m.pending && liveExtra}
-                    {!m.pending &&
-                      showDecisions &&
-                      m.decisions?.map((d, i) => (
-                        <p
-                          key={i}
-                          className={`awr-step__decision${d.accepted ? '' : ' awr-step__decision--fallback'}`}
-                        >
-                          {decisionNote(d, L)}
-                        </p>
-                      ))}
-                    {m.graph && (
-                      <GraphVisitRows
-                        graph={m.graph}
-                        L={L}
-                        {...(showGraph && onOpenGraph
-                          ? { onOpen: (focus) => onOpenGraph(m.id, focus) }
-                          : {})}
-                      />
-                    )}
-                    <StepList
-                      steps={steps}
-                      subagents={m.graph ? undefined : m.subagents}
-                      approvals={m.approvals}
-                      notes={m.notes}
-                      showNotes={showNotes}
-                      onStopSubagent={m.pending ? onStopSubagent : undefined}
-                      showToolCalls={showToolCalls}
-                      showUsage={showUsage}
-                      showThoughts={showThoughts}
-                      showTiers={showTiers}
-                      showReplanFailed={showReplanFailed}
-                      showDecisions={showDecisions}
-                      showSearchResults={showSearchResults}
-                      showSubagents={showSubagents}
-                      renderToolCall={renderToolCall}
-                      renderSubagent={renderSubagent}
-                      labels={labels}
-                    />
-                    {showLearned && m.fetches?.length ? (
-                      <ul className="awr-fetches">
-                        {m.fetches.map((f, i) => (
-                          <li
-                            key={i}
-                            className={`awr-fetch${f.allowed ? '' : ' awr-fetch--refused'}`}
-                          >
-                            <GlobeIcon size={12} /> <code>{f.url}</code>{' '}
-                            <span className="awr-fetch__result">
-                              {f.allowed ? (f.status ?? 'ok') : L.fetchRefused(f.reason ?? '')}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : null}
-                    {showLearned && m.learned?.length ? (
-                      <p className="awr-learned">
-                        <BookIcon size={12} /> {L.learnedNow(m.learned.join(', '))}
-                      </p>
-                    ) : null}
-                    {showThoughts && m.reasoning?.trim() && (
-                      <details className="awr-thought">
-                        <summary>
-                          <BrainIcon size={13} /> {L.answerThoughts}
-                        </summary>
-                        <p className="awr-thought__text">{m.reasoning.trim()}</p>
-                      </details>
-                    )}
-                  </details>
-                )}
-                {cards.length > 0 && (
-                  <div className="awr-msg__cards">
-                    {cards.map((card) => (
-                      <div key={card.key} className="awr-msg__card">
-                        {card.node}
-                      </div>
-                    ))}
-                  </div>
-                )}
-                {showApps && renderApp && m.role === 'assistant' && m.apps?.length ? (
-                  <div className="awr-msg__apps">
-                    {m.apps.map((app) => (
-                      <div key={app.id} className="awr-msg__app">
-                        {renderApp(app, m)}
-                      </div>
-                    ))}
-                  </div>
-                ) : null}
-                {showMedia && m.transcripts?.length ? (
-                  <div className="awr-msg__transcripts">
-                    {m.transcripts.map((t, i) => (
-                      <TranscriptBlock key={i} transcript={t} labels={labels} />
-                    ))}
-                  </div>
-                ) : null}
-                {(m.content || m.pending || !m.attachments?.length) && (
-                  <div className="awr-msg__bubble">
-                    {m.content ? (
-                      renderContent ? (
-                        renderContent(m)
-                      ) : (
-                        m.content
-                      )
-                    ) : m.stopped && !m.pending ? (
-                      <span className="awr-msg__stopped">{L.answerStopped}</span>
-                    ) : null}
-                    {m.pending && !m.content && (
-                      <SpinnerIcon size={14} className="awr-msg__pending" />
-                    )}
-                    {m.interrupted && (
-                      <span className="awr-msg__stopped awr-msg__interrupted">
-                        {L.answerInterrupted}
-                      </span>
-                    )}
-                  </div>
-                )}
-                {/* Listen right under the text it reads - not under a picture, a file or an
-                    attachment of the answer, where it looked like theirs. */}
-                {readAloud && m.role === 'assistant' && m.content && !m.pending && !m.error && (
-                  <ReadAloudControl
-                    id={m.id}
-                    text={() =>
-                      readAloud.textOf
-                        ? readAloud.textOf(m)
-                        : speakableText(m.content, { code: L.readAloudCode })
-                    }
-                    reader={reader}
-                    labels={L}
-                  />
-                )}
-                {showMedia && m.media?.length ? (
-                  <div className="awr-msg__media">
-                    {m.media.map((item, i) => {
-                      const built = (
-                        <GeneratedMedia key={i} media={item} files={files} labels={labels} />
-                      )
-                      return renderMedia ? (
-                        <span key={i} className="awr-msg__mediaitem">
-                          {renderMedia(item, m, built)}
-                        </span>
-                      ) : (
-                        built
-                      )
-                    })}
-                  </div>
-                ) : null}
-                {showFileChips && m.role === 'assistant' && m.writtenFiles?.length ? (
-                  <FileChips
-                    written={m.writtenFiles}
-                    files={files}
-                    htmlPreview={htmlPreview}
-                    onShowFiles={onShowFiles}
-                    renderFile={
-                      renderFile ? (f, fallback) => renderFile(f, m, fallback) : undefined
-                    }
-                    renderFileContent={renderFileContent}
-                    labels={labels}
-                  />
-                ) : null}
-                {showNamedFiles && files && m.role === 'assistant' && !m.pending && m.content ? (
-                  <NamedFileChips
-                    text={m.content}
-                    files={files}
-                    // Left out: what has a chip of its own here - the written files while their
-                    // chips are shown, the media while they are.
-                    exclude={[
-                      ...(showFileChips ? (m.writtenFiles ?? []).map((f) => f.path) : []),
-                      ...(showMedia ? (m.media ?? []).map((x) => x.path) : []),
-                    ]}
-                    htmlPreview={htmlPreview}
-                    renderFile={
-                      renderFile ? (f, fallback) => renderFile(f, m, fallback) : undefined
-                    }
-                    renderFileContent={renderFileContent}
-                    labels={labels}
-                  />
-                ) : null}
-                {m.attachments?.length ? (
-                  <div
-                    className="awr-msg__attachments"
-                    role="group"
-                    // A message of attachments only has no text: the group says what it is.
-                    aria-label={
-                      m.content.trim()
-                        ? L.attachments
-                        : attachmentsText(m.attachments, { voiceMessage: L.voiceMessage })
-                    }
-                  >
-                    {m.attachments.map((a, i) => (
-                      <span key={i} className="awr-msg__attachment">
-                        {renderAttachment ? (
-                          renderAttachment(a, m)
-                        ) : (
-                          <AttachmentView attachment={a} files={files} labels={labels} />
-                        )}
-                      </span>
-                    ))}
-                  </div>
-                ) : null}
-                {m.role === 'assistant' && usage && !m.pending && (
-                  <div className="awr-msg__usage" title={L.usageTitle}>
-                    {usage}
-                  </div>
-                )}
-              </div>
+              {column}
             </div>
           )
           return renderMessage ? <div key={m.id}>{renderMessage(m, node)}</div> : node
@@ -749,19 +955,24 @@ const TranscriptContext = ({
 const ReadAloudControl = ({
   id,
   text,
+  mine,
+  state,
+  failed,
   reader,
   labels: L,
 }: {
   id: string
   /** Read at the click, not at every render. */
   text: () => string
-  reader: UseReadAloudReturn
+  /** This message is the one being read; `state`: where that is. */
+  mine: boolean
+  state: ReadAloudState | undefined
+  failed: UseReadAloudReturn['failed']
+  reader: Listen
   labels: AgentLabels
 }) => {
-  const mine = reader.current === id
-  const failed = reader.failed?.id === id ? reader.failed : undefined
   return (
-    <div className="awr-readaloud" data-state={mine ? reader.state : 'idle'}>
+    <div className="awr-readaloud" data-state={mine ? state : 'idle'}>
       {!mine ? (
         <button
           type="button"
@@ -773,11 +984,11 @@ const ReadAloudControl = ({
         </button>
       ) : (
         <>
-          {reader.state === 'loading' ? (
+          {state === 'loading' ? (
             <span className="awr-readaloud__status" role="status">
               <SpinnerIcon size={14} /> {L.readAloudLoading}
             </span>
-          ) : reader.state === 'paused' ? (
+          ) : state === 'paused' ? (
             <button
               type="button"
               className="awr-linkbtn awr-readaloud__btn"
