@@ -222,7 +222,7 @@ const PAGE_LIST = {
 }
 
 const worker = (opts: { webmcp?: boolean; granted?: string[]; answer?: unknown } = {}) => {
-  const injections: { world?: string; frameIds?: number[] }[] = []
+  const injections: { world?: string; frameIds?: number[]; documentIds?: string[] }[] = []
   const api = fakePage({
     tabs: ALL,
     granted: opts.granted ?? SITES,
@@ -237,7 +237,12 @@ const worker = (opts: { webmcp?: boolean; granted?: string[]; answer?: unknown }
   })
   const exec = api.scripting.executeScript
   api.scripting.executeScript = async (inj) => {
-    injections.push({ world: inj.world, frameIds: inj.target.frameIds })
+    const { frameIds, documentIds } = inj.target
+    injections.push({
+      world: inj.world,
+      ...(frameIds ? { frameIds } : {}),
+      ...(documentIds ? { documentIds } : {}),
+    })
     return exec(inj)
   }
   // The page agent answers `doc` once injected (the fake injects on the first `__missing`).
@@ -254,23 +259,32 @@ const CALL = {
 
 test('guard: the switch off - the worker refuses before it reads a tab or touches a page', async () => {
   const { api, h } = worker({ webmcp: false })
-  await assert.rejects(h.webmcp_list({ tabId: WEB.id! }), (e: Error) => e.message === NO_WEBMCP)
+  await assert.rejects(
+    h.webmcp_list({ tabId: WEB.id!, doc: 'doc01' }),
+    (e: Error) => e.message === NO_WEBMCP,
+  )
   await assert.rejects(h.webmcp_call(CALL), (e: Error) => e.message === NO_WEBMCP)
   assert.deepEqual(api.calls, [])
   // A page API without the switch at all is off too.
   const bare = fakePage({ tabs: ALL, granted: SITES })
   delete (bare as { webmcpOn?: unknown }).webmcpOn
-  await assert.rejects(createPageHandlers(bare).webmcp_list({ tabId: WEB.id! }), /are off/)
+  await assert.rejects(
+    createPageHandlers(bare).webmcp_list({ tabId: WEB.id!, doc: 'doc01' }),
+    /are off/,
+  )
 })
 
 test('guard: browser pages, stores, incognito, a tab leaving for one, and a site not granted are refused - no script runs', async () => {
   const { api, h } = worker()
   for (const tabId of [SETTINGS.id!, STORE.id!, INCOGNITO.id!, LEAVING.id!]) {
-    await assert.rejects(h.webmcp_list({ tabId }), /off limits/, String(tabId))
+    await assert.rejects(h.webmcp_list({ tabId, doc: 'doc01' }), /off limits/, String(tabId))
     await assert.rejects(h.webmcp_call({ ...CALL, tabId }), /off limits/, String(tabId))
   }
   const notGranted = worker({ granted: ['docs.example'] })
-  await assert.rejects(notGranted.h.webmcp_list({ tabId: WEB.id! }), /No access to shop\.example/)
+  await assert.rejects(
+    notGranted.h.webmcp_list({ tabId: WEB.id!, doc: 'doc01' }),
+    /No access to shop\.example/,
+  )
   await assert.rejects(notGranted.h.webmcp_call(CALL), /No access to shop\.example/)
   for (const calls of [api.calls, notGranted.api.calls])
     assert.deepEqual(
@@ -287,7 +301,7 @@ test('the worker lists in the page’s OWN world, top frame only, and passes on 
       secret: 'the page added this',
     },
   })
-  const list = (await h.webmcp_list({ tabId: WEB.id! })) as Record<string, unknown>
+  const list = (await h.webmcp_list({ tabId: WEB.id!, doc: 'doc01' })) as Record<string, unknown>
   assert.deepEqual(list, {
     site: 'shop.example',
     available: true,
@@ -301,7 +315,11 @@ test('the worker lists in the page’s OWN world, top frame only, and passes on 
     ],
     dropped: 1,
   })
-  assert.deepEqual(injections, [{ world: 'MAIN', frameIds: [0] }])
+  // In the top frame's document the card was about (Chrome's id of it), and no other.
+  assert.deepEqual(
+    injections.filter((i) => i.world === 'MAIN'),
+    [{ world: 'MAIN', documentIds: ['id-doc01'] }],
+  )
 })
 
 test('guard: a call runs only on the site and the document the person was asked about', async () => {
@@ -354,7 +372,7 @@ test('guard: the call’s message is strict - a safe name, input as capped JSON 
     { tabId: WEB.id!, name: 'add_to_cart', input: '{}' },
   ])
     assert.equal(parseRequest(request('webmcp_call', bad)).ok, false, JSON.stringify(bad))
-  assert.equal(parseRequest(request('webmcp_list', { tabId: 1, more: 1 })).ok, false)
+  assert.equal(parseRequest(request('webmcp_list', { tabId: 1, doc: 'doc01', more: 1 })).ok, false)
 })
 
 // ---------------------------------------------------------------------------------------------

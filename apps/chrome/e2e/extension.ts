@@ -1,4 +1,4 @@
-import { chromium, type BrowserContext, type Page, type Worker } from '@playwright/test'
+import { chromium, expect, type BrowserContext, type Page, type Worker } from '@playwright/test'
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -82,6 +82,28 @@ export const launchExtension = async (
       if (dir !== source) rmSync(dir, { recursive: true, force: true })
     },
   }
+}
+
+/** `chrome.runtime.reload()`, as an update does: the unpacked folder is read again. */
+export const reloadExtension = async (ext: Extension, panel: Page) => {
+  // An unpacked extension that reloads itself comes back only in developer mode.
+  const manage = await ext.context.newPage()
+  await manage.goto('chrome://extensions')
+  await manage.evaluate(() =>
+    (
+      chrome as unknown as {
+        developerPrivate: { updateProfileConfiguration: (o: object) => Promise<void> }
+      }
+    ).developerPrivate.updateProfileConfiguration({ inDeveloperMode: true }),
+  )
+  const closed = panel.waitForEvent('close')
+  await panel.evaluate(() => chrome.runtime.reload()).catch(() => {})
+  await closed
+  await expect(async () => {
+    await manage.goto(ext.url('mic.html'), { timeout: 2_000 })
+    await expect(manage.locator('#mic-allow')).toBeVisible({ timeout: 2_000 })
+  }).toPass({ timeout: 30_000 })
+  await manage.close()
 }
 
 export interface Site {

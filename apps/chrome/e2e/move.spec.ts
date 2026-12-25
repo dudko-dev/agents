@@ -4,7 +4,7 @@
  * with the switch in its folder (`install.ts`).
  */
 import { expect, test, type Page } from '@playwright/test'
-import type { Extension } from './extension.ts'
+import { reloadExtension, type Extension } from './extension.ts'
 import {
   PREVIOUS,
   RELEASED,
@@ -99,28 +99,6 @@ const heldPanel = async (ext: Extension) => {
   await held
   expect(await note(panel)).toBe('moving')
   return panel
-}
-
-/** `chrome.runtime.reload()`, as an update does: the unpacked folder is read again. */
-const reloadExtension = async (ext: Extension, panel: Page) => {
-  // An unpacked extension that reloads itself comes back only in developer mode.
-  const manage = await ext.context.newPage()
-  await manage.goto('chrome://extensions')
-  await manage.evaluate(() =>
-    (
-      chrome as unknown as {
-        developerPrivate: { updateProfileConfiguration: (o: object) => Promise<void> }
-      }
-    ).developerPrivate.updateProfileConfiguration({ inDeveloperMode: true }),
-  )
-  const closed = panel.waitForEvent('close')
-  await panel.evaluate(() => chrome.runtime.reload()).catch(() => {})
-  await closed
-  await expect(async () => {
-    await manage.goto(ext.url('mic.html'), { timeout: 2_000 })
-    await expect(manage.locator('#mic-allow')).toBeVisible({ timeout: 2_000 })
-  }).toPass({ timeout: 30_000 })
-  await manage.close()
 }
 
 test.beforeAll(async () => {

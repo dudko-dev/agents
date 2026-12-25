@@ -64,6 +64,7 @@ const useRunTools = (context: HostRunContext): HostRunTools => {
         seesPictures: () => at.current.seesPictures(),
         prepare: preparePicture,
         onAsk: askingOn,
+        onTabClosed: (drop) => chrome.tabs.onRemoved.addListener((tabId) => drop(tabId)),
         zoom: (last, box) =>
           zoomPicture(last.bitmap, last.geometry ?? fitOf(last), last.ratio, box),
       }),

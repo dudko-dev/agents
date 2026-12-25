@@ -1,4 +1,5 @@
 // The Web Locks of a start with the storage switch.
+import { host } from '#app-host'
 import { MOVE_LOCK } from '@dudko.dev/agent-store-indexeddb/move'
 import { mayReload } from '../state/reload-safety.ts'
 import { STORAGE, onAskedToLetGo } from '../storage.ts'
@@ -36,12 +37,15 @@ const page = (): AskEnv => ({
  * asked for as long as one with something to lose waits, and no longer, so that the worker is not
  * kept awake for good. Asked anew when this page is come back to (a window left behind may answer
  * now) and when another worker takes over, for one that does not know the question.
+ *
+ * A host without the PWA has none of the app's workers: what controls the extension's panel is its
+ * background worker, which answers none of this and would be woken by the asking for ever.
  */
 export const tellShutOut = (
   container: ServiceWorkerContainer | undefined = globalThis.navigator?.serviceWorker,
   env?: AskEnv,
 ): void => {
-  if (!container) return
+  if (!host.features.pwa || !container) return
   const { every, stop, doc, win } = env ?? page()
   let timer: unknown
   const tell = () => {

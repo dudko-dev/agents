@@ -148,9 +148,11 @@ export const zoomPicture = async (
     width: Math.max(1, Math.round(src.sw * grow)),
     height: Math.max(1, Math.round(src.sh * grow)),
   }
+  // Both are drawn before the first await: another tab's picture may drop this bitmap meanwhile.
   const canvas = draw(bitmap, size, src)
+  const small = draw(bitmap, fitSize(src.sw, src.sh, PREVIEW_SIDE), src)
   return {
     picture: await encode(canvas),
-    preview: await toDataUrl(draw(bitmap, fitSize(src.sw, src.sh, PREVIEW_SIDE), src)),
+    preview: await toDataUrl(small),
   }
 }

@@ -23,9 +23,13 @@ import { STORE_EDITION } from './edition.ts'
  *    background-tab picture, the console, the network, the full accessibility tree, and trusted
  *    input (mouse, keys, text) for canvas pages, where synthetic DOM events do not reach.
  *
+ * Every read names the document the person was asked about, like every action: another one in
+ * the same tab is refused.
+ *
  * Holds the debugger sessions (attached tabs, their console / network buffers): the one piece of
  * state in the worker, dropped when Chrome detaches (the person pressed Cancel on the bar, the tab
- * closed) and after `DEBUGGER_IDLE_MS` without use.
+ * closed), after `DEBUGGER_IDLE_MS` without use and when the last panel that used one closes. The
+ * buffers are of one site: they are emptied when the tab moves to another.
  */
 
 export const DEBUGGER_IDLE_MS = 5 * 60_000
@@ -123,18 +127,33 @@ export const addressWithoutQuery = (address: string): string => {
 }
 
 type In<O extends PageOp> = z.infer<(typeof PAGE_OP_SCHEMAS)[O]>
-export type PageHandlers = { [O in PageOp]: (args: In<O>) => Promise<unknown> }
+/** `panel`: the asking panel's document id (`worker.ts`), for what is held for it. */
+export type PageHandlers = { [O in PageOp]: (args: In<O>, panel?: string) => Promise<unknown> }
+
+interface Request {
+  method: string
+  url: string
+  type?: string
+  status?: number
+  failed?: string
+  /** The load it belongs to (CDP's `loaderId`): kept here, never returned. */
+  loader?: string
+}
 
 interface Session {
   console: { level: string; text: string }[]
-  network: Map<
-    string,
-    { method: string; url: string; type?: string; status?: number; failed?: string }
-  >
-  consoleOn: boolean
-  networkOn: boolean
+  network: Map<string, Request>
+  /** The main frame's site: what the buffers are of. */
+  frame?: string
+  /** The panels that used this session: it is detached when the last of them closes. */
+  panels: Set<string>
+  /** Each domain is enabled once; a call made meanwhile waits for it. */
+  watching: { console?: Promise<void>; network?: Promise<void> }
   idle?: ReturnType<typeof setTimeout>
 }
+
+const CHANGED_SITE = (tabId: number) =>
+  `Tab ${tabId} moved to another site since the person was asked: nothing was done. Take a new page_snapshot or page_screenshot`
 
 const KEY_CODES: Record<string, { code: string; keyCode: number; text?: string; key?: string }> = {
   Enter: { code: 'Enter', keyCode: 13, text: '\r' },
@@ -175,7 +194,20 @@ const consoleText = (args: unknown): string => {
 
 export const createPageHandlers = (api: PageChromeLike) => {
   const sessions = new Map<number, Session>()
+  /** Attaches on their way, by tab: two tools at once share one (Chrome refuses a second). */
+  const attaching = new Map<number, Promise<Session>>()
   let listening = false
+
+  /**
+   * The tab is on another site than the buffers are of: they are emptied (but for the requests of
+   * the load that took it there, `loader`), so what one site printed or asked for is never read
+   * as, or with the consent for, another's.
+   */
+  const forget = (s: Session, loader?: string): void => {
+    // A new array: whoever holds the old one keeps only the old page's lines.
+    s.console = []
+    for (const [id, r] of s.network) if (!loader || r.loader !== loader) s.network.delete(id)
+  }
 
   // `chrome.debugger` exists only once the person granted it: the listeners go on at the first attach.
   const listen = (): void => {
@@ -192,10 +224,17 @@ export const createPageHandlers = (api: PageChromeLike) => {
       if (!s) return
       const p = (params ?? {}) as Record<string, unknown>
       const pushConsole = (level: string, text: string) => {
-        s.console.push({ level, text: clipLine(text) })
+        s.console.push({ level: clipLine(level, 20), text: clipLine(text) })
         if (s.console.length > MAX_BUFFERED) s.console.shift()
       }
-      if (method === 'Runtime.consoleAPICalled')
+      if (method === 'Page.frameNavigated') {
+        const f = (p.frame ?? {}) as { parentId?: string; url?: string; loaderId?: string }
+        const site = siteOf(f.url)
+        if (!f.parentId && site !== s.frame) {
+          s.frame = site
+          forget(s, f.loaderId)
+        }
+      } else if (method === 'Runtime.consoleAPICalled')
         pushConsole(String(p.type ?? 'log'), consoleText(p.args))
       else if (method === 'Runtime.exceptionThrown') {
         const d = (p.exceptionDetails ?? {}) as {
@@ -212,9 +251,10 @@ export const createPageHandlers = (api: PageChromeLike) => {
       } else if (method === 'Network.requestWillBeSent') {
         const r = (p.request ?? {}) as { method?: string; url?: string }
         s.network.set(String(p.requestId), {
-          method: r.method ?? 'GET',
+          method: clipLine(r.method ?? 'GET', 20),
           url: addressWithoutQuery(r.url ?? ''),
           ...(typeof p.type === 'string' ? { type: p.type } : {}),
+          ...(typeof p.loaderId === 'string' ? { loader: p.loaderId } : {}),
         })
         if (s.network.size > MAX_BUFFERED) s.network.delete(s.network.keys().next().value!)
       } else if (method === 'Network.responseReceived') {
@@ -354,17 +394,45 @@ export const createPageHandlers = (api: PageChromeLike) => {
     (await api.permissions.contains({ permissions: ['debugger'] })) &&
     (await api.devtoolsOn())
 
-  /** Attach DevTools to a tab (judged and granted first), keep it while used. */
-  const attach = async (tabId: number): Promise<Session> => {
-    if (!(await debuggerGranted()) || !api.debugger) throw new PageError(NO_DEBUGGER)
-    await granted(tabId)
-    listen()
-    let s = sessions.get(tabId)
-    if (!s) {
-      await api.debugger.attach({ tabId }, '1.3')
-      s = { console: [], network: new Map(), consoleOn: false, networkOn: false }
+  /**
+   * The tab's session, attached once however many calls ask for it at the same time, with `Page`
+   * enabled: its `frameNavigated` tells when the buffers become another site's.
+   */
+  const sessionOf = (tabId: number, site: string): Promise<Session> => {
+    const pending = attaching.get(tabId)
+    if (pending) return pending
+    const held = sessions.get(tabId)
+    if (held) return Promise.resolve(held)
+    const attached = (async () => {
+      await api.debugger!.attach({ tabId }, '1.3')
+      const s: Session = {
+        console: [],
+        network: new Map(),
+        frame: site,
+        panels: new Set(),
+        watching: {},
+      }
       sessions.set(tabId, s)
-    }
+      await cdp(tabId, 'Page.enable').catch(async (e) => {
+        sessions.delete(tabId)
+        await api.debugger?.detach({ tabId }).catch(() => {})
+        throw e
+      })
+      return s
+    })().finally(() => attaching.delete(tabId))
+    attaching.set(tabId, attached)
+    return attached
+  }
+
+  /** Attach DevTools to a tab (judged and granted first), keep it while used. */
+  const attach = async (tabId: number, panel = ''): Promise<{ s: Session; site: string }> => {
+    if (!(await debuggerGranted()) || !api.debugger) throw new PageError(NO_DEBUGGER)
+    const { site } = await granted(tabId)
+    listen()
+    const s = await sessionOf(tabId, site)
+    s.panels.add(panel)
+    // The tab's address says another site than the last navigation heard: nothing is kept.
+    if (site !== s.frame) forget(s)
     clearTimeout(s.idle)
     s.idle = setTimeout(() => {
       sessions.delete(tabId)
@@ -372,18 +440,39 @@ export const createPageHandlers = (api: PageChromeLike) => {
     }, DEBUGGER_IDLE_MS)
     // In Node (the tests) a pending detach must not keep the process alive.
     ;(s.idle as { unref?: () => void }).unref?.()
-    return s
+    return { s, site }
   }
 
   const cdp = <T>(tabId: number, method: string, params?: object): Promise<T> =>
     api.debugger!.sendCommand({ tabId }, method, params) as Promise<T>
 
-  /** The console and Chrome's log of the tab, buffered from now on. */
-  const watchConsole = async (tabId: number, s: Session): Promise<void> => {
-    if (s.consoleOn) return
-    s.consoleOn = true
-    await cdp(tabId, 'Runtime.enable')
-    await cdp(tabId, 'Log.enable')
+  /** The console (with Chrome's log) or the network of the tab, buffered from now on. */
+  const watch = (tabId: number, s: Session, what: 'console' | 'network'): Promise<void> => {
+    s.watching[what] ??= (async () => {
+      if (what === 'network') return void (await cdp(tabId, 'Network.enable'))
+      await cdp(tabId, 'Runtime.enable')
+      await cdp(tabId, 'Log.enable')
+    })().catch((e) => {
+      s.watching[what] = undefined
+      throw e
+    })
+    return s.watching[what]!
+  }
+
+  /** The buffers, watched, of the document the person was asked about, on its site. */
+  const buffers = async (
+    tabId: number,
+    doc: string,
+    what: 'console' | 'network',
+    panel?: string,
+  ): Promise<Session> => {
+    const { s } = await attach(tabId, panel)
+    await watch(tabId, s, what)
+    const frame = s.frame
+    await sameDocument(tabId, doc)
+    // A navigation heard between that answer and here made them another site's.
+    if (s.frame !== frame) throw new PageError(CHANGED_SITE(tabId))
+    return s
   }
 
   const withTimeout = <T>(p: Promise<T>, ms: number, what: string): Promise<T> => {
@@ -396,9 +485,13 @@ export const createPageHandlers = (api: PageChromeLike) => {
     ]).finally(() => clearTimeout(timer))
   }
 
-  /** A picture through DevTools: the viewport, or the whole page (height capped). */
-  const cdpCapture = async (tabId: number, fullPage: boolean) => {
-    await attach(tabId)
+  /**
+   * A picture through DevTools: the viewport, or the whole page (height capped). `asked`: the
+   * document the person was asked about - checked before the picture and after it.
+   */
+  const cdpCapture = async (tabId: number, fullPage: boolean, panel?: string, asked?: string) => {
+    await attach(tabId, panel)
+    if (asked !== undefined) await sameDocument(tabId, asked)
     const metrics = await cdp<{
       cssVisualViewport?: { clientWidth: number; clientHeight: number }
       cssContentSize?: { width: number; height: number }
@@ -423,8 +516,10 @@ export const createPageHandlers = (api: PageChromeLike) => {
       8000,
       'Chrome did not draw the tab (a background tab may not be drawn): focus it with tabs_focus and try again',
     )
+    const doc = await docOf(tabId)
+    if (asked !== undefined && doc !== asked) await sameDocument(tabId, asked)
     return {
-      doc: await docOf(tabId),
+      doc,
       dataUrl: `data:image/png;base64,${shot.data}`,
       viewport: { width: view.clientWidth, height: view.clientHeight },
       fullPage,
@@ -453,25 +548,25 @@ export const createPageHandlers = (api: PageChromeLike) => {
       if (!ref) return withDoc
       return { ...withDoc, element: await page(tabId, { cmd: 'describe', ref }) }
     },
-    page_focused: async ({ tabId }) => {
+    page_focused: async ({ tabId, doc }) => {
       await granted(tabId)
-      return page(tabId, { cmd: 'focused' })
+      return page(tabId, { cmd: 'focused', on: doc })
     },
-    page_snapshot: async ({ tabId, maxChars }) => {
+    page_snapshot: async ({ tabId, doc, maxChars }) => {
       await granted(tabId)
-      return page(tabId, { cmd: 'snapshot', maxChars })
+      return page(tabId, { cmd: 'snapshot', maxChars, on: doc })
     },
     page_act: async ({ tabId, ...rest }) => {
       await granted(tabId)
       return page(tabId, { cmd: 'act', ...rest })
     },
-    page_scroll: async ({ tabId, direction, ref }) => {
+    page_scroll: async ({ tabId, doc, direction, ref }) => {
       await granted(tabId)
-      return page(tabId, { cmd: 'scroll', direction, ...(ref ? { ref } : {}) })
+      return page(tabId, { cmd: 'scroll', direction, ...(ref ? { ref } : {}), on: doc })
     },
-    page_wait: async ({ tabId, text, timeoutMs }) => {
+    page_wait: async ({ tabId, doc, text, timeoutMs }) => {
       await granted(tabId)
-      return page(tabId, { cmd: 'wait', ...(text ? { text } : {}), timeoutMs })
+      return page(tabId, { cmd: 'wait', ...(text ? { text } : {}), timeoutMs, on: doc })
     },
     page_navigate: async ({ tabId, doc, url }) => {
       await granted(tabId)
@@ -487,43 +582,51 @@ export const createPageHandlers = (api: PageChromeLike) => {
       await api.tabs.goBack(tabId)
       return { back: tabId }
     },
-    page_semantics: async ({ tabId }) => {
+    page_semantics: async ({ tabId, doc }) => {
       await granted(tabId)
-      return page(tabId, { cmd: 'semantics' })
+      return page(tabId, { cmd: 'semantics', on: doc })
     },
-    page_capture: async ({ tabId, fullPage }) => {
+    page_capture: async ({ tabId, doc, fullPage }, panel) => {
       const { tab } = await granted(tabId)
-      if (fullPage) return cdpCapture(tabId, true)
+      if (fullPage) return cdpCapture(tabId, true, panel, doc)
       if (!tab.active) {
-        if (await debuggerGranted()) return cdpCapture(tabId, false)
+        if (await debuggerGranted()) return cdpCapture(tabId, false, panel, doc)
         throw new PageError(
           `Tab ${tabId} is not the visible tab of its window: switch to it with tabs_focus first (or the person turns on DevTools access, which can draw a background tab)`,
         )
       }
-      const viewport = await page(tabId, { cmd: 'viewport' })
+      const viewport = await page(tabId, { cmd: 'viewport', on: doc })
       let dataUrl: string
       try {
         // Chrome draws the visible tab for an extension with `activeTab` on it (the person opened
         // the panel from the toolbar there) - a site's grant alone is not enough.
         dataUrl = await api.tabs.captureVisibleTab(tab.windowId, { format: 'png' })
       } catch (err) {
-        if (await debuggerGranted()) return cdpCapture(tabId, false)
+        if (await debuggerGranted()) return cdpCapture(tabId, false, panel, doc)
         throw new PageError(
           `Chrome did not let the extension draw this tab (${err instanceof Error ? err.message : String(err)}). A picture needs DevTools access (Settings → Page access), or the person opening the panel from the toolbar button on this tab.`,
         )
       }
       // The tab may have changed between the two reads: judge it again before the picture leaves.
       await granted(tabId)
-      // The page agent's tag at the viewport read: the document this picture is of - still the
-      // one shown after the capture, or the picture may be of the next page.
-      await sameDocument(tabId, String(viewport.doc))
-      return { doc: viewport.doc, dataUrl, viewport, fullPage: false, via: 'tab' }
+      // Still the document asked about after the capture, or the picture may be of the next page.
+      await sameDocument(tabId, doc)
+      return { doc, dataUrl, viewport, fullPage: false, via: 'tab' }
     },
-    cdp_input: async ({ tabId, doc, input }) => {
-      await attach(tabId)
+    cdp_input: async ({ tabId, doc, input }, panel) => {
+      const { site } = await attach(tabId, panel)
       // The point and the keys were asked about on THIS document: a page that navigated since
       // gets nothing (its layout, its fields are another page's).
       await sameDocument(tabId, doc)
+      // And keys go to what had the focus then.
+      if (input.type === 'key' || input.type === 'text') {
+        const now = await page(tabId, { cmd: 'focused', on: doc })
+        const nowRef = typeof now.ref === 'string' ? now.ref : null
+        if (nowRef !== input.focus.ref || (now.secret === true) !== input.focus.secret)
+          throw new PageError(
+            'The focus moved since the person was asked: nothing was done. Look at the page again (page_snapshot or page_screenshot)',
+          )
+      }
       if (input.type === 'click') {
         const base = { x: input.x, y: input.y, button: input.button }
         await cdp(tabId, 'Input.dispatchMouseEvent', {
@@ -570,19 +673,31 @@ export const createPageHandlers = (api: PageChromeLike) => {
       }
       // Let the page draw what the input did, then a picture of it.
       await new Promise((r) => setTimeout(r, 400))
-      await granted(tabId)
-      return { done: input.type, picture: await cdpCapture(tabId, false) }
+      // The input may have taken the tab to another site: that one was not asked about. Judged
+      // before the picture and again once it is drawn.
+      const siteNow = () =>
+        target(tabId).then(
+          (t) => t.site,
+          () => 'a page that is off limits',
+        )
+      let now = await siteNow()
+      if (now !== site) return { done: input.type, movedTo: now }
+      const picture = await cdpCapture(tabId, false, panel)
+      now = await siteNow()
+      return now === site ? { done: input.type, picture } : { done: input.type, movedTo: now }
     },
     // Not in the Chrome Web Store's build (`edition.ts`): page_run_js is not there.
     ...((STORE_EDITION
       ? {}
       : {
-          cdp_evaluate: async ({ tabId, doc, expression }) => {
-            const s = await attach(tabId)
+          cdp_evaluate: async ({ tabId, doc, expression }, panel) => {
+            const { s } = await attach(tabId, panel)
             // Asked about on THIS document: a page that navigated since gets nothing.
             await sameDocument(tabId, doc)
-            await watchConsole(tabId, s)
-            const before = s.console.length
+            await watch(tabId, s, 'console')
+            // Held by name: code that takes the tab to another site starts a new buffer.
+            const buffer = s.console
+            const before = buffer.length
             const answer = await withTimeout(
               cdp<{
                 result?: { type?: string; value?: unknown; description?: string }
@@ -600,7 +715,7 @@ export const createPageHandlers = (api: PageChromeLike) => {
             )
             // What the run printed reaches the buffer as events: let them arrive.
             await new Promise((r) => setTimeout(r, 100))
-            const printed = s.console.slice(Math.max(before, s.console.length - MAX_RETURNED))
+            const printed = buffer.slice(Math.max(before, buffer.length - MAX_RETURNED))
             const r = answer.result ?? {}
             const thrown = answer.exceptionDetails
             return {
@@ -624,9 +739,8 @@ export const createPageHandlers = (api: PageChromeLike) => {
             }
           },
         }) as Pick<PageHandlers, 'cdp_evaluate'>),
-    cdp_console: async ({ tabId }) => {
-      const s = await attach(tabId)
-      await watchConsole(tabId, s)
+    cdp_console: async ({ tabId, doc }, panel) => {
+      const s = await buffers(tabId, doc, 'console', panel)
       return {
         since:
           'DevTools attached to this tab (earlier messages are not kept by Chrome for an extension)',
@@ -634,13 +748,9 @@ export const createPageHandlers = (api: PageChromeLike) => {
         ...(s.console.length > MAX_RETURNED ? { more: s.console.length - MAX_RETURNED } : {}),
       }
     },
-    cdp_network: async ({ tabId }) => {
-      const s = await attach(tabId)
-      if (!s.networkOn) {
-        s.networkOn = true
-        await cdp(tabId, 'Network.enable')
-      }
-      const all = [...s.network.values()]
+    cdp_network: async ({ tabId, doc }, panel) => {
+      const s = await buffers(tabId, doc, 'network', panel)
+      const all = [...s.network.values()].map(({ loader: _loader, ...request }) => request)
       return {
         since:
           'DevTools started watching this tab: reload it (page_navigate to its address) to see every request of a page load',
@@ -648,8 +758,9 @@ export const createPageHandlers = (api: PageChromeLike) => {
         ...(all.length > MAX_RETURNED ? { more: all.length - MAX_RETURNED } : {}),
       }
     },
-    cdp_accessibility: async ({ tabId }) => {
-      await attach(tabId)
+    cdp_accessibility: async ({ tabId, doc }, panel) => {
+      await attach(tabId, panel)
+      await sameDocument(tabId, doc)
       const tree = await cdp<{
         nodes: {
           nodeId: string
@@ -659,6 +770,8 @@ export const createPageHandlers = (api: PageChromeLike) => {
           name?: { value?: string }
         }[]
       }>(tabId, 'Accessibility.getFullAXTree')
+      // A tree of the page that came meanwhile does not leave the worker.
+      await sameDocument(tabId, doc)
       const depth = new Map<string, number>()
       const lines: string[] = []
       for (const n of tree.nodes ?? []) {
@@ -682,14 +795,19 @@ export const createPageHandlers = (api: PageChromeLike) => {
       granted: await debuggerGranted(),
       attached: [...sessions.keys()],
     }),
-    debugger_detach: async () => {
-      const tabs = [...sessions.keys()]
-      for (const tabId of tabs) {
-        clearTimeout(sessions.get(tabId)?.idle)
+    debugger_detach: async ({ own }, panel = '') => {
+      const detached: number[] = []
+      for (const [tabId, s] of [...sessions]) {
+        // A panel that closes gives up its share; the DevTools switch turned off takes all.
+        if (own) {
+          if (!s.panels.delete(panel) || s.panels.size > 0) continue
+        }
+        clearTimeout(s.idle)
         sessions.delete(tabId)
+        detached.push(tabId)
         await api.debugger?.detach({ tabId }).catch(() => {})
       }
-      return { detached: tabs }
+      return { detached }
     },
     context_script: async ({ on }) => {
       const registered = await api.scripting.getRegisteredContentScripts({
@@ -724,9 +842,15 @@ export const createPageHandlers = (api: PageChromeLike) => {
       }
       return { on }
     },
-    webmcp_list: async ({ tabId }) => {
+    webmcp_list: async ({ tabId, doc }) => {
       const { site } = await webmcpGranted(tabId)
-      return { site, ...sanitizeToolList(await inPage(tabId, { cmd: 'list' })) }
+      // The document the person was asked about, and Chrome runs the list in no other.
+      const at = await docWithId(tabId)
+      if (at.doc !== doc)
+        throw new PageError(
+          `The page in tab ${tabId} changed since the person was asked (it navigated or reloaded): nothing was done. Take a new page_snapshot or page_screenshot`,
+        )
+      return { site, ...sanitizeToolList(await inPage(tabId, { cmd: 'list' }, at.documentId)) }
     },
     webmcp_call: async ({ tabId, doc, site, name, input }) => {
       const t = await webmcpGranted(tabId)

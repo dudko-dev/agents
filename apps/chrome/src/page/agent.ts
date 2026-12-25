@@ -91,22 +91,48 @@ const isInteresting = (el: Element, role: string): boolean => {
   return tabIndex !== null && Number(tabIndex) >= 0 && el.tagName.toLowerCase() !== 'body'
 }
 
+/** Elements that show another document: its fields are not this document's to read. */
+const FRAMES = new Set(['iframe', 'frame', 'object', 'embed'])
+/** The elements a page can attach a shadow root to (custom elements too); a field is none of them. */
+const SHADOW_HOSTS = new Set(
+  'article aside blockquote body div footer h1 h2 h3 h4 h5 h6 header main nav p section span'.split(
+    ' ',
+  ),
+)
+
+/** The element's CLOSED shadow root (only an extension's script is told of it). */
+const closedRoot = (el: Element): ShadowRoot | null => {
+  if (el.shadowRoot || !(el instanceof HTMLElement)) return null
+  if (!el.localName.includes('-') && !SHADOW_HOSTS.has(el.localName)) return null
+  return chrome.dom?.openOrClosedShadowRoot(el) ?? null
+}
+
+/** A frame or a closed shadow root: what has the focus inside it cannot be read. */
+const unseen = (el: Element): boolean => FRAMES.has(el.localName) || closedRoot(el) !== null
+
 /** The deepest focused element, through open shadow roots. */
 const deepActive = (): Element | null => {
   let el: Element | null = document.activeElement
   while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement
-  return el && el !== document.body && el !== document.documentElement ? el : null
+  if (!el) return null
+  // The page itself has the focus, unless it is inside a closed root of its body.
+  if (el === document.body || el === document.documentElement)
+    return closedRoot(el)?.activeElement ? el : null
+  return el
 }
 
 const describe = (el: Element) => {
   const role = roleOfEl(el)
   const name = nameOfEl(el)
+  const hidden = unseen(el)
   return {
     element: describeElement(role, name),
     role,
     name,
-    secret: isSecretTarget(asLike(el)),
+    // What cannot be seen into may be a password or a card field: it is treated as one.
+    secret: hidden || isSecretTarget(asLike(el)),
     editable: isEditable(asLike(el)),
+    ...(hidden ? { unseen: true } : {}),
   }
 }
 
@@ -250,14 +276,20 @@ const setValue = (el: HTMLInputElement | HTMLTextAreaElement, value: string) => 
   el.dispatchEvent(new Event('change', { bubbles: true }))
 }
 
-const key = (el: Element, k: string) => {
-  for (const type of ['keydown', 'keypress', 'keyup'])
+/** Press a key with synthetic events; false when the page cancelled its keydown or keypress. */
+const key = (el: Element, k: string): boolean => {
+  const press = (type: string) =>
     el.dispatchEvent(
       new KeyboardEvent(type, { key: k, code: k, bubbles: true, cancelable: true, composed: true }),
     )
+  // As a keyboard does: no keypress after a cancelled keydown.
+  const through = press('keydown') && press('keypress')
+  press('keyup')
+  return through
 }
 
-const typeInto = (el: Element, text: string, clear: boolean, submit: boolean) => {
+/** Returns true when Enter was asked for and could not send the field's form (a text area). */
+const typeInto = (el: Element, text: string, clear: boolean, submit: boolean): boolean => {
   el.scrollIntoView({ block: 'center' })
   if (el instanceof HTMLElement) el.focus()
   if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
@@ -275,10 +307,15 @@ const typeInto = (el: Element, text: string, clear: boolean, submit: boolean) =>
     throw new Error('that element is not a field: it cannot be typed into')
   }
   if (submit) {
-    key(el, 'Enter')
+    // What Enter does: the page's handlers first; the form is sent only when none of them took
+    // the key (it has sent it itself then), and never from a text area, where Enter adds a line.
+    const through = key(el, 'Enter')
     const form = (el as HTMLInputElement).form
-    if (form) form.requestSubmit()
+    if (!through || !form) return false
+    if (el instanceof HTMLTextAreaElement) return true
+    form.requestSubmit()
   }
+  return false
 }
 
 const selectOption = (el: Element, option: string) => {
@@ -346,6 +383,12 @@ const enableSemantics = () => {
 }
 
 const run = async (cmd: PageCommand): Promise<PageReply> => {
+  // Asked about on one document: the next one, in the same tab, gets nothing - decided here, in
+  // the document that would be read, so no navigation fits in between.
+  if (cmd.on !== undefined && cmd.on !== DOC)
+    throw new Error(
+      'The page changed since the person was asked (it navigated or reloaded): nothing was done. Take a new page_snapshot or page_screenshot',
+    )
   switch (cmd.cmd) {
     case 'snapshot':
       return snapshot(cmd.maxChars)
@@ -353,7 +396,7 @@ const run = async (cmd: PageCommand): Promise<PageReply> => {
       return describe(elementOf(cmd.ref))
     case 'focused': {
       const el = deepActive()
-      return el ? describe(el) : { element: null }
+      return el ? { ...describe(el), ref: refFor(el) } : { element: null }
     }
     case 'act': {
       const el = elementOf(cmd.ref)
@@ -373,8 +416,17 @@ const run = async (cmd: PageCommand): Promise<PageReply> => {
         throw new Error(
           `${now.element} is a secret field (password, card, code): typing into it needs the person's consent for that field`,
         )
-      typeInto(el, cmd.text ?? '', cmd.clear !== false, cmd.submit === true)
-      return { typed: now.secret ? '(hidden)' : (cmd.text ?? '').length, into: now.element }
+      const unsent = typeInto(el, cmd.text ?? '', cmd.clear !== false, cmd.submit === true)
+      return {
+        typed: now.secret ? '(hidden)' : (cmd.text ?? '').length,
+        into: now.element,
+        ...(unsent
+          ? {
+              enter:
+                'a text area: Enter does not send its form - if the page did not send it itself, click its button',
+            }
+          : {}),
+      }
     }
     case 'scroll':
       return scrollPage(cmd.direction, cmd.ref)

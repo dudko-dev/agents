@@ -5,7 +5,11 @@
  * closure, nothing from this module.
  */
 
-export type PageCommand =
+/**
+ * `on`: the document the person was asked about (`page/refs.ts`): the page agent of any other
+ * document refuses the command.
+ */
+export type PageCommand = { on?: string } & (
   | { cmd: 'snapshot'; maxChars: number }
   | { cmd: 'describe'; ref: string }
   | { cmd: 'focused' }
@@ -28,6 +32,7 @@ export type PageCommand =
   /** This document's tag (`dom.ts` `DOC_TAG`): which document the tab shows now. */
   | { cmd: 'doc' }
   | { cmd: 'semantics' }
+)
 
 export type PageReply = Record<string, unknown>
 
@@ -38,6 +43,8 @@ export interface ElementDescription {
   name: string
   secret: boolean
   editable: boolean
+  /** A frame or a closed part of the page: what is inside cannot be read (`secret` then). */
+  unseen?: boolean
 }
 
 /** Runs in the tab: hands the command to the page agent, or says it is not there yet. */
