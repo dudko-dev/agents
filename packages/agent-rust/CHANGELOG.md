@@ -1,8 +1,16 @@
 # Changelog
 
-## 0.4.0
+## 0.4.1
 
 _2026-12-25_
+
+- The first published version of the 0.4 line: 0.4.0 was tagged and not published (the checks
+  before a publish had no pgvector to run the Postgres tests with). What 0.4.0 lists below is in
+  this version; the crate's code is the same.
+
+## 0.4.0
+
+_2026-12-25, not published: see 0.4.1_
 
 - `dudko_agent::storage`: the storage layer's ports of the shared storage contract - traits for
   chats, messages, session context, runs, files, blobs, records, settings, the search index and

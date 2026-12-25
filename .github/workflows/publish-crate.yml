@@ -133,6 +133,14 @@ jobs:
           rustup toolchain install || rustup show
           cargo --version && cargo clippy --version && cargo fmt --version
       - run: pnpm install --frozen-lockfile
+      # As ci.yml's "Rust core" job: the tests of the storage ports in Postgres need pgvector, and
+      # they fail without it (the server itself is on the runner). A step added there for the
+      # tests is added here too, or the tag that needs it cannot be published.
+      - name: Install pgvector
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
+          sudo apt-get update
+          sudo apt-get install -y "postgresql-$(ls /usr/lib/postgresql | sort -n | tail -1)-pgvector"
       - run: pnpm nx run-many -t rust:format-check rust:licenses rust:check rust:test -p agent-rust --parallel=1 --skip-nx-cache
       - run: pnpm nx run agent-rust:rust:conformance
       - run: pnpm nx run agent-rust:rust:server-conformance
