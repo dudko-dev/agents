@@ -366,12 +366,14 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   of the other kind forgotten with its tokens, `cimd` refusing a server without support before
   anything is registered), PKCE (S256), the single-use `state`, the `iss` check of RFC 9207, the
   resource indicator, refresh-token rotation (before the connect when the token has expired, and
-  once on a 401 mid-session), a 403 `insufficient_scope` failing the call instead of starting a
-  sign-in. Everything it keeps is in an `McpOAuthStorage` the host gives (the Flutter package's
-  vault), under the server's origin, path and query - a token is never sent to another server;
-  https only (a loopback host aside), for the server and every OAuth endpoint. Nothing navigates:
-  `needsAuthorization` and `authorizationUrl` tell the host to open the page, and
-  `finishMcpOAuth` takes what came back.
+  once on a 401 mid-session; one renewal of a server at a time in one tab or process - several on
+  one store take no lock, they read the tokens again before a refresh and compare before a delete),
+  tokens and the registered client bound to the authorization server that issued them, a 403
+  `insufficient_scope` failing the call instead of starting a sign-in. Everything it keeps is in an
+  `McpOAuthStorage` the host gives (the Flutter package's vault), under the server's origin, path
+  and query - a token is never sent to another server; https only (a loopback host aside), for the
+  server and every OAuth endpoint. Nothing navigates: `needsAuthorization` and `authorizationUrl`
+  tell the host to open the page, and `finishMcpOAuth` takes what came back.
 - **MCP enterprise-managed authorization** (`McpEnterpriseOAuthProvider`, `EnterpriseIdpOptions`,
   `EnterpriseOAuthError`, `createClientAssertion`, `requestIdJag`, `enterpriseGrantTarget`; the
   browser core's `mcp/enterprise-oauth.ts`): an MCP server behind the organization's identity

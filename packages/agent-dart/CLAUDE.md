@@ -216,7 +216,11 @@ failed visit - `test/orchestrator_shared_test.dart`, `test/orchestrator_agent_te
 bound, HTTP+SSE's endpoint on the stream's own origin and its 2025-only rule, the request
 deadline, `readOnlyHint` to the gate, the instructions' quoting, caps and
 stages; OAuth's state, PKCE, the token bound to its server, `iss`, https only, `cimd` / `dcr`, the
-refresh before the connect and on a 401 - `test/mcp_test.dart`; MCP skills' entry rules, names,
+refresh before the connect and on a 401 - `test/mcp_test.dart`; one silent renewal at a time,
+the compare before a delete, no turn while a person signs in, the issuer binding and the
+metadata's `issuer`, a forgotten client registered again, the resource by whole path segments, a
+line with no end, the notice stream's least delay and when its attempts start afresh, the HTTP+SSE
+waiter - `test/mcp_guards_test.dart`; MCP skills' entry rules, names,
 caps, file paths, URI and server checks, the consent decision and its key bound to the digests,
 the verified read (size, digest, frontmatter), a person asked before any text enters the context
 (one question per skill and run, nested ones on their own), a refused skill never active, the
