@@ -11,7 +11,8 @@
 //
 // A link to any other host, a link with a path beyond the profile, a bare "@", "t.me/", a word
 // such as "my email is in my profile" - not a contact. A keyword form needs a separator (":" "-")
-// or "@" after the keyword: "telegram support" names no one.
+// or "@" after the keyword: "telegram support" names no one. A bare @name inside a fenced code
+// block is code (`@Injectable`), not a handle; one that closes a backtick span never matched.
 export type ContactKind = 'email' | 'telegram' | 'github'
 
 export interface IReplyContact {
@@ -47,6 +48,9 @@ const KEYWORD_RE = new RegExp(
 )
 // "github" said just before a bare @handle makes it a GitHub one.
 const GITHUB_WORD = /(?:github|git hub|гитхаб)[^\n]{0,24}$/iu
+
+// A fenced code block; an unclosed one runs to the end.
+const FENCE_RE = /```[\s\S]*?(?:```|$)/g
 
 const TELEGRAM_NAME = /^[A-Za-z][A-Za-z0-9_]{3,31}$/
 const GITHUB_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/
@@ -202,7 +206,9 @@ const candidatesOf = (text: string): ICandidate[] => {
     const github = /git|гит/i.test(m[1]!)
     out.push({ at: m.index, contact: github ? githubOf(m[2]!) : telegramOf(m[2]!) })
   }
+  const fences = [...text.matchAll(FENCE_RE)]
   for (const m of text.matchAll(HANDLE_RE)) {
+    if (fences.some((f) => m.index > f.index && m.index < f.index + f[0].length)) continue
     const github = GITHUB_WORD.test(text.slice(0, m.index))
     out.push({ at: m.index, contact: github ? githubOf(m[1]!) : telegramOf(m[1]!) })
   }

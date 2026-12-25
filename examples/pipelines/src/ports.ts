@@ -17,6 +17,7 @@ export const catalogPortOf = (env: Env): ICatalogPort => {
     save: (doc) => catalog().save(doc),
     list: () => catalog().list(),
     pipeline: (name) => catalog().pipeline(name),
+    latestVersion: (name) => catalog().latestVersion(name),
     version: (name, version) => catalog().version(name, version),
     indexRun: (run) => catalog().indexRun(run),
     runs: (o) => catalog().runs(o),

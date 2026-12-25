@@ -558,3 +558,12 @@ test('LimiterDO: a visitor bucket is forgotten once it is full again (an alarm e
   const again = await takeExpiring(storage, 'visitor:user:anon-1', 1, cfg, 100_000)
   assert.ok(again.take && again.state.tokens === 1)
 })
+
+test("GATEWAY_AUTH=visitor: VISITOR_ALLOW_THINKING - a visitor's thinking level, off by default", () => {
+  const allowed = (extra: Record<string, string> = {}) =>
+    (apiConfig({ ...VISITOR, ...extra }).auth as IVisitorAuth).allowThinking ?? false
+  assert.equal(allowed(), false)
+  assert.equal(allowed({ VISITOR_ALLOW_THINKING: 'false' }), false)
+  assert.equal(allowed({ VISITOR_ALLOW_THINKING: 'true' }), true)
+  assert.throws(() => allowed({ VISITOR_ALLOW_THINKING: 'yes please' }), ConfigError)
+})

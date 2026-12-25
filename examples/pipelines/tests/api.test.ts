@@ -8,7 +8,9 @@ import {
   fullDocument,
   minimalDocument,
 } from '../../../packages/agent-web-ui/tests/fixtures/pipeline-documents.ts'
+import { CatalogCore } from '../src/catalog.ts'
 import { ORIGIN, TOKEN, testApi } from './helpers/api.ts'
+import { memoryStorage } from './helpers/sqlite.ts'
 
 // A runnable document: no secrets, known tools.
 const doc = (o: Record<string, unknown> = {}) => ({
@@ -428,4 +430,37 @@ test('schema and capabilities: what an editor needs to know of this executor', a
     (await api.json('/v1/pipelines', { method: 'POST', body: minimalDocument() })).status,
     201,
   )
+})
+
+test('catalog: a lookup by name reads its own rows only, and no document leaves the database', () => {
+  const storage = memoryStorage()
+  const read: object[] = []
+  const exec = storage.sql.exec
+  storage.sql.exec = <T>(query: string, ...bindings: Parameters<typeof exec>[1][]) => {
+    const cursor = exec<T>(query, ...bindings)
+    read.push(...(cursor.toArray() as object[]))
+    return cursor
+  }
+  const catalog = new CatalogCore(storage, () => 7)
+  const save = (o: Record<string, unknown>) => catalog.save(doc(o) as never)
+  save({ title: undefined, nodes: [{ id: 'a' }] })
+  save({ title: 'Second' })
+  save({ name: 'other' })
+  save({ name: 'third' })
+
+  read.length = 0
+  assert.equal(catalog.latestVersion('review'), 2)
+  assert.equal(read.length, 1)
+  read.length = 0
+  const p = catalog.pipeline('review')!
+  // Its own row and its two versions.
+  assert.equal(read.length, 3)
+  assert.ok(read.every((row) => !('document' in row)))
+  assert.deepEqual(p.versions, [
+    { version: 2, createdAt: 7, title: 'Second', nodes: 2 },
+    { version: 1, createdAt: 7, nodes: 1 },
+  ])
+  assert.deepEqual([p.name, p.latestVersion, p.title], ['review', 2, 'Second'])
+  assert.equal(catalog.pipeline('nope'), undefined)
+  assert.equal(catalog.latestVersion('nope'), undefined)
 })

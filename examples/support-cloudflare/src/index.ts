@@ -91,6 +91,7 @@ const swarmFetch = createSwarmFetch({
         env.LIMITER.get(env.LIMITER.idFromName(bucket)).take(bucket, 1, c),
       ),
       take: (key, cap, ends) => counter(env, key).take(key, cap, ends),
+      release: (key) => counter(env, key).release(key),
       turnstile: (token, ip) =>
         verifyTurnstile(
           {

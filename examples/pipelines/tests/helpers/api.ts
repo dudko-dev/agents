@@ -54,6 +54,8 @@ export const testApi = (
     // Make a start of the attempt's Workflow throw (`runId#attempt` -> true), or the run index.
     failStart?: (runId: string, attempt: number) => boolean
     failIndex?: () => boolean
+    // Make putting a run's file throw.
+    failPutFile?: () => boolean
     // The executor's secrets (`PIPELINE_SECRET_<NAME>` values), for the store and run checks.
     secrets?: Record<string, string>
     // The clock of the run objects and the triggers (default: Date.now).
@@ -99,6 +101,7 @@ export const testApi = (
       save: async (d) => catalog.save(d),
       list: async () => catalog.list(),
       pipeline: async (name) => catalog.pipeline(name),
+      latestVersion: async (name) => catalog.latestVersion(name),
       version: async (name, v) => catalog.version(name, v),
       indexRun: async (r) => {
         if (o.failIndex?.()) throw new Error('catalog unavailable')
@@ -116,7 +119,10 @@ export const testApi = (
         startFailed: (attempt, error) => h.startFailed(attempt, error),
         humanAnswer: (nodeId, visit, answer) => h.humanAnswer(nodeId, visit, answer),
         waitingHuman: () => h.waitingHuman(),
-        putFile: (file) => h.putFile(file),
+        putFile: async (file) => {
+          if (o.failPutFile?.()) throw new Error('storage failed: internal detail')
+          return h.putFile(file)
+        },
         stream: async (req) => h.fetch(req),
       }
     },

@@ -60,6 +60,7 @@ export interface ICatalogPort {
   ): Promise<{ ok: true; version: number; created: boolean } | { ok: false; message: string }>
   list(): Promise<IPipelineSummary[]>
   pipeline(name: string): Promise<(IPipelineSummary & { versions: IVersionSummary[] }) | undefined>
+  latestVersion(name: string): Promise<number | undefined>
   version(name: string, version: number): Promise<PipelineDocument | undefined>
   indexRun(run: IRunRecord): Promise<void>
   runs(o: { pipeline?: string; limit: number; waiting?: boolean }): Promise<IRunSummary[]>
@@ -414,7 +415,7 @@ export const createApiHandler = (deps: IApiDeps) => {
         if (!latest && (!Number.isInteger(version) || (version as number) < 1)) {
           throw new HttpError(404, 'not_found', 'no such version')
         }
-        const n = latest ? (await deps.catalog.pipeline(b))?.latestVersion : (version as number)
+        const n = latest ? await deps.catalog.latestVersion(b) : (version as number)
         const doc = n ? await deps.catalog.version(b, n) : undefined
         if (!doc || !n) throw new HttpError(404, 'not_found', 'no such version')
         // GET /v1/pipelines/:name/versions/:v
@@ -455,11 +456,11 @@ export const createApiHandler = (deps: IApiDeps) => {
       // POST /v1/triggers - { name, kind, pipeline, version?, cron?, input? }
       if (!b && method === 'POST') {
         const init = triggerInit(await body())
-        const p = await deps.catalog.pipeline(init.pipeline)
-        if (!p) throw new HttpError(404, 'not_found', 'no such pipeline')
+        const latest = await deps.catalog.latestVersion(init.pipeline)
+        if (!latest) throw new HttpError(404, 'not_found', 'no such pipeline')
         const doc = await deps.catalog.version(
           init.pipeline,
-          init.version === 'latest' ? p.latestVersion : init.version,
+          init.version === 'latest' ? latest : init.version,
         )
         if (!doc) throw new HttpError(404, 'not_found', 'no such version')
         const made = await deps.triggers.create(init, limitsOf(cfg))

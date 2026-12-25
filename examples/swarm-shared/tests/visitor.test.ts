@@ -340,6 +340,7 @@ const setup = (
     config?: Partial<IApiConfig>
     admit?: IGatewayDeps['admit']
     corsAllowHeaders?: IGatewayDeps['corsAllowHeaders']
+    limiter?: IRateLimiter
   } = {},
 ) => {
   const w = world()
@@ -357,7 +358,7 @@ const setup = (
     feed: w.feed,
     log: silent,
     now,
-    rateLimiter: createMemoryRateLimiter(now),
+    rateLimiter: o.limiter ?? createMemoryRateLimiter(now),
     clientIp: (r) => r.headers.get('x-test-ip') ?? o.ip,
     ...(o.admit ? { admit: o.admit } : {}),
     ...(o.corsAllowHeaders ? { corsAllowHeaders: o.corsAllowHeaders } : {}),
@@ -1372,4 +1373,137 @@ test("admit: a platform's own check runs after the credential, the owner and the
   const n = seen.length
   assert.equal((await send(g, ROUTES('alice-s')[1]!, alice)).status, 429)
   assert.equal(seen.length, n)
+})
+
+test("rate: the shared buckets are spent only by a request admit accepted; the caller's own come first", async () => {
+  const order: string[] = []
+  const memory = createMemoryRateLimiter(() => NOW_MS)
+  let refuse: Error | undefined
+  const slow = 0.000_001
+  const g = setup(
+    {
+      rate: {
+        perUser: { capacity: 20, refillPerSecond: slow },
+        perIp: { capacity: 8, refillPerSecond: slow },
+        global: { capacity: 2, refillPerSecond: slow },
+        globalPerDay: 2,
+      },
+    },
+    {
+      ip: '203.0.113.7',
+      limiter: {
+        take: (key, rule) => {
+          order.push(key)
+          return memory.take(key, rule)
+        },
+      },
+      admit: async () => {
+        order.push('admit')
+        if (refuse) throw refuse
+      },
+    },
+  )
+  const alice = bearer(await tokenFor('alice'))
+  const msg = async () => (await send(g, ROUTES('alice-s')[1]!, alice)).status
+  // Refused by admit (its own refusal, or a failure of it): nothing of the shared buckets is taken.
+  refuse = new HttpError(403, 'turnstile_required', 'check')
+  for (let i = 0; i < 4; i++) assert.equal(await msg(), 403)
+  refuse = new Error('store down')
+  assert.equal(await msg(), 503)
+  assert.deepEqual(order.slice(0, 3), ['user:alice', 'ip:203.0.113.7', 'admit'])
+  assert.deepEqual(
+    order.filter((k) => k.startsWith('all:')),
+    [],
+  )
+  // So both of the shared tokens are still there for requests admit accepts.
+  refuse = undefined
+  order.length = 0
+  assert.equal(await msg(), 202)
+  assert.deepEqual(order, ['user:alice', 'ip:203.0.113.7', 'admit', 'all:minute', 'all:day'])
+  assert.equal(await msg(), 202)
+  assert.equal(await msg(), 429)
+  // Over the address' own bucket (8, all taken now): neither admit nor a shared bucket is asked.
+  order.length = 0
+  assert.equal(await msg(), 429)
+  assert.deepEqual(order, ['user:alice', 'ip:203.0.113.7'])
+})
+
+test('rate: a request a shared bucket refuses gives back what admit counted for it', async () => {
+  let given = 0
+  let giveFails = false
+  let sharedDown = false
+  const memory = createMemoryRateLimiter(() => NOW_MS)
+  const g = setup(
+    { rate: { global: { capacity: 1, refillPerSecond: 0.000_001 } } },
+    {
+      limiter: {
+        take: (key, rule) => {
+          if (sharedDown && key.startsWith('all:')) throw new Error('limiter down')
+          return memory.take(key, rule)
+        },
+      },
+      admit: async () => async () => {
+        given += 1
+        if (giveFails) throw new Error('counter at 10.0.0.7 is down')
+      },
+    },
+  )
+  const alice = bearer(await tokenFor('alice'))
+  const msg = () => send(g, ROUTES('alice-s')[1]!, alice)
+  const written = () => g.calls.filter((c) => c.name === 'message').length
+  assert.equal((await msg()).status, 202)
+  assert.equal(given, 0, 'an accepted request keeps its count')
+  const refused = await msg()
+  assert.equal(refused.status, 429)
+  assert.ok(Number(refused.headers.get('retry-after')) >= 1)
+  assert.equal(given, 1)
+  // A give-back that fails leaves the refusal as it is.
+  giveFails = true
+  const still = await msg()
+  assert.equal(still.status, 429)
+  assert.doesNotMatch(await still.text(), /10\.0\.0\.7|counter/)
+  assert.equal(given, 2)
+  // The shared limiter unreachable: refused (503), given back too.
+  giveFails = false
+  sharedDown = true
+  assert.equal((await msg()).status, 503)
+  assert.equal(given, 3)
+  assert.equal(written(), 1)
+})
+
+test("thinking: a visitor's is ignored unless the operator allows it; an operator's is kept", async () => {
+  const firstOf = (g: ReturnType<typeof setup>): Record<string, unknown> => {
+    const c = g.calls.at(-1)!
+    return c.args[0] as Record<string, unknown>
+  }
+  const msg = (g: ReturnType<typeof setup>, headers: Record<string, string>, body: object) =>
+    g.call('/sessions/alice-s/messages', {
+      method: 'POST',
+      headers: jsonOf(headers),
+      body: JSON.stringify(body),
+    })
+  const create = (g: ReturnType<typeof setup>, headers: Record<string, string>) =>
+    g.call('/sessions', {
+      method: 'POST',
+      headers: jsonOf(headers),
+      body: JSON.stringify({ message: 'hi', thinking: 'max' }),
+    })
+  const alice = bearer(await tokenFor('alice'))
+  const off = setup()
+  assert.equal((await msg(off, alice, { text: 'hi', thinking: 'max' })).status, 202)
+  assert.equal(off.calls.at(-1)!.name, 'message')
+  assert.equal(firstOf(off).thinking, undefined)
+  // Ignored, not judged: a level nobody knows is no error either.
+  assert.equal((await msg(off, alice, { text: 'hi', thinking: 'bogus' })).status, 202)
+  assert.equal((await create(off, alice)).status, 201)
+  assert.equal(off.calls.at(-1)!.name, 'create')
+  assert.equal(firstOf(off).thinking, undefined)
+  assert.equal((await msg(off, bearer(OPERATOR), { text: 'hi', thinking: 'max' })).status, 202)
+  assert.equal(firstOf(off).thinking, 'max')
+  const on = setup({ allowThinking: true })
+  assert.equal((await msg(on, alice, { text: 'hi', thinking: 'max' })).status, 202)
+  assert.equal(firstOf(on).thinking, 'max')
+  assert.equal((await msg(on, alice, { text: 'hi', thinking: 'bogus' })).status, 400)
+  assert.equal((await create(on, alice)).status, 201)
+  assert.equal(firstOf(on).thinking, 'max')
 })

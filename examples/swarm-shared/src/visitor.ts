@@ -85,6 +85,10 @@ export interface IVisitorAuth {
   }
   // A visitor's message (create, message) is at most this long - below the API's messageMaxChars.
   messageMaxChars?: number
+  // Whether a visitor's message may ask for a thinking level (`"thinking"`): a higher one costs the
+  // operator more per turn. Default: no - the field is ignored and the agent's configuration
+  // decides.
+  allowThinking?: boolean
   // Which parked items a visitor may answer, by kind (answers.ts). Default: none - an approval
   // gates a tool call the visitor's own message asked for, and a `tool` answer IS a tool's output
   // (deferResult): both are the operator's unless listed here. Operators answer every kind.
@@ -93,8 +97,10 @@ export interface IVisitorAuth {
   // user, per client address (an IPv6 address by its /64), per network (an IPv6 address by its
   // /48; an IPv4 address is its own network, so that rule adds nothing for it), and across ALL
   // visitors (`global`, and `globalPerDay`: a day's budget as a bucket that refills over a day) -
-  // the caps an anonymous visitor cannot reset with a new cookie. Over a rule: 429 with
-  // Retry-After, the request goes no further. A limiter that cannot be reached refuses (503).
+  // the caps an anonymous visitor cannot reset with a new cookie. The first three are the caller's
+  // own and are taken before a platform's admission (IGatewayDeps.admit); the two shared ones only
+  // for a request it accepted. Over a rule: 429 with Retry-After, the request goes no further. A
+  // limiter that cannot be reached refuses (503).
   rate?: {
     perUser?: IRateRule
     perIp?: IRateRule
@@ -258,6 +264,7 @@ export interface IVisitorSettings {
   clockSkewSeconds: number
   anonymous?: { cookieName: string; ttlSeconds: number; sameSite: 'Strict' | 'Lax' | 'None' }
   messageMaxChars?: number
+  allowThinking: boolean
   answerKinds: ParkedKind[]
   rate: {
     perUser?: IRateRule
@@ -334,6 +341,7 @@ export const visitorSettings = (a: IVisitorAuth): IVisitorSettings => {
     clockSkewSeconds,
     ...(anonymous ? { anonymous } : {}),
     ...(a.messageMaxChars !== undefined ? { messageMaxChars: a.messageMaxChars } : {}),
+    allowThinking: a.allowThinking === true,
     answerKinds,
     rate: {
       ...(a.rate?.perUser ? { perUser: a.rate.perUser } : {}),
