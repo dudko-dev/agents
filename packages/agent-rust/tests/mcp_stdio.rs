@@ -399,6 +399,41 @@ async fn guard_stdio_a_request_never_answered_fails_at_its_deadline_a_connect_at
 }
 
 #[tokio::test]
+async fn guard_stdio_a_call_given_up_midway_leaves_no_half_line_in_the_pipe() {
+    let t = transport(&[], |cfg| cfg.request_timeout_ms = 5_000);
+    t.connect(McpProtocolMode::Legacy, None).await.unwrap();
+    t.request(
+        "tools/call",
+        call("pause", json!({"ms": 600})),
+        Default::default(),
+    )
+    .await
+    .unwrap();
+    // More than a pipe holds while the server reads nothing: the write is still going when
+    // the call is dropped.
+    let large = t.request(
+        "tools/call",
+        call("echo", json!({"text": "x".repeat(1024 * 1024)})),
+        Default::default(),
+    );
+    assert!(
+        tokio::time::timeout(Duration::from_millis(100), large)
+            .await
+            .is_err()
+    );
+    let next = t
+        .request(
+            "tools/call",
+            call("echo", json!({"text": "next"})),
+            Default::default(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(next["content"][0]["text"], "next");
+    t.close().await;
+}
+
+#[tokio::test]
 async fn guard_stdio_close_ends_a_process_that_ignores_its_stdin_closing() {
     let c = connect(server(&[("STDIO_STUBBORN", "1")])).await;
     assert!(c.results()[0].connected, "{:?}", c.results()[0].error);

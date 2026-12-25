@@ -15,7 +15,7 @@ use crate::mcp::enterprise::{McpEnterpriseOAuthProvider, McpEnterpriseTransportA
 use crate::mcp::listen::{McpListenOpen, McpListenSupervisor};
 use crate::mcp::oauth::{
     McpAuthOptions, McpAuthResult, McpOAuthProvider, McpOAuthTransportAuth,
-    assert_secure_oauth_url, mcp_auth,
+    assert_secure_oauth_url, mcp_auth_after,
 };
 use crate::mcp::sampling::{McpRoot, McpSampler, McpSamplingOptions, check_mcp_roots};
 use crate::mcp::shared::{
@@ -589,16 +589,18 @@ async fn http_parts(
                     }));
                 }
                 McpAuth::OAuth(p) => {
-                    let held_refresh = || async {
-                        let tokens = p.tokens().await.ok().flatten();
-                        tokens.is_some_and(|t| t.get("refresh_token").is_some_and(Value::is_string))
-                    };
-                    if p.is_access_token_expired().await? && held_refresh().await {
+                    // Read before the expiry check: a renewal made meanwhile then shows as a
+                    // change.
+                    let held = p.tokens().await.ok().flatten().unwrap_or_default();
+                    if p.is_access_token_expired().await?
+                        && held.get("refresh_token").is_some_and(Value::is_string)
+                    {
                         let refresh = McpAuthOptions {
                             refresh_only: true,
                             ..Default::default()
                         };
-                        match mcp_auth(p, client, refresh).await {
+                        let stale = held.get("access_token").and_then(Value::as_str);
+                        match mcp_auth_after(p, client, refresh, stale).await {
                             Ok(McpAuthResult::Authorized) => {}
                             Ok(McpAuthResult::Redirect) => log(
                                 "info",

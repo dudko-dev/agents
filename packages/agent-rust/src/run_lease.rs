@@ -158,7 +158,8 @@ struct HeldState {
     stopped: bool,
 }
 
-/// A lease this run holds: renewed until `release`, cancelling `cancel` the moment it is lost.
+/// A lease this run holds: renewed until `release` (or until it is dropped), cancelling `cancel`
+/// the moment it is lost.
 pub(crate) struct HeldRunLease {
     pub owner: String,
     run_id: String,
@@ -188,26 +189,46 @@ impl HeldRunLease {
         }
     }
 
+    /// Stop renewing. `true` the first time, while the lease is still ours to release: a lease
+    /// that is lost is not, another worker may hold it now.
+    fn stop_renewing(&self) -> bool {
+        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        if state.stopped {
+            return false;
+        }
+        state.stopped = true;
+        state.listeners.clear();
+        self.stop.cancel();
+        state.lost.is_none()
+    }
+
     /// Stop renewing and give the lease up. Never fails: a failed release goes to `log`.
     pub async fn release(&self, log: &(dyn Fn(String) + Send + Sync)) {
-        {
-            let mut state = self.state.lock().unwrap();
-            if state.stopped {
-                return;
-            }
-            state.stopped = true;
-            state.listeners.clear();
-            self.stop.cancel();
-            // A lease that is lost is not ours to release: another worker may hold it now.
-            if state.lost.is_some() {
-                return;
-            }
+        if !self.stop_renewing() {
+            return;
         }
         if let Err(err) = self.lease.release(&self.run_id, &self.owner).await {
             log(format!(
                 "[lease] release of run {} threw: {err}",
                 self.run_id
             ));
+        }
+    }
+}
+
+/// A run given up on (its future dropped) never gets to `release`: the renewing stops here and
+/// the lease is given up, best-effort - failing that, it runs out by itself.
+impl Drop for HeldRunLease {
+    fn drop(&mut self) {
+        if !self.stop_renewing() {
+            return;
+        }
+        if let Ok(runtime) = tokio::runtime::Handle::try_current() {
+            let (lease, run_id, owner) =
+                (self.lease.clone(), self.run_id.clone(), self.owner.clone());
+            runtime.spawn(async move {
+                let _ = lease.release(&run_id, &owner).await;
+            });
         }
     }
 }
@@ -241,7 +262,7 @@ fn lose(
 }
 
 /// Take the run's lease, or fail with a lease error (`lost: false`) - before anything of the run
-/// happens. Then renew it every `ttl_ms / 3` until `release`.
+/// happens. Then renew it every `ttl_ms / 3` until `release` or the drop.
 pub(crate) async fn hold_run_lease(
     resolved: &ResolvedRunLease,
     run_id: &str,
@@ -469,8 +490,10 @@ impl RunLease for OwnedLease {
 mod tests {
     use super::*;
     use crate::agent::{JournalToolEntry, MemoryRunStore, RunStatus};
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
-    struct Lease(bool);
+    /// Whether renews keep it, and how often it was released.
+    struct Lease(bool, Arc<AtomicUsize>);
 
     #[async_trait]
     impl RunLease for Lease {
@@ -481,13 +504,18 @@ mod tests {
             Ok(self.0)
         }
         async fn release(&self, _: &str, _: &str) -> Result<()> {
+            self.1.fetch_add(1, Ordering::SeqCst);
             Ok(())
         }
     }
 
     async fn held(keeps: bool) -> Arc<HeldRunLease> {
+        held_counting(keeps, Arc::default()).await
+    }
+
+    async fn held_counting(keeps: bool, released: Arc<AtomicUsize>) -> Arc<HeldRunLease> {
         let resolved = ResolvedRunLease {
-            lease: Arc::new(Lease(keeps)),
+            lease: Arc::new(Lease(keeps, released)),
             ttl_ms: 1_000,
             owner: "worker-1".into(),
         };
@@ -502,6 +530,16 @@ mod tests {
             assert!(held.lost().is_some());
         }
         held
+    }
+
+    #[tokio::test]
+    async fn guard_a_dropped_hold_releases_the_lease_only_while_it_is_ours() {
+        for keeps in [true, false] {
+            let released = Arc::new(AtomicUsize::new(0));
+            drop(held_counting(keeps, released.clone()).await);
+            tokio::time::sleep(Duration::from_millis(20)).await;
+            assert_eq!(released.load(Ordering::SeqCst), usize::from(keeps));
+        }
     }
 
     fn snapshot() -> RunSnapshot {

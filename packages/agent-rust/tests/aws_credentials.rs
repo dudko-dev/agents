@@ -616,6 +616,47 @@ async fn the_cache_asks_again_only_near_the_expiry() {
     }
 }
 
+/// Answers once, then every fetch fails.
+struct Once {
+    calls: AtomicU32,
+    lasts: Duration,
+}
+
+#[async_trait::async_trait]
+impl AwsCredentialProvider for Once {
+    async fn provide(&self) -> dudko_agent::Result<ProvidedCredentials> {
+        if self.calls.fetch_add(1, Ordering::SeqCst) > 0 {
+            return Err(dudko_agent::Error::msg("the endpoint is down"));
+        }
+        Ok(ProvidedCredentials {
+            credentials: AwsCredentials {
+                access_key_id: "AKIDONCE".into(),
+                secret_access_key: SECRET.into(),
+                session_token: None,
+            },
+            expires_at: Some(SystemTime::now() + self.lasts),
+        })
+    }
+}
+
+#[tokio::test]
+async fn the_cache_keeps_what_it_holds_until_it_expires_when_a_refresh_fails() {
+    // Inside the window where it asks again, and not yet expired.
+    let inner = Arc::new(Once {
+        calls: AtomicU32::new(0),
+        lasts: Duration::from_millis(1_500),
+    });
+    let cached = CachedCredentials::new(inner.clone());
+    for _ in 0..3 {
+        let held = cached.provide().await.unwrap();
+        assert_eq!(held.credentials.access_key_id, "AKIDONCE");
+    }
+    assert_eq!(inner.calls.load(Ordering::SeqCst), 3, "asked each time");
+    tokio::time::sleep(Duration::from_millis(1_600)).await;
+    let err = cached.provide().await.unwrap_err();
+    assert!(err.to_string().contains("the endpoint is down"), "{err}");
+}
+
 #[tokio::test]
 async fn the_chain_asks_in_the_sdks_order_and_says_why_it_found_nothing() {
     let h = home("chain");

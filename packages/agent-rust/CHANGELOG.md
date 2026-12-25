@@ -1,5 +1,36 @@
 # Changelog
 
+## Unreleased
+
+- MCP OAuth: stored tokens and the registered client name the authorization server that issued
+  them (`issuer`, as the MCP SDK stamps it) and are used with that server only; after a discovery
+  that names another one they are read as absent. Records saved before this are bound to the
+  authorization server of the discovery stored with them - nobody has to sign in again for the
+  change itself. Authorization server metadata must now name the issuer it was read for (RFC 8414
+  section 3.3): metadata with no `issuer`, or another one, is refused. For an issuer with a path,
+  the root well-known document is taken only when it names that issuer.
+- MCP OAuth, parallel calls with an expired token: renewals of one store and server take turns
+  in the process, as in the Node and Dart cores, and the tokens are read again inside the turn -
+  a call whose token was replaced meanwhile uses the new one. A refused refresh token removes
+  stored tokens only while they still hold it; a token request finishes when the call that started
+  it is cancelled; a turn is given up after 30 s (that call fails, the request goes on and its
+  answer is stored); none is held while a person signs in; `reset` waits for the turn.
+- MCP, enterprise-managed authorization: parallel refusals of one token ask for one grant, and the
+  redaction of the grant in flight is kept per call.
+- `McpTransportAuth` gains `unauthorized_after(sent, challenge)` and `McpOAuthStorage` gains
+  `location()`, both with defaults. `FileOAuthStorage` answers `location()` with its path, so two
+  of them on one file take turns.
+- MCP over stdio: a message is written whole by a task that owns the server's stdin, so a call
+  given up midway leaves no half line in the pipe.
+- A run whose future is dropped stops renewing its run lease and gives it up.
+- The model providers' default HTTP client follows no redirect (a request carries the API key):
+  a 3xx is an error that names where it pointed. A `HttpSettings::client` of your own keeps its
+  own redirect policy.
+- A subagent in a worker sends with its config's `http.client` instead of a new default one, on
+  the calling run's runtime.
+- Amazon Bedrock: when fetching new AWS credentials ahead of the expiry fails, the held ones are
+  used until they expire.
+
 ## 0.4.1
 
 _2026-12-25_

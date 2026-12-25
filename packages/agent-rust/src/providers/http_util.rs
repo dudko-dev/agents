@@ -57,7 +57,8 @@ pub fn error_message_of(body: &str, status: u16) -> String {
     }
 }
 
-/// How a provider sends its requests.
+/// How a provider sends its requests. The default client follows no redirect: a request carries
+/// the API key, which stays with the address it was configured for.
 #[derive(Clone)]
 pub struct HttpSettings {
     pub client: reqwest::Client,
@@ -69,10 +70,46 @@ pub struct HttpSettings {
 impl Default for HttpSettings {
     fn default() -> Self {
         HttpSettings {
-            client: reqwest::Client::new(),
+            client: reqwest::Client::builder()
+                .redirect(reqwest::redirect::Policy::none())
+                .build()
+                .expect("an HTTP client that follows no redirect"),
             max_retries: DEFAULT_MAX_RETRIES,
             retry_base_ms: 2000,
         }
+    }
+}
+
+thread_local! {
+    /// On a subagent's worker thread: the host's runtime, where its requests are sent.
+    static SEND_ON: std::cell::RefCell<Option<tokio::runtime::Handle>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// The runtime this thread's requests are sent on: the one [`send_on`] named, else the current.
+pub(crate) fn sending_runtime() -> tokio::runtime::Handle {
+    SEND_ON
+        .with_borrow(Clone::clone)
+        .unwrap_or_else(tokio::runtime::Handle::current)
+}
+
+/// Send this thread's requests on `runtime`. A pooled connection belongs to the runtime that
+/// opened it, and a worker's runtime ends with its run while the host's client lives on.
+pub(crate) fn send_on(runtime: tokio::runtime::Handle) {
+    SEND_ON.set(Some(runtime));
+}
+
+/// Send `req` (see [`send_on`]). Dropping the future drops the request either way.
+async fn send(req: reqwest::RequestBuilder) -> std::result::Result<reqwest::Response, String> {
+    let failed = |e: reqwest::Error| e.without_url().to_string();
+    let Some(runtime) = SEND_ON.with_borrow(Clone::clone) else {
+        return req.send().await.map_err(failed);
+    };
+    let mut task = tokio::task::JoinSet::new();
+    task.spawn_on(req.send(), &runtime);
+    match task.join_next().await {
+        Some(Ok(sent)) => sent.map_err(failed),
+        _ => Err("the calling runtime stopped".to_string()),
     }
 }
 
@@ -101,10 +138,11 @@ pub async fn post_json(
         }
         let sent = tokio::select! {
             _ = cancel.cancelled() => return Err(Error::aborted()),
-            r = req.body(encoded.clone()).send() => r,
+            r = send(req.body(encoded.clone())) => r,
         };
         let (err, wait) = match sent {
             Ok(res) if res.status().is_success() => return Ok(res),
+            Ok(res) if res.status().is_redirection() => return Err(redirected(url, &res)),
             Ok(res) => {
                 let status = res.status().as_u16();
                 let wait = retry_delay(Some(res.headers()), attempt, http.retry_base_ms);
@@ -119,7 +157,7 @@ pub async fn post_json(
             }
             Err(e) => (
                 Error::Api {
-                    message: format!("Cannot connect to API: {}", e.without_url()),
+                    message: format!("Cannot connect to API: {e}"),
                     status: None,
                     body: None,
                     url: url.to_string(),
@@ -135,6 +173,32 @@ pub async fn post_json(
             _ = tokio::time::sleep(wait) => {}
         }
         attempt += 1;
+    }
+}
+
+/// The error of a redirect: where it points, without a query or a user in it.
+fn redirected(url: &str, res: &reqwest::Response) -> Error {
+    let status = res.status().as_u16();
+    let to = res
+        .headers()
+        .get(reqwest::header::LOCATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|location| res.url().join(location).ok())
+        .map(|mut to| {
+            to.set_query(None);
+            to.set_fragment(None);
+            let _ = to.set_username("");
+            let _ = to.set_password(None);
+            format!(" to {to}")
+        })
+        .unwrap_or_default();
+    Error::Api {
+        message: format!(
+            "The API answered with a redirect (HTTP {status}){to}, which is not followed: the request carries the API key. Set the base URL to the address the API answers at."
+        ),
+        status: Some(status),
+        body: None,
+        url: url.to_string(),
     }
 }
 
