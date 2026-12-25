@@ -557,8 +557,50 @@ pub enum PatchPlan {
     Apply(SavePlan),
 }
 
+/// Ids in reading order, each knowing the one after it: putting one in costs no walk of them.
+struct Order<'a> {
+    first: Option<&'a str>,
+    next: HashMap<&'a str, Option<&'a str>>,
+}
+
+impl<'a> Order<'a> {
+    fn new(ids: impl DoubleEndedIterator<Item = &'a str>) -> Self {
+        let mut order = Order {
+            first: None,
+            next: HashMap::new(),
+        };
+        for id in ids.rev() {
+            order.next.insert(id, order.first.replace(id));
+        }
+        order
+    }
+
+    fn contains(&self, id: &str) -> bool {
+        self.next.contains_key(id)
+    }
+
+    /// Put `id` after `after` (none: first). `false`: `after` is not here.
+    fn insert(&mut self, id: &'a str, after: Option<&str>) -> bool {
+        let following = match after {
+            None => self.first.replace(id),
+            Some(after) => match self.next.get_mut(after) {
+                Some(next) => next.replace(id),
+                None => return false,
+            },
+        };
+        self.next.insert(id, following);
+        true
+    }
+
+    fn ids(&self) -> impl Iterator<Item = &'a str> {
+        std::iter::successors(self.first, |id| self.next.get(id).copied().flatten())
+    }
+}
+
 /// The plan of `messages.patchChat`. `stored` is the live chat of this id (none: absent or
-/// deleted).
+/// deleted), with every live message's `msg_id` and `ord`. Its `json` and `refs` are read only of
+/// the messages the patch puts: a backend may leave those of the others empty
+/// ([`Value::Null`], no refs) and not read them.
 pub fn plan_patch(stored: Option<&StoredChat>, patch: &PatchChat) -> StorageResult<PatchPlan> {
     let mut given = HashSet::new();
     for p in &patch.put {
@@ -594,31 +636,25 @@ pub fn plan_patch(stored: Option<&StoredChat>, patch: &PatchChat) -> StorageResu
     }
     let removed: HashSet<&str> = patch.remove.iter().map(Id::as_str).collect();
     // The view: what is stored without the removed, each new message right after its `after`.
-    let mut view: Vec<&str> = stored
-        .messages
-        .iter()
-        .map(|m| m.msg_id.as_str())
-        .filter(|id| !removed.contains(id))
-        .collect();
+    let mut order = Order::new(
+        stored
+            .messages
+            .iter()
+            .map(|m| m.msg_id.as_str())
+            .filter(|id| !removed.contains(id)),
+    );
     for p in &patch.put {
         let id = p.message.id().as_str();
-        if view.contains(&id) {
-            continue;
+        if !order.contains(id) && !order.insert(id, p.after.as_ref().map(Id::as_str)) {
+            return Ok(PatchPlan::Stale);
         }
-        let at = match &p.after {
-            None => 0,
-            Some(after) => match view.iter().position(|v| *v == after.as_str()) {
-                Some(i) => i + 1,
-                None => return Ok(PatchPlan::Stale),
-            },
-        };
-        view.insert(at, id);
     }
-    let misplaced = patch.put.iter().any(|p| {
-        let at = view.iter().position(|v| *v == p.message.id().as_str());
-        let before = at.and_then(|i| i.checked_sub(1)).map(|i| view[i]);
-        before != p.after.as_ref().map(Id::as_str)
-    });
+    let view: Vec<&str> = order.ids().collect();
+    let before: HashMap<&str, &str> = view.windows(2).map(|w| (w[1], w[0])).collect();
+    let misplaced = patch
+        .put
+        .iter()
+        .any(|p| before.get(p.message.id().as_str()).copied() != p.after.as_ref().map(Id::as_str));
     if misplaced {
         return Ok(PatchPlan::Stale);
     }
@@ -671,4 +707,315 @@ pub fn plan_patch(stored: Option<&StoredChat>, patch: &PatchChat) -> StorageResu
         header: header_needed.then_some(header),
         order: view.into_iter().map(String::from).collect(),
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    /// [`plan_patch`] as it was: the view is a list, searched for every message of the patch,
+    /// and `stored` is the whole chat. What the plan must still say.
+    fn whole_plan(stored: Option<&StoredChat>, patch: &PatchChat) -> StorageResult<PatchPlan> {
+        let mut given = HashSet::new();
+        for p in &patch.put {
+            if p.message.is_remote() {
+                return Err(StorageError::invalid("a remote message cannot be put"));
+            }
+            if !given.insert(p.message.id().as_str()) {
+                return Err(StorageError::invalid(format!(
+                    "two messages have the id {}",
+                    p.message.id()
+                )));
+            }
+        }
+        if let Some(id) = patch.remove.iter().find(|id| given.contains(id.as_str())) {
+            return Err(StorageError::invalid(format!(
+                "{id} is both put and removed"
+            )));
+        }
+        let Some(stored) = stored.filter(|s| s.change_seq == patch.since) else {
+            return Ok(PatchPlan::Stale);
+        };
+        let live: HashMap<&str, &StoredMessage> = stored
+            .messages
+            .iter()
+            .map(|m| (m.msg_id.as_str(), m))
+            .collect();
+        if patch
+            .remove
+            .iter()
+            .any(|id| !live.contains_key(id.as_str()))
+        {
+            return Ok(PatchPlan::Stale);
+        }
+        let removed: HashSet<&str> = patch.remove.iter().map(Id::as_str).collect();
+        let mut view: Vec<&str> = stored
+            .messages
+            .iter()
+            .map(|m| m.msg_id.as_str())
+            .filter(|id| !removed.contains(id))
+            .collect();
+        for p in &patch.put {
+            let id = p.message.id().as_str();
+            if view.contains(&id) {
+                continue;
+            }
+            let at = match &p.after {
+                None => 0,
+                Some(after) => match view.iter().position(|v| *v == after.as_str()) {
+                    Some(i) => i + 1,
+                    None => return Ok(PatchPlan::Stale),
+                },
+            };
+            view.insert(at, id);
+        }
+        let misplaced = patch.put.iter().any(|p| {
+            let at = view.iter().position(|v| *v == p.message.id().as_str());
+            let before = at.and_then(|i| i.checked_sub(1)).map(|i| view[i]);
+            before != p.after.as_ref().map(Id::as_str)
+        });
+        if misplaced {
+            return Ok(PatchPlan::Stale);
+        }
+        let have: Vec<Option<f64>> = view.iter().map(|id| live.get(id).map(|m| m.ord)).collect();
+        let (ords, renumbered) = place_ords(&have);
+        if renumbered {
+            return Ok(PatchPlan::Stale);
+        }
+        let puts: HashMap<&str, &PatchChatMessage> = patch
+            .put
+            .iter()
+            .map(|p| (p.message.id().as_str(), p))
+            .collect();
+        let write = view
+            .iter()
+            .zip(&ords)
+            .filter_map(|(id, &ord)| {
+                let p = puts.get(id)?;
+                let same = live.get(id).is_some_and(|prev| {
+                    json_eq(&prev.json, p.message.json()) && prev.refs == p.blob_refs
+                });
+                (!same).then(|| MessageWrite {
+                    msg_id: id.to_string(),
+                    ord,
+                    json: p.message.json().clone(),
+                    refs: Some(p.blob_refs.clone()),
+                })
+            })
+            .collect::<Vec<_>>();
+        let mut remove: Vec<String> = patch.remove.iter().map(|id| id.to_string()).collect();
+        remove.sort();
+        remove.dedup();
+        let header = HeaderWrite {
+            title: patch.title.clone(),
+            created_at: patch.created_at,
+            content_at: stored.content_at.max(patch.content_at),
+            usage: patch.usage.clone(),
+            source: patch.source.clone(),
+        };
+        let header_needed =
+            header_differs(stored, &header) || !remove.is_empty() || !write.is_empty();
+        Ok(PatchPlan::Apply(SavePlan {
+            merged: false,
+            blobs: patch
+                .put
+                .iter()
+                .flat_map(|p| p.blob_refs.iter().cloned())
+                .collect(),
+            remove,
+            write,
+            header: header_needed.then_some(header),
+            order: view.into_iter().map(String::from).collect(),
+        }))
+    }
+
+    struct Dice(u64);
+
+    impl Dice {
+        fn below(&mut self, n: u64) -> u64 {
+            self.0 ^= self.0 << 13;
+            self.0 ^= self.0 >> 7;
+            self.0 ^= self.0 << 17;
+            self.0 % n
+        }
+
+        fn one_in(&mut self, n: u64) -> bool {
+            self.below(n) == 0
+        }
+    }
+
+    fn name(n: u64) -> String {
+        format!("msg-{n}")
+    }
+
+    fn said(id: &str, text: u64) -> Value {
+        json!({"id": id, "role": "user", "content": format!("text {text}")})
+    }
+
+    fn refs(dice: &mut Dice) -> BTreeSet<BlobHash> {
+        (0..dice.below(3))
+            .filter(|_| dice.one_in(2))
+            .map(|i| BlobHash::of(&[i as u8]))
+            .collect()
+    }
+
+    fn millis(ms: u64) -> Millis {
+        Millis::new(ms as i64).unwrap()
+    }
+
+    /// A chat and a patch of it: most patches are of the chat as it is, some are stale in one of
+    /// the ways a patch can be, some are refused.
+    fn case(dice: &mut Dice) -> (StoredChat, PatchChat) {
+        let mut ids: Vec<u64> = Vec::new();
+        for _ in 0..dice.below(9) {
+            let id = dice.below(12);
+            if !ids.contains(&id) {
+                ids.push(id);
+            }
+        }
+        let mut ord = 0.0;
+        let messages: Vec<StoredMessage> = ids
+            .iter()
+            .map(|&i| {
+                // Now and then not strictly increasing: no number is left between two.
+                ord += if dice.one_in(15) { 0.0 } else { 1.0 };
+                StoredMessage {
+                    msg_id: name(i),
+                    ord,
+                    json: said(&name(i), dice.below(2)),
+                    refs: refs(dice),
+                }
+            })
+            .collect();
+        let stored = StoredChat {
+            title: "a".into(),
+            created_at: millis(1),
+            content_at: millis(5),
+            usage: json!({}),
+            source: None,
+            change_seq: 7,
+            messages,
+        };
+        let remove: Vec<Id> = if dice.one_in(3) {
+            (0..1 + dice.below(3))
+                .filter_map(|_| {
+                    let some = !ids.is_empty() && !dice.one_in(6);
+                    let i = if some {
+                        ids[dice.below(ids.len() as u64) as usize]
+                    } else {
+                        dice.below(14)
+                    };
+                    Id::new(name(i)).ok()
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        // The view the window has: put messages go where its list has them.
+        let mut view: Vec<String> = ids
+            .iter()
+            .map(|&i| name(i))
+            .filter(|id| !remove.iter().any(|r| r.as_str() == id))
+            .collect();
+        let mut chosen: Vec<String> = view.iter().filter(|_| dice.one_in(4)).cloned().collect();
+        for _ in 0..dice.below(4) {
+            let id = name(12 + dice.below(8));
+            if !view.contains(&id) {
+                view.insert(dice.below(view.len() as u64 + 1) as usize, id.clone());
+                chosen.push(id);
+            }
+        }
+        chosen.sort_by_key(|id| view.iter().position(|v| v == id));
+        let mut put: Vec<PatchChatMessage> = chosen
+            .iter()
+            .map(|id| {
+                let at = view.iter().position(|v| v == id).unwrap();
+                let was = stored.messages.iter().find(|m| m.msg_id == *id);
+                let (json, blob_refs) = match was {
+                    Some(m) if dice.one_in(2) => (m.json.clone(), m.refs.clone()),
+                    _ => (said(id, dice.below(3)), refs(dice)),
+                };
+                let after = if dice.one_in(12) {
+                    // A place the window is wrong about.
+                    dice.one_in(3)
+                        .then(|| name(dice.below(20)))
+                        .and_then(|n| Id::new(n).ok())
+                } else {
+                    at.checked_sub(1)
+                        .and_then(|i| Id::new(view[i].clone()).ok())
+                };
+                PatchChatMessage {
+                    message: ChatMessage::new(json).unwrap(),
+                    blob_refs,
+                    after,
+                }
+            })
+            .collect();
+        if dice.one_in(10) && put.len() > 1 {
+            let a = dice.below(put.len() as u64) as usize;
+            put.swap(0, a);
+        }
+        if dice.one_in(40) && !put.is_empty() {
+            put.push(put[0].clone());
+        }
+        let patch = PatchChat {
+            id: Id::new("c").unwrap(),
+            since: if dice.one_in(15) { 6 } else { 7 },
+            title: if dice.one_in(3) { "b" } else { "a" }.into(),
+            created_at: millis(1),
+            content_at: millis(dice.below(10)),
+            usage: json!({}),
+            source: None,
+            put,
+            remove,
+        };
+        (stored, patch)
+    }
+
+    /// What a backend that reads no more than it must hands in.
+    fn only_what_is_put(stored: &StoredChat, patch: &PatchChat) -> StoredChat {
+        let mut partial = stored.clone();
+        for message in &mut partial.messages {
+            if !patch
+                .put
+                .iter()
+                .any(|p| p.message.id().as_str() == message.msg_id)
+            {
+                message.json = Value::Null;
+                message.refs = BTreeSet::new();
+            }
+        }
+        partial
+    }
+
+    #[test]
+    fn the_patch_plan_is_the_one_the_whole_chat_gave() {
+        let mut dice = Dice(0x9e37_79b9_7f4a_7c15);
+        let (mut applied, mut wrote, mut stale, mut refused) = (0, 0, 0, 0);
+        for round in 0..20_000 {
+            let (stored, patch) = case(&mut dice);
+            let want = whole_plan(Some(&stored), &patch);
+            match &want {
+                Ok(PatchPlan::Stale) => stale += 1,
+                Ok(PatchPlan::Apply(plan)) => {
+                    applied += 1;
+                    wrote += u32::from(!plan.write.is_empty());
+                }
+                Err(_) => refused += 1,
+            }
+            let want = format!("{want:?}");
+            let whole = plan_patch(Some(&stored), &patch);
+            assert_eq!(format!("{whole:?}"), want, "{round}: {stored:?} {patch:?}");
+            let partial = plan_patch(Some(&only_what_is_put(&stored, &patch)), &patch);
+            assert_eq!(
+                format!("{partial:?}"),
+                want,
+                "{round}: {stored:?} {patch:?}"
+            );
+        }
+        // Every kind of answer was compared, often.
+        assert!(applied > 4000 && wrote > 2000, "{applied} {wrote}");
+        assert!(stale > 2000 && refused > 200, "{stale} {refused}");
+    }
 }

@@ -15,6 +15,7 @@ use super::{
 use crate::storage::BlobHash;
 use crate::storage::checks;
 use async_trait::async_trait;
+use serde_json::Value;
 use std::collections::{BTreeSet, HashMap};
 use tokio_postgres::Row;
 use tokio_postgres::types::Type;
@@ -456,8 +457,15 @@ async fn delete_message(
     Ok(true)
 }
 
-/// The live chat as the saving rules read it.
-async fn stored_chat(tx: &mut Tx, owner: &str, id: &str) -> StorageResult<Option<StoredChat>> {
+/// The live chat as the saving rules read it. For a `patch`, no more than its plan reads: none
+/// of it when the chat is not at the patch's `since` (the plan answers `stale` either way), and
+/// else every message's id and position, but the JSON and the references of those it puts only.
+async fn stored_chat(
+    tx: &mut Tx,
+    owner: &str,
+    id: &str,
+    patch: Option<&PatchChat>,
+) -> StorageResult<Option<StoredChat>> {
     let Some(chat) = tx
         .opt(
             "read a chat",
@@ -469,46 +477,59 @@ async fn stored_chat(tx: &mut Tx, owner: &str, id: &str) -> StorageResult<Option
     else {
         return Ok(None);
     };
+    let change_seq = number(&chat, 5)?;
+    if patch.is_some_and(|patch| patch.since != change_seq) {
+        return Ok(None);
+    }
+    let put: Option<Vec<&str>> =
+        patch.map(|patch| patch.put.iter().map(|p| p.message.id().as_str()).collect());
     let rows = tx
         .query(
             "read messages",
-            "SELECT msg_id, ord, json::text FROM messages WHERE owner_id = $1 \
-             AND chat_id_k = name_key($2) \
-             AND deleted_at IS NULL ORDER BY ord, msg_id",
-            &[(&owner, Type::TEXT), (&id, Type::TEXT)],
+            "SELECT msg_id, ord, CASE WHEN $3::text[] IS NULL OR msg_id = ANY($3) \
+             THEN json::text END FROM messages WHERE owner_id = $1 \
+             AND chat_id_k = name_key($2) AND deleted_at IS NULL ORDER BY ord, msg_id",
+            &[
+                (&owner, Type::TEXT),
+                (&id, Type::TEXT),
+                (&put, Type::TEXT_ARRAY),
+            ],
         )
         .await?;
-    let ids = rows
-        .iter()
-        .map(|row| column(row, 0))
-        .collect::<StorageResult<Vec<String>>>()?;
-    let holders: Vec<String> = ids.iter().map(|m| message_holder(id, m)).collect();
-    let mut refs = held(tx, owner, "message", &holders).await?;
-    let messages = rows
-        .iter()
-        .zip(ids)
-        .zip(&holders)
-        .map(|((row, msg_id), holder)| {
-            Ok(StoredMessage {
-                msg_id,
-                ord: column(row, 1)?,
-                json: json_value(&column::<String>(row, 2)?)?,
-                refs: refs
-                    .remove(holder)
-                    .unwrap_or_default()
-                    .into_iter()
-                    .map(BlobHash::new)
-                    .collect::<StorageResult<BTreeSet<_>>>()?,
-            })
-        })
-        .collect::<StorageResult<Vec<_>>>()?;
+    let mut messages = Vec::with_capacity(rows.len());
+    let mut holders = Vec::new();
+    for row in &rows {
+        let msg_id: String = column(row, 0)?;
+        let json: Option<String> = column(row, 2)?;
+        if json.is_some() {
+            holders.push((messages.len(), message_holder(id, &msg_id)));
+        }
+        messages.push(StoredMessage {
+            msg_id,
+            ord: column(row, 1)?,
+            json: json.map_or(Ok(Value::Null), |json| json_value(&json))?,
+            refs: BTreeSet::new(),
+        });
+    }
+    let names: Vec<String> = holders.iter().map(|(_, holder)| holder.clone()).collect();
+    if !names.is_empty() {
+        let mut refs = held(tx, owner, "message", &names).await?;
+        for (at, holder) in holders {
+            messages[at].refs = refs
+                .remove(&holder)
+                .unwrap_or_default()
+                .into_iter()
+                .map(BlobHash::new)
+                .collect::<StorageResult<_>>()?;
+        }
+    }
     Ok(Some(StoredChat {
         title: text(&chat, 0)?,
         created_at: millis(&chat, 1)?,
         content_at: millis(&chat, 2)?,
         usage: json_value(&column::<String>(&chat, 3)?)?,
         source: optional_text(&chat, 4)?,
-        change_seq: number(&chat, 5)?,
+        change_seq,
         messages,
     }))
 }
@@ -552,7 +573,7 @@ async fn run_plan(tx: &mut Tx, owner: &str, chat_id: &str, plan: &SavePlan) -> S
 
 async fn save(tx: &mut Tx, owner: &str, chat: &SaveChat) -> StorageResult<SavedChat> {
     let id = chat.id.as_str();
-    let stored = stored_chat(tx, owner, id).await?;
+    let stored = stored_chat(tx, owner, id, None).await?;
     let plan = plan_save(stored.as_ref(), chat)?;
     run_plan(tx, owner, id, &plan).await?;
     let rows = tx
@@ -580,7 +601,7 @@ async fn save(tx: &mut Tx, owner: &str, chat: &SaveChat) -> StorageResult<SavedC
 
 async fn patch(tx: &mut Tx, owner: &str, patch: &PatchChat) -> StorageResult<Patched> {
     let id = patch.id.as_str();
-    let stored = stored_chat(tx, owner, id).await?;
+    let stored = stored_chat(tx, owner, id, Some(patch)).await?;
     match plan_patch(stored.as_ref(), patch)? {
         PatchPlan::Stale => Ok(Patched::Stale),
         PatchPlan::Apply(plan) => {

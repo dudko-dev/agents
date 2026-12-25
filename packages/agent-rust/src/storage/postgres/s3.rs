@@ -3,9 +3,11 @@
 //! with its credential sources. No redirect is followed; an error says the method and the status.
 
 use super::bytes::{ByteStore, ByteStoreError, ObjectName, segment};
+use super::files::hashing;
 use crate::providers::aws_credentials::AwsCredentialProvider;
 use crate::providers::bedrock::{amz_date, sign_v4, uri_encode};
 use async_trait::async_trait;
+use reqwest::header::CONTENT_LENGTH;
 use reqwest::{Method, StatusCode, Url};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
@@ -89,6 +91,16 @@ fn sha256_hex(data: &[u8]) -> String {
         let _ = write!(hex, "{byte:02x}");
     }
     hex
+}
+
+/// [`hashing`] for the byte store.
+async fn off_runtime<T: Send + 'static>(
+    len: usize,
+    work: impl FnOnce() -> T + Send + 'static,
+) -> Result<T, ByteStoreError> {
+    hashing(len, work)
+        .await
+        .map_err(|_| invalid("a request could not be signed"))
 }
 
 /// The contents of every `<name>...</name>` of a listing.
@@ -208,6 +220,13 @@ impl S3ByteStore {
             (None, _) => return Err(invalid("the endpoint has no host")),
         };
         let what = method.as_str().to_string();
+        // The body is hashed here once, however many tries it takes, and signing hashes it
+        // again: both off the runtime's threads when it is large.
+        let body = Arc::new(body.to_vec());
+        let hash = {
+            let body = body.clone();
+            off_runtime(body.len(), move || sha256_hex(&body)).await?
+        };
         let mut attempt = 0;
         loop {
             attempt += 1;
@@ -217,25 +236,32 @@ impl S3ByteStore {
                 .provide()
                 .await
                 .map_err(|e| invalid(&e.to_string()))?;
-            let headers = vec![
-                ("host".to_string(), host.clone()),
-                ("x-amz-content-sha256".to_string(), sha256_hex(body)),
-            ];
-            let signed = sign_v4(
-                &what,
-                path,
-                &raw,
-                &headers,
-                body,
-                &self.options.region,
-                "s3",
-                &provided.credentials,
-                &amz_date(SystemTime::now()),
-            );
+            let signed = {
+                let headers = vec![
+                    ("host".to_string(), host.clone()),
+                    ("x-amz-content-sha256".to_string(), hash.clone()),
+                ];
+                let (what, path, raw) = (what.clone(), path.to_string(), raw.clone());
+                let (body, region) = (body.clone(), self.options.region.clone());
+                off_runtime(body.len(), move || {
+                    sign_v4(
+                        &what,
+                        &path,
+                        &raw,
+                        &headers,
+                        &body,
+                        &region,
+                        "s3",
+                        &provided.credentials,
+                        &amz_date(SystemTime::now()),
+                    )
+                })
+                .await?
+            };
             let mut request = self
                 .client
                 .request(method.clone(), url.clone())
-                .header("x-amz-content-sha256", &headers[1].1);
+                .header("x-amz-content-sha256", &hash);
             for (name, value) in signed {
                 request = request.header(name, value);
             }
@@ -243,11 +269,14 @@ impl S3ByteStore {
                 request = request.header("range", range);
             }
             if method == Method::PUT {
-                request = request.body(body.to_vec());
+                request = request.body(body.as_slice().to_vec());
             }
             let answer = request.send().await;
             let again = match &answer {
-                Ok(response) => response.status().is_server_error(),
+                Ok(response) => {
+                    let status = response.status();
+                    status.is_server_error() || status == StatusCode::TOO_MANY_REQUESTS
+                }
                 Err(_) => true,
             };
             if again && attempt < ATTEMPTS {
@@ -393,6 +422,30 @@ impl ByteStore for S3ByteStore {
                     .map(|name| (name.to_string(), size))
             })
             .collect())
+    }
+
+    /// A `HEAD` of the object: a listing costs more.
+    async fn size(&self, object: &ObjectName) -> Result<Option<u64>, ByteStoreError> {
+        let path = self.object_path(object)?;
+        let response = self.send(Method::HEAD, &path, &[], b"", None).await?;
+        match response.status() {
+            StatusCode::NOT_FOUND => return Ok(None),
+            StatusCode::OK => {}
+            status => return Err(Self::refused("HEAD", status)),
+        }
+        // Of the header: `content_length` is of the body, which a `HEAD` has none of.
+        let length = response
+            .headers()
+            .get(CONTENT_LENGTH)
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| value.parse().ok());
+        if length.is_some() {
+            return Ok(length);
+        }
+        let sizes = self
+            .sizes(&object.store, &object.owner, &object.sha256)
+            .await?;
+        Ok(sizes.get(&object.name).copied())
     }
 
     async fn remove(&self, object: &ObjectName) -> Result<(), ByteStoreError> {

@@ -2,6 +2,7 @@
 //! store's one thread.
 
 use super::super::conformance::{CrashPoint, CrashRows};
+use super::super::keys::past_prefix;
 use super::super::rows::RefKind;
 use super::super::*;
 use super::blob_files::BlobFiles;
@@ -13,7 +14,7 @@ use rusqlite::{
 };
 use serde::Deserialize as _;
 use serde_json::Value;
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::fs::File;
 use std::io::{ErrorKind, Read};
 use std::path::{Path, PathBuf};
@@ -613,26 +614,9 @@ pub(super) fn prefixed(query: &mut Query, column: &str, prefix: &str) {
         return;
     }
     query.and(&format!("{column} >= ?"), [text(prefix)]);
-    if let Some(upper) = prefix_upper_bound(prefix) {
+    if let Some(upper) = past_prefix(prefix) {
         query.and(&format!("{column} < ?"), [Sql::Text(upper)]);
     }
-}
-
-/// The first text after all that start with `prefix`; none when there is no such text.
-fn prefix_upper_bound(prefix: &str) -> Option<String> {
-    let mut chars: Vec<char> = prefix.chars().collect();
-    while let Some(last) = chars.pop() {
-        // The next code point there is: surrogates are not characters.
-        let next = match last {
-            '\u{d7ff}' => Some('\u{e000}'),
-            c => char::from_u32(u32::from(c) + 1),
-        };
-        if let Some(next) = next {
-            chars.push(next);
-            return Some(chars.into_iter().collect());
-        }
-    }
-    None
 }
 
 /// One writing transaction.
@@ -766,19 +750,31 @@ impl Tx<'_> {
         holder: &str,
         want: &BTreeSet<BlobHash>,
     ) -> StorageResult<()> {
+        let have = self.holder_refs(owner, kind, holder)?;
+        self.replace_refs(owner, kind, holder, &have.into_iter().collect(), want)
+    }
+
+    /// [`set_refs`](Self::set_refs) of a holder whose references `have` were read already.
+    pub fn replace_refs(
+        &mut self,
+        owner: &str,
+        kind: RefKind,
+        holder: &str,
+        have: &BTreeSet<String>,
+        want: &BTreeSet<BlobHash>,
+    ) -> StorageResult<()> {
         for sha256 in want {
             if complete_blob(self.db, self.files, owner, sha256.as_str())?.is_none() {
                 return Err(StorageError::blob_missing(sha256.as_str()));
             }
         }
-        let have = self.holder_refs(owner, kind, holder)?;
-        for sha256 in &have {
+        for sha256 in have {
             if !want.iter().any(|w| w.as_str() == sha256) {
                 self.remove_ref(owner, sha256, kind, holder)?;
             }
         }
         for sha256 in want {
-            if !have.iter().any(|h| h == sha256.as_str()) {
+            if !have.contains(sha256.as_str()) {
                 self.write_row(
                     "INSERT INTO blob_refs (owner_id, sha256, ref_kind, ref_id) \
                      VALUES (?1, ?2, ?3, ?4)",
@@ -790,11 +786,47 @@ impl Tx<'_> {
     }
 
     pub fn drop_refs(&mut self, owner: &str, kind: RefKind, holder: &str) -> StorageResult<()> {
-        for sha256 in self.holder_refs(owner, kind, holder)? {
-            self.remove_ref(owner, &sha256, kind, holder)?;
+        let have = self.holder_refs(owner, kind, holder)?;
+        self.release_refs(owner, kind, holder, &have.into_iter().collect())
+    }
+
+    /// [`drop_refs`](Self::drop_refs) of a holder whose references `have` were read already.
+    pub fn release_refs(
+        &mut self,
+        owner: &str,
+        kind: RefKind,
+        holder: &str,
+        have: &BTreeSet<String>,
+    ) -> StorageResult<()> {
+        for sha256 in have {
+            self.remove_ref(owner, sha256, kind, holder)?;
         }
         Ok(())
     }
+}
+
+/// What each message of a chat holds, by its holder name, in one walk of the owner's references:
+/// `blob_refs` has no index by holder, so asking for each message walks them all again.
+pub(super) fn chat_refs(
+    db: &Connection,
+    owner: &str,
+    chat_id: &str,
+) -> StorageResult<HashMap<String, BTreeSet<String>>> {
+    // The holder names of the chat are those that start with its id and `/`; `0` follows `/`.
+    let from = ref_id(&[chat_id, ""]);
+    let to = format!("{}0", ref_id(&[chat_id]));
+    let rows: Vec<(String, String)> = all(
+        db,
+        "SELECT ref_id, sha256 FROM blob_refs \
+         WHERE owner_id = ?1 AND ref_kind = ?2 AND ref_id >= ?3 AND ref_id < ?4",
+        [owner, ref_kind(RefKind::Message), &from, &to],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )?;
+    let mut held: HashMap<String, BTreeSet<String>> = HashMap::new();
+    for (holder, sha256) in rows {
+        held.entry(holder).or_default().insert(sha256);
+    }
+    Ok(held)
 }
 
 pub(super) fn ref_kind(kind: RefKind) -> &'static str {
@@ -918,18 +950,6 @@ mod tests {
         let text = format!(r#"["\"{}"]"#, "[".repeat(checks::MAX_DEPTH));
         assert!(parse(&text).is_ok());
         assert!(parse("[] []").is_err());
-    }
-
-    #[test]
-    fn the_end_of_a_prefix() {
-        assert_eq!(prefix_upper_bound("ab").as_deref(), Some("ac"));
-        // Past the surrogates, which are no characters.
-        assert_eq!(
-            prefix_upper_bound("a\u{d7ff}").as_deref(),
-            Some("a\u{e000}")
-        );
-        assert_eq!(prefix_upper_bound("a\u{10ffff}").as_deref(), Some("b"));
-        assert_eq!(prefix_upper_bound("\u{10ffff}"), None);
     }
 }
 

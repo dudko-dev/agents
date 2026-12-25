@@ -1273,3 +1273,142 @@ fn one_file_opens_in_rust_and_in_dart() {
         &[rust.clone(), dart.clone(), rust, dart],
     );
 }
+
+// ---- what a patch and a chat's references read
+
+fn said(message: &str, after: Option<&str>, data: &[u8]) -> PatchChatMessage {
+    PatchChatMessage {
+        message: ChatMessage::new(json!({ "id": message, "role": "user" })).unwrap(),
+        blob_refs: [BlobHash::of(data)].into(),
+        after: after.map(id),
+    }
+}
+
+fn patch_of(chat: &str, since: u64, put: Vec<PatchChatMessage>, remove: &[&str]) -> PatchChat {
+    PatchChat {
+        id: id(chat),
+        since,
+        title: "t".into(),
+        created_at: Millis::ZERO,
+        content_at: Millis::ZERO,
+        usage: json!({}),
+        source: None,
+        put,
+        remove: remove.iter().map(|m| id(m)).collect(),
+    }
+}
+
+async fn since(store: &SqliteStorage, chat: &str) -> u64 {
+    let header = store.get_chat(&Owner::local(), &id(chat)).await.unwrap();
+    header.unwrap().change_seq
+}
+
+#[tokio::test]
+async fn a_patch_reads_the_json_of_the_messages_it_puts_only() {
+    let scratch = Scratch::new();
+    let store = open(&scratch, quiet()).await;
+    let owner = Owner::local();
+    let message = |name: &str| SaveChatMessage {
+        message: ChatMessage::new(json!({ "id": name, "role": "user" })).unwrap(),
+        blob_refs: Default::default(),
+    };
+    let chat = SaveChat {
+        id: id("c"),
+        title: "t".into(),
+        created_at: Millis::ZERO,
+        content_at: Millis::ZERO,
+        usage: json!({}),
+        source: None,
+        messages: vec![message("m1"), message("m2")],
+        base: None,
+        voice_message: None,
+    };
+    store.save_chat(&owner, chat).await.unwrap();
+    store.put_blob(&owner, b"new".to_vec()).await.unwrap();
+    let before = since(&store, "c").await;
+    // One message that can no longer be read.
+    raw(&scratch.db())
+        .execute_batch("UPDATE messages SET json = '{' WHERE msg_id = 'm1'")
+        .unwrap();
+    let added = patch_of("c", before, vec![said("m3", Some("m2"), b"new")], &[]);
+    let Patched::Saved(header) = store.patch_chat(&owner, added).await.unwrap() else {
+        panic!("stale");
+    };
+    assert_eq!(header.message_count, Some(3));
+    // What it does put, it reads.
+    let over = patch_of("c", header.change_seq, vec![said("m1", None, b"new")], &[]);
+    assert!(store.patch_chat(&owner, over).await.is_err());
+    // A patch of a chat saved since reads no message at all.
+    raw(&scratch.db())
+        .execute_batch("UPDATE messages SET json = '{'")
+        .unwrap();
+    let late = patch_of("c", before, vec![said("m1", None, b"new")], &[]);
+    let answer = store.patch_chat(&owner, late).await.unwrap();
+    assert!(matches!(answer, Patched::Stale));
+    store.close().await.unwrap();
+}
+
+/// A chat's references are read together, by the start of their holders' names: ids that start
+/// alike keep their own.
+#[tokio::test]
+async fn a_chat_changes_no_references_of_another_whose_id_starts_like_it() {
+    let scratch = Scratch::new();
+    let store = open(&scratch, quiet()).await;
+    let owner = Owner::local();
+    let chats = ["a", "a0", "a.", "a/", "a%", "A"];
+    let message = |name: &str, data: &[u8]| SaveChatMessage {
+        message: ChatMessage::new(json!({ "id": name, "role": "user" })).unwrap(),
+        blob_refs: [BlobHash::of(data)].into(),
+    };
+    for data in [b"one".as_slice(), b"two", b"three"] {
+        store.put_blob(&owner, data.to_vec()).await.unwrap();
+    }
+    for chat in chats {
+        let saved = SaveChat {
+            id: id(chat),
+            title: "t".into(),
+            created_at: Millis::ZERO,
+            content_at: Millis::ZERO,
+            usage: json!({}),
+            source: None,
+            messages: vec![message("m1", b"one"), message("m2", b"two")],
+            base: None,
+            voice_message: None,
+        };
+        store.save_chat(&owner, saved).await.unwrap();
+    }
+    let held = || -> Vec<(String, String)> {
+        let db = raw(&scratch.db());
+        let mut statement = db
+            .prepare("SELECT ref_id, sha256 FROM blob_refs ORDER BY ref_id, sha256")
+            .unwrap();
+        let rows = statement
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+            .unwrap();
+        rows.collect::<Result<_, _>>().unwrap()
+    };
+    let of_others = |rows: Vec<(String, String)>| -> Vec<(String, String)> {
+        rows.into_iter()
+            .filter(|(holder, _)| !holder.starts_with("a/"))
+            .collect()
+    };
+    let others = of_others(held());
+    assert_eq!(others.len(), 10);
+    // Change what one message holds, remove the other; then delete the chat.
+    let put = vec![said("m1", None, b"three")];
+    let change = patch_of("a", since(&store, "a").await, put, &["m2"]);
+    let answer = store.patch_chat(&owner, change).await.unwrap();
+    assert!(matches!(answer, Patched::Saved(_)));
+    let mine: Vec<_> = held()
+        .into_iter()
+        .filter(|(holder, _)| holder.starts_with("a/"))
+        .collect();
+    assert_eq!(
+        mine,
+        [("a/m1".to_string(), BlobHash::of(b"three").to_string())]
+    );
+    assert_eq!(of_others(held()), others);
+    assert!(store.delete_chat(&owner, &id("a")).await.unwrap());
+    assert_eq!(held(), others);
+    store.close().await.unwrap();
+}

@@ -14,8 +14,8 @@ use super::super::{
 use super::conn::{Mode, Tx, column};
 use super::text::{corrupt, enc};
 use super::{
-    Part, PostgresStorage, RETRIES, bigint, byte_error, drop_refs, millis, not_found, number,
-    optional_text, owner_key, parts, require_blobs, set_refs, stamp, touch_blob, transact,
+    Listed, Part, PostgresStorage, RETRIES, bigint, byte_error, drop_refs, millis, not_found,
+    number, optional_text, owner_key, parts, require_blobs, set_refs, stamp, touch_blob, transact,
 };
 use async_trait::async_trait;
 use sha2::{Digest, Sha256};
@@ -24,9 +24,16 @@ use std::fmt::Write;
 use tokio_postgres::Row;
 use tokio_postgres::types::Type;
 
-const FILE: &str = "SELECT ns, path, size, mime, encoding, sha256, legacy_key, change_seq, \
-     updated_at, inline FROM files WHERE owner_id = $1 AND ns_k = name_key($2) \
-     AND deleted_at IS NULL";
+/// The columns of a file's header, as [`header`] reads them.
+const HEADER: &str = "ns, path, size, mime, encoding, sha256, legacy_key, change_seq, updated_at";
+
+/// The live files of a namespace: their headers, then `more` columns.
+fn live_files(more: &str) -> String {
+    format!(
+        "SELECT {HEADER}{more} FROM files WHERE owner_id = $1 AND ns_k = name_key($2) \
+         AND deleted_at IS NULL"
+    )
+}
 
 fn header(row: &Row) -> StorageResult<FileHeader> {
     let encoding: String = column(row, 4)?;
@@ -110,7 +117,7 @@ async fn put_file(tx: &mut Tx, owner: &str, file: &FilePut) -> StorageResult<Fil
 }
 
 async fn get_file(tx: &mut Tx, owner: &str, ns: &str, path: &str) -> StorageResult<Option<File>> {
-    let sql = format!("{FILE} AND path_k = name_key($3)");
+    let sql = format!("{} AND path_k = name_key($3)", live_files(", inline"));
     let row = tx
         .opt(
             "read a file",
@@ -135,21 +142,21 @@ async fn list_files(
     prefix: &str,
     page: &PageRequest,
 ) -> StorageResult<Page<FileHeader>> {
-    let after = keyset.after::<String>(page)?.unwrap_or_default();
-    let sql = format!("{FILE} AND starts_with(path, $3) AND path > $4 ORDER BY path LIMIT $5");
-    let rows = tx
-        .query(
-            "list files",
-            &sql,
-            &[
-                (&owner, Type::TEXT),
-                (&ns, Type::TEXT),
-                (&enc(prefix).as_ref(), Type::TEXT),
-                (&after, Type::TEXT),
-                (&i64::from(page.limit.get() + 1), Type::INT8),
-            ],
-        )
-        .await?;
+    let prefix = enc(prefix);
+    let prefix = prefix.as_ref();
+    let listed = Listed::new(keyset.after(page)?, prefix, page.limit);
+    // The headers only: a file's own bytes are for `get`.
+    let (sql, params) = listed.query(
+        &format!("{} AND starts_with(path, $3)", live_files("")),
+        vec![
+            (&owner, Type::TEXT),
+            (&ns, Type::TEXT),
+            (&prefix, Type::TEXT),
+        ],
+        "path",
+        "",
+    );
+    let rows = tx.query("list files", &sql, &params).await?;
     let items = rows.iter().map(header).collect::<StorageResult<Vec<_>>>()?;
     Ok(keyset.page(items, page.limit, |file| file.path.clone()))
 }
@@ -329,7 +336,7 @@ type Settled<T> = Option<(T, Vec<String>)>;
 const HASHED_IN_PLACE: usize = 1 << 20;
 
 /// Run `work` over `len` bytes: here, or on a thread for blocking work when they are many.
-async fn hashing<T: Send + 'static>(
+pub(super) async fn hashing<T: Send + 'static>(
     len: usize,
     work: impl FnOnce() -> T + Send + 'static,
 ) -> StorageResult<T> {

@@ -3,10 +3,11 @@
 use super::super::rows::RefKind;
 use super::super::*;
 use super::db::*;
-use rusqlite::types::Value as Sql;
+use rusqlite::types::{Value as Sql, ValueRef};
 use rusqlite::{Connection, Row, params};
 use serde_json::Value;
 use std::cmp::Reverse;
+use std::collections::{BTreeSet, HashMap};
 
 const HEADER: &str = "SELECT id, title, created_at, content_at, usage_json, source, legacy_key, \
     change_seq, updated_at, \
@@ -186,12 +187,18 @@ pub(super) fn rename_chat(
     written(tx.db, owner, id)
 }
 
-/// Tombstone a live message and release its blobs.
-fn delete_message_row(tx: &mut Tx<'_>, owner: &str, chat: &str, msg: &str) -> StorageResult<()> {
+/// Tombstone a live message and release `held`, the blobs it holds.
+fn delete_message_row(
+    tx: &mut Tx<'_>,
+    owner: &str,
+    chat: &str,
+    msg: &str,
+    held: &BTreeSet<String>,
+) -> StorageResult<()> {
     if tx.is_live(&MESSAGES, &[owner, chat, msg])? {
         tx.tombstone(&MESSAGES, &[owner, chat, msg])?;
     }
-    tx.drop_refs(owner, RefKind::Message, &ref_id(&[chat, msg]))
+    tx.release_refs(owner, RefKind::Message, &ref_id(&[chat, msg]), held)
 }
 
 pub(super) fn delete_chat(tx: &mut Tx<'_>, owner: &Owner, id: &Id) -> StorageResult<bool> {
@@ -206,8 +213,10 @@ pub(super) fn delete_chat(tx: &mut Tx<'_>, owner: &Owner, id: &Id) -> StorageRes
         [owner, id],
         |r| r.get(0),
     )?;
+    let mut refs = chat_refs(tx.db, owner, id)?;
     for msg_id in &messages {
-        delete_message_row(tx, owner, id, msg_id)?;
+        let held = refs.remove(&ref_id(&[id, msg_id])).unwrap_or_default();
+        delete_message_row(tx, owner, id, msg_id, &held)?;
     }
     tx.tombstone(&CHATS, &[owner, id])?;
     // The session of the chat goes with it: derived rows, no tombstone.
@@ -364,7 +373,9 @@ pub(super) fn delete_message(
     if !tx.is_live(&MESSAGES, &[owner, chat_id, msg_id])? {
         return Ok(false);
     }
-    delete_message_row(tx, owner, chat_id, msg_id)?;
+    let holder = ref_id(&[chat_id, msg_id]);
+    let held = tx.holder_refs(owner, RefKind::Message, &holder)?;
+    delete_message_row(tx, owner, chat_id, msg_id, &held.into_iter().collect())?;
     if tx.is_live(&CHATS, &[owner, chat_id])? {
         touch_chat(tx, owner, chat_id, content_at)?;
     }
@@ -372,40 +383,82 @@ pub(super) fn delete_message(
     Ok(true)
 }
 
-/// A live chat as the saving rules read it.
-fn stored_chat(db: &Connection, owner: &str, id: &str) -> StorageResult<Option<StoredChat>> {
-    let Some(header) = header(db, owner, id)? else {
+/// A live chat as the saving rules read it. For a `patch`, no more than its plan reads: none of
+/// it when the chat is not at the patch's `since` (the plan answers `stale` either way), and else
+/// every message's id and position, but the JSON and the references of those it puts only.
+fn stored_chat(
+    db: &Connection,
+    owner: &str,
+    id: &str,
+    patch: Option<&PatchChat>,
+) -> StorageResult<Option<StoredChat>> {
+    let header = one(
+        db,
+        "SELECT title, created_at, content_at, usage_json, source, change_seq FROM chats \
+         WHERE owner_id = ?1 AND id = ?2 AND deleted_at IS NULL",
+        [owner, id],
+        |r| {
+            Ok(StoredChat {
+                title: r.get(0)?,
+                created_at: millis_at(r, 1)?,
+                content_at: millis_at(r, 2)?,
+                usage: match r.get_ref(3)? {
+                    ValueRef::Null => Value::Null,
+                    _ => json_at(r, 3)?,
+                },
+                source: r.get(4)?,
+                change_seq: number_at(r, 5)?,
+                messages: Vec::new(),
+            })
+        },
+    )?;
+    let Some(mut chat) = header else {
         return Ok(None);
     };
-    let rows: Vec<(String, f64, Value)> = all(
+    if patch.is_some_and(|patch| patch.since != chat.change_seq) {
+        return Ok(None);
+    }
+    let put = patch
+        .map(|patch| {
+            let ids = patch.put.iter().map(|p| p.message.id().as_str());
+            to_text(&ids.collect())
+        })
+        .transpose()?;
+    let rows: Vec<(String, f64, Option<Value>)> = all(
         db,
-        "SELECT msg_id, ord, json FROM messages \
+        "SELECT msg_id, ord, CASE WHEN ?3 IS NULL OR msg_id IN (SELECT value FROM json_each(?3)) \
+         THEN json END FROM messages \
          WHERE owner_id = ?1 AND chat_id = ?2 AND deleted_at IS NULL ORDER BY ord, msg_id",
-        [owner, id],
-        |r| Ok((r.get(0)?, r.get(1)?, json_at(r, 2)?)),
+        params![owner, id, put],
+        |r| {
+            let json = match r.get_ref(2)? {
+                ValueRef::Null => None,
+                _ => Some(json_at(r, 2)?),
+            };
+            Ok((r.get(0)?, r.get(1)?, json))
+        },
     )?;
-    let mut messages = Vec::with_capacity(rows.len());
+    let mut refs = if rows.iter().any(|(_, _, json)| json.is_some()) {
+        chat_refs(db, owner, id)?
+    } else {
+        HashMap::new()
+    };
     for (msg_id, ord, json) in rows {
-        let refs = holder_refs(db, owner, RefKind::Message, &ref_id(&[id, &msg_id]))?
-            .into_iter()
-            .map(BlobHash::new)
-            .collect::<StorageResult<_>>()?;
-        messages.push(StoredMessage {
+        let refs = match json {
+            Some(_) => refs.remove(&ref_id(&[id, &msg_id])).unwrap_or_default(),
+            None => BTreeSet::new(),
+        };
+        chat.messages.push(StoredMessage {
             msg_id,
             ord,
-            json,
-            refs,
+            json: json.unwrap_or_default(),
+            refs: refs
+                .into_iter()
+                .map(BlobHash::new)
+                .collect::<StorageResult<_>>()?,
         });
     }
-    Ok(Some(StoredChat {
-        title: header.title,
-        created_at: header.created_at,
-        content_at: header.content_at,
-        usage: header.usage,
-        source: header.source,
-        change_seq: header.change_seq,
-        messages,
-    }))
+    Ok(Some(chat))
 }
 
 /// Write what a save or a patch plans.
@@ -416,8 +469,16 @@ fn run_plan(tx: &mut Tx<'_>, owner: &str, chat_id: &str, plan: &SavePlan) -> Sto
             return Err(StorageError::blob_missing(sha256.as_str()));
         }
     }
+    // The chat's references are read once, for every message that changes what it holds.
+    let changes_refs = !plan.remove.is_empty() || plan.write.iter().any(|w| w.refs.is_some());
+    let mut held = if changes_refs {
+        chat_refs(tx.db, owner, chat_id)?
+    } else {
+        HashMap::new()
+    };
     for msg_id in &plan.remove {
-        delete_message_row(tx, owner, chat_id, msg_id)?;
+        let held = held.remove(&ref_id(&[chat_id, msg_id])).unwrap_or_default();
+        delete_message_row(tx, owner, chat_id, msg_id, &held)?;
     }
     for write in &plan.write {
         let msg_id = write.msg_id.as_str();
@@ -435,7 +496,8 @@ fn run_plan(tx: &mut Tx<'_>, owner: &str, chat_id: &str, plan: &SavePlan) -> Sto
         )?;
         if let Some(refs) = &write.refs {
             let holder = ref_id(&[chat_id, msg_id]);
-            tx.set_refs(owner, RefKind::Message, &holder, refs)?;
+            let have = held.remove(&holder).unwrap_or_default();
+            tx.replace_refs(owner, RefKind::Message, &holder, &have, refs)?;
         }
     }
     if let Some(header) = &plan.header {
@@ -466,7 +528,7 @@ pub(super) fn save_chat(
     chat: SaveChat,
 ) -> StorageResult<SavedChat> {
     let (owner, id) = (owner.as_str(), chat.id.as_str());
-    let stored = stored_chat(tx.db, owner, id)?;
+    let stored = stored_chat(tx.db, owner, id, None)?;
     let plan = plan_save(stored.as_ref(), &chat)?;
     run_plan(tx, owner, id, &plan)?;
     let mut messages = Vec::with_capacity(plan.order.len());
@@ -486,7 +548,7 @@ pub(super) fn patch_chat(
     patch: PatchChat,
 ) -> StorageResult<Patched> {
     let (owner, id) = (owner.as_str(), patch.id.as_str());
-    let stored = stored_chat(tx.db, owner, id)?;
+    let stored = stored_chat(tx.db, owner, id, Some(&patch))?;
     match plan_patch(stored.as_ref(), &patch)? {
         PatchPlan::Stale => Ok(Patched::Stale),
         PatchPlan::Apply(plan) => {
