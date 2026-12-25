@@ -5,7 +5,7 @@
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
 const TOKEN =
-  /(\/\/[^\n]*|<!--[\s\S]*?-->|\/\*[\s\S]*?\*\/)|('(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`)|(<\/?[A-Za-z][\w.-]*|\/?>)|\b(import|from|export|const|let|await|async|function|return|new|true|false|class|as|type)\b|(@[A-Za-z]+)|\b(\d+(?:\.\d+)?)\b|([:@.[]?[A-Za-z_-][\w-]*(?:\.prop)?\]?(?==))/g
+  /(\/\/[^\n]*|<!--[\s\S]*?--!?>|\/\*[\s\S]*?\*\/)|('(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`)|(<\/?[A-Za-z][\w.-]*|\/?>)|\b(import|from|export|const|let|await|async|function|return|new|true|false|class|as|type)\b|(@[A-Za-z]+)|\b(\d+(?:\.\d+)?)\b|([:@.[]?[A-Za-z_-][\w-]*(?:\.prop)?\]?(?==))/g
 
 export const highlight = (code: string): string => {
   let out = ''
