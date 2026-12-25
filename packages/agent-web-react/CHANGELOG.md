@@ -1,4 +1,4 @@
-# Unreleased
+# 1.11.0 / 2026-12-25
 
 ### :tada: Enhancements
 - **The chat is saved while it is answered.** `useChatHistory` saves the message as it is sent, and at once what is sent while the run works and what the run asks; finished steps follow at least 3 s apart (`drafts`: `false`, `true` or `{ intervalMs }`; on for a `ChatHistoryStore`, off for a store of the host's own). After a reload the turn is shown as it was, with "Interrupted before the answer was finished." (`answerInterrupted`); a message that had not reached the model is offered as not delivered, a request reads as not answered, a call with no result as not finished. The run's end, a followed run and a run that waited replace that turn, never add to it. A draft reads no list of chats and does not move `revision`; a chat deleted elsewhere while it is answered stays deleted. `isDraft` and `CHAT_DRAFT_NOTICE` are exported
@@ -8,12 +8,15 @@
 - `useChatHistory({ store })` and `<AgentChat history>` take any `ChatRecordStore` (a store of the host's own), not only a `ChatHistoryStore`; the default is unchanged. `ChatRecordStore` and `isChatRecordStore` are exported from the package. `UseChatHistoryOptions.store` and `AgentChat`'s `history` are typed as the interface (code that reads them back as a `ChatHistoryStore` must check: `instanceof ChatHistoryStore`)
 - `<AgentComposer chatOpening>` and `useChatHistory().moves`: for a composer of your own over saved chats, see `docs/chat.md`
 - `saveUnsavedChats(store)`: try what could not be saved once more with no chat screen open. `<FilesPanel removeErrorText>`
+- `useAgent().forgetSession(sessionId, { stillGone })`: clear the agent's memory of one conversation, open or not
+- `useChatHistory().saveNow()`: save what the window shows and holds now, for a host about to load the page again; resolves `false` while an answer is still being written or a chat could not be saved. `revision` changes when the list of chats is read again
 
 ### :bug: Fixes
 - **Deleting a chat now clears the agent's memory of it.** `useChatHistory().remove` deleted the saved chat only: the conversation stayed in the agent's `memory` (`IndexedDBStore`). It is cleared now, again when a run of it under way here ends (not when the chat was brought back by then), and when a chat deleted in another tab was being answered here. A memory that could not be cleared is said (`notForgotten`, `dismissNotForgotten`, `onDeleteError`; label `chatNotForgotten`)
 - `<FilesPanel>` says when a file could not be deleted (before, nothing happened and the error was left uncaught)
 - **A save no longer removes another window's turn when their clocks read the same, or one was set back** (`mergeChatRecord` in `agent-web-ui`). A clock set back while an answer is written no longer holds back the save of its steps
 - **A send made while the agent was starting no longer goes with something else.** Editing or clearing the text, adding or removing a file, or going to another chat or a new one after the press takes the press back (before, whatever the box held when the agent was ready was sent). A send made while the saved chat is still being read at the start waits for it and goes into it (with a ready agent it began a new chat)
+- **`/new` starts a new chat where chats are saved.** With `<AgentChat history>` it is the list's New chat, under that name in the "/" menu, and not offered while a run goes; the chat left stays saved, with the agent's memory of it. Before, it cleared the view and the memory but left the saved chat behind, to come back on a reload or be written over by the next message. A composer of your own passes `onNewChat` (and `newChatDisabled`) to `<AgentComposer>`; `reset()` does what it did
 
 # 1.10.1 / 2026-12-18
 
