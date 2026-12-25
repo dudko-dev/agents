@@ -141,4 +141,6 @@ export const host: AppHost = {
   settingsTab: { label: 'Browser', Component: BrowserTab },
   ChatBar: SiteBar,
   chatLabels: CHAT_LABELS,
+  // The move to the new storage says "panel" where the web app says "tab".
+  switchTexts: (locale) => import('./switch-texts.ts').then((m) => m.PANEL_SWITCH_TEXTS[locale]),
 }

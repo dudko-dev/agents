@@ -378,8 +378,12 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
         them), the files of the workspace, the assistant's memory (its notes and lessons, while
         Memory is on), your own skills, the providers' model lists and the search index of your
         files and chats. The models you download for search by meaning or speech to text are kept in
-        the extension's cache. The app's settings and the list of your MCP servers (their addresses,
-        never a secret) are in the extension's Web Storage. In <code>chrome.storage.local</code>:
+        the extension's cache. The app's settings are in IndexedDB as well, and the list of your MCP
+        servers (their addresses, never a secret) is in the extension's Web Storage. An update that
+        changes how this data is stored copies it at the first start and keeps the earlier copy,
+        settings included: what you delete afterwards can still be in that copy, on your device,
+        until "Delete everything on this device" or until you remove the extension. In{' '}
+        <code>chrome.storage.local</code>:
         your rule for each site (allow, ask, deny), the page-context switches, the DevTools switch
         and the switch for sites' own tools.
       </p>

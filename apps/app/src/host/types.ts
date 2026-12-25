@@ -1,6 +1,8 @@
 import type { ComponentType } from 'react'
 import type { AgentToolSet, ToolApprovalMode, ToolPermission } from '@dudko.dev/agent-web'
 import type { AgentLabelsOverride, PageContextOptions } from '@dudko.dev/agent-web-ui'
+import type { Locale } from '../i18n/detect.ts'
+import type { SwitchTexts } from '../switch/texts/en.ts'
 
 /**
  * Where the app runs: the seam between the app and the page that hosts it. The app imports its
@@ -157,6 +159,12 @@ export interface AppHost {
    * true only of the host - e.g. how to allow the microphone where the browser shows no prompt.
    */
   chatLabels?: AgentLabelsOverride
+  /**
+   * What the screens of the storage move (`switch/`) say otherwise here, over the app's words of
+   * the same keys, in the page's language: where the app is not a tab (an extension's side panel).
+   * Named only by such a host, so no other build holds the words.
+   */
+  switchTexts?: (locale: Locale) => Promise<Partial<SwitchTexts>>
   /** The sign-in to MCP servers through the host (see `HostOAuth`); none: the page's address. */
   oauth?: HostOAuth
 }
