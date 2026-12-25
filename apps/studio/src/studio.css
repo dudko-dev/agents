@@ -332,6 +332,29 @@ h3 {
   overflow-wrap: anywhere;
 }
 
+/* Why the Studio works on the old data, above it. */
+.st-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--c-warn);
+  border-radius: 10px;
+  font-size: 0.9rem;
+}
+.st-banner p {
+  margin: 0;
+  flex: 1 1 24rem;
+  overflow-wrap: anywhere;
+}
+.st-banner__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .st-notice {
   margin: 0;
   color: var(--c-ok);

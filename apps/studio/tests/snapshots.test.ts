@@ -4,10 +4,10 @@ import 'fake-indexeddb/auto'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { VirtualFileSystem } from '@dudko.dev/agent-web'
+import { MemoryVfsStore, VirtualFileSystem } from '@dudko.dev/agent-web'
 import { IDBFactory, IDBObjectStore } from 'fake-indexeddb'
 import { LocalStudioStore } from '../src/local-store.ts'
-import { restoreWorkspace, takeSnapshot } from '../src/snapshots.ts'
+import { restoreWorkspace, takeSnapshot, writeHold } from '../src/snapshots.ts'
 
 const setup = async () => {
   const store = new LocalStudioStore({ indexedDB: new IDBFactory() })
@@ -73,4 +73,29 @@ test('restore: a write that fails, or a content that is gone, deletes nothing', 
   const now = await contents(vfs)
   await assert.rejects(() => restoreWorkspace(vfs, store, gone), /is gone/)
   assert.deepEqual(await contents(vfs), now)
+})
+
+test('a write asked for while a snapshot is taken waits for it', async () => {
+  const hold = writeHold()
+  const vfs = new VirtualFileSystem({ store: hold.wrap(new MemoryVfsStore()) })
+  await vfs.write('/a.txt', 'one')
+  let taken = () => {}
+  hold.until(new Promise<void>((resolve) => (taken = resolve)))
+  const writes = Promise.all([vfs.write('/a.txt', 'two'), vfs.write('/b.txt', 'b')])
+  await sleep(20)
+  // Read while the writes wait: what the snapshot reads.
+  assert.deepEqual(await contents(vfs), [['/a.txt', 'one']])
+  taken()
+  await writes
+  assert.deepEqual(await contents(vfs), [
+    ['/a.txt', 'two'],
+    ['/b.txt', 'b'],
+  ])
+  hold.until(new Promise<void>((resolve) => (taken = resolve)))
+  const removed = vfs.delete('/b.txt')
+  await sleep(20)
+  assert.equal((await vfs.list('/')).length, 2)
+  taken()
+  await removed
+  assert.equal((await vfs.list('/')).length, 1)
 })

@@ -63,7 +63,7 @@ test('a component runs in the preview; nothing it runs reaches the network or th
     databases: (await indexedDB.databases()).map((d) => d.name),
   }))
   expect(studio.storage).toBe(true)
-  expect(studio.databases).toContain('agent-studio-files')
+  expect(studio.databases).toContain('agent-studio-store')
   // A forged message from the site (no nonce) changed nothing: still live.
   await expect(page.getByTestId('preview-mode')).toHaveAttribute('data-mode', 'live')
   expect(outside).toEqual([])

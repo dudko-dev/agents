@@ -47,6 +47,14 @@ export const runKey = (pipelineId: string, createdAt: number, runId: string): st
 export const INTERRUPTED =
   'The page closed or reloaded while the run went on: a run in this browser ends with its page.'
 
+/** What a move has written of snapshot contents so far. */
+export interface Restored {
+  /** By the old store's hash. */
+  contents: Map<string, { encoding: 'utf8' | 'base64'; sha256: string }>
+  /** `<run id>/<sha256>`: the references made. */
+  referenced: Set<string>
+}
+
 /** What `blob` answers: a content as the snapshot had it. */
 export interface KeptContent {
   content: string
@@ -186,6 +194,11 @@ export class PortRuns {
     })
   }
 
+  /** How many runs of a pipeline are kept. */
+  async count(pipelineId: string): Promise<number> {
+    return (await this.rows(pipelineId)).length
+  }
+
   /** A pipeline's runs, the newest first. */
   async list(pipelineId: string): Promise<LocalRun[]> {
     const out: LocalRun[] = []
@@ -210,8 +223,7 @@ export class PortRuns {
       if (pipelineId === undefined) return
       let stored: StoredRun = record
       let canvas = record.state
-      const size = record.state ? JSON.stringify(record.state).length : 0
-      if (size > this.maxCanvas) {
+      if (record.state && JSON.stringify(record.state).length > this.maxCanvas) {
         if (record.status === 'running') {
           // Each write of it would leave a blob behind for a day: the record keeps the last canvas
           // that fitted, and the run's end writes the whole one, once.
@@ -219,17 +231,7 @@ export class PortRuns {
           const { state: _state, ...rest } = record
           stored = canvas ? { ...rest, state: canvas } : rest
         } else {
-          const bytes = new TextEncoder().encode(JSON.stringify(record.state))
-          const sha256 = await putBlob(this.backend, bytes)
-          await this.backend.call('files.put', {
-            ns: runFilesNs(record.runId),
-            path: CANVAS_PATH,
-            sha256,
-            encoding: 'utf8',
-            mime: 'application/json',
-          })
-          const { state: _state, ...rest } = record
-          stored = { ...rest, stateSha256: sha256 }
+          stored = await this.apart(record)
           canvas = undefined
         }
       }
@@ -245,6 +247,84 @@ export class PortRuns {
         ...(canvas ? { canvas } : {}),
       })
       if (changed) await this.prune(pipelineId)
+    })
+  }
+
+  // The record with its canvas in a blob of the run's namespace.
+  private async apart(record: LocalRun): Promise<StoredRun> {
+    const bytes = new TextEncoder().encode(JSON.stringify(record.state))
+    const sha256 = await putBlob(this.backend, bytes)
+    await this.backend.call('files.put', {
+      ns: runFilesNs(record.runId),
+      path: CANVAS_PATH,
+      sha256,
+      encoding: 'utf8',
+      mime: 'application/json',
+    })
+    const { state: _state, ...rest } = record
+    return { ...rest, stateSha256: sha256 }
+  }
+
+  /** A run as it was (the move): its dates kept, nothing pruned. */
+  restore(run: LocalRun, pipelineId: string): Promise<void> {
+    const record: LocalRun = JSON.parse(JSON.stringify(run))
+    return this.turn(async () => {
+      await this.index(record, pipelineId)
+      const large = record.state && JSON.stringify(record.state).length > this.maxCanvas
+      await this.save(large ? await this.apart(record) : record, pipelineId)
+    })
+  }
+
+  /**
+   * A snapshot as it was (the move). `content` reads a kept content of the old store by its hash;
+   * `written` holds what each became and which the run refers to already, so that none is read or
+   * written twice.
+   */
+  async restoreSnapshot(
+    snapshot: LocalSnapshot,
+    content: (hash: string) => Promise<KeptContent | undefined>,
+    written: Restored,
+  ): Promise<void> {
+    const ns = runFilesNs(snapshot.runId)
+    const files: ManifestFile[] = []
+    for (const f of snapshot.files) {
+      let to = written.contents.get(f.hash)
+      if (!to) {
+        const kept = await content(f.hash)
+        // Gone already: the file stays in the list, and restoring it says so, as before.
+        to = kept
+          ? {
+              encoding: kept.encoding,
+              sha256: await putBlob(this.backend, bytesOfContent(kept.content, kept.encoding)),
+            }
+          : { encoding: 'utf8', sha256: '' }
+        written.contents.set(f.hash, to)
+      }
+      const reference = `${snapshot.runId}/${to.sha256}`
+      if (to.sha256 && !written.referenced.has(reference)) {
+        await this.backend.call('files.put', {
+          ns,
+          path: to.sha256,
+          sha256: to.sha256,
+          encoding: to.encoding,
+          mime: f.mimeType,
+        })
+        written.referenced.add(reference)
+      }
+      files.push({
+        path: f.path,
+        size: f.size,
+        mime: f.mimeType,
+        updatedAt: f.updatedAt,
+        encoding: to.encoding,
+        sha256: to.sha256,
+      })
+    }
+    await this.manifest(snapshot.runId, snapshot.seq, {
+      at: snapshot.at,
+      ...(snapshot.nodeId === undefined ? {} : { nodeId: snapshot.nodeId }),
+      ...(snapshot.visit === undefined ? {} : { visit: snapshot.visit }),
+      files,
     })
   }
 
@@ -366,9 +446,13 @@ export class PortRuns {
       ...(input.visit === undefined ? {} : { visit: input.visit }),
       files,
     }
-    const key = `${input.runId}/${String(input.seq).padStart(6, '0')}`
-    await this.backend.call('kv.put', { ns: SNAPSHOTS_NS, key, json: manifest })
+    await this.manifest(input.runId, input.seq, manifest)
     return this.snapshotOf(input.runId, input.seq, manifest)
+  }
+
+  private manifest(runId: string, seq: number, manifest: Manifest): Promise<unknown> {
+    const key = `${runId}/${String(seq).padStart(6, '0')}`
+    return this.backend.call('kv.put', { ns: SNAPSHOTS_NS, key, json: manifest })
   }
 
   private snapshotOf(runId: string, seq: number, m: Manifest): LocalSnapshot {
@@ -402,7 +486,7 @@ export class PortRuns {
 
   async blob(hash: string): Promise<KeptContent | undefined> {
     const { encoding, sha256 } = partsOf(hash)
-    const bytes = await this.content(sha256)
+    const bytes = sha256 ? await this.content(sha256) : undefined
     if (!bytes) return undefined
     return { encoding, content: encoding === 'base64' ? bytesToBase64(bytes) : utf8(bytes) }
   }
