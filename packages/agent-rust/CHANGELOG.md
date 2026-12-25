@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased
+
+- Fixed, the gateway on a shared store: a session whose take-over failed half-way (a read of the
+  database that failed, a request that went away) stayed held and unserved until a restart. The
+  lease is given up, and the take runs to its end.
+- Fixed: an open event stream of a session that left this process's memory stayed open and
+  silent. It closes, and the client connects again with its cursor.
+- An ended session's event stream closes after its last event.
+- Fixed: one failed write to the store made `/readyz` answer 503 until a restart, and the write
+  was lost. It is kept, with the session's later writes behind it, and tried again until the
+  store takes it. `FileGatewayStore`: an event written after a line cut short no longer joins it.
+- Changed: to make room, a gateway with a store no longer deletes a session from it. The session
+  leaves memory and is read back on its next use. Ended sessions leave first, then those nobody
+  streams, then the longest idle (it was the first one made). New `GatewayStore::load_session`
+  (a default implementation reads it from `load_sessions`; override it for a large store). A
+  gateway opened on a store keeps `max_sessions` of its sessions in memory.
+- One visitor holds at most a quarter of `sse_max_connections` (4 at least).
+- On a shared Postgres store a notification names its session and wakes only the streams and the
+  command loop it concerns, not every one in every process. Processes of the previous version
+  can run beside it. New `SharedGatewayStore::session_changes` / `command_changes` (both default
+  to `changes`).
+- Fixed: a steered message could be queued twice when the turn ended as it arrived.
+- Fixed: a subagent or pipeline started again after a second restart took a run id that was
+  already used.
+- Fixed: `GatewayStore::remove_session` of the file and Postgres stores left the conversations of
+  the session's subagents and pipelines behind.
+
 ## 0.4.1
 
 _2026-12-25_

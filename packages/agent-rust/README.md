@@ -1398,7 +1398,9 @@ serve(gateway, listener, shutdown).await?;        // or mount `gateway.router()`
 `Gateway::new(config, options)` is the same without subagents, pipelines or a store (everything
 in memory). Sessions, messages (queued, or steered into the running turn), answers to a tool
 approval and to `ask_user`, stop / end, the state view and the event stream with cursors,
-`Last-Event-ID` / `?after=`, keep-alives and `retry:`. `src/bin/gateway.rs` is the conformance
+`Last-Event-ID` / `?after=`, keep-alives and `retry:`. A stream closes after an ended session's
+last event, and when its session leaves this process's memory (to make room, or its lease went to
+another process): the client connects again with its cursor. `src/bin/gateway.rs` is the conformance
 profile (`--model <url> [--port n] [--host ip] [--store dir]`, a bearer token only from the
 `GATEWAY_TOKEN` environment variable); agent-protocol's gateway scenarios pass against it (all
 10).
@@ -1487,8 +1489,8 @@ one `turn.ended`.
 **Idle sessions and failed turns** (`GatewayOptions`): `idle_timeout_ms` (the swarm's
 `SESSION_IDLE_TIMEOUT_MS`; `0`, the default, never) ends a session that has had nothing to do
 for that long - no turn running, no child at work, no message, answer or finished turn since -
-as `end` would: a turn parked on a person's answer is stopped, and the session's stream ends
-(`session.ended`). `max_turn_attempts` (`TURN_MAX_ATTEMPTS`; 1 to 100, default 1) tries a
+as `end` would: a turn parked on a person's answer is stopped, and the session's stream ends.
+`max_turn_attempts` (`TURN_MAX_ATTEMPTS`; 1 to 100, default 1) tries a
 failed turn again under its next run id (`run-<session>-<turn>-<n>`), with a backoff of 1 s,
 doubling, at most 30 s; a refused model call (`shared_limits`) or refused credentials (401 /
 403) are never tried again, a stop while the turn waits for its next attempt ends it
@@ -1512,7 +1514,12 @@ message with `"steer": true` (`400 steer_not_allowed`).
 
 **A durable store** (`GatewayStore`; `FileGatewayStore` keeps it in a directory: a session's
 state and its streams' events, the runs' snapshots and journals, the conversations). Every
-change is written in order by one task; a write that fails makes `/readyz` answer 503. A
+change is written in order by one task. A write the store does not take (a full disk, a database
+that is away) is kept, with every later write of its session behind it, and tried again until it
+is taken: while the process lives no event is lost or reordered, and `/readyz` answers 503
+meanwhile. What still waits when the process stops is lost. Memory holds `max_sessions` (1000):
+room is made by a session nothing runs or waits in (an ended one first, then one nobody streams,
+then the longest idle), which leaves memory only and is read back on its next use. A
 gateway opened again on it has every session: a parked turn still waits for its answers, and a
 turn or a child that was running is resumed from its run's snapshot - or started again under
 the next run id when it had no plan on record yet (the swarm's `planTurn`). `close()` with a
@@ -1535,6 +1542,7 @@ creates it once. An `EventSource` sends no header: a stream may take `?access_to
 a visitor token bound to that session and expiring within 5 minutes (a URL lands in logs). A
 visitor answers no parked item unless its kind is in `answer_kinds` (default none: an approval
 and an `ask_user` answer are the operator's); its message is bounded by `message_max_chars`;
+one visitor holds at most a quarter of `sse_max_connections` (4 at least);
 its writes (create, message, answer) are rate-limited per user, per address (an IPv6 address by
 its /64), per network (/48) and across all visitors, per minute and per day (`VisitorRates`,
 `MemoryRateLimiter` by default, or a `RateLimiter` of your own through
@@ -1558,7 +1566,8 @@ length; an id in a route is `[A-Za-z0-9_-]{1,64}` and the raw path is never deco
 store names files only by ids (a session, a child's item, a run id as the core checks it),
 loads only what it could have written, and keeps directories `0700` and files `0600`; a cursor
 is three bounded integers; the messages waiting in a session, the sessions in memory and the
-open event streams are bounded; at most 256 items are kept per session (one that waits is never
+open event streams (and one visitor's share of them) are bounded; a session that left memory
+takes no write and is not made anew by its token; at most 256 items are kept per session (one that waits is never
 dropped) and at most 16 answers that came before their item are held, only while a turn runs
 (one of the wrong kind, or one for an item a subagent answers, is dropped, not given to the
 item); an answer is checked for its kind, taken once, only in its own session and only for an
@@ -1613,7 +1622,9 @@ third of its life. The holder runs the session's turns; every write it makes (th
 event, a compaction, a removal) carries the holder and the fence in the same statement, so a
 process that lost the lease writes nothing more and drops the session. Any process answers for
 any session: one that does not hold it reads the state and the streams from the database (woken
-by `LISTEN` / `NOTIFY`, and every second besides), and sends a write (a message, an answer, a
+by `LISTEN` / `NOTIFY` - a notification names its session and wakes only who waits for it; one
+of an older version names none and wakes everything, so an upgrade can go process by process -,
+and every second besides), and sends a write (a message, an answer, a
 stop) to the holder as a command and returns its answer (10 s; then `503`, and the command
 expires unapplied). A session nobody holds - its holder let it go (`Gateway::shutdown`, which
 `serve` calls on a shared store) or died and its lease ran out - is taken by the next process
@@ -1626,7 +1637,8 @@ binary on it. The `SharedGatewayStore` trait is the seam for another database.
 
 Its guards (each a `guard_*` test in `tests/gateway_shared.rs` against a real Postgres, with a
 mutation check): one holder at a time (a take only of a free or expired lease, a create never
-over another's); a process that lost a session writes nothing more to it (the fence in every
+over another's); a take that fails, or whose request goes away, leaves no session held and not
+served; a process that lost a session writes nothing more to it (the fence in every
 write) and a renew reports what it lost; the run lease held by one owner, renewed and released
 only by it, and running out; a turn runs on exactly one gateway, whichever one is written to; a
 session only for its owner and a bound token only its session, on every gateway; a command
@@ -1659,8 +1671,10 @@ let gateway = Gateway::builder(config, options)
   the operator owner's, the second argument. With visitor auth the gateway refuses an operator
   owner that a visitor could be named (give it a `:`).
 - A `persistence` or `memory` you set on an `AgentConfig` yourself still wins, as before.
-- Removing a session (to make room for another) deletes its conversation in both places. Runs
-  and journals are kept, as the gateway's stores keep them.
+- A session that makes room in memory keeps what is stored: with a store (either kind) nothing
+  is deleted and it is read back on its next use. Only without a store is it gone, and its
+  conversation in the ports with it. Runs and journals are kept, as the gateway's stores keep
+  them.
 
 **An installation that already has data** needs no migration run:
 

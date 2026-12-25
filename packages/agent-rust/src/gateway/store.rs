@@ -46,7 +46,8 @@ pub trait GatewayStore: Send + Sync {
     async fn save_session(&self, session_id: &str, state: &Value) -> Result<()>;
     /// One more event of a stream of the session.
     async fn append_event(&self, session_id: &str, row: &StoredRow) -> Result<()>;
-    /// The session is gone (made room for another): everything of it.
+    /// Everything of one session deleted. The gateway itself deletes none - a session that makes
+    /// room in memory stays here; this is for a host's own retention.
     async fn remove_session(&self, session_id: &str) -> Result<()>;
     /// A stream of the session holds exactly `rows` from now on (the gateway keeps the newest
     /// only, bounded; the rows it dropped need not be kept). A store that keeps no more than it
@@ -59,6 +60,16 @@ pub trait GatewayStore: Send + Sync {
     ) -> Result<()> {
         let _ = (session_id, stream, rows);
         Ok(())
+    }
+    /// One session as [`GatewayStore::load_sessions`] gives it: one that left memory to make
+    /// room is read back with this. The default finds it among them all - a store that keeps
+    /// many sessions should read the one.
+    async fn load_session(&self, session_id: &str) -> Result<Option<StoredSession>> {
+        let mut all = self.load_sessions().await?;
+        Ok(all
+            .iter()
+            .position(|s| s.id == session_id)
+            .map(|i| all.swap_remove(i)))
     }
     /// The agent's runs: snapshots and the call journal (a store without a journal cannot park).
     fn runs(&self) -> Arc<dyn RunPersistence>;
@@ -171,14 +182,25 @@ async fn append_line(path: &Path, line: &str) -> Result<()> {
     let (path2, line) = (path.to_path_buf(), format!("{line}\n"));
     tokio::task::spawn_blocking(move || -> std::io::Result<()> {
         use std::io::Write;
+        use std::io::{Read, Seek, SeekFrom};
         let mut options = std::fs::OpenOptions::new();
-        options.append(true).create(true);
+        options.read(true).append(true).create(true);
         #[cfg(unix)]
         {
             use std::os::unix::fs::OpenOptionsExt;
             options.mode(0o600);
         }
         let mut file = options.open(&path2)?;
+        // A line an earlier write left cut short is closed first: else this one would go on
+        // it, and be lost with it.
+        let mut last = *b"\n";
+        if file.seek(SeekFrom::End(0))? > 0 {
+            file.seek(SeekFrom::End(-1))?;
+            file.read_exact(&mut last)?;
+        }
+        if last != *b"\n" {
+            file.write_all(b"\n")?;
+        }
         file.write_all(line.as_bytes())?;
         file.sync_data()
     })
@@ -261,34 +283,42 @@ impl GatewayStore for FileGatewayStore {
             if !is_id(&id) {
                 continue;
             }
-            let path = entry.path();
-            let Some(text) = read_text(&path.join("state.json")).await? else {
-                continue;
-            };
-            let state: Value = serde_json::from_str(&text)
-                .map_err(|e| Error::msg(format!("gateway store: session {id}: {e}")))?;
-            let mut rows = vec![];
-            let mut files = tokio::fs::read_dir(&path)
-                .await
-                .map_err(|e| io("list", &path, e))?;
-            while let Some(file) = files.next_entry().await.map_err(|e| io("list", &path, e))? {
-                let name = file.file_name().to_string_lossy().to_string();
-                let Some(stem) = name.strip_suffix(".jsonl") else {
-                    continue;
-                };
-                let key = stem.replace('.', "/");
-                let stream = match stem {
-                    "events" => None,
-                    _ if stream_key_ok(&key) => Some(key.as_str()),
-                    _ => continue,
-                };
-                if let Some(text) = read_text(&file.path()).await? {
-                    rows.extend(rows_of(&text, stream));
-                }
-            }
-            out.push(StoredSession { id, state, rows });
+            out.extend(self.load_session(&id).await?);
         }
         Ok(out)
+    }
+
+    async fn load_session(&self, session_id: &str) -> Result<Option<StoredSession>> {
+        let path = self.session_dir(session_id)?;
+        let Some(text) = read_text(&path.join("state.json")).await? else {
+            return Ok(None);
+        };
+        let state: Value = serde_json::from_str(&text)
+            .map_err(|e| Error::msg(format!("gateway store: session {session_id}: {e}")))?;
+        let mut rows = vec![];
+        let mut files = tokio::fs::read_dir(&path)
+            .await
+            .map_err(|e| io("list", &path, e))?;
+        while let Some(file) = files.next_entry().await.map_err(|e| io("list", &path, e))? {
+            let name = file.file_name().to_string_lossy().to_string();
+            let Some(stem) = name.strip_suffix(".jsonl") else {
+                continue;
+            };
+            let key = stem.replace('.', "/");
+            let stream = match stem {
+                "events" => None,
+                _ if stream_key_ok(&key) => Some(key.as_str()),
+                _ => continue,
+            };
+            if let Some(text) = read_text(&file.path()).await? {
+                rows.extend(rows_of(&text, stream));
+            }
+        }
+        Ok(Some(StoredSession {
+            id: session_id.to_string(),
+            state,
+            rows,
+        }))
     }
 
     async fn save_session(&self, session_id: &str, state: &Value) -> Result<()> {
@@ -324,6 +354,26 @@ impl GatewayStore for FileGatewayStore {
 
     async fn remove_session(&self, session_id: &str) -> Result<()> {
         let dir = self.session_dir(session_id)?;
+        // A child's conversation is `<session>-<item>`, its stream says it was there.
+        match tokio::fs::read_dir(&dir).await {
+            Ok(mut files) => {
+                while let Some(file) = files.next_entry().await.map_err(|e| io("list", &dir, e))? {
+                    let name = file.file_name().to_string_lossy().to_string();
+                    let Some(stem) = name.strip_suffix(".jsonl").filter(|s| *s != "events") else {
+                        continue;
+                    };
+                    let item = stem.split('.').next().unwrap_or(stem);
+                    let child = format!("{session_id}-{item}");
+                    // (An id this store could not have kept a conversation under, or that is
+                    // another session's, is left.)
+                    if is_id(&child) && !self.session_dir(&child)?.exists() {
+                        self.memory.clear(&child).await?;
+                    }
+                }
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(io("list", &dir, e)),
+        }
         match tokio::fs::remove_dir_all(&dir).await {
             Ok(()) => {}
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
@@ -619,5 +669,53 @@ mod tests {
         // Nothing is left beside it.
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn an_event_written_after_a_line_cut_short_is_kept() {
+        let root = dir("torn");
+        let store = FileGatewayStore::new(&root).unwrap();
+        store.save_session("s-1", &json!({})).await.unwrap();
+        store.append_event("s-1", &row(None)).await.unwrap();
+        // A write that failed half-way (a full disk), then the same event again.
+        let file = root.join("sessions/s-1/events.jsonl");
+        let mut text = std::fs::read_to_string(&file).unwrap();
+        text.push_str("{\"cursor\":\"1.0.1\",\"ev");
+        std::fs::write(&file, text).unwrap();
+        let next = StoredRow {
+            cursor: (1, 0, 1),
+            ..row(None)
+        };
+        store.append_event("s-1", &next).await.unwrap();
+        let read = store.load_session("s-1").await.unwrap().unwrap();
+        let cursors: Vec<_> = read.rows.iter().map(|r| r.cursor).collect();
+        assert_eq!(cursors, [(1, 0, 0), (1, 0, 1)]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[tokio::test]
+    async fn a_removed_session_takes_its_children_s_conversations_along() {
+        let root = dir("children");
+        let store = FileGatewayStore::new(&root).unwrap();
+        // `s1-other` is a session of its own that reads like a child's id of `s1`.
+        for id in ["s1", "s1-other"] {
+            store.save_session(id, &json!({})).await.unwrap();
+        }
+        for stream in ["p_1", "other", "p_2/node/1"] {
+            store.append_event("s1", &row(Some(stream))).await.unwrap();
+        }
+        let memory = store.memory();
+        for id in ["s1", "s1-p_1", "s1-p_2", "s1-other"] {
+            memory
+                .append(id, StoredMessage::new("user", "said"))
+                .await
+                .unwrap();
+        }
+        store.remove_session("s1").await.unwrap();
+        for id in ["s1", "s1-p_1", "s1-p_2"] {
+            assert!(memory.load(id).await.unwrap().is_empty(), "{id}");
+        }
+        assert_eq!(memory.load("s1-other").await.unwrap().len(), 1);
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

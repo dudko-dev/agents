@@ -4281,32 +4281,44 @@ async fn guard_a_visitors_rows_are_under_the_visitors_own_owner() {
 }
 
 #[tokio::test]
-async fn a_removed_session_s_conversation_leaves_the_storage_too() {
-    // Removed by the process that ran it, and by one that only read it from the store.
+async fn a_conversation_leaves_the_storage_only_with_a_session_that_is_gone() {
+    let one_room = |o: &mut GatewayOptions| o.max_sessions = 1;
+    // Without a store the one that makes room is gone, and its conversation with it.
+    let (storage, setup) = in_storage(None);
+    let s = served_with(one_room, setup).await;
+    let first = one_turn(&s).await;
+    assert_eq!(stored(&storage, OPERATOR_OWNER, &first).await.len(), 2);
+    one_turn(&s).await;
+    for _ in 0..200 {
+        if stored(&storage, OPERATOR_OWNER, &first).await.is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(15)).await;
+    }
+    assert!(stored(&storage, OPERATOR_OWNER, &first).await.is_empty());
+    drop(s);
+    // With a store it only leaves memory: kept, by the process that ran it and by one that only
+    // read it from the store.
     for restart in [false, true] {
-        // A directory of its own: what one round left there would be restored by the next, and
-        // room would be made by removing that instead.
-        let dir = store_dir(&format!("removed-{restart}"));
+        let dir = store_dir(&format!("kept-{restart}"));
+        let _ = std::fs::remove_dir_all(&dir);
         let (storage, setup) = in_storage(Some(dir.clone()));
-        let one_room = |o: &mut GatewayOptions| o.max_sessions = 1;
         let mut s = served_with(one_room, setup.clone()).await;
         let first = one_turn(&s).await;
-        assert_eq!(stored(&storage, OPERATOR_OWNER, &first).await.len(), 2);
         if restart {
             s.gateway.shutdown().await;
             drop(s);
             s = served_with(one_room, setup).await;
         }
         let second = one_turn(&s).await;
-        // The removal was queued before anything of the second session, and `shutdown` waits for
-        // the queue: nothing to wait for by the clock.
         s.gateway.shutdown().await;
-        assert!(
-            stored(&storage, OPERATOR_OWNER, &first).await.is_empty(),
-            "{restart} {:?}",
-            stored(&storage, OPERATOR_OWNER, &first).await
-        );
-        assert_eq!(stored(&storage, OPERATOR_OWNER, &second).await.len(), 2);
+        for id in [&first, &second] {
+            assert_eq!(
+                stored(&storage, OPERATOR_OWNER, id).await.len(),
+                2,
+                "{restart}"
+            );
+        }
         drop(s);
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -4329,4 +4341,253 @@ async fn guard_the_operator_s_owner_is_never_a_possible_visitor_id() {
     assert!(open(OPERATOR_OWNER, visitor_auth(|_| {})).await.is_ok());
     // Without visitors there is nobody to be mistaken for.
     assert!(open("alice", GatewayAuth::None).await.is_ok());
+}
+
+// ── streams and sessions that leave, a store that mends ──
+
+/// Whether the server closes this stream within `wait`.
+async fn closes(response: reqwest::Response, wait: Duration) -> bool {
+    assert_eq!(response.status().as_u16(), 200);
+    let mut stream = response.bytes_stream();
+    tokio::time::timeout(wait, async {
+        while let Some(Ok(_)) = stream.next().await {}
+    })
+    .await
+    .is_ok()
+}
+
+async fn open_stream(url: &str) -> reqwest::Response {
+    client().get(url).send().await.unwrap()
+}
+
+#[tokio::test]
+async fn a_stream_closes_when_its_session_leaves_memory() {
+    let s = served(|o| o.max_sessions = 1).await;
+    let first = create(&s, "hi").await;
+    state_when(&s, &first, |v| v["status"] == "idle").await;
+    let stream = open_stream(&format!("{}/sessions/{first}/events", s.url)).await;
+    create(&s, "hi").await;
+    assert!(closes(stream, Duration::from_secs(5)).await);
+}
+
+#[tokio::test]
+async fn an_ended_session_s_stream_closes_after_its_last_event() {
+    let s = served(|_| {}).await;
+    let id = create(&s, "hi").await;
+    state_when(&s, &id, |v| v["status"] == "idle").await;
+    let url = format!("{}/sessions/{id}/events", s.url);
+    let open = open_stream(&url).await;
+    let end = post(
+        &format!("{}/sessions/{id}/stop", s.url),
+        json!({"end": true}),
+    )
+    .await;
+    assert_eq!(end.0, 202);
+    assert!(closes(open, Duration::from_secs(5)).await);
+    // And one opened later: the replay, then the end.
+    assert_eq!(
+        events_until(&url, ended).await.last().unwrap()["status"],
+        "completed"
+    );
+    assert!(closes(open_stream(&url).await, Duration::from_secs(5)).await);
+}
+
+#[tokio::test]
+async fn guard_one_visitor_holds_only_a_share_of_the_open_streams() {
+    let s = served(|o| {
+        o.auth = visitor_auth(|_| {});
+        o.sse_max_connections = 8;
+    })
+    .await;
+    let mine = format!("Bearer {}", visitor_token("ada", None, 600));
+    let theirs = format!("Bearer {}", visitor_token("bob", None, 600));
+    let stream_of = |token: String| {
+        let url = s.url.clone();
+        async move {
+            let made = call(
+                "POST",
+                &format!("{url}/sessions"),
+                &[("authorization", &token)],
+                Some(json!({})),
+            )
+            .await;
+            assert_eq!(made.status, 201, "{}", made.body);
+            let id = made.body["sessionId"].as_str().unwrap().to_string();
+            (format!("{url}/sessions/{id}/events"), token)
+        }
+    };
+    let open = |(url, token): (String, String)| async move {
+        client()
+            .get(url)
+            .header("authorization", token)
+            .send()
+            .await
+            .unwrap()
+    };
+    let ada = stream_of(mine).await;
+    let mut held = vec![];
+    for _ in 0..4 {
+        let stream = open(ada.clone()).await;
+        assert_eq!(stream.status(), 200);
+        held.push(stream);
+    }
+    assert_eq!(open(ada.clone()).await.status(), 503);
+    // Another visitor still has theirs.
+    let bob = stream_of(theirs).await;
+    assert_eq!(open(bob).await.status(), 200);
+    // A closed one gives the place back.
+    held.pop();
+    let mut status = 503;
+    for _ in 0..200 {
+        status = open(ada.clone()).await.status().as_u16();
+        if status == 200 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    assert_eq!(status, 200);
+}
+
+#[tokio::test]
+async fn what_the_store_did_not_take_is_saved_once_it_can_be() {
+    let dir = store_dir("mended");
+    let _ = std::fs::remove_dir_all(&dir);
+    let setup = Setup {
+        store: Some(dir.clone()),
+        ..Setup::default()
+    };
+    let s = served_with(|_| {}, setup.clone()).await;
+    let sessions = dir.join("sessions");
+    std::fs::remove_dir_all(&sessions).unwrap();
+    std::fs::write(&sessions, "not a directory").unwrap();
+    let id = create(&s, "hi").await;
+    state_when(&s, &id, |v| v["status"] == "idle").await;
+    s.gateway.flush().await;
+    assert_eq!(get(&format!("{}/readyz", s.url)).await.0, 503);
+    let said = events_until(&format!("{}/sessions/{id}/events", s.url), ended).await;
+    // Mended: what waited is written, and the gateway is ready again.
+    std::fs::remove_file(&sessions).unwrap();
+    std::fs::create_dir(&sessions).unwrap();
+    let mut ready = 503;
+    for _ in 0..600 {
+        ready = get(&format!("{}/readyz", s.url)).await.0;
+        if ready == 200 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    assert_eq!(ready, 200);
+    let s = restarted(s, setup).await;
+    let again = events_until(&format!("{}/sessions/{id}/events", s.url), ended).await;
+    assert_eq!(again, said);
+    let (status, view) = get(&format!("{}/sessions/{id}", s.url)).await;
+    assert_eq!(
+        (status, &view["turns"][0]["status"]),
+        (200, &json!("completed"))
+    );
+    drop(s);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
+async fn room_is_made_by_an_ended_session_first_then_by_the_longest_idle() {
+    let s = served(|o| o.max_sessions = 3).await;
+    let idle = |v: &Value| v["status"] == "idle";
+    let mut ids = vec![];
+    for _ in 0..3 {
+        let id = create(&s, "hi").await;
+        state_when(&s, &id, idle).await;
+        ids.push(id);
+    }
+    let [first, second, third] = [&ids[0], &ids[1], &ids[2]];
+    // The first one made is used again: the second is now the longest idle. The third ends.
+    tokio::time::sleep(Duration::from_millis(5)).await;
+    let url = format!("{}/sessions/{first}/messages", s.url);
+    assert_eq!(post(&url, json!({"text": "again"})).await.0, 202);
+    state_when(&s, first, |v| idle(v) && v["turn"] == 2).await;
+    let url = format!("{}/sessions/{third}/stop", s.url);
+    assert_eq!(post(&url, json!({"end": true})).await.0, 202);
+    let status = |id: &str| {
+        let url = format!("{}/sessions/{id}", s.url);
+        async move { get(&url).await.0 }
+    };
+    tokio::time::sleep(Duration::from_millis(5)).await;
+    create(&s, "hi").await;
+    assert_eq!(status(third).await, 404, "the ended one goes first");
+    assert_eq!((status(first).await, status(second).await), (200, 200));
+    tokio::time::sleep(Duration::from_millis(5)).await;
+    create(&s, "hi").await;
+    assert_eq!(status(second).await, 404, "then the longest idle");
+    assert_eq!(status(first).await, 200);
+}
+
+#[tokio::test]
+async fn a_session_that_made_room_is_read_back_from_the_store() {
+    let dir = store_dir("room");
+    let _ = std::fs::remove_dir_all(&dir);
+    let setup = Setup {
+        store: Some(dir.clone()),
+        ..Setup::default()
+    };
+    let s = served_with(|o| o.max_sessions = 1, setup.clone()).await;
+    let idle = |v: &Value| v["status"] == "idle" && v["turn"] == 1;
+    let first = create(&s, "hi").await;
+    state_when(&s, &first, idle).await;
+    let second = create(&s, "hi").await;
+    state_when(&s, &second, idle).await;
+    // The first one left memory: it is there, and takes a message.
+    let (status, view) = get(&format!("{}/sessions/{first}", s.url)).await;
+    assert_eq!(
+        (status, &view["turns"][0]["status"]),
+        (200, &json!("completed"))
+    );
+    let url = format!("{}/sessions/{first}/messages", s.url);
+    assert_eq!(post(&url, json!({"text": "again"})).await.0, 202);
+    let again = state_when(&s, &first, |v| v["turn"] == 2 && v["status"] == "idle").await;
+    assert_eq!(again["turns"].as_array().unwrap().len(), 2);
+    assert_eq!(get(&format!("{}/sessions/{second}", s.url)).await.0, 200);
+    // After a restart with less room than the store has sessions: every one is there.
+    s.gateway.shutdown().await;
+    s.shutdown.cancel();
+    let (model, hold, notes) = (s.model.clone(), s.hold.clone(), s.notes.clone());
+    drop(s);
+    let s = start(model, hold, notes, |o| o.max_sessions = 1, setup).await;
+    for id in [&first, &second, &first] {
+        assert_eq!(get(&format!("{}/sessions/{id}", s.url)).await.0, 200);
+    }
+    drop(s);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
+async fn guard_a_session_that_left_memory_is_not_made_anew_by_its_token() {
+    let dir = store_dir("bound-room");
+    let _ = std::fs::remove_dir_all(&dir);
+    let setup = Setup {
+        store: Some(dir.clone()),
+        ..Setup::default()
+    };
+    let s = served_with(
+        |o| {
+            o.auth = visitor_auth(|_| {});
+            o.max_sessions = 1;
+        },
+        setup,
+    )
+    .await;
+    let make = |token: String| {
+        let url = format!("{}/sessions", s.url);
+        async move { call("POST", &url, &[("authorization", &token)], Some(json!({}))).await }
+    };
+    let bound = format!("Bearer {}", visitor_token("ada", Some("bound-1"), 600));
+    assert_eq!(make(bound.clone()).await.status, 201);
+    let other = format!("Bearer {}", visitor_token("bob", None, 600));
+    assert_eq!(make(other).await.status, 201);
+    let again = make(bound).await;
+    assert_eq!(
+        (again.status, &again.body["error"]["code"]),
+        (409, &json!("session_exists"))
+    );
+    drop(s);
+    let _ = std::fs::remove_dir_all(&dir);
 }
