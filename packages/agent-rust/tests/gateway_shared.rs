@@ -16,8 +16,8 @@ use dudko_agent::gateway::{
     StoredRow, TakenSession, VisitorAuth, VisitorClaims, bind, serve, sign_visitor_token,
 };
 use dudko_agent::{
-    AgentConfig, Planning, ProviderModelSpec, RunLeaseOptions, Synthesize, ToolApprovalConfig,
-    ToolMode, ToolPermission, define_tool,
+    AgentConfig, Planning, ProviderModelSpec, RunLeaseOptions, StoredMessage, Synthesize,
+    ToolApprovalConfig, ToolMode, ToolPermission, define_tool,
 };
 use futures::StreamExt;
 use serde_json::{Value, json};
@@ -1156,4 +1156,182 @@ mod storage {
         }
         let _ = std::fs::remove_dir_all(&bytes);
     }
+}
+
+// ── a take that fails, ended streams, what a notification wakes ─────────
+
+/// A session one gateway made and let go of, and another gateway to take it.
+async fn let_go(db: &str, model: &common::Server) -> (String, Node) {
+    let a = node(db, model, 30_000, |_| {}).await;
+    let id = create(&a.url, "hi").await;
+    state_when(&a.url, &id, |v| v["status"] == "idle").await;
+    a.gateway.shutdown().await;
+    (id, node(db, model, 30_000, |_| {}).await)
+}
+
+/// A client of the test database, to make its tables fail or wait.
+async fn database_client(db: &str) -> tokio_postgres::Client {
+    let (client, connection) = tokio_postgres::connect(db, tokio_postgres::NoTls)
+        .await
+        .unwrap();
+    tokio::spawn(connection);
+    client
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn guard_a_take_that_fails_gives_the_session_up() {
+    let db = database!();
+    let model = model().await;
+    let (id, b) = let_go(&db, &model).await;
+    let admin = database_client(&db).await;
+    let url = format!("{}/sessions/{id}/messages", b.url);
+    // The session's streams cannot be read: the take fails after the lease is taken.
+    admin
+        .batch_execute("ALTER TABLE agent_gateway_events RENAME TO away")
+        .await
+        .unwrap();
+    assert_eq!(post(&url, json!({"text": "again"})).await.0, 503);
+    admin
+        .batch_execute("ALTER TABLE away RENAME TO agent_gateway_events")
+        .await
+        .unwrap();
+    // Nothing is held that is not served: the next write takes it.
+    let (status, body) = post(&url, json!({"text": "again"})).await;
+    assert_eq!(status, 202, "{body}");
+    state_when(&b.url, &id, |v| v["turn"] == 2 && v["status"] == "idle").await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn guard_a_request_dropped_while_a_session_is_taken_leaves_it_served() {
+    let db = database!();
+    let model = model().await;
+    let (id, b) = let_go(&db, &model).await;
+    let mut admin = database_client(&db).await;
+    let url = format!("{}/sessions/{id}/messages", b.url);
+    // The take waits on the session's streams, and its request goes away meanwhile.
+    let lock = admin.transaction().await.unwrap();
+    lock.batch_execute("LOCK TABLE agent_gateway_events IN ACCESS EXCLUSIVE MODE")
+        .await
+        .unwrap();
+    let dropped = client()
+        .post(&url)
+        .timeout(Duration::from_millis(500))
+        .json(&json!({"text": "gone"}))
+        .send()
+        .await;
+    assert!(dropped.is_err(), "{dropped:?}");
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    lock.commit().await.unwrap();
+    let (status, body) = post(&url, json!({"text": "again"})).await;
+    assert_eq!(status, 202, "{body}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_ended_session_s_stream_stays_open_on_a_gateway_that_does_not_hold_it() {
+    let db = database!();
+    let model = model().await;
+    let a = node(&db, &model, 30_000, |_| {}).await;
+    let b = node(&db, &model, 30_000, |o| o.sse_keep_alive_ms = 100).await;
+    let id = create(&a.url, "hi").await;
+    state_when(&a.url, &id, |v| v["status"] == "idle").await;
+    let response = client()
+        .get(format!("{}/sessions/{id}/events", b.url))
+        .send()
+        .await
+        .unwrap();
+    let mut stream = response.bytes_stream();
+    let end = post(
+        &format!("{}/sessions/{id}/stop", a.url),
+        json!({"end": true}),
+    )
+    .await;
+    assert_eq!(end.0, 202);
+    // The end is in the store: the other gateway answers for an ended session.
+    let view = format!("{}/sessions/{id}", b.url);
+    for _ in 0..200 {
+        if get(&view).await.0 == 409 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    assert_eq!(get(&view).await.0, 409);
+    let mut text = String::new();
+    let open = tokio::time::timeout(Duration::from_secs(10), async {
+        while let Some(Ok(chunk)) = stream.next().await {
+            text.push_str(&String::from_utf8_lossy(&chunk));
+            if text.matches(": keep-alive\n\n").count() >= 8 {
+                return true;
+            }
+        }
+        false
+    })
+    .await;
+    assert_eq!(open, Ok(true), "{text}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_notification_wakes_only_what_it_names() {
+    let db = database!();
+    let (a, b) = (store(&db, 60_000).await, store(&db, 60_000).await);
+    assert!(a.create_session("one", None, &json!({})).await.unwrap());
+    // Listening: the first connect wakes everything.
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let mut one = b.session_changes("one");
+    let mut two = b.session_changes("two");
+    let mut commands = b.command_changes();
+    a.append_event("one", &row(0, "x")).await.unwrap();
+    let woken = tokio::time::timeout(Duration::from_secs(5), one.changed()).await;
+    assert!(woken.is_ok());
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert!(!two.has_changed().unwrap(), "another session's stream woke");
+    assert!(
+        !commands.has_changed().unwrap(),
+        "the command loop woke on an event"
+    );
+    // A gateway of the version before names no session: everything wakes.
+    let admin = database_client(&db).await;
+    one.borrow_and_update();
+    admin
+        .batch_execute("NOTIFY agent_gateway, 'e'")
+        .await
+        .unwrap();
+    for receiver in [&mut one, &mut two, &mut commands] {
+        let woken = tokio::time::timeout(Duration::from_secs(5), receiver.changed()).await;
+        assert!(woken.is_ok());
+    }
+}
+
+#[tokio::test]
+async fn a_removed_session_takes_its_children_s_conversations_along() {
+    let db = database!();
+    let store = store(&db, 60_000).await;
+    assert!(store.create_session("s1", None, &json!({})).await.unwrap());
+    // A session of its own that reads like a child's id of `s1`.
+    assert!(
+        store
+            .create_session("s1-other", None, &json!({}))
+            .await
+            .unwrap()
+    );
+    let child = StoredRow {
+        stream: Some("p_1".into()),
+        ..row(0, "x")
+    };
+    store.append_event("s1", &child).await.unwrap();
+    let other = StoredRow {
+        stream: Some("other".into()),
+        ..row(0, "x")
+    };
+    store.append_event("s1", &other).await.unwrap();
+    let memory = store.memory();
+    for id in ["s1", "s1-p_1", "s1-other"] {
+        memory
+            .append(id, StoredMessage::new("user", "said"))
+            .await
+            .unwrap();
+    }
+    store.remove_session("s1").await.unwrap();
+    assert_eq!(memory.load("s1").await.unwrap().len(), 0);
+    assert_eq!(memory.load("s1-p_1").await.unwrap().len(), 0);
+    assert_eq!(memory.load("s1-other").await.unwrap().len(), 1);
 }

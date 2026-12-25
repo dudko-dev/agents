@@ -264,10 +264,44 @@ struct Inner {
     ttl_ms: u64,
     /// The fence this process took for each session it holds.
     fences: Mutex<HashMap<String, i64>>,
+    /// Any notification.
     changes: watch::Sender<u64>,
+    /// A command for a session this process holds.
+    commands: watch::Sender<u64>,
+    /// Per session, while something waits on it.
+    sessions: Mutex<HashMap<String, watch::Sender<u64>>>,
 }
 
 impl Inner {
+    /// A notification's payload: `e:<session>` (an event), `c:<session>` (a
+    /// command), `r:<session>` (a command's answer). One that names no session - a gateway of
+    /// the version before sends `e`, `c`, `r` alone - wakes everything.
+    fn wake(&self, payload: &str) {
+        match payload.split_once(':') {
+            Some(("c", id)) => {
+                if self.fences.lock().unwrap().contains_key(id) {
+                    self.commands.send_modify(|n| *n += 1);
+                }
+                self.changes.send_modify(|n| *n += 1);
+            }
+            Some(("e" | "r", id)) => {
+                if let Some(tx) = self.sessions.lock().unwrap().get(id) {
+                    tx.send_modify(|n| *n += 1);
+                }
+                self.changes.send_modify(|n| *n += 1);
+            }
+            _ => self.wake_all(),
+        }
+    }
+
+    fn wake_all(&self) {
+        self.changes.send_modify(|n| *n += 1);
+        self.commands.send_modify(|n| *n += 1);
+        for tx in self.sessions.lock().unwrap().values() {
+            tx.send_modify(|n| *n += 1);
+        }
+    }
+
     fn fence(&self, session_id: &str) -> Result<i64> {
         self.fences
             .lock()
@@ -306,6 +340,41 @@ impl Drop for PostgresGatewayStore {
 }
 
 impl PostgresGatewayStore {
+    /// The lease of `id` given up, if it is still this process's under `fence`.
+    async fn release(&self, id: &str, fence: i64) -> Result<()> {
+        self.inner
+            .pg
+            .execute(
+                "release a session",
+                "UPDATE agent_gateway_sessions SET holder = NULL, expires_at = NULL \
+                 WHERE session_id = $1 AND holder = $2 AND fence = $3",
+                &[&id, &self.inner.holder, &fence],
+            )
+            .await?;
+        Ok(())
+    }
+
+    /// A session just taken, as the store has it.
+    async fn read_taken(&self, id: &str, state: &str) -> Result<StoredSession> {
+        let state: Value = serde_json::from_str(state)
+            .map_err(|_| store_error("take a session", "its state is not JSON"))?;
+        let rows = self
+            .inner
+            .pg
+            .query(
+                "read a session's streams",
+                "SELECT stream, turn, attempt, seq, event FROM agent_gateway_events \
+                 WHERE session_id = $1 ORDER BY stream, turn, attempt, seq",
+                &[&id],
+            )
+            .await?;
+        Ok(StoredSession {
+            id: id.to_string(),
+            state,
+            rows: rows.iter().filter_map(stored_row).collect(),
+        })
+    }
+
     /// Connect (a `postgres://` URL or a `key=value` string), make the tables when they are
     /// not there, and listen for the other processes' notifications. Leases of
     /// [`DEFAULT_LEASE_TTL_MS`].
@@ -339,6 +408,8 @@ impl PostgresGatewayStore {
             ttl_ms: lease_ttl_ms,
             fences: Mutex::default(),
             changes: watch::channel(0).0,
+            commands: watch::channel(0).0,
+            sessions: Mutex::default(),
         });
         listen(Arc::downgrade(&inner), inner.pg.closing.clone());
         Ok(PostgresGatewayStore { inner })
@@ -351,8 +422,8 @@ impl PostgresGatewayStore {
     }
 }
 
-/// `LISTEN agent_gateway` on a connection of its own; any notification bumps
-/// [`SharedGatewayStore::changes`]. A lost connection is made again (1 s, doubled to 30 s), and
+/// `LISTEN agent_gateway` on a connection of its own; a notification wakes what its payload
+/// names ([`Inner::wake`]). A lost connection is made again (1 s, doubled to 30 s), and
 /// everything is woken after it: what was notified while it was down was missed.
 fn listen(inner: std::sync::Weak<Inner>, closing: CancellationToken) {
     tokio::spawn(async move {
@@ -368,8 +439,8 @@ fn listen(inner: std::sync::Weak<Inner>, closing: CancellationToken) {
                     let mut messages =
                         futures::stream::poll_fn(move |cx| connection.poll_message(cx));
                     while let Some(Ok(message)) = messages.next().await {
-                        if let AsyncMessage::Notification(_) = message
-                            && tx.send(()).is_err()
+                        if let AsyncMessage::Notification(n) = message
+                            && tx.send(n.payload().to_string()).is_err()
                         {
                             return;
                         }
@@ -382,12 +453,12 @@ fn listen(inner: std::sync::Weak<Inner>, closing: CancellationToken) {
                 {
                     backoff = 1_000;
                     if let Some(i) = inner.upgrade() {
-                        i.changes.send_modify(|n| *n += 1);
+                        i.wake_all();
                     }
                     loop {
                         tokio::select! {
                             got = rx.recv() => match (got, inner.upgrade()) {
-                                (Some(()), Some(i)) => i.changes.send_modify(|n| *n += 1),
+                                (Some(payload), Some(i)) => i.wake(&payload),
                                 _ => break,
                             },
                             _ = closing.cancelled() => {
@@ -400,7 +471,7 @@ fn listen(inner: std::sync::Weak<Inner>, closing: CancellationToken) {
                 drive.abort();
             }
             if let Some(i) = inner.upgrade() {
-                i.changes.send_modify(|n| *n += 1);
+                i.wake_all();
             }
             tokio::select! {
                 _ = tokio::time::sleep(Duration::from_millis(backoff)) => {}
@@ -433,11 +504,10 @@ impl GatewayStore for PostgresGatewayStore {
                 &[&id, &self.inner.holder, &fence, &state.to_string(), &ended, &busy],
             )
             .await?;
-        if n == 1 {
-            Ok(())
-        } else {
-            Err(self.inner.lost(id))
+        if n != 1 {
+            return Err(self.inner.lost(id));
         }
+        Ok(())
     }
 
     async fn append_event(&self, session_id: &str, row: &StoredRow) -> Result<()> {
@@ -458,7 +528,7 @@ impl GatewayStore for PostgresGatewayStore {
                    WHERE session_id = $1 AND holder = $2 AND fence = $3), \
                  ins AS (INSERT INTO agent_gateway_events (session_id, stream, turn, attempt, seq, event) \
                    SELECT session_id, $4, $5, $6, $7, $8 FROM ok ON CONFLICT DO NOTHING) \
-                 SELECT pg_notify('agent_gateway', 'e') FROM ok",
+                 SELECT pg_notify('agent_gateway', 'e:' || session_id) FROM ok",
                 &[&id, &self.inner.holder, &fence, &stream, &turn, &attempt, &seq, &row.event],
             )
             .await?;
@@ -513,8 +583,13 @@ impl GatewayStore for PostgresGatewayStore {
                 "remove a session",
                 "WITH ok AS (DELETE FROM agent_gateway_sessions \
                    WHERE session_id = $1 AND holder = $2 AND fence = $3 RETURNING session_id), \
-                 e AS (DELETE FROM agent_gateway_events WHERE session_id IN (SELECT session_id FROM ok)), \
-                 m AS (DELETE FROM agent_gateway_memory WHERE session_id IN (SELECT session_id FROM ok)), \
+                 e AS (DELETE FROM agent_gateway_events WHERE session_id IN (SELECT session_id FROM ok) \
+                   RETURNING stream), \
+                 children AS (SELECT DISTINCT $1 || '-' || split_part(stream, '/', 1) AS id \
+                   FROM e WHERE stream <> ''), \
+                 m AS (DELETE FROM agent_gateway_memory WHERE session_id IN (SELECT session_id FROM ok) \
+                   OR (session_id IN (SELECT id FROM children) AND NOT EXISTS (SELECT 1 \
+                     FROM agent_gateway_sessions o WHERE o.session_id = agent_gateway_memory.session_id))), \
                  c AS (DELETE FROM agent_gateway_commands WHERE session_id IN (SELECT session_id FROM ok)) \
                  SELECT 1 FROM ok",
                 &[&id, &self.inner.holder, &fence],
@@ -618,29 +693,23 @@ impl SharedGatewayStore for PostgresGatewayStore {
         };
         let fence: i64 = row.get(0);
         let state: String = row.get(1);
-        let state: Value = serde_json::from_str(&state)
-            .map_err(|_| store_error("take a session", "its state is not JSON"))?;
-        self.inner
-            .fences
-            .lock()
-            .unwrap()
-            .insert(id.to_string(), fence);
-        let rows = self
-            .inner
-            .pg
-            .query(
-                "read a session's streams",
-                "SELECT stream, turn, attempt, seq, event FROM agent_gateway_events \
-                 WHERE session_id = $1 ORDER BY stream, turn, attempt, seq",
-                &[&id],
-            )
-            .await?;
-        let rows = rows.iter().filter_map(stored_row).collect();
-        Ok(TakenSession::Taken(StoredSession {
-            id: id.to_string(),
-            state,
-            rows,
-        }))
+        // Read whole BEFORE the fence is kept: a fence on record is renewed for ever, so a
+        // session must not be on record that the gateway did not get.
+        match self.read_taken(id, &state).await {
+            Ok(stored) => {
+                self.inner
+                    .fences
+                    .lock()
+                    .unwrap()
+                    .insert(id.to_string(), fence);
+                Ok(TakenSession::Taken(stored))
+            }
+            Err(e) => {
+                // Given up at once; a release that fails too leaves it to run out.
+                let _ = self.release(id, fence).await;
+                Err(e)
+            }
+        }
     }
 
     async fn renew_sessions(&self) -> Result<Vec<String>> {
@@ -687,16 +756,7 @@ impl SharedGatewayStore for PostgresGatewayStore {
         let Some(fence) = self.inner.fences.lock().unwrap().remove(id) else {
             return Ok(());
         };
-        self.inner
-            .pg
-            .execute(
-                "release a session",
-                "UPDATE agent_gateway_sessions SET holder = NULL, expires_at = NULL \
-                 WHERE session_id = $1 AND holder = $2 AND fence = $3",
-                &[&id, &self.inner.holder, &fence],
-            )
-            .await?;
-        Ok(())
+        self.release(id, fence).await
     }
 
     async fn read_session(&self, session_id: &str) -> Result<Option<SessionRecord>> {
@@ -782,8 +842,8 @@ impl SharedGatewayStore for PostgresGatewayStore {
                    SELECT $1, $2, now() + make_interval(secs => $3) \
                    WHERE (SELECT count(*) FROM agent_gateway_commands \
                           WHERE session_id = $1 AND NOT taken AND expires_at > now()) < $4 \
-                   RETURNING id) \
-                 SELECT id, pg_notify('agent_gateway', 'c') FROM ins",
+                   RETURNING id, session_id) \
+                 SELECT id, pg_notify('agent_gateway', 'c:' || session_id) FROM ins",
                 &[&id, &body, &secs(ttl_ms), &COMMANDS_PER_SESSION],
             )
             .await?;
@@ -849,8 +909,9 @@ impl SharedGatewayStore for PostgresGatewayStore {
             .pg
             .query(
                 "answer a command",
-                "WITH u AS (UPDATE agent_gateway_commands SET reply = $2 WHERE id = $1 RETURNING 1) \
-                 SELECT pg_notify('agent_gateway', 'r') FROM u",
+                "WITH u AS (UPDATE agent_gateway_commands SET reply = $2 WHERE id = $1 \
+                   RETURNING session_id) \
+                 SELECT pg_notify('agent_gateway', 'r:' || session_id) FROM u",
                 &[&id, &reply],
             )
             .await?;
@@ -877,6 +938,19 @@ impl SharedGatewayStore for PostgresGatewayStore {
 
     fn changes(&self) -> watch::Receiver<u64> {
         self.inner.changes.subscribe()
+    }
+
+    fn session_changes(&self, session_id: &str) -> watch::Receiver<u64> {
+        let mut sessions = self.inner.sessions.lock().unwrap();
+        sessions.retain(|_, tx| tx.receiver_count() > 0);
+        sessions
+            .entry(session_id.to_string())
+            .or_insert_with(|| watch::channel(0).0)
+            .subscribe()
+    }
+
+    fn command_changes(&self) -> watch::Receiver<u64> {
+        self.inner.commands.subscribe()
     }
 
     fn run_lease(&self) -> Arc<dyn RunLease> {
