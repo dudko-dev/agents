@@ -116,3 +116,27 @@ test('lettersOf: the letters of the words, contacts and links aside', () => {
   )
   assert.equal(lettersOf('привет, мир! 123'), 9)
 })
+
+test('a bare @name inside code is not a handle: a fenced block, a backtick span', () => {
+  for (const text of [
+    'why does `@Component` not work?',
+    'this fails:\n```ts\n@Injectable\nclass A {}\n```',
+    'an unclosed fence:\n```\n@Override\npublic void run() {}',
+    '``` @Deprecated ```',
+  ]) {
+    assert.equal(one(text), undefined, text)
+  }
+  // It does not take the place of the contact that follows.
+  assert.deepEqual(one('```\n@Injectable\n```\ndoes not compile, write me at jane@visitor.dev'), {
+    kind: 'email',
+    value: 'jane@visitor.dev',
+  })
+  // Still a handle: outside the block, or named with its keyword inside one.
+  for (const text of [
+    '```\nnpm i\n```\nfails, ping @visitor_dev',
+    'ping @visitor_dev\n```\nnpm i\n```',
+    '```\ntelegram: @visitor_dev\n```',
+  ]) {
+    assert.deepEqual(one(text), { kind: 'telegram', value: 'https://t.me/visitor_dev' }, text)
+  }
+})

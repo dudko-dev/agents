@@ -15,6 +15,24 @@ export interface IPipelineSummary {
   updatedAt: number
 }
 
+interface IPipelineRow {
+  name: string
+  title: string | null
+  description: string | null
+  latest: number
+  created_at: number
+  updated_at: number
+}
+
+const summaryOf = (r: IPipelineRow): IPipelineSummary => ({
+  name: r.name,
+  ...(r.title !== null ? { title: r.title } : {}),
+  ...(r.description !== null ? { description: r.description } : {}),
+  latestVersion: Number(r.latest),
+  createdAt: Number(r.created_at),
+  updatedAt: Number(r.updated_at),
+})
+
 export interface IVersionSummary {
   version: number
   createdAt: number
@@ -131,44 +149,39 @@ export class CatalogCore {
 
   list(): IPipelineSummary[] {
     return this.sql
-      .exec<{
-        name: string
-        title: string | null
-        description: string | null
-        latest: number
-        created_at: number
-        updated_at: number
-      }>('SELECT * FROM pipelines ORDER BY updated_at DESC, name')
+      .exec<IPipelineRow>('SELECT * FROM pipelines ORDER BY updated_at DESC, name')
       .toArray()
-      .map((r) => ({
-        name: r.name,
-        ...(r.title !== null ? { title: r.title } : {}),
-        ...(r.description !== null ? { description: r.description } : {}),
-        latestVersion: Number(r.latest),
-        createdAt: Number(r.created_at),
-        updatedAt: Number(r.updated_at),
-      }))
+      .map(summaryOf)
+  }
+
+  latestVersion(name: string): number | undefined {
+    const r = this.sql
+      .exec<{ latest: number }>('SELECT latest FROM pipelines WHERE name = ?', name)
+      .toArray()[0]
+    return r ? Number(r.latest) : undefined
   }
 
   pipeline(name: string): (IPipelineSummary & { versions: IVersionSummary[] }) | undefined {
-    const p = this.list().find((x) => x.name === name)
+    const p = this.sql
+      .exec<IPipelineRow>('SELECT * FROM pipelines WHERE name = ?', name)
+      .toArray()[0]
     if (!p) return undefined
+    // The two fields a listing shows are read in the database: no document leaves it.
     const versions = this.sql
-      .exec<{ version: number; created_at: number; document: string }>(
-        'SELECT version, created_at, document FROM versions WHERE name = ? ORDER BY version DESC',
+      .exec<{ version: number; created_at: number; title: string | null; nodes: number }>(
+        `SELECT version, created_at, json_extract(document, '$.title') AS title,
+           json_array_length(document, '$.nodes') AS nodes
+         FROM versions WHERE name = ? ORDER BY version DESC`,
         name,
       )
       .toArray()
-      .map((r) => {
-        const doc = JSON.parse(r.document) as PipelineDocument
-        return {
-          version: Number(r.version),
-          createdAt: Number(r.created_at),
-          ...(doc.title !== undefined ? { title: doc.title } : {}),
-          nodes: doc.nodes.length,
-        }
-      })
-    return { ...p, versions }
+      .map((r) => ({
+        version: Number(r.version),
+        createdAt: Number(r.created_at),
+        ...(r.title !== null ? { title: r.title } : {}),
+        nodes: Number(r.nodes),
+      }))
+    return { ...summaryOf(p), versions }
   }
 
   version(name: string, version: number): PipelineDocument | undefined {

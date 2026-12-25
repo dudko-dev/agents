@@ -360,12 +360,16 @@ export interface IGatewayDeps {
   rateLimiter?: IRateLimiter
   clientIp?: (request: Request) => string | undefined
   // A platform's own admission of a write that can make the model work (create, message, answer):
-  // run AFTER the credential, the session's owner and the visitors' buckets - so a request that
-  // fails any of them spends nothing here (a captcha, a daily budget, a cap per session). It
-  // refuses by throwing an HttpError (its status, code and message reach the client); any other
-  // error refuses too, as a 503 that names nothing (the log has it): never an open door. The body
-  // is not read yet: it must not be read here.
-  admit?: (o: IAdmission) => Promise<void>
+  // run AFTER the credential, the session's owner and the caller's own buckets (visitor, address,
+  // network) - so a request that fails any of them spends nothing here (a captcha, a daily budget,
+  // a cap per session) - and BEFORE the buckets every visitor shares, so a request it refuses
+  // spends nothing of those. It refuses by throwing an HttpError (its status, code and message
+  // reach the client); any other error refuses too, as a 503 that names nothing (the log has it):
+  // never an open door. The body is not read yet: it must not be read here.
+  // It may return a function that gives back what it counted for this request: called when an
+  // every-visitor bucket then refuses it (or that bucket's limiter cannot be reached). Its failure
+  // is logged; the refusal stands.
+  admit?: (o: IAdmission) => Promise<void | AdmissionGiveBack>
   // Request headers the platform's own checks read (e.g. `admit`'s captcha token), allowed by
   // CORS's preflight besides the API's own: a browser on a listed origin sends them only then.
   // Lowercase header names; anything else refuses to start.
@@ -379,6 +383,8 @@ export interface IGatewayDeps {
   // examples/support-cloudflare's) says false: a steered message would reach the model past them.
   steer?: boolean
 }
+
+export type AdmissionGiveBack = () => Promise<void>
 
 export type PageContextRecord = Record<string, string | number | boolean>
 
@@ -632,15 +638,23 @@ export const createGatewayHandler = (deps: IGatewayDeps): IGatewayHandler => {
     if (owner === undefined || owner !== p.userId) throw notYourSession(sessionId)
   }
 
-  // A visitor's write that can make the model work: one token of each bucket, or 429. A limiter
-  // that cannot be reached refuses (503): never an open door.
-  const rateLimited = async (p: Principal, request: Request): Promise<void> => {
+  // One token of each bucket, in order, or 429. A limiter that cannot be reached refuses (503):
+  // never an open door.
+  const takeEach = async (checks: [string, IRateRule][]): Promise<void> => {
+    for (const [key, rule] of checks) {
+      const d = await unavailableOn(() => limiter.take(key, rule))
+      if (!d.ok) throw tooManyRequests(d.retryAfterMs)
+    }
+  }
+  // A visitor's write that can make the model work draws from two sets of buckets. The caller's
+  // own come BEFORE the platform's admission.
+  const callerLimits = async (p: Principal, request: Request): Promise<void> => {
     if (p.kind !== 'visitor' || !visitor) return
     const ip = deps.clientIp?.(request)
     const rate = visitor.rate
     const checks: [string, IRateRule][] = []
     // The narrowest bucket first: a request refused for the user spends nothing of the address,
-    // one refused for the address nothing of the network, and so on up to every visitor's.
+    // one refused for the address nothing of the network.
     if (rate.perUser) checks.push([`user:${p.userId}`, rate.perUser])
     if (ip) {
       const ipKey = ipKeyOf(ip)
@@ -649,17 +663,25 @@ export const createGatewayHandler = (deps: IGatewayDeps): IGatewayHandler => {
       const netKey = networkKeyOf(ip)
       if (rate.perNetwork && netKey !== ipKey) checks.push([`net:${netKey}`, rate.perNetwork])
     }
+    await takeEach(checks)
+  }
+  // The buckets every visitor shares, AFTER the admission: only a request it accepted spends them.
+  const sharedLimits = async (p: Principal): Promise<void> => {
+    if (p.kind !== 'visitor' || !visitor) return
+    const rate = visitor.rate
+    const checks: [string, IRateRule][] = []
     if (rate.global) checks.push(['all:minute', rate.global])
     if (rate.globalDay) checks.push(['all:day', rate.globalDay])
-    for (const [key, rule] of checks) {
-      const d = await unavailableOn(() => limiter.take(key, rule))
-      if (!d.ok) throw tooManyRequests(d.retryAfterMs)
-    }
+    await takeEach(checks)
   }
   const maxChars = (p: Principal): number =>
     p.kind === 'visitor' && visitor?.messageMaxChars !== undefined
       ? Math.min(visitor.messageMaxChars, config.messageMaxChars)
       : config.messageMaxChars
+  // A visitor does not choose how hard the model thinks, unless the operator lets visitors: the
+  // field is taken off, as if it had not been sent.
+  const askedBy = (p: Principal, body: Record<string, unknown>): Record<string, unknown> =>
+    p.kind === 'visitor' && !visitor?.allowThinking ? { ...body, thinking: undefined } : body
 
   // The body of one open stream: replay from the cursor, then live through the subscription
   // (taken BEFORE the first read, so nothing stored meanwhile is missed), a keep-alive comment on
@@ -878,12 +900,13 @@ export const createGatewayHandler = (deps: IGatewayDeps): IGatewayHandler => {
       throw answerNotAllowed()
     }
     if (r.name === 'create' || r.name === 'message' || r.name === 'answer') {
-      await rateLimited(p, request)
+      await callerLimits(p, request)
+      let giveBack: void | AdmissionGiveBack = undefined
       const admit = deps.admit
       if (admit) {
         const route = r.name
         const sessionId = 'sessionId' in r ? r.sessionId : undefined
-        await unavailableOn(() =>
+        giveBack = await unavailableOn(() =>
           admit({
             principal: p,
             request,
@@ -891,6 +914,16 @@ export const createGatewayHandler = (deps: IGatewayDeps): IGatewayHandler => {
             ...(sessionId !== undefined ? { sessionId } : {}),
           }),
         )
+      }
+      try {
+        await sharedLimits(p)
+      } catch (err) {
+        try {
+          await giveBack?.()
+        } catch (e) {
+          log.warn('the admission was not given back', { error: errorMessage(e) })
+        }
+        throw err
       }
     }
     switch (r.name) {
@@ -906,7 +939,10 @@ export const createGatewayHandler = (deps: IGatewayDeps): IGatewayHandler => {
         }
         const first =
           body.message !== undefined
-            ? withContext(messageOf(body, 'message', maxChars(p), now()), messageContext(body, p))
+            ? withContext(
+                messageOf(askedBy(p, body), 'message', maxChars(p), now()),
+                messageContext(body, p),
+              )
             : undefined
         let sessionId: string = crypto.randomUUID()
         if (p.kind === 'visitor' && p.sessionId !== undefined) {
@@ -942,7 +978,7 @@ export const createGatewayHandler = (deps: IGatewayDeps): IGatewayHandler => {
           )
         }
         const message = withContext(
-          messageOf(body, 'text', maxChars(p), now()),
+          messageOf(askedBy(p, body), 'text', maxChars(p), now()),
           messageContext(body, p, r.sessionId),
         )
         // Offered to the running turn if one runs (the session decides, in its single writer);

@@ -71,6 +71,9 @@ export class CatalogDO extends DurableObject<Env> {
   async pipeline(name: string) {
     return this.core.pipeline(name)
   }
+  async latestVersion(name: string) {
+    return this.core.latestVersion(name)
+  }
   async version(name: string, version: number) {
     return this.core.version(name, version)
   }

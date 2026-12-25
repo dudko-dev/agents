@@ -64,15 +64,19 @@ with the same session semantics. **Private, never published** (not in
   refusal is the same 404 as a missing session (no oracle). CORS with credentials matches exact
   origins only. A visitor answers only the parked kinds `answerKinds` lists (none by default); a
   token in `?access_token=` only when session-bound and expiring within `QUERY_TOKEN_MAX_SECONDS`;
+  a visitor's `thinking` is taken off the body unless `allowThinking` (cost);
   the cookie's name keeps `__Host-` unless explicitly waived; the visitors' writes go through the
   user, address (IPv4-mapped unwrapped), network (/48) and all-visitors buckets, and a limiter
   error refuses. A 503 or `/readyz` never carries a backend's error text (the log does). Every
   guard has a test in `tests/visitor.test.ts` and a mutation check.
 - **The admission hook** (`IGatewayDeps.admit`): a platform's own check of a write (create,
-  message, answer) runs AFTER the credential, the session's owner and the visitors' buckets -
-  never before (a request they refuse must spend nothing of it) - and before the backend; the body
-  is not read yet. A thrown `HttpError` is its answer; any other error a 503 that names nothing
-  (`unavailableOn`). `tests/visitor.test.ts` ("admit: ...") pins the order and both refusals.
+  message, answer) runs AFTER the credential, the session's owner and the caller's own buckets
+  (visitor, address, network) - never before (a request they refuse must spend nothing of it) - and
+  BEFORE the buckets every visitor shares (`all:minute`, `all:day`: never spent by a request it
+  refuses) and the backend; the body is not read yet. A thrown `HttpError` is its answer; any other
+  error a 503 that names nothing (`unavailableOn`). The function it may return is called when a
+  shared bucket then refuses, to give its count back. `tests/visitor.test.ts` ("admit: ...",
+  "rate: ...") pins the order, both refusals and the give-back.
 - **A message's page context** (`contextOf`, `IApiConfig.contextKeys` / `contextMaxChars`,
   `IGatewayDeps.checkContext`): untrusted - not an object is `400 invalid_context`; only the
   operator's keys (none = ignored); cleaned and capped by `src/page-context-shared.ts`, a COPY of

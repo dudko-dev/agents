@@ -49,6 +49,7 @@ const setup = (o: { turnstile?: boolean; views?: Record<string, ISessionView> } 
       takes.push(key)
       return c.take(key, cap, ends)
     },
+    release: c.release,
     turnstile: async (token) => {
       turnstileCalls.push(token)
       return o.turnstile === false ? { ok: false, reason: 'failed' } : { ok: true }
@@ -81,7 +82,7 @@ const message = (sessionId = 's1', r = request()): IAdmission => ({
   sessionId,
 })
 
-const status = async (p: Promise<void>): Promise<string> => {
+const status = async (p: Promise<unknown>): Promise<string> => {
   try {
     await p
     return 'ok'
@@ -116,6 +117,7 @@ test('guard: the missing token is named as such', async () => {
     limits: LIMITS,
     rate: createMemoryRateLimiter(c.now),
     take: c.take,
+    release: c.release,
     turnstile: async (token) => (token ? { ok: true } : { ok: false, reason: 'missing' }),
     view: async () => undefined,
   })
@@ -169,4 +171,14 @@ test('order: a failed Turnstile spends nothing of the day budget', async () => {
   const { admit, takes } = setup({ turnstile: false })
   for (let i = 0; i < 10; i++) await status(admit(create(request())))
   assert.deepEqual(takes, [])
+})
+
+test("the day's count can be given back: what an accepted request returns", async () => {
+  const { admit } = setup()
+  let giveBack = await admit(message())
+  for (let i = 1; i < 5; i++) giveBack = await admit(message())
+  assert.equal(await status(admit(message())), '429 daily_limit')
+  await giveBack()
+  assert.equal(await status(admit(message())), 'ok')
+  assert.equal(await status(admit(message())), '429 daily_limit')
 })
