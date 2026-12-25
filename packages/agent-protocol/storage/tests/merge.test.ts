@@ -74,10 +74,14 @@ test('placeOrds answers every position case', () => {
   }
 })
 
-test('white space is the set ECMAScript calls white space, character by character', () => {
+test('white space is what ECMAScript calls so; the other C0 controls and DEL are dropped', () => {
   for (let cp = 0; cp <= 0x10ffff; cp += 1) {
     const ch = String.fromCodePoint(cp)
-    assert.equal(oneLine(ch), /\s/.test(ch) ? '' : ch, `U+${cp.toString(16)}`)
+    const space = /\s/.test(ch)
+    const dropped = !space && (cp < 0x20 || cp === 0x7f)
+    assert.equal(oneLine(ch), space || dropped ? '' : ch, `U+${cp.toString(16)}`)
+    // A control character is not a space: what it stands between is one word.
+    if (cp < 0x80) assert.equal(oneLine(`a${ch}b`), space ? 'a b' : dropped ? 'ab' : `a${ch}b`)
   }
 })
 

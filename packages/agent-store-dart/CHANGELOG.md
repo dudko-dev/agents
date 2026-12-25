@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- `mergeChat`: a merged chat's total lacked the media and decision calls of the turns merged in
+  (`mediaCalls`, `imagesGenerated`, `speechCharacters`, `transcriptionSeconds`,
+  `decisionCalls`): only the token counts were added up. Every number a usage holds is summed now.
+- `chatTitle` (and so the title a merged save writes) has no control characters: the escape codes
+  of pasted terminal output or the stray bytes of a PDF's text stayed in a title.
+
 ## 0.1.1
 
 _2026-12-24_

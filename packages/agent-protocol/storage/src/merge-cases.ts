@@ -52,6 +52,17 @@ export const MERGE_ORD_PATH = join(FIXTURES_DIR, 'merge', 'ord.json')
 export const loadMergeCases = (path = MERGE_CASES_PATH): IMergeCaseFile =>
   JSON.parse(readFileSync(path, 'utf8')) as IMergeCaseFile
 
+const keysOf = (v: Json | undefined): string[] =>
+  typeof v === 'object' && v !== null && !Array.isArray(v) ? Object.keys(v) : []
+
+// The expected total of a chat. The runner checks only the keys an expectation names, so a counter
+// the case's messages or stored total hold and the result does not is named as one not to be there.
+const usageOf = (usage: Json, held: (Json | undefined)[]): unknown => {
+  if (keysOf(usage).length === 0) return usage
+  const gone = held.flatMap(keysOf).filter((key) => !keysOf(usage).includes(key))
+  return { ...(usage as object), ...Object.fromEntries(gone.map((k) => [k, { $absent: true }])) }
+}
+
 export const mergeCaseScenarios = (file = loadMergeCases()): IStorageScenario[] =>
   file.merge.map((c) => {
     const { view, stored, base, texts } = c.input
@@ -118,7 +129,7 @@ export const mergeCaseScenarios = (file = loadMergeCases()): IStorageScenario[] 
           title: out.title,
           createdAt: out.createdAt,
           contentAt: out.contentAt,
-          usage: out.usage,
+          usage: usageOf(out.usage, [stored?.usage, ...view.messages.map((m) => m.usage)]),
           source: out.source,
         },
         messages: out.messages.map((json) => ({ msgId: json.id, json })),

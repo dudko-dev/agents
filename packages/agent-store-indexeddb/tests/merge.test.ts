@@ -65,12 +65,21 @@ test('the copy and the reference answer alike on random chats saved from two win
     const m: Record<string, unknown> = {
       id: pick([`msg-${i}`, `msg-${i}`, `x${i}`, `msg-${i + 40}`]),
       role: pick(['user', 'assistant', 'assistant']),
-      content: pick(['hello  world', '  ', 'a\u00a0b', 'x'.repeat(70), '\u{1f600}'.repeat(40), '']),
+      content: pick([
+        'hello  world',
+        '  ',
+        'a\u00a0b',
+        '\u001b[1ma \u0002 b\u007f',
+        'x'.repeat(70),
+        '\u{1f600}'.repeat(40),
+        '',
+      ]),
     }
     if (next() < 0.5) m.startedAt = pick([1, 2, 3, 3, 10, 20])
     if (next() < 0.2) m.remote = true
     if (m.role === 'assistant' && next() < 0.6) {
       m.usage = { inputTokens: Math.floor(next() * 9), outputTokens: Math.floor(next() * 9) }
+      if (next() < 0.5) Object.assign(m.usage as object, { mediaCalls: Math.floor(next() * 3) })
     }
     if (m.role === 'user' && next() < 0.2) {
       m.attachments = [{ name: 'f.txt', mediaType: pick(['text/plain', 'audio/mp3', 'AUDIO/ogg']) }]
@@ -82,7 +91,7 @@ test('the copy and the reference answer alike on random chats saved from two win
     title: 't',
     createdAt: 5,
     contentAt: Math.floor(next() * 50),
-    usage: pick<Json>([null, {}, { inputTokens: 3, extra: 1 }]),
+    usage: pick<Json>([null, {}, { inputTokens: 3, extra: 1 }, { mediaCalls: 2, cost: 'n/a' }]),
     source: pick([null, 'web']),
     messages: Array.from({ length: n }, (_, i) => message(i)) as never[],
   })

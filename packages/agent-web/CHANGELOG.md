@@ -5,6 +5,7 @@
 - `web_fetch` / `htmlToText`: a page with "İ" (U+0130) is no longer garbled from that letter on, and `&constructor;` stays text
 - `fs_read` and the sandbox's `fs.readFile` read a text file stored as base64 as UTF-8 (non-ASCII text came out garbled)
 - A helper stopped while it waited for a free slot no longer counts against `maxChildren`
+- `VirtualFileSystem.list` (so `fs_list`, `clear` and the sandbox's file listing) held the content of every file of the namespace at once with the default IndexedDB store. `IndexedDBVfsStore` now has `infos`: it goes through the records one at a time and keeps all but their contents. Nothing stored changes, and a subclass with its own `all` is still asked through it
 - A step that failed for good (an error past its retries, the step time limit) listed no tool calls, so the replanner could plan a write that had already happened again, or the answer said nothing was done. The blocked step now keeps its calls and says which writes were made and which had no result; if the replanner revises the plan, the first step of the new one gets the result of an identical write from the record instead of running it again
 
 # 1.10.0 / 2026-12-25

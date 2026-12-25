@@ -68,7 +68,13 @@ export const chatOps = (core: StoreCore): OpGroup => {
       chatId,
     )
 
-  const dropMessage = (tx: Tx, owner: string, chatId: string, msgId: string): void => {
+  const dropMessage = (
+    tx: Tx,
+    owner: string,
+    chatId: string,
+    msgId: string,
+    have?: string[],
+  ): void => {
     core.tombstone(
       tx,
       'messages',
@@ -76,7 +82,14 @@ export const chatOps = (core: StoreCore): OpGroup => {
       [owner, chatId, msgId],
       owner,
     )
-    core.dropRefs(tx, owner, 'message', refId(chatId, msgId))
+    core.dropRefs(tx, owner, 'message', refId(chatId, msgId), have)
+  }
+
+  // What a message of the chat holds, for a call that asks it of many: the chat's references are
+  // read once, when first asked. An answer is of before the call's own writes.
+  const refsOfChat = (owner: string, chatId: string): ((msgId: string) => string[]) => {
+    let all: Map<string, string[]> | undefined
+    return (msgId) => (all ??= core.messageRefs(owner, chatId)).get(refId(chatId, msgId)) ?? []
   }
 
   // A message row written whole. The key an older store called it stays: it is not a save's to
@@ -207,7 +220,8 @@ export const chatOps = (core: StoreCore): OpGroup => {
         id,
       )
       .map((r) => String(r.msg_id))
-    for (const msgId of messages) dropMessage(tx, owner, id, msgId)
+    const held = refsOfChat(owner, id)
+    for (const msgId of messages) dropMessage(tx, owner, id, msgId, held(msgId))
     core.tombstone(tx, 'chats', 'owner_id = ? AND id = ?', [owner, id], owner)
     // The session of the same id goes with the chat: derived rows, which keep no tombstone.
     const session = core.db.get(
@@ -359,8 +373,10 @@ export const chatOps = (core: StoreCore): OpGroup => {
     const keep = new Set(final.map((f) => f.msgId))
     let wrote = false
     const dropped = [...liveIds.keys()].filter((m) => !keep.has(m)).sort(compareCodePoints)
+    // Each message is dropped or written once, so what was read before the writes holds for it.
+    const held = refsOfChat(owner, id)
     for (const msgId of dropped) {
-      dropMessage(tx, owner, id, msgId)
+      dropMessage(tx, owner, id, msgId, held(msgId))
       wrote = true
     }
     final.forEach((f, i) => {
@@ -369,8 +385,7 @@ export const chatOps = (core: StoreCore): OpGroup => {
         prev !== undefined &&
         jsonEquals(dec(prev.json), f.json) &&
         prev.ord === ords[i] &&
-        (f.refs === undefined ||
-          sameRefs(f.refs, core.refsOf(owner, 'message', refId(id, f.msgId))))
+        (f.refs === undefined || sameRefs(f.refs, held(f.msgId)))
       if (unchanged) return
       const old = messageRow(owner, id, f.msgId)
       writeMessage(
@@ -383,7 +398,7 @@ export const chatOps = (core: StoreCore): OpGroup => {
         (old?.legacy_key as string | null | undefined) ?? null,
       )
       if (f.refs !== undefined) {
-        core.setRefs(tx, owner, 'message', refId(id, f.msgId), f.refs)
+        core.setRefs(tx, owner, 'message', refId(id, f.msgId), f.refs, held(f.msgId))
       }
       wrote = true
     })
@@ -465,8 +480,10 @@ export const chatOps = (core: StoreCore): OpGroup => {
 
     // As `saveChat` writes: the removed first, by id; then in reading order; the header last.
     let wrote = false
+    // No message is both removed and put, nor named twice by either.
+    const held = refsOfChat(owner, id)
     for (const mid of [...removeList].sort(compareCodePoints)) {
-      dropMessage(tx, owner, id, mid)
+      dropMessage(tx, owner, id, mid, held(mid))
       wrote = true
     }
     const inOrder = [...putList].sort(
@@ -476,11 +493,7 @@ export const chatOps = (core: StoreCore): OpGroup => {
       const mid = idOf(p.json)
       const want = p.blobRefs ?? []
       const old = messageRow(owner, id, mid)
-      if (
-        stored.has(mid) &&
-        jsonEquals(dec(old!.json), p.json) &&
-        sameRefs(want, core.refsOf(owner, 'message', refId(id, mid)))
-      ) {
+      if (stored.has(mid) && jsonEquals(dec(old!.json), p.json) && sameRefs(want, held(mid))) {
         continue
       }
       writeMessage(
@@ -492,7 +505,7 @@ export const chatOps = (core: StoreCore): OpGroup => {
         p.json,
         (old?.legacy_key as string | null | undefined) ?? null,
       )
-      core.setRefs(tx, owner, 'message', refId(id, mid), want)
+      core.setRefs(tx, owner, 'message', refId(id, mid), want, held(mid))
       wrote = true
     }
     const next: Header = {
