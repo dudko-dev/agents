@@ -10,7 +10,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   VaultCredentialStore,
-  VirtualFileSystem,
   type AgentEvent,
   type ModelInput,
   PIPELINE_NOTE_MAX_CHARS,
@@ -57,7 +56,6 @@ import {
 import type { LanguageModel } from 'ai'
 import {
   LocalStoreError,
-  LocalStudioStore,
   type LocalPipeline,
   type LocalRun,
   type LocalSnapshot,
@@ -88,7 +86,9 @@ import {
 import { EXAMPLES, exampleDocument, type PipelineExample } from './examples.ts'
 import { createDeviceModel } from './device-model.ts'
 import { FilesPanel, McpPanel, SkillsPanel } from './capabilities.tsx'
-import { effectiveSkills, readSkills, saveSkills, type StoredSkill } from './skills-store.ts'
+import { effectiveSkills, type StoredSkill } from './skills-store.ts'
+import { StorageBanner } from './StorageBanner.tsx'
+import { studioData, type StudioData } from './studio-data.ts'
 import { studioClientMetadataUrl } from './oauth-client.ts'
 import { parseStudioPath, studioPath, type StudioRoute } from './routes.ts'
 import { DEPLOY_GUIDE, Issues, Status, timeOf } from './ui.tsx'
@@ -966,16 +966,62 @@ const LocalRunPanel = ({
 
 // ── The in-browser Studio ────────────────────────────────────────────────────
 
-export const LocalStudio = ({
-  onExecutor,
-  onBusyChange,
-}: {
+interface LocalStudioProps {
   /** Switch to the executor mode (the person asked to connect one). */
   onExecutor: () => void
   /** A run is going on (the mode switch waits: leaving would end it). */
   onBusyChange: (busy: boolean) => void
-}) => {
-  const store = useMemo(() => new LocalStudioStore(), [])
+}
+
+/**
+ * The in-browser Studio: its data first - opened once a page, moved to the shared storage the
+ * first time (studio-data.ts) - then the Studio on it.
+ */
+export const LocalStudio = (props: LocalStudioProps) => {
+  const [opened, setOpened] = useState<{ data: StudioData; skills: StoredSkill[] }>()
+  const [status, setStatus] = useState('Opening…')
+  const [failed, setFailed] = useState<string>()
+  useEffect(() => {
+    let alive = true
+    void studioData((s) => alive && setStatus(s))
+      .then(async (data) => ({ data, skills: await data.store.skills() }))
+      .then(
+        (o) => alive && setOpened(o),
+        (err: unknown) => alive && setFailed(errorText(err)),
+      )
+    return () => {
+      alive = false
+    }
+  }, [])
+  if (failed) {
+    return (
+      <p className="st-error" role="alert">
+        {failed}
+      </p>
+    )
+  }
+  if (!opened) {
+    return (
+      <p className="st-muted st-pad" role="status">
+        {status}
+      </p>
+    )
+  }
+  return (
+    <>
+      {opened.data.problem ? <StorageBanner data={opened.data} /> : null}
+      <StudioOnData {...props} {...opened} />
+    </>
+  )
+}
+
+const StudioOnData = ({
+  data,
+  skills: skillsAtStart,
+  onExecutor,
+  onBusyChange,
+}: LocalStudioProps & { data: StudioData; skills: StoredSkill[] }) => {
+  const { store, workspace } = data
   // The provider keys: the core's vault, the Studio's own database (beside the executor's record).
   const keys = useMemo(() => new VaultCredentialStore({ dbName: 'agent-studio' }), [])
   const [keyVersion, setKeyVersion] = useState(0)
@@ -1124,11 +1170,13 @@ export const LocalStudio = ({
   useEffect(() => {
     // A run no tab is running any more (this one, or another that holds its lock) is interrupted.
     void store
-      .interruptStale(async (id) => liveRun.current?.run.runId === id || (await runIsHeld(id)))
+      .interruptStale(
+        async (id) =>
+          liveRun.current?.run.runId === id || data.unsure.has(id) || (await runIsHeld(id)),
+      )
       .catch(() => {})
       .then(refreshPipelines)
-    return () => store.close()
-  }, [store, refreshPipelines])
+  }, [store, data, refreshPipelines])
 
   const loadDoc = (doc: PipelineDocument, version?: number) => {
     setLoaded({ doc, ...(version !== undefined ? { version } : {}) })
@@ -1455,10 +1503,6 @@ export const LocalStudio = ({
 
   // ── What a node may use besides its model ──────────────────────────────────
   // The workspace on this device, and its fs_* tools for a node that ticks "Workspace files".
-  const workspace = useMemo(
-    () => new VirtualFileSystem({ dbName: 'agent-studio-files', namespace: 'studio' }),
-    [],
-  )
   const fileTools = useMemo(() => createFileTools(workspace) as AgentToolSet, [workspace])
   // "Delete all files": the workspace emptied (only it - pipelines, versions, runs and the files
   // each run kept stay). What still pointed into it - a page of it in the Preview, the run's
@@ -1620,10 +1664,10 @@ export const LocalStudio = ({
     [connectedKey, mcp.tools],
   )
   // The person's skills and copies (stored); what nodes get is the built-ins with those merged in.
-  const [storedSkills, setSkillsState] = useState<StoredSkill[]>(readSkills)
+  const [storedSkills, setSkillsState] = useState(skillsAtStart)
   const setSkills = (next: StoredSkill[]) => {
     setSkillsState(next)
-    saveSkills(next)
+    void store.saveSkills(next).catch((err: unknown) => setError(errorText(err)))
   }
   const skills = useMemo(() => effectiveSkills(storedSkills), [storedSkills])
   const skillRegistry = useMemo(() => Object.fromEntries(skills.map((s) => [s.name, s])), [skills])
@@ -1740,8 +1784,10 @@ export const LocalStudio = ({
           setSnaps((m) => ({ ...m, [runId]: all }))
         })
         .catch(sayKeepFailed)
+      // The next step writes only once this one's files are kept.
+      data.holdWrites(snapQueue.current)
     },
-    [workspace, store, sayKeepFailed],
+    [workspace, store, data, sayKeepFailed],
   )
   const onEvent = useCallback(
     (event: AgentEvent) => {

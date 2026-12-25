@@ -7,6 +7,7 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from './test.ts'
 import { runToDeploy } from './publish-site.ts'
+import { storedRows } from './stored.ts'
 
 const SITE: Record<string, string> = {
   'index.html':
@@ -29,24 +30,12 @@ const openFilesPanel = async (page: Page) => {
   return panel
 }
 
-const workspaceFiles = (page: Page) =>
-  page.evaluate(
-    () =>
-      new Promise<string[]>((resolve, reject) => {
-        const req = indexedDB.open('agent-studio-files')
-        req.onerror = () => reject(req.error)
-        req.onsuccess = () => {
-          const db = req.result
-          const tx = db.transaction('files', 'readonly')
-          const all = tx.objectStore('files').getAllKeys()
-          all.onsuccess = () => {
-            resolve((all.result as string[]).filter((k) => k.startsWith('studio:')).sort())
-            db.close()
-          }
-          all.onerror = () => reject(all.error)
-        }
-      }),
-  )
+// The workspace's files as `studio:<path>`, read from the store's own rows.
+const workspaceFiles = async (page: Page) =>
+  (await storedRows(page, 'files'))
+    .filter((r) => r.ns === 'workspace.studio')
+    .map((r) => `studio:${String(r.legacy_key ?? r.path)}`)
+    .sort()
 
 const noSidewaysScroll = async (page: Page) => {
   const { scroll, width } = await page.evaluate(() => ({

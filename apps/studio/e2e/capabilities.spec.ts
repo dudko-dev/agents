@@ -6,6 +6,7 @@ import { expect, test, type Page } from './test.ts'
 import { startLocalMcpServer, type LocalMcpServer } from './servers.ts'
 import { mockGemini, plan, type GeminiCall, type GeminiReply } from './gemini.ts'
 import { CLAIMED_PAGE, importDefinition, RESEARCH_TO_FILE } from './fixtures.ts'
+import { storedRows } from './stored.ts'
 import { EXAMPLES, exampleDocument } from '../src/examples.ts'
 
 const FAKE_KEY = 'AIza-e2e-not-a-real-key'
@@ -315,10 +316,11 @@ test('built-in skills: listed read-only; a duplicate edited replaces one for its
   await panel.getByRole('button', { name: 'Save copy' }).click()
   const item = builtins.getByRole('listitem').filter({ hasText: 'site-motion' })
   await expect(item).toContainText('Your copy')
-  const stored = await page.evaluate(() => localStorage.getItem('agent-studio:skills'))
-  expect(JSON.parse(stored!)).toEqual([
-    expect.objectContaining({ name: 'site-motion', copyOf: 'site-motion' }),
-  ])
+  const stored = async () =>
+    (await storedRows(page, 'skills')).map((r) => JSON.parse(String(r.json)) as unknown)
+  await expect
+    .poll(stored)
+    .toEqual([expect.objectContaining({ name: 'site-motion', copyOf: 'site-motion' })])
   // A node that names it gets the copy.
   await importDefinition(page, MOTION_NODE, 'motion-check.json')
   await page.getByRole('textbox', { name: 'Request' }).fill('A landing page for a café.')
@@ -329,7 +331,7 @@ test('built-in skills: listed read-only; a duplicate edited replaces one for its
   // Reset: the built-in again, for that node too.
   await panel.getByRole('button', { name: 'Reset site-motion to the built-in' }).click()
   await expect(item).toContainText('Built-in')
-  expect(await page.evaluate(() => localStorage.getItem('agent-studio:skills'))).toBe('[]')
+  await expect.poll(stored).toEqual([])
   systems.length = 0
   await page.getByRole('button', { name: 'Run', exact: true }).click()
   // The second run: its calls in, then its end (the status still says the first one's at first).

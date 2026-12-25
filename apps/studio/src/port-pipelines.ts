@@ -82,6 +82,13 @@ interface Summary {
   nodes: number
 }
 
+const summaryOf = (document: PipelineDocument, version: number, savedAt: number): Summary => ({
+  version,
+  savedAt,
+  ...(document.title ? { title: document.title } : {}),
+  nodes: document.nodes.length,
+})
+
 const localOf = (id: string, h: Header): LocalPipeline => ({
   name: h.name,
   id,
@@ -148,7 +155,11 @@ export class PortPipelines {
   /** A pipeline's versions, the newest first. */
   async versions(name: string): Promise<LocalVersionSummary[]> {
     const p = await this.byName(name)
-    if (!p) return []
+    return p ? this.versionsOf(p) : []
+  }
+
+  /** The same, of a pipeline already read. */
+  async versionsOf(p: LocalPipeline): Promise<LocalVersionSummary[]> {
     return (await readAllPages(this.backend, 'kv.list', { ns: VERSIONS_NS, prefix: `${p.id}/` }))
       .map((r) => r.json as Summary)
       .filter((v) => v.version <= p.latestVersion)
@@ -163,13 +174,19 @@ export class PortPipelines {
 
   async version(name: string, version: number): Promise<LocalVersion | undefined> {
     const p = await this.byName(name)
-    if (!p || !(version >= 1 && version <= p.latestVersion)) return undefined
+    return p && this.versionOf(p, version)
+  }
+
+  async versionOf(p: LocalPipeline, version: number): Promise<LocalVersion | undefined> {
+    if (!(version >= 1 && version <= p.latestVersion)) return undefined
     const key = versionKey(p.id, version)
     const [summary, document] = await Promise.all([
       this.value<Summary>(VERSIONS_NS, key),
       this.value<PipelineDocument>(DOCUMENTS_NS, key),
     ])
-    return summary && document ? { name, version, createdAt: summary.savedAt, document } : undefined
+    return summary && document
+      ? { name: p.name, version, createdAt: summary.savedAt, document }
+      : undefined
   }
 
   /**
@@ -197,19 +214,13 @@ export class PortPipelines {
       const id = before?.id ?? this.newId()
       const version = (before?.latestVersion ?? 0) + 1
       const at = this.now()
-      const titled = document.title ? { title: document.title } : {}
       const key = versionKey(id, version)
       // The summary, the document, then the header: the header is the commit.
-      await this.put(VERSIONS_NS, key, {
-        version,
-        savedAt: at,
-        ...titled,
-        nodes: document.nodes.length,
-      } satisfies Summary)
+      await this.put(VERSIONS_NS, key, summaryOf(document, version, at))
       await this.put(DOCUMENTS_NS, key, document)
       await this.put(PIPELINES_NS, id, {
         name: document.name,
-        ...titled,
+        ...(document.title ? { title: document.title } : {}),
         ...(document.description ? { description: document.description } : {}),
         latest: version,
         createdAt: before?.createdAt ?? at,
@@ -217,6 +228,28 @@ export class PortPipelines {
       } satisfies Header)
       return { name: document.name, version, id }
     })
+  }
+
+  /**
+   * A saved pipeline as it was, its id and dates kept: the move, into a store nothing else writes
+   * yet. The documents are not checked again - a format that has grown stricter since they were
+   * saved must not lose one.
+   */
+  async restore(p: LocalPipeline, versions: LocalVersion[]): Promise<void> {
+    for (const v of versions) {
+      const document: PipelineDocument = JSON.parse(JSON.stringify(v.document))
+      const key = versionKey(p.id, v.version)
+      await this.put(VERSIONS_NS, key, summaryOf(document, v.version, v.createdAt))
+      await this.put(DOCUMENTS_NS, key, document)
+    }
+    await this.put(PIPELINES_NS, p.id, {
+      name: p.name,
+      ...(p.title === undefined ? {} : { title: p.title }),
+      ...(p.description === undefined ? {} : { description: p.description }),
+      latest: p.latestVersion,
+      createdAt: p.createdAt,
+      savedAt: p.updatedAt,
+    } satisfies Header)
   }
 
   // The documents first: a summary is there for as long as its document may be.

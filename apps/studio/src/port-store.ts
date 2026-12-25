@@ -2,8 +2,8 @@
 // backend of the contract's `call(op, args)`): what `local-store.ts` keeps in a database of its
 // own, with the same methods. Pipelines in the shared layout (`port-pipelines.ts`), runs and
 // snapshots (`port-runs.ts`), skills as rows of `skills`, the workspace through `PortVfsStore`.
-import { VirtualFileSystem } from '@dudko.dev/agent-web'
-import { readAllPages, type PortBackend } from '@dudko.dev/agent-store-indexeddb'
+import { VirtualFileSystem, type VfsStore } from '@dudko.dev/agent-web'
+import { inOrder, readAllPages, type PortBackend } from '@dudko.dev/agent-store-indexeddb'
 import { PortVfsStore } from '@dudko.dev/agent-store-indexeddb/vfs'
 import type { PipelineDocument } from '@dudko.dev/agent-web-ui/pipeline-format'
 import type {
@@ -49,9 +49,12 @@ export interface StudioStore {
 }
 
 /** The workspace of the node tools, in the store: the files of namespace `workspace.studio`. */
-export const portWorkspace = (backend: PortBackend): VirtualFileSystem =>
+export const portWorkspace = (
+  backend: PortBackend,
+  wrap: (files: VfsStore) => VfsStore = (files) => files,
+): VirtualFileSystem =>
   new VirtualFileSystem({
-    store: new PortVfsStore(backend, { ns: 'workspace', dbName: STORE_DB }),
+    store: wrap(new PortVfsStore(backend, { ns: 'workspace', dbName: STORE_DB })),
     namespace: 'studio',
   })
 
@@ -72,6 +75,8 @@ export class PortStudioStore implements StudioStore {
   private readonly saved: PortPipelines
   private readonly kept: PortRuns
   private readonly now: () => number
+  // A save of the skills is several calls: one after the other, in the order asked.
+  private readonly skillTurn = inOrder()
 
   constructor(o: PortStudioStoreOptions) {
     this.backend = o.backend
@@ -167,21 +172,25 @@ export class PortStudioStore implements StudioStore {
     return this.kept.interruptStale(isLive)
   }
 
-  async skills(): Promise<StoredSkill[]> {
-    const rows = await readAllPages(this.backend, 'skills.list', {})
-    return checkedSkills(rows.map((r) => r.json))
+  skills(): Promise<StoredSkill[]> {
+    return this.skillTurn(async () => {
+      const rows = await readAllPages(this.backend, 'skills.list', {})
+      return checkedSkills(rows.map((r) => r.json))
+    })
   }
 
   /** The person's skills become exactly these. */
-  async saveSkills(skills: StoredSkill[]): Promise<void> {
-    const before = await readAllPages(this.backend, 'skills.list', {})
-    const names = new Set(skills.map((s) => s.name))
-    for (const row of before) {
-      if (!names.has(String(row.id))) await this.backend.call('skills.delete', { id: row.id })
-    }
-    for (const { name, description, content, copyOf } of skills) {
-      const json = { name, description, content, ...(copyOf ? { copyOf } : {}) }
-      await this.backend.call('skills.put', { id: name, json })
-    }
+  saveSkills(skills: StoredSkill[]): Promise<void> {
+    return this.skillTurn(async () => {
+      const before = await readAllPages(this.backend, 'skills.list', {})
+      const names = new Set(skills.map((s) => s.name))
+      for (const row of before) {
+        if (!names.has(String(row.id))) await this.backend.call('skills.delete', { id: row.id })
+      }
+      for (const { name, description, content, copyOf } of skills) {
+        const json = { name, description, content, ...(copyOf ? { copyOf } : {}) }
+        await this.backend.call('skills.put', { id: name, json })
+      }
+    })
   }
 }

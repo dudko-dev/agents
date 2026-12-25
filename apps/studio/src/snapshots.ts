@@ -1,8 +1,36 @@
 // The workspace and its snapshots (local-store.ts, port-store.ts): one taken after each node visit of a run, one
 // put back for "Run again from here".
-import type { VirtualFileSystem } from '@dudko.dev/agent-web'
+import type { VfsStore, VirtualFileSystem } from '@dudko.dev/agent-web'
 import type { LocalSnapshot, SnapshotInput } from './local-store.ts'
 import type { StudioStore } from './port-store.ts'
+
+/**
+ * Writes to the workspace wait while a snapshot of it is being taken: a snapshot is the workspace
+ * right after a visit, however long the storage takes to read and keep it.
+ */
+export const writeHold = () => {
+  let taken: Promise<unknown> = Promise.resolve()
+  return {
+    /** Hold the writes asked for from now on until `snapshot` is taken. */
+    until: (snapshot: Promise<unknown>): void => {
+      taken = snapshot
+    },
+    wrap: (files: VfsStore): VfsStore => ({
+      ...(files.dbName === undefined ? {} : { dbName: files.dbName }),
+      get: (key) => files.get(key),
+      all: (prefix) => files.all(prefix),
+      ...(files.infos ? { infos: (prefix: string) => files.infos!(prefix) } : {}),
+      put: async (key, file) => {
+        await taken
+        await files.put(key, file)
+      },
+      delete: async (key) => {
+        await taken
+        await files.delete(key)
+      },
+    }),
+  }
+}
 
 /** More than a browser rounds `Date.now()` by: a file written this close to a snapshot is read. */
 const CLOCK_ROUNDING_MS = 100

@@ -172,6 +172,10 @@ export interface LocalStoreOptions {
   now?: () => number
   /** A new pipeline's id (default: `crypto.randomUUID()`). */
   newId?: () => string
+  /** Open at this version, above the store's own: the move raises the database (move.ts). */
+  version?: number
+  /** An upgrade waits for a connection of another tab that does not close. */
+  onBlocked?: () => void
 }
 
 /**
@@ -203,6 +207,8 @@ export class LocalStudioStore {
   private readonly dbName: string
   private readonly now: () => number
   private readonly newId: () => string
+  private readonly openVersion: number | undefined
+  private readonly onBlocked: (() => void) | undefined
   private db: Promise<IDBDatabase> | undefined
 
   constructor(o: LocalStoreOptions = {}) {
@@ -210,51 +216,66 @@ export class LocalStudioStore {
     this.dbName = o.dbName ?? LOCAL_DB
     this.now = o.now ?? Date.now
     this.newId = o.newId ?? (() => globalThis.crypto.randomUUID())
+    this.openVersion = o.version
+    this.onBlocked = o.onBlocked
   }
 
   private open(): Promise<IDBDatabase> {
     if (!this.db) {
       const factory = this.factory
       if (!factory) return Promise.reject(new LocalStoreError('This browser keeps no IndexedDB.'))
-      this.db = new Promise((resolve, reject) => {
-        const r = factory.open(this.dbName, DB_VERSION)
-        r.onupgradeneeded = () => {
-          const db = r.result
-          if (!db.objectStoreNames.contains('pipelines'))
-            db.createObjectStore('pipelines', { keyPath: 'name' })
-          if (!db.objectStoreNames.contains('versions'))
-            db.createObjectStore('versions', { keyPath: ['name', 'version'] })
-          if (!db.objectStoreNames.contains('runs')) {
-            const runs = db.createObjectStore('runs', { keyPath: 'runId' })
-            runs.createIndex('pipeline', 'pipeline')
-          }
-          if (!db.objectStoreNames.contains('snapshots')) {
-            const snapshots = db.createObjectStore('snapshots', { keyPath: ['runId', 'seq'] })
-            snapshots.createIndex('run', 'runId')
-          }
-          if (!db.objectStoreNames.contains('blobs'))
-            db.createObjectStore('blobs', { keyPath: 'hash' })
-          // The upgrade's transaction: a failure aborts it, and the database stays as it was.
-          if (r.transaction) {
-            const runs = r.transaction.objectStore('runs')
-            if (!runs.indexNames.contains('age')) runs.createIndex('age', ['pipeline', 'createdAt'])
-            void migratePipelineIds(r.transaction, this.newId).catch(() => {})
-          }
+      this.db = this.openAt(factory, this.openVersion ?? DB_VERSION).catch((e: unknown) => {
+        // The move raised the database (to shut out older builds) and did not finish: the data is
+        // as this code knows it, so it is opened at the version it has.
+        if (this.openVersion === undefined && (e as DOMException | null)?.name === 'VersionError') {
+          return this.openAt(factory, undefined)
         }
-        r.onsuccess = () => {
-          // A newer Studio in another tab upgrades the database: this tab lets go of it (its
-          // next use opens it again, upgraded) rather than holding the other one up.
-          r.result.onversionchange = () => {
-            r.result.close()
-            this.db = undefined
-          }
-          resolve(r.result)
-        }
-        r.onerror = () => reject(r.error)
+        throw e
       })
       this.db.catch(() => (this.db = undefined))
     }
     return this.db
+  }
+
+  private openAt(factory: IDBFactory, version: number | undefined): Promise<IDBDatabase> {
+    return new Promise((resolve, reject) => {
+      const r =
+        version === undefined ? factory.open(this.dbName) : factory.open(this.dbName, version)
+      r.onblocked = () => this.onBlocked?.()
+      r.onupgradeneeded = () => {
+        const db = r.result
+        if (!db.objectStoreNames.contains('pipelines'))
+          db.createObjectStore('pipelines', { keyPath: 'name' })
+        if (!db.objectStoreNames.contains('versions'))
+          db.createObjectStore('versions', { keyPath: ['name', 'version'] })
+        if (!db.objectStoreNames.contains('runs')) {
+          const runs = db.createObjectStore('runs', { keyPath: 'runId' })
+          runs.createIndex('pipeline', 'pipeline')
+        }
+        if (!db.objectStoreNames.contains('snapshots')) {
+          const snapshots = db.createObjectStore('snapshots', { keyPath: ['runId', 'seq'] })
+          snapshots.createIndex('run', 'runId')
+        }
+        if (!db.objectStoreNames.contains('blobs'))
+          db.createObjectStore('blobs', { keyPath: 'hash' })
+        // The upgrade's transaction: a failure aborts it, and the database stays as it was.
+        if (r.transaction) {
+          const runs = r.transaction.objectStore('runs')
+          if (!runs.indexNames.contains('age')) runs.createIndex('age', ['pipeline', 'createdAt'])
+          void migratePipelineIds(r.transaction, this.newId).catch(() => {})
+        }
+      }
+      r.onsuccess = () => {
+        // A newer Studio in another tab upgrades the database: this tab lets go of it (its
+        // next use opens it again, upgraded) rather than holding the other one up.
+        r.result.onversionchange = () => {
+          r.result.close()
+          this.db = undefined
+        }
+        resolve(r.result)
+      }
+      r.onerror = () => reject(r.error)
+    })
   }
 
   close(): void {
