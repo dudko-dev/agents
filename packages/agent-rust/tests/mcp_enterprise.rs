@@ -840,3 +840,132 @@ async fn guard_only_the_access_token_is_stored_whatever_the_authorization_server
         assert!(!stored.contains(never), "{never} is stored: {stored}");
     }
 }
+
+/// A hand-made IdP, authorization server and their metadata on one origin. Every exchange
+/// answers a grant of its own and every grant a new access token; with `echo_first_ms`, the
+/// first grant is refused that late, with what was sent quoted back.
+async fn counting_enterprise(
+    grants: Arc<AtomicUsize>,
+    echo_first_ms: Option<u64>,
+) -> mcp_support::Fake {
+    let base: Arc<Mutex<String>> = Arc::default();
+    let at = base.clone();
+    let exchanges = AtomicUsize::new(0);
+    let f = fake(move |req| {
+        let base = at.lock().unwrap().clone();
+        if req
+            .path
+            .starts_with("/.well-known/oauth-protected-resource")
+        {
+            Resp::Json(
+                200,
+                json!({"resource": format!("{base}/mcp"), "authorization_servers": [base]}),
+            )
+        } else if req.path.starts_with("/.well-known/") {
+            Resp::Json(
+                200,
+                json!({"issuer": base, "token_endpoint": format!("{base}/token")}),
+            )
+        } else if req.path == "/idp" {
+            let n = exchanges.fetch_add(1, Ordering::SeqCst) + 1;
+            Resp::Json(
+                200,
+                json!({
+                    "issued_token_type": "urn:ietf:params:oauth:token-type:id-jag",
+                    "access_token": format!("grant-jag-{n}"),
+                    "token_type": "N_A",
+                }),
+            )
+        } else if req.path == "/token" {
+            let n = grants.fetch_add(1, Ordering::SeqCst) + 1;
+            match echo_first_ms {
+                Some(ms) if n == 1 => Resp::Later(
+                    ms,
+                    400,
+                    json!({"error": "invalid_grant", "error_description": req.body}),
+                ),
+                _ => Resp::Json(
+                    200,
+                    json!({"access_token": format!("access-{n}"), "token_type": "Bearer"}),
+                ),
+            }
+        } else {
+            Resp::Status(404, vec![])
+        }
+    })
+    .await;
+    *base.lock().unwrap() = f.url.clone();
+    f
+}
+
+fn counted_provider(base: &str, on_log: Option<McpLog>) -> Arc<McpEnterpriseOAuthProvider> {
+    Arc::new(
+        McpEnterpriseOAuthProvider::new(McpEnterpriseOAuthOptions {
+            server_url: format!("{base}/mcp"),
+            client_id: "c".into(),
+            credential: Default::default(),
+            idp: EnterpriseIdpOptions {
+                token_endpoint: format!("{base}/idp"),
+                issuer: None,
+                client_id: "c".into(),
+                credential: Default::default(),
+            },
+            get_id_token: fixed_token("the-id-token"),
+            expected_issuer: None,
+            scope: None,
+            storage: None,
+            expiry_skew_seconds: 30,
+            on_log,
+            now: None,
+        })
+        .unwrap(),
+    )
+}
+
+#[tokio::test]
+async fn guard_parallel_refusals_of_one_token_ask_for_one_grant() {
+    let grants: Arc<AtomicUsize> = Arc::default();
+    let f = counting_enterprise(grants.clone(), None).await;
+    let provider = counted_provider(&f.url, None);
+    authorize(&provider).await.unwrap();
+    let auth = McpEnterpriseTransportAuth {
+        provider,
+        client: mcp_http_client(),
+        on_log: None,
+    };
+    let (a, b, c) = tokio::join!(
+        auth.unauthorized_after(Some("access-1"), None),
+        auth.unauthorized_after(Some("access-1"), None),
+        auth.unauthorized_after(Some("access-1"), None),
+    );
+    assert!(a.unwrap() && b.unwrap() && c.unwrap());
+    assert_eq!(grants.load(Ordering::SeqCst), 2);
+    let held = auth.access_token().await.unwrap();
+    assert_eq!(held.as_deref(), Some("access-2"));
+    // The token held now, refused in its turn, is renewed.
+    assert!(
+        auth.unauthorized_after(Some("access-2"), None)
+            .await
+            .unwrap()
+    );
+    assert_eq!(grants.load(Ordering::SeqCst), 3);
+}
+
+#[tokio::test]
+async fn guard_a_grant_is_redacted_while_another_authorization_runs() {
+    let f = counting_enterprise(Arc::default(), Some(600)).await;
+    let lines: Arc<Mutex<Vec<String>>> = Arc::default();
+    let sink = lines.clone();
+    let log: McpLog = Arc::new(move |_: &str, line: &str| sink.lock().unwrap().push(line.into()));
+    let provider = counted_provider(&f.url, Some(log));
+    let later = async {
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        authorize(&provider).await
+    };
+    let (first, second) = tokio::join!(authorize(&provider), later);
+    assert!(first.is_err());
+    second.unwrap();
+    let said = lines.lock().unwrap().join("\n");
+    assert!(said.contains("[redacted]"), "{said}");
+    assert!(!said.contains("grant-jag-1"), "{said}");
+}

@@ -127,6 +127,8 @@ pub enum Resp {
     Json(u16, Value),
     /// A status with headers and no body.
     Status(u16, Vec<(String, String)>),
+    /// A JSON answer sent after this many milliseconds.
+    Later(u64, u16, Value),
     /// An event stream: these bytes, then the connection stays open.
     Stream(String),
     /// An event stream in two parts: the first bytes, then - once the `Notify` is told - the
@@ -152,6 +154,14 @@ impl Fake {
     pub fn requests(&self) -> Vec<Req> {
         self.seen.lock().unwrap().clone()
     }
+}
+
+fn json_answer(status: u16, body: &Value) -> String {
+    let body = body.to_string();
+    format!(
+        "HTTP/1.1 {status} X\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+        body.len()
+    )
 }
 
 /// A hand-made HTTP server on loopback: `handler` answers each request.
@@ -232,12 +242,10 @@ pub async fn fake(handler: impl Fn(&Req) -> Resp + Send + Sync + 'static) -> Fak
                         futures::future::pending::<()>().await;
                         return;
                     }
-                    Resp::Json(status, body) => {
-                        let body = body.to_string();
-                        format!(
-                            "HTTP/1.1 {status} X\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
-                            body.len()
-                        )
+                    Resp::Json(status, body) => json_answer(status, &body),
+                    Resp::Later(ms, status, body) => {
+                        tokio::time::sleep(std::time::Duration::from_millis(ms)).await;
+                        json_answer(status, &body)
                     }
                     Resp::Status(status, headers) => {
                         let mut out = format!(

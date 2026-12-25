@@ -23,7 +23,8 @@
 //
 // Tools: `env` (the named variables of this process), `argv` (its arguments), `echo`, `die`
 // (exit without answering), `hang` (never answer), `big` (answer with a line of `bytes` bytes),
-// `notify` (send tools/list_changed, then answer).
+// `notify` (send tools/list_changed, then answer), `pause` (answer, then read nothing from stdin
+// for `ms` milliseconds).
 
 import { appendFileSync, readFileSync, writeSync } from 'node:fs'
 import { createInterface } from 'node:readline'
@@ -73,10 +74,8 @@ const record = (line) => {
 const SUB = 'io.modelcontextprotocol/subscriptionId'
 const text = (id, value) =>
   send({ jsonrpc: '2.0', id, result: { ...complete, content: [{ type: 'text', text: value }] } })
-const TOOLS = ['env', 'argv', 'echo', 'die', 'hang', 'big', 'notify', 'unlisten'].map((name) => ({
-  name,
-  inputSchema: { type: 'object' },
-}))
+const NAMES = ['env', 'argv', 'echo', 'die', 'hang', 'big', 'notify', 'unlisten', 'pause']
+const TOOLS = NAMES.map((name) => ({ name, inputSchema: { type: 'object' } }))
 
 const rl = createInterface({ input: process.stdin })
 rl.on('line', (line) => {
@@ -168,6 +167,10 @@ rl.on('line', (line) => {
       // never answered
     } else if (name === 'big') {
       text(req.id, 'x'.repeat(Number(args.bytes ?? 0)))
+    } else if (name === 'pause') {
+      process.stdin.pause()
+      setTimeout(() => process.stdin.resume(), Number(args.ms ?? 0))
+      text(req.id, 'paused')
     } else if (name === 'notify') {
       if (!modern) {
         send({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' })

@@ -25,6 +25,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::io::AsyncWriteExt;
 use tokio::process::{Child, ChildStderr, ChildStdin, ChildStdout, Command};
+use tokio::sync::{mpsc, oneshot};
+use tokio::task::JoinHandle;
 
 /// The environment variables a stdio server inherits (the SDK's `DEFAULT_INHERITED_ENV_VARS`).
 #[cfg(not(windows))]
@@ -156,10 +158,34 @@ fn command_of(spec: &McpStdioCommand) -> Command {
     command
 }
 
+/// One message on its way to the process's stdin, and where to say how the write went.
+struct Line {
+    bytes: Vec<u8>,
+    written: oneshot::Sender<std::io::Result<()>>,
+}
+
+/// The task that owns stdin. It writes each message whole: a caller that gives up midway (a
+/// stopped run) leaves no half line for the next message to be glued to.
+async fn write_lines(mut pipe: ChildStdin, mut lines: mpsc::UnboundedReceiver<Line>) {
+    while let Some(Line { bytes, written }) = lines.recv().await {
+        // Given up before its turn came: not sent.
+        if written.is_closed() {
+            continue;
+        }
+        let mut result = pipe.write_all(&bytes).await;
+        if result.is_ok() {
+            result = pipe.flush().await;
+        }
+        let _ = written.send(result);
+    }
+}
+
 /// A started stdio server.
 pub(crate) struct StdioProcess {
     child: Mutex<Option<Child>>,
-    stdin: tokio::sync::Mutex<Option<ChildStdin>>,
+    /// To the task that owns stdin; `None` once it is being closed.
+    lines: Mutex<Option<mpsc::UnboundedSender<Line>>>,
+    writer: Mutex<Option<JoinHandle<()>>>,
     pid: Option<u32>,
     /// Why the process is no longer there, once its stdout ended.
     ended: Mutex<Option<String>>,
@@ -189,10 +215,13 @@ impl StdioProcess {
         };
         let stderr = child.stderr.take();
         let pid = child.id();
+        let (lines, queued) = mpsc::unbounded_channel();
+        let writer = tokio::spawn(write_lines(stdin, queued));
         Ok((
             Arc::new(StdioProcess {
                 child: Mutex::new(Some(child)),
-                stdin: tokio::sync::Mutex::new(Some(stdin)),
+                lines: Mutex::new(Some(lines)),
+                writer: Mutex::new(Some(writer)),
                 pid,
                 ended: Mutex::new(None),
             }),
@@ -231,18 +260,20 @@ impl StdioProcess {
     }
 
     pub(crate) async fn write_line(&self, encoded: &str) -> Result<(), McpError> {
-        let mut stdin = self.stdin.lock().await;
-        let Some(pipe) = stdin.as_mut() else {
-            return Err(McpError::Closed);
-        };
-        let failed = |e: std::io::Error| {
-            McpError::Network(format!("could not write to the MCP server's stdin: {e}"))
-        };
-        let mut line = Vec::with_capacity(encoded.len() + 1);
-        line.extend_from_slice(encoded.as_bytes());
-        line.push(b'\n');
-        pipe.write_all(&line).await.map_err(failed)?;
-        pipe.flush().await.map_err(failed)
+        let mut bytes = Vec::with_capacity(encoded.len() + 1);
+        bytes.extend_from_slice(encoded.as_bytes());
+        bytes.push(b'\n');
+        let (written, result) = oneshot::channel();
+        if let Some(lines) = self.lines.lock().unwrap().as_ref() {
+            // It fails only when the writer is gone, and then `result` says so.
+            let _ = lines.send(Line { bytes, written });
+        }
+        match result.await {
+            Ok(result) => result.map_err(|e| {
+                McpError::Network(format!("could not write to the MCP server's stdin: {e}"))
+            }),
+            Err(_) => Err(McpError::Closed),
+        }
     }
 
     /// Kill the process now.
@@ -256,11 +287,16 @@ impl StdioProcess {
     /// (a well-behaved server exits on that) and it has `grace_ms` to go; then (Unix) it is sent
     /// SIGTERM and has `grace_ms` again; then it is killed. Returns once it is gone.
     pub(crate) async fn shutdown(&self, grace_ms: u64) {
-        // A write in flight holds the pipe: not waited for past a moment, the kill closes it.
-        if let Ok(mut stdin) =
-            tokio::time::timeout(Duration::from_millis(100), self.stdin.lock()).await
+        // The writer ends, closing the pipe, once it has written what it holds: not waited
+        // for past a moment.
+        self.lines.lock().unwrap().take();
+        let writer = self.writer.lock().unwrap().take();
+        if let Some(mut writer) = writer
+            && tokio::time::timeout(Duration::from_millis(100), &mut writer)
+                .await
+                .is_err()
         {
-            stdin.take();
+            writer.abort();
         }
         let child = self.child.lock().unwrap().take();
         let Some(mut child) = child else { return };
@@ -277,6 +313,15 @@ impl StdioProcess {
         }
         let _ = child.start_kill();
         let _ = child.wait().await;
+    }
+}
+
+impl Drop for StdioProcess {
+    /// The process is killed with its last handle (`kill_on_drop`): no write outlives it.
+    fn drop(&mut self) {
+        if let Ok(Some(writer)) = self.writer.get_mut().map(Option::take) {
+            writer.abort();
+        }
     }
 }
 

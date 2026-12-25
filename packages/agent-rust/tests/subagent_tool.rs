@@ -1214,6 +1214,72 @@ async fn guard_a_worker_child_runs_on_a_thread_of_its_own_its_events_and_tokens_
     assert!(dudko_agent::unregister_provider("worker-probe-a"));
 }
 
+/// Answers every name with loopback and keeps the thread of each lookup: the thread that opens
+/// the connection.
+struct Loopback(Arc<Mutex<Vec<String>>>);
+
+impl reqwest::dns::Resolve for Loopback {
+    fn resolve(&self, _: reqwest::dns::Name) -> reqwest::dns::Resolving {
+        self.0.lock().unwrap().push(
+            std::thread::current()
+                .name()
+                .unwrap_or("<unnamed>")
+                .to_string(),
+        );
+        let addr = std::net::SocketAddr::from(([127, 0, 0, 1], 0));
+        let addrs: reqwest::dns::Addrs = Box::new(std::iter::once(addr));
+        Box::pin(std::future::ready(Ok(addrs)))
+    }
+}
+
+#[tokio::test]
+async fn guard_a_worker_child_sends_with_the_hosts_client_on_the_hosts_runtime() {
+    let server = child_server().await;
+    let lookups: Arc<Mutex<Vec<String>>> = Arc::default();
+    let mut headers = reqwest::header::HeaderMap::new();
+    headers.insert("x-host-client", "yes".parse().unwrap());
+    let mut config = child_config(&server);
+    config.model = spec(&server, "child-model")
+        .base_url(format!(
+            "{}/v1",
+            server.url.replace("127.0.0.1", "localhost")
+        ))
+        .into();
+    config.http.client = reqwest::Client::builder()
+        .no_proxy()
+        .default_headers(headers)
+        .dns_resolver(Arc::new(Loopback(lookups.clone())))
+        .build()
+        .unwrap();
+    let tool = create_subagent_tool(SubagentToolOptions::worker(
+        "sender",
+        "Looks things up.",
+        config,
+    ))
+    .unwrap();
+    let (out, _) = call(
+        &tool,
+        json!({"task": "TASK: find otters"}),
+        CancellationToken::new(),
+    )
+    .await;
+    assert_eq!(out.unwrap(), json!("CHILD FINAL child-model"));
+    let requests = server.requests();
+    assert!(!requests.is_empty());
+    assert!(
+        requests
+            .iter()
+            .all(|r| r.header("x-host-client") == Some("yes"))
+    );
+    // A pooled connection lives on the runtime that opened it: never the worker's.
+    let lookups = lookups.lock().unwrap().clone();
+    assert!(!lookups.is_empty());
+    assert!(
+        lookups.iter().all(|t| !t.starts_with("subagent-")),
+        "{lookups:?}"
+    );
+}
+
 #[tokio::test]
 async fn guard_a_worker_config_that_carries_a_host_hook_is_refused_when_the_tool_is_made() {
     let server = child_server().await;

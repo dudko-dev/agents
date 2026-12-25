@@ -150,6 +150,12 @@ impl std::fmt::Debug for FileOAuthStorage {
 
 #[async_trait]
 impl McpOAuthStorage for FileOAuthStorage {
+    fn location(&self) -> Option<String> {
+        let path = self.path.as_path();
+        let path = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
+        Some(format!("file:{}", path.display()))
+    }
+
     async fn get(&self, key: &str) -> Result<Option<String>, McpError> {
         let key = key.to_string();
         self.turn(move |path| {

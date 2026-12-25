@@ -20,6 +20,7 @@ use crate::config::AgentConfig;
 use crate::error::{Error, Result};
 use crate::events::{AgentEvent, EventEnvelope};
 use crate::loop_types::Usage;
+use crate::providers::http_util::{send_on, sending_runtime};
 use crate::providers::registry::{ModelRef, StageModel};
 use crate::shared_limits::{ModelCall, SharedLimits};
 use crate::tools::tool::{AgentTool, ToolCallContext, ToolSet};
@@ -291,7 +292,7 @@ fn proxied_tool(
 /// The child's run, on the worker's own runtime.
 async fn child_run(
     name: String,
-    mut config: AgentConfig,
+    config: AgentConfig,
     task: String,
     cancel: CancellationToken,
     to_parent: mpsc::UnboundedSender<ToParent>,
@@ -300,8 +301,6 @@ async fn child_run(
         Error::Aborted(m) => Failure::Aborted(m),
         other => Failure::Failed(other.to_string()),
     };
-    // A client of its own: a pooled connection belongs to the runtime that opened it.
-    config.http.client = reqwest::Client::new();
     let agent = create_agent(config).await.map_err(failed)?;
     let run_error: Arc<std::sync::Mutex<Option<String>>> = Arc::default();
     let on_event = {
@@ -394,9 +393,12 @@ pub(crate) async fn run_in_worker(
     }
     let (child_name, child_task, child_cancel) =
         (name.to_string(), task.to_string(), cancel.clone());
+    // The child keeps the host's HTTP client, so its requests are sent where that one lives.
+    let host_runtime = sending_runtime();
     let spawned = std::thread::Builder::new()
         .name(format!("subagent-{name}"))
         .spawn(move || {
+            send_on(host_runtime);
             let done = to_parent.clone();
             let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 let rt = tokio::runtime::Builder::new_current_thread()

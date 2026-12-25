@@ -219,6 +219,18 @@ pub trait McpTransportAuth: Send + Sync {
     /// A 401 arrived: renew and answer `true` to send the request again once, or answer `false` -
     /// the request then fails with [`McpError::Unauthorized`].
     async fn unauthorized(&self, challenge: Option<&McpAuthChallenge>) -> Result<bool, McpError>;
+
+    /// [`Self::unauthorized`], told the access token the refused request carried (`None` for
+    /// none): one renewed since - by a parallel call - only needs the request sent again. The
+    /// transport calls this one.
+    async fn unauthorized_after(
+        &self,
+        sent: Option<&str>,
+        challenge: Option<&McpAuthChallenge>,
+    ) -> Result<bool, McpError> {
+        let _ = sent;
+        self.unauthorized(challenge).await
+    }
 }
 
 /// One Server-Sent Event.
@@ -908,7 +920,12 @@ impl McpTransport {
     }
 
     /// A 401: answered once through the authorization, else the request fails.
-    async fn on_401(&self, res: &reqwest::Response, attempt: u32) -> Result<(), McpError> {
+    async fn on_401(
+        &self,
+        res: &reqwest::Response,
+        attempt: u32,
+        sent: Option<&str>,
+    ) -> Result<(), McpError> {
         let challenge = McpAuthChallenge::parse(
             res.headers()
                 .get("www-authenticate")
@@ -916,7 +933,7 @@ impl McpTransport {
         );
         if attempt == 0
             && let Some(auth) = &self.inner.cfg.auth
-            && auth.unauthorized(challenge.as_ref()).await?
+            && auth.unauthorized_after(sent, challenge.as_ref()).await?
         {
             return Ok(());
         }
@@ -960,7 +977,7 @@ impl McpTransport {
                 .await?;
             let status = res.status().as_u16();
             if status == 401 {
-                self.on_401(&res, attempt).await?;
+                self.on_401(&res, attempt, token.as_deref()).await?;
                 attempt += 1;
                 continue;
             }
@@ -1160,13 +1177,13 @@ impl McpTransport {
             let token = self.token().await?;
             let mut headers = self.inner.cfg.headers.clone();
             headers.push(("accept".into(), "text/event-stream".into()));
-            if let Some(token) = token {
+            if let Some(token) = &token {
                 headers.push(("authorization".into(), format!("Bearer {token}")));
             }
             let res = self.send(reqwest::Method::GET, &url, headers, None).await?;
             let status = res.status().as_u16();
             if status == 401 {
-                self.on_401(&res, attempt).await?;
+                self.on_401(&res, attempt, token.as_deref()).await?;
                 attempt += 1;
                 continue;
             }
@@ -1340,7 +1357,7 @@ impl McpTransport {
             if !version.is_empty() {
                 headers.push(("mcp-protocol-version".into(), version.clone()));
             }
-            if let Some(token) = token {
+            if let Some(token) = &token {
                 headers.push(("authorization".into(), format!("Bearer {token}")));
             }
             let res = self
@@ -1353,7 +1370,7 @@ impl McpTransport {
                 .await?;
             let status = res.status().as_u16();
             if status == 401 {
-                self.on_401(&res, attempt).await?;
+                self.on_401(&res, attempt, token.as_deref()).await?;
                 attempt += 1;
                 continue;
             }
