@@ -50,16 +50,21 @@ final class SqliteStore {
 /// The store, asynchronous: the database lives in its own isolate, so a write that waits for
 /// another process never blocks the caller's isolate.
 final class SqliteStorage implements StorageBackend {
-  SqliteStorage._(this._worker, this._requests, this._replies, this._exit);
+  SqliteStorage._(this._worker, this._requests, this._replies, this._exited);
 
   final Isolate _worker;
   final SendPort _requests;
   final ReceivePort _replies;
-  final ReceivePort _exit;
+
+  /// Completes when the worker isolate is gone, however it went.
+  final Future<void> _exited;
   final Map<int, Completer<Object?>> _waiting = {};
   final StreamController<StorageNotice> _notices = StreamController.broadcast(sync: true);
   int _next = 0;
   bool _closed = false;
+
+  /// The worker stopped without [close]: nothing more will be answered.
+  bool _gone = false;
   Timer? _scrub;
 
   /// Opens the store in a new isolate. See [SqliteStore.open] for the arguments.
@@ -79,6 +84,8 @@ final class SqliteStorage implements StorageBackend {
   }) async {
     final ready = ReceivePort();
     final exit = ReceivePort();
+    // One message, which closes the port.
+    final exited = exit.first;
     final worker = await Isolate.spawn(_run, [
       ready.sendPort,
       path,
@@ -89,13 +96,15 @@ final class SqliteStorage implements StorageBackend {
     final first = await ready.first;
     ready.close();
     if (first is List && first.first == 'error') {
+      exited.ignore();
       exit.close();
       throw StorageError(first[1] as String, first[2] as String);
     }
     final replies = ReceivePort();
     (first as SendPort).send(replies.sendPort);
-    final s = SqliteStorage._(worker, first, replies, exit);
+    final s = SqliteStorage._(worker, first, replies, exited);
     replies.listen(s._onReply);
+    unawaited(exited.then((_) => s._onExit()));
     if (scrubAfter != null) {
       // A store that was closed meanwhile, or a failure: the next opening goes on.
       s._scrub = Timer(
@@ -151,12 +160,27 @@ final class SqliteStorage implements StorageBackend {
     }
   }
 
+  static StorageError _stopped() => StorageError('internal', 'the storage worker stopped');
+
+  // After its last replies: an isolate's messages arrive in the order it sent them.
+  void _onExit() {
+    // [close] ends the worker itself, and answers for what is left.
+    if (_closed) return;
+    _gone = true;
+    _scrub?.cancel();
+    for (final c in _waiting.values) {
+      c.completeError(_stopped());
+    }
+    _waiting.clear();
+  }
+
   @override
   Stream<StorageNotice> get notices => _notices.stream;
 
   @override
   Future<Object?> call(String op, Map<String, Object?> args) {
     if (_closed) throw StateError('the storage is closed');
+    if (_gone) return Future.error(_stopped());
     final id = _next++;
     final c = Completer<Object?>();
     _waiting[id] = c;
@@ -170,8 +194,7 @@ final class SqliteStorage implements StorageBackend {
     _closed = true;
     _scrub?.cancel();
     _requests.send(null);
-    await _exit.first;
-    _exit.close();
+    await _exited;
     _replies.close();
     await _notices.close();
     for (final c in _waiting.values) {
