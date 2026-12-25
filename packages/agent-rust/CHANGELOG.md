@@ -54,6 +54,13 @@
   already used.
 - Fixed: `GatewayStore::remove_session` of the file and Postgres stores left the conversations of
   the session's subagents and pipelines behind.
+- Changed: `admit` is asked after the caller's own rate buckets (visitor, address, network) and
+  before the buckets all visitors share, so a request it refuses uses up nothing of those. New
+  `GatewayBuilder::admit_with_give_back` (`AdmitGiveBackHook`, `AdmissionGiveBack`) for a hook
+  that counts: its count is given back when a shared bucket then refuses.
+- **Breaking for a `VisitorAuth` written as a full literal:** it has a new public field,
+  `allow_thinking`. A visitor's `thinking` is now ignored unless that is set (off by default); an
+  operator's is always taken.
 
 ## 0.4.1
 

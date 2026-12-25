@@ -650,6 +650,7 @@ components:
         message's value wins; a parked turn goes on with the value it started with. Anything else
         (another string, `null`, a number, an object) = 400 `invalid_thinking`. A steered message's
         value does not change the turn that already runs.
+        A gateway may ignore a visitor's `thinking` (it costs more); an operator's is taken.
       type: string
       enum: [none, minimal, low, medium, high, xhigh, max]
     CreateSessionRequest:

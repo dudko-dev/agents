@@ -719,8 +719,10 @@ secret of a rotation, expiry and lifetime; a duplicated cookie is none; the cook
 new visitor on create only, no renewal on a stream; `?access_token=` only on a stream, a
 visitor token bound and short-lived; a session only for its owner (404, as missing), a bound
 token only its session and a create once; the answer kinds (default none); the visitor's
-message limit; the rate rules, their keys (/64, /48, IPv4-mapped unwrapped) and a limiter that
-fails (503); the settings Node refuses (CORS `*` with credentials among them). No route may ever read a file or fetch a
+message limit; a visitor's `thinking` only when the operator allows it; the rate rules, their
+keys (/64, /48, IPv4-mapped unwrapped), the caller's own before `admit` and the shared ones
+after it (its count given back when one of those refuses) and a limiter that fails (503); the
+settings Node refuses (CORS `*` with credentials among them). No route may ever read a file or fetch a
 URL; only the store names files, from ids. A change to one needs its mutation check again.
 
 The shared store (`gateway/shared.rs`, `gateway/postgres.rs`, `tests/gateway_shared.rs`,
