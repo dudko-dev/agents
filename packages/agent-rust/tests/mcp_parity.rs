@@ -64,8 +64,8 @@ async fn guard_file_storage_is_owner_only_and_a_wider_file_is_replaced() {
     assert_eq!(store.get("old").await.unwrap(), None);
     assert_eq!(mode(&wide), 0o600);
 
-    // A file that is not a JSON object reads as empty and is written over, never fatal.
-    for garbage in ["null", "[1]", "{not json", ""] {
+    // A file that holds nothing to lose reads as empty and is written over, never fatal.
+    for garbage in ["null", "[1]", "  \n", ""] {
         std::fs::write(&wide, garbage).unwrap();
         assert_eq!(store.get("new").await.unwrap(), None);
         store.set("again", "1").await.unwrap();
@@ -128,6 +128,72 @@ async fn guard_file_storage_writes_through_a_temporary_file_a_reader_never_sees_
     y.unwrap().unwrap();
     assert_eq!(store.get("first").await.unwrap().as_deref(), Some("1"));
     assert_eq!(store.get("second").await.unwrap().as_deref(), Some("2"));
+}
+
+#[tokio::test]
+async fn guard_file_storage_never_replaces_a_file_it_cannot_read() {
+    let dir = scratch("unreadable");
+    let path = dir.join("oauth.json");
+    let store = FileOAuthStorage::new(&path);
+    async fn refused(store: &FileOAuthStorage, why: &str) {
+        let got = store.get("k").await.unwrap_err();
+        let set = store.set("k", "new").await.unwrap_err();
+        let deleted = store.delete("k").await.unwrap_err();
+        for err in [got, set, deleted] {
+            let said = format!("{err} {err:?}");
+            assert!(said.contains(why), "{said}");
+            assert!(!said.contains("must-not-show"), "{said}");
+        }
+    }
+    // Damaged, or edited by hand: the tokens in it may still be read by a person.
+    for damaged in ["{\"k\":\"must-not-show\",}", "{\"k\":\"must-not-show"] {
+        std::fs::write(&path, damaged).unwrap();
+        refused(&store, "is not JSON").await;
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), damaged);
+    }
+    // A link to itself cannot be read, while a rename over it would go through.
+    #[cfg(unix)]
+    {
+        std::fs::remove_file(&path).unwrap();
+        std::os::unix::fs::symlink("oauth.json", &path).unwrap();
+        refused(&store, "could not read the file").await;
+        assert!(path.symlink_metadata().unwrap().is_symlink());
+    }
+    // Gone, it is an empty store again.
+    std::fs::remove_file(&path).unwrap();
+    store.set("k", "v").await.unwrap();
+    assert_eq!(store.get("k").await.unwrap().as_deref(), Some("v"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn guard_file_storage_writes_through_two_stores_of_one_file_lose_nothing() {
+    let dir = scratch("turns");
+    std::fs::create_dir_all(dir.join("sub")).unwrap();
+    // Each provider makes its own store, and may spell the path its own way.
+    let spellings = [
+        dir.join("oauth.json"),
+        dir.join(".").join("oauth.json"),
+        dir.join("sub").join("..").join("oauth.json"),
+    ];
+    let writes = (0..60).map(|i| {
+        let store = FileOAuthStorage::new(&spellings[i % 3]);
+        tokio::spawn(async move {
+            let key = format!("server-{i}");
+            store.set(&key, &key).await.unwrap();
+        })
+    });
+    for write in futures::future::join_all(writes).await {
+        write.unwrap();
+    }
+    let store = FileOAuthStorage::new(&spellings[0]);
+    for i in 0..60 {
+        let key = format!("server-{i}");
+        assert_eq!(store.get(&key).await.unwrap(), Some(key.clone()), "{key}");
+    }
+    // One name for all, so that renewals of them take turns too.
+    for spelling in &spellings {
+        assert_eq!(FileOAuthStorage::new(spelling).location(), store.location());
+    }
 }
 
 #[cfg(unix)]

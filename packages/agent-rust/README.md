@@ -545,10 +545,12 @@ What `McpHttpServerConfig` takes (the cores' fields):
   live in the host's `McpOAuthStorage` - `MemoryOAuthStorage`, or `FileOAuthStorage` (a JSON
   file, the Node core's `FileOAuthStore`: mode 0600 in a directory made 0700, every write through
   a temporary file and a rename, so a reader never sees a part of it and a crash loses no token;
-  `FileOAuthStorage::default_path()` is `~/.agent/mcp-oauth.json`; writes are serialized in one
-  process only - two processes sharing a file can lose an update) - under a namespace bound to
-  the server's origin, path and query, so servers sharing one file never share a token. Or
-  `McpAuth::Enterprise(provider)` - enterprise-managed authorization (ID-JAG): the host's
+  `FileOAuthStorage::default_path()` is `~/.agent/mcp-oauth.json`; writes through every store
+  of one file take turns in the process - two processes sharing a file can still lose an update;
+  a file that cannot be read, or is not JSON, fails the call and is left as it is) - under a
+  namespace bound to the server's origin, path and query, so servers sharing one file never
+  share a token. Or `McpAuth::Enterprise(provider)` - enterprise-managed authorization
+  (ID-JAG): the host's
   `get_id_token`, the IdP's token exchange, the JWT-bearer grant at the MCP authorization
   server, each hop with a client secret or a `private_key_jwt` assertion signed by an
   `EnterpriseAssertionSigner`: the host's own (a keystore, a KMS - the key is never read), or a
@@ -662,6 +664,7 @@ the child's environment (the inherited list and the config, nothing else), the l
 logged stderr drained, clipped, cleaned and capped, the deadlines, the process ended on close and killed on drop, a process that exits fails its calls
 and is neither started nor sent to again; a refused agent config leaves no server process; the
 token file (`tests/mcp_parity.rs`: owner-only, a wider file replaced, written through a rename,
+two stores of one file taking turns, a file that cannot be read or is not JSON never replaced,
 its keys under the server's namespace, no token, key or path in its errors); a held key (signs
 only under its own algorithm, refused unless a fitting private key, never shown, struck out of
 what a server says back).
