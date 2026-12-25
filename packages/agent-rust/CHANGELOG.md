@@ -30,6 +30,37 @@
   the calling run's runtime.
 - Amazon Bedrock: when fetching new AWS credentials ahead of the expiry fails, the held ones are
   used until they expire.
+- Fixed, the gateway on a shared store: a session whose take-over failed half-way (a read of the
+  database that failed, a request that went away) stayed held and unserved until a restart. The
+  lease is given up, and the take runs to its end.
+- Fixed: an open event stream of a session that left this process's memory stayed open and
+  silent. It closes, and the client connects again with its cursor.
+- Fixed: one failed write to the store made `/readyz` answer 503 until a restart, and the write
+  was lost. It is kept, with the session's later writes behind it, and tried again until the
+  store takes it. `FileGatewayStore`: an event written after a line cut short no longer joins it.
+- Changed: to make room, a gateway with a store no longer deletes a session from it. The session
+  leaves memory and is read back on its next use. Sessions nobody streams leave first, the ended
+  ones and then the longest idle; a streamed one only when there is no other (it was the first one
+  made). New `GatewayStore::load_session` (a default implementation reads it from
+  `load_sessions`; override it for a large store). A gateway opened on a store keeps
+  `max_sessions` of its sessions in memory.
+- One visitor holds at most a quarter of `sse_max_connections` (4 at least).
+- On a shared Postgres store a notification names its session and wakes only the streams and the
+  command loop it concerns, not every one in every process. Processes of the previous version
+  can run beside it. New `SharedGatewayStore::session_changes` / `command_changes` (both default
+  to `changes`).
+- Fixed: a steered message could be queued twice when the turn ended as it arrived.
+- Fixed: a subagent or pipeline started again after a second restart took a run id that was
+  already used.
+- Fixed: `GatewayStore::remove_session` of the file and Postgres stores left the conversations of
+  the session's subagents and pipelines behind.
+- Changed: `admit` is asked after the caller's own rate buckets (visitor, address, network) and
+  before the buckets all visitors share, so a request it refuses uses up nothing of those. New
+  `GatewayBuilder::admit_with_give_back` (`AdmitGiveBackHook`, `AdmissionGiveBack`) for a hook
+  that counts: its count is given back when a shared bucket then refuses.
+- **Breaking for a `VisitorAuth` written as a full literal:** it has a new public field,
+  `allow_thinking`. A visitor's `thinking` is now ignored unless that is set (off by default); an
+  operator's is always taken.
 
 ## 0.4.1
 

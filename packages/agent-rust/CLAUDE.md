@@ -693,7 +693,9 @@ event stream); the body bounds (declared length, streamed, the deadline - the sa
 the event log's bounds (events, bytes, the newest kept); the kept items (256, a waiting one
 never dropped) and the held answers (16, only while a turn runs, a wrong kind or a subagent's
 item dropped at the park); the message length; ids and the undecoded path; the cursor; the caps
-on queued messages, sessions and streams (a closed stream frees its place); the answer checks
+on queued messages, sessions and streams (a closed stream frees its place; one visitor has a share
+of them); a copy of a session that left memory takes no write, and its token does not make it
+anew; the answer checks
 (kind, once, own session, an item of the parked turn only, never a subagent's item); a refusal
 never runs the call; a stopped turn's item; a child's, a pipeline call's and a visit's stream
 only for a child of that session; a subagent's or pipeline's item takes no client answer; the
@@ -711,14 +713,16 @@ token, its run on that stream only, ended `stopped` by a stop of the turn, one `
 resumed from its own journal - on a shared store by the next holder, a finished visit never run
 again (`tests/gateway_shared.rs`); the page
 context (an object, only its allowed keys); the `steer` switch; the file store (ids only for names, only what it wrote is loaded,
-`0700` / `0600`) and `/readyz` once a write failed. Visitor auth (`visitor.rs` and the
+`0700` / `0600`) and `/readyz` while a write the store did not take waits. Visitor auth (`visitor.rs` and the
 `guard_*` tests after "Visitors" in `tests/gateway.rs`): the token's fields, signature, every
 secret of a rotation, expiry and lifetime; a duplicated cookie is none; the cookie's origin, a
 new visitor on create only, no renewal on a stream; `?access_token=` only on a stream, a
 visitor token bound and short-lived; a session only for its owner (404, as missing), a bound
 token only its session and a create once; the answer kinds (default none); the visitor's
-message limit; the rate rules, their keys (/64, /48, IPv4-mapped unwrapped) and a limiter that
-fails (503); the settings Node refuses (CORS `*` with credentials among them). No route may ever read a file or fetch a
+message limit; a visitor's `thinking` only when the operator allows it; the rate rules, their
+keys (/64, /48, IPv4-mapped unwrapped), the caller's own before `admit` and the shared ones
+after it (its count given back when one of those refuses) and a limiter that fails (503); the
+settings Node refuses (CORS `*` with credentials among them). No route may ever read a file or fetch a
 URL; only the store names files, from ids. A change to one needs its mutation check again.
 
 The shared store (`gateway/shared.rs`, `gateway/postgres.rs`, `tests/gateway_shared.rs`,
@@ -733,15 +737,17 @@ could reach it, so the message or answer that brought it here runs its turn once
 for (`parked_for_child`); the owner and a bound token on every gateway (a replica's owner
 is the stored one); a command's size and the commands per session bounded, taken only by the
 holder; a session's rows only under its id (ids and stream names checked); errors with the
-operation and SQLSTATE only, a `Debug` without the connection string; the lease's bounds. A
+operation and SQLSTATE only, a `Debug` without the connection string; the lease's bounds; a take
+that fails or is dropped gives the session up or finishes. A
 change to one needs its mutation check again.
 
 The gateway on the storage ports (`src/gateway/common.rs` and its `tests` module, `guard_*` in
 `tests/gateway.rs`) keeps many persons' data: a visitor's rows are under the visitor's owner, a
 child's and a node's too; an id nobody or two owners claimed is refused; the operator's owner is
 never a possible visitor id; an emptied, cleared or removed conversation never comes back from
-the old store (marked before it is emptied); a session the store did not let go keeps its
-conversation; a removed session's claims leave it at once, and a session of its id waits for the
+the old store (marked before it is emptied); the conversation of a session the gateway's store
+holds is not removed when the session leaves memory; a removed session's claims leave it at
+once, and a session of its id waits for the
 removal before it touches the conversation; messages added at once while a conversation is copied
 are all kept. A change to one needs its mutation check again.
 

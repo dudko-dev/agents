@@ -94,7 +94,9 @@ pub struct AnonymousVisitors {
 /// The visitors' writes that can make the model work (create, message, answer): per user, per
 /// client address (an IPv6 address by its /64), per network (an IPv6 address by its /48), and
 /// across all visitors (`global`, and `global_per_day`: a day's budget as a bucket that refills
-/// over a day). Over a rule: 429 with `Retry-After`.
+/// over a day). The first three are the caller's own and are taken before the host's admission
+/// (`GatewayBuilder::admit`); the two all visitors share only for a request it accepted. Over a
+/// rule: 429 with `Retry-After`.
 #[derive(Debug, Clone, Default)]
 pub struct VisitorRates {
     pub per_user: Option<RateRule>,
@@ -126,6 +128,10 @@ pub struct VisitorAuth {
     /// A visitor's message is at most this long (and never longer than the gateway's
     /// `message_max_chars`).
     pub message_max_chars: Option<usize>,
+    /// Whether a visitor's message may ask for a thinking level (`thinking`): a higher one costs
+    /// the operator more per turn. Default no - the field is ignored and the agent's
+    /// configuration decides. An operator's is always taken.
+    pub allow_thinking: bool,
     /// Which parked items a visitor may answer, by kind. Default none: an approval gates a tool
     /// call the visitor's own message asked for, and a `tool` answer IS a tool's output (an
     /// `ask_user` answer is one) - both are the operator's unless listed here.
@@ -144,6 +150,7 @@ impl std::fmt::Debug for VisitorAuth {
             .field("clock_skew_seconds", &self.clock_skew_seconds)
             .field("anonymous", &self.anonymous)
             .field("message_max_chars", &self.message_max_chars)
+            .field("allow_thinking", &self.allow_thinking)
             .field("answer_kinds", &self.answer_kinds)
             .field("rate", &self.rate)
             .field("client_ip", &self.client_ip.is_some())
@@ -351,6 +358,7 @@ pub struct VisitorSettings {
     pub clock_skew_seconds: u64,
     pub anonymous: Option<AnonymousSettings>,
     pub message_max_chars: Option<usize>,
+    pub allow_thinking: bool,
     pub answer_kinds: Vec<ParkedKind>,
     pub rates: Vec<(RateScope, RateRule)>,
     pub client_ip: Option<ClientIpOf>,
@@ -484,6 +492,7 @@ impl VisitorSettings {
             clock_skew_seconds,
             anonymous,
             message_max_chars: a.message_max_chars,
+            allow_thinking: a.allow_thinking,
             answer_kinds,
             rates,
             client_ip: a.client_ip.clone(),

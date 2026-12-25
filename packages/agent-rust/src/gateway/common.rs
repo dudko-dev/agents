@@ -164,7 +164,7 @@ impl Common {
 
     /// The session is being removed. Its claims leave with it at once, so that what is claimed
     /// from here on - by a session of the same id - is new, and waits until [`Common::remove`]
-    /// has run with what is returned (or it is dropped: the store did not let the session go).
+    /// has run with what is returned (or it is dropped).
     pub fn take(&self, session: &str) -> Leaving {
         let mut claims = self.conversations.lock().unwrap();
         let taken = self.take_claims(session, &mut claims);
@@ -657,62 +657,6 @@ mod tests {
             order.push(serde_json::to_value(notice).unwrap()["kind"].clone());
         }
         assert_eq!(order, ["kv", "session"]);
-    }
-
-    /// A gateway store that cannot remove a session, as one whose lease is lost.
-    struct Refusing;
-
-    #[async_trait]
-    impl crate::gateway::GatewayStore for Refusing {
-        async fn load_sessions(&self) -> Result<Vec<crate::gateway::StoredSession>> {
-            Ok(vec![])
-        }
-        async fn save_session(&self, _: &str, _: &Value) -> Result<()> {
-            Ok(())
-        }
-        async fn append_event(&self, _: &str, _: &crate::gateway::StoredRow) -> Result<()> {
-            Ok(())
-        }
-        async fn remove_session(&self, _: &str) -> Result<()> {
-            Err(Error::msg("the session's lease is lost"))
-        }
-        fn runs(&self) -> Arc<dyn RunPersistence> {
-            Arc::new(crate::agent::MemoryRunStore::with_journal())
-        }
-        fn memory(&self) -> Arc<dyn ContextStore> {
-            Arc::new(MemoryStore::new())
-        }
-    }
-
-    #[tokio::test]
-    async fn guard_a_session_the_store_did_not_let_go_keeps_its_conversation() {
-        let k = kit(&[]).await;
-        k.memory.append("s", said("b")).await.unwrap();
-        let writes = crate::gateway::writer(
-            Arc::new(Refusing),
-            None,
-            Default::default(),
-            Default::default(),
-            Some(k.common.clone()),
-        );
-        writes
-            .send(crate::gateway::Write::Remove(
-                "s".into(),
-                Some(k.common.take("s")),
-            ))
-            .ok()
-            .unwrap();
-        let (done, written) = tokio::sync::oneshot::channel();
-        writes
-            .send(crate::gateway::Write::Barrier(done))
-            .ok()
-            .unwrap();
-        written.await.unwrap();
-        assert_eq!(k.read_again().await, ["b"]);
-        // The removal will never run: what comes after it does not wait for it.
-        k.common.claim_conversation("s", "s", None);
-        let read = tokio::time::timeout(Duration::from_secs(10), k.memory.load("s"));
-        assert_eq!(texts(&read.await.unwrap().unwrap()), ["b"]);
     }
 
     #[tokio::test]
