@@ -284,8 +284,11 @@ way it went:
     one of the same time; an own message without a time goes after all that is stored;
   - the header takes the stored `createdAt`, a **title made again** from the merged messages
     (`chatTitle`: the first user message on one line, `New chat` when empty, the transcript or the
-    names of attachments when it is attachments only, cut to 59 units and `…` past 60), and the
-    **usage summed** (stored + the own assistant messages', every one of the six keys present).
+    names of attachments when it is attachments only, cut to 59 units and `…` past 60; the C0
+    control characters that are not white space, and DEL, are dropped first), and the **usage
+    summed** (stored + the own assistant messages', counter by counter: every number a usage holds,
+    so media and decision calls too; each of the six token keys is present, another counter a
+    message has is left out when it comes to nothing, and what only the stored total holds stays).
     `source` is the argument's.
 - **A turn followed from another window** (`remote: true`) is never saved from here.
 

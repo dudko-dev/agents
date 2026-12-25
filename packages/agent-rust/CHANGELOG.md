@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Storage: a merged chat's total (`messages.saveChat` of a chat another window saved meanwhile)
+  lacked the media and decision calls of the turns merged in (`mediaCalls`, `imagesGenerated`,
+  `speechCharacters`, `transcriptionSeconds`, `decisionCalls`): only the token counts were added
+  up. Every number a usage holds is summed now.
+- Storage: a chat title made from a message has no control characters (escape codes of pasted
+  terminal output, stray bytes of a PDF's text).
 - MCP OAuth: stored tokens and the registered client name the authorization server that issued
   them (`issuer`, as the MCP SDK stamps it) and are used with that server only; after a discovery
   that names another one they are read as absent. Records saved before this are bound to the

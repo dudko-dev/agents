@@ -1489,6 +1489,124 @@
       }
     },
     {
+      "name": "usage-media-and-decisions",
+      "note": "Every counter of the own answers is summed, not the token counts only. One besides the tokens that comes to nothing is left out; what only the stored total holds stays.",
+      "origin": "agent-web-ui",
+      "input": {
+        "stored": {
+          "id": "c",
+          "title": "title",
+          "createdAt": 1,
+          "contentAt": 20,
+          "usage": {"totalTokens":100,"mediaCalls":4,"decisionCalls":0,"otherCalls":0,"cost":"n/a"},
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"hello","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Hi.","pending":false}
+          ],
+          "changeSeq": 11
+        },
+        "base": {"contentAt":10,"changeSeq":10,"known":[]},
+        "texts": null,
+        "view": {
+          "id": "c",
+          "title": "title",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {"id":"m-1","role":"user","content":"q","pending":false,"usage":{"mediaCalls":1000}},
+            {
+              "id": "m-2",
+              "role": "assistant",
+              "content": "a",
+              "pending": false,
+              "usage": {
+                "inputTokens": 5,
+                "outputTokens": 2,
+                "totalTokens": 7,
+                "mediaCalls": 2,
+                "imagesGenerated": 1,
+                "transcriptionSeconds": 1.5,
+                "decisionCalls": 0
+              }
+            },
+            {
+              "id": "m-3",
+              "role": "assistant",
+              "content": "b",
+              "pending": false,
+              "usage": {
+                "totalTokens": 1,
+                "mediaCalls": 1,
+                "speechCharacters": 120,
+                "transcriptionSeconds": 2.25,
+                "imagesGenerated": "two"
+              }
+            }
+          ]
+        }
+      },
+      "output": {
+        "merged": true,
+        "record": {
+          "id": "c",
+          "title": "hello",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": {
+            "totalTokens": 108,
+            "mediaCalls": 7,
+            "otherCalls": 0,
+            "cost": "n/a",
+            "inputTokens": 5,
+            "outputTokens": 2,
+            "imagesGenerated": 1,
+            "transcriptionSeconds": 3.75,
+            "speechCharacters": 120,
+            "reasoningTokens": 0,
+            "cachedInputTokens": 0,
+            "cacheWriteTokens": 0
+          },
+          "source": null,
+          "messages": [
+            {"id":"msg-0","role":"user","content":"hello","pending":false},
+            {"id":"msg-1","role":"assistant","content":"Hi.","pending":false},
+            {"id":"msg-2","role":"user","content":"q","pending":false,"usage":{"mediaCalls":1000}},
+            {
+              "id": "msg-3",
+              "role": "assistant",
+              "content": "a",
+              "pending": false,
+              "usage": {
+                "inputTokens": 5,
+                "outputTokens": 2,
+                "totalTokens": 7,
+                "mediaCalls": 2,
+                "imagesGenerated": 1,
+                "transcriptionSeconds": 1.5,
+                "decisionCalls": 0
+              }
+            },
+            {
+              "id": "msg-4",
+              "role": "assistant",
+              "content": "b",
+              "pending": false,
+              "usage": {
+                "totalTokens": 1,
+                "mediaCalls": 1,
+                "speechCharacters": 120,
+                "transcriptionSeconds": 2.25,
+                "imagesGenerated": "two"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
       "name": "usage-of-nothing",
       "note": "No usage anywhere: all six keys are 0.",
       "origin": "agent-web-ui",
@@ -1674,6 +1792,70 @@
             {"id":"msg-0","role":"user","content":"hello","pending":false},
             {"id":"msg-1","role":"assistant","content":"Hi.","pending":false},
             {"id":"msg-2","role":"user","content":"q","pending":false}
+          ]
+        }
+      }
+    },
+    {
+      "name": "title-control-characters",
+      "note": "The escape codes of pasted terminal output and the stray bytes of a PDF are dropped from a title, not made into spaces; the message keeps them.",
+      "origin": "agent-web-ui",
+      "input": {
+        "stored": {
+          "id": "c",
+          "title": "stale",
+          "createdAt": 1,
+          "contentAt": 20,
+          "usage": null,
+          "source": null,
+          "messages": [
+            {
+              "id": "msg-0",
+              "role": "user",
+              "content": "\u001b[31mERROR\u001b[0m\u0002 in\b the build\u000e \u001f ",
+              "pending": false
+            },
+            {"id":"msg-1","role":"assistant","content":"ok","pending":false}
+          ],
+          "changeSeq": 11
+        },
+        "base": {"contentAt":10,"changeSeq":10,"known":[]},
+        "texts": null,
+        "view": {
+          "id": "c",
+          "title": "view",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": null,
+          "source": null,
+          "messages": [{"id":"m-1","role":"user","content":"later","pending":false}]
+        }
+      },
+      "output": {
+        "merged": true,
+        "record": {
+          "id": "c",
+          "title": "[31mERROR[0m in the build",
+          "createdAt": 1,
+          "contentAt": 30,
+          "usage": {
+            "inputTokens": 0,
+            "outputTokens": 0,
+            "totalTokens": 0,
+            "reasoningTokens": 0,
+            "cachedInputTokens": 0,
+            "cacheWriteTokens": 0
+          },
+          "source": null,
+          "messages": [
+            {
+              "id": "msg-0",
+              "role": "user",
+              "content": "\u001b[31mERROR\u001b[0m\u0002 in\b the build\u000e \u001f ",
+              "pending": false
+            },
+            {"id":"msg-1","role":"assistant","content":"ok","pending":false},
+            {"id":"msg-2","role":"user","content":"later","pending":false}
           ]
         }
       }
@@ -2076,6 +2258,93 @@
       "messages": [{"id":"m","role":"user","content":"ab​c᠎d","pending":false}],
       "texts": null,
       "title": "ab​c᠎d"
+    },
+    {
+      "name": "control-characters",
+      "note": "The C0 controls that are not white space, and DEL, are dropped.",
+      "origin": "agent-web-ui",
+      "messages": [
+        {
+          "id": "m",
+          "role": "user",
+          "content": "\u001b[31mERROR\u001b[0m\u0002 in\b the\u0000 build",
+          "pending": false
+        }
+      ],
+      "texts": null,
+      "title": "[31mERROR[0m in the build"
+    },
+    {
+      "name": "only-control-characters",
+      "origin": "agent-web-ui",
+      "messages": [{"id":"m","role":"user","content":"\u0002\u0003 \u001b","pending":false}],
+      "texts": null,
+      "title": "New chat"
+    },
+    {
+      "name": "control-characters-do-not-count-for-the-cut",
+      "origin": "agent-web-ui",
+      "messages": [
+        {
+          "id": "m",
+          "role": "user",
+          "content": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001yyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+          "pending": false
+        }
+      ],
+      "texts": null,
+      "title": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+    },
+    {
+      "name": "c1-controls-stay",
+      "origin": "agent-web-ui",
+      "messages": [{"id":"m","role":"user","content":"abc","pending":false}],
+      "texts": null,
+      "title": "abc"
+    },
+    {
+      "name": "control-characters-in-what-was-heard",
+      "origin": "agent-web-ui",
+      "messages": [
+        {
+          "id": "m",
+          "role": "user",
+          "content": "",
+          "pending": false,
+          "attachments": [{"name":"voice.m4a","mediaType":"audio/mp4"}]
+        },
+        {
+          "id": "a",
+          "role": "assistant",
+          "content": "ok",
+          "pending": false,
+          "transcripts": [{"source":"attachment","text":"the\u0007 time"}]
+        }
+      ],
+      "texts": null,
+      "title": "the time"
+    },
+    {
+      "name": "control-characters-in-names",
+      "origin": "agent-web-ui",
+      "messages": [
+        {
+          "id": "m",
+          "role": "user",
+          "content": "",
+          "pending": false,
+          "attachments": [{"name":"a\u0007b.png","mediaType":"image/png"}]
+        },
+        {
+          "id": "a",
+          "role": "assistant",
+          "content": "ok",
+          "pending": false,
+          "transcripts": [{"source":"attachment","text":"\u0001\u0002"}]
+        }
+      ],
+      "texts": null,
+      "title": "ab.png"
     },
     {
       "name": "exactly-sixty",

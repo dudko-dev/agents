@@ -27,8 +27,9 @@ export interface VfsStore {
   /**
    * Optional: `all` without the contents, for a store that can list its files without reading
    * them. The same files, in no order, each as `all` answers it less `content`.
-   * `VirtualFileSystem.list` asks this when it is there, and `all` otherwise. The shipped stores
-   * do not have it (a subclass that changes `all` is still the one asked).
+   * `VirtualFileSystem.list` asks this when it is there, and `all` otherwise.
+   * `IndexedDBVfsStore` has it (a subclass that changes `all` is still the one asked);
+   * `MemoryVfsStore`, which holds its contents anyway, does not.
    */
   infos?(prefix: string): Promise<VirtualFileInfo[]>
 }
@@ -107,5 +108,27 @@ export class IndexedDBVfsStore implements VfsStore {
   async all(prefix: string): Promise<VirtualFile[]> {
     const range = IDBKeyRange.bound(prefix, `${prefix}\uffff`)
     return (await this.use((db) => db.getAll(FILES_STORE, range))) as VirtualFile[]
+  }
+
+  /**
+   * The files under a prefix less their contents. A record holds its content, so each is still
+   * read from the database, but one at a time and only its other fields are kept: not every
+   * file's content at once, as `all` holds them.
+   */
+  async infos(prefix: string): Promise<VirtualFileInfo[]> {
+    // A store with an `all` of its own says there what its files are.
+    if (this.all !== IndexedDBVfsStore.prototype.all) {
+      return (await this.all(prefix)).map(({ content: _drop, ...info }) => info)
+    }
+    const range = IDBKeyRange.bound(prefix, `${prefix}\uffff`)
+    return this.use(async (db) => {
+      const out: VirtualFileInfo[] = []
+      let at = await db.transaction(FILES_STORE).store.openCursor(range)
+      for (; at; at = await at.continue()) {
+        const { content: _drop, ...info } = at.value as VirtualFile
+        out.push(info)
+      }
+      return out
+    })
   }
 }

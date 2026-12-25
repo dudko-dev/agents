@@ -461,6 +461,44 @@ export const mergeCases = (): IMergeCase[] => {
         base: { contentAt: 10, known: [] },
       },
     ),
+    merge(
+      'usage-media-and-decisions',
+      'Every counter of the own answers is summed, not the token counts only. One besides the tokens that comes to nothing is left out; what only the stored total holds stays.',
+      {
+        view: record({
+          contentAt: 30,
+          messages: [
+            user('m-1', 'q', { usage: { mediaCalls: 1000 } }),
+            bot('m-2', 'a', {
+              usage: {
+                inputTokens: 5,
+                outputTokens: 2,
+                totalTokens: 7,
+                mediaCalls: 2,
+                imagesGenerated: 1,
+                transcriptionSeconds: 1.5,
+                decisionCalls: 0,
+              },
+            }),
+            bot('m-3', 'b', {
+              usage: {
+                totalTokens: 1,
+                mediaCalls: 1,
+                speechCharacters: 120,
+                transcriptionSeconds: 2.25,
+                imagesGenerated: 'two',
+              },
+            }),
+          ],
+        }),
+        stored: record({
+          contentAt: 20,
+          usage: { totalTokens: 100, mediaCalls: 4, decisionCalls: 0, otherCalls: 0, cost: 'n/a' },
+          messages: hello,
+        }),
+        base: { contentAt: 10, known: [] },
+      },
+    ),
     merge('usage-of-nothing', 'No usage anywhere: all six keys are 0.', {
       view: record({ contentAt: 30, messages: [user('m-1', 'q'), bot('m-2', 'a')] }),
       stored: record({ contentAt: 20, usage: null, messages: hello }),
@@ -504,6 +542,22 @@ export const mergeCases = (): IMergeCase[] => {
   )
 
   cases.push(
+    merge(
+      'title-control-characters',
+      'The escape codes of pasted terminal output and the stray bytes of a PDF are dropped from a title, not made into spaces; the message keeps them.',
+      {
+        view: record({ contentAt: 30, title: 'view', messages: [user('m-1', 'later')] }),
+        stored: record({
+          contentAt: 20,
+          title: 'stale',
+          messages: [
+            user('msg-0', '\u001b[31mERROR\u001b[0m\u0002 in\u0008 the\u007f build\u000e \u001f '),
+            bot('msg-1', 'ok'),
+          ],
+        }),
+        base: { contentAt: 10, known: [] },
+      },
+    ),
     merge('title-white-space', 'The merged title is the first user message on one line.', {
       view: record({ contentAt: 30, title: 'view', messages: [user('m-1', 'later')] }),
       stored: record({
@@ -670,6 +724,32 @@ export const titleCases = (): ITitleCase[] => {
     'No-break, ideographic, em, line separator, narrow no-break, thin spaces and U+FEFF are white space.',
   )
   t('not-white-space', q('a\u0085b\u200bc\u180ed'), null, 'U+0085, U+200B and U+180E are not.')
+  t(
+    'control-characters',
+    q('\u001b[31mERROR\u001b[0m\u0002 in\u0008 the\u0000 build\u007f'),
+    null,
+    'The C0 controls that are not white space, and DEL, are dropped.',
+  )
+  t('only-control-characters', q('\u0002\u0003 \u001b'))
+  t(
+    'control-characters-do-not-count-for-the-cut',
+    q(`${'x'.repeat(30)}${'\u0001'.repeat(30)}${'y'.repeat(30)}`),
+  )
+  t('c1-controls-stay', q('a\u0080b\u009fc'))
+  t(
+    'control-characters-in-what-was-heard',
+    withFiles(
+      [audio],
+      [bot('a', 'ok', { transcripts: [{ source: 'attachment', text: 'the\u0007 time' }] })],
+    ),
+  )
+  t(
+    'control-characters-in-names',
+    withFiles(
+      [{ name: 'a\u0007b.png', mediaType: 'image/png' }],
+      [bot('a', 'ok', { transcripts: [{ source: 'attachment', text: '\u0001\u0002' }] })],
+    ),
+  )
   t('exactly-sixty', q('x'.repeat(60)))
   t('sixty-one', q('x'.repeat(61)))
   t('long-words-collapsed-before-the-cut', q(`${'ab '.repeat(40)}`))

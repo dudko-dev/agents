@@ -71,9 +71,16 @@ const field = (m: Json | undefined, key: string): Json | undefined =>
 const WS = '\\t\\n\\v\\f\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff'
 const WS_RUN = new RegExp(`[${WS}]+`, 'g')
 
-/** A text on one line: runs of white space become one space, none at either end. */
+// The C0 controls that are not white space, and DEL: the escape codes of pasted terminal output,
+// what a PDF's text carries.
+const CONTROL = /[\u0000-\u0008\u000e-\u001f\u007f]/g
+
+/**
+ * A text on one line: the control characters dropped, then runs of white space become one space,
+ * none at either end.
+ */
 export const oneLine = (text: unknown): string =>
-  str(text).replace(WS_RUN, ' ').replace(/^ /, '').replace(/ $/, '')
+  str(text).replace(CONTROL, '').replace(WS_RUN, ' ').replace(/^ /, '').replace(/ $/, '')
 
 const TITLE_MAX = 60
 
@@ -133,16 +140,24 @@ const USAGE_KEYS = [
 ] as const
 
 /**
- * The stored total plus the usage of the given messages, per key; every key present (0 when it
- * was nowhere), keys the stored total has besides these kept as they are.
+ * The stored total plus the usage of the given messages, counter by counter: every number a usage
+ * holds, so the media and decision calls of a turn merged in are counted too. The six token counts
+ * are all present (0 when nowhere); another counter a message has is left out when it comes to
+ * nothing; what only the stored total holds is kept as it is.
  */
 export const sumUsage = (base: Json, more: Json[]): Obj => {
   const out: Obj = isObj(base) ? { ...base } : {}
-  for (const key of USAGE_KEYS) {
-    let sum = num(out[key])
-    for (const u of more) sum += num(field(u, key))
-    out[key] = sum
+  const tokens: readonly string[] = USAGE_KEYS
+  const summed = new Set<string>()
+  for (const u of more) {
+    for (const [key, n] of Object.entries(isObj(u) ? u : {})) {
+      if (typeof n !== 'number' || !Number.isFinite(n)) continue
+      out[key] = num(out[key]) + n
+      summed.add(key)
+    }
   }
+  for (const key of summed) if (!tokens.includes(key) && !(num(out[key]) > 0)) delete out[key]
+  for (const key of USAGE_KEYS) out[key] = num(out[key])
   return out
 }
 

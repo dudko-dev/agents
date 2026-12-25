@@ -309,7 +309,8 @@ const whyOf = (err: unknown): string =>
 // paths with the same bytes, a file restored before), nothing to send; `incomplete` - parts are
 // there, the upload goes on from the first one that is not (a part another uploader of other sizes
 // left is found by the commit, and the set is then sent whole: a part written again replaces it);
-// `new` - all of it.
+// `new` - all of it. A blob another writer of the same bytes completes meanwhile is stored all the
+// same.
 const putBlob = async (
   backend: IStorageBackend,
   o: IPortOptions,
@@ -330,11 +331,22 @@ const putBlob = async (
     await backend.call('blobs.commit', args(o, { sha256: sha }))
   }
   const from = begun.state === 'incomplete' ? begun.parts : 0
+  const finish = async (): Promise<void> => {
+    try {
+      await send(from)
+    } catch (err) {
+      if (from === 0 || (err as { code?: unknown }).code !== 'blob_mismatch') throw err
+      await send(0)
+    }
+  }
   try {
-    await send(from)
+    await finish()
   } catch (err) {
-    if (from === 0 || (err as { code?: unknown }).code !== 'blob_mismatch') throw err
-    await send(0)
+    // A complete blob takes no more parts (`invalid_argument`): when it is these bytes that are
+    // complete by now, there is nothing left to do.
+    if ((err as { code?: unknown }).code !== 'invalid_argument') throw err
+    const now = (await backend.call('blobs.has', args(o, { sha256: sha }))) as { exists: boolean }
+    if (!now.exists) throw err
   }
 }
 

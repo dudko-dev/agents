@@ -386,6 +386,53 @@ test('stores: memory and IndexedDB answer the same calls the same way', async ()
   assert.deepEqual(await run(idb), await run(memory))
 })
 
+test('stores: IndexedDB lists its files without ever holding every content at once', async () => {
+  const idb = new IndexedDBVfsStore({ dbName: 'vfs-store-infos' })
+  await idb.put('ns:/a', file('/a', 'one'))
+  await idb.put('ns:/dir/b', file('/dir/b', 'two'))
+  await idb.put('ns2:/a', file('/a', 'other namespace'))
+  await idb.put('n:/a', file('/a', 'shorter namespace'))
+  const vfs = new VirtualFileSystem({ store: idb, namespace: 'ns' })
+  const less = (f: VirtualFile) => {
+    const { content: _drop, ...info } = f
+    return info
+  }
+  const want = [file('/a', 'one'), file('/dir/b', 'two')].map(less)
+  // `getAll` is the call that answers every record whole.
+  const getAll = IDBObjectStore.prototype.getAll
+  let whole = 0
+  IDBObjectStore.prototype.getAll = function (this: IDBObjectStore, ...args) {
+    whole += 1
+    return getAll.apply(this, args)
+  }
+  try {
+    assert.deepEqual(await vfs.list(), want)
+    assert.deepEqual(await vfs.list('/dir'), want.slice(1))
+    assert.deepEqual(await idb.infos('nothing:'), [])
+    assert.equal(whole, 0)
+    await idb.all('ns:')
+    assert.equal(whole, 1, 'the count sees the call it is for')
+  } finally {
+    IDBObjectStore.prototype.getAll = getAll
+  }
+})
+
+test('stores: a subclass of the IndexedDB one with an `all` of its own is still the one asked', async () => {
+  class Visible extends IndexedDBVfsStore {
+    override async all(prefix: string): Promise<VirtualFile[]> {
+      return (await super.all(prefix)).filter((f) => !f.path.startsWith('/.'))
+    }
+  }
+  const store = new Visible({ dbName: 'vfs-store-subclass' })
+  await store.put('ns:/.hidden', file('/.hidden', 'x'))
+  await store.put('ns:/shown', file('/shown', 'y'))
+  const listed = await new VirtualFileSystem({ store, namespace: 'ns' }).list()
+  assert.deepEqual(
+    listed.map((f) => [f.path, 'content' in f]),
+    [['/shown', false]],
+  )
+})
+
 test('stores: the IndexedDB one is the database it was named, and announces under it', async () => {
   assert.equal(new IndexedDBVfsStore().dbName, 'agent-web')
   assert.equal(new IndexedDBVfsStore({ dbName: 'x' }).dbName, 'x')
