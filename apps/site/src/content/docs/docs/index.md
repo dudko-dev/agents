@@ -1,6 +1,7 @@
 ---
 title: Overview
 description: What the dudko.dev agent packages are, how they relate and which one to start with - the Node, browser, Dart or Rust agent, or the chat for your stack.
+editUrl: https://github.com/dudko-dev/agents/edit/main/apps/site/src/content/docs/docs/index.md
 ---
 
 One planning loop, **plan → execute → replan → answer**, in agents for Node, the browser, Dart and
@@ -12,7 +13,7 @@ and the synthesizer writes the answer.
 
 | You are building | Start with | It gives you |
 | --- | --- | --- |
-| A server, a job or a CLI in Node | [`@dudko.dev/agent`](/docs/node/) | stdio and HTTP MCP servers, OAuth 2.1, a REPL CLI, persistence and resume, OpenTelemetry, a safe fetch |
+| A server, a job or a CLI in Node | [`@dudko.dev/agent`](/docs/node/) | stdio and HTTP MCP servers, OAuth 2.1, a REPL CLI, persistence and resume, OpenTelemetry, a safe fetch, [session memory](/docs/node/capabilities/#session-memory), a [SQLite store](/docs/node/capabilities/#storing-chats-and-files-the-sqlite-store), [chat and file search](/docs/node/capabilities/#searching-files-and-past-chats) |
 | An agent inside a web page, with no backend | [`@dudko.dev/agent-web`](/docs/browser/) | bring-your-own-key cloud models or local WebGPU models, an encrypted key vault, HTTP MCP, a virtual file system |
 | A React app | [`@dudko.dev/agent-web-react`](/docs/react/) | the `useAgent` hook, a provider and a drop-in chat over the browser agent |
 | A Vue 3 app | [`@dudko.dev/agent-web-vue`](/docs/vue/) | the `useAgent()` composable: the chat as Vue state, tied to your component |
@@ -21,8 +22,8 @@ and the synthesizer writes the answer.
 | A page on any stack, or none | [`@dudko.dev/agent-web-element`](/docs/element/) | `<dd-agent-chat>`: the whole chat as one web component, in its own Shadow DOM |
 | A chat for another framework | [`@dudko.dev/agent-web-ui`](/docs/ui/) | the chat's logic with no framework: the state, a controller, labels in 33 languages, Markdown |
 | A Flutter app: Android, iOS, desktop or the web | [`dudko_agent_flutter`](/docs/flutter/) | the chat as Flutter widgets, over an agent on the device ([`dudko_agent`](/docs/dart/), the Dart port) or on a server |
-| A Dart program, or an agent in your own Flutter UI | [`dudko_agent`](/docs/dart/) | the planning loop in pure Dart: your own key over HTTP, MCP over HTTP, files, consent, persistence |
-| A service in Rust | [`dudko-agent`](/docs/rust/) | the planning loop on tokio, MCP, persistence and the call journal, and an HTTP + SSE gateway the chat UIs connect to |
+| A Dart program, or an agent in your own Flutter UI | [`dudko_agent`](/docs/dart/) | the planning loop in pure Dart: your own key over HTTP, MCP over HTTP, files, consent, persistence, [storage](/docs/dart/store/) on [SQLite](/docs/dart/store-sqlite/) or [IndexedDB](/docs/dart/store-indexeddb/), [SQL tools](/docs/dart/sqlite/), a [JS sandbox](/docs/dart/quickjs/), [on-device models](/docs/flutter/llamadart/) |
+| A service in Rust | [`dudko-agent`](/docs/rust/) | the planning loop on tokio, MCP, persistence and the call journal, an HTTP + SSE gateway the chat UIs connect to, [storage in SQLite](/docs/rust/#in-a-sqlite-file) or [Postgres](/docs/rust/#in-postgres), [search](/docs/rust/#search) |
 | A pipeline editor on any page | [`<dd-pipeline-editor>`](/docs/element/#the-pipeline-editor-dd-pipeline-editor) | the canvas editor for graphs of agents as one web component; in React, [`PipelineEditor`](/docs/react/pipeline/) |
 
 Not a library, but the same agent where you work:
@@ -92,6 +93,7 @@ Model providers are optional peer dependencies: install only the ones you use, f
 
 ## Status
 
-The packages are at 1.x and follow semantic versioning: a breaking change to a public API comes
-with a new major version. They are MIT licensed
-and developed in one repository, [`dudko-dev/agents`](https://github.com/dudko-dev/agents).
+The npm packages are at 1.x and follow semantic versioning: a breaking change to a public API
+comes with a new major version. The Dart packages and the Rust crate are at 0.x: their public API
+may still change. All of them are MIT licensed and developed in one repository,
+[`dudko-dev/agents`](https://github.com/dudko-dev/agents).

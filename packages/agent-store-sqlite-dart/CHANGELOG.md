@@ -7,6 +7,7 @@
 - Saving a chat (`messages.saveChat`) and `chats.delete` read the chat's references to bytes in one
   query. Before, each message cost a read of all of the owner's references, so a large chat in a
   large store was slow to save and to delete. No change of the schema.
+- README: third-party licences are named in a "Licences" section of their own. No code change.
 
 ## 0.1.1
 

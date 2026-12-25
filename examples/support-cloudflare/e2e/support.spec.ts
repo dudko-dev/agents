@@ -46,7 +46,7 @@ test("the page the visitor is on reaches the model: a known path with the SITE's
   expect(withContext.length).toBeGreaterThan(0)
   for (const u of withContext) {
     expect(u).toContain('| path: /')
-    expect(u).toContain('| title: Planning AI agents for Node and the browser · dudko.dev')
+    expect(u).toContain('| title: AI agents for Node, browser, Flutter and Rust · dudko.dev')
     expect(u).not.toContain('local demo')
   }
   // A path that is not one of the site's pages: the message goes, the context does not.

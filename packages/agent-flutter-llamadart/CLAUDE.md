@@ -41,6 +41,13 @@ native LLM runtime. Never add `llamadart` to either of them.
   which runs only this job, on that model. A replacement model is measured first (several runs, and
   with `LLAMADART_TEST_TEMPERATURE` above 0 for independent ones) and its licence read on the card.
 
+## The README's "What is verified"
+
+Its claims are CI's (`flutter-on-device.yml`: the unit and real-model tests, and the job "Real tool
+call", on a Linux x64 runner, CPU only; `ci.yml`'s "Flutter" job and `flutter-platforms.yml` build
+`apps/app-flutter`). The README is also a page of the site, so it names no workflow file: keep the
+two true together.
+
 ## The build hook
 
 `llamadart`'s build hook downloads prebuilt native libraries from GitHub releases whenever the

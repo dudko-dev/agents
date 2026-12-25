@@ -90,6 +90,42 @@ export const PAGES = [
     'The agent’s chat for Flutter on Android, iOS, desktop and the web: an agent on the device or on a server, keys at rest, saved chats and MCP servers.',
   ],
   [
+    'packages/agent-store-dart/README.md',
+    'dart/store',
+    'Dart storage contract',
+    'dudko_agent_store: the ports every storage backend of the Dart agent implements, the merge of a chat two windows save, and the one key rule. Pure Dart.',
+  ],
+  [
+    'packages/agent-store-sqlite-dart/README.md',
+    'dart/store-sqlite',
+    'Dart storage on SQLite',
+    'dudko_agent_store_sqlite: chats, runs, files, blobs, settings and the search index over one SQLite file, for Dart on Android, iOS, macOS, Linux and Windows.',
+  ],
+  [
+    'packages/agent-store-indexeddb-dart/README.md',
+    'dart/store-indexeddb',
+    'Dart storage on IndexedDB',
+    'dudko_agent_store_indexeddb: chats, runs, files, blobs, settings and the search index over one IndexedDB database, for Dart on the web, shared by several tabs.',
+  ],
+  [
+    'packages/agent-dart-sqlite/README.md',
+    'dart/sqlite',
+    'SQL tools for the Dart agent',
+    'dudko_agent_sqlite: run_sql, sql_tables and sql_load_file for the Dart agent, over an in-memory SQLite database that lasts one run, with limits and guards.',
+  ],
+  [
+    'packages/agent-dart-quickjs/README.md',
+    'dart/quickjs',
+    'JavaScript sandbox for Dart',
+    'dudko_agent_quickjs: the run_js sandbox of the Dart agent on the Dart VM. QuickJS compiled from source, a fresh isolate per run, with time and memory limits.',
+  ],
+  [
+    'packages/agent-flutter-llamadart/README.md',
+    'flutter/llamadart',
+    'On-device models with llama.cpp',
+    'dudko_agent_flutter_llamadart: a GGUF model on the device through llama.cpp for the Dart agent and the Flutter chat, with a guarded download. No key, no server.',
+  ],
+  [
     'packages/agent-rust/README.md',
     'rust/index',
     'Rust agent',
@@ -311,6 +347,13 @@ export const maintainerOnly = (text, source) => {
   return found
 }
 
+/**
+ * A page carries no licence section: our own licence is the site's /license/ page (every footer
+ * links it), and what a package says about others' licences stays with the package (npm, pub.dev,
+ * crates.io, GitHub) - the repository's "Licences on screen" rule.
+ */
+const LICENCE_HEADING = /^#{1,2}\s+Licen[cs]es?\s*$/
+
 const routeOf = new Map(
   PAGES.map((p) => [p.source, `/docs/${p.route.replace(/\/?index$/, '')}/`.replace(/\/+$/, '/')]),
 )
@@ -382,9 +425,12 @@ export const transform = (markdown, source, pictures = new Set()) => {
   const lines = markdown.split('\n')
   const body = []
   let inFence = false
+  let inLicence = false
   let droppedTitle = false
   for (const line of lines) {
     if (/^(```|~~~)/.test(line)) inFence = !inFence
+    if (!inFence && /^#{1,2} /.test(line)) inLicence = LICENCE_HEADING.test(line)
+    if (inLicence) continue
     if (!inFence) {
       if (!droppedTitle && /^# /.test(line)) {
         droppedTitle = true // the page title comes from the frontmatter
