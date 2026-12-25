@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- **Files that start with a byte-order mark** (common in Windows projects): the agent no longer
+  reads the mark as a character of the first line, so an edit there does not fail on it, and a
+  rewrite of the file does not write it twice.
+- **Your chats are now kept in a database file** in the extension's storage (over Remote - SSH
+  or WSL, on that machine), no longer in VS Code's workspace state. The chats you
+  have are copied there the first time you open the chat; the old copy stays for an earlier version
+  of the extension. A workspace now keeps up to 500 chats of 500 turns each (a turn is your message
+  and its answer; before: 50 chats of 40). In a dev container, an attached container or a
+  codespace nothing changes: chats stay in VS Code's workspace state, so rebuilding the container
+  does not lose them.
+- **A deleted chat stays deleted.** Before, a chat you deleted while it was answering came back
+  when the answer ended. Deleting the chat on screen now stops its answer and starts a new chat.
 - **Editing files with Windows line endings** (CRLF) works: an edit of several lines no longer
   fails, and the file keeps its line endings. A new file takes your `files.eol`, else LF.
 - **A command that is still running keeps its terminal.** Before, a background command (a dev

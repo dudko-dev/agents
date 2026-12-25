@@ -169,6 +169,10 @@ const readExisting = async (
 const eolFor = (write: WriteHost, absolute: string): Eol =>
   write.eol?.(absolute) === '\r\n' ? '\r\n' : '\n'
 
+// A byte-order mark in the model's own text: never matched, never written - the host keeps the
+// file's own.
+const unmarked = (text: string): string => text.replace(/^\ufeff/, '')
+
 /**
  * Apply `edit_file`'s replacements to `before`, or a refusal the model reads. Matched in LF (what
  * `read_file` showed), written with the file's own endings.
@@ -184,8 +188,9 @@ export const applyEdits = (
   }
   let text = toLf(before)
   edits.forEach((e, i) => {
-    const oldText = toLf(e.oldText)
-    const newText = toLf(e.newText)
+    const oldText = toLf(unmarked(e.oldText))
+    const newText = toLf(unmarked(e.newText))
+    if (!oldText) throw new PathRefusedError(`edit ${i + 1}: "oldText" is empty`)
     const n = countOf(text, oldText)
     if (n === 0) throw new PathRefusedError(`edit ${i + 1}: "oldText" is not in the file`)
     if (n > 1 && !e.replaceAll) {
@@ -230,7 +235,7 @@ export const planChange = async (
       const eol = eolFor(write, target.absolute)
       const after =
         input.content !== undefined
-          ? withEndings(before, toLf(input.content), eol)
+          ? withEndings(before, toLf(unmarked(input.content)), eol)
           : applyEdits(before, input.edits ?? [], eol)
       checkContent(after)
       if (after === before) throw new PathRefusedError('the edit changes nothing')

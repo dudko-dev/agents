@@ -1,8 +1,9 @@
 // The chats kept for a workspace: each conversation's turns (what the person asked, the answer
 // shown, the answer as the agent's history holds it), so the chat's list of past chats survives a
-// reload of VS Code and a chat picked from it goes on where it stopped. No `vscode` here: the
-// storage comes in as a function (`extension.ts` passes the workspace's state - on this machine,
-// never the workspace's files). Bounded: the newest chats, the last turns, each capped.
+// reload of VS Code and a chat picked from it goes on where it stopped. This is the workspace
+// state's way (`extension.ts` passes it - never the workspace's files): `chat-store.ts` keeps the
+// chats in the extension's database and falls back to it. No `vscode` here: the storage comes in
+// as a function. Bounded: the newest chats, the last turns, each capped.
 import type { ConversationTurn } from './gateway.ts'
 
 export const CHAT_LIMITS = {
@@ -75,6 +76,8 @@ const read = (raw: unknown): SavedChat[] => {
 export const createChatHistory = (storage: ChatStorage, now: () => number = Date.now) => {
   const all = (): SavedChat[] => read(storage.get())
   return {
+    /** Every chat with its turns. */
+    all,
     list: (): ChatSummary[] =>
       all()
         .sort((a, b) => b.updatedAt - a.updatedAt)
