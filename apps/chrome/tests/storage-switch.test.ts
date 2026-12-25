@@ -3,9 +3,10 @@ import { test } from 'node:test'
 // @ts-expect-error - a plain .mjs script, no types
 import { STORAGE_SWITCH, storageSwitchOf } from '../scripts/storage-switch.mjs'
 
-test('a release is built without the storage switch until the owner turns it on', () => {
-  // Turning it on is not undone by a later release: MAINTAINERS.md, "The storage switch".
-  assert.equal(STORAGE_SWITCH, 'off')
+test('guard: a release is built with the storage switch', () => {
+  // Never back to 'off': people's browsers hold moved data, and a build without the switch is
+  // refused it (MAINTAINERS.md, "The storage switch").
+  assert.equal(STORAGE_SWITCH, 'on')
 })
 
 test('a build says nothing: what the committed line says', () => {

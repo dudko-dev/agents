@@ -27,6 +27,9 @@ test('minimal permissions: no site at install - sites are asked for at run time'
     'sidePanel',
     'storage',
     'tabs',
+    // No warning of its own at install or update; it keeps Chrome from removing the panel's data
+    // when the disk fills, and lets the move of the data see the real free space.
+    'unlimitedStorage',
   ])
   assert.equal(manifest.host_permissions, undefined)
   // `debugger` cannot be optional (Chrome drops it from optional_permissions): granted at install,

@@ -59,12 +59,14 @@ The README is the manual; this file is the why.
   `package.json` declares (`react`, `@types/react` at the app's versions; `app` as a dev
   dependency so nx builds what the app needs first) - one React in the build (the app's
   `resolve.dedupe`). MCP Apps do not run here (their sandbox page answers the site's address).
-- **The storage switch is off** (`scripts/storage-switch.mjs`, the owner's line to change;
-  `MAINTAINERS.md` says what must be true first). The app's own switch and move (`apps/app`,
-  `src/switch/`) do all the work: the panel adds nothing to them. `build.mjs` always tells the
-  app's Vite `on` or `off` (a variable of the web app's never reaches the panel), the store's build
-  takes the committed line only, and `tests/manifest.test.ts` reads `dist/` for the switch's marks.
-  Once a version with it is published, none without it may be. What differs from the web page: no
+- **The storage switch is on, and stays on** (`scripts/storage-switch.mjs`; `MAINTAINERS.md`,
+  "The storage switch"): once a version with it is published, none without it may be, the store's
+  "Rollback" included (1.5.0 shows moved data as a first run). The app's own
+  switch and move (`apps/app`, `src/switch/`) do all the work: the panel adds only its own words
+  where the app says "tab" (`app-host/switch-texts.ts`, every language of the app). `build.mjs`
+  always tells the app's Vite `on` or `off` (a variable of the web app's never reaches the panel),
+  the store's build takes the committed line only, and `tests/manifest.test.ts` reads `dist/` for
+  the switch's marks. What differs from the web page: no
   service worker of the app (the extension's answers none of the switch's messages, and
   `update()` on it never settles - `apps/app`'s `pwa/reload.ts` asks none where the host has no
   PWA), no paths (one address, `app/index.html`), and an update that closes every page.
@@ -93,8 +95,10 @@ The README is the manual; this file is the why.
   refuses eval.
 - **Minimal permissions.** At install `sidePanel`, `storage`, `tabs`, `scripting`, `activeTab`,
   `debugger` (Chrome cannot ask for it later: in `optional_permissions` it is dropped, and
-  `permissions.request` refuses it), `identity` (the MCP sign-in only; no Google account is read)
-  - no
+  `permissions.request` refuses it), `identity` (the MCP sign-in only; no Google account is read),
+  `unlimitedStorage` (no warning of its own; Chrome does not evict the data, and
+  `navigator.storage.estimate` answers the real free space, which the move's check of room needs -
+  without it Chrome answers 10 GiB however full the disk is) - no
   host permission, no `<all_urls>`, no content script in the manifest, no `externally_connectable`,
   no `web_accessible_resources`. Asked at run time, on the person's click in the panel: a SITE at a
   time (`optional_host_permissions` `https://*/*`, `http://*/*`; `chrome.permissions.request` with
@@ -265,9 +269,10 @@ The README is the manual; this file is the why.
 
 ## Guards (each with a test and a mutation check - list them in the PR when you touch one)
 
-The storage switch off by default, its override, the store's build refusing another value
+The storage switch on by default, its override, the store's build refusing another value
 (`tests/storage-switch.test.ts`) and `dist/` holding the switch only when asked
-(`tests/manifest.test.ts`); in a browser, the move (`e2e/move.spec.ts`).
+(`tests/manifest.test.ts`); the panel's words on the move's screens (`tests/switch-texts.test.ts`);
+in a browser, the move (`e2e/move.spec.ts`).
 
 The sender (id, origin, page), the version, the operation lookup, the strict schemas
 (`tests/protocol.test.ts`, `tests/worker.test.ts`); every refusal of `guard.ts` - schemes, stores

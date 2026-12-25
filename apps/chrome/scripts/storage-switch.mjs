@@ -1,9 +1,10 @@
 /**
  * Whether a build of the extension moves the panel's data to the new storage
- * (`apps/app/src/switch/`). The line below is what a release is built with; MAINTAINERS.md
- * ("The storage switch") says what must be true before it says 'on'.
+ * (`apps/app/src/switch/`). The line below is what a release is built with. It is 'on' and stays
+ * so: a version without it is refused the data a person's browser has moved (MAINTAINERS.md,
+ * "The storage switch").
  */
-export const STORAGE_SWITCH = 'off'
+export const STORAGE_SWITCH = 'on'
 
 /**
  * What one build is made with. `asked` (`CHROME_STORAGE_SWITCH`, or `--storage-switch=`) says
