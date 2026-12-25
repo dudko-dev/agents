@@ -9,6 +9,10 @@
   emphasis nests at most 32 deep - past each, the marks are text. A nested list line shorter than
   the first one's indent no longer throws, and a rule line still being written is not drawn as
   text.
+- **A nested list no longer loses lines.** An item indented less than the first one under the same
+  item was cut past its marker; bulleted and numbered items mixed under one item showed only the
+  first run (they are one list now, of the first one's kind); and a wrapped line under a nested item
+  hid the nested items before it.
 - **Reading an answer aloud** (`speakableText`, `splitForSpeech`) is linear on any text as well.
 - **A workspace listing reads no file's content** (`PortVfsStore` is a `VfsHeaderStore`), and
   `WorkspaceFiles` lists once at a time, once more for what changed meanwhile.

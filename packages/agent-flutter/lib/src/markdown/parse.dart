@@ -13,6 +13,8 @@
 // it is used up, and no pattern may try a run of blanks or marks more than once
 // (`test/markdown_test.dart`, "hostile shapes").
 
+import 'dart:math';
+
 import '../state/json.dart';
 
 /// The longest workspace path.
@@ -483,6 +485,8 @@ final _bullet = RegExp(r'^( *)([-*+])\s+(.*)$', dotAll: true);
 final _ordered = RegExp(r'^( *)(\d{1,9})[.)]\s+(.*)$', dotAll: true);
 final _quote = RegExp(r'^ {0,3}>\s?(.*)$', dotAll: true);
 
+final _indented = RegExp(r'^\s');
+
 /// One cell of the rule line under a table's header.
 final _ruleCell = RegExp(r'^:?-+:?$');
 
@@ -559,12 +563,22 @@ bool _startsBlock(String line, String? next) =>
     _tableStart(line, next) != null;
 
 /// The blocks of a Markdown text (`parseMarkdown`). `streaming`: an answer still being written.
-List<Json> parseMarkdown(String text, [int depth = 0, bool streaming = false]) {
+List<Json> parseMarkdown(String text, [int depth = 0, bool streaming = false]) =>
+    _parseBlocks(text, depth, streaming, false);
+
+/// `nested`: the text is the block under a list's item - item lines and wrapped lines only, so no
+/// line of it is read as a rule or a table's, which `sub` has no place for.
+List<Json> _parseBlocks(String text, int depth, bool streaming, bool nested) {
   final lines = text.replaceAll(RegExp(r'\r\n?'), '\n').split('\n');
   final out = <Json>[];
   var i = 0;
   bool last(int k) => streaming && k >= lines.length - 1;
   String? lineAt(int k) => k < lines.length ? lines[k] : null;
+  // Whether line `k` is a list item's wrapped line: indented, and no block of its own.
+  bool wraps(int k) =>
+      _indented.hasMatch(lines[k]) &&
+      lines[k].trim().isNotEmpty &&
+      !_startsBlock(lines[k].trim(), lineAt(k + 1));
   while (i < lines.length) {
     final line = lines[i];
     if (line.trim().isEmpty) {
@@ -593,7 +607,7 @@ List<Json> parseMarkdown(String text, [int depth = 0, bool streaming = false]) {
       i++;
       continue;
     }
-    if (_hr.hasMatch(line)) {
+    if (!nested && _hr.hasMatch(line)) {
       out.add({'t': 'hr'});
       i++;
       continue;
@@ -609,7 +623,7 @@ List<Json> parseMarkdown(String text, [int depth = 0, bool streaming = false]) {
       });
       continue;
     }
-    final table = _tableStart(line, lineAt(i + 1));
+    final table = nested ? null : _tableStart(line, lineAt(i + 1));
     if (table != null) {
       final (:head, :align) = table;
       i += 2;
@@ -664,34 +678,43 @@ List<Json> parseMarkdown(String text, [int depth = 0, bool streaming = false]) {
           i++;
           continue;
         }
-        final nested = _bullet.firstMatch(l) ?? _ordered.firstMatch(l);
-        if (nested != null && nested[1]!.length > indent + 1 && items.isNotEmpty) {
+        final deeper = _bullet.firstMatch(l) ?? _ordered.firstMatch(l);
+        if (deeper != null && deeper[1]!.length > indent + 1 && items.isNotEmpty) {
           if (depth >= _listNestingMax) {
-            items.add({'c': parseMarkdownInline(nested[3]!, 0, last(i))});
+            // As deep as lists go: a deeper item is one more item of this list (never dropped).
+            items.add({'c': parseMarkdownInline(deeper[3]!, 0, last(i))});
             i++;
             continue;
           }
+          // The deeper items go under the item before them, a level at a time, with the lines
+          // they wrap onto. Each level reads the lines under it again, so the levels are bounded.
           final subLines = <String>[];
           while (i < lines.length) {
             final s = _bullet.firstMatch(lines[i]) ?? _ordered.firstMatch(lines[i]);
-            if (s == null || s[1]!.length <= indent + 1) break;
-            // A line shorter than the first one's indent is nothing (JavaScript's `slice`).
-            final deeper = lines[i++];
-            final cut = nested[1]!.length;
-            subLines.add(cut < deeper.length ? deeper.substring(cut) : '');
+            if (s != null ? s[1]!.length <= indent + 1 : !wraps(i)) break;
+            // Each line loses the first deeper item's indent, never more than its own: an item
+            // less indented than that one is its sibling, and a wrapped line stays indented.
+            final own = s != null ? s[1]!.length : lines[i].length - lines[i].trimLeft().length - 1;
+            subLines.add(lines[i++].substring(min(own, deeper[1]!.length)));
           }
-          final sub = parseMarkdown(
+          // Bulleted and numbered items mixed under one item parse as several lists: `sub` is
+          // one, so the later ones' items follow the first's.
+          final subs = _parseBlocks(
             subLines.join('\n'),
             depth + 1,
             streaming && i >= lines.length,
-          ).where((b) => b['t'] == 'list').firstOrNull;
-          if (sub != null) items.last['sub'] = sub;
+            true,
+          ).where((b) => b['t'] == 'list').toList();
+          if (subs.isNotEmpty) {
+            for (final other in subs.skip(1)) {
+              (subs.first['items']! as List<Json>).addAll(other['items']! as List<Json>);
+            }
+            items.last['sub'] = subs.first;
+          }
           continue;
         }
-        if (l.trim().isNotEmpty &&
-            RegExp(r'^\s+').hasMatch(l) &&
-            !_startsBlock(l.trim(), lineAt(i + 1)) &&
-            items.isNotEmpty) {
+        // A wrapped line of the item.
+        if (items.isNotEmpty && wraps(i)) {
           final c = items.last['c'] as List<Json>;
           c.add({'t': 'br'});
           c.addAll(parseMarkdownInline(l.trim(), 0, last(i)));

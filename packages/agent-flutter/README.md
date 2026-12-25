@@ -597,8 +597,9 @@ dark accent as a link is 3.9:1 on a notice).
 ### Markdown
 
 `AgentMarkdown` draws an answer with agent-web-ui's Markdown parser, ported to Dart (`parse.dart`):
-paragraphs, headings, lists, code blocks, quotes, rules, GFM tables (at most 64 columns), bold /
-italic / struck / code, links and bare URLs; an answer still being written is drawn as it will stay
+paragraphs, headings, lists (bulleted and numbered items mixed under one item are one list, of the
+first one's kind), code blocks, quotes, rules, GFM tables (at most 64 columns), bold / italic /
+struck / code, links and bare URLs; an answer still being written is drawn as it will stay
 (`markdownSettled`).
 The Dart tree equals the TypeScript parser's on a corpus of 110 documents (hostile links, raw HTML,
 images, every block). Model output is untrusted: raw HTML is text, a link only for http(s) /
