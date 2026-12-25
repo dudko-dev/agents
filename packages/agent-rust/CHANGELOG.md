@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased
+
+Speed of the storage backends; the ports answer as before.
+
+- Postgres: a page of a list in the order of names (files, settings, records, search documents,
+  chunks, vectors) reads its own rows only - it read and sorted the owner's every row, or the
+  table's, each time. `open` / `migrate` adds a computed column and an index to eight tables of a
+  schema made before, once, in one transaction that holds those tables while it rewrites them;
+  `connect` refuses a schema not migrated yet. The schema's version stays 1, and an earlier release
+  works on the migrated schema.
+- Postgres: `list_files` no longer reads the contents of the files it lists.
+- Postgres and SQLite: `patch_chat` reads the JSON and the blobs of the messages it puts, not of
+  the whole chat, and nothing of the messages when the chat was saved since the patch's `since`.
+- SQLite: saving, patching and deleting a chat read its messages' blob references once, not once
+  for each message.
+- Postgres: `get_blob` and `has_blob` ask S3 for a blob of one part with a `HEAD`, not a listing
+  (`ByteStore::size`, a new method with a default).
+- `S3ByteStore`: a request answered `429` is sent again, as one answered `5xx` is; a large body is
+  hashed off the runtime's threads.
+- Postgres: an operation fails when no connection of the pool is free within
+  `PostgresOptions::connection_wait` (30 s; `Duration::MAX` waits as long as before). The field is
+  new: a `PostgresOptions` written out field by field has to name it.
+
 ## 0.4.1
 
 _2026-12-25_

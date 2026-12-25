@@ -233,7 +233,9 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   `PostgresMaintenance`, the `transact!` loop, what the ports share), `conn` (the pool, a
   transaction's set-up: the search path and the owner, local to it; the owner's advisory lock),
   `schema` (the tables, the policies, the migrations, the check of the application's role, the
-  vector tables), `text` (U+0000 and JSON), one file per group of ports (`chats`, `runs`, `files`,
+  vector tables; a list in the order of a name walks `<name>_p`, the name's first 256
+  characters in a computed column - `Listed` in `mod` - because an index on an expression is not
+  searched under row level security), `text` (U+0000 and JSON), one file per group of ports (`chats`, `runs`, `files`,
   `records`, `search`, `store`), `hooks` (the conformance hooks), `bytes` (`ByteStore`,
   `FsByteStore`) and `s3` (`S3ByteStore`, signed with the Bedrock provider's `sign_v4`).
   `src/bin/storage_postgres_harness.rs` serves it to the contract's runner;

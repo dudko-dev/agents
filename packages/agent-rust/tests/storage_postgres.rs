@@ -1684,6 +1684,11 @@ fn s3(objects: Objects) -> impl Fn(usize, &Seen) -> Reply + Send + Sync + 'stati
                     404
                 };
             }
+            // The length of the answer is all a HEAD is read for.
+            "HEAD" => match objects.get(path) {
+                None => reply.status = 404,
+                Some(data) => reply.body = "x".repeat(data.len()),
+            },
             "GET" => match objects.get(path) {
                 None => reply.status = 404,
                 Some(data) => {
@@ -2482,4 +2487,558 @@ async fn guard_the_postgres_backend_refuses_what_the_contract_refuses() {
         return;
     };
     limits::refuses_what_the_contract_refuses(&db.open().await).await;
+}
+
+// ---- what a list, a patch and a blob check read
+
+/// Names that share, fill and pass the characters an index of a list holds (256), with
+/// characters of every width and those at the edges of the order.
+fn listed_names() -> Vec<String> {
+    let n = "n".repeat(256);
+    let mut names: Vec<String> = [
+        "a",
+        "a%",
+        "a_",
+        "a\\",
+        "A",
+        "Z",
+        "b",
+        "a\u{d7ff}",
+        "a\u{e000}",
+        "a\u{ffff}",
+        "a\u{10000}",
+        "a\u{10ffff}",
+        "a\u{10ffff}b",
+        "\u{10ffff}",
+    ]
+    .map(String::from)
+    .to_vec();
+    names.extend(["", "a", "aa", "b", "\u{10ffff}"].map(|end| format!("{n}{end}")));
+    names.push("n".repeat(255));
+    names.push(format!("{}o", "n".repeat(255)));
+    names.push("é".repeat(256));
+    names.push("é".repeat(257));
+    names.push("😀".repeat(256));
+    names.push(format!("{}a", "😀".repeat(256)));
+    names.push(format!("{}b", "p".repeat(1023)));
+    names.push(format!("{}a", "p".repeat(1023)));
+    names
+}
+
+/// The prefixes to list by: none, short ones, and those about as long as an index holds.
+fn listed_prefixes() -> Vec<String> {
+    let mut prefixes: Vec<String> = [
+        "",
+        "a",
+        "a\u{d7ff}",
+        "a\u{10ffff}",
+        "\u{10ffff}",
+        "é",
+        "😀",
+        "zz",
+    ]
+    .map(String::from)
+    .to_vec();
+    prefixes.extend([255, 256, 257, 258].map(|k| "n".repeat(k)));
+    prefixes.push("é".repeat(256));
+    prefixes.push("p".repeat(1000));
+    prefixes
+}
+
+/// The names of every list of a page of `limit` after `cursor`, and the next cursor.
+async fn page_of(
+    store: &PostgresStorage,
+    who: &Owner,
+    list: &str,
+    prefix: &str,
+    limit: u32,
+    cursor: Option<String>,
+) -> (Vec<String>, Option<String>) {
+    fn of<T>(page: Page<T>, name: impl Fn(T) -> String) -> (Vec<String>, Option<String>) {
+        (page.items.into_iter().map(name).collect(), page.next)
+    }
+    let request = PageRequest {
+        limit: Limit::new(limit).unwrap(),
+        cursor,
+    };
+    let chunk = |c: SearchChunk| format!("{}\u{1f}{}", c.doc, c.n);
+    match list {
+        "files" => of(
+            store
+                .list_files(who, &ns("n"), prefix, request)
+                .await
+                .unwrap(),
+            |f| f.path,
+        ),
+        "settings" => of(
+            store
+                .list_settings(who, &ns("n"), prefix, request)
+                .await
+                .unwrap(),
+            |s| s.key,
+        ),
+        "skills" => of(
+            store
+                .list_records(who, RecordKind::Skills, request)
+                .await
+                .unwrap(),
+            |r| r.id,
+        ),
+        "docs" => of(store.list_search_docs(who, request).await.unwrap(), |d| {
+            d.key
+        }),
+        "chunks" => of(
+            store.list_search_chunks(who, None, request).await.unwrap(),
+            chunk,
+        ),
+        "chunks of one" => of(
+            store
+                .list_search_chunks(who, Some(&id(&"p".repeat(1023))), request)
+                .await
+                .unwrap(),
+            chunk,
+        ),
+        "vectors" => of(store.list_vectors(who, request).await.unwrap(), |v| {
+            v.text_hash
+        }),
+        _ => panic!("{list}"),
+    }
+}
+
+const LISTS: [&str; 7] = [
+    "files",
+    "settings",
+    "skills",
+    "docs",
+    "chunks",
+    "chunks of one",
+    "vectors",
+];
+
+/// Every name of a list, a page after another.
+async fn walked(
+    store: &PostgresStorage,
+    who: &Owner,
+    list: &str,
+    prefix: &str,
+    limit: u32,
+    mut cursor: Option<String>,
+) -> Vec<String> {
+    let mut all = Vec::new();
+    loop {
+        let (names, next) = page_of(store, who, list, prefix, limit, cursor).await;
+        assert!(names.len() <= limit as usize);
+        all.extend(names);
+        assert!(all.len() < 1000, "{list}: the cursors go round");
+        match next {
+            Some(next) => cursor = Some(next),
+            None => return all,
+        }
+    }
+}
+
+/// A row in every list for each of [`listed_names`], and more chunks under one of them.
+async fn fill_lists(store: &PostgresStorage, who: &Owner) {
+    let many = "p".repeat(1023);
+    store.set_vector_model(who, "m").await.unwrap();
+    for name in listed_names().iter().chain([&many]) {
+        let file = FilePut {
+            ns: ns("n"),
+            path: key(name),
+            mime: None,
+            encoding: FileEncoding::Utf8,
+            content: FileContent::Inline(b"x".to_vec()),
+        };
+        store.put_file(who, file).await.unwrap();
+        store
+            .put_setting(who, &ns("n"), key(name), json!(1))
+            .await
+            .unwrap();
+        store
+            .put_record(who, RecordKind::Skills, key(name), json!(1))
+            .await
+            .unwrap();
+        let chunk = Chunk {
+            text: "t".into(),
+            terms: "t".into(),
+            text_hash: "h".into(),
+        };
+        let doc = SearchDocPut {
+            key: id(name),
+            kind: DocKind::File,
+            stamp: "1".into(),
+            chunks: vec![chunk; if *name == many { 9 } else { 2 }],
+        };
+        store.put_search_doc(who, doc).await.unwrap();
+        store
+            .put_vectors(who, "m", vec![vector(name, &[1.0])])
+            .await
+            .unwrap();
+    }
+    // Hashes are any text: what Postgres cannot hold is written escaped, in the same order.
+    let hashes = ["h", "h\u{0}", "h\u{1}", "h\u{1}\u{1}", "h "];
+    store
+        .put_vectors(who, "m", hashes.map(|h| vector(h, &[1.0])).to_vec())
+        .await
+        .unwrap();
+}
+
+/// What each list of `fill_lists` holds, in the order of the contract: by code point, which is
+/// the order of Rust's strings.
+fn expected(list: &str, prefix: &str) -> Vec<String> {
+    let many = "p".repeat(1023);
+    let mut names = listed_names();
+    names.push(many.clone());
+    if list == "vectors" {
+        names.extend(["h", "h\u{0}", "h\u{1}", "h\u{1}\u{1}", "h "].map(String::from));
+    }
+    names.retain(|n| n.starts_with(prefix));
+    names.sort();
+    names.dedup();
+    let chunks = |name: &String| {
+        let count = if *name == many { 9 } else { 2 };
+        (0..count)
+            .map(|n| format!("{name}\u{1f}{n}"))
+            .collect::<Vec<_>>()
+    };
+    match list {
+        "chunks" => names.iter().flat_map(chunks).collect(),
+        "chunks of one" => chunks(&many),
+        _ => names,
+    }
+}
+
+#[tokio::test]
+async fn the_lists_by_name_are_in_code_point_order_however_long_the_names() {
+    let Some(db) = database(false).await else {
+        return;
+    };
+    let store = db.open().await;
+    let who = owner("alice");
+    fill_lists(&store, &who).await;
+    // Another owner's rows under the same names are not in them.
+    fill_lists(&store, &owner("bob")).await;
+    for list in LISTS {
+        for limit in [1, 3, 500] {
+            let all = walked(&store, &who, list, "", limit, None).await;
+            assert_eq!(all, expected(list, ""), "{list} by {limit}");
+        }
+    }
+    for list in ["files", "settings"] {
+        for prefix in listed_prefixes() {
+            for limit in [1, 500] {
+                let all = walked(&store, &who, list, &prefix, limit, None).await;
+                assert_eq!(all, expected(list, &prefix), "{list} {prefix:?} by {limit}");
+            }
+        }
+    }
+}
+
+#[tokio::test]
+async fn guard_a_schema_without_the_list_indexes_is_migrated_with_its_data_and_cursors() {
+    let Some(db) = database(false).await else {
+        return;
+    };
+    let who = owner("alice");
+    let store = db.open().await;
+    fill_lists(&store, &who).await;
+    // Cursors handed out before the migration, and what came after them.
+    let mut before = Vec::new();
+    for list in LISTS {
+        let (_, cursor) = page_of(&store, &who, list, "", 5, None).await;
+        let rest = walked(&store, &who, list, "", 4, cursor.clone()).await;
+        before.push((list, cursor, rest));
+    }
+    drop(store);
+    // The schema as the releases before made it.
+    for (table, name) in [
+        ("files", "path"),
+        ("kv", "key"),
+        ("skills", "id"),
+        ("lessons", "id"),
+        ("memory_facts", "id"),
+        ("search_docs", "key"),
+        ("search_chunks", "doc"),
+        ("vectors", "text_hash"),
+    ] {
+        db.admin_do(&format!("ALTER TABLE {table} DROP COLUMN {name}_p CASCADE"))
+            .await;
+    }
+    let added = "SELECT count(*) FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid \
+                 WHERE c.relnamespace = 'agent_storage'::regnamespace AND c.relkind = 'r' \
+                 AND a.attgenerated = 's' AND right(a.attname, 2) = '_p'";
+    let meta = "SELECT count(*) FROM meta WHERE key <> 'schema_version' OR value = '1'";
+    assert_eq!(db.count(added).await, 0);
+    // A store that may not migrate says so, and not that a column is missing.
+    let refused = PostgresStorage::connect(&db.app_url, db.options())
+        .await
+        .unwrap_err();
+    assert!(refused.message.contains("older release"), "{refused}");
+    // A migration that cannot end changes nothing: its last index has a name in the way.
+    db.admin_do("CREATE TABLE vectors_listed (x int)").await;
+    let failed = PostgresStorage::open(&db.app_url, &db.maint_url, db.options()).await;
+    assert!(failed.is_err());
+    assert_eq!(db.count(added).await, 0);
+    db.admin_do("DROP TABLE vectors_listed").await;
+
+    let store = db.open().await;
+    assert_eq!(db.count(added).await, 8);
+    assert_eq!(db.count(meta).await, 2, "the model's version is as it was");
+    for (list, cursor, rest) in before {
+        assert_eq!(
+            walked(&store, &who, list, "", 4, cursor).await,
+            rest,
+            "{list}"
+        );
+        let all = walked(&store, &who, list, "", 500, None).await;
+        assert_eq!(all, expected(list, ""), "{list}");
+    }
+    // A second migration finds it done.
+    drop(store);
+    db.open().await;
+}
+
+/// Rows of `table` read so far, by any way: through its indexes and by walking it. Asked once
+/// the application's connections are gone: what one read is counted before it stops showing.
+async fn read_of(db: &Db, table: &str) -> i64 {
+    let open = "SELECT count(*) FROM pg_stat_activity WHERE usename = $1";
+    for _ in 0..600 {
+        let row = db.admin.query_one(open, &[&db.app_role]).await.unwrap();
+        if row.get::<_, i64>(0) == 0 {
+            let sql = "SELECT (coalesce((SELECT sum(idx_tup_read) FROM pg_stat_user_indexes \
+                       WHERE schemaname = 'agent_storage' AND relname = $1), 0) + coalesce((\
+                       SELECT seq_tup_read FROM pg_stat_user_tables WHERE schemaname = \
+                       'agent_storage' AND relname = $1), 0))::bigint";
+            return db.admin.query_one(sql, &[&table]).await.unwrap().get(0);
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!("the store's connections stay open");
+}
+
+#[tokio::test]
+async fn guard_a_page_by_name_reads_no_more_than_its_rows_under_row_level_security() {
+    let Some(db) = database(false).await else {
+        return;
+    };
+    drop(db.open().await);
+    // Alice among twenty other owners.
+    let owners = "(SELECT 'alice' AS o, 6000 AS n UNION ALL \
+                   SELECT 'owner' || g, 1000 FROM generate_series(1, 20) g) AS w, \
+                  LATERAL generate_series(1, w.n) AS i";
+    let name = "'dir' || (i % 10) || '/file-' || lpad(i::text, 6, '0')";
+    db.admin_do(&format!(
+        "INSERT INTO files (owner_id, ns, path, size, encoding, change_seq, updated_at) \
+         SELECT o, 'n', {name}, 0, 'utf8', i, 0 FROM {owners}; \
+         INSERT INTO search_chunks (owner_id, doc, n, text, terms, text_hash) \
+         SELECT o, {name}, 0, 't', 't', 'h' FROM {owners}; \
+         ANALYZE"
+    ))
+    .await;
+    let who = owner("alice");
+    for (table, list) in [("files", "files"), ("search_chunks", "chunks")] {
+        let store = db.open().await;
+        // The cursor of a page far in.
+        let mut cursor = None;
+        for _ in 0..9 {
+            cursor = page_of(&store, &who, list, "", 500, cursor).await.1;
+        }
+        drop(store);
+        for cursor in [None, cursor] {
+            let before = read_of(&db, table).await;
+            let store = db.open().await;
+            let (names, _) = page_of(&store, &who, list, "", 100, cursor).await;
+            assert_eq!(names.len(), 100);
+            drop(store);
+            let read = read_of(&db, table).await - before;
+            assert!((100..250).contains(&read), "{list}: {read} rows for 100");
+        }
+    }
+}
+
+#[tokio::test]
+async fn listing_files_reads_their_headers_and_not_their_contents() {
+    let Some(db) = database(false).await else {
+        return;
+    };
+    let store = db.open().await;
+    let who = owner("alice");
+    let file = FilePut {
+        ns: ns("n"),
+        path: key("a.txt"),
+        mime: Some("text/plain".into()),
+        encoding: FileEncoding::Utf8,
+        content: FileContent::Inline(b"hello".to_vec()),
+    };
+    store.put_file(&who, file).await.unwrap();
+    // The application's role may read every column but the contents.
+    db.admin_do(&format!(
+        "REVOKE SELECT ON files FROM {app}; \
+         GRANT SELECT (owner_id, ns, ns_k, path, path_k, path_p, size, mime, encoding, sha256, \
+         legacy_key, change_seq, updated_at, deleted_at) ON files TO {app}",
+        app = db.app_role
+    ))
+    .await;
+    let listed = store
+        .list_files(&who, &ns("n"), "", page(10))
+        .await
+        .unwrap();
+    assert_eq!(listed.items[0].path, "a.txt");
+    assert_eq!(listed.items[0].size, 5);
+    assert!(store.get_file(&who, &ns("n"), &id("a.txt")).await.is_err());
+}
+
+fn put(message_id: &str, text: &str, after: Option<&str>) -> PatchChatMessage {
+    PatchChatMessage {
+        message: ChatMessage::new(json!({"id": message_id, "role": "user", "text": text})).unwrap(),
+        blob_refs: BTreeSet::new(),
+        after: after.map(id),
+    }
+}
+
+fn patch(since: u64, put: Vec<PatchChatMessage>) -> PatchChat {
+    PatchChat {
+        id: id("c"),
+        since,
+        title: "t".into(),
+        created_at: at(1),
+        content_at: at(2),
+        usage: Value::Null,
+        source: None,
+        put,
+        remove: Vec::new(),
+    }
+}
+
+#[tokio::test]
+async fn a_patch_reads_the_json_of_the_messages_it_puts_only() {
+    let Some(db) = database(false).await else {
+        return;
+    };
+    let store = db.open().await;
+    let who = owner("alice");
+    store.put_chat(&who, chat("c", "t")).await.unwrap();
+    for (ord, name) in ["m1", "m2"].into_iter().enumerate() {
+        let message = MessagePut {
+            chat_id: id("c"),
+            key: key(name),
+            ord: ord as f64,
+            json: json!({"id": name, "role": "user"}),
+            content_at: at(1),
+            blob_refs: BTreeSet::new(),
+        };
+        store.put_message(&who, message).await.unwrap();
+    }
+    // One message that can no longer be read.
+    db.admin_do(
+        "UPDATE messages SET json = (repeat('[', 1100) || repeat(']', 1100))::json \
+         WHERE msg_id = 'm1'",
+    )
+    .await;
+    let since = store
+        .get_chat(&who, &id("c"))
+        .await
+        .unwrap()
+        .unwrap()
+        .change_seq;
+    let added = patch(since, vec![put("m3", "new", Some("m2"))]);
+    let Patched::Saved(header) = store.patch_chat(&who, added).await.unwrap() else {
+        panic!("stale");
+    };
+    assert_eq!(header.message_count, Some(3));
+    // What it does put, it reads.
+    let over = patch(header.change_seq, vec![put("m1", "again", None)]);
+    assert!(store.patch_chat(&who, over).await.is_err());
+    // A patch of a chat saved since reads no message at all.
+    db.admin_do(&format!("REVOKE SELECT ON messages FROM {}", db.app_role))
+        .await;
+    let late = patch(since, vec![put("m4", "late", Some("m3"))]);
+    let answer = store.patch_chat(&who, late).await.unwrap();
+    assert!(matches!(answer, Patched::Stale));
+}
+
+#[tokio::test]
+async fn a_connection_that_does_not_come_free_is_an_error_in_time() {
+    let Some(db) = database(false).await else {
+        return;
+    };
+    let mut options = db.options();
+    options.max_connections = 1;
+    options.connection_wait = Duration::from_millis(200);
+    let store = Arc::new(db.open_with(options).await);
+    let who = owner("alice");
+    // The one connection waits for a table that is locked.
+    let holder = held(&db, "LOCK TABLE agent_storage.kv IN ACCESS EXCLUSIVE MODE").await;
+    let first = tokio::spawn({
+        let (store, who) = (store.clone(), who.clone());
+        async move { store.list_settings(&who, &ns("n"), "", page(1)).await }
+    });
+    wait_for_waiting(&db, 1).await;
+    let second = soon(store.get_chat(&who, &id("c")), "it waits with no end")
+        .await
+        .unwrap_err();
+    assert!(second.message.contains("no connection"), "{second}");
+    release(&holder).await;
+    first.await.unwrap().unwrap();
+    // And the connection is there again.
+    assert!(store.get_chat(&who, &id("c")).await.unwrap().is_none());
+}
+
+#[tokio::test]
+async fn a_request_s3_has_no_time_for_is_sent_again() {
+    let objects: Objects = Arc::default();
+    let fake = s3(objects.clone());
+    let server = serve_with(move |at, seen| match at {
+        0 => Reply::json(429, Value::Null),
+        _ => fake(at, seen),
+    })
+    .await;
+    let object = ObjectName {
+        store: "s1".into(),
+        owner: "aa".into(),
+        sha256: "b1".into(),
+        name: "1-a".into(),
+    };
+    s3_store(&server.url)
+        .write(&object, b"hello")
+        .await
+        .unwrap();
+    assert_eq!(server.seen.lock().unwrap().len(), 2);
+    assert_eq!(objects.lock().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn a_blob_of_one_part_is_checked_by_a_head_and_not_a_listing() {
+    let Some(db) = database(false).await else {
+        return;
+    };
+    let objects: Objects = Arc::default();
+    let server = serve_with(s3(objects.clone())).await;
+    let mut options = db.options();
+    options.bytes = Arc::new(s3_store(&server.url));
+    let store = db.open_with(options).await;
+    let who = owner("alice");
+    let blob = store.put_blob(&who, b"one part".to_vec()).await.unwrap();
+    let asked = || -> Vec<String> {
+        std::mem::take(&mut *server.seen.lock().unwrap())
+            .into_iter()
+            .map(|r| {
+                let list = r.path.contains("list-type=2");
+                if list { "LIST".into() } else { r.method }
+            })
+            .collect()
+    };
+    asked();
+    assert!(store.has_blob(&who, &blob.sha256).await.unwrap());
+    assert_eq!(asked(), ["HEAD"]);
+    let read = store.get_blob(&who, &blob.sha256, 0, None).await.unwrap();
+    assert_eq!(read.unwrap().data, b"one part");
+    assert_eq!(asked(), ["HEAD", "GET"]);
+    // An object that is gone, or not of its size, is not there.
+    for data in objects.lock().unwrap().values_mut() {
+        data.push(0);
+    }
+    assert!(!store.has_blob(&who, &blob.sha256).await.unwrap());
+    objects.lock().unwrap().clear();
+    assert!(!store.has_blob(&who, &blob.sha256).await.unwrap());
 }

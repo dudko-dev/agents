@@ -26,6 +26,8 @@ const OWNER_LOCKS: i32 = 0x7361_6731;
 pub(super) const SCHEMA_LOCKS: i32 = 0x7361_6732;
 /// The time a connection may take, unless the connection string says another.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+/// How long a piece of work waits for a connection of its pool to be free, by default.
+pub(super) const CONNECTION_WAIT: Duration = Duration::from_secs(30);
 
 /// A query's parameter with its type: typed queries need no statement prepared on the server,
 /// so they cost one round trip and work behind a transaction pooler.
@@ -72,13 +74,20 @@ pub(super) struct Pool {
     tls: MakeRustlsConnect,
     idle: Mutex<Vec<Client>>,
     permits: Arc<Semaphore>,
+    /// How long [`Pool::lease`] waits for a permit.
+    wait: Duration,
     closed: AtomicBool,
 }
 
 impl Pool {
     /// Connects once, so that a wrong address or password shows now. `name` says which
     /// connection string is meant in an error.
-    pub async fn open(url: &str, max: usize, name: &str) -> StorageResult<Arc<Pool>> {
+    pub async fn open(
+        url: &str,
+        max: usize,
+        wait: Duration,
+        name: &str,
+    ) -> StorageResult<Arc<Pool>> {
         let config = Config::from_str(url).map_err(|_| {
             StorageError::invalid(format!("the {name} connection string does not parse"))
         })?;
@@ -88,6 +97,7 @@ impl Pool {
             tls: tls()?,
             idle: Mutex::default(),
             permits: Arc::new(Semaphore::new(max.max(1))),
+            wait,
             closed: AtomicBool::new(false),
         });
         let mut lease = pool.lease().await?;
@@ -126,11 +136,9 @@ impl Pool {
     /// rolls its transaction back.
     pub async fn lease(self: &Arc<Self>) -> StorageResult<Lease> {
         self.check_open()?;
-        let permit = self
-            .permits
-            .clone()
-            .acquire_owned()
+        let permit = tokio::time::timeout(self.wait, self.permits.clone().acquire_owned())
             .await
+            .map_err(|_| StorageError::internal("postgres: no connection was free in time"))?
             .map_err(|_| StorageError::internal("postgres: the store is closed"))?;
         self.check_open()?;
         let idle = loop {

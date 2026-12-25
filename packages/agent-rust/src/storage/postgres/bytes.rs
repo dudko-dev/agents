@@ -54,6 +54,15 @@ pub trait ByteStore: Send + Sync + fmt::Debug {
         sha256: &str,
     ) -> Result<HashMap<String, u64>, ByteStoreError>;
 
+    /// The size of one object; `None`: there is no such object. By default from
+    /// [`sizes`](Self::sizes): a byte store that can ask for one object alone does that.
+    async fn size(&self, object: &ObjectName) -> Result<Option<u64>, ByteStoreError> {
+        let sizes = self
+            .sizes(&object.store, &object.owner, &object.sha256)
+            .await?;
+        Ok(sizes.get(&object.name).copied())
+    }
+
     /// Remove the object; one that is not there is removed already.
     async fn remove(&self, object: &ObjectName) -> Result<(), ByteStoreError>;
 

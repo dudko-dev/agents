@@ -11,12 +11,14 @@ use super::super::{
 };
 use super::conn::{Mode, Tx, column};
 use super::text::{corrupt, dec, enc};
-use super::{PostgresStorage, bigint, number, schema, text, transact};
+use super::{Listed, PostgresStorage, bigint, number, schema, text, transact};
 use crate::storage::checks;
 use async_trait::async_trait;
+use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::PoisonError;
 use std::time::{Duration, Instant};
+use tokio_postgres::Row;
 use tokio_postgres::types::Type;
 
 /// The most numbers pgvector keeps in a `vector`.
@@ -102,19 +104,14 @@ async fn list_docs(
     owner: &str,
     page: &PageRequest,
 ) -> StorageResult<Page<SearchDoc>> {
-    let after = keyset.after::<String>(page)?.unwrap_or_default();
-    let rows = tx
-        .query(
-            "list documents",
-            "SELECT key, kind, stamp FROM search_docs WHERE owner_id = $1 AND key > $2 \
-             ORDER BY key LIMIT $3",
-            &[
-                (&owner, Type::TEXT),
-                (&after, Type::TEXT),
-                (&i64::from(page.limit.get() + 1), Type::INT8),
-            ],
-        )
-        .await?;
+    let listed = Listed::new(keyset.after(page)?, "", page.limit);
+    let (sql, params) = listed.query(
+        "SELECT key, kind, stamp FROM search_docs WHERE owner_id = $1",
+        vec![(&owner, Type::TEXT)],
+        "key",
+        "",
+    );
+    let rows = tx.query("list documents", &sql, &params).await?;
     let items = rows
         .iter()
         .map(|row| {
@@ -130,6 +127,21 @@ async fn list_docs(
     Ok(keyset.page(items, page.limit, |doc| doc.key.clone()))
 }
 
+const CHUNKS: &str = "SELECT doc, n, text, terms, text_hash FROM search_chunks WHERE owner_id = $1";
+
+fn chunk(row: &Row) -> StorageResult<SearchChunk> {
+    Ok(SearchChunk {
+        doc: column(row, 0)?,
+        n: number(row, 1)?,
+        text: text(row, 2)?,
+        terms: text(row, 3)?,
+        text_hash: text(row, 4)?,
+    })
+}
+
+/// Pieces by document and place. The rest of the document a page starts in is read by its key
+/// (`owner_id, doc_k, n`), then the documents after it by the index of their names: one query
+/// over both would read and sort that whole document again for every page of it.
 async fn list_chunks(
     tx: &mut Tx,
     keyset: &Keyset,
@@ -137,37 +149,44 @@ async fn list_chunks(
     doc: Option<&str>,
     page: &PageRequest,
 ) -> StorageResult<Page<SearchChunk>> {
-    let (after_doc, after_n) = match keyset.after::<(String, u64)>(page)? {
-        Some((doc, n)) => (doc, bigint(n)),
-        None => (String::new(), -1),
+    let after = keyset.after::<(String, u64)>(page)?;
+    let limit = i64::from(page.limit.get() + 1);
+    // The document to go on in, and the place in it to start after.
+    let within = match (doc, &after) {
+        (None, None) => None,
+        (None, Some((of, n))) => Some((of.as_str(), bigint(*n))),
+        (Some(doc), None) => Some((doc, -1)),
+        (Some(doc), Some((of, n))) => match of.as_str().cmp(doc) {
+            Ordering::Less => Some((doc, -1)),
+            Ordering::Equal => Some((doc, bigint(*n))),
+            Ordering::Greater => None,
+        },
     };
-    let rows = tx
-        .query(
-            "list chunks",
-            "SELECT doc, n, text, terms, text_hash FROM search_chunks WHERE owner_id = $1 \
-             AND ($2::text IS NULL OR doc_k = name_key($2)) \
-             AND (doc > $3 OR (doc = $3 AND n > $4)) ORDER BY doc, n LIMIT $5",
-            &[
-                (&owner, Type::TEXT),
-                (&doc, Type::TEXT),
-                (&after_doc, Type::TEXT),
-                (&after_n, Type::INT8),
-                (&i64::from(page.limit.get() + 1), Type::INT8),
-            ],
-        )
-        .await?;
-    let items = rows
-        .iter()
-        .map(|row| {
-            Ok(SearchChunk {
-                doc: column(row, 0)?,
-                n: number(row, 1)?,
-                text: text(row, 2)?,
-                terms: text(row, 3)?,
-                text_hash: text(row, 4)?,
-            })
-        })
-        .collect::<StorageResult<Vec<_>>>()?;
+    let mut rows = Vec::new();
+    if let Some((of, n)) = within {
+        let sql = format!("{CHUNKS} AND doc_k = name_key($2) AND n > $3 ORDER BY n LIMIT $4");
+        rows = tx
+            .query(
+                "list chunks",
+                &sql,
+                &[
+                    (&owner, Type::TEXT),
+                    (&of, Type::TEXT),
+                    (&n, Type::INT8),
+                    (&limit, Type::INT8),
+                ],
+            )
+            .await?;
+    }
+    if doc.is_none() && rows.len() <= page.limit.get() as usize {
+        let listed = Listed {
+            limit: limit - rows.len() as i64,
+            ..Listed::new(after.map(|(of, _)| of), "", page.limit)
+        };
+        let (sql, params) = listed.query(CHUNKS, vec![(&owner, Type::TEXT)], "doc", ", n");
+        rows.extend(tx.query("list chunks", &sql, &params).await?);
+    }
+    let items = rows.iter().map(chunk).collect::<StorageResult<Vec<_>>>()?;
     Ok(keyset.page(items, page.limit, |c| (c.doc.clone(), c.n)))
 }
 
@@ -652,20 +671,16 @@ impl VectorPort for PostgresStorage {
                     keyset.page(Vec::new(), page.limit, |i: &VectorItem| i.text_hash.clone())
                 );
             };
-            let rows = tx
-                .query(
-                    "list vectors",
-                    "SELECT text_hash, dim, vec FROM vectors WHERE owner_id = $1 \
-                     AND model_k = name_key($2) AND ($3::text IS NULL OR text_hash > $3) \
-                     ORDER BY text_hash LIMIT $4",
-                    &[
-                        (&owner, Type::TEXT),
-                        (&model, Type::TEXT),
-                        (&after.as_deref().map(enc).as_deref(), Type::TEXT),
-                        (&i64::from(page.limit.get() + 1), Type::INT8),
-                    ],
-                )
-                .await?;
+            let after = after.map(|hash| enc(&hash).into_owned());
+            let listed = Listed::new(after, "", page.limit);
+            let (sql, params) = listed.query(
+                "SELECT text_hash, dim, vec FROM vectors WHERE owner_id = $1 \
+                 AND model_k = name_key($2)",
+                vec![(&owner, Type::TEXT), (&model, Type::TEXT)],
+                "text_hash",
+                "",
+            );
+            let rows = tx.query("list vectors", &sql, &params).await?;
             let rows = rows.iter().map(stored).collect::<StorageResult<Vec<_>>>()?;
             let items = self.items(&mut tx, owner, &model, rows).await?;
             Ok(keyset.page(items, page.limit, |i| i.text_hash.clone()))

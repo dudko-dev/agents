@@ -28,12 +28,13 @@ pub use bytes::{ByteStore, ByteStoreError, FsByteStore, ObjectName};
 pub use s3::{S3ByteStore, S3Options};
 
 use super::conformance::CrashPoint;
+use super::keys::past_prefix;
 use super::{
-    BlobHash, Clock, ErrorCode, Millis, Notice, Notifier, Owner, SCHEMA_VERSION, Stamp,
+    BlobHash, Clock, ErrorCode, Limit, Millis, Notice, Notifier, Owner, SCHEMA_VERSION, Stamp,
     StorageError, StorageResult, ref_id,
 };
 use crate::LoggerSink;
-use conn::{Begin, Mode, Pool, Tx, column};
+use conn::{Begin, Mode, Param, Pool, Tx, column};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt::{self, Write};
@@ -67,6 +68,10 @@ pub struct PostgresOptions {
     pub schema: String,
     /// Connections of the application's role at once, at most (10).
     pub max_connections: usize,
+    /// How long an operation waits for one of them to be free before it fails (30 s);
+    /// [`Duration::MAX`]: as long as it takes. A write first waits for the owner's writes before
+    /// it, which this does not count.
+    pub connection_wait: Duration,
     pub vectors: VectorStorage,
     /// pgvector tables at most (32): one per model and dimension, and past this the vectors of a
     /// new one are kept as bytes. A model's name is whatever an owner's app says it is.
@@ -86,6 +91,7 @@ impl fmt::Debug for PostgresOptions {
         f.debug_struct("PostgresOptions")
             .field("schema", &self.schema)
             .field("max_connections", &self.max_connections)
+            .field("connection_wait", &self.connection_wait)
             .field("vectors", &self.vectors)
             .field("max_vector_tables", &self.max_vector_tables)
             .field("lock_timeout", &self.lock_timeout)
@@ -99,6 +105,7 @@ impl PostgresOptions {
         Self {
             schema: DEFAULT_SCHEMA.into(),
             max_connections: 10,
+            connection_wait: conn::CONNECTION_WAIT,
             vectors: VectorStorage::Auto,
             max_vector_tables: 32,
             lock_timeout: Duration::from_secs(30),
@@ -128,9 +135,13 @@ impl PostgresMaintenance {
     /// `url` is a `postgres://` URL or a `key=value` string, of the role that owns (or will own)
     /// the schema.
     pub async fn connect(url: &str, schema: &str) -> StorageResult<Self> {
+        Self::connect_waiting(url, schema, conn::CONNECTION_WAIT).await
+    }
+
+    async fn connect_waiting(url: &str, schema: &str, wait: Duration) -> StorageResult<Self> {
         schema::check_name(schema)?;
         Ok(Self {
-            pool: Pool::open(url, 2, "maintenance").await?,
+            pool: Pool::open(url, 2, wait, "maintenance").await?,
             schema: schema.into(),
         })
     }
@@ -210,7 +221,13 @@ impl PostgresStorage {
     /// an owner of the tables.
     pub async fn connect(url: &str, options: PostgresOptions) -> StorageResult<Self> {
         schema::check_name(&options.schema)?;
-        let pool = Pool::open(url, options.max_connections, "application").await?;
+        let pool = Pool::open(
+            url,
+            options.max_connections,
+            options.connection_wait,
+            "application",
+        )
+        .await?;
         Self::with_pool(pool, options).await
     }
 
@@ -222,8 +239,16 @@ impl PostgresStorage {
         options: PostgresOptions,
     ) -> StorageResult<Self> {
         schema::check_name(&options.schema)?;
-        let pool = Pool::open(url, options.max_connections, "application").await?;
-        let maintenance = PostgresMaintenance::connect(maintenance_url, &options.schema).await?;
+        let pool = Pool::open(
+            url,
+            options.max_connections,
+            options.connection_wait,
+            "application",
+        )
+        .await?;
+        let wait = options.connection_wait;
+        let maintenance =
+            PostgresMaintenance::connect_waiting(maintenance_url, &options.schema, wait).await?;
         let role = current_role(&pool, &options.schema).await?;
         maintenance.migrate(&role).await?;
         Ok(Self::with_pool(pool, options)
@@ -256,6 +281,7 @@ impl PostgresStorage {
                 .await?;
             let version: Option<String> = column(&row, 0)?;
             conn::refuse_newer(version.as_deref(), SCHEMA_VERSION)?;
+            schema::check_migrated(&mut tx, &options.schema).await?;
             let store_id = column::<Option<String>>(&row, 1)?
                 .ok_or_else(|| corrupt("a store without an id: migrate it"))?;
             let pgvector = match options.vectors {
@@ -473,6 +499,76 @@ async fn current_role(pool: &Arc<Pool>, schema: &str) -> StorageResult<String> {
 
 // ---- what the ports share
 
+/// A name as the index of its list holds it: its first [`schema::LISTED_CHARS`] characters.
+fn head(name: &str) -> &str {
+    name.char_indices()
+        .nth(schema::LISTED_CHARS)
+        .map_or(name, |(at, _)| &name[..at])
+}
+
+/// Where a page of a list in the order of a name lies, as the list's index is searched: by the
+/// name's [`head`] (the column `<name>_p`) and then the name, which is the order of the name.
+struct Listed {
+    /// The name the page starts at, and its head.
+    from: String,
+    from_head: String,
+    /// Whether the page starts after it.
+    after: bool,
+    /// No name of the prefix has a head past this one.
+    to_head: Option<String>,
+    limit: i64,
+}
+
+impl Listed {
+    /// The names that start with `prefix` (all of them for an empty one), after the cursor's
+    /// name `after`: at most one more than the page holds.
+    fn new(after: Option<String>, prefix: &str, limit: Limit) -> Self {
+        let (from, after) = match after {
+            Some(after) if after.as_str() >= prefix => (after, true),
+            _ => (prefix.to_string(), false),
+        };
+        let to_head = past_prefix(prefix).map(|past| head(&past).to_string());
+        Self {
+            from_head: head(&from).to_string(),
+            from,
+            after,
+            to_head,
+            limit: i64::from(limit.get()) + 1,
+        }
+    }
+
+    /// `sql`, a query with conditions, narrowed to the page and ordered; `then` orders the rows
+    /// of one name. The parameters of [`Self::params`] come after `params`.
+    fn query<'a>(
+        &'a self,
+        sql: &str,
+        mut params: Vec<Param<'a>>,
+        name: &str,
+        then: &str,
+    ) -> (String, Vec<Param<'a>>) {
+        let n = params.len();
+        let past = if self.after { ">" } else { ">=" };
+        let mut sql = format!(
+            "{sql} AND ({name}_p, {name}) {past} (${}, ${})",
+            n + 1,
+            n + 2
+        );
+        params.push((&self.from_head, Type::TEXT));
+        params.push((&self.from, Type::TEXT));
+        if let Some(to) = &self.to_head {
+            params.push((to, Type::TEXT));
+            let _ = write!(sql, " AND {name}_p <= ${}", params.len());
+        }
+        params.push((&self.limit, Type::INT8));
+        let _ = write!(
+            sql,
+            " ORDER BY {name}_p, {name}{then} LIMIT ${}",
+            params.len()
+        );
+        (sql, params)
+    }
+}
+
 /// A number of a `bigint` column that is never negative.
 fn count(value: i64) -> StorageResult<u64> {
     u64::try_from(value).map_err(|_| corrupt("a negative number"))
@@ -595,19 +691,36 @@ impl PostgresStorage {
         size: u64,
         parts: &[Part],
     ) -> StorageResult<bool> {
-        let found = self
-            .bytes
-            .sizes(&self.store_id, &owner_key(owner), sha256)
-            .await
-            .map_err(byte_error)?;
+        // The rows alone say whether the parts can make up the blob.
         let mut total = 0;
         for (at, part) in parts.iter().enumerate() {
-            if part.idx != at as u64 || found.get(&part.object) != Some(&part.size) {
+            if part.idx != at as u64 {
                 return Ok(false);
             }
             total += part.size;
         }
-        Ok(total == size)
+        if total != size {
+            return Ok(false);
+        }
+        match parts {
+            [] => Ok(true),
+            // One object is asked for by its name, several by one listing of the blob's.
+            [part] => {
+                let object = self.object(owner, sha256, &part.object);
+                let found = self.bytes.size(&object).await.map_err(byte_error)?;
+                Ok(found == Some(part.size))
+            }
+            _ => {
+                let found = self
+                    .bytes
+                    .sizes(&self.store_id, &owner_key(owner), sha256)
+                    .await
+                    .map_err(byte_error)?;
+                Ok(parts
+                    .iter()
+                    .all(|part| found.get(&part.object) == Some(&part.size)))
+            }
+        }
     }
 }
 

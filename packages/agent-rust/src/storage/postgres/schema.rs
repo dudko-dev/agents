@@ -14,10 +14,15 @@
 //! these policies, by name, command and roles.
 //!
 //! `meta` also holds the store's own random id ([`STORE_ID`]), made at migration.
+//!
+//! Lists in the order of names are served by indexes over the first characters of a name
+//! ([`listed`]). They are how this backend lays version 1 out, not another version of the model:
+//! `meta.schema_version` stays, and a binary that does not know them works over them as before.
 
 use super::super::conformance::CrashPoint;
 use super::super::{Clock, SCHEMA_VERSION, StorageError, StorageResult};
 use super::conn::{Begin, Mode, Pool, SCHEMA_LOCKS, Tx, column, refuse_newer};
+use super::{RETRIES, pause};
 use sha2::{Digest, Sha256};
 use std::fmt::Write;
 use std::sync::Arc;
@@ -47,6 +52,49 @@ pub(super) const OWNER_TABLES: [&str; 17] = [
 /// The key of `meta` with the store's own id: the first segment of every object's path, so that
 /// stores that share a byte store share no object.
 pub(super) const STORE_ID: &str = "store_id";
+
+/// The characters of a name that a list's index holds (the columns that end in `_p`). Names are
+/// up to 1024 characters and Postgres takes no index entry past about 2.7 kB.
+pub(super) const LISTED_CHARS: usize = 256;
+
+/// What the lists in the order of names walk: the table, the name, what comes before it in the
+/// index, and whether tombstones are left out. A table is here when its list is in this order.
+const LISTED: [(&str, &str, &str, bool); 8] = [
+    ("files", "path", "owner_id, ns_k", true),
+    ("kv", "key", "owner_id, ns_k", true),
+    ("skills", "id", "owner_id", true),
+    ("lessons", "id", "owner_id", true),
+    ("memory_facts", "id", "owner_id", true),
+    ("search_docs", "key", "owner_id", false),
+    ("search_chunks", "doc", "owner_id", false),
+    ("vectors", "text_hash", "owner_id, model_k", false),
+];
+
+/// One of the indexes [`listed`] makes: with it, all of them are there.
+const LISTED_INDEX: &str = "files_listed";
+
+/// The first [`LISTED_CHARS`] characters of each listed name, in a column the database computes,
+/// and an index on it. Ordering by it and then by the name is ordering by the name, and a page
+/// starts at the place the index finds. An index on the expression `left(name, ...)` would give
+/// the order only: `left` is not leakproof, so under row level security it is never the
+/// condition an index is searched by, and every page would be read from the first row.
+fn listed() -> String {
+    LISTED
+        .iter()
+        .map(|(table, name, before, live)| {
+            format!(
+                "ALTER TABLE {table} ADD COLUMN {name}_p text COLLATE \"C\" NOT NULL \
+                 GENERATED ALWAYS AS (left({name}, {LISTED_CHARS})) STORED;\
+                 CREATE INDEX {table}_listed ON {table} ({before}, {name}_p){live};",
+                live = if *live {
+                    " WHERE deleted_at IS NULL"
+                } else {
+                    ""
+                }
+            )
+        })
+        .collect()
+}
 
 /// The columns a synced row ends with.
 const SYNC: &str = "legacy_key text COLLATE \"C\", change_seq bigint NOT NULL, \
@@ -300,9 +348,20 @@ async fn grant(tx: &mut Tx, schema: &str, app_role: &str) -> StorageResult<()> {
 /// needs. Two servers doing it at once take turns. `schema_too_new` for a newer schema, which is
 /// left as it is.
 pub(super) async fn migrate(pool: &Arc<Pool>, schema: &str, app_role: &str) -> StorageResult<()> {
-    let mut tx = begin(pool, schema).await?;
-    let result = migrate_in(&mut tx, schema, app_role).await;
-    end(tx, result).await
+    let mut attempt = 0;
+    loop {
+        let mut tx = begin(pool, schema).await?;
+        let result = migrate_in(&mut tx, schema, app_role).await;
+        // Changing a table that servers are writing may end in a deadlock with one of them.
+        let again = tx.retry && attempt < RETRIES;
+        match end(tx, result).await {
+            Err(_) if again => {
+                attempt += 1;
+                pause(attempt).await;
+            }
+            done => return done,
+        }
+    }
 }
 
 async fn migrate_in(tx: &mut Tx, schema: &str, app_role: &str) -> StorageResult<()> {
@@ -358,6 +417,9 @@ async fn migrate_in(tx: &mut Tx, schema: &str, app_role: &str) -> StorageResult<
             tx.batch("guard the tables", &sql).await?;
         }
     }
+    if !exists(tx, schema, LISTED_INDEX).await? {
+        tx.batch("index the lists", &listed()).await?;
+    }
     tx.exec(
         "write the schema version",
         "INSERT INTO meta (key, value) VALUES ('schema_version', $1) \
@@ -375,6 +437,19 @@ async fn migrate_in(tx: &mut Tx, schema: &str, app_role: &str) -> StorageResult<
     )
     .await?;
     grant(tx, schema, app_role).await
+}
+
+/// Refuse a schema that an older release made and nothing has migrated since: the lists name
+/// columns it does not have.
+pub(super) async fn check_migrated(tx: &mut Tx, schema: &str) -> StorageResult<()> {
+    if exists(tx, schema, LISTED_INDEX).await? {
+        Ok(())
+    } else {
+        Err(StorageError::internal(
+            "postgres: the schema is of an older release: migrate it with the maintenance \
+             connection first",
+        ))
+    }
 }
 
 /// Refuse to run as a role that row level security does not hold, or over tables it is off on.
