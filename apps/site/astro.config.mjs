@@ -28,6 +28,8 @@ const LLMS_DETAILS = `Free and open source (MIT), by Siarhei Dudko (https://dudk
 - [Browser agent](${SITE}/docs/browser/): @dudko.dev/agent-web, the same loop in a browser tab.
 - [React bindings](${SITE}/docs/react/): @dudko.dev/agent-web-react.
 - [Dart agent](${SITE}/docs/dart/) and [Flutter chat](${SITE}/docs/flutter/): dudko_agent and dudko_agent_flutter on pub.dev.
+- Storage in Dart: [dudko_agent_store](${SITE}/docs/dart/store/), the contract, with [dudko_agent_store_sqlite](${SITE}/docs/dart/store-sqlite/) on a device and [dudko_agent_store_indexeddb](${SITE}/docs/dart/store-indexeddb/) in a browser.
+- More for the Dart agent: [dudko_agent_sqlite](${SITE}/docs/dart/sqlite/) (SQL tools), [dudko_agent_quickjs](${SITE}/docs/dart/quickjs/) (run_js on the Dart VM) and [dudko_agent_flutter_llamadart](${SITE}/docs/flutter/llamadart/) (a model on the device).
 - [Rust agent](${SITE}/docs/rust/): the dudko-agent crate, with an HTTP + SSE gateway.
 - [Deploy](${SITE}/docs/deploy/): one process, or a swarm on Temporal, Cloudflare, Google Cloud or AWS.
 - [Help for the mobile app](${SITE}/help/): how to use AI Agent by dudko.dev on Android and iOS - connecting a provider, tasks, files, voice, settings, MCP servers, your data.
@@ -98,6 +100,15 @@ export default defineConfig({
             { label: '@dudko.dev/agent', slug: 'docs/node' },
             { label: 'Capabilities', slug: 'docs/node/capabilities' },
             { label: 'The dd-agent CLI', slug: 'docs/node/cli' },
+            { label: 'Session memory', link: '/docs/node/capabilities/#session-memory' },
+            {
+              label: 'SQLite store',
+              link: '/docs/node/capabilities/#storing-chats-and-files-the-sqlite-store',
+            },
+            {
+              label: 'Search in files and chats',
+              link: '/docs/node/capabilities/#searching-files-and-past-chats',
+            },
           ],
         },
         {
@@ -115,11 +126,25 @@ export default defineConfig({
           items: [
             { label: 'dudko_agent (Dart)', slug: 'docs/dart' },
             { label: 'dudko_agent_flutter', slug: 'docs/flutter' },
+            { label: 'Storage contract', slug: 'docs/dart/store' },
+            { label: 'Storage on SQLite', slug: 'docs/dart/store-sqlite' },
+            { label: 'Storage on IndexedDB', slug: 'docs/dart/store-indexeddb' },
+            { label: 'SQL tools', slug: 'docs/dart/sqlite' },
+            { label: 'JavaScript sandbox', slug: 'docs/dart/quickjs' },
+            { label: 'On-device models', slug: 'docs/flutter/llamadart' },
           ],
         },
         {
           label: 'Rust',
-          items: [{ label: 'dudko-agent (Rust)', slug: 'docs/rust' }],
+          items: [
+            { label: 'dudko-agent (Rust)', slug: 'docs/rust' },
+            { label: 'Storage', link: '/docs/rust/#storage' },
+            { label: 'Storage in Postgres', link: '/docs/rust/#in-postgres' },
+            {
+              label: 'Gateway runs in storage',
+              link: '/docs/rust/#runs-and-conversations-in-the-storage-ports',
+            },
+          ],
         },
         {
           label: 'React',

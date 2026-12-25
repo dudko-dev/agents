@@ -2,7 +2,7 @@
 
 The JavaScript engine of [`dudko_agent`](https://pub.dev/packages/dudko_agent)'s `run_js` sandbox on the Dart VM: Android,
 iOS, macOS, Linux, Windows and a server. [QuickJS](https://github.com/quickjs-ng/quickjs)
-(quickjs-ng, MIT) by FFI, compiled from source when your app is built. Each run gets its own
+(quickjs-ng) by FFI, compiled from source when your app is built. Each run gets its own
 isolate, and the engine holds the run's time, memory and stack limits itself.
 
 The browser keeps its own sandbox. On the web, `dudko_agent` uses the browser core's sandbox

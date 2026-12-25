@@ -7,7 +7,13 @@ import agentWebSvelte from '../../../../packages/agent-web-svelte/package.json'
 import agentWebUi from '../../../../packages/agent-web-ui/package.json'
 import agentWebVue from '../../../../packages/agent-web-vue/package.json'
 import agentDartPubspec from '../../../../packages/agent-dart/pubspec.yaml?raw'
+import agentDartQuickjsPubspec from '../../../../packages/agent-dart-quickjs/pubspec.yaml?raw'
+import agentDartSqlitePubspec from '../../../../packages/agent-dart-sqlite/pubspec.yaml?raw'
 import agentFlutterPubspec from '../../../../packages/agent-flutter/pubspec.yaml?raw'
+import agentLlamadartPubspec from '../../../../packages/agent-flutter-llamadart/pubspec.yaml?raw'
+import agentStorePubspec from '../../../../packages/agent-store-dart/pubspec.yaml?raw'
+import agentStoreIndexeddbPubspec from '../../../../packages/agent-store-indexeddb-dart/pubspec.yaml?raw'
+import agentStoreSqlitePubspec from '../../../../packages/agent-store-sqlite-dart/pubspec.yaml?raw'
 import agentRustCargo from '../../../../packages/agent-rust/Cargo.toml?raw'
 
 export const SITE = 'https://agent.dudko.dev'
@@ -115,9 +121,9 @@ export const SUPPORT_EMAIL = 'support@dudko.dev'
 export const CONTACT_TURNSTILE_SITE_KEY = TURNSTILE_SITE_KEY
 /** Cloudflare's documented always-passes TEST site key: every host but the site's own. */
 export const TURNSTILE_TEST_SITE_KEY = '1x00000000000000000000AA'
-export const TITLE = 'Planning AI agents for Node and the browser'
+export const TITLE = 'AI agents for Node, browser, Flutter and Rust'
 export const DESCRIPTION =
-  'Open-source TypeScript agents that plan, call MCP tools and answer. One loop for Node and the browser, with a chat for React, Vue, Angular, Svelte or any page.'
+  'Open-source agents that plan, call MCP tools and answer. One loop for Node, the browser, Flutter and Rust, with a chat for React, Vue, Angular and Svelte.'
 
 /**
  * The packages, with the versions in this repository (so the page cannot state a stale one): the
@@ -214,8 +220,10 @@ const versionOf = (text: string, file: string): string => {
 }
 
 /**
- * The ports of the agent to other languages, with the versions in this repository: the landing
- * page's "In Dart, Flutter and Rust" group. Each has a docs page (scripts/sync-docs.mjs PAGES).
+ * The ports of the agent to other languages and the Dart packages around them, with the versions in
+ * this repository: the landing page's "In Dart, Flutter and Rust" group, three to a row on a wide
+ * screen (the agents, then storage, then what a Dart agent can be given). Each has a docs page
+ * (scripts/sync-docs.mjs PAGES).
  */
 export const PORTS = [
   {
@@ -247,5 +255,71 @@ export const PORTS = [
     install: 'cargo add dudko-agent --features gateway',
     docs: '/docs/rust/',
     registry: { label: 'crates.io', href: 'https://crates.io/crates/dudko-agent' },
+  },
+  {
+    name: 'dudko_agent_store',
+    version: versionOf(agentStorePubspec, 'packages/agent-store-dart/pubspec.yaml'),
+    where: 'Dart · storage contract',
+    summary:
+      'The ports every storage backend implements, the merge of a chat two windows save and the one key rule. Pure Dart, no native code.',
+    install: 'dart pub add dudko_agent_store',
+    docs: '/docs/dart/store/',
+    registry: { label: 'pub.dev', href: 'https://pub.dev/packages/dudko_agent_store' },
+  },
+  {
+    name: 'dudko_agent_store_sqlite',
+    version: versionOf(agentStoreSqlitePubspec, 'packages/agent-store-sqlite-dart/pubspec.yaml'),
+    where: 'Dart · storage on a device',
+    summary:
+      'Chats, runs, files, blobs, settings and the search index over one SQLite file, on Android, iOS, macOS, Linux and Windows.',
+    install: 'dart pub add dudko_agent_store_sqlite',
+    docs: '/docs/dart/store-sqlite/',
+    registry: { label: 'pub.dev', href: 'https://pub.dev/packages/dudko_agent_store_sqlite' },
+  },
+  {
+    name: 'dudko_agent_store_indexeddb',
+    version: versionOf(
+      agentStoreIndexeddbPubspec,
+      'packages/agent-store-indexeddb-dart/pubspec.yaml',
+    ),
+    where: 'Dart · storage in a browser',
+    summary:
+      'The same storage over one IndexedDB database, for Dart on the web: a chat two tabs save is merged, blobs go in parts.',
+    install: 'dart pub add dudko_agent_store_indexeddb',
+    docs: '/docs/dart/store-indexeddb/',
+    registry: { label: 'pub.dev', href: 'https://pub.dev/packages/dudko_agent_store_indexeddb' },
+  },
+  {
+    name: 'dudko_agent_sqlite',
+    version: versionOf(agentDartSqlitePubspec, 'packages/agent-dart-sqlite/pubspec.yaml'),
+    where: 'Dart · SQL tools',
+    summary:
+      'run_sql, sql_tables and sql_load_file: SQL over an in-memory SQLite database that lasts for one run, compiled from source.',
+    install: 'dart pub add dudko_agent dudko_agent_sqlite',
+    docs: '/docs/dart/sqlite/',
+    registry: { label: 'pub.dev', href: 'https://pub.dev/packages/dudko_agent_sqlite' },
+  },
+  {
+    name: 'dudko_agent_quickjs',
+    version: versionOf(agentDartQuickjsPubspec, 'packages/agent-dart-quickjs/pubspec.yaml'),
+    where: 'Dart · JavaScript sandbox',
+    summary:
+      'The engine of run_js on the Dart VM: QuickJS compiled from source, a fresh isolate per run, with time, memory and stack limits.',
+    install: 'dart pub add dudko_agent dudko_agent_quickjs',
+    docs: '/docs/dart/quickjs/',
+    registry: { label: 'pub.dev', href: 'https://pub.dev/packages/dudko_agent_quickjs' },
+  },
+  {
+    name: 'dudko_agent_flutter_llamadart',
+    version: versionOf(agentLlamadartPubspec, 'packages/agent-flutter-llamadart/pubspec.yaml'),
+    where: 'Dart · on-device model',
+    summary:
+      'A GGUF model on the device through llama.cpp, with a guarded download: Android, iOS, macOS, Linux and Windows. No key, no server.',
+    install: 'dart pub add dudko_agent dudko_agent_flutter_llamadart',
+    docs: '/docs/flutter/llamadart/',
+    registry: {
+      label: 'pub.dev',
+      href: 'https://pub.dev/packages/dudko_agent_flutter_llamadart',
+    },
   },
 ] as const

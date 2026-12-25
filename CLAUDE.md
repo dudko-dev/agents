@@ -472,9 +472,14 @@ package, six private apps and private examples (with their shared package):
   and `docs/*.md`, the Deploy section from `examples/README.md` and the swarm examples' READMEs,
   and the Apps section from `apps/app/README.md`, `apps/chrome/README.md`, `apps/vscode/README.md`
   and `apps/studio/README.md`; the Node agent's pages are its README, `docs/capabilities.md` and
-  `docs/cli.md`; the Dart and Flutter pages are `packages/agent-dart/README.md` (`/docs/dart/`) and
-  `packages/agent-flutter/README.md` (`/docs/flutter/`), the Rust page `packages/agent-rust/README.md`
-  (`/docs/rust/`) (`scripts/sync-docs.mjs`): edit the source file, never the copy. The sidebar's
+  `docs/cli.md`; the Dart and Flutter pages are `packages/agent-dart/README.md` (`/docs/dart/`),
+  `packages/agent-flutter/README.md` (`/docs/flutter/`) and the READMEs of the packages around them
+  (`agent-store-dart`, `agent-store-sqlite-dart`, `agent-store-indexeddb-dart`, `agent-dart-sqlite`,
+  `agent-dart-quickjs` under `/docs/dart/`, `agent-flutter-llamadart` at `/docs/flutter/llamadart/`),
+  the Rust page `packages/agent-rust/README.md`
+  (`/docs/rust/`) (`scripts/sync-docs.mjs`): edit the source file, never the copy. A page carries no
+  licence section (`sync-docs.mjs` drops a "License" / "Licence(s)" one - "Licences on screen"
+  below), so name third-party licences there, not in the text around it. The sidebar's
   order: Start here, Apps, Node agent, Browser agent, Dart and Flutter, Rust, React, Any framework,
   Deploy. The four cores' READMEs (`packages/agent`, `agent-web`, `agent-dart`, `agent-rust`) open
   with a diagram, `docs/architecture.png` rendered from `docs/architecture.svg` (each package's
@@ -956,7 +961,10 @@ never on a screen. `/terms/` is a legal text and names what it must.
   the Flutter app too, on a machine with no Flutter: it downloads the pinned SDK (1.5 GB, from
   storage.googleapis.com; `curl`, `tar` with xz or `python3`) and the Flutter app's packages (pub.dev)
   on every build - nothing of it is in Workers Builds' cache - which adds minutes to a build
-  whose limit is 20. Every job here that builds the site (`Checks`, `Browser (site)`, `Browser
+  whose limit is 20. The build watch paths of the Workers Builds projects `agents` (the site) and
+  `agent-support` must cover `packages/*`, `apps/*`, `examples/*` and `pnpm-lock.yaml`: both are
+  made from all of them (the home page shows the packages' versions, the docs come from their
+  READMEs). Every job here that builds the site (`Checks`, `Browser (site)`, `Browser
   (app under the site's headers)`) installs the same SDK first (`.github/actions/flutter-sdk`,
   cached). The site is static
   assets, served without a script; there IS a Worker script (`main`: `apps/worker/dist/index.js`,

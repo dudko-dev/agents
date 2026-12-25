@@ -126,3 +126,41 @@ test('the Marketplace README names its pictures by absolute https addresses', ()
       /^https:\/\/raw\.githubusercontent\.com\/dudko-dev\/agents\/main\/apps\/vscode\/docs\/screenshots\//,
     )
 })
+
+test('a page carries no licence section, however it is spelt; what follows it stays', () => {
+  for (const heading of ['## License', '## Licence', '## Licences', '## Licenses', '# License']) {
+    const md = [
+      '## Use',
+      'text',
+      heading,
+      'SQLite is in the public domain.',
+      '```',
+      '## not a heading',
+      '```',
+      '### Models',
+      'Apache-2.0',
+      '## Next',
+      'more',
+    ].join('\n')
+    assert.equal(transform(md, SOURCE), '## Use\ntext\n## Next\nmore', heading)
+  }
+  // Only the section: a heading that merely speaks of a licence stays, and so does a fence.
+  for (const md of ['## Licence of a model\ntext', '```md\n## Licences\ntext\n```'])
+    assert.equal(transform(md, SOURCE), md)
+})
+
+test('the pages of the Dart packages show no licence but our own', () => {
+  const added = (PAGES as { source: string; route: string }[]).filter((p) =>
+    /^(dart\/(store|store-sqlite|store-indexeddb|sqlite|quickjs)|flutter\/llamadart)$/.test(
+      p.route,
+    ),
+  )
+  assert.equal(added.length, 6)
+  for (const { source } of added) {
+    const out = transform(
+      readFileSync(new URL(`../../../${source}`, import.meta.url), 'utf8'),
+      source,
+    )
+    assert.doesNotMatch(out, /public domain|Apache|\bBSD\b|\bZlib\b|PolyForm|[(,;] ?MIT\b/, source)
+  }
+})
