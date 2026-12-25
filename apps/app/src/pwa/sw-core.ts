@@ -11,7 +11,10 @@ export interface ShellPlan {
   version: string
   /** The app's path, e.g. `/app/`. */
   scope: string
-  /** Same-origin URLs to cache on install: the page, its entry scripts and styles, the workers, the icons. */
+  /**
+   * Same-origin URLs to cache on install: the page, its entry scripts and styles, the workers, the
+   * icons, and what an agent on your server loads.
+   */
   precache: string[]
   /**
    * The on-device models' runtime (its worker's script and chunks - transformers.js,

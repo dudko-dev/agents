@@ -1,9 +1,12 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import type { Page } from '@playwright/test'
 import { findAtRest } from './at-rest.ts'
+import { serveBuilds } from '../e2e-switch/builds.ts'
 import { expect, test } from './test.ts'
 import { freePort, startLocalLlm, type LocalLlm, type LocalLlmCall } from './local-llm.ts'
+import { nextVersion } from './next-version.ts'
 import { sidewaysScroll } from './providers.ts'
 
 /**
@@ -262,6 +265,64 @@ test.describe('renders', () => {
       }
     } finally {
       await refusing.close()
+    }
+  })
+})
+
+test.describe('offline, after the app is updated', () => {
+  test.use({ serviceWorkers: 'allow' })
+
+  test('the new version installed, the app unreachable before its page ran: "Reload", and the agent on your server starts', async ({
+    page,
+  }) => {
+    // The app on a server of its own: closed, its origin is gone for the page and its service
+    // worker, while the person's server on loopback still answers.
+    const app = await serveBuilds(
+      () => 'before',
+      fileURLToPath(new URL('../dist', import.meta.url)),
+    )
+    const update = await nextVersion(page, `${app.url}sw.js`)
+    try {
+      // What the server answers once the page is the new version's.
+      let after = false
+      server = await startLocalLlm({
+        cors: new URL(app.url).origin,
+        script: (call) => (after && call.stage === 'synthesizer' ? 'Still here.' : prompted(call)),
+      })
+      await page.goto(app.url)
+      await page.evaluate(() => navigator.serviceWorker.ready)
+      await expect
+        .poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller)))
+        .toBe(true)
+      await page.getByRole('button', { name: /^Your server/ }).click()
+      await page.getByLabel('Server address').fill(server.url)
+      await page.getByRole('button', { name: 'Connect', exact: true }).click()
+      await page.getByRole('button', { name: 'Start chatting' }).click()
+      await send(page, 'What files do I have?')
+      await expect(answer(page)).toHaveText('Your workspace has no files yet.')
+      // Unsent text: the new version waits for the person's "Reload".
+      await page.getByRole('textbox', { name: 'Message' }).fill('half a thought')
+
+      update.publish()
+      await page.evaluate(async () => {
+        await (await navigator.serviceWorker.getRegistration())?.update()
+      })
+      const reload = page.getByRole('button', { name: 'Reload', exact: true })
+      await expect(reload).toBeVisible({ timeout: 30_000 })
+      app.close()
+      page.on('dialog', (dialog) => void dialog.accept())
+      await page.evaluate(() => Object.assign(window, { before: true }))
+      await reload.click()
+      await expect
+        .poll(() => page.evaluate(() => 'before' in window).catch(() => true), { timeout: 30_000 })
+        .toBe(false)
+
+      after = true
+      await send(page, 'And now?')
+      await expect(answer(page)).toHaveText('Still here.', { timeout: 30_000 })
+    } finally {
+      update.withdraw()
+      app.close()
     }
   })
 })

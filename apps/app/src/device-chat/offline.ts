@@ -16,11 +16,11 @@
 /**
  * The bytes of the files the plan names for the chat, as built - its worker
  * (`device-chat.worker-*.js`) and the page's chunks that start it (`device-chat-*`, `gpu-*`,
- * `client-*`, the `run_js` sandbox's `sandbox-*`), 2026-12-25: 6,328,175 - what the consent says
- * is kept beside the model. The build fails when its files are more than 1 % away from this
- * (`vite.config.ts`), so the consent never says a stale size.
+ * `client-*`), 2026-12-25: 6,304,233 - what the consent says is kept beside the model. The build
+ * fails when its files are more than 1 % away from this (`vite.config.ts`), so the consent never
+ * says a stale size.
  */
-export const CHAT_RUNTIME_BYTES = 6_328_175
+export const CHAT_RUNTIME_BYTES = 6_304_233
 
 /** Whether the chat's files are kept by the service worker for offline use now. */
 export const syncChatRuntimeOffline = async (): Promise<boolean> => {

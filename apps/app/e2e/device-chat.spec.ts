@@ -1,5 +1,5 @@
 import type { BrowserContext, Page, Route } from '@playwright/test'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { WEBLLM_MODELS } from '../src/device-chat/catalogue-data.ts'
 import { deviceChatWindow } from '../src/device-chat/catalogue.ts'
@@ -7,6 +7,7 @@ import { WEBLLM_MIN_LIMITS } from '../src/device-chat/gpu.ts'
 import { CHAT_RUNTIME_BYTES } from '../src/device-chat/offline.ts'
 import { formatBytes } from '../src/i18n/format.ts'
 import { startLocalLlm, type LocalLlm } from './local-llm.ts'
+import { nextVersion } from './next-version.ts'
 import { connectGoogle, mockGemini, plan, sidewaysScroll } from './providers.ts'
 import { expect, test } from './test.ts'
 
@@ -719,7 +720,7 @@ const scriptedWorkerEverywhere = (context: BrowserContext) =>
   )
 
 /** The page's own files that start the chat: lazy, and kept with its worker (`plan.deviceChat`). */
-const PAGE_FILES = /\/assets\/(device-chat|gpu|client|sandbox)-[\w-]+\.js$/
+const PAGE_FILES = /\/assets\/(device-chat|gpu|client)-[\w-]+\.js$/
 /** The chat's page files in the app's shell, by name without the hash (read again over a reload). */
 const pageFilesKept = (page: Page) =>
   page
@@ -735,34 +736,6 @@ const pageFilesKept = (page: Page) =>
       return [...out].sort()
     }, PAGE_FILES.source)
     .catch(() => ['(reloading)'])
-
-/**
- * The next version, as a deployment makes it: the served `sw.js` replaced by the same build's with
- * another version in its plan - a new service worker, whose install and activation are a new
- * version's (its own cache, the old one deleted). Written where the server reads it (`vite
- * preview`: the app's `dist`; the site's server: the site's `dist/app`), put back after.
- * (`context.route` does not see a service worker's update check, only its first fetch.)
- */
-const nextVersion = async (page: Page) => {
-  const served = await (await page.request.get('./sw.js')).text()
-  // (The site's copy of the app is the same build: every copy that is the served file.)
-  const swFiles = [
-    new URL('../dist/sw.js', import.meta.url),
-    new URL('../../site/dist/app/sw.js', import.meta.url),
-  ].filter((f) => existsSync(f) && readFileSync(f, 'utf8') === served)
-  expect(swFiles.length, 'the served sw.js on disk').toBeGreaterThan(0)
-  const version = '0123456789abcdef'
-  const next = served.replace(/"version":"[0-9a-f]{16}"/, `"version":"${version}"`)
-  expect(next).not.toBe(served)
-  return {
-    version,
-    /** The shell every install keeps, as the plan names it. */
-    precache: JSON.parse(/"precache":(\[[^\]]*\])/.exec(served)![1]!) as string[],
-    // Served until the test ends: the old file back meanwhile would be one more update.
-    publish: () => swFiles.forEach((f) => writeFileSync(f, next)),
-    withdraw: () => swFiles.forEach((f) => writeFileSync(f, served)),
-  }
-}
 
 test.describe('offline, after the app is updated', () => {
   test.use({ serviceWorkers: 'allow' })
@@ -829,7 +802,7 @@ test.describe('offline, after the app is updated', () => {
       await expect(page.locator('.awr-status--ready')).toBeVisible()
       // The new version kept the chat's worker at its install, because a model is on the device.
       expect(await workerKeptIn()).toEqual([`agent-app-shell-${NEXT}`])
-      expect(await pageFilesKept(page)).toEqual(['client', 'device-chat', 'gpu', 'sandbox'])
+      expect(await pageFilesKept(page)).toEqual(['client', 'device-chat', 'gpu'])
 
       // Offline: the app starts again from its cache, the chat's worker too, and the model answers.
       const worker: { url: string; sw: boolean }[] = []
@@ -860,7 +833,8 @@ test.describe('offline, after the app is updated', () => {
       await toDelete.getByTestId('device-delete-confirm').click()
       await expect.poll(workerKeptIn).toEqual([])
       await expect.poll(() => pageFilesKept(page)).toEqual([])
-      // And nothing of the shell with them.
+      // And nothing of the shell with them, the `run_js` sandbox every agent starts with included.
+      expect(update.precache.some((u) => /\/assets\/sandbox-[\w-]+\.js$/.test(u))).toBe(true)
       expect(
         await page.evaluate(
           async ([urls, name]) => {

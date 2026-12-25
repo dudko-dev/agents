@@ -313,9 +313,9 @@ const workerFiles = (): Plugin => ({
  * The PWA: `manifest.webmanifest` from the typed manifest (src/pwa/manifest.ts), and the service
  * worker `sw.js` (src/pwa/sw.ts) built as a chunk of its own, then given the build's plan - its
  * version (a hash of every file name, which carry content hashes, and of the page) and the app
- * shell to cache on install: the page, its entry scripts and styles, the icons, and the files the
- * two workers need (`workerFiles`). Provider SDKs and the UI language's chunk are cached when
- * first used instead.
+ * shell to cache on install: the page, its entry scripts and styles, the icons, the files the
+ * two workers need (`workerFiles`), and what an agent on your server loads. The other provider
+ * SDKs and the UI language's chunk are cached when first used instead.
  */
 const appShell = (): Plugin => ({
   name: 'app-shell',
@@ -372,20 +372,25 @@ const appShell = (): Plugin => ({
     for (const c of chunks)
       if (/\/src\/switch\/(run\.tsx|known\.ts)$/.test(c.facadeModuleId ?? '')) add(c)
     for (const name of WORKER_FILES) if (bundle[name]) shell.add(name)
-    // The page's own lazy chunks without which "Chat on this device" does not start - its modules
-    // (`AppHost.deviceChat.load`) and the core's `run_js` sandbox, imported as the agent is built -
-    // are dropped by an update as its worker is: they go with it (`ShellPlan.deviceChat`). Never a
-    // file of the shell: the last model's deletion takes `deviceChat`'s out of the caches.
-    const chatStart = new Set<string>()
+    // What an agent on your server loads as it is built - its SDK (`providers/local.ts`) and the
+    // core's `run_js` sandbox - lazy, so dropped by an update: that server answers with the app's
+    // origin out of reach, and the app has to start its agent from the install.
     for (const facade of [
-      /\/src\/device-chat\/index\.ts$/,
+      /\/@ai-sdk\/openai-compatible\/dist\/index\.m?js$/,
       /\/agent-web\/dist\/sandbox-[\w-]+\.js$/,
     ]) {
       const found = chunks.filter((c) => facade.test(c.facadeModuleId ?? ''))
       if (!found.length)
-        throw new Error(`app-shell: no chunk for the chat on this device: ${facade}`)
-      for (const c of found) add(c, chatStart)
+        throw new Error(`app-shell: no chunk for an agent on your server: ${facade}`)
+      for (const c of found) add(c)
     }
+    // The page's own chunks that start "Chat on this device" (`AppHost.deviceChat.load`) are lazy
+    // as its worker is: they go with it (`ShellPlan.deviceChat`). Never a file of the shell: the
+    // last model's deletion takes `deviceChat`'s out of the caches.
+    const chatStart = new Set<string>()
+    for (const c of chunks)
+      if (c.facadeModuleId?.endsWith('/src/device-chat/index.ts')) add(c, chatStart)
+    if (!chatStart.size) throw new Error('app-shell: no chunk for the chat on this device')
     const chatFiles = [...DEVICE_CHAT_FILES, ...[...chatStart].filter((f) => !shell.has(f))]
 
     const html = bundle['index.html']
