@@ -64,3 +64,37 @@ pub fn legacy_id(key: &str) -> String {
     }
     kept
 }
+
+/// The first text after all that start with `prefix`, in code point order; none when there is no
+/// such text.
+#[cfg(any(feature = "storage-sqlite", feature = "storage-postgres"))]
+pub(crate) fn past_prefix(prefix: &str) -> Option<String> {
+    let mut chars: Vec<char> = prefix.chars().collect();
+    while let Some(last) = chars.pop() {
+        // The next code point there is: surrogates are not characters.
+        let next = match last {
+            '\u{d7ff}' => Some('\u{e000}'),
+            c => char::from_u32(u32::from(c) + 1),
+        };
+        if let Some(next) = next {
+            chars.push(next);
+            return Some(chars.into_iter().collect());
+        }
+    }
+    None
+}
+
+#[cfg(all(test, any(feature = "storage-sqlite", feature = "storage-postgres")))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_end_of_a_prefix() {
+        assert_eq!(past_prefix("ab").as_deref(), Some("ac"));
+        // Past the surrogates, which are no characters.
+        assert_eq!(past_prefix("a\u{d7ff}").as_deref(), Some("a\u{e000}"));
+        assert_eq!(past_prefix("a\u{10ffff}").as_deref(), Some("b"));
+        assert_eq!(past_prefix("\u{10ffff}"), None);
+        assert_eq!(past_prefix(""), None);
+    }
+}

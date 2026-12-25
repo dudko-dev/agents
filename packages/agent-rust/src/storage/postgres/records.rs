@@ -6,7 +6,7 @@ use super::super::{
 };
 use super::conn::{Mode, Tx, column};
 use super::text::{enc, json_text, json_value};
-use super::{PostgresStorage, bigint, millis, number, optional_text, stamp, transact};
+use super::{Listed, PostgresStorage, bigint, millis, number, optional_text, stamp, transact};
 use crate::storage::checks;
 use async_trait::async_trait;
 use serde_json::Value;
@@ -101,19 +101,9 @@ async fn list_records(
     kind: RecordKind,
     page: &PageRequest,
 ) -> StorageResult<Page<Record>> {
-    let after = keyset.after::<String>(page)?.unwrap_or_default();
-    let sql = format!("{} AND id > $2 ORDER BY id LIMIT $3", select(kind));
-    let rows = tx
-        .query(
-            "list records",
-            &sql,
-            &[
-                (&owner, Type::TEXT),
-                (&after, Type::TEXT),
-                (&i64::from(page.limit.get() + 1), Type::INT8),
-            ],
-        )
-        .await?;
+    let listed = Listed::new(keyset.after(page)?, "", page.limit);
+    let (sql, params) = listed.query(&select(kind), vec![(&owner, Type::TEXT)], "id", "");
+    let rows = tx.query("list records", &sql, &params).await?;
     let items = rows.iter().map(record).collect::<StorageResult<Vec<_>>>()?;
     Ok(keyset.page(items, page.limit, |r| r.id.clone()))
 }
@@ -302,21 +292,20 @@ async fn list_settings(
     prefix: &str,
     page: &PageRequest,
 ) -> StorageResult<Page<Setting>> {
-    let after = keyset.after::<String>(page)?.unwrap_or_default();
-    let sql = format!("{SETTING} AND starts_with(key, $3) AND key > $4 ORDER BY key LIMIT $5");
-    let rows = tx
-        .query(
-            "list settings",
-            &sql,
-            &[
-                (&owner, Type::TEXT),
-                (&ns, Type::TEXT),
-                (&enc(prefix).as_ref(), Type::TEXT),
-                (&after, Type::TEXT),
-                (&i64::from(page.limit.get() + 1), Type::INT8),
-            ],
-        )
-        .await?;
+    let prefix = enc(prefix);
+    let prefix = prefix.as_ref();
+    let listed = Listed::new(keyset.after(page)?, prefix, page.limit);
+    let (sql, params) = listed.query(
+        &format!("{SETTING} AND starts_with(key, $3)"),
+        vec![
+            (&owner, Type::TEXT),
+            (&ns, Type::TEXT),
+            (&prefix, Type::TEXT),
+        ],
+        "key",
+        "",
+    );
+    let rows = tx.query("list settings", &sql, &params).await?;
     let items = rows
         .iter()
         .map(setting)

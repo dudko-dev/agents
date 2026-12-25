@@ -1335,6 +1335,14 @@ maintenance connection migrates on its own
 vectors of a new model are kept as bytes. In a URL that crosses a network, say `sslmode=require`
 (the default uses TLS only when the server offers it).
 
+**Upgrading a schema.** Lists in the order of names (files, settings, records, search documents,
+chunks and vectors) walk an index over the first 256 characters of each name, which the database
+keeps in a column of its own (`path_p`, `key_p`, `id_p`, `doc_p`, `text_hash_p`). `open` or
+`migrate` adds them to a schema an earlier release made, once and in one transaction: it rewrites
+those tables and holds them until it ends, so their writes wait (and fail after `lock_timeout`) -
+on a large database, migrate while it is quiet. `connect` refuses a schema not migrated yet. The
+schema's version does not change, and an earlier release works on a migrated schema as before.
+
 **Isolation of owners.** Every table of users' rows has `owner_id` first in its primary key and row
 level security, enabled and forced: a row is visible and writable only in a transaction that named
 its owner, and that ends with the transaction, so a pooled connection carries nothing over.
@@ -1369,7 +1377,8 @@ as it was. Errors name the operation and the SQLSTATE, never a connection string
 server's message.
 
 **Connections.** One owner's writes are one at a time; in a process they wait for each other before
-they take a connection, so they cannot use up the pool. An operation waits at most `lock_timeout`
+they take a connection, so they cannot use up the pool. An operation waits at most
+`connection_wait` (30 s) for one of the `max_connections` to be free, and at most `lock_timeout`
 (30 s) for a lock, and a connection is given up on after 10 s (`connect_timeout` in the connection
 string says another).
 
