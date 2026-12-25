@@ -23,17 +23,8 @@ name: Dart SQLite store on every platform
 # package's own library (the default of the hook), and packages/agent-store-sqlite-dart/README.md
 # and CLAUDE.md say why.
 on:
-  # On a pull request the jobs run at the full level only (a `batch/**` branch or the label
-  # `full-ci`): macOS and Windows runners are scarce.
-  pull_request:
-    branches: [main]
-    types: [opened, synchronize, reopened, labeled]
-    paths:
-      - 'packages/agent-store-sqlite-dart/**'
-      - 'packages/agent-store-dart/**'
-      - 'packages/agent-dart-sqlite/**'
-      - 'packages/agent-protocol/storage/**'
-      - '.github/workflows/dart-store-platforms.yml'
+  # ci.yml calls it for a pull request and the merge queue, after its gate.
+  workflow_call:
   push:
     branches: [main]
     paths:
@@ -45,8 +36,8 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: >-
-    ${{ github.workflow }} @ ${{ github.event.pull_request.number || github.ref }}${{ github.event.action == 'labeled' && github.event.label.name != 'full-ci' && format(' (label event {0})', github.run_id) || '' }}
+  # A literal name: under workflow_call `github.workflow` is the caller's.
+  group: 'dart-store-platforms @ ${{ github.event.pull_request.number || github.ref }}'
   cancel-in-progress: true
 
 permissions:
@@ -60,10 +51,6 @@ env:
 jobs:
   desktop:
     name: ${{ matrix.name }}
-    if: >-
-      github.event_name != 'pull_request' ||
-      ((github.event.action != 'labeled' || github.event.label.name == 'full-ci') &&
-      (startsWith(github.head_ref, 'batch/') || contains(github.event.pull_request.labels.*.name, 'full-ci')))
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:
@@ -158,10 +145,6 @@ jobs:
 
   ios:
     name: iOS (simulator)
-    if: >-
-      github.event_name != 'pull_request' ||
-      ((github.event.action != 'labeled' || github.event.label.name == 'full-ci') &&
-      (startsWith(github.head_ref, 'batch/') || contains(github.event.pull_request.labels.*.name, 'full-ci')))
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
@@ -257,10 +240,6 @@ jobs:
 
   android:
     name: Android (apk, debug)
-    if: >-
-      github.event_name != 'pull_request' ||
-      ((github.event.action != 'labeled' || github.event.label.name == 'full-ci') &&
-      (startsWith(github.head_ref, 'batch/') || contains(github.event.pull_request.labels.*.name, 'full-ci')))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

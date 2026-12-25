@@ -18,12 +18,8 @@ name: Flutter on-device model
 # not hang on a third party's release assets. Not a required check, for the same reason. No
 # secrets here, and none must be added.
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - 'packages/agent-flutter-llamadart/**'
-      - 'packages/agent-dart/**'
-      - '.github/workflows/flutter-on-device.yml'
+  # ci.yml calls it for a pull request and the merge queue, after its gate.
+  workflow_call:
   push:
     branches: [main]
     paths:
@@ -55,7 +51,8 @@ on:
 
 concurrency:
   # A dispatched candidate is its own group, so several can be checked on one branch at once.
-  group: '${{ github.workflow }} @ ${{ github.event.pull_request.number || github.ref }} ${{ inputs.tool_model_sha256 }} ${{ inputs.temperature }}'
+  # A literal name: under workflow_call `github.workflow` is the caller's.
+  group: 'flutter-on-device @ ${{ github.event.pull_request.number || github.ref }} ${{ inputs.tool_model_sha256 }} ${{ inputs.temperature }}'
   cancel-in-progress: true
 
 permissions:

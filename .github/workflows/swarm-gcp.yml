@@ -12,14 +12,8 @@ name: Swarm on Google Cloud example
 # credentials in this workflow - no service account key, no workload identity - and none must be
 # added. Deploying is the owner's, by hand (the example's README).
 on:
-  # A pull request starts this for the example's own files. What else it depends on (the list
-  # under `push`) runs it at the full level, where ci.yml calls it (CONTRIBUTING.md).
-  pull_request:
-    branches: [main]
-    paths:
-      - 'examples/swarm-gcp/**'
-      - 'examples/swarm-shared/**'
-      - '.github/workflows/swarm-gcp.yml'
+  # ci.yml calls it for a pull request and the merge queue, after its gate.
+  workflow_call:
   push:
     branches: [main]
     paths:
@@ -31,16 +25,10 @@ on:
       - 'pnpm-workspace.yaml'
       - '.github/workflows/swarm-gcp.yml'
   workflow_dispatch:
-  workflow_call:
-    inputs:
-      # Never passed: its default marks a call by ci.yml; any other start has it empty.
-      from-ci:
-        type: boolean
-        default: true
 
 concurrency:
-  # A call is part of ci.yml's run: it must not cancel, or be cancelled by, a run of its own.
-  group: "swarm-gcp${{ inputs.from-ci && ' (from CI)' || '' }} @ ${{ github.event.pull_request.number || github.ref }}"
+  # A literal name: under workflow_call `github.workflow` is the caller's.
+  group: 'swarm-gcp @ ${{ github.event.pull_request.number || github.ref }}'
   cancel-in-progress: true
 
 permissions:
@@ -49,10 +37,6 @@ permissions:
 jobs:
   tests:
     name: Checks, unit and end-to-end tests (Firestore emulator)
-    # On a full-level pull request ci.yml runs these jobs; the run started here skips them.
-    if: >-
-      inputs.from-ci || github.event_name != 'pull_request' ||
-      !(startsWith(github.head_ref, 'batch/') || contains(github.event.pull_request.labels.*.name, 'full-ci'))
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -83,10 +67,6 @@ jobs:
 
   image:
     name: Image (build only, never pushed)
-    # On a full-level pull request ci.yml runs these jobs; the run started here skips them.
-    if: >-
-      inputs.from-ci || github.event_name != 'pull_request' ||
-      !(startsWith(github.head_ref, 'batch/') || contains(github.event.pull_request.labels.*.name, 'full-ci'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -111,10 +91,6 @@ jobs:
 
   terraform:
     name: Terraform (fmt, validate - offline)
-    # On a full-level pull request ci.yml runs these jobs; the run started here skips them.
-    if: >-
-      inputs.from-ci || github.event_name != 'pull_request' ||
-      !(startsWith(github.head_ref, 'batch/') || contains(github.event.pull_request.labels.*.name, 'full-ci'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:

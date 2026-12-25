@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { bodyOf, makeBatch } from './batch.mjs'
+import { bodyOf, failuresIn, gateOf, makeBatch } from './batch.mjs'
 
 const SCRIPT = fileURLToPath(new URL('batch.mjs', import.meta.url))
 const temp = []
@@ -193,14 +193,17 @@ test('a branch that exists is left alone; a change already on main is left out',
   assert.match(bodyOf(result), /There were no conflicts\./)
 })
 
-test('from the command line: the pull requests by number, the body on stdout', () => {
+test('from the command line: the gate on the combined tree, and the push only when it is green', () => {
   const repo = repository()
+  repo.commit('the scripts have a test', {
+    '.github/scripts/a.test.mjs': "import { test } from 'node:test'\ntest('a', () => {})\n",
+  })
   const head = repo.branch('first', 'main', ['a', { 'src/b.txt': code('b') }])
   const remote = tmp()
   execFileSync('git', ['clone', '-q', '--bare', repo.cwd, remote])
   execFileSync('git', ['update-ref', 'refs/pull/7/head', head], { cwd: remote })
   repo.git('remote', 'add', 'origin', remote)
-  // A `gh` that answers the two requests the script makes.
+  // A `gh` that answers the two requests the script makes, and a `pnpm` whose tests can fail.
   const bin = tmp()
   const answers = {
     'repos/{owner}/{repo}': { default_branch: 'main' },
@@ -211,30 +214,95 @@ test('from the command line: the pull requests by number, the body on stdout', (
       head: { ref: 'first' },
     },
   }
-  writeFileSync(
-    join(bin, 'gh'),
-    `#!/usr/bin/env node\nprocess.stdout.write(JSON.stringify(${JSON.stringify(answers)}[process.argv[3]]))\n`,
+  const calls = join(bin, 'calls')
+  const script = (name, body) => {
+    writeFileSync(join(bin, name), `#!/usr/bin/env node\n${body}\n`)
+    chmodSync(join(bin, name), 0o755)
+  }
+  script('gh', `process.stdout.write(JSON.stringify(${JSON.stringify(answers)}[process.argv[3]]))`)
+  script(
+    'pnpm',
+    `const args = process.argv.slice(2).join(' ')
+require('node:fs').appendFileSync(${JSON.stringify(calls)}, args + '\\n')
+if (process.env.RED && args.startsWith('nx affected')) {
+  console.log('✖ adds two numbers (1.5ms)')
+  process.exit(1)
+}`,
   )
-  chmodSync(join(bin, 'gh'), 0o755)
-  const run = (...args) =>
+  const run = (env, ...args) =>
     spawnSync(process.execPath, [SCRIPT, ...args], {
       cwd: repo.cwd,
-      env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+      env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, ...env },
       encoding: 'utf8',
     })
+  const pushed = () =>
+    execFileSync('git', ['for-each-ref', '--format=%(refname:short)', 'refs/heads/batch'], {
+      cwd: remote,
+      encoding: 'utf8',
+    }).trim()
 
-  assert.equal(run('demo').status, 2)
-  assert.equal(run('demo', '7; true').status, 2)
-  const moved = run('demo', '7@0000000')
+  assert.equal(run({}, 'demo').status, 2)
+  assert.equal(run({}, 'demo', '7; true').status, 2)
+  assert.equal(run({}, 'demo', '7', '--without', 'js').status, 2)
+  const moved = run({}, 'demo', '7@0000000')
   assert.equal(moved.status, 1)
   assert.match(moved.stderr, /#7 moved since it was reviewed/)
 
-  const made = run('demo', `7@${head.slice(0, 7)}`)
+  const red = run({ RED: '1' }, 'demo', `7@${head.slice(0, 7)}`)
+  assert.equal(red.status, 1, red.stderr)
+  assert.match(red.stderr, /The gate is red: batch\/demo is NOT pushed/)
+  assert.match(red.stderr, /\n {4}adds two numbers\n/)
+  assert.equal(red.stdout, '')
+  assert.equal(pushed(), '')
+  repo.git('branch', '-q', '-D', 'batch/demo')
+
+  const made = run({}, 'demo', '7')
   assert.equal(made.status, 0, made.stderr)
   assert.match(made.stdout, /^Status: ready for review\n/)
-  assert.match(made.stderr, /git push -u origin batch\/demo/)
+  assert.match(made.stdout, /The gate \(.*\) passed on the combined tree before the push\./)
+  assert.equal(pushed(), 'batch/demo')
   assert.equal(
     repo.git('log', '-1', '--format=%s', 'batch/demo'),
     "A title with 'quotes' and $(no shell) (#7)",
   )
+  assert.match(
+    readFileSync(calls, 'utf8'),
+    /^install --frozen-lockfile --prefer-offline\nnx affected -t typecheck format:check build test --exclude=site --base=/m,
+  )
+})
+
+test('the gate of a batch is the one of CI, for what the batch affects', () => {
+  assert.deepEqual(gateOf(['packages/agent-web/src/a.ts']), [{ part: 'js', mode: 'affected' }])
+  assert.deepEqual(gateOf(['packages/agent-rust/src/a.rs', 'packages/agent-dart/lib/a.dart']), [
+    { part: 'js', mode: 'affected' },
+    { part: 'dart', mode: 'affected' },
+    { part: 'rust', mode: 'affected' },
+  ])
+  assert.deepEqual(gateOf(['pnpm-lock.yaml']), [{ part: 'js', mode: 'all' }])
+})
+
+test('a red gate names the test, whatever ran it', () => {
+  const output = [
+    '\x1b[31m✖ keeps the order (3.2ms)\x1b[39m',
+    '✖ failing tests:',
+    'not ok 3 - reads the file',
+    "00:02 +4 -1: test/store_test.dart: a chat's merge [E]",
+    'test run_lease::tests::expires ... FAILED',
+    "src/a.ts(4,7): error TS2322: Type 'x' is not assignable.",
+    'error[E0308]: mismatched types',
+    '[warn] src/b.ts',
+    '- @dudko.dev/agent-web:test',
+    'ordinary line',
+  ].join('\n')
+  assert.deepEqual(failuresIn(output), [
+    'keeps the order',
+    'reads the file',
+    "test/store_test.dart: a chat's merge",
+    'run_lease::tests::expires',
+    "src/a.ts(4,7): error TS2322: Type 'x' is not assignable.",
+    'error[E0308]: mismatched types',
+    'src/b.ts',
+    '@dudko.dev/agent-web:test',
+  ])
+  assert.deepEqual(failuresIn('something odd\n\nhappened\n'), ['something odd', 'happened'])
 })

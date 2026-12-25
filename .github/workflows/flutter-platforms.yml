@@ -10,19 +10,8 @@ name: Flutter platform builds
 # identity). Not a required check: a runner image that moved (Xcode, the Android SDK, Visual
 # Studio) can turn it red with no change of ours.
 on:
-  # On a pull request the jobs run at the full level only (a `batch/**` branch or the label
-  # `full-ci`): macOS and Windows runners are scarce.
-  pull_request:
-    branches: [main]
-    types: [opened, synchronize, reopened, labeled]
-    paths:
-      - 'packages/agent-dart/**'
-      - 'packages/agent-flutter/**'
-      - 'packages/agent-flutter-llamadart/**'
-      - 'packages/agent-dart-sqlite/**'
-      - 'packages/agent-dart-quickjs/**'
-      - 'apps/app-flutter/**'
-      - '.github/workflows/flutter-platforms.yml'
+  # ci.yml calls it for a pull request and the merge queue, after its gate.
+  workflow_call:
   push:
     branches: [main]
     paths:
@@ -36,8 +25,8 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: >-
-    ${{ github.workflow }} @ ${{ github.event.pull_request.number || github.ref }}${{ github.event.action == 'labeled' && github.event.label.name != 'full-ci' && format(' (label event {0})', github.run_id) || '' }}
+  # A literal name: under workflow_call `github.workflow` is the caller's.
+  group: 'flutter-platforms @ ${{ github.event.pull_request.number || github.ref }}'
   cancel-in-progress: true
 
 permissions:
@@ -51,10 +40,6 @@ env:
 jobs:
   build:
     name: ${{ matrix.name }}
-    if: >-
-      github.event_name != 'pull_request' ||
-      ((github.event.action != 'labeled' || github.event.label.name == 'full-ci') &&
-      (startsWith(github.head_ref, 'batch/') || contains(github.event.pull_request.labels.*.name, 'full-ci')))
     runs-on: ${{ matrix.os }}
     timeout-minutes: ${{ matrix.timeout }}
     strategy:

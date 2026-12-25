@@ -1,0 +1,34 @@
+name: CI re-run
+
+# A job no runner took (cancelled without having run a step; macOS runners often) turns a run red
+# with nothing wrong. Such a run is run again, once, by itself: only when nothing else failed in
+# it, and nothing newer is there (.github/scripts/ci-scope.mjs `rerunOf`, tested).
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  rerun:
+    name: Run again what no runner took
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt == 1 &&
+      github.event.workflow_run.event != 'merge_group' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      # The default branch, as `workflow_run` checks it out: nothing of the run's own branch.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: node .github/scripts/ci-scope.mjs rerun
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}

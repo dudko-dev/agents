@@ -1,32 +1,41 @@
 /**
- * What ci.yml runs, decided in one place (tested: ci-scope.test.mjs). Two levels:
+ * What ci.yml runs, decided in one place (tested: ci-scope.test.mjs).
  *
- *  - `light`: an ordinary pull request. What is most likely to catch its mistakes: Checks on one
- *    Node version, for the projects the change affects, and the browser or language suites of the
- *    folders it touches (LIGHT below).
+ * Two levels:
+ *
+ *  - `light`: an ordinary pull request. What is most likely to catch its mistakes: the gate and the
+ *    browser or language suites of the folders it touches (LIGHT below).
  *  - `full`:  everything that can see the change. A pull request of a `batch/**` branch or with the
  *    label `full-ci`, and the merge queue (`merge_group`): the jobs are picked by the changed files.
  *    A push to main and a run by hand: every job, whatever changed.
  *
- * `plan` (files on stdin, one per line; EVENT, HEAD_REF, LABELS in the environment) prints
- * `key=value` lines for $GITHUB_OUTPUT:
- *  - `level`;
- *  - `jobs`:    the ids of the jobs of ci.yml that run, as JSON ("changes" and "result" always do);
- *  - `checks`:  what "Checks" runs: `all`, `affected` (nx affected), `docs` (the site only);
- *  - `flutter`: the parts of the "Flutter" job, as JSON: `all`, or `package` and / or `app`.
+ * Two stages in a pull request and the merge queue: the gate (GATES: typecheck, format, build and
+ * unit tests of what changed, on one Node version; Dart and Rust only where touched), and
+ * everything else only after the gate is green. A push to main and a run by hand have no gate:
+ * everything starts at once, for the whole picture.
  *
- * `result` (NEEDS: the `needs` context of the "CI result" job, as JSON) fails when a job did not
- * succeed, unless it was skipped on purpose: not in the plan.
+ * Commands:
+ *  - `plan` (files on stdin, one per line; EVENT, HEAD_REF, LABELS in the environment) prints
+ *    `key=value` lines for $GITHUB_OUTPUT:
+ *     - `level`;
+ *     - `jobs`:    the ids of the jobs of ci.yml that run, as JSON ("changes" and "result" always);
+ *     - `checks`:  what the JavaScript gate runs: `all`, `affected` (nx affected), `docs` (nothing
+ *                  of nx: "Checks (site)" builds the site);
+ *     - `gates`:   what the Dart and Rust gates run: `all` or `affected`;
+ *     - `node`:    the Node versions of "Checks", as JSON;
+ *     - `flutter`: the parts of the "Flutter" job, as JSON: `all`, or `package` and / or `app`.
+ *  - `gate js|dart|rust` (CHECKS, BASE) runs a gate. batch.mjs runs the same steps before a push.
+ *  - `result` (NEEDS: the `needs` context of the "CI result" job, as JSON) fails when a job did not
+ *    succeed, unless it was skipped on purpose: not in the plan.
+ *  - `rerun` (RUN_ID, GITHUB_REPOSITORY, `gh`; ci-rerun.yml) re-runs, once, a run that failed only
+ *    because no runner took a job.
  */
 import { appendFileSync } from 'node:fs'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
-/**
- * The light level as the workflows write it, where a job cannot ask this script (a matrix or an
- * `if` of a job that must not wait for another). The test holds every use to these words.
- */
-export const FULL_PR =
-  "startsWith(github.head_ref, 'batch/') || contains(github.event.pull_request.labels.*.name, 'full-ci')"
+/** The jobs of stage 1. */
+export const GATES = ['gate-js', 'gate-dart', 'gate-rust']
 
 export const RUST = 'packages/agent-rust/'
 
@@ -68,48 +77,109 @@ export const FULL = {
 }
 
 const SHARED = ['pnpm-lock.yaml', 'pnpm-workspace.yaml']
-const example = (name, ...also) => [
-  `examples/${name}/**`,
-  'examples/swarm-shared/**',
-  ...also,
-  'packages/agent/**',
-  ...SHARED,
-  `.github/workflows/${name}.yml`,
-]
+// An example: at the light level its own files, at the full one also what it is built on.
+const example = (name, { also = [], own = [] } = {}) => {
+  const mine = [
+    `examples/${name}/**`,
+    'examples/swarm-shared/**',
+    ...own,
+    `.github/workflows/${name}.yml`,
+  ]
+  return { light: mine, full: [...mine, ...also, 'packages/agent/**', ...SHARED], dispatch: true }
+}
+// The same paths at both levels.
+const both = (name, ...paths) => {
+  const mine = [...paths, `.github/workflows/${name}.yml`]
+  return { light: mine, full: mine }
+}
+// At the full level only: macOS and Windows runners are scarce.
+const fullOnly = (name, ...paths) => ({ ...both(name, ...paths), light: [] })
 
 /**
- * The workflows ci.yml calls at the full level, each with what it depends on: its own `push` paths
- * (the test compares them). On a pull request they also start by themselves, for their own files.
+ * The workflows ci.yml calls, after its gate: the files that bring each in at each level, and
+ * whether a run of ci.yml by hand calls it (the others have their own "Run workflow"; autoupdate.yml
+ * and claude.yml start the live model themselves). Its `full` paths are its own `push` paths.
  */
 export const CALLED = {
   swarm: example('swarm'),
-  'swarm-aws': example('swarm-aws', 'packages/test-servers/**'),
-  'swarm-gcp': example('swarm-gcp', 'packages/test-servers/**'),
-  'swarm-cloudflare': example('swarm-cloudflare', 'packages/test-servers/**'),
-  pipelines: [
-    'examples/pipelines/**',
-    'examples/swarm-cloudflare/**',
-    'examples/swarm-shared/**',
-    'packages/agent/**',
-    'packages/agent-web-ui/src/pipeline-format/**',
-    'packages/agent-web-ui/src/pipeline-format.ts',
-    'packages/agent-web-ui/tests/fixtures/**',
-    ...SHARED,
-    '.github/workflows/pipelines.yml',
-  ],
-  'support-cloudflare': [
-    'examples/support-cloudflare/**',
-    'examples/swarm-cloudflare/**',
-    'examples/swarm-shared/**',
-    'packages/agent/**',
-    'packages/agent-web/**',
-    'packages/agent-web-ui/**',
-    'packages/agent-web-react/**',
-    'packages/agent-web-element/**',
-    ...SHARED,
-    '.github/workflows/support-cloudflare.yml',
-  ],
+  'swarm-aws': example('swarm-aws', { also: ['packages/test-servers/**'] }),
+  'swarm-gcp': example('swarm-gcp', { also: ['packages/test-servers/**'] }),
+  'swarm-cloudflare': example('swarm-cloudflare', { also: ['packages/test-servers/**'] }),
+  pipelines: example('pipelines', {
+    own: [
+      'examples/swarm-cloudflare/**',
+      'packages/agent-web-ui/src/pipeline-format/**',
+      'packages/agent-web-ui/src/pipeline-format.ts',
+      'packages/agent-web-ui/tests/fixtures/**',
+    ],
+  }),
+  'support-cloudflare': example('support-cloudflare', {
+    own: ['examples/swarm-cloudflare/**'],
+    also: [
+      'packages/agent-web/**',
+      'packages/agent-web-ui/**',
+      'packages/agent-web-react/**',
+      'packages/agent-web-element/**',
+    ],
+  }),
+  'dart-quickjs': both(
+    'dart-quickjs',
+    'packages/agent-dart-quickjs/**',
+    'packages/agent-dart/**',
+    'packages/agent-web/src/sandbox/engine.ts',
+  ),
+  'dart-sqlite': both(
+    'dart-sqlite',
+    'packages/agent-dart-sqlite/**',
+    'packages/agent-dart/**',
+    'apps/app/src/tools/sql/**',
+  ),
+  'flutter-on-device': both(
+    'flutter-on-device',
+    'packages/agent-flutter-llamadart/**',
+    'packages/agent-dart/**',
+  ),
+  // Dependency drift and the smoke test's own files; release.yml calls it too.
+  'live-model': both(
+    'live-model',
+    'packages/agent/package.json',
+    'pnpm-lock.yaml',
+    'packages/agent/tests/live-model.test.ts',
+    'packages/agent/tests/helpers/**',
+    'packages/test-servers/**',
+  ),
+  'flutter-platforms': fullOnly(
+    'flutter-platforms',
+    'packages/agent-dart/**',
+    'packages/agent-flutter/**',
+    'packages/agent-flutter-llamadart/**',
+    'packages/agent-dart-sqlite/**',
+    'packages/agent-dart-quickjs/**',
+    'apps/app-flutter/**',
+  ),
+  'dart-store-platforms': fullOnly(
+    'dart-store-platforms',
+    'packages/agent-store-sqlite-dart/**',
+    'packages/agent-store-dart/**',
+    'packages/agent-dart-sqlite/**',
+    'packages/agent-protocol/storage/**',
+  ),
 }
+
+// What the gates and the light level's site job go by.
+const DART = [
+  'packages/agent-dart',
+  'packages/agent-store-dart/',
+  'packages/agent-store-sqlite-dart/',
+  'packages/agent-store-indexeddb-dart/',
+  'packages/agent-flutter',
+  'apps/app-flutter/',
+  'packages/agent-protocol/',
+]
+const RUST_GATE = [RUST, 'packages/agent-protocol/']
+const SITE = ['apps/site/', 'apps/app-flutter/', 'packages/agent-flutter/']
+/** The CI's own core: a change of it runs every gate over everything. */
+const CI_CORE = /^\.github\/(workflows\/ci\.yml$|scripts\/ci-scope\.mjs$|actions\/)/
 
 /**
  * Light level: a job runs when a changed file (not Markdown) starts with one of its prefixes.
@@ -202,37 +272,113 @@ export const planOf = ({ event, headRef, labels, files = [] }) => {
   const diffed = event === 'pull_request' || event === 'merge_group'
   const changed = diffed ? files : []
   const code = changed.filter((file) => !isDoc(file))
-  const jobs = ['checks']
+  // Nothing known about the change: everything.
+  const unknown = changed.length === 0
+  const touches = (prefixes) => code.some((file) => prefixes.some((p) => file.startsWith(p)))
+  const core = unknown || changed.some((file) => CI_CORE.test(file))
+  // The CI's own files and the root's (the lockfile, nx.json, the workspace): every project.
+  const everything =
+    unknown ||
+    changed.some((file) => file.startsWith('.github/') || (!file.includes('/') && !isDoc(file)))
+  const checks = level === 'full' || everything ? 'all' : code.length === 0 ? 'docs' : 'affected'
+  const gates = core || event === 'merge_group' ? 'all' : 'affected'
+  const node = diffed ? ['22', '26'] : ['22', '24', '26']
+
+  const jobs = []
+  if (diffed) {
+    jobs.push('gate-js')
+    if (core || touches(DART)) jobs.push('gate-dart')
+    if (core || touches(RUST_GATE)) jobs.push('gate-rust')
+  }
+  const called = (wanted) => {
+    for (const [id, entry] of Object.entries(CALLED)) if (wanted(entry)) jobs.push(id)
+  }
+  const changes = (paths) => changed.some((f) => paths.some((p) => matches(p, f)))
 
   if (level === 'full') {
     const scope = scopeOf(changed)
     for (const [group, ids] of Object.entries(FULL)) if (scope[group]) jobs.push(...ids)
+    jobs.push('checks')
+    // Node 24 is the gate (every project but the site) and the site's own job. A push to main and a
+    // run by hand have no gate: there "Checks" runs Node 24 too, the site included.
+    if (diffed) {
+      jobs.push('checks-site')
+      called((entry) => unknown || changes(entry.full))
+    }
     // A push to main starts the called workflows by their own triggers: calling them here would
     // run them twice, and hold the release on them.
-    if (event !== 'push') {
-      for (const [id, paths] of Object.entries(CALLED)) {
-        if (changed.length === 0 || changed.some((f) => paths.some((p) => matches(p, f))))
-          jobs.push(id)
-      }
-    }
-    return { level, jobs, checks: 'all', flutter: jobs.includes('flutter') ? ['all'] : [] }
+    if (event === 'workflow_dispatch') called((entry) => entry.dispatch)
+    return { level, jobs, checks, gates, node, flutter: jobs.includes('flutter') ? ['all'] : [] }
   }
 
-  for (const [id, prefixes] of Object.entries(LIGHT)) {
-    if (code.some((file) => prefixes.some((prefix) => file.startsWith(prefix)))) jobs.push(id)
-  }
-  const flutter = Object.keys(FLUTTER).filter((part) =>
-    code.some((file) => file.startsWith(FLUTTER[part])),
-  )
+  for (const [id, prefixes] of Object.entries(LIGHT)) if (touches(prefixes)) jobs.push(id)
+  const flutter = Object.keys(FLUTTER).filter((part) => touches([FLUTTER[part]]))
   if (flutter.length > 0) jobs.push('flutter')
+  // The site's build compiles the Flutter app: minutes too many for the gate.
+  if (everything || code.length === 0 || touches(SITE)) jobs.push('checks-site')
+  called((entry) => changes(entry.light))
+  return { level, jobs, checks, gates, node, flutter }
+}
 
-  // The CI's own files and the root's (the lockfile, nx.json, the workspace): every project.
-  const everything = changed.some(
-    (file) => file.startsWith('.github/') || (!file.includes('/') && !isDoc(file)),
-  )
-  const checks =
-    changed.length === 0 || everything ? 'all' : code.length === 0 ? 'docs' : 'affected'
-  return { level, jobs, checks, flutter }
+// A gate's Dart tests that are not quick: native engines that compile, a browser, a model.
+const SLOW_DART = [
+  'agent-dart-quickjs',
+  'agent-dart-sqlite',
+  'agent-store-indexeddb-dart',
+  'agent-flutter-llamadart',
+]
+
+/**
+ * The commands of a gate, as ci.yml runs them and batch.mjs does before it pushes.
+ *
+ * @param {'js' | 'dart' | 'rust'} part
+ * @param {{ mode: 'all' | 'affected' | 'docs', base?: string }} options
+ *   `base`: the commit the change is compared with, for `affected`.
+ * @returns {{ args: string[], cwd?: string }[]}
+ */
+export const gateSteps = (part, { mode, base = 'HEAD^1' }) => {
+  const nx = (targets, ...also) => ({
+    args: [
+      'pnpm',
+      'nx',
+      mode === 'all' ? 'run-many' : 'affected',
+      '-t',
+      ...targets,
+      ...also,
+      ...(mode === 'all' ? [] : [`--base=${base}`, '--head=HEAD']),
+    ],
+  })
+  if (part === 'js') {
+    const build = nx(['typecheck', 'format:check', 'build', 'test'], '--exclude=site')
+    // The release scripts' own tests (what may be published, and when) and the CI's.
+    const scripts = { args: ['node', '--test', '.github/scripts/*.test.mjs'] }
+    return mode === 'docs' ? [scripts] : [build, scripts]
+  }
+  if (part === 'dart') {
+    const analyze = [
+      'dart:analyze',
+      'dart:format-check',
+      'dart:gen-check',
+      'flutter:analyze',
+      'flutter:format-check',
+      'flutter:gen-check',
+    ]
+    return [
+      // First and on its own: without it `dart format` cannot read a package's options and calls
+      // every file changed, and nothing orders a format check after it.
+      nx(['dart:get', 'flutter:get'], '--parallel=1'),
+      nx(analyze, '--parallel=1'),
+      nx(['dart:test'], `--exclude=${SLOW_DART.join(',')}`, '--parallel=1'),
+    ]
+  }
+  if (part === 'rust') {
+    const project = ['-p', 'agent-rust', '--parallel=1']
+    return [
+      { args: ['pnpm', 'nx', 'run-many', '-t', 'rust:format-check', 'rust:check', ...project] },
+      { args: ['cargo', 'test', '--locked', '--all-features', '--lib'], cwd: RUST },
+    ]
+  }
+  throw new Error(`no gate "${part}"`)
 }
 
 /** The failures of the "CI result" job, from its `needs` context. Empty: the run is green. */
@@ -243,11 +389,65 @@ export const verdictOf = (needs) => {
   const failures = planned
     .filter((id) => !needs[id])
     .map((id) => `${id}: planned, but "CI result" does not need it`)
+  const red = GATES.some((id) => ['failure', 'cancelled'].includes(needs[id]?.result))
+  const waiting = []
   for (const [id, { result }] of Object.entries(needs)) {
     const skippedOnPurpose = result === 'skipped' && !planned.includes(id)
-    if (result !== 'success' && !skippedOnPurpose) failures.push(`${id}: ${result}`)
+    if (result === 'success' || skippedOnPurpose) continue
+    if (red && result === 'skipped') waiting.push(id)
+    else failures.push(`${id}: ${result}`)
   }
+  if (waiting.length > 0) failures.push(`not started, the gate is not green: ${waiting.join(', ')}`)
   return failures
+}
+
+/**
+ * Whether to run a finished run of ci.yml again: it failed only because no runner took a job (no
+ * step ran), its first attempt, and nothing newer is there. A run that was cancelled has no failed
+ * "CI result" and stays so.
+ *
+ * @param {object} state
+ * @param {string} state.repo    `owner/name`
+ * @param {object} state.run     the run, as the REST API gives it
+ * @param {object[]} state.jobs  its jobs
+ * @param {string} state.head    the commit its branch is at now
+ * @param {number} state.active  other runs of ci.yml for this commit that have not ended
+ */
+export const rerunOf = ({ repo, run, jobs, head, active }) => {
+  if (run.conclusion !== 'failure' || run.run_attempt !== 1 || run.event === 'merge_group')
+    return false
+  if (run.head_repository?.full_name !== repo || run.head_sha !== head || active > 0) return false
+  const ran = (job) => (job.steps?.length ?? 0) > 0
+  const verdict = jobs.find((job) => job.name === 'CI result')
+  if (!verdict || verdict.conclusion !== 'failure' || !ran(verdict)) return false
+  const unhappy = jobs.filter(
+    (job) => job !== verdict && !['success', 'skipped', 'neutral'].includes(job.conclusion),
+  )
+  return unhappy.length > 0 && !unhappy.some(ran)
+}
+
+const rerun = (env) => {
+  const repo = env.GITHUB_REPOSITORY
+  const api = (path, ...args) =>
+    JSON.parse(
+      execFileSync('gh', ['api', `repos/${repo}/${path}`, ...args], {
+        encoding: 'utf8',
+        maxBuffer: 1 << 26,
+      }) || 'null',
+    )
+  const run = api(`actions/runs/${env.RUN_ID}`)
+  const pages = api(`actions/runs/${run.id}/jobs?per_page=100`, '--paginate', '--slurp')
+  const jobs = pages.flatMap((page) => page.jobs)
+  const head = api(`git/ref/heads/${run.head_branch}`).object.sha
+  const runs = api(`actions/workflows/${run.workflow_id}/runs?head_sha=${run.head_sha}`)
+  const active = runs.workflow_runs.filter((r) => r.id !== run.id && r.status !== 'completed')
+  if (!rerunOf({ repo, run, jobs, head, active: active.length })) {
+    console.log('Nothing to run again.')
+    return 0
+  }
+  api(`actions/runs/${run.id}/rerun-failed-jobs`, '-X', 'POST')
+  console.log(`Run ${run.id} failed only for want of a runner: running its jobs again, once.`)
+  return 0
 }
 
 const readStdin = async () => {
@@ -256,7 +456,7 @@ const readStdin = async () => {
   return text
 }
 
-const main = async (command, env) => {
+const main = async ([command, part], env) => {
   if (command === 'plan') {
     const plan = planOf({
       event: env.EVENT,
@@ -285,10 +485,20 @@ const main = async (command, env) => {
     if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `${lines.join('\n\n')}\n`)
     return failures.length === 0 ? 0 : 1
   }
-  console.error('usage: ci-scope.mjs plan < files | ci-scope.mjs result')
+  if (command === 'gate') {
+    const steps = gateSteps(part, { mode: env.CHECKS, base: env.BASE || undefined })
+    for (const { args, cwd } of steps) {
+      console.log(`$ ${cwd ? `(in ${cwd}) ` : ''}${args.join(' ')}`)
+      const done = spawnSync(args[0], args.slice(1), { cwd, stdio: 'inherit' })
+      if (done.status !== 0) return done.status ?? 1
+    }
+    return 0
+  }
+  if (command === 'rerun') return rerun(env)
+  console.error('usage: ci-scope.mjs plan < files | gate js|dart|rust | result | rerun')
   return 2
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  process.exitCode = await main(process.argv[2], process.env)
+  process.exitCode = await main(process.argv.slice(2), process.env)
 }

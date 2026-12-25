@@ -1,22 +1,35 @@
 #!/usr/bin/env node
 /**
  * One CI run for several reviewed pull requests (CONTRIBUTING.md): a branch `batch/<name>` from
- * main with one commit per pull request, in the order given.
+ * main with one commit per pull request, in the order given; then the gate of CI on the combined
+ * tree, here; and the push, only when it is green.
  *
  *   node .github/scripts/batch.mjs <name> <number>[@<reviewed head>] ... > body.md
  *
  * Each commit is the squash of the pull request's own changes ("<title> (#N)", by the author of
  * its first commit); of a stacked one, only its own part. A conflict in a CHANGELOG.md keeps both
  * sides' entries, any other conflict stops the run, and so does a commit that lost a line of its
- * pull request. Nothing is pushed: the body of the batch's pull request goes to stdout, the next
- * commands to stderr. The work happens in a temporary worktree; the current checkout is not
- * touched. Needs git 2.38+ and, from the command line, `gh`.
+ * pull request.
+ *
+ * The gate is what ci.yml's "Gate (...)" jobs run for the projects the batch affects (the same
+ * commands, ci-scope.mjs `gateSteps`): typecheck, format, build and unit tests, and Dart and Rust
+ * where they are touched. When it fails nothing is pushed, the failing tests are named and the
+ * branch stays for a look.
+ *
+ *   --remote <name>        default `origin`
+ *   --no-push              make the branch and run the gate, push nothing
+ *   --without <dart,rust>  leave a gate out on a machine without its toolchain (the body says so)
+ *
+ * The body of the batch's pull request goes to stdout, everything else to stderr. The work happens
+ * in temporary worktrees; the current checkout is not touched. Needs git 2.38+, pnpm and, from the
+ * command line, `gh`.
  */
 import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { GATES, gateSteps, planOf } from './ci-scope.mjs'
 
 const git = (cwd, args, options = {}) =>
   execFileSync('git', args, {
@@ -132,7 +145,12 @@ export const makeBatch = ({ cwd, name, onto, prs, main = 'main' }) => {
   git(cwd, ['check-ref-format', '--branch', branch])
   const dir = mkdtempSync(join(tmpdir(), 'batch-'))
   const tree = join(dir, 'tree')
-  git(cwd, ['worktree', 'add', '-q', '-b', branch, tree, onto])
+  try {
+    git(cwd, ['worktree', 'add', '-q', '-b', branch, tree, onto])
+  } catch (error) {
+    rmSync(dir, { recursive: true, force: true })
+    throw error
+  }
   let done = false
   try {
     const applied = []
@@ -201,8 +219,90 @@ export const makeBatch = ({ cwd, name, onto, prs, main = 'main' }) => {
   }
 }
 
+/**
+ * The commands of the gate for what a batch changes: ci.yml's gate jobs as they run for an
+ * ordinary pull request (the affected projects).
+ *
+ * @param {string[]} files  what the batch changes
+ */
+export const gateOf = (files) => {
+  const plan = planOf({ event: 'pull_request', headRef: 'local', files })
+  return GATES.filter((id) => plan.jobs.includes(id)).map((id) => {
+    const part = id.slice('gate-'.length)
+    return { part, mode: part === 'js' ? plan.checks : plan.gates }
+  })
+}
+
+// The lines that name what failed: node:test, TAP, dart and flutter test, cargo test, tsc,
+// rustc and clippy, dart analyze, prettier, dart format, and nx's list of failed tasks.
+const FAILURES = [
+  /^\s*✖ (?!failing tests)(.+?)(?: \([\d.]+m?s\))?$/,
+  /^\s*not ok \d+ - (.+)$/,
+  /^\d+:\d\d \+\d+(?: ~\d+)? -\d+: (.+) \[E\]$/,
+  /^test (\S+) \.\.\. FAILED$/,
+  /^(.+\(\d+,\d+\): error TS\d+: .+)$/,
+  /^(error(?:\[E\d+\])?: .+)$/,
+  /^\s*((?:error|warning|info) - \S+:\d+:\d+ - .+)$/,
+  /^\[warn\] (.+\.\w+)$/,
+  /^Changed (.+\.dart)$/,
+  /^- (\S+:\S+)$/,
+]
+
+/** What a gate command's output names as failed; its last lines when nothing is recognised. */
+export const failuresIn = (output) => {
+  const lines = output.replace(/\x1b\[[\d;]*m/g, '').split('\n')
+  const names = new Set()
+  for (const text of lines) {
+    const found = FAILURES.map((pattern) => pattern.exec(text.trimEnd())).find(Boolean)
+    if (found) names.add(found[1])
+  }
+  return names.size > 0 ? [...names].slice(0, 30) : lines.filter((l) => l.trim()).slice(-20)
+}
+
+/**
+ * The gate on `branch`, in a worktree of its own. Returns null when it is green, else the command
+ * that failed and what it names.
+ *
+ * @param {{ cwd: string, branch: string, onto: string, without?: string[] }} options
+ */
+export const gateBranch = ({ cwd, branch, onto, without = [] }) => {
+  const files = git(cwd, ['diff', '--name-only', '--no-renames', '-z', onto, branch])
+    .split('\0')
+    .filter(Boolean)
+  const parts = gateOf(files).filter(({ part }) => !without.includes(part))
+  if (parts.length === 0) return null
+  const dir = mkdtempSync(join(tmpdir(), 'batch-gate-'))
+  const tree = join(dir, 'tree')
+  try {
+    git(cwd, ['worktree', 'add', '-q', '--detach', tree, branch])
+    const steps = [
+      { args: ['pnpm', 'install', '--frozen-lockfile', '--prefer-offline'] },
+      ...parts.flatMap(({ part, mode }) => gateSteps(part, { mode, base: onto })),
+    ]
+    for (const step of steps) {
+      const command = step.args.join(' ')
+      console.error(`$ ${command}`)
+      const done = spawnSync(step.args[0], step.args.slice(1), {
+        cwd: join(tree, step.cwd ?? '.'),
+        env: { ...process.env, NX_DAEMON: 'false', FORCE_COLOR: '0' },
+        encoding: 'utf8',
+        maxBuffer: 1 << 28,
+      })
+      const output = `${done.stdout ?? ''}${done.stderr ?? ''}`
+      process.stderr.write(output)
+      if (done.status !== 0)
+        return { command, names: done.error ? [done.error.message] : failuresIn(output) }
+    }
+    return null
+  } finally {
+    // Not `git()`: there is nothing to remove when the worktree could not be made.
+    spawnSync('git', ['worktree', 'remove', '--force', tree], { cwd })
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
 /** The body of the batch's pull request. */
-export const bodyOf = ({ applied }) => {
+export const bodyOf = ({ applied }, { without = [] } = {}) => {
   const conflicts = applied.some(({ unioned }) => unioned.length > 0)
     ? "Conflicts were in changelogs only (both sides' entries kept)."
     : 'There were no conflicts.'
@@ -217,18 +317,28 @@ export const bodyOf = ({ applied }) => {
     '',
     'Each was reviewed in its own pull request, which is closed once this one is merged.',
     '',
+    'The gate (typecheck, format, build and unit tests of what the batch affects) passed on the ' +
+      `combined tree before the push${without.length > 0 ? `, without ${without.join(' and ')}` : ''}.`,
+    '',
   ].join('\n')
 }
 
 const USAGE =
-  'usage: node .github/scripts/batch.mjs <name> <number>[@<reviewed head>] ... [--remote origin]'
+  'usage: node .github/scripts/batch.mjs <name> <number>[@<reviewed head>] ... ' +
+  '[--remote origin] [--no-push] [--without dart,rust]'
 
 const main = (argv) => {
-  const at = argv.indexOf('--remote')
-  const remote = at < 0 ? 'origin' : argv.splice(at, 2)[1]
-  const [name, ...wanted] = argv
+  const take = (flag) => {
+    const at = argv.indexOf(flag)
+    return at < 0 ? undefined : (argv.splice(at, 2)[1] ?? '')
+  }
+  const remote = take('--remote') ?? 'origin'
+  const without = (take('--without') ?? '').split(',').filter(Boolean)
+  const push = !argv.includes('--no-push')
+  const [name, ...wanted] = argv.filter((arg) => arg !== '--no-push')
   const parsed = wanted.map((text) => /^(\d+)(?:@([0-9a-f]{7,40}))?$/.exec(text))
-  if (!name || !remote || parsed.length === 0 || parsed.includes(null)) {
+  const known = without.every((part) => ['dart', 'rust'].includes(part))
+  if (!name || !remote || !known || parsed.length === 0 || parsed.includes(null)) {
     console.error(USAGE)
     return 2
   }
@@ -260,13 +370,26 @@ const main = (argv) => {
     }
   })
   const result = makeBatch({ cwd, name, onto, prs, main: defaultBranch })
-  console.log(bodyOf(result))
   for (const pr of result.skipped)
     console.error(`#${pr.number} is left out: its changes are on ${defaultBranch} already.`)
+  const failed = gateBranch({ cwd, branch: result.branch, onto, without })
+  if (failed) {
+    console.error(
+      [
+        `The gate is red: ${result.branch} is NOT pushed (delete it before the next run).`,
+        `  ${failed.command}`,
+        ...failed.names.map((name) => `    ${name}`),
+      ].join('\n'),
+    )
+    return 1
+  }
+  if (push) git(cwd, ['push', '-q', '-u', remote, result.branch])
+  console.log(bodyOf(result, { without }))
   console.error(
     [
-      `${result.branch} is made: ${result.applied.length} commits on ${defaultBranch}. Next:`,
-      `  git push -u ${remote} ${result.branch}`,
+      `${result.branch}: ${result.applied.length} commits on ${defaultBranch}, the gate is green` +
+        `${push ? ', pushed' : ''}. Next:`,
+      ...(push ? [] : [`  git push -u ${remote} ${result.branch}`]),
       `  gh api -X POST 'repos/{owner}/{repo}/pulls' -f title='<title>' -f head=${result.branch} \\`,
       `    -f base=${defaultBranch} -F draft=true -F body=@body.md`,
     ].join('\n'),
