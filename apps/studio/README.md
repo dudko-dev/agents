@@ -208,7 +208,7 @@ The Studio opens straight into work - no executor, no account:
   posts it the folder's files as bytes (`postMessage`, to that origin only, with a fresh nonce in
   the frame's address; the loader takes them from its parent on `https://agent.dudko.dev` with that
   nonce only, and the Studio listens to that frame, that origin and that nonce only). The loader
-  clears every earlier preview's files, keeps these in Cache Storage under a random session, and
+  clears this tab's earlier preview's files (another tab's preview stays; any a day old goes), keeps these in Cache Storage under a random session, and
   opens its `index.html`; its service worker (scoped to `/site-preview/v1/`) answers the session's
   paths - so `img/hero.png` and `components/*.js` resolve - each with a policy made there:
   `default-src 'self' blob: data:; script-src 'self' blob:; connect-src 'none'` (no fetch, XHR,
@@ -223,7 +223,8 @@ The Studio opens straight into work - no executor, no account:
   can navigate the frame itself to another address - that is a navigation, not a connection.
 - **Runs** are kept on the device (the last 50 of each pipeline): the request, the version and the
   model, every node visit with all of the above - written after EVERY visit, not only at the end,
-  so a run a closed page left behind (**Interrupted**) keeps what it had -, and the
+  so a run a closed page left behind (**Interrupted**; one still going in another tab is left
+  alone, where the browser has Web Locks) keeps what it had -, and the
   workspace files after each visit (IndexedDB stores `snapshots` and `blobs`, each distinct
   content kept once; dropped with the run). A failed, cancelled, interrupted or stopped-at-a-limit
   run has **Run again** (the whole pipeline, the same request), and every visit has **Run again

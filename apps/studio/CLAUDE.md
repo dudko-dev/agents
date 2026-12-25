@@ -71,8 +71,8 @@ real model). A node's
   `https://api.github.com` / `https://gitlab.com/api/v4` before sending; `credentials: 'omit'`,
   `redirect: 'error'`; kept in the vault as `publish:github` / `publish:gitlab`, never in
   localStorage) and **nothing is sent before Approve** (the card only collects; `PublishGate`
-  hands the deploy tool the approved target for that call, once; cleared on a new card or a
-  rejection). **The live Preview runs the site on ANOTHER origin only** (`src/site-preview.ts`,
+  hands the deploy tool the target approved for THAT call (by its id), once; dropped on a
+  rejection, all cleared when a run starts; deploy steps side by side queue their cards). **The live Preview runs the site on ANOTHER origin only** (`src/site-preview.ts`,
   `src/SitePreview.tsx`): `allow-scripts allow-same-origin` on a frame whose origin is the sandbox
   Worker's site preview (`apps/app-sandbox/public/site-preview/v1/`; on loopback the OTHER loopback
   name, served by `vite.config.ts` from those same files) - `liveFrameAllowed` refuses this page's
@@ -112,7 +112,9 @@ real model). A node's
   the visit, Run again from here), `slots.resultsFinal` (what the run made: Preview site, never "Nothing yet") and
   `allowFullscreen`. A run is written after every visit (not only at its end) and the workspace is snapshotted after
   each visit (`local-store.ts` v2: `snapshots` by `[runId, seq]`, contents in `blobs` by SHA-256, collected when no
-  snapshot names them; `src/file-source.ts` reads the workspace or a snapshot alike for the Files view, the Preview and
+  snapshot names them; `src/snapshots.ts`: a file not written since the run's last snapshot is taken over, not read
+  again, and a restore writes before it deletes; old runs are pruned by their keys, v4's `age` index; a live run holds
+  a Web Lock, `src/run-lock.ts`, so another tab never marks it interrupted; `src/file-source.ts` reads the workspace or a snapshot alike for the Files view, the Preview and
   the .zip). A run ended by a cap of its pipeline (`onLimit: 'stop'`) is `limit`, said in words. A pane that opens in the
   work area is brought into view and focused (`bringIntoView`, `ui.tsx`): never content above the screen. The sidebar
   scrolls by itself on a wide screen (`.st-col`). `tests/run-insight.test.ts`, `e2e/run-insight.spec.ts`.

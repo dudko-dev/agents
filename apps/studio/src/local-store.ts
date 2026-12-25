@@ -18,7 +18,8 @@ export const LOCAL_DB = 'agent-studio-local'
 // 3: every pipeline has an `id` of its own (a UUID, its address `/studio/pipeline/<id>`): given to
 // the pipelines an older Studio saved when the database is opened (`migratePipelineIds`), and to
 // a new pipeline at its first save; looked up by the `id` index.
-export const DB_VERSION = 3
+// 4: runs by age (`[pipeline, createdAt]`): the oldest are pruned by their keys, no run read.
+export const DB_VERSION = 4
 /** Runs kept per pipeline; the oldest go first. */
 export const RUNS_KEPT = 50
 
@@ -104,14 +105,21 @@ export interface SnapshotInput {
   seq: number
   nodeId?: string
   visit?: number
-  files: {
-    path: string
-    content: string
-    encoding: 'utf8' | 'base64'
-    mimeType: string
-    size: number
-    updatedAt: number
-  }[]
+  /**
+   * A file with its content, or - unchanged since a snapshot of this run, which keeps the content
+   * in `blobs` - that snapshot's entry for it.
+   */
+  files: (
+    | SnapshotFile
+    | {
+        path: string
+        content: string
+        encoding: 'utf8' | 'base64'
+        mimeType: string
+        size: number
+        updatedAt: number
+      }
+  )[]
 }
 
 export interface StoredBlob {
@@ -227,7 +235,11 @@ export class LocalStudioStore {
           if (!db.objectStoreNames.contains('blobs'))
             db.createObjectStore('blobs', { keyPath: 'hash' })
           // The upgrade's transaction: a failure aborts it, and the database stays as it was.
-          if (r.transaction) void migratePipelineIds(r.transaction, this.newId).catch(() => {})
+          if (r.transaction) {
+            const runs = r.transaction.objectStore('runs')
+            if (!runs.indexNames.contains('age')) runs.createIndex('age', ['pipeline', 'createdAt'])
+            void migratePipelineIds(r.transaction, this.newId).catch(() => {})
+          }
         }
         r.onsuccess = () => {
           // A newer Studio in another tab upgrades the database: this tab lets go of it (its
@@ -383,7 +395,10 @@ export class LocalStudioStore {
   /** Write a snapshot of the workspace; contents go to `blobs` once per distinct content. */
   async putSnapshot(input: SnapshotInput): Promise<LocalSnapshot> {
     const hashed = await Promise.all(
-      input.files.map(async (f) => ({ f, hash: await contentHash(f.content, f.encoding) })),
+      input.files.map(async (f) => ({
+        f,
+        hash: 'hash' in f ? f.hash : await contentHash(f.content, f.encoding),
+      })),
     )
     const snapshot: LocalSnapshot = {
       runId: input.runId,
@@ -402,15 +417,18 @@ export class LocalStudioStore {
     const db = await this.open()
     const tx = db.transaction(['snapshots', 'blobs'], 'readwrite')
     const blobs = tx.objectStore('blobs')
-    for (const { f, hash } of hashed) {
-      // put is idempotent: the same content under the same key.
-      blobs.put({
-        hash,
-        content: f.content,
-        encoding: f.encoding,
-        mimeType: f.mimeType,
-      } satisfies StoredBlob)
-    }
+    await Promise.all(
+      hashed.map(async ({ f, hash }) => {
+        // A content that is there already is not written again (asked by its key alone).
+        if ('hash' in f || (await done(blobs.getKey(hash))) !== undefined) return
+        blobs.put({
+          hash,
+          content: f.content,
+          encoding: f.encoding,
+          mimeType: f.mimeType,
+        } satisfies StoredBlob)
+      }),
+    )
     tx.objectStore('snapshots').put(snapshot)
     await committed(tx)
     return snapshot
@@ -477,13 +495,14 @@ export class LocalStudioStore {
     const tx = db.transaction(['runs', 'snapshots'], 'readwrite')
     const store = tx.objectStore('runs')
     store.put(record)
-    const all = (await done(store.index('pipeline').getAll(run.pipeline))) as LocalRun[]
-    const old = all.sort((a, b) => b.createdAt - a.createdAt).slice(RUNS_KEPT)
-    for (const r of old) {
-      store.delete(r.runId)
-      tx.objectStore('snapshots').delete(
-        IDBKeyRange.bound([r.runId, 0], [r.runId, Number.MAX_SAFE_INTEGER]),
-      )
+    // Keys only, oldest first: this is written after every node visit, and a run holds its whole
+    // canvas - none is read to find the ones past the cap.
+    const ofPipeline = IDBKeyRange.bound([run.pipeline, 0], [run.pipeline, Number.MAX_SAFE_INTEGER])
+    const keys = (await done(store.index('age').getAllKeys(ofPipeline))) as string[]
+    const old = keys.slice(0, Math.max(0, keys.length - RUNS_KEPT))
+    for (const id of old) {
+      store.delete(id)
+      tx.objectStore('snapshots').delete(IDBKeyRange.bound([id, 0], [id, Number.MAX_SAFE_INTEGER]))
     }
     await committed(tx)
     if (old.length) await this.collectBlobs()
@@ -493,15 +512,25 @@ export class LocalStudioStore {
    * Runs left `running` by a page that went away: they are not running (a run in this browser
    * ends with its page). Called when the Studio opens; answers how many it marked.
    */
-  async interruptStale(isLive: (runId: string) => boolean = () => false): Promise<number> {
+  async interruptStale(
+    isLive: (runId: string) => boolean | Promise<boolean> = () => false,
+  ): Promise<number> {
     const db = await this.open()
+    const all = (await done(db.transaction('runs').objectStore('runs').getAll())) as LocalRun[]
+    // Asked after the runs are read (a run is live before it is written, and until its end is) and
+    // before the write's transaction, which waits for nothing but the database.
+    const dead: string[] = []
+    for (const r of all) {
+      if (r.status === 'running' && !(await isLive(r.runId))) dead.push(r.runId)
+    }
     const tx = db.transaction('runs', 'readwrite')
     const store = tx.objectStore('runs')
-    const all = (await done(store.getAll())) as LocalRun[]
     const at = this.now()
     let n = 0
-    for (const r of all) {
-      if (r.status !== 'running' || isLive(r.runId)) continue
+    for (const id of dead) {
+      const r = (await done(store.get(id))) as LocalRun | undefined
+      // It may have ended, or gone, meanwhile.
+      if (r?.status !== 'running') continue
       store.put({
         ...r,
         status: 'interrupted',

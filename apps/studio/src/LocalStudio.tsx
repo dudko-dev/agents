@@ -94,9 +94,16 @@ import { parseStudioPath, studioPath, type StudioRoute } from './routes.ts'
 import { DEPLOY_GUIDE, Issues, Status, timeOf } from './ui.tsx'
 import { SitePreview } from './SitePreview.tsx'
 import { createDeployTools, deployFolder, type Deployment } from './deploy.ts'
+import { restoreWorkspace, takeSnapshot } from './snapshots.ts'
+import { holdRun, runIsHeld } from './run-lock.ts'
 import { DeployCard } from './DeployCard.tsx'
 import { publish, PublishGate, tokenRef, type PublishTarget } from './publish.ts'
-import { checkNodeOutputs, concurrentOutputsOf, configureNode } from './node-tools.ts'
+import {
+  checkNodeOutputs,
+  concurrentOutputsOf,
+  configureNode,
+  type NodeToolContext,
+} from './node-tools.ts'
 
 type Tab = 'editor' | 'runs'
 
@@ -1102,12 +1109,14 @@ export const LocalStudio = ({
     }
   }, [store])
 
-  const liveRun = useRef<{ run: LocalRun; sawRunning: boolean } | undefined>(undefined)
+  const liveRun = useRef<{ run: LocalRun; sawRunning: boolean; release: () => void } | undefined>(
+    undefined,
+  )
 
   useEffect(() => {
-    // A run this page did not finish is not running any more.
+    // A run no tab is running any more (this one, or another that holds its lock) is interrupted.
     void store
-      .interruptStale((id) => liveRun.current?.run.runId === id)
+      .interruptStale(async (id) => liveRun.current?.run.runId === id || (await runIsHeld(id)))
       .catch(() => {})
       .then(refreshPipelines)
     return () => store.close()
@@ -1503,46 +1512,55 @@ export const LocalStudio = ({
     }
   }, [imageProvider, keys, keyVersion])
 
-  // The question the deploy tool asks: one at a time, answered on the card.
-  const [approval, setApproval] = useState<{
-    folder: string
-    files?: string[]
-    answer: (approved: boolean, target?: PublishTarget) => void
-  }>()
+  // The questions the deploy tool asks. Deploy nodes side by side ask at the same time: they wait
+  // in line, the card shows the first and is answered for that one.
+  const [questions, setQuestions] = useState<
+    {
+      id: string
+      folder: string
+      files?: string[]
+      answer: (approved: boolean, target?: PublishTarget) => void
+    }[]
+  >([])
+  const approval = questions[0]
   const stopRef = useRef<() => void>(() => {})
-  const onApproval = useCallback(
-    (req: { toolName: string; input: unknown }) =>
+  const onApproval = useCallback<NodeToolContext['onApproval']>(
+    (req, ctx) =>
       new Promise<boolean>((resolve) => {
         const folder =
           (req.input as { folder?: unknown } | undefined)?.folder?.toString() ?? '(a folder)'
-        // Nothing approved before this answer: whatever an earlier card left is dropped.
-        gate.clear()
-        setApproval({
-          folder,
-          answer: (approved, target) => {
-            setApproval(undefined)
-            if (approved) gate.approve(target)
-            else gate.clear()
-            resolve(approved)
-            if (!approved) {
-              // Rejected: the run stops at this node, and says so.
-              setNotice(undefined)
-              setError(`Deploy was not approved: the run stopped at Deploy. Nothing was published.`)
-              stopRef.current()
-            }
+        const { id } = req
+        const drop = () => setQuestions((q) => q.filter((x) => x.id !== id))
+        setQuestions((q) => [
+          ...q,
+          {
+            id,
+            folder,
+            answer: (approved, target) => {
+              drop()
+              // For this call only: undefined takes away whatever its id had.
+              gate.approve(approved ? target : undefined, req.toolCallId)
+              resolve(approved)
+              if (!approved) {
+                // Rejected: the run stops at this node, and says so.
+                setNotice(undefined)
+                setError(
+                  `Deploy was not approved: the run stopped at Deploy. Nothing was published.`,
+                )
+                stopRef.current()
+              }
+            },
           },
-        })
+        ])
+        // The question ended without an answer (a stop): it leaves the line.
+        ctx.signal.addEventListener('abort', drop)
         // The files the card lists (what a repository would get), read from the workspace.
         const dir = deployFolder(folder)
+        const listed = (files: string[]) =>
+          setQuestions((q) => q.map((x) => (x.id === id ? { ...x, files } : x)))
         void (dir ? workspace.list(dir) : Promise.resolve([]))
-          .then((list) =>
-            setApproval((a) =>
-              a && a.folder === folder
-                ? { ...a, files: list.map((f) => f.path.slice((dir ?? '').length)).sort() }
-                : a,
-            ),
-          )
-          .catch(() => setApproval((a) => (a ? { ...a, files: [] } : a)))
+          .then((list) => listed(list.map((f) => f.path.slice((dir ?? '').length)).sort()))
+          .catch(() => listed([]))
       }),
     [gate, workspace],
   )
@@ -1697,30 +1715,25 @@ export const LocalStudio = ({
   )
   // What each node wrote into the workspace this run (fs_write, generate_image): on its card.
   const [produced, setProduced] = useState<Record<string, string[]>>({})
+  // Keeping the run as it goes failed (a full disk, a private window): said once a run.
+  const keepFailed = useRef(false)
+  const sayKeepFailed = useCallback((err: unknown) => {
+    if (keepFailed.current) return
+    keepFailed.current = true
+    setError(`This browser could not keep the run: ${errorText(err)}. The run itself goes on.`)
+  }, [])
   const snapQueue = useRef<Promise<unknown>>(Promise.resolve())
   const snapshotNow = useCallback(
     (runId: string, at: { nodeId?: string; visit?: number }) => {
       // In order, one at a time: the workspace right after the visit that finished.
       snapQueue.current = snapQueue.current
         .then(async () => {
-          const list = await workspace.list('/')
-          const files = (
-            await Promise.all(list.map(async (info) => workspace.read(info.path)))
-          ).filter((f): f is NonNullable<typeof f> => Boolean(f))
-          const before = await store.snapshots(runId)
-          await store.putSnapshot({
-            runId,
-            seq: before.length,
-            ...(at.nodeId !== undefined ? { nodeId: at.nodeId } : {}),
-            ...(at.visit !== undefined ? { visit: at.visit } : {}),
-            files,
-          })
-          const all = await store.snapshots(runId)
+          const all = await takeSnapshot(workspace, store, runId, at)
           setSnaps((m) => ({ ...m, [runId]: all }))
         })
-        .catch(() => {})
+        .catch(sayKeepFailed)
     },
-    [workspace, store],
+    [workspace, store, sayKeepFailed],
   )
   const onEvent = useCallback(
     (event: AgentEvent) => {
@@ -1764,7 +1777,7 @@ export const LocalStudio = ({
   stopRef.current = pipeline.stop
   // A question left open when the run ended (stopped, failed) is not a question any more.
   useEffect(() => {
-    if (!pipeline.isRunning) setApproval(undefined)
+    if (!pipeline.isRunning) setQuestions([])
   }, [pipeline.isRunning])
 
   // A run's end is written once the hook has folded it (it was running, it is not any more).
@@ -1802,8 +1815,10 @@ export const LocalStudio = ({
         setRuns(r)
         setOpenRun((o) => (o?.runId === ended.runId ? ended : o))
       })
-      .catch((err) => setError(errorText(err)))
-  }, [pipeline, store, onBusyChange])
+      .catch(sayKeepFailed)
+      // Let go once its end is written.
+      .finally(live.release)
+  }, [pipeline, store, onBusyChange, sayKeepFailed])
 
   // The run as it goes, after every visit: a page that closes mid-run leaves its outputs.
   useEffect(() => {
@@ -1811,10 +1826,10 @@ export const LocalStudio = ({
     if (!live || pipeline.status !== 'running' || !pipeline.visits.length) return
     const timer = setTimeout(() => {
       if (liveRun.current?.run.runId !== live.run.runId) return
-      void store.putRun({ ...live.run, state: snapshotOf(pipeline) }).catch(() => {})
+      void store.putRun({ ...live.run, state: snapshotOf(pipeline) }).catch(sayKeepFailed)
     }, 300)
     return () => clearTimeout(timer)
-  }, [pipeline.runs, pipeline.visits, store])
+  }, [pipeline.runs, pipeline.visits, store, sayKeepFailed])
 
   const startRun = async (
     request: string,
@@ -1825,6 +1840,8 @@ export const LocalStudio = ({
     setProduced({})
     if (pipeline.isRunning || liveRun.current) return undefined
     setWorkspaceCleared(false)
+    keepFailed.current = false
+    gate.clear()
     const needsDefault = (definition?.nodes ?? []).some((n) => n.model === undefined)
     if (needsDefault && !defaultModel) {
       setError(NO_MODEL)
@@ -1850,13 +1867,16 @@ export const LocalStudio = ({
         ? { startedAt: { nodeId: options.start.nodeId, fromRun: options.fromRun } }
         : {}),
     }
+    // Locked before it is written: a tab opened now sees it is live.
+    const release = await holdRun(record.runId)
     try {
       await store.putRun(record)
     } catch (err) {
+      release()
       setError(errorText(err))
       return undefined
     }
-    liveRun.current = { run: record, sawRunning: false }
+    liveRun.current = { run: record, sawRunning: false, release }
     setLastRunId(record.runId)
     onBusyChange(true)
     setRuns(await store.runs(target.name).catch(() => [record]))
@@ -1899,7 +1919,16 @@ export const LocalStudio = ({
     from: { nodeId: string; name?: string; text: string }[]
   }>()
   const runFrom = async (run: LocalRun, visit: PipelineVisitView) => {
-    if (pipeline.isRunning) return
+    if (pipeline.isRunning || liveRun.current) return
+    // Whether the run can start, BEFORE the workspace is touched: its version, and a model.
+    const kept = await store.version(run.pipeline, run.version)
+    if (!kept) return setError(`${run.pipeline} v${run.version} is not in this browser any more.`)
+    if (
+      !defaultModel &&
+      documentToDefinition(kept.document).nodes.some((n) => n.model === undefined)
+    ) {
+      return setError(NO_MODEL)
+    }
     const state = run.state
     const all = snaps[run.runId] ?? (await store.snapshots(run.runId))
     const before = snapshotBefore(all, visit)
@@ -1911,14 +1940,10 @@ export const LocalStudio = ({
     )
       return
     if (before) {
-      for (const f of await workspace.list('/')) await workspace.delete(f.path)
-      for (const f of before.files) {
-        const blob = await store.blob(f.hash)
-        if (blob)
-          await workspace.write(f.path, blob.content, {
-            mimeType: blob.mimeType,
-            encoding: blob.encoding,
-          })
+      try {
+        await restoreWorkspace(workspace, store, before)
+      } catch (err) {
+        return setError(`The workspace was not put back: ${errorText(err)}. No run was started.`)
       }
     }
     const from = (visit.inputs ?? visit.from.map((nodeId) => ({ nodeId }))).map((input) => {
@@ -2214,6 +2239,8 @@ export const LocalStudio = ({
         </div>
         {approval ? (
           <DeployCard
+            // A form of its own for every question.
+            key={approval.id}
             folder={approval.folder}
             files={approval.files}
             runId={liveId}

@@ -298,3 +298,28 @@ test('a failed push is said; the folder is still deployed here', async () => {
   assert.equal(deployed[0]!.publishError, 'api.github.com answered 401')
   assert.equal(deployed[0]!.folder, '/site/')
 })
+
+test('guard: deploy calls side by side each publish the target of their own answer only', async () => {
+  const gate = new PublishGate()
+  const sent: string[] = []
+  const tools = createDeployTools(await site(), () => {}, {
+    gate,
+    publish: async (t, f) => {
+      sent.push(t.repo)
+      return { ...t, commit: 'c', commitUrl: 'u', files: f.length }
+    },
+  })
+  const exec = execOf(tools)
+  // Both approved before either call ran: each takes what was answered for it, in any order.
+  gate.approve({ ...target(), repo: 'me/left' }, 'call-left')
+  gate.approve({ ...target(), repo: 'me/right' }, 'call-right')
+  await exec({ folder: '/site' }, { toolCallId: 'call-right' })
+  await exec({ folder: '/site' }, { toolCallId: 'call-left' })
+  assert.deepEqual(sent, ['me/right', 'me/left'])
+  // A call nobody approved a target for takes nobody else's.
+  gate.approve({ ...target(), repo: 'me/left' }, 'call-left')
+  gate.approve(undefined, 'call-browser')
+  await exec({ folder: '/site' }, { toolCallId: 'call-browser' })
+  await exec({ folder: '/site' }, { toolCallId: 'call-unasked' })
+  assert.deepEqual(sent, ['me/right', 'me/left'])
+})

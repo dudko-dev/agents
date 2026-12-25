@@ -70,7 +70,7 @@ export const createDeployTools = (
       folder: z.string().min(1).max(200).describe('The folder to publish, e.g. "/site"'),
     }),
     promptHint: '{ folder: "/site" }',
-    execute: async ({ folder }) => {
+    execute: async ({ folder }, options) => {
       const dir = deployFolder(folder)
       if (!dir) throw new Error(`deploy: "${folder}" is not a folder of the workspace`)
       const files = (await vfs.list(dir)).map((f) => f.path)
@@ -79,7 +79,7 @@ export const createDeployTools = (
       }
       // The person's choice for THIS approved call, if any (taken once: a second call without a
       // new approval publishes nothing remote).
-      const target = remote?.gate.take()
+      const target = remote?.gate.take(options?.toolCallId)
       const d: Deployment = { folder: dir, files, at: Date.now() }
       if (target && remote) {
         try {

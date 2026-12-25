@@ -27,8 +27,8 @@ const colorHint = `"${NOTE_COLORS.join('" | "')}"`
 
 /**
  * A tiny in-memory sticky-notes board plus the tools that let the agent edit
- * it. The tools mutate a ref (so they stay valid without rebuilding the agent)
- * and bump React state to re-render. `promptHint` is attached so weak local
+ * it. The board lives in a ref (so the tools stay valid without rebuilding the
+ * agent, and answer from what is there now); React state follows it to re-render. `promptHint` is attached so weak local
  * (WebLLM) models get a readable parameter hint in the prompted tool catalogue.
  */
 export const useNotesBoard = (): NotesBoard => {
@@ -36,10 +36,13 @@ export const useNotesBoard = (): NotesBoard => {
   const notesRef = useRef<Note[]>(notes)
   const idRef = useRef(1)
 
-  // Keep the ref in sync so tool closures always read the latest board.
-  notesRef.current = notes
+  // The ref first: React may run a setState updater after a tool has already answered.
+  const change = useCallback((next: (notes: Note[]) => Note[]) => {
+    notesRef.current = next(notesRef.current)
+    setNotes(notesRef.current)
+  }, [])
 
-  const clear = useCallback(() => setNotes([]), [])
+  const clear = useCallback(() => change(() => []), [change])
 
   const describeState = useCallback(() => {
     const list = notesRef.current
@@ -58,7 +61,7 @@ export const useNotesBoard = (): NotesBoard => {
           }),
           execute: async ({ text, color }) => {
             const note: Note = { id: idRef.current++, text, color: color ?? 'yellow' }
-            setNotes((prev) => [...prev, note])
+            change((prev) => [...prev, note])
             return { id: note.id }
           },
         }),
@@ -73,14 +76,13 @@ export const useNotesBoard = (): NotesBoard => {
             color: colorSchema.optional(),
           }),
           execute: async ({ id, text, color }) => {
-            let found = false
-            setNotes((prev) =>
-              prev.map((n) => {
-                if (n.id !== id) return n
-                found = true
-                return { ...n, text: text ?? n.text, color: color ?? n.color }
-              }),
-            )
+            const found = notesRef.current.some((n) => n.id === id)
+            if (found)
+              change((prev) =>
+                prev.map((n) =>
+                  n.id === id ? { ...n, text: text ?? n.text, color: color ?? n.color } : n,
+                ),
+              )
             return { ok: found }
           },
         }),
@@ -91,7 +93,7 @@ export const useNotesBoard = (): NotesBoard => {
           description: 'Remove a note from the board by id.',
           inputSchema: z.object({ id: z.number() }),
           execute: async ({ id }) => {
-            setNotes((prev) => prev.filter((n) => n.id !== id))
+            change((prev) => prev.filter((n) => n.id !== id))
             return { ok: true }
           },
         }),
@@ -109,12 +111,12 @@ export const useNotesBoard = (): NotesBoard => {
         description: 'Remove every note from the board.',
         inputSchema: z.object({}),
         execute: async () => {
-          setNotes([])
+          change(() => [])
           return { ok: true }
         },
       }),
     }),
-    [],
+    [change],
   )
 
   return { notes, tools, describeState, clear }
