@@ -1,3 +1,8 @@
+# 1.8.0 / 2026-12-25
+
+### :tada: Enhancements
+- `createAgent`: `forgetSession(sessionId, { stillGone })` clears the agent's memory of one conversation, open or not - a deleted chat; the type `ForgetSessionOptions` is exported (on `@dudko.dev/agent-web-ui` 1.12.0)
+
 # 1.7.1 / 2026-12-18
 
 ### :memo: Documentation

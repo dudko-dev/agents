@@ -1,4 +1,4 @@
-# Unreleased
+# 1.12.0 / 2026-12-25
 
 ### :tada: Enhancements
 - `AgentController.forgetSession(sessionId)`: clear the agent's memory of one conversation, open or not - a deleted chat. A run or a compaction of it under way writes the memory as it ends, so it is cleared once more after that, unless `{ stillGone }` (`ForgetSessionOptions`), asked right before, says the chat is back or cannot say. A remote controller resolves and does nothing. New label `chatNotForgotten`, in every language
@@ -10,6 +10,7 @@
 - `ChatRecordStore`: the interface of where saved chats live (`list`, `get`, `save`, `delete`, and an optional `dbName`). `ChatHistoryStore` (IndexedDB or memory) implements it and stays the default; `saveChat(store, ...)` takes any `ChatRecordStore` and calls its `save`, which is on `ChatHistoryStore` what `saveChat` did (the stored record read and the merged one written in one transaction). `isChatRecordStore(value)`. A host that keeps chats elsewhere passes its own store
 - `ChatHistoryStore` gained `save`, the method of that interface: a subclass that has a `save` of its own must rename it
 - `ChatHistoryStoreOptions.version`: the schema version of the chat database (default 1, unchanged). A host that moves its chats out of the database sets a higher one, so that a copy of the package that still opens at 1 gets `VersionError`. A version the database is already above fails with `VersionError` too; one that is not a whole number of at least 1 is a `RangeError`. `ChatHistoryStoreOptions.onBlocked` is called when that upgrade is held back by a connection that does not close on `versionchange`; the store goes on waiting
+- `draftKey(message)` and `ChatBase.draftKeys`: a message saved while its turn was written is replaced later only while the stored one at its id is still that turn - another window's, or a restored backup's, at the same id is kept
 
 ### :bug: Fixes
 - **A window's save no longer removes another window's turn when their clocks read the same, or one was set back.** `mergeChatRecord` writes a record over a stored one with a later `updatedAt` than it, and takes any other time than `ChatBase.updatedAt` for a write since (before, only a later one). A store of your own must answer the `updatedAt` it keeps

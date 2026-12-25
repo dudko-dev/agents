@@ -1,3 +1,11 @@
+# 1.10.0 / 2026-12-25
+
+### :tada: Enhancements
+- `@dudko.dev/agent/store-sqlite`, a new entry: an application's chats, messages, runs, files and their bytes, skills, lessons, memory, settings and search documents in one SQLite database, on Node's built-in `node:sqlite` (no native dependency). It is the project's storage contract, and the Dart package `dudko_agent_store_sqlite` writes the same file. `openSqliteStore({ path, blobDir?, busyTimeoutMs?, clock? })`, `store.call(operation, arguments)` (JSON in, JSON out), `store.onNotice`, a `StorageError` with a `code`; several processes may share a file on a local disk. The files are not encrypted. The agent reads or writes it only when you give it as `memory`. This entry needs Node 22.13 or newer; the rest of the package still runs on 22.6
+- Session memory, off unless set: with `config.memory` (a `ContextStore`: `load`, `append`, `replace`, `clear`) the agent keeps each conversation itself and a run needs no `history`. A run reads its session (`run({ sessionId })`, else `config.sessionId`, else `'default'`; a resumed run keeps the one it started in), adds what was asked and answered, with the action record, and compacts a session that no longer fits. `agent.compact()` takes `history` as optional now: without it, the stored session is compacted. `chooseMode` and `planGraph` read the session too. `MemoryStore` keeps sessions in the process, `PortContextStore` (from `./store-sqlite`) in the SQLite store. Helpers and graph nodes keep nothing, a pipeline node built by `nodeResolver` has a session of its own, a worker-thread subagent refuses a config with `memory`
+- `@dudko.dev/agent/search`, a new entry: search over files and chats. `SearchEngine` finds by words over pieces of a document (BM25F) and, with embedding vectors you compute, merges a ranking by meaning; in memory, no I/O, the same order of results as the web app's search. A library: nothing is mounted for the model
+- Updated dependencies: @modelcontextprotocol/client, ai
+
 # 1.9.1 / 2026-12-18
 
 ### :memo: Documentation

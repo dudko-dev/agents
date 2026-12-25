@@ -1,4 +1,4 @@
-# Unreleased
+# 1.11.0 / 2026-12-25
 
 ### :tada: Enhancements
 - **The chat is saved while it is answered**: the message as it is sent, at once what is sent or asked while the run works, finished steps at least 3 s apart; after a reload the turn is shown as interrupted and a message that had not reached the model is offered to send again
@@ -7,6 +7,10 @@
 
 ### :bug: Fixes
 - **A send made while the agent was starting no longer goes with something else.** Editing or clearing the text, adding or removing a file, or going to another chat or a new one after the press takes the press back (before, whatever the box held when the agent was ready was sent). A send made while the saved chat is still being read at the start waits for it and goes into it (with a ready agent it began a new chat)
+- **`/new` starts a new chat where chats are saved** (`history`): the chat left stays in the list, with the agent's memory of it. Before, it cleared the view and the memory but left the saved chat behind. The `composer` options take `onNewChat` / `newChatDisabled`; `reset()` does what it did and starts no new saved chat
+- **Deleting a chat now clears the agent's memory of it** (before, only the saved chat was deleted); a memory that could not be cleared is said
+- **A save no longer removes another window's turn when their clocks read the same, or one was set back**
+- The Files panel says when a file could not be deleted
 
 # 1.10.1 / 2026-12-18
 
