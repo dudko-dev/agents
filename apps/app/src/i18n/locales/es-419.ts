@@ -36,7 +36,8 @@ const es419: Catalog = {
     'El modelo no respondió con una transcripción de lo que se dijo: elige otro modelo de voz a texto en Configuración → Voz.',
   'onb.more': 'Podrás conectar más proveedores después, en la configuración.',
   'key.required': 'Completa este campo.',
-  'err.unauthorized': 'El proveedor no aceptó la clave (401). Verifica que la copiaste completa.',
+  'err.unauthorized':
+    'El proveedor no aceptó la clave ({status}). Verifica que la copiaste completa.',
   'err.rateLimited':
     'Por ahora el proveedor lo rechaza (429): demasiadas solicitudes o cuota agotada.',
   'err.noBalance':

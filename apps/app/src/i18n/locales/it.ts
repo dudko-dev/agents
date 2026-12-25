@@ -109,7 +109,7 @@ const it: Catalog = {
     'Un server su un altro computer della tua rete (http://192.168…) viene rifiutato dai browser e dalla politica di sicurezza dell’app: dagli un indirizzo https.',
   'local.help.more': 'Di più nella guida dell’app',
   'err.unauthorized':
-    'Il fornitore non ha accettato la chiave (401). Controlla di averla copiata per intero.',
+    'Il fornitore non ha accettato la chiave ({status}). Controlla di averla copiata per intero.',
   'err.forbidden': 'La chiave non ha accesso a questa risorsa (403). Controlla i suoi permessi.',
   'err.rateLimited': 'Il fornitore per ora rifiuta (429): troppe richieste, oppure quota esaurita.',
   'err.noBalance':
@@ -694,6 +694,8 @@ const it: Catalog = {
   'tune.budget': 'Budget di ragionamento (token)',
   'tune.budgetNote':
     'Anthropic e Gemini accettano un budget esatto; gli altri fornitori ragionano su Alto.',
+  'tune.budgetTooBig':
+    'Questo budget non ci sta (deve essere inferiore a {tokens}): si usa «{high}».',
   'tune.cap': 'Limite di output di una chiamata (token)',
   'tune.capNote':
     'Il massimo che una chiamata può scrivere. Una risposta o un file lungo ne richiede di più.',

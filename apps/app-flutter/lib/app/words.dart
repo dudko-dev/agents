@@ -12,7 +12,7 @@ String providerErrorText(Object error) {
   }
   final status = error.status;
   return switch (error.code) {
-    'unauthorized' => tr('err.unauthorized'),
+    'unauthorized' => tr('err.unauthorized', {'status': '${status ?? 401}'}),
     'forbidden' => tr('err.forbidden'),
     'rate-limited' => tr('err.rateLimited'),
     'no-balance' => tr('err.noBalance', {'status': '${status ?? 402}'}),

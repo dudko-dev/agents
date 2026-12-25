@@ -108,7 +108,7 @@ const tr: Catalog = {
     'Ağınızdaki başka bir bilgisayardaki sunucuyu (http://192.168…) tarayıcılar ve uygulamanın güvenlik ilkesi reddeder: ona bir https adresi verin.',
   'local.help.more': 'Uygulama kılavuzunda daha fazlası',
   'err.unauthorized':
-    'Sağlayıcı anahtarı kabul etmedi (401). Anahtarın tamamını kopyaladığınızdan emin olun.',
+    'Sağlayıcı anahtarı kabul etmedi ({status}). Anahtarın tamamını kopyaladığınızdan emin olun.',
   'err.forbidden': 'Anahtarın buna erişimi yok (403). İzinlerini denetleyin.',
   'err.rateLimited': 'Sağlayıcı şimdilik reddediyor (429): çok fazla istek var ya da kota doldu.',
   'err.noBalance':
@@ -680,6 +680,7 @@ const tr: Catalog = {
   'tune.budget': 'Düşünme bütçesi (token)',
   'tune.budgetNote':
     'Anthropic ve Gemini kesin bir bütçe alır; diğer sağlayıcılar Yüksek düzeyde düşünür.',
+  'tune.budgetTooBig': 'Bu bütçe sığmıyor ({tokens} altında olmalı): “{high}” kullanılıyor.',
   'tune.cap': 'Bir çağrının çıktı sınırı (token)',
   'tune.capNote':
     'Bir çağrının yazabileceği en fazla miktar. Uzun bir yanıt ya da dosya daha fazlasını ister.',

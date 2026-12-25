@@ -1,6 +1,6 @@
 import { memo, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { IUsage, VirtualFileSystem } from '@dudko.dev/agent-web'
-import { useLabels, type AgentLabels, type AgentLabelsOverride } from '../labels.js'
+import { defaultLabels, useLabels, type AgentLabels, type AgentLabelsOverride } from '../labels.js'
 import type {
   AppView,
   ChatAttachment,
@@ -168,13 +168,25 @@ export interface MessageListProps {
   className?: string
 }
 
-/** "in 12k · out 456 · think 120 · cached 9k · 4.2 s" for one answer. */
-export const usageLine = (usage: IUsage | undefined, durationMs?: number): string => {
+/** "in 12k · out 456 · think 120 · cached 9k · 4.2 s" for one answer, in the words of `labels`. */
+export const usageLine = (
+  usage: IUsage | undefined,
+  durationMs?: number,
+  labels: Pick<
+    AgentLabels,
+    'tokensIn' | 'tokensOut' | 'tokensThink' | 'tokensCached'
+  > = defaultLabels,
+): string => {
   const parts: string[] = []
   if (usage && usage.totalTokens > 0) {
-    parts.push(`in ${formatTokens(usage.inputTokens)}`, `out ${formatTokens(usage.outputTokens)}`)
-    if (usage.reasoningTokens) parts.push(`think ${formatTokens(usage.reasoningTokens)}`)
-    if (usage.cachedInputTokens) parts.push(`cached ${formatTokens(usage.cachedInputTokens)}`)
+    parts.push(
+      `${labels.tokensIn} ${formatTokens(usage.inputTokens)}`,
+      `${labels.tokensOut} ${formatTokens(usage.outputTokens)}`,
+    )
+    if (usage.reasoningTokens)
+      parts.push(`${labels.tokensThink} ${formatTokens(usage.reasoningTokens)}`)
+    if (usage.cachedInputTokens)
+      parts.push(`${labels.tokensCached} ${formatTokens(usage.cachedInputTokens)}`)
   }
   if (durationMs !== undefined) parts.push(formatDuration(durationMs))
   return parts.join(' · ')
@@ -517,7 +529,7 @@ const MessageColumn = memo(
         (m.graph?.run.visits.length ?? 0) > 0 ||
         (m.pending && !!liveExtra) ||
         (showDecisions && (m.decisions?.length ?? 0) > 0))
-    const usage = showUsage ? usageLine(m.usage, m.durationMs) : ''
+    const usage = showUsage ? usageLine(m.usage, m.durationMs, L) : ''
     return (
       <div className="awr-msg__col">
         {m.role === 'assistant' && m.graph && showGraph && onOpenGraph && (

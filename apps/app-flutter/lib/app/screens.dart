@@ -224,31 +224,38 @@ class AppScreen extends StatelessWidget {
     bindings: {const SingleActivator(LogicalKeyboardKey.escape): onClose ?? onBack},
     child: FocusScope(
       autofocus: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ScreenHead(title: title, onBack: onBack, onClose: onClose, maxWidth: wide ? 704 : 544),
-          Expanded(
-            child: fill == null
-                ? AppMain(wide: wide, children: [...top, ...children])
-                : Center(
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: wide ? 704 : 544),
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 28, 16, 0),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Gapped(gap: 20, children: [...top, ...children]),
-                            const SizedBox(height: 20),
-                            Expanded(child: fill!),
-                          ],
+      // The screen itself takes the focus as it opens: the shortcut above hears a key only from
+      // something focused under it.
+      child: Focus(
+        autofocus: true,
+        skipTraversal: true,
+        includeSemantics: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ScreenHead(title: title, onBack: onBack, onClose: onClose, maxWidth: wide ? 704 : 544),
+            Expanded(
+              child: fill == null
+                  ? AppMain(wide: wide, children: [...top, ...children])
+                  : Center(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: wide ? 704 : 544),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 28, 16, 0),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Gapped(gap: 20, children: [...top, ...children]),
+                              const SizedBox(height: 20),
+                              Expanded(child: fill!),
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     ),
   );

@@ -109,7 +109,7 @@ const ca: Catalog = {
     'Un servidor en un altre ordinador de la xarxa (http://192.168…) el rebutgen els navegadors i la política de seguretat de l’aplicació: doneu-li una adreça https.',
   'local.help.more': 'Més a la guia de l’aplicació',
   'err.unauthorized':
-    'El proveïdor no ha acceptat la clau (401). Comprova que l’has copiada sencera.',
+    'El proveïdor no ha acceptat la clau ({status}). Comprova que l’has copiada sencera.',
   'err.forbidden': 'La clau no hi té accés (403). Revisa’n els permisos.',
   'err.rateLimited':
     'De moment el proveïdor ho rebutja (429): massa sol·licituds o quota esgotada.',
@@ -697,6 +697,8 @@ const ca: Catalog = {
   'tune.budget': 'Pressupost de raonament (tokens)',
   'tune.budgetNote':
     'Anthropic i Gemini accepten un pressupost exacte; els altres proveïdors raonen en Alt.',
+  'tune.budgetTooBig':
+    'Aquest pressupost no hi cap (ha de ser inferior a {tokens}): s’utilitza «{high}».',
   'tune.cap': 'Límit de sortida d’una crida (tokens)',
   'tune.capNote':
     'El màxim que pot escriure una crida. Una resposta o un fitxer llarg en necessita més.',

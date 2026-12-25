@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+- **An MCP server that could not be reached can be tried again by itself**: give `McpServers` the
+  new `retryAfter` (`mcpRetryAfter`: after 5 s, 15 s, 1 min, then every 5 min). `retryFailed()`
+  tries at once, for example when the app comes back to the front.
+- A server's card has switches for its skills and its apps (`McpServers.setSkills`, `setApps`), and
+  the "Add a server" form closes once the server is added.
+- **A server added without authorization that asks for one has a Sign in button** on its card
+  (`McpServers.canSignIn`); before, only Remove helped. The sign-in is kept once it worked.
+- The model chip's menu is as tall as on the web, so the models are in sight under the thinking
+  levels.
+- Esc closes the files over a narrow chat opened by their button.
+- **An attached file keeps its name in any script.** Letters other than Latin became `_`; a name
+  over 80 characters lost its extension.
+- `/think` with a level the model does not have keeps the text and says which levels there are.
+  `SlashCommand.accepts` does the same for a host's own command.
+
 ## 0.7.1
 
 _2026-12-25_

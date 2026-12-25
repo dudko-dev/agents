@@ -109,7 +109,7 @@ const nb: Catalog = {
     'En server på en annen datamaskin i nettverket (http://192.168…) avvises av nettlesere og av appens sikkerhetspolicy: gi den en https-adresse.',
   'local.help.more': 'Mer i appens veiledning',
   'err.unauthorized':
-    'Leverandøren godtok ikke nøkkelen (401). Sjekk at hele nøkkelen ble kopiert.',
+    'Leverandøren godtok ikke nøkkelen ({status}). Sjekk at hele nøkkelen ble kopiert.',
   'err.forbidden': 'Nøkkelen har ikke tilgang til dette (403). Sjekk tillatelsene dens.',
   'err.rateLimited':
     'Leverandøren avviser foreløpig (429): for mange forespørsler, eller kvoten er brukt opp.',
@@ -685,6 +685,7 @@ const nb: Catalog = {
   'tune.budget': 'Tenkebudsjett (tokener)',
   'tune.budgetNote':
     'Anthropic og Gemini tar et nøyaktig budsjett; andre leverandører tenker på Høy.',
+  'tune.budgetTooBig': 'Dette budsjettet er for stort (det må være under {tokens}): {high} brukes.',
   'tune.cap': 'Utdatatak for ett kall (tokener)',
   'tune.capNote': 'Det meste ett kall kan skrive. Et langt svar eller en lang fil trenger mer.',
   'tune.capAuto': 'Auto: omtrent {answer} for et svar og {step} for et steg (en del av vinduet).',

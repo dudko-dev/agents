@@ -28,10 +28,10 @@ const _tokenBudgets = [0, 20000, 50000, 100000, 250000];
 const _toolCallCaps = [0, 5, 10, 25, 50];
 const _windows = [4096, 8000, 32000, 128000, 1000000];
 
-/// 4096 -> 4k, 32768 -> 32k, 128000 -> 128k (the web panel's rule).
+/// 4096 -> 4k, 32768 -> 32k, 128000 -> 128k (the web panel's rule), 1048576 -> 1M.
 String shortTokens(int n) {
   if (n >= 1000000) {
-    final m = n / 1000000;
+    final m = (n / 100000).round() / 10;
     return '${m == m.roundToDouble() ? m.round() : m}M';
   }
   return '${n % 1024 == 0 ? n ~/ 1024 : (n / 1000).round()}k';
@@ -64,7 +64,11 @@ class AgentSettingsPanel extends StatefulWidget {
     this.showMcpApps = true,
     this.semantic,
     this.decisions,
+    this.runWindow,
   });
+
+  /// The window of the roles the run is on, from their listing (null: [model]'s own).
+  final int? runWindow;
 
   /// "Search by meaning", under the index's switch while the index is on (null: not offered).
   final Widget? semantic;
@@ -421,7 +425,7 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
   Widget _loop(BuildContext context) {
     final s = _s;
     final labels = AgentLabels.of(context);
-    final modelWindow = widget.model.contextWindow;
+    final modelWindow = widget.runWindow ?? widget.model.contextWindow;
     final columns = MediaQuery.sizeOf(context).width < 480 ? 1 : 2;
     final thinking = Field(
       label: tr('tune.thinking'),
@@ -430,19 +434,19 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
         semanticLabel: tr('tune.thinking'),
         value: s.thinking,
         options: [
-          for (final c in settingsThinkingChoices) SelectOption(c, c == 'off' ? 'default' : c),
+          for (final c in settingsThinkingChoices) SelectOption(c, labels.t('thinking.$c')),
         ],
         onChanged: (v) => _set('thinking', v),
       ),
     );
     Widget number(String key, String label, int value, int max) => Field(
       label: label,
-      child: TextBox(
-        key: ValueKey('input-$key'),
-        semanticLabel: label,
-        number: true,
-        value: '$value',
-        onChanged: (v) => _set(key, (int.tryParse(v) ?? 1).clamp(1, max)),
+      child: _NumberBox(
+        boxKey: ValueKey('input-$key'),
+        label: label,
+        value: value,
+        max: max,
+        onChanged: (v) => _set(key, v),
       ),
     );
     return Gapped(
@@ -640,4 +644,60 @@ class FieldGrid extends StatelessWidget {
     }
     return Gapped(gap: 8, children: rows);
   }
+}
+
+/// A whole number from 1 to [max]. A number that fits is saved as it is typed; an empty field, or
+/// one that does not fit, stays as typed until it is left: then it is the nearest number that
+/// fits, or, empty, what it was.
+class _NumberBox extends StatefulWidget {
+  const _NumberBox({
+    required this.boxKey,
+    required this.label,
+    required this.value,
+    required this.max,
+    required this.onChanged,
+  });
+  final Key boxKey;
+  final String label;
+  final int value;
+  final int max;
+  final ValueChanged<int> onChanged;
+
+  @override
+  State<_NumberBox> createState() => _NumberBoxState();
+}
+
+class _NumberBoxState extends State<_NumberBox> {
+  String? _draft;
+  late int _before = widget.value;
+
+  void _focus(bool on) {
+    if (on) {
+      _before = widget.value;
+      return;
+    }
+    final draft = _draft;
+    if (draft == null) return;
+    setState(() => _draft = null);
+    final next = (int.tryParse(draft.trim()) ?? _before).clamp(1, widget.max);
+    if (next != widget.value) widget.onChanged(next);
+  }
+
+  @override
+  Widget build(BuildContext context) => Focus(
+    canRequestFocus: false,
+    skipTraversal: true,
+    onFocusChange: _focus,
+    child: TextBox(
+      key: widget.boxKey,
+      semanticLabel: widget.label,
+      number: true,
+      value: _draft ?? '${widget.value}',
+      onChanged: (v) {
+        setState(() => _draft = v);
+        final n = int.tryParse(v.trim());
+        if (n != null && n >= 1 && n <= widget.max) widget.onChanged(n);
+      },
+    ),
+  );
 }

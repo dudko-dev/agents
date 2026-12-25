@@ -122,7 +122,8 @@ export const en = {
   'local.help.more': 'More in the app’s guide',
 
   // ── errors, in words ──
-  'err.unauthorized': 'The provider did not accept the key (401). Check that it was copied whole.',
+  'err.unauthorized':
+    'The provider did not accept the key ({status}). Check that it was copied whole.',
   'err.forbidden': 'The key has no access to this (403). Check its permissions.',
   'err.rateLimited':
     'The provider refused for now (429): too many requests, or the quota is used up.',
@@ -701,6 +702,7 @@ export const en = {
   'tune.optBudget': 'A token budget',
   'tune.budget': 'Thinking budget (tokens)',
   'tune.budgetNote': 'Anthropic and Gemini take an exact budget; other providers think at High.',
+  'tune.budgetTooBig': 'This budget does not fit (it must be under {tokens}): {high} is used.',
   'tune.cap': 'Output cap of one call (tokens)',
   'tune.capNote': 'The most one call may write. A long answer or file needs more.',
   'tune.capAuto':

@@ -16,6 +16,9 @@ void main() {
     test('checkNumber: separators ignored, whole numbers within the bounds', () {
       expect(checkNumber('window', '50,000').value, 50000);
       expect(checkNumber('window', '1 000 000').value, 1000000);
+      // Not 25: a separator only between groups of three digits.
+      expect(checkNumber('window', '2.5').error, 'number');
+      expect(checkNumber('window', '20.480').value, 20480);
       expect(checkNumber('window', 'lots').error, 'number');
       expect(checkNumber('window', '-5').error, 'number');
       expect(checkNumber('window', '1.5e9').error, 'number');

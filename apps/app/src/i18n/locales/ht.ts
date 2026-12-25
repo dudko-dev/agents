@@ -107,7 +107,7 @@ const ht: Catalog = {
   'local.help.lan':
     'Navigatè yo ak politik sekirite aplikasyon an refize yon sèvè sou yon lòt òdinatè nan rezo w (http://192.168…): ba li yon adrès https.',
   'local.help.more': 'Plis nan gid aplikasyon an',
-  'err.unauthorized': 'Founisè a pa aksepte kle a (401). Verifye ou kopye l nèt.',
+  'err.unauthorized': 'Founisè a pa aksepte kle a ({status}). Verifye ou kopye l nèt.',
   'err.forbidden': 'Kle a pa gen aksè nan sa (403). Verifye pèmisyon li yo.',
   'err.rateLimited': 'Founisè a refize pou kounye a (429): twòp demann, oswa kota a fini.',
   'err.noBalance':
@@ -669,6 +669,7 @@ const ht: Catalog = {
   'tune.budget': 'Bidjè refleksyon (token)',
   'tune.budgetNote':
     'Anthropic ak Gemini pran yon bidjè egzak; lòt founisè yo reflechi nan nivo Wo.',
+  'tune.budgetTooBig': 'Bidjè sa a twò gwo (li dwe anba {tokens}): yo sèvi ak «{high}».',
   'tune.cap': 'Limit sòti yon apèl (token)',
   'tune.capNote': 'Pi plis yon apèl ka ekri. Yon repons oswa yon fichye long bezwen plis.',
   'tune.capAuto':

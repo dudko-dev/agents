@@ -2,6 +2,12 @@
 
 ### :tada: Enhancements
 - `McpAppsConnectionLike` may say whether a server is connected (`isConnected`) and when that changes (`subscribe`). Both are optional
+- `SlashCommand.accepts`: a command says which text it can take. Text it refuses is not run: the box stays and the notice says what to type
+- Labels `tokensIn`, `tokensOut`, `tokensThink`, `tokensCached`: the words of an answer's usage line, in every language of the package
+
+### :bug: Fixes
+- **An attached file keeps its name in any script.** Letters other than Latin became `_`, so the model was told `/attachments/_.csv`; a name over 80 characters lost its extension
+- `sendUndelivered` gives the promise of the run it starts, so a host can follow it like `run`
 
 # 1.13.0 / 2026-12-25
 

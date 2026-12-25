@@ -363,6 +363,14 @@ int _skillCountOf(ConnectedMcp c) {
   return 0;
 }
 
+/// The waits an app can give [McpServers.retryAfter]: soon, then less and less often.
+const mcpRetryAfter = [
+  Duration(seconds: 5),
+  Duration(seconds: 15),
+  Duration(minutes: 1),
+  Duration(minutes: 5),
+];
+
 /// The person's MCP servers: their connections, tools, rules, secrets and questions.
 class McpServers extends ChangeNotifier {
   McpServers({
@@ -383,6 +391,7 @@ class McpServers extends ChangeNotifier {
     this.signInSheet,
     this.loopbackTimeout = const Duration(minutes: 5),
     bool? appsSupported,
+    this.retryAfter = const [],
   }) : loopbackSignIn = loopbackSignIn ?? false,
        systemBrowser = systemBrowser ?? launchSystemBrowser,
        _appsSupported = appsSupported,
@@ -419,6 +428,11 @@ class McpServers extends ChangeNotifier {
   /// The servers' questions: on unless null (then a server cannot ask).
   final McpElicitationOptions? elicitation;
   final int? connectTimeoutMs;
+
+  /// A server that could not be reached is tried again by itself after these waits, the last one
+  /// repeated ([mcpRetryAfter] is a good start). Empty, the default: only by [reconnect] and
+  /// [retryFailed].
+  final List<Duration> retryAfter;
   final void Function(String level, String message)? onLog;
 
   /// Enterprise-managed authorization (ID-JAG): builds a server's provider. Without it a server
@@ -433,6 +447,8 @@ class McpServers extends ChangeNotifier {
   final _changed = <String>{};
   // How many connects each server has had begun: only the last one's connection is kept.
   final _attempts = <String, int>{};
+  final _failures = <String, int>{};
+  final _retries = <String, Timer>{};
   late final ElicitationQueue _questions;
   bool _disposed = false;
   int _version = 0;
@@ -612,6 +628,7 @@ class McpServers extends ChangeNotifier {
   }
 
   Future<void> _close(String name) async {
+    _retries.remove(name)?.cancel();
     final c = _connections.remove(name);
     _changed.remove(name);
     if (c != null) await c.close();
@@ -630,6 +647,33 @@ class McpServers extends ChangeNotifier {
       _views[name] = McpServerView(spec: _specs[name]!, status: McpServerStatus.off);
       _touch();
     }
+  }
+
+  /// Its apps on or off ([McpServerSpec.apps]), and its skills ([McpServerSpec.skills]): asked of
+  /// the server as it connects, so it is connected again.
+  Future<void> setApps(String name, bool on) => _setParts(name, (s) => s.copyWith(apps: on));
+  Future<void> setSkills(String name, bool on) =>
+      _setParts(name, (s) => s.copyWith(skills: on, skillsDynamic: on && s.skillsDynamic));
+
+  Future<void> _setParts(String name, McpServerSpec Function(McpServerSpec) change) async {
+    final spec = _specs[name];
+    if (spec == null) return;
+    final next = _specs[name] = change(spec);
+    final view = _views[name];
+    if (view != null) {
+      _views[name] = McpServerView(
+        spec: next,
+        status: view.status,
+        error: view.error,
+        tools: view.tools,
+        protocol: view.protocol,
+        hasHeaders: view.hasHeaders,
+        skillCount: view.skillCount,
+      );
+    }
+    await _saveList();
+    _touch();
+    if (next.enabled) await _connect(next);
   }
 
   /// The person's rule for one tool (null: the consent mode decides).
@@ -663,6 +707,28 @@ class McpServers extends ChangeNotifier {
   Future<void> reconnect(String name) async {
     final spec = _specs[name];
     if (spec != null && spec.enabled) await _connect(spec);
+  }
+
+  /// Try every server that is on and could not be reached again now: the app came back to the
+  /// front, the network returned.
+  Future<void> retryFailed() => Future.wait([
+    for (final s in [..._specs.values])
+      if (s.enabled && _views[s.name]?.status == McpServerStatus.error) _connect(s),
+  ]);
+
+  void _retryLater(String name) {
+    if (retryAfter.isEmpty || _disposed) return;
+    final failed = _failures[name] ?? 0;
+    _failures[name] = failed + 1;
+    _retries.remove(name)?.cancel();
+    _retries[name] = Timer(
+      retryAfter[failed < retryAfter.length ? failed : retryAfter.length - 1],
+      () {
+        final spec = _specs[name];
+        if (_disposed || spec == null || !spec.enabled) return;
+        if (_views[name]?.status == McpServerStatus.error) unawaited(_connect(spec));
+      },
+    );
   }
 
   /// Read a server's tools again in place (after `changed` named it).
@@ -781,7 +847,9 @@ class McpServers extends ChangeNotifier {
         error: result.error,
         hasHeaders: hasHeaders,
       );
+      if (!result.needsAuthorization) _retryLater(spec.name);
     } else {
+      _failures.remove(spec.name);
       _connections[spec.name] = c;
       _views[spec.name] = McpServerView(
         spec: _specs[spec.name]!,
@@ -795,14 +863,30 @@ class McpServers extends ChangeNotifier {
     _touch();
   }
 
+  /// Whether [signIn] can be offered for [name]: its authorization is a sign-in, or it was added
+  /// without any and the server asks for one.
+  bool canSignIn(String name) {
+    final spec = _specs[name];
+    return switch (spec?.auth) {
+      McpAuthKind.oauth => true,
+      McpAuthKind.none =>
+        _views[name]?.status == McpServerStatus.needsAuthorization &&
+            mcpServerUrlProblem(spec!.url, McpAuthKind.oauth) == null,
+      _ => false,
+    };
+  }
+
   /// The OAuth round trip for [name]: the authorization page in the platform's browser, the
   /// address it came back to checked (state, issuer) and the code exchanged, then a reconnect.
   /// Throws what went wrong (a refusal, a mismatch); the person's browser is the only one asked.
   Future<void> signIn(String name) async {
-    final spec = _specs[name];
-    if (spec == null || spec.auth != McpAuthKind.oauth) {
+    var spec = _specs[name];
+    if (spec == null || !canSignIn(name)) {
       throw StateError('MCP server "$name" does not sign in with OAuth');
     }
+    // Added without authorization, and the server asks for one: a sign-in that worked is kept.
+    final asked = spec.auth == McpAuthKind.none;
+    if (asked) spec = spec.copyWith(auth: McpAuthKind.oauth);
     final provider = _providerOf(spec);
     final client = httpClient ?? http.Client();
     try {
@@ -823,6 +907,13 @@ class McpServers extends ChangeNotifier {
       }
     } finally {
       if (httpClient == null) client.close();
+    }
+    if (asked) {
+      // Removed, or given another address, while the page was open: nothing to change.
+      final now = _specs[name];
+      if (now == null || now.url != spec.url) return;
+      spec = _specs[name] = now.copyWith(auth: McpAuthKind.oauth);
+      await _saveList();
     }
     await _connect(spec);
   }
@@ -896,6 +987,10 @@ class McpServers extends ChangeNotifier {
     if (_disposed) return;
     _disposed = true;
     _questions.dispose();
+    for (final t in _retries.values) {
+      t.cancel();
+    }
+    _retries.clear();
     for (final c in _connections.values) {
       unawaited(c.close());
     }

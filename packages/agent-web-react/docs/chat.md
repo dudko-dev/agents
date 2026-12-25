@@ -2778,6 +2778,7 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
   `subagents` *(fn: n)*, `skillsUsed` *(fn: names)*, `answerThoughts`, `answerStopped` (in place of
   the answer of a run stopped before it wrote any), `answerInterrupted` (under an answer whose run
   was cut off while it was written), `stepThoughts`, `usageTitle`,
+  `tokensIn`, `tokensOut`, `tokensThink`, `tokensCached` (the words of an answer's usage line),
   `attachments`, `planned`, `replanned` *(fn: mode, reason)*, `failed`, `toolUnfinished` (a tool
   call of such an answer that had no result), `toolCostTitle`.
 - **A chat that could not be saved:** `chatUnsaved` *(map by `full` / `outdated` / `other`)*,

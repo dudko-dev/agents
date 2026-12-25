@@ -19,7 +19,8 @@ export type AgentLabelKey = keyof typeof en
 
 /**
  * The keys `labelsFromCatalog` does not read yet (`more` in `catalogs/en.ts`): the words of parts
- * another front end draws from the catalogs. Optional in a host's own catalog.
+ * another front end draws from the catalogs. Optional in a host's own catalog. (The usage line's
+ * words - `tokensIn` and its three neighbours - are read when there, English's when not.)
  */
 export type AgentLabelMoreKey = keyof typeof more
 

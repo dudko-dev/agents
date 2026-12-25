@@ -100,13 +100,19 @@ export const BOUNDS = {
 
 export type NumberField = keyof typeof BOUNDS
 
+/** A thinking budget must stay under this: the call's output cap, and half the window. */
+export const budgetRoom = (cap: number | undefined, window: number | undefined): number =>
+  Math.min(cap ?? Infinity, window ? Math.floor(window / 2) : Infinity)
+
 /** A typed number, checked: the value, or why it is refused (not a whole number, out of bounds). */
 export const checkNumber = (
   field: NumberField,
   text: string,
 ): { value: number } | { error: 'number' | 'range'; min: number; max: number } => {
   const { min, max } = BOUNDS[field]
-  const raw = text.replace(/[\s_.,'’]/g, '')
+  const typed = text.trim()
+  // Digit groups only ("200 000", "1,000,000"): "2.5" is not 25.
+  const raw = /^\d{1,3}(?:[\s_.,'’]\d{3})+$/.test(typed) ? typed.replace(/\D/g, '') : typed
   if (!/^\d{1,10}$/.test(raw)) return { error: 'number', min, max }
   const value = Number(raw)
   return value >= min && value <= max ? { value } : { error: 'range', min, max }
@@ -392,7 +398,7 @@ export const tuneConfig = (
         )
           choice = 'high'
         if (typeof choice === 'object') {
-          const room = Math.min(cap ?? Infinity, window ? Math.floor(window / 2) : Infinity)
+          const room = budgetRoom(cap, window)
           if (choice.budget >= room) {
             notes.push({
               kind: 'budget',

@@ -109,7 +109,7 @@ const sv: Catalog = {
     'En server på en annan dator i ditt nätverk (http://192.168…) nekas av webbläsare och av appens säkerhetspolicy: ge den en https-adress.',
   'local.help.more': 'Mer i appens guide',
   'err.unauthorized':
-    'Leverantören godtog inte nyckeln (401). Kontrollera att hela nyckeln kom med.',
+    'Leverantören godtog inte nyckeln ({status}). Kontrollera att hela nyckeln kom med.',
   'err.forbidden': 'Nyckeln har inte åtkomst till detta (403). Kontrollera dess behörigheter.',
   'err.rateLimited':
     'Leverantören nekar just nu (429): för många förfrågningar eller slut på kvoten.',
@@ -687,6 +687,8 @@ const sv: Catalog = {
   'tune.optBudget': 'En tokenbudget',
   'tune.budget': 'Tänkbudget (token)',
   'tune.budgetNote': 'Anthropic och Gemini tar en exakt budget; andra leverantörer tänker på Hög.',
+  'tune.budgetTooBig':
+    'Den här budgeten får inte plats (den måste vara under {tokens}): {high} används.',
   'tune.cap': 'Utdatatak för ett anrop (token)',
   'tune.capNote': 'Det mesta ett anrop får skriva. Ett långt svar eller en lång fil behöver mer.',
   'tune.capAuto': 'Auto: cirka {answer} för ett svar och {step} för ett steg (en del av fönstret).',

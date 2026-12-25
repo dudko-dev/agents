@@ -110,7 +110,7 @@ const de: Catalog = {
     'Einen Server auf einem anderen Computer Ihres Netzwerks (http://192.168…) lehnen Browser und die Sicherheitsrichtlinie der App ab: Geben Sie ihm eine https-Adresse.',
   'local.help.more': 'Mehr in der Anleitung der App',
   'err.unauthorized':
-    'Der Anbieter hat den Schlüssel nicht akzeptiert (401). Prüfen Sie, ob er vollständig kopiert wurde.',
+    'Der Anbieter hat den Schlüssel nicht akzeptiert ({status}). Prüfen Sie, ob er vollständig kopiert wurde.',
   'err.forbidden': 'Der Schlüssel hat dafür keine Berechtigung (403). Prüfen Sie seine Rechte.',
   'err.rateLimited':
     'Der Anbieter lehnt gerade ab (429): zu viele Anfragen oder das Kontingent ist aufgebraucht.',
@@ -704,6 +704,8 @@ const de: Catalog = {
   'tune.budget': 'Denkbudget (Tokens)',
   'tune.budgetNote':
     'Anthropic und Gemini nehmen ein genaues Budget; andere Anbieter denken auf Hoch.',
+  'tune.budgetTooBig':
+    'Dieses Budget passt nicht (es muss unter {tokens} liegen): „{high}“ wird verwendet.',
   'tune.cap': 'Ausgabegrenze eines Aufrufs (Tokens)',
   'tune.capNote':
     'Das Meiste, was ein Aufruf schreiben darf. Eine lange Antwort oder Datei braucht mehr.',

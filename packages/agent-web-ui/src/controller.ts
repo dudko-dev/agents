@@ -295,7 +295,7 @@ export interface AgentControllerActions {
    */
   forgetSkill: (name: string) => Promise<boolean>
   /** Send the `undelivered` messages (a stopped run's leftovers) as a new message. */
-  sendUndelivered: () => void
+  sendUndelivered: () => void | Promise<unknown>
   /** Drop the `undelivered` messages. */
   discardUndelivered: () => void
   /**
@@ -906,13 +906,13 @@ export const createAgentController = (
     if (watch?.state.running) void watch.stop()
   }
   const stopSubagent = (id: string): boolean => control?.stopSubagent(id) ?? false
-  const sendUndelivered = (): void => {
+  const sendUndelivered = (): void | Promise<unknown> => {
     const texts = state.undelivered
     // (A run that is under way or still winding down takes no other: the words stay offered.)
     if (disposed || abort || texts.length === 0) return
     owed.delete(sessionId)
     dispatch({ type: 'undelivered', texts: [], settle: true })
-    void run(texts.join('\n\n'))
+    return run(texts.join('\n\n'))
   }
   const discardUndelivered = (): void => {
     owed.delete(sessionId)

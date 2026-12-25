@@ -15,6 +15,7 @@ import {
   commandExampleTitle,
   commandNeedsText,
   commandNeedsTextNotice,
+  attachmentFileName,
   commandWithExample,
   commandPickAction,
   commandSubmitIntent,
@@ -114,6 +115,10 @@ test('a command that needs text: picked, it is put in the box; an empty Enter sa
   // An attachment is not the text an action needs: it still says what to type.
   assert.equal(enter(required, '', true), 'needs-text')
   assert.equal(enter(required, 'plan a trip'), 'run')
+  // Text the command cannot take is never dropped in silence: the box stays, the notice says what.
+  const level: SlashCommand = { ...required, accepts: (args) => args === 'high' }
+  assert.equal(enter(level, 'high'), 'run')
+  assert.equal(enter(level, 'banana'), 'needs-text')
   assert.equal(enter(prefix, ''), 'needs-text')
   assert.equal(enter(prefix, '', true), 'send')
   assert.equal(enter(prefix, 'e4 or d4?'), 'send')
@@ -987,4 +992,14 @@ test('labels: the steering texts have defaults, and where a note landed can be o
   assert.equal(L.noteAt.step, 'вы сказали, после шага')
   assert.equal(L.noteAt.round, defaultLabels.noteAt.round, 'the others are kept')
   assert.equal(L.noteAt.final, defaultLabels.noteAt.final)
+})
+
+test("an attachment's file name keeps letters of any script and its extension", () => {
+  assert.equal(attachmentFileName('отчёт за декабрь.csv'), 'отчёт_за_декабрь.csv')
+  assert.equal(attachmentFileName('契約 書.pdf'), '契約_書.pdf')
+  assert.equal(attachmentFileName('a/b\\c?.txt'), 'a_b_c_.txt')
+  const long = attachmentFileName(`${'ж'.repeat(200)}.xlsx`)
+  assert.equal([...long].length, 80)
+  assert.ok(long.endsWith('ж.xlsx'))
+  assert.equal(attachmentFileName(''), 'file')
 })

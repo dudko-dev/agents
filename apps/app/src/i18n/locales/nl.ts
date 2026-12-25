@@ -108,7 +108,7 @@ const nl: Catalog = {
     'Een server op een andere computer in je netwerk (http://192.168…) wordt geweigerd door browsers en door het beveiligingsbeleid van de app: geef hem een https-adres.',
   'local.help.more': 'Meer in de handleiding van de app',
   'err.unauthorized':
-    'De aanbieder accepteerde de sleutel niet (401). Controleer of je hem helemaal hebt gekopieerd.',
+    'De aanbieder accepteerde de sleutel niet ({status}). Controleer of je hem helemaal hebt gekopieerd.',
   'err.forbidden': 'De sleutel heeft hier geen toegang toe (403). Controleer de rechten ervan.',
   'err.rateLimited': 'De aanbieder weigert voorlopig (429): te veel verzoeken of het tegoed is op.',
   'err.noBalance':
@@ -692,6 +692,8 @@ const nl: Catalog = {
   'tune.budget': 'Denkbudget (tokens)',
   'tune.budgetNote':
     'Anthropic en Gemini nemen een exact budget; andere aanbieders denken op Hoog.',
+  'tune.budgetTooBig':
+    'Dit budget past niet (het moet onder {tokens} blijven): {high} wordt gebruikt.',
   'tune.cap': 'Uitvoerlimiet van één aanroep (tokens)',
   'tune.capNote':
     'Het meeste dat één aanroep mag schrijven. Een lang antwoord of bestand heeft meer nodig.',

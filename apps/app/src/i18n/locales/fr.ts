@@ -110,7 +110,7 @@ const fr: Catalog = {
     'Un serveur sur un autre ordinateur de votre réseau (http://192.168…) est refusé par les navigateurs et par la politique de sécurité de l’application : donnez-lui une adresse https.',
   'local.help.more': 'Plus dans le guide de l’application',
   'err.unauthorized':
-    'Le fournisseur a refusé la clé (401). Vérifiez qu’elle a été copiée en entier.',
+    'Le fournisseur a refusé la clé ({status}). Vérifiez qu’elle a été copiée en entier.',
   'err.forbidden': 'La clé n’a pas accès à cette ressource (403). Vérifiez ses autorisations.',
   'err.rateLimited':
     'Le fournisseur refuse pour l’instant (429) : trop de requêtes, ou quota épuisé.',
@@ -707,6 +707,8 @@ const fr: Catalog = {
   'tune.budget': 'Budget de réflexion (jetons)',
   'tune.budgetNote':
     'Anthropic et Gemini acceptent un budget exact ; les autres fournisseurs réfléchissent au niveau Élevée.',
+  'tune.budgetTooBig':
+    'Ce budget ne tient pas (il doit être inférieur à {tokens}) : « {high} » est utilisé.',
   'tune.cap': 'Plafond de sortie d’un appel (jetons)',
   'tune.capNote':
     'Le maximum qu’un appel peut écrire. Une longue réponse ou un long fichier en demande plus.',

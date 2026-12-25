@@ -48,6 +48,11 @@ export interface AgentLabels {
   answerInterrupted: string
   stepThoughts: string
   usageTitle: string
+  /** The short words of that line, each before its number: "in 12k · out 456 · think 120". */
+  tokensIn: string
+  tokensOut: string
+  tokensThink: string
+  tokensCached: string
   attachments: string
   planned: string
   replanned: (mode: string, reason: string) => string
@@ -874,6 +879,10 @@ export const defaultLabels: AgentLabels = {
   answerInterrupted: 'Interrupted before the answer was finished.',
   stepThoughts: 'Thoughts',
   usageTitle: 'Tokens this answer spent, by kind',
+  tokensIn: 'in',
+  tokensOut: 'out',
+  tokensThink: 'think',
+  tokensCached: 'cached',
   attachments: 'Attachments',
   planned: 'Plan',
   replanned: (mode, reason) => `Replanned (${mode}): ${reason}`,

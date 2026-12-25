@@ -129,7 +129,14 @@ interface Live {
   tools?: AgentToolSet
   /** Every tool of its listing (`ConnectedMcp.listed`), while it is connected. */
   listed?: McpListedView[]
+  /** When it was last tried, how many tries in a row failed, and the next one (`retryLater`). */
+  triedAt?: number
+  failures?: number
+  retry?: ReturnType<typeof setTimeout>
 }
+
+/** The wait before a server that could not be reached is tried again: longer each time. */
+export const MCP_RETRY_MS = [5_000, 15_000, 60_000, 300_000] as const
 
 /** The app's own tools a server's rule may never name (exact names; servers' carry `__`). */
 const RESERVED = new Set(Object.keys(CONSENT_RULES))
@@ -298,6 +305,7 @@ export class McpManager {
   start(): Promise<void> {
     return (this.started ??= (async () => {
       this.followOtherTabs()
+      this.retryWhenBack()
       const back = takeOAuthReturn()
       if (back) await this.finishSignIn(back)
       await Promise.all(
@@ -306,6 +314,44 @@ export class McpManager {
           .map((r) => this.connect(r.id)),
       )
     })())
+  }
+
+  /**
+   * A server that could not be reached is tried again by itself: soon after, then less and less
+   * often while the page is on screen, and at once when the device is online again or the person
+   * comes back to the page. (One that waits for a sign-in is the person's to connect.)
+   */
+  private retryWhenBack(): void {
+    if (typeof document === 'undefined') return
+    const now = () => {
+      if (document.visibilityState === 'visible') this.retryFailed()
+    }
+    window.addEventListener('online', now)
+    document.addEventListener('visibilitychange', now)
+  }
+
+  /** Every server that is on and could not be reached, tried again now. */
+  retryFailed(): void {
+    for (const record of this.records)
+      if (record.enabled && this.views.get(record.id)?.status === 'error') {
+        const l = this.liveOf(record.id)
+        // Not a storm: a server tried less than this ago keeps its own next try.
+        if (Date.now() - (l.triedAt ?? 0) < MCP_RETRY_MS[0]) continue
+        void this.connect(record.id)
+      }
+  }
+
+  private retryLater(id: string): void {
+    const l = this.liveOf(id)
+    const wait = MCP_RETRY_MS[Math.min(l.failures ?? 0, MCP_RETRY_MS.length - 1)]
+    l.failures = (l.failures ?? 0) + 1
+    const epoch = l.epoch
+    l.retry = setTimeout(() => {
+      if (l.epoch !== epoch || this.views.get(id)?.status !== 'error') return
+      // Out of sight: tried when the person comes back (`retryWhenBack`).
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return
+      if (this.records.find((r) => r.id === id)?.enabled) void this.connect(id)
+    }, wait)
   }
 
   /**
@@ -424,6 +470,7 @@ export class McpManager {
     const server = l.server
     if (server) this.questions.cancel((q) => q.server === server)
     l.epoch += 1
+    clearTimeout(l.retry)
     const open = l.connection
     const had = Boolean(l.tools)
     l.connection = undefined
@@ -440,11 +487,14 @@ export class McpManager {
     await this.close(id)
     const l = this.liveOf(id)
     const epoch = ++l.epoch
+    l.triedAt = Date.now()
     const current = () => l.epoch === epoch && this.records.some((r) => r.id === id)
     this.setView(id, { status: 'connecting', tools: [] })
     const trace = newTrace()
     const fail = (problem: McpProblem) => {
-      if (current()) this.setView(id, { status: 'error', tools: [], problem })
+      if (!current()) return
+      this.setView(id, { status: 'error', tools: [], problem })
+      this.retryLater(id)
     }
     try {
       const provider = record.auth === 'oauth' ? this.provider(record) : undefined
@@ -496,6 +546,7 @@ export class McpManager {
           this.problemOf(record, trace, result?.needsAuthorization === true, result?.error),
         )
       }
+      l.failures = 0
       l.connection = connection
       l.server = record.name
       this.takeListing(id, connection)

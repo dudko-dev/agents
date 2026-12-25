@@ -108,7 +108,7 @@ const pl: Catalog = {
     'Serwer na innym komputerze w Twojej sieci (http://192.168…) odrzucają przeglądarki i polityka bezpieczeństwa aplikacji: nadaj mu adres https.',
   'local.help.more': 'Więcej w przewodniku aplikacji',
   'err.unauthorized':
-    'Dostawca nie przyjął klucza (401). Sprawdź, czy został skopiowany w całości.',
+    'Dostawca nie przyjął klucza ({status}). Sprawdź, czy został skopiowany w całości.',
   'err.forbidden': 'Klucz nie ma do tego dostępu (403). Sprawdź jego uprawnienia.',
   'err.rateLimited': 'Dostawca na razie odmawia (429): za dużo żądań albo wyczerpany limit.',
   'err.noBalance':
@@ -690,6 +690,8 @@ const pl: Catalog = {
   'tune.budget': 'Budżet myślenia (tokeny)',
   'tune.budgetNote':
     'Anthropic i Gemini przyjmują dokładny budżet; inni dostawcy myślą na poziomie Wysoki.',
+  'tune.budgetTooBig':
+    'Ten budżet się nie mieści (musi być poniżej {tokens}): używane jest „{high}”.',
   'tune.cap': 'Limit odpowiedzi jednego wywołania (tokeny)',
   'tune.capNote':
     'Najwięcej, ile może napisać jedno wywołanie. Długa odpowiedź lub plik potrzebuje więcej.',

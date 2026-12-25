@@ -109,7 +109,7 @@ const ro: Catalog = {
     'Un server de pe alt computer din rețeaua ta (http://192.168…) este refuzat de browsere și de politica de securitate a aplicației: dă-i o adresă https.',
   'local.help.more': 'Mai multe în ghidul aplicației',
   'err.unauthorized':
-    'Furnizorul nu a acceptat cheia (401). Verificați dacă a fost copiată întreagă.',
+    'Furnizorul nu a acceptat cheia ({status}). Verificați dacă a fost copiată întreagă.',
   'err.forbidden': 'Cheia nu are acces la aceasta (403). Verificați-i permisiunile.',
   'err.rateLimited': 'Furnizorul refuză deocamdată (429): prea multe cereri sau cota s-a epuizat.',
   'err.noBalance':
@@ -694,6 +694,8 @@ const ro: Catalog = {
   'tune.budget': 'Buget de gândire (tokeni)',
   'tune.budgetNote':
     'Anthropic și Gemini acceptă un buget exact; ceilalți furnizori gândesc la Ridicată.',
+  'tune.budgetTooBig':
+    'Acest buget nu încape (trebuie să fie sub {tokens}): se folosește „{high}”.',
   'tune.cap': 'Limita de ieșire a unui apel (tokeni)',
   'tune.capNote': 'Cel mult cât poate scrie un apel. Un răspuns sau un fișier lung cere mai mult.',
   'tune.capAuto':

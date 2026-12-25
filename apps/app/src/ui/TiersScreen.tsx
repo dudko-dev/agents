@@ -66,6 +66,11 @@ export const fallbackText = (
   return t('tiers.fallback', { model: known?.label ?? id, provider: PROVIDERS[provider].label })
 }
 
+/** The chat's one model in words (its id when no list has it). */
+const singleLabel = (single: RoleModel, listings: readonly ProviderListing[]): string =>
+  listings.find((l) => l.provider === single.provider)?.models.find((m) => m.id === single.id)
+    ?.label ?? single.id
+
 const optionLabel = (m: ModelInfo) => (m.label === m.id ? m.id : `${m.label} · ${m.id}`)
 
 /** A role's choice as the value of its `<select>`; '' is Auto. */
@@ -136,6 +141,7 @@ export const TiersScreen = ({
   onAcross,
   onContinue,
   onTune,
+  single,
 }: {
   /** The provider the screen was opened for (after its key was connected, or from its row). */
   provider: ProviderId
@@ -151,6 +157,8 @@ export const TiersScreen = ({
   onContinue: () => void
   /** A model's fine settings (its window, thinking, cap, tools): absent, no link. */
   onTune?: (provider: ProviderId, model: string) => void
+  /** The one model the chat is set to: the roles wait for Auto, and the screen says so. */
+  single?: RoleModel
 }) => {
   const { t, locale } = useI18n()
   const base = useId()
@@ -184,6 +192,11 @@ export const TiersScreen = ({
       <p className="lead">
         {several ? t('tiers.leadAll') : t('tiers.lead', { provider: PROVIDERS[provider].label })}
       </p>
+      {single && (
+        <p className="note" role="status" data-testid="tiers-single">
+          {t('tiers.single', { model: singleLabel(single, listings) })}
+        </p>
+      )}
       {several && (
         <div className="card across" data-testid="across">
           <div className="across__row">
@@ -314,6 +327,7 @@ export const ProviderModelsScreen = ({
   onRoles,
   onContinue,
   onTune,
+  single,
 }: {
   provider: ProviderId
   /** The roles in use (Auto - or Auto across providers - with the choices on top). */
@@ -327,6 +341,8 @@ export const ProviderModelsScreen = ({
   onContinue: () => void
   /** A model's fine settings (its window, thinking, cap, tools): absent, no link. */
   onTune?: (provider: ProviderId, model: string) => void
+  /** The one model the chat is set to: the roles wait for Auto, and the screen says so. */
+  single?: RoleModel
 }) => {
   const { t, locale } = useI18n()
   const base = useId()
@@ -346,6 +362,11 @@ export const ProviderModelsScreen = ({
   return (
     <section className="tiers" aria-label={t('tiers.providerTitle', { provider: label })}>
       <p className="lead">{t('tiers.providerLead', { provider: label })}</p>
+      {single && (
+        <p className="note" role="status" data-testid="tiers-single">
+          {t('tiers.single', { model: singleLabel(single, listings) })}
+        </p>
+      )}
       <div className="tiers__roles">
         <button type="button" className="btn" onClick={onRoles}>
           {t('tiers.allRoles')}
@@ -362,7 +383,7 @@ export const ProviderModelsScreen = ({
                   {t(TIER_TEXT[tier][0])}
                 </label>
                 <span className="tier__hint">{t(TIER_TEXT[tier][1])}</span>
-                {!elsewhere && (
+                {!elsewhere && !single && (
                   <span className="badge badge--accent tier__here">{t('tiers.inUseHere')}</span>
                 )}
               </div>

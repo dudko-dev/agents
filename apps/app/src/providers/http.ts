@@ -62,6 +62,14 @@ export const readJsonCapped = async (res: Response, max = MAX_LISTING_BYTES): Pr
 
 const isOnline = (): boolean => typeof navigator === 'undefined' || navigator.onLine !== false
 
+/** Whether a refusal's body says that the KEY is wrong. Nothing of the body goes further. */
+const saysWrongKey = async (res: Response): Promise<boolean> => {
+  const body = await readJsonCapped(res, 64 * 1024).catch(() => undefined)
+  return /"API_KEY_INVALID"|API key not valid|(incorrect|invalid) API key/i.test(
+    JSON.stringify(body) ?? '',
+  )
+}
+
 /**
  * One request of a listing or a key check, with the failure said as a ProviderError: no answer
  * (the network, or offline), an HTTP status, a body too large or not JSON. Redirects are
@@ -78,7 +86,12 @@ export const requestJson = async (
   } catch {
     throw errorOfFailedRequest(isOnline())
   }
-  if (!res.ok) throw errorOfStatus(res.status)
+  if (!res.ok) {
+    // Google and xAI answer a key they do not know with 400, not 401: only the body says so.
+    if (res.status === 400 && (await saysWrongKey(res)))
+      throw new ProviderError('unauthorized', res.status)
+    throw errorOfStatus(res.status)
+  }
   return readJsonCapped(res)
 }
 

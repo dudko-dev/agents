@@ -12,6 +12,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:developer' as developer;
+import 'dart:math' as math;
 
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
@@ -459,6 +460,7 @@ class DemoAppState extends State<DemoApp> {
     _lifecycle = AppLifecycleListener(
       onResume: () {
         if (_loaded && _deps.listOnOpen) _refreshOld();
+        if (_loaded) unawaited(_deps.mcp.retryFailed());
       },
     );
     _deps.mcp.addListener(_changed);
@@ -533,6 +535,7 @@ class DemoAppState extends State<DemoApp> {
     if (backend != null) {
       _connectServer(backend, ask: o['ask']);
     } else {
+      _leaveKeyless();
       _apply();
     }
     if (o['mcp'] != null) WidgetsBinding.instance.addPostFrameCallback((_) => _openMcp());
@@ -662,6 +665,7 @@ class DemoAppState extends State<DemoApp> {
       choices: _listings.choices,
       across: across,
       nameOf: _nameOf,
+      single: singleRolePicks(listings, _listings.chatModel) == null ? null : _listings.chatModel,
     );
   }
 
@@ -952,6 +956,7 @@ class DemoAppState extends State<DemoApp> {
     final saved = await _readKeys();
     if (!mounted) return;
     setState(() => _savedKeys = saved);
+    _leaveKeyless();
     // A new key under the same ref: the agent is built again with it.
     _built = '';
     _apply();
@@ -961,6 +966,32 @@ class DemoAppState extends State<DemoApp> {
         unawaited(_refresh(p).catchError((Object _) {}));
       }
     }
+  }
+
+  /// The chat is on a provider whose key is gone (removed here, or missing from the vault): the
+  /// next connected one answers from now on, as in the web app - and with none left the agent
+  /// that still holds the old key is let go, never asked again.
+  void _leaveKeyless() {
+    final m = _model;
+    if (m.runtime != ModelRuntime.cloud || !m.listed) return;
+    final connected = _cloudConnected;
+    if (connected.contains(_inUseId(m))) return;
+    final next = _providers.where((p) => connected.contains(p.id)).firstOrNull;
+    if (next != null) {
+      _useProvider(next);
+      return;
+    }
+    final old = _controller;
+    if (old is! LocalAgentController || _activeId == null) return;
+    old.removeListener(_controllerChanged);
+    setState(() {
+      _controller = null;
+      _source = null;
+      _activeId = null;
+      _built = '';
+      _pending = false;
+    });
+    old.dispose();
   }
 
   void _embeddingModelChanged() {
@@ -996,6 +1027,10 @@ class DemoAppState extends State<DemoApp> {
     _savedKeys ?? const {},
     modelWindow: _model.runtime == ModelRuntime.device ? _loader?.contextWindow : null,
     deviceDecisions: _deps.decisionModel?.status.ready ?? false,
+    stageProviders: switch (_roles) {
+      final roles? => {for (final t in tiers) roles[t].provider},
+      null => null,
+    },
   );
 
   /// The model as the core takes it - or null while there is nothing to talk to (no key yet, no
@@ -1098,7 +1133,7 @@ class DemoAppState extends State<DemoApp> {
     final provider = resolveSearchProvider(
       enabled: _settings.webSearch,
       chosen: _settings.searchProvider.isEmpty ? null : _settings.searchProvider,
-      operator: _inUse?.id,
+      operator: _ownProvider,
       connected: _cloudConnected,
     );
     if (provider == null) return null;
@@ -1217,7 +1252,7 @@ class DemoAppState extends State<DemoApp> {
     final provider = resolveImageProvider(
       enabled: _settings.imageGeneration,
       chosen: _settings.imageProvider.isEmpty ? null : _settings.imageProvider,
-      operator: _inUse?.id,
+      operator: _ownProvider,
       connected: _cloudConnected,
     );
     if (provider == null) return null;
@@ -1317,7 +1352,7 @@ class DemoAppState extends State<DemoApp> {
     final provider = resolveVoiceProvider(
       kind: 'transcription',
       chosen: _settings.sttProvider.isEmpty ? null : _settings.sttProvider,
-      operator: _inUse?.id,
+      operator: _ownProvider,
       connected: _cloudConnected,
     );
     if (provider == null) return null;
@@ -1339,7 +1374,7 @@ class DemoAppState extends State<DemoApp> {
     final provider = resolveVoiceProvider(
       kind: 'speech',
       chosen: _settings.ttsProvider.isEmpty ? null : _settings.ttsProvider,
-      operator: _inUse?.id,
+      operator: _ownProvider,
       connected: _cloudConnected,
     );
     if (provider == null) return null;
@@ -1948,8 +1983,11 @@ class DemoAppState extends State<DemoApp> {
     final answering = _answeringOn(model);
     final options = <ComposerModelOption>[];
     String? value;
-    String label = model.short;
-    String shortLabel = model.short;
+    // Your own server: the model typed for it, not the row's name in the list ("Any model").
+    String label = model.customEndpoint
+        ? (modelSpecOf(model, _choice)?.model ?? model.short)
+        : model.short;
+    String shortLabel = label;
     if (input != null) {
       final several = input.several;
       final operator = input.connected.contains(_inUseId(model))
@@ -2247,6 +2285,16 @@ class DemoAppState extends State<DemoApp> {
       if (p.modelsIn(_options).any((o) => o.id == m.id)) return p;
     }
     return null;
+  }
+
+  /// "The chat's own" provider, for what follows it while the person chose none (web search,
+  /// pictures, the voice): the one the chat is on, if it answers - else the one that plans and
+  /// answers (the roles, or the model chosen in the menu, may all be on another).
+  String? get _ownProvider {
+    final own = _inUse?.id;
+    final roles = _stillOn == null ? _roles : null;
+    if (roles == null || tiers.any((t) => roles[t].provider == own)) return own;
+    return roles.smart.provider;
   }
 
   void _open2(AppScreenEntry entry) => setState(() => _stack = [..._stack, entry]);
@@ -2940,7 +2988,7 @@ class DemoAppState extends State<DemoApp> {
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 SizedBox(
-                  width: 84,
+                  width: _tierWidth(context),
                   child: Text(tierName(t), style: look.text(size: 14, color: look.muted)),
                 ),
                 Expanded(
@@ -2998,6 +3046,24 @@ class DemoAppState extends State<DemoApp> {
     );
   }
 
+  /// The width of the roles' names: the longest of them in this language and text size (the app's
+  /// `dl.picks` column), so none is broken inside a word.
+  double _tierWidth(BuildContext context) {
+    final style = DefaultTextStyle.of(context).style.merge(DemoLook.read(context).text(size: 14));
+    var width = 84.0;
+    for (final t in tiers) {
+      final painter = TextPainter(
+        text: TextSpan(text: tierName(t), style: style),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1,
+      )..layout();
+      width = math.max(width, painter.width.ceilToDouble() + 8);
+      painter.dispose();
+    }
+    return math.min(width, MediaQuery.sizeOf(context).width * 0.45);
+  }
+
   /// A connected provider's card in Settings → Models: its own three and its "Models".
   Widget _providerCard(BuildContext context, String provider, RolesInput input) {
     final look = DemoLook.read(context);
@@ -3014,7 +3080,7 @@ class DemoAppState extends State<DemoApp> {
               Row(
                 children: [
                   SizedBox(
-                    width: 84,
+                    width: _tierWidth(context),
                     child: Text(tierName(t), style: look.text(size: 14, color: look.muted)),
                   ),
                   Expanded(child: Text(own[t].model.label, style: look.text(size: 14))),
@@ -3107,13 +3173,13 @@ class DemoAppState extends State<DemoApp> {
     final stt = resolveVoiceProvider(
       kind: 'transcription',
       chosen: s.sttProvider.isEmpty ? null : s.sttProvider,
-      operator: _inUse?.id,
+      operator: _ownProvider,
       connected: _cloudConnected,
     );
     final tts = resolveVoiceProvider(
       kind: 'speech',
       chosen: s.ttsProvider.isEmpty ? null : s.ttsProvider,
-      operator: _inUse?.id,
+      operator: _ownProvider,
       connected: _cloudConnected,
     );
     final engine = _deps.speechEngine;
@@ -3200,6 +3266,13 @@ class DemoAppState extends State<DemoApp> {
       onReset: _reset,
       model: _model,
       effect: _effect,
+      runWindow: switch (_roles) {
+        final r? => switch (windowOfModels([r.smart.model, r.medium.model, r.cheap.model])) {
+          > 0 && final window => window,
+          _ => null,
+        },
+        null => null,
+      },
       credentials: _keys,
       savedKeys: _savedKeys,
       onKeyChange: () => unawaited(_keysChanged()),
@@ -3235,7 +3308,7 @@ class DemoAppState extends State<DemoApp> {
     final device = _deps.embeddingModel;
     final provider = on || (saved == deviceProvider && device != null)
         ? saved
-        : resolveEmbeddingProvider(chosen: saved, operator: _inUse?.id, connected: connected);
+        : resolveEmbeddingProvider(chosen: saved, operator: _ownProvider, connected: connected);
     // Read the files and chats once when the section is shown, never at each build.
     return _WhenShown(
       enabled: _settings.localSearch,
@@ -3415,7 +3488,7 @@ class DemoAppState extends State<DemoApp> {
         final provider = resolveSearchProvider(
           enabled: true,
           chosen: _settings.searchProvider.isEmpty ? null : _settings.searchProvider,
-          operator: _inUse?.id,
+          operator: _ownProvider,
           connected: connected,
         );
         return [
@@ -3438,7 +3511,7 @@ class DemoAppState extends State<DemoApp> {
             : resolveImageProvider(
                 enabled: _settings.imageGeneration,
                 chosen: _settings.imageProvider.isEmpty ? null : _settings.imageProvider,
-                operator: _inUse?.id,
+                operator: _ownProvider,
                 connected: _cloudConnected,
               );
         return [

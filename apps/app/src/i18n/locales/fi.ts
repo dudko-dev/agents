@@ -108,7 +108,8 @@ const fi: Catalog = {
   'local.help.lan':
     'Selaimet ja sovelluksen tietoturvakäytäntö hylkäävät palvelimen verkon toisella koneella (http://192.168…): anna sille https-osoite.',
   'local.help.more': 'Lisää sovelluksen oppaassa',
-  'err.unauthorized': 'Tarjoaja ei hyväksynyt avainta (401). Tarkista, että kopioit sen kokonaan.',
+  'err.unauthorized':
+    'Tarjoaja ei hyväksynyt avainta ({status}). Tarkista, että kopioit sen kokonaan.',
   'err.forbidden': 'Avaimella ei ole pääsyä tähän (403). Tarkista sen oikeudet.',
   'err.rateLimited':
     'Tarjoaja kieltäytyy toistaiseksi (429): liikaa pyyntöjä tai kiintiö on käytetty.',
@@ -687,6 +688,8 @@ const fi: Catalog = {
   'tune.budget': 'Ajattelubudjetti (tokenia)',
   'tune.budgetNote':
     'Anthropic ja Gemini ottavat tarkan budjetin; muut palveluntarjoajat ajattelevat tasolla Korkea.',
+  'tune.budgetTooBig':
+    'Tämä budjetti ei mahdu (sen on oltava alle {tokens}): käytetään tasoa {high}.',
   'tune.cap': 'Yhden kutsun tulosteraja (tokenia)',
   'tune.capNote':
     'Enintään se, mitä yksi kutsu saa kirjoittaa. Pitkä vastaus tai tiedosto tarvitsee enemmän.',

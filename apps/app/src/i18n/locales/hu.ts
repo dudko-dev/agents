@@ -108,7 +108,7 @@ const hu: Catalog = {
     'A hálózat egy másik gépén futó szervert (http://192.168…) a böngészők és az alkalmazás biztonsági szabályzata is elutasítja: adjon neki https-címet.',
   'local.help.more': 'Bővebben az alkalmazás útmutatójában',
   'err.unauthorized':
-    'A szolgáltató nem fogadta el a kulcsot (401). Ellenőrizze, hogy teljes egészében másolta-e.',
+    'A szolgáltató nem fogadta el a kulcsot ({status}). Ellenőrizze, hogy teljes egészében másolta-e.',
   'err.forbidden': 'A kulcsnak nincs ehhez hozzáférése (403). Ellenőrizze a jogosultságait.',
   'err.rateLimited':
     'A szolgáltató egyelőre elutasítja (429): túl sok kérés, vagy elfogyott a kvóta.',
@@ -692,6 +692,8 @@ const hu: Catalog = {
   'tune.budget': 'Gondolkodási keret (token)',
   'tune.budgetNote':
     'Az Anthropic és a Gemini pontos keretet fogad; a többi szolgáltató Magas szinten gondolkodik.',
+  'tune.budgetTooBig':
+    'Ez a keret nem fér el ({tokens} alatt kell lennie): „{high}” lesz használva.',
   'tune.cap': 'Egy hívás kimeneti korlátja (token)',
   'tune.capNote': 'A legtöbb, amit egy hívás írhat. Egy hosszú válasz vagy fájl többet igényel.',
   'tune.capAuto':

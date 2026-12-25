@@ -2,6 +2,15 @@
 
 The extension's own versions (`manifest.json`), newest first. Not published on the site.
 
+## Unreleased
+
+- **Settings no longer stop an answer** on its way, and a message or files not sent yet are still
+  there when you come back. The same for Back.
+- **An MCP server that was off when the extension opened connects by itself** once it is up.
+- **A wrong Google key is said to be wrong**, not "try again later".
+- Attached files keep their names in any language.
+- With one model chosen for the chat, the Models screens no longer show others as in use.
+
 ## 1.6.1 / 2026-12-25
 
 - **"All models…" in the chat's menu opens every model of every connected provider**, with a search:

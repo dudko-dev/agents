@@ -108,7 +108,8 @@ const cs: Catalog = {
   'local.help.lan':
     'Server na jiném počítači ve vaší síti (http://192.168…) odmítají prohlížeče i bezpečnostní zásady aplikace: dejte mu adresu https.',
   'local.help.more': 'Více v průvodci aplikací',
-  'err.unauthorized': 'Poskytovatel klíč nepřijal (401). Zkontrolujte, že je zkopírovaný celý.',
+  'err.unauthorized':
+    'Poskytovatel klíč nepřijal ({status}). Zkontrolujte, že je zkopírovaný celý.',
   'err.forbidden': 'Klíč k tomu nemá přístup (403). Zkontrolujte jeho oprávnění.',
   'err.rateLimited':
     'Poskytovatel zatím odmítá (429): příliš mnoho požadavků nebo vyčerpaná kvóta.',
@@ -688,6 +689,7 @@ const cs: Catalog = {
   'tune.budget': 'Rozpočet na přemýšlení (tokeny)',
   'tune.budgetNote':
     'Anthropic a Gemini berou přesný rozpočet; ostatní poskytovatelé přemýšlejí na Vysoká.',
+  'tune.budgetTooBig': 'Tento rozpočet se nevejde (musí být pod {tokens}): použije se „{high}“.',
   'tune.cap': 'Strop výstupu jednoho volání (tokeny)',
   'tune.capNote': 'Nejvíc, co smí jedno volání napsat. Dlouhá odpověď nebo soubor potřebuje víc.',
   'tune.capAuto': 'Auto: asi {answer} na odpověď a {step} na krok (podíl okna).',

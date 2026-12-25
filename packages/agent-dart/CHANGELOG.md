@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **A key that Google or xAI does not know is said to be wrong.** They answer 400, not 401;
+  `listModels` threw `server` ("try again later") and now throws `unauthorized`.
+- `acrossPicks`: a role's reason is never "the same as" a role of another provider.
+
 ## 0.3.1
 
 _2026-12-25_

@@ -6,6 +6,7 @@ import type { TuneFocus } from '../nav.ts'
 import { PROVIDERS } from '../providers/registry.ts'
 import type { ModelInfo, ProviderId } from '../providers/types.ts'
 import {
+  budgetRoom,
   canSetWindow,
   canThink,
   thinkingSetting,
@@ -75,6 +76,11 @@ const ModelTuneScreen = ({
       stage,
       window,
     ).tokens
+  // As `tunedConfig` decides it: a budget with no room is asked as High.
+  const room = budgetRoom(
+    tuning.outputCap === undefined ? undefined : Math.min(tuning.outputCap, window),
+    window,
+  )
   const answerCap = capOf('synthesizer')
   const stepCap = capOf('executor')
   const capAuto =
@@ -155,6 +161,11 @@ const ModelTuneScreen = ({
                 auto={t('tune.budgetNote')}
                 value={tuning.thinking.budget}
                 onSave={(budget) => onTune({ thinking: budget ? { budget } : 'high' })}
+                clamped={
+                  tuning.thinking.budget >= room
+                    ? t('tune.budgetTooBig', { tokens: tokens(room), high: t('tune.optHigh') })
+                    : undefined
+                }
               />
             )}
           </>
