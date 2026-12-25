@@ -72,8 +72,10 @@ class DemoProvider {
     ],
   };
 
-  /// The connect screen's title (`key.title`: "Connect {provider}").
-  String get connectTitle => tr('key.title', {'provider': name});
+  /// The connect screen's title (`key.title`: "Connect {provider}"); what is no provider is
+  /// called by its name alone ("Chat on this device").
+  String get connectTitle =>
+      kind == ProviderKind.cloud ? tr('key.title', {'provider': name}) : name;
 }
 
 ModelOption? modelOf(String id) {

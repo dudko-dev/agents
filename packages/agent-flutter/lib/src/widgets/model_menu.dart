@@ -4,6 +4,8 @@
 // every model, grouped by vendor, pinned and recent first (the app's `ModelPicker`, on the ported
 // `model_search.dart`), a lazily built list.
 
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../composer/composer_logic.dart';
@@ -207,6 +209,8 @@ class ModelThinkingChip extends StatelessWidget {
     }
     return ChatMenuAnchor(
       menuKey: const ValueKey('model-menu'),
+      // As on the web: the models are in sight under the thinking levels.
+      maxHeight: math.min(MediaQuery.sizeOf(context).height * 0.6, 420),
       semanticLabel: title,
       builder: (context, open, toggle) => ToolbarChip(
         key: key,

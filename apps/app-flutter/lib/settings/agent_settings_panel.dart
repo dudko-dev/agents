@@ -28,10 +28,10 @@ const _tokenBudgets = [0, 20000, 50000, 100000, 250000];
 const _toolCallCaps = [0, 5, 10, 25, 50];
 const _windows = [4096, 8000, 32000, 128000, 1000000];
 
-/// 4096 -> 4k, 32768 -> 32k, 128000 -> 128k (the web panel's rule).
+/// 4096 -> 4k, 32768 -> 32k, 128000 -> 128k (the web panel's rule), 1048576 -> 1M.
 String shortTokens(int n) {
   if (n >= 1000000) {
-    final m = n / 1000000;
+    final m = (n / 100000).round() / 10;
     return '${m == m.roundToDouble() ? m.round() : m}M';
   }
   return '${n % 1024 == 0 ? n ~/ 1024 : (n / 1000).round()}k';

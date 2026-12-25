@@ -1624,6 +1624,16 @@ void main() {
     await h.keys.saveKey(ref: 'anthropic', providerType: 'anthropic', apiKey: 'test-anthropic');
     final app = await pumpApp(tester, h);
     final across = h.config;
+    // With an address and a model typed, the chip names that model, not the list's "Any model".
+    app.openSettings('providers');
+    await settle(tester);
+    await tap(tester, find.byKey(const ValueKey('connect-own-server')).first);
+    expect(find.text('Your server (OpenAI-compatible)'), findsOneWidget);
+    await type(tester, 'own-server', 'http://127.0.0.1:9/v1');
+    await type(tester, 'model-id', 'qwen3:8b');
+    await tap(tester, find.byKey(const ValueKey('connect-use')));
+    expect(app.choice.id, ownServerModelOptionId);
+    expect(chatOf(tester).model!.label, 'qwen3:8b');
     final one = chatOf(
       tester,
     ).model!.options.firstWhere((o) => parseQuickId(o.id)?.kind == 'model');

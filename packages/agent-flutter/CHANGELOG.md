@@ -9,6 +9,8 @@
   the "Add a server" form closes once the server is added.
 - **A server added without authorization that asks for one has a Sign in button** on its card
   (`McpServers.canSignIn`); before, only Remove helped. The sign-in is kept once it worked.
+- The model chip's menu is as tall as on the web, so the models are in sight under the thinking
+  levels.
 - Esc closes the files over a narrow chat opened by their button.
 - **An attached file keeps its name in any script.** Letters other than Latin became `_`; a name
   over 80 characters lost its extension.
