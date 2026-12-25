@@ -96,7 +96,165 @@ void main() {
     expect(sw.elapsed, lessThan(const Duration(seconds: 5)));
   });
 
+  nestedLists();
   hostileShapes();
+}
+
+/// Nested lists of every shape: any indent, any marker, wrapped lines, blank and stray lines. The
+/// same documents as agent-web-ui's `tests/markdown.test.ts` (same seed, same draws).
+List<String> _nestedDocuments(int count) {
+  var seed = 20261225;
+  int random(int n) {
+    seed = (seed * 48271) % 2147483647;
+    return seed % n;
+  }
+
+  String pick(List<String> of) => of[random(of.length)];
+  return List.generate(count, (_) {
+    var word = 0;
+    String words() => List.generate(1 + random(2), (_) => 'w${++word}').join(' ');
+    return List.generate(1 + random(14), (_) {
+      final kind = random(20);
+      final indent = ' ' * random(12);
+      if (kind == 0) return '';
+      if (kind == 1) return words();
+      if (kind == 2) return indent + pick(['## ', '##', '- - -', '***', '---', '> ', '|--|']);
+      if (kind < 7) return ' $indent${words()}';
+      final marker = pick(['-', '*', '+', '1.', '7)']);
+      return '$indent$marker ${words()}';
+    }).join('\n');
+  });
+}
+
+void nestedLists() {
+  group('nested lists', () {
+    /// An item as its words, with the items under it.
+    List<Object> tree(Map<Object?, Object?> list) => [
+      for (final it in (list['items']! as List<Object?>).cast<Map<Object?, Object?>>())
+        () {
+          final words = markdownPlainText([
+            {'t': 'p', 'c': it['c']},
+          ]).trim();
+          final sub = it['sub'] as Map<Object?, Object?>?;
+          return sub == null ? words as Object : [words, tree(sub)];
+        }(),
+    ];
+    List<Object> lists(String doc) => [for (final list in parseMarkdown(doc)) tree(list)];
+
+    test('an item indented less than the first one under the same item is its sibling', () {
+      expect(lists('- a\n    - b\n  - c'), [
+        [
+          [
+            'a',
+            ['b', 'c'],
+          ],
+        ],
+      ]);
+      expect(lists('- a\n      - b\n   - c\n- d'), [
+        [
+          [
+            'a',
+            ['b', 'c'],
+          ],
+          'd',
+        ],
+      ]);
+    });
+
+    test('bulleted and numbered items under one item are all kept, as one list of the first '
+        'kind', () {
+      expect(lists('- a\n   - x\n   1. y'), [
+        [
+          [
+            'a',
+            ['x', 'y'],
+          ],
+        ],
+      ]);
+      final list = parseMarkdown('1. a\n   1. x\n      - deep\n   - y\n   2. z\n2. b').single;
+      expect(tree(list), [
+        [
+          'a',
+          [
+            [
+              'x',
+              ['deep'],
+            ],
+            'y',
+            'z',
+          ],
+        ],
+        'b',
+      ]);
+      final first = (list['items']! as List<Object?>).first! as Map<Object?, Object?>;
+      expect((first['sub']! as Map<Object?, Object?>)['ordered'], isTrue);
+    });
+
+    test('a wrapped line stays with the item above it, and the items after it are kept', () {
+      expect(lists('- a\n  - b\n    more of b\n  - c\n tail of c\n- d'), [
+        [
+          [
+            'a',
+            ['b\nmore of b', 'c\ntail of c'],
+          ],
+          'd',
+        ],
+      ]);
+    });
+
+    test('a line under an item that reads as a rule, a heading or a table is kept as words', () {
+      expect(lists('- a\n  - - -\n  - b'), [
+        [
+          [
+            'a',
+            ['- -', 'b'],
+          ],
+        ],
+      ]);
+      expect(lists('- a\n  - b\n    ## \n  - c'), [
+        [
+          [
+            'a',
+            ['b\n##', 'c'],
+          ],
+        ],
+      ]);
+      expect(lists('- a\n  - b | c\n  |--|--|\n  - d'), [
+        [
+          [
+            'a',
+            ['b | c\n|--|--|', 'd'],
+          ],
+        ],
+      ]);
+    });
+
+    final word = RegExp(r'w\d*');
+    List<String> wordsIn(String text) => [for (final m in word.allMatches(text)) m[0]!];
+    List<String> wordsOf(List<Map<String, Object?>> blocks) => [
+      for (final r in _runs(blocks))
+        if (r['t'] == 'text') ...wordsIn(r['v']! as String),
+    ];
+
+    test('random nested lists: the words of every line are in the tree, in order', () {
+      for (final doc in _nestedDocuments(5000)) {
+        expect(wordsOf(parseMarkdown(doc)), wordsIn(doc), reason: jsonEncode(doc));
+      }
+    });
+
+    test('random nested lists while written: no prefix loses a word', () {
+      for (final doc in _nestedDocuments(400)) {
+        for (var at = 1; at <= doc.length; at++) {
+          final text = doc.substring(0, at);
+          expect(
+            wordsOf(parseMarkdownStreamingText(text)),
+            wordsIn(text),
+            reason: jsonEncode(text),
+          );
+        }
+      }
+    });
+  });
 }
 
 // A few KB of each of these froze the app: a pattern that tried a run of blanks or marks from every
@@ -130,6 +288,7 @@ final _shapes = <String, String Function(int)>{
   'emphasis openers and closers': (n) => _fill('*_~~**__ a', n),
   'short lines of one paragraph': (n) => _fill('a\n', n),
   'many table rows': (n) => '|a|\n|-|\n${_fill('|x|\n', n)}',
+  'mixed items under one item': (n) => '- a\n${_fill('  - b\n  1. c\n   d\n', n)}',
 };
 
 void hostileShapes() {
