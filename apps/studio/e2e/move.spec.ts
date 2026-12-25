@@ -159,10 +159,10 @@ test('no room: the Studio says so, works on the old data, and moves it later', a
   await studio(page)
   await expect(banner(page)).toContainText('MB free')
   await expect(banner(page)).toHaveAttribute('data-problem', 'no-room')
-  expect(await versions(page)).toMatchObject({
-    'agent-studio-local': 4,
-    'agent-studio-files': 3,
-  })
+  // The old store opens its database after the page is drawn.
+  await expect
+    .poll(() => versions(page))
+    .toMatchObject({ 'agent-studio-local': 4, 'agent-studio-files': 3 })
   expect((await versions(page))['agent-studio-store']).toBeUndefined()
 
   const [download] = await Promise.all([
