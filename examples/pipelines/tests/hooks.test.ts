@@ -29,8 +29,9 @@ const doc = {
   edges: [],
 }
 
-const setup = async (env: Record<string, string> = {}) => {
+const setup = async (env: Record<string, string> = {}, failPutFile?: () => boolean) => {
   const api = testApi({
+    ...(failPutFile ? { failPutFile } : {}),
     env: {
       PIPELINE_HOOK_DEPLOYS: HOOK,
       PIPELINE_HOOK_UPLOADS: FILE_HOOK,
@@ -236,6 +237,21 @@ test("a file trigger: the file in the run's workspace, read by the run-file tool
   // A file is added only before the run starts.
   const late = await host.putFile({ name: 'x', type: 't', size: 1, sha256: '0', base64: 'eA==' })
   assert.equal(late.ok, false)
+})
+
+test('guard: a file that could not be stored ends the run failed, not queued (503, no detail)', async () => {
+  const api = await setup({}, () => true)
+  const r = await call(api, '/v1/hooks/uploads', { token: FILE_HOOK, body: 'a,b\n' })
+  assert.equal(r.status, 503)
+  const body = await r.text()
+  assert.match(body, /start_failed/)
+  assert.doesNotMatch(body, /internal detail/)
+  const runs = (await api.json('/v1/runs')).body.runs
+  assert.equal(runs.length, 1)
+  assert.equal(runs[0].status, 'failed')
+  assert.equal((await api.json(`/v1/runs/${runs[0].runId}`)).body.run.status, 'failed')
+  assert.deepEqual(api.started, [], 'no attempt was started without its file')
+  assert.ok(api.logs.some((l) => /ERROR run start failed .*internal detail/.test(l)))
 })
 
 test('a binary file is described, not handed out; long text comes in parts', async () => {

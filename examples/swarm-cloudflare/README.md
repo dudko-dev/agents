@@ -264,12 +264,19 @@ work - `POST /sessions`, messages, answers - are rate limited in token buckets h
 An anonymous visitor gets a new id with every new cookie, so the per-visitor bucket alone caps
 nothing for a script; the address, the network and the all-visitors buckets do - the last two are
 what bound the spend on the model whatever the attacker's addresses. Set them to what the model's
-budget allows (`0` turns one off). Over a limit: `429 rate_limited` with `Retry-After`, and the
+budget allows (`0` turns one off). The visitor's own buckets (per visitor, address, network) are
+taken first; the two every visitor shares are taken only for a request the admission check of a
+Worker built on this one (`admit`, below) accepted, so a request it refuses does not use up what
+everybody shares. Over a limit: `429 rate_limited` with `Retry-After`, and the
 request goes no further - it never reaches the session's object or the model. A limiter object
 that cannot be reached refuses the request (`503`, never let through). A visitor's bucket object
 forgets its state once the bucket is full again (an alarm a minute after that, moved on by every
 take): visitors who come once leave nothing behind. Operators are not limited; reading is not
 limited (streams have `SSE_MAX_CONNECTIONS`).
+
+**Thinking level.** A visitor's `"thinking"` (the reasoning effort of the turn a message starts) is
+ignored: the agent's configuration decides, since a higher level costs more per turn.
+`VISITOR_ALLOW_THINKING=true` lets visitors choose it. An operator's is always taken.
 
 **Errors.** A `503` says only `the service is unavailable: try again shortly`, and `/readyz`
 (unauthenticated) one word per check (`ok` | `down`); what the store or an object said is in the
@@ -290,8 +297,10 @@ package's `./worker` entry (`src/worker.ts`) has what it needs:
 - `createSwarmFetch({ backend?, admit?, corsAllowHeaders?, steer? })` - this Worker's `fetch` as a
   factory: `backend` wraps the gateway's backend (a check that needs the session - its turns so
   far - runs there), `admit` is swarm-shared's admission hook (`IGatewayDeps.admit`: run after the
-  credential, the session's owner and the visitors' buckets, before the backend - a captcha, a
-  daily budget, a cap per session; a thrown `HttpError` answers, any other error is a 503), and
+  credential, the session's owner and the visitor's own buckets, before the buckets every visitor
+  shares and the backend - a captcha, a daily budget, a cap per session; a thrown `HttpError`
+  answers, any other error is a 503; it may return a function that gives back what it counted,
+  called when a shared bucket then refuses the request), and
   `corsAllowHeaders` (`IGatewayDeps.corsAllowHeaders`) lists the request headers those checks read
   (e.g. a captcha token in `cf-turnstile-response`), allowed by CORS's preflight besides the API's
   own (`authorization`, `content-type`, `last-event-id`): without it a browser on a listed origin
@@ -493,6 +502,7 @@ fails the request with the variable's name in the log (`/readyz` answers `down`)
 | `VISITOR_ALL_MESSAGES_PER_MINUTE` | `600` | Every visitor together (`0`: no limit) |
 | `VISITOR_ALL_MESSAGES_BURST` | `200` | |
 | `VISITOR_ALL_MESSAGES_PER_DAY` | `20000` | Every visitor together, a day's budget (`0`: no limit) |
+| `VISITOR_ALLOW_THINKING` | `false` | Whether a visitor's `"thinking"` level is taken (`false`: ignored) |
 | `VISITOR_ANSWER_KINDS` | none | The parked items visitors may answer: `approval`, `tool`, comma separated; none by default (operators answer them) |
 
 **A session's options** - fixed when it starts (the object keeps them):

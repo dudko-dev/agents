@@ -80,7 +80,9 @@ The runtime is `swarm-cloudflare`'s, re-exported as it is (`SessionDO`, `Limiter
   category); a refused attempt spends no count; the recipient, sender, subject and format are
   fixed.
 - **Admission runs after the swarm's auth** (swarm-shared's `admit`): never move a stateful check
-  in front of the credential (`worker.ts` only checks the body's shape before it).
+  in front of the credential (`worker.ts` only checks the body's shape before it). The swarm's
+  buckets for every visitor come after it; the day's count is taken LAST in it and returned to be
+  given back when those refuse - a new count everybody shares goes there and is given back too.
 - **Never steered**: a message never joins a running turn (the classifier sees a fresh run's input
   only; `contact_author` quotes the visitor's messages): the guards refuse the `steer` field,
   `createSwarmFetch({ steer: false })` and the setup's `steering: false` stay - each pinned by a

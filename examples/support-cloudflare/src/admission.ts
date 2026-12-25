@@ -1,16 +1,24 @@
 // The support Worker's own admission of a write (create, message) - swarm-shared's `admit` hook,
-// so it runs AFTER the visitor's credential, the session's owner and the swarm's buckets (per
-// visitor, per address, per /48, every visitor per minute and per day): a request one of them
-// refuses spends nothing here. Then, narrowest first (security boundary, each a test):
+// so it runs AFTER the visitor's credential, the session's owner and the swarm's own-caller buckets
+// (per visitor, per address, per /48): a request one of them refuses spends nothing here. The
+// swarm's buckets for every visitor (per minute and per day) come AFTER it: a request refused here
+// spends nothing of those, and one they refuse gets the day's count back (what this returns).
+// Here, in this order (security boundary, each a test):
 //
 //   1. the client's network (its ASN, request.cf.asn): a token bucket                 429
 //   2. a new session: Turnstile (turnstile.ts)                                       403
-//   3. the day's turn budget: an exact count per UTC day (counter.ts)                 429
-//   4. a message to a session: its turns so far, its tokens so far                   429
+//   3. a message to a session: its turns so far, its tokens so far                   429
+//   4. the day's turn budget: an exact count per UTC day (counter.ts)                 429
 //
 // 429s carry Retry-After. A store that cannot be reached throws (swarm-shared: a 503 that names
 // nothing). Operators (GATEWAY_TOKENS) are not visitors: only the budget applies to them.
-import { HttpError, type IAdmission, type IRateLimiter, type ISessionView } from 'swarm-shared'
+import {
+  HttpError,
+  type AdmissionGiveBack,
+  type IAdmission,
+  type IRateLimiter,
+  type ISessionView,
+} from 'swarm-shared'
 import type { ISupportConfig } from './config.ts'
 import { dayOf, nextDayAt } from './contact.ts'
 import { TURNSTILE_HEADER, type TurnstileRefusal } from './turnstile.ts'
@@ -19,6 +27,8 @@ export interface IAdmissionDeps {
   limits: ISupportConfig['limits']
   rate: IRateLimiter
   take: (key: string, cap: number, ends: number) => Promise<{ ok: boolean }>
+  // Gives back one `take` under `key`.
+  release: (key: string) => Promise<void>
   turnstile: (
     token: string | null,
     ip: string | undefined,
@@ -43,7 +53,7 @@ export const sessionTokens = (view: ISessionView): number =>
 
 export const createAdmission =
   (d: IAdmissionDeps) =>
-  async (a: IAdmission): Promise<void> => {
+  async (a: IAdmission): Promise<AdmissionGiveBack> => {
     const now = (d.now ?? Date.now)()
     const visitor = a.principal.kind === 'visitor'
     if (visitor && d.limits.asn) {
@@ -89,7 +99,8 @@ export const createAdmission =
         }
       }
     }
-    const day = await d.take(`turns:${dayOf(now)}`, d.limits.turnsPerDay, nextDayAt(now))
+    const dayKey = `turns:${dayOf(now)}`
+    const day = await d.take(dayKey, d.limits.turnsPerDay, nextDayAt(now))
     if (!day.ok) {
       throw new HttpError(
         429,
@@ -98,4 +109,5 @@ export const createAdmission =
         retryIn(nextDayAt(now) - now),
       )
     }
+    return () => d.release(dayKey)
   }

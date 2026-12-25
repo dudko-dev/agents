@@ -15,7 +15,7 @@ import type { IFileView, IRunRecord, RunOrigin } from './run.ts'
 import { runDefinitionOf } from './secrets.ts'
 
 export interface IStartDeps {
-  catalog: Pick<ICatalogPort, 'pipeline' | 'version' | 'indexRun'>
+  catalog: Pick<ICatalogPort, 'latestVersion' | 'version' | 'indexRun'>
   run: (runId: string) => Pick<IRunApiPort, 'create' | 'startFailed' | 'putFile'>
   startAttempt: IApiDeps['startAttempt']
   resolvers: IApiDeps['resolvers']
@@ -52,8 +52,21 @@ export const createRunStarter = (deps: IStartDeps) => {
     }
   }
 
-  // Start an attempt's Workflow; when that fails the run is told at once (failed, never left
-  // queued) and the caller gets 503. Also the retry's path (api.ts).
+  // No worker will take the run: it is told at once (failed, never left queued) and the caller
+  // gets 503.
+  const failStart = async (runId: string, attempt: number, err: unknown) => {
+    deps.log.error('run start failed', { runId, attempt, error: errorMessage(err) })
+    const r = await deps.run(runId).startFailed(attempt, 'the run could not be started')
+    if (r.ok) await index(r.value)
+    return {
+      ok: false as const,
+      status: 503 as const,
+      code: 'start_failed',
+      message: 'the run could not be started: it is marked failed (try again)',
+    }
+  }
+
+  // Start an attempt's Workflow. Also the retry's path (api.ts).
   const startAttempt = async (
     runId: string,
     attempt: number,
@@ -62,23 +75,13 @@ export const createRunStarter = (deps: IStartDeps) => {
       await deps.startAttempt(runId, attempt)
       return { ok: true }
     } catch (err) {
-      deps.log.error('run start failed', { runId, attempt, error: errorMessage(err) })
-      const r = await deps.run(runId).startFailed(attempt, 'the run could not be started')
-      if (r.ok) await index(r.value)
-      return {
-        ok: false,
-        status: 503,
-        code: 'start_failed',
-        message: 'the run could not be started: it is marked failed (try again)',
-      }
+      return failStart(runId, attempt, err)
     }
   }
 
   const start = async (req: IStartRequest): Promise<StartResult> => {
     const n =
-      req.version === 'latest'
-        ? (await deps.catalog.pipeline(req.pipeline))?.latestVersion
-        : req.version
+      req.version === 'latest' ? await deps.catalog.latestVersion(req.pipeline) : req.version
     const doc = n ? await deps.catalog.version(req.pipeline, n) : undefined
     if (!doc || !n) return { ok: false, status: 404, code: 'not_found', message: 'no such version' }
     const unresolved = unresolvedReferences(doc, deps.resolvers())
@@ -106,7 +109,12 @@ export const createRunStarter = (deps: IStartDeps) => {
       return { ok: false, status: 409, code: created.error, message: created.message }
     }
     if (req.file && created.value.status === 'queued') {
-      const put = await port.putFile(req.file)
+      let put
+      try {
+        put = await port.putFile(req.file)
+      } catch (err) {
+        return await failStart(req.runId, 1, err)
+      }
       if (!put.ok && put.error !== 'conflict') {
         return { ok: false, status: 409, code: put.error, message: put.message }
       }

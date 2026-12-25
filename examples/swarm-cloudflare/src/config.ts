@@ -113,6 +113,8 @@ export const visitorAuth = (env: Env): IVisitorAuth => {
   const perIp = rateRule(env, 'VISITOR_IP_MESSAGES', 30, 10)
   const perNetwork = rateRule(env, 'VISITOR_NET_MESSAGES', 120, 40)
   const global = rateRule(env, 'VISITOR_ALL_MESSAGES', 600, 200)
+  // A visitor's `thinking` (the reasoning effort of the turn) is ignored unless the operator says so.
+  const allowThinking = bool(env, 'VISITOR_ALLOW_THINKING', false)
   const perDay = int(env, 'VISITOR_ALL_MESSAGES_PER_DAY', 20_000, { min: 0, max: 100_000_000 })
   return {
     mode: 'visitor',
@@ -144,6 +146,7 @@ export const visitorAuth = (env: Env): IVisitorAuth => {
       : {}),
     messageMaxChars: int(env, 'VISITOR_MESSAGE_MAX_CHARS', 4000, { min: 1 }),
     ...(answerKinds.length ? { answerKinds: [...new Set(answerKinds)] as ParkedKind[] } : {}),
+    ...(allowThinking ? { allowThinking } : {}),
     rate: {
       ...(perUser ? { perUser } : {}),
       ...(perIp ? { perIp } : {}),

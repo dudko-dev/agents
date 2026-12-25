@@ -110,6 +110,26 @@ test('save, run: a wave, a join, a route; the events stream; the run index', asy
   const a = api(ex.base)
   assert.equal((await a.post('/v1/pipelines', review)).body.version, 1)
   assert.equal((await a.post('/v1/pipelines', { ...review, title: 'Review v2' })).body.version, 2)
+  // The versions' listing: read by the database itself (the catalog's JSON functions, on the
+  // object's own SQLite).
+  const summary = await fetch(`${ex.base}/v1/pipelines/review`, {
+    headers: { authorization: `Bearer ${TOKEN}` },
+  }).then((r) => r.json() as Promise<{ versions: { title: string; nodes: number }[] }>)
+  assert.deepEqual(
+    summary.versions.map((v) => [v.title, v.nodes]),
+    [
+      ['Review v2', 5],
+      ['Review', 5],
+    ],
+  )
+  assert.equal(
+    (
+      await fetch(`${ex.base}/v1/pipelines/review/versions/latest`, {
+        headers: { authorization: `Bearer ${TOKEN}` },
+      })
+    ).status,
+    200,
+  )
   const started = await a.post('/v1/pipelines/review/versions/2/runs', { input: 'check this text' })
   assert.equal(started.status, 201, JSON.stringify(started.body))
   const runId = started.body.run.runId as string
