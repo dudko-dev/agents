@@ -1,4 +1,4 @@
-# Unreleased
+# 1.11.1 / 2026-12-25
 
 ### :bug: Fixes
 - **A long chat no longer slows the streamed answer down.** `<MessageList>` drew every message again for each piece of the answer, and `<StepList>` serialised the whole input of every earlier tool call twice to show its first 140 characters. A message is now drawn again only when its object, or a prop it can use, is another one. `renderMessage` is still asked for every message and `renderToolCard` for every tool call, at every draw; the other render props count by identity - a new function draws the messages it can draw something in again, so one that closes over changing state is up to date. What one reads from outside React (a mutable object, a ref) without a new identity, and a message object changed in place, are not picked up

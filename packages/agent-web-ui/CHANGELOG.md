@@ -1,4 +1,4 @@
-# Unreleased
+# 1.13.0 / 2026-12-25
 
 ### :bug: Fixes
 - **Markdown: a nested list no longer loses lines.** An item indented less than the first one under the same item was cut past its marker; bulleted and numbered items mixed under one item showed only the first run (they are one list now, of the first one's kind); and a wrapped line under a nested item hid the nested items before it

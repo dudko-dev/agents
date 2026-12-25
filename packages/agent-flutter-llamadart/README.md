@@ -23,8 +23,8 @@ It is its own package so that an app with a cloud agent pulls no native LLM runt
 ```yaml
 # pubspec.yaml of the APP (pub reads `hooks.user_defines` only from the root package)
 dependencies:
-  dudko_agent: ^0.2.0
-  dudko_agent_flutter_llamadart: ^0.1.0
+  dudko_agent: ^0.3.0
+  dudko_agent_flutter_llamadart: ^0.1.1
 
 hooks:
   user_defines:

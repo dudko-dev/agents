@@ -2,7 +2,7 @@ name: dudko_agent_flutter
 description: >-
   Flutter chat UI for the dudko_agent LLM agent: one controller for an agent on the device or on
   a server, keys in secure storage, saved chats and themed, localized widgets.
-version: 0.6.1
+version: 0.7.0
 homepage: https://agent.dudko.dev
 repository: https://github.com/dudko-dev/agents/tree/main/packages/agent-flutter
 issue_tracker: https://github.com/dudko-dev/agents/issues
@@ -31,14 +31,14 @@ dependencies:
   flutter:
     sdk: flutter
   # The monorepo resolves the local copy: pubspec_overrides.yaml (never in the published archive).
-  dudko_agent: ^0.2.4
+  dudko_agent: ^0.3.0
   http: ^1.6.0
   flutter_secure_storage: ^11.2.0
   # The storage ports (pure Dart: no dart:io, no dart:ffi, no native code, so the web build keeps
   # compiling and no app is made to carry SQLite). A host picks the backend and passes it in: on a
   # device `dudko_agent_store_sqlite`, which the host adds to ITS pubspec. The monorepo resolves the
   # local copy: pubspec_overrides.yaml (never in the published archive).
-  dudko_agent_store: ^0.1.1
+  dudko_agent_store: ^0.1.2
   # The device's database of saved chats before the storage ports (`ChatStore`, `Sembast*Store`,
   # deprecated: removed three releases after this one, with these two).
   sembast: ^3.10.1
@@ -71,8 +71,8 @@ dev_dependencies:
   # needs it: an app that depends on this package is not given it, and a test run takes the
   # `sqlite3` package's own library (its build hook downloads it); an app that wants SQLite built
   # from source says so in ITS pubspec (`hooks.user_defines.sqlite3`).
-  dudko_agent_store_sqlite: ^0.1.1
+  dudko_agent_store_sqlite: ^0.1.2
   # The real backend the web tests run the move over (IndexedDB, in a browser).
-  dudko_agent_store_indexeddb: ^0.1.1
+  dudko_agent_store_indexeddb: ^0.1.2
   # The VM's service: what a test reads a process's live heap from (the move's memory).
   vm_service: ^15.0.0

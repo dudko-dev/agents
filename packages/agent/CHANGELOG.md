@@ -1,4 +1,4 @@
-# Unreleased
+# 1.11.0 / 2026-12-25
 
 ### :bug: Fixes
 - SQLite store: a merged chat's total (`messages.saveChat` of a chat another window saved meanwhile) lacked the media and decision calls of the turns merged in (`mediaCalls`, `imagesGenerated`, `speechCharacters`, `transcriptionSeconds`, `decisionCalls`): only the token counts were added up

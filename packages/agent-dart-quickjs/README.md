@@ -13,8 +13,8 @@ the VM only, and it does not build for the web.
 
 ```yaml
 dependencies:
-  dudko_agent: ^0.2.0
-  dudko_agent_quickjs: ^0.1.0
+  dudko_agent: ^0.3.0
+  dudko_agent_quickjs: ^0.1.1
 ```
 
 ```dart

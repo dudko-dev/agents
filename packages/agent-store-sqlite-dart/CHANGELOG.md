@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.1.2
+
+_2026-12-25_
 
 - `SqliteStorage`: when the worker isolate dies, the calls waiting for it fail with a
   `StorageError` (`internal`), and so do the later ones. Before, they never completed.

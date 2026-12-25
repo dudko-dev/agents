@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.1.2
+
+_2026-12-25_
 
 - `mergeChat`: a merged chat's total lacked the media and decision calls of the turns merged in
   (`mediaCalls`, `imagesGenerated`, `speechCharacters`, `transcriptionSeconds`,

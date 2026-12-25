@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
+
+_2026-12-25_
 
 - **Two OAuth renewals at once no longer sign the person out.** A server's silent renewals take
   turns; a call whose token was renewed meanwhile uses the new one; after `invalid_grant` the

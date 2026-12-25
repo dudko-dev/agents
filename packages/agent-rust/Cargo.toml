@@ -1,6 +1,6 @@
 [package]
 name = "dudko-agent"
-version = "0.4.1"
+version = "0.5.0"
 edition = "2024"
 rust-version = "1.97"
 description = "A tool-using planning agent (plan -> execute -> replan -> synthesize): the Rust port of the @dudko.dev agent core"

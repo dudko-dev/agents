@@ -1,3 +1,10 @@
+# 1.11.1 / 2026-12-25
+
+### :bug: Fixes
+- **A long chat no longer slows the streamed answer down**: only the message being written is drawn again (`@dudko.dev/agent-web-react` 1.11.1)
+- **Markdown**: a nested list no longer loses lines, and parsing time grows with the length of the text (`@dudko.dev/agent-web-ui` 1.13.0)
+- A run stopped by a change of chat no longer writes into the chat switched to; a session a gateway forgot under a turn no longer leaves the chat running for good
+
 # 1.11.0 / 2026-12-25
 
 ### :tada: Enhancements

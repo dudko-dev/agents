@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1
+
+_2026-12-25_
+
+- Works with `dudko_agent` 0.3 as well as 0.2. No code change.
+
 ## 0.1.0
 
 _2026-12-17_

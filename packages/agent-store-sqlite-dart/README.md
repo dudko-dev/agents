@@ -16,7 +16,7 @@ command-line tool) calls the ports.
 
 ```yaml
 dependencies:
-  dudko_agent_store_sqlite: ^0.1.1
+  dudko_agent_store_sqlite: ^0.1.2
 ```
 
 ```dart

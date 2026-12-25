@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2
+
+_2026-12-25_
+
+- Takes `dudko_agent_store` 0.1.2: a merged chat's total counts the media and decision calls too, and a
+  chat title made from a message has no control characters.
+
 ## 0.1.1
 
 _2026-12-24_
