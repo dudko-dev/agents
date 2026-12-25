@@ -49,6 +49,13 @@ import {
 import { listModels } from './models.ts'
 import { createSetup } from './setup.ts'
 import { createChatHistory } from './chat-history.ts'
+import {
+  CHAT_DB,
+  chatWorkspaceOf,
+  createStoredChatHistory,
+  openChatStore,
+  viewChats,
+} from './chat-store.ts'
 import { createVscodeMcp } from './vscode-mcp.ts'
 import type { ViewCommand } from './protocol.ts'
 import { ChatViewProvider, VIEW_ID } from './view.ts'
@@ -355,12 +362,27 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
     sandboxRoot: vscode.Uri.joinPath(context.globalStorageUri, 'runs').fsPath,
     ...(testing ? { modelOverride: () => override } : {}),
   })
-  // The chats of this workspace, kept on this machine (VS Code's workspace state).
-  const CHATS = 'dudkoAgent.chats'
-  const chats = createChatHistory({
-    get: () => context.workspaceState.get(CHATS),
-    set: (value) => context.workspaceState.update(CHATS, value),
+  // The chats of this workspace: in the extension's database (one for every window, on the side
+  // the extension runs on), in the workspace state in a container, where there is no `node:sqlite`
+  // and when the database cannot be used. Opened at the first use (the chat's view, a turn that
+  // ends), not here.
+  const chatsDir = context.globalStorageUri.fsPath
+  const inWorkspaceState = <T>(key: string) => ({
+    get: () => context.workspaceState.get(key),
+    set: (value: T) => context.workspaceState.update(key, value),
   })
+  const identity = vscode.workspace.workspaceFile ?? vscode.workspace.workspaceFolders?.[0]?.uri
+  const chats = createStoredChatHistory({
+    open: () => openChatStore(chatsDir, vscode.env.remoteName),
+    workspace: chatWorkspaceOf(identity?.toString(), inWorkspaceState('dudkoAgent.chatsWorkspace')),
+    old: createChatHistory(inWorkspaceState('dudkoAgent.chats')),
+    deletions: inWorkspaceState('dudkoAgent.chatsDeleted'),
+    warn: (reason) =>
+      void vscode.window.showWarningMessage(
+        `Agent: the chat database cannot be used (${reason}). Until the window is reloaded, chats are kept in this workspace's state and those in the database are not listed. The file ${path.join(chatsDir, CHAT_DB)} is left in place.`,
+      ),
+  })
+  context.subscriptions.push({ dispose: () => void chats.close().catch(() => {}) })
   const gateway = createLocalGateway({
     runTurn: runner.runTurn,
     onTurnEnded: (sessionId, turn) =>
@@ -424,17 +446,7 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
     currentContext,
     setup,
     {
-      chats: {
-        list: () => ({ type: 'chats', items: chats.list() }),
-        open: (id) => {
-          if (gateway.sessionIds().includes(id)) return id
-          const saved = chats.get(id)
-          if (!saved) return undefined
-          gateway.restore(id, saved.turns)
-          return id
-        },
-        remove: (id) => chats.remove(id),
-      },
+      chats: viewChats(chats, gateway),
       mcp: {
         state: async () => ({ type: 'mcp', ...(await mcp.items(await runner.mcpTools())) }),
         enable: async (name, enabled) => {
