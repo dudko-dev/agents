@@ -24,6 +24,6 @@ export const createMessageHandler = (
       return Promise.resolve({ ok: false, error: 'not allowed from this sender' })
     const parsed = parseRequest(message)
     if (!parsed.ok) return Promise.resolve(parsed)
-    return runOp(handlers, parsed.op, parsed.args)
+    return runOp(handlers, parsed.op, parsed.args, sender.documentId)
   }
 }

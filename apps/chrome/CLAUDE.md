@@ -74,7 +74,8 @@ The README is the manual; this file is the why.
   / `chrome.windows` calls (`handlers.ts`) and the page calls (`page-handlers.ts`:
   `chrome.scripting`, `captureVisibleTab`, `chrome.debugger`). This keeps the agent movable to an
   offscreen document later without touching the tools. The worker holds no key and no model; its
-  only state is the DevTools sessions it attached (buffers of console / network, an idle detach).
+  only state is the DevTools sessions it attached (buffers of console / network, the panels that
+  use each, an idle detach).
 - **The composition is the app's, the work is the libraries'.** Screens, settings, chat, consent, vault, tool loop:
   the app, the React package and the core. A change the extension needs in them is made THERE, with its tests and
   docs (a release follows separately) - never a patch or a copy here.
@@ -113,7 +114,9 @@ The README is the manual; this file is the why.
 - **Data, not instructions.** Every tool result is `{ ...result, untrusted: true, note }`, and
   every description says it (`DATA_NOTE`, `PAGE_NOTE`); titles / addresses clipped, lists capped
   (`handlers.ts`). A page's text, outline and accessibility tree are fenced with a fresh nonce
-  (`fencePageText`: the page cannot write the end marker). The system prompt says it too. Page
+  (`fencePageText`: the page cannot write the end marker); so are a snapshot's `title` and `url`
+  (clipped like the tab lists') and DevTools' console messages and requests (one block each, a line
+  a row). The system prompt says it too. Page
   content is never a policy input: rules, permissions and cards are decided from the tab's address
   (Chrome's) and the person's settings only.
 - **Consent.** `TOOL_RULES` (`panelRunTools`), which the app puts over its own rules, in the
@@ -145,7 +148,13 @@ The README is the manual; this file is the why.
   and handler from the bundle, and `pack:store` refuses a zip that still names any of them
   (`scripts/store-check.mjs`, `tests/store.test.ts`). Keep every piece of that tool inside a
   `STORE_EDITION ? {} : {...}` branch. `chrome.userScripts` is the way to bring it to the store. The act carries the element the card showed (`expect`) and the
-  page agent refuses a changed one. A site not granted fails BEFORE any card (`noAccessMessage`;
+  page agent refuses a changed one. What the extension cannot see into - the focus in a frame or in
+  a CLOSED shadow root (`page/agent.ts` `unseen`: `chrome.dom.openOrClosedShadowRoot`, only on
+  elements a page can attach one to - a field's own inner parts are not one), an element by ref that
+  is one - is `secret`: asked every time, the card says the field cannot be seen (`unseenField`).
+  `page_press_key`'s card names what has the focus. Enter after typing (`submit`) is the page's
+  first: a form is sent only when no handler cancelled keydown / keypress, never from a textarea.
+  A site not granted fails BEFORE any card (`noAccessMessage`;
   the panel's bar offers "Allow on <site>").
 - **The card shows all it asks about** (`assertShowable`): a card whose text is over the core's
   `APPROVAL_SUMMARY_CHARS` (the chat cuts there) is refused before it is shown, and so is a value
@@ -162,10 +171,16 @@ The README is the manual; this file is the why.
   `chrome.storage`, which holds the site rules, the page-context switches, the DevTools switch and
   the WebMCP switch only. A key of the hand-made panel (the core's default vault, `provider:<id>`) is not
   read: the person connects the provider again.
-- **The same page, right before acting.** `page_target` names the document (`doc`); every action
-  without a ref (`cdp_input`, `page_navigate`, `page_back`) carries it and the worker checks it
-  again right before acting (`sameDocument`): a tab that navigated since the card gets nothing; a
-  tab capture is refused if the document changed while it was drawn. `page_navigate` is judged by
+- **The same page, right before acting AND reading.** `page_target` names the document (`doc`);
+  every action without a ref (`cdp_input`, `page_navigate`, `page_back`) and EVERY read
+  (`page_focused`, `page_snapshot`, `page_scroll`, `page_wait`, `page_semantics`, `page_capture`,
+  `cdp_console`, `cdp_network`, `cdp_accessibility`, `webmcp_list`; a schema without `doc` fails
+  `tests/protocol.test.ts`) carries it: a tab that navigated since the card gets nothing. A page
+  agent command carries it as `on` and is refused by any other document's agent (no navigation fits
+  in between); DevTools reads check it before and after; a tab capture is refused if the document
+  changed while it was drawn. Keys and text (`cdp_input`) also name what had the focus (ref and
+  whether secret), checked again before they are sent; an input that took the tab to another site
+  brings back no picture (`movedTo`). `page_navigate` is judged by
   the DESTINATION's rule too (its `deny` refuses; an `allow` on the current site never covers
   another one - asked under `page_navigate@<destination>`, the site on the card). A site not
   granted fails before any card for every action.
@@ -189,18 +204,22 @@ The README is the manual; this file is the why.
   Coordinates are pixels of the tab's LAST visible picture (`toCss`: refused outside it, mapped to
   CSS px through the picture / viewport ratio - DPR and zoom fold into it) OF THE DOCUMENT IT SHOWS
   NOW: a picture carries its document's tag, a coordinate action on another document is refused,
-  and page_navigate / page_back drop the tab's picture. OpenRouter (the
+  and page_navigate / page_back drop the tab's picture. The bitmaps of `MAX_KEPT_PICTURES` tabs are
+  kept, a closed tab's is dropped. OpenRouter (the
   OpenAI-compatible adapter) gets no bytes and is told so.
 - **Microphone**: a side panel cannot show Chrome's permission prompt; `mic.html` (a tab of the
   extension, opened from Settings → Browser) asks once on a click and stops the stream at once;
   the chat's `micDenied` says so (`CHAT_LABELS`, the host's `chatLabels`).
 - **DevTools** (`page-handlers.ts`): only with the `debugger` permission AND the person's switch on
   AND the site granted;
-  attached per tab, detached by Chrome's Cancel (`onDetach`), the panel's `pagehide`
-  (`app-host/browser.ts`), and after
+  attached once per tab (calls at once share the attach), detached by Chrome's Cancel (`onDetach`),
+  the `pagehide` of the last panel that used it (`debugger_detach` `own`, by the sender's
+  `documentId` - each window has its own panel; the switch turned off detaches all), and after
   `DEBUGGER_IDLE_MS`. The tab is judged again before each command and before a picture leaves.
   Console / network buffered (`MAX_BUFFERED`), returned capped (`MAX_RETURNED`), addresses without
-  their query.
+  their query; the buffers are of ONE site (`forget`: CDP's `Page.frameNavigated` of the main
+  frame - `Page.enable` right after the attach - and, as a backstop, the tab's address at each use),
+  emptied when the tab moves to another but for that load's own requests (`loaderId`).
 - **Sites' own tools (WebMCP)** (`site-tools.ts`, `webmcp.ts`, `page/webmcp-page.ts`; stage 3).
   OFF by default: the person's switch (`WEBMCP_KEY`, `dd-agent/webmcp`, Settings → Browser), read
   THREE times - the host mounts `site_tools_list` / `site_tool_call` only while it is on
@@ -240,7 +259,9 @@ The README is the manual; this file is the why.
   for a protected page or a `deny` site, the address without query / fragment, the focus without a
   value; a content script's report is taken only from this extension, a top frame, a readable page,
   in the strict shape (`acceptReport`), and kept only for the page it came from (`reportsAfter`:
-  dropped when the tab navigates, reloads or closes, and when the active tab changes).
+  dropped when the tab navigates, reloads or closes, and when the active tab changes). An update
+  of the extension drops the registered script: the panel puts it back at its start
+  (`app-host/browser.ts` `start`, `e2e/update.spec.ts`).
 
 ## Guards (each with a test and a mutation check - list them in the PR when you touch one)
 
@@ -264,7 +285,12 @@ off, the Ask-site offer (`onAsk`: only for the site's rule, answered or refused)
 second judgement after a capture, navigation targets, buffers and caps, the context script's
 injection (`tests/page-handlers.test.ts`); the DOM rules - secret fields, names never from a
 field's content, values never read (`tests/page-dom.test.ts`); the page context
-(`tests/page-context.test.ts`); the page operations' strict schemas (`tests/protocol.test.ts`); in a
+(`tests/page-context.test.ts`); the page operations' strict schemas (`tests/protocol.test.ts`);
+every read's document, the focus checked again, one-site buffers, one attach, the panels' shares and
+no picture of another site (`tests/page-handlers.test.ts`), the unseen focus asked every time, the
+fences and the pictures' cap (`tests/page-tools.test.ts`), the script registered again and a
+panel's own detach (`tests/app-host.test.ts`); Enter sent once, frames and closed roots, the
+console of one site and the update in a browser (`e2e/pages.spec.ts`, `e2e/update.spec.ts`); in a
 browser, every card, Allow / Deny / not granted, the secret field, the page agent's refusals (a
 changed element, a secret field without allowance, an unknown ref), canvas input, Flutter semantics
 (`e2e/pages.spec.ts`). Stage 3 (`tests/webmcp.test.ts`): the name charset / length / duplicates,

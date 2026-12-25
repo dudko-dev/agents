@@ -9,6 +9,8 @@ import {
 } from '@dudko.dev/agent-web'
 import { parseResponse, request } from './protocol.ts'
 import { KEYS, MAX_CODE_CHARS, MAX_TYPED_CHARS, ref, type PageOp } from './page-schemas.ts'
+import { clip, MAX_URL_CHARS } from './handlers.ts'
+import { MAX_TITLE_CHARS } from './schemas.ts'
 import { NO_DEBUGGER } from './page-handlers.ts'
 import { STORE_EDITION } from './edition.ts'
 import { MAX_WAITING, toCss, type EncodedPicture, type PictureGeometry } from './pictures.ts'
@@ -258,6 +260,9 @@ export const randomNonce = (): string => {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
 }
 
+/** The most tabs whose last picture is kept (a whole bitmap each); the oldest goes first. */
+export const MAX_KEPT_PICTURES = 4
+
 /** What the panel keeps of the last picture of each tab (for coordinates and zoom). */
 export interface TabPicture {
   /** The document it is a picture of (`page/refs.ts`): coordinates mean nothing on another. */
@@ -289,6 +294,8 @@ export interface PageToolDeps {
    * is called when the card is answered. Informs only - it decides nothing.
    */
   onAsk?: (site: string) => () => void
+  /** Tells of each tab that closes: its picture is dropped. */
+  onTabClosed?: (drop: (tabId: number) => void) => void
 }
 
 export class PageToolError extends Error {
@@ -315,7 +322,24 @@ export interface Target {
   access: boolean
   /** The document the tab shows (with access): what the card names, checked again before acting. */
   doc?: string
-  element?: { element: string; role: string; name: string; secret: boolean; editable: boolean }
+  element?: {
+    element: string
+    role: string
+    name: string
+    secret: boolean
+    editable: boolean
+    /** A frame or a closed part of the page: what is inside cannot be read (`secret` then). */
+    unseen?: boolean
+  }
+}
+
+/** What has the focus, as the worker's `page_focused` answers it (no role: nothing has it). */
+interface Focus {
+  role?: string
+  name?: string
+  ref?: string
+  secret?: boolean
+  unseen?: boolean
 }
 
 /** An element as a card names it: `button “Pay”` (curly quotes: they read the same in the card's text and in the JSON input). */
@@ -325,6 +349,12 @@ export const cardName = (e: { role: string; name: string }): string =>
 /** The tab as a card names it: its title and site. */
 export const tabLabel = (t: Target): string =>
   `${t.title ? `${t.title.slice(0, 80)} — ` : ''}${t.site}`
+
+/** The card's line about a field that is, or may be, secret: what it is, or that it cannot be seen. */
+const secretLine = (e: { role: string; name: string; unseen?: boolean }): Record<string, string> =>
+  e.unseen
+    ? { unseenField: `what is inside ${cardName(e)} (a frame or a closed part of the page)` }
+    : { secretField: `${cardName(e)} - a password, card or code field` }
 
 /** What each page tool does, as the first line of its consent card. */
 const CARD_ACTION: Record<string, string> = {
@@ -351,6 +381,7 @@ const CARD_ACTION: Record<string, string> = {
 /** The card's lines, by the key the call's input object uses. */
 const CARD_LINE: Record<string, string> = {
   secretField: 'Secret field',
+  unseenField: 'Cannot be seen',
   site: 'Another site',
   click: 'Element',
   into: 'Into',
@@ -410,7 +441,12 @@ export const pageCardSummary = (
   kind: PageCallKind,
 ): string => {
   const lines = [CARD_ACTION[tool] ?? tool]
-  if (kind === 'secret') lines.push('ASKED EVERY TIME: a password, card or one-time-code field')
+  if (kind === 'secret')
+    lines.push(
+      card.unseenField !== undefined
+        ? 'ASKED EVERY TIME: the field cannot be seen - it may be a password or card field'
+        : 'ASKED EVERY TIME: a password, card or one-time-code field',
+    )
   if (kind === 'code')
     lines.push('ASKED EVERY TIME: code the agent wrote, run in this page with your login there')
   for (const [key, value] of Object.entries(card)) {
@@ -430,6 +466,13 @@ export const createPageTools = (deps: PageToolDeps): Record<PageTool, AgentTool>
   const pictures = new Map<number, TabPicture>()
   const waiting = new Map<string, EncodedPicture>()
   let nextPicture = 1
+
+  /** The tab left its page or closed: its last picture is of nothing there now. */
+  const dropPicture = (tabId: number) => {
+    pictures.get(tabId)?.bitmap.close?.()
+    pictures.delete(tabId)
+  }
+  deps.onTabClosed?.(dropPicture)
 
   /** Keep a picture for the model; the oldest go when there are too many. */
   const hold = (picture: EncodedPicture): string => {
@@ -523,13 +566,15 @@ export const createPageTools = (deps: PageToolDeps): Record<PageTool, AgentTool>
             height: prepared.picture.height,
             viewport: { width: vp.width, height: vp.height },
           }
-    pictures.get(tabId)?.bitmap.close?.()
+    dropPicture(tabId)
     pictures.set(tabId, {
       ...(typeof capture.doc === 'string' ? { doc: capture.doc } : {}),
       geometry,
       ratio: prepared.ratio,
       bitmap: prepared.bitmap,
     })
+    // A few are kept: a bitmap of a whole screen is megabytes, and the panel lives long.
+    while (pictures.size > MAX_KEPT_PICTURES) dropPicture(pictures.keys().next().value!)
     const seen = deps.seesPictures()
     return {
       picture: {
@@ -559,11 +604,16 @@ export const createPageTools = (deps: PageToolDeps): Record<PageTool, AgentTool>
       await consent(options, 'page_snapshot', t, 'read', {
         reads: "the page's text and elements",
       })
-      const snap = await call(deps.send, 'page_snapshot', { tabId, maxChars: maxChars ?? 8000 })
+      const snap = await call(deps.send, 'page_snapshot', {
+        tabId,
+        doc: t.doc,
+        maxChars: maxChars ?? 8000,
+      })
       const nonce = randomNonce()
       const out: Record<string, unknown> = {
-        url: snap.url,
-        title: snap.title,
+        // The page chooses both (its own address too): cut, and fenced like its text.
+        url: fencePageText(clip(String(snap.url ?? ''), MAX_URL_CHARS)!, nonce),
+        title: fencePageText(clip(String(snap.title ?? ''), MAX_TITLE_CHARS)!, nonce),
         viewport: snap.viewport,
         outline: fencePageText(String(snap.outline ?? ''), nonce),
         text: fencePageText(String(snap.text ?? ''), nonce),
@@ -593,6 +643,7 @@ export const createPageTools = (deps: PageToolDeps): Record<PageTool, AgentTool>
       })
       const capture = await call(deps.send, 'page_capture', {
         tabId,
+        doc: t.doc,
         fullPage: fullPage === true,
       })
       return pictureResult(tabId, capture as never)
@@ -628,6 +679,7 @@ export const createPageTools = (deps: PageToolDeps): Record<PageTool, AgentTool>
       })
       return call(deps.send, 'page_wait', {
         tabId,
+        doc: t.doc,
         ...(text ? { text } : {}),
         timeoutMs: Math.round((seconds ?? (text ? 10 : 1)) * 1000),
       })
@@ -647,6 +699,7 @@ export const createPageTools = (deps: PageToolDeps): Record<PageTool, AgentTool>
       )
       return call(deps.send, 'page_scroll', {
         tabId,
+        doc: t.doc,
         direction: direction ?? 'down',
         ...(r ? { ref: r } : {}),
       })
@@ -678,9 +731,7 @@ export const createPageTools = (deps: PageToolDeps): Record<PageTool, AgentTool>
       const element = t.element!
       const kind: PageCallKind = element.secret ? 'secret' : 'act'
       await consent(options, 'page_type', t, kind, {
-        ...(element.secret
-          ? { secretField: `${cardName(element)} - a password, card or code field` }
-          : {}),
+        ...(element.secret ? secretLine(element) : {}),
         into: cardName(element),
         text,
         ...(submit ? { then: 'press Enter' } : {}),
@@ -744,7 +795,7 @@ export const createPageTools = (deps: PageToolDeps): Record<PageTool, AgentTool>
       await consent(options, 'page_enable_semantics', t, 'act', {
         click: 'the app\'s "Enable accessibility" switch',
       })
-      return call(deps.send, 'page_semantics', { tabId })
+      return call(deps.send, 'page_semantics', { tabId, doc: t.doc })
     },
     page_click_at: async (
       {
@@ -778,28 +829,29 @@ export const createPageTools = (deps: PageToolDeps): Record<PageTool, AgentTool>
     page_type_text: async ({ tabId, text }: { tabId: number; text: string }, options) => {
       const t = await targetOf(tabId)
       needAccess(t)
-      const focused = (await call(deps.send, 'page_focused', { tabId })) as Partial<
-        Target['element']
-      > & { element?: string | null }
-      const secret = focused.secret === true
-      await consent(options, 'page_type_text', t, secret ? 'secret' : 'act', {
-        ...(secret && focused.role
-          ? {
-              secretField: `${cardName({ role: focused.role, name: focused.name ?? '' })} - a password, card or code field`,
-            }
-          : {}),
-        into: focused.role
-          ? cardName({ role: focused.role, name: focused.name ?? '' })
-          : 'what has the focus (a canvas draws its own fields)',
+      const focus = await focusOf(tabId, t.doc)
+      const field = focused(focus)
+      await consent(options, 'page_type_text', t, focus.secret ? 'secret' : 'act', {
+        ...(focus.secret && field ? secretLine(field) : {}),
+        into: field ? cardName(field) : 'what has the focus (a canvas draws its own fields)',
         text,
       })
-      return inputResult(tabId, t.doc, { type: 'text', text })
+      return inputResult(tabId, t.doc, { type: 'text', text, focus: focusSeen(focus) })
     },
     page_press_key: async ({ tabId, key }: { tabId: number; key: string }, options) => {
       const t = await targetOf(tabId)
       needAccess(t)
-      await consent(options, 'page_press_key', t, 'act', { press: key })
-      return inputResult(tabId, t.doc, { type: 'key', key })
+      const focus = await focusOf(tabId, t.doc)
+      const field = focused(focus)
+      await consent(options, 'page_press_key', t, 'act', {
+        press: key,
+        in: !field
+          ? 'the page (no element has the focus)'
+          : field.unseen
+            ? `${cardName(field)} - what is inside it cannot be seen`
+            : `${cardName(field)}${focus.secret ? ' - a password, card or code field' : ''}`,
+      })
+      return inputResult(tabId, t.doc, { type: 'key', key, focus: focusSeen(focus) })
     },
     page_scroll_at: async (
       { tabId, x, y, direction }: { tabId: number; x: number; y: number; direction: string },
@@ -866,12 +918,6 @@ export const createPageTools = (deps: PageToolDeps): Record<PageTool, AgentTool>
       devtools('devtools_accessibility', 'cdp_accessibility', tabId, options),
   }
 
-  /** The tab left its page: its last picture is of another page and is dropped. */
-  const dropPicture = (tabId: number) => {
-    pictures.get(tabId)?.bitmap.close?.()
-    pictures.delete(tabId)
-  }
-
   /**
    * A point of the last picture of the tab, in CSS px - only a picture of the document the tab
    * shows NOW (`doc`): a picture of an earlier page says nothing about this one's layout.
@@ -889,6 +935,17 @@ export const createPageTools = (deps: PageToolDeps): Record<PageTool, AgentTool>
     return toCss(now.geometry, x, y)
   }
 
+  const focusOf = async (tabId: number, doc: string | undefined): Promise<Focus> =>
+    (await call(deps.send, 'page_focused', { tabId, doc })) as Focus
+  /** The focused element as a card names it; none when nothing has the focus. */
+  const focused = (f: Focus) =>
+    f.role ? { role: f.role, name: f.name ?? '', ...(f.unseen ? { unseen: true } : {}) } : undefined
+  /** What the worker checks again right before the keys are sent. */
+  const focusSeen = (f: Focus) => ({
+    ref: typeof f.ref === 'string' ? f.ref : null,
+    secret: f.secret === true,
+  })
+
   const inputResult = async (
     tabId: number,
     doc: string | undefined,
@@ -898,7 +955,15 @@ export const createPageTools = (deps: PageToolDeps): Record<PageTool, AgentTool>
     const after = answer.picture as { dataUrl: string; doc?: string } | undefined
     // The input may have taken the tab to another page: the picture after it is of that one.
     if (!after) dropPicture(tabId)
-    return { done: answer.done, ...(after ? { after: await pictureResult(tabId, after) } : {}) }
+    return {
+      done: answer.done,
+      ...(typeof answer.movedTo === 'string'
+        ? {
+            moved: `The tab is on ${answer.movedTo} now: nothing of that page was read. Take a page_screenshot to see it (the person is asked for that site)`,
+          }
+        : {}),
+      ...(after ? { after: await pictureResult(tabId, after) } : {}),
+    }
   }
 
   const devtools = async (tool: string, op: PageOp, tabId: number, options: unknown) => {
@@ -907,11 +972,32 @@ export const createPageTools = (deps: PageToolDeps): Record<PageTool, AgentTool>
     const t = await targetOf(tabId)
     needAccess(t)
     await consent(options, tool, t, 'read', { reads: tool.replace('devtools_', 'DevTools: ') })
-    const result = await call(deps.send, op, { tabId })
+    const result = await call(deps.send, op, { tabId, doc: t.doc })
+    // The tree, the messages and the requests are the page's words: fenced like its text.
+    const nonce = randomNonce()
+    const lines = (rows: unknown, line: (row: Record<string, unknown>) => unknown[]) =>
+      fencePageText(
+        (rows as Record<string, unknown>[])
+          .map((r) => line(r).filter(Boolean).join(' '))
+          .join('\n'),
+        nonce,
+      )
     return {
       ...result,
-      ...(typeof result.tree === 'string'
-        ? { tree: fencePageText(result.tree, randomNonce()) }
+      ...(typeof result.tree === 'string' ? { tree: fencePageText(result.tree, nonce) } : {}),
+      ...(Array.isArray(result.messages)
+        ? { messages: lines(result.messages, (m) => [`[${m.level}]`, m.text]) }
+        : {}),
+      ...(Array.isArray(result.requests)
+        ? {
+            requests: lines(result.requests, (r) => [
+              r.method,
+              r.url,
+              r.type,
+              r.status,
+              r.failed && `failed: ${r.failed}`,
+            ]),
+          }
         : {}),
     }
   }

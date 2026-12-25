@@ -154,6 +154,8 @@ export const start = (): void => {
       rules: parseSiteRules(stored[SITE_RULES_KEY]),
       switches: parseContextSwitches(stored[CONTEXT_KEY]),
     }
+    // An update of the extension drops the script it registered: put back while it is needed.
+    if (contextScriptNeeded(snapshot.switches)) await syncContextScript()
     await refresh()
     void readMic()
   })()
@@ -182,9 +184,9 @@ export const start = (): void => {
     if (changes[CONTEXT_KEY]) set({ switches: parseContextSwitches(changes[CONTEXT_KEY].newValue) })
     if (changes[SITE_RULES_KEY] || changes[DEVTOOLS_KEY] || changes[WEBMCP_KEY]) void refresh()
   })
-  // DevTools stays attached only while the panel is open.
+  // DevTools stays attached only while a panel that used it is open (each window has its own).
   addEventListener('pagehide', () => {
-    void chrome.runtime.sendMessage(request('debugger_detach', {})).catch(() => {})
+    void chrome.runtime.sendMessage(request('debugger_detach', { own: true })).catch(() => {})
   })
 }
 

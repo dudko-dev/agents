@@ -73,6 +73,8 @@ export interface SenderLike {
   id?: string
   url?: string
   origin?: string
+  /** Chrome's id of the sending document: which panel (one per window) asks. */
+  documentId?: string
 }
 
 /**

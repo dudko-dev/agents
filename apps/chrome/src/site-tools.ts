@@ -184,7 +184,7 @@ export const createSiteTools = (deps: SiteToolDeps): Record<SiteTool, AgentTool>
         if (!deps.enabled()) throw new PageToolError(NO_WEBMCP)
         const t = await targetOf(id)
         await consent(options, 'site_tools_list', t, { reads: 'the site’s own tools (WebMCP)' })
-        const list = await call(deps.send, 'webmcp_list', { tabId: id })
+        const list = await call(deps.send, 'webmcp_list', { tabId: id, doc: t.doc })
         if (list.available !== true)
           return {
             site: t.site,
