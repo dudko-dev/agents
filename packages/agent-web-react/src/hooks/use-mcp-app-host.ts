@@ -63,6 +63,10 @@ export interface AppRequestAnswerOptions {
 export interface McpAppHost {
   /** No connection (apps are off, or the server is gone): frames say so. */
   connected: boolean
+  /** Whether the app's OWN server is connected now (absent: as `connected`). */
+  isConnected?: (app: AppView) => boolean
+  /** Told whenever `isConnected` may answer otherwise: a frame that waited shows its app. */
+  subscribe?: (listener: () => void) => () => void
   read: (app: AppView, signal?: AbortSignal) => Promise<McpAppResource>
   /** The tool an app's tool-info names (for its host context); undefined when unknown. */
   tool: (app: AppView) => { description?: string; inputSchema?: unknown } | undefined
@@ -424,9 +428,16 @@ export const useMcpAppHost = ({
   )
 
   const samplingOn = sampling && Boolean(sampleFn)
+  const isConnected = useMemo(() => {
+    const of = connection?.isConnected
+    return of ? (app: AppView) => of(app.server) : undefined
+  }, [connection])
+  const subscribe = connection?.subscribe
   return useMemo(
     () => ({
       connected: Boolean(connection),
+      ...(isConnected ? { isConnected } : {}),
+      ...(subscribe ? { subscribe } : {}),
       read,
       tool,
       callTool,
@@ -443,6 +454,8 @@ export const useMcpAppHost = ({
     }),
     [
       connection,
+      isConnected,
+      subscribe,
       read,
       tool,
       callTool,

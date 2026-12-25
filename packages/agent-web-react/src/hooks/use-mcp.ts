@@ -159,14 +159,19 @@ export interface UseMcpOptions {
 
 /**
  * A stable `McpAppsConnectionLike` for the hooks: each call reaches the connection the server is
- * on NOW (or says it is not connected), so it can be handed to `<AgentChat>` once.
+ * on NOW (or says it is not connected), so it can be handed to `<AgentChat>` once. Give it
+ * `subscribe` (called back whenever a server connects or disconnects): an app drawn before its
+ * server was connected is then shown once it connects.
  */
 export const mcpAppsRouter = (
   connectionOf: (server: string) => ConnectedMcp | undefined,
+  subscribe?: (listener: () => void) => () => void,
 ): McpAppsConnectionLike => {
   const appsOf = (server: string) => connectionOf(server)?.apps
   const notConnected = (server: string) => new Error(`the server “${server}” is not connected`)
   return {
+    isConnected: (server) => Boolean(appsOf(server)),
+    ...(subscribe ? { subscribe } : {}),
     readUiResource: (server, uri, options) => {
       const apps = appsOf(server)
       return apps ? apps.readUiResource(server, uri, options) : Promise.reject(notConnected(server))
@@ -188,6 +193,21 @@ export const mcpAppsRouter = (
         : Promise.reject(notConnected(server))
     },
   }
+}
+
+/** What a router's frames listen to: told after every render in which `changes` are others. */
+export const useConnectionChanges = (
+  ...changes: unknown[]
+): ((listener: () => void) => () => void) => {
+  const listeners = useRef(new Set<() => void>())
+  useEffect(() => {
+    for (const listener of [...listeners.current]) listener()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, changes)
+  return useCallback((listener) => {
+    listeners.current.add(listener)
+    return () => void listeners.current.delete(listener)
+  }, [])
 }
 
 /** What both MCP hooks return for elicitation. */
@@ -958,9 +978,10 @@ export const useMcp = (options: UseMcpOptions = {}): UseMcpReturn => {
   )
 
   const appsOn = options.apps === true
+  const onConnection = useConnectionChanges(status, tools)
   const apps = useMemo(
-    () => (appsOn ? mcpAppsRouter(() => connectionRef.current) : undefined),
-    [appsOn],
+    () => (appsOn ? mcpAppsRouter(() => connectionRef.current, onConnection) : undefined),
+    [appsOn, onConnection],
   )
 
   return {

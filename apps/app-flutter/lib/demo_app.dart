@@ -1926,6 +1926,11 @@ class DemoAppState extends State<DemoApp> {
     ].join(' · ');
   }
 
+  /// Who answers with [picks], in the roles' order ([operator] when there are none yet).
+  String _namesOf(RolePicks? picks, String operator) => picks == null
+      ? _nameOf(operator)
+      : {for (final t in tiers) _nameOf(picks[t].provider)}.join(', ');
+
   /// An attached file as text (the composer's `convertFile`): a PDF through `files/pdf.dart`,
   /// the rest of the document read further as the settings let the model (Files off: nothing
   /// kept, `run_js` off: `fs_read`). Anything else is not converted (the composer's refusal).
@@ -2024,7 +2029,9 @@ class DemoAppState extends State<DemoApp> {
             ? '${_nameOf(single!.provider)} · ${one.label}'
             : acrossInUse
             ? tr('chat.autoAcross')
-            : '${_nameOf(operator)} · ${tr('chat.auto')}';
+            // Who answers, not whose Auto it is: a role can be chosen on another provider.
+            : '${_namesOf(answering.picks, operator)} · '
+                  '${tr('chat.auto')}';
         shortLabel = one != null
             ? one.label
             : acrossInUse

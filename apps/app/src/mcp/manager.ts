@@ -191,19 +191,22 @@ export class McpManager {
   private version = 0
   private readonly questions = createElicitationQueue({ onChange: () => this.publish() })
   /** One router for the page's life: a frame keeps it while connections come and go. */
-  private readonly appsRouter = mcpAppsRouter((server) => {
-    const record = this.records.find((r) => r.name === server)
-    const connection = record?.apps ? this.live.get(record.id)?.connection : undefined
-    // A tool the person blocked is not the app's either: unknown to it, its calls refused here.
-    return connection?.apps
-      ? {
-          ...connection,
-          apps: guardAppCalls(connection.apps, (s, name) =>
-            Boolean(this.toolRules().blockedForApps.get(s)?.has(name)),
-          ),
-        }
-      : connection
-  })
+  private readonly appsRouter = mcpAppsRouter(
+    (server) => {
+      const record = this.records.find((r) => r.name === server)
+      const connection = record?.apps ? this.live.get(record.id)?.connection : undefined
+      // A tool the person blocked is not the app's either: unknown to it, its calls refused here.
+      return connection?.apps
+        ? {
+            ...connection,
+            apps: guardAppCalls(connection.apps, (s, name) =>
+              Boolean(this.toolRules().blockedForApps.get(s)?.has(name)),
+            ),
+          }
+        : connection
+    },
+    (listener) => this.subscribe(listener),
+  )
   private snapshot: McpSnapshot
   private started: Promise<void> | undefined
 

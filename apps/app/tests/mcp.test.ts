@@ -339,7 +339,7 @@ describe("a server's apps (MCP Apps)", () => {
     // The router hands a frame the connection of a server whose apps are on, and nothing else.
     assert.match(
       manager,
-      /mcpAppsRouter\(\(server\) => \{\s*const record = this\.records\.find\(\(r\) => r\.name === server\)\s*const connection = record\?\.apps \? this\.live\.get\(record\.id\)\?\.connection : undefined\s/,
+      /mcpAppsRouter\(\s*\(server\) => \{\s*const record = this\.records\.find\(\(r\) => r\.name === server\)\s*const connection = record\?\.apps \? this\.live\.get\(record\.id\)\?\.connection : undefined\s/,
     )
     assert.match(
       manager,

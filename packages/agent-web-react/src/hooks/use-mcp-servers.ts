@@ -16,6 +16,7 @@ import {
   describeMcpResult,
   loadMcp,
   mcpAppsRouter,
+  useConnectionChanges,
   mcpInstructionsOf,
   mcpOAuthOptionsOfRecord,
   mcpOAuthProviderOptions,
@@ -599,6 +600,7 @@ export const useMcpServers = (options: UseMcpServersOptions = {}): UseMcpServers
   // `apps: false` is never routed to - not even by a core too old to know the setting.
   const appsOn = options.apps === true || servers.some((s) => s.apps === true)
   const hookApps = options.apps === true
+  const onConnection = useConnectionChanges(servers, toolsVersion)
   const apps = useMemo(
     () =>
       appsOn
@@ -606,9 +608,9 @@ export const useMcpServers = (options: UseMcpServersOptions = {}): UseMcpServers
             const spec = specsRef.current.get(server)
             if (!spec || (spec.apps ?? hookApps) !== true) return undefined
             return liveRef.current.get(server)?.connection
-          })
+          }, onConnection)
         : undefined,
-    [appsOn, hookApps],
+    [appsOn, hookApps, onConnection],
   )
 
   const protocols = useMemo<McpServerProtocol[]>(

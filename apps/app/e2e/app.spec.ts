@@ -467,7 +467,7 @@ test('a second provider: the roles across both, each with its provider; the chat
   await expect(page.locator('.tier[data-tier="smart"] .tier__model')).toHaveText('Claude Opus 5.5')
   await expect(page.locator('.tier[data-tier="smart"] .tier__provider')).toHaveText('Anthropic')
   await page.getByRole('button', { name: 'Start chatting' }).click()
-  await expect(page.locator('.awr-tchip__label')).toHaveText('Google AI · Auto')
+  await expect(page.locator('.awr-tchip__label')).toHaveText('Anthropic, Google AI · Auto')
   // Which provider Auto picks from: Settings → Providers.
   await page.getByRole('button', { name: 'Settings' }).click()
   await page
