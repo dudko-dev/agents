@@ -274,6 +274,9 @@ The [pipelines executor](../../examples/pipelines/README.md) you deploy with you
   form's last address is also in localStorage, which any script of this origin could change: when
   it differs from the vault's, the token is not sent to it - the page asks you to enter the token
   of that executor, or to use the saved address.
+- **Another executor** (**Change** in the header) leaves the first one's behind: its lists and a
+  saved version go from the screen; a canvas with unsaved changes stays, as a drawing not saved on
+  the new one.
 - **Pipelines and versions**: the executor's pipelines, each one's versions. Open one in the
   editor, draw, **Save version** - the canvas's definition becomes a document of the
   [definition format](../../packages/agent-web-ui/README.md#the-pipeline-definition-format)

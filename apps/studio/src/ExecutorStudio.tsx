@@ -482,7 +482,13 @@ export const ExecutorStudio = ({ mode }: { mode: StudioMode }) => {
   const [pipelines, setPipelines] = useState<PipelineSummary[]>([])
   const [selected, setSelected] = useState<string>()
   const [versions, setVersions] = useState<VersionSummary[]>([])
-  const [loaded, setLoaded] = useState<{ doc: PipelineDocument; version?: number }>()
+  const [loaded, setLoaded] = useState<{
+    /** As the executor stores it: what "unsaved" is judged against. */
+    doc: PipelineDocument
+    version?: number
+    /** `doc` with the secret names typed since: what the canvas is read over. */
+    edited?: PipelineDocument
+  }>()
   const [definition, setDefinition] = useState<PipelineDefinition>()
   const [name, setName] = useState('')
   const [selection, setSelection] = useState<PipelineSelection>(null)
@@ -496,6 +502,42 @@ export const ExecutorStudio = ({ mode }: { mode: StudioMode }) => {
   const [warnings, setWarnings] = useState<PipelineFormatIssue[]>([])
   const [error, setError] = useState<string>()
   const [saving, setSaving] = useState(false)
+  // The address of the executor what is on the screen came from.
+  const shownFrom = useRef<string>(undefined)
+  // Whether the canvas holds what its executor does not have (set below, from `dirty`).
+  const unsaved = useRef(false)
+  // Asked before a request, answers after it whether another executor was connected meanwhile:
+  // its answer is then nothing to show.
+  const sinceNow = () => {
+    const from = shownFrom.current
+    return () => shownFrom.current !== from
+  }
+
+  // Another executor: nothing of the one before is shown as this one's. A canvas with changes
+  // stays, as a drawing not saved here; a saved version goes with the lists, so Run cannot start
+  // this executor's version of the same name and number.
+  const leaveExecutor = () => {
+    setPipelines([])
+    setSelected(undefined)
+    setVersions([])
+    setRuns([])
+    setOpenRun(undefined)
+    setEditorRun(undefined)
+    setSelection(null)
+    setIssues([])
+    setWarnings([])
+    setError(undefined)
+    setTab('editor')
+    if (unsaved.current) {
+      setLoaded((l) => l && { doc: l.edited ?? l.doc })
+      setNotice('Another executor: these changes are not saved on it.')
+    } else {
+      setLoaded(undefined)
+      setDefinition(undefined)
+      setName('')
+      setNotice(undefined)
+    }
+  }
 
   const connect = useCallback(async (u: string, t: string, remember: boolean) => {
     setConnecting(true)
@@ -511,6 +553,9 @@ export const ExecutorStudio = ({ mode }: { mode: StudioMode }) => {
       setSaved(remember ? record : undefined)
       setUrl(u)
       setAuthLost(false)
+      const address = u.replace(/\/+$/, '')
+      if (shownFrom.current !== undefined && shownFrom.current !== address) leaveExecutor()
+      shownFrom.current = address
       setCaps(capabilities)
       setClient(() => c)
       setShowConnection(false)
@@ -540,8 +585,10 @@ export const ExecutorStudio = ({ mode }: { mode: StudioMode }) => {
 
   const refreshPipelines = useCallback(async () => {
     if (!client) return
+    const moved = sinceNow()
     try {
-      setPipelines(await client.pipelines())
+      const list = await client.pipelines()
+      if (!moved()) setPipelines(list)
     } catch (err) {
       setError(errorText(err))
     }
@@ -566,16 +613,21 @@ export const ExecutorStudio = ({ mode }: { mode: StudioMode }) => {
       if (!client) return
       setError(undefined)
       setNotice(undefined)
+      const moved = sinceNow()
       try {
         const p = await client.pipeline(pipeline)
+        if (moved()) return
         setSelected(pipeline)
         setVersions(p.versions)
         const v = await client.version(pipeline, version ?? p.latestVersion)
+        if (moved()) return
         loadDoc(v.document, v.version)
-        setRuns(await client.runs(pipeline))
+        const list = await client.runs(pipeline)
+        if (moved()) return
+        setRuns(list)
         setOpenRun(undefined)
       } catch (err) {
-        setError(errorText(err))
+        if (!moved()) setError(errorText(err))
       }
     },
     [client],
@@ -597,7 +649,7 @@ export const ExecutorStudio = ({ mode }: { mode: StudioMode }) => {
       definition
         ? definitionToDocument(definition, {
             name,
-            ...(loaded ? { base: loaded.doc } : {}),
+            ...(loaded ? { base: loaded.edited ?? loaded.doc } : {}),
           })
         : undefined,
     [definition, name, loaded],
@@ -607,6 +659,7 @@ export const ExecutorStudio = ({ mode }: { mode: StudioMode }) => {
     // in another order, a title equal to its name) opens as saved.
     docNow && (!loaded?.version || !pipelineDocumentsEqual(docNow, loaded.doc)),
   )
+  unsaved.current = dirty
   const localIssues = useMemo(() => {
     if (!docNow) return []
     const v = validatePipelineDocument(docNow)
@@ -622,17 +675,21 @@ export const ExecutorStudio = ({ mode }: { mode: StudioMode }) => {
     setSaving(true)
     setError(undefined)
     setIssues([])
+    const moved = sinceNow()
     try {
       const r = await client.save(docNow)
+      if (moved()) return undefined
       setWarnings(r.warnings)
       setNotice(`Saved ${r.name} v${r.version}.`)
       setLoaded({ doc: docNow, version: r.version })
       setSelected(r.name)
       const p = await client.pipeline(r.name)
+      if (moved()) return undefined
       setVersions(p.versions)
       await refreshPipelines()
       return r
     } catch (err) {
+      if (moved()) return undefined
       if (err instanceof ExecutorError && err.issues.length) setIssues(err.issues)
       setError(errorText(err))
       return undefined
@@ -648,10 +705,12 @@ export const ExecutorStudio = ({ mode }: { mode: StudioMode }) => {
       loaded?.version !== undefined && !dirty
         ? { name: loaded.doc.name, version: loaded.version }
         : undefined
+    const moved = sinceNow()
     if (!target) target = await save()
-    if (!target) return undefined
+    if (!target || moved()) return undefined
     try {
       const r = await client.startRun(target.name, target.version, input)
+      if (moved()) return undefined
       setEditorRun(r.run.runId)
       setRuns(await client.runs(target.name))
       setNotice(`Run ${r.run.runId.slice(0, 8)} started on v${target.version}.`)
@@ -728,11 +787,16 @@ export const ExecutorStudio = ({ mode }: { mode: StudioMode }) => {
       .split(/[\s,]+/)
       .map((s) => s.trim())
       .filter(Boolean)
-    const base = loaded?.doc ?? docNow
+    // The field only lost the focus.
+    if (names.join() === (selectedNode.secrets ?? []).join()) return
+    const base = loaded?.edited ?? loaded?.doc ?? docNow
+    const secrets = names.length ? names : undefined
     const nodes = base.nodes.some((n) => n.id === selectedNode.id)
-      ? base.nodes.map((n) => (n.id === selectedNode.id ? { ...n, secrets: names } : n))
-      : [...base.nodes, { id: selectedNode.id, secrets: names }]
-    setLoaded({ ...(loaded ?? {}), doc: { ...base, nodes } })
+      ? base.nodes.map((n) => (n.id === selectedNode.id ? { ...n, secrets } : n))
+      : [...base.nodes, { id: selectedNode.id, secrets }]
+    // The saved document stays as it is: the names are a change to it.
+    const edited = { ...base, nodes } as PipelineDocument
+    setLoaded(loaded ? { ...loaded, edited } : { doc: edited })
   }
 
   let main: ReactNode
