@@ -2,7 +2,7 @@
 
 The extension's own versions (`manifest.json`), newest first. Not published on the site.
 
-## Unreleased
+## 1.6.2 / 2026-12-25
 
 - **Settings no longer stop an answer** on its way, and a message or files not sent yet are still
   there when you come back. The same for Back.

@@ -1,4 +1,4 @@
-# Unreleased
+# 1.12.0 / 2026-12-25
 
 ### :tada: Enhancements
 - `usageLine` takes the labels as its third argument

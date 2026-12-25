@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.7.2
+
+_2026-12-25_
 
 - **An MCP server that could not be reached can be tried again by itself**: give `McpServers` the
   new `retryAfter` (`mcpRetryAfter`: after 5 s, 15 s, 1 min, then every 5 min). `retryFailed()`

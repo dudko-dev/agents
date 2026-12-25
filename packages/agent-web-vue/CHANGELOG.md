@@ -1,3 +1,8 @@
+# 1.8.2 / 2026-12-25
+
+### :bug: Fixes
+- On `@dudko.dev/agent-web-ui` 1.14.0: an attached file keeps its name in any script; `sendUndelivered` gives the promise of the run it starts
+
 # 1.8.1 / 2026-12-25
 
 ### :bug: Fixes
