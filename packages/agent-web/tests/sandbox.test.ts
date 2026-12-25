@@ -397,6 +397,18 @@ test('files: import, require and fs go through the agent workspace', async () =>
   assert.doesNotMatch(executor.system, /no files/)
 })
 
+test('files: a text file stored as base64 reaches the guest as its UTF-8 text', async () => {
+  const vfs = await workspace()
+  const text = 'Привет, 世界'
+  await vfs.write('/ru.txt', Buffer.from(text).toString('base64'), {
+    encoding: 'base64',
+    mimeType: 'text/plain',
+  })
+
+  const read = await js('await fs.readFile("/ru.txt")', true, { tools: createFileTools(vfs) })
+  assert.equal(read.out.result, text)
+})
+
 test('guard files: traversal, other extensions, missing and oversize files are refused', async () => {
   const vfs = await workspace({
     ...FILES,

@@ -1,7 +1,7 @@
 import { jsonSchema, tool, type ToolSet } from 'ai'
 import { markReadOnly } from '../tools/approval.js'
 import { toolRunContextOf } from '../tools/wrap.js'
-import { isTextMime, normalizePath, type VirtualFileSystem } from './vfs.js'
+import { isTextMime, normalizePath, textContentOf, type VirtualFileSystem } from './vfs.js'
 
 export interface FileToolsOptions {
   /** Tool-name prefix (default 'fs_' → fs_list, fs_read, fs_write, fs_delete). */
@@ -139,7 +139,7 @@ export const createFileTools = (vfs: VirtualFileSystem, opts: FileToolsOptions =
           if (f.encoding === 'base64' && !isTextMime(f.mimeType)) {
             return `"${f.path}" is a binary file (${f.mimeType}, ${f.size} bytes) and cannot be read as text.`
           }
-          const text = f.encoding === 'base64' ? atob(f.content) : f.content
+          const text = textContentOf(f)
           if (range) return readLines(f.path, text, range, maxRead)
           return text.length > maxRead
             ? `${text.slice(0, maxRead)}… [truncated ${text.length - maxRead} chars]`

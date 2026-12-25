@@ -1,5 +1,4 @@
 import {
-  auth,
   Client,
   SdkError,
   SdkErrorCode,
@@ -58,6 +57,7 @@ import {
   type McpSseReconnector,
 } from './mcp-sse-reconnect.ts'
 import { assertSecureOAuthUrl } from './mcp-oauth.ts'
+import { authWithTurns, RefreshOnlyAbort, renewTokens } from './mcp-refresh.ts'
 import {
   cleanMcpInstructions,
   dropStructuredDuplicates,
@@ -293,60 +293,6 @@ const asEnterpriseProvider = (
     : undefined
 }
 
-/** Thrown by the refresh-only view when the SDK reaches for a redirect. */
-class RefreshOnlyAbort extends Error {}
-
-/**
- * A view of the provider that can renew a token but can never start an
- * interactive authorization.
- *
- * `auth()` has no refresh-only mode: when a refresh fails for a reason it deems
- * recoverable (a 5xx from the token endpoint, a network blip) it falls straight
- * through to a brand-new authorization — issuing a state and a PKCE verifier,
- * overwriting the stored pair, and calling `redirectToAuthorization`. So a
- * 30-second outage at the authorization server would tell an operator to
- * re-authorize a session whose refresh token is perfectly good, and the
- * transport's own `auth()` on the first 401 would then overwrite that state
- * again, leaving the operator with a code the stored pair cannot verify.
- * Blocking the three redirect-path methods aborts the escalation before
- * anything is overwritten.
- */
-const refreshOnly = (p: OAuthClientProvider): OAuthClientProvider => ({
-  // Must stay truthy: `auth()` reads a missing redirectUrl as "non-interactive
-  // grant" and would try to fetch a token without one.
-  get redirectUrl() {
-    return p.redirectUrl
-  },
-  get clientMetadata() {
-    return p.clientMetadata
-  },
-  get clientMetadataUrl() {
-    return p.clientMetadataUrl
-  },
-  // The second argument is the authorization server the SDK resolved: a
-  // provider that keeps credentials per issuer reads and writes by it.
-  clientInformation: (ctx) => p.clientInformation(ctx),
-  saveClientInformation: p.saveClientInformation?.bind(p),
-  tokens: (ctx) => p.tokens(ctx),
-  saveTokens: (t, ctx) => p.saveTokens(t, ctx),
-  invalidateCredentials: p.invalidateCredentials?.bind(p),
-  addClientAuthentication: p.addClientAuthentication?.bind(p),
-  validateResourceURL: p.validateResourceURL?.bind(p),
-  // What a refresh request is made of, when the provider says so.
-  scopeForRefresh: p.scopeForRefresh?.bind(p),
-  dpop: p.dpop?.bind(p),
-  codeVerifier: () => p.codeVerifier(),
-  state: () => {
-    throw new RefreshOnlyAbort()
-  },
-  saveCodeVerifier: () => {
-    throw new RefreshOnlyAbort()
-  },
-  redirectToAuthorization: () => {
-    throw new RefreshOnlyAbort()
-  },
-})
-
 /**
  * An access token that is already expired produces a guaranteed 401 on the
  * first request. When the provider can tell us so AND we hold a refresh token,
@@ -369,10 +315,12 @@ const refreshIfExpired = async (
   if (typeof check !== 'function') {
     return
   }
+  const enterprise = asEnterpriseProvider(provider)
+  // Read before the expiry check: a refresh made meanwhile then shows as a change.
+  const held = enterprise ? undefined : await provider.tokens()
   if (!(await check.call(provider))) {
     return
   }
-  const enterprise = asEnterpriseProvider(provider)
   if (enterprise) {
     // No human step and no refresh token (the ID-JAG replaces it): get the
     // token now. A refusal by the IdP or the authorization server is final -
@@ -390,12 +338,11 @@ const refreshIfExpired = async (
     }
     return
   }
-  const tokens = await provider.tokens()
-  if (!tokens?.refresh_token) {
+  if (!held?.refresh_token) {
     return
   }
   try {
-    await auth(refreshOnly(provider), { serverUrl, fetchFn })
+    await renewTokens(provider, held.access_token, { serverUrl, fetchFn })
   } catch (err) {
     log(
       'info',
@@ -1208,6 +1155,17 @@ export const connectMcpServers = async (
           (cfg.authProvider &&
             asEnterpriseProvider(cfg.authProvider)?.transportFetch(cfg.fetch, log)) ||
           cfg.fetch
+        // An interactive provider rotates refresh tokens: the connector answers a 401 itself,
+        // one refresh at a time (`./mcp-refresh.ts`). Without a human step there is none to
+        // spend twice, and a DPoP provider has to be the transport's own.
+        const turns =
+          cfg.authProvider?.redirectUrl &&
+          !cfg.authProvider.dpop &&
+          !asEnterpriseProvider(cfg.authProvider)
+            ? authWithTurns(cfg.authProvider, transportFetch)
+            : undefined
+        const authProvider = turns?.authProvider ?? cfg.authProvider
+        const wireFetch = turns?.fetch ?? transportFetch
         // The deprecated HTTP+SSE transport (2024-11-05): the same headers, OAuth and fetch;
         // the stream's own GET carries the headers too (`eventSourceInit` is built from
         // `requestInit` by the SDK). The SDK's SSE transport has no `onInsufficientScope`: a
@@ -1216,15 +1174,15 @@ export const connectMcpServers = async (
           httpTransport === 'sse'
             ? new SSEClientTransport(new URL(cfg.url), {
                 requestInit: headers ? { headers } : undefined,
-                authProvider: cfg.authProvider,
-                fetch: transportFetch,
+                authProvider,
+                fetch: wireFetch,
               })
             : new StreamableHTTPClientTransport(new URL(cfg.url), {
                 requestInit: headers ? { headers } : undefined,
                 // With an authProvider the SDK attaches the access token, refreshes
                 // it on a 401 and retries the request - the one thing a static
                 // header can never do.
-                authProvider: cfg.authProvider,
+                authProvider,
                 // A 403 `insufficient_scope` in the middle of a session. A provider
                 // without a human step (no `redirectUrl`: the enterprise one, client
                 // credentials) may ask again for the wider scope, once per request -
@@ -1234,7 +1192,7 @@ export const connectMcpServers = async (
                 // model tried the tool again. The call fails with the scope the
                 // server asked for, and the host decides.
                 onInsufficientScope: cfg.authProvider?.redirectUrl ? 'throw' : 'reauthorize',
-                fetch: transportFetch,
+                fetch: wireFetch,
                 // Built-in reconnect for transient SSE drops. Defaults are conservative;
                 // production deployments should tune via direct transport access if needed.
                 reconnectionOptions: {

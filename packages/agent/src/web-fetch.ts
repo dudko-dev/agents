@@ -55,7 +55,9 @@ const BLOCK_ENDS = new Set([
 const isTagNameChar = (c: number): boolean => (c >= 97 && c <= 122) || (c >= 48 && c <= 57) // a-z 0-9 (the page is lower-cased)
 
 export const htmlToText = (html: string): { title?: string; text: string } => {
-  const low = html.toLowerCase()
+  // ASCII only, so that a position in `low` is the same position in `html`: `toLowerCase()` makes
+  // "İ" two code units, and every slice after one would be off.
+  const low = html.replace(/[A-Z]+/g, (s) => s.toLowerCase())
   const n = html.length
   // The first <title>'s text, wherever it is (usually inside <head>, which is dropped below).
   let title: string | undefined
@@ -132,7 +134,9 @@ export const htmlToText = (html: string): { title?: string; text: string } => {
           e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)
         return Number.isFinite(code) && code > 0 && code < 0x110000 ? String.fromCodePoint(code) : m
       }
-      return ENTITIES[e.toLowerCase()] ?? m
+      const known = e.toLowerCase()
+      // Own names only: `&constructor;` is text, not a member of every object.
+      return Object.hasOwn(ENTITIES, known) ? ENTITIES[known] : m
     })
     .replace(/[ \t\f\v]+/g, ' ')
     .replace(/ ?\n ?/g, '\n')

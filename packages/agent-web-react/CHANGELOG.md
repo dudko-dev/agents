@@ -1,3 +1,8 @@
+# Unreleased
+
+### :bug: Fixes
+- `useVirtualFiles().upload` saves a file the browser names no type for (`.py`, `.toml`, `.log`, ...) as text when its name says so, not as base64
+
 # 1.11.0 / 2026-12-25
 
 ### :tada: Enhancements

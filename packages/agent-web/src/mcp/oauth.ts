@@ -10,6 +10,7 @@ import {
 import { IndexedDBVault, type VaultOptions } from '../secrets/vault.js'
 import { postStorageChangeFrom } from '../sync/notices.js'
 import { currentTab, type Tab } from '../sync/tab.js'
+import { authInTurn, REFRESH_NAMESPACE } from './refresh.js'
 
 /**
  * Browser-side OAuth 2.1 for remote MCP servers: Dynamic Client Registration
@@ -340,6 +341,8 @@ export class BrowserOAuthProvider implements OAuthClientProvider {
     this.serverUrl = opts.serverUrl
     this.storage = opts.storage ?? new VaultOAuthStorage()
     this.ns = namespaceFor(opts.serverUrl)
+    // Every provider of this server takes turns to refresh, in every tab (`./refresh`).
+    Object.defineProperty(this, REFRESH_NAMESPACE, { value: this.ns })
     this._redirectUrl = String(opts.redirectUrl)
     this.skewMs = (opts.expirySkewSeconds ?? DEFAULT_SKEW_SECONDS) * 1000
     this.onRedirect = opts.onRedirect
@@ -589,7 +592,8 @@ export class BrowserOAuthProvider implements OAuthClientProvider {
    * against it. `'verifier'` and `'discovery'` are in its type and handled the
    * same way: one key each. `'all'` is what {@link reset} asks for. Clearing
    * lets the SDK re-register and re-authorize without the user clearing site
-   * data.
+   * data. It drops what it is asked to: the refreshes this package makes ask
+   * for `'tokens'` only while the refused ones are still stored (`./refresh`).
    */
   async invalidateCredentials(
     scope: 'all' | 'client' | 'tokens' | 'verifier' | 'discovery',
@@ -750,5 +754,9 @@ export const beginMcpOAuth = async (
   opts: McpOAuthRequestOptions = {},
 ): Promise<'AUTHORIZED' | 'REDIRECT'> => {
   provider.authorizationUrl = undefined
-  return auth(provider, { serverUrl: provider.serverUrl, fetchFn: opts.fetch })
+  // The silent renewal takes its turn with every other refresh of this server.
+  return authInTurn(provider, (await provider.tokens())?.access_token, {
+    serverUrl: provider.serverUrl,
+    fetchFn: opts.fetch,
+  })
 }
