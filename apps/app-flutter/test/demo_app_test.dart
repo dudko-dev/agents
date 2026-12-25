@@ -1677,6 +1677,30 @@ void main() {
     }
   });
 
+  testWidgets("the chat's menu: Auto names who answers, not the chat's provider", (tester) async {
+    final h = await harness(tester);
+    await h.keys.saveKey(ref: 'anthropic', providerType: 'anthropic', apiKey: 'test-anthropic');
+    final app = await pumpApp(tester, h);
+    chatOf(tester).model!.onSelect!(Quick.auto);
+    await settle(tester);
+    expect(chatOf(tester).model!.label, 'Google AI · Auto');
+    final choice = parseQuickId(
+      chatOf(
+        tester,
+      ).model!.options.firstWhere((o) => parseQuickId(o.id)?.choice?.provider == 'anthropic').id,
+    )!.choice!;
+    // One role on Anthropic: both are named. All three: only Anthropic.
+    await tester.runAsync(() => app.listings.choose('smart', choice));
+    await settle(tester);
+    expect(chatOf(tester).model!.label, 'Anthropic, Google AI · Auto');
+    for (final t in ['medium', 'cheap']) {
+      await tester.runAsync(() => app.listings.choose(t, choice));
+    }
+    await settle(tester);
+    expect(chatOf(tester).model!.label, 'Anthropic · Auto');
+    expect(chatOf(tester).model!.value, Quick.auto);
+  });
+
   testWidgets('a listing a day old is read again when the app opens or comes back', (tester) async {
     final h = await harness(tester);
     final app = await pumpApp(tester, h);

@@ -1334,7 +1334,10 @@ export const ChatScreen = ({
               ? `${PROVIDERS[chatModel.provider].label} · ${answering.label}`
               : acrossInUse
                 ? t('chat.autoAcross')
-                : `${PROVIDERS[operator].label} · ${t('chat.auto')}`,
+                : // Who answers, not whose Auto it is: a role can be chosen on another provider.
+                  `${providersOf(picks)
+                    .map((p) => PROVIDERS[p].label)
+                    .join(', ')} · ${t('chat.auto')}`,
           // On a phone, when that does not fit: the model without its provider, "Auto", or "Auto ·
           // all" for Auto across providers (the full label stays the tooltip).
           ...(picks

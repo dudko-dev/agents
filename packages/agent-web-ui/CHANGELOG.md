@@ -1,3 +1,8 @@
+# Unreleased
+
+### :tada: Enhancements
+- `McpAppsConnectionLike` may say whether a server is connected (`isConnected`) and when that changes (`subscribe`). Both are optional
+
 # 1.13.0 / 2026-12-25
 
 ### :bug: Fixes

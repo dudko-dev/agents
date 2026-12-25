@@ -210,6 +210,33 @@ test("a tool's app: drawn in the chat on the sandbox page's origin, under the si
   expect(server.calls.filter((c) => c.name === 'flights.book')).toHaveLength(1)
 })
 
+test('after a reload, a server that answers late: its app says so, then is drawn by itself', async ({
+  page,
+  baseURL,
+}) => {
+  await serveSandbox(page, baseURL!)
+  server = await startLocalMcpServer({ cors: '*', appTools: true })
+  await mockGemini(page, script)
+  await open(page, server.url, true)
+  await ask(page)
+  await expect(appOf(page).locator('.f')).toHaveCount(3, { timeout: 15_000 })
+
+  // The chat is back before the server answers.
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await page.route(`${new URL(server.url).origin}/**`, async (route) => {
+    await held
+    await route.continue()
+  })
+  await page.reload()
+  const frame = page.locator('.awr-msg--assistant').last().locator('.awr-frame--app')
+  await expect(frame).toContainText('is not connected')
+  release()
+  // Nothing pressed, no other chat opened.
+  await expect(appOf(page).locator('.f')).toHaveCount(3, { timeout: 20_000 })
+  await expect(frame).not.toContainText('is not connected')
+})
+
 /** Settings → MCP servers → the server's tools, open. */
 const toolsOf = async (page: Page) => {
   await page.getByRole('button', { name: 'Settings' }).click()

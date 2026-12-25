@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import type { McpAppResource } from '@dudko.dev/agent-web'
 import type { McpAppHost } from '../hooks/use-mcp-app-host.js'
@@ -104,6 +104,8 @@ const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayout
 
 /** Where a full-screen app is drawn: over the chat panel, or (undefined) the whole viewport. */
 type FullRect = { top: number; left: number; width: number; height: number } | undefined
+
+const noSubscription = () => () => {}
 
 const userActivation = (): boolean | undefined =>
   typeof navigator === 'undefined'
@@ -215,11 +217,24 @@ export const McpAppFrame = ({
   const appRef = useRef(app)
   appRef.current = app
   const live = !collapsed
+  const ofServer = () => host.isConnected?.(app) ?? true
+  const serverConnected = useSyncExternalStore(host.subscribe ?? noSubscription, ofServer, ofServer)
+  // What the frame shows, once read: a server that drops and comes back leaves the running app
+  // (and what the person did in it) alone.
+  const shownRef = useRef<string | undefined>(undefined)
 
-  // Read the app from the server that declared it (cached by the connection).
+  // Read the app from the server that declared it (cached by the connection) - once that server
+  // is connected: after a reload of the page the chat is drawn first.
   useEffect(() => {
-    if (!live) return
-    if (!hostRef.current.connected) {
+    if (!live || !host.connected) {
+      shownRef.current = undefined
+      if (live) setLoaded({ unavailable: true })
+      return
+    }
+    const key = `${reload} ${app.id}`
+    if (shownRef.current === key) return
+    shownRef.current = undefined
+    if (!serverConnected) {
       setLoaded({ unavailable: true })
       return
     }
@@ -227,7 +242,9 @@ export const McpAppFrame = ({
     setLoaded(undefined)
     hostRef.current.read(appRef.current).then(
       (resource) => {
-        if (!gone) setLoaded({ resource })
+        if (gone) return
+        shownRef.current = key
+        setLoaded({ resource })
       },
       (err) => {
         if (!gone) setLoaded({ error: errMessage(err) })
@@ -236,7 +253,7 @@ export const McpAppFrame = ({
     return () => {
       gone = true
     }
-  }, [live, host.connected, app.id, reload])
+  }, [live, host.connected, serverConnected, app.id, reload])
 
   const resource = loaded && 'resource' in loaded ? loaded.resource : undefined
   const sandboxUrl = host.sandbox?.url

@@ -292,4 +292,14 @@ export interface McpAppsConnectionLike {
     uri: string,
     options?: { signal?: AbortSignal; maxBytes?: number },
   ) => Promise<{ uri: string; mimeType?: string; bytes: Uint8Array }>
+  /**
+   * Whether that server is connected NOW. Absent: a server is taken as connected while there is
+   * a connection at all.
+   */
+  isConnected?: (server: string) => boolean
+  /**
+   * Told whenever `isConnected` may answer otherwise; returns the way out. With it, an app drawn
+   * before its server was connected is shown once it connects.
+   */
+  subscribe?: (listener: () => void) => () => void
 }

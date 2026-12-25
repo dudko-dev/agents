@@ -1,3 +1,8 @@
+# Unreleased
+
+### :bug: Fixes
+- **An MCP app whose server connects after the chat is drawn is shown by itself.** After a reload of the page the frame read the app before its server was connected, said "The app could not be shown: the server … is not connected" and stayed so until the chat was opened again. `useMcp`, `useMcpServers` and `mcpAppsRouter(connectionOf, subscribe)` (new second argument) now tell the frames when a server connects; a server that drops and comes back leaves a running app alone. A host's own `McpAppHost` may give `isConnected` and `subscribe`
+
 # 1.11.1 / 2026-12-25
 
 ### :bug: Fixes
