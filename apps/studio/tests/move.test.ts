@@ -342,6 +342,8 @@ test('a run another tab is going on with is waited for; one with no lock is aske
 
   const waiting = await open()
   assert.equal(waiting.problem?.kind, 'run-live')
+  // Left as going on here, held or not: the move asks about it first.
+  assert.deepEqual([...waiting.unsure], ['r9'])
   assert.equal(await versionOf(LOCAL_DB), 4)
   waiting.store.close()
   release()

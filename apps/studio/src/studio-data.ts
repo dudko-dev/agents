@@ -212,8 +212,8 @@ const moveOrStay = async (
       await IndexedDbStorage.deleteDatabase(STORE_DB).catch(() => {})
     }
     console.warn(`[studio] not moved: ${(e as Error).name}: ${(e as Error).message}`)
-    const unsure = (e as { runIds?: string[] }).runIds
-    return { problem, unsure: new Set(problem.kind === 'run-unsure' ? unsure : []) }
+    // Runs the move waits for: their tab may close, or be of a build without run locks.
+    return { problem, unsure: new Set((e as { runIds?: string[] }).runIds) }
   }
 }
 
