@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1
+
+_2026-12-25_
+
+- **Claude Opus 5.6 and Sonnet 5.6**: both always think, so thinking "off" sends the lowest effort
+  instead of a setting they refuse, and neither is asked for a forced tool call.
+- A provider's model listing counts as old after a day (`listingMaxAgeMs`; before: 7 days).
+
 ## 0.3.0
 
 _2026-12-25_

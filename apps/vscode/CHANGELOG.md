@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.1 / 2026-12-25
+
+- **Claude Opus 5.6 and Sonnet 5.6** are supported.
+
 ## 1.5.0 / 2026-12-25
 
 - **Files that start with a byte-order mark** (common in Windows projects): the agent no longer
