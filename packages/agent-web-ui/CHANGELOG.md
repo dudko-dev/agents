@@ -7,6 +7,7 @@
 - **Remote controller: a session the gateway forgot under a turn no longer leaves the chat running for good.** The turn ends stopped, the error says why, the words no turn took come back in `undelivered`, and the next message starts a new session
 - Remote controller: a stream refused with 400, 401 or 403 is said once and not asked for again with the same headers (a request that is accepted, another session or `reload()` open it again). A `reset` or `loadChat` made while a session is being started or a message is leaving is no longer overwritten by it, and a request that fails afterwards says nothing in the new chat. `dispose` during a replay leaves no timer. A long turn is folded in time that grows with its events, not their square
 - **A merged turn's media and decision calls are in the chat's total.** `mergeChatRecord` added up the token counts only, so `totalUsage` of a chat saved by two windows lacked `mediaCalls`, `imagesGenerated`, `speechCharacters`, `transcriptionSeconds` and `decisionCalls` of the turn merged in
+- **Reading aloud: the time to prepare a text grows with its length**, on unusual answers too (many unclosed brackets, long runs of blanks). What is read is the same
 - `previewValue` collapses the whitespace of a beginning of a long text only, not of all of it (the same result)
 
 ### :tada: Enhancements
