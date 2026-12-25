@@ -47,9 +47,12 @@ const NEW = fileURLToPath(new URL('../dist-switch', import.meta.url))
  * The app under /app/ on a server of its own, serving the build `of()` names at that moment: what
  * a deploy does to an origin, for a test with a real service worker.
  */
-export const serveBuilds = async (of: () => 'before' | 'switch', before: string = OLD) => {
+export const serveBuilds = async (of: () => 'before' | 'switch' | 'down', before: string = OLD) => {
   const server = createServer((req, res) => {
-    const root = of() === 'before' ? before : NEW
+    const build = of()
+    // No answer at all, as with no network (`close` is the same, for good).
+    if (build === 'down') return void req.socket.destroy()
+    const root = build === 'before' ? before : NEW
     const path = new URL(req.url!, 'http://127.0.0.1').pathname
     if (!path.startsWith('/app/')) {
       res.writeHead(404).end()
