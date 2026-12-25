@@ -108,7 +108,7 @@ backend) and passes it in.** `dudko_agent_flutter` does exactly that.
 
 ## The SQLite library
 
-The database engine is the `sqlite3` package (the Dart binding of SQLite, MIT). Its build hook
+The database engine is the `sqlite3` package (the Dart binding of SQLite). Its build hook
 decides where the library comes from:
 
 - **By default**, it downloads the binary its maintainers publish for the target platform, checked
@@ -128,7 +128,7 @@ decides where the library comes from:
   package that depends on this one cannot set it for you.
 
 This repository builds and tests the package against the SQLite amalgamation that
-`dudko_agent_sqlite` vendors (3.55.0, public domain), through the section above in this package's
+`dudko_agent_sqlite` vendors (3.55.0), through the section above in this package's
 own `pubspec.yaml` (which an app that depends on the package ignores). On a device the library is
 a dynamic library of its own (`libsqlite3`), distinct from the `libdudko_agent_sqlite` of
 `dudko_agent_sqlite`, so an app can hold both. The repository's CI builds both side by side on
@@ -146,4 +146,7 @@ Android, iOS, macOS, Windows and Linux.
 - The test hooks (`clock.*`, `conformance.*`) are not in the production store: they are refused.
   They live in `package:dudko_agent_store_sqlite/conformance.dart` for tests.
 
-MIT. SQLite is in the public domain; see `NOTICE`.
+## Licences
+
+This package is MIT. The `sqlite3` package (the Dart binding of SQLite) is MIT, SQLite is in the
+public domain; see `NOTICE`.

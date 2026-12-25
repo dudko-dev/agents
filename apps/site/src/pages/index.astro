@@ -66,6 +66,11 @@ const features = [
     href: '/docs/browser/capabilities/#steering-a-run-that-is-already-going',
   },
   {
+    title: 'Storage and search',
+    text: 'Session memory the agent keeps itself. Stores for chats, runs and files on SQLite (Node, Dart, Rust), IndexedDB (Dart on the web) or Postgres (Rust), and search over files and past chats in Node and Rust.',
+    href: '/docs/node/capabilities/#storing-chats-and-files-the-sqlite-store',
+  },
+  {
     title: 'A notebook of lessons',
     text: 'Switched on, the agent writes down what it figured out as skills it loads later. Knowledge only: a lesson cannot grant a permission, and secrets are refused.',
     href: '/docs/browser/capabilities/#learning-lessons-that-outlive-the-task',
@@ -119,7 +124,7 @@ const faq = [
   },
   {
     q: 'Is it production ready?',
-    a: 'The packages are at 1.0 and follow semantic versioning: a breaking change to a public API comes with a new major version. They are tested against a scripted model endpoint, a real MCP server and a real authorization server, and the Node package is smoke-tested against a real local model before every release.',
+    a: 'The npm packages are at 1.x and follow semantic versioning: a breaking change to a public API comes with a new major version. They are tested against a scripted model endpoint, a real MCP server and a real authorization server, and the Node package is smoke-tested against a real local model before every release. The Dart packages and the Rust crate are at 0.x: their public API may still change.',
   },
   {
     q: 'What does it cost?',
@@ -142,7 +147,7 @@ const softwareLd = {
   name: 'dudko.dev agents',
   description: DESCRIPTION,
   codeRepository: REPO,
-  programmingLanguage: 'TypeScript',
+  programmingLanguage: ['TypeScript', 'Dart', 'Rust'],
   license: 'https://opensource.org/licenses/MIT',
   author: { '@type': 'Person', name: 'Siarhei Dudko', url: 'https://dudko.dev' },
 }
@@ -292,7 +297,8 @@ const websiteLd = {
         Ports of the same loop, with the same config names, events and prompts. The Flutter chat
         runs the Dart agent on the device; the Rust crate serves the HTTP + SSE gateway that the web
         and Flutter chats connect to. The Flutter app is built on them: in a browser, and for
-        Android <a href={GOOGLE_PLAY}>on Google Play</a>.
+        Android <a href={GOOGLE_PLAY}>on Google Play</a>. Around the Dart agent there are packages
+        for storage, SQL tools, a JavaScript sandbox and a model on the device.
       </p>
       <ul class="packages packages--ports" role="list">
         {
@@ -343,7 +349,7 @@ const websiteLd = {
     <div class="wrap">
       <h2 id="features-title" class="section__title">What is in the box</h2>
       <p class="section__lead">Everything is optional and configured in one object.</p>
-      <ul class="features" role="list">
+      <ul class="features features--thirds" role="list">
         {
           features.map((f) => (
             <li class="card feature reveal">
@@ -649,6 +655,21 @@ const websiteLd = {
   @media (min-width: 72rem) {
     .features {
       grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  /* Nine cards: no card alone in a row. In two columns the odd last one takes its whole row; a wide
+     screen has three columns (after the rules above, so that four never applies). */
+  @media (min-width: 48rem) {
+    .features--thirds > :last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+    }
+  }
+  @media (min-width: 62rem) {
+    .features--thirds {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .features--thirds > :last-child:nth-child(odd) {
+      grid-column: auto;
     }
   }
   .package {

@@ -2,7 +2,7 @@
   "id": "/",
   "name": "dudko.dev agents",
   "short_name": "agents",
-  "description": "Planning AI agents in TypeScript for Node and the browser.",
+  "description": "Planning AI agents for Node, the browser, Flutter and Rust.",
   "lang": "en",
   "start_url": "/",
   "scope": "/",

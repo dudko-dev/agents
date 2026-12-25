@@ -16,8 +16,12 @@ on the Cloudflare swarm, without forking it.
 **One process** is the package in your own Node service or job (Node 22.6 or newer), or the
 [`dd-agent` CLI](../packages/agent/docs/cli.md). Pick it when a single service is enough and the
 conversation already lives in your application: there is nothing to deploy but your own code. A
-conversation is the `history` you pass to `agent.run`, kept wherever you keep it; a turn is one
-`agent.run` call; the HTTP API, if you want one, is yours to write. The package needs no database
+conversation is the `history` you pass to `agent.run`, kept wherever you keep it - or, with
+[`config.memory`](../packages/agent/docs/capabilities.md#session-memory), the agent keeps it
+itself: in the process (`MemoryStore`), in a file on the
+[SQLite store](../packages/agent/docs/capabilities.md#storing-chats-and-files-the-sqlite-store)
+(`PortContextStore`, Node 22.13 or newer) or in a store of yours. A turn is one `agent.run` call;
+the HTTP API, if you want one, is yours to write. The package needs no database server
 and no broker: `persistence` (and the call journal) is an interface you implement when a run must
 outlive its process - with it, a run whose process died can be
 [resumed](../packages/agent/docs/capabilities.md#resume-after-crash) from its last snapshot. The

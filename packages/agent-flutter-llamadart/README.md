@@ -13,10 +13,10 @@ It is its own package so that an app with a cloud agent pulls no native LLM runt
 > **Read this first: the build downloads native libraries.** `llamadart` has no native code of its
 > own in the pub package. Its build hook runs when your app (or `dart run` / `dart test`) is built
 > and **downloads prebuilt native libraries from GitHub releases** of
-> [`leehack/llamadart-native`](https://github.com/leehack/llamadart-native) (llama.cpp, MIT) -
+> [`leehack/llamadart-native`](https://github.com/leehack/llamadart-native) (llama.cpp) -
 > and, unless you narrow it as shown below, of one more runtime you do not need here (LiteRT-LM). A build
 > machine without access to github.com cannot build an app with this package. Whether your product
-> may ship binaries built by a third party is your decision; see [Licences](#licences).
+> may ship binaries built by a third party is your decision.
 
 ## Use
 
@@ -33,7 +33,7 @@ hooks:
       llamadart_native_runtimes: [llama_cpp]
       # The backends bundled into the app, per platform. `cpu` is the smallest; Apple platforms
       # always get Metal. `vulkan` / `opencl` add a GPU path; `cuda` and `blas` bring libraries
-      # under licences of their own (see Licences).
+      # under licences of their own.
       llamadart_native_backends:
         platforms:
           linux: [cpu]
@@ -105,7 +105,7 @@ is its download policy; its README, "A model on this device", says what each pla
 Tools work through the core's **prompted** mode (a JSON reply the core parses), as for every
 on-device model - llama.cpp's own tool-call templates are not used. Whether a model drives a tool is
 a property of the model, and size alone does not tell: measured on a 4-core CPU with the same
-question (CI, below), Phi-4-mini-instruct (3.8B) drove the tool in every run, while SmolLM2-360M,
+question (below), Phi-4-mini-instruct (3.8B) drove the tool in every run, while SmolLM2-360M,
 Qwen2.5-1.5B-Instruct and granite-3.3-2b-instruct never did - they answered without calling it.
 Try your model on your tools before you rely on it.
 
@@ -160,28 +160,27 @@ The Apple minimums are your APP's: this package raises them, `dudko_agent_flutte
 
 ## What is verified, and what is not
 
-`.github/workflows/flutter-on-device.yml` runs on a Linux x64 runner, CPU only: the unit tests, and
-then **a real model** (SmolLM2-360M-Instruct, GGUF q8_0, pinned by revision and SHA-256) fetched
-through this package's guarded download, loaded by the real llama.cpp, a streamed generation, a
-stop mid-stream, a JSON schema, the `dudko_agent` loop with one tool in prompted mode, and the
-unload - mechanics only, never wording.
+Verified on Linux x64, CPU only: the unit tests, and then **a real model**
+(SmolLM2-360M-Instruct, GGUF q8_0, pinned by revision and SHA-256) fetched through this package's
+guarded download, loaded by the real llama.cpp, a streamed generation, a stop mid-stream, a JSON
+schema, the `dudko_agent` loop with one tool in prompted mode, and the unload - mechanics only,
+never wording.
 
-That model never calls the tool, so a second job proves **a real tool call**: Phi-4-mini-instruct
-(MIT; GGUF Q4_K_M, 2.49 GB, pinned by revision and SHA-256) runs the `dudko_agent` loop with one
-tool whose answer exists nowhere else (a tracking code made at random in every run). Asserted: the
-run finished, the tool was run at least once, its arguments fit its schema, and its result was in
-a prompt the model was sent afterwards. Not asserted: what the model wrote, the plan's shape, which
-order it asked about - those are reported. About three minutes a run: the model loads in 20-25 s,
-writes 11-14 tokens/s, and the loop takes 40-55 s. CI asks one question at
-temperature 0, so its runs are near-copies of each other (6 of 6 drove the tool); at temperature
-0.7, where runs differ, 5 of 5 did. The job says that this model drives this tool through the
-prompted mode - not how often models do.
+That model never calls the tool, so **a real tool call** is proven on a second one:
+Phi-4-mini-instruct (GGUF Q4_K_M, 2.49 GB, pinned by revision and SHA-256) runs the `dudko_agent`
+loop with one tool whose answer exists nowhere else (a tracking code made at random in every run).
+Asserted: the run finished, the tool was run at least once, its arguments fit its schema, and its
+result was in a prompt the model was sent afterwards. Not asserted: what the model wrote, the
+plan's shape, which order it asked about. On a 4-core runner a run takes about three minutes: the
+model loads in 20-25 s, writes 11-14 tokens/s, and the loop takes 40-55 s. One question asked at
+temperature 0 drove the tool in 6 of 6 runs; at temperature 0.7, where runs differ, in 5 of 5.
+That says this model drives this tool through the prompted mode - not how often models do.
 
 A Flutter app with this package BUILDS for Android, iOS, macOS, Windows, Linux and the web (the
-web without it): `apps/app-flutter`, in `ci.yml`'s "Flutter" job and `flutter-platforms.yml`.
+web without it): [`apps/app-flutter`](https://github.com/dudko-dev/agents/tree/main/apps/app-flutter).
 
-Not verified: Android, iOS, macOS and Windows (nothing here was run on them - `apps/app-flutter` is built
-for them, never started), any GPU backend.
+Not verified: Android, iOS, macOS and Windows (nothing here was run on them - `apps/app-flutter` is
+built for them, never started), any GPU backend.
 
 ## Licences
 
