@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process'
 import path from 'node:path'
 import { isInside } from '../../src/tools/paths.ts'
 import {
+  gitDiffArgs,
   pickRepository,
   type GitHost,
   type GitRepo,
@@ -63,8 +64,8 @@ export const cliRepo = (root: string, log: string[] = []): GitRepo => ({
     }
     return { ...(branch ? { branch } : {}), entries }
   },
-  diff: async ({ staged }) => git(root, 'diff', ...(staged ? ['--cached'] : [])),
-  diffBase: async (base) => git(root, 'diff', `${base}...HEAD`),
+  diff: async ({ staged }) => git(root, ...gitDiffArgs(...(staged ? ['--cached'] : []))),
+  diffBase: async (base) => git(root, ...gitDiffArgs(`${base}...HEAD`)),
   defaultBase: async () => {
     for (const ref of ['origin/HEAD', 'origin/main', 'main', 'origin/master', 'master']) {
       try {

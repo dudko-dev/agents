@@ -161,7 +161,10 @@ class MemoryFs implements vscode.FileSystemProvider {
   readonly files = new Map<string, Uint8Array>()
   readonly #changed = new vscode.EventEmitter<vscode.FileChangeEvent[]>()
   readonly onDidChangeFile = this.#changed.event
-  constructor(private readonly writable: boolean) {}
+  readonly #writable: boolean
+  constructor(writable: boolean) {
+    this.#writable = writable
+  }
   watch(): vscode.Disposable {
     return new vscode.Disposable(() => {})
   }
@@ -183,7 +186,9 @@ class MemoryFs implements vscode.FileSystemProvider {
   }
   writeFile(uri: vscode.Uri, content: Uint8Array): void {
     // Only a proposal that exists, only on the writable side: nothing else is ever written here.
-    if (!this.writable || !this.files.has(uri.path)) throw vscode.FileSystemError.NoPermissions(uri)
+    if (!this.#writable || !this.files.has(uri.path)) {
+      throw vscode.FileSystemError.NoPermissions(uri)
+    }
     this.files.set(uri.path, content)
     this.#changed.fire([{ type: vscode.FileChangeType.Changed, uri }])
   }
@@ -321,6 +326,8 @@ export const createVscodeWriteHost = (): WriteHost => {
     }
   }
   return {
+    eol: (absolute) =>
+      vscode.workspace.getConfiguration('files', vscode.Uri.file(absolute)).get<string>('eol'),
     readText: async (absolute) => {
       refuseDirty(absolute)
       return new TextDecoder().decode(await vscode.workspace.fs.readFile(vscode.Uri.file(absolute)))
@@ -410,7 +417,7 @@ export interface VscodeCommandHost extends CommandHost, vscode.Disposable {
   stopAll(): number
 }
 
-/** Agent terminals kept open for the person to read (the oldest closed beyond this). */
+/** Agent terminals kept open for the person to read (beyond this, the oldest ended one closes). */
 const KEPT_TERMINALS = 5
 
 /**
@@ -420,7 +427,14 @@ const KEPT_TERMINALS = 5
  */
 export const createVscodeCommandHost = (): VscodeCommandHost => {
   const running = new Set<{ stop(): void }>()
-  const terminals: vscode.Terminal[] = []
+  const terminals: { terminal: vscode.Terminal; over: boolean }[] = []
+  // Closing a terminal stops its command: only one whose command is over is ever closed.
+  const trim = () => {
+    for (let i = 0; terminals.length > KEPT_TERMINALS && i < terminals.length;) {
+      if (terminals[i]!.over) terminals.splice(i, 1)[0]!.terminal.dispose()
+      else i += 1
+    }
+  }
   /** A terminal for one command: its output mirrored, Ctrl+C / closing it stops the command. */
   const terminalFor = (plan: CommandPlan, stop: () => void) => {
     const write = new vscode.EventEmitter<string>()
@@ -445,8 +459,9 @@ export const createVscodeCommandHost = (): VscodeCommandHost => {
       iconPath: new vscode.ThemeIcon(plan.background ? 'server-process' : 'terminal'),
       isTransient: true,
     })
-    terminals.push(terminal)
-    while (terminals.length > KEPT_TERMINALS) terminals.shift()?.dispose()
+    const kept = { terminal, over: false }
+    terminals.push(kept)
+    trim()
     terminal.show(true)
     // What is written before the terminal opens is lost: wait for it (briefly - the output is
     // captured for the model either way).
@@ -461,6 +476,7 @@ export const createVscodeCommandHost = (): VscodeCommandHost => {
     })
     const out = (text: string) => (queue ? queue.push(text) : write.fire(text))
     const ended = (result: RunResult) => {
+      kept.over = true
       const end = result.error
         ? result.error
         : result.timedOut
@@ -523,7 +539,7 @@ export const createVscodeCommandHost = (): VscodeCommandHost => {
     },
     dispose: () => {
       for (const s of running) s.stop()
-      for (const t of terminals.splice(0)) t.dispose()
+      for (const t of terminals.splice(0)) t.terminal.dispose()
     },
   }
 }

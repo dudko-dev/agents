@@ -124,6 +124,8 @@ export const createCodeTools = (
   host: WorkspaceHost,
   code: CodeHost,
   review?: ReviewHost,
+  /** The review under way (a turn): the cap on its comments counts within it. */
+  reviewing: () => object | undefined = () => undefined,
 ): ToolSet => {
   /** An editor's absolute path → the guarded path, or undefined (outside, denied, gone). */
   const guarded = async (fsPath: string): Promise<ResolvedPath | undefined> => {
@@ -144,21 +146,26 @@ export const createCodeTools = (
       return undefined
     }
   }
-  const lineCache = new Map<string, string[] | undefined>()
-  const lineOf = async (real: string, line: number): Promise<string | undefined> => {
-    if (!lineCache.has(real)) {
-      try {
-        const s = await stat(real)
-        lineCache.set(
-          real,
-          s.size <= host.maxReadBytes() ? (await readFile(real, 'utf8')).split(/\r?\n/) : undefined,
-        )
-      } catch {
-        lineCache.set(real, undefined)
+  /** The lines one answer quotes: a file is read once for it, and again for the next one. */
+  const lineReader = () => {
+    const cache = new Map<string, string[] | undefined>()
+    return async (real: string, line: number): Promise<string | undefined> => {
+      if (!cache.has(real)) {
+        try {
+          const s = await stat(real)
+          cache.set(
+            real,
+            s.size <= host.maxReadBytes()
+              ? (await readFile(real, 'utf8')).split(/\r?\n/)
+              : undefined,
+          )
+        } catch {
+          cache.set(real, undefined)
+        }
       }
+      const text = cache.get(real)?.[line - 1]
+      return text === undefined ? undefined : clean(text.trim(), CODE_LIMITS.lineChars)
     }
-    const text = lineCache.get(real)?.[line - 1]
-    return text === undefined ? undefined : clean(text.trim(), CODE_LIMITS.lineChars)
   }
   const places = async (locations: EditorLocation[]) => {
     const out: { path: string; line: number; column: number; text?: string }[] = []
@@ -166,6 +173,7 @@ export const createCodeTools = (
     // Several providers (a language's own and an extension's) may name the same place.
     const seen = new Set<string>()
     let dupes = 0
+    const lineOf = lineReader()
     for (const loc of locations) {
       if (out.length >= CODE_LIMITS.locationsMax) break
       const g = await guarded(loc.fsPath)
@@ -463,6 +471,7 @@ export const createCodeTools = (
             const out: Record<string, unknown>[] = []
             let hidden = 0
             let more = false
+            const lineOf = lineReader()
             for (const c of found) {
               if (out.length >= CODE_LIMITS.callsMax) {
                 more = true
@@ -500,7 +509,9 @@ export const createCodeTools = (
     )
   }
   if (review) {
-    let shown = 0
+    const shownIn = new WeakMap<object, number>()
+    const always = {}
+    const counted = (of: object, by: number) => shownIn.set(of, (shownIn.get(of) ?? 0) + by)
     tools.add_review_comment = markReadOnly(
       tool({
         description:
@@ -512,10 +523,15 @@ export const createCodeTools = (
           message: z.string().min(1),
         }),
         execute: async ({ path: p, line, severity, message }) => {
+          const of = reviewing() ?? always
+          if ((shownIn.get(of) ?? 0) >= CODE_LIMITS.comments) {
+            return failure(
+              new PathRefusedError(`at most ${CODE_LIMITS.comments} comments are shown`),
+            )
+          }
+          // Counted at once: the calls of one step run side by side.
+          counted(of, 1)
           try {
-            if (shown >= CODE_LIMITS.comments) {
-              throw new PathRefusedError(`at most ${CODE_LIMITS.comments} comments are shown`)
-            }
             const r = await resolveWorkspacePath(
               host.folders(),
               p,
@@ -530,9 +546,9 @@ export const createCodeTools = (
               severity,
               message: text,
             })
-            shown += 1
             return { commented: `${r.display}:${line}` }
           } catch (err) {
+            counted(of, -1)
             return failure(err)
           }
         },

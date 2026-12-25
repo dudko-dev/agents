@@ -268,3 +268,21 @@ test('a shell that does not exist: an error, not a throw', async () => {
   assert.equal(r.exitCode, null)
   assert.match(r.error ?? '', /could not start/)
 })
+
+test(
+  'a character that arrives in two pieces is put together, each stream on its own',
+  { skip: POSIX },
+  async () => {
+    const chunks: string[] = []
+    // U+4E16 is e4 b8 96: cut after two bytes, with stderr writing in between.
+    const result = await runProcess({
+      shell: sh,
+      commandLine: "printf '\\344\\270'; sleep 0.3; printf x >&2; sleep 0.3; printf '\\226\\n'",
+      cwd: await tempDir(),
+      timeoutMs: 10_000,
+      onData: (t) => chunks.push(t),
+    })
+    assert.equal(result.output, 'x世\n')
+    assert.equal(chunks.join(''), 'x世\n')
+  },
+)

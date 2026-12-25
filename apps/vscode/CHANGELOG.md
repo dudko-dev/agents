@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+- **Editing files with Windows line endings** (CRLF) works: an edit of several lines no longer
+  fails, and the file keeps its line endings. A new file takes your `files.eol`, else LF.
+- **A command that is still running keeps its terminal.** Before, a background command (a dev
+  server, a watcher) could be stopped once five more terminals had been opened.
+- **`/review` and the git diff** no longer come out empty when your git settings write file names
+  another way (`diff.noprefix`, `diff.mnemonicPrefix`, non-English file names). When files are left
+  out of a diff, the agent says how many and why instead of "no changes".
+- **Custom base URLs and workspace settings**: a project may still pick its own provider and model,
+  but your custom base URL is now used only with the provider you set it for. The setup screen says
+  when it is not used. In Restricted Mode the workspace's provider and model settings are ignored.
+- **A stopped or failed turn stays in the chat's history**: your message and a short note of the
+  files it had changed, so "continue" knows what you meant and the chat is there after a reload.
+- A long-running command's output is still read after it has printed a lot (the agent is told what
+  was skipped), and non-English characters in output are no longer garbled.
+- References and definitions quote a file as it is now, not as it was before an edit.
+- The limit of 100 review comments is now per review.
+
 ## 1.4.0 / 2026-12-16
 
 - **Signing in to MCP servers that only accept a client metadata document** now works - Vectorize

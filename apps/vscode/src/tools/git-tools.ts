@@ -127,13 +127,123 @@ export const gitPathFilter = (
 }
 
 /**
+ * `git diff`'s arguments for `of` (`--cached`, a range): the format `filterPatch` reads, whatever
+ * the person's git config says (prefixes, quoting of names, a diff program of their own).
+ */
+export const gitDiffArgs = (...of: string[]): string[] => [
+  '-c',
+  'core.quotepath=false',
+  '-c',
+  'diff.noprefix=false',
+  '-c',
+  'diff.mnemonicPrefix=false',
+  'diff',
+  '--no-ext-diff',
+  '--no-textconv',
+  '--no-color',
+  '--submodule=short',
+  '--src-prefix=a/',
+  '--dst-prefix=b/',
+  ...of,
+  '--',
+]
+
+const ESCAPES: Record<string, number> = {
+  a: 7,
+  b: 8,
+  t: 9,
+  n: 10,
+  v: 11,
+  f: 12,
+  r: 13,
+  '"': 34,
+  '\\': 92,
+}
+
+/** A name as git writes it: plain, or C-quoted (`"a\tb"`, octal bytes). Undefined: unreadable. */
+const unquote = (token: string): string | undefined => {
+  if (!token.startsWith('"')) return token
+  if (token.length < 2 || !token.endsWith('"')) return undefined
+  const bytes: number[] = []
+  const encoder = new TextEncoder()
+  for (const [part, octal, letter] of token
+    .slice(1, -1)
+    .matchAll(/\\([0-3][0-7]{2})|\\([abtnvfr"\\])|[^"\\]+|[\s\S]/g)) {
+    if (octal) bytes.push(parseInt(octal, 8))
+    else if (letter) bytes.push(ESCAPES[letter]!)
+    else if (part === '"' || part === '\\') return undefined
+    else bytes.push(...encoder.encode(part))
+  }
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(new Uint8Array(bytes))
+  } catch {
+    return undefined
+  }
+}
+
+/** A name with its side's prefix (`a/`, `b/`), without it. */
+const sidePath = (token: string, prefix: 'a/' | 'b/'): string | undefined => {
+  const name = unquote(token)
+  return name?.startsWith(prefix) ? name.slice(prefix.length) : undefined
+}
+
+/** The two names of a `diff --git` line; null when the line alone does not tell them apart. */
+const headerPaths = (rest: string): (string | undefined)[] | null => {
+  const quoted = /^("(?:[^"\\]|\\.)*") (.+)$/.exec(rest) ?? /^(.+?) ("(?:[^"\\]|\\.)*")$/.exec(rest)
+  if (quoted) return [sidePath(quoted[1]!, 'a/'), sidePath(quoted[2]!, 'b/')]
+  // Plain names may hold spaces: the line is read when both are the same.
+  const name = rest.slice(2, (rest.length - 5) / 2 + 2)
+  return name && rest === `a/${name} b/${name}` ? [name, name] : null
+}
+
+/** Every file a section of a diff names, or undefined when one of them cannot be read. */
+const pathsOfSection = (section: string): string[] | undefined => {
+  const [first = '', ...rest] = section.split('\n')
+  const unmerged = '* Unmerged path '
+  // git writes this name as it is: one line, or it cannot be told.
+  if (first.startsWith(unmerged)) {
+    return rest.some(Boolean) ? undefined : [first.slice(unmerged.length)]
+  }
+  const hunks = rest.findIndex((l) => l.startsWith('@@'))
+  const found: (string | undefined)[] = []
+  let moved = false
+  for (const line of hunks < 0 ? rest : rest.slice(0, hunks)) {
+    const side = /^(---|\+\+\+) (.*?)\t?$/.exec(line)
+    if (side && side[2] !== '/dev/null') {
+      found.push(sidePath(side[2]!, side[1] === '---' ? 'a/' : 'b/'))
+    }
+    const from = /^(?:rename|copy) (?:from|to) (.*)$/.exec(line)
+    if (from) {
+      moved = true
+      found.push(unquote(from[1]!))
+    }
+  }
+  const plain = 'diff --git '
+  if (first.startsWith(plain)) {
+    const both = headerPaths(first.slice(plain.length))
+    if (both) found.push(...both)
+    else if (!moved) return undefined
+  } else {
+    found.push(unquote(first.replace(/^diff --(?:cc|combined) /, '')))
+  }
+  // U+FFFD: bytes of a name that are not UTF-8.
+  const readable = (p: string | undefined): p is string => !!p && !p.includes('\ufffd')
+  return found.length > 0 && found.every(readable) ? found : undefined
+}
+
+const SECTION = /^(?:diff --(?:git|cc|combined) |\* Unmerged path )/
+
+/**
  * A unified diff with the sections of files that may not be shown left out (both sides of a rename
- * are judged). Returns the kept text and how many files were left out.
+ * are judged; a section whose names cannot be read is left out too). `within` narrows it first:
+ * what is outside is not asked for, and not counted as hidden. Returns the kept text, how many
+ * files were left out, how many of those for their names, and the names of the others.
  */
 export const filterPatch = (
   patch: string,
   accept: (repoRelative: string) => boolean,
-): { text: string; hidden: number } => {
+  within: (repoRelative: string) => boolean = () => true,
+): { text: string; hidden: number; unreadable: number; refused: string[][] } => {
   const sections: string[] = []
   let current: string[] = []
   const flush = () => {
@@ -141,27 +251,23 @@ export const filterPatch = (
     current = []
   }
   for (const line of patch.split('\n')) {
-    if (line.startsWith('diff --git ')) flush()
+    if (SECTION.test(line)) flush()
     current.push(line)
   }
   flush()
-  let hidden = 0
+  let unreadable = 0
+  const refused: string[][] = []
   const kept: string[] = []
   for (const section of sections) {
-    if (!section.startsWith('diff --git ')) {
-      // Text before the first section (none in git's output): never shown.
-      if (section.trim()) hidden += 1
-      continue
-    }
-    const paths: string[] = []
-    const head = /^diff --git a\/(.+?) b\/(.+)$/m.exec(section)
-    if (head) paths.push(head[1]!, head[2]!)
-    for (const m of section.matchAll(/^(?:---|\+\+\+) (?:a|b)\/(.+)$/gm)) paths.push(m[1]!)
-    for (const m of section.matchAll(/^rename (?:from|to) (.+)$/gm)) paths.push(m[1]!)
-    if (paths.length > 0 && paths.every((p) => accept(p.replace(/\t.*$/, '')))) kept.push(section)
-    else hidden += 1
+    // Text before the first section (none in git's output): never shown.
+    if (!SECTION.test(section) && !section.trim()) continue
+    const paths = SECTION.test(section) ? pathsOfSection(section) : undefined
+    if (!paths) unreadable += 1
+    else if (!paths.every(within)) continue
+    else if (paths.every(accept)) kept.push(section)
+    else refused.push(paths)
   }
-  return { text: kept.join('\n'), hidden }
+  return { text: kept.join('\n'), hidden: unreadable + refused.length, unreadable, refused }
 }
 
 const BRANCH = /^(?!-)(?!.*\.\.)(?!.*\/\/)(?!.*@\{)[A-Za-z0-9._/-]{1,100}(?<![./])$/
@@ -277,7 +383,7 @@ export const createGitTools = ({ host, git }: GitToolsOptions): ToolSet => {
     }),
     execute: async ({ path, staged, branch, base }) => {
       try {
-        const { repo, repoPath, accept } = await locate(path)
+        const { repo, folder, repoPath, accept } = await locate(path)
         let against: string | undefined
         if (base !== undefined && base.trim()) against = checkRef(base)
         else if (branch) {
@@ -292,14 +398,27 @@ export const createGitTools = ({ host, git }: GitToolsOptions): ToolSet => {
           ? await repo.diffBase(against)
           : await repo.diff({ staged: Boolean(staged) })
         const under = (p: string) => !repoPath || p === repoPath || p.startsWith(`${repoPath}/`)
-        const narrowed = filterPatch(raw, under).text
-        const { text, hidden } = filterPatch(narrowed, accept)
+        const { text, hidden, unreadable, refused } = filterPatch(raw, accept, under)
         const out = clip(text, GIT_LIMITS.outputChars)
+        const inFolder = gitPathFilter(folder, repo.root, [])
+        const outside = refused.filter((names) => !names.every(inFolder)).length
+        const why = [
+          [refused.length - outside, 'on the deny list'],
+          [outside, 'outside the workspace folder'],
+          [unreadable, 'with a name that could not be read'],
+        ]
+          .filter(([n]) => n)
+          .map(([n, reason]) => `${n} ${reason}`)
+          .join(', ')
+        const files = hidden === 1 ? 'changed file is' : 'changed files are'
+        const none = hidden
+          ? `(nothing to show: ${hidden} ${files} hidden - ${why})`
+          : '(no changes)'
         return {
           ...(against ? { base: against } : {}),
-          diff: out.text || '(no changes)',
+          diff: out.text || none,
           ...(out.truncated ? { truncated: true } : {}),
-          ...(hidden ? { hidden } : {}),
+          ...(hidden ? { hidden, hiddenBecause: why } : {}),
           note: DATA_NOTE,
         }
       } catch (err) {

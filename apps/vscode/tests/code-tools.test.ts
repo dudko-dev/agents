@@ -325,3 +325,21 @@ test('without the providers in the host, those tools are not mounted', async () 
   for (const name of ['find_implementations', 'document_symbols', 'call_hierarchy'])
     assert.equal(tools[name], undefined, name)
 })
+
+test('a quoted line is the file as it is now, not as an earlier answer read it', async () => {
+  const { root, host } = await project()
+  const a = path.join(root, 'src', 'a.ts')
+  const tools = createCodeTools(host, {
+    problems: () => [],
+    workspaceSymbols: async () => [],
+    references: async () => [{ fsPath: a, line: 2, column: 1 }],
+    definitions: async () => [],
+  })
+  const quoted = async () => {
+    const out = await exec(tools.find_references, { path: 'src/a.ts', line: 1 })
+    return (out.locations as { text?: string }[])[0]!.text
+  }
+  assert.equal(await quoted(), 'const x = greet("a")')
+  await writeFile(a, 'export const greet = (n: string) => n\nconst y = greet("b")\n')
+  assert.equal(await quoted(), 'const y = greet("b")')
+})

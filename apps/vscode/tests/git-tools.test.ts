@@ -15,8 +15,10 @@ import {
 } from '../src/tools/git-tools.ts'
 import { approvalSummaryOf } from '@dudko.dev/agent'
 import { DEFAULT_DENY } from '../src/tools/paths.ts'
+import { DATA_NOTE } from '../src/tools/workspace-tools.ts'
 import { fsHost, tempDir } from './helpers/fs-host.ts'
 import { NO_GIT, cliGitHost, git } from './helpers/git-cli.ts'
+import { stubVscode } from './helpers/vscode-stub.ts'
 
 const opts = { toolCallId: 't', messages: [], context: {} } as never
 
@@ -346,5 +348,121 @@ test(
       JSON.stringify(await tools.git_diff!.execute!({ base: '--output=/tmp/x' }, opts)),
       /not a branch or commit/,
     )
+  },
+)
+
+test('guard: filterPatch reads names as git writes them; what cannot be read stays hidden', () => {
+  const section = (head: string, ...rest: string[]) =>
+    [`diff --git ${head}`, ...rest, '@@ -1 +1 @@', '-old', '+new'].join('\n')
+  const seen: string[] = []
+  const all = (p: string) => (seen.push(p), true)
+  const readable = [
+    // C-quoted: octal bytes (UTF-8) and escapes.
+    section(
+      '"a/\\321\\204 \\"x\\"\\t.ts" "b/\\321\\204 \\"x\\"\\t.ts"',
+      '--- "a/\\321\\204 \\"x\\"\\t.ts"\t',
+      '+++ "b/\\321\\204 \\"x\\"\\t.ts"\t',
+    ),
+    // Names with spaces and no `---` lines (a mode change).
+    ['diff --git a/x b/y z b/x b/y z', 'old mode 100644', 'new mode 100755'].join('\n'),
+    ['diff --git a/old n b/new n', 'rename from old n', 'rename to new n'].join('\n'),
+  ]
+  const kept = filterPatch(readable.join('\n'), all)
+  assert.deepEqual(
+    { hidden: kept.hidden, text: kept.text },
+    { hidden: 0, text: readable.join('\n') },
+  )
+  assert.deepEqual([...new Set(seen)], ['ф "x"\t.ts', 'x b/y z', 'old n', 'new n'])
+  for (const head of [
+    '.env .env', // diff.noprefix
+    'i/.env w/.env', // diff.mnemonicPrefix
+    '"a/\\z" "b/\\z"', // no such escape
+    '"a/\\377" "b/\\377"', // not UTF-8
+    '"a/x b/x',
+  ]) {
+    const out = filterPatch(section(head), () => true)
+    assert.deepEqual(
+      { text: out.text, hidden: out.hidden, unreadable: out.unreadable },
+      { text: '', hidden: 1, unreadable: 1 },
+      head,
+    )
+  }
+  // A file in conflict has a section of its own, judged by its own name.
+  const conflict = [
+    section('a/ok b/ok', '--- a/ok', '+++ b/ok'),
+    '* Unmerged path .env',
+    'diff --cc .env',
+    'index 1,2..0',
+    '--- a/.env',
+    '+++ b/.env',
+    '@@@ -1,1 -1,1 +1,3 @@@',
+    '++TOKEN=in-conflict',
+  ].join('\n')
+  const out = filterPatch(conflict, (p) => p !== '.env')
+  assert.equal(out.hidden, 2)
+  assert.match(out.text, /^diff --git a\/ok/)
+  assert.doesNotMatch(out.text, /env|in-conflict/)
+})
+
+// The extension's own `GitHost`, over a stand-in for VS Code's git extension.
+let gitApi: unknown
+stubVscode({
+  extensions: {
+    getExtension: () => ({ isActive: true, exports: { enabled: true, getAPI: () => gitApi } }),
+  },
+  Uri: { file: (fsPath: string) => ({ fsPath }) },
+  window: {},
+})
+
+test(
+  'guard: the diff does not follow the person\'s git config; hidden files are never "no changes"',
+  { skip: NO_GIT },
+  async () => {
+    const { createVscodeGitHost } = await import('../src/vscode-git.ts')
+    const { root } = await repo()
+    for (const [name, value] of [
+      ['diff.noprefix', 'true'],
+      ['diff.mnemonicPrefix', 'true'],
+      ['core.quotepath', 'true'],
+      ['diff.external', 'false'],
+      ['color.diff', 'always'],
+    ] as const) {
+      git(root, 'config', name, value)
+    }
+    gitApi = { git: { path: 'git' }, repositories: [{ rootUri: { fsPath: root } }] }
+    const tools = createGitTools({
+      host: fsHost([{ name: 'repo', path: root }]),
+      git: createVscodeGitHost(),
+    })
+    const diff = async (input: Record<string, unknown> = {}) =>
+      (await tools.git_diff!.execute!(input, opts)) as {
+        diff: string
+        hidden?: number
+        hiddenBecause?: string
+      }
+    const names = ['src/наме файл.ts', 'src/q"uote.ts', 'ключ.pem']
+    for (const n of names) await writeFile(path.join(root, n), `content of ${n}\n`)
+    git(root, 'add', '--', ...names)
+    const staged = await diff({ staged: true })
+    assert.match(staged.diff, /content of src\/наме файл\.ts/)
+    assert.match(staged.diff, /content of src\/q"uote\.ts/)
+    assert.doesNotMatch(staged.diff, /ключ/)
+    assert.equal(staged.hidden, 1)
+    const tree = await diff()
+    assert.match(tree.diff, /\+two/)
+    assert.doesNotMatch(tree.diff, /secret/)
+    git(root, 'checkout', '-q', '-b', 'topic')
+    git(root, 'commit', '-q', '-m', 'second')
+    const branch = await diff({ base: 'main' })
+    assert.match(branch.diff, /content of src\/наме файл\.ts/)
+    assert.doesNotMatch(branch.diff, /ключ/)
+    // Only a hidden file changed: said, with how many and why.
+    git(root, 'checkout', '-q', '--', 'src/a.ts')
+    assert.deepEqual(await diff(), {
+      diff: '(nothing to show: 1 changed file is hidden - 1 on the deny list)',
+      hidden: 1,
+      hiddenBecause: '1 on the deny list',
+      note: DATA_NOTE,
+    })
   },
 )

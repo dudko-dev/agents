@@ -16,7 +16,7 @@ import {
   reviewGoal,
   reviewRequestOf,
 } from '../src/review.ts'
-import type { CodeHost } from '../src/tools/code-tools.ts'
+import { CODE_LIMITS, type CodeHost } from '../src/tools/code-tools.ts'
 import type { CommandHost } from '../src/tools/command-tools.ts'
 import type { GitHost } from '../src/tools/git-tools.ts'
 import { shellOf } from '../src/tools/process.ts'
@@ -287,6 +287,47 @@ test('guard: `/review` through the whole chat - read-only, only its tools, nothi
   } finally {
     await close()
   }
+})
+
+test('the cap on review comments is per review: a second `/review` has its own', async () => {
+  const { host } = await project()
+  let shown = 0
+  let wanted = CODE_LIMITS.comments + 1
+  const results: unknown[] = []
+  const { model } = scriptedModel((call) => {
+    if (call.stage === 'planner') {
+      return {
+        text: planJson([{ id: 's1', description: 'Review', tools: ['add_review_comment'] }]),
+      }
+    }
+    if (call.stage === 'replanner') return { text: '{"mode":"finish","reason":"done"}' }
+    if (call.stage === 'synthesizer') return { text: 'Reviewed.' }
+    if (call.toolResults.length) {
+      results.push(...call.toolResults.map((r) => r.output))
+      return { text: 'done' }
+    }
+    const comment = {
+      name: 'add_review_comment',
+      input: { path: 'src/main.ts', line: 1, severity: 'nit', message: 'n' },
+    }
+    return { toolCalls: Array.from({ length: wanted }, () => comment) }
+  })
+  const { chat, close } = chain({
+    settings,
+    key: async () => undefined,
+    host,
+    code,
+    reviewComments: { add: async () => void (shown += 1) },
+    modelOverride: () => model,
+  })
+  await chat.run('/review')
+  // All side by side in one step, and still no more than the cap.
+  assert.equal(shown, CODE_LIMITS.comments)
+  assert.match(JSON.stringify(results), /at most/)
+  wanted = 1
+  await chat.run('/review')
+  assert.equal(shown, CODE_LIMITS.comments + 1)
+  await close()
 })
 
 test('the old modes are gone: nothing reads a stored mode, no picker, no `/mode`, no command', async () => {

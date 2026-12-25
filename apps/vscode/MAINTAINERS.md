@@ -175,7 +175,8 @@ runs).
 Writing (`write-paths.test.ts`) - the reading guard first; the deny list by name and by the real
 folder; `.git` and `.claude/settings*.json` protected; nothing through a link; a linked folder
 out, or into a denied / protected folder, refused; must / must not exist; exact-once edits; the
-content cap, NUL and binary files; a rename across folders; a project's write-deny patterns; the
+content cap, NUL and binary files; line endings kept (CRLF, mixed, `files.eol`); a rename across
+folders; a project's write-deny patterns; the
 change checked again when it runs - a file changed after its diff (edit and delete), a call that
 is not the change shown, the person's text checked like the model's; a review answers its own
 call only (another call's review is not consent; taken once); a change nobody was shown (no
@@ -224,7 +225,9 @@ if any of its paths may not be shown, text before the first section never shown;
 above the folder shows nothing outside it, and is the one a folder inside it uses; blame / diff /
 log paths through the reading guard; a denied file never staged; a folder staged as its changed
 files, listed on the card, refused whole when one is on the deny list (an untracked `src/.env`),
-ignored and unchanged files left out; exactly the files the card listed staged; branch names.
+ignored and unchanged files left out; exactly the files the card listed staged; branch names;
+names as git quotes them decoded, a name that cannot be read stays hidden, the diff's shape not
+the person's git config's, and hidden files never read as "(no changes)".
 
 Decisions (`decision.test.ts`) - `dudkoAgent.decisionModel` read in the core's one-line form;
 a provider this extension does not bundle refused by name; a server's address held to the chat's
@@ -350,6 +353,12 @@ deleted before use. The copy of the app's catalogue is pinned to it (`device-cat
 (`semantic-tools.test.ts`): read-only; every hit through the reading guard again - a denied file,
 one outside or through a link never shown, even when the index holds it; the fallback's symbols and
 matches guarded too.
+
+Custom addresses (`settings.test.ts`, `setup.test.ts`) - a user-level base URL is used only with
+the provider it was set for; the providers and models are in `restrictedConfigurations`.
+
+Terminals (`command-terminals.test.ts`) - only a terminal whose command ended is closed to make
+room.
 
 The bridge - gateway paths only, header line breaks, gateway-only fetch, the in-flight cap
 (`protocol.test.ts`, `bridge.test.ts`); base URLs - https or loopback http, no credentials

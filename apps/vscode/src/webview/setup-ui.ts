@@ -11,6 +11,7 @@ import {
   PROVIDERS,
   PROVIDER_LABELS,
   ROLE_LABELS,
+  addressText,
   keyOptional,
   missingText,
   type ModelRole,
@@ -252,6 +253,8 @@ export const createSetupUi = (post: Post): SetupUi => {
     if (!state || state.ready) return
     card.append(el('h2', 'setup-title', 'Set up the agent'))
     card.append(el('p', 'setup-lead', missingText(state)))
+    const aside = addressText(state)
+    if (aside) card.append(el('p', 'setup-note', aside))
     const grid = el('div', 'setup-providers')
     grid.setAttribute('role', 'group')
     grid.setAttribute('aria-label', 'Provider')
@@ -320,6 +323,8 @@ export const createSetupUi = (post: Post): SetupUi => {
           'The model works on each step; the planner and the answer use it too unless you pick others.',
         ),
       )
+      const aside = addressText(state)
+      if (aside) models.append(el('p', 'setup-note', aside))
       panel.append(models)
     }
 
