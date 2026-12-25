@@ -107,7 +107,8 @@ const ptBR: Catalog = {
   'local.help.lan':
     'Um servidor em outro computador da sua rede (http://192.168…) é recusado pelos navegadores e pela política de segurança do app: dê a ele um endereço https.',
   'local.help.more': 'Mais no guia do app',
-  'err.unauthorized': 'O provedor não aceitou a chave (401). Confira se ela foi copiada inteira.',
+  'err.unauthorized':
+    'O provedor não aceitou a chave ({status}). Confira se ela foi copiada inteira.',
   'err.forbidden': 'A chave não tem acesso a isso (403). Confira as permissões dela.',
   'err.rateLimited':
     'O provedor está recusando por enquanto (429): solicitações demais ou cota esgotada.',
@@ -696,6 +697,8 @@ const ptBR: Catalog = {
   'tune.budget': 'Orçamento de raciocínio (tokens)',
   'tune.budgetNote':
     'A Anthropic e o Gemini aceitam um orçamento exato; os outros fornecedores raciocinam em Alto.',
+  'tune.budgetTooBig':
+    'Este orçamento não cabe (precisa ser menor que {tokens}): “{high}” é usado.',
   'tune.cap': 'Limite de saída de uma chamada (tokens)',
   'tune.capNote':
     'O máximo que uma chamada pode escrever. Uma resposta ou um arquivo longo precisa de mais.',

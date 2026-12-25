@@ -35,6 +35,7 @@ import 'package:dudko_agent_app/app/controls.dart';
 import 'package:dudko_agent_app/app/look.dart';
 import 'package:dudko_agent_app/app/empty_state.dart';
 import 'package:dudko_agent_app/app/screens.dart';
+import 'package:dudko_agent_app/app/search_ui.dart' show SearchSection;
 import 'package:dudko_agent_app/backup/backup_section.dart';
 import 'package:dudko_agent_app/backup/keys.dart';
 import 'package:dudko_agent_app/demo_app.dart';
@@ -1331,7 +1332,7 @@ void main() {
     await openSettings(tester, 'models');
     await tap(tester, find.text('Advanced'));
     final before = h.built.length;
-    await choose(tester, 'select-thinking', 'high');
+    await choose(tester, 'select-thinking', 'High');
     expect(app.controller!.value.thinking, 'high');
     expect(h.built, hasLength(before), reason: 'thinking is applied live');
     await choose(tester, 'select-maxTotalTokens', '100k');
@@ -1340,8 +1341,25 @@ void main() {
     expect(h.config.maxToolCalls, 25);
     await type(tester, 'input-maxIterations', '9');
     expect(h.config.maxIterations, 9);
+    final rounds0 = h.config.maxStepsPerTask;
     await type(tester, 'input-maxStepsPerTask', '2');
     expect(h.config.maxStepsPerTask, 2);
+    // Erased to type another: the field stays empty, and left empty it is what it was.
+    final rounds = find.byKey(const ValueKey('input-maxStepsPerTask'));
+    String shown() => tester
+        .widget<EditableText>(find.descendant(of: rounds, matching: find.byType(EditableText)))
+        .controller
+        .text;
+    await type(tester, 'input-maxStepsPerTask', '');
+    expect(shown(), isEmpty);
+    expect(h.config.maxStepsPerTask, 2);
+    await type(tester, 'input-maxStepsPerTask', '6');
+    expect(h.config.maxStepsPerTask, 6);
+    await type(tester, 'input-maxStepsPerTask', '');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await settle(tester);
+    expect(shown(), '$rounds0', reason: 'as it was before the field was edited');
+    expect(h.config.maxStepsPerTask, rounds0);
     await choose(tester, 'select-contextWindowTokens', '32k');
     expect(h.config.compaction?.contextWindowTokens, 32000);
     await tap(tester, find.byKey(const ValueKey('check-autoCompact')));
@@ -1726,6 +1744,54 @@ void main() {
     chatOf(tester).model!.onSelect!(Quick.auto);
     await settle(tester);
     expect(config().decisionModel, isNotNull);
+  });
+
+  testWidgets("the chat's own provider for a search is the one that answers", (tester) async {
+    final h = await harness(tester);
+    await h.keys.saveKey(ref: 'anthropic', providerType: 'anthropic', apiKey: 'test-anthropic');
+    final app = await pumpApp(tester, h);
+    app.openSettings('search');
+    await settle(tester);
+    String provider() => tester.widget<SearchSection>(find.byType(SearchSection)).provider!;
+    expect(provider(), 'google');
+    final claude = app.listings.of('anthropic')!.models.first;
+    await tester.runAsync(() => app.listings.setChatModel((provider: 'anthropic', id: claude.id)));
+    await settle(tester);
+    expect(provider(), 'anthropic');
+    // Esc right after a screen opens closes it, with nothing in it touched.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(tester);
+    expect(app.screens, isEmpty);
+    // One model for everything: the roles' screens say so and call no other model "in use".
+    app.openSettings('models');
+    await settle(tester);
+    await tap(tester, find.byKey(const ValueKey('roles-open')));
+    expect(find.byKey(const ValueKey('tiers-single')), findsOneWidget);
+    expect(find.textContaining('The chat is set to ${claude.label}'), findsOneWidget);
+  });
+
+  testWidgets("the chat's key removed: the next provider answers, and with none left nobody", (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    await h.keys.saveKey(ref: 'anthropic', providerType: 'anthropic', apiKey: 'test-anthropic');
+    final app = await pumpApp(tester, h);
+    Future<void> remove(String provider) async {
+      app.openSettings('providers');
+      await settle(tester);
+      await tap(tester, find.byKey(ValueKey('remove-key-$provider')));
+      await tap(tester, find.byKey(const ValueKey('confirm-yes')));
+      await settle(tester);
+    }
+
+    final old = app.controller! as LocalAgentController;
+    expect((old.config.model as ProviderModelSpec).providerType, 'google');
+    await remove('google');
+    final now = app.controller! as LocalAgentController;
+    expect((now.config.model as ProviderModelSpec).providerType, 'anthropic');
+    await remove('anthropic');
+    // The agent that held the last key is gone with it.
+    expect(app.controller, isNot(same(now)));
   });
 
   testWidgets('a listing a day old is read again when the app opens or comes back', (tester) async {

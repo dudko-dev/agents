@@ -140,6 +140,14 @@ void main() {
       )!;
       expect(ids(reversed), ids(picks), reason: 'the order of the listings changes nothing');
     });
+    test('a reason never points at a role of that provider alone', () {
+      for (final other in ['google', 'anthropic', 'openai', 'kimi', 'qwen']) {
+        final picks = acrossPicks(listingsOf([other, 'deepseek']))!;
+        for (final t in ['smart', 'medium', 'cheap']) {
+          expect(picks[t].reason.across!.code, isNot('reused'), reason: '$other $t');
+        }
+      }
+    });
     test("a vendor's own API before a reseller of the same family", () {
       expect(acrossPicks(listingsOf(['openrouter', 'anthropic']))!.smart.provider, 'anthropic');
     });

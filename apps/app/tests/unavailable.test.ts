@@ -2,8 +2,9 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
 import { APICallError, RetryError, generateText } from 'ai'
-import { describeUnavailable } from '../src/agent/use-unavailable.ts'
+import { describeUnavailable, notesOfChat } from '../src/agent/use-unavailable.ts'
 import { ProviderError } from '../src/providers/errors.ts'
+import { requestJson } from '../src/providers/http.ts'
 import { providerMarker, toUserError } from '../src/providers/user-error.ts'
 import { ModelUnavailableError, watchModel } from '../src/models/watch.ts'
 import { providerPicks } from '../src/models/rank.ts'
@@ -372,4 +373,33 @@ describe("errors in words, never the provider's text", () => {
       params: { status: 403 },
     })
   })
+})
+
+describe('a key the provider does not know, said by a 400', () => {
+  const ask = (status: number, body: string) =>
+    requestJson(
+      async () => new Response(body, { status }),
+      'https://provider.test/models',
+      {},
+    ).then(
+      () => undefined,
+      (err: unknown) => err as ProviderError,
+    )
+  test('Google and xAI: the key, not "try again later"', async () => {
+    const google = SHAPES.other.find((s) => s.case.includes('API_KEY_INVALID'))!
+    assert.equal((await ask(400, JSON.stringify(google.body)))?.code, 'unauthorized')
+    const xai = { code: 'invalid-argument', error: 'Incorrect API key provided: x***y.' }
+    assert.equal((await ask(400, JSON.stringify(xai)))?.code, 'unauthorized')
+  })
+  test('any other 400, or a body that is not JSON, stays what it was', async () => {
+    assert.equal((await ask(400, '{"error":{"message":"bad page token"}}'))?.code, 'server')
+    assert.equal((await ask(400, '<html>'))?.code, 'server')
+    assert.equal((await ask(401, '{}'))?.code, 'unauthorized')
+  })
+})
+
+test('the notes under answers are one chat’s: message ids repeat from chat to chat', () => {
+  const all = { 'a|msg-2': [1], 'b|msg-2': [2], 'ab|msg-4': [3] }
+  assert.deepEqual(notesOfChat(all, 'a'), { 'msg-2': [1] })
+  assert.deepEqual(notesOfChat(all, 'c'), {})
 })

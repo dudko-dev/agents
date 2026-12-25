@@ -6,9 +6,9 @@
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sembast/sembast_memory.dart';
 
@@ -276,6 +276,33 @@ void main() {
     await tester.runAsync(() => vfs.delete('/site/index.html'));
     await settle(tester);
     expect(find.textContaining('no longer in the files'), findsOneWidget);
+  });
+
+  testWidgets('Esc closes the Files panel over a narrow chat, opened by its button', (
+    tester,
+  ) async {
+    final vfs = (await tester.runAsync(workspace))!;
+    await pumpChat(
+      tester,
+      Center(
+        child: SizedBox(
+          width: 390,
+          child: AgentChat(controller: FakeController(), files: vfs, title: 'A'),
+        ),
+      ),
+    );
+    await settle(tester);
+    // As a keyboard does it: the button has the focus when the panel opens.
+    final button = find.byKey(const ValueKey('files-open'));
+    Focus.of(
+      tester.element(find.descendant(of: button, matching: find.byType(CustomPaint)).last),
+    ).requestFocus();
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('panel-scrim')), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(FilesPanel), findsNothing);
   });
 
   testWidgets('the Files panel: every file, add one, open one, delete one', (tester) async {

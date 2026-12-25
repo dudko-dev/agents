@@ -16,6 +16,7 @@ class SlashCommand {
     required this.description,
     this.kind = 'action',
     this.args = 'optional',
+    this.accepts,
     this.argsHint,
     this.examples = const [],
     this.run,
@@ -34,6 +35,10 @@ class SlashCommand {
   /// For 'action' commands: 'optional' (the default) runs at once with whatever follows the
   /// name; 'required' (e.g. `/orchestrate <task>`) asks for the text first.
   final String args;
+
+  /// For 'action' commands: whether the text after the name is one it can take. Text it refuses is
+  /// not run: the box stays and the notice says what to type ([argsHint], else [description]).
+  final bool Function(String args)? accepts;
 
   /// What to write after the name, in the host's words: said when the command is picked and when
   /// Enter finds nothing after the name.
@@ -119,10 +124,12 @@ String commandSubmitIntent({
   String? argsRule,
   required String args,
   required bool hasAttachments,
+  bool Function(String args)? accepts,
 }) {
   if (!hasCommand) return 'unknown';
   if (kind == 'prefix') return args.isNotEmpty || hasAttachments ? 'send' : 'needs-text';
-  return argsRule == 'required' && args.isEmpty ? 'needs-text' : 'run';
+  if (argsRule == 'required' && args.isEmpty) return 'needs-text';
+  return accepts != null && !accepts(args) ? 'needs-text' : 'run';
 }
 
 /// The words of the notice for a command that needs text: the label, then the host's hint.
@@ -614,10 +621,14 @@ final _dataUrlRe = RegExp(r'^data:([^;,]+)?(;base64)?,(.*)$', dotAll: true);
 }
 
 /// One path segment out of an attachment's name (`a b.txt` → `a_b.txt`).
+/// Letters and digits of any script stay, and a name over 80 characters is cut before its
+/// extension.
 String attachmentFileName(String name) {
-  final s = name.replaceAll(RegExp(r'[^\w.-]+'), '_');
-  final cut = s.length > 80 ? s.substring(0, 80) : s;
-  return cut.isEmpty ? 'file' : cut;
+  final s = name.replaceAll(RegExp(r'[^\p{L}\p{M}\p{N}._-]+', unicode: true), '_').runes.toList();
+  if (s.length <= 80) return s.isEmpty ? 'file' : String.fromCharCodes(s);
+  final dot = s.lastIndexOf(0x2e);
+  final ext = dot > 0 && s.length - dot <= 12 ? s.sublist(dot) : const <int>[];
+  return String.fromCharCodes([...s.sublist(0, 80 - ext.length), ...ext]);
 }
 
 /// Where an attachment goes in the workspace: `/attachments/<name>`, or `<stem>-2<ext>`, `-3`…

@@ -774,11 +774,15 @@ class _McpServersPanelState extends State<McpServersPanel> {
           // `.prows`: the cards 10 px apart.
           for (final s in list)
             Padding(
+              // Keyed: a server added or removed moves the others, and each keeps what is open.
+              key: ValueKey('mcp-card-${s.spec.name}'),
               padding: const EdgeInsets.only(bottom: 10),
               child: _ServerCard(servers: widget.servers, view: s, offerApps: widget.offerApps),
             ),
           if (formOpen)
             McpServerForm(
+              // Keyed: it stays the same form while a server appears above it.
+              key: const ValueKey('mcp-form'),
               servers: widget.servers,
               offerApps: widget.offerApps,
               onDone: () => setState(() => _adding = false),
@@ -879,6 +883,21 @@ class _ServerCard extends StatelessWidget {
               l.t('mcpToolsChanged'),
               style: t.text(size: small, color: t.warn),
             ),
+          // What a server may add besides its tools: off until the person turns it on.
+          if (s.transport != 'sse' && s.protocol != 'legacy')
+            _McpSwitchRow(
+              key: ValueKey('mcp-skills-${s.name}'),
+              label: l.t('mcpSkills'),
+              value: s.skills,
+              onChanged: (v) => unawaited(servers.setSkills(s.name, v)),
+            ),
+          if (offerApps)
+            _McpSwitchRow(
+              key: ValueKey('mcp-apps-${s.name}'),
+              label: l.t('mcpApps'),
+              value: s.apps,
+              onChanged: (v) => unawaited(servers.setApps(s.name, v)),
+            ),
           if (connected && view.tools.isNotEmpty) ...[
             SizedBox(height: t.gap(6)),
             ChatDisclosure(
@@ -901,7 +920,7 @@ class _ServerCard extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              if (s.auth == McpAuthKind.oauth && view.status == McpServerStatus.needsAuthorization)
+              if (view.status == McpServerStatus.needsAuthorization && servers.canSignIn(s.name))
                 ChatButton(
                   label: l.t('mcpSignIn'),
                   filled: true,

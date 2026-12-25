@@ -111,7 +111,7 @@ const qu: Catalog = {
   'local.help.lan':
     'Red-niykipi huk computadorapi servidorta (http://192.168…) navegadorkunapas aplicaciónpa seguridad kamachikuyninpas mana chaskinchu: https tiyananta quy.',
   'local.help.more': 'Aswan aplicaciónpa yanapakuyninpi',
-  'err.unauthorized': 'Quqqa llaveta mana chaskinchu (401). Llapanta copiasqaykita qhawariy.',
+  'err.unauthorized': 'Quqqa llaveta mana chaskinchu ({status}). Llapanta copiasqaykita qhawariy.',
   'err.forbidden': 'Llaveqa kayman mana yaykuyta atinchu (403). Permisonkunata qhawariy.',
   'err.rateLimited': 'Quqqa kunanqa mana munanchu (429): ancha achka mañakuy, utaq cuota tukukun.',
   'err.noBalance':
@@ -704,6 +704,8 @@ const qu: Catalog = {
   'tune.budget': 'Yuyaymanay qullqi (token)',
   'tune.budgetNote':
     'Anthropic, Gemini ima chiqan qullqita chaskinku; huk qukuqkuna Hatunpi yuyaymananku.',
+  'tune.budgetTooBig':
+    'Kay presupuestoqa manam yaykunchu ({tokens} uraypi kanan): «{high}» nisqawan llamk’akun.',
   'tune.cap': 'Huk waqyaypa lluqsiy saywan (token)',
   'tune.capNote':
     'Aswan achkata huk waqyay qillqayta atin. Unay kutichiy utaq willañiqi aswan achkata munan.',

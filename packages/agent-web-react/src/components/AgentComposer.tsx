@@ -837,10 +837,9 @@ export const AgentComposer = ({
           name: 'think',
           description: L.commandDescriptions.think(levels.join(' | ')),
           group: L.commandGroups.commands,
-          run: (args) => {
-            const level = args.trim().toLowerCase()
-            if (levels.includes(level)) thinking.onChange(level)
-          },
+          args: 'required',
+          accepts: (args) => levels.includes(args.trim().toLowerCase()),
+          run: (args) => thinking.onChange(args.trim().toLowerCase()),
         })
       }
     }
@@ -1478,7 +1477,7 @@ export const AgentComposer = ({
       if (!cmd || does === 'unknown') return
       if (does === 'needs-text') {
         // The box keeps "/name", the caret after it, and the words say what to type there.
-        if (!/\s$/.test(text)) put(`/${cmd.name} `)
+        if (!parsed.args && !/\s$/.test(text)) put(`/${cmd.name} `)
         setNeedsText({
           n: ++noteSeqRef.current,
           text: commandNeedsTextNotice(cmd, L),
@@ -2112,7 +2111,17 @@ export const AgentComposer = ({
         {/* On a narrow bar (a phone) the chip shows once the run has agents: there its room is the
             model chip's words, and an empty menu tells nothing. */}
         {showAgents && (!compactBar || agent.subagents.length > 0 || Boolean(agent.graph)) && (
-          <span className="awr-popwrap awr-popwrap--agents" ref={agentsRef}>
+          <span
+            className="awr-popwrap awr-popwrap--agents"
+            ref={agentsRef}
+            // On the wrapper: the focus stays on the chip when it opens the list.
+            onKeyDown={(e) => {
+              if (e.key !== 'Escape' || menu !== 'agents') return
+              e.preventDefault()
+              e.stopPropagation()
+              setMenu(undefined)
+            }}
+          >
             <button
               type="button"
               className={`awr-tchip awr-tchip--btn awr-agents${runningAgents.length ? ' is-busy' : ''}${compactBar ? ' awr-agents--compact' : ''}`}
@@ -2140,12 +2149,6 @@ export const AgentComposer = ({
                 style={agentsStyle}
                 role="dialog"
                 aria-label={L.agentsTitle}
-                onKeyDown={(e) => {
-                  if (e.key === 'Escape') {
-                    e.preventDefault()
-                    setMenu(undefined)
-                  }
-                }}
               >
                 <p className="awr-agentsmenu__head">{L.agentsTitle}</p>
                 {onOpenGraph && agent.graph && (

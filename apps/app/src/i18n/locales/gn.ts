@@ -111,7 +111,7 @@ const gn: Catalog = {
   'local.help.lan':
     'Servidor ambue computadora nde red-pegua (http://192.168…) navegadorkuéra ha aplicación seguridad política omboyke: eme’ẽ chupe hape https.',
   'local.help.more': 'Hetave aplicación kuatiápe',
-  'err.unauthorized': 'Me’ẽhára nomoneĩri clave (401). Ehecha rekopiapa entéro.',
+  'err.unauthorized': 'Me’ẽhára nomoneĩri clave ({status}). Ehecha rekopiapa entéro.',
   'err.forbidden': 'Clave ndaikatúi oike ko’ápe (403). Ehecha ipermiso.',
   'err.rateLimited': 'Me’ẽhára ndohejái ko’ag̃aite (429): hetaiterei jerure, térã cuota opa.',
   'err.noBalance':
@@ -681,6 +681,7 @@ const gn: Catalog = {
   'tune.budget': 'Jepy’amongeta presupuesto (token)',
   'tune.budgetNote':
     'Anthropic ha Gemini ohupyty presupuesto hekopetéva; ambue proveedor opensa Yvate-pe.',
+  'tune.budgetTooBig': 'Ko presupuesto ndoikéi (tekotevẽ michĩve {tokens}-gui): ojeporu «{high}».',
   'tune.cap': 'Peteĩ ñehenói ñesẽ límite (token)',
   'tune.capNote':
     'Hetavéva peteĩ ñehenói ikatúva ohai. Ñembohovái térã archivo ipukúva oikotevẽ hetave.',

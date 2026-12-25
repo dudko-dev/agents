@@ -537,6 +537,7 @@ const appWordKeys = <String>[
   'tiers.window',
   'tune.budget',
   'tune.budgetNote',
+  'tune.budgetTooBig',
   'tune.cap',
   'tune.capAuto',
   'tune.capAutoThinks',

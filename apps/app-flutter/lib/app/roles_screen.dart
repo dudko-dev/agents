@@ -24,6 +24,7 @@ class RolesInput {
     required this.choices,
     required this.across,
     required this.nameOf,
+    this.single,
   });
 
   /// The connected providers that have a listing, in the start screen's order.
@@ -36,6 +37,9 @@ class RolesInput {
   /// "Auto across providers" as in effect.
   final bool across;
   final String Function(String provider) nameOf;
+
+  /// The one model the chat is set to, if it is: the roles wait for Auto.
+  final RoleModel? single;
 
   bool get several => connected.length > 1;
 }
@@ -198,6 +202,24 @@ class ListingLine extends StatelessWidget {
   }
 }
 
+/// The chat is set to one model: the roles wait for Auto, and the screen says so.
+List<Widget> _singleNote(RolesInput input) => [
+  if (input.single case final one?)
+    AppNote(
+      tr('tiers.single', {
+        'model':
+            input.listings
+                .where((l) => l.provider == one.provider)
+                .expand((l) => l.models)
+                .where((m) => m.id == one.id)
+                .firstOrNull
+                ?.label ??
+            one.id,
+      }),
+      key: const ValueKey('tiers-single'),
+    ),
+];
+
 /// The roles across every connected provider (the app's `tiers` screen).
 List<Widget> rolesScreen(
   BuildContext context, {
@@ -224,6 +246,7 @@ List<Widget> rolesScreen(
           : tr('tiers.lead', {'provider': input.nameOf(input.connected.first)}),
       style: look.text(size: 17, color: look.muted),
     ),
+    ..._singleNote(input),
     if (several)
       AcrossCard(
         key: const ValueKey('across'),
@@ -347,6 +370,7 @@ List<Widget> providerModelsScreen(
       tr('tiers.providerLead', {'provider': name}),
       style: look.text(size: 17, color: look.muted),
     ),
+    ..._singleNote(input),
     Align(
       alignment: AlignmentDirectional.centerStart,
       child: AppButton(
@@ -363,7 +387,7 @@ List<Widget> providerModelsScreen(
           children: [
             _TierHead(
               tier: r.tier,
-              badge: r.elsewhere == null ? tr('tiers.inUse') : null,
+              badge: r.elsewhere == null && input.single == null ? tr('tiers.inUse') : null,
               accent: true,
             ),
             if (r.model case final m?) ...[

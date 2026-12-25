@@ -14270,7 +14270,7 @@
   "args": [
    "отчёт.pdf"
   ],
-  "out": "_.pdf"
+  "out": "отчёт.pdf"
  },
  {
   "fn": "attachmentFileName",
@@ -14291,7 +14291,7 @@
   "args": [
    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.md"
   ],
-  "out": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  "out": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.md"
  },
  {
   "fn": "attachmentFileName",

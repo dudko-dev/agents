@@ -108,7 +108,7 @@ const sq: Catalog = {
   'local.help.lan':
     'Një server në një kompjuter tjetër të rrjetit tuaj (http://192.168…) refuzohet nga shfletuesit dhe nga politika e sigurisë së aplikacionit: jepini një adresë https.',
   'local.help.more': 'Më shumë në udhëzuesin e aplikacionit',
-  'err.unauthorized': 'Ofruesi nuk e pranoi çelësin (401). Kontrolloni nëse u kopjua i plotë.',
+  'err.unauthorized': 'Ofruesi nuk e pranoi çelësin ({status}). Kontrolloni nëse u kopjua i plotë.',
   'err.forbidden': 'Çelësi nuk ka qasje këtu (403). Kontrolloni lejet e tij.',
   'err.rateLimited': 'Ofruesi refuzon për momentin (429): shumë kërkesa ose kuota është shteruar.',
   'err.noBalance':
@@ -685,6 +685,7 @@ const sq: Catalog = {
   'tune.budget': 'Buxheti i të menduarit (token)',
   'tune.budgetNote':
     'Anthropic dhe Gemini pranojnë një buxhet të saktë; ofruesit e tjerë mendojnë në nivelin I lartë.',
+  'tune.budgetTooBig': 'Ky buxhet nuk nxë (duhet të jetë nën {tokens}): përdoret «{high}».',
   'tune.cap': 'Kufiri i daljes së një thirrjeje (token)',
   'tune.capNote':
     'Sa më shumë që mund të shkruajë një thirrje. Një përgjigje ose skedar i gjatë kërkon më shumë.',

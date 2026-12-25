@@ -131,6 +131,17 @@ describe('Auto across providers', () => {
       'deepseek|deepseek-flash',
     ])
   })
+  test('a reason never points at a role of that provider alone ("the same as Balanced")', () => {
+    const others = ['google', 'anthropic', 'openai', 'kimi', 'qwen'] as const
+    for (const other of others) {
+      const picks = acrossPicks(listingsOf(other, 'deepseek'))!
+      for (const tier of ['smart', 'medium', 'cheap'] as const) {
+        const reason = picks[tier].reason
+        assert.equal(reason.code, 'across')
+        if (reason.code === 'across') assert.notEqual(reason.of.code, 'reused', `${other} ${tier}`)
+      }
+    }
+  })
   test('the order of the listings does not change the picks', () => {
     const a = acrossPicks(listingsOf('google', 'anthropic', 'openai', 'deepseek', 'kimi'))!
     const b = acrossPicks(listingsOf('kimi', 'deepseek', 'openai', 'anthropic', 'google'))!

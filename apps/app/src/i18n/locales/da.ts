@@ -108,7 +108,7 @@ const da: Catalog = {
   'local.help.lan':
     'En server på en anden computer på dit netværk (http://192.168…) afvises af browsere og af appens sikkerhedspolitik: giv den en https-adresse.',
   'local.help.more': 'Mere i appens vejledning',
-  'err.unauthorized': 'Udbyderen godtog ikke nøglen (401). Tjek, at den er kopieret helt.',
+  'err.unauthorized': 'Udbyderen godtog ikke nøglen ({status}). Tjek, at den er kopieret helt.',
   'err.forbidden': 'Nøglen har ikke adgang til dette (403). Tjek dens tilladelser.',
   'err.rateLimited':
     'Udbyderen afviser lige nu (429): for mange forespørgsler, eller kvoten er brugt op.',
@@ -679,6 +679,7 @@ const da: Catalog = {
   'tune.optBudget': 'Et token-budget',
   'tune.budget': 'Tænkebudget (tokens)',
   'tune.budgetNote': 'Anthropic og Gemini tager et præcist budget; andre udbydere tænker på Høj.',
+  'tune.budgetTooBig': 'Dette budget er for stort (det skal være under {tokens}): {high} bruges.',
   'tune.cap': 'Outputloft for ét kald (tokens)',
   'tune.capNote': 'Det meste ét kald må skrive. Et langt svar eller en lang fil kræver mere.',
   'tune.capAuto': 'Auto: omkring {answer} til et svar og {step} til et trin (en del af vinduet).',

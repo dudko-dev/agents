@@ -1,4 +1,13 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import {
+  useCallback,
+  Suspense,
+  lazy,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import {
   sayOnDevice,
   speakOnDevice,
@@ -738,6 +747,7 @@ export const ChatScreen = ({
   fit,
   overhead,
   unavailable,
+  watchRun,
   imageRefusals,
   searchFailures,
   onSearchSettings,
@@ -800,6 +810,8 @@ export const ChatScreen = ({
   fit: ReturnType<typeof useFitHistory>
   /** What every call carries besides the conversation (tokens, estimated). */
   overhead: number
+  /** A run started past `run` ("Send now"), watched the same way (`useUnavailableRun`). */
+  watchRun: <T>(go: () => T | Promise<T>) => Promise<T>
   /** By assistant message id: the models its run could not use (`agent/use-unavailable.ts`). */
   unavailable: Record<string, UnavailableModel[]>
   /** By assistant message id: the images a provider refused to make (their markers). */
@@ -840,28 +852,36 @@ export const ChatScreen = ({
   const appearance = useAppearance()
   const latest = useRef(agent)
   latest.current = agent
-  const tracked = useMemo<typeof run>(
-    () => async (goal, options) => {
-      const now = latest.current
-      const r = {
-        before: new Set(now.messages.filter((m) => m.role === 'assistant').map((m) => m.id)),
-        compactions: now.compactions.length,
-        done: false,
-      }
-      thisRun.current = r
-      try {
-        return await run(goal, options)
-      } finally {
-        r.done = true
-        setRunEnded((n) => n + 1)
-      }
-    },
-    [run],
+  const track = useCallback(async <T,>(go: () => Promise<T>): Promise<T> => {
+    const now = latest.current
+    const r = {
+      before: new Set(now.messages.filter((m) => m.role === 'assistant').map((m) => m.id)),
+      compactions: now.compactions.length,
+      done: false,
+    }
+    thisRun.current = r
+    try {
+      return await go()
+    } finally {
+      r.done = true
+      setRunEnded((n) => n + 1)
+    }
+  }, [])
+  const tracked = useCallback<typeof run>(
+    (goal, options) => track(() => run(goal, options)),
+    [track, run],
   )
   // Nothing new is run by a tab that only stays to save: not what a stopped run left unsent either.
   const controller = useMemo(
-    () => ({ ...agent, run: tracked, ...(keeping ? { sendUndelivered: () => {} } : {}) }),
-    [agent, tracked, keeping],
+    () => ({
+      ...agent,
+      run: tracked,
+      // A run like any other: what fails in it is said under its answer.
+      sendUndelivered: keeping
+        ? () => {}
+        : () => track(() => watchRun(() => agent.sendUndelivered())),
+    }),
+    [agent, tracked, track, watchRun, keeping],
   )
   // Dictation through the person's provider: the React package's recorder, then ONE call to that
   // provider's speech-to-text model with its key (decrypted at the call). The browser's own

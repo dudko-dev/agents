@@ -60,6 +60,7 @@ class AppMcpServers extends McpServers {
     super.clientMetadata,
     super.clientMetadataUrl,
     super.appsSupported,
+    super.retryAfter,
   });
 
   /// Asks the person about a plain `http` address beyond the local network (the app sets it).

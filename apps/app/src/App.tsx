@@ -54,6 +54,7 @@ import { host } from '#app-host'
 import { HOME, entryOf, hasUnsavedInput, type Entry, type Screen, type TuneFocus } from './nav.ts'
 import { keepChat } from './routes.ts'
 import { PROVIDERS } from './providers/registry.ts'
+import { serverKindName } from './providers/servers.ts'
 import {
   isServerProvider,
   serverIdOf,
@@ -338,6 +339,13 @@ export const App = ({
     () => effectivePicks(roles.inUse.picks, singleRolePicks(listings, settings.chatModel)),
     [roles.inUse.picks, listings, settings.chatModel],
   )
+  // "The chat's own" provider, for what follows it while the person chose none (web search,
+  // pictures, the voice): the one the chat is on, if it answers - else the one that plans and
+  // answers (the roles, or the model chosen in the menu, may all be on another).
+  const ownProvider =
+    operator && answering.picks && !providersOf(answering.picks).includes(operator)
+      ? answering.picks.smart.provider
+      : operator
   const setChatModel = useCallback(
     (choice: RoleModel | undefined) => update({ chatModel: choice }),
     [update],
@@ -403,7 +411,7 @@ export const App = ({
     enabled: settings.imageGeneration,
     engine: settings.imageEngine,
     chosen: settings.roles.image,
-    operator,
+    operator: ownProvider,
     connected,
     listings: listings,
     device: deviceImage,
@@ -528,7 +536,7 @@ export const App = ({
   const searchCandidate = resolveSearchProvider({
     enabled: true,
     chosen: settings.roles.search,
-    operator,
+    operator: ownProvider,
     connected,
   })
   const searchModels = useModels(searchCandidate)
@@ -576,7 +584,7 @@ export const App = ({
   const semanticOn = settings.localSearch && settings.semanticSearch
   const embedSuggest = resolveEmbeddingProvider({
     chosen: settings.roles.embeddings,
-    operator,
+    operator: ownProvider,
     connected,
   })
   const embedProvider = semanticOn ? settings.roles.embeddings : embedSuggest
@@ -722,7 +730,7 @@ export const App = ({
   // Voice (Settings: Voice): who transcribes and who reads aloud, with which model and voice.
   const voice = useVoice({
     settings,
-    operator,
+    operator: ownProvider,
     connected,
     versions: connections.versions,
     update,
@@ -873,7 +881,10 @@ export const App = ({
     wasInChat.current = inChat
     chatKept.current =
       !inChat &&
-      (running || Boolean(document.querySelector<HTMLTextAreaElement>(COMPOSER)?.value.trim()))
+      (running ||
+        Boolean(document.querySelector<HTMLTextAreaElement>(COMPOSER)?.value.trim()) ||
+        // Files attached to it, or a recording being made.
+        Boolean(document.querySelector('.awr-composer2 :is(.awr-files, .awr-recording)')))
   }
   // Another tab restored a backup while a chat this one could not save is held, and no chat is on
   // screen to save it or to say so (`ChatRoute` does, in the chat): tried from here, else the
@@ -1031,7 +1042,12 @@ export const App = ({
           head={head(
             isServerProvider(screen.provider) && connected.includes(screen.provider)
               ? t('srv.editTitle', { server: PROVIDERS[screen.provider].label })
-              : t('key.title', { provider: PROVIDERS[screen.provider].label }),
+              : t('key.title', {
+                  // A new server has no name yet: the kind's, without the id made for it.
+                  provider: isServerProvider(screen.provider)
+                    ? serverKindName()
+                    : PROVIDERS[screen.provider].label,
+                }),
           )}
         >
           {banner}
@@ -1067,6 +1083,7 @@ export const App = ({
             <ProviderModelsScreen
               provider={provider}
               picks={roles.inUse.picks}
+              single={answering.single}
               fallbacks={roles.inUse.fallbacks}
               listings={listings}
               choices={choices}
@@ -1092,6 +1109,7 @@ export const App = ({
               provider={viewed}
               connected={connected}
               picks={roles.inUse.picks}
+              single={answering.single}
               fallbacks={roles.inUse.fallbacks}
               listings={listings}
               choices={choices}

@@ -334,14 +334,25 @@ export default function ChatRoute(props: {
     const timer = setTimeout(() => (uncovering.current = false))
     return () => clearTimeout(timer)
   }, [covered])
+  const runningRef = useRef(agent.isRunning)
+  runningRef.current = agent.isRunning
   // Back / Forward between chats (the screens' entries are App's).
   useEffect(() => {
     const onPop = (e: PopStateEvent) => {
       // To a screen over the chat, not to a chat.
       if ((entryOf(e.state)?.screen.name ?? 'home') !== 'home') return
+      const c = chatsRef.current
+      // An answer is on its way: the chats cannot be left for now (the list and "New chat" are off
+      // too), and this Back would stop it. The address goes back to the chat that is shown.
+      if (runningRef.current && !uncovering.current) {
+        const now = address.read()
+        const saved = c.chats.some((x) => x.id === c.currentId) ? c.currentId : undefined
+        if (now.kind === 'unknown' || (now.kind === 'chat' ? now.id : undefined) !== saved)
+          address.write(saved, 'push')
+        return
+      }
       setPopped((n) => n + 1)
       const at = address.read()
-      const c = chatsRef.current
       if (at.kind === 'chat') {
         if (at.id === c.currentId) return
         intent.current = undefined
@@ -514,6 +525,7 @@ export default function ChatRoute(props: {
         onChatModel={props.onChatModel}
         onAuto={props.onAuto}
         run={run}
+        watchRun={unavailable.watch}
         fit={fit}
         overhead={overhead}
         unavailable={unavailable.unavailable}

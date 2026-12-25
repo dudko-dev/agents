@@ -131,7 +131,11 @@ Map<String, ModelTuning> withTuning(
 /// within the field's bounds. Returns the value, or the error (`number` / `range`).
 ({int? value, String? error, int min, int max}) checkNumber(String field, String text) {
   final b = tuneBounds[field]!;
-  final raw = text.replaceAll(RegExp("[\\s_.,'’]"), '');
+  final typed = text.trim();
+  // Digit groups only ("200 000", "1,000,000"): "2.5" is not 25.
+  final raw = RegExp(r"^\d{1,3}(?:[\s_.,'’]\d{3})+$").hasMatch(typed)
+      ? typed.replaceAll(RegExp(r'\D'), '')
+      : typed;
   if (!RegExp(r'^\d{1,10}$').hasMatch(raw)) {
     return (value: null, error: 'number', min: b.min, max: b.max);
   }
@@ -223,6 +227,13 @@ Object thinkingSetting(String thinking, int? budget) => thinking == 'off'
     ? ThinkingConfig(level: 'high', budgetTokens: budget)
     : thinking;
 
+/// A thinking budget must stay under this (`budgetRoom`): the call's output cap, and half the
+/// window. Null: nothing bounds it.
+int? budgetRoom(int? cap, int? window) => [
+  ?cap,
+  if (window != null && window > 0) window ~/ 2,
+].fold<int?>(null, (a, b) => a == null || b < a ? b : a);
+
 /// The overrides of the roles' models into the agent's config (`tuneConfig`): per stage the
 /// thinking of its role's model (unless the chat's own thinking chip is set: [chatThinking]) and
 /// its output cap (never over the run's [window]). A level the model does not take is High; a
@@ -253,10 +264,7 @@ AgentConfig tuneConfig(
         level = 'high';
       }
       if (level == 'budget') {
-        final room = [
-          ?cap,
-          if (window != null && window > 0) window ~/ 2,
-        ].fold<int?>(null, (a, b) => a == null || b < a ? b : a);
+        final room = budgetRoom(cap, window);
         if (room != null && t.budget! >= room) level = 'high';
       }
       thinking[e.key] = thinkingSetting(level, t.budget);

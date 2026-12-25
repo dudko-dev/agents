@@ -57,6 +57,52 @@ class _Sessions {
 }
 
 void main() {
+  test('a server that was down is tried again by itself, and at once when asked', () async {
+    final server = _Sessions();
+    var up = false;
+    var tries = 0;
+    final client = MockClient((r) async {
+      if (!up) {
+        tries++;
+        throw http.ClientException('connection refused');
+      }
+      final again = http.Request(r.method, r.url)
+        ..headers.addAll(r.headers)
+        ..bodyBytes = r.bodyBytes;
+      return http.Response.fromStream(await server.client.send(again));
+    });
+    McpServers make(List<Duration> waits) => McpServers(
+      vault: MemoryVaultForTests(),
+      redirectUrl: _redirect,
+      httpClient: client,
+      retryAfter: waits,
+    );
+    final own = make(const [Duration(milliseconds: 20)]);
+    await own.add(McpServerSpec(name: 'x', url: 'https://mcp.invalid/mcp'));
+    expect(own.server('x')!.status, McpServerStatus.error);
+    up = true;
+    for (var i = 0; i < 100 && own.server('x')!.status != McpServerStatus.connected; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    expect(own.tools.keys, ['x__look'], reason: own.server('x')!.error);
+    own.dispose();
+
+    up = false;
+    final asked = make(const []);
+    await asked.add(McpServerSpec(name: 'x', url: 'https://mcp.invalid/mcp'));
+    final before = tries;
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    expect(tries, before, reason: 'no waits given: nothing on its own');
+    up = true;
+    await asked.retryFailed();
+    expect(asked.server('x')!.status, McpServerStatus.connected);
+    // Switched off: never tried.
+    await asked.setEnabled('x', false);
+    await asked.retryFailed();
+    expect(asked.server('x')!.status, McpServerStatus.off);
+    asked.dispose();
+  });
+
   test('two connects of one server at once keep one connection and end the other', () async {
     final server = _Sessions();
     final m = McpServers(
@@ -228,6 +274,13 @@ void main() {
     final res = await apps.readUiResource('travel', 'ui://travel/results.html');
     expect(res.html, isNotEmpty);
     expect(m.appsOf('elsewhere'), isNull);
+    // The card's switches: its apps off, on again; its skills kept in the list.
+    await m.setApps('travel', false);
+    expect(m.appsOf('travel'), isNull);
+    expect(m.tools.keys, isNot(contains('travel__flights.refresh')));
+    await m.setApps('travel', true);
+    expect(m.server('travel')!.status, McpServerStatus.connected);
+    expect(m.appsOf('travel'), isNotNull);
     // Switched off (disabled) again: nothing to read from.
     await m.setEnabled('travel', false);
     expect(m.appsOf('travel'), isNull);
@@ -331,6 +384,36 @@ void main() {
         expect(m.tools, isEmpty);
       },
     );
+
+    test('added without authorization, and the server asks for one: the sign-in is offered, and '
+        'kept once it worked', () async {
+      final vault = MemoryVaultForTests();
+      var refuse = true;
+      final m = McpServers(
+        vault: vault,
+        redirectUrl: _redirect,
+        loopbackSignIn: false,
+        browser: (url, scheme) async {
+          if (refuse) throw StateError('closed');
+          return '$_redirect?code=c-1&state=${url.queryParameters['state']}';
+        },
+      );
+      addTearDown(m.dispose);
+      await m.add(McpServerSpec(name: 'crm', url: mcp.url));
+      expect(m.server('crm')!.status, McpServerStatus.needsAuthorization);
+      expect(m.canSignIn('crm'), isTrue);
+      await expectLater(m.signIn('crm'), throwsStateError);
+      expect(m.servers.single.spec.auth, McpAuthKind.none);
+      refuse = false;
+      await m.signIn('crm');
+      expect(m.server('crm')!.status, McpServerStatus.connected, reason: m.server('crm')!.error);
+      expect(m.server('crm')!.spec.auth, McpAuthKind.oauth);
+      expect(vault.raw['mcp-servers'], contains('oauth'));
+      // Not over plain http beyond this device, and not for a server that takes headers.
+      await m.add(McpServerSpec(name: 'h', url: '${mcp.url}?t=h', auth: McpAuthKind.headers));
+      expect(m.canSignIn('h'), isFalse);
+      await expectLater(m.signIn('h'), throwsStateError);
+    });
 
     test('who the app is: its name in the registration and in initialize, its extra metadata; '
         'the defaults without them', () async {

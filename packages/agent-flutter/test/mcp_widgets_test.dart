@@ -291,4 +291,49 @@ void main() {
     await tester.pump();
     expect(find.text('Header value'), findsNothing);
   });
+
+  testWidgets('a server saved: the form goes, though its card appears above it', (tester) async {
+    final servers = McpServers(vault: MemoryVaultForTests(), redirectUrl: 'dudkoagent://oauth');
+    addTearDown(servers.dispose);
+    tester.view.physicalSize = const Size(390, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: McpServersPanel(servers: servers, offerApps: true)),
+      ),
+    );
+    for (final name in ['one', 'two']) {
+      await tester.tap(find.byKey(const ValueKey('mcp-add-open')));
+      await tester.pump();
+      await tester.enterText(find.byKey(const ValueKey('mcp-name')), name);
+      // A closed port: saved, and its card says it is not connected.
+      await tester.enterText(find.byKey(const ValueKey('mcp-url')), 'http://127.0.0.1:9/$name');
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Save'));
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await tester.pump();
+      expect(find.byKey(ValueKey('mcp-server-$name')), findsOneWidget);
+      expect(find.byKey(const ValueKey('mcp-name')), findsNothing);
+      expect(find.byKey(const ValueKey('mcp-add-open')), findsOneWidget);
+    }
+    // Its apps are switched on its card, not only in the form that added it.
+    expect(servers.server('one')!.spec.apps, isFalse);
+    await tester.runAsync(() async {
+      await tester.tap(
+        find
+            .descendant(
+              of: find.byKey(const ValueKey('mcp-apps-one')),
+              matching: find.byType(GestureDetector),
+            )
+            .first,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await tester.pump();
+    expect(servers.server('one')!.spec.apps, isTrue);
+    expect(servers.server('two')!.spec.apps, isFalse);
+    await guidelines(tester);
+  });
 }

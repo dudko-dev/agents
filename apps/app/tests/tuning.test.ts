@@ -263,6 +263,9 @@ describe('bounds', () => {
   test('a typed number: whole, within the bounds, refused in words otherwise', () => {
     assert.deepEqual(checkNumber('window', '32 768'), { value: 32_768 })
     assert.deepEqual(checkNumber('window', '32,768'), { value: 32_768 })
+    assert.deepEqual(checkNumber('window', '1,000,000'), { value: 1_000_000 })
+    // Not 25: a separator only between groups of three digits.
+    assert.ok('error' in checkNumber('maxRevisions', '2.5'))
     assert.deepEqual(checkNumber('window', '1000'), { error: 'range', min: 2048, max: 10_000_000 })
     assert.deepEqual(checkNumber('threshold', '99'), { error: 'range', min: 50, max: 95 })
     assert.deepEqual(checkNumber('outputCap', '1.5k'), {

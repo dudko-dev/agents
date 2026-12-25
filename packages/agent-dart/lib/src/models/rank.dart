@@ -149,9 +149,16 @@ RolePicks? acrossPicks(Iterable<ProviderListing> listings) {
             )
             .firstOrNull ??
         top;
+    // "The same as Balanced" is about that provider's own three, not these: the reason of the pick
+    // it repeats says why the model is there.
+    final three = own.firstWhere((p) => p.provider == best.provider).picks;
+    var of = best.pick.reason;
+    for (var n = 0; of.code == 'reused' && n < tiers.length; n++) {
+      of = three[of.of!].reason;
+    }
     out[tier] = RolePick(
       best.pick.model,
-      PickReason('across', across: best.pick.reason),
+      PickReason('across', across: of.code == 'reused' ? const PickReason('nearest') : of),
       best.provider,
     );
     used.add(out[tier]!.key);

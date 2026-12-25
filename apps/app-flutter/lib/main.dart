@@ -151,6 +151,7 @@ Future<void> runAgentApp({
     // An attached PDF's text: pdfrx on PDFium, off the UI isolate (`engines/pdf_engine.dart`).
     pdf: PdfrxTextEngine(),
     mcp: AppMcpServers(
+      retryAfter: mcpRetryAfter,
       vault: mcpVault ?? defaultVault(namespace: 'dudko-agent-demo-mcp'),
       redirectUrl: signIn.redirect,
       loopbackSignIn: signIn.loopback,

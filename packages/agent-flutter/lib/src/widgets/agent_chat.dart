@@ -1214,7 +1214,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
                   right: sidebar != null ? null : 0,
                   child: CallbackShortcuts(
                     bindings: {const SingleActivator(LogicalKeyboardKey.escape): closeOverlay},
-                    child: FocusScope(autofocus: true, child: overlay),
+                    child: _OverlayFocus(child: overlay),
                   ),
                 ),
               ],
@@ -1773,4 +1773,35 @@ class ChatHeaderStyle {
   final Decoration? decoration;
   final double? height;
   final double? gap;
+}
+
+/// A panel over the chat (a narrow screen) takes the focus as it opens, so Esc closes it: the
+/// button that opened it holds the focus, and `autofocus` does not take it from there.
+class _OverlayFocus extends StatefulWidget {
+  const _OverlayFocus({required this.child});
+  final Widget child;
+
+  @override
+  State<_OverlayFocus> createState() => _OverlayFocusState();
+}
+
+class _OverlayFocusState extends State<_OverlayFocus> {
+  final _node = FocusScopeNode(debugLabel: 'chat overlay');
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _node.requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _node.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FocusScope(node: _node, child: widget.child);
 }

@@ -241,7 +241,15 @@ export const acrossPicks = (listings: readonly ProviderListing[]): RolePicks | u
           !used.has(roleKey({ provider: c.provider, model: c.pick.model })) &&
           c.pick.model.tools === top.pick.model.tools,
       ) ?? top
-    const reason: PickReason = { code: 'across', of: best.pick.reason }
+    // "The same as Balanced" is about that provider's own three, not these: the reason of the pick
+    // it repeats says why the model is there.
+    const three = own.find((p) => p.provider === best.provider)!.picks!
+    let of = best.pick.reason
+    for (let n = 0; of.code === 'reused' && n < TIERS.length; n++) of = three[of.of].reason
+    const reason: PickReason = {
+      code: 'across',
+      of: of.code === 'reused' ? { code: 'nearest' } : of,
+    }
     out[tier] = { model: best.pick.model, reason, provider: best.provider }
     used.add(roleKey(out[tier]!))
   }

@@ -26,6 +26,11 @@ export interface SlashCommand {
    */
   args?: 'optional' | 'required'
   /**
+   * For 'action' commands: whether the text after the name is one it can take. Text it refuses is
+   * not run: the box stays and the notice says what to type (`argsHint`, else `description`).
+   */
+  accepts?: (args: string) => boolean
+  /**
    * What to write after the name, in the host's words ("Describe the task for the graph of
    * agents."): said when the command is picked and when Enter finds nothing after the name.
    * Without it the notice names the command's `description`.
@@ -170,7 +175,7 @@ export type CommandSubmitIntent =
   | 'run'
   /** A 'prefix' command: send the goal it builds. */
   | 'send'
-  /** Nothing after a name that needs text: keep the box and say what to type - never silent. */
+  /** Nothing after a name that needs text, or text it cannot take: keep the box and say what to type - never silent. */
   | 'needs-text'
   /** No such command: nothing happens, the text stays. */
   | 'unknown'
@@ -180,7 +185,7 @@ export type CommandSubmitIntent =
  * a prefix command sends what it builds (it needs text, or an attachment to send).
  */
 export const commandSubmitIntent = (input: {
-  command: Pick<SlashCommand, 'kind' | 'args'> | undefined
+  command: Pick<SlashCommand, 'kind' | 'args' | 'accepts'> | undefined
   /** The text after the name, trimmed. */
   args: string
   hasAttachments: boolean
@@ -188,7 +193,8 @@ export const commandSubmitIntent = (input: {
   const { command, args } = input
   if (!command) return 'unknown'
   if (command.kind === 'prefix') return args || input.hasAttachments ? 'send' : 'needs-text'
-  return command.args === 'required' && !args ? 'needs-text' : 'run'
+  if (command.args === 'required' && !args) return 'needs-text'
+  return command.accepts && !command.accepts(args) ? 'needs-text' : 'run'
 }
 
 /** The words of the notice for a command that needs text: the label, then the host's hint. */
@@ -829,9 +835,17 @@ export const dataUrlParts = (
     : { content: decodeURIComponent(m[3]), encoding: 'utf8', mimeType }
 }
 
-/** One path segment out of an attachment's name (`a b.txt` → `a_b.txt`). */
-export const attachmentFileName = (name: string): string =>
-  name.replace(/[^\w.-]+/g, '_').slice(0, 80) || 'file'
+/**
+ * One path segment out of an attachment's name (`a b.txt` → `a_b.txt`): letters and digits of any
+ * script stay, and a name over 80 characters is cut before its extension.
+ */
+export const attachmentFileName = (name: string): string => {
+  const cleaned = [...name.normalize('NFC').replace(/[^\p{L}\p{M}\p{N}._-]+/gu, '_')]
+  if (cleaned.length <= 80) return cleaned.join('') || 'file'
+  const dot = cleaned.lastIndexOf('.')
+  const ext = dot > 0 && cleaned.length - dot <= 12 ? cleaned.slice(dot) : []
+  return [...cleaned.slice(0, 80 - ext.length), ...ext].join('')
+}
 
 /**
  * Where an attachment goes in the workspace: `/attachments/<name>`, or - when a file is there

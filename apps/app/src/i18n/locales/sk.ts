@@ -108,7 +108,8 @@ const sk: Catalog = {
   'local.help.lan':
     'Server na inom počítači vo vašej sieti (http://192.168…) odmietajú prehliadače aj bezpečnostné pravidlá aplikácie: dajte mu adresu https.',
   'local.help.more': 'Viac v sprievodcovi aplikáciou',
-  'err.unauthorized': 'Poskytovateľ kľúč neprijal (401). Skontrolujte, či je skopírovaný celý.',
+  'err.unauthorized':
+    'Poskytovateľ kľúč neprijal ({status}). Skontrolujte, či je skopírovaný celý.',
   'err.forbidden': 'Kľúč k tomu nemá prístup (403). Skontrolujte jeho oprávnenia.',
   'err.rateLimited':
     'Poskytovateľ zatiaľ odmieta (429): priveľa požiadaviek alebo vyčerpaná kvóta.',
@@ -691,6 +692,7 @@ const sk: Catalog = {
   'tune.budget': 'Rozpočet na premýšľanie (tokeny)',
   'tune.budgetNote':
     'Anthropic a Gemini berú presný rozpočet; ostatní poskytovatelia premýšľajú na Vysoká.',
+  'tune.budgetTooBig': 'Tento rozpočet sa nezmestí (musí byť pod {tokens}): použije sa „{high}“.',
   'tune.cap': 'Strop výstupu jedného volania (tokeny)',
   'tune.capNote':
     'Najviac, čo smie jedno volanie napísať. Dlhá odpoveď alebo súbor potrebuje viac.',

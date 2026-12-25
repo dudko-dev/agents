@@ -68,6 +68,9 @@ class TuneFields extends StatelessWidget {
             'step': compactTokens(caps.step),
           });
     final above = levelsAbove(provider, model.id);
+    // As `tuneConfig` decides it: a budget with no room is asked as High.
+    final cap = t.outputCap;
+    final room = budgetRoom(cap == null || cap < window ? cap : window, window)!;
     return Gapped(
       key: const ValueKey('tune-screen'),
       gap: 12,
@@ -126,6 +129,12 @@ class TuneFields extends StatelessWidget {
             onSave: (v) => onTune({
               'thinking': v == null ? 'high' : {'budget': v},
             }),
+            clamped: t.budget != null && t.budget! >= room
+                ? tr('tune.budgetTooBig', {
+                    'tokens': compactTokens(room),
+                    'high': tr('tune.optHigh'),
+                  })
+                : null,
           ),
         TuneNumber(
           key: const ValueKey('tune-cap'),

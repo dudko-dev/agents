@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useSyncExternalStore } from 'react'
 import type { RunGoalOptions, UseAgentReturn } from '@dudko.dev/agent-web-react'
 import { TIERS, type Tier } from '../models/families.ts'
 import type { RolePicks } from '../models/rank.ts'
@@ -61,12 +61,38 @@ export const describeUnavailable = (
   })
 }
 
+/** What the runs of this page said about their answers, by `<chat>|<message id>`. */
+interface Notes {
+  unavailable: Record<string, UnavailableModel[]>
+  imageRefusals: Record<string, string[]>
+  searchFailures: Record<string, SearchFailure[]>
+}
+let notes: Notes = { unavailable: {}, imageRefusals: {}, searchFailures: {} }
+const listeners = new Set<() => void>()
+const note = <K extends keyof Notes>(kind: K, key: string, value: Notes[K][string]): void => {
+  notes = { ...notes, [kind]: { ...notes[kind], [key]: value } }
+  for (const l of [...listeners]) l()
+}
+const subscribe = (l: () => void) => {
+  listeners.add(l)
+  return () => void listeners.delete(l)
+}
+
+/** The notes of one chat, by message id (message ids repeat from chat to chat). Pure. */
+export const notesOfChat = <T>(all: Record<string, T>, chat: string): Record<string, T> =>
+  Object.fromEntries(
+    Object.entries(all)
+      .filter(([key]) => key.startsWith(`${chat}|`))
+      .map(([key, value]) => [key.slice(chat.length + 1), value]),
+  )
+
 /**
  * Runs that say, in words, when a model the run used failed it on its provider - not available
  * to the key, no balance, the key refused (`models/watch.ts` reports it, `providers/unavailable.ts`
  * and `user-error.ts` decide): the run's answer carries which model, on which provider, in which
- * role, and the chat offers Models to pick another. Nothing is stored, replaced or retried - the
- * person decides.
+ * role, and the chat offers Models to pick another. Nothing is replaced or retried - the person
+ * decides. The notes stay for as long as the page does (`notes`): the way to Models and back does
+ * not lose them.
  */
 export const useUnavailableRun = (options: {
   agent: UseAgentReturn
@@ -80,39 +106,54 @@ export const useUnavailableRun = (options: {
 }) => {
   const latest = useRef(options)
   latest.current = options
-  /** By assistant message id: the models its run could not use. */
-  const [unavailable, setUnavailable] = useState<Record<string, UnavailableModel[]>>({})
-  /** By assistant message id: the images its run asked for and the provider refused (markers). */
-  const [imageRefusals, setImageRefusals] = useState<Record<string, string[]>>({})
-  /** By assistant message id: the web searches of its run that did not run (each reason once). */
-  const [searchFailures, setSearchFailures] = useState<Record<string, SearchFailure[]>>({})
 
-  const run = useCallback(async (goal: string, runOptions?: RunGoalOptions) => {
+  /** `go` starts a run (or nothing): what failed in it is noted under its answer. */
+  const watch = useCallback(async <T>(go: () => T | Promise<T>): Promise<T> => {
     const { agent, takeUnavailable } = latest.current
     takeUnavailable() // nothing from before this run
     latest.current.takeImageRefusals?.()
     latest.current.takeSearchFailures?.()
     const from = agent.messages.length
-    const result = await agent.run(goal, runOptions)
+    const chat = agent.sessionId
+    const result = await go()
     const failures = takeUnavailable()
     const refused = latest.current.takeImageRefusals?.() ?? []
     const searches = distinctSearchFailures(latest.current.takeSearchFailures?.() ?? [])
-    if (failures.length || refused.length || searches.length) {
-      const answer = [...latest.current.agent.messages]
+    const now = latest.current.agent
+    if (now.sessionId === chat && (failures.length || refused.length || searches.length)) {
+      const answer = [...now.messages]
         .slice(from)
         .reverse()
         .find((m) => m.role === 'assistant')
+      const key = `${chat}|${answer?.id}`
       const models = describeUnavailable(failures, latest.current.picks, latest.current.helpers)
-      if (answer && failures.length) setUnavailable((u) => ({ ...u, [answer.id]: models }))
+      if (answer && failures.length) note('unavailable', key, models)
       // One sentence per different refusal, not per call.
-      if (answer && refused.length)
-        setImageRefusals((u) => ({ ...u, [answer.id]: [...new Set(refused)] }))
-      if (answer && searches.length) setSearchFailures((u) => ({ ...u, [answer.id]: searches }))
+      if (answer && refused.length) note('imageRefusals', key, [...new Set(refused)])
+      if (answer && searches.length) note('searchFailures', key, searches)
     }
     return result
   }, [])
+  const run = useCallback(
+    (goal: string, runOptions?: RunGoalOptions) =>
+      watch(() => latest.current.agent.run(goal, runOptions)),
+    [watch],
+  )
 
-  return { run, unavailable, imageRefusals, searchFailures }
+  const all = useSyncExternalStore(subscribe, () => notes)
+  const chat = options.agent.sessionId
+  const own = useMemo(
+    () => ({
+      /** By assistant message id: the models its run could not use. */
+      unavailable: notesOfChat(all.unavailable, chat),
+      /** By assistant message id: the images its run asked for and the provider refused (markers). */
+      imageRefusals: notesOfChat(all.imageRefusals, chat),
+      /** By assistant message id: the web searches of its run that did not run (each reason once). */
+      searchFailures: notesOfChat(all.searchFailures, chat),
+    }),
+    [all, chat],
+  )
+  return { run, watch, ...own }
 }
 
 /** The failed searches of a run, each provider, model and reason once (pure). */

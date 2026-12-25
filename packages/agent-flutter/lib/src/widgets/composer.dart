@@ -201,10 +201,9 @@ List<SlashCommand> agentCommands(
           name: 'think',
           description: l.t('cmd.think', {'levels': levels.join(' | ')}),
           group: cmd,
-          run: (args) async {
-            final level = args.trim().toLowerCase();
-            if (levels.contains(level)) thinking.onChange(level);
-          },
+          args: 'required',
+          accepts: (args) => levels.contains(args.trim().toLowerCase()),
+          run: (args) async => thinking.onChange(args.trim().toLowerCase()),
         ),
       );
     }
@@ -824,6 +823,7 @@ class AgentComposerState extends State<AgentComposer> {
         argsRule: c?.args,
         args: s.args,
         hasAttachments: _all.isNotEmpty,
+        accepts: c?.accepts,
       );
       switch (intent) {
         case 'needs-text':

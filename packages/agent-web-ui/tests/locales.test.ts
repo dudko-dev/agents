@@ -296,9 +296,15 @@ describe('mutation checks: the checks above fail on a broken language', () => {
     const { more } = (await import('../dist/locales/en.js')) as unknown as { more: Catalog }
     const keys = Object.keys(more)
     assert.ok(keys.length > 100)
-    // A host's catalog without them builds the same labels: the web reads none of them.
+    // The usage line's words are read where a catalog has them, English's where it does not.
+    const usage = { tokensIn: 'in', tokensOut: 'out', tokensThink: 'think', tokensCached: 'cached' }
+    const older = await ru()
+    for (const key of Object.keys(usage)) delete older[key]
+    const fell = labelsFromCatalog('ru', older as AgentLabelCatalog) as Record<string, unknown>
+    for (const [key, word] of Object.entries(usage)) assert.equal(fell[key], word)
+    // A host's catalog without the rest builds the same labels: the web reads none of them.
     const own = await ru()
-    for (const key of keys) delete own[key]
+    for (const key of keys) if (!(key in usage)) delete own[key]
     const labels = labelsFromCatalog('ru', own as AgentLabelCatalog)
     await checkGolden('ru', labels)
     // ... while a catalog of this package that lost one fails the catalog check.

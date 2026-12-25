@@ -108,7 +108,8 @@ const hr: Catalog = {
   'local.help.lan':
     'Poslužitelj na drugom računalu u vašoj mreži (http://192.168…) odbijaju preglednici i sigurnosna pravila aplikacije: dajte mu https adresu.',
   'local.help.more': 'Više u vodiču aplikacije',
-  'err.unauthorized': 'Pružatelj nije prihvatio ključ (401). Provjerite je li kopiran u cijelosti.',
+  'err.unauthorized':
+    'Pružatelj nije prihvatio ključ ({status}). Provjerite je li kopiran u cijelosti.',
   'err.forbidden': 'Ključ nema pristup ovome (403). Provjerite njegova dopuštenja.',
   'err.rateLimited': 'Pružatelj zasad odbija (429): previše zahtjeva ili je kvota potrošena.',
   'err.noBalance':
@@ -692,6 +693,7 @@ const hr: Catalog = {
   'tune.budget': 'Proračun za razmišljanje (tokeni)',
   'tune.budgetNote':
     'Anthropic i Gemini primaju točan proračun; ostali pružatelji razmišljaju na Visoka.',
+  'tune.budgetTooBig': 'Ovaj proračun ne stane (mora biti manji od {tokens}): koristi se „{high}“.',
   'tune.cap': 'Granica izlaza jednog poziva (tokeni)',
   'tune.capNote': 'Najviše što jedan poziv smije napisati. Dug odgovor ili datoteka traži više.',
   'tune.capAuto': 'Auto: oko {answer} za odgovor i {step} za korak (udio prozora).',

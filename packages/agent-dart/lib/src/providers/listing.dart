@@ -489,7 +489,11 @@ Future<Object?> requestListingJson(
     throw ProviderError('network', status: res.statusCode);
   }
   if (res.statusCode < 200 || res.statusCode >= 300) {
-    unawaited(res.stream.drain<void>().catchError((_) {}));
+    // Google and xAI answer a key they do not know with 400, not 401: only the body says so.
+    if (res.statusCode == 400 && await _saysWrongKey(res.stream, timeout)) {
+      throw ProviderError('unauthorized', status: res.statusCode);
+    }
+    if (res.statusCode != 400) unawaited(res.stream.drain<void>().catchError((_) {}));
     throw errorOfStatus(res.statusCode);
   }
   final type = (res.headers['content-type'] ?? '').toLowerCase();
@@ -713,4 +717,22 @@ class _Unclosable extends http.BaseClient {
   Future<http.StreamedResponse> send(http.BaseRequest request) => _inner.send(request);
   @override
   void close() {}
+}
+
+/// Whether a refusal's body (its first 64 KB) says that the KEY is wrong. Nothing of the body goes
+/// further.
+Future<bool> _saysWrongKey(Stream<List<int>> body, Duration timeout) async {
+  final bytes = <int>[];
+  try {
+    await for (final part in body.timeout(timeout)) {
+      bytes.addAll(part);
+      if (bytes.length >= 64 * 1024) break;
+    }
+  } catch (_) {
+    // What came is read.
+  }
+  return RegExp(
+    '"API_KEY_INVALID"|API key not valid|(incorrect|invalid) API key',
+    caseSensitive: false,
+  ).hasMatch(utf8.decode(bytes, allowMalformed: true));
 }

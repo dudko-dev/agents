@@ -53,6 +53,14 @@ test('usageLine shows tokens by kind and the duration', () => {
     'in 12k · out 456 · think 120 · cached 9.0k · 4.2 s',
   )
   assert.equal(usageLine(undefined), '')
+  assert.equal(
+    usageLine(usage(12_000, 456), undefined, {
+      ...defaultLabels,
+      tokensIn: 'вход',
+      tokensOut: 'выход',
+    }),
+    'вход 12k · выход 456',
+  )
 })
 
 // ── markup of the steering parts (server-rendered: no DOM needed) ────────────
