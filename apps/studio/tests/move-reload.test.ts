@@ -36,7 +36,8 @@ test('the raised databases open at the version they have', async () => {
     ),
   )
   files.close()
-  // No Web Locks here: the old data, whatever its version.
+  // No Web Locks (Node has them since 24): the old data, whatever its version.
+  Object.defineProperty(globalThis.navigator, 'locks', { value: undefined, configurable: true })
   const data = await openStudioData()
   assert.equal(data.problem?.kind, 'no-locks')
   assert.equal((await data.workspace.read('/a.txt'))!.content, 'kept')
