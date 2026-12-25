@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
+
+_2026-12-25_
 
 - `dudko_agent::storage`: the storage layer's ports of the shared storage contract - traits for
   chats, messages, session context, runs, files, blobs, records, settings, the search index and
@@ -29,6 +31,10 @@
   ran twice.
 - `serde_json` is built with `float_roundtrip`: a number is read back as exactly the double it was
   written from (it could differ in the last bit).
+- `p521` 0.14 (`crypto-bigint` 0.7), for RUSTSEC-2026-0387: some constant-time operations of the
+  `crypto-bigint` 0.5 that `p521` 0.13 brought can branch on secret values. Only a host that signs
+  enterprise client assertions with a held P-521 key (ES512) uses that code; the public API is the
+  same.
 - `FileGatewayStore`: a gateway opened on the directory while the last one still wrote the run it interrupted could end that turn as failed (`cannot write ... .tmp: No such file or directory`) instead of going on with it. Each write has a temporary file of its own now.
 - A worker subagent's last model call is always told to `shared_limits.after_model_call`: its end could be lost when the child finished right after it, so the calling run's limits counted less than was used. A hook that takes its time is no longer cut off when the child is done.
 
