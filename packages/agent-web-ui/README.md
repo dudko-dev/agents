@@ -666,7 +666,8 @@ const blocksOf = (text: string, pending: boolean): MarkdownBlock[] =>
   pending ? (stream = parseMarkdownStreaming(stream, text)).blocks : parseMarkdownCached(text)
 ```
 
-What it reads: paragraphs with their line breaks, headings, lists (nested, at most 9 levels),
+What it reads: paragraphs with their line breaks, headings, lists (nested, at most 9 levels;
+bulleted and numbered items mixed under one item are one list, of the first one's kind),
 fenced code (at any indentation), quotes, rules, GFM tables (at most 64 columns),
 `**bold**`, `*italic*`, `~~struck~~`, `` `code` ``, links and bare `http(s)` URLs. While an answer
 is written (`parseMarkdownStreaming`) nothing already drawn changes its kind or gets shorter: the last line
