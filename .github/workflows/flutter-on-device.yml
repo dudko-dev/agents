@@ -55,7 +55,7 @@ on:
 
 concurrency:
   # A dispatched candidate is its own group, so several can be checked on one branch at once.
-  group: '${{ github.workflow }} @ ${{ github.event.pull_request.head.ref || github.ref }} ${{ inputs.tool_model_sha256 }} ${{ inputs.temperature }}'
+  group: '${{ github.workflow }} @ ${{ github.event.pull_request.number || github.ref }} ${{ inputs.tool_model_sha256 }} ${{ inputs.temperature }}'
   cancel-in-progress: true
 
 permissions:

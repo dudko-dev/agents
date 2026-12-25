@@ -7,14 +7,13 @@ name: Swarm example
 # (downloaded by @temporalio/testing) -, the image build and the Helm chart's static checks.
 # Nothing is pushed: publishing the image is swarm-image.yml.
 on:
+  # A pull request starts this for the example's own files. What else it depends on (the list
+  # under `push`) runs it at the full level, where ci.yml calls it (CONTRIBUTING.md).
   pull_request:
     branches: [main]
     paths:
       - 'examples/swarm/**'
       - 'examples/swarm-shared/**'
-      - 'packages/agent/**'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
       - '.github/workflows/swarm.yml'
   push:
     branches: [main]
@@ -26,9 +25,16 @@ on:
       - 'pnpm-workspace.yaml'
       - '.github/workflows/swarm.yml'
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      # Never passed: its default marks a call by ci.yml; any other start has it empty.
+      from-ci:
+        type: boolean
+        default: true
 
 concurrency:
-  group: '${{ github.workflow }} @ ${{ github.event.pull_request.head.ref || github.ref }}'
+  # A call is part of ci.yml's run: it must not cancel, or be cancelled by, a run of its own.
+  group: "swarm${{ inputs.from-ci && ' (from CI)' || '' }} @ ${{ github.event.pull_request.number || github.ref }}"
   cancel-in-progress: true
 
 permissions:
@@ -37,6 +43,10 @@ permissions:
 jobs:
   tests:
     name: Typecheck, unit and integration tests
+    # On a full-level pull request ci.yml runs these jobs; the run started here skips them.
+    if: >-
+      inputs.from-ci || github.event_name != 'pull_request' ||
+      !(startsWith(github.head_ref, 'batch/') || contains(github.event.pull_request.labels.*.name, 'full-ci'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
@@ -70,6 +80,10 @@ jobs:
 
   image:
     name: Docker image (no push)
+    # On a full-level pull request ci.yml runs these jobs; the run started here skips them.
+    if: >-
+      inputs.from-ci || github.event_name != 'pull_request' ||
+      !(startsWith(github.head_ref, 'batch/') || contains(github.event.pull_request.labels.*.name, 'full-ci'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
@@ -108,6 +122,10 @@ jobs:
 
   chart:
     name: Helm chart (lint, template, kubeconform)
+    # On a full-level pull request ci.yml runs these jobs; the run started here skips them.
+    if: >-
+      inputs.from-ci || github.event_name != 'pull_request' ||
+      !(startsWith(github.head_ref, 'batch/') || contains(github.event.pull_request.labels.*.name, 'full-ci'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:

@@ -23,8 +23,11 @@ name: Dart SQLite store on every platform
 # package's own library (the default of the hook), and packages/agent-store-sqlite-dart/README.md
 # and CLAUDE.md say why.
 on:
+  # On a pull request the jobs run at the full level only (a `batch/**` branch or the label
+  # `full-ci`): macOS and Windows runners are scarce.
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, labeled]
     paths:
       - 'packages/agent-store-sqlite-dart/**'
       - 'packages/agent-store-dart/**'
@@ -42,7 +45,8 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: '${{ github.workflow }} @ ${{ github.event.pull_request.head.ref || github.ref }}'
+  group: >-
+    ${{ github.workflow }} @ ${{ github.event.pull_request.number || github.ref }}${{ github.event.action == 'labeled' && github.event.label.name != 'full-ci' && format(' (label event {0})', github.run_id) || '' }}
   cancel-in-progress: true
 
 permissions:
@@ -56,6 +60,10 @@ env:
 jobs:
   desktop:
     name: ${{ matrix.name }}
+    if: >-
+      github.event_name != 'pull_request' ||
+      ((github.event.action != 'labeled' || github.event.label.name == 'full-ci') &&
+      (startsWith(github.head_ref, 'batch/') || contains(github.event.pull_request.labels.*.name, 'full-ci')))
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:
@@ -150,6 +158,10 @@ jobs:
 
   ios:
     name: iOS (simulator)
+    if: >-
+      github.event_name != 'pull_request' ||
+      ((github.event.action != 'labeled' || github.event.label.name == 'full-ci') &&
+      (startsWith(github.head_ref, 'batch/') || contains(github.event.pull_request.labels.*.name, 'full-ci')))
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
@@ -245,6 +257,10 @@ jobs:
 
   android:
     name: Android (apk, debug)
+    if: >-
+      github.event_name != 'pull_request' ||
+      ((github.event.action != 'labeled' || github.event.label.name == 'full-ci') &&
+      (startsWith(github.head_ref, 'batch/') || contains(github.event.pull_request.labels.*.name, 'full-ci')))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -268,9 +284,18 @@ jobs:
           flutter create --platforms=android --project-name native_check --org dev.dudko.nativecheck .
           rm -f test/widget_test.dart
           flutter pub get
+      # Gradle downloads from Maven, which answers 429 at times: such a failure, and no other, is
+      # tried again, after a pause.
       - name: Build
         working-directory: packages/agent-store-sqlite-dart/tool/native_check
-        run: flutter build apk --debug --target-platform android-arm64,android-x64
+        run: |
+          set -o pipefail
+          for pause in 60 180 0; do
+            flutter build apk --debug --target-platform android-arm64,android-x64 2>&1 | tee "$RUNNER_TEMP/build.log" && exit 0
+            grep -qE 'Received status code (429|5[0-9][0-9])' "$RUNNER_TEMP/build.log" || exit 1
+            sleep "$pause"
+          done
+          exit 1
       # Built from the amalgamation, for each ABI, next to the shim's library.
       - name: Both libraries are in the apk
         working-directory: packages/agent-store-sqlite-dart/tool/native_check

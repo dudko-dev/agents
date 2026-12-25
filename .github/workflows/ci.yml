@@ -1,15 +1,27 @@
 name: CI
 
+# Two levels (.github/scripts/ci-scope.mjs decides, CONTRIBUTING.md describes):
+#  - light: an ordinary pull request - Checks on one Node version for what the change affects, and
+#    the browser or language suites of the folders it touches;
+#  - full: a pull request of a `batch/**` branch or with the label `full-ci`, the merge queue, a
+#    push to main and a run by hand. It includes the example workflows.
+# "CI result" is the one check to require: it fails unless every job that had to run succeeded.
 on:
   pull_request:
     branches: [main]
+    # `labeled`: the label `full-ci` starts the full level at once.
+    types: [opened, synchronize, reopened, labeled]
+  merge_group:
   push:
     branches: [main]
   # Lets a maintainer re-run the suite from the Actions tab without pushing.
   workflow_dispatch:
 
+# A newer run of a pull request cancels the older one. Adding any other label must cancel
+# nothing: such a run gets a group of its own, and every job of it is skipped.
 concurrency:
-  group: '${{ github.workflow }} @ ${{ github.event.pull_request.head.ref || github.ref }}'
+  group: >-
+    ${{ github.workflow }} @ ${{ github.event.pull_request.number || github.ref }}${{ github.event.action == 'labeled' && github.event.label.name != 'full-ci' && format(' (label event {0})', github.run_id) || '' }}
   cancel-in-progress: true
 
 permissions:
@@ -25,6 +37,7 @@ permissions:
 jobs:
   checks:
     name: Checks (Node ${{ matrix.node-version }})
+    if: github.event.action != 'labeled' || github.event.label.name == 'full-ci'
     runs-on: ubuntu-latest
     # The site's build compiles the Flutter app (apps/site/scripts/flutter-app.mjs): a few
     # minutes more than the JavaScript alone.
@@ -33,21 +46,43 @@ jobs:
       fail-fast: false
       matrix:
         # 22 is the minimum the packages support, 24 is what builds and releases run on, 26 is
-        # the newest line: a break there is caught before users meet it.
-        node-version: ['22', '24', '26']
+        # the newest line: a break there is caught before users meet it. The light level runs 24.
+        # (An expression, not an output of "What changed": Checks does not wait for another job.)
+        node-version: >-
+          ${{ fromJSON((github.event_name != 'pull_request' || startsWith(github.head_ref, 'batch/') || contains(github.event.pull_request.labels.*.name, 'full-ci')) && '["22","24","26"]' || '["24"]') }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          # A pull request's checkout is its merge commit: the first parent is the base.
+          fetch-depth: 2
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node-version }}
           cache: pnpm
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          HEAD_REF: ${{ github.head_ref }}
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = pull_request ]; then
+            git diff --name-only --no-renames HEAD^1 HEAD
+          fi | node .github/scripts/ci-scope.mjs plan | tee -a "$GITHUB_OUTPUT"
       # The site's build needs Flutter (the Flutter app at /app-flutter/): the pinned SDK.
       - uses: ./.github/actions/flutter-sdk
       - run: pnpm install --frozen-lockfile
       # Every package and the demo: typecheck, format, build, unit + integration tests. nx orders
       # them by the dependency graph (a package's dist is built before what consumes it).
-      - run: pnpm nx run-many -t typecheck format:check build test
+      - if: steps.plan.outputs.checks == 'all'
+        run: pnpm nx run-many -t typecheck format:check build test
+      # The light level: the projects the pull request changes and what depends on them.
+      - if: steps.plan.outputs.checks == 'affected'
+        run: pnpm nx affected -t typecheck format:check build test --base=HEAD^1 --head=HEAD
+      # The light level of a change to Markdown only: the site, which shows the READMEs and docs.
+      - if: steps.plan.outputs.checks == 'docs'
+        run: pnpm nx run-many -t build test -p site
       # The release scripts' own tests (what may be published, and when).
       - run: node --test .github/scripts/*.test.mjs
       # The Node agent's SQLite store again on the oldest Node it runs on: its SQLite shows a lost
@@ -61,46 +96,38 @@ jobs:
         working-directory: packages/agent
         run: node --experimental-strip-types --test tests/store-sqlite-*.test.ts
 
-  # On a pull request, the jobs that cannot see its changes are skipped (a skipped job does not
-  # fail the run): Markdown only, or packages the browser suites do not depend on
-  # (.github/scripts/ci-scope.mjs). On main, and whenever anything else changed, they all run.
+  # Which jobs run: by the level and, on a pull request or a merge group, by the changed files
+  # (.github/scripts/ci-scope.mjs). A job left out here is skipped on purpose; "CI result" knows.
   changes:
     name: What changed
+    if: github.event.action != 'labeled' || github.event.label.name == 'full-ci'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      code: ${{ steps.diff.outputs.code }}
-      others: ${{ steps.diff.outputs.others }}
-      web: ${{ steps.diff.outputs.web }}
-      move: ${{ steps.diff.outputs.move }}
+      level: ${{ steps.plan.outputs.level }}
+      jobs: ${{ steps.plan.outputs.jobs }}
+      flutter: ${{ steps.plan.outputs.flutter }}
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
-      - id: diff
+          fetch-depth: 2
+      - id: plan
         env:
           EVENT: ${{ github.event_name }}
-          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_REF: ${{ github.head_ref }}
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          TARGET: ${{ github.event.merge_group.base_ref }}
         run: |
           set -euo pipefail
-          if [ "$EVENT" != pull_request ]; then
-            { echo code=true; echo others=true; echo web=true; echo move=true; } >> "$GITHUB_OUTPUT"
-            exit 0
+          # A merge group: everything queued that main does not have yet, not only the last entry,
+          # so that the jobs cover how the queued changes meet.
+          if [ "$EVENT" = merge_group ]; then
+            git fetch -q --no-tags --depth=1 origin "$TARGET"
           fi
-          # What the move of the old data depends on: the new store, what writes the old data, the
-          # app's side of the switch, and this file.
-          paths='^(packages/agent-store-indexeddb/|apps/app/(e2e-switch/|playwright|vite\.config\.ts'
-          paths+='|src/(switch|storage|state|knowledge|memory|voice-clone|models|backup|pwa)/|src/(storage|main)\.tsx?$)'
-          paths+='|packages/agent-web/src/(storage|files|memory|secrets)/|packages/agent-web-ui/src/chat-history'
-          paths+='|\.github/workflows/ci\.yml|pnpm-lock\.yaml)'
-          if git diff --name-only "$BASE"...HEAD | grep -qE "$paths"; then
-            echo move=true >> "$GITHUB_OUTPUT"
-          else
-            echo move=false >> "$GITHUB_OUTPUT"
-          fi
-          # Markdown only, the Rust crate only, or nothing a browser package depends on: the jobs
-          # that cannot see the change are skipped (.github/scripts/ci-scope.mjs says which).
-          git diff --name-only "$BASE"...HEAD | node .github/scripts/ci-scope.mjs | tee -a "$GITHUB_OUTPUT"
+          case "$EVENT" in
+            pull_request) git diff --name-only --no-renames HEAD^1 HEAD ;;
+            merge_group) git diff --name-only --no-renames FETCH_HEAD HEAD ;;
+          esac | node .github/scripts/ci-scope.mjs plan | tee -a "$GITHUB_OUTPUT"
 
   # The browser suites run as jobs side by side: in one job they took ~20 minutes and the job's
   # limit cancelled a green run on main (the release after it was skipped). The three long ones
@@ -111,7 +138,7 @@ jobs:
   e2e:
     name: Browser (demo ${{ matrix.shard }}/3)
     needs: changes
-    if: needs.changes.outputs.web == 'true'
+    if: contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'e2e')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -144,7 +171,7 @@ jobs:
   e2e-element:
     name: Browser (element)
     needs: changes
-    if: needs.changes.outputs.web == 'true'
+    if: contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'e2e-element')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -175,7 +202,7 @@ jobs:
   e2e-chrome:
     name: Browser (chrome extension)
     needs: changes
-    if: needs.changes.outputs.web == 'true'
+    if: contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'e2e-chrome')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -214,7 +241,7 @@ jobs:
   e2e-vscode:
     name: VS Code extension
     needs: changes
-    if: needs.changes.outputs.others == 'true'
+    if: contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'e2e-vscode')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -251,7 +278,7 @@ jobs:
   e2e-site-widget:
     name: Browser (site)
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'e2e-site-widget')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -282,7 +309,7 @@ jobs:
   e2e-studio:
     name: Browser (studio)
     needs: changes
-    if: needs.changes.outputs.web == 'true'
+    if: contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'e2e-studio')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -311,7 +338,7 @@ jobs:
   e2e-angular:
     name: Browser (angular)
     needs: changes
-    if: needs.changes.outputs.web == 'true'
+    if: contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'e2e-angular')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -337,7 +364,7 @@ jobs:
   e2e-svelte:
     name: Browser (svelte)
     needs: changes
-    if: needs.changes.outputs.web == 'true'
+    if: contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'e2e-svelte')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -363,7 +390,7 @@ jobs:
   e2e-app:
     name: Browser (app ${{ matrix.shard }}/5)
     needs: changes
-    if: needs.changes.outputs.web == 'true'
+    if: contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'e2e-app')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -399,7 +426,7 @@ jobs:
   e2e-app-switch:
     name: Browser (app, storage switch)
     needs: changes
-    if: needs.changes.outputs.web == 'true'
+    if: contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'e2e-app-switch')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -452,12 +479,13 @@ jobs:
           path: apps/app/test-results/
           retention-days: 7
 
-  # The move in the other two engines, when what it depends on changed: the store's move specs and
-  # the app's (`e2e-switch/move.spec.ts`). Everything else of the switch runs in Chromium above.
+  # The move in the other two engines, at the full level and when what it depends on changed: the
+  # store's move specs and the app's (`e2e-switch/move.spec.ts`). The rest of the switch runs in
+  # Chromium above.
   e2e-move-engines:
     name: Browser (the move, ${{ matrix.browser }})
     needs: changes
-    if: needs.changes.outputs.move == 'true'
+    if: contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'e2e-move-engines')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -507,7 +535,7 @@ jobs:
   e2e-site:
     name: Browser (app under the site's headers ${{ matrix.shard }}/5)
     needs: changes
-    if: needs.changes.outputs.web == 'true'
+    if: contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'e2e-site')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
@@ -545,7 +573,7 @@ jobs:
   dart:
     name: Dart core
     needs: changes
-    if: needs.changes.outputs.others == 'true'
+    if: contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'dart')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -574,7 +602,7 @@ jobs:
   dart-store:
     name: Dart storage packages
     needs: changes
-    if: needs.changes.outputs.others == 'true'
+    if: contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'dart-store')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -604,7 +632,7 @@ jobs:
   dart-store-web:
     name: Dart storage on IndexedDB
     needs: changes
-    if: needs.changes.outputs.others == 'true'
+    if: contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'dart-store-web')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -632,7 +660,7 @@ jobs:
   store-web:
     name: Browser (storage on IndexedDB)
     needs: changes
-    if: needs.changes.outputs.web == 'true'
+    if: contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'store-web')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -658,12 +686,14 @@ jobs:
   rust:
     name: Rust core
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'rust')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
       CARGO_TERM_COLOR: always
       CARGO_INCREMENTAL: '0'
+      # Line tables are enough for a test's backtrace; full debuginfo made the cache over 3 GB.
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -671,15 +701,18 @@ jobs:
         with:
           node-version: '24'
           cache: pnpm
-      - uses: actions/cache@v6
+      # Restored by every run, saved by main only (below): a copy per pull request filled the
+      # repository's 10 GB of caches and pushed the others out.
+      - id: cargo-cache
+        uses: actions/cache/restore@v6
         with:
           path: |
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             ~/.cargo/git/db
             packages/agent-rust/target
-          key: rust-core-${{ runner.os }}-${{ hashFiles('packages/agent-rust/rust-toolchain.toml', 'packages/agent-rust/Cargo.lock') }}
-          restore-keys: rust-core-${{ runner.os }}-
+          key: rust-core-v2-${{ runner.os }}-${{ hashFiles('packages/agent-rust/rust-toolchain.toml', 'packages/agent-rust/Cargo.lock') }}
+          restore-keys: rust-core-v2-${{ runner.os }}-
       - name: Install the pinned toolchain
         working-directory: packages/agent-rust
         run: |
@@ -708,6 +741,15 @@ jobs:
         env:
           RUSTDOCFLAGS: -D warnings
         run: cargo doc --locked --all-features --no-deps
+      - if: github.ref == 'refs/heads/main' && steps.cargo-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            packages/agent-rust/target
+          key: ${{ steps.cargo-cache.outputs.cache-primary-key }}
 
   # The Flutter package (packages/agent-flutter: `dudko_agent_flutter`, on the Dart core): analyze,
   # format, its unit and widget tests - with agent-protocol's client traces replayed frame by
@@ -719,11 +761,17 @@ jobs:
   # nx targets are `flutter:*`, never run by the Checks job (the site's build compiles the app for
   # /app-flutter/ itself: its own target `site:flutter-app`).
   flutter:
-    name: Flutter
+    name: Flutter (${{ matrix.part }})
     needs: changes
-    if: needs.changes.outputs.others == 'true'
+    if: contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'flutter')
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        # `all` (the full level) is every step below. The light level splits it by what changed,
+        # `package` and / or `app`, and leaves the app's web run and both builds to the full one.
+        part: ${{ fromJSON(needs.changes.outputs.flutter || '["all"]') }}
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -738,19 +786,112 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm nx run-many -t flutter:analyze flutter:format-check -p agent-flutter app-flutter --parallel=1
       # The Flutter app's providers are generated from apps/app's (`tool/gen_providers.mjs`): stale = red.
-      - run: pnpm nx run app-flutter:flutter:gen-check
-      - run: pnpm nx run agent-flutter:flutter:test
-      - run: pnpm nx run agent-flutter:flutter:test-web
+      - if: matrix.part != 'package'
+        run: pnpm nx run app-flutter:flutter:gen-check
+      - if: matrix.part != 'app'
+        run: pnpm nx run agent-flutter:flutter:test
+      - if: matrix.part != 'app'
+        run: pnpm nx run agent-flutter:flutter:test-web
       # The move of the old web database with real tabs (Playwright's Chromium, as the browser
       # jobs have it): a tab of the previous release open and writing, tabs of this one moving it.
       - name: Install Chromium
+        if: matrix.part != 'app'
         run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && pnpm --filter @dudko.dev/agent-web-react exec playwright install --with-deps chromium
-      - run: pnpm nx run agent-flutter:flutter:test-tabs
-      - run: pnpm nx run app-flutter:flutter:test
+      - if: matrix.part != 'app'
+        run: pnpm nx run agent-flutter:flutter:test-tabs
+      - if: matrix.part != 'package'
+        run: pnpm nx run app-flutter:flutter:test
       # The store build (`--dart-define=STORE=true`, lib/distribution.dart): its guards as built.
-      - run: pnpm nx run app-flutter:flutter:test-store
-      - run: pnpm nx run app-flutter:flutter:test-web
-      - run: pnpm nx run app-flutter:flutter:build-web
+      - if: matrix.part != 'package'
+        run: pnpm nx run app-flutter:flutter:test-store
+      - if: matrix.part == 'all'
+        run: pnpm nx run app-flutter:flutter:test-web
+      - if: matrix.part == 'all'
+        run: pnpm nx run app-flutter:flutter:build-web
       - name: Install the Linux desktop toolchain
+        if: matrix.part == 'all'
         run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && sudo apt-get update -q && sudo apt-get install -y -q clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev libwebkit2gtk-4.1-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
-      - run: pnpm nx run app-flutter:flutter:build-linux
+      - if: matrix.part == 'all'
+        run: pnpm nx run app-flutter:flutter:build-linux
+
+  # The example workflows at the full level (their own triggers cover a push to main, and a pull
+  # request's own changes to them): the same jobs, called here so that "CI result" covers them.
+  swarm:
+    name: Swarm
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'swarm')
+    uses: ./.github/workflows/swarm.yml
+
+  swarm-aws:
+    name: Swarm on AWS
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'swarm-aws')
+    uses: ./.github/workflows/swarm-aws.yml
+
+  swarm-gcp:
+    name: Swarm on Google Cloud
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'swarm-gcp')
+    uses: ./.github/workflows/swarm-gcp.yml
+
+  swarm-cloudflare:
+    name: Swarm on Cloudflare
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'swarm-cloudflare')
+    uses: ./.github/workflows/swarm-cloudflare.yml
+
+  pipelines:
+    name: Pipelines executor
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'pipelines')
+    uses: ./.github/workflows/pipelines.yml
+
+  support-cloudflare:
+    name: Support chat on Cloudflare
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'support-cloudflare')
+    uses: ./.github/workflows/support-cloudflare.yml
+
+  # The one check to require, in a branch rule or the merge queue. It runs after every job, also
+  # after a failed one, and fails unless each succeeded or was left out on purpose. A cancelled
+  # pull request run skips it (waiting for a runner would hold up the run that replaces it); the
+  # merge queue's run is never skipped.
+  result:
+    name: ${{ github.event.action == 'labeled' && github.event.label.name != 'full-ci' && 'CI result (label event)' || 'CI result' }}
+    needs:
+      - changes
+      - checks
+      - e2e
+      - e2e-element
+      - e2e-chrome
+      - e2e-vscode
+      - e2e-site-widget
+      - e2e-studio
+      - e2e-angular
+      - e2e-svelte
+      - e2e-app
+      - e2e-app-switch
+      - e2e-move-engines
+      - e2e-site
+      - dart
+      - dart-store
+      - dart-store-web
+      - store-web
+      - rust
+      - flutter
+      - swarm
+      - swarm-aws
+      - swarm-gcp
+      - swarm-cloudflare
+      - pipelines
+      - support-cloudflare
+    if: >-
+      always() && (github.event_name == 'merge_group' || !cancelled()) &&
+      (github.event.action != 'labeled' || github.event.label.name == 'full-ci')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: node .github/scripts/ci-scope.mjs result
+        env:
+          NEEDS: ${{ toJSON(needs) }}

@@ -34,6 +34,12 @@ on:
       - 'packages/agent/tests/helpers/**'
       - 'packages/test-servers/**'
 
+# A newer push cancels a pull request's run. A call from the release and a run by hand each get a
+# group of their own and cancel nothing.
+concurrency:
+  group: 'live-model @ ${{ github.event.pull_request.number || github.run_id }}'
+  cancel-in-progress: true
+
 # Pinned so a rerun behaves the same. Bump deliberately.
 #
 # The server is pinned by DIGEST, not by tag, and that is a scar: the
