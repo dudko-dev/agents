@@ -35,6 +35,9 @@ const webSettingsVersion = 5;
 /// The web app's cap on MCP servers (`MCP_LIMITS.maxServers`).
 const webMaxServers = 12;
 
+/// The web app's cap on one server's tool permissions (`MCP_LIMITS.maxToolPermissions`).
+const webMaxToolPermissions = 1024;
+
 /// What of a web backup does not come back here, counted by kind, and what the mapping needs
 /// later (the role choices, which server is the one "Your server", the servers by their id).
 class WebNotes {
@@ -544,7 +547,7 @@ Part<List<BackupServer>> webMcp(Object? value, WebNotes notes) {
     for (final k in const ['skills', 'apps']) {
       if (v.containsKey(k) && v[k] is! bool) return const Part.fail();
     }
-    if (perms is! Map || perms.length > 500) return const Part.fail();
+    if (perms is! Map || perms.length > webMaxToolPermissions) return const Part.fail();
     final rules = <String, Object?>{};
     for (final e in perms.entries) {
       final tool = e.key;
@@ -629,11 +632,13 @@ checkWebKeys(KeysPlain plain, List<BackupServer> servers, WebNotes notes) {
   final regions = <String, String>{};
   var ownServerUrl = '';
   var leftOut = 0;
-  bool value(String v) => v.isNotEmpty && v.trim() == v && v.length <= 4096 && headerValueOk(v);
+  // `headers` is a server's whole set as one JSON text: longer than one value may be.
+  bool value(String field, String v) =>
+      v.isNotEmpty && v.trim() == v && (field == 'headers' || v.length <= 4096) && headerValueOk(v);
   for (final e in plain.providers.entries) {
     final id = e.key;
     final f = e.value;
-    if (!f.values.every(value)) throw damaged;
+    if (!f.entries.every((x) => value(x.key, x.value))) throw damaged;
     if (id == 'webllm') {
       if (f.isNotEmpty) throw damaged;
       continue;

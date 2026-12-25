@@ -558,6 +558,8 @@ const hr: Catalog = {
   'bk.fl.settings':
     'Vlastiti prekidači aplikacije na Flutteru, dopušteni web-hostovi i ručno upisani modeli.',
   'bk.fl.keysLeft': 'Ključevi bez pružatelja ovdje, izostavljeni: {count}',
+  'bk.unread': 'Izostavljeno jer vraćanje to ne može preuzeti: {count}',
+  'bk.leftOut': 'Nije u datoteci jer vraćanje to ne bi preuzelo ({count}): {names}',
   'bk.merge':
     'Razgovori i datoteke dodaju se uz vaše i ništa vaše se ne prepisuje. Razgovor koji postoji na oba mjesta ostaje u novijoj verziji.',
   'bk.keysInside': 'Ključevi su u ovoj sigurnosnoj kopiji, zaštićeni lozinkom-frazom.',

@@ -556,6 +556,8 @@ const sk: Catalog = {
   'bk.fl.settings':
     'Vlastné prepínače aplikácie vo Flutteri, povolené webové hostiteľa a ručne zadané modely.',
   'bk.fl.keysLeft': 'Kľúče bez poskytovateľa tu, vynechané: {count}',
+  'bk.unread': 'Vynechané, pretože obnovenie to nevie prevziať: {count}',
+  'bk.leftOut': 'V súbore nie je, pretože obnovenie by to neprijalo ({count}): {names}',
   'bk.merge':
     'Chaty a súbory sa pridajú vedľa vašich a nič vaše sa neprepíše. Chat, ktorý je na oboch miestach, zostane v novšej verzii.',
   'bk.keysInside': 'Kľúče sú v tejto zálohe, chránené heslovou frázou.',

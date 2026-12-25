@@ -758,9 +758,12 @@ const ServerRow = ({
   const { record, status } = server
   const [busy, setBusy] = useState(false)
   const [forgetRefused, setForgetRefused] = useState<McpProblem | undefined>()
-  const act = (run: () => Promise<void>) => {
+  const [refused, setRefused] = useState<McpProblem | undefined>()
+  const act = (run: () => Promise<McpProblem | void>) => {
     setBusy(true)
+    setRefused(undefined)
     void run()
+      .then((problem) => setRefused(problem || undefined))
       .catch(() => {})
       .finally(() => setBusy(false))
   }
@@ -786,6 +789,7 @@ const ServerRow = ({
         {record.headerNames.length > 0 && `: ${record.headerNames.join(', ')}`}
       </p>
       {server.problem && <Problem problem={server.problem} />}
+      {refused && <Problem problem={refused} />}
       {/* The server's skills (experimental): off until the person turns them on, here. */}
       <div className="across__row" data-mcp-skills={record.skills ? 'on' : 'off'}>
         <span className="across__name">{t('mcp.skills')}</span>

@@ -549,6 +549,8 @@ const gn: Catalog = {
   'bk.fl.settings':
     "Flutter aplicación mba'e jepokuaa, web host oñemoneĩva ha modelo ojehaíva pópe.",
   'bk.fl.keysLeft': "Llave ndorekóiva me'ẽhára ko'ápe, opyta okápe: {count}",
+  'bk.unread': 'Opyta okápe, pórque ñemyatyrõ ndaikatúi oguerujey: {count}',
+  'bk.leftOut': "Ndaipóri marandurendápe, pórque ñemyatyrõ nomoingejeýi va'erã ({count}): {names}",
   'bk.merge':
     'Chat ha archivo-kuéra oñembojoapy nde mba’e ykére, ha mba’eve nde mba’e ndojehaijeýi hi’ári. Peteĩ chat oĩva mokõivévape opyta ipyahuvévape.',
   'bk.keysInside': 'Umi clave oĩ ko copia-pe, oñemo’ã peteĩ ñe’ẽ ñemípe.',

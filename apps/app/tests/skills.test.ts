@@ -327,6 +327,53 @@ describe('the store', () => {
     assert.equal(kept.content, 'second')
     assert.deepEqual(kept.files, [], 'the replaced skill left no file behind')
   })
+  test('a replace the storage refuses leaves the old skill as it was', async () => {
+    const files = new VirtualFileSystem({ memory: true })
+    const store = new SkillsStore(files, [])
+    const old = draft({
+      content: 'first',
+      files: [
+        { path: 'keep.md', content: 'k' },
+        { path: 'old.md', content: 'o' },
+      ],
+    })
+    assert.equal(await store.save(old), undefined)
+    const paths = async () => (await files.list()).map((f) => f.path).sort()
+    const before = await paths()
+    const write = files.write.bind(files)
+    let full = ''
+    files.write = async (path, content, options) => {
+      // Full from this file on: once it is refused, only the old text fits again.
+      if (full && path.endsWith(full) && String(content).includes('second'))
+        throw new DOMException('full', 'QuotaExceededError')
+      return write(path, content, options)
+    }
+    const next = draft({
+      content: 'second',
+      files: [
+        { path: 'keep.md', content: 'second k' },
+        { path: 'new.md', content: 'second n' },
+      ],
+    })
+    for (const at of ['/keep.md', '/new.md', '/SKILL.md']) {
+      full = at
+      await assert.rejects(store.save(next, { replace: true }), /full/)
+      assert.deepEqual(await paths(), before, at)
+      const [kept] = store.getSnapshot().skills
+      assert.equal(kept.content, 'first', at)
+      assert.deepEqual(
+        kept.files.map((f) => f.content),
+        ['k', 'o'],
+        at,
+      )
+    }
+    full = ''
+    assert.equal(await store.save(next, { replace: true }), undefined)
+    assert.deepEqual(
+      (await paths()).map((p) => p.split('/').pop()),
+      ['SKILL.md', 'keep.md', 'new.md'],
+    )
+  })
   test('a draft with a problem is not written', async () => {
     const store = make()
     assert.equal(await store.save(draft({ name: 'Bad Name' })), 'name')

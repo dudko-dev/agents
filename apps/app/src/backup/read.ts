@@ -1,6 +1,6 @@
 import { parseSkillMarkdown } from '@dudko.dev/agent-web'
 import { FILE_LIMITS } from '../files/limits.ts'
-import { PathError, workspacePath } from '../files/names.ts'
+import { workspacePath } from '../files/names.ts'
 import { UnzipError, listZip, unzipEach } from '../files/unzip.ts'
 import { ZIP_LIMITS } from '../files/zip.ts'
 import { MCP_LIMITS, isHeaderValue, parseRecords, serverNameOf } from '../mcp/servers.ts'
@@ -41,9 +41,13 @@ import {
   ModelsSchema,
   SettingsSchema,
   SkillsSchema,
+  BackupError,
   chatEntry,
   entryKind,
   fileEntry,
+  fitMime,
+  isStoredPath,
+  usablePath,
   type BackupFileInfo,
   type BackupLesson,
   type BackupSkill,
@@ -63,7 +67,6 @@ import {
   flutterSkills,
   type FlutterNotes,
 } from './flutter.ts'
-import { BackupError } from './write.ts'
 
 /**
  * A backup a person picked, read and checked - every part of it, before anything is written. The
@@ -73,7 +76,10 @@ import { BackupError } from './write.ts'
  * files, `checkSkill` (and the core's skill parser) for skills, `parseRecords` / `checkServerUrl`
  * for MCP servers, `migrateSettings` for settings, and the chat records to the shape the React
  * package's history store keeps. A part that fails is left out WHOLE (`ok: false`); the rest can
- * still be restored. What makes the file itself unreadable is a `BackupError`.
+ * still be restored. But what is one thing of many - a chat, a file, a skill a built-in one now
+ * has the name of - is left out alone and counted (`left`), so that one the app once stored and a
+ * restore does not take never costs the others. What makes the file itself unreadable is a
+ * `BackupError`.
  */
 export type PartName =
   'chats' | 'settings' | 'models' | 'skills' | 'mcp' | 'facts' | 'lessons' | 'files' | 'keys'
@@ -89,7 +95,7 @@ export const PART_NAMES: PartName[] = [
   'keys',
 ]
 
-export type Part<T> = { ok: true; value: T } | { ok: false }
+export type Part<T> = { ok: true; value: T; left?: number } | { ok: false }
 
 /** A chat record as the React package's history store holds it (`ChatRecord`). */
 export type BackupChat = { id: string; updatedAt: number } & Record<string, unknown>
@@ -119,6 +125,16 @@ export interface OpenedBackup {
 
 const fail = { ok: false } as const
 
+const taken = <T>(value: T[], left: number): Part<T[]> => ({
+  ok: true,
+  value,
+  ...(left ? { left } : {}),
+})
+
+/** A list part is as long as the manifest says, what was left out of it counted. */
+const counted = <T>(part: Part<T[]>, count: number): Part<T[]> =>
+  part.ok && part.value.length + (part.left ?? 0) !== count ? fail : part
+
 const textOf = (bytes: Uint8Array): string | undefined => {
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
@@ -138,18 +154,22 @@ const jsonOf = (bytes: Uint8Array | undefined): { ok: true; value: unknown } | {
   }
 }
 
-// ── the parts, each checked whole ───────────────────────────────────────────
+// ── the parts ────────────────────────────────────────────────────────────────
 
+/**
+ * The chats, each by itself: one that does not fit (or whose entry is not JSON: `undefined`
+ * here), or a second one of an id, is left out and counted; the others come back.
+ */
 export const checkChats = (values: unknown[]): Part<BackupChat[]> => {
   const out: BackupChat[] = []
   const ids = new Set<string>()
   for (const value of values) {
     const parsed = ChatSchema.safeParse(value)
-    if (!parsed.success || ids.has(parsed.data.id)) return fail
+    if (!parsed.success || ids.has(parsed.data.id)) continue
     ids.add(parsed.data.id)
     out.push(parsed.data as BackupChat)
   }
-  return { ok: true, value: out }
+  return taken(out, values.length - out.length)
 }
 
 /** Settings as stored, of any version: through `migrateSettings` (in `parseSettings`). */
@@ -203,6 +223,16 @@ export const checkSkills = (value: unknown, builtin: readonly string[]): Part<Ba
   return { ok: true, value: parsed.data }
 }
 
+/** `checkSkills`, but a skill a built-in one now has the name of is left out alone, counted. */
+const checkOwnSkills = (value: unknown, builtin: readonly string[]): Part<BackupSkill[]> => {
+  if (!Array.isArray(value)) return fail
+  const own = value.filter(
+    (s) => !builtin.includes((s as { name?: unknown } | null)?.name as string),
+  )
+  const part = checkSkills(own, builtin)
+  return part.ok ? taken(part.value, value.length - own.length) : part
+}
+
 /** The MCP list: every record exactly as `parseRecords` keeps it, every address `checkServerUrl`'s. */
 export const checkMcp = (value: unknown): Part<McpServerRecord[]> => {
   const parsed = McpSchema.safeParse(value)
@@ -210,12 +240,23 @@ export const checkMcp = (value: unknown): Part<McpServerRecord[]> => {
   const kept = parseRecords(JSON.stringify(parsed.data))
   if (kept.length !== parsed.data.length) return fail
   // `parseRecords` takes a record only when `checkServerUrl` gives back its very address.
+  const out: McpServerRecord[] = []
   for (const [i, record] of parsed.data.entries()) {
     if (JSON.stringify(kept[i]) !== JSON.stringify(record)) return fail
-    // A name that can start a tool's name: what the form makes of it (never `__` in it).
-    if (serverNameOf(record.name, record.url, []) !== record.name) return fail
+    // A name that can start a tool's name: what the form makes of it (never `__` in it). A
+    // second server of a long name was once numbered `…__2`: that one gets the single `_`.
+    const own = record.name.replace(/^(.{20})__(\d{1,2})$/, '$1_$2')
+    if (serverNameOf(own, record.url, []) !== own) return fail
+    out.push({
+      ...kept[i]!,
+      name: serverNameOf(
+        own,
+        record.url,
+        out.map((r) => r.name),
+      ),
+    })
   }
-  return { ok: true, value: kept }
+  return { ok: true, value: out }
 }
 
 /**
@@ -261,9 +302,11 @@ export const checkLessons = (value: unknown): Part<BackupLesson[]> => {
 }
 
 /**
- * The workspace's index: each path is a path of the workspace EXACTLY as given (`workspacePath`:
- * never `..`, a control or text-direction character, too long - refused, not repaired), each
- * file under one number, the numbers the archive's `files/<n>` entries, the sizes in the caps.
+ * The workspace's index: each path one the workspace can hold (`isStoredPath`: never `..` or a
+ * relative one - such an index is nobody's), each file under one number, the numbers the
+ * archive's `files/<n>` entries, the sizes in the caps. A file whose path a restore does not
+ * write (`usablePath`: a control or text-direction character, too long - refused, not repaired)
+ * is left out alone and counted. A type's parameters are dropped (`fitMime`).
  */
 export const checkFiles = (
   value: unknown,
@@ -273,23 +316,38 @@ export const checkFiles = (
   if (!parsed.success) return fail
   const paths = new Set<string>()
   const numbers = new Set<number>()
+  const out: BackupFileInfo[] = []
   let total = 0
   for (const file of parsed.data) {
-    try {
-      if (workspacePath(file.path) !== file.path) return fail
-    } catch (err) {
-      if (err instanceof PathError) return fail
-      throw err
-    }
-    if (file.path.split('/').some((s) => s.length > FILE_LIMITS.maxNameChars)) return fail
+    if (!isStoredPath(file.path)) return fail
     if (paths.has(file.path) || numbers.has(file.n) || !entries.has(file.n)) return fail
     paths.add(file.path)
     numbers.add(file.n)
     total += file.size
+    if (usablePath(file.path)) out.push({ ...file, mimeType: fitMime(file.mimeType, file.path) })
   }
   if (numbers.size !== entries.size || total > ZIP_LIMITS.maxTotalBytes) return fail
-  return { ok: true, value: parsed.data }
+  return taken(out, parsed.data.length - out.length)
 }
+
+/** A field a provider's stored connection may have now (or had, for the one "Local server"). */
+const fieldOf = (id: string, name: string): ProviderDef['fields'][number] | undefined => {
+  // A backup from before several servers holds its one "Local server" as `local` - with
+  // "Speech on another server" (`voiceUrl`) among its fields; moved when the app starts again.
+  const legacy = id === 'local'
+  if (!legacy && !isProviderId(id)) return undefined
+  const def = legacy ? LEGACY_DEF : PROVIDERS[id as ProviderId]
+  // A server's window of a backup from before the fine settings: moved when the app starts.
+  return (
+    def.fields.find((f) => f.name === name) ??
+    (name === LOCAL_WINDOW_FIELD.name && (legacy || isServerProvider(id as ProviderId))
+      ? LOCAL_WINDOW_FIELD
+      : undefined)
+  )
+}
+
+export const isCredentialField = (id: string, name: string): boolean =>
+  fieldOf(id, name) !== undefined
 
 export interface CheckedKeys {
   providers: Partial<Record<ProviderId, Credential>>
@@ -305,8 +363,6 @@ export const checkKeys = (plain: KeysPlain, servers: readonly McpServerRecord[])
   const damaged = () => new KeysError('damaged', 'the keys do not fit this backup')
   const providers: CheckedKeys['providers'] = {}
   for (const [id, fields] of Object.entries(plain.providers)) {
-    // A backup from before several servers holds its one "Local server" as `local` - with
-    // "Speech on another server" (`voiceUrl`) among its fields; moved when the app starts again.
     const legacy = id === 'local'
     if (!legacy && !isProviderId(id)) throw damaged()
     const def = legacy ? LEGACY_DEF : PROVIDERS[id as ProviderId]
@@ -315,19 +371,23 @@ export const checkKeys = (plain: KeysPlain, servers: readonly McpServerRecord[])
     if (def.onDevice) continue
     const credential: Credential = {}
     for (const [name, value] of Object.entries(fields)) {
-      // A server's window of a backup from before the fine settings: moved when the app starts.
-      const field =
-        def.fields.find((f) => f.name === name) ??
-        (name === LOCAL_WINDOW_FIELD.name && (legacy || isServerProvider(id))
-          ? LOCAL_WINDOW_FIELD
-          : undefined)
+      const field = fieldOf(id, name)
       if (!field || typeof value !== 'string' || value !== value.trim() || !value) throw damaged()
+      // `headers` is a server's whole set as one JSON text: each of its values is held to the
+      // cap below (`localHeadersOf`), not their sum.
       // eslint-disable-next-line no-control-regex
-      if (/[\u0000-\u001f\u007f]/.test(value) || value.length > 4096) throw damaged()
+      if (/[\u0000-\u001f\u007f]/.test(value) || (name !== 'headers' && value.length > 4096))
+        throw damaged()
       if (field.options && !field.options.some((o) => o.value === value)) throw damaged()
       credential[name] = value
     }
-    if (def.fields.some((f) => f.required && !credential[f.name])) throw damaged()
+    for (const f of def.fields) {
+      if (!f.required || credential[f.name]) continue
+      // A field the app has added since the connection was stored (or the backup made) takes its
+      // default; one without a default has to be there.
+      if (!f.defaultValue) throw damaged()
+      credential[f.name] = f.defaultValue
+    }
     // A server's extra headers: each name and value by the rules every request is held to.
     if (credential.headers !== undefined) {
       try {
@@ -382,7 +442,7 @@ const checkFileEntries = async (
   try {
     for await (const file of unzipEach(archive, {
       limits: BACKUP_UNZIP_LIMITS,
-      accept: (name) => entryKind(name)?.kind === 'file',
+      accept: (name) => byEntry.has(name),
     })) {
       const info = byEntry.get(file.name)
       if (
@@ -488,21 +548,17 @@ export const openBackup = async (
   const opened: OpenedBackup = { manifest, archive }
 
   if (contents.chats > 0) {
-    const values: unknown[] = []
-    let ok = true
-    for (let n = 1; n <= contents.chats && ok; n++) {
-      const read = jsonOf(json.get(chatEntry(n)))
-      if (read.ok) values.push(read.value)
-      else ok = false
-    }
-    opened.chats = ok ? checkChats(values) : fail
+    opened.chats = checkChats(
+      Array.from({ length: contents.chats }, (_, i) => {
+        const read = jsonOf(json.get(chatEntry(i + 1)))
+        return read.ok ? read.value : undefined
+      }),
+    )
   }
   if (contents.settings) {
     const read = jsonOf(json.get(ENTRY.settings))
     opened.settings = read.ok ? checkSettings(read.value) : fail
   }
-  const counted = <T>(part: Part<T[]>, count: number): Part<T[]> =>
-    part.ok && part.value.length !== count ? fail : part
   if (names.includes(ENTRY.models)) {
     const read = jsonOf(json.get(ENTRY.models))
     opened.models = counted(read.ok ? checkModels(read.value) : fail, contents.models)
@@ -510,7 +566,7 @@ export const openBackup = async (
   if (names.includes(ENTRY.skills)) {
     const read = jsonOf(json.get(ENTRY.skills))
     opened.skills = counted(
-      read.ok ? checkSkills(read.value, options.builtinSkills) : fail,
+      read.ok ? checkOwnSkills(read.value, options.builtinSkills) : fail,
       contents.skills,
     )
   }
@@ -605,18 +661,14 @@ const openFlutterBackup = async (
     const r = read(entry)
     return r.ok && Array.isArray(r.value) && r.value.length === count ? r.value : undefined
   }
-  const counted = <T>(part: Part<T[]>, count: number): Part<T[]> =>
-    part.ok && part.value.length !== count ? fail : part
 
   if (counts.chats > 0) {
-    const values: unknown[] = []
-    let ok = true
-    for (let n = 1; n <= counts.chats && ok; n++) {
-      const r = read(chatEntry(n))
-      if (r.ok) values.push(flutterChat(r.value, notes))
-      else ok = false
-    }
-    opened.chats = ok ? checkChats(values) : fail
+    opened.chats = checkChats(
+      Array.from({ length: counts.chats }, (_, i) => {
+        const r = read(chatEntry(i + 1))
+        return r.ok ? flutterChat(r.value, notes) : undefined
+      }),
+    )
   }
   const skills = counts.skills > 0 ? list(ENTRY.skills, counts.skills) : []
   const keptSkills = skills ? flutterSkills(skills, options.builtinSkills, notes) : undefined

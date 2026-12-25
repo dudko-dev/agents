@@ -20,7 +20,9 @@
 // round - the stores are not the same.
 //
 // Reading one is reading somebody else's bytes: every part is checked whole by the demo's own
-// rules before anything is written; a part that fails is left out WHOLE.
+// rules before anything is written; a part that fails is left out WHOLE. Chats, built-in-named
+// skills and files under a path a restore cannot take are the exception: one alone is left out,
+// counted ([Part.left]) and said.
 
 import 'dart:convert';
 import 'dart:typed_data';
@@ -123,12 +125,14 @@ class BackupError implements Exception {
   String toString() => 'BackupError($code): $message';
 }
 
-/// A part of a backup: checked whole (`value`), or left out (`ok` false).
+/// A part of a backup: checked (`value`, with [left] records of it not taken), or left out whole
+/// (`ok` false).
 class Part<T> {
-  const Part.ok(T this.value) : ok = true;
-  const Part.fail() : ok = false, value = null;
+  const Part.ok(T this.value, {this.left = 0}) : ok = true;
+  const Part.fail() : ok = false, value = null, left = 0;
   final bool ok;
   final T? value;
+  final int left;
 }
 
 // ── small checks ──────────────────────────────────────────────────────────────────────────────
@@ -142,6 +146,13 @@ bool _exactly(Map<Object?, Object?> m, Set<String> required, [Set<String> option
     m.keys.every((k) => required.contains(k) || optional.contains(k));
 
 bool _label(Object? v, int max) => v is String && v.length <= max && !_control.hasMatch(v);
+
+/// A chat's title as a backup takes it: pasted terminal or PDF text leaves control characters in
+/// it. Written so, and read so (a backup made before this has them in).
+String cleanTitle(String title) {
+  final clean = title.replaceAll(_control, '');
+  return clean.length > 1000 ? clean.substring(0, 1000) : clean;
+}
 
 /// A time as ms since the epoch: what `DateTime` can hold, never negative.
 bool _time(Object? v) => v is int && v >= 0 && v <= 8640000000000000;
@@ -233,26 +244,30 @@ bool _message(Object? m) {
   return true;
 }
 
-/// The saved chats: each of the chat store's shape, each id once.
+/// One saved chat of the chat store's shape, or null.
+ChatRecord? _chat(Object? v) {
+  if (v is! Map) return null;
+  final id = v['id'];
+  final title = v['title'];
+  final messages = v['messages'];
+  if (id is! String || !chatIdRule.hasMatch(id)) return null;
+  if (title is! String || !_time(v['createdAt']) || !_time(v['updatedAt'])) return null;
+  if (messages is! List || !messages.every(_message)) return null;
+  if (v.containsKey('totalUsage') && v['totalUsage'] is! Map) return null;
+  if (v.containsKey('source') && !_label(v['source'], 2000)) return null;
+  return ChatRecord.fromJson({...v, 'title': cleanTitle(title)});
+}
+
+/// The saved chats: each of the chat store's shape, each id once. One that is not is left out
+/// and counted; the others come back.
 Part<List<ChatRecord>> checkChats(List<Object?> values) {
   final out = <ChatRecord>[];
   final ids = <String>{};
   for (final v in values) {
-    if (v is! Map) return const Part.fail();
-    final id = v['id'];
-    final messages = v['messages'];
-    if (id is! String || !chatIdRule.hasMatch(id) || !ids.add(id)) return const Part.fail();
-    if (!_label(v['title'], 1000) || !_time(v['createdAt']) || !_time(v['updatedAt'])) {
-      return const Part.fail();
-    }
-    if (messages is! List || !messages.every(_message)) return const Part.fail();
-    if (v.containsKey('totalUsage') && v['totalUsage'] is! Map) return const Part.fail();
-    if (v.containsKey('source') && !_label(v['source'], 2000)) return const Part.fail();
-    final record = ChatRecord.fromJson(v);
-    if (record == null) return const Part.fail();
-    out.add(record);
+    final record = _chat(v);
+    if (record != null && ids.add(record.id)) out.add(record);
   }
-  return Part.ok(out);
+  return Part.ok(out, left: values.length - out.length);
 }
 
 /// The settings as stored, through `migrateSettings` and `storableSettings`: only the known
@@ -469,26 +484,42 @@ final _mime = RegExp(
 // Text-direction and zero-width characters: never in a path.
 final _invisible = RegExp(r'[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]');
 
-/// A path of the workspace EXACTLY as given: refused, not repaired.
-bool workspacePathOk(String path) {
-  if (path.length > BackupLimits.maxPathChars) return false;
-  if (_control.hasMatch(path) || _invisible.hasMatch(path) || path.contains(r'\')) return false;
+/// A path as the workspace holds it: written another way, it is not one of its paths.
+bool _storedPath(String path) {
   try {
-    if (normalizePath(path) != path) return false;
+    return normalizePath(path) == path;
   } on ArgumentError {
     return false;
   }
-  return path.split('/').every((s) => s.length <= BackupLimits.maxNameChars);
 }
 
-/// The workspace's index: each path a workspace path exactly, each file under one number, the
-/// numbers the archive's `files/<n>` entries, the sizes in the caps.
+/// A path a restore takes, EXACTLY as given (refused, not repaired): a file of the workspace
+/// under any other is left out, of the writer and of the reader, and said.
+bool workspacePathOk(String path) =>
+    _storedPath(path) &&
+    path.length <= BackupLimits.maxPathChars &&
+    !_control.hasMatch(path) &&
+    !_invisible.hasMatch(path);
+
+/// A file's media type as a backup takes it: without parameters, and by its name when it is no
+/// media type at all (the model names them as it likes).
+String fitMime(String mimeType, String path) {
+  final bare = mimeType.split(';').first.trim();
+  if (_mime.hasMatch(bare)) return bare;
+  final byName = mimeFromPath(path);
+  return _mime.hasMatch(byName) ? byName : 'application/octet-stream';
+}
+
+/// The workspace's index: each path as the workspace holds it, each file under one number, the
+/// numbers the archive's `files/<n>` entries, the sizes in the caps. A file under a path a restore
+/// cannot take is left out and counted.
 Part<List<BackupFileInfo>> checkFiles(Object? value, Set<int> entries) {
   if (value is! List) return const Part.fail();
   final out = <BackupFileInfo>[];
   final paths = <String>{};
   final numbers = <int>{};
   var total = 0;
+  var left = 0;
   for (final v in value) {
     if (v is! Map || !_exactly(v, const {'n', 'path', 'mimeType', 'text', 'size', 'updatedAt'})) {
       return const Part.fail();
@@ -498,17 +529,21 @@ Part<List<BackupFileInfo>> checkFiles(Object? value, Set<int> entries) {
     final mime = v['mimeType'];
     final size = v['size'];
     if (n is! int || n < 1 || n > ZipLimits.maxEntries) return const Part.fail();
-    if (path is! String || !workspacePathOk(path)) return const Part.fail();
-    if (mime is! String || !_mime.hasMatch(mime) || v['text'] is! bool) return const Part.fail();
+    if (path is! String || !_storedPath(path)) return const Part.fail();
+    if (mime is! String || v['text'] is! bool) return const Part.fail();
     if (size is! int || size < 0 || size > BackupLimits.maxFileBytes) return const Part.fail();
     if (!_time(v['updatedAt'])) return const Part.fail();
     if (!paths.add(path) || !numbers.add(n) || !entries.contains(n)) return const Part.fail();
     total += size;
+    if (!workspacePathOk(path)) {
+      left++;
+      continue;
+    }
     out.add(
       BackupFileInfo(
         n: n,
         path: path,
-        mimeType: mime,
+        mimeType: fitMime(mime, path),
         text: v['text'] as bool,
         size: size,
         updatedAt: v['updatedAt'] as int,
@@ -518,7 +553,7 @@ Part<List<BackupFileInfo>> checkFiles(Object? value, Set<int> entries) {
   if (numbers.length != entries.length || total > ZipLimits.maxTotalBytes) {
     return const Part.fail();
   }
-  return Part.ok(out);
+  return Part.ok(out, left: left);
 }
 
 /// A provider key as a backup holds it (under the passphrase).
@@ -565,11 +600,13 @@ class BackupKey {
   return (keys: keys, headers: headers);
 }
 
-/// A key's binding this app makes: your server's (any address the vault takes), a provider's own
-/// address, or for a provider with regions (Qwen, Kimi) one of its regions' addresses.
+/// A key's binding this app makes: your server's or the agent server's (any address the vault
+/// takes), a provider's own address, or for a provider with regions (Qwen, Kimi) one of its
+/// regions' addresses.
 bool _knownBinding(String provider, String origin) {
   if (credentialOriginOf(provider, origin) != origin) return false;
-  if (provider == 'openai-compatible' || providerOrigins.containsKey(provider)) return true;
+  if (provider == 'openai-compatible' || provider == serverCredentialType) return true;
+  if (providerOrigins.containsKey(provider)) return true;
   if (!regionProviders.contains(provider)) return false;
   return appProviders
       .where((p) => p.id == provider)

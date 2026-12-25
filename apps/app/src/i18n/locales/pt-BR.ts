@@ -562,6 +562,8 @@ const ptBR: Catalog = {
   'bk.fl.settings':
     'Os interruptores próprios do app Flutter, os hosts da web permitidos e os modelos digitados à mão.',
   'bk.fl.keysLeft': 'Chaves sem provedor aqui, deixadas de fora: {count}',
+  'bk.unread': 'Deixados de fora, porque uma restauração não consegue aceitá-los: {count}',
+  'bk.leftOut': 'Não estão no arquivo, porque uma restauração não os aceitaria ({count}): {names}',
   'bk.merge':
     'Chats e arquivos são adicionados ao lado dos seus, e nada seu é sobrescrito. Um chat que esteja nos dois fica na versão mais recente.',
   'bk.keysInside': 'As chaves estão neste backup, protegidas por uma frase secreta.',

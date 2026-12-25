@@ -1,6 +1,8 @@
 import '../zod-config.ts'
+import { mimeFromPath, normalizePath } from '@dudko.dev/agent-web'
 import { z } from 'zod'
 import { FILE_LIMITS } from '../files/limits.ts'
+import { workspacePath } from '../files/names.ts'
 import { MCP_LIMITS } from '../mcp/servers.ts'
 import { UNZIP_LIMITS, type UnzipLimits } from '../files/unzip.ts'
 import { ZIP_LIMITS } from '../files/zip.ts'
@@ -112,12 +114,64 @@ export const backupName = (now: Date = new Date()): string => {
   return `agent-backup-${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}.zip`
 }
 
+/** Why a backup was not made or read (each said in the catalog's words). */
+export class BackupError extends Error {
+  override readonly name = 'BackupError'
+  readonly code: 'files-too-large' | 'too-large' | 'not-backup' | 'damaged' | 'newer' | 'failed'
+  constructor(code: BackupError['code'], message: string) {
+    super(message)
+    this.code = code
+  }
+}
+
+// ── what the writer and the reader agree on ─────────────────────────────────
+
+/** A chat's title as a backup carries it: repaired, never refused (a title is what was typed). */
+export const cleanTitle = (title: string): string =>
+  title.replace(new RegExp(CONTROL, 'g'), '').slice(0, 1000)
+
+/**
+ * A path the workspace can hold at all: the core's own form of it (`normalizePath`). Anything
+ * else (relative, `..`, `.`, a backslash, `//`) was never written by an app.
+ */
+export const isStoredPath = (path: string): boolean => {
+  try {
+    return normalizePath(path) === path
+  } catch {
+    return false
+  }
+}
+
+/** A stored path a backup takes: not too long, no control or text-direction character. */
+export const usablePath = (path: string): boolean => {
+  try {
+    return workspacePath(path) === path
+  } catch {
+    return false
+  }
+}
+
+/** A workspace file's type: `type/subtype`, nothing else (it becomes the file's MIME type). */
+const MIME = /^[a-z0-9][a-z0-9!#$&^_.+-]{0,63}\/[a-z0-9!#$&^_.+-]{1,63}$/i
+
+/**
+ * The type a backup carries for a file: the stored one without its parameters; when that is no
+ * MIME type at all (the model may name any), the one of the file's name.
+ */
+export const fitMime = (mimeType: string, path: string): string => {
+  const base = mimeType.split(';', 1)[0]!.trim()
+  if (MIME.test(base)) return base
+  const guessed = mimeFromPath(path)
+  return MIME.test(guessed) ? guessed : 'application/octet-stream'
+}
+
 // ── the schemas ──────────────────────────────────────────────────────────────
 
 // C0 controls (but tab, line feed and carriage return), DEL: never in a name or an id.
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/
 const count = z.number().int().min(0).max(BACKUP_LIMITS.maxEntries)
+
 /** A time as ms since the epoch: what `Date` can hold, never negative. */
 const time = z.number().finite().min(0).max(8.64e15)
 const tokens = z.number().finite().min(0)
@@ -362,7 +416,7 @@ export const CHAT_ID = /^[A-Za-z0-9._:-]{1,128}$/
 
 export const ChatSchema = z.looseObject({
   id: z.string().regex(CHAT_ID),
-  title: label(1000),
+  title: z.string().transform(cleanTitle),
   createdAt: time,
   updatedAt: time,
   messages: z.array(Message),
@@ -400,7 +454,7 @@ export const SettingsSchema = z.looseObject({
   thinking: z.string().max(16).optional(),
 })
 
-const modelId = label(200).min(1)
+export const modelId = label(200).min(1)
 export const ModelsSchema = z
   .array(
     z.strictObject({
@@ -494,14 +548,13 @@ export const LessonsSchema = z
   .max(1_000)
 export type BackupLesson = z.infer<typeof LessonsSchema>[number]
 
-/** A workspace file's type: `type/subtype`, nothing else (it becomes the file's MIME type). */
-const MIME = /^[a-z0-9][a-z0-9!#$&^_.+-]{0,63}\/[a-z0-9!#$&^_.+-]{1,63}$/i
+/** The index of the files. A path's and a type's own rules are `checkFiles`'. */
 export const FilesSchema = z.array(
   z.strictObject({
     /** The file's entry in the archive: `files/<n>`. */
     n: z.number().int().min(1).max(BACKUP_LIMITS.maxEntries),
-    path: z.string().max(FILE_LIMITS.maxPathChars),
-    mimeType: z.string().regex(MIME),
+    path: z.string(),
+    mimeType: z.string(),
     /** Kept as text in the workspace (UTF-8), or as bytes. */
     text: z.boolean(),
     size: z.number().int().min(0).max(FILE_LIMITS.maxFileBytes),

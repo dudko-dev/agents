@@ -7,6 +7,30 @@ import type { StoreDetached } from '@dudko.dev/agent-store-indexeddb'
 /** How often a page that waits to be loaded again looks whether it can. */
 export const LOOK_MS = 1000
 
+/** A browser that closes the database again and again reloads the page this often at most. */
+export const CLOSED_RELOAD_MS = 5 * 60_000
+
+/**
+ * True when no reload for a closed database was noted in the last `CLOSED_RELOAD_MS`; this one
+ * is noted then. `notes`: the tab's sessionStorage, which the reload keeps. Without a note (no
+ * Web Storage) a second reload could not be told from the first: never.
+ */
+export const reloadTurn = (
+  notes: () => Pick<Storage, 'getItem' | 'setItem'>,
+  key: string,
+  now: number,
+): boolean => {
+  try {
+    const store = notes()
+    // Either way from now: a clock set back does not hold the note for longer than the window.
+    if (Math.abs(now - Number(store.getItem(key))) < CLOSED_RELOAD_MS) return false
+    store.setItem(key, String(now))
+    return true
+  } catch {
+    return false
+  }
+}
+
 export interface Detachable {
   readonly detached: StoreDetached | null
   onDetached(listener: (detached: StoreDetached) => void): () => void
@@ -20,8 +44,8 @@ export interface DetachedPage {
   /** A page loaded now would find itself older than the data (`state/outdated.ts`). */
   outdated(): Promise<boolean>
   later(act: () => void): void
-  /** True the first time it is asked in this tab. */
-  once(): boolean
+  /** A reload for a database the browser closed may be made now (`reloadTurn`). */
+  turn(): boolean
 }
 
 export const followDetached = (store: Detachable, page: DetachedPage): void => {
@@ -37,14 +61,14 @@ export const followDetached = (store: Detachable, page: DetachedPage): void => {
     const look = async () => {
       if (page.mayReload()) {
         if (reason === 'closedByBrowser') {
-          // Once: a browser that closes it again and again must not make the page go round.
-          if (page.once()) page.startAgain('updated')
-          return
+          // A browser that closes it again and again must not make the page go round: not more
+          // often than `CLOSED_RELOAD_MS`, and looked at again until it may.
+          if (page.turn()) return page.startAgain('updated')
         }
         // Not before a page loaded now would be the out-of-date one: loaded while the upgrade
         // still runs, the start would wait for it and then find a store it cannot open.
         // Asked twice whether it may: the answer took time.
-        if ((await page.outdated()) && page.mayReload()) return page.startAgain('updated')
+        else if ((await page.outdated()) && page.mayReload()) return page.startAgain('updated')
       }
       page.later(() => void look())
     }

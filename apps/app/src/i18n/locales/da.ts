@@ -548,6 +548,8 @@ const da: Catalog = {
   'bk.fl.settings':
     'Flutter-appens egne kontakter, tilladte webværter og modeller skrevet i hånden.',
   'bk.fl.keysLeft': 'Nøgler uden udbyder her, udeladt: {count}',
+  'bk.unread': 'Udeladt, fordi en gendannelse ikke kan tage dem: {count}',
+  'bk.leftOut': 'Ikke i filen, fordi en gendannelse ikke ville tage dem ({count}): {names}',
   'bk.merge':
     'Chats og filer lægges ved siden af dine, og intet af dit overskrives. En chat, der findes begge steder, beholdes i sin nyeste udgave.',
   'bk.keysInside': 'Nøglerne er i denne sikkerhedskopi, beskyttet af en adgangssætning.',

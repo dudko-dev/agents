@@ -449,7 +449,7 @@ void main() {
           );
           expect(opened.files!.ok, isFalse);
         });
-        test('a chat with an id the rule refuses: the chats part is left out', () {
+        test('a chat with an id the rule refuses is not taken, and counted', () {
           final name = good.keys.firstWhere((k) => k.startsWith('chats/'));
           final chat = jsonDecode(utf8.decode(good[name]!)) as Map<String, Object?>;
           final opened = openBackup(
@@ -459,9 +459,10 @@ void main() {
             }),
             builtinSkills: builtin,
           );
-          expect(opened.chats!.ok, isFalse);
+          expect(opened.chats!.value, isEmpty);
+          expect(opened.chats!.left, 1);
         });
-        test('a skill named as a built-in: the skills part is left out', () {
+        test('a skill named as a built-in is not taken, and counted', () {
           final skills = jsonDecode(utf8.decode(good[Entry.skills]!)) as List;
           final opened = openBackup(
             rezip({
@@ -472,7 +473,36 @@ void main() {
             }),
             builtinSkills: builtin,
           );
-          expect(opened.skills!.ok, isFalse);
+          expect(opened.skills!.value, isEmpty);
+          expect(opened.skills!.left, 1);
+        });
+        test('a backup made before: titles come back clean, one bad record stays out alone', () {
+          final chat = jsonDecode(utf8.decode(good[chatEntry(1)]!)) as Map<String, Object?>;
+          final m = manifest();
+          final contents = m['contents']! as Map;
+          final index = jsonDecode(utf8.decode(good[Entry.files]!)) as List;
+          final opened = openBackup(
+            rezip({
+              ...good,
+              chatEntry(1): json({...chat, 'title': '\u001b[31mERROR'}),
+              chatEntry(2): json({...chat, 'id': 'chat-2', 'createdAt': -1}),
+              chatEntry(3): Uint8List.fromList(utf8.encode('{not json')),
+              Entry.files: json([
+                ...index,
+                {...index.single as Map, 'n': 2, 'path': '/a\u0001b.md'},
+              ]),
+              fileEntry(2): good[fileEntry(1)]!,
+              Entry.manifest: json({
+                ...m,
+                'contents': {...contents, 'chats': 3, 'files': 2},
+              }),
+            }),
+            builtinSkills: builtin,
+          );
+          expect(opened.chats!.value!.single.title, '[31mERROR');
+          expect(opened.chats!.left, 2);
+          expect(opened.files!.value!.single.path, '/notes/plan.md');
+          expect(opened.files!.left, 1);
         });
         test('a lesson with a secret in it: the lessons part is left out', () {
           final lessons = jsonDecode(utf8.decode(good[Entry.lessons]!)) as List;
@@ -493,6 +523,79 @@ void main() {
             throwsA(isA<BackupError>().having((x) => x.code, 'code', 'too-large')),
           );
         });
+      });
+
+      test('what a restore would not take is not written but named; the rest comes back', () async {
+        final from = await filled();
+        ChatRecord chat(String id, String title, String text) => ChatRecord(
+          id: id,
+          title: title,
+          createdAt: 1,
+          updatedAt: 2,
+          messages: [_msg('user', text)],
+        );
+        await from.io.putChat(chat('chat-esc', '\u001b[31mERROR\u0002', 'x'));
+        await from.io.putChat(chat('chat-big', 'Too big', 'a' * BackupLimits.maxEntryBytes));
+        // A header no request can carry: the server's form takes it as typed.
+        await from.mcp.add(
+          const McpServerSpec(
+            name: 'spaced',
+            url: 'https://other.example.com/mcp',
+            auth: McpAuthKind.headers,
+            enabled: false,
+          ),
+          headers: {'Not a header': 'x'},
+        );
+        final long = '/${'n' * 81}.md';
+        await from.files.write(long, 'long');
+        await from.files.write('/bad\u0001name.txt', 'x');
+        await from.files.write('/page.html', '<p>', mimeType: 'text/html; charset=utf-8');
+        // The agent server's key: this app saves it, so this app takes it back.
+        await from.keys.saveKey(
+          ref: serverCredentialRef,
+          providerType: serverCredentialType,
+          apiKey: fakeKey,
+          baseURL: 'https://agent.example.com',
+        );
+        // A region's key at an address that is none of its regions'.
+        await from.keys.saveKey(
+          ref: 'qwen',
+          providerType: 'qwen',
+          apiKey: fakeKey,
+          baseURL: 'https://not-a-region.example.com/v1',
+        );
+
+        final made = await makeBackup(
+          from.io,
+          includeFiles: true,
+          passphrase: passphrase,
+          derive: fastDerive,
+        );
+        expect(
+          made.leftOut.map((l) => '${l.kind}:${l.name}'),
+          unorderedEquals(['chat:Too big', 'server:spaced', 'file:/bad\u0001name.txt', 'key:qwen']),
+        );
+        final opened = openBackup(made.bytes, builtinSkills: builtin);
+        expect(opened.chats!.left, 0);
+        expect(
+          opened.chats!.value!.map((c) => c.title),
+          unorderedEquals(['Plan my trip', '[31mERROR']),
+        );
+        expect(opened.mcp!.value!.map((s) => s.spec.name), unorderedEquals(['tools', 'signin']));
+        final files = {for (final f in opened.files!.value!) f.path: f.mimeType};
+        expect(opened.files!.left, 0);
+        expect(files.keys, unorderedEquals([long, '/notes/plan.md', '/page.html']));
+        expect(files['/page.html'], 'text/html');
+        final plain = decryptKeys(
+          opened.keys!.value,
+          passphrase,
+          opened.manifest.id,
+          backupFormat: backupFormat,
+          derive: fastDerive,
+        );
+        final keys = checkKeys(plain.providers, plain.mcpHeaders, opened.mcp!.value!);
+        expect(keys.keys.map((k) => k.ref), unorderedEquals(['google', serverCredentialRef]));
+        expect(keys.headers.keys, ['tools']);
       });
 
       test('a free name beside a file, as the app makes it', () {

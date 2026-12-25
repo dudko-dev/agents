@@ -63,6 +63,7 @@ const fixtureNotes = (): FlutterNotes => ({
   leftOut: {},
   ownServerUrl: 'https://llm.example.test/v1',
   serverIds: { maps: 'flutter-mcp-1', docs: 'flutter-mcp-2' },
+  sseServers: new Set(),
 })
 /** The same, for a backup whose model choice is a cloud provider (no server of the person's). */
 const cloudNotes = (): FlutterNotes => ({ ...fixtureNotes(), ownServerUrl: undefined })
@@ -501,8 +502,25 @@ describe('guard: a Flutter backup is somebody else’s bytes', () => {
     const opened = await open(
       await edited('v1.zip', 'chats/1.json', (c) => ({ ...c, id: 'no spaces in ids' })),
     )
-    assert.equal(opened.chats?.ok, false)
+    assert.ok(opened.chats?.ok)
+    assert.equal(opened.chats.left, 1)
+    assert.equal(
+      opened.chats.value.some((c) => c.id === 'no spaces in ids'),
+      false,
+    )
     assert.equal(opened.settings?.ok, true)
+  })
+
+  test('the header values of a server left out here (over SSE) do not cost the other keys', async () => {
+    const opened = await open(fixture('v1.zip'))
+    const [sse] = opened.flutter!.sseServers
+    assert.ok(sse)
+    const { keys } = checkFlutterKeys(
+      keysOf({}, { [sse]: { 'X-Api-Key': KEY('sse') } }),
+      servers(opened),
+      opened.flutter!,
+    )
+    assert.deepEqual(keys.mcpHeaders, {})
   })
 
   test('guard: a skill named as a built-in skill here never replaces it', async () => {

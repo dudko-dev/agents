@@ -545,6 +545,8 @@ const tr: Catalog = {
   'bk.fl.settings':
     'Flutter uygulamasının kendi anahtarları, izin verilen web sunucuları ve elle yazılan modeller.',
   'bk.fl.keysLeft': 'Burada sağlayıcısı olmayan anahtarlar, dışarıda bırakıldı: {count}',
+  'bk.unread': 'Geri yükleme bunları alamadığı için dışarıda bırakıldı: {count}',
+  'bk.leftOut': 'Geri yükleme bunları almayacağı için dosyada yok ({count}): {names}',
   'bk.merge':
     'Sohbetler ve dosyalar sizinkilerin yanına eklenir, sizin hiçbir şeyinizin üzerine yazılmaz. İki tarafta da olan bir sohbet daha yeni sürümüyle kalır.',
   'bk.keysInside': 'Anahtarlar bu yedekte, bir parola cümlesiyle korunuyor.',

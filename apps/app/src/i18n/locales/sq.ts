@@ -551,6 +551,8 @@ const sq: Catalog = {
   'bk.fl.settings':
     'Çelësat e vetë aplikacionit Flutter, hostet e lejuara të uebit dhe modelet e shkruara me dorë.',
   'bk.fl.keysLeft': 'Çelësa pa ofrues këtu, të lëna jashtë: {count}',
+  'bk.unread': 'Të lëna jashtë, sepse një rikthim nuk mund t’i marrë: {count}',
+  'bk.leftOut': 'Nuk janë në skedar, sepse një rikthim nuk do t’i merrte ({count}): {names}',
   'bk.merge':
     'Bisedat dhe skedarët shtohen pranë tuajave dhe asgjë e juaja nuk mbishkruhet. Një bisedë që është në të dyja mbetet në versionin më të ri.',
   'bk.keysInside': 'Çelësat janë në këtë kopje, të mbrojtur me frazëkalim.',
