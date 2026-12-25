@@ -43,25 +43,45 @@ By contributing you agree that your contribution is licensed under the [MIT Lice
 
 ## CI
 
-The `CI` workflow has two levels; `.github/scripts/ci-scope.mjs` decides what each runs.
+The `CI` workflow has two levels and, in a pull request, two stages; `.github/scripts/ci-scope.mjs`
+decides what runs where. How a change gets to `main` with it, one task or several, is the skill
+[`.claude/skills/ship-changes`](.claude/skills/ship-changes/SKILL.md) (for people as much as for
+agents), with a watcher for a run.
 
 | Level | When | What runs |
 | --- | --- | --- |
-| light | every pull request | Checks on Node 24 for the projects the change affects (`nx affected`), and the browser or language suites of the folders it touches |
-| full | a `batch/**` branch, the label `full-ci`, the merge queue, a push to `main`, a run by hand | Node 22 / 24 / 26 and every suite that can see the change (on `main` and by hand: every suite), and the example workflows |
+| light | every pull request | the gate, and the browser or language suites of the folders it touches |
+| full | a `batch/**` branch, the label `full-ci`, the merge queue, a push to `main`, a run by hand | Node 22 / 24 / 26 and every suite that can see the change (on `main` and by hand: every suite), the examples, the engines and models and the platform builds |
+
+**Two stages** (pull requests and the merge queue, at both levels):
+
+1. **The gate**: typecheck, format check, build and unit tests of what the change affects, on Node
+   24, without the site; for Dart and Flutter also format and analyze and the quick tests, and for
+   Rust format, clippy and the unit tests, each only where touched.
+2. **Everything else**, only when the gate is green. The first job that fails here cancels the run:
+   nothing more is spent on what is known to be red. (A failed job of another workflow file does it
+   once its group of workflows has ended.) Pull requests from forks cancel nothing: their token may
+   not.
+
+A push to `main` and a run by hand have no gate and cancel nothing: there the whole picture is
+wanted.
 
 - `CI result` is the one check that stands for a run: it fails unless every job that had to run
   succeeded. Its summary names the level.
+- A run stopped by a failed job reads "cancelled", not "failed", all over, `CI result` too (which
+  no rule counts as passed). The annotation "The run is stopped" names the job; its failed step is
+  red. A failed gate reads "failed" as usual.
 - **A green light run is not the whole suite.** It has no macOS or Windows build, no Firefox or
   WebKit, one Node version and few browser suites. Merge after a full run: through a batch, with
   the label `full-ci`, or through the merge queue.
 - Adding the label `full-ci` starts the full run at once (any other label runs CI once more, after
   the run that is going).
-- The label `full-ci` also starts the platform builds (`flutter-platforms.yml`,
-  `dart-store-platforms.yml`) where the change is theirs.
 - Push a draft as often as needed: a newer run of a pull request cancels the older one.
-- A new suite goes into `ci-scope.mjs` (which changes run it at each level) and into the `needs` of
-  `CI result`; `ci-scope.test.mjs` fails until both are there.
+- A job that no runner took (macOS often) is not a failure of the change: a run that failed only
+  for that is run again once, by itself (`ci-rerun.yml`).
+- A new job goes into `ci-scope.mjs` (which changes run it at each level) and into the `needs` of
+  `CI result`, waits for the gate and stops the run like the others; `ci-scope.test.mjs` fails
+  until it does.
 
 ### Merging several pull requests at once
 
@@ -69,16 +89,17 @@ One full run for many reviewed pull requests, instead of one each:
 
 ```bash
 # main plus one commit per pull request, in this order; `@<sha>` refuses one that moved since its
-# review. Writes the body of the new pull request.
+# review. Runs the gate on the combined tree and pushes the branch only when it is green (else it
+# names what failed); writes the body of the new pull request.
 node .github/scripts/batch.mjs review-fixes 101 102@1a2b3c4 103 > body.md
-git push -u origin batch/review-fixes
 gh api -X POST 'repos/{owner}/{repo}/pulls' -f title='Review fixes' -f head=batch/review-fixes \
   -f base=main -F draft=true -F body=@body.md
 ```
 
 Put a stacked pull request after its parent. CHANGELOG conflicts keep both sides' entries; any
-other conflict stops the script. Merge the batch with **Rebase and merge**, so every change stays
-its own commit, then close the pull requests it took.
+other conflict stops the script. It needs the toolchains of what the batch affects (`--without
+dart,rust` leaves a gate to CI on a machine without them). Merge the batch with **Rebase and
+merge**, so every change stays its own commit, then close the pull requests it took.
 
 ### Merge queue (repository settings, for the owner)
 
@@ -106,5 +127,5 @@ In Settings → Rules → Rulesets → `protect` (the default branch):
    | Wait time to meet the minimum | 5 minutes |
    | Status check timeout | 180 minutes |
 
-Require no other check: the CodeQL, platform and example workflows have no `merge_group` trigger
-and do not all run on every pull request.
+Require no other check: every other job is inside `CI result`, and CodeQL has no `merge_group`
+trigger.
