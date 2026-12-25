@@ -321,6 +321,46 @@ async fn guard_a_lost_lease_stops_the_run_and_nothing_more_is_written() {
 }
 
 #[tokio::test]
+async fn guard_a_run_given_up_on_stops_renewing_and_gives_the_lease_up() {
+    let server = waiting_server().await;
+    let lease = Arc::new(TestLease::new(Answer::Yes, Answer::Yes));
+    let mut config = config_on(&server);
+    config.run_lease = Some(lease.clone());
+    config
+        .tools
+        .insert("wait".into(), wait_tool(10_000, Arc::default()));
+    let agent = create_agent(config).await.unwrap();
+    // The host drops the run's future while its tool still works: nothing was cancelled.
+    let run = agent.run(
+        "do the task",
+        RunOptions {
+            run_id: Some("run-D".into()),
+            ..Default::default()
+        },
+    );
+    assert!(
+        tokio::time::timeout(Duration::from_millis(900), run)
+            .await
+            .is_err()
+    );
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    let renewed = lease.renewed.load(Ordering::SeqCst);
+    assert!(renewed >= 1);
+    assert_eq!(
+        lease
+            .released
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|(run, _)| run.as_str())
+            .collect::<Vec<_>>(),
+        ["run-D"]
+    );
+    tokio::time::sleep(Duration::from_millis(900)).await;
+    assert_eq!(lease.renewed.load(Ordering::SeqCst), renewed);
+}
+
+#[tokio::test]
 async fn guard_a_renew_that_never_answers_loses_the_lease_when_it_runs_out() {
     let server = waiting_server().await;
     let lease = Arc::new(TestLease::new(Answer::Yes, Answer::Never));

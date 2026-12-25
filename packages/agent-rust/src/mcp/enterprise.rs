@@ -32,7 +32,7 @@ use base64::Engine;
 use futures::future::BoxFuture;
 use regex::Regex;
 use serde_json::{Map, Value, json};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
 use url::Url;
 
@@ -611,9 +611,8 @@ pub struct McpEnterpriseOAuthProvider {
     storage: Arc<dyn McpOAuthStorage>,
     ns: String,
     now: Arc<dyn Fn() -> u64 + Send + Sync>,
-    // Held (in memory only) between a granted ID-JAG and the access token it buys: nothing said
-    // about a failure in that window may carry the grant or the client assertion.
-    pending: Mutex<[Option<String>; 2]>,
+    // One renewal at a time: parallel calls refused a token wait and use the new one.
+    turn: tokio::sync::Mutex<()>,
 }
 
 impl std::fmt::Debug for McpEnterpriseOAuthProvider {
@@ -657,7 +656,7 @@ impl McpEnterpriseOAuthProvider {
                 .now
                 .clone()
                 .unwrap_or_else(|| Arc::new(crate::util::now_ms)),
-            pending: Mutex::new([None, None]),
+            turn: Default::default(),
             o,
         })
     }
@@ -797,10 +796,7 @@ impl McpEnterpriseOAuthProvider {
 
     /// Everything of this provider that must not appear in an error or a log line.
     fn secrets(&self) -> Vec<Option<String>> {
-        let [a, b] = self.pending.lock().unwrap().clone();
         let mut all = vec![
-            a,
-            b,
             self.o.credential.client_secret.clone(),
             self.o.idp.credential.client_secret.clone(),
         ];
@@ -814,10 +810,11 @@ impl McpEnterpriseOAuthProvider {
         all
     }
 
-    /// The detail an error leaves out, to the log: redacted first, then clipped.
-    fn report(&self, log: Option<&McpLog>, detail: &str) {
-        let safe =
-            printable(&redact(detail, &self.secrets()), 600).unwrap_or_else(|| "no detail".into());
+    /// The detail an error leaves out, to the log: redacted first, then clipped. `sent` is what
+    /// this exchange carries besides the provider's own secrets: the grant, the assertion.
+    fn report(&self, log: Option<&McpLog>, detail: &str, sent: &[Option<String>]) {
+        let secrets = [sent.to_vec(), self.secrets()].concat();
+        let safe = printable(&redact(detail, &secrets), 600).unwrap_or_else(|| "no detail".into());
         if let Some(sink) = log.or(self.o.on_log.as_ref()) {
             sink(
                 "warn",
@@ -829,10 +826,6 @@ impl McpEnterpriseOAuthProvider {
         }
     }
 
-    fn clear_pending(&self) {
-        *self.pending.lock().unwrap() = [None, None];
-    }
-
     /// The stored tokens (`access_token`, ...), or `None`.
     pub async fn tokens(&self) -> Result<Option<Json>, McpError> {
         Ok(self
@@ -842,7 +835,6 @@ impl McpEnterpriseOAuthProvider {
     }
 
     async fn save_tokens(&self, tokens: &Json) -> Result<(), McpError> {
-        self.clear_pending();
         // Nothing but the access token is kept: no ID token, no grant, no refresh token.
         let mut kept = Json::new();
         for k in ["access_token", "token_type", "expires_in", "scope"] {
@@ -1050,7 +1042,6 @@ impl McpEnterpriseOAuthProvider {
                 )
                 .await
                 .map_err(|m| err("authorization-server", m, None))?;
-                self.pending.lock().unwrap()[1] = Some(assertion.clone());
                 params.push(("client_assertion_type".into(), CLIENT_ASSERTION_TYPE.into()));
                 params.push(("client_assertion".into(), assertion));
                 Ok(None)
@@ -1115,7 +1106,6 @@ impl McpEnterpriseOAuthProvider {
         resource_metadata_url: Option<&str>,
         scope: Option<&str>,
     ) -> Result<(), McpError> {
-        self.clear_pending();
         let discovery = match self.discover(client, resource_metadata_url).await {
             Ok(d) => d,
             Err(e @ McpError::Enterprise(_)) => return Err(e),
@@ -1154,7 +1144,6 @@ impl McpEnterpriseOAuthProvider {
         };
         // Hop 1.
         let assertion = self.prepare(client, &target, scope).await?;
-        self.pending.lock().unwrap()[0] = Some(assertion.clone());
         let mut params: Vec<(String, String)> = vec![
             ("grant_type".into(), GRANT_JWT_BEARER.into()),
             ("assertion".into(), assertion),
@@ -1169,16 +1158,15 @@ impl McpEnterpriseOAuthProvider {
                 .unwrap_or_default();
             format!("{origin}/token")
         });
-        let authorization = match self
+        let authorization = self
             .authenticate_client(&mut params, as_meta, &target)
-            .await
-        {
-            Ok(a) => a,
-            Err(e) => {
-                self.clear_pending();
-                return Err(e);
-            }
-        };
+            .await?;
+        // Nothing said about a failure from here on may carry the grant or the assertion.
+        let carried: Vec<Option<String>> = params
+            .iter()
+            .filter(|(k, _)| k == "assertion" || k == "client_assertion")
+            .map(|(_, v)| Some(v.clone()))
+            .collect();
         // Hop 2: the grant. A refusal is final - every grant is already a fresh one.
         let sent = match assert_secure_oauth_url(
             &token_endpoint,
@@ -1192,8 +1180,8 @@ impl McpEnterpriseOAuthProvider {
                 self.report(
                     on_log,
                     "the grant request did not complete: a redirect was refused",
+                    &carried,
                 );
-                self.clear_pending();
                 return Err(err(
                     "authorization-server",
                     "MCP authorization server could not be reached for the ID-JAG grant".into(),
@@ -1202,8 +1190,8 @@ impl McpEnterpriseOAuthProvider {
             }
             Ok(answer) => answer,
             Err(e) => {
-                self.report(on_log, &format!("the grant request did not complete: {e}"));
-                self.clear_pending();
+                let detail = format!("the grant request did not complete: {e}");
+                self.report(on_log, &detail, &carried);
                 return Err(err(
                     "authorization-server",
                     "MCP authorization server could not be reached for the ID-JAG grant".into(),
@@ -1229,8 +1217,8 @@ impl McpEnterpriseOAuthProvider {
                         format!(": {description}")
                     }
                 ),
+                &carried,
             );
-            self.clear_pending();
             return Err(err(
                 "authorization-server",
                 format!(
@@ -1249,8 +1237,8 @@ impl McpEnterpriseOAuthProvider {
             self.report(
                 on_log,
                 "the answer to the ID-JAG grant could not be used: not a token response",
+                &carried,
             );
-            self.clear_pending();
             return Err(err(
                 "authorization-server",
                 "MCP authorization server answered the ID-JAG grant with something that is not a token response".into(),
@@ -1281,6 +1269,26 @@ impl McpTransportAuth for McpEnterpriseTransportAuth {
     }
 
     async fn unauthorized(&self, challenge: Option<&McpAuthChallenge>) -> Result<bool, McpError> {
+        let _turn = self.provider.turn.lock().await;
+        self.renew(challenge).await
+    }
+
+    async fn unauthorized_after(
+        &self,
+        sent: Option<&str>,
+        challenge: Option<&McpAuthChallenge>,
+    ) -> Result<bool, McpError> {
+        let _turn = self.provider.turn.lock().await;
+        let held = self.access_token().await?;
+        if held.is_some() && held.as_deref() != sent {
+            return Ok(true);
+        }
+        self.renew(challenge).await
+    }
+}
+
+impl McpEnterpriseTransportAuth {
+    async fn renew(&self, challenge: Option<&McpAuthChallenge>) -> Result<bool, McpError> {
         self.provider.invalidate_credentials("tokens").await?;
         match self
             .provider

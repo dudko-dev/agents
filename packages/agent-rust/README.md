@@ -532,7 +532,10 @@ What `McpHttpServerConfig` takes (the cores' fields):
   `request_timeout_ms`.
 - `auth`: `McpAuth::OAuth(provider)` - OAuth 2.1 with discovery (RFC 9728 / 8414), dynamic client
   registration or a client ID metadata document, PKCE (S256), a single-use `state`, the `iss`
-  check (RFC 9207), the resource indicator (RFC 8707) and refresh. The host opens the browser
+  check (RFC 9207), the resource indicator (RFC 8707) and refresh; stored tokens and the
+  registered client name the authorization server that issued them and are used with no other.
+  Renewals of one store and server take turns (30 s at most), so parallel calls share one. The
+  host opens the browser
   (`McpOAuthProviderOptions.on_redirect`) and hands the callback back (`finish_mcp_oauth`); tokens
   live in the host's `McpOAuthStorage` - `MemoryOAuthStorage`, or `FileOAuthStorage` (a JSON
   file, the Node core's `FileOAuthStore`: mode 0600 in a directory made 0700, every write through
@@ -700,8 +703,9 @@ parent.tools.insert("research".into(), create_subagent_tool(researcher)?);
   (`describe_state`, `input_sanitizer`, `logger`, `persistence`, ...): it is refused when the
   tool is made, and a profile's config at the call, in the Node core's words
   (`assert_worker_safe_config`; a `run_lease` is dropped, as in process). The child sends its
-  requests with a fresh `reqwest::Client` (a client's pooled connections belong to the runtime
-  that opened them): the host's `http.client` settings do not cross. Its result is recorded in
+  requests with its config's `http.client` - a helper the model starts, with the host's - and the
+  built-in providers send them on the CALLING run's runtime: a client's pooled connections belong
+  to the runtime that opened them, and a worker's ends with its call. Its result is recorded in
   the calling run's journal (not `journal_rerun`), as a remote child's is.
 - **Remote** (`SubagentToolOptions::remote(name, description, dispatch)`): `dispatch` gets the
   task (`RemoteSubagentTask`: id, name, profile, input, the parent run, the depth) and a context
@@ -1110,7 +1114,8 @@ Two scale-out hooks, as in the Node core: the host brings the store, the crate o
 worker at a time owns a run. The lease is taken before a run - fresh or resumed - does
 anything (its snapshot is read under it), renewed every `ttl_ms / 3` and released at the end.
 An acquire that answers `false` or fails ends the run before it starts (`Error::RunLease`,
-`lost: false`, nothing ran, nothing was written). A renew that answers `false`, fails or does
+`lost: false`, nothing ran, nothing was written). A run whose future you drop stops renewing and
+gives the lease up. A renew that answers `false`, fails or does
 not answer before the lease runs out stops the run at once - its tool calls included - and
 everything it would still write: no checkpoint, no closing snapshot, no journal entry, no
 resume record (`Error::RunLease`, `lost: true`, after one `lease.lost` event with `owner`,
@@ -1761,6 +1766,9 @@ Nothing of these is in the public API, half-made or as a stub:
   through its middleware - and so asks `beforeModelCall` - again on each. The lease and the hooks
   are traits (`RunLease`, `SharedLimits`) whose methods answer a `Result`; a lease's renews run
   on a tokio task, its timers on tokio's clock (no test seam of its own).
+- **The providers' HTTP client follows no redirect** (a request carries the API key): a 3xx is
+  an error that names where it pointed, so set `base_url` to that address. The Node core leaves
+  redirects to `fetch`. A `HttpSettings::client` of your own keeps its own redirect policy.
 - **Errors** are one enum (`Error`) whose `name()` gives the TypeScript error's name where the
   wire carries one.
 - **Schemas are JSON Schema values** (`serde_json::Value`), as in the Dart port: there is no zod.

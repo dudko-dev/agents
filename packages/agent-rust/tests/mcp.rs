@@ -1051,6 +1051,541 @@ async fn guard_oauth_without_the_verifier_of_this_flow_nothing_is_exchanged() {
     assert!(!server.requests().iter().any(|r| r.path == "/token"));
 }
 
+// ── OAuth: which authorization server a grant is of ──
+
+/// An authorization server on loopback whose tokens and client carry its `tag`.
+async fn tagged_as(tag: &'static str, refresh: bool) -> mcp_support::Fake {
+    let origin: Arc<Mutex<String>> = Arc::default();
+    let at = origin.clone();
+    let server = fake(move |req| {
+        let origin = at.lock().unwrap().clone();
+        match req.path.as_str() {
+            "/.well-known/oauth-authorization-server" => Resp::Json(200, as_metadata(&origin)),
+            "/register" => Resp::Json(201, json!({"client_id": format!("client-{tag}")})),
+            "/token" => {
+                let mut tokens =
+                    json!({"access_token": format!("access-{tag}"), "token_type": "Bearer"});
+                if refresh {
+                    tokens["refresh_token"] = json!(format!("refresh-{tag}"));
+                }
+                Resp::Json(200, tokens)
+            }
+            _ => Resp::Status(404, vec![]),
+        }
+    })
+    .await;
+    *origin.lock().unwrap() = server.url.clone();
+    server
+}
+
+fn as_metadata(issuer: &str) -> Value {
+    json!({
+        "issuer": issuer,
+        "authorization_endpoint": format!("{issuer}/authorize"),
+        "token_endpoint": format!("{issuer}/token"),
+        "registration_endpoint": format!("{issuer}/register"),
+    })
+}
+
+/// An MCP server's address whose protected resource metadata lists whatever `listed` holds.
+async fn switchable_resource(listed: Arc<Mutex<String>>) -> mcp_support::Fake {
+    let origin: Arc<Mutex<String>> = Arc::default();
+    let at = origin.clone();
+    let server = fake(move |req| {
+        if !req
+            .path
+            .starts_with("/.well-known/oauth-protected-resource")
+        {
+            return Resp::Status(404, vec![]);
+        }
+        Resp::Json(
+            200,
+            json!({
+                "resource": format!("{}/mcp", at.lock().unwrap()),
+                "authorization_servers": [*listed.lock().unwrap()],
+            }),
+        )
+    })
+    .await;
+    *origin.lock().unwrap() = server.url.clone();
+    server
+}
+
+fn stored_provider(server: &str, storage: &Arc<MemoryOAuthStorage>) -> Arc<McpOAuthProvider> {
+    let mut o = McpOAuthProviderOptions::new(server, "http://127.0.0.1:5555/cb");
+    o.storage = Some(storage.clone());
+    Arc::new(McpOAuthProvider::new(o).unwrap())
+}
+
+fn record(storage: &MemoryOAuthStorage, server: &str, name: &str) -> Value {
+    let key = format!("{}:{name}", mcp_oauth_namespace(server).unwrap());
+    storage
+        .peek(&key)
+        .map(|v| serde_json::from_str(&v).unwrap())
+        .unwrap_or(Value::Null)
+}
+
+async fn put(storage: &dyn McpOAuthStorage, server: &str, name: &str, value: Value) {
+    let key = format!("{}:{name}", mcp_oauth_namespace(server).unwrap());
+    storage.set(&key, &value.to_string()).await.unwrap();
+}
+
+/// Records as they were saved before they named their issuer.
+async fn seed_unstamped(storage: &dyn McpOAuthStorage, server: &str, issuer: &str) {
+    put(
+        storage,
+        server,
+        "discovery",
+        json!({"authorizationServerUrl": issuer, "authorizationServerMetadata": as_metadata(issuer)}),
+    )
+    .await;
+    put(
+        storage,
+        server,
+        "client",
+        json!({"client_id": "c1", "x-agent-registration": "dcr"}),
+    )
+    .await;
+    put(
+        storage,
+        server,
+        "tokens",
+        json!({"tokens": {"access_token": "a1", "refresh_token": "r1", "token_type": "Bearer"}}),
+    )
+    .await;
+}
+
+fn challenge(resource: &str) -> McpAuthChallenge {
+    McpAuthChallenge {
+        resource_metadata: Some(format!(
+            "{resource}/.well-known/oauth-protected-resource/mcp"
+        )),
+        ..Default::default()
+    }
+}
+
+fn transport_auth(p: &Arc<McpOAuthProvider>) -> McpOAuthTransportAuth {
+    McpOAuthTransportAuth {
+        provider: p.clone(),
+        client: mcp_http_client(),
+    }
+}
+
+#[tokio::test]
+async fn guard_oauth_tokens_and_client_are_used_only_with_the_server_that_issued_them() {
+    let a = tagged_as("a", true).await;
+    let b = tagged_as("b", false).await;
+    let listed = Arc::new(Mutex::new(a.url.clone()));
+    let resource = switchable_resource(listed.clone()).await;
+    let url = format!("{}/mcp", resource.url);
+    let storage = Arc::new(MemoryOAuthStorage::new());
+    let p = stored_provider(&url, &storage);
+    begin_mcp_oauth(&p).await.unwrap();
+    let state = query(&p.authorization_url().unwrap(), "state");
+    finish_mcp_oauth(&p, &callback("c", &state, None))
+        .await
+        .unwrap();
+    assert_eq!(record(&storage, &url, "tokens")["tokens"]["issuer"], a.url);
+    assert_eq!(record(&storage, &url, "client")["issuer"], a.url);
+
+    // The resource now names another authorization server.
+    *listed.lock().unwrap() = b.url.clone();
+    let again = transport_auth(&p)
+        .unauthorized_after(Some("access-a"), Some(&challenge(&resource.url)))
+        .await
+        .unwrap();
+    assert!(!again, "a person has to sign in");
+    let sent_to_b = |b: &mcp_support::Fake| {
+        b.requests()
+            .iter()
+            .any(|r| r.body.contains("refresh-a") || r.body.contains("client-a"))
+    };
+    assert!(!sent_to_b(&b));
+    let signin = p.authorization_url().unwrap();
+    assert!(signin.as_str().starts_with(&b.url), "{signin}");
+    assert_eq!(query(&signin, "client_id"), "client-b");
+    // The new grant is B's, with nothing of A's carried into it (B gives no refresh token).
+    finish_mcp_oauth(&p, &callback("c", &query(&signin, "state"), None))
+        .await
+        .unwrap();
+    let tokens = record(&storage, &url, "tokens")["tokens"].clone();
+    assert_eq!(
+        tokens,
+        json!({"access_token": "access-b", "token_type": "Bearer", "issuer": b.url})
+    );
+    assert!(!sent_to_b(&b));
+}
+
+#[tokio::test]
+async fn guard_oauth_records_without_an_issuer_belong_to_the_discovery_stored_with_them() {
+    let a = tagged_as("a", true).await;
+    let b = tagged_as("b", true).await;
+    let listed = Arc::new(Mutex::new(b.url.clone()));
+    let resource = switchable_resource(listed.clone()).await;
+    let url = format!("{}/mcp", resource.url);
+    let storage = Arc::new(MemoryOAuthStorage::new());
+    seed_unstamped(storage.as_ref(), &url, &a.url).await;
+    let p = stored_provider(&url, &storage);
+    assert!(
+        !transport_auth(&p)
+            .unauthorized_after(Some("a1"), Some(&challenge(&resource.url)))
+            .await
+            .unwrap()
+    );
+    assert_eq!(record(&storage, &url, "tokens")["tokens"]["issuer"], a.url);
+    assert!(!b.requests().iter().any(|r| r.body.contains("r1")
+        && r.body.contains("refresh_token=")
+        || r.body.contains("client_id=c1")));
+    assert_eq!(
+        query(&p.authorization_url().unwrap(), "client_id"),
+        "client-b"
+    );
+
+    // With the same server still listed nobody is signed out: the refresh goes there.
+    *listed.lock().unwrap() = a.url.clone();
+    seed_unstamped(storage.as_ref(), &url, &a.url).await;
+    assert!(
+        transport_auth(&p)
+            .unauthorized_after(Some("a1"), Some(&challenge(&resource.url)))
+            .await
+            .unwrap()
+    );
+    assert_eq!(
+        record(&storage, &url, "tokens")["tokens"]["access_token"],
+        "access-a"
+    );
+    assert!(
+        a.requests()
+            .iter()
+            .any(|r| r.body.contains("refresh_token=r1"))
+    );
+}
+
+#[tokio::test]
+async fn guard_oauth_metadata_that_names_another_issuer_is_refused() {
+    // (the issuer the metadata names, whether it is taken)
+    for (names, taken) in [
+        (Some("{origin}"), true),
+        (Some("{origin}/"), true),
+        (Some("https://other.example"), false),
+        (None, false),
+    ] {
+        let origin: Arc<Mutex<String>> = Arc::default();
+        let at = origin.clone();
+        let server = fake(move |req| {
+            let origin = at.lock().unwrap().clone();
+            match req.path.as_str() {
+                "/.well-known/oauth-authorization-server" => {
+                    let mut meta = as_metadata(&origin);
+                    match names {
+                        Some(n) => meta["issuer"] = json!(n.replace("{origin}", &origin)),
+                        None => {
+                            meta.as_object_mut().unwrap().remove("issuer");
+                        }
+                    }
+                    Resp::Json(200, meta)
+                }
+                "/register" => Resp::Json(201, json!({"client_id": "c1"})),
+                _ => Resp::Status(404, vec![]),
+            }
+        })
+        .await;
+        *origin.lock().unwrap() = server.url.clone();
+        let url = format!("{}/mcp", server.url);
+        let storage = Arc::new(MemoryOAuthStorage::new());
+        let p = stored_provider(&url, &storage);
+        let out = begin_mcp_oauth(&p).await;
+        if taken {
+            assert_eq!(out.unwrap(), McpAuthResult::Redirect, "{names:?}");
+        } else {
+            let err = out.unwrap_err();
+            assert!(err.to_string().contains("RFC 8414"), "{err}");
+            assert!(!server.requests().iter().any(|r| r.path == "/register"));
+            assert_eq!(record(&storage, &url, "discovery"), Value::Null);
+        }
+    }
+}
+
+#[tokio::test]
+async fn oauth_an_issuer_with_a_path_is_not_taken_from_another_issuers_root_document() {
+    let origin: Arc<Mutex<String>> = Arc::default();
+    let at = origin.clone();
+    let server = fake(move |req| {
+        let origin = at.lock().unwrap().clone();
+        if req
+            .path
+            .starts_with("/.well-known/oauth-protected-resource")
+        {
+            return Resp::Json(
+                200,
+                json!({"authorization_servers": [format!("{origin}/tenant")]}),
+            );
+        }
+        match req.path.as_str() {
+            "/.well-known/oauth-authorization-server" => Resp::Json(200, as_metadata(&origin)),
+            "/tenant/.well-known/openid-configuration" => {
+                Resp::Json(200, as_metadata(&format!("{origin}/tenant")))
+            }
+            "/tenant/register" => Resp::Json(201, json!({"client_id": "c1"})),
+            _ => Resp::Status(404, vec![]),
+        }
+    })
+    .await;
+    *origin.lock().unwrap() = server.url.clone();
+    let p = provider(&format!("{}/mcp", server.url), "http://127.0.0.1:5555/cb");
+    assert_eq!(begin_mcp_oauth(&p).await.unwrap(), McpAuthResult::Redirect);
+    let url = p.authorization_url().unwrap();
+    assert_eq!(url.path(), "/tenant/authorize");
+}
+
+// ── OAuth: one change of a grant at a time ──
+
+/// An authorization server and, at `/mcp`, an MCP server with one tool, on one origin. A
+/// refresh token is good once (`invalid_grant` after), its answer takes `slow_ms`, and only the
+/// access token in `valid` is taken. A token is `a{n}` / `r{n}`, the first pair `a1` / `r1`.
+struct Rotating {
+    server: mcp_support::Fake,
+    valid: Arc<Mutex<String>>,
+}
+
+async fn rotating(slow_ms: u64) -> Rotating {
+    let origin: Arc<Mutex<String>> = Arc::default();
+    let valid = Arc::new(Mutex::new("a1".to_string()));
+    let n = Arc::new(AtomicUsize::new(1));
+    let (at, access) = (origin.clone(), valid.clone());
+    let server = fake(move |req| {
+        let origin = at.lock().unwrap().clone();
+        if req.path == "/token" {
+            let now = n.load(Ordering::SeqCst);
+            if !req.body.contains(&format!("refresh_token=r{now}&")) {
+                return Resp::Later(slow_ms, 400, json!({"error": "invalid_grant"}));
+            }
+            n.store(now + 1, Ordering::SeqCst);
+            *access.lock().unwrap() = format!("a{}", now + 1);
+            return Resp::Later(
+                slow_ms,
+                200,
+                json!({
+                    "access_token": format!("a{}", now + 1),
+                    "refresh_token": format!("r{}", now + 1),
+                    "token_type": "Bearer",
+                }),
+            );
+        }
+        if req
+            .path
+            .starts_with("/.well-known/oauth-authorization-server")
+        {
+            return Resp::Json(200, as_metadata(&origin));
+        }
+        if req.path != "/mcp" {
+            return Resp::Status(404, vec![]);
+        }
+        if req.method != "POST" {
+            return Resp::Status(405, vec![]);
+        }
+        let bearer = format!("Bearer {}", access.lock().unwrap());
+        if req.header("authorization") != Some(bearer.as_str()) {
+            return Resp::Status(401, vec![("www-authenticate".into(), "Bearer".into())]);
+        }
+        let msg = req.json();
+        let result = match msg["method"].as_str() {
+            _ if msg.get("id").is_none() => return Resp::Status(202, vec![]),
+            Some("initialize") => init_result(),
+            Some("tools/list") => {
+                json!({"tools": [{"name": "echo", "inputSchema": {"type": "object"}}]})
+            }
+            Some("tools/call") => json!({"content": [{"type": "text", "text": "ok"}]}),
+            _ => json!({}),
+        };
+        Resp::Json(
+            200,
+            json!({"jsonrpc": "2.0", "id": msg["id"], "result": result}),
+        )
+    })
+    .await;
+    *origin.lock().unwrap() = server.url.clone();
+    Rotating { server, valid }
+}
+
+impl Rotating {
+    fn url(&self) -> String {
+        format!("{}/mcp", self.server.url)
+    }
+
+    fn refreshes(&self) -> usize {
+        self.server
+            .requests()
+            .iter()
+            .filter(|r| r.path == "/token")
+            .count()
+    }
+
+    async fn signed_in(&self) -> (Arc<MemoryOAuthStorage>, Arc<McpOAuthProvider>) {
+        let storage = Arc::new(MemoryOAuthStorage::new());
+        seed_unstamped(storage.as_ref(), &self.url(), &self.server.url).await;
+        let p = stored_provider(&self.url(), &storage);
+        (storage, p)
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn guard_oauth_parallel_calls_with_an_expired_token_refresh_once() {
+    let fake = rotating(200).await;
+    let (storage, p) = fake.signed_in().await;
+    let mut cfg = McpHttpServerConfig::new(fake.url());
+    cfg.auth = Some(McpAuth::OAuth(p));
+    cfg.protocol = McpProtocolMode::Legacy;
+    let c = connect("s", cfg).await;
+    assert!(c.results()[0].connected, "{:?}", c.results()[0].error);
+    // The access token expires.
+    *fake.valid.lock().unwrap() = "gone".into();
+    let calls = (0..4).map(|_| call_tool(&c, "s__echo", json!({})));
+    for out in futures::future::join_all(calls).await {
+        assert_eq!(out.unwrap(), json!("ok"));
+    }
+    assert_eq!(fake.refreshes(), 1);
+    let tokens = record(&storage, &fake.url(), "tokens")["tokens"].clone();
+    assert_eq!(tokens["refresh_token"], "r2");
+    c.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn guard_oauth_providers_of_one_store_and_server_take_turns() {
+    let dir = std::env::temp_dir().join(format!("mcp-turns-{}", std::process::id()));
+    let memory: Arc<dyn McpOAuthStorage> = Arc::new(MemoryOAuthStorage::new());
+    // Two stores of one file keep the same records.
+    let file =
+        || Arc::new(FileOAuthStorage::new(dir.join("oauth.json"))) as Arc<dyn McpOAuthStorage>;
+    for stores in [[memory.clone(), memory], [file(), file()]] {
+        let fake = rotating(200).await;
+        let url = fake.url();
+        seed_unstamped(stores[0].as_ref(), &url, &fake.server.url).await;
+        let [a, b] = stores.map(|store| {
+            let mut o = McpOAuthProviderOptions::new(&url, "http://127.0.0.1:5555/cb");
+            o.storage = Some(store);
+            transport_auth(&Arc::new(McpOAuthProvider::new(o).unwrap()))
+        });
+        let (x, y) = tokio::join!(
+            a.unauthorized_after(Some("a1"), None),
+            b.unauthorized_after(Some("a1"), None),
+        );
+        assert!(x.unwrap() && y.unwrap());
+        assert_eq!(fake.refreshes(), 1);
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn guard_oauth_a_token_renewed_while_waiting_for_the_turn_is_used() {
+    let fake = rotating(200).await;
+    let (storage, p) = fake.signed_in().await;
+    let (x, y) = tokio::join!(begin_mcp_oauth(&p), begin_mcp_oauth(&p));
+    assert_eq!(x.unwrap(), McpAuthResult::Authorized);
+    assert_eq!(y.unwrap(), McpAuthResult::Authorized);
+    assert_eq!(fake.refreshes(), 1);
+    // Expired by its stored date: two connects at once renew it once, before they dial.
+    let tokens = json!({"access_token": "a2", "refresh_token": "r2", "issuer": fake.server.url});
+    let expired = json!({"tokens": tokens, "expiresAt": 0});
+    put(storage.as_ref(), &fake.url(), "tokens", expired).await;
+    let cfg = || {
+        let mut cfg = McpHttpServerConfig::new(fake.url());
+        cfg.auth = Some(McpAuth::OAuth(p.clone()));
+        cfg.protocol = McpProtocolMode::Legacy;
+        cfg
+    };
+    let (one, two) = tokio::join!(connect("s", cfg()), connect("s", cfg()));
+    assert!(one.results()[0].connected && two.results()[0].connected);
+    assert_eq!(fake.refreshes(), 2);
+    one.close().await;
+    two.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn guard_oauth_a_cancelled_request_does_not_lose_a_rotated_refresh_token() {
+    let fake = rotating(400).await;
+    let (storage, p) = fake.signed_in().await;
+    let auth = transport_auth(&p);
+    let cancelled = tokio::time::timeout(
+        Duration::from_millis(150),
+        auth.unauthorized_after(Some("a1"), None),
+    )
+    .await;
+    assert!(cancelled.is_err());
+    assert_eq!(fake.refreshes(), 1);
+    // The next one waits for the refresh under way and finds its token.
+    assert!(auth.unauthorized_after(Some("a1"), None).await.unwrap());
+    let tokens = record(&storage, &fake.url(), "tokens")["tokens"].clone();
+    assert_eq!(tokens["refresh_token"], "r2");
+    assert_eq!(fake.refreshes(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn guard_oauth_signing_out_waits_for_a_refresh_under_way() {
+    let fake = rotating(300).await;
+    let (storage, p) = fake.signed_in().await;
+    let auth = transport_auth(&p);
+    let refresh = tokio::spawn(async move { auth.unauthorized_after(Some("a1"), None).await });
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    p.reset().await.unwrap();
+    assert!(refresh.await.unwrap().unwrap());
+    assert_eq!(record(&storage, &fake.url(), "tokens"), Value::Null);
+}
+
+#[tokio::test]
+async fn guard_oauth_invalid_grant_forgets_only_the_token_that_was_sent() {
+    // Another process on the same store renews the grant while our refresh is being refused.
+    for renewed_elsewhere in [true, false] {
+        let storage = Arc::new(MemoryOAuthStorage::new());
+        let shared = storage.clone();
+        let origin: Arc<Mutex<String>> = Arc::default();
+        let at = origin.clone();
+        let server = fake(move |req| {
+            let origin = at.lock().unwrap().clone();
+            match req.path.as_str() {
+                "/token" => {
+                    if renewed_elsewhere {
+                        futures::executor::block_on(put(
+                            shared.as_ref(),
+                            &format!("{origin}/mcp"),
+                            "tokens",
+                            json!({"tokens": {"access_token": "a9", "refresh_token": "r9", "issuer": origin}}),
+                        ));
+                    }
+                    Resp::Json(400, json!({"error": "invalid_grant"}))
+                }
+                p if p.starts_with("/.well-known/oauth-authorization-server") => {
+                    Resp::Json(200, as_metadata(&origin))
+                }
+                _ => Resp::Status(404, vec![]),
+            }
+        })
+        .await;
+        *origin.lock().unwrap() = server.url.clone();
+        let url = format!("{}/mcp", server.url);
+        seed_unstamped(storage.as_ref(), &url, &server.url).await;
+        let p = stored_provider(&url, &storage);
+        let out = mcp_auth(
+            &p,
+            &mcp_http_client(),
+            McpAuthOptions {
+                refresh_only: true,
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        let tokens = record(&storage, &url, "tokens")["tokens"]["refresh_token"].clone();
+        if renewed_elsewhere {
+            assert_eq!(out, McpAuthResult::Authorized);
+            assert_eq!(tokens, "r9");
+        } else {
+            assert_eq!(out, McpAuthResult::Redirect);
+            assert_eq!(tokens, Value::Null);
+        }
+    }
+}
+
 // ── an agent run ──
 
 #[tokio::test(flavor = "multi_thread")]

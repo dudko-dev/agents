@@ -10,15 +10,27 @@
 //! sent to another. Nothing navigates by itself: the authorization URL is handed to the
 //! provider's `on_redirect` and kept as [`McpOAuthProvider::authorization_url`]; the host opens
 //! it and calls [`finish_mcp_oauth`] with what came back.
+//!
+//! The stored tokens and the registered client name the authorization server that issued them
+//! (`issuer`, stamped where the MCP SDK stamps it): one issued by another server is not used.
+//! A record saved without the stamp is bound to the authorization server of the discovery
+//! stored with it, or - with none stored - to the one resolved at its first use.
+//!
+//! Renewals of one store and server take turns in this process: the tokens are read again inside
+//! the turn, and one that is no longer the expired or refused one is used as it is. A turn is
+//! given up after 30 s, and none is held while a person signs in. Several processes on one store
+//! take no turns with each other: a refused grant is forgotten only while it is the stored one.
 
 use crate::mcp::transport::{McpAuthChallenge, McpError, McpTransportAuth, mcp_http_client};
 use async_trait::async_trait;
 use base64::Engine;
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::collections::{BTreeMap, HashMap};
+use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
+use tokio::sync::OwnedMutexGuard;
+use tokio::time::Instant;
 use url::Url;
 
 type Json = Map<String, Value>;
@@ -29,6 +41,12 @@ pub trait McpOAuthStorage: Send + Sync {
     async fn get(&self, key: &str) -> Result<Option<String>, McpError>;
     async fn set(&self, key: &str, value: &str) -> Result<(), McpError>;
     async fn delete(&self, key: &str) -> Result<(), McpError>;
+
+    /// Where the records are kept, when another store can keep them in the same place (a file):
+    /// renewals of stores that answer the same take turns. `None`, the default: this one alone.
+    fn location(&self) -> Option<String> {
+        None
+    }
 }
 
 /// Non-persistent storage: everything dies with the object.
@@ -236,6 +254,184 @@ impl McpOAuthProviderOptions {
     }
 }
 
+/// The stored records of one server: what a refresh, which may outlive the request that asked
+/// for it, needs of its provider.
+#[derive(Clone)]
+struct Records {
+    storage: Arc<dyn McpOAuthStorage>,
+    ns: String,
+    now: Arc<dyn Fn() -> u64 + Send + Sync>,
+}
+
+impl Records {
+    fn key(&self, suffix: &str) -> String {
+        format!("{}:{suffix}", self.ns)
+    }
+
+    async fn read_json(&self, suffix: &str) -> Option<Json> {
+        // A value that cannot be read is no value: the flow authorizes again instead of failing
+        // forever.
+        let raw = self.storage.get(&self.key(suffix)).await.ok()??;
+        match serde_json::from_str::<Value>(&raw) {
+            Ok(Value::Object(m)) => Some(m),
+            Ok(_) => None,
+            Err(_) => {
+                let _ = self.storage.delete(&self.key(suffix)).await;
+                None
+            }
+        }
+    }
+
+    async fn write_json(&self, suffix: &str, record: Json) -> Result<(), McpError> {
+        self.storage
+            .set(&self.key(suffix), &Value::Object(record).to_string())
+            .await
+    }
+
+    async fn delete(&self, suffix: &str) -> Result<(), McpError> {
+        self.storage.delete(&self.key(suffix)).await
+    }
+
+    async fn tokens(&self) -> Option<Json> {
+        self.read_json("tokens")
+            .await
+            .and_then(|s| s.get("tokens").and_then(Value::as_object).cloned())
+    }
+
+    async fn save_tokens(&self, tokens: &Json) -> Result<(), McpError> {
+        let mut record = Json::new();
+        record.insert("tokens".into(), Value::Object(tokens.clone()));
+        if let Some(expires_in) = tokens.get("expires_in").and_then(Value::as_f64) {
+            let at = (self.now)() as f64 + (expires_in * 1000.0).round();
+            record.insert("expiresAt".into(), json!(at.max(0.0) as u64));
+        }
+        self.write_json("tokens", record).await
+    }
+}
+
+/// One silent renewal at a time of what one store keeps for one server: a rotating refresh token
+/// is spent once.
+type Turn = Arc<tokio::sync::Mutex<()>>;
+
+/// The longest a renewal holds its turn.
+const TURN_LIMIT: Duration = Duration::from_secs(30);
+
+/// The turn of the server `ns` in `storage`, the same one for every provider of this process.
+fn turn_of(storage: &Arc<dyn McpOAuthStorage>, ns: &str) -> Turn {
+    static TURNS: Mutex<BTreeMap<(String, String), Weak<tokio::sync::Mutex<()>>>> =
+        Mutex::new(BTreeMap::new());
+    // An address names one store as long as a turn of it lives: whoever holds one holds it.
+    let store = storage
+        .location()
+        .unwrap_or_else(|| format!("{:x}", Arc::as_ptr(storage).cast::<()>() as usize));
+    let mut turns = TURNS.lock().unwrap_or_else(|e| e.into_inner());
+    turns.retain(|_, turn| turn.strong_count() > 0);
+    let slot = turns.entry((store, ns.to_string())).or_default();
+    slot.upgrade().unwrap_or_else(|| {
+        let turn = Turn::default();
+        *slot = Arc::downgrade(&turn);
+        turn
+    })
+}
+
+fn too_slow() -> McpError {
+    McpError::Other(format!(
+        "MCP OAuth: the token refresh did not finish in {} ms",
+        TURN_LIMIT.as_millis()
+    ))
+}
+
+/// A request of the turn's flow, given up on at `until`.
+async fn before<T>(
+    until: Instant,
+    work: impl Future<Output = Result<T, McpError>>,
+) -> Result<T, McpError> {
+    tokio::time::timeout_at(until, work)
+        .await
+        .unwrap_or_else(|_| Err(too_slow()))
+}
+
+/// A token request in the turn, on a task of its own: a server that rotates has spent the grant
+/// once it answers, so the answer is stored even when the caller is gone. Past `until` the turn
+/// is given up and the caller told, and the request goes on.
+async fn in_turn<T: Send + 'static>(
+    turn: OwnedMutexGuard<()>,
+    until: Instant,
+    work: impl Future<Output = T> + Send + 'static,
+) -> Result<(T, OwnedMutexGuard<()>), McpError> {
+    let task = tokio::spawn(async move {
+        let mut work = Box::pin(work);
+        match tokio::time::timeout_at(until, &mut work).await {
+            Ok(done) => Some((done, turn)),
+            Err(_) => {
+                drop(turn);
+                work.await;
+                None
+            }
+        }
+    });
+    match tokio::time::timeout_at(until, task).await {
+        Ok(Ok(Some(done))) => Ok(done),
+        Ok(Ok(None)) | Err(_) => Err(too_slow()),
+        Ok(Err(_)) => Err(McpError::Other(
+            "MCP OAuth: the token refresh failed".into(),
+        )),
+    }
+}
+
+/// Two issuer identifiers: equal as written, or differing by one trailing slash (the MCP SDK's
+/// `issuersMatch`).
+fn issuers_match(a: &str, b: &str) -> bool {
+    a == b || a.strip_suffix('/') == Some(b) || b.strip_suffix('/') == Some(a)
+}
+
+/// Was this stored record issued by `issuer`? One without a stamp is taken as its own.
+fn issued_by(record: &Json, issuer: &str) -> bool {
+    record
+        .get("issuer")
+        .and_then(Value::as_str)
+        .is_none_or(|stamp| issuers_match(stamp, issuer))
+}
+
+/// The authorization server a discovery record is of: its metadata's `issuer`, else the URL it
+/// was discovered at (a server without metadata).
+fn issuer_of(discovery: &Json) -> Option<String> {
+    discovery
+        .get("authorizationServerMetadata")
+        .and_then(|m| m.get("issuer"))
+        .and_then(Value::as_str)
+        .or_else(|| {
+            discovery
+                .get("authorizationServerUrl")
+                .and_then(Value::as_str)
+        })
+        .map(str::to_string)
+}
+
+/// RFC 8414 section 3.3: metadata must name the authorization server it was asked of as its
+/// `issuer` (with the MCP SDK's one tolerance, a trailing slash on what was asked).
+fn check_metadata_issuer(meta: &Json, asked: &str) -> Result<(), McpError> {
+    let named = meta.get("issuer").and_then(Value::as_str);
+    if named.is_some_and(|n| n == asked || asked.strip_suffix('/') == Some(n)) {
+        return Ok(());
+    }
+    let names = match named {
+        Some(n) => format!("names another issuer (\"{n}\")"),
+        None => "names no issuer".into(),
+    };
+    Err(McpError::Auth(format!(
+        "The authorization server metadata read for \"{asked}\" {names}; refusing to authorize (RFC 8414 section 3.3)"
+    )))
+}
+
+fn refresh_token_of(tokens: Option<Json>) -> Option<String> {
+    tokens?
+        .get("refresh_token")
+        .and_then(Value::as_str)
+        .filter(|r| !r.is_empty())
+        .map(str::to_string)
+}
+
 /// The OAuth client of one MCP server: what it keeps and how the person is sent to sign in.
 pub struct McpOAuthProvider {
     server_url: String,
@@ -252,6 +448,9 @@ pub struct McpOAuthProvider {
     authorization_url: Mutex<Option<Url>>,
     redirect_port: Mutex<Option<u16>>,
     settled: tokio::sync::Mutex<bool>,
+    /// Shared with every provider of this store and server ([`turn_of`]): a renewal, a code
+    /// exchange and a sign-out take it. Never held while a person signs in.
+    turn: Turn,
 }
 
 impl std::fmt::Debug for McpOAuthProvider {
@@ -298,14 +497,17 @@ impl McpOAuthProvider {
         for (k, v) in opts.client_metadata.unwrap_or_default() {
             meta.insert(k, v);
         }
+        let ns = namespace_for("mcp-oauth", &server);
+        let storage = opts
+            .storage
+            .unwrap_or_else(|| Arc::new(MemoryOAuthStorage::new()));
         Ok(McpOAuthProvider {
-            ns: namespace_for("mcp-oauth", &server),
+            turn: turn_of(&storage, &ns),
+            ns,
             server,
             server_url: opts.server_url,
             redirect_url: opts.redirect_url,
-            storage: opts
-                .storage
-                .unwrap_or_else(|| Arc::new(MemoryOAuthStorage::new())),
+            storage,
             skew_ms: opts.expiry_skew_seconds * 1000,
             now: opts.now.unwrap_or_else(|| Arc::new(crate::util::now_ms)),
             client_metadata_url: opts.client_metadata_url,
@@ -370,22 +572,39 @@ impl McpOAuthProvider {
         }
     }
 
+    fn records(&self) -> Records {
+        Records {
+            storage: self.storage.clone(),
+            ns: self.ns.clone(),
+            now: self.now.clone(),
+        }
+    }
+
     fn key(&self, suffix: &str) -> String {
         format!("{}:{suffix}", self.ns)
     }
 
     async fn read_json(&self, suffix: &str) -> Option<Json> {
-        // A value that cannot be read is no value: the flow authorizes again instead of failing
-        // forever.
-        let raw = self.storage.get(&self.key(suffix)).await.ok()??;
-        match serde_json::from_str::<Value>(&raw) {
-            Ok(Value::Object(m)) => Some(m),
-            Ok(_) => None,
-            Err(_) => {
-                let _ = self.storage.delete(&self.key(suffix)).await;
-                None
-            }
+        self.records().read_json(suffix).await
+    }
+
+    /// Stamp `issuer` on the records saved without one: they are that authorization server's.
+    async fn bind_unstamped(&self, issuer: &str) -> Result<(), McpError> {
+        let records = self.records();
+        if let Some(mut record) = records.read_json("tokens").await
+            && let Some(tokens) = record.get_mut("tokens").and_then(Value::as_object_mut)
+            && !tokens.get("issuer").is_some_and(Value::is_string)
+        {
+            tokens.insert("issuer".into(), json!(issuer));
+            records.write_json("tokens", record).await?;
         }
+        if let Some(mut record) = records.read_json("client").await
+            && !record.get("issuer").is_some_and(Value::is_string)
+        {
+            record.insert("issuer".into(), json!(issuer));
+            records.write_json("client", record).await?;
+        }
+        Ok(())
     }
 
     /// A new `state`, kept for the way back.
@@ -488,9 +707,19 @@ impl McpOAuthProvider {
 
     /// The client to sign in as, or `None` to register one.
     pub async fn client_information(&self) -> Result<Option<Json>, McpError> {
+        self.client_for(None).await
+    }
+
+    /// [`Self::client_information`], and with an `issuer`: a client another authorization server
+    /// issued is not there.
+    async fn client_for(&self, issuer: Option<&str>) -> Result<Option<Json>, McpError> {
         self.settle().await?;
         match self.read_client().await {
-            Some(client) if self.fits(&client) => return Ok(Some(client.info)),
+            Some(client) if self.fits(&client) => {
+                if issuer.is_none_or(|i| issued_by(&client.info, i)) {
+                    return Ok(Some(client.info));
+                }
+            }
             Some(_) => self.forget_client().await?,
             None => {}
         }
@@ -521,22 +750,24 @@ impl McpOAuthProvider {
     /// The stored tokens (`access_token`, ...), or `None`.
     pub async fn tokens(&self) -> Result<Option<Json>, McpError> {
         self.settle().await?;
-        Ok(self
-            .read_json("tokens")
-            .await
-            .and_then(|s| s.get("tokens").and_then(Value::as_object).cloned()))
+        Ok(self.records().tokens().await)
+    }
+
+    async fn access_token(&self) -> Result<Option<String>, McpError> {
+        Ok(self.tokens().await?.and_then(|t| {
+            t.get("access_token")
+                .and_then(Value::as_str)
+                .map(str::to_string)
+        }))
+    }
+
+    /// The stored tokens `issuer` issued, or `None`.
+    async fn tokens_for(&self, issuer: &str) -> Result<Option<Json>, McpError> {
+        Ok(self.tokens().await?.filter(|t| issued_by(t, issuer)))
     }
 
     pub async fn save_tokens(&self, tokens: &Json) -> Result<(), McpError> {
-        let mut record = Json::new();
-        record.insert("tokens".into(), Value::Object(tokens.clone()));
-        if let Some(expires_in) = tokens.get("expires_in").and_then(Value::as_f64) {
-            let at = (self.now)() as f64 + (expires_in * 1000.0).round();
-            record.insert("expiresAt".into(), json!(at.max(0.0) as u64));
-        }
-        self.storage
-            .set(&self.key("tokens"), &Value::Object(record).to_string())
-            .await
+        self.records().save_tokens(tokens).await
     }
 
     pub async fn save_code_verifier(&self, verifier: &str) -> Result<(), McpError> {
@@ -576,7 +807,9 @@ impl McpOAuthProvider {
     }
 
     /// Forget what the server rejected: `tokens`, `client`, `verifier`, `discovery`, or `all`.
+    /// A refresh under way is waited for, so that it cannot store a token after this.
     pub async fn invalidate_credentials(&self, scope: &str) -> Result<(), McpError> {
+        let _turn = self.turn.lock().await;
         let all = ["tokens", "client", "verifier", "state", "discovery"];
         let targets: &[&str] = if scope == "all" { &all } else { &[scope] };
         for t in targets {
@@ -782,6 +1015,10 @@ pub(crate) async fn discover_authorization_server(
         u
     };
     let mut candidates = well_known(&base, "oauth-authorization-server");
+    // For an issuer with a path the root document is another issuer's, unless it names this one.
+    let root = (!path.is_empty())
+        .then(|| candidates.last().cloned())
+        .flatten();
     if path.is_empty() {
         candidates.push(at("/.well-known/openid-configuration".into()));
     } else {
@@ -791,6 +1028,10 @@ pub(crate) async fn discover_authorization_server(
     for u in candidates {
         let r = fetch_json(client, u.as_str(), &[], OAuthBody::None).await?;
         if let (200, Some(json)) = (r.status, r.json) {
+            let named = json.get("issuer").and_then(Value::as_str);
+            if root.as_ref() == Some(&u) && !named.is_some_and(|n| issuers_match(n, issuer)) {
+                continue;
+            }
             return Ok(Some((json, u)));
         }
     }
@@ -854,33 +1095,72 @@ fn oauth_error(json: Option<&Json>, fallback: &str, status: u16) -> McpError {
     }
 }
 
-async fn token_request(
-    provider: &McpOAuthProvider,
-    client: &reqwest::Client,
-    endpoint: &str,
-    mut form: Vec<(String, String)>,
-    client_id: &str,
-    resource: Option<&str>,
-) -> Result<(), McpError> {
-    form.push(("client_id".into(), client_id.to_string()));
-    if let Some(resource) = resource {
-        form.push(("resource".into(), resource.to_string()));
+/// Where a token request goes and what it is for.
+struct Grant {
+    records: Records,
+    client: reqwest::Client,
+    endpoint: String,
+    client_id: String,
+    resource: Option<String>,
+    issuer: String,
+}
+
+impl Grant {
+    /// One request of the token endpoint; what it answers is stored under its issuer, with
+    /// `previous` as the refresh token when it names none.
+    async fn request(
+        &self,
+        mut form: Vec<(String, String)>,
+        previous: Option<String>,
+    ) -> Result<(), McpError> {
+        form.push(("client_id".into(), self.client_id.clone()));
+        if let Some(resource) = &self.resource {
+            form.push(("resource".into(), resource.clone()));
+        }
+        let r = fetch_json(&self.client, &self.endpoint, &[], OAuthBody::Form(form)).await?;
+        let mut tokens = match r.json {
+            Some(j) if r.status == 200 && j.get("access_token").is_some_and(Value::is_string) => j,
+            other => return Err(oauth_error(other.as_ref(), "invalid_response", r.status)),
+        };
+        // A server that does not rotate keeps the refresh token it gave.
+        if tokens.get("refresh_token").is_none_or(Value::is_null)
+            && let Some(previous) = previous
+        {
+            tokens.insert("refresh_token".into(), json!(previous));
+        }
+        tokens.insert("issuer".into(), json!(self.issuer));
+        self.records.save_tokens(&tokens).await
     }
-    let r = fetch_json(client, endpoint, &[], OAuthBody::Form(form)).await?;
-    let mut tokens = match r.json {
-        Some(j) if r.status == 200 && j.get("access_token").is_some_and(Value::is_string) => j,
-        other => return Err(oauth_error(other.as_ref(), "invalid_response", r.status)),
-    };
-    // A server that does not rotate keeps the refresh token it gave.
-    if tokens.get("refresh_token").is_none_or(Value::is_null)
-        && let Some(previous) = provider
-            .tokens()
-            .await?
-            .and_then(|p| p.get("refresh_token").filter(|v| v.is_string()).cloned())
-    {
-        tokens.insert("refresh_token".into(), previous);
+
+    /// Refresh with `sent`. `true`: a usable token is stored. A grant or a client the server
+    /// refuses is forgotten - unless the stored refresh token is no longer the one sent: then
+    /// somebody else (another process on the same store) renewed it, and theirs stays.
+    async fn refresh(&self, sent: String) -> Result<bool, McpError> {
+        let form = vec![
+            ("grant_type".into(), "refresh_token".into()),
+            ("refresh_token".into(), sent.clone()),
+        ];
+        let error = match self.request(form, Some(sent.clone())).await {
+            Ok(()) => return Ok(true),
+            Err(McpError::OAuth { error, .. }) => error,
+            Err(_) => return Ok(false),
+        };
+        let client_refused = matches!(error.as_str(), "invalid_client" | "unauthorized_client");
+        if !client_refused && error != "invalid_grant" {
+            return Ok(false);
+        }
+        if let Some(stored) = self.records.tokens().await
+            && stored.get("refresh_token").and_then(Value::as_str) != Some(&sent)
+        {
+            return Ok(issued_by(&stored, &self.issuer)
+                && stored.get("access_token").is_some_and(Value::is_string));
+        }
+        if client_refused {
+            self.records.delete("client").await?;
+        }
+        self.records.delete("tokens").await?;
+        Ok(false)
     }
-    provider.save_tokens(&tokens).await
 }
 
 /// The SDK's `auth()`: discovery, the client, then the code exchange, a refresh, or a new
@@ -890,31 +1170,67 @@ pub async fn mcp_auth(
     client: &reqwest::Client,
     opts: McpAuthOptions,
 ) -> Result<McpAuthResult, McpError> {
+    let stale = provider.access_token().await?;
+    mcp_auth_after(provider, client, opts, stale.as_deref()).await
+}
+
+/// [`mcp_auth`] for a caller that found the access token `stale` expired or refused (`None`: it
+/// had none). Read again in the turn: another one was renewed meanwhile, and is used.
+pub(crate) async fn mcp_auth_after(
+    provider: &McpOAuthProvider,
+    client: &reqwest::Client,
+    opts: McpAuthOptions,
+    stale: Option<&str>,
+) -> Result<McpAuthResult, McpError> {
+    let turn = provider.turn.clone().lock_owned().await;
+    if opts.authorization_code.is_none()
+        && (provider.access_token().await?).is_some_and(|now| Some(now.as_str()) != stale)
+    {
+        return Ok(McpAuthResult::Authorized);
+    }
+    auth_in_turn(provider, client, opts, turn, Instant::now() + TURN_LIMIT).await
+}
+
+/// The SDK's `auth()` with the turn taken, to be given up at `until`.
+async fn auth_in_turn(
+    provider: &McpOAuthProvider,
+    client: &reqwest::Client,
+    opts: McpAuthOptions,
+    mut turn: OwnedMutexGuard<()>,
+    until: Instant,
+) -> Result<McpAuthResult, McpError> {
     let code = opts.authorization_code.as_deref();
     // Discovery: what was found before is reused (and must be, for a code).
     let mut discovery = provider.discovery_state().await;
+    // Records saved without their issuer are of the discovery stored with them: bound to it
+    // before a new one can take its place.
+    if let Some(issuer) = discovery.as_ref().and_then(issuer_of) {
+        provider.bind_unstamped(&issuer).await?;
+    }
     if discovery.is_none() || (opts.resource_metadata_url.is_some() && code.is_none()) {
         if code.is_some() {
             return Err(McpError::Auth(
                 "Authorization cannot be completed: the record of which authorization server it was started with is not in the store; start the authorization again".into(),
             ));
         }
-        let prm = discover_resource(
-            client,
-            &provider.server,
-            opts.resource_metadata_url.as_deref(),
-        )
-        .await?;
-        let as_url = prm
+        let asked = opts.resource_metadata_url.as_deref();
+        let prm = before(until, discover_resource(client, &provider.server, asked)).await?;
+        let listed = prm
             .as_ref()
             .and_then(|p| p.get("authorization_servers"))
             .and_then(Value::as_array)
             .and_then(|a| a.first())
             .and_then(Value::as_str)
-            .map(str::to_string)
+            .map(str::to_string);
+        let as_url = listed
+            .clone()
             .unwrap_or_else(|| provider.server.origin().ascii_serialization());
         assert_secure_oauth_url(&as_url, "MCP OAuth")?;
-        let as_meta = discover_authorization_server(client, &as_url).await?;
+        let as_meta = before(until, discover_authorization_server(client, &as_url)).await?;
+        if let Some((meta, _)) = &as_meta {
+            // With nothing listed the SDK asks the origin as a URL, with its slash.
+            check_metadata_issuer(meta, &listed.unwrap_or_else(|| format!("{as_url}/")))?;
+        }
         let mut found = Json::new();
         found.insert("authorizationServerUrl".into(), json!(as_url));
         if let Some(prm) = prm {
@@ -927,6 +1243,9 @@ pub async fn mcp_auth(
         discovery = Some(found);
     }
     let discovery = discovery.unwrap_or_default();
+    let issuer = issuer_of(&discovery).unwrap_or_default();
+    // With no discovery stored before, this is the records' first use.
+    provider.bind_unstamped(&issuer).await?;
     let as_url = discovery
         .get("authorizationServerUrl")
         .and_then(Value::as_str)
@@ -947,7 +1266,7 @@ pub async fn mcp_auth(
     let token_endpoint = endpoint("token_endpoint", "/token");
 
     // The client.
-    let info = match provider.client_information().await? {
+    let info = match provider.client_for(Some(&issuer)).await? {
         Some(info) => info,
         None => {
             if code.is_some() {
@@ -977,15 +1296,9 @@ pub async fn mcp_auth(
                             provider.server_url
                         )));
                     };
-                    let r = fetch_json(
-                        client,
-                        reg,
-                        &[],
-                        OAuthBody::Json(
-                            Value::Object(provider.client_metadata.clone()).to_string(),
-                        ),
-                    )
-                    .await?;
+                    let asked = Value::Object(provider.client_metadata.clone()).to_string();
+                    let body = OAuthBody::Json(asked);
+                    let r = before(until, fetch_json(client, reg, &[], body)).await?;
                     match r.json {
                         Some(j)
                             if (200..300).contains(&r.status)
@@ -1003,6 +1316,8 @@ pub async fn mcp_auth(
                     }
                 }
             };
+            let mut info = info;
+            info.insert("issuer".into(), json!(issuer));
             provider.save_client_information(&info).await?;
             info
         }
@@ -1012,65 +1327,42 @@ pub async fn mcp_auth(
         .map(crate::util::value_text)
         .unwrap_or_default();
 
+    let grant = Grant {
+        records: provider.records(),
+        client: client.clone(),
+        endpoint: token_endpoint,
+        client_id: client_id.clone(),
+        resource: resource.clone(),
+        issuer: issuer.clone(),
+    };
+
     if let Some(code) = code {
-        token_request(
-            provider,
-            client,
-            &token_endpoint,
-            vec![
-                ("grant_type".into(), "authorization_code".into()),
-                ("code".into(), code.to_string()),
-                ("code_verifier".into(), provider.code_verifier().await?),
-                ("redirect_uri".into(), provider.redirect_uri()?),
-            ],
-            &client_id,
-            resource.as_deref(),
-        )
-        .await?;
+        let previous = refresh_token_of(provider.tokens_for(&issuer).await?);
+        let form = vec![
+            ("grant_type".into(), "authorization_code".into()),
+            ("code".into(), code.to_string()),
+            ("code_verifier".into(), provider.code_verifier().await?),
+            ("redirect_uri".into(), provider.redirect_uri()?),
+        ];
+        let exchange = async move { grant.request(form, previous).await };
+        in_turn(turn, until, exchange).await?.0?;
         return Ok(McpAuthResult::Authorized);
     }
 
-    let refresh = provider
-        .tokens()
-        .await?
-        .and_then(|t| {
-            t.get("refresh_token")
-                .and_then(Value::as_str)
-                .map(str::to_string)
-        })
-        .filter(|r| !r.is_empty());
-    if let Some(refresh) = refresh {
-        let refreshed = token_request(
-            provider,
-            client,
-            &token_endpoint,
-            vec![
-                ("grant_type".into(), "refresh_token".into()),
-                ("refresh_token".into(), refresh),
-            ],
-            &client_id,
-            resource.as_deref(),
-        )
-        .await;
-        match refreshed {
-            Ok(()) => return Ok(McpAuthResult::Authorized),
-            Err(McpError::OAuth { error, .. }) => match error.as_str() {
-                "invalid_client" | "unauthorized_client" => {
-                    provider.invalidate_credentials("client").await?;
-                    provider.invalidate_credentials("tokens").await?;
-                }
-                "invalid_grant" => provider.invalidate_credentials("tokens").await?,
-                _ => {}
-            },
-            Err(_) => {}
+    if let Some(refresh) = refresh_token_of(provider.tokens_for(&issuer).await?) {
+        let renewal = async move { grant.refresh(refresh).await };
+        let (renewed, held) = in_turn(turn, until, renewal).await?;
+        turn = held;
+        if renewed? {
+            return Ok(McpAuthResult::Authorized);
         }
     }
     if opts.refresh_only {
         return Ok(McpAuthResult::Redirect);
     }
     // The registration may have been dropped by a refused refresh: the next call registers anew.
-    if provider.client_information().await?.is_none() {
-        return Box::pin(mcp_auth(provider, client, opts)).await;
+    if provider.client_for(Some(&issuer)).await?.is_none() {
+        return Box::pin(auth_in_turn(provider, client, opts, turn, until)).await;
     }
 
     // A new authorization: PKCE, state, and the URL the person visits.
@@ -1124,6 +1416,8 @@ pub async fn mcp_auth(
             q.append_pair("resource", resource);
         }
     }
+    // The person signs in with the turn free.
+    drop(turn);
     provider.redirect_to_authorization(url);
     Ok(McpAuthResult::Redirect)
 }
@@ -1204,24 +1498,52 @@ pub struct McpOAuthTransportAuth {
 #[async_trait]
 impl McpTransportAuth for McpOAuthTransportAuth {
     async fn access_token(&self) -> Result<Option<String>, McpError> {
-        Ok(self.provider.tokens().await?.and_then(|t| {
-            t.get("access_token")
-                .and_then(Value::as_str)
-                .map(str::to_string)
-        }))
+        self.provider.access_token().await
     }
 
     async fn unauthorized(&self, challenge: Option<&McpAuthChallenge>) -> Result<bool, McpError> {
-        let result = mcp_auth(
-            &self.provider,
-            &self.client,
-            McpAuthOptions {
-                resource_metadata_url: challenge.and_then(|c| c.resource_metadata.clone()),
-                scope: challenge.and_then(|c| c.scope.clone()),
-                ..Default::default()
-            },
-        )
-        .await?;
+        let sent = self.provider.access_token().await?;
+        self.unauthorized_after(sent.as_deref(), challenge).await
+    }
+
+    async fn unauthorized_after(
+        &self,
+        sent: Option<&str>,
+        challenge: Option<&McpAuthChallenge>,
+    ) -> Result<bool, McpError> {
+        let opts = McpAuthOptions {
+            resource_metadata_url: challenge.and_then(|c| c.resource_metadata.clone()),
+            scope: challenge.and_then(|c| c.scope.clone()),
+            ..Default::default()
+        };
+        let result = mcp_auth_after(&self.provider, &self.client, opts, sent).await?;
         Ok(result == McpAuthResult::Authorized)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    #[tokio::test(start_paused = true)]
+    async fn guard_a_turn_is_given_up_after_the_limit_and_the_request_goes_on() {
+        let turn = Turn::default();
+        let answered = Arc::new(AtomicBool::new(false));
+        let stored = answered.clone();
+        let started = Instant::now();
+        let slow = async move {
+            tokio::time::sleep(TURN_LIMIT * 2).await;
+            stored.store(true, Ordering::SeqCst);
+        };
+        let held = turn.clone().lock_owned().await;
+        let out = in_turn(held, started + TURN_LIMIT, slow).await;
+        assert!(out.is_err_and(|e| e.to_string().contains("30000 ms")));
+        // The next one has its turn while the request is still under way.
+        let _next = turn.lock().await;
+        assert!(started.elapsed() < TURN_LIMIT + Duration::from_secs(1));
+        assert!(!answered.load(Ordering::SeqCst));
+        tokio::time::sleep(TURN_LIMIT * 2).await;
+        assert!(answered.load(Ordering::SeqCst));
     }
 }

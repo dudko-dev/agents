@@ -499,7 +499,8 @@ the call; a host tool it calls runs in the calling run (a proxy in the child); e
 calls asks the calling run's shared limits under the root run's id, and a refused call is never
 sent; its step's clock stands still while a host tool it called waits for a person in the
 calling run (two layers: the calling run's clock told to the worker, `tool-wait`, and the
-proxied call following it - a mutation check removes each); its lease dropped; a stop given up on after the grace even when the child ignores it; a
+proxied call following it - a mutation check removes each); the host's HTTP client, used on the
+host's runtime; its lease dropped; a stop given up on after the grace even when the child ignores it; a
 panic fails the call; its usage charged as it is spent; its result recorded (not
 `journal_rerun`). A change to one needs its mutation check again.
 
@@ -594,7 +595,12 @@ only when the server's `dynamic` is on, consent bound to the snapshot, the snaps
 skill, per agent) and the walk's bounds (depth, directories, files; inside the skill), the model
 given only the held copy, a directory read only when the server declares it (two layers: a
 mutation check removes both), directory paths (no `..`, no scheme), a drifted live listing said,
-never served; a host skill's file paths (no `..`, no duplicates); elicitation (`tests/mcp_elicitation.rs`): only a flat
+never served; a host skill's file paths (no `..`, no duplicates); OAuth tokens and the registered
+client used only with the authorization server that issued them (stamped, and records without a
+stamp bound to the discovery stored with them), the metadata's `issuer` the one it was read for;
+one renewal at a time for one store and server (the tokens read again inside the turn, the turn
+given up after 30 s), a refused refresh token removing only itself, a token request never lost to
+a cancelled call (enterprise: one grant for parallel 401s, the grant redacted per call); a stdio message written whole; elicitation (`tests/mcp_elicitation.rs`): only a flat
 form, the server's text cleaned and capped, the link (https except loopback, no credentials,
 nothing invisible, never opened here), only the form's fields back and checked, an invalid
 answer never sent, the caps per call and per run, the time limit (the call's own clock and the run's stand still
@@ -672,7 +678,7 @@ The scale-out hooks (`run_lease.rs`, `shared_limits.rs`, `tests/scale_out.rs` an
 lost lease stops the run at once and writes nothing more (no checkpoint or closing snapshot; no
 journal entry or resume record - those two at the store itself, as no whole run can show a
 write after the loss); a renew that never answers loses it when it runs out; a lost lease is
-not released; a lease that cannot work is refused at `create_agent`; a helper, a node and an
+not released; a dropped run stops renewing and gives the lease up; a lease that cannot work is refused at `create_agent`; a helper, a node and an
 in-process subagent never take one (two layers: the config's `run_lease = None` and `Core`'s
 seed / outer-run check - a mutation check removes both); a refused call is never sent and never
 retried or escalated; a replayed call never reaches the hooks (the journal's wrapper is the

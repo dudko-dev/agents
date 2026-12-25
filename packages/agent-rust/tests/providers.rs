@@ -513,6 +513,46 @@ fn retry_delay_reads_the_servers_headers() {
     );
 }
 
+#[tokio::test]
+async fn guard_a_model_call_follows_no_redirect() {
+    // The address a redirect names is never asked.
+    let elsewhere = serve(vec![common::openai_json("taken")]).await;
+    for status in [301u16, 302, 303, 307, 308] {
+        let location = format!("{}/v1/messages?token=in-the-query", elsewhere.url);
+        let server = serve(vec![
+            Reply::json(status, json!({})).header("location", &location),
+        ])
+        .await;
+        let model = AnthropicModel::new("claude-test")
+            .base_url(&server.url)
+            .api_key("sk-very-secret")
+            .http(fast());
+        let err = model
+            .do_generate(CallOptions {
+                messages: vec![ModelMessage::user("go")],
+                ..Default::default()
+            })
+            .await
+            .unwrap_err();
+        let shown = err.to_string();
+        assert!(
+            shown.contains(&format!("redirect (HTTP {status})")),
+            "{shown}"
+        );
+        assert!(
+            shown.contains(&format!("{}/v1/messages", elsewhere.url)),
+            "{shown}"
+        );
+        assert!(
+            !shown.contains("in-the-query") && !shown.contains("sk-very-secret"),
+            "{shown}"
+        );
+        assert!(!err.is_retryable(), "{status}");
+        assert_eq!(server.requests().len(), 1);
+    }
+    assert!(elsewhere.requests().is_empty());
+}
+
 // ── cancellation ─────────────────────────────────────────────────────────────────────────────
 
 #[tokio::test]

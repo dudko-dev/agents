@@ -69,7 +69,8 @@ fn failed(source: &str, why: impl std::fmt::Display) -> Error {
 // ── the cache ────────────────────────────────────────────────────────────────
 
 /// A provider asked once and again only when its credentials are about to expire
-/// ([`AWS_CREDENTIALS_REFRESH_BEFORE`]); one fetch at a time.
+/// ([`AWS_CREDENTIALS_REFRESH_BEFORE`]); one fetch at a time. A fetch ahead of the expiry that
+/// fails leaves the held credentials in use until they expire.
 pub struct CachedCredentials {
     inner: Arc<dyn AwsCredentialProvider>,
     slot: tokio::sync::Mutex<Option<ProvidedCredentials>>,
@@ -106,9 +107,16 @@ impl AwsCredentialProvider for CachedCredentials {
         if let Some(c) = slot.as_ref().filter(|c| fresh(c)) {
             return Ok(c.clone());
         }
-        let c = self.inner.provide().await?;
-        *slot = Some(c.clone());
-        Ok(c)
+        match self.inner.provide().await {
+            Ok(c) => {
+                *slot = Some(c.clone());
+                Ok(c)
+            }
+            Err(e) => slot
+                .clone()
+                .filter(|c| c.expires_at.is_some_and(|at| SystemTime::now() < at))
+                .ok_or(e),
+        }
     }
 }
 
