@@ -1,0 +1,42 @@
+# Temporary: does a failed job stop its run, and what do the jobs read afterwards?
+name: probe
+on:
+  push:
+    branches: ['probe/stop-run']
+permissions:
+  contents: read
+jobs:
+  fails:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: sleep 20; exit 1
+      - if: failure()
+        uses: ./.github/actions/stop-run
+  slow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: sleep 150
+  later:
+    needs: fails
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: 'true'
+  result:
+    name: CI result
+    needs: [fails, slow, later]
+    if: ${{ always() && (!cancelled() || contains(needs.*.result, 'failure')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: echo "$NEEDS"; exit 1
