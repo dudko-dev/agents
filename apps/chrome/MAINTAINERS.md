@@ -27,50 +27,66 @@ it. Its row, for this build:
 
 ## The storage switch
 
-The panel is a build of the app, so it can move its data to the new storage as the web app did
-(`apps/app/src/switch`). **It is off**: `export const STORAGE_SWITCH = 'off'` in
-[`scripts/storage-switch.mjs`](scripts/storage-switch.mjs). For a test or a local build:
+The panel is a build of the app, so it moves its data to the new storage as the web app did
+(`apps/app/src/switch`): **it is on** (`export const STORAGE_SWITCH = 'on'` in
+[`scripts/storage-switch.mjs`](scripts/storage-switch.mjs)), and `pack:store` takes the committed
+line only. `pnpm nx run chrome:build-previous` builds `apps/chrome/dist-previous` without it, for
+the tests of the move.
 
-```bash
-pnpm nx run chrome:build-switch                  # → apps/chrome/dist-switch, the switch on
-CHROME_STORAGE_SWITCH=on pnpm nx build chrome    # apps/chrome/dist with it
-```
-
-The store's build (`pack:store`) takes the committed line only and refuses anything else.
-
-### Turning it on
-
-The owner's decision, made together with a store release: `STORAGE_SWITCH = 'on'` (and the pin in
-`tests/storage-switch.test.ts`) in a pull request of its own, then "Publishing" below.
-
-Before:
-
-1. The web app's move has been live with no open fault.
-2. `e2e/move.spec.ts` is green from the released version: `ci.yml` builds it (`CHROME_RELEASE`,
-   the commit of `chrome-v1.5.0`; while the switch is off, move it along with each release).
-3. Tried by hand in a desktop Chrome: the released tag's build loaded unpacked and used with a
-   real key, chats and files, then a build with the switch put into the same folder and the
-   extension reloaded.
-4. The owner has decided whether to ask for `unlimitedStorage` (the move needs twice what the old
-   data takes), and whether the waiting screens may go on saying "tab" in a side panel.
-
-After:
-
-- **Only forward.** Every later version has the switch on. A build without it is refused the moved
-  databases: the panel says a newer version has taken the data over, and nothing else
-  (`move.spec.ts`). The store takes no lower version, so a fault is fixed by a new version **with**
-  the switch.
-- The old databases stay (`agent-app*`), and the recovery script of `apps/app/MAINTAINERS.md`
-  ("Recovering data after the storage move") is pasted into the panel's console (right-click the
-  panel → Inspect).
+- **Only forward. Never use the store's "Rollback" after this release.** It
+  [publishes the previous package again](https://developer.chrome.com/docs/webstore/rollback), under
+  a new version number and with no review. The published 1.5.0 knows nothing of the move: over moved
+  data it shows the first-run screen, as if everything were gone, and cannot connect a provider. It
+  writes nothing, and a later version with the switch shows it all again (`move.spec.ts`), but
+  until then every updated person has an empty panel. A fault is fixed by a new version **with**
+  the switch, and every later version has it on: a build of this code without it says a newer
+  version has taken the data over, and nothing else.
+- **Nothing is deleted.** The old databases (`agent-app*`) stay as they were, also after the person
+  deletes something on the new storage; "Delete everything on this device" removes them. The
+  recovery script of `apps/app/MAINTAINERS.md` ("Recovering data after the storage move") is pasted
+  into the panel's console (right-click the panel → Inspect).
 - Chrome installs a store update only while no page of the extension is open, and a reload closes
   them all: no page of the old version is left to write beside the new store. So the extension
   needs no `which-build` question to its windows, as the web's service worker asks.
+- Where the app's screens of the move say "tab", the panel says "panel"
+  (`src/app-host/switch-texts.ts`; a new string of those screens that says "tab" needs its panel
+  words in every language: `tests/switch-texts.test.ts`).
+- `ci.yml` writes the data of `e2e/move.spec.ts` with `CHROME_RELEASE`, the commit of
+  `chrome-v1.5.0`: keep it there. It is the last version that kept the data the old way, and a
+  person may update from it at any later time.
+
+Before the release that brings the move to the store, try it by hand in a desktop Chrome: the
+`chrome-v1.5.0` build loaded unpacked and used with a real key, chats and files, then the new build
+put into the same folder and the extension reloaded.
+
+### `unlimitedStorage`
+
+Asked for because of what it does to the move and to the data:
+
+- Without it Chrome answers `navigator.storage.estimate()` with a quota of the usage plus 10 GiB,
+  however full the disk is (Chrome 133 and later), so the move's check of room - twice what the old
+  data takes - would pass on a full disk. With it the answer is what is free on the disk.
+- It exempts the data from eviction under disk pressure.
+- It adds no warning, so an update that asks for it does not disable the extension until the person
+  agrees: the
+  [list of permissions](https://developer.chrome.com/docs/extensions/reference/permissions-list)
+  shows no warning for it (Chrome disables an extension on update only for a new permission that
+  [warns](https://developer.chrome.com/docs/extensions/develop/concepts/permission-warnings)), and
+  `chrome.management.getPermissionWarningsByManifest` answers the same list for the manifest of
+  1.5.0 and for this one.
+
+The store asks a justification of every permission: put this into the dashboard (Privacy
+practices → `unlimitedStorage`) before the version is submitted.
+
+> The side panel keeps the user's chats, files and settings on their own device. This permission
+> keeps Chrome from deleting that data when the disk runs low, and lets the extension see how much
+> space is really free before it moves the data to its new storage format.
 
 ## Publishing to the Chrome Web Store
 
 1. Bump `version` in `manifest.json` (a PR of its own; the store takes only a version higher than
-   the published one) and merge it.
+   the published one) and merge it. A bad release is fixed by a higher one, never by the
+   dashboard's "Rollback" ("The storage switch").
 2. Run the **Publish Chrome extension** workflow (`.github/workflows/publish-chrome.yml`) from
    `main` (Actions → Publish Chrome extension → Run workflow). Tick **staged** for a deferred
    publish: after approval the version waits for **Publish** in the developer dashboard.
@@ -202,13 +218,15 @@ pnpm nx test:e2e chrome   # Playwright: the unpacked extension in Chromium
 ```
 
 `e2e/move.spec.ts` is the storage move: one installed copy (`e2e/install.ts` - a folder Chrome
-loads and a profile) written through the screens by the build without the switch, then the build
-with it in the same folder, so the extension keeps its id and storage. Moved and shown the same;
-stopped part way (the panel closed, the browser killed, the extension reloaded); two panels at
-once; an update while a panel is open; a build without the switch afterwards. `test:e2e` builds
+loads and a profile) written through the screens by the build without the switch (chats, files, a
+lesson, a skill, a note, an MCP server with its token and permissions, an answer left unfinished, a
+kept voice, the settings), then the build with it in the same folder, so the extension keeps its id
+and storage. Moved, shown the same and there by content; the key, the token and the permissions in
+use; too little free space; stopped part way (the panel closed, the browser killed, the extension
+reloaded); panels of two windows; an update while a panel is open; an older build over the moved
+data. `test:e2e` builds
 both (`dist-previous`, `dist-switch`); `CHROME_OLD_DIST=<folder>` names another build to write the
-data with (CI: the released version). The other specs run on `dist/`; with
-`CHROME_STORAGE_SWITCH=on` they run on the new storage.
+data with (CI: the released version). The other specs run on `dist/`, on the new storage.
 
 The browser test loads `dist/` into a persistent Chromium context (`--load-extension`; Chromium's
 new headless mode - the headless shell cannot load extensions), opens

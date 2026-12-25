@@ -41,6 +41,15 @@ export const LOADERS: Record<Exclude<Locale, 'en'>, Loader> = {
   gn: () => import('./gn.ts'),
 }
 
-/** The strings of a locale; English where its chunk does not load. */
-export const loadSwitchTexts = async (locale: Locale): Promise<SwitchTexts> =>
-  locale === 'en' ? en : (await LOADERS[locale]().catch(() => ({ default: en }))).default
+/**
+ * The strings of a locale; English where its chunk does not load. `host`: what the page's host
+ * words otherwise (`AppHost.switchTexts`), over them; the app's own words where that fails.
+ */
+export const loadSwitchTexts = async (
+  locale: Locale,
+  host?: (locale: Locale) => Promise<Partial<SwitchTexts>>,
+): Promise<SwitchTexts> => {
+  const texts =
+    locale === 'en' ? en : (await LOADERS[locale]().catch(() => ({ default: en }))).default
+  return host ? { ...texts, ...(await host(locale).catch(() => ({}))) } : texts
+}

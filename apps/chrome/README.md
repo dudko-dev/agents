@@ -26,6 +26,12 @@ Privacy: https://agent.dudko.dev/privacy/#chrome.
    box: Chrome asks you to let the extension read and change that site. Only then can the agent
    read or act there.
 
+**Updating from 1.5.0 or earlier:** at the first start the panel moves your data to a new storage
+format. Keep it open until it opens the chat. Nothing is deleted: the earlier copy stays on your
+device until "Delete everything on this device" or until you remove the extension. Without enough
+free disk space the panel says so and works on your data as before: free some space, then choose
+"Try again". An older version of the extension cannot read the moved data.
+
 The extension keeps its own data (its own origin): the keys, chats, files and settings of the app
 at agent.dudko.dev are not here, and the other way round. A key stored by an earlier version of
 the extension (its own settings form) is not read: connect the provider again.
@@ -221,11 +227,13 @@ site whose rule is Deny.
 
 ## Security
 
-- **Permissions**: `sidePanel`, `storage`, `tabs`, `scripting`, `activeTab`, `debugger` and
-  `identity` at install (Chrome refuses to let an extension ask for `debugger` later; it is used
-  only while your DevTools switch is on; `identity` only for an MCP server's sign-in you start) - no site, no `<all_urls>`, no content script in the manifest; `tabs` lets
-  it read the titles and addresses of your tabs. Asked for at run time, on your click: each site
-  (`optional_host_permissions`).
+- **Permissions**: `sidePanel`, `storage`, `unlimitedStorage`, `tabs`, `scripting`, `activeTab`,
+  `debugger` and `identity` at install (Chrome refuses to let an extension ask for `debugger` later;
+  it is used only while your DevTools switch is on; `identity` only for an MCP server's sign-in you
+  start; `unlimitedStorage` shows no warning: with it Chrome does not delete your data when the disk
+  runs low, and tells the panel how much space is free) - no site, no `<all_urls>`, no content
+  script in the manifest; `tabs` lets it read the titles and addresses of your tabs. Asked for at
+  run time, on your click: each site (`optional_host_permissions`).
 - **Never a target**: browser pages (`chrome://`, `edge://`, `about:`, `devtools://`,
   `view-source:`, `file:`, …), any extension's pages (this one's included) and the extension stores
   (Chrome Web Store, Edge Add-ons). They are listed, marked `protected`, and every action on them

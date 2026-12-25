@@ -4,6 +4,18 @@ The extension's own versions (`manifest.json`), newest first. Not published on t
 
 ## Unreleased
 
+- **Your data moves to a new storage format at the first start.** The panel says "Moving your data
+  to the new storage" and opens the chat when it is done. Keep the panel open until then; if it is
+  closed, or Chrome stops, the move goes on the next time you open it.
+- **Nothing is deleted.** The copy the earlier version kept stays on your device, until "Delete
+  everything on this device" or until you remove the extension. So what you delete from now on can
+  still be in that copy.
+- If there is not enough free disk space, the panel says so and works on your data as before. Free
+  some space, then choose "Try again".
+- An older version of the extension cannot read the moved data: 1.5.0 and earlier would open as if
+  new. The data stays on your device, and this version or a later one shows it again.
+- The extension now has the `unlimitedStorage` permission, with no new warning from Chrome: Chrome
+  does not delete your data when the disk runs low.
 - **Enter is pressed once**: when the assistant types into a field and presses Enter, a page that
   sends on Enter by itself now gets the message once, and Enter in a box of several lines no longer
   sends the whole form.

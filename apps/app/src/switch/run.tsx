@@ -5,6 +5,7 @@
 // The core and the store bring zod in: before any of them.
 import '../zod-config.ts'
 import type { ComponentType, ReactNode } from 'react'
+import { host } from '#app-host'
 import { openAgentWebDB } from '@dudko.dev/agent-web'
 import { IndexedDbStorage, type StorageBackend } from '@dudko.dev/agent-store-indexeddb'
 import type { Locale } from '../i18n/detect.ts'
@@ -95,7 +96,7 @@ export const runSwitch = async ({
   locale: Locale
   show: (screen: ReactNode) => void
 }): Promise<Switched> => {
-  const texts = await loadSwitchTexts(locale)
+  const texts = await loadSwitchTexts(locale, host.switchTexts)
   const env = browserEnv()
   const screen = (what: Screen) => show(<SwitchScreen screen={what} texts={texts} />)
   const { restore, why, old } = await takeSide(env, screen, sides())
