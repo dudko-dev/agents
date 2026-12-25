@@ -320,7 +320,12 @@ again), two processes on one file, a deleted chat staying deleted (here and by a
 during a turn too), a damaged file, a locked one and no `node:sqlite`, a delete leaving none of the
 chat's text in the file. `node:sqlite` was run in the extension host of VS Code 1.104 (Node 22.18,
 SQLite 3.50), the desktop's and the server's (glibc and musl): the old way is for a host without
-it. Your
+it, and for a container (`keepsChatDatabase`, over `vscode.env.remoteName`: `dev-container`,
+`attached-container`, `k8s-container`, `apple-container`, `exec` - the Dev Containers extension's
+own list). There `globalStorageUri` is under the server's data folder inside the container
+(`~/.vscode-server/data/User/globalStorage`), which a rebuild replaces unless the person mounted a
+volume there. `codespaces` uses the database, although GitHub keeps only `/workspaces` over a
+rebuild. Your
 skills (`web-search.test.ts`): an absolute folder read, a relative one skipped. Web search: the
 provider's own tool, only for a provider that has one, never without a key.
 

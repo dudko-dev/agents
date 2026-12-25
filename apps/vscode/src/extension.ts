@@ -363,8 +363,9 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
     ...(testing ? { modelOverride: () => override } : {}),
   })
   // The chats of this workspace: in the extension's database (one for every window, on the side
-  // the extension runs on), in the workspace state where there is no `node:sqlite` or the database
-  // cannot be used. Opened at the first use (the chat's view, a turn that ends), not here.
+  // the extension runs on), in the workspace state in a container, where there is no `node:sqlite`
+  // and when the database cannot be used. Opened at the first use (the chat's view, a turn that
+  // ends), not here.
   const chatsDir = context.globalStorageUri.fsPath
   const inWorkspaceState = <T>(key: string) => ({
     get: () => context.workspaceState.get(key),
@@ -372,7 +373,7 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
   })
   const identity = vscode.workspace.workspaceFile ?? vscode.workspace.workspaceFolders?.[0]?.uri
   const chats = createStoredChatHistory({
-    open: () => openChatStore(chatsDir),
+    open: () => openChatStore(chatsDir, vscode.env.remoteName),
     workspace: chatWorkspaceOf(identity?.toString(), inWorkspaceState('dudkoAgent.chatsWorkspace')),
     old: createChatHistory(inWorkspaceState('dudkoAgent.chats')),
     deletions: inWorkspaceState('dudkoAgent.chatsDeleted'),

@@ -25,7 +25,7 @@ export const chatWindow = (dir: string, options: Partial<StoredChatsOptions> = {
   const deletions = memento<string[]>()
   const warnings: string[] = []
   const chats = createStoredChatHistory({
-    open: () => openChatStore(dir),
+    open: () => openChatStore(dir, undefined),
     workspace: 'ws-test',
     old: createChatHistory(state, tick),
     deletions,

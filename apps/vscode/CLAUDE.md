@@ -293,7 +293,8 @@ change it with the code.
   the first use - never at activation), never the workspace's files; a workspace's rows under its
   own `owner` (`chatWorkspaceOf`); a turn is two messages added with `messages.patchChat`, never a
   rewrite of the chat or the list. The workspace state is the old way (`chat-history.ts`): used
-  without `node:sqlite` and when the database cannot be used (said once, the file left), its chats
+  in a container (`keepsChatDatabase`: a rebuild would take the file), without `node:sqlite` and
+  when the database cannot be used (said once, the file left), its chats
   copied over at first use, read back, marked - its value is not deleted (an older version reads
   it), only the chats the person deletes. A deleted chat stays deleted (also one deleted by another
   window while its turn ran). A restored chat is replayed as `turn.started` / `turn.ended` frames

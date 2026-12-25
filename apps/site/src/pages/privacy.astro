@@ -456,9 +456,10 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
         five minutes); the server's sign-in service may read the extension's public description
         (<code>/oauth/vscode.json</code> on this site), which carries nothing about you. Past chats
         are kept in a database file in the extension's storage, not encrypted, on your machine -
-        where VS Code runs the extension on a remote one (SSH, WSL, a container), on that machine.
-        Chats an earlier version of the extension kept in VS Code's workspace state also stay there.
-        Delete in the list of chats removes a chat from both. In VS Code, "Agent: Remove API Key…"
+        where VS Code runs the extension on a remote one (SSH, WSL, Codespaces), on that machine.
+        In a dev container or an attached container they are kept in VS Code's workspace state
+        instead. Chats an earlier version of the extension kept there also stay. Delete in the list
+        of chats removes a chat from both. In VS Code, "Agent: Remove API Key…"
         deletes a key, "Agent: Clear Code Index" the index and "Agent: Forget the MCP Servers I
         Allowed or Refused" your answers about MCP servers - run them, and delete your chats,
         before you uninstall the extension. Nothing is sent to us.

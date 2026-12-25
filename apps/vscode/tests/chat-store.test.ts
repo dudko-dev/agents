@@ -13,6 +13,7 @@ import {
   CHAT_DB,
   STORE_LIMITS,
   chatWorkspaceOf,
+  keepsChatDatabase,
   openChatStore,
   viewChats,
   type ChatStore,
@@ -127,7 +128,7 @@ test(
       let calls = 0
       let cut = false
       const open = async (): Promise<ChatStore> => {
-        const real = (await openChatStore(dir))!
+        const real = (await openChatStore(dir, undefined))!
         return {
           call: <T>(op: string, args?: Record<string, unknown>) => {
             calls += 1
@@ -518,6 +519,22 @@ test('no node:sqlite: the old way, said by nothing, no file made', async () => {
   }
 })
 
+test('guard: in a container the old way, and no file there: a rebuild would take it', async () => {
+  // The remotes of the Dev Containers extension that are inside a container, and the others.
+  const inside = ['dev-container', 'attached-container', 'k8s-container', 'apple-container', 'exec']
+  for (const name of inside) assert.equal(keepsChatDatabase(name), false, name)
+  for (const name of [undefined, 'ssh-remote', 'wsl', 'codespaces', 'tunnel'])
+    assert.equal(keepsChatDatabase(name), true, String(name))
+  const dir = await tempDir()
+  const w = chatWindow(dir, { open: () => openChatStore(dir, 'dev-container') })
+  await w.chats.addTurn('a', turn('one'))
+  assert.deepEqual((await w.chats.get('a'))!.turns, [turn('one')])
+  assert.equal((w.state.get() as SavedChat[]).length, 1)
+  assert.deepEqual(w.warnings, [])
+  assert.deepEqual(await readdir(dir), [])
+  await w.chats.close()
+})
+
 test(
   'guard: a damaged file is said once, left as it is, and the chat goes on',
   { skip },
@@ -564,7 +581,7 @@ test(
     await start.chats.close()
     const other = await sql(dir)
     other.exec('BEGIN EXCLUSIVE')
-    const locked = chatWindow(dir, { open: () => openChatStore(dir, 200) })
+    const locked = chatWindow(dir, { open: () => openChatStore(dir, undefined, 200) })
     await locked.chats.addTurn('a', turn('while locked'))
     await locked.chats.addTurn('b', turn('new while locked'))
     assert.equal(locked.warnings.length, 1)

@@ -6,10 +6,12 @@
   reads the mark as a character of the first line, so an edit there does not fail on it, and a
   rewrite of the file does not write it twice.
 - **Your chats are now kept in a database file** in the extension's storage (over Remote - SSH,
-  WSL or a container, on that machine; a dev container that is rebuilt may lose it), no longer in
-  VS Code's workspace state. The chats you have are copied there the first time you open the chat;
-  the old copy stays for an earlier version of the extension. A workspace now keeps up to 500 chats
-  of 500 turns each (a turn is your message and its answer; before: 50 chats of 40).
+  WSL or in Codespaces, on that machine), no longer in VS Code's workspace state. The chats you
+  have are copied there the first time you open the chat; the old copy stays for an earlier version
+  of the extension. A workspace now keeps up to 500 chats of 500 turns each (a turn is your message
+  and its answer; before: 50 chats of 40). In a dev container or an attached container nothing
+  changes: chats stay in VS Code's workspace state, so rebuilding the container does not lose them.
+  Rebuilding a codespace's container may take its database file along.
 - **A deleted chat stays deleted.** Before, a chat you deleted while it was answering came back
   when the answer ended. Deleting the chat on screen now stops its answer and starts a new chat.
 - **Editing files with Windows line endings** (CRLF) works: an edit of several lines no longer

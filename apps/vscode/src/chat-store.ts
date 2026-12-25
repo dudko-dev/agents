@@ -4,9 +4,9 @@
 // deleted without rewriting the others, a workspace's rows under its own `owner`. No `vscode` here.
 //
 // `chat-history.ts`, the chats in the workspace state, is the old way: used where there is no
-// `node:sqlite` and when the database cannot be used. What it holds is copied here at first use,
-// read back and then marked; its value is not deleted (an older version of the extension reads
-// it), only the chats the person deletes are taken out of it.
+// `node:sqlite`, in a container (`keepsChatDatabase`) and when the database cannot be used. What
+// it holds is copied here at first use, read back and then marked; its value is not deleted (an
+// older version of the extension reads it), only the chats the person deletes are taken out of it.
 import { createHash } from 'node:crypto'
 import path from 'node:path'
 import {
@@ -44,12 +44,27 @@ export interface ChatStore {
   close(): Promise<void>
 }
 
-/** The database in `dir`, or `undefined` where there is no `node:sqlite` to open it with. */
+// The Dev Containers extension's remotes that are inside a container (`vscode.env.remoteName`).
+const IN_CONTAINER = /^(dev-container|attached-container|k8s-container|apple-container|exec)$/
+
+/**
+ * Whether chats go into a database on this remote (`undefined`: a local window). Not in a
+ * container: the extension's storage is inside it, and a rebuild would take the file along -
+ * the workspace state, on the side of the window, stays.
+ */
+export const keepsChatDatabase = (remoteName: string | undefined): boolean =>
+  !IN_CONTAINER.test(remoteName ?? '')
+
+/**
+ * The database in `dir`, or `undefined` where the old way goes on: in a container, and where
+ * there is no `node:sqlite` to open it with.
+ */
 export const openChatStore = async (
   dir: string,
+  remoteName: string | undefined,
   busyTimeoutMs: number = STORE_LIMITS.busyTimeoutMs,
 ): Promise<ChatStore | undefined> => {
-  if (!process.getBuiltinModule?.('node:sqlite')) return undefined
+  if (!keepsChatDatabase(remoteName) || !process.getBuiltinModule?.('node:sqlite')) return undefined
   // Loaded at the first use, never at activation.
   const { openSqliteStore } = await import('@dudko.dev/agent/store-sqlite')
   return openSqliteStore({ path: path.join(dir, CHAT_DB), busyTimeoutMs })

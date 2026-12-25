@@ -257,7 +257,7 @@ const host = async () => {
   let saved: SavedChat[] = []
   const database = await tempDir()
   const chats = createStoredChatHistory({
-    open: () => openChatStore(database),
+    open: () => openChatStore(database, undefined),
     workspace: 'ws-e2e',
     old: createChatHistory({ get: () => saved, set: async (v) => void (saved = v) }),
     deletions: { get: () => [], set: async () => {} },
