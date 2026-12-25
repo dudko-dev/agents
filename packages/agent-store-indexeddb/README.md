@@ -74,6 +74,25 @@ need it: a call is one transaction. `./conformance` has `ConformanceStore`, the 
   connection is closed and every call after fails with `StoreDetached.code`, so a host shows its
   reload screen at once instead of on the next failed save.
 
+### The core's file system on the store (`./vfs`)
+
+```ts
+import { VirtualFileSystem } from '@dudko.dev/agent-web'
+import { PortVfsStore } from '@dudko.dev/agent-store-indexeddb/vfs'
+
+const files = new VirtualFileSystem({
+  store: new PortVfsStore(storage, { ns: 'workspace', dbName: 'agent-app-files' }),
+})
+```
+
+`PortVfsStore` is a `VfsStore` of `@dudko.dev/agent-web` over `files.*` and `blobs.*`: the default
+namespace of the file system is `ns`, any other `ns.<name>`; a file of at most 65 536 bytes is in
+its entry, a larger one is a blob. `dbName` is the name its `files` notices go out under.
+`putEntry` / `readEntry` write and read one entry's bytes, `turnsOf(backend)` is the queue the
+stores over one backend share (a read sees the writes made before it). It is a subpath of its own
+because it imports the core; the root entry does not. The root has what any store over `call` needs:
+`keyOf`, `inOrder`, `turns`, `readAllPages`, `asObject`.
+
 ## What the database is
 
 - **One call, one transaction** over the object stores the operation names: all of it or none.

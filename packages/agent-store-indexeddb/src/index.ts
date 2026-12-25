@@ -25,6 +25,9 @@ export {
 export type { Json, StorageBackend, StorageNotice } from './ports.ts'
 export { base64ToBytes, bytesToBase64 } from './ports.ts'
 export { putBlob } from './put-blob.ts'
+// What a host's own stores over `call` share with `./vfs`.
+export { asObject, inOrder, keyOf, readAllPages, turns } from './calls.ts'
+export type { PlainObject, PortBackend } from './calls.ts'
 export { canResume } from './resumable.ts'
 export { encodeCopy, encodeStored, plain, unplain } from './encoding.ts'
 // The rule for the ids of a chat's messages, for whatever saves a chat as the move wrote it.

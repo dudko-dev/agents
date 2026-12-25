@@ -962,6 +962,9 @@ importers:
 
   packages/agent-store-indexeddb:
     dependencies:
+      '@dudko.dev/agent-web':
+        specifier: workspace:*
+        version: link:../agent-web
       idb:
         specifier: ^8.0.4
         version: 8.0.4
