@@ -190,8 +190,8 @@ export const pickTiers = (provider: ProviderId, models: ModelInfo[]): TierPicks 
 export const runWindow = (picks: TierPicks): number =>
   Math.min(...TIERS.map((t) => picks[t].model.contextWindow ?? DEFAULT_WINDOW))
 
-/** A listing older than this is read again on the next start (and on demand at any time). */
-export const LISTING_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
+/** A listing older than this is read again on its own: a provider's new models show within a day. */
+export const LISTING_MAX_AGE_MS = 24 * 60 * 60 * 1000
 
 export const isStale = (fetchedAt: number, now: number): boolean =>
   !(now - fetchedAt < LISTING_MAX_AGE_MS)

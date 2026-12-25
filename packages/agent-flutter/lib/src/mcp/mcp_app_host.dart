@@ -145,11 +145,18 @@ class McpAppHost extends ChangeNotifier {
     this.pageOrigin,
     this.sandboxTimeoutMs,
     this.allowFullscreen = true,
-  });
+    this.connections,
+  }) {
+    connections?.addListener(_changed);
+  }
 
   /// The apps' side of a server's connection, or null when it is not connected with apps on.
   final McpAppsConnection? Function(String server) connectionOf;
   final AppToolCallGate? approve;
+
+  /// Tells when a server connects or leaves (the `McpServers`): an app drawn before its server
+  /// was connected - after a restart of the host app - is then shown on its own.
+  final Listenable? connections;
 
   /// Opens an accepted link (without it, `ui/open-link` is always refused).
   final AppLinkOpener? openUrl;
@@ -203,6 +210,7 @@ class McpAppHost extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    connections?.removeListener(_changed);
     for (final w in [..._waiting.values]) {
       w.done(false);
     }

@@ -155,6 +155,7 @@ const ProviderRow = ({
   id,
   connected,
   operator,
+  alone,
   onUse,
   onConnect,
   onModels,
@@ -163,7 +164,9 @@ const ProviderRow = ({
 }: {
   id: ProviderId
   connected: boolean
+  /** Its models answer in the chat (with another provider's too, unless `alone`). */
   operator: boolean
+  alone: boolean
   onUse: () => void
   onConnect: () => void
   onModels: () => void
@@ -200,7 +203,7 @@ const ProviderRow = ({
       <p className="muted small">{t(server ? 'srv.rowBlurb' : PROVIDERS[id].blurb)}</p>
       {connected ? (
         <div className="prow__actions">
-          {!operator && (
+          {!alone && (
             <button type="button" className="btn btn--small" onClick={onUse}>
               {t('set.useForChat')}
             </button>
@@ -730,7 +733,7 @@ export const SettingsScreen = ({
   tab: asked,
   onTab,
   connected,
-  operator,
+  answering,
   imageProvider,
   onImageProvider,
   imageDevice,
@@ -771,7 +774,8 @@ export const SettingsScreen = ({
   tab: SettingsTab
   onTab: (tab: SettingsTab) => void
   connected: ProviderId[]
-  operator: ProviderId | undefined
+  /** The providers whose models answer in the chat, as the roles are now. */
+  answering: readonly ProviderId[]
   imageProvider: ProviderId | undefined
   onImageProvider: (id: ProviderId | undefined) => void
   /** The model of pictures on this device: chosen, able to run, in use. */
@@ -877,7 +881,8 @@ export const SettingsScreen = ({
                     key={id}
                     id={id}
                     connected={connected.includes(id)}
-                    operator={operator === id}
+                    operator={answering.includes(id)}
+                    alone={answering.length === 1 && answering[0] === id}
                     onUse={() => onUse(id)}
                     onConnect={() => onConnect(id)}
                     onModels={() => onModels(id)}

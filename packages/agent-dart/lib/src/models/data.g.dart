@@ -173,7 +173,7 @@ final nonChatId = RegExp(
   caseSensitive: false,
 );
 const agentFloorB = 3;
-const listingMaxAgeMs = 604800000;
+const listingMaxAgeMs = 86400000;
 const quickLimit = 8;
 const quickLimitEach = 4;
 

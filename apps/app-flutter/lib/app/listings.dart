@@ -178,6 +178,19 @@ class ModelListings extends ChangeNotifier {
     await _saveChoices();
   }
 
+  /// The chat on [provider] alone: its Auto, with the roles' choices on it kept and those on
+  /// other providers dropped.
+  Future<void> useOnly(String provider) async {
+    _chatModel = null;
+    _across = false;
+    _choices = {
+      for (final e in _choices.entries)
+        if (e.value.provider == provider) e.key: e.value,
+    };
+    notifyListeners();
+    await _saveChoices();
+  }
+
   Future<void> setAcross(bool on) async {
     _across = on;
     notifyListeners();

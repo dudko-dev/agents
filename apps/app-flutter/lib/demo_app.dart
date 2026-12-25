@@ -98,6 +98,7 @@ import 'speech/stt_ui.dart';
 import 'tts/tts_model.dart';
 import 'tts/tts_ui.dart';
 import 'app/i18n.dart';
+import 'app/model_picker.dart';
 
 /// What the app is given by its platform (and a test by its fakes).
 class DemoDeps {
@@ -357,6 +358,7 @@ class DemoAppState extends State<DemoApp> {
 
   /// The screens open above home, the top one last.
   List<AppScreenEntry> _stack = const [];
+  late final AppLifecycleListener _lifecycle;
 
   /// Settings' tab.
   String _tab = 'providers';
@@ -454,6 +456,11 @@ class DemoAppState extends State<DemoApp> {
   void initState() {
     super.initState();
     _stopHearingStorageFull = StorageFull.listen(_tellStorageFull);
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        if (_loaded && _deps.listOnOpen) _refreshOld();
+      },
+    );
     _deps.mcp.addListener(_changed);
     if (_deps.mcp case final AppMcpServers mcp) mcp.askPlainHttp = _askPlainHttp;
     _deps.device?.addListener(_changed);
@@ -536,8 +543,20 @@ class DemoAppState extends State<DemoApp> {
       unawaited(mcpLoaded);
     }
     if (_deps.listOnOpen) {
-      for (final p in _cloudConnected) {
-        if (_listings.of(p) == null) unawaited(_refresh(p).catchError((Object _) {}));
+      _refreshOld();
+    }
+  }
+
+  /// The listings that are missing or a day old are read again (the web app's `modelsStore.load`):
+  /// at the start and when the app comes back to the front, so a provider's new models appear on
+  /// their own.
+  void _refreshOld() {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    for (final p in _cloudConnected) {
+      if (_listings.isReading(p)) continue;
+      final listing = _listings.of(p);
+      if (listing == null || isStale(listing.fetchedAt, now)) {
+        unawaited(_refresh(p).catchError((Object _) {}));
       }
     }
   }
@@ -2029,7 +2048,7 @@ class DemoAppState extends State<DemoApp> {
 
   /// A row of the chat's menu (the app's `onSelect`): Auto or Auto across providers clears the
   /// one model and sets the switch; a model is the one model for everything, until an Auto is
-  /// chosen again; All models… opens the roles. The chat goes to the app's providers when it was
+  /// chosen again; All models… opens every model of every provider (`ChatModelPicker`). The chat goes to the app's providers when it was
   /// on your own server or the device. Your own server and the device are the model chosen.
   void _quickSelect(String id) {
     final q = parseQuickId(id);
@@ -2040,7 +2059,7 @@ class DemoAppState extends State<DemoApp> {
     }
     switch (q.kind) {
       case 'all':
-        _open2(const (name: 'tiers', provider: null));
+        _open2(const (name: 'pick', provider: null));
         return;
       case 'auto' || 'across':
         unawaited(_listings.setAuto(across: q.kind == 'across'));
@@ -2176,6 +2195,7 @@ class DemoAppState extends State<DemoApp> {
       c.removeListener(_changed);
     }
     _deps.models?.device.removeListener(_changed);
+    _lifecycle.dispose();
     _listings.removeListener(_listingsChanged);
     _listings.dispose();
     _facts.removeListener(_factsChanged);
@@ -2270,6 +2290,21 @@ class DemoAppState extends State<DemoApp> {
       return;
     }
     _selectModel(p.modelId);
+  }
+
+  /// Whose models answer in the chat: the roles' providers, or the one of the model chosen.
+  Set<String> get _answeringProviders {
+    if (!_ready) return const {};
+    final roles = _stillOn == null ? _roles : null;
+    if (roles != null) return {for (final t in tiers) roles[t].provider};
+    return {?_inUse?.id};
+  }
+
+  /// "Use for the chat": [p] answers from now on, alone - no one model of another provider, no
+  /// role on another provider, not Auto across providers.
+  void _useForChat(DemoProvider p) {
+    if (p.kind == ProviderKind.cloud) unawaited(_listings.useOnly(p.id));
+    _useProvider(p);
   }
 
   /// The connect screen's work is done: the chat is on that provider, the screens close.
@@ -2580,6 +2615,7 @@ class DemoAppState extends State<DemoApp> {
                     'settings' => _settingsScreen(context),
                     'tiers' => _rolesScreen(context),
                     'models' => _rolesScreen(context, provider: e.provider),
+                    'pick' => _pickScreen(context),
                     'tune' => _tuneScreen(context, e.provider!),
                     _ => _connectScreen(context, e.provider!),
                   },
@@ -2755,6 +2791,46 @@ class DemoAppState extends State<DemoApp> {
             error: _listings.errorOf(p) == null ? null : providerErrorText(_listings.errorOf(p)!),
           ),
   ];
+
+  /// "All models…": every model of every connected provider; a press is the chat's one model.
+  Widget _pickScreen(BuildContext context) {
+    final input = _rolesInput;
+    final chosen = _answering?.single;
+    return AppScreen(
+      key: const ValueKey('pick-screen'),
+      title: tr('picker.title'),
+      onBack: () => unawaited(_leave()),
+      onClose: () => unawaited(_leave(all: true)),
+      fill: input == null
+          ? null
+          : ChatModelPicker(
+              sections: [
+                for (final p in input.connected)
+                  (
+                    provider: p,
+                    name: _nameOf(p),
+                    models: chatList(
+                      p,
+                      _listings.of(p)!.models,
+                      showAll: _showAll,
+                      keep: [if (chosen?.provider == p) chosen!.id],
+                    ),
+                  ),
+              ],
+              value: chosen,
+              hidden: [
+                for (final p in input.connected) hiddenModels(p, _listings.of(p)!.models).length,
+              ].fold<int>(0, (a, b) => a + b),
+              showAll: _showAll,
+              onShowAll: (v) => setState(() => _showAll = v),
+              onPick: (choice) {
+                _quickSelect(quickModelId(choice));
+                setState(() => _stack = []);
+              },
+            ),
+      children: [if (input == null) Lead(tr('fl.rolesNoProvider'))],
+    );
+  }
 
   Widget _rolesScreen(BuildContext context, {String? provider}) {
     final input = _rolesInput;
@@ -3195,7 +3271,7 @@ class DemoAppState extends State<DemoApp> {
 
   List<Widget> _tabBody(BuildContext context, AgentSnapshot? snapshot, bool remote) {
     final connected = _connected;
-    final inUse = _inUse;
+    final answering = _answeringProviders;
     switch (_tab) {
       case 'providers':
         return [
@@ -3206,15 +3282,16 @@ class DemoAppState extends State<DemoApp> {
                 ProviderRow(
                   provider: p,
                   connected: connected.contains(p.id),
-                  inUse: inUse?.id == p.id && _ready,
+                  inUse: answering.contains(p.id),
                   actions: [
-                    if (connected.contains(p.id) && !(inUse?.id == p.id && _ready))
+                    if (connected.contains(p.id) &&
+                        !(answering.length == 1 && answering.contains(p.id)))
                       AppButton(
                         key: ValueKey('use-${p.id}'),
                         label: tr('set.useForChat'),
                         small: true,
                         primary: true,
-                        onPressed: () => _useProvider(p),
+                        onPressed: () => _useForChat(p),
                       ),
                     AppButton(
                       key: ValueKey('connect-${p.id}'),

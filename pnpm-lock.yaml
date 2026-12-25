@@ -23,8 +23,8 @@ importers:
   apps/app:
     dependencies:
       '@ai-sdk/anthropic':
-        specifier: ^4.0.125
-        version: 4.0.125(zod@4.6.7)
+        specifier: ^4.0.128
+        version: 4.0.128(zod@4.6.7)
       '@ai-sdk/deepseek':
         specifier: ^3.0.102
         version: 3.0.102(zod@4.6.7)
@@ -193,8 +193,8 @@ importers:
   apps/demo:
     dependencies:
       '@ai-sdk/anthropic':
-        specifier: ^4.0.125
-        version: 4.0.125(zod@4.6.7)
+        specifier: ^4.0.128
+        version: 4.0.128(zod@4.6.7)
       '@ai-sdk/cerebras':
         specifier: ^3.0.110
         version: 3.0.110(zod@4.6.7)
@@ -333,8 +333,8 @@ importers:
   apps/studio:
     dependencies:
       '@ai-sdk/anthropic':
-        specifier: ^4.0.125
-        version: 4.0.125(zod@4.6.7)
+        specifier: ^4.0.128
+        version: 4.0.128(zod@4.6.7)
       '@ai-sdk/google':
         specifier: ^4.0.146
         version: 4.0.146(zod@4.6.7)
@@ -418,8 +418,8 @@ importers:
   apps/vscode:
     devDependencies:
       '@ai-sdk/anthropic':
-        specifier: ^4.0.125
-        version: 4.0.125(zod@4.6.7)
+        specifier: ^4.0.128
+        version: 4.0.128(zod@4.6.7)
       '@ai-sdk/deepseek':
         specifier: ^3.0.102
         version: 3.0.102(zod@4.6.7)
@@ -558,8 +558,8 @@ importers:
   examples/support-cloudflare:
     dependencies:
       '@ai-sdk/anthropic':
-        specifier: ^4.0.125
-        version: 4.0.125(zod@4.6.7)
+        specifier: ^4.0.128
+        version: 4.0.128(zod@4.6.7)
       '@ai-sdk/google':
         specifier: ^4.0.146
         version: 4.0.146(zod@4.6.7)
@@ -577,7 +577,7 @@ importers:
         version: link:../swarm-shared
       workers-ai-provider:
         specifier: ^4.0.1
-        version: 4.0.1(@ai-sdk/anthropic@4.0.125(zod@4.6.7))(@ai-sdk/google@4.0.146(zod@4.6.7))(@ai-sdk/openai@4.0.141(zod@4.6.7))(@ai-sdk/provider@4.0.43)(ai@7.1.8(zod@4.6.7))
+        version: 4.0.1(@ai-sdk/anthropic@4.0.128(zod@4.6.7))(@ai-sdk/google@4.0.146(zod@4.6.7))(@ai-sdk/openai@4.0.141(zod@4.6.7))(@ai-sdk/provider@4.0.43)(ai@7.1.8(zod@4.6.7))
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -613,8 +613,8 @@ importers:
   examples/swarm:
     dependencies:
       '@ai-sdk/anthropic':
-        specifier: ^4.0.125
-        version: 4.0.125(zod@4.6.7)
+        specifier: ^4.0.128
+        version: 4.0.128(zod@4.6.7)
       '@ai-sdk/google':
         specifier: ^4.0.146
         version: 4.0.146(zod@4.6.7)
@@ -680,8 +680,8 @@ importers:
   examples/swarm-aws:
     dependencies:
       '@ai-sdk/anthropic':
-        specifier: ^4.0.125
-        version: 4.0.125(zod@4.6.7)
+        specifier: ^4.0.128
+        version: 4.0.128(zod@4.6.7)
       '@ai-sdk/google':
         specifier: ^4.0.146
         version: 4.0.146(zod@4.6.7)
@@ -738,8 +738,8 @@ importers:
   examples/swarm-cloudflare:
     dependencies:
       '@ai-sdk/anthropic':
-        specifier: ^4.0.125
-        version: 4.0.125(zod@4.6.7)
+        specifier: ^4.0.128
+        version: 4.0.128(zod@4.6.7)
       '@ai-sdk/google':
         specifier: ^4.0.146
         version: 4.0.146(zod@4.6.7)
@@ -784,8 +784,8 @@ importers:
   examples/swarm-gcp:
     dependencies:
       '@ai-sdk/anthropic':
-        specifier: ^4.0.125
-        version: 4.0.125(zod@4.6.7)
+        specifier: ^4.0.128
+        version: 4.0.128(zod@4.6.7)
       '@ai-sdk/google':
         specifier: ^4.0.146
         version: 4.0.146(zod@4.6.7)
@@ -870,8 +870,8 @@ importers:
         specifier: ^5.0.168
         version: 5.0.168(zod@4.6.7)
       '@ai-sdk/anthropic':
-        specifier: ^4.0.125
-        version: 4.0.125(zod@4.6.7)
+        specifier: ^4.0.128
+        version: 4.0.128(zod@4.6.7)
       '@ai-sdk/azure':
         specifier: ^4.0.149
         version: 4.0.149(zod@4.6.7)
@@ -925,7 +925,7 @@ importers:
         version: 6.0.3
       workers-ai-provider:
         specifier: ^4.0.1
-        version: 4.0.1(@ai-sdk/anthropic@4.0.125(zod@4.6.7))(@ai-sdk/google@4.0.146(zod@4.6.7))(@ai-sdk/openai@4.0.141(zod@4.6.7))(@ai-sdk/provider@4.0.43)(ai@7.1.8(zod@4.6.7))
+        version: 4.0.1(@ai-sdk/anthropic@4.0.128(zod@4.6.7))(@ai-sdk/google@4.0.146(zod@4.6.7))(@ai-sdk/openai@4.0.141(zod@4.6.7))(@ai-sdk/provider@4.0.43)(ai@7.1.8(zod@4.6.7))
 
   packages/agent-protocol:
     devDependencies:
@@ -1001,8 +1001,8 @@ importers:
         version: 4.6.7
     devDependencies:
       '@ai-sdk/anthropic':
-        specifier: ^4.0.125
-        version: 4.0.125(zod@4.6.7)
+        specifier: ^4.0.128
+        version: 4.0.128(zod@4.6.7)
       '@ai-sdk/deepseek':
         specifier: ^3.0.102
         version: 3.0.102(zod@4.6.7)
@@ -1357,6 +1357,12 @@ packages:
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
 
+  '@ai-sdk/anthropic@4.0.128':
+    resolution: {integrity: sha512-S4KoeBH7uMrpY7pE+AxC2piIcCLPIhlnUQng2oWwNS7b8pvw3FZP9ZQLIDU9A4Z0C1se2H27kOiwXDpRMqfjTg==}
+    engines: {node: '>=22'}
+    peerDependencies:
+      zod: ^3.25.76 || ^4.1.8
+
   '@ai-sdk/azure@4.0.149':
     resolution: {integrity: sha512-w09gYyKDTzvfxLxb7m27BuC+iB8qLG0q5xChpt6e6f41oag6nfNKtMbIGA6cy3DTK+AjXomWoWkl/ZiONmM83A==}
     engines: {node: '>=22'}
@@ -1435,6 +1441,12 @@ packages:
 
   '@ai-sdk/provider-utils@5.0.96':
     resolution: {integrity: sha512-/Yj9xAWB2n/hC5PGYnQZJwahxo0Q5/oTbyX59AC8bscProOFbJ9flhFHHy0iaY/bWifKSziaeZYeimqn0EY5Rg==}
+    engines: {node: '>=22'}
+    peerDependencies:
+      zod: ^3.25.76 || ^4.1.8
+
+  '@ai-sdk/provider-utils@5.0.99':
+    resolution: {integrity: sha512-ipq+05Rc8X9CrtCHGBi/t9HUs6BQpW7rlAKp9ddCuJufNufdcbO7adsywg/FUswF0mzap+sGDrdls1K0PoYMlg==}
     engines: {node: '>=22'}
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
@@ -7193,6 +7205,12 @@ snapshots:
       '@ai-sdk/provider-utils': 5.0.96(zod@4.6.7)
       zod: 4.6.7
 
+  '@ai-sdk/anthropic@4.0.128(zod@4.6.7)':
+    dependencies:
+      '@ai-sdk/provider': 4.0.43
+      '@ai-sdk/provider-utils': 5.0.99(zod@4.6.7)
+      zod: 4.6.7
+
   '@ai-sdk/azure@4.0.149(zod@4.6.7)':
     dependencies:
       '@ai-sdk/deepseek': 3.0.102(zod@4.6.7)
@@ -7278,6 +7296,14 @@ snapshots:
       zod: 4.6.7
 
   '@ai-sdk/provider-utils@5.0.96(zod@4.6.7)':
+    dependencies:
+      '@ai-sdk/provider': 4.0.43
+      '@standard-schema/spec': 1.1.0
+      '@workflow/serde': 4.1.0
+      eventsource-parser: 3.1.1
+      zod: 4.6.7
+
+  '@ai-sdk/provider-utils@5.0.99(zod@4.6.7)':
     dependencies:
       '@ai-sdk/provider': 4.0.43
       '@standard-schema/spec': 1.1.0
@@ -13489,12 +13515,12 @@ snapshots:
       '@cloudflare/workerd-linux-arm64': 1.20261216.1
       '@cloudflare/workerd-windows-64': 1.20261216.1
 
-  workers-ai-provider@4.0.1(@ai-sdk/anthropic@4.0.125(zod@4.6.7))(@ai-sdk/google@4.0.146(zod@4.6.7))(@ai-sdk/openai@4.0.141(zod@4.6.7))(@ai-sdk/provider@4.0.43)(ai@7.1.8(zod@4.6.7)):
+  workers-ai-provider@4.0.1(@ai-sdk/anthropic@4.0.128(zod@4.6.7))(@ai-sdk/google@4.0.146(zod@4.6.7))(@ai-sdk/openai@4.0.141(zod@4.6.7))(@ai-sdk/provider@4.0.43)(ai@7.1.8(zod@4.6.7)):
     dependencies:
       '@ai-sdk/provider': 4.0.43
       ai: 7.1.8(zod@4.6.7)
     optionalDependencies:
-      '@ai-sdk/anthropic': 4.0.125(zod@4.6.7)
+      '@ai-sdk/anthropic': 4.0.128(zod@4.6.7)
       '@ai-sdk/google': 4.0.146(zod@4.6.7)
       '@ai-sdk/openai': 4.0.141(zod@4.6.7)
 

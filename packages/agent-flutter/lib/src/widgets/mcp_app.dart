@@ -453,7 +453,13 @@ class _McpAppFrameState extends State<McpAppFrame> {
   }
 
   void _hostChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    // Its server was not connected yet when the app was drawn: it is now.
+    if (_phase == _Phase.unavailable && !_collapsed && host.connectionOf(app.server) != null) {
+      unawaited(_start());
+      return;
+    }
+    setState(() {});
   }
 
   @override

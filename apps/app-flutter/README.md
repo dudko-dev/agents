@@ -35,7 +35,7 @@ Qwen and Kimi: the region's) - several providers' keys side by side.
 gear at the end), the model menu in the composer, as the app's: Auto (the chat provider's
 three roles), Auto across providers (with more than one connected), one model of any connected
 provider for everything (planner, every step, the answer - until an Auto is chosen again; kept
-across a restart), All models… (the roles), then your own server and the model on the device.
+across a restart), All models… (every model of every connected provider, searchable: one pressed answers), then your own server and the model on the device.
 Switching keeps the conversation; the next run is on the choice.
 
 **Settings** - a screen above the chat with Back, Close and the app's pill tabs; Back (and the
@@ -129,12 +129,12 @@ has (the app's Voice is not here yet):
   encryption, only stored or DEFLATE, every size bounded while it unpacks, the checksum checked),
   text only, nothing executed, a nested archive never opened. Each skill found is shown for review
   - its name and "When to use it" editable, "Replace" for a name you already have - and nothing is
-  kept before Add. Your skills live in their own store on the device (a built-in name is never
-  written over). Unlike the app, a file's name is not Unicode-normalised (Dart has no NFC); pasting
-  a `SKILL.md` or fetching one from an address, which earlier versions of this app had, is gone:
-  the app has neither.
-  An imported file is data: at most 20,000 characters, no redirect followed, nothing its text
-  names is read, and a text with a credential in it is refused.
+    kept before Add. Your skills live in their own store on the device (a built-in name is never
+    written over). Unlike the app, a file's name is not Unicode-normalised (Dart has no NFC); pasting
+    a `SKILL.md` or fetching one from an address, which earlier versions of this app had, is gone:
+    the app has neither.
+    An imported file is data: at most 20,000 characters, no redirect followed, nothing its text
+    names is read, and a text with a credential in it is refused.
 - **MCP servers**: the switches (MCP servers, MCP apps) and your servers - an https address (http
   too without authorization: asked about first unless it is on this device or a private network),
   the protocol, no authorization, a header kept in the vault, or OAuth
@@ -280,7 +280,7 @@ Where the old database is and is not the data (`lib/storage/start_io.dart`; the 
 
 - **The old database is the data only while the move is not complete.** A launch falls back to it
   only when the new file does not exist (it could not be made) or when it opens and is not marked
-  complete (the move was cut short). A launch whose new file *exists* and cannot be opened or
+  complete (the move was cut short). A launch whose new file _exists_ and cannot be opened or
   checked never opens sembast, whatever the reason and whether or not the move had finished: after
   a complete move the old file holds older data than the new store, and working in it would lose
   that work at the next good launch.
@@ -377,7 +377,7 @@ and `tool/web_migration_tabs.mjs`, which uses real tabs). The rules above are th
 differs is where the old data is and who else can touch it:
 
 - **There are no files.** Both databases are IndexedDB databases, by name. The old one is
-  sembast_web's, version 2, and the tabs of the *previous release* hold it open and do not let go
+  sembast_web's, version 2, and the tabs of the _previous release_ hold it open and do not let go
   (sembast_web ignores `versionchange`; verified in Chromium). So **the move starts by shutting
   them out**: it opens the old database at version 3, which waits until every such tab has closed
   it - the "Updating storage" screen says why (`fl.storage.waiting`) - and after which the previous
@@ -447,7 +447,7 @@ differs is where the old data is and who else can touch it:
   data has moved has a store the older builds do not know and an old database that is shut away
   from them (`VersionError`): they would see a blank page. Roll forward only; a fault in this
   release is mended by a newer release. This is in the release checklist (see Releasing).
-- **Not verified:** what a *reloaded* tab of the previous release loads under the app's service
+- **Not verified:** what a _reloaded_ tab of the previous release loads under the app's service
   worker (it may be served the old code from its cache, which would open the database at version 2
   and fail with `VersionError`, which is the safe outcome, or be served the new code).
 
@@ -565,12 +565,12 @@ platform, off the UI isolate: pdfrx's background isolate on Android, iOS, macOS,
 a Web Worker on the web (`lib/engines/pdf_engine.dart`). What is downloaded to build it - nothing
 at run time:
 
-| What | Where from | When | Licence |
-| --- | --- | --- | --- |
-| PDFium chromium/8125 (Android, Linux, Windows) | github.com/bblanchon/pdfium-binaries, checked against the hashes `pdfium_dart` pins | `pdfium_dart`'s build hook, on every build and `flutter test` | PDFium BSD-3-Clause / Apache-2.0; the build MIT; the libraries in it below |
-| PDFium's XCFramework chromium/8125 (iOS, macOS) | github.com/espresso3389/pdfium-xcframework | `pdfium_flutter`'s pod, at `pod install` | the same |
-| `pdfium.wasm`, `pdfium_worker.js`, `pdfium_client.js` (web, 5.2 MB) | inside the pdfrx package from pub.dev, served from the app's own origin | with the packages | PDFium's (as above, plus Emscripten's runtime, MIT); the scripts pdfrx's MIT |
-| pdfrx, pdfrx_engine, pdfium_dart, pdfium_flutter | pub.dev | with the packages | MIT |
+| What                                                                | Where from                                                                          | When                                                          | Licence                                                                      |
+| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| PDFium chromium/8125 (Android, Linux, Windows)                      | github.com/bblanchon/pdfium-binaries, checked against the hashes `pdfium_dart` pins | `pdfium_dart`'s build hook, on every build and `flutter test` | PDFium BSD-3-Clause / Apache-2.0; the build MIT; the libraries in it below   |
+| PDFium's XCFramework chromium/8125 (iOS, macOS)                     | github.com/espresso3389/pdfium-xcframework                                          | `pdfium_flutter`'s pod, at `pod install`                      | the same                                                                     |
+| `pdfium.wasm`, `pdfium_worker.js`, `pdfium_client.js` (web, 5.2 MB) | inside the pdfrx package from pub.dev, served from the app's own origin             | with the packages                                             | PDFium's (as above, plus Emscripten's runtime, MIT); the scripts pdfrx's MIT |
+| pdfrx, pdfrx_engine, pdfium_dart, pdfium_flutter                    | pub.dev                                                                             | with the packages                                             | MIT                                                                          |
 
 The libraries built into PDFium, each notice on the app's licence page (copied from the pinned
 archive into `assets/licences/pdfium/`, registered by `lib/engines/pdf_licences.dart`): Abseil
@@ -643,15 +643,15 @@ an Intel Mac does not list "On this device" (the app checks the processor and ne
 
 What is downloaded to build or run it - every binary from Microsoft, pinned:
 
-| What | Where from | When | Licence |
-| --- | --- | --- | --- |
-| `libonnxruntime.so` 1.31.1 (Linux x64 / arm64) | github.com/microsoft/onnxruntime releases, `onnxruntime-linux-{x64,aarch64}-1.31.1.tgz`, SHA-256 `c849e36a…bdc9` / `5317505e…0c78` (the same library as NuGet `Microsoft.ML.OnnxRuntime` 1.31.1) | `linux/onnxruntime.cmake`, at `flutter build linux` (cached in `~/.cache/dudko-agents/onnxruntime`) | MIT; ThirdPartyNotices |
-| `onnxruntime.dll` 1.31.1 (Windows x64 / arm64) | the same releases, `onnxruntime-win-{x64,arm64}-1.31.1.zip`, SHA-256 `5869e26b…4b2c` / `817f4129…143f7f` | `windows/onnxruntime.cmake`, at `flutter build windows` | MIT; ThirdPartyNotices |
-| `onnxruntime.xcframework` 1.31.1, the static library of the device's or the simulator's slice (iOS) | NuGet `Microsoft.ML.OnnxRuntime` 1.31.1 from api.nuget.org (159,626,394 bytes, SHA-256 `6871ccbc…7c679a`; NuGet's own SHA-512 of it matches), its `runtimes/ios/native/onnxruntime.xcframework.zip` (SHA-256 `d871ff5f…a3a4`), each slice pinned too | `tool/ort_apple.sh`, Runner's build phase "ONNX Runtime", at `flutter build ios`; linked into the app (`ios/Flutter/OnnxRuntime.xcconfig`) | MIT; ThirdPartyNotices |
-| `libonnxruntime.dylib` 1.31.1 (macOS, Apple silicon) | the same NuGet package, `runtimes/osx-arm64/native/` (SHA-256 `2685dc29…6fdc`) | `tool/ort_apple.sh`, at `flutter build macos`; copied into the app's `Frameworks/` and signed with the app's identity | MIT; ThirdPartyNotices |
-| `onnxruntime-android` 1.31.1 AAR (Android) | Maven Central `com.microsoft.onnxruntime:onnxruntime-android`, SHA-256 `d4d50660…7b49` checked by `checkOnnxRuntime` | Gradle, at `flutter build apk` | MIT; ThirdPartyNotices |
-| `ort.wasm.bundle.min.mjs`, `ort-wasm-simd-threaded.wasm` (web, 3.8 MB gzipped) | npm `onnxruntime-web` 1.31.0-dev.20260914-8d85527a0 - the app's own pinned dependency, nothing new downloaded - copied by `tool/ort_worker.mjs` (each file's SHA-256 pinned) into `web/ort/`, served from the site's own origin, loaded only when the model first runs | with `pnpm install` | MIT |
-| multilingual-e5-small (the four files above) | huggingface.co, revision-pinned, SHA-256 | at run time, only on your request | MIT |
+| What                                                                                                | Where from                                                                                                                                                                                                                                                             | When                                                                                                                                       | Licence                |
+| --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------- |
+| `libonnxruntime.so` 1.31.1 (Linux x64 / arm64)                                                      | github.com/microsoft/onnxruntime releases, `onnxruntime-linux-{x64,aarch64}-1.31.1.tgz`, SHA-256 `c849e36a…bdc9` / `5317505e…0c78` (the same library as NuGet `Microsoft.ML.OnnxRuntime` 1.31.1)                                                                       | `linux/onnxruntime.cmake`, at `flutter build linux` (cached in `~/.cache/dudko-agents/onnxruntime`)                                        | MIT; ThirdPartyNotices |
+| `onnxruntime.dll` 1.31.1 (Windows x64 / arm64)                                                      | the same releases, `onnxruntime-win-{x64,arm64}-1.31.1.zip`, SHA-256 `5869e26b…4b2c` / `817f4129…143f7f`                                                                                                                                                               | `windows/onnxruntime.cmake`, at `flutter build windows`                                                                                    | MIT; ThirdPartyNotices |
+| `onnxruntime.xcframework` 1.31.1, the static library of the device's or the simulator's slice (iOS) | NuGet `Microsoft.ML.OnnxRuntime` 1.31.1 from api.nuget.org (159,626,394 bytes, SHA-256 `6871ccbc…7c679a`; NuGet's own SHA-512 of it matches), its `runtimes/ios/native/onnxruntime.xcframework.zip` (SHA-256 `d871ff5f…a3a4`), each slice pinned too                   | `tool/ort_apple.sh`, Runner's build phase "ONNX Runtime", at `flutter build ios`; linked into the app (`ios/Flutter/OnnxRuntime.xcconfig`) | MIT; ThirdPartyNotices |
+| `libonnxruntime.dylib` 1.31.1 (macOS, Apple silicon)                                                | the same NuGet package, `runtimes/osx-arm64/native/` (SHA-256 `2685dc29…6fdc`)                                                                                                                                                                                         | `tool/ort_apple.sh`, at `flutter build macos`; copied into the app's `Frameworks/` and signed with the app's identity                      | MIT; ThirdPartyNotices |
+| `onnxruntime-android` 1.31.1 AAR (Android)                                                          | Maven Central `com.microsoft.onnxruntime:onnxruntime-android`, SHA-256 `d4d50660…7b49` checked by `checkOnnxRuntime`                                                                                                                                                   | Gradle, at `flutter build apk`                                                                                                             | MIT; ThirdPartyNotices |
+| `ort.wasm.bundle.min.mjs`, `ort-wasm-simd-threaded.wasm` (web, 3.8 MB gzipped)                      | npm `onnxruntime-web` 1.31.0-dev.20260914-8d85527a0 - the app's own pinned dependency, nothing new downloaded - copied by `tool/ort_worker.mjs` (each file's SHA-256 pinned) into `web/ort/`, served from the site's own origin, loaded only when the model first runs | with `pnpm install`                                                                                                                        | MIT                    |
+| multilingual-e5-small (the four files above)                                                        | huggingface.co, revision-pinned, SHA-256                                                                                                                                                                                                                               | at run time, only on your request                                                                                                          | MIT                    |
 
 ONNX Runtime's LICENSE and ThirdPartyNotices.txt (copied from the NuGet package) are on the app's
 licence page (`lib/search/device/licences.dart`, `assets/licences/onnxruntime/`); the model's
@@ -663,22 +663,23 @@ initializer in its manifest and opens the native library itself, telemetry off.
 iOS libraries of 1.31.1 carry its 1DS telemetry client: creating the runtime's environment starts
 an uploader to `mobile.events.data.microsoft.com`, queues a "ProcessInfo" event (OS, CPU, memory,
 whether it runs in a container) and keeps a device id under `~/.cache/Microsoft/DeveloperTools/`
+
 - before `DisableTelemetryEvents` can be called on that environment. The one full opt-out is the
-process's environment variable `ORT_DISABLE_TELEMETRY=1` (`core/platform/telemetry_1ds.cc`,
-`telemetry_environment.h` at v1.31.1): `ort_ffi.dart`'s `disableOrtTelemetry` sets it through the
-C library inside `OrtLibrary.open`, the one place the library is opened (in the engine's isolate),
-before `DynamicLibrary.open` (on iOS, where the library is linked into the app, before its first
-symbol is looked up: the client starts with the environment, not with the process), and refuses
-to go on when it did not take; `DisableTelemetryEvents`
-is called as well. `test/ort_telemetry_test.dart` holds it (mutation-checked). Measured on Linux
-x64 with a real inference, every proxy pointed at a local sink and `strace -e connect`: without
-the opt-out the process connected to `mobile.events.data.microsoft.com:443` four times within a
-minute and wrote that device id; with it, no connection to Microsoft and no file. Android's
-library has the same client but needs a Java HTTP client that only the AAR's initializer (removed
-above) sets up; the variable is set there too. Windows' DLL has no 1DS client (no collector
-address, no WinHTTP / WinINet / socket imports: only ETW's TraceLogging provider, which stays on
-the machine). onnxruntime-web has no telemetry (its only `fetch` loads its own files, which the
-worker hands it instead).
+  process's environment variable `ORT_DISABLE_TELEMETRY=1` (`core/platform/telemetry_1ds.cc`,
+  `telemetry_environment.h` at v1.31.1): `ort_ffi.dart`'s `disableOrtTelemetry` sets it through the
+  C library inside `OrtLibrary.open`, the one place the library is opened (in the engine's isolate),
+  before `DynamicLibrary.open` (on iOS, where the library is linked into the app, before its first
+  symbol is looked up: the client starts with the environment, not with the process), and refuses
+  to go on when it did not take; `DisableTelemetryEvents`
+  is called as well. `test/ort_telemetry_test.dart` holds it (mutation-checked). Measured on Linux
+  x64 with a real inference, every proxy pointed at a local sink and `strace -e connect`: without
+  the opt-out the process connected to `mobile.events.data.microsoft.com:443` four times within a
+  minute and wrote that device id; with it, no connection to Microsoft and no file. Android's
+  library has the same client but needs a Java HTTP client that only the AAR's initializer (removed
+  above) sets up; the variable is set there too. Windows' DLL has no 1DS client (no collector
+  address, no WinHTTP / WinINet / socket imports: only ETW's TraceLogging provider, which stays on
+  the machine). onnxruntime-web has no telemetry (its only `fetch` loads its own files, which the
+  worker hands it instead).
 
 **Graphics chip and accelerators off the web** (`lib/ondevice/accelerator.dart`): automatic, no
 setting. A model's part is opened first on an execution provider that Microsoft's library of the
@@ -686,14 +687,14 @@ platform already carries - nothing new is downloaded or pinned - and on the CPU 
 provider does not load, does not take the graph or fails a run (the run is made again on the CPU,
 and the part stays there): the feature never fails for it. Telemetry stays off as above.
 
-| Model (part) | iOS / macOS | Android | Linux / Windows |
-| --- | --- | --- | --- |
-| multilingual-e5-small | CoreML, CPU and GPU (its float16 weights) | CPU (8-bit) | CPU (8-bit) |
-| mDeBERTa-v3 XNLI (Decisions) | CPU | CPU | CPU |
-| LCM-Dreamshaper v7: text encoder, UNet | CPU | CPU | CPU |
-| LCM-Dreamshaper v7: VAE decoder | CoreML, CPU and GPU | XNNPACK | CPU |
-| SANA-Sprint 0.6B (computers only) | CPU (macOS) | - | CPU |
-| speech to text, voices | CPU | CPU | CPU |
+| Model (part)                           | iOS / macOS                               | Android     | Linux / Windows |
+| -------------------------------------- | ----------------------------------------- | ----------- | --------------- |
+| multilingual-e5-small                  | CoreML, CPU and GPU (its float16 weights) | CPU (8-bit) | CPU (8-bit)     |
+| mDeBERTa-v3 XNLI (Decisions)           | CPU                                       | CPU         | CPU             |
+| LCM-Dreamshaper v7: text encoder, UNet | CPU                                       | CPU         | CPU             |
+| LCM-Dreamshaper v7: VAE decoder        | CoreML, CPU and GPU                       | XNNPACK     | CPU             |
+| SANA-Sprint 0.6B (computers only)      | CPU (macOS)                               | -           | CPU             |
+| speech to text, voices                 | CPU                                       | CPU         | CPU             |
 
 Why so:
 
@@ -800,12 +801,12 @@ The app's four models, every one listed on every platform with where it runs - "
 device" under "On this device" in Images' Provider; one that does not run here is shown with why
 (`lib/pictures/picture_catalog.dart`, `pictureFit`):
 
-| Model | Web build | macOS / Linux / Windows | Android / iOS |
-| --- | --- | --- | --- |
-| Janus-Pro-1B (DeepSeek Model License), 384 px, 1.5 GB | WebGPU | web build only | web build only |
-| LCM-Dreamshaper v7 (CreativeML OpenRAIL-M), 512 px, 1.4 GB | processor (WebAssembly) | processor (ONNX Runtime); the decoder on CoreML on macOS | processor (ONNX Runtime); the decoder on CoreML (iOS) / XNNPACK (Android) |
-| FLUX.2 klein 4B (Apache-2.0), 512 px, 6.1 GB | WebGPU with shader-f16 | web build only | web build only |
-| SANA-Sprint 0.6B (Apache-2.0; its text encoder under Gemma's terms), 1024 px, 3 GB | WebGPU with shader-f16 | processor (ONNX Runtime), about 6 GB of memory | computers only |
+| Model                                                                              | Web build               | macOS / Linux / Windows                                  | Android / iOS                                                             |
+| ---------------------------------------------------------------------------------- | ----------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Janus-Pro-1B (DeepSeek Model License), 384 px, 1.5 GB                              | WebGPU                  | web build only                                           | web build only                                                            |
+| LCM-Dreamshaper v7 (CreativeML OpenRAIL-M), 512 px, 1.4 GB                         | processor (WebAssembly) | processor (ONNX Runtime); the decoder on CoreML on macOS | processor (ONNX Runtime); the decoder on CoreML (iOS) / XNNPACK (Android) |
+| FLUX.2 klein 4B (Apache-2.0), 512 px, 6.1 GB                                       | WebGPU with shader-f16  | web build only                                           | web build only                                                            |
+| SANA-Sprint 0.6B (Apache-2.0; its text encoder under Gemma's terms), 1024 px, 3 GB | WebGPU with shader-f16  | processor (ONNX Runtime), about 6 GB of memory           | computers only                                                            |
 
 On the web the three graphics-chip models run on the web app's OWN code - its `flux.ts`, `sana.ts`
 and transformers.js on onnxruntime-web's WebGPU build - bundled by `tool/picture_worker.mjs` into
@@ -972,20 +973,20 @@ licence of the MODEL (the engine's licences are below), and pinned by the reposi
 file's SHA-256 and its exact size - the hub's own record of that file (`lib/device_models.dart`).
 "Needs" is the least memory a phone or tablet / a computer should have for it (below):
 
-| Model | File | Size | Needs (phone / computer) | Licence (the model card) | Tool call seen in CI | Commit |
-| --- | --- | --- | --- | --- | --- | --- |
-| [Phi-4 mini Instruct](https://huggingface.co/unsloth/Phi-4-mini-instruct-GGUF) | `Phi-4-mini-instruct-Q4_K_M.gguf` | 2.5 GB | 8 / 6 GB | [MIT](https://huggingface.co/microsoft/Phi-4-mini-instruct/blob/main/LICENSE) | itself (the job's default) | `78eb92a4` |
-| [Qwen3 4B Instruct 2507](https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF) | `Qwen3-4B-Instruct-2507-Q4_K_M.gguf` | 2.5 GB | 8 / 6 GB | [Apache-2.0](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507/blob/main/LICENSE) | [itself](https://github.com/dudko-dev/agents/actions/runs/50030496798) | `a06e946b` |
-| [Qwen3 30B-A3B Instruct 2507](https://huggingface.co/unsloth/Qwen3-30B-A3B-Instruct-2507-GGUF) | `Qwen3-30B-A3B-Instruct-2507-Q4_K_M.gguf` | 18.6 GB | 44 / 29 GB | [Apache-2.0](https://huggingface.co/Qwen/Qwen3-30B-A3B-Instruct-2507/blob/main/LICENSE) | through Qwen3 4B Instruct 2507 | `eea7b2be` |
-| [Gemma 3 4B](https://huggingface.co/unsloth/gemma-3-4b-it-GGUF) | `gemma-3-4b-it-Q4_K_M.gguf` | 2.5 GB | 8 / 6 GB | [Gemma Terms of Use](https://ai.google.dev/gemma/terms) | [itself](https://github.com/dudko-dev/agents/actions/runs/50030506019) | `5a3566e7` |
-| [Gemma 3 12B](https://huggingface.co/unsloth/gemma-3-12b-it-GGUF) | `gemma-3-12b-it-Q4_K_M.gguf` | 7.3 GB | 19 / 13 GB | [Gemma Terms of Use](https://ai.google.dev/gemma/terms) | [itself](https://github.com/dudko-dev/agents/actions/runs/50030567330) | `d15e4c7d` |
-| [Gemma 3 27B](https://huggingface.co/unsloth/gemma-3-27b-it-GGUF) | `gemma-3-27b-it-Q4_K_M.gguf` | 16.5 GB | 39 / 26 GB | [Gemma Terms of Use](https://ai.google.dev/gemma/terms) | through Gemma 3 12B | `7cd0121f` |
-| [Qwen2.5 7B Instruct](https://huggingface.co/bartowski/Qwen2.5-7B-Instruct-GGUF) | `Qwen2.5-7B-Instruct-Q4_K_M.gguf` | 4.7 GB | 13 / 9 GB | [Apache-2.0](https://huggingface.co/Qwen/Qwen2.5-7B-Instruct/blob/main/LICENSE) | [itself](https://github.com/dudko-dev/agents/actions/runs/50030524286) | `8911e8a4` |
-| [Qwen2.5 14B Instruct](https://huggingface.co/bartowski/Qwen2.5-14B-Instruct-GGUF) | `Qwen2.5-14B-Instruct-Q4_K_M.gguf` | 9.0 GB | 23 / 15 GB | [Apache-2.0](https://huggingface.co/Qwen/Qwen2.5-14B-Instruct/blob/main/LICENSE) | through Qwen2.5 7B Instruct | `05244aa5` |
-| [Qwen2.5 32B Instruct](https://huggingface.co/bartowski/Qwen2.5-32B-Instruct-GGUF) | `Qwen2.5-32B-Instruct-Q4_K_M.gguf` | 19.9 GB | 47 / 31 GB | [Apache-2.0](https://huggingface.co/Qwen/Qwen2.5-32B-Instruct/blob/main/LICENSE) | through Qwen2.5 7B Instruct | `2116cbb3` |
-| [Llama 3.1 8B Instruct](https://huggingface.co/bartowski/Meta-Llama-3.1-8B-Instruct-GGUF) | `Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf` | 4.9 GB | 13 / 9 GB | [Llama 3.1 Community License](https://www.llama.com/llama3_1/license/) | [itself](https://github.com/dudko-dev/agents/actions/runs/50030535763) | `bf5b95e9` |
-| [Mistral 7B Instruct v0.3](https://huggingface.co/bartowski/Mistral-7B-Instruct-v0.3-GGUF) | `Mistral-7B-Instruct-v0.3-Q4_K_M.gguf` | 4.4 GB | 12 / 8 GB | [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) | [itself](https://github.com/dudko-dev/agents/actions/runs/50030515073) | `61fd4167` |
-| [Ministral 8B Instruct 2410](https://huggingface.co/bartowski/Ministral-8B-Instruct-2410-GGUF) | `Ministral-8B-Instruct-2410-Q4_K_M.gguf` | 4.9 GB | 13 / 9 GB | [Mistral Research License](https://mistral.ai/licenses/MRL-0.1.md) | [itself](https://github.com/dudko-dev/agents/actions/runs/50030546450) | `b4e2ea74` |
+| Model                                                                                          | File                                      | Size    | Needs (phone / computer) | Licence (the model card)                                                                | Tool call seen in CI                                                   | Commit     |
+| ---------------------------------------------------------------------------------------------- | ----------------------------------------- | ------- | ------------------------ | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ---------- |
+| [Phi-4 mini Instruct](https://huggingface.co/unsloth/Phi-4-mini-instruct-GGUF)                 | `Phi-4-mini-instruct-Q4_K_M.gguf`         | 2.5 GB  | 8 / 6 GB                 | [MIT](https://huggingface.co/microsoft/Phi-4-mini-instruct/blob/main/LICENSE)           | itself (the job's default)                                             | `78eb92a4` |
+| [Qwen3 4B Instruct 2507](https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF)           | `Qwen3-4B-Instruct-2507-Q4_K_M.gguf`      | 2.5 GB  | 8 / 6 GB                 | [Apache-2.0](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507/blob/main/LICENSE)      | [itself](https://github.com/dudko-dev/agents/actions/runs/50030496798) | `a06e946b` |
+| [Qwen3 30B-A3B Instruct 2507](https://huggingface.co/unsloth/Qwen3-30B-A3B-Instruct-2507-GGUF) | `Qwen3-30B-A3B-Instruct-2507-Q4_K_M.gguf` | 18.6 GB | 44 / 29 GB               | [Apache-2.0](https://huggingface.co/Qwen/Qwen3-30B-A3B-Instruct-2507/blob/main/LICENSE) | through Qwen3 4B Instruct 2507                                         | `eea7b2be` |
+| [Gemma 3 4B](https://huggingface.co/unsloth/gemma-3-4b-it-GGUF)                                | `gemma-3-4b-it-Q4_K_M.gguf`               | 2.5 GB  | 8 / 6 GB                 | [Gemma Terms of Use](https://ai.google.dev/gemma/terms)                                 | [itself](https://github.com/dudko-dev/agents/actions/runs/50030506019) | `5a3566e7` |
+| [Gemma 3 12B](https://huggingface.co/unsloth/gemma-3-12b-it-GGUF)                              | `gemma-3-12b-it-Q4_K_M.gguf`              | 7.3 GB  | 19 / 13 GB               | [Gemma Terms of Use](https://ai.google.dev/gemma/terms)                                 | [itself](https://github.com/dudko-dev/agents/actions/runs/50030567330) | `d15e4c7d` |
+| [Gemma 3 27B](https://huggingface.co/unsloth/gemma-3-27b-it-GGUF)                              | `gemma-3-27b-it-Q4_K_M.gguf`              | 16.5 GB | 39 / 26 GB               | [Gemma Terms of Use](https://ai.google.dev/gemma/terms)                                 | through Gemma 3 12B                                                    | `7cd0121f` |
+| [Qwen2.5 7B Instruct](https://huggingface.co/bartowski/Qwen2.5-7B-Instruct-GGUF)               | `Qwen2.5-7B-Instruct-Q4_K_M.gguf`         | 4.7 GB  | 13 / 9 GB                | [Apache-2.0](https://huggingface.co/Qwen/Qwen2.5-7B-Instruct/blob/main/LICENSE)         | [itself](https://github.com/dudko-dev/agents/actions/runs/50030524286) | `8911e8a4` |
+| [Qwen2.5 14B Instruct](https://huggingface.co/bartowski/Qwen2.5-14B-Instruct-GGUF)             | `Qwen2.5-14B-Instruct-Q4_K_M.gguf`        | 9.0 GB  | 23 / 15 GB               | [Apache-2.0](https://huggingface.co/Qwen/Qwen2.5-14B-Instruct/blob/main/LICENSE)        | through Qwen2.5 7B Instruct                                            | `05244aa5` |
+| [Qwen2.5 32B Instruct](https://huggingface.co/bartowski/Qwen2.5-32B-Instruct-GGUF)             | `Qwen2.5-32B-Instruct-Q4_K_M.gguf`        | 19.9 GB | 47 / 31 GB               | [Apache-2.0](https://huggingface.co/Qwen/Qwen2.5-32B-Instruct/blob/main/LICENSE)        | through Qwen2.5 7B Instruct                                            | `2116cbb3` |
+| [Llama 3.1 8B Instruct](https://huggingface.co/bartowski/Meta-Llama-3.1-8B-Instruct-GGUF)      | `Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf`  | 4.9 GB  | 13 / 9 GB                | [Llama 3.1 Community License](https://www.llama.com/llama3_1/license/)                  | [itself](https://github.com/dudko-dev/agents/actions/runs/50030535763) | `bf5b95e9` |
+| [Mistral 7B Instruct v0.3](https://huggingface.co/bartowski/Mistral-7B-Instruct-v0.3-GGUF)     | `Mistral-7B-Instruct-v0.3-Q4_K_M.gguf`    | 4.4 GB  | 12 / 8 GB                | [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0)                               | [itself](https://github.com/dudko-dev/agents/actions/runs/50030515073) | `61fd4167` |
+| [Ministral 8B Instruct 2410](https://huggingface.co/bartowski/Ministral-8B-Instruct-2410-GGUF) | `Ministral-8B-Instruct-2410-Q4_K_M.gguf`  | 4.9 GB  | 13 / 9 GB                | [Mistral Research License](https://mistral.ai/licenses/MRL-0.1.md)                      | [itself](https://github.com/dudko-dev/agents/actions/runs/50030546450) | `b4e2ea74` |
 
 **How a model gets on the list.** An agent drives its tools through the core's prompted mode, and
 a model under about 4B parameters often does not manage it, so none is offered. Above that the
@@ -1126,13 +1127,13 @@ platform packages too) as 16-bit PCM, 16 kHz, mono, streamed into memory and wra
 nothing is written to disk, no encoder is needed, five minutes (the longest; then it is stopped
 and attached) are about 9.6 MB:
 
-| Platform | What records |
-| --- | --- |
-| Web | `record_web`: `getUserMedia` and an AudioWorklet |
-| Android | `record_android`: AudioRecord |
-| iOS, macOS | `record_darwin`: AVAudioEngine |
-| Windows | `record_windows`: Media Foundation |
-| Linux | `record_linux`: PulseAudio's `parecord`, run as a program (`pulseaudio-utils`; without it the start fails and the composer says the microphone could not be used) |
+| Platform   | What records                                                                                                                                                      |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web        | `record_web`: `getUserMedia` and an AudioWorklet                                                                                                                  |
+| Android    | `record_android`: AudioRecord                                                                                                                                     |
+| iOS, macOS | `record_darwin`: AVAudioEngine                                                                                                                                    |
+| Windows    | `record_windows`: Media Foundation                                                                                                                                |
+| Linux      | `record_linux`: PulseAudio's `parecord`, run as a program (`pulseaudio-utils`; without it the start fails and the composer says the microphone could not be used) |
 
 It asks for nothing new: `record_android`'s manifest declares only `RECORD_AUDIO` (already the
 app's), the microphone usage strings and macOS's `audio-input` entitlement are dictation's,
@@ -1190,15 +1191,15 @@ asked (the consent gate has no recipient for it), the text goes into the message
 at a pinned revision, from `https://huggingface.co` only, never bundled, downloaded through the same
 guarded download as search by meaning's model:
 
-| Model | Repository @ revision | Size | Licence |
-| --- | --- | --- | --- |
-| Whisper base (the default) | `onnx-community/whisper-base` @ `27a07b4b…` | 76 MB | Apache-2.0 (OpenAI) |
-| Whisper small | `onnx-community/whisper-small` @ `36050c46…` | 240.2 MB | Apache-2.0 (OpenAI) |
-| Moonshine base (English) | `onnx-community/moonshine-base-ONNX` @ `b1e9b6aa…` | 63.8 MB | MIT (Useful Sensors) |
-| Parakeet CTC 0.6B (English) | `onnx-community/parakeet-ctc-0.6b-ONNX` @ `7df2cab7…` | 584.3 MB | CC-BY-4.0 (NVIDIA) |
-| Parakeet TDT 0.6B v3 (25 European languages, found by itself) | `istupakov/parakeet-tdt-0.6b-v3-onnx` @ `8f23f0c0…` | 639.6 MB | CC-BY-4.0 (NVIDIA) |
-| Canary 1B v2 (25 European languages, told the app's) | `istupakov/canary-1b-v2-onnx` @ `5ebc1520…` | 981.6 MB | CC-BY-4.0 (NVIDIA) |
-| Nemotron 3.5 ASR (35 languages, found by itself) | `jeffpeng3/nemotron-3.5-asr-streaming-0.6b-onnx-int4-dynamic` @ `7382e961…` | 823.7 MB | OpenMDW-1.1 (NVIDIA) |
+| Model                                                         | Repository @ revision                                                       | Size     | Licence              |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------- | -------- | -------------------- |
+| Whisper base (the default)                                    | `onnx-community/whisper-base` @ `27a07b4b…`                                 | 76 MB    | Apache-2.0 (OpenAI)  |
+| Whisper small                                                 | `onnx-community/whisper-small` @ `36050c46…`                                | 240.2 MB | Apache-2.0 (OpenAI)  |
+| Moonshine base (English)                                      | `onnx-community/moonshine-base-ONNX` @ `b1e9b6aa…`                          | 63.8 MB  | MIT (Useful Sensors) |
+| Parakeet CTC 0.6B (English)                                   | `onnx-community/parakeet-ctc-0.6b-ONNX` @ `7df2cab7…`                       | 584.3 MB | CC-BY-4.0 (NVIDIA)   |
+| Parakeet TDT 0.6B v3 (25 European languages, found by itself) | `istupakov/parakeet-tdt-0.6b-v3-onnx` @ `8f23f0c0…`                         | 639.6 MB | CC-BY-4.0 (NVIDIA)   |
+| Canary 1B v2 (25 European languages, told the app's)          | `istupakov/canary-1b-v2-onnx` @ `5ebc1520…`                                 | 981.6 MB | CC-BY-4.0 (NVIDIA)   |
+| Nemotron 3.5 ASR (35 languages, found by itself)              | `jeffpeng3/nemotron-3.5-asr-streaming-0.6b-onnx-int4-dynamic` @ `7382e961…` | 823.7 MB | OpenMDW-1.1 (NVIDIA) |
 
 Every row and every consent names the model's licence and links its text (CC-BY-4.0 at
 creativecommons.org, OpenMDW-1.1 at openmdw.ai, Apache-2.0, MIT - `licenceTexts` in
@@ -1276,12 +1277,12 @@ lexicons from the dataset `hexgrad/misaki` and the G2P fallback from `PeterReid/
 / `_gb`, downloaded with the model that reads phonemes; Delete keeps what another voice model still
 reads):
 
-| Model | Repository @ revision | Size | Licence | Languages, voices |
-| --- | --- | --- | --- | --- |
-| Supertonic 3 | `open-world-group/Supertonic-3-ONNX` @ `0642207f…` | 198.3 MB | OpenRAIL-M (Supertone) | 31 languages, 10 voices |
-| Kokoro-82M | `onnx-community/Kokoro-82M-v1.0-ONNX` @ `1939ad2a…` | 119.8 MB | Apache-2.0 (hexgrad) | English, 28 voices (American, British) |
-| Kitten TTS 2 Mini | `KittenML/kitten-tts-2-mini` @ `8e89ae2a…` | 93.1 MB | Apache-2.0 (KittenML) | English, 11 voices |
-| Phonon 31M | `onnx-community/phonon-31m-en-ONNX` @ `4f0cda7c…` | 160.3 MB | Apache-2.0 (Gradium) | English, 25 voices |
+| Model             | Repository @ revision                               | Size     | Licence                | Languages, voices                      |
+| ----------------- | --------------------------------------------------- | -------- | ---------------------- | -------------------------------------- |
+| Supertonic 3      | `open-world-group/Supertonic-3-ONNX` @ `0642207f…`  | 198.3 MB | OpenRAIL-M (Supertone) | 31 languages, 10 voices                |
+| Kokoro-82M        | `onnx-community/Kokoro-82M-v1.0-ONNX` @ `1939ad2a…` | 119.8 MB | Apache-2.0 (hexgrad)   | English, 28 voices (American, British) |
+| Kitten TTS 2 Mini | `KittenML/kitten-tts-2-mini` @ `8e89ae2a…`          | 93.1 MB  | Apache-2.0 (KittenML)  | English, 11 voices                     |
+| Phonon 31M        | `onnx-community/phonon-31m-en-ONNX` @ `4f0cda7c…`   | 160.3 MB | Apache-2.0 (Gradium)   | English, 25 voices                     |
 
 Each voice file was checked on its own card: Kokoro's English voices, Kitten's voice packs, Phonon's
 (`gradium/phonon-voices`) are Apache-2.0, Supertonic's ten are in its repository under its
@@ -1310,13 +1311,13 @@ web worker has not run these models in a browser yet.
 
 What reads and plays, per platform:
 
-| Platform | The device's voices | A provider's voice is played by |
-| --- | --- | --- |
-| Web | the browser's `speechSynthesis` (no package) | `audioplayers_web` (an `<audio>` element) |
-| Android | `flutter_tts` (the system's TextToSpeech) | `audioplayers` (MediaPlayer) |
-| iOS, macOS | `flutter_tts` (AVSpeechSynthesizer) | `audioplayers` (AVPlayer) |
-| Windows | `flutter_tts` (WinRT SpeechSynthesizer) | `audioplayers` (Media Foundation) |
-| Linux | `spd-say` (speech-dispatcher), run as a program when it is on `PATH` | `audioplayers` (GStreamer) |
+| Platform   | The device's voices                                                  | A provider's voice is played by           |
+| ---------- | -------------------------------------------------------------------- | ----------------------------------------- |
+| Web        | the browser's `speechSynthesis` (no package)                         | `audioplayers_web` (an `<audio>` element) |
+| Android    | `flutter_tts` (the system's TextToSpeech)                            | `audioplayers` (MediaPlayer)              |
+| iOS, macOS | `flutter_tts` (AVSpeechSynthesizer)                                  | `audioplayers` (AVPlayer)                 |
+| Windows    | `flutter_tts` (WinRT SpeechSynthesizer)                              | `audioplayers` (Media Foundation)         |
+| Linux      | `spd-say` (speech-dispatcher), run as a program when it is on `PATH` | `audioplayers` (GStreamer)                |
 
 On Linux `flutter_tts` has no implementation, so the device's voices are speech-dispatcher's,
 through its `spd-say` command (`lib/engines/spd_say.dart`: the text always after `--`, a language
@@ -1332,7 +1333,7 @@ What the platforms need for it (already in this app):
   `<intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>` (Android 11+; not a
   permission). Neither plugin adds a permission.
 - Linux build: the GStreamer development packages (`libgstreamer1.0-dev
-  libgstreamer-plugins-base1.0-dev`), in CI's apt line. GStreamer (LGPL) is a system library,
+libgstreamer-plugins-base1.0-dev`), in CI's apt line. GStreamer (LGPL) is a system library,
   linked dynamically; nothing of it is in the app.
 - Windows build: `flutter_tts` fetches CppWinRT (MIT) through NuGet at build time.
 
@@ -1469,12 +1470,12 @@ workflow; an optional build number, the run number otherwise). It makes no GitHu
 tag. Each job builds with `STORE=true` and uploads only when its secrets are set; without them it
 builds what it can, keeps it as the run's artifact and says the upload was skipped.
 
-| Job | Result | Upload, when the secrets are set |
-| --- | --- | --- |
-| Android | the App Bundle (`.aab`), an artifact | Google Play, the internal track (a draft release) |
-| iOS | the signed `.ipa`, an artifact (unsigned build without the signing secrets) | App Store Connect (TestFlight) |
-| macOS | the signed `.pkg`, an artifact (unsigned build without the signing secrets) | App Store Connect (TestFlight) |
-| Linux, Windows | the release bundles, artifacts (not STORE) | - |
+| Job            | Result                                                                      | Upload, when the secrets are set                  |
+| -------------- | --------------------------------------------------------------------------- | ------------------------------------------------- |
+| Android        | the App Bundle (`.aab`), an artifact                                        | Google Play, the internal track (a draft release) |
+| iOS            | the signed `.ipa`, an artifact (unsigned build without the signing secrets) | App Store Connect (TestFlight)                    |
+| macOS          | the signed `.pkg`, an artifact (unsigned build without the signing secrets) | App Store Connect (TestFlight)                    |
+| Linux, Windows | the release bundles, artifacts (not STORE)                                  | -                                                 |
 
 **Release checklist (web).** Once the web release with the storage switch (the one whose
 `lib/storage/start_web.dart` opens the IndexedDB store) is deployed, **the web app must not be
@@ -1493,23 +1494,23 @@ old tab loads under the service worker is not verified here.
 
 The repository's secrets (Settings → Secrets and variables → Actions):
 
-| Secret | What it is |
-| --- | --- |
-| `ANDROID_KEYSTORE_BASE64` | the upload keystore, base64 |
-| `ANDROID_KEYSTORE_PASSWORD` | its password |
-| `ANDROID_KEY_ALIAS` | the key's alias (`upload` below) |
-| `ANDROID_KEY_PASSWORD` | the key's password |
-| `PLAY_SERVICE_ACCOUNT_JSON` | a Google Cloud service account's JSON key with release rights in Play Console |
-| `APPLE_TEAM_ID` | the developer team's ID |
-| `APPLE_CERTIFICATE_P12` | the "Apple Distribution" certificate with its private key, `.p12`, base64 |
-| `APPLE_CERTIFICATE_PASSWORD` | that `.p12`'s password |
-| `IOS_PROFILE` | the App Store provisioning profile for `dev.dudko.agent` (`.mobileprovision`), base64 |
-| `MAC_INSTALLER_CERTIFICATE_P12` | the "Mac Installer Distribution" certificate (its legacy name: "3rd Party Mac Developer Installer"), `.p12`, base64 |
-| `MAC_INSTALLER_CERTIFICATE_PASSWORD` | that `.p12`'s password |
-| `MACOS_PROFILE` | the Mac App Store provisioning profile for `dev.dudko.agent` (`.provisionprofile`), base64 |
-| `APP_STORE_CONNECT_API_KEY_P8` | the App Store Connect API key's `.p8` file, its text (the upload only) |
-| `APP_STORE_CONNECT_KEY_ID` | that key's ID |
-| `APP_STORE_CONNECT_ISSUER_ID` | the issuer ID (Users and Access → Integrations) |
+| Secret                               | What it is                                                                                                          |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| `ANDROID_KEYSTORE_BASE64`            | the upload keystore, base64                                                                                         |
+| `ANDROID_KEYSTORE_PASSWORD`          | its password                                                                                                        |
+| `ANDROID_KEY_ALIAS`                  | the key's alias (`upload` below)                                                                                    |
+| `ANDROID_KEY_PASSWORD`               | the key's password                                                                                                  |
+| `PLAY_SERVICE_ACCOUNT_JSON`          | a Google Cloud service account's JSON key with release rights in Play Console                                       |
+| `APPLE_TEAM_ID`                      | the developer team's ID                                                                                             |
+| `APPLE_CERTIFICATE_P12`              | the "Apple Distribution" certificate with its private key, `.p12`, base64                                           |
+| `APPLE_CERTIFICATE_PASSWORD`         | that `.p12`'s password                                                                                              |
+| `IOS_PROFILE`                        | the App Store provisioning profile for `dev.dudko.agent` (`.mobileprovision`), base64                               |
+| `MAC_INSTALLER_CERTIFICATE_P12`      | the "Mac Installer Distribution" certificate (its legacy name: "3rd Party Mac Developer Installer"), `.p12`, base64 |
+| `MAC_INSTALLER_CERTIFICATE_PASSWORD` | that `.p12`'s password                                                                                              |
+| `MACOS_PROFILE`                      | the Mac App Store provisioning profile for `dev.dudko.agent` (`.provisionprofile`), base64                          |
+| `APP_STORE_CONNECT_API_KEY_P8`       | the App Store Connect API key's `.p8` file, its text (the upload only)                                              |
+| `APP_STORE_CONNECT_KEY_ID`           | that key's ID                                                                                                       |
+| `APP_STORE_CONNECT_ISSUER_ID`        | the issuer ID (Users and Access → Integrations)                                                                     |
 
 **The Android upload key** (once; keep the file and the passwords outside the repository - Play App
 Signing holds the key that signs what people install):

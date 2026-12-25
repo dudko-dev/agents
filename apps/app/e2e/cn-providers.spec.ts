@@ -223,8 +223,6 @@ test('Qwen and Kimi: the region is where the key goes - and only there; the tier
     .getByRole('button', { name: 'Use for the chat' })
     .click()
   await page.getByRole('button', { name: 'Back to the chat' }).click()
-  await page.getByRole('button', { name: 'Auto across providers' }).click()
-  await page.getByRole('menuitemradio', { name: /^Auto(?! across)/ }).click()
   await expect(page.locator('.awr-tchip__label')).toHaveText('Kimi · Auto')
   await send(page, 'What is the capital of France?')
   await expect(answer(page)).toHaveText('Paris is the capital of France.')

@@ -83,7 +83,12 @@ void main() {
 
   group("'none'", () {
     test('a model that cannot turn thinking off: the lowest effort, no thinking sent', () {
-      for (final id in ['claude-opus-5-5', 'claude-fable-5-1']) {
+      for (final id in [
+        'claude-opus-5-5',
+        'claude-opus-5-6',
+        'claude-sonnet-5-6',
+        'claude-fable-5-1',
+      ]) {
         final b = body(id, reasoning: 'none');
         expect(b.containsKey('thinking'), isFalse, reason: id);
         expect(effortOf(b), 'low', reason: id);
