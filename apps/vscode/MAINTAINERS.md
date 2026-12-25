@@ -322,10 +322,9 @@ chat's text in the file. `node:sqlite` was run in the extension host of VS Code 
 SQLite 3.50), the desktop's and the server's (glibc and musl): the old way is for a host without
 it, and for a container (`keepsChatDatabase`, over `vscode.env.remoteName`: `dev-container`,
 `attached-container`, `k8s-container`, `apple-container`, `exec` - the Dev Containers extension's
-own list). There `globalStorageUri` is under the server's data folder inside the container
+own list - and `codespaces`). There `globalStorageUri` is under the server's data folder inside the container
 (`~/.vscode-server/data/User/globalStorage`), which a rebuild replaces unless the person mounted a
-volume there. `codespaces` uses the database, although GitHub keeps only `/workspaces` over a
-rebuild. Your
+volume there; a codespace keeps only `/workspaces` over a rebuild. Your
 skills (`web-search.test.ts`): an absolute folder read, a relative one skipped. Web search: the
 provider's own tool, only for a provider that has one, never without a key.
 

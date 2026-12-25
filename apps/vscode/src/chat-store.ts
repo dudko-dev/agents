@@ -44,8 +44,10 @@ export interface ChatStore {
   close(): Promise<void>
 }
 
-// The Dev Containers extension's remotes that are inside a container (`vscode.env.remoteName`).
-const IN_CONTAINER = /^(dev-container|attached-container|k8s-container|apple-container|exec)$/
+// The remotes that are inside a container (`vscode.env.remoteName`): the Dev Containers extension's,
+// and a codespace, whose rebuild keeps only `/workspaces`.
+const IN_CONTAINER =
+  /^(dev-container|attached-container|k8s-container|apple-container|exec|codespaces)$/
 
 /**
  * Whether chats go into a database on this remote (`undefined`: a local window). Not in a

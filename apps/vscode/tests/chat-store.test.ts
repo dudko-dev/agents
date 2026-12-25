@@ -520,10 +520,11 @@ test('no node:sqlite: the old way, said by nothing, no file made', async () => {
 })
 
 test('guard: in a container the old way, and no file there: a rebuild would take it', async () => {
-  // The remotes of the Dev Containers extension that are inside a container, and the others.
-  const inside = ['dev-container', 'attached-container', 'k8s-container', 'apple-container', 'exec']
+  // The remotes that are inside a container, and the others.
+  const containers = ['dev-container', 'attached-container', 'k8s-container', 'apple-container']
+  const inside = [...containers, 'exec', 'codespaces']
   for (const name of inside) assert.equal(keepsChatDatabase(name), false, name)
-  for (const name of [undefined, 'ssh-remote', 'wsl', 'codespaces', 'tunnel'])
+  for (const name of [undefined, 'ssh-remote', 'wsl', 'tunnel'])
     assert.equal(keepsChatDatabase(name), true, String(name))
   const dir = await tempDir()
   const w = chatWindow(dir, { open: () => openChatStore(dir, 'dev-container') })
