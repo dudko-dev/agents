@@ -90,20 +90,18 @@ bool isApprovalOfApp(Map<String, Object?> approval, McpAppRef app) {
 }
 
 /// The agent's consent gate for an app's call (`LocalAgentController.approveAppToolCall`).
-typedef AppToolCallGate = Future<void> Function(
-  AppToolCallRequest call, {
-  String? frame,
-  AbortSignal? signal,
-});
+typedef AppToolCallGate =
+    Future<void> Function(AppToolCallRequest call, {String? frame, AbortSignal? signal});
 
 /// The agent's seam for an app's sampling request (`LocalAgentController.sampleForApp`).
-typedef AppSampler = Future<Map<String, Object?>> Function({
-  required String server,
-  required String resourceUri,
-  required Object? params,
-  required Future<bool> Function(AppSamplingView view) approve,
-  AbortSignal? signal,
-});
+typedef AppSampler =
+    Future<Map<String, Object?>> Function({
+      required String server,
+      required String resourceUri,
+      required Object? params,
+      required Future<bool> Function(AppSamplingView view) approve,
+      AbortSignal? signal,
+    });
 
 /// Saves a file the person accepted. Called from their press only.
 typedef AppFileSaver = Future<void> Function(String name, String? mimeType, Uint8List bytes);
