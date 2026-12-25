@@ -42,13 +42,8 @@ const run = async (page: Page) => {
   await page.getByLabel('API key').fill(FAKE_KEY)
   await page.getByRole('button', { name: 'Save key' }).click()
   await expect(page.getByTestId('model-state')).toContainText('✓')
-  // The model is built a moment after the key's ✓: a click before that is refused.
-  await expect(async () => {
-    await page.getByRole('button', { name: 'Run', exact: true }).click()
-    await expect(page.locator('.st-notice').first()).toContainText('started on v1', {
-      timeout: 5_000,
-    })
-  }).toPass()
+  await page.getByRole('button', { name: 'Run', exact: true }).click()
+  await expect(page.locator('.st-notice').first()).toContainText('started on v1')
 }
 
 const status = (page: Page) => page.locator('.awr-presults__status')
@@ -85,15 +80,12 @@ test('Run again from here: with no model to run on, no file is touched', async (
   await expect(page.getByTestId('model-state')).toContainText('✓')
   const notice = page.locator('.st-notice').first()
   const first = await notice.innerText()
-  // Refused, asking nothing, until the model is built.
-  await expect(async () => {
-    await visit.getByRole('button', { name: 'Run again from here' }).click()
-    await expect.poll(() => asked, { timeout: 5_000 }).toBeGreaterThan(0)
-  }).toPass()
+  await visit.getByRole('button', { name: 'Run again from here' }).click()
   await expect(notice).not.toHaveText(first)
   await expect(notice).toContainText('started on v1')
   await expect(status(page)).toHaveText('Finished', { timeout: 60_000 })
   await expect(written(page)).toBeVisible()
+  expect(asked).toBe(1)
 })
 
 test('a store that refuses a write is said, and the run goes on', async ({ page }) => {

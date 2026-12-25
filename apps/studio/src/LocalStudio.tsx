@@ -298,6 +298,7 @@ const ModelPanel = ({
   onSaveKey,
   onRemoveKey,
   ready,
+  built,
   disabled,
   device,
 }: {
@@ -307,6 +308,8 @@ const ModelPanel = ({
   onSaveKey: (p: LocalProvider, key: string) => Promise<void>
   onRemoveKey: (p: LocalProvider) => Promise<void>
   ready: boolean
+  /** The model is built: a Run takes it. */
+  built: boolean
   disabled: boolean
   /** The model on this device (WebLLM): loaded only when the person asks. */
   device: UseWebLLMModelReturn
@@ -335,10 +338,13 @@ const ModelPanel = ({
     >
       <summary className="st-model__summary">
         <span className="st-model__title">Model</span>
-        <span className={`st-model__state${ready ? ' is-ok' : ''}`} data-testid="model-state">
-          {ready
+        <span
+          className={`st-model__state${ready && built ? ' is-ok' : ''}`}
+          data-testid="model-state"
+        >
+          {ready && built
             ? `${choiceLabel(choice)} ✓`
-            : choice.provider === 'device'
+            : ready || choice.provider === 'device'
               ? 'not loaded'
               : 'add a key'}
         </span>
@@ -1077,6 +1083,8 @@ export const LocalStudio = ({
       return
     }
     let alive = true
+    // The model of the choice before is not this one's: a Run now is refused, not run on it.
+    setDefaultModel(undefined)
     void keys
       .getApiKey(credentialRef(choice.provider))
       .then((key) => buildModel(choice, key))
@@ -2474,6 +2482,7 @@ export const LocalStudio = ({
           onSaveKey={saveKey}
           onRemoveKey={removeKey}
           ready={ready}
+          built={defaultModel !== undefined}
           disabled={running}
           device={device}
         />
