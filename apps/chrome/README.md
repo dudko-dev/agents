@@ -140,16 +140,22 @@ snapshots.
   "secret field"), and typing into one asks EVERY time - on an Allow site too - with a card that
   names the field and shows what is typed. A field counts as one when the page marks it
   (`type=password`, `autocomplete` `cc-*` / `one-time-code` / `*-password`) or names it so (password,
-  card number, CVC, PIN, verification code…).
+  card number, CVC, PIN, verification code…). A field the extension cannot see - inside a frame
+  (many payment forms are) or a closed part of the page - counts as one too: the card says it cannot
+  be seen.
 - **The card shows what is real**: before it asks, the agent reads the tab's title and site and the
   element's role and name from the page; the action then runs only if the element is still that
-  one (a page that renames "Add to cart" to "Delete account" after the card gets nothing).
+  one (a page that renames "Add to cart" to "Delete account" after the card gets nothing). A read
+  (the page's text, a picture, the console, the network, its own tools) is held to the same page: a
+  tab that has moved to another since you were asked is not read. A key is pressed only while the
+  focus is still where the card said.
 - **DevTools access** (Settings → Browser → DevTools access; off by default): Chrome
   grants the `debugger` permission at install only - it refuses to let an extension ask for it
   later -, so the extension holds it and uses it only while this switch is on: pictures of background tabs and whole pages, the console, the network,
   the full accessibility tree, and real mouse / keyboard input for canvas apps. **While the agent
   uses it, Chrome shows a bar "Agent by dudko.dev started debugging this browser"**; Cancel on it
-  detaches at once. It detaches when the panel closes and after 5 minutes unused.
+  detaches at once. It detaches when the panels that used it close and after 5 minutes unused. The
+  console and network lists are of one site: they start again when the tab goes to another.
 - **Pictures** of the visible tab are drawn by Chrome for the tab where you opened the panel from
   the toolbar button (`activeTab`); any other tab is drawn through DevTools. The model gets the
   picture once, at most 1568 px on its longer side; the chat shows a small thumbnail.

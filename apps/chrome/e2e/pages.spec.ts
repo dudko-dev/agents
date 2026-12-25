@@ -53,6 +53,22 @@ const openFixture = async (name: string): Promise<{ page: Page; tabId: number }>
   return { page, tabId }
 }
 
+/** One request to the worker, as the panel's tools send it. */
+const asker = (panel: Page) => (op: string, args: Record<string, unknown>) =>
+  panel.evaluate(
+    ([o, a]) => chrome.runtime.sendMessage({ channel: 'dd-agent/browser', v: 1, op: o, args: a }),
+    [op, args] as const,
+  ) as Promise<{ ok: boolean; result?: Record<string, unknown>; error?: string }>
+
+/** A panel with no turn run, and a fixture page with the worker asked about it. */
+const direct = async (fixture: string) => {
+  const opened = await openFixture(fixture)
+  await scripted(ext, () => ({ text: 'Unused.' }))
+  const ask = asker(await openPanel(ext))
+  const doc = async () => (await ask('page_target', { tabId: opened.tabId })).result?.doc
+  return { ...opened, ask, doc }
+}
+
 /** A ref of the snapshot's outline by the element's description, e.g. `button "Add to cart"`. */
 const refIn = (snapshot: unknown, element: string): string => {
   const outline = String((snapshot as { outline?: string }).outline ?? '')
@@ -442,14 +458,9 @@ test('in the page: no typing into a secret field without the person’s allowanc
   const { page, tabId } = await openFixture('form')
   // The provider's listing answers the onboarding's key check; no turn is run.
   await scripted(ext, () => ({ text: 'Unused.' }))
-  const panel = await openPanel(ext)
-  /** One request to the worker, as the panel's tools send it. */
-  const ask = (op: string, args: Record<string, unknown>) =>
-    panel.evaluate(
-      ([o, a]) => chrome.runtime.sendMessage({ channel: 'dd-agent/browser', v: 1, op: o, args: a }),
-      [op, args] as const,
-    ) as Promise<{ ok: boolean; result?: Record<string, unknown>; error?: string }>
-  const snap = await ask('page_snapshot', { tabId, maxChars: 8000 })
+  const ask = asker(await openPanel(ext))
+  const doc0 = (await ask('page_target', { tabId })).result?.doc
+  const snap = await ask('page_snapshot', { tabId, doc: doc0, maxChars: 8000 })
   expect(snap.ok).toBe(true)
   const pw = refIn(snap.result, 'textbox "Password"')
   const add = refIn(snap.result, 'button "Add to cart"')
@@ -484,7 +495,11 @@ test('in the page: no typing into a secret field without the person’s allowanc
   // The tab reloads: a new document. Its snapshot numbers its elements from e1 again - an old
   // ref is refused as a ref of another page, never matched to the new page's element.
   await page.reload()
-  const again = await ask('page_snapshot', { tabId, maxChars: 8000 })
+  // A read the person approved for the page before reads nothing of the new one.
+  const stale = await ask('page_snapshot', { tabId, doc: doc0, maxChars: 8000 })
+  expect(stale.error).toContain('changed since the person was asked')
+  const doc1 = (await ask('page_target', { tabId })).result?.doc
+  const again = await ask('page_snapshot', { tabId, doc: doc1, maxChars: 8000 })
   const addNow = refIn(again.result, 'button "Add to cart"')
   expect(addNow.split('-')[0]).toBe(add.split('-')[0])
   expect(addNow).not.toBe(add)
@@ -496,4 +511,105 @@ test('in the page: no typing into a secret field without the person’s allowanc
   })
   expect(old.error).toContain('no longer shows')
   await expect(page.locator('#result')).toHaveText('Nothing yet')
+})
+
+test('submit presses Enter: a page that sends by itself sends once, a text area never sends its form', async () => {
+  await start()
+  const { page, tabId, ask, doc } = await direct('enter')
+  const snap = await ask('page_snapshot', { tabId, doc: await doc(), maxChars: 8000 })
+  const results: (Record<string, unknown> | undefined)[] = []
+  for (const name of ['Chat message', 'Command', 'Search', 'Comment']) {
+    const element = `textbox ${JSON.stringify(name)}`
+    const typed = await ask('page_act', {
+      tabId,
+      ref: refIn(snap.result, element),
+      action: 'type',
+      expect: element,
+      text: 'hi',
+      submit: true,
+    })
+    expect(typed.error).toBeUndefined()
+    results.push(typed.result)
+  }
+  expect(await page.evaluate(() => (window as unknown as { sent: string[] }).sent)).toEqual([
+    'message by the page',
+    'command by the page',
+    'search form sent',
+  ])
+  // Said to the model where Enter could not send the form.
+  expect(results.map((r) => typeof r?.enter)).toEqual([
+    'undefined',
+    'undefined',
+    'undefined',
+    'string',
+  ])
+})
+
+test('a focus inside a frame or a closed part of the page cannot be seen: treated as a secret field', async () => {
+  await start()
+  const { page, tabId, ask, doc } = await direct('focus')
+  const focused = async () => (await ask('page_focused', { tabId, doc: await doc() })).result
+  expect(await focused()).toEqual({ element: null })
+  // Fields of the page itself, their own inner parts included, are read.
+  for (const id of ['plain', 'day', 'area', 'size']) {
+    await page.locator(`#${id}`).focus()
+    const found = await focused()
+    expect(found?.unseen, id).toBeUndefined()
+    expect(found?.secret, id).toBe(false)
+  }
+  await page.evaluate(() =>
+    (document.getElementById('open') as unknown as { focusInside: () => void }).focusInside(),
+  )
+  expect(await focused()).toMatchObject({ element: 'textbox "Inner"', secret: false })
+  await page.frameLocator('#card').locator('input').focus()
+  expect(await focused()).toMatchObject({ role: 'iframe', unseen: true, secret: true })
+  await page.evaluate(() =>
+    (document.getElementById('pin') as unknown as { focusInside: () => void }).focusInside(),
+  )
+  const closed = await focused()
+  expect(closed).toMatchObject({ role: 'pin-field', unseen: true, secret: true })
+  // Keys go to what had the focus when asked: moved since, nothing is typed.
+  const type = async (focus: { ref: unknown; secret: boolean }) =>
+    ask('cdp_input', {
+      tabId,
+      doc: await doc(),
+      input: { type: 'text', text: '1234', focus },
+    })
+  await page.locator('#plain').focus()
+  const moved = await type({ ref: closed?.ref, secret: true })
+  expect(moved.error).toContain('The focus moved')
+  await expect(page.locator('#plain')).toHaveValue('')
+  const there = await focused()
+  expect((await type({ ref: there?.ref, secret: false })).ok).toBe(true)
+  await expect(page.locator('#plain')).toHaveValue('1234')
+})
+
+test('DevTools: what one site printed and asked for is not read on the next', async () => {
+  await start()
+  // A second site of the same server, by its other name.
+  const other = site.origin.replace('127.0.0.1', 'localhost')
+  await ext.context.route(`${other}/**`, (route) => route.continue())
+  const { page, tabId, ask, doc } = await direct('form')
+  const read = async () => {
+    const at = { tabId, doc: await doc() }
+    const printed = await ask('cdp_console', at)
+    const requests = await ask('cdp_network', at)
+    expect([printed.error, requests.error]).toEqual([undefined, undefined])
+    return JSON.stringify([printed.result?.messages, requests.result?.requests])
+  }
+  await read()
+  await page.evaluate(async () => {
+    console.log('only-of-the-first-site')
+    await fetch('/asked-by-the-first-site')
+  })
+  await expect.poll(read).toContain('only-of-the-first-site')
+  expect(await read()).toContain('asked-by-the-first-site')
+  await page.goto(`${other}/page/form`)
+  await page.evaluate(() => console.log('of-the-second-site'))
+  await expect.poll(read).toContain('of-the-second-site')
+  const second = await read()
+  expect(second).not.toContain('only-of-the-first-site')
+  expect(second).not.toContain('asked-by-the-first-site')
+  // The load that took the tab there is listed: it is the new site's own.
+  expect(second).toContain(`${other}/page/form`)
 })

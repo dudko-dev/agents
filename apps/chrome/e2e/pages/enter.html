@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Enter</title>
+  </head>
+  <body>
+    <!-- Sends by itself on Enter, as chats and search boxes do. -->
+    <form id="chat">
+      <label for="message">Chat message</label>
+      <input id="message" name="message" />
+    </form>
+    <!-- The same, on keypress. -->
+    <form id="old">
+      <label for="command">Command</label>
+      <input id="command" name="command" />
+    </form>
+    <!-- No handler of its own: Enter is the browser's to act on. -->
+    <form id="search">
+      <label for="query">Search</label>
+      <input id="query" name="query" />
+    </form>
+    <!-- Enter adds a line in a text area: it never sends the form. -->
+    <form id="review">
+      <label for="comment">Comment</label>
+      <textarea id="comment" name="comment"></textarea>
+    </form>
+    <script>
+      window.sent = []
+      const byHandler = (id, type) =>
+        document.getElementById(id).addEventListener(type, (e) => {
+          if (e.key !== 'Enter') return
+          e.preventDefault()
+          window.sent.push(id + ' by the page')
+        })
+      byHandler('message', 'keydown')
+      byHandler('command', 'keypress')
+      addEventListener('submit', (e) => {
+        e.preventDefault()
+        window.sent.push(e.target.id + ' form sent')
+      })
+    </script>
+  </body>
+</html>

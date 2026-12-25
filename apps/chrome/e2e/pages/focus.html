@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Focus</title>
+  </head>
+  <body>
+    <label for="plain">Plain</label> <input id="plain" />
+    <label for="day">Day</label> <input id="day" type="date" />
+    <label for="area">Area</label> <textarea id="area"></textarea>
+    <label for="size">Size</label>
+    <select id="size">
+      <option>Small</option>
+    </select>
+    <!-- A payment field in a frame of its own, as payment providers draw theirs. -->
+    <iframe id="card" title="Card" srcdoc="<input aria-label='Number'>"></iframe>
+    <!-- A field inside a closed part of the page. -->
+    <pin-field id="pin"></pin-field>
+    <!-- An open one is read as any other. -->
+    <open-field id="open"></open-field>
+    <script>
+      const define = (name, mode) =>
+        customElements.define(
+          name,
+          class extends HTMLElement {
+            constructor() {
+              super()
+              const root = this.attachShadow({ mode })
+              root.innerHTML = '<input aria-label="Inner">'
+              this.focusInside = () => root.querySelector('input').focus()
+              this.value = () => root.querySelector('input').value
+            }
+          },
+        )
+      define('pin-field', 'closed')
+      define('open-field', 'open')
+    </script>
+  </body>
+</html>

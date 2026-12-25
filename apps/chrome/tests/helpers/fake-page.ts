@@ -107,6 +107,9 @@ export const fakePage = (opts: {
         }
         calls.push(`page ${String(cmd.cmd)}`)
         if (!injected.has(tabId)) return [{ result: { __missing: true } }]
+        // As the page agent does: a command about another document than the one shown is refused.
+        if (cmd.on !== undefined && cmd.on !== (docs.get(tabId) ?? 'doc01'))
+          return [{ result: { error: 'The page changed since the person was asked' } }]
         const answer = opts.pageAgent?.(tabId, cmd) as Record<string, unknown> | undefined
         // The document tag, as the page agent says it, unless the test's agent says otherwise.
         if (cmd.cmd === 'doc' || cmd.cmd === 'viewport')
@@ -138,6 +141,9 @@ export const fakePage = (opts: {
     get debugger() {
       return {
         attach: async ({ tabId }: { tabId: number }) => {
+          // As Chrome: one debugger to a tab.
+          if (attached.has(tabId))
+            throw new Error(`Another debugger is already attached to the tab with id: ${tabId}.`)
           calls.push(`attach ${tabId}`)
           attached.add(tabId)
         },

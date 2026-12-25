@@ -18,6 +18,11 @@ export const ref = z
   .describe('An element ref from page_snapshot, like "e12-k3f9q" (valid for that page only)')
 /** The document the consent card named (`dom.ts` `DOC_TAG`): checked again right before acting. */
 export const doc = z.string().regex(DOC_TAG)
+/**
+ * What had the focus when the person was asked (`page_focused`): its ref (null: nothing) and
+ * whether it was treated as a secret field. Checked again right before the keys are sent.
+ */
+const focus = z.object({ ref: ref.nullable(), secret: z.boolean() }).strict()
 const webUrl = z
   .string()
   .max(2048)
@@ -49,8 +54,9 @@ export const KEYS = [
 export const PAGE_OP_SCHEMAS = {
   /** The tab and, with a ref, the element: what a consent card shows. */
   page_target: z.object({ tabId, ref: ref.optional() }).strict(),
-  page_focused: z.object({ tabId }).strict(),
-  page_snapshot: z.object({ tabId, maxChars: z.number().int().min(500).max(40_000) }).strict(),
+  // Every read, like every action, names the document the person was asked about (`doc`).
+  page_focused: z.object({ tabId, doc }).strict(),
+  page_snapshot: z.object({ tabId, doc, maxChars: z.number().int().min(500).max(40_000) }).strict(),
   page_act: z
     .object({
       tabId,
@@ -67,6 +73,7 @@ export const PAGE_OP_SCHEMAS = {
   page_scroll: z
     .object({
       tabId,
+      doc,
       direction: z.enum(['up', 'down', 'left', 'right', 'top', 'bottom']),
       ref: ref.optional(),
     })
@@ -74,14 +81,15 @@ export const PAGE_OP_SCHEMAS = {
   page_wait: z
     .object({
       tabId,
+      doc,
       text: z.string().min(1).max(200).optional(),
       timeoutMs: z.number().int().min(100).max(15_000),
     })
     .strict(),
   page_navigate: z.object({ tabId, doc, url: webUrl }).strict(),
   page_back: z.object({ tabId, doc }).strict(),
-  page_semantics: z.object({ tabId }).strict(),
-  page_capture: z.object({ tabId, fullPage: z.boolean() }).strict(),
+  page_semantics: z.object({ tabId, doc }).strict(),
+  page_capture: z.object({ tabId, doc, fullPage: z.boolean() }).strict(),
   cdp_input: z
     .object({
       tabId,
@@ -96,9 +104,9 @@ export const PAGE_OP_SCHEMAS = {
             clickCount: z.number().int().min(1).max(3),
           })
           .strict(),
-        z.object({ type: z.literal('key'), key: z.enum(KEYS) }).strict(),
+        z.object({ type: z.literal('key'), key: z.enum(KEYS), focus }).strict(),
         z
-          .object({ type: z.literal('text'), text: z.string().min(1).max(MAX_TYPED_CHARS) })
+          .object({ type: z.literal('text'), text: z.string().min(1).max(MAX_TYPED_CHARS), focus })
           .strict(),
         z
           .object({
@@ -112,7 +120,7 @@ export const PAGE_OP_SCHEMAS = {
       ]),
     })
     .strict(),
-  cdp_console: z.object({ tabId }).strict(),
+  cdp_console: z.object({ tabId, doc }).strict(),
   // Not in the Chrome Web Store's build (`edition.ts`).
   ...((STORE_EDITION
     ? {}
@@ -127,13 +135,14 @@ export const PAGE_OP_SCHEMAS = {
       expression: z.ZodString
     }>
   }),
-  cdp_network: z.object({ tabId }).strict(),
-  cdp_accessibility: z.object({ tabId }).strict(),
+  cdp_network: z.object({ tabId, doc }).strict(),
+  cdp_accessibility: z.object({ tabId, doc }).strict(),
   debugger_state: z.object({}).strict(),
-  debugger_detach: z.object({}).strict(),
+  /** `own`: only what the asking panel used (it is closing); without it, every tab (switch off). */
+  debugger_detach: z.object({ own: z.boolean().optional() }).strict(),
   context_script: z.object({ on: z.boolean() }).strict(),
   /** The page's WebMCP tools (the person's switch and the site's grant checked in the worker). */
-  webmcp_list: z.object({ tabId }).strict(),
+  webmcp_list: z.object({ tabId, doc }).strict(),
   /**
    * Call one: on the document and the site the card named (checked again right before), the
    * input as JSON text within its cap.

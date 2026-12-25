@@ -276,9 +276,14 @@ export const runOp = async (
   handlers: Handlers,
   op: BrowserOp,
   args: unknown,
+  /** Which panel asks (its document's id): DevTools is held for the panels that use it. */
+  panel?: string,
 ): Promise<{ ok: true; result: unknown } | { ok: false; error: string }> => {
   try {
-    const result = await (handlers[op] as (a: unknown) => Promise<unknown>)(args)
+    const result = await (handlers[op] as (a: unknown, panel?: string) => Promise<unknown>)(
+      args,
+      panel,
+    )
     return { ok: true, result }
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)

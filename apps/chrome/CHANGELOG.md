@@ -2,6 +2,24 @@
 
 The extension's own versions (`manifest.json`), newest first. Not published on the site.
 
+## Unreleased
+
+- **Enter is pressed once**: when the assistant types into a field and presses Enter, a page that
+  sends on Enter by itself now gets the message once, and Enter in a box of several lines no longer
+  sends the whole form.
+- **Fields the assistant cannot see** (inside a frame, as many payment forms are, or a closed part
+  of a page) are treated like password fields when it types with the keyboard: you are asked every
+  time, and the card says the field cannot be seen.
+- **Pressing a key**, the card now says what has the focus, and if the focus has moved by the time
+  you answer, nothing is pressed.
+- **You read the page you allowed**: reading a page, taking its picture or reading its console is
+  now held to the page you were asked about - if the tab has moved on, nothing is read. The console
+  and network lists start again when a tab goes to another site.
+- **Sharing the selected text and the focused element** keeps working after the extension updates.
+- DevTools: two requests about one tab at once both work, and closing the panel in one window no
+  longer disconnects the panels in the others.
+- Less memory: the last pictures of a few tabs are kept, not of every tab the assistant has seen.
+
 ## 1.5.0 / 2026-12-16
 
 - **Signing in to MCP servers that only accept a client metadata document** now works - Vectorize

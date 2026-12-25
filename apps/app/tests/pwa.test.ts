@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
+import { host } from '#app-host'
 import { buildManifest, fileCapture, THEME_COLOR } from '../src/pwa/manifest.ts'
 import {
   ANSWER_LOCKS,
@@ -339,5 +340,32 @@ describe('the windows a move has shut out', () => {
     timers[0]!()
     assert.deepEqual([asked.length, timers.length], [2, 1])
     for (const port of asked.splice(0)) port.close()
+  })
+
+  test('a host without the PWA asks nothing: what controls its page is not the app’s worker', async () => {
+    const posted: unknown[] = []
+    const listened: string[] = []
+    const target = () => ({
+      addEventListener: (type: string) => listened.push(type),
+    })
+    const container = {
+      ...target(),
+      controller: { postMessage: (message: unknown) => posted.push(message) },
+      ready: Promise.resolve(),
+    }
+    const features = host.features as { pwa: boolean }
+    features.pwa = false
+    try {
+      locks.tellShutOut(container as unknown as ServiceWorkerContainer, {
+        every: () => assert.fail('no timer'),
+        stop: () => {},
+        doc: { ...target(), visibilityState: 'visible' } as never,
+        win: target() as never,
+      })
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    } finally {
+      features.pwa = true
+    }
+    assert.deepEqual([posted, listened], [[], []])
   })
 })
