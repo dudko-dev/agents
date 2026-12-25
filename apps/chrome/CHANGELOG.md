@@ -2,6 +2,15 @@
 
 The extension's own versions (`manifest.json`), newest first. Not published on the site.
 
+## 1.6.1 / 2026-12-25
+
+- **"All models…" in the chat's menu opens every model of every connected provider**, with a search:
+  the one you press answers in the chat.
+- **Settings → Providers shows who really answers in the chat**, and "Use for the chat" makes that
+  provider answer alone.
+- **A provider's new models appear on their own**: the list is read again once a day.
+- **Claude Opus 5.6 and Sonnet 5.6** are supported.
+
 ## 1.6.0 / 2026-12-25
 
 - **Your data moves to a new storage format at the first start.** The panel says "Moving your data

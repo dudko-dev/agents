@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.1
+
+_2026-12-25_
+
+- **An MCP app drawn before its server was connected is shown once it connects.** It said "not
+  connected" until Reload, for example after a restart of the host app. Give `McpAppHost` the new
+  `connections`: a `Listenable` that notifies when a server connects or disconnects.
+
 ## 0.7.0
 
 _2026-12-25_
