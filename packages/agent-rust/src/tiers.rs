@@ -351,36 +351,119 @@ pub fn tool_call_key(name: &str, input: &Value) -> String {
     format!("{name}\u{0}{}", stable(input))
 }
 
-/// The writes of the step in flight, kept while it may be escalated. A stronger model continuing
-/// the step is TOLD what was already done; this is what makes it true even if it does not listen:
-/// a call to a tool that is not read-only, with the same arguments as a call that already
-/// succeeded in an EARLIER attempt at this step, is not executed again - it gets the earlier
-/// result back. Within one attempt nothing changes, and read-only tools are never held back.
-#[derive(Debug, Default)]
+/// The writes of the step in flight. A stronger model continuing an escalated step - or the plan
+/// that replaces a step that failed - is TOLD what was already done; this is what makes it true
+/// even if it does not listen: a call to a tool that is not read-only, with the same arguments as
+/// a call that already succeeded in an EARLIER attempt, is not executed again - it gets the
+/// earlier result back. Within one attempt nothing changes, and read-only tools are never held
+/// back.
+#[derive(Debug, Clone, Default)]
 pub struct StepWrites {
-    /// 0 for the first attempt, +1 per escalation.
+    /// 0 for the first attempt, +1 per escalation (and per step that works on from a failed one).
     pub attempt: u32,
+    /// By the digest of [`tool_call_key`]: a snapshot keeps the records, not the arguments.
     done: HashMap<String, (u32, Value)>,
+    /// Writes started and not answered. One that never is has an unknown outcome: it is not in
+    /// `done`, so it is reported rather than held back.
+    open: Vec<(String, Value)>,
+}
+
+fn digest(name: &str, input: &Value) -> String {
+    crate::agent::journal::journal_hash(&Value::String(tool_call_key(name, input)))
 }
 
 impl StepWrites {
     /// The earlier result to hand back instead of running the call, or `None` to run it.
     pub fn replayed(&self, name: &str, input: &Value) -> Option<Value> {
         self.done
-            .get(&tool_call_key(name, input))
+            .get(&digest(name, input))
             .filter(|(attempt, _)| *attempt < self.attempt)
             .map(|(_, output)| output.clone())
     }
 
     /// Whether this call is on record, from any attempt.
     pub fn has(&self, name: &str, input: &Value) -> bool {
-        self.done.contains_key(&tool_call_key(name, input))
+        self.done.contains_key(&digest(name, input))
     }
 
     pub fn record(&mut self, name: &str, input: &Value, output: &Value) {
         self.done
-            .insert(tool_call_key(name, input), (self.attempt, output.clone()));
+            .insert(digest(name, input), (self.attempt, output.clone()));
     }
+
+    /// A write is about to run.
+    pub(crate) fn begin(&mut self, name: &str, input: &Value) {
+        self.open.push((name.to_string(), input.clone()));
+    }
+
+    /// It answered, with a result or with its own error. A call dropped before that (the step's
+    /// time limit) stays listed: what it did is unknown.
+    pub(crate) fn settle(&mut self, name: &str, input: &Value) {
+        if let Some(at) = self.open.iter().position(|(n, i)| n == name && i == input) {
+            self.open.remove(at);
+        }
+    }
+
+    pub(crate) fn unfinished(&self) -> &[(String, Value)] {
+        &self.open
+    }
+
+    /// The records as a run's snapshot keeps them: each call's digest and its result.
+    pub(crate) fn records(&self) -> Vec<(String, Value)> {
+        let mut out: Vec<(String, Value)> = self
+            .done
+            .iter()
+            .map(|(call, (_, output))| (call.clone(), output.clone()))
+            .collect();
+        out.sort_by(|a, b| a.0.cmp(&b.0));
+        out
+    }
+
+    /// [`StepWrites::records`] read back: all of them made before the next attempt.
+    pub(crate) fn of_records(records: &[(String, Value)]) -> Self {
+        StepWrites {
+            attempt: 0,
+            done: records
+                .iter()
+                .map(|(call, output)| (call.clone(), (0, output.clone())))
+                .collect(),
+            open: vec![],
+        }
+    }
+}
+
+const NOTE_CALLS: usize = 8;
+const NOTE_INPUT_CHARS: usize = 120;
+
+fn listed(calls: &[(String, Value)]) -> String {
+    let mut out: Vec<String> = calls
+        .iter()
+        .take(NOTE_CALLS)
+        .map(|(name, input)| format!("{name} {}", as_text(input, NOTE_INPUT_CHARS)))
+        .collect();
+    if calls.len() > NOTE_CALLS {
+        out.push(format!("and {} more", calls.len() - NOTE_CALLS));
+    }
+    out.join("; ")
+}
+
+/// What the summary of a step that failed says of the writes it had made, for the replanner and
+/// the answer: empty when it made none. The words are the siblings' (`failedStepNote`).
+pub(crate) fn failed_step_note(done: &[(String, Value)], unfinished: &[(String, Value)]) -> String {
+    let mut notes = vec![];
+    if !done.is_empty() {
+        notes.push(format!(
+            "[already done by this step before it failed, do not do it again: {}]",
+            listed(done)
+        ));
+    }
+    if !unfinished.is_empty() {
+        notes.push(format!(
+            "[started by this step with no result: whether it took effect is unknown, check before doing it again: {}]",
+            listed(unfinished)
+        ));
+    }
+    notes.join("\n")
 }
 
 pub const REPLAY_NOTE: &str = "[not run again: this exact call already succeeded in an earlier attempt at this step, and its effect is in place. Its result then:]";

@@ -776,3 +776,150 @@ async fn guard_a_helpers_calls_go_into_the_runs_journal_under_its_call() {
     assert_eq!(models, server.requests().len());
     assert_eq!(journal.inner.run_ids(), vec!["run-H".to_string()]);
 }
+
+// ── resume, a broken stream and a failed step ────────────────────────────
+
+/// Run until the executor's request number `hang_at` (never answered), then stop; resume.
+/// `executor(n)` answers the n-th request (from 0) the executor really made.
+async fn stopped_then_resumed(
+    hang_at: usize,
+    revise: bool,
+    executor: impl Fn(usize) -> Reply + Send + Sync + 'static,
+) -> (common::Server, RunResult, Arc<AtomicU32>) {
+    let asked = Arc::new(AtomicU32::new(0));
+    let replans = AtomicU32::new(0);
+    let count = asked.clone();
+    let server = serve_with(move |_, seen| {
+        let system = system_of(seen);
+        if system.contains("You are the PLANNER") {
+            say(
+                seen,
+                r#"{"thought": "", "steps": [{"description": "send the mail"}]}"#,
+            )
+        } else if system.contains("You are the EXECUTOR") {
+            let n = count.fetch_add(1, Ordering::SeqCst) as usize;
+            if n == hang_at {
+                Reply::hang()
+            } else {
+                executor(n)
+            }
+        } else if system.contains("You are the REPLANNER") {
+            if revise && replans.fetch_add(1, Ordering::SeqCst) == 0 {
+                say(
+                    seen,
+                    r#"{"decision": "revise", "reason": "again", "plan": ["send it"]}"#,
+                )
+            } else {
+                say(seen, r#"{"decision": "continue", "reason": "fine"}"#)
+            }
+        } else {
+            say(seen, "the final answer")
+        }
+    })
+    .await;
+    let notes: Arc<AtomicU32> = Arc::default();
+    let store = Arc::new(MemoryRunStore::with_journal());
+    let config = |notes: Arc<AtomicU32>| {
+        let mut config = AgentConfig::new(
+            ProviderModelSpec::new("openai-compatible", "test-model")
+                .base_url(format!("{}/v1", server.url))
+                .api_key("test"),
+        );
+        config.tool_mode = ToolMode::Native;
+        config.synthesize = Synthesize::Off;
+        config.persistence = Some(store.clone());
+        config.tools.insert(
+            "note".into(),
+            define_tool(
+                "Write a note.",
+                json!({"type": "object", "properties": {"text": {"type": "string"}}}),
+                move |_input, _ctx| {
+                    let n = notes.fetch_add(1, Ordering::SeqCst) + 1;
+                    async move { Ok(json!({"written": n})) }
+                },
+            ),
+        );
+        config
+    };
+    let cancel = CancellationToken::new();
+    let (stopper, made) = (cancel.clone(), asked.clone());
+    tokio::spawn(async move {
+        while made.load(Ordering::SeqCst) as usize <= hang_at {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        stopper.cancel();
+    });
+    let first = create_agent(config(notes.clone()))
+        .await
+        .unwrap()
+        .run(
+            "send it",
+            RunOptions {
+                cancel: Some(cancel),
+                run_id: Some("run-J".into()),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert!(first.stopped);
+    let resumed = tokio::time::timeout(
+        Duration::from_secs(20),
+        create_agent(config(notes.clone())).await.unwrap().run(
+            "",
+            RunOptions {
+                resume_from_run_id: Some("run-J".into()),
+                ..Default::default()
+            },
+        ),
+    )
+    .await
+    .expect("the resume ends")
+    .unwrap();
+    (server, resumed, notes)
+}
+
+#[tokio::test]
+async fn a_resume_after_a_retried_round_replays_both_rounds_and_asks_for_neither() {
+    // A call, a broken stream, its retry with a second call, then the stop.
+    let (server, result, notes) = stopped_then_resumed(3, false, |n| match n {
+        0 => openai_tool_call("note", json!({"text": "one"})),
+        1 => Reply::sse(&[json!({"choices": []})]).cut(),
+        2 => openai_tool_call("note", json!({"text": "two"})),
+        _ => openai_text("done"),
+    })
+    .await;
+    assert!(!result.stopped);
+    assert_eq!(
+        notes.load(Ordering::SeqCst),
+        2,
+        "neither note is written again"
+    );
+    let executor: Vec<usize> = server
+        .requests()
+        .iter()
+        .filter(|r| system_of(r).contains("You are the EXECUTOR"))
+        .map(tool_results)
+        .collect();
+    assert_eq!(
+        executor,
+        [0, 1, 1, 2, 2],
+        "only the third round is asked again"
+    );
+    assert_eq!(result.trace[0].tool_calls.len(), 2);
+}
+
+#[tokio::test]
+async fn a_resume_still_holds_what_a_failed_step_wrote() {
+    // The step writes and fails; the step that replaces it is stopped before its call.
+    let (_server, result, notes) = stopped_then_resumed(2, true, |n| match n {
+        0 | 3 => openai_tool_call("note", json!({"text": "hi"})),
+        1 => Reply::json(400, json!({"error": {"message": "no"}})),
+        _ => openai_text("done"),
+    })
+    .await;
+    assert!(!result.stopped);
+    assert_eq!(notes.load(Ordering::SeqCst), 1, "{:?}", result.trace);
+    let output = result.trace[1].tool_calls[0].output.to_string();
+    assert!(output.contains("[not run again"), "{output}");
+}

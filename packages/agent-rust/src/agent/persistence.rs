@@ -119,6 +119,10 @@ pub struct RunSnapshot {
     pub done: Vec<String>,
     #[serde(default)]
     pub findings: Vec<String>,
+    /// The writes of failed steps the plan was revised after: each call's digest and its
+    /// result. The same call made again is answered from here (`tiers::StepWrites`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held_writes: Option<Vec<(String, Value)>>,
     #[serde(default)]
     pub usage: Usage,
     /// Steps executed so far (`max_iterations` counts these - across a crash).

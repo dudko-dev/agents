@@ -386,6 +386,26 @@ impl ModelResponse {
 
 pub type PartStream = BoxStream<'static, Result<StreamPart>>;
 
+/// How a reply whose stream failed is asked for again: the same request, `max_retries` more
+/// times at most, after `base_ms`, doubled per retry (the built-in providers' `max_retries` and
+/// `retry_base_ms`). `post_json` covers a request the API refused; this covers one it accepted
+/// and then broke off.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StreamRetry {
+    pub max_retries: u32,
+    pub base_ms: u64,
+}
+
+impl StreamRetry {
+    /// The budget and delays of `http`'s own retries.
+    pub(crate) fn of(http: &crate::providers::http_util::HttpSettings) -> Self {
+        StreamRetry {
+            max_retries: http.max_retries,
+            base_ms: http.retry_base_ms,
+        }
+    }
+}
+
 /// A model. Implement `do_stream`; `do_generate` collects it unless the provider has a cheaper way.
 #[async_trait::async_trait]
 pub trait LanguageModel: Send + Sync {
@@ -397,6 +417,12 @@ pub trait LanguageModel: Send + Sync {
     /// in `compaction`. A known window bounds the run's, and sizes the output cap of the tier
     /// the model is (the browser core's `contextWindowOf`).
     fn context_window_tokens(&self) -> Option<u64> {
+        None
+    }
+    /// Whether, and how often, the tool loop and `stream_text` ask again for a reply whose
+    /// stream failed before anything of it was handed on. `None` (the default): never. A model
+    /// that wraps another forwards it.
+    fn stream_retry(&self) -> Option<StreamRetry> {
         None
     }
     async fn do_stream(&self, options: CallOptions) -> Result<PartStream>;

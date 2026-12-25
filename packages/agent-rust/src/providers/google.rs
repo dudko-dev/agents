@@ -5,7 +5,7 @@
 use crate::error::{Error, Result};
 use crate::llm::model::{
     CallOptions, ContentPart, FinishReason, LanguageModel, ModelResponse, ModelToolCall,
-    PartStream, Role, StreamPart, ToolChoice, ToolContentPart,
+    PartStream, Role, StreamPart, StreamRetry, ToolChoice, ToolContentPart,
 };
 use crate::loop_types::Usage;
 use crate::providers::http_util::{
@@ -502,6 +502,28 @@ fn read_candidate(j: &Value, call_seq: usize) -> Candidate {
     out
 }
 
+/// The HTTP status an error inside a stream stands for, so that it is treated as the same answer
+/// before the stream would be: Google's `code` is that number, `status` its name.
+fn stream_error_status(error: &Value) -> Option<u16> {
+    let code = error.get("code").and_then(Value::as_u64);
+    if let Some(n) = code.filter(|n| (400..600).contains(n)) {
+        return u16::try_from(n).ok();
+    }
+    Some(match error.get("status")?.as_str()? {
+        "INVALID_ARGUMENT" | "FAILED_PRECONDITION" | "OUT_OF_RANGE" => 400,
+        "UNAUTHENTICATED" => 401,
+        "PERMISSION_DENIED" => 403,
+        "NOT_FOUND" => 404,
+        "ALREADY_EXISTS" | "ABORTED" => 409,
+        "RESOURCE_EXHAUSTED" => 429,
+        "INTERNAL" | "UNKNOWN" => 500,
+        "UNIMPLEMENTED" => 501,
+        "UNAVAILABLE" => 503,
+        "DEADLINE_EXCEEDED" => 504,
+        _ => return None,
+    })
+}
+
 #[async_trait::async_trait]
 impl LanguageModel for GoogleModel {
     fn provider(&self) -> &str {
@@ -510,6 +532,10 @@ impl LanguageModel for GoogleModel {
 
     fn model_id(&self) -> &str {
         &self.model_id
+    }
+
+    fn stream_retry(&self) -> Option<StreamRetry> {
+        Some(StreamRetry::of(&self.http))
     }
 
     async fn do_generate(&self, o: CallOptions) -> Result<ModelResponse> {
@@ -556,7 +582,7 @@ impl LanguageModel for GoogleModel {
                 if let Some(e) = j.get("error").filter(|e| !e.is_null()) {
                     Err(Error::Api {
                         message: e.get("message").and_then(Value::as_str).map_or_else(|| ev.data.clone(), str::to_string),
-                        status: None,
+                        status: stream_error_status(e),
                         body: Some(ev.data.clone()),
                         url: url.clone(),
                     })?;

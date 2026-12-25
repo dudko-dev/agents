@@ -514,6 +514,8 @@ pub(crate) struct NodeRun {
     pub route: crate::pipeline::agents::RouteParts,
     /// The run the host started and its shared limits: a node's calls are spent for it.
     pub outer: crate::shared_limits::OuterRun,
+    /// The run's directory: a node's files go there, where the run finds them.
+    pub run_dir: Option<crate::config::RunDir>,
     /// The run's journal: each visit journals its calls under a place of its own in it.
     pub journal: Option<Arc<crate::agent::journal::JournalScope>>,
 }
@@ -665,6 +667,7 @@ async fn run_agent_node(
         }
         (_, tiers) => config.executor_tiers = tiers.map(|t| t.as_config()),
     }
+    config.run_dir = run.run_dir.clone();
     config.seed = Some(SpawnSeed {
         approval: deps.approval.clone(),
         subagent: SubagentRef {

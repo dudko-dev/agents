@@ -57,11 +57,24 @@ impl Reply {
         }
     }
 
+    /// The reply comes `ms` later.
+    pub fn late(self, ms: u64) -> Self {
+        self.header(LATE, &ms.to_string())
+    }
+
     pub fn header(mut self, name: &str, value: &str) -> Self {
         self.headers.push((name.into(), value.into()));
         self
     }
+
+    /// The reply breaks off: more is declared than is sent before the connection closes.
+    pub fn cut(self) -> Self {
+        self.header(CUT, "1")
+    }
 }
+
+const CUT: &str = "x-test-cut";
+const LATE: &str = "x-test-late-ms";
 
 #[derive(Clone, Debug)]
 pub struct Seen {
@@ -176,11 +189,20 @@ pub async fn serve_with(pick: impl Fn(usize, &Seen) -> Reply + Send + Sync + 'st
                 if reply.hang {
                     futures::future::pending::<()>().await;
                 }
+                if let Some(ms) = reply.headers.iter().find(|(k, _)| k == LATE) {
+                    let ms = ms.1.parse().unwrap_or(0);
+                    tokio::time::sleep(std::time::Duration::from_millis(ms)).await;
+                }
                 let mut out = format!(
                     "HTTP/1.1 {} X\r\ncontent-type: {}\r\ncontent-length: {}\r\nconnection: close\r\n",
                     reply.status,
                     reply.content_type,
                     reply.body.len()
+                        + if reply.headers.iter().any(|(k, _)| k == CUT) {
+                            64
+                        } else {
+                            0
+                        }
                 );
                 for (k, v) in &reply.headers {
                     out.push_str(&format!("{k}: {v}\r\n"));

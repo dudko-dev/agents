@@ -4,7 +4,7 @@
 
 use crate::error::{Error, Result};
 use crate::llm::model::LanguageModel;
-use crate::llm::model::{CallOptions, ModelResponse, PartStream};
+use crate::llm::model::{CallOptions, ModelResponse, PartStream, StreamRetry};
 use crate::providers::anthropic::AnthropicModel;
 use crate::providers::bedrock::{BedrockModel, bedrock_auth_of};
 use crate::providers::google::GoogleModel;
@@ -225,6 +225,9 @@ impl LanguageModel for WithProviderOptions {
     }
     fn context_window_tokens(&self) -> Option<u64> {
         self.inner.context_window_tokens()
+    }
+    fn stream_retry(&self) -> Option<StreamRetry> {
+        self.inner.stream_retry()
     }
     async fn do_stream(&self, options: CallOptions) -> Result<PartStream> {
         self.inner.do_stream(self.laid_under(options)).await

@@ -65,7 +65,7 @@ use crate::texts::{
 };
 use crate::thinking::{Stage, ThinkingConfig, reasons_by_default};
 use crate::tiers::{
-    EarlierAttempt, ModelTier, StepEscalation, StepWrites, escalation_reason_of,
+    EarlierAttempt, ModelTier, StepEscalation, StepWrites, escalation_reason_of, failed_step_note,
     is_escalatable_error, is_replayed_tool_output, next_stronger_tier, pick_tier,
     resolve_escalation,
 };
@@ -81,7 +81,7 @@ use crate::tools::wrap::{CallCounter, Emit, RunShared, ToolRun, wrap_tools_for_r
 use crate::util::{clip, clip_for_log, len16, now_ms, random_uuid};
 use regex::Regex;
 use serde::Serialize;
-use serde_json::json;
+use serde_json::{Value, json};
 use std::collections::HashSet;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
@@ -887,7 +887,7 @@ pub fn direct_plan(goal: &str) -> Plan {
     }
 }
 
-fn done_line(r: &StepResult) -> String {
+fn done_line(r: &StepResult, note: usize) -> String {
     let ok = r.tool_calls.iter().filter(|c| c.ok).count();
     let failed = r.tool_calls.len() - ok;
     let counts = if r.tool_calls.is_empty() {
@@ -900,7 +900,7 @@ fn done_line(r: &StepResult) -> String {
     format!(
         "{} — {}{counts}{}",
         r.step.description,
-        clip_for_log(&r.summary, 600),
+        clip_for_log(&r.summary, 600 + note),
         if r.blocked { " blocked" } else { "" }
     )
 }
@@ -961,6 +961,9 @@ struct Progress {
     in_flight: Option<PlanStep>,
     done: Vec<String>,
     findings: Vec<String>,
+    /// The writes of failed steps that the plan was revised after: the steps that replace
+    /// them get those results back instead of writing again.
+    held: Option<StepWrites>,
     iter: u32,
     revisions: u32,
     /// The Orchestrator mode's part of the record (the graph, its visits and edits): shared with
@@ -1005,6 +1008,7 @@ impl Run<'_> {
             orchestrator: p.graph.as_ref().map(|g| g.lock().unwrap().clone()),
             done: p.done.clone(),
             findings: p.findings.clone(),
+            held_writes: p.held.as_ref().map(StepWrites::records),
             usage: self.usage(),
             iterations: if p.in_flight.is_some() {
                 p.iter.saturating_sub(1)
@@ -1651,12 +1655,17 @@ impl Agent {
             .clone()
             .or_else(|| seed.as_ref().and_then(|s| s.control.clone()));
         // The run's own directory: made by the first tool that writes there, removed at the end.
-        let sandbox_dir = config
-            .sandbox_root
-            .clone()
-            .filter(|r| !r.as_os_str().is_empty())
-            .unwrap_or_else(|| std::env::temp_dir().join("agent-sandbox"))
-            .join(&run_id);
+        // A run inside another one writes into that run's instead, and leaves it.
+        let owner = config.run_dir.as_ref();
+        let sandbox_removed = owner.map(|o| o.removed.clone()).unwrap_or_default();
+        let sandbox_dir = owner.map(|o| o.path.clone()).unwrap_or_else(|| {
+            config
+                .sandbox_root
+                .clone()
+                .filter(|r| !r.as_os_str().is_empty())
+                .unwrap_or_else(|| std::env::temp_dir().join("agent-sandbox"))
+                .join(&run_id)
+        });
         let usage_now: Arc<dyn Fn() -> Usage + Send + Sync> = {
             let usage = usage.clone();
             Arc::new(move || *usage.lock().unwrap())
@@ -1664,6 +1673,7 @@ impl Agent {
         let shared = Arc::new(RunShared {
             input_sanitizer: config.input_sanitizer.clone(),
             sandbox_dir: Some(sandbox_dir.clone()),
+            sandbox_removed: sandbox_removed.clone(),
             media: Arc::default(),
             usage_now,
             emit: emit.clone(),
@@ -2038,8 +2048,14 @@ impl Agent {
                     .await
             }
         };
-        // The run's directory goes with the run, unless the host keeps it.
-        if !config.keep_sandbox {
+        // The run's directory goes with the run, unless the host keeps it. A run inside another
+        // leaves it to the owner; one that outlived the owner may have made it again.
+        let goes = match owner {
+            None => !config.keep_sandbox,
+            Some(owner) => owner.removed.load(Ordering::SeqCst),
+        };
+        if goes {
+            sandbox_removed.store(true, Ordering::SeqCst);
             let _ = tokio::fs::remove_dir_all(&sandbox_dir).await;
         }
         result.usage = *usage.lock().unwrap();
@@ -2508,6 +2524,7 @@ impl Run<'_> {
         if let Some(r) = &resumed {
             p.done = r.done.clone();
             p.findings = r.findings.clone();
+            p.held = r.held_writes.as_deref().map(StepWrites::of_records);
             p.iter = r.iterations;
             p.revisions = r.revisions;
         }
@@ -2574,6 +2591,7 @@ impl Run<'_> {
                     reasoning: self.ctx.reasoning.clone(),
                 },
                 outer: shared.outer.clone(),
+                run_dir: shared.run_dir(),
                 journal: self.journal.clone(),
             });
             // The visits the resumed run already has: answered from its record, not run again.
@@ -2684,18 +2702,20 @@ impl Run<'_> {
                 model: routed.and_then(|(tier, _)| model_of(tier)),
                 tier_reason: routed.map(|(_, reason)| reason.to_string()),
             });
-            // What the step reached, for a result written after a failure.
+            // What the step reached and called, for a result written after a failure.
             let mut reached: (Option<ModelTier>, Option<String>, Vec<StepEscalation>) =
                 (None, None, vec![]);
             let mut made: Vec<ToolCall> = vec![];
+            // The step's writes. It may take the place of a step that failed: that one is then
+            // an earlier attempt at it, and the same call is answered from the record.
+            let mut writes = p.held.clone().unwrap_or_default();
+            writes.attempt += 1;
+            *self.ctx.shared.step_writes.lock().unwrap() = Some(writes);
             let attempted: Result<StepResult> = match (&tiers, routed) {
                 (Some(t), Some((first, _))) => {
                     let mut tier = first;
                     let mut earlier: Vec<EarlierAttempt> = vec![];
-                    if t.escalation.enabled && next_stronger_tier(tier, &t.configured).is_some() {
-                        *self.ctx.shared.step_writes.lock().unwrap() = Some(StepWrites::default());
-                    }
-                    let looped = loop {
+                    loop {
                         reached.0 = Some(tier);
                         reached.1 = model_of(tier);
                         let calls = Arc::new(Mutex::new(Vec::<ToolCall>::new()));
@@ -2711,7 +2731,7 @@ impl Run<'_> {
                             StepAttempt {
                                 tier: Some(tier),
                                 earlier: earlier.clone(),
-                                calls: Some(calls.clone()),
+                                calls: calls.clone(),
                             },
                         )
                         .await;
@@ -2805,13 +2825,12 @@ impl Run<'_> {
                             reason: reason.to_string(),
                         });
                         tier = next;
-                    };
-                    *self.ctx.shared.step_writes.lock().unwrap() = None;
-                    looped
+                    }
                 }
                 _ => {
+                    let calls = Arc::new(Mutex::new(Vec::<ToolCall>::new()));
                     let over = |extra: &Usage| self.breach(Some(extra)).is_some();
-                    execute_step(
+                    let tried = execute_step(
                         &self.ctx,
                         goal,
                         &step,
@@ -2819,15 +2838,26 @@ impl Run<'_> {
                         total,
                         &p.done,
                         &over,
-                        StepAttempt::default(),
+                        StepAttempt {
+                            calls: calls.clone(),
+                            ..Default::default()
+                        },
                     )
-                    .await
-                    .map(|out| {
+                    .await;
+                    if tried.is_err() {
+                        made = std::mem::take(&mut *calls.lock().unwrap());
+                    }
+                    tried.map(|out| {
                         self.bump(&out.usage, "execute");
                         out.result
                     })
                 }
             };
+            let writes = self.ctx.shared.step_writes.lock().unwrap().take();
+            // Of a step that failed: the writes to hold for the step that takes its place, and
+            // what its summary says of them.
+            let mut failed: Option<StepWrites> = None;
+            let mut lost = String::new();
             let step_result = match attempted {
                 Ok(result) => result,
                 Err(err) => {
@@ -2845,13 +2875,34 @@ impl Run<'_> {
                         error: message.clone(),
                         code: None,
                     });
+                    // The replanner and the answer are told what the step had already changed.
+                    let done: Vec<(String, Value)> = made
+                        .iter()
+                        .filter(|c| {
+                            c.ok && !is_replayed_tool_output(&c.output)
+                                && !core.builtins.contains(&c.name)
+                                && !core.tools.get(&c.name).is_some_and(|t| t.read_only)
+                        })
+                        .map(|c| (c.name.clone(), c.input.clone()))
+                        .collect();
+                    let mut unfinished = vec![];
+                    for (name, input) in writes.iter().flat_map(|w| w.unfinished()) {
+                        let shown = self.ctx.shared.shown_input(name, input).await;
+                        unfinished.push((name.clone(), shown));
+                    }
+                    lost = failed_step_note(&done, &unfinished);
+                    failed = writes;
+                    let mut summary = if lost.is_empty() {
+                        message
+                    } else {
+                        format!("{}\n{lost}", clip_for_log(&message, 300))
+                    };
+                    if matches!(err, Error::Timeout(_)) {
+                        summary = format!("{summary}\n{EXECUTOR__TIMED_OUT_STEP_NOTE}");
+                    }
                     StepResult {
                         step: step.clone(),
-                        summary: if matches!(err, Error::Timeout(_)) {
-                            format!("{message}\n{EXECUTOR__TIMED_OUT_STEP_NOTE}")
-                        } else {
-                            message
-                        },
+                        summary,
                         tool_calls: made,
                         blocked: true,
                         tier: reached.0,
@@ -2868,11 +2919,14 @@ impl Run<'_> {
                 .count() as u32;
             result.trace.push(step_result.clone());
             p.in_flight = None;
+            // Only now: a run stopped inside the step keeps them for its resume.
+            p.held = None;
             emit(AgentEvent::StepComplete {
                 step: step.clone(),
                 result: step_result.clone(),
             });
-            p.done.push(done_line(&step_result));
+            // The note of a failed step's writes is never what the clip takes out.
+            p.done.push(done_line(&step_result, len16(&lost)));
             for c in step_result.tool_calls.iter().filter(|c| c.ok) {
                 if core.builtins.contains(&c.name) {
                     continue;
@@ -3013,6 +3067,8 @@ impl Run<'_> {
                     p.revisions += 1;
                 }
                 revised = true;
+                // The first step of the revised plan stands in for the one that failed.
+                p.held = failed;
                 if decision.plan.len() > r.max_plan_steps {
                     self.ctx.log(
                         "warn",
