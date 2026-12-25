@@ -96,6 +96,34 @@ const held = (): { until: Promise<void>; release: () => void } => {
   return { until, release }
 }
 
+test('REPL: terminal control characters in the model`s text are not printed', async () => {
+  const llm = await startLocalOpenAI((req) => {
+    switch (stageOf(req)) {
+      case 'planner':
+        return { text: planJson('a') }
+      case 'executor':
+        return { text: 'did\u001b]0;title\u0007 a' }
+      case 'replanner':
+        return { text: JSON.stringify({ mode: 'continue', reason: 'fine' }) }
+      default:
+        return { text: 'Clear\u001b[2J screen\u009b31m and\ta\nsecond line.' }
+    }
+  })
+  const repl = startRepl(llm)
+  try {
+    await repl.until(/you> /)
+    repl.say('go')
+    await repl.until(/\[meta\]/)
+    const out = repl.out()
+    assert.ok(out.includes('Clear[2J screen31m and\ta\nsecond line.'), out)
+    assert.ok(!/[\u0007\u001b\u009b]/.test(out), JSON.stringify(out))
+    await finish(repl)
+  } finally {
+    repl.child.kill()
+    await llm.close()
+  }
+})
+
 test('REPL: a line typed while the agent works is delivered at the step boundary, re-plans, and enters the history', async () => {
   // Step a answers only once the line typed meanwhile is queued: no delay the typing must beat.
   // Each run's step a is held on its own: the second run must not finish before its line is in.

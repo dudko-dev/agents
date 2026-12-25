@@ -125,7 +125,11 @@ export const createDynamicSubagentTool = (deps: IDynamicSubagentDeps): Tool => {
       // Events of the helper are raised inside ITS run; they are emitted on the parent from the
       // parent's own context, so they carry the parent's runId.
       const emit: EventHandler = (event) => runContext.run(store as IRunContext, emitParent, event)
-      const release = await scope.acquire(abortSignal)
+      // Aborted while it waited for a slot: it never started, and does not count.
+      const release = await scope.acquire(abortSignal).catch((err: unknown) => {
+        scope.root.subagentsSpawned = Math.max(0, (scope.root.subagentsSpawned ?? 1) - 1)
+        throw err
+      })
 
       const ac = new AbortController()
       const onParentAbort = (): void => ac.abort(abortSignal?.reason)

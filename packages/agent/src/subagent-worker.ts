@@ -112,7 +112,16 @@ export const serveSubagentWorker = (port: MessagePort): void => {
         },
         (event) => post({ type: 'event', event: toCloneable(event) }),
       )
-      const r = await agent.run({ input: msg.task, signal: ac.signal })
+      const child = agent
+      const ask = () => child.run({ input: msg.task, signal: ac.signal })
+      // The run context does not cross threads: the calling run is named again, so the child
+      // writes its files where the caller will find them.
+      const r = await (msg.caller
+        ? runContext.run(
+            { ...msg.caller, startedAt: Date.now(), sandboxOwner: { ended: false } },
+            ask,
+          )
+        : ask())
       post({ type: 'done', text: r.text, usage: toCloneable(r.usage), iterations: r.iterations })
     } catch (err) {
       post({ type: 'error', error: errorMessage(err) })

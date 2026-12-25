@@ -17,9 +17,10 @@ import { isSummaryTurn, resolveCompaction } from '../compaction.ts'
 import { loadConfig, skillsDirFromEnv } from './config.ts'
 import { applyFitReference, describeFitReference, parseFitReferenceMode } from './fit-reference.ts'
 import { parseElicitationMode } from './elicit.ts'
-import { createPromptQuestions, type IPromptQuestions } from './questions.ts'
+import { createPromptQuestions, toolApprovalPrompt, type IPromptQuestions } from './questions.ts'
 import { createGraphTracker, renderGraphLines } from './graph.ts'
 import { describeSubagents, parseLiveLine, resolveSubagent, shortId } from './live.ts'
+import { plainText } from './terminal.ts'
 
 const HISTORY_LIMIT = 16
 const APPROVAL_MODES: readonly ToolApprovalMode[] = [
@@ -28,6 +29,15 @@ const APPROVAL_MODES: readonly ToolApprovalMode[] = [
   'ask-all',
   'read-only',
 ]
+
+// The console, for everything the REPL says: model, tool and server text is cleaned of terminal
+// control characters on the way out (terminal.ts). The REPL's own escape codes go straight to
+// process.stdout.
+const clean = (parts: unknown[]): unknown[] =>
+  parts.map((part) => (typeof part === 'string' ? plainText(part) : part))
+const print = (...parts: unknown[]): void => console.log(...clean(parts))
+const printError = (...parts: unknown[]): void => console.error(...clean(parts))
+const write = (text: string): boolean => process.stdout.write(plainText(text))
 
 // ANSI dim for the model's thoughts; plain text when stdout is not a TTY.
 const DIM = output.isTTY ? '\x1b[2m' : ''
@@ -133,23 +143,23 @@ export const runRepl = async (): Promise<void> => {
   // legacy single-string shortcut, which in turn wins over the top-level model.
   const plannerModelEff = config.planner?.model ?? config.plannerModel ?? config.model
   const synthModelEff = config.synthesizer?.model ?? config.synthesizerModel ?? config.model
-  console.log(
+  print(
     `[session] model=${config.model} planner=${plannerModelEff} synth=${synthModelEff} provider=${config.providerType}`,
   )
-  console.log(
+  print(
     `[session] maxIterations=${config.maxIterations} maxStepsPerTask=${config.maxStepsPerTask} timeoutMs=${config.llmTimeoutMs ?? 'none'} retries=${config.llmMaxRetries ?? 2}`,
   )
-  console.log(
+  print(
     `[session] thinking=${describeThinking(config.thinking)} approval=${config.toolApproval?.mode ?? 'autopilot'}${
       config.toolApproval?.rules ? ` rules=${Object.keys(config.toolApproval.rules).length}` : ''
     } skills=${config.skills?.length ?? 0}`,
   )
-  console.log(`[mcp]     servers=${mcpNames.length ? mcpNames.join(', ') : '(none)'}`)
+  print(`[mcp]     servers=${mcpNames.length ? mcpNames.join(', ') : '(none)'}`)
   const fitLine = describeFitReference(fit.status, fit.message)
   if (fitLine) {
-    console.log(fitLine)
+    print(fitLine)
   }
-  console.log(
+  print(
     '[hint]    commands: /status, /usage, /tools, /history, /graph, /audio <file>, /reset, /compact, /autopilot, /approval <mode>, /reconnect, /exit\n',
   )
 
@@ -171,7 +181,7 @@ export const runRepl = async (): Promise<void> => {
   const graph = createGraphTracker()
   const printGraph = (): void => {
     const view = graph.view()
-    console.log(
+    print(
       view
         ? `[graph]   ${[...renderGraphLines(view), ...view.edits].join('\n          ')}`
         : '[graph]   (none - the last run laid out no graph; AGENT_MODE=orchestrator or auto)',
@@ -182,12 +192,12 @@ export const runRepl = async (): Promise<void> => {
     const graphLines = graph.onEvent(event)
     if (graphLines.length > 0) {
       endLine()
-      console.log(`\n[graph]   ${graphLines.join('\n          ')}`)
+      print(`\n[graph]   ${graphLines.join('\n          ')}`)
     }
     switch (event.type) {
       case 'log':
         endLine()
-        console.log(`[${event.level}] ${event.message}`)
+        print(`[${event.level}] ${event.message}`)
         break
       case 'plan.thought-delta':
         if (streaming !== 'thought') {
@@ -195,7 +205,7 @@ export const runRepl = async (): Promise<void> => {
           process.stdout.write('\n[plan]    ')
           streaming = 'thought'
         }
-        process.stdout.write(event.delta)
+        write(event.delta)
         break
       case 'plan.step-added':
         // Show the partial step as soon as the planner has streamed enough
@@ -203,40 +213,40 @@ export const runRepl = async (): Promise<void> => {
         // we re-render from plan.created when it arrives (cleaner than tracking
         // partial->final diffs in the REPL).
         endLine()
-        console.log(`          ${event.index + 1}. ${event.step.description}`)
+        print(`          ${event.index + 1}. ${event.step.description}`)
         break
       case 'plan.created':
         if (streaming === 'thought') {
           endLine()
         } else {
           endLine()
-          console.log(`\n[plan]    ${event.plan.thought}`)
+          print(`\n[plan]    ${event.plan.thought}`)
         }
         for (const [i, s] of event.plan.steps.entries()) {
           const tools = s.suggestedTools?.length ? `  (tools: ${s.suggestedTools.join(', ')})` : ''
-          console.log(`          ${i + 1}. ${s.description}${tools}`)
+          print(`          ${i + 1}. ${s.description}${tools}`)
         }
         break
       case 'plan.revised':
         endLine()
-        console.log(`\n[replan]  reason=${event.reason}`)
+        print(`\n[replan]  reason=${event.reason}`)
         for (const [i, s] of event.plan.steps.entries()) {
-          console.log(`          ${i + 1}. ${s.description}`)
+          print(`          ${i + 1}. ${s.description}`)
         }
         break
       case 'skill.activated':
         endLine()
-        console.log(`[skill]   ${event.name} (by ${event.by})`)
+        print(`[skill]   ${event.name} (by ${event.by})`)
         break
       case 'step.start':
         endLine()
-        console.log(
+        print(
           `\n[step ${event.index}/${event.total}] ${event.step.description}${event.tier ? ` (${event.tier}: ${event.model})` : ''}`,
         )
         break
       case 'step.escalated':
         endLine()
-        console.log(`  ^ escalated ${event.from} -> ${event.to} (${event.model}): ${event.reason}`)
+        print(`  ^ escalated ${event.from} -> ${event.to} (${event.model}): ${event.reason}`)
         break
       case 'step.reasoning-delta':
       case 'final.reasoning-delta':
@@ -245,21 +255,21 @@ export const runRepl = async (): Promise<void> => {
           process.stdout.write(`${DIM}[think]   `)
           streaming = 'reasoning'
         }
-        process.stdout.write(event.delta)
+        write(event.delta)
         break
       case 'step.tool-call':
         endLine()
-        console.log(`  -> ${event.name} ${formatJson(event.input)}`)
+        print(`  -> ${event.name} ${formatJson(event.input)}`)
         break
       case 'step.tool-result': {
         endLine()
         const status = event.ok ? 'ok' : 'fail'
-        console.log(`  <- ${event.name} ${status} ${formatJson(event.output)}`)
+        print(`  <- ${event.name} ${status} ${formatJson(event.output)}`)
         break
       }
       case 'tools.discovered':
         endLine()
-        console.log(
+        print(
           `  ?? find_tools "${event.query}" -> ${event.names.length ? event.names.join(', ') : '(nothing)'}`,
         )
         break
@@ -268,7 +278,7 @@ export const runRepl = async (): Promise<void> => {
         // the prompt already said so when it closed the question).
         if (event.automatic && !questions?.closedAtPrompt(event.id)) {
           endLine()
-          console.log(
+          print(
             `  !! ${event.tool}: the server's question was answered "${event.action}" automatically (${event.reason ?? 'no reason'})`,
           )
         }
@@ -278,7 +288,7 @@ export const runRepl = async (): Promise<void> => {
         // prompt already said so when it closed the question).
         if (event.automatic && !questions?.closedAtPrompt(event.id)) {
           endLine()
-          console.log(
+          print(
             `  !! the agent's question went unanswered (${event.reason ?? event.action}): it goes on with its own judgment`,
           )
         }
@@ -288,12 +298,12 @@ export const runRepl = async (): Promise<void> => {
         // prompt already said so when it closed the question).
         if (event.automatic && !event.approved && !questions?.closedAtPrompt(event.id)) {
           endLine()
-          console.log(`  !! ${event.name} denied: ${event.reason ?? 'no reason'}`)
+          print(`  !! ${event.name} denied: ${event.reason ?? 'no reason'}`)
         }
         break
       case 'subagent.start':
         endLine()
-        console.log(
+        print(
           `  >> subagent ${event.name} ${shortId(event.id)}${event.profile ? ` [${event.profile}]` : ''}: ${truncate(event.task, 160)}`,
         )
         break
@@ -303,27 +313,27 @@ export const runRepl = async (): Promise<void> => {
         const tag = `${event.name} ${shortId(event.id)}`
         if (child.type === 'step.start') {
           endLine()
-          console.log(
+          print(
             `     [${tag}] step ${child.index}/${child.total}: ${truncate(child.step.description, 120)}`,
           )
         } else if (child.type === 'step.tool-call') {
           endLine()
-          console.log(`     [${tag}] -> ${child.name} ${formatJson(child.input)}`)
+          print(`     [${tag}] -> ${child.name} ${formatJson(child.input)}`)
         } else if (child.type === 'step.tool-result') {
           endLine()
-          console.log(`     [${tag}] <- ${child.name} ${child.ok ? 'ok' : 'fail'}`)
+          print(`     [${tag}] <- ${child.name} ${child.ok ? 'ok' : 'fail'}`)
         }
         break
       }
       case 'subagent.complete':
         endLine()
-        console.log(
+        print(
           `  << subagent ${event.name} done (${event.usage.totalTokens} tokens): ${truncate(event.text, 160)}`,
         )
         break
       case 'subagent.error':
         endLine()
-        console.log(
+        print(
           event.stopped
             ? `  << subagent ${event.name} ${shortId(event.id)} stopped by you`
             : `  << subagent ${event.name} failed: ${event.error}`,
@@ -331,50 +341,50 @@ export const runRepl = async (): Promise<void> => {
         break
       case 'skill.learned':
         endLine()
-        console.log(
+        print(
           `[learned] ${event.update ? 'updated' : 'new'} skill "${event.name}": ${truncate(event.description, 160)}${event.sources.length ? ` (from ${event.sources.slice(0, 3).join(', ')})` : ''}`,
         )
         break
       case 'skill.forgotten':
         endLine()
-        console.log(`[learned] forgot "${event.name}"`)
+        print(`[learned] forgot "${event.name}"`)
         break
       case 'message.queued':
         endLine()
-        console.log(
+        print(
           `[you->agent] queued, the agent sees it at its next boundary: ${truncate(event.text, 160)}`,
         )
         break
       case 'message.delivered':
         endLine()
-        console.log(`[you->agent] delivered (${event.at}): ${truncate(event.text, 160)}`)
+        print(`[you->agent] delivered (${event.at}): ${truncate(event.text, 160)}`)
         deliveredNow.push(event.text)
         break
       case 'step.complete':
         endLine()
-        console.log(
+        print(
           `  = ${truncate(event.result.summary, 400)} (${event.result.durationMs}ms, ${event.result.toolCalls.length} tool calls)`,
         )
         break
       case 'replan.decision':
         if (event.mode !== 'continue' || event.cause === 'user-message') {
           endLine()
-          console.log(`[replan]  ${event.mode} (${event.cause}): ${event.reason}`)
+          print(`[replan]  ${event.mode} (${event.cause}): ${event.reason}`)
         }
         break
       case 'decision':
         endLine()
-        console.log(describeDecision(event))
+        print(describeDecision(event))
         break
       case 'media.generated':
         endLine()
-        console.log(
+        print(
           `[media]   ${event.kind} saved: ${event.path} (${event.mediaType}, ${event.bytes} bytes)`,
         )
         break
       case 'media.transcribed':
         endLine()
-        console.log(
+        print(
           `[media]   transcribed ${event.name}${event.durationInSeconds ? ` (${Math.round(event.durationInSeconds)}s)` : ''}: ${truncate(event.text, 160)}`,
         )
         break
@@ -386,23 +396,19 @@ export const runRepl = async (): Promise<void> => {
         // If the planner is retrying, the partial thought we already streamed
         // is no longer authoritative - flush the line and reset the flag.
         endLine()
-        console.log(`[retry]   ${event.phase} attempt=${event.attempt}: ${event.error}`)
+        print(`[retry]   ${event.phase} attempt=${event.attempt}: ${event.error}`)
         break
       case 'budget.exceeded':
         endLine()
-        console.log(
-          `[budget]  ${event.kind} cap reached: ${event.tokens}/${event.cap} - finishing early`,
-        )
+        print(`[budget]  ${event.kind} cap reached: ${event.tokens}/${event.cap} - finishing early`)
         break
       case 'revisions.exceeded':
         endLine()
-        console.log(`[budget]  max ${event.cap} replan-revisions reached - finishing early`)
+        print(`[budget]  max ${event.cap} replan-revisions reached - finishing early`)
         break
       case 'context.compacted':
         endLine()
-        console.log(
-          `[compact] ${event.scope}: ~${event.beforeTokens} -> ~${event.afterTokens} tokens`,
-        )
+        print(`[compact] ${event.scope}: ~${event.beforeTokens} -> ~${event.afterTokens} tokens`)
         break
       case 'final.text-delta':
         if (streaming !== 'final') {
@@ -410,7 +416,7 @@ export const runRepl = async (): Promise<void> => {
           process.stdout.write('\nassistant> ')
           streaming = 'final'
         }
-        process.stdout.write(event.delta)
+        write(event.delta)
         break
       case 'final':
         if (streaming === 'final') {
@@ -418,7 +424,7 @@ export const runRepl = async (): Promise<void> => {
           streaming = 'none'
         } else {
           endLine()
-          console.log(`\nassistant> ${event.text}\n`)
+          print(`\nassistant> ${event.text}\n`)
         }
         break
       case 'error':
@@ -426,7 +432,7 @@ export const runRepl = async (): Promise<void> => {
         // [plan] line so the next output (fallback plan or error) starts
         // cleanly, mirroring what the retry case does.
         endLine()
-        console.error(`[error] (${event.phase}) ${event.error.message}`)
+        printError(`[error] (${event.phase}) ${event.error.message}`)
         break
     }
   }
@@ -444,12 +450,11 @@ export const runRepl = async (): Promise<void> => {
   // bound ran out, the run was stopped (Ctrl-C) - is closed at once with one line, so the next
   // one is not stuck behind it (questions.ts).
   questions = createPromptQuestions({
-    question: (prompt, options) => rl.question(prompt, options),
-    print: (line) => console.log(`\n${line}`),
+    question: (prompt, options) => rl.question(plainText(prompt), options),
+    print: (line) => print(`\n${line}`),
     beforeAsk: endLine,
     runSignal: () => runController?.signal,
-    approvalPrompt: (req) =>
-      `[approve] ${req.subagent ? `helper ${shortId(req.subagent.id)} wants: ` : ''}${req.toolName} ${formatJson(req.input)}${req.readOnly ? ' (read-only)' : ''}\n          allow? [y]es / [n]o / [a]lways: `,
+    approvalPrompt: toolApprovalPrompt,
   })
   config.toolApproval = { ...config.toolApproval, onRequest: questions.approval }
 
@@ -474,7 +479,7 @@ export const runRepl = async (): Promise<void> => {
     agent.getToolApprovalMode() === 'autopilot' ? 'ask-writes' : agent.getToolApprovalMode()
 
   const tools = agent.listTools()
-  console.log(
+  print(
     `[tools]   available=${tools.length}${tools.length ? `: ${tools.map((t) => t.name).join(', ')}` : ''}`,
   )
   const history: IConversationTurn[] = []
@@ -501,11 +506,11 @@ export const runRepl = async (): Promise<void> => {
   const onSigInt = () => {
     sigIntCount++
     if (sigIntCount >= 2) {
-      console.log('\n[abort] forcing exit')
+      print('\n[abort] forcing exit')
       process.exit(130)
     }
     if (runController) {
-      console.log('\n[abort] cancelling current run...')
+      print('\n[abort] cancelling current run...')
       runController.abort()
       return
     }
@@ -530,7 +535,7 @@ export const runRepl = async (): Promise<void> => {
         return
       case 'hint':
         endLine()
-        console.log(
+        print(
           '[hint]    commands work between runs. During a run: type text to tell the agent something, /agents, /stop <n>, /graph, Ctrl-C to cancel',
         )
         return
@@ -541,9 +546,9 @@ export const runRepl = async (): Promise<void> => {
       case 'agents': {
         endLine()
         const running = control?.subagents() ?? []
-        console.log(running.length ? '[agents]' : '[agents]  (none running)')
+        print(running.length ? '[agents]' : '[agents]  (none running)')
         for (const row of describeSubagents(running)) {
-          console.log(row)
+          print(row)
         }
         return
       }
@@ -551,11 +556,11 @@ export const runRepl = async (): Promise<void> => {
         endLine()
         const picked = resolveSubagent(control?.subagents() ?? [], live.target)
         if (typeof picked === 'string') {
-          console.log(`[stop]    ${picked}`)
+          print(`[stop]    ${picked}`)
         } else if (control?.stopSubagent(picked.id)) {
-          console.log(`[stop]    stopping ${picked.name} ${shortId(picked.id)}...`)
+          print(`[stop]    stopping ${picked.name} ${shortId(picked.id)}...`)
         } else {
-          console.log(`[stop]    ${picked.name} ${shortId(picked.id)} already finished`)
+          print(`[stop]    ${picked.name} ${shortId(picked.id)} already finished`)
         }
         return
       }
@@ -574,7 +579,7 @@ export const runRepl = async (): Promise<void> => {
       if (followUp !== undefined) {
         prompt = followUp
         followUp = undefined
-        console.log(
+        print(
           `\n[follow-up] sending what the last run never showed the agent: ${truncate(prompt, 200)}`,
         )
       } else {
@@ -601,10 +606,10 @@ export const runRepl = async (): Promise<void> => {
       }
       if (prompt === '/tools') {
         if (tools.length === 0) {
-          console.log('[tools] (none)')
+          print('[tools] (none)')
         } else {
           for (const t of tools) {
-            console.log(
+            print(
               `  - ${t.name}${t.readOnly ? ' (read-only)' : ''}: ${truncate(t.description, 200)}`,
             )
           }
@@ -622,16 +627,14 @@ export const runRepl = async (): Promise<void> => {
             : '',
           config.maxToolCalls ? `toolCalls=${config.maxToolCalls}` : '',
         ].filter(Boolean)
-        console.log(
-          `[status] model=${config.model} planner=${plannerModelEff} synth=${synthModelEff}`,
-        )
-        console.log(
+        print(`[status] model=${config.model} planner=${plannerModelEff} synth=${synthModelEff}`)
+        print(
           `[status] tools=${tools.length} strategy=${config.toolSelectionStrategy ?? 'auto'} mcp=${mcpNames.join(', ') || '(none)'} historyTurns=${history.length}`,
         )
-        console.log(
+        print(
           `[status] thinking=${describeThinking(config.thinking)} approval=${agent.getToolApprovalMode()} limits=${caps.length ? caps.join(' ') : '(none)'}`,
         )
-        console.log(
+        print(
           `[status] compaction=${config.compaction?.auto === false ? 'manual' : 'auto'} window=${config.compaction?.contextWindowTokens ?? 128_000} at=${resolveCompaction(config.compaction).thresholdTokens} skills=${
             agent
               .listSkills()
@@ -642,31 +645,31 @@ export const runRepl = async (): Promise<void> => {
         continue
       }
       if (prompt === '/usage') {
-        console.log(`[usage]   ${describeSpent(agent.usage)}`)
+        print(`[usage]   ${describeSpent(agent.usage)}`)
         continue
       }
       if (prompt === '/history') {
         if (history.length === 0) {
-          console.log('[history] (empty)')
+          print('[history] (empty)')
         } else {
           for (const t of history) {
-            console.log(`  ${t.role}: ${truncate(t.content, 200)}`)
+            print(`  ${t.role}: ${truncate(t.content, 200)}`)
           }
         }
         continue
       }
       if (prompt === '/reset') {
         history.length = 0
-        console.log('[history] cleared')
+        print('[history] cleared')
         continue
       }
       if (prompt === '/compact') {
         const r = await agent.compact({ history, force: true })
         if (r.compacted) {
           history.splice(0, history.length, ...r.history)
-          console.log(`[compact] history: ~${r.beforeTokens} -> ~${r.afterTokens} tokens`)
+          print(`[compact] history: ~${r.beforeTokens} -> ~${r.afterTokens} tokens`)
         } else {
-          console.log('[compact] nothing to compact')
+          print('[compact] nothing to compact')
         }
         continue
       }
@@ -678,51 +681,47 @@ export const runRepl = async (): Promise<void> => {
           lastAskMode = current
           agent.setToolApprovalMode('autopilot')
         }
-        console.log(`[approval] mode=${agent.getToolApprovalMode()}`)
+        print(`[approval] mode=${agent.getToolApprovalMode()}`)
         continue
       }
       if (prompt === '/approval' || prompt.startsWith('/approval ')) {
         const mode = prompt.slice('/approval'.length).trim()
         if (!mode) {
-          console.log(`[approval] mode=${agent.getToolApprovalMode()}`)
+          print(`[approval] mode=${agent.getToolApprovalMode()}`)
         } else if (!APPROVAL_MODES.includes(mode as ToolApprovalMode)) {
-          console.log(`[approval] unknown mode "${mode}"; use ${APPROVAL_MODES.join(' | ')}`)
+          print(`[approval] unknown mode "${mode}"; use ${APPROVAL_MODES.join(' | ')}`)
         } else {
           agent.setToolApprovalMode(mode as ToolApprovalMode)
           if (mode !== 'autopilot') {
             lastAskMode = mode as ToolApprovalMode
           }
-          console.log(`[approval] mode=${mode}`)
+          print(`[approval] mode=${mode}`)
         }
         continue
       }
       if (prompt === '/skills') {
         const all = agent.listSkills()
         if (all.length === 0) {
-          console.log('[skills] (none)')
+          print('[skills] (none)')
         }
         for (const s of all) {
-          console.log(
-            `  - ${s.name}${s.learned ? ' (learned)' : ''}: ${truncate(s.description, 160)}`,
-          )
+          print(`  - ${s.name}${s.learned ? ' (learned)' : ''}: ${truncate(s.description, 160)}`)
         }
         continue
       }
       if (prompt === '/forget' || prompt.startsWith('/forget ')) {
         const name = prompt.slice('/forget'.length).trim()
         if (!name) {
-          console.log(
-            '[forget] usage: /forget <name>  (see /skills; only skills the agent learned)',
-          )
+          print('[forget] usage: /forget <name>  (see /skills; only skills the agent learned)')
         } else if (await agent.forgetSkill(name)) {
-          console.log(`[forget] ${name} forgotten`)
+          print(`[forget] ${name} forgotten`)
         } else {
-          console.log(`[forget] no learned skill named "${name}"`)
+          print(`[forget] no learned skill named "${name}"`)
         }
         continue
       }
       if (prompt === '/agents') {
-        console.log('[agents]  (none running - subagents show here while a run goes)')
+        print('[agents]  (none running - subagents show here while a run goes)')
         continue
       }
       if (prompt === '/graph') {
@@ -737,9 +736,9 @@ export const runRepl = async (): Promise<void> => {
           for (const t of fresh) {
             tools.push(t)
           }
-          console.log(`[mcp]     reconnected, ${tools.length} tools available`)
+          print(`[mcp]     reconnected, ${tools.length} tools available`)
         } catch (err) {
-          console.error('[error] reconnect failed:', (err as Error).message)
+          printError('[error] reconnect failed:', (err as Error).message)
         }
         continue
       }
@@ -749,15 +748,13 @@ export const runRepl = async (): Promise<void> => {
       if (prompt === '/audio' || prompt.startsWith('/audio ')) {
         const audio = parseAudioCommand(prompt)
         if (!audio) {
-          console.log(
-            '[audio]   usage: /audio <file> [question]  (needs AGENT_TRANSCRIPTION_MODEL)',
-          )
+          print('[audio]   usage: /audio <file> [question]  (needs AGENT_TRANSCRIPTION_MODEL)')
           continue
         }
         try {
           files = [{ data: new Uint8Array(await readFile(audio.file)), name: basename(audio.file) }]
         } catch (err) {
-          console.error('[error] cannot read the audio file:', (err as Error).message)
+          printError('[error] cannot read the audio file:', (err as Error).message)
           continue
         }
         prompt = audio.text
@@ -790,17 +787,17 @@ export const runRepl = async (): Promise<void> => {
         }
         keepTurn(historyTurn(prompt, deliveredNow, result.text, result.actionRecord))
         const u = result.usage
-        console.log(
+        print(
           `[meta]    iterations=${result.iterations} steps=${result.trace.length} tokens=${u.totalTokens} (in=${u.inputTokens} out=${u.outputTokens}${u.reasoningTokens ? ` reasoning=${u.reasoningTokens}` : ''}${u.cachedInputTokens ? ` cached=${u.cachedInputTokens}` : ''})${describeMedia(u)} session=${agent.usage.totalTokens}`,
         )
       } catch (err) {
         endLine()
         const aborted = (err as { name?: string })?.name === 'AbortError'
         if (aborted) {
-          console.log('[abort] run cancelled')
+          print('[abort] run cancelled')
           sigIntCount = 0
         } else {
-          console.error('[error]', (err as Error).message)
+          printError('[error]', (err as Error).message)
         }
         // A turn that ended without an answer is kept only when a tool ran: what it did is a
         // fact the next turns must know (the runner's record, `[done: ...]`).
@@ -817,9 +814,9 @@ export const runRepl = async (): Promise<void> => {
         // After a cancel nothing is sent behind the user's back - they are shown instead.
         const left = control?.pending() ?? []
         if (left.length) {
-          console.log(`[not delivered] ${left.length} message(s) the agent never saw:`)
+          print(`[not delivered] ${left.length} message(s) the agent never saw:`)
           for (const text of left) {
-            console.log(`  - ${truncate(text, 200)}`)
+            print(`  - ${truncate(text, 200)}`)
           }
         }
       } finally {
@@ -838,6 +835,6 @@ export const runRepl = async (): Promise<void> => {
     // suspenders against any tighter unresponsiveness.
     await agent
       .close({ timeoutMs: 5_000 })
-      .catch((err: unknown) => console.error('[cleanup] agent', err))
+      .catch((err: unknown) => printError('[cleanup] agent', err))
   }
 }

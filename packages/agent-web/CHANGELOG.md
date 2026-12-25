@@ -4,6 +4,7 @@
 - **Two token refreshes at once no longer sign the user out of an MCP server.** With an authorization server that rotates refresh tokens, two tool calls, two connectors or two tabs that met an expired token each sent the same refresh token: the second was refused, and the tokens the first had saved were deleted. Refreshes of one server's tokens now take turns (in the tab, and across tabs with Web Locks), the one that waited uses the new tokens, and a refused refresh deletes tokens only while they are still the ones refused. An authorization that waits for the person holds no turn; a refresh that does not answer gives its turn up after 30 s
 - `web_fetch` / `htmlToText`: a page with "İ" (U+0130) is no longer garbled from that letter on, and `&constructor;` stays text
 - `fs_read` and the sandbox's `fs.readFile` read a text file stored as base64 as UTF-8 (non-ASCII text came out garbled)
+- A helper stopped while it waited for a free slot no longer counts against `maxChildren`
 
 # 1.10.0 / 2026-12-25
 

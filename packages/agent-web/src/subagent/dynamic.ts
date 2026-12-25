@@ -231,7 +231,11 @@ export const createDynamicSubagentTool = (deps: DynamicSubagentDeps): AgentTool 
       const emit = (e: AgentEvent): void => runCtx.emit(e)
       const parentSignal =
         (options as { abortSignal?: AbortSignal } | undefined)?.abortSignal ?? runCtx.signal
-      const release = await scope.acquire(parentSignal)
+      // Aborted while it waited for a slot: it never started, and does not count.
+      const release = await scope.acquire(parentSignal).catch((err: unknown) => {
+        scope.root.spawned = Math.max(0, scope.root.spawned - 1)
+        throw err
+      })
 
       const controller = new AbortController()
       const onParentAbort = (): void => controller.abort()
