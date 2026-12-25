@@ -83,6 +83,56 @@ void main() {
       );
       expect(fits['result'], 4 * 1024 * 1024);
     });
+
+    test('guard: a timer cleared before the host heard of it is not queued', () async {
+      // Between two entries into the guest nothing drains the queue for the host: it has to stay
+      // bounded by itself. What is not queued never becomes a timer of the host.
+      final asked = <Duration>[];
+      final r = await runZoned(
+        () => guest(
+          'for (let i = 0; i < 100; i++) clearTimeout(setTimeout(() => {}, 12345)); "done"',
+          timeoutMs: 20000,
+        ),
+        zoneSpecification: ZoneSpecification(
+          createTimer: (self, parent, zone, duration, callback) {
+            asked.add(duration);
+            return parent.createTimer(zone, duration, callback);
+          },
+        ),
+      );
+      expect(r['result'], 'done', reason: show(r));
+      expect(asked.where((d) => d.inMilliseconds > 12000 && d.inMilliseconds <= 12345), isEmpty);
+    });
+
+    test('guard: file calls that wait count against the memory limit', () async {
+      Future<Map<Object?, Object?>> writes(String code) => guest(
+        'const big = "x".repeat(900000); $code',
+        memoryLimitBytes: 16 << 20,
+        hostOps: ['writeFile'],
+        hostCall: (op, args) async => null,
+      );
+      // Queued and never waited for: what is held for them is the run's memory.
+      final queued = await writes(
+        'const all = []; for (let i = 0; i < 100; i++) all.push(fs.writeFile("/f", big)); '
+        'await Promise.all(all); "done"',
+      );
+      expect(queued['ok'], isFalse, reason: show(queued));
+      expect(errorOf(queued)['message'], contains('memoryLimitBytes: 16777216'));
+      // Waited for one at a time, each is given back when it is settled.
+      final inTurn = await writes(
+        'for (let i = 0; i < 100; i++) await fs.writeFile("/f", big); "done"',
+      );
+      expect(inTurn['result'], 'done', reason: show(inTurn));
+    });
+
+    test('guard: a module path is resolved only within the memory left', () async {
+      final r = await guest(
+        'require("./" + "a/".repeat(1 << 20) + "x.js")',
+        memoryLimitBytes: 16 << 20,
+        modules: {'/x.js': ''},
+      );
+      expect(errorOf(r)['message'], contains('memoryLimitBytes: 16777216'), reason: show(r));
+    });
   });
 
   group('stack', () {

@@ -553,6 +553,88 @@ void main() {
       expect(toolEffort('gpt-7', 'max'), 'xhigh');
     });
 
+    Map<String, Object?> capped(
+      String modelId, {
+      String? level,
+      Map<String, Object?>? options,
+      List<ToolSpec>? tools,
+      String providerName = 'openai',
+    }) =>
+        OpenAICompatibleModel(
+          modelId: modelId,
+          baseURL: 'http://127.0.0.1:1',
+          providerName: providerName,
+        ).requestBody(
+          ModelCallOptions(
+            messages: [ModelMessage.user('x')],
+            reasoning: level,
+            maxOutputTokens: 100,
+            temperature: 0.2,
+            tools: tools,
+            providerOptions: options == null ? null : {providerName: options},
+          ),
+          stream: false,
+        );
+    Object? sampled(Map<String, Object?> body) => body['temperature'] ?? '(not sent)';
+
+    test('openai reasoning models: max_completion_tokens and no temperature, the exact body', () {
+      for (final id in ['gpt-5.4-mini', 'gpt-5', 'o4-mini', 'gpt-5-2099-01-01', 'gpt-7']) {
+        expect(capped(id), {
+          'model': id,
+          'max_completion_tokens': 100,
+          'messages': [
+            {'role': 'user', 'content': 'x'},
+          ],
+        }, reason: id);
+      }
+      expect(capped('gpt-5.2', level: 'high'), {
+        'model': 'gpt-5.2',
+        'max_completion_tokens': 100,
+        'reasoning_effort': 'high',
+        'messages': [
+          {'role': 'user', 'content': 'x'},
+        ],
+      });
+    });
+
+    test("openai reasoning models: a temperature only at 'none', where the model takes one", () {
+      for (final id in ['gpt-5.2', 'gpt-5.1-codex-max', 'gpt-6-sol', 'gpt-5.4-2026-03-05']) {
+        expect(sampled(capped(id, level: 'none')), 0.2, reason: id);
+        expect(sampled(capped(id, level: 'low')), '(not sent)', reason: id);
+      }
+      // 'none' the function-tools rule sends counts too.
+      const tool = ToolSpec(name: 'lookup', inputSchema: {'type': 'object'});
+      expect(sampled(capped('gpt-5.5', level: 'high', tools: const [tool])), 0.2);
+      // A reasoning model that takes no temperature at all, whatever the effort says.
+      for (final id in ['o3', 'gpt-5', 'gpt-7']) {
+        final body = capped(id, options: {'reasoningEffort': 'none'});
+        expect(sampled(body), '(not sent)', reason: id);
+      }
+    });
+
+    test('openai: a model that does not reason keeps max_tokens; search preview takes no '
+        'temperature', () {
+      for (final id in ['gpt-4o', 'gpt-4.1-mini', 'gpt-5-chat-latest', 'my-model']) {
+        final body = capped(id);
+        expect(body['max_tokens'], 100, reason: id);
+        expect(body.containsKey('max_completion_tokens'), isFalse, reason: id);
+        expect(sampled(body), 0.2, reason: id);
+      }
+      for (final id in ['gpt-4o-search-preview', 'gpt-4o-mini-search-preview-2025-03-11']) {
+        expect(sampled(capped(id)), '(not sent)', reason: id);
+        expect(capped(id)['max_tokens'], 100, reason: id);
+      }
+    });
+
+    test("openai reasoning models: the rule is OpenAI's own - another endpoint is as before", () {
+      for (final name in ['xai', 'openrouter', 'my-server']) {
+        final body = capped('gpt-5', providerName: name);
+        expect(body['max_tokens'], 100, reason: name);
+        expect(body.containsKey('max_completion_tokens'), isFalse, reason: name);
+        expect(sampled(body), 0.2, reason: name);
+      }
+    });
+
     test('openai tools: the rule is OpenAI\'s own - another endpoint gets the level as it is', () {
       for (final name in ['xai', 'deepseek', 'my-server']) {
         expect(toolEffort('gpt-5.5', 'high', providerName: name), 'high', reason: name);

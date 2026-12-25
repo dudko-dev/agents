@@ -704,6 +704,29 @@ void main() {
       expect(site.seen.length, 1);
     });
 
+    test('large bodies cross the TLS connection whole, both ways', () async {
+      // Past every buffer on the way: the request body is held back and resumed.
+      final sent = String.fromCharCodes(List.generate(4 << 20, (i) => 97 + i % 26));
+      site = await Site.start((req) async {
+        final got = await utf8.decodeStream(req);
+        req.response.write(got);
+      }, tls: serverContext);
+      final fetch = createGuardedFetch(
+        EgressPolicy(
+          ports: [site.port],
+          methods: const ['POST'],
+          allowPrivateNetwork: true,
+          trustedCertificates: ca,
+          maxResponseBytes: 8 << 20,
+          lookup: (_) async => const [ResolvedAddress('127.0.0.1', 4)],
+        ),
+      );
+      final res = await fetch('https://secure.example:${site.port}/', method: 'POST', body: sent);
+      final got = await res.text();
+      expect(got.length, sent.length);
+      expect(got == sent, isTrue);
+    });
+
     test('guard: a redirect from https to http is refused, not followed', () async {
       final plain = await Site.start((req) => req.response.write('plain'));
       addTearDown(() => plain.close());
@@ -726,6 +749,114 @@ void main() {
         refuses('bad-protocol', 'downgrade'),
       );
       expect(plain.seen, isEmpty);
+    });
+  });
+
+  group('a request that hangs where no signal is watched', () {
+    // A server that takes the TCP connection and never speaks TLS. `closed` completes when the
+    // client lets go of the connection.
+    Future<
+      ({
+        ServerSocket server,
+        Completer<void> accepted,
+        Completer<void> hello,
+        Completer<void> closed,
+      })
+    >
+    silent() async {
+      final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final accepted = Completer<void>();
+      final hello = Completer<void>();
+      final closed = Completer<void>();
+      final sockets = <Socket>[];
+      server.listen((socket) {
+        sockets.add(socket);
+        accepted.complete();
+        void gone([Object? _]) {
+          if (!closed.isCompleted) closed.complete();
+        }
+
+        socket.listen(
+          (_) {
+            if (!hello.isCompleted) hello.complete();
+          },
+          onDone: gone,
+          onError: gone,
+        );
+      });
+      addTearDown(() async {
+        for (final s in sockets) {
+          s.destroy();
+        }
+        await server.close();
+      });
+      return (server: server, accepted: accepted, hello: hello, closed: closed);
+    }
+
+    EgressPolicy to(ServerSocket server, {int? timeoutMs, EgressLookup? lookup}) => EgressPolicy(
+      ports: [server.port],
+      allowPrivateNetwork: true,
+      timeoutMs: timeoutMs,
+      lookup: lookup ?? (_) async => const [ResolvedAddress('127.0.0.1', 4)],
+    );
+
+    test('guard: the time limit ends a TLS handshake that never answers, and its socket', () async {
+      final s = await silent();
+      final fetch = createGuardedFetch(to(s.server, timeoutMs: 300));
+      await expectLater(
+        fetch('https://silent.example:${s.server.port}/').timeout(const Duration(seconds: 5)),
+        refuses('timeout', '300 ms'),
+      );
+      // Closed by the client: a socket left open keeps the process alive for good.
+      await s.closed.future.timeout(const Duration(seconds: 5));
+    });
+
+    test('guard: a stop ends a TLS handshake that never answers, and its socket', () async {
+      final s = await silent();
+      final stop = AbortController();
+      final fetch = createGuardedFetch(to(s.server, timeoutMs: 60000));
+      final pending = fetch('https://silent.example:${s.server.port}/', signal: stop.signal);
+      // Stopped once the handshake is under way: the server has the client's first message.
+      unawaited(s.hello.future.then((_) => stop.abort()));
+      await expectLater(pending.timeout(const Duration(seconds: 5)), throwsA(isA<AbortError>()));
+      await s.closed.future.timeout(const Duration(seconds: 5));
+    });
+
+    test('guard: a lookup that answers after the time limit connects nothing', () async {
+      final s = await silent();
+      final answer = Completer<List<ResolvedAddress>>();
+      final fetch = createGuardedFetch(to(s.server, timeoutMs: 200, lookup: (_) => answer.future));
+      await expectLater(
+        fetch('https://slow.example:${s.server.port}/').timeout(const Duration(seconds: 5)),
+        refuses('timeout', '200 ms'),
+      );
+      answer.complete(const [ResolvedAddress('127.0.0.1', 4)]);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(s.accepted.isCompleted, isFalse);
+    });
+
+    test('guard: a transport of the host that ignores the signal holds nothing', () async {
+      final answer = Completer<EgressResponse>();
+      var released = false;
+      final body = StreamController<List<int>>(onCancel: () => released = true);
+      final fetch = createGuardedFetch(
+        EgressPolicy(allow: const ['ok.example'], timeoutMs: 200, fetch: (_) => answer.future),
+      );
+      await expectLater(
+        fetch('https://ok.example/').timeout(const Duration(seconds: 5)),
+        refuses('timeout', '200 ms'),
+      );
+      // What it answers late is let go of, not left open.
+      answer.complete(
+        EgressResponse(
+          status: 200,
+          headers: const {},
+          url: 'https://ok.example/',
+          body: body.stream,
+        ),
+      );
+      await pumpEventQueue();
+      expect(released, isTrue);
     });
   });
 

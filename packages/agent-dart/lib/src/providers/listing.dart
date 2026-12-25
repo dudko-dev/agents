@@ -9,6 +9,7 @@
 import 'anthropic.dart';
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -501,11 +502,11 @@ Future<Object?> requestListingJson(
     unawaited(res.stream.drain<void>().catchError((_) {}));
     throw ProviderError('bad-response');
   }
-  final bytes = <int>[];
+  final bytes = BytesBuilder(copy: false);
   try {
     await for (final chunk in res.stream.timeout(timeout)) {
       if (bytes.length + chunk.length > maxBytes) throw ProviderError('bad-response');
-      bytes.addAll(chunk);
+      bytes.add(chunk);
     }
   } on ProviderError {
     rethrow;
@@ -513,7 +514,7 @@ Future<Object?> requestListingJson(
     throw ProviderError('network');
   }
   try {
-    return jsonDecode(utf8.decode(bytes, allowMalformed: true));
+    return jsonDecode(utf8.decode(bytes.takeBytes(), allowMalformed: true));
   } on FormatException {
     throw ProviderError('bad-response');
   }

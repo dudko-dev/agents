@@ -18,6 +18,7 @@ import '../tools/ask_user.dart';
 import '../tools/media_shared.dart';
 import '../tools/search.dart';
 import '../tools/tool.dart';
+import '../util.dart';
 import '../wait_clock.dart';
 import 'internal.dart';
 
@@ -286,12 +287,16 @@ Future<bool> replanWanted(
       return shouldReplan(result);
     }
   }();
-  final guard = timeoutSignal(signal, timeoutMs);
-  if (guard == null) return decided;
+  final guard = scopedTimeout(signal, timeoutMs);
+  final watched = guard.signal;
+  if (watched == null) return decided;
   final c = Completer<bool>();
   unawaited(decided.then((v) => c.isCompleted ? null : c.complete(v)));
-  guard.addListener(() {
+  final remove = watched.addListener(() {
     if (!c.isCompleted) c.complete(shouldReplan(result));
   });
-  return c.future;
+  return c.future.whenComplete(() {
+    remove();
+    guard.done();
+  });
 }

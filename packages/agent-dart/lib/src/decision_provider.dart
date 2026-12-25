@@ -12,6 +12,7 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -161,18 +162,19 @@ DecisionPost guardedDecisionPost(
         'decisionModel: the decision API answered a redirect, which is not followed',
       );
     }
-    final bytes = <int>[];
+    final bytes = BytesBuilder(copy: false);
     await for (final chunk in res.stream) {
-      bytes.addAll(chunk);
+      bytes.add(chunk);
       if (bytes.length > maxResponseBytes) {
         throw StateError('decisionModel: the answer is larger than $maxResponseBytes bytes');
       }
     }
-    return (status: res.statusCode, body: utf8.decode(bytes, allowMalformed: true));
+    return (status: res.statusCode, body: utf8.decode(bytes.takeBytes(), allowMalformed: true));
   } on http.RequestAbortedException {
     throw both.reason ?? AbortError();
   } finally {
     timer.cancel();
+    both.dispose();
     if (client == null) c.close();
   }
 };

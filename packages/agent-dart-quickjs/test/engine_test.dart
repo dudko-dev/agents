@@ -43,6 +43,19 @@ void main() {
       });
     });
 
+    test('a timer cleared before or after the host heard of it does not fire', () async {
+      final r = await guest(
+        'const a = setTimeout(() => console.log("a"), 5); clearTimeout(a); '
+        'const late = setTimeout(() => console.log("late"), 60); '
+        'setTimeout(() => clearTimeout(late), 5); '
+        'let n = 0; const every = setInterval(() => { if (++n === 3) clearInterval(every) }, 5); '
+        'const again = setInterval(() => { clearInterval(again); console.log("once") }, 5); '
+        'await new Promise((done) => setTimeout(done, 120)); n',
+      );
+      expect(r['result'], 3, reason: show(r));
+      expect(r['stdout'], 'once\n');
+    });
+
     test('top-level await and timers', () async {
       final r = await guest(
         'let n = 0; const id = setInterval(() => n++, 5);'

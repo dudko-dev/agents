@@ -96,18 +96,53 @@ class SseEvent {
   final String data;
 }
 
+/// The most one line of a provider's stream, or one event's data, may take. Generous: one event
+/// can carry a whole base64 picture.
+const maxSseEventBytes = 64 * 1024 * 1024;
+
+ApiCallError _tooLarge(int max) =>
+    ApiCallError(message: 'The provider sent a Server-Sent Event larger than $max bytes; refused');
+
+/// [bytes] as they are, refused once more than [max] of them came with no line end: the line
+/// splitter holds a line until it ends, so the bound has to count before it.
+Stream<List<int>> _boundedLines(Stream<List<int>> bytes, int max) {
+  // A line is its data plus the field name (and, the first one, a byte order mark).
+  final limit = max + 16;
+  var length = 0;
+  return bytes.map((chunk) {
+    for (final b in chunk) {
+      if (b == 0x0a || b == 0x0d) {
+        length = 0;
+      } else if (++length > limit) {
+        throw _tooLarge(max);
+      }
+    }
+    return chunk;
+  });
+}
+
 /// Parse a byte stream of Server-Sent Events (the `event:` / `data:` framing, events ended by a
-/// blank line, `:` comments ignored). Stops at the signal.
-Stream<SseEvent> readSse(Stream<List<int>> bytes, {AbortSignal? signal}) async* {
+/// blank line, `:` comments ignored), each line and each event's data bounded by
+/// [maxEventBytes]. Stops at the signal.
+Stream<SseEvent> readSse(
+  Stream<List<int>> bytes, {
+  AbortSignal? signal,
+  int maxEventBytes = maxSseEventBytes,
+}) async* {
   String? event;
   final data = <String>[];
-  final lines = bytes.transform(utf8.decoder).transform(const LineSplitter());
+  var size = 0;
+  final lines = _boundedLines(
+    bytes,
+    maxEventBytes,
+  ).transform(utf8.decoder).transform(const LineSplitter());
   await for (final line in lines) {
     if (signal?.aborted == true) throw signal!.reason ?? AbortError();
     if (line.isEmpty) {
       if (data.isNotEmpty) yield SseEvent(event, data.join('\n'));
       event = null;
       data.clear();
+      size = 0;
       continue;
     }
     if (line.startsWith(':')) continue;
@@ -118,6 +153,9 @@ Stream<SseEvent> readSse(Stream<List<int>> bytes, {AbortSignal? signal}) async* 
     if (field == 'event') {
       event = value;
     } else if (field == 'data') {
+      // Characters, not bytes (at most 3 bytes each): enough to bound what is held.
+      size += value.length + 1;
+      if (size > maxEventBytes) throw _tooLarge(maxEventBytes);
       data.add(value);
     }
   }

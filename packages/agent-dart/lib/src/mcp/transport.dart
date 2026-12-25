@@ -173,20 +173,16 @@ Stream<_Event> _readEvents(Stream<List<int>> bytes, int max) async* {
 
 /// A body read whole, at most [max] bytes.
 Future<String> _readBounded(Stream<List<int>> bytes, int max) async {
-  final out = BytesBuilderLite();
-  await for (final chunk in bytes) {
-    out.add(chunk);
-    if (out.length > max) throw McpMessageTooLargeError(max);
-  }
-  return utf8.decode(out.takeBytes(), allowMalformed: true);
-}
-
-/// A tiny growable byte buffer (dart:typed_data's BytesBuilder without the import churn).
-class BytesBuilderLite {
-  final List<int> _bytes = [];
-  int get length => _bytes.length;
-  void add(List<int> chunk) => _bytes.addAll(chunk);
-  List<int> takeBytes() => List<int>.of(_bytes);
+  var length = 0;
+  // `toBytes` collects bytes as bytes, not as a list of integers.
+  final body = await http.ByteStream(
+    bytes.map((chunk) {
+      length += chunk.length;
+      if (length > max) throw McpMessageTooLargeError(max);
+      return chunk;
+    }),
+  ).toBytes();
+  return utf8.decode(body, allowMalformed: true);
 }
 
 Object? _decode(String text) {

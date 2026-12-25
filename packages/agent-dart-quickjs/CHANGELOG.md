@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **The memory limit covers what the engine queues outside the guest's heap.** A program that sets
+  and clears timers without end no longer grows the process (the queue for the host stays bounded,
+  and is read in order in constant time); the arguments of `fs` calls waiting for an answer count
+  against `memoryLimitBytes`; a module path is resolved only when its working memory fits what is
+  left. A program within the limit behaves as before.
+
 ## 0.1.0
 
 _2026-12-17_
