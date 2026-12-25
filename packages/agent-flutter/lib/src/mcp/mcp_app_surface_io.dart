@@ -116,6 +116,7 @@ class _WebViewSurface implements McpAppSurface {
   Future<void> load({required String shell, required String proxyUrl, String? pageOrigin}) async {
     final c = WebViewController();
     _controller = c;
+    final relay = McpAppRelay();
     await c.setJavaScriptMode(JavaScriptMode.unrestricted);
     // No background colour on macOS: webview_flutter throws there (UnimplementedError), and the
     // load would fail. The view keeps WebKit's own background on a Mac.
@@ -124,7 +125,8 @@ class _WebViewSurface implements McpAppSurface {
       'DudkoMcpApp',
       onMessageReceived: (m) {
         if (_disposed) return;
-        final read = readRelayMessage(m.message);
+        // The channel reaches every frame: only what the page's relay signed is read.
+        final read = relay.read(m.message);
         if (read == null) return;
         if (read.loaded) {
           _loaded.add(null);
@@ -144,7 +146,7 @@ class _WebViewSurface implements McpAppSurface {
       ),
     );
     if (_disposed) return;
-    await c.loadHtmlString(buildMcpAppHostPage(shell, proxyUrl), baseUrl: pageOrigin);
+    await c.loadHtmlString(relay.page(shell, proxyUrl), baseUrl: pageOrigin);
   }
 
   @override

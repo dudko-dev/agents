@@ -3,6 +3,8 @@
 // language, every part hideable and replaceable - at a phone's 320 px without an overflow, in
 // every preset, light and dark, with the web's targets, labelled buttons and readable contrast.
 
+import 'dart:convert';
+
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:sembast/sembast_memory.dart';
 import 'package:material_ui/material_ui.dart';
@@ -39,7 +41,89 @@ class _SilentRecognizer extends SpeechRecognizerLike {
   void stop() => onend?.call();
 }
 
+/// Counts how often it is written out (`jsonEncode` asks for `toJson`).
+class _Encoded {
+  static int times = 0;
+  Map<String, Object?> toJson() {
+    times++;
+    return {'mark': 1};
+  }
+}
+
 void main() {
+  test('a preview of a call reads no further than it shows, and says what it did', () {
+    // The whole value written out, then cut: what a preview says.
+    String whole(Object? v, int max) {
+      String text;
+      try {
+        text = v is String ? v : jsonEncode(v);
+      } catch (_) {
+        text = '$v';
+      }
+      text = text.replaceAll(RegExp(r'\s+'), ' ').trim();
+      return text.length > max ? '${text.substring(0, max - 1)}…' : text;
+    }
+
+    final values = <Object?>[
+      'plain',
+      '  spread \n\t over \u00a0\u3000 lines  ',
+      'a' * 500,
+      '',
+      {
+        'q': 'x  y ',
+        'n': 1,
+        'f': 1.5,
+        't': true,
+        'no': null,
+        'list': [1, 'two', <int>[]],
+      },
+      {'quote': '"\\\u0001\n', 'emoji': '🙂' * 100, 'lone': '\ud800x'},
+      '${'a' * 63}🙂${'b' * 100}',
+      {'t': '${'a' * 63}🙂${'b' * 100}'},
+      [
+        for (var i = 0; i < 100; i++) {'i': i},
+      ],
+      {'k' * 200: 1},
+      {'n': double.nan},
+      42,
+      true,
+    ];
+    for (final v in values) {
+      for (final max in [2, 48, 140, 300]) {
+        expect(previewValue(v, max), whole(v, max), reason: '$max of ${whole(v, 80)}');
+      }
+    }
+    _Encoded.times = 0;
+    previewValue([for (var i = 0; i < 10000; i++) _Encoded()]);
+    expect(_Encoded.times, lessThan(40));
+  });
+
+  testWidgets('an open call writes its details once, not on every rebuild', (tester) async {
+    // Past what the row's preview reads: only the details reach the mark.
+    final input = {'text': 'x' * 400, 'more': _Encoded()};
+    Future<void> show(Object? value) => tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ToolCallRow(
+            call: ToolCallView({'name': 'save', 'input': value, 'ok': true, 'status': 'done'}),
+          ),
+        ),
+      ),
+    );
+    _Encoded.times = 0;
+    await show(input);
+    await tester.tap(find.byType(ToolCallRow));
+    await tester.pump();
+    expect(_Encoded.times, 1);
+    for (var i = 0; i < 3; i++) {
+      await show(input);
+    }
+    expect(_Encoded.times, 1);
+    await show({...input});
+    expect(_Encoded.times, 2, reason: 'another value is written anew');
+    expect(find.textContaining('"mark": 1'), findsOneWidget);
+  });
+
   testWidgets('the transcript: the question, the answer as Markdown, its activity and usage', (
     tester,
   ) async {

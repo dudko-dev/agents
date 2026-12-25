@@ -412,6 +412,158 @@ void main() {
     c.dispose();
   });
 
+  test('another chat shown mid-run takes nothing of the run left behind', () async {
+    model.use({
+      'rules': <Object?>[],
+      'fallback': {'text': 'Too late.', 'hold': true},
+    });
+    final heard = <String>[];
+    final c = LocalAgentController(config(), onEvent: (e) => heard.add(e.type));
+    await _until(() => c.value.isReady, 'the agent to be built');
+    final old = c.value.sessionId;
+    final run = c.run('A question for the old chat.');
+    await model.waitForRequests(1);
+    // Said into it, never shown to the model.
+    expect(c.send('and this, for the old chat'), isTrue);
+    // A saved chat whose last run never took a message said to it.
+    final other = [
+      {'id': 'msg-0', 'role': 'user', 'content': 'Another chat.'},
+      {
+        'id': 'msg-1',
+        'role': 'assistant',
+        'content': 'As saved.',
+        'queued': [
+          {'id': 'q', 'text': 'Offered by the other chat.'},
+        ],
+      },
+    ];
+    c.loadChat('other', messages: other);
+    final shown = jsStringify(c.value.json['messages']);
+    final before = heard.length;
+    expect(c.send('for the other chat?'), isFalse, reason: 'nothing more goes to the old run');
+    // The old run is still winding down: nothing can be sent yet, so nothing is taken.
+    c.sendUndelivered();
+    expect(c.value.undelivered, ['Offered by the other chat.']);
+    final result = await run.timeout(const Duration(seconds: 20));
+    model.release();
+    expect(result?.stopped, isTrue);
+    final s = c.value;
+    expect(s.sessionId, 'other');
+    expect(jsStringify(s.json['messages']), shown);
+    expect(s.status, 'ready');
+    expect(s.stopped, isFalse);
+    expect(s.error, isNull);
+    expect(s.undelivered, [
+      'Offered by the other chat.',
+    ], reason: 'the old chat\'s words are not offered here, its own stay');
+    expect(heard.length, greaterThan(before), reason: 'the host hears the rest of the run');
+    expect(s.queued, isEmpty);
+    expect(model.requests, hasLength(1), reason: 'and not sent from here');
+    // Back in the chat they were said in, they are offered, until discarded.
+    c.loadChat(old, messages: const []);
+    expect(c.value.undelivered, ['and this, for the old chat']);
+    c.loadChat('other', messages: const []);
+    expect(c.value.undelivered, isEmpty);
+    c.loadChat(old, messages: const []);
+    expect(c.value.undelivered, ['and this, for the old chat']);
+    c.discardUndelivered();
+    c.loadChat('other', messages: const []);
+    c.loadChat(old, messages: const []);
+    expect(c.value.undelivered, isEmpty);
+    c.dispose();
+  });
+
+  test('New chat mid-run stops the run, its question for consent with it', () async {
+    model.use({
+      'rules': [
+        {
+          'when': {'toolResults': 0},
+          'reply': {
+            'toolCalls': [
+              {
+                'name': 'write_note',
+                'args': {'text': 'one'},
+              },
+            ],
+          },
+        },
+      ],
+      'fallback': {'text': 'Done.'},
+    });
+    final c = await ready(config(mode: ToolApprovalMode.askAll));
+    final run = c.run('Write one.');
+    await _until(() => c.value.pendingApprovals.isNotEmpty, 'the consent card');
+    // Said into the conversation that is dropped: gone with it.
+    expect(c.send('never mind'), isTrue);
+    c.reset();
+    final result = await run.timeout(const Duration(seconds: 20));
+    expect(result?.stopped ?? true, isTrue);
+    expect(notes, isEmpty);
+    expect(c.value.messages, isEmpty);
+    expect(c.value.approvals, isEmpty);
+    expect(c.value.pendingApprovals, isEmpty);
+    expect(c.value.undelivered, isEmpty);
+    expect(c.value.stopped, isFalse);
+    expect(c.value.status, 'ready');
+    final now = c.value.sessionId;
+    c.loadChat('other', messages: const []);
+    c.loadChat(now, messages: const []);
+    expect(c.value.undelivered, isEmpty, reason: 'dropped with the conversation');
+    c.dispose();
+  });
+
+  test('back in the chat before its stopped run ends, its words are offered there', () async {
+    model.use({
+      'rules': <Object?>[],
+      'fallback': {'text': 'Too late.', 'hold': true},
+    });
+    final c = await ready(config());
+    final old = c.value.sessionId;
+    final run = c.run('A question.');
+    await model.waitForRequests(1);
+    expect(c.send('queued for this chat'), isTrue);
+    c.loadChat('other', messages: const []);
+    c.loadChat(old, messages: const []);
+    expect(c.value.undelivered, isEmpty);
+    await run.timeout(const Duration(seconds: 20));
+    model.release();
+    expect(c.value.undelivered, ['queued for this chat']);
+    expect(c.value.messages, isEmpty);
+    expect(c.value.isRunning, isFalse);
+    c.dispose();
+  });
+
+  test('a run left before it began keeps its goal for its own chat', () async {
+    model.use({
+      'rules': <Object?>[],
+      'fallback': {'text': 'Done.'},
+    });
+    // Left while the run starts, or already while the page context is read for it.
+    for (final options in [
+      null,
+      PageContextOptions(extra: () => {'screen': 'Orders'}),
+    ]) {
+      final c = LocalAgentController(config(), pageContextOptions: options);
+      await _until(() => c.value.isReady, 'the agent to be built');
+      final old = c.value.sessionId;
+      final asked = model.requests.length;
+      final run = c.run('The goal');
+      c.loadChat('other', messages: const []);
+      await run.timeout(const Duration(seconds: 20));
+      expect(model.requests, hasLength(asked), reason: 'nothing is asked of the model');
+      expect(c.value.messages, isEmpty);
+      expect(c.value.undelivered, isEmpty);
+      c.loadChat(old, messages: const []);
+      expect(c.value.undelivered, ['The goal']);
+      // Sent from there: no longer owed.
+      c.sendUndelivered();
+      await _until(() => model.requests.length > asked && c.value.isReady, 'the run of the goal');
+      c.loadChat(old, messages: const []);
+      expect(c.value.undelivered, isEmpty);
+      c.dispose();
+    }
+  });
+
   test('send steers the running run; nothing to steer when idle', () async {
     model.use({
       'rules': [

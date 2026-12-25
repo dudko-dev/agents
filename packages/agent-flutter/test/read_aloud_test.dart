@@ -154,6 +154,35 @@ void main() {
     expect(speakableText('<<a>>b<</a>>').contains(RegExp('[<>]')), isFalse);
   });
 
+  test('speakableText: links, pictures and autolinks as their words', () {
+    expect(speakableText('[a [b](c) d](e)'), 'a [b d](e).');
+    expect(speakableText('![](x.png) [](y) <https://www.a.example/p>'), '[](y) a.example.');
+    expect(speakableText('[no end](x'), '[no end](x.');
+  });
+
+  test('speakableText: hostile shapes are read in time', () {
+    // Each took seconds to hours from a few KB: a pattern that tried a run of blanks, or looked
+    // for a closer, from every one of its starts.
+    for (final (unit, tail) in [
+      ('[a](', ''),
+      (' ', 'x'),
+      ('![', ''),
+      ('![a](', ''),
+      ('[a', ''),
+      ('<https://a', ''),
+      ('<a', ''),
+      ('<', ''),
+    ]) {
+      for (final size in [4 * 1024, 100 * 1024]) {
+        final text = '${unit * (size ~/ unit.length)}$tail';
+        final sw = Stopwatch()..start();
+        splitForSpeech(speakableText(text));
+        splitForSpeech(speakableText('|--$text'));
+        expect(sw.elapsedMilliseconds, lessThan(size > 4096 ? 4000 : 1500), reason: '$unit $size');
+      }
+    }
+  });
+
   test('a long text goes in pieces cut after a sentence, each at most the limit', () {
     const text = 'One two three. Four five six seven! Eight nine ten eleven twelve thirteen.';
     final pieces = splitForSpeech(text, 40);

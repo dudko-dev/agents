@@ -56,8 +56,11 @@ class SpeechFailure implements Exception {
 
 // ── the text that is read ───────────────────────────────────────────────────
 
+// Every pattern and loop here runs on a model's text: each is linear on any (`test/read_aloud_test.dart`,
+// "hostile shapes"), so no two runs of blanks are left side by side and no `[^x]*` is tried from
+// more than one start.
 final _fence = RegExp(r'^\s*(`{3,}|~{3,})');
-final _tableRule = RegExp(r'^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$');
+final _tableRule = RegExp(r'^\s*(?:\|\s*)?:?-{2,}:?\s*(?:\|\s*:?-{2,}:?\s*)*(?:\|\s*)?$');
 final _break = RegExp(r'^\s*([-*_])\s*(\1\s*){2,}$');
 final _tableRow = RegExp(r'^\s*\|.*\|\s*$');
 final _ends = RegExp(r'[.!?…:;。！？]$');
@@ -102,10 +105,7 @@ String speakableText(String markdown, {String? code}) {
           .where((c) => c.isNotEmpty)
           .join(', ');
     }
-    text = text
-        .replaceAllMapped(RegExp(r'!\[([^\]]*)\]\([^)]*\)'), (m) => m[1]!)
-        .replaceAllMapped(RegExp(r'\[([^\]]+)\]\([^)]*\)'), (m) => m[1]!)
-        .replaceAllMapped(RegExp(r'<(https?://[^>\s]+)>'), (m) => _hostOf(m[1]!))
+    text = _angleHosts(_linkWords(_linkWords(text, image: true), image: false))
         .replaceAllMapped(RegExp(r'\bhttps?://[^\s)]+'), (m) => _hostOf(m[0]!))
         .replaceAllMapped(RegExp(r'`+([^`]*)`+'), (m) => m[1]!)
         .replaceAllMapped(RegExp(r'(\*\*|__)(.+?)\1'), (m) => m[2]!)
@@ -123,17 +123,67 @@ String speakableText(String markdown, {String? code}) {
   return out.join(' ').trim();
 }
 
+/// `[words](address)` - with [image], `![alt](address)` - as its words: what
+/// `\[([^\]]+)\]\([^)]*\)` finds, in one pass (the next `]` and `)` are each looked for once).
+String _linkWords(String text, {required bool image}) {
+  final open = image ? '![' : '[';
+  final out = StringBuffer();
+  var copied = 0;
+  var close = -1;
+  var end = -1;
+  for (var at = text.indexOf(open); at >= 0; at = text.indexOf(open, at)) {
+    final from = at + open.length;
+    if (close < from) close = text.indexOf(']', from);
+    if (close < 0) break;
+    // A link has words; a picture's text may be empty.
+    if ((!image && close == from) || !text.startsWith('(', close + 1)) {
+      at++;
+      continue;
+    }
+    if (end < close + 2) end = text.indexOf(')', close + 2);
+    if (end < 0) break;
+    out
+      ..write(text.substring(copied, at))
+      ..write(text.substring(from, close));
+    copied = at = end + 1;
+  }
+  out.write(text.substring(copied));
+  return out.toString();
+}
+
+final _angleStart = RegExp(r'<https?://');
+final _angleStop = RegExp(r'[>\s]');
+
+/// `<https://address>` as its host, in one pass.
+String _angleHosts(String text) {
+  final out = StringBuffer();
+  var copied = 0;
+  var stop = -1;
+  for (final m in _angleStart.allMatches(text)) {
+    if (stop < m.end) stop = text.indexOf(_angleStop, m.end);
+    if (stop < 0) break;
+    if (m.start < copied || stop == m.end || text[stop] != '>') continue;
+    out
+      ..write(text.substring(copied, m.start))
+      ..write(_hostOf(text.substring(m.start + 1, stop)));
+    copied = stop + 1;
+  }
+  out.write(text.substring(copied));
+  return out.toString();
+}
+
 /// Tags out, and every < and > that is left becomes a space: a scan, not a replace, so nothing one
 /// pass removes can join into a new tag. The text is spoken, never put into a page.
 String _dropTags(String text) {
   final out = StringBuffer();
   final letter = RegExp('[a-z]', caseSensitive: false);
+  var end = 0; // the next > (looked for once: none left is none for every < after)
   for (var i = 0; i < text.length; i++) {
     final c = text[i];
     if (c == '<') {
       final at = i + 1 < text.length && text[i + 1] == '/' ? i + 2 : i + 1;
       final next = at < text.length ? text[at] : '';
-      final end = text.indexOf('>', i + 1);
+      if (end >= 0 && end <= i) end = text.indexOf('>', i + 1);
       if (next.isNotEmpty && letter.hasMatch(next) && end > i) {
         i = end;
         continue;
@@ -159,19 +209,24 @@ final _sentenceEnd = RegExp(r'[.!?…。！？;:](\s|$)');
 /// seconds; a provider takes a few thousand characters per call).
 List<String> splitForSpeech(String text, [int max = 220]) {
   final pieces = <String>[];
-  var rest = text.trim();
-  while (rest.length > max) {
-    final window = rest.substring(0, max + 1);
+  // An index into the text: what is left is never copied.
+  final all = text.trim();
+  var from = 0;
+  while (all.length - from > max) {
+    final window = all.substring(from, from + max + 1);
     var cut = -1;
     for (final m in _sentenceEnd.allMatches(window)) {
       if (m.start + 1 <= max) cut = m.start + 1;
     }
     if (cut < max / 3) cut = window.lastIndexOf(' ');
     if (cut <= 0) cut = max;
-    pieces.add(rest.substring(0, cut).trim());
-    rest = rest.substring(cut).trim();
+    pieces.add(all.substring(from, from + cut).trim());
+    from += cut;
+    while (from < all.length && all[from].trim().isEmpty) {
+      from++;
+    }
   }
-  if (rest.isNotEmpty) pieces.add(rest);
+  if (from < all.length) pieces.add(all.substring(from));
   return pieces;
 }
 

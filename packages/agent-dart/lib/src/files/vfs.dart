@@ -110,6 +110,14 @@ abstract class VfsStore {
   Future<List<VirtualFile>> all(String prefix);
 }
 
+/// A store that can say what it holds without reading it. A [VirtualFileSystem] lists through
+/// [infos] when its store is one, so a listing of large files costs their headers only; a store
+/// that is a [VfsStore] alone is listed through [VfsStore.all], as before.
+abstract class VfsHeaderStore implements VfsStore {
+  /// The entry of every file whose key starts with [prefix]: no content is read.
+  Future<List<VirtualFileInfo>> infos(String prefix);
+}
+
 /// Files in memory (tests, a private session).
 class MemoryVfsStore implements VfsStore {
   final Map<String, VirtualFile> _files = {};
@@ -272,7 +280,13 @@ class VirtualFileSystem {
 
   Future<bool> delete(String path) async {
     final p = normalizePath(path);
-    final existed = await _store.get(_key(p)) != null;
+    bool existed;
+    try {
+      existed = await _store.get(_key(p)) != null;
+    } catch (_) {
+      // There, and not readable (a store may list a file whose content is gone): still removed.
+      existed = true;
+    }
     await _store.delete(_key(p));
     if (existed) _notify('delete', p);
     return existed;
@@ -281,10 +295,13 @@ class VirtualFileSystem {
   /// Files under a prefix ("/" = all), sorted by path.
   Future<List<VirtualFileInfo>> list([String prefix = '/']) async {
     final dir = prefix == '/' ? '/' : '${normalizePath(prefix)}/';
-    final files = await _store.all('$namespace:');
+    final store = _store;
+    final files = store is VfsHeaderStore
+        ? await store.infos('$namespace:')
+        : [for (final f in await store.all('$namespace:')) f.info];
     return [
       for (final f in files)
-        if (dir == '/' || f.path.startsWith(dir)) f.info,
+        if (dir == '/' || f.path.startsWith(dir)) f,
     ]..sort((a, b) => comparePaths(a.path, b.path));
   }
 

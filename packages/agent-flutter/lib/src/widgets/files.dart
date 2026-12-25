@@ -53,15 +53,45 @@ class WorkspaceFiles extends ChangeNotifier {
   bool exists(String path) => _paths.contains(path);
   VirtualFileInfo? info(String path) => _files.where((f) => f.path == path).firstOrNull;
 
-  Future<void> refresh() async {
-    final list = await vfs.list();
-    if (_disposed) return;
-    _files = list;
-    _paths = {for (final f in list) f.path};
-    notifyListeners();
+  Future<void>? _listing;
+  bool _stale = false;
+
+  /// Read the listing again. One at a time: what changes while it is read asks for one more
+  /// after it, however many changes there were.
+  Future<void> refresh() {
+    _stale = true;
+    return _listing ??= _list();
   }
 
-  Future<VirtualFile?> read(String path) => vfs.read(path);
+  Future<void> _list() async {
+    try {
+      while (_stale && !_disposed) {
+        _stale = false;
+        final List<VirtualFileInfo> list;
+        try {
+          list = await vfs.list();
+        } catch (_) {
+          if (_stale) continue;
+          rethrow;
+        }
+        if (_disposed) return;
+        _files = list;
+        _paths = {for (final f in list) f.path};
+        notifyListeners();
+      }
+    } finally {
+      _listing = null;
+    }
+  }
+
+  /// A file's content; null when it is gone, or listed and not readable.
+  Future<VirtualFile?> read(String path) async {
+    try {
+      return await vfs.read(path);
+    } catch (_) {
+      return null;
+    }
+  }
 
   /// The pictures among [paths] (the core's image types), read for the viewer, and where [path]
   /// is among them.
@@ -69,7 +99,7 @@ class WorkspaceFiles extends ChangeNotifier {
     final images = <ViewerImage>[];
     var index = 0;
     for (final p in paths) {
-      final f = await vfs.read(p);
+      final f = await read(p);
       if (f == null || fileKindOf(p, f.mimeType) != 'image') continue;
       if (p == path) index = images.length;
       images.add(ViewerImage(bytes: f.bytes, name: fileNameOf(p), mediaType: f.mimeType));
@@ -86,7 +116,7 @@ class WorkspaceFiles extends ChangeNotifier {
 
   /// Hand a file to the person (a download).
   Future<void> download(String path) async {
-    final f = await vfs.read(path);
+    final f = await read(path);
     if (f == null) return;
     final name = fileNameOf(path);
     if (save != null) return save!(name, f.bytes, f.mimeType);

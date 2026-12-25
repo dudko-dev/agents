@@ -1081,7 +1081,29 @@ void main() {
       expect(binary.bytes, [0, 255, 1, 254]);
     });
 
-    test('a file whose blob is gone is left out of a listing, not a failure of it', () async {
+    test('a listing reads the entries only: no file\'s content is asked for', () async {
+      final workspace = VirtualFileSystem(store: PortVfsStore(backend), namespace: 'a');
+      await workspace.write('/small.txt', 'abc');
+      await workspace.write('/big.bin', Uint8List(70000));
+      await workspace.write('/odd\tname.txt', 'x');
+      backend.log.clear();
+      final listed = await workspace.list();
+      expect(backend.calls, ['files.list']);
+      expect(
+        [for (final f in listed) '${f.path} ${f.encoding} ${f.mimeType} ${f.size}'],
+        [
+          '/big.bin base64 application/octet-stream 70000',
+          '/odd\tname.txt utf8 text/plain 1',
+          '/small.txt utf8 text/plain 3',
+        ],
+      );
+      // The same entries a read of each gives.
+      for (final f in listed) {
+        expect((await workspace.read(f.path))!.info.toJson(), f.toJson());
+      }
+    });
+
+    test('a file whose blob is gone fails no listing: it can still be deleted', () async {
       final store = PortVfsStore(backend);
       await store.put('ns:/a.txt', file('/a.txt', 'a'));
       final big = base64Encode(Uint8List(70000));
@@ -1102,6 +1124,11 @@ void main() {
         store.get('ns:/big.bin'),
         throwsA(isA<StorageError>().having((e) => e.code, 'code', StorageErrorCode.blobMissing)),
       );
+      // The listing is of the entries: the file is there, and can be removed.
+      final workspace = VirtualFileSystem(store: store, namespace: 'ns');
+      expect([for (final f in await workspace.list()) f.path], ['/a.txt', '/big.bin']);
+      expect(await workspace.delete('/big.bin'), isTrue);
+      expect([for (final f in await workspace.list()) f.path], ['/a.txt']);
     });
 
     test('a path that is not an id of the contract keeps its own spelling', () async {

@@ -190,7 +190,7 @@ avoided goes in the README.
   clock; saves of a chat queue one after another; a listing is headers only (`ChatRecord.loaded`);
   a `merged` answer is what another window saved too), `port_stores.dart` (`PortContextStore` →
   `session`, `PortSkillStore` → `lessons`, `PortRunStore` → `runs`, `PortVfsStore` → `files` +
-  `blobs`), `port_util.dart`. Tests: `store_ports_test.dart` and `chat_ports_test.dart`, over the
+  `blobs`; a `VfsHeaderStore`: a listing reads no content), `port_util.dart`. Tests: `store_ports_test.dart` and `chat_ports_test.dart`, over the
   REAL SQLite backend (`test/helpers/sqlite_backend.dart`: the sync store behind a
   `StorageBackend`, with a clock the test sets; `flutter test` runs on the library `sqlite3`
   downloads - no `hooks:` here), `store_keys_test.dart` (every store against
@@ -403,7 +403,8 @@ proxy's exact URL, the handshake by window AND origin and once, the bridge's all
 cap and order, nothing but `ping` before `ui/initialize`, links / messages / downloads checked,
 a linked file read from the app's own server and judged again, full screen only declared and on a
 press (a pointer down, or the WebView page's own `navigator.userActivation` sent by its relay
-beside an app's message, never from its data), every "yes" an `ArmedButton` (shown, uncovered and still 500 ms; a held key never counts),
+beside an app's message, never from its data), the WebView's channel read only with the relay's key
+(`McpAppRelay`: every frame can write to that channel), every "yes" an `ArmedButton` (shown, uncovered and still 500 ms; a held key never counts),
 an app's tool call through the agent's gate with its frame, one request per app at a time, no app
 without an origin of its own; the desktop window: its address on `pageOrigin` only (https, loopback
 http), the start script in the top frame at that exact address only and once per window, the

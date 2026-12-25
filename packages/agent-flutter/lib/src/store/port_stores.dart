@@ -262,8 +262,8 @@ class PortRunStore {
 /// keeps its files in the app's database, one entry per `<namespace>:<path>` as the sembast
 /// store does (the contract's `files`: a namespace and a path). A file of at most
 /// [inlineMaxBytes] bytes is in its entry; a larger one is a blob (`blobs.*`) the entry names,
-/// written and read in parts of a megabyte.
-class PortVfsStore implements VfsStore {
+/// written and read in parts of a megabyte. A listing reads the entries only ([infos]).
+class PortVfsStore implements VfsHeaderStore {
   PortVfsStore(this.backend, {this.sync});
 
   final StorageBackend backend;
@@ -365,6 +365,31 @@ class PortVfsStore implements VfsStore {
     if (ns.isEmpty) return;
     final answer = answerObject(await backend.call('files.delete', _where(ns, path)));
     if (answer?['deleted'] == true) announce(sync, 'files', 'delete', path, ns);
+  }
+
+  /// The entry of every file whose key starts with [prefix] (`<namespace>:<path prefix>`), from
+  /// the headers alone: no file's bytes are asked for. A file whose blob is gone is listed too
+  /// (reading it says so, and it can be deleted).
+  @override
+  Future<List<VirtualFileInfo>> infos(String prefix) async {
+    final (ns, start) = _split(prefix);
+    if (ns.isEmpty) return const [];
+    final headers = await readAllPages(backend, 'files.list', {
+      'ns': ns,
+      'prefix': legacyPrefix(start),
+    });
+    return [for (final h in headers) _info(h)];
+  }
+
+  VirtualFileInfo _info(Json header) {
+    final path = keyBack(header['path'] as String, header['legacyKey']);
+    return VirtualFileInfo(
+      path: path,
+      encoding: header['encoding'] == 'base64' ? 'base64' : 'utf8',
+      mimeType: header['mime'] is String ? header['mime'] as String : mimeFromPath(path),
+      size: intOf(header['size']),
+      updatedAt: intOf(header['updatedAt']),
+    );
   }
 
   /// Every file whose key starts with [prefix] (`<namespace>:<path prefix>`), by path. A file
