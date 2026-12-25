@@ -1,7 +1,8 @@
 // The reasoning efforts each OpenAI model takes, and what a portable level becomes on it: a port
 // of `@ai-sdk/openai` 4.0.134 (`openai-model-catalog.ts`'s `reasoningEfforts` and
-// `chatFunctionToolsWithReasoning` columns, `resolve-openai-reasoning-effort.ts`, the Chat
-// Completions rules of `openai-chat-language-model.ts`). The tables are the SDK's, row for row:
+// `chatFunctionToolsWithReasoning`, `samplingAtReasoningEffortNone` and `chatTemperature`
+// columns, `resolve-openai-reasoning-effort.ts`, the Chat Completions rules of
+// `openai-chat-language-model.ts`). The tables are the SDK's, row for row:
 // change them only together with the SDK's.
 
 import '../abort.dart';
@@ -114,6 +115,42 @@ const _noFunctionToolsWithReasoning = <String>{
   'gpt-5.4-nano',
 };
 
+// The listed models whose `samplingAtReasoningEffortNone` is true: these reasoning models take a
+// temperature when the effort is 'none'. No other reasoning model takes one at all.
+const _samplingAtReasoningEffortNone = <String>{
+  'gpt-6.1-terra',
+  'gpt-6-luna',
+  'gpt-6-sol',
+  'gpt-5.6',
+  'gpt-5.6-luna',
+  'gpt-5.6-sol',
+  'gpt-5.6-terra',
+  'gpt-5.5',
+  'gpt-5.5-2026-04-23',
+  'gpt-5.4',
+  'gpt-5.4-2026-03-05',
+  'gpt-5.4-mini',
+  'gpt-5.4-mini-2026-03-17',
+  'gpt-5.4-nano',
+  'gpt-5.4-nano-2026-03-17',
+  'gpt-5.3-codex',
+  'gpt-5.2',
+  'gpt-5.2-2025-12-11',
+  'gpt-5.1',
+  'gpt-5.1-2025-11-13',
+  'gpt-5.1-codex',
+  'gpt-5.1-codex-max',
+  'gpt-5.1-codex-mini',
+};
+
+// The listed models whose `chatTemperature` is false: no temperature, reasoning or not.
+const _noChatTemperature = <String>{
+  'gpt-4o-mini-search-preview',
+  'gpt-4o-mini-search-preview-2025-03-11',
+  'gpt-4o-search-preview',
+  'gpt-4o-search-preview-2025-03-11',
+};
+
 // A reasoning model that is not listed yet: the newest listed ones' efforts.
 const _unlistedReasoning = ['low', 'medium', 'high', 'xhigh', 'max'];
 
@@ -145,6 +182,18 @@ String? _listedRow(String modelId) {
 bool openaiChatFunctionToolsWithReasoning(String modelId) {
   final row = _listedRow(modelId);
   return row == null || !_noFunctionToolsWithReasoning.contains(row);
+}
+
+/// Whether Chat Completions takes a `temperature` for OpenAI's [modelId] at [effort], the
+/// request's `reasoning_effort` (null: none is sent). A reasoning model
+/// ([openaiReasoningEfforts]) takes one only at `'none'`, and only the models of
+/// `samplingAtReasoningEffortNone`; any other model does unless its `chatTemperature` is false.
+bool openaiChatTakesTemperature(String modelId, String? effort) {
+  final row = _listedRow(modelId);
+  if (openaiReasoningEfforts(modelId) != null) {
+    return effort == 'none' && _samplingAtReasoningEffortNone.contains(row);
+  }
+  return !_noChatTemperature.contains(row);
 }
 
 /// What the AI SDK throws for a request a model cannot serve (`UnsupportedFunctionalityError`).

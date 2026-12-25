@@ -7,9 +7,13 @@
 //  - No redirect is followed here: the guarded fetch judges every hop and asks again.
 //  - A new connection per request, no system proxy, no cookie, nothing reused across a decision.
 //  - The body is what comes out after decompression, so the size cap counts that.
+//  - A stop or the time limit closes the socket wherever the request is, the TLS handshake
+//    included, and nothing is connected once it fired (a lookup that answers late).
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import '../abort.dart';
 import 'egress.dart';
@@ -71,24 +75,52 @@ EgressTransport? createPinnedTransport(ResolvedEgressPolicy Function() policyOf)
         ..connectionFactory = (uri, proxyHost, proxyPort) async {
           try {
             final addresses = await _judged(uri.host, policy);
+            // The lookup may have outlived the request: nothing is connected then.
+            request.signal.throwIfAborted();
             final port = uri.hasPort ? uri.port : (uri.scheme == 'https' ? 443 : 80);
+            final gone = Completer<Socket>();
             var cancelled = false;
-            ConnectionTask<Socket>? current;
+            // Lets go of whatever the attempt holds right now.
+            void Function()? abandon;
+            void cancel() {
+              if (cancelled) return;
+              cancelled = true;
+              abandon?.call();
+              gone.completeError(const SocketException('the connection was cancelled'));
+            }
+
             Future<Socket> connect() async {
               Object? last;
               for (final address in addresses) {
                 if (cancelled) break;
                 try {
                   // The socket goes to the judged address - never to the name again.
-                  final task = await Socket.startConnect(address, port);
-                  current = task;
-                  final socket = await task.socket;
-                  if (uri.scheme != 'https') return socket;
+                  if (uri.scheme != 'https') {
+                    final task = await Socket.startConnect(address, port);
+                    abandon = task.cancel;
+                    if (cancelled) task.cancel();
+                    final socket = await task.socket;
+                    abandon = socket.destroy;
+                    if (cancelled) socket.destroy();
+                    return socket;
+                  }
+                  final task = await RawSocket.startConnect(address, port);
+                  abandon = task.cancel;
+                  if (cancelled) task.cancel();
+                  final raw = await task.socket;
+                  abandon = raw.close;
                   try {
-                    // The name is what the certificate is checked against (and the SNI).
-                    return await SecureSocket.secure(socket, host: uri.host, context: context);
+                    if (cancelled) throw const SocketException('the connection was cancelled');
+                    // The name is what the certificate is checked against (and the SNI). The
+                    // handshake is made on the raw socket, which stays ours to close: once
+                    // SecureSocket.secure has taken a Socket's, destroy() no longer reaches it.
+                    final secured = _SecuredSocket(
+                      await RawSecureSocket.secure(raw, host: uri.host, context: context),
+                    );
+                    abandon = secured.destroy;
+                    return secured;
                   } on Object {
-                    socket.destroy();
+                    unawaited(raw.close());
                     rethrow;
                   }
                 } on Object catch (err) {
@@ -98,10 +130,8 @@ EgressTransport? createPinnedTransport(ResolvedEgressPolicy Function() policyOf)
               throw last ?? const SocketException('the connection was cancelled');
             }
 
-            return ConnectionTask.fromSocket(connect(), () {
-              cancelled = true;
-              current?.cancel();
-            });
+            // A handshake whose socket was closed under it never ends: `gone` ends the wait.
+            return ConnectionTask.fromSocket(Future.any([connect(), gone.future]), cancel);
           } on EgressError catch (err) {
             refused = err;
             rethrow;
@@ -206,4 +236,179 @@ Stream<List<int>> _until(Stream<List<int>> source, AbortSignal signal, void Func
     },
   );
   return out.stream;
+}
+
+// A [Socket] over a [RawSecureSocket], as dart:io's own SecureSocket is (its `_Socket`), made
+// here because dart:io gives no way to build one from a handshake done on a raw socket.
+class _SecuredSocket extends Stream<Uint8List> implements Socket {
+  _SecuredSocket(this._raw) {
+    _in = StreamController<Uint8List>(
+      sync: true,
+      onListen: () => _raw.readEventsEnabled = true,
+      onPause: () => _raw.readEventsEnabled = false,
+      onResume: () => _raw.readEventsEnabled = true,
+      onCancel: () {
+        if (!_destroyed) _raw.shutdown(SocketDirection.receive);
+      },
+    );
+    _writer = _SecuredWriter(_raw);
+    _out = IOSink(_writer);
+    _raw
+      ..readEventsEnabled = false
+      ..writeEventsEnabled = false
+      ..listen(_onEvent, onError: _onError, onDone: _onDone, cancelOnError: true);
+  }
+
+  final RawSecureSocket _raw;
+  late final StreamController<Uint8List> _in;
+  late final _SecuredWriter _writer;
+  late final IOSink _out;
+  bool _destroyed = false;
+
+  void _onEvent(RawSocketEvent event) {
+    switch (event) {
+      case RawSocketEvent.read:
+        if (_destroyed || _in.isClosed) return;
+        final data = _raw.read();
+        if (data != null) _in.add(data);
+      case RawSocketEvent.write:
+        _writer.write();
+      case RawSocketEvent.readClosed:
+        if (!_in.isClosed) _in.close();
+      case RawSocketEvent.closed:
+        break;
+    }
+  }
+
+  void _onDone() {
+    if (!_in.isClosed) _in.close();
+    _writer.end();
+  }
+
+  void _onError(Object error, StackTrace stackTrace) {
+    if (!_in.isClosed) {
+      _in.addError(error, stackTrace);
+      _in.close();
+    }
+    _writer.end(error, stackTrace);
+  }
+
+  @override
+  void destroy() {
+    if (_destroyed) return;
+    _destroyed = true;
+    _writer.stop();
+    unawaited(_raw.close());
+    if (!_in.isClosed) _in.close();
+  }
+
+  @override
+  StreamSubscription<Uint8List> listen(
+    void Function(Uint8List data)? onData, {
+    Function? onError,
+    void Function()? onDone,
+    bool? cancelOnError,
+  }) => _in.stream.listen(onData, onError: onError, onDone: onDone, cancelOnError: cancelOnError);
+
+  @override
+  Encoding get encoding => _out.encoding;
+  @override
+  set encoding(Encoding value) => _out.encoding = value;
+  @override
+  void add(List<int> data) => _out.add(data);
+  @override
+  void addError(Object error, [StackTrace? stackTrace]) =>
+      throw UnsupportedError('Cannot send errors on sockets');
+  @override
+  Future<void> addStream(Stream<List<int>> stream) => _out.addStream(stream);
+  @override
+  void write(Object? object) => _out.write(object);
+  @override
+  void writeAll(Iterable<dynamic> objects, [String separator = '']) =>
+      _out.writeAll(objects, separator);
+  @override
+  void writeCharCode(int charCode) => _out.writeCharCode(charCode);
+  @override
+  void writeln([Object? object = '']) => _out.writeln(object);
+  @override
+  Future<void> flush() => _out.flush();
+  @override
+  Future<void> close() async => _out.close();
+  @override
+  Future<void> get done async => _out.done;
+
+  @override
+  InternetAddress get address => _raw.address;
+  @override
+  InternetAddress get remoteAddress => _raw.remoteAddress;
+  @override
+  int get port => _raw.port;
+  @override
+  int get remotePort => _raw.remotePort;
+  @override
+  bool setOption(SocketOption option, bool enabled) => _raw.setOption(option, enabled);
+  @override
+  Uint8List getRawOption(RawSocketOption option) => _raw.getRawOption(option);
+  @override
+  void setRawOption(RawSocketOption option) => _raw.setRawOption(option);
+}
+
+// What the IOSink of a [_SecuredSocket] writes into: the source is held back while the socket's
+// buffer is full, until it says it can take more.
+class _SecuredWriter implements StreamConsumer<List<int>> {
+  _SecuredWriter(this._raw);
+  final RawSecureSocket _raw;
+  StreamSubscription<List<int>>? _from;
+  Completer<void>? _added;
+  List<int> _chunk = const [];
+  int _at = 0;
+
+  @override
+  Future<void> addStream(Stream<List<int>> stream) {
+    final added = _added = Completer<void>();
+    _from = stream.listen(
+      (chunk) {
+        _chunk = chunk;
+        _at = 0;
+        write();
+      },
+      onError: (Object error, StackTrace stackTrace) => end(error, stackTrace),
+      onDone: end,
+      cancelOnError: true,
+    );
+    return added.future;
+  }
+
+  void write() {
+    final from = _from;
+    if (from == null) return;
+    try {
+      if (_at < _chunk.length) _at += _raw.write(_chunk, _at, _chunk.length - _at);
+    } on Object catch (error, stackTrace) {
+      end(error, stackTrace);
+      return;
+    }
+    if (_at < _chunk.length) {
+      if (!from.isPaused) from.pause();
+      _raw.writeEventsEnabled = true;
+    } else if (from.isPaused) {
+      from.resume();
+    }
+  }
+
+  void stop() {
+    _from?.cancel();
+    _from = null;
+  }
+
+  void end([Object? error, StackTrace? stackTrace]) {
+    if (error != null) stop();
+    final added = _added;
+    _added = null;
+    if (added == null) return;
+    error == null ? added.complete() : added.completeError(error, stackTrace);
+  }
+
+  @override
+  Future<void> close() async => _raw.shutdown(SocketDirection.send);
 }

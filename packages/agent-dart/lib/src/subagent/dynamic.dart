@@ -266,7 +266,7 @@ AgentTool createDynamicSubagentTool(DynamicSubagentDeps deps) {
       if (runCtx == null || scope == null) {
         throw StateError('$spawnSubagentTool can only be called inside a run');
       }
-      // A helper that FINISHED in an earlier attempt at this step (escalation) did its work then.
+      // A helper that FINISHED in an earlier attempt at this step did its work then.
       final earlier = replayedWrite(scope.stepWrites(), spawnSubagentTool, raw);
       if (earlier != null) return replayOutput(earlier.output);
       final input = cleanSpawnInput(raw);
@@ -319,6 +319,7 @@ AgentTool createDynamicSubagentTool(DynamicSubagentDeps deps) {
       var spent = Usage.empty;
       var calls = 0;
       var started = false;
+      var settle = beginWrite(null, spawnSubagentTool, raw);
       try {
         // ── its budgets: a share of what is left of this run's ──
         final budget = shareSubagentBudget(
@@ -427,6 +428,9 @@ AgentTool createDynamicSubagentTool(DynamicSubagentDeps deps) {
             controller.abort();
           },
         );
+        // The helper's work is a write of this step: one that is stopped under it has an
+        // unknown outcome.
+        settle = beginWrite(scope.stepWrites(), spawnSubagentTool, raw);
         final agent = await deps.createAgent(config);
         String? runError;
         final result = await agent.runHelper(
@@ -446,9 +450,10 @@ AgentTool createDynamicSubagentTool(DynamicSubagentDeps deps) {
         if (result.stopped) throw AbortError('The helper was aborted');
         if (runError != null) throw StateError(runError!);
         emit(SubagentCompleteEvent(id: id, name: name, text: result.finalText, usage: spent));
-        recordWrite(scope.stepWrites(), spawnSubagentTool, raw, result.finalText);
+        settle((output: result.finalText));
         return result.finalText;
       } catch (err) {
+        settle(null, parentSignal?.aborted ?? false);
         if (!started) {
           // Refused before it began (the budget): nothing was announced, nothing ran.
           scope.root.spawned = scope.root.spawned > 0 ? scope.root.spawned - 1 : 0;

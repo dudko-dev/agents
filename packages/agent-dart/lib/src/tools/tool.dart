@@ -11,6 +11,7 @@ import '../json.dart';
 import '../llm/model.dart';
 import '../loop_types.dart';
 import '../parse.dart';
+import '../util.dart';
 import 'schema.dart';
 
 /// What `execute` is given beside the input.
@@ -220,13 +221,16 @@ Future<ToolCall> dispatch(
     );
   }
   try {
-    final output = await execute(
-      input,
-      ToolCallOptions(
-        toolCallId: toolCallId ?? 'prompted-${action.tool}',
-        abortSignal: abortSignal,
-        messages: messages,
+    final output = await unlessAborted(
+      () => execute(
+        input,
+        ToolCallOptions(
+          toolCallId: toolCallId ?? 'prompted-${action.tool}',
+          abortSignal: abortSignal,
+          messages: messages,
+        ),
       ),
+      abortSignal,
     );
     return ToolCall(name: action.tool, input: input, output: output, ok: true);
   } catch (err) {

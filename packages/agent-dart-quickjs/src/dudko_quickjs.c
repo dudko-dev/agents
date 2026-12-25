@@ -64,6 +64,7 @@ typedef struct {
   size_t args_len;
   JSValue resolve;
   JSValue reject;
+  size_t held;    // bytes of op and args counted against the memory limit
   int delivered;  // handed to Dart by qjsf_next_call
 } Call;
 
@@ -92,9 +93,10 @@ typedef struct Handle {
   int64_t out_chars;
   int64_t max_out;
   int32_t truncated;
-  // Timers the guest asked for, as events for Dart, and the ids that are armed.
+  // Timers the guest asked for, as events for Dart (tev_head: the next one to hand over), and
+  // the ids that are armed.
   TimerEvent *tev;
-  int32_t tev_len, tev_cap;
+  int32_t tev_head, tev_len, tev_cap;
   double *armed;
   int32_t armed_len, armed_cap;
   int32_t max_timers;
@@ -345,6 +347,12 @@ static char *resolve_path(JSContext *ctx, const char *base, const char *spec, si
   size_t base_len = strlen(base);
   // Segments, as [start, len) into a buffer that holds the base's directory and the spec.
   size_t cap = base_len + spec_len + 2;
+  // The working memory grows with the specifier, so it has to fit what the run has left.
+  if (over(JS_GetContextOpaque(ctx),
+           cap + (cap + 1) * (sizeof(char *) + sizeof(size_t)))) {
+    JS_ThrowOutOfMemory(ctx);
+    return NULL;
+  }
   char *buf = malloc(cap);
   const char **seg = malloc(sizeof(char *) * (cap + 1));
   size_t *seg_len = malloc(sizeof(size_t) * (cap + 1));
@@ -475,6 +483,16 @@ static int armed_index(Handle *h, double id) {
   return -1;
 }
 
+// The queue never holds more than two events an armed timer, whatever the guest does between two
+// entries: one "set" waits per timer at most, and a "clear" that finds its "set" still waiting
+// takes it back (Dart never heard of that timer).
+static int32_t waiting_set(const Handle *h, double id) {
+  for (int32_t i = h->tev_len - 1; i >= h->tev_head; i--) {
+    if (h->tev[i].id == id && h->tev[i].kind == 1) return i;
+  }
+  return -1;
+}
+
 static int push_timer_event(Handle *h, int32_t kind, double id, double ms) {
   if (h->tev_len == h->tev_cap) {
     int32_t cap = h->tev_cap ? h->tev_cap * 2 : 16;
@@ -553,7 +571,12 @@ static JSValue host_fn(JSContext *ctx, JSValueConst this_val, int argc, JSValueC
         }
         h->armed[h->armed_len++] = id;
       }
-      if (push_timer_event(h, 1, id, ms)) return JS_ThrowOutOfMemory(ctx);
+      int32_t at = waiting_set(h, id);
+      if (at >= 0) {
+        h->tev[at].ms = ms;
+      } else if (push_timer_event(h, 1, id, ms)) {
+        return JS_ThrowOutOfMemory(ctx);
+      }
       return JS_UNDEFINED;
     }
     case HOST_CLEAR: {
@@ -562,7 +585,13 @@ static JSValue host_fn(JSContext *ctx, JSValueConst this_val, int argc, JSValueC
       int i = armed_index(h, id);
       if (i >= 0) {
         h->armed[i] = h->armed[--h->armed_len];
-        if (push_timer_event(h, 2, id, 0)) return JS_ThrowOutOfMemory(ctx);
+        int32_t at = waiting_set(h, id);
+        if (at >= 0) {
+          memmove(h->tev + at, h->tev + at + 1, sizeof(TimerEvent) * (h->tev_len - at - 1));
+          h->tev_len--;
+        } else if (push_timer_event(h, 2, id, 0)) {
+          return JS_ThrowOutOfMemory(ctx);
+        }
       }
       return JS_UNDEFINED;
     }
@@ -601,6 +630,14 @@ static JSValue host_fn(JSContext *ctx, JSValueConst this_val, int argc, JSValueC
         h->calls = p;
         h->calls_cap = cap;
       }
+      // The copies held until the call is settled are the run's memory too: a guest that queues
+      // calls without waiting for them would grow the process past its limit.
+      size_t held = ol + al + 2 * (1 + BLOCK_OVERHEAD);
+      if (over(h, held)) {
+        JS_FreeCString(ctx, op);
+        JS_FreeCString(ctx, args);
+        return JS_ThrowOutOfMemory(ctx);
+      }
       JSValue funcs[2];
       JSValue promise = JS_NewPromiseCapability(ctx, funcs);
       if (JS_IsException(promise)) {
@@ -615,7 +652,9 @@ static JSValue host_fn(JSContext *ctx, JSValueConst this_val, int argc, JSValueC
       c->args_len = al;
       c->resolve = funcs[0];
       c->reject = funcs[1];
+      c->held = held;
       c->delivered = 0;
+      h->mem_used += held;
       JS_FreeCString(ctx, op);
       JS_FreeCString(ctx, args);
       return promise;
@@ -906,10 +945,11 @@ QJSF_EXPORT int32_t qjsf_truncated(Handle *h) { return h->truncated; }
 
 // The next timer event: 0 none, 1 set (id, ms), 2 clear (id).
 QJSF_EXPORT int32_t qjsf_next_timer(Handle *h, double *id, double *ms) {
-  if (h->tev_len == 0) return 0;
-  TimerEvent e = h->tev[0];
-  memmove(h->tev, h->tev + 1, sizeof(TimerEvent) * (h->tev_len - 1));
-  h->tev_len--;
+  if (h->tev_head == h->tev_len) {
+    h->tev_head = h->tev_len = 0;
+    return 0;
+  }
+  TimerEvent e = h->tev[h->tev_head++];
   *id = e.id;
   *ms = e.ms;
   return e.kind;
@@ -964,6 +1004,7 @@ QJSF_EXPORT int32_t qjsf_settle_call(Handle *h, int32_t id, int32_t ok, const ch
     JS_FreeValue(h->ctx, c->reject);
     free(c->op);
     free(c->args);
+    h->mem_used = h->mem_used > c->held ? h->mem_used - c->held : 0;
     memmove(h->calls + i, h->calls + i + 1, sizeof(Call) * (h->calls_len - i - 1));
     h->calls_len--;
     return failed;

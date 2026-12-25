@@ -154,7 +154,7 @@ export 'src/subagent/workers.dart';
 export 'src/subagent/tool.dart'
     show createSubagentTool, SubagentToolOptions, SubagentProfile, subagentWorkerOf;
 export 'src/thinking.dart';
-export 'src/tiers.dart';
+export 'src/tiers.dart' hide beginWrite, failedStepNote;
 export 'src/tools/approval.dart';
 export 'src/tools/ask_user.dart';
 export 'src/tools/egress.dart';

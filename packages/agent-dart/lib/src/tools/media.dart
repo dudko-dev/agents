@@ -328,6 +328,7 @@ Media? createMedia({
       rethrow;
     } finally {
       timer.cancel();
+      both.dispose();
       // Counted whether it worked or not, before the reservation is released.
       run.addUsage?.call(spent, 'media');
       release();

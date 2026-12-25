@@ -441,6 +441,7 @@ Future<Uint8List> runFitReference(
     throw MediaError('$over, over what is sent, and making it smaller failed');
   } finally {
     timer.cancel();
+    signal.dispose();
   }
   if (out == null) {
     throw MediaError('$over, over what is sent, and it could not be made smaller');

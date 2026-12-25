@@ -23,6 +23,31 @@
 - An HTTP+SSE stream that ends while a request is being posted no longer leaves an unhandled error.
 - A protected resource's `resource` must be the server's URL or a parent of it by whole path
   segments.
+- **A step that fails after a write keeps the record of it.** An error past its retries or the step
+  time limit left the blocked step with no tool calls, so the replanner could plan a write that had
+  already happened again, or the answer said nothing was done. The step now keeps its calls and its
+  summary names the writes that succeeded and those with no result; when the replanner revises the
+  plan, the first step of the new one gets the result of an identical write from the record instead
+  of running it again. With or without tiers. (`failedStepNote`; `StepWrites.open`.)
+- **OpenAI reasoning models can be called over Chat Completions.** For the `openai` provider they
+  are sent `max_completion_tokens` in place of `max_tokens`, and `temperature` only where
+  `@ai-sdk/openai` 4.0.134 sends it (effort `'none'` on a model that takes sampling then). The
+  search preview models are sent no `temperature`. Other OpenAI-compatible endpoints are as before.
+- **The page context reaches the model when the memory is shared.** `RunOptions.context` was
+  dropped on the way once the session relay's signal was added.
+- **Stop and the time limit end what hangs.** A guarded fetch (`egress`, `web_fetch`) stuck in a
+  TLS handshake is ended and its connection closed (the VM transport makes the handshake on a
+  socket it keeps), a lookup that answers late connects nothing, and a host's transport that does
+  not watch its signal is no longer waited for. Nor is a tool still going half a second after the
+  signal fired: what it answers or throws later is dropped, it is reported as a failed call, and
+  a write of it as of unknown outcome.
+- **A time limit leaves nothing behind.** The timer and the listener of a call's time limit are
+  let go when the call is over, so a CLI process does not stay alive until the limit and a
+  long-lived signal does not collect listeners. New: `AbortSignal.dispose()`.
+- **A provider's stream is bounded.** A line or a Server-Sent Event that never ended was held in
+  memory without limit; past 64 MiB it is now refused with an `ApiCallError`.
+- Response bodies of the decision, model listing and MCP calls are collected as bytes, not as a
+  list of integers (8 bytes a byte).
 
 ## 0.2.4
 

@@ -979,6 +979,12 @@ GuardedFetch createGuardedFetch([EgressPolicy? policy]) {
       timeout.abort(TimeoutError('no complete answer within ${p.timeoutMs} ms'));
     });
     final both = signal == null ? timeout.signal : AbortSignal.any([signal, timeout.signal]);
+    // Once the answer is read, or there is none: the timer, and the caller's signal let go of.
+    void release() {
+      timer.cancel();
+      both.dispose();
+    }
+
     EgressError timedOut() =>
         EgressError('timeout', 'egress failed: no complete answer within ${p.timeoutMs} ms');
     // What a failure of the request or of the body is, for the caller.
@@ -998,7 +1004,7 @@ GuardedFetch createGuardedFetch([EgressPolicy? policy]) {
         both.throwIfAborted();
         final EgressResponse res;
         try {
-          res = await p.fetch(
+          final answer = p.fetch(
             EgressRequest(
               url: url,
               method: verb,
@@ -1008,6 +1014,16 @@ GuardedFetch createGuardedFetch([EgressPolicy? policy]) {
               followRedirects: p.followRedirects,
             ),
           );
+          // A transport that does not watch the signal (a host's, a lookup that hangs) does
+          // not hold the call: what it answers late is let go of.
+          unawaited(
+            answer
+                .then<void>((answered) async {
+                  if (both.aborted) await answered.cancel();
+                })
+                .catchError((Object _) {}),
+          );
+          res = await raceAbort(answer, both);
         } on Object catch (err) {
           throw failure(err);
         }
@@ -1059,7 +1075,7 @@ GuardedFetch createGuardedFetch([EgressPolicy? policy]) {
             rethrow;
           }
         }
-        final limited = _limited(res, p.maxResponseBytes, timer.cancel);
+        final limited = _limited(res, p.maxResponseBytes, release);
         return EgressResponse(
           status: limited.status,
           headers: limited.headers,
@@ -1069,7 +1085,7 @@ GuardedFetch createGuardedFetch([EgressPolicy? policy]) {
         );
       }
     } on Object {
-      timer.cancel();
+      release();
       rethrow;
     }
   };
