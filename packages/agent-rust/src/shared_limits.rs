@@ -24,7 +24,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::error::{Error, Result};
 use crate::llm::model::{
-    CallOptions, ContentPart, LanguageModel, ModelResponse, PartStream, StreamPart,
+    CallOptions, ContentPart, LanguageModel, ModelResponse, PartStream, StreamPart, StreamRetry,
 };
 use crate::loop_types::Usage;
 use crate::memory::compress::estimate_tokens;
@@ -231,6 +231,10 @@ impl LanguageModel for LimitedModel {
 
     fn context_window_tokens(&self) -> Option<u64> {
         self.inner.context_window_tokens()
+    }
+
+    fn stream_retry(&self) -> Option<StreamRetry> {
+        self.inner.stream_retry()
     }
 
     async fn do_stream(&self, options: CallOptions) -> Result<PartStream> {

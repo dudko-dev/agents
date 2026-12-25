@@ -4,13 +4,15 @@
 use crate::error::{Error, Result};
 use crate::llm::model::{
     CallOptions, ContentPart, FinishReason, LanguageModel, ModelResponse, ModelToolCall,
-    PartStream, Role, StreamPart, ToolChoice,
+    PartStream, Role, StreamPart, StreamRetry, ToolChoice,
 };
 use crate::loop_types::Usage;
 use crate::providers::http_util::{
     HttpSettings, compact, post_json, read_json, sse_events, u64_of,
 };
-use crate::providers::reasoning::resolve_openai_chat_reasoning_effort;
+use crate::providers::reasoning::{
+    openai_chat_takes_temperature, openai_reasoning_efforts, resolve_openai_chat_reasoning_effort,
+};
 use futures::StreamExt;
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
@@ -95,10 +97,22 @@ impl OpenAICompatibleModel {
             own.or(reasoning.filter(|r| *r != "provider-default" && *r != "none"))
                 .map(str::to_string)
         };
+        // OpenAI's reasoning models take the output cap as `max_completion_tokens` and refuse
+        // `max_tokens`, and a temperature only where the model takes one (the AI SDK's rules).
+        // Another endpoint is sent both as they are.
+        let openai = self.provider_name == "openai";
+        let cap = if openai && openai_reasoning_efforts(&self.model_id).is_some() {
+            "max_completion_tokens"
+        } else {
+            "max_tokens"
+        };
+        let temperature = o.temperature.filter(|_| {
+            !openai || openai_chat_takes_temperature(&self.model_id, effort.as_deref())
+        });
         let mut body = Map::new();
         body.insert("model".into(), json!(self.model_id));
-        body.insert("max_tokens".into(), json!(o.max_output_tokens));
-        body.insert("temperature".into(), json!(o.temperature));
+        body.insert(cap.into(), json!(o.max_output_tokens));
+        body.insert("temperature".into(), json!(temperature));
         body.insert("reasoning_effort".into(), json!(effort));
         if let Some(f) = &o.response_format {
             body.insert(
@@ -301,6 +315,33 @@ fn str_of(v: Option<&Value>) -> Option<String> {
     v.and_then(Value::as_str).map(str::to_string)
 }
 
+/// The HTTP status an error inside a stream stands for, so that it is treated as the same answer
+/// before the stream would be (asked again or not, an auth failure or not): a number in `code`
+/// or `status` (gateways send one), else the name in `code` or `type`. `None`: not known here.
+fn stream_error_status(error: &Value) -> Option<u16> {
+    let number = |key: &str| {
+        let v = error.get(key)?;
+        let n = v.as_u64().or_else(|| v.as_str()?.parse().ok())?;
+        u16::try_from(n).ok().filter(|n| (400..600).contains(n))
+    };
+    let named = |key: &str| {
+        Some(match error.get(key)?.as_str()? {
+            "invalid_request_error" | "context_length_exceeded" => 400,
+            "authentication_error" | "invalid_api_key" => 401,
+            "permission_error" => 403,
+            "not_found_error" | "model_not_found" => 404,
+            "rate_limit_error" | "rate_limit_exceeded" | "insufficient_quota" => 429,
+            "server_error" | "api_error" => 500,
+            "overloaded_error" => 529,
+            _ => return None,
+        })
+    };
+    number("code")
+        .or_else(|| number("status"))
+        .or_else(|| named("code"))
+        .or_else(|| named("type"))
+}
+
 #[async_trait::async_trait]
 impl LanguageModel for OpenAICompatibleModel {
     fn provider(&self) -> &str {
@@ -309,6 +350,10 @@ impl LanguageModel for OpenAICompatibleModel {
 
     fn model_id(&self) -> &str {
         &self.model_id
+    }
+
+    fn stream_retry(&self) -> Option<StreamRetry> {
+        Some(StreamRetry::of(&self.http))
     }
 
     async fn do_generate(&self, o: CallOptions) -> Result<ModelResponse> {
@@ -379,7 +424,7 @@ impl LanguageModel for OpenAICompatibleModel {
                 if let Some(e) = chunk.get("error").filter(|e| !e.is_null()) {
                     Err(Error::Api {
                         message: str_of(e.get("message")).unwrap_or_else(|| ev.data.clone()),
-                        status: None,
+                        status: stream_error_status(e),
                         body: Some(ev.data.clone()),
                         url: url.clone(),
                     })?;

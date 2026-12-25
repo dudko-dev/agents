@@ -5,7 +5,8 @@
 
 use crate::error::{Error, Result};
 use crate::providers::tables::{
-    G, GOOGLE_LISTED, OPENAI_LISTED, OPENAI_NO_FUNCTION_TOOLS_WITH_REASONING,
+    G, GOOGLE_LISTED, OPENAI_LISTED, OPENAI_NO_CHAT_TEMPERATURE,
+    OPENAI_NO_FUNCTION_TOOLS_WITH_REASONING, OPENAI_SAMPLING_AT_REASONING_EFFORT_NONE,
 };
 use crate::util::js_round;
 use regex::Regex;
@@ -253,6 +254,19 @@ fn unlisted_reasoning_model(model_id: &str) -> bool {
 /// Whether Chat Completions takes this model's function tools together with reasoning.
 pub fn openai_chat_function_tools_with_reasoning(model_id: &str) -> bool {
     listed_row(model_id).is_none_or(|(id, _)| !OPENAI_NO_FUNCTION_TOOLS_WITH_REASONING.contains(id))
+}
+
+/// Whether Chat Completions takes a `temperature` for this model at `effort`, the request's
+/// `reasoning_effort`. A reasoning model takes one only at `none`, and only the models of
+/// `OPENAI_SAMPLING_AT_REASONING_EFFORT_NONE`; any other model does unless it is listed as not.
+pub fn openai_chat_takes_temperature(model_id: &str, effort: Option<&str>) -> bool {
+    let row = listed_row(model_id).map(|(id, _)| *id);
+    if openai_reasoning_efforts(model_id).is_some() {
+        effort == Some("none")
+            && row.is_some_and(|id| OPENAI_SAMPLING_AT_REASONING_EFFORT_NONE.contains(&id))
+    } else {
+        row.is_none_or(|id| !OPENAI_NO_CHAT_TEMPERATURE.contains(&id))
+    }
 }
 
 /// The efforts a model accepts over Chat Completions (`max` is the Responses API's only), or

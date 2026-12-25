@@ -819,6 +819,39 @@ async fn a_streamed_json_tool_is_the_text_and_an_exception_frame_is_an_error() {
             .contains("throttlingException: Too many requests"),
         "{err}"
     );
+    // The status the exception stands for: what says whether the call is made again.
+    assert!(
+        matches!(
+            err,
+            dudko_agent::Error::Api {
+                status: Some(429),
+                ..
+            }
+        ),
+        "{err:?}"
+    );
+    assert!(err.is_retryable());
+
+    let refused = encode_event_message(
+        &[
+            (":exception-type", "validationException"),
+            (":message-type", "exception"),
+        ],
+        br#"{"message":"Bad input"}"#,
+    );
+    let (url, _) = serve_bytes(refused).await;
+    let err = sigv4_model(&url)
+        .do_stream(CallOptions {
+            messages: vec![ModelMessage::user("x")],
+            ..Default::default()
+        })
+        .await
+        .unwrap()
+        .next()
+        .await
+        .expect("a frame")
+        .unwrap_err();
+    assert!(!err.is_retryable(), "{err:?}");
 }
 
 #[test]

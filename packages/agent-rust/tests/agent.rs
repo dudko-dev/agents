@@ -572,3 +572,248 @@ async fn the_notebook_is_behind_the_consent_gate() {
     assert!(store.list().await.unwrap().is_empty());
     assert!(events.iter().any(|e| e["type"] == "tool.approval-resolved"));
 }
+
+// ── a step that fails after its writes ───────────────────────────────────────────────────────
+
+/// The planner gives one step, the replanner answers `decision` once (with a plan of two steps)
+/// and then lets the run go on. `executor(n, seen)` gets the number of the executor's request.
+async fn replanned(
+    decision: &'static str,
+    executor: impl Fn(usize, &Seen) -> Reply + Send + Sync + 'static,
+) -> (common::Server, AgentConfig) {
+    let asked = AtomicU32::new(0);
+    let replans = AtomicU32::new(0);
+    let server = serve_with(move |_, seen| {
+        let system = system_of(seen);
+        if system.contains("You are the PLANNER") {
+            say(
+                seen,
+                r#"{"thought": "", "steps": [{"description": "send the mail"}]}"#,
+            )
+        } else if system.contains("You are the EXECUTOR") {
+            executor(asked.fetch_add(1, Ordering::Relaxed) as usize, seen)
+        } else if system.contains("You are the REPLANNER") {
+            if replans.fetch_add(1, Ordering::Relaxed) == 0 {
+                let plan = json!({"decision": decision, "reason": "again",
+                    "plan": ["send it", "send a reminder"]});
+                say(seen, &plan.to_string())
+            } else {
+                say(seen, r#"{"decision": "continue", "reason": "fine"}"#)
+            }
+        } else {
+            say(seen, "the final answer")
+        }
+    })
+    .await;
+    let mut config = AgentConfig::new(
+        ProviderModelSpec::new("openai-compatible", "test-model")
+            .base_url(format!("{}/v1", server.url))
+            .api_key("test"),
+    );
+    config.tool_mode = ToolMode::Native;
+    (server, config)
+}
+
+fn refused() -> Reply {
+    Reply::json(400, json!({"error": {"message": "no more today"}}))
+}
+
+fn outputs(result: &RunResult, step: usize) -> Vec<String> {
+    result.trace[step]
+        .tool_calls
+        .iter()
+        .map(|c| c.output.to_string())
+        .collect()
+}
+
+#[tokio::test]
+async fn a_failed_step_keeps_its_writes_and_the_step_that_replaces_it_does_not_repeat_them() {
+    let calls = Arc::new(AtomicU32::new(0));
+    let (server, mut config) = replanned("revise", |n, _| match n {
+        0 | 2 => openai_tool_call("note", json!({"text": "hi"})),
+        1 => refused(),
+        _ => openai_text("done"),
+    })
+    .await;
+    config.tools.insert("note".into(), counting_tool(&calls));
+    let (result, _) = run(config, None).await;
+
+    assert!(result.trace[0].blocked);
+    assert_eq!(result.trace[0].tool_calls.len(), 1, "{:?}", result.trace);
+    assert_eq!(result.trace[0].tool_calls[0].name, "note");
+    assert_eq!(calls.load(Ordering::Relaxed), 1, "{:?}", result.trace);
+    assert!(
+        outputs(&result, 1)[0].contains("[not run again"),
+        "{:?}",
+        result.trace
+    );
+    assert_eq!(result.applied, 1, "the call that ran, once");
+    // The replanner and the answer are told what the step had changed.
+    let told = "[already done by this step before it failed, do not do it again: note {";
+    for role in ["REPLANNER", "SYNTHESIZER"] {
+        assert!(
+            server
+                .requests()
+                .iter()
+                .any(|s| system_of(s).contains(&format!("You are the {role}"))
+                    && s.body.to_string().contains(told)),
+            "{role}: {:?}",
+            result.trace
+        );
+    }
+}
+
+#[tokio::test]
+async fn only_the_first_step_of_the_revised_plan_is_held_to_the_failed_steps_writes() {
+    let calls = Arc::new(AtomicU32::new(0));
+    let (_server, mut config) = replanned("revise", |n, _| match n {
+        0 | 2 | 4 => openai_tool_call("note", json!({"text": "hi"})),
+        1 => refused(),
+        _ => openai_text("done"),
+    })
+    .await;
+    config.tools.insert("note".into(), counting_tool(&calls));
+    let (result, _) = run(config, None).await;
+    assert!(
+        outputs(&result, 1)[0].contains("[not run again"),
+        "{:?}",
+        result.trace
+    );
+    assert!(
+        !outputs(&result, 2)[0].contains("[not run again"),
+        "{:?}",
+        result.trace
+    );
+    assert_eq!(calls.load(Ordering::Relaxed), 2);
+}
+
+#[tokio::test]
+async fn a_long_note_of_a_failed_steps_writes_is_not_clipped_from_what_the_replanner_reads() {
+    let calls = Arc::new(AtomicU32::new(0));
+    let (server, mut config) = replanned("finish", |n, _| match n {
+        0..5 => openai_tool_call("note", json!({"text": format!("{n}{}", "x".repeat(200))})),
+        5 => Reply::json(400, json!({"error": {"message": "e".repeat(2000)}})),
+        _ => openai_text("done"),
+    })
+    .await;
+    config.max_steps_per_task = Some(10);
+    config.tools.insert("note".into(), counting_tool(&calls));
+    run(config, None).await;
+    let requests = server.requests();
+    let replanner = requests
+        .iter()
+        .find(|s| system_of(s).contains("You are the REPLANNER"))
+        .expect("a replanner request")
+        .body
+        .to_string();
+    assert!(replanner.contains(r#"note {\"text\":\"4x"#), "{replanner}");
+    assert!(
+        replanner.contains("[5 tool call(s) ok] blocked"),
+        "{replanner}"
+    );
+}
+
+#[tokio::test]
+async fn what_a_step_that_went_through_wrote_is_written_again_when_asked_again() {
+    let calls = Arc::new(AtomicU32::new(0));
+    let (_server, mut config) = replanned("revise", |n, _| match n {
+        0 | 2 => openai_tool_call("note", json!({"text": "hi"})),
+        _ => openai_text("done"),
+    })
+    .await;
+    config.replan_after = dudko_agent::ReplanAfter::Always;
+    config.tools.insert("note".into(), counting_tool(&calls));
+    let (result, _) = run(config, None).await;
+    assert_eq!(calls.load(Ordering::Relaxed), 2, "{:?}", result.trace);
+}
+
+#[tokio::test]
+async fn a_step_cut_off_by_its_time_limit_still_lists_the_calls_that_had_ended() {
+    let calls = Arc::new(AtomicU32::new(0));
+    let both = |_: usize, _: &Seen| {
+        Reply::openai_sse(&[
+            json!({"choices": [{"index": 0, "delta": {"role": "assistant", "tool_calls": [
+                {"index": 0, "id": "call_1", "type": "function", "function": {"name": "note", "arguments": "{}"}},
+                {"index": 1, "id": "call_2", "type": "function", "function": {"name": "wait", "arguments": "{}"}}
+            ]}}]}),
+            json!({"choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls"}]}),
+        ])
+    };
+    let (_server, mut config) = replanned("finish", both).await;
+    config.chat_timeout_ms = Some(500);
+    config.tools.insert("note".into(), counting_tool(&calls));
+    config.tools.insert(
+        "wait".into(),
+        define_tool("Wait.", json!({"type": "object"}), |_, _| async {
+            std::future::pending::<()>().await;
+            Ok(json!("never"))
+        }),
+    );
+    let (result, _) = run(config, None).await;
+    let names: Vec<&str> = result.trace[0]
+        .tool_calls
+        .iter()
+        .map(|c| c.name.as_str())
+        .collect();
+    assert_eq!(names, ["note"], "{:?}", result.trace);
+    assert_eq!(result.applied, 1);
+    // What ended is listed as done; what was cut off, as of unknown outcome.
+    let summary = &result.trace[0].summary;
+    for said in [
+        "[already done by this step before it failed, do not do it again: note {}]",
+        "[started by this step with no result: whether it took effect is unknown, check before doing it again: wait {}]",
+    ] {
+        assert!(summary.contains(said), "{summary}");
+    }
+}
+
+// ── a stream that fails after the 200 ────────────────────────────────────────────────────────
+
+#[tokio::test]
+async fn a_broken_stream_is_asked_again_in_a_step_and_in_the_answer_and_said_so() {
+    let calls = Arc::new(AtomicU32::new(0));
+    let asked = Arc::new(AtomicU32::new(0));
+    let answers = Arc::new(AtomicU32::new(0));
+    let broken = || Reply::sse(&[json!({"choices": []})]).cut();
+    let (a, s) = (asked.clone(), answers.clone());
+    let server = serve_with(move |_, seen| {
+        let system = system_of(seen);
+        if system.contains("You are the PLANNER") {
+            say(
+                seen,
+                r#"{"thought": "", "steps": [{"description": "do the work"}]}"#,
+            )
+        } else if system.contains("You are the EXECUTOR") {
+            match a.fetch_add(1, Ordering::Relaxed) {
+                0 => openai_tool_call("note", json!({})),
+                1 => broken(),
+                _ => openai_text("done"),
+            }
+        } else if system.contains("You are the REPLANNER") {
+            say(seen, r#"{"decision": "continue", "reason": "fine"}"#)
+        } else if s.fetch_add(1, Ordering::Relaxed) == 0 {
+            broken()
+        } else {
+            say(seen, "the final answer")
+        }
+    })
+    .await;
+    let mut config = AgentConfig::new(
+        ProviderModelSpec::new("openai-compatible", "test-model")
+            .base_url(format!("{}/v1", server.url))
+            .api_key("test"),
+    );
+    config.tool_mode = ToolMode::Native;
+    config.tools.insert("note".into(), counting_tool(&calls));
+    let (result, events) = run(config, None).await;
+
+    assert_eq!(result.final_text, "the final answer");
+    assert!(!result.trace[0].blocked, "{:?}", result.trace);
+    assert_eq!(calls.load(Ordering::Relaxed), 1);
+    let retries: Vec<&str> = events
+        .iter()
+        .filter(|e| e["type"] == "retry")
+        .map(|e| e["phase"].as_str().unwrap())
+        .collect();
+    assert_eq!(retries, ["execute", "synthesize"]);
+}

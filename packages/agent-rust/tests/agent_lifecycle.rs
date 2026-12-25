@@ -379,3 +379,52 @@ async fn guard_close_abandons_a_teardown_past_its_budget() {
         warnings.lock().unwrap()
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn guard_a_reconnect_with_every_server_down_keeps_the_tools_it_had() {
+    let server = serve_with(|_, seen| plain_model_reply(seen)).await;
+    let (one, two) = (LocalMcp::start(json!({})), LocalMcp::start(json!({})));
+    let mut config = AgentConfig::new(
+        ProviderModelSpec::new("openai-compatible", "test-model")
+            .base_url(format!("{}/v1", server.url))
+            .api_key("test"),
+    );
+    config.tool_mode = ToolMode::Native;
+    let warnings: Arc<Mutex<Vec<String>>> = Arc::default();
+    let sink = warnings.clone();
+    config.on_warning = Some(Arc::new(move |m: &str| sink.lock().unwrap().push(m.into())));
+    config.mcp_servers = [("one", &one), ("two", &two)]
+        .into_iter()
+        .map(|(name, mcp)| {
+            let mut cfg = McpHttpServerConfig::new(mcp.url());
+            cfg.protocol = McpProtocolMode::Legacy;
+            (name.to_string(), cfg.into())
+        })
+        .collect();
+    let agent = create_agent(config).await.unwrap();
+    assert!(has(&agent, "one__echo") && has(&agent, "two__echo"));
+
+    // One of the two is gone: the rest is taken, and the loss is said by name.
+    drop(two);
+    warnings.lock().unwrap().clear();
+    agent.reconnect().await.unwrap();
+    assert!(has(&agent, "one__echo") && !has(&agent, "two__echo"));
+    let said = warnings.lock().unwrap().join("\n");
+    assert!(
+        said.contains("reconnected without 1 of 2 server(s)") && said.contains("two"),
+        "{said}"
+    );
+
+    // Both gone: an error, and the agent is as it was.
+    let before = agent.mcp().unwrap();
+    drop(one);
+    let err = agent.reconnect().await.unwrap_err().to_string();
+    assert!(
+        err.contains("All 2 configured MCP server(s) failed to connect"),
+        "{err}"
+    );
+    assert!(Arc::ptr_eq(&before, &agent.mcp().unwrap()));
+    assert!(has(&agent, "one__echo"), "{:?}", agent.tool_names());
+    agent.run("Hi.", RunOptions::default()).await.unwrap();
+    agent.close().await;
+}

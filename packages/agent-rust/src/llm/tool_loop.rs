@@ -4,7 +4,7 @@
 
 use crate::error::{Error, Result};
 use crate::llm::context_editing::{ClearedInfo, ToolResultClearer, ToolResultClearing};
-use crate::llm::generate::guarded;
+use crate::llm::generate::{guarded, stream_retry_wait};
 use crate::llm::model::{
     CallOptions, ContentPart, FinishReason, LanguageModel, ModelMessage, ModelToolCall, OutputKind,
     Role, StreamPart, ToolChoice, ToolResultOutput, ToolSpec,
@@ -20,6 +20,7 @@ use crate::tools::wrap::limit_model_output;
 use crate::util::clip;
 use futures::StreamExt;
 use serde_json::{Map, Value, json};
+use std::sync::Mutex;
 use tokio_util::sync::CancellationToken;
 
 /// What the loop reports while it works.
@@ -28,6 +29,17 @@ pub trait ToolLoopObserver: Send {
     fn reasoning_delta(&mut self, _delta: &str) {}
     fn tool_call(&mut self, _name: &str, _input: &Value) {}
     fn tool_result(&mut self, _name: &str, _output: &Value, _ok: bool) {}
+    /// A call of a round has ended, with the input as it is shown. Unlike `tool_result`, which
+    /// is told once every call of the round has ended, this comes as each one does: what a loop
+    /// ended in the middle of a round (a time limit, a stop) had already done.
+    fn tool_settled(&mut self, _call: ToolCall) {}
+    /// Whether `reasoning_delta` hands the reasoning on to anyone: a stream that failed after
+    /// what was handed on is not asked for again.
+    fn shows_reasoning(&self) -> bool {
+        true
+    }
+    /// A round's stream failed before anything of it was handed on, and is asked for again.
+    fn stream_retry(&mut self, _retry: u32, _error: &Error) {}
     /// Stale tool results were replaced by stubs in the loop's conversation (context editing).
     fn tool_results_cleared(&mut self, _info: &ClearedInfo) {}
 }
@@ -159,6 +171,72 @@ fn first_message(o: &ToolLoopOptions<'_>) -> ModelMessage {
     message
 }
 
+/// One round's reply, read to its end.
+#[derive(Default)]
+struct Reply {
+    text: String,
+    reasoning: String,
+    signature: Option<String>,
+    calls: Vec<ModelToolCall>,
+    finished: Option<(FinishReason, Usage)>,
+}
+
+/// The reply to `call`. A stream that fails before anything of it was handed to `observer` is
+/// asked for again ([`LanguageModel::stream_retry`]): none of its tool calls has run yet, and
+/// the rounds before it stay as they are. A call the API refused is not asked again here - the
+/// provider has already retried it.
+async fn read_reply(
+    model: &dyn LanguageModel,
+    call: CallOptions,
+    observer: &mut dyn ToolLoopObserver,
+) -> Result<Reply> {
+    let mut retries = 0;
+    loop {
+        let mut reply = Reply::default();
+        let (mut handed_on, mut broke) = (false, None);
+        let mut stream = model.do_stream(call.clone()).await?;
+        while let Some(part) = stream.next().await {
+            let part = match part {
+                Ok(part) => part,
+                Err(err) => {
+                    broke = Some(err);
+                    break;
+                }
+            };
+            match part {
+                StreamPart::TextDelta(d) if !d.is_empty() => {
+                    handed_on = true;
+                    observer.text_delta(&d);
+                    reply.text.push_str(&d);
+                }
+                StreamPart::ReasoningDelta(d) if !d.is_empty() => {
+                    handed_on |= observer.shows_reasoning();
+                    observer.reasoning_delta(&d);
+                    reply.reasoning.push_str(&d);
+                }
+                StreamPart::ReasoningSignature(s) => reply.signature = Some(s),
+                StreamPart::ToolCall(c) => reply.calls.push(c),
+                StreamPart::Finish {
+                    finish_reason,
+                    usage,
+                } => reply.finished = Some((finish_reason, usage)),
+                _ => {}
+            }
+        }
+        drop(stream);
+        let Some(err) = broke else {
+            return Ok(reply);
+        };
+        let Some(wait) = stream_retry_wait(model, &err, retries).filter(|_| !handed_on) else {
+            return Err(err);
+        };
+        retries += 1;
+        observer.stream_retry(retries, &err);
+        // A stop or a time limit ends the wait with the rest of the loop (`guarded`).
+        tokio::time::sleep(wait).await;
+    }
+}
+
 async fn run_native(
     model: &dyn LanguageModel,
     o: ToolLoopOptions<'_>,
@@ -221,32 +299,17 @@ async fn run_native(
             cancel: o.cancel.clone(),
             ..Default::default()
         };
-        let (mut round_text, mut reasoning, mut signature) = (String::new(), String::new(), None);
-        let mut calls: Vec<ModelToolCall> = vec![];
-        let mut stream = model.do_stream(call).await?;
-        while let Some(part) = stream.next().await {
-            match part? {
-                StreamPart::TextDelta(d) if !d.is_empty() => {
-                    observer.text_delta(&d);
-                    round_text.push_str(&d);
-                }
-                StreamPart::ReasoningDelta(d) if !d.is_empty() => {
-                    observer.reasoning_delta(&d);
-                    reasoning.push_str(&d);
-                }
-                StreamPart::ReasoningSignature(s) => signature = Some(s),
-                StreamPart::ToolCall(c) => calls.push(c),
-                StreamPart::Finish {
-                    finish_reason,
-                    usage,
-                } => {
-                    out.finish_reason = Some(finish_reason);
-                    out.usage.add(&usage);
-                }
-                _ => {}
-            }
+        let Reply {
+            text: round_text,
+            reasoning,
+            signature,
+            calls,
+            finished,
+        } = read_reply(model, call, observer).await?;
+        if let Some((finish_reason, usage)) = finished {
+            out.finish_reason = Some(finish_reason);
+            out.usage.add(&usage);
         }
-        drop(stream);
         out.text.push_str(&round_text);
         let mut parsed: Vec<Parsed> = vec![];
         for c in calls {
@@ -306,17 +369,30 @@ async fn run_native(
                 error,
             });
         }
+        let seen = Mutex::new(&mut *observer);
         let results = futures::future::join_all(parsed.iter().map(|p| async {
-            if let Some(err) = &p.error {
-                return Err(err.clone());
-            }
-            let tool = &o.tools[&p.call.tool_name];
-            let ctx = ToolCallContext {
-                tool_call_id: p.call.tool_call_id.clone(),
-                cancel: o.cancel.clone(),
-                run: None,
+            let result = match &p.error {
+                Some(err) => Err(err.clone()),
+                None => {
+                    let tool = &o.tools[&p.call.tool_name];
+                    let ctx = ToolCallContext {
+                        tool_call_id: p.call.tool_call_id.clone(),
+                        cancel: o.cancel.clone(),
+                        run: None,
+                    };
+                    (tool.execute)(p.input.clone(), ctx).await
+                }
             };
-            (tool.execute)(p.input.clone(), ctx).await
+            seen.lock().unwrap().tool_settled(ToolCall {
+                name: p.call.tool_name.clone(),
+                input: p.shown.clone(),
+                output: match &result {
+                    Ok(v) => v.clone(),
+                    Err(err) => Value::String(err.to_string()),
+                },
+                ok: result.is_ok(),
+            });
+            result
         }))
         .await;
         let mut result_parts = vec![];
@@ -559,11 +635,13 @@ async fn run_prompted(
             let shown = shown_input(&o, &action.tool, &Value::Object(action.args.clone())).await;
             observer.tool_call(&action.tool, &shown);
             let rec = dispatch(action, &callable(), &o.cancel, None).await;
-            observer.tool_result(&rec.name, &rec.output, rec.ok);
-            out.tool_calls.push(ToolCall {
+            let kept = ToolCall {
                 input: shown,
                 ..rec.clone()
-            });
+            };
+            observer.tool_settled(kept.clone());
+            observer.tool_result(&rec.name, &rec.output, rec.ok);
+            out.tool_calls.push(kept);
             results.push(rec);
         }
         if round == max_rounds || o.cancel.is_cancelled() {

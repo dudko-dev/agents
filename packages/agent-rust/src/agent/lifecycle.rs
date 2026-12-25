@@ -320,16 +320,19 @@ async fn reconnect_now(inner: &Arc<AgentInner>) -> Result<()> {
     let fresh =
         crate::mcp::connect_mcp_servers(remake.servers.clone(), remake.options.clone()).await;
     let results = fresh.results();
-    if remake.base.fail_on_no_tools && results.iter().all(|r| !r.connected) {
-        let reasons: Vec<String> = results
-            .iter()
-            .map(|r| format!("{}: {}", r.name, r.error.as_deref().unwrap_or("unknown")))
-            .collect();
+    let failed: Vec<String> = results
+        .iter()
+        .filter(|r| !r.connected)
+        .map(|r| format!("{}: {}", r.name, r.error.as_deref().unwrap_or("unknown")))
+        .collect();
+    // Nothing came up: the connection that works is not traded for none, whatever
+    // `fail_on_no_tools` says of starting an agent without tools.
+    if !results.is_empty() && failed.len() == results.len() {
         fresh.close().await;
         return Err(Error::Config(format!(
             "All {} configured MCP server(s) failed to connect [{}]",
             results.len(),
-            reasons.join("; ")
+            failed.join("; ")
         )));
     }
     let core = match rebuild(inner, &fresh).await {
@@ -344,6 +347,14 @@ async fn reconnect_now(inner: &Arc<AgentInner>) -> Result<()> {
     // Closed only once the new one is in place.
     if let Some(old) = old {
         old.close().await;
+    }
+    if !failed.is_empty() {
+        inner.warn(&format!(
+            "[mcp] reconnected without {} of {} server(s): their tools are gone until a later reconnect [{}]",
+            failed.len(),
+            results.len(),
+            failed.join("; ")
+        ));
     }
     Ok(())
 }
