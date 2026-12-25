@@ -37,7 +37,7 @@ import {
   type IResolvedDynamicSubagents,
   type ISpawnReservation,
 } from './subagent-dynamic-shared.ts'
-import { recordWrite, replayOutput, replayedWrite } from './tiers.ts'
+import { beginWrite, replayOutput, replayedWrite } from './tiers.ts'
 import { createFindToolsTool, FIND_TOOLS_TOOL } from './tool-search.ts'
 import type { AgentEvent, EventHandler, IAgentConfig, IUsage } from './types.ts'
 import { addUsage, emptyUsage, errorMessage, normalizeUsage } from './utils.ts'
@@ -74,8 +74,8 @@ export const createDynamicSubagentTool = (deps: IDynamicSubagentDeps): Tool => {
       if (!store || !state) {
         throw new Error(`${SPAWN_SUBAGENT_TOOL} can only be called inside a run`)
       }
-      // A helper that FINISHED in an earlier attempt at this step (escalation) did its work then:
-      // the stronger model's identical call gets that answer back, the helper does not run twice.
+      // A helper that FINISHED in an earlier attempt at this step did its work then: the next
+      // attempt's identical call gets that answer back, the helper does not run twice.
       const earlier = replayedWrite(state.stepWrites, SPAWN_SUBAGENT_TOOL, raw)
       if (earlier) {
         return replayOutput(earlier.output)
@@ -144,6 +144,7 @@ export const createDynamicSubagentTool = (deps: IDynamicSubagentDeps): Tool => {
       let reservation: ISpawnReservation | undefined
       let spent: IUsage = emptyUsage()
       let started = false
+      let settle: ReturnType<typeof beginWrite> = () => {}
       try {
         // ── its budgets: a share of what is left of this run's ───────────
         const parentConfig = scope.config ?? agent.config
@@ -290,6 +291,9 @@ export const createDynamicSubagentTool = (deps: IDynamicSubagentDeps): Tool => {
             ac.abort(new DOMException('Aborted', 'AbortError'))
           },
         )
+        // The helper's work is a write of this step: one that is stopped under it has an unknown
+        // outcome.
+        settle = beginWrite(state.stepWrites, SPAWN_SUBAGENT_TOOL, raw)
         // The helper starts from the task alone: no history, none of the parent's trace.
         const result = await runAgentLoop(childCtx, {
           input: renderSubagentTask(input),
@@ -297,9 +301,10 @@ export const createDynamicSubagentTool = (deps: IDynamicSubagentDeps): Tool => {
           onEvent: onChildEvent,
         })
         emit({ type: 'subagent.complete', id, name, text: result.text, usage: { ...spent } })
-        recordWrite(state.stepWrites, SPAWN_SUBAGENT_TOOL, raw, result.text)
+        settle({ output: result.text })
         return result.text
       } catch (err) {
+        settle(undefined, abortSignal?.aborted)
         if (!started) {
           // Refused before it began (the budget): nothing was announced, nothing ran.
           scope.root.subagentsSpawned = Math.max(0, (scope.root.subagentsSpawned ?? 1) - 1)

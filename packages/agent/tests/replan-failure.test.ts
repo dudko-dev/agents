@@ -40,7 +40,7 @@ const plan = JSON.stringify({
 
 /**
  * Every stage answers well, except the replanner at round `breakAt` (1-based: its Nth call),
- * which answers with `broken` - `times` calls in a row, for a failure the SDK retries.
+ * which answers with `broken` - `times` calls in a row, for a failure that is retried.
  */
 const brokenAt = (breakAt: number, broken: IScriptedReply, times = 1): Script => {
   let replans = 0
@@ -184,8 +184,9 @@ test('the spend of the failed attempt is what the provider reported for it', asy
 })
 
 test('the provider failing for the replanner (500, after the retries): the run continues', async () => {
-  // Down for all three attempts the SDK makes (the call and its two retries).
-  await withRun(brokenAt(1, { status: 500, text: 'upstream is down' }, 3), {}, async (r) => {
+  // Down for all three attempts: the call and the two retries llmMaxRetries allows.
+  const down = brokenAt(1, { status: 500, text: 'upstream is down' }, 3)
+  await withRun(down, { llmMaxRetries: 2 }, async (r) => {
     const result = await r.run()
     assertCarriedOn(r, result, 1, /upstream is down/)
     assert.equal(calls(r.llm, 'replanner'), 3 + 1, 'three failed attempts, then round 2')

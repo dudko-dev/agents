@@ -1968,6 +1968,13 @@ is held back. The step's `toolCalls` holds every attempt's calls. The limit of t
 write the stronger model repeats with *different* arguments is a different call - mark tools
 read-only where they are, and keep writes idempotent where you can.
 
+**A step that fails.** A model error or the step's time limit after a write does not lose it: the
+step's `toolCalls` holds the calls it made, and its summary names the writes that succeeded - and
+those started with no result, whose outcome is unknown. The first step of the plan the replanner
+revises is guarded like a further attempt: an identical call of a write that succeeded is answered
+with the earlier result. A write with an unknown outcome is not held back; the model is told to
+check first. This works without tiers too.
+
 **Events and results.** `step.start` gains `tier`, `model`, `tierReason`; `step.escalated`
 (`step, from, to, model, reason`) fires between a step's start and its completion; a step's result
 gains `tier`, `model` (where it finished) and `escalations`. None of these exist without tiers.

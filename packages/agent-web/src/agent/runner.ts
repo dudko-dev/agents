@@ -64,6 +64,7 @@ import {
   askMcpSkillConsent,
   createApprovalState,
   gateToolCall,
+  isReadOnlyTool,
   type ToolApprovalMode,
   TOOL_APPROVAL_MODES,
   withDeadline,
@@ -171,6 +172,7 @@ import { splitComplexityTag } from '../parse.js'
 import {
   createStepWrites,
   escalationReasonOf,
+  failedStepNote,
   isEscalatableError,
   MODEL_TIERS,
   nextStrongerTier,
@@ -2024,6 +2026,8 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
           done.push(renderGraphFailure(graph.definition, graph.visits, graphRun.error))
         }
       }
+      // The writes of a step that failed, for the step a revised plan puts in its place.
+      let replaced: IStepWrites | undefined
       while (remaining.length > 0 && iter < cfg.maxIterations) {
         if (isAborted()) return stop()
         const hit = breach()
@@ -2058,13 +2062,23 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         })
 
         let stepResult: IStepResult
-        // With tiers: what is known of the step should its last attempt throw - the tier it was
-        // on, how it got there, and the calls that had already been made.
+        // What is known of the step should its last attempt throw: the calls that had already
+        // been made and, with tiers, the tier it was on and how it got there.
         let reached: Pick<IStepResult, 'tier' | 'model' | 'escalations'> = {}
         let made: () => IToolCall[] = () => []
+        // The step's writes (tiers.ts): what another attempt at it must not make again. A step
+        // that takes the place of a failed one is such an attempt.
+        const writes = replaced ?? createStepWrites()
+        replaced = undefined
+        stepWrites = writes
+        // Set when the step fails: what its summary says of the writes it had made.
+        let failedWrites: IStepWrites | undefined
+        let lost = ''
         try {
           if (!tiers || !routed) {
-            const out = await executeStep(ctx, text, step, stepNo, total, done)
+            const calls: IToolCall[] = []
+            made = () => calls
+            const out = await executeStep(ctx, text, step, stepNo, total, done, { calls })
             bumpUsage(out.usage, 'execute')
             stepResult = out.result
           } else {
@@ -2081,9 +2095,6 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
               escalationCount < tiers.escalation.maxPerRun &&
               !isAborted() &&
               !breach()
-            if (tiers.escalation.enabled && nextStrongerTier(tier, tiers.configured)) {
-              stepWrites = createStepWrites()
-            }
             for (;;) {
               const calls: IToolCall[] = []
               reached = {
@@ -2140,7 +2151,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
               })
               escalations.push({ from: tier, to: next, reason })
               escalationCount += 1
-              if (stepWrites) stepWrites.attempt += 1
+              writes.attempt += 1
               log.info(`step ${stepNo} escalated ${tier} → ${next} (${reason})`)
               emit({
                 type: 'step.escalated',
@@ -2160,17 +2171,35 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
           // A model that refuses the attachments can't do any step: end the run.
           if (err instanceof AttachmentsNotSupportedError) throw err
           emit({ type: 'error', phase: 'execute', error: errMessage(err) })
+          const toolCalls = made()
+          // The replanner and the answer are told what the step had already changed.
+          lost = failedStepNote(
+            toolCalls.filter(
+              (c) =>
+                c.ok &&
+                !isReplayed(c) &&
+                (c.name === SPAWN_SUBAGENT_TOOL ||
+                  (!builtinTools.has(c.name) &&
+                    !(baseTools[c.name] && isReadOnlyTool(baseTools[c.name])))),
+            ),
+            [...writes.open],
+          )
           stepResult = {
             step,
             // A step its time limit ended may have lost a write it was streaming: say so, as for
             // a step the output cap cut off.
-            summary: isStepTimeout(err)
-              ? `${errMessage(err)}\n${TIMED_OUT_STEP_NOTE}`
-              : errMessage(err),
-            toolCalls: made(),
+            summary: [
+              lost ? clipForLog(errMessage(err), FINDING_CHARS / 2) : errMessage(err),
+              lost,
+              isStepTimeout(err) ? TIMED_OUT_STEP_NOTE : '',
+            ]
+              .filter(Boolean)
+              .join('\n'),
+            toolCalls,
             blocked: true,
             ...reached,
           }
+          failedWrites = writes
         } finally {
           currentStep = undefined
           stepWrites = undefined
@@ -2205,8 +2234,9 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         const counts = stepResult.toolCalls.length
           ? ` [${applied} tool call(s) ok${failed ? `, ${failed} failed` : ''}]`
           : ''
+        // The note of a failed step's writes is never what the clip takes out.
         done.push(
-          `${step.description} — ${clipForLog(stepResult.summary, FINDING_CHARS)}${counts}${stepResult.blocked ? ' [blocked]' : ''}`,
+          `${step.description} — ${clipForLog(stepResult.summary, FINDING_CHARS + lost.length)}${counts}${stepResult.blocked ? ' [blocked]' : ''}`,
         )
         for (const c of stepResult.toolCalls) {
           if (!c.ok || builtinTools.has(c.name)) continue
@@ -2347,6 +2377,12 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
               plan: { thought: planned.plan.thought, steps: remaining },
               reason: decision.reason,
             })
+            // The first step of the revised plan stands in for the one that failed: an identical
+            // write there is answered from what that one did.
+            if (failedWrites) {
+              failedWrites.attempt += 1
+              replaced = failedWrites
+            }
           }
         }
         // The checkpoint: a boundary a resume can pick up from. Not reached after a

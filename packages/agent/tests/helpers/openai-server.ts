@@ -43,9 +43,11 @@ export interface IScriptedReply {
   /**
    * Answer with this HTTP status and an OpenAI-shaped error body instead of a completion (a
    * provider that is down, or that refuses the key). Sent with `retry-after-ms: 1`, so the
-   * SDK's own retries of a 5xx / 429 do not slow a test down.
+   * agent's retries of a 5xx / 429 do not slow a test down.
    */
   status?: number
+  /** Break the connection in the middle of a streamed answer (status 200 already sent). */
+  drop?: boolean
   /** Usage to report instead of the default 10 in / 5 out. */
   usage?: { prompt?: number; completion?: number; cached?: number; reasoning?: number }
 }
@@ -222,6 +224,12 @@ export const startLocalOpenAI = async (script: Script): Promise<ILocalOpenAI> =>
             'cache-control': 'no-cache',
             connection: 'keep-alive',
           })
+          if (reply.drop) {
+            const body = streamBody(reply)
+            res.write(body.slice(0, Math.floor(body.length / 2)))
+            setTimeout(() => res.destroy(), 20)
+            return
+          }
           res.end(streamBody(reply))
         } else {
           res.writeHead(200, { 'content-type': 'application/json' })

@@ -41,14 +41,31 @@ const isRetriable = (err: unknown, seen: Set<unknown> = new Set()): boolean => {
   }
   seen.add(err)
 
-  const e = err as { statusCode?: number; status?: number; name?: string; cause?: unknown }
+  const e = err as {
+    statusCode?: number
+    status?: number
+    name?: string
+    cause?: unknown
+    lastError?: unknown
+    isRetryable?: unknown
+  }
   // A stop, a park and a failed journal append are never tried again (journal.ts).
   if (e.name === 'AbortError' || e.name === 'RunParkedSignal' || e.name === 'JournalError') {
     return false
   }
+  // The AI SDK's RetryError (a model that retries by itself) has no status: judged by what it
+  // died of.
+  if (e.lastError && typeof e.lastError === 'object') {
+    return isRetriable(e.lastError, seen)
+  }
+  // The provider's own word for it (408, 409, an error event inside a stream).
+  if (e.isRetryable === true) {
+    return true
+  }
   const status = e.statusCode ?? e.status
   if (typeof status === 'number') {
-    return status === 429 || status >= 500
+    // An error with a 2xx status is an answer that did not arrive whole: a transport failure.
+    return status === 429 || status >= 500 || (status >= 200 && status < 300)
   }
   // Network-level errors don't carry a status; fetch usually throws TypeError.
   if (e.name === 'TypeError') {
@@ -60,6 +77,37 @@ const isRetriable = (err: unknown, seen: Set<unknown> = new Set()): boolean => {
   return false
 }
 
+// The wait the provider asked for (`retry-after-ms`, `retry-after`), read as the AI SDK reads
+// it: taken when it is under a minute or under our own backoff, else the backoff stands.
+const retryAfterMs = (err: unknown, seen: Set<unknown> = new Set()): number | undefined => {
+  if (!err || typeof err !== 'object' || seen.has(err)) {
+    return undefined
+  }
+  seen.add(err)
+  const e = err as {
+    responseHeaders?: Record<string, string>
+    cause?: unknown
+    lastError?: unknown
+  }
+  if (!e.responseHeaders) {
+    return retryAfterMs(e.lastError, seen) ?? retryAfterMs(e.cause, seen)
+  }
+  const headers = Object.fromEntries(
+    Object.entries(e.responseHeaders).map(([k, v]) => [k.toLowerCase(), v]),
+  )
+  const ms = parseFloat(headers['retry-after-ms'] ?? '')
+  if (!Number.isNaN(ms)) {
+    return ms
+  }
+  const after = headers['retry-after']
+  if (!after) {
+    return undefined
+  }
+  const seconds = parseFloat(after)
+  return Number.isNaN(seconds) ? Date.parse(after) - Date.now() : seconds * 1000
+}
+
+// Every stage's model call passes `maxRetries: 0` to the AI SDK: this is the whole retry budget.
 export const withRetry = async <T>(fn: () => Promise<T>, opts: IRetryOptions): Promise<T> => {
   const base = opts.baseDelayMs ?? 500
   let lastErr: unknown
@@ -77,7 +125,10 @@ export const withRetry = async <T>(fn: () => Promise<T>, opts: IRetryOptions): P
         throw err
       }
       opts.onRetry?.(attempt + 1, err)
-      const delay = base * 2 ** attempt + Math.random() * 250
+      const backoff = base * 2 ** attempt + Math.random() * 250
+      const asked = retryAfterMs(err)
+      const delay =
+        asked !== undefined && asked >= 0 && (asked < 60_000 || asked < backoff) ? asked : backoff
       await sleep(delay, opts.signal)
     }
   }

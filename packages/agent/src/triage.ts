@@ -13,7 +13,7 @@ import { ORCHESTRATOR_TRIAGE_OPTION } from './orchestrator-shared.ts'
 import { stageModel } from './shared-limits.ts'
 import { generateStructured } from './structured.ts'
 import type { IConversationTurn, IUsage } from './types.ts'
-import { normalizeUsage, usageOfError, withTimeout } from './utils.ts'
+import { normalizeUsage, usageOfError, withRetry, withTimeout } from './utils.ts'
 
 // Triage (config.planning: 'auto') - one short question before a run starts, about HOW it will
 // be carried out. Today it decides one thing - the planner or not; the answer is an object
@@ -182,13 +182,22 @@ export const triageRun = async (
     }
   }
   try {
-    const r = await generateStructured({
-      model: stageModel(ctx, 'planner', ctx.tiers?.models.light ?? ctx.plannerModel),
-      schema: graph ? TriageGraphSchema : TriageSchema,
-      ...stageCallOptions(ctx.config, 'planner', graph ? GRAPH_SYSTEM : SYSTEM),
-      prompt: context,
-      abortSignal: withTimeout(signal, ctx.config.llmTimeoutMs ?? 0),
-    })
+    const r = await withRetry(
+      () =>
+        generateStructured({
+          model: stageModel(ctx, 'planner', ctx.tiers?.models.light ?? ctx.plannerModel),
+          schema: graph ? TriageGraphSchema : TriageSchema,
+          ...stageCallOptions(ctx.config, 'planner', graph ? GRAPH_SYSTEM : SYSTEM),
+          prompt: context,
+          abortSignal: withTimeout(signal, ctx.config.llmTimeoutMs ?? 0),
+        }),
+      {
+        maxRetries: ctx.config.llmMaxRetries ?? 2,
+        ...(signal ? { signal } : {}),
+        onRetry: (attempt, err) =>
+          ctx.emit({ type: 'retry', phase: 'plan', attempt, error: (err as Error).message }),
+      },
+    )
     const usage: IUsage = normalizeUsage(r.usage)
     ctx.emit({ type: 'usage', phase: 'plan', usage })
     return { ...decided(r.object.route), reason: r.object.reason, by: 'model' }
