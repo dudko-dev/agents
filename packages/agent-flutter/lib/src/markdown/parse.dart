@@ -8,7 +8,10 @@
 // only through [safeHref] (`http(s)://` or `mailto:`, then no blank, never decoded); a file link
 // only to a workspace path, percent-decoded BEFORE the check; a link's words hold no link; no
 // picture (`![a](…)` is `!` and a link). LINEAR on any text (code spans in one pass, brackets and
-// destinations from lookups, list nesting bounded).
+// destinations from lookups, list and emphasis nesting and a table's size bounded). Here a string
+// is copied whole where JavaScript shares it: nothing is cut out or added to inside a loop unless
+// it is used up, and no pattern may try a run of blanks or marks more than once
+// (`test/markdown_test.dart`, "hostile shapes").
 
 import '../state/json.dart';
 
@@ -74,7 +77,14 @@ bool _isWord(String? c) {
 }
 
 final _urlStart = RegExp(r'^https?:\/\/', caseSensitive: false);
-final _urlTail = RegExp(r'''[.,;:!?'")\]]+$''');
+final _hrefStart = RegExp(r'https?:\/\/|mailto:', caseSensitive: false);
+
+/// What a bare URL does not end with. Trimmed by hand: `[…]+$` tries every start of a long run.
+const _urlTail = '.,;:!?\'")]';
+
+/// The deepest emphasis nests: far past any answer's, and what keeps the tree shallow enough for a
+/// renderer that walks it by recursion. Past it the markers are text.
+const _emphasisNestingMax = 32;
 final _tailMarkers = RegExp(r'(?<![*_~`])[*_~`]+$');
 final _spacedBody = RegExp(r'^ .* $', dotAll: true);
 
@@ -86,12 +96,24 @@ List<int> _nextOf(String text, bool Function(int code) test) {
   return next;
 }
 
-void _pushText(List<Json> out, String v) {
-  if (v.isEmpty) return;
-  if (out.isNotEmpty && out.last['t'] == 'text') {
-    out.last['v'] = '${out.last['v']}$v';
-  } else {
-    out.add({'t': 'text', 'v': v});
+/// The runs being built into one list: neighbouring text is one node, gathered in a buffer until
+/// another node follows it (a string added to a string is copied whole each time).
+class _Runs {
+  _Runs(this.out);
+  final List<Json> out;
+  final _text = StringBuffer();
+
+  void text(String v) => _text.write(v);
+
+  void add(Json node) {
+    close();
+    out.add(node);
+  }
+
+  void close() {
+    if (_text.isEmpty) return;
+    out.add({'t': 'text', 'v': _text.toString()});
+    _text.clear();
   }
 }
 
@@ -265,7 +287,10 @@ List<Json> parseMarkdownInline(
       final close = closeBracket[i + 1];
       if (close < n && close > i + 1 && close < newline[i] && _at(text, close + 1) == '(') {
         final end = closeParen[close + 2];
-        final href = end < n && space[close + 2] >= end
+        // The address is cut out only when it starts as one: each `[` would else copy all the text
+        // up to the same `)`.
+        final href =
+            end < n && space[close + 2] >= end && _hrefStart.matchAsPrefix(text, close + 2) != null
             ? safeHref(text.substring(close + 2, end))
             : null;
         if (href != null) {
@@ -320,7 +345,10 @@ List<Json> parseMarkdownInline(
           break;
         }
       }
-      final url = text.substring(i, end).replaceFirst(_urlTail, '');
+      while (end > i && _urlTail.contains(text[end - 1])) {
+        end--;
+      }
+      final url = text.substring(i, end);
       if (url.length > 8) {
         flush(plain, i);
         tokens.add({
@@ -405,47 +433,83 @@ List<Json> parseMarkdownInline(
   }
 
   final root = <Json>[];
-  final frames = <({List<Json> out, Json? node, int until})>[(out: root, node: null, until: -1)];
+  final frames = <({_Runs runs, Json? node, int until})>[
+    (runs: _Runs(root), node: null, until: -1),
+  ];
   for (var idx = 0; idx < tokens.length; idx++) {
     final tok = tokens[idx];
     final frame = frames.last;
     if (tok is! _Delim) {
       final j = tok as Json;
       if (j['t'] == 'text') {
-        _pushText(frame.out, j['v'] as String);
+        frame.runs.text(j['v'] as String);
       } else {
-        frame.out.add(j);
+        frame.runs.add(j);
       }
       continue;
     }
-    if (tok.match != null && tok.match! > idx) {
+    // (An opener past the bound is text, and so is its closer: no frame waits for it.)
+    if (tok.match != null && tok.match! > idx && frames.length <= _emphasisNestingMax) {
       final children = <Json>[];
       final node = <String, Object?>{
         't': tok.ch == '~' ? 'del' : (tok.n == 2 ? 'strong' : 'em'),
         'c': children,
       };
-      frames.add((out: children, node: node, until: tok.match!));
+      frames.add((runs: _Runs(children), node: node, until: tok.match!));
       continue;
     }
     if (tok.match != null && frame.until == idx && frame.node != null) {
       frames.removeLast();
-      frames.last.out.add(frame.node!);
+      frame.runs.close();
+      frames.last.runs.add(frame.node!);
       continue;
     }
-    _pushText(frame.out, tok.ch * tok.n);
+    frame.runs.text(tok.ch * tok.n);
   }
+  frames.first.runs.close();
   return root;
 }
 
 // ── blocks ──
 
 final _fence = RegExp(r'^([ \t]*)(`{3,}|~{3,})\s*([\w+#.-]*)');
-final _heading = RegExp(r'^ {0,3}(#{1,6})\s+(.*?)\s*#*\s*$');
+// Each of these runs on every line of an answer: none may try a run of blanks or marks more than
+// once. `dotAll`: a line may hold U+2028, which `.` does not take without it - the `\s+` before
+// would then be tried at every length.
+/// A heading's start only: its end is trimmed by hand ([_headingWords]).
+final _heading = RegExp(r'^ {0,3}(#{1,6})\s+');
 final _hr = RegExp(r'^ {0,3}([-*_])(?:\s*\1){2,}\s*$');
-final _bullet = RegExp(r'^( *)([-*+])\s+(.*)$');
-final _ordered = RegExp(r'^( *)(\d{1,9})[.)]\s+(.*)$');
-final _quote = RegExp(r'^ {0,3}>\s?(.*)$');
-final _tableRule = RegExp(r'^\s*\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)*\|?\s*$');
+final _bullet = RegExp(r'^( *)([-*+])\s+(.*)$', dotAll: true);
+final _ordered = RegExp(r'^( *)(\d{1,9})[.)]\s+(.*)$', dotAll: true);
+final _quote = RegExp(r'^ {0,3}>\s?(.*)$', dotAll: true);
+
+/// One cell of the rule line under a table's header.
+final _ruleCell = RegExp(r'^:?-+:?$');
+
+/// The most columns a table has: a wider header is text.
+const _tableColumnsMax = 64;
+
+/// The empty cells a table's short rows are padded with: this many, and four more for each
+/// character of its rows - far past any answer's, and what keeps the tree (and what a renderer
+/// makes of it) in proportion to the text.
+const _tablePaddingFree = 1024;
+const _tablePaddingPerChar = 4;
+
+int _endWithoutBlanks(String s, int end) {
+  while (end > 0 && _spaceCode(s.codeUnitAt(end - 1))) {
+    end--;
+  }
+  return end;
+}
+
+/// A heading's words: without the blanks and the closing `#`s at its end.
+String _headingWords(String rest) {
+  var end = _endWithoutBlanks(rest, rest.length);
+  while (end > 0 && rest[end - 1] == '#') {
+    end--;
+  }
+  return rest.substring(0, _endWithoutBlanks(rest, end));
+}
 
 List<String> _cells(String line) {
   var s = line.trim();
@@ -475,6 +539,16 @@ String? _alignOf(String cell) {
   return left && right ? 'center' : (right ? 'right' : (left ? 'left' : null));
 }
 
+/// The header and alignment of the table that starts at [line], if one does: the rule line under it
+/// has as many cells as the header (GFM).
+({List<String> head, List<String?> align})? _tableStart(String line, String? next) {
+  if (next == null || !line.contains('|') || !next.contains('-')) return null;
+  final rule = _cells(next);
+  if (rule.length > _tableColumnsMax || !rule.every(_ruleCell.hasMatch)) return null;
+  final head = _cells(line);
+  return head.length == rule.length ? (head: head, align: rule.map(_alignOf).toList()) : null;
+}
+
 bool _startsBlock(String line, String? next) =>
     _fence.hasMatch(line) ||
     _heading.hasMatch(line) ||
@@ -482,7 +556,7 @@ bool _startsBlock(String line, String? next) =>
     _bullet.hasMatch(line) ||
     _ordered.hasMatch(line) ||
     _quote.hasMatch(line) ||
-    (line.contains('|') && next != null && _tableRule.hasMatch(next) && next.contains('-'));
+    _tableStart(line, next) != null;
 
 /// The blocks of a Markdown text (`parseMarkdown`). `streaming`: an answer still being written.
 List<Json> parseMarkdown(String text, [int depth = 0, bool streaming = false]) {
@@ -514,7 +588,7 @@ List<Json> parseMarkdown(String text, [int depth = 0, bool streaming = false]) {
       out.add({
         't': 'h',
         'level': heading[1]!.length,
-        'c': parseMarkdownInline(heading[2]!, 0, last(i)),
+        'c': parseMarkdownInline(_headingWords(line.substring(heading.end)), 0, last(i)),
       });
       i++;
       continue;
@@ -535,14 +609,19 @@ List<Json> parseMarkdown(String text, [int depth = 0, bool streaming = false]) {
       });
       continue;
     }
-    final next = lineAt(i + 1);
-    if (line.contains('|') && next != null && _tableRule.hasMatch(next) && next.contains('-')) {
-      final head = _cells(line);
-      final align = _cells(next).map(_alignOf).toList();
+    final table = _tableStart(line, lineAt(i + 1));
+    if (table != null) {
+      final (:head, :align) = table;
       i += 2;
       final rows = <Object?>[];
+      var padding = _tablePaddingFree;
       while (i < lines.length && lines[i].trim().isNotEmpty && lines[i].contains('|')) {
         final row = _cells(lines[i]);
+        // Short by more cells than the table has left to pad: it ends here, the rest is text.
+        final short = head.length - row.length;
+        padding += _tablePaddingPerChar * lines[i].length - (short > 0 ? short : 0);
+        if (padding < 0) break;
+        // The cell being written is the last one that has anything in it.
         var open = -1;
         if (last(i)) {
           for (var k = 0; k < row.length; k++) {
@@ -552,7 +631,9 @@ List<Json> parseMarkdown(String text, [int depth = 0, bool streaming = false]) {
         i++;
         rows.add([
           for (var k = 0; k < head.length; k++)
-            parseMarkdownInline(k < row.length ? row[k] : '', 0, k == open),
+            k < row.length && row[k].isNotEmpty
+                ? parseMarkdownInline(row[k], 0, k == open)
+                : <Json>[],
         ]);
       }
       out.add({
@@ -594,7 +675,10 @@ List<Json> parseMarkdown(String text, [int depth = 0, bool streaming = false]) {
           while (i < lines.length) {
             final s = _bullet.firstMatch(lines[i]) ?? _ordered.firstMatch(lines[i]);
             if (s == null || s[1]!.length <= indent + 1) break;
-            subLines.add(lines[i++].substring(nested[1]!.length));
+            // A line shorter than the first one's indent is nothing (JavaScript's `slice`).
+            final deeper = lines[i++];
+            final cut = nested[1]!.length;
+            subLines.add(cut < deeper.length ? deeper.substring(cut) : '');
           }
           final sub = parseMarkdown(
             subLines.join('\n'),
@@ -673,6 +757,15 @@ String markdownSettled(String text) {
     return cut(2);
   }
   if (lastLine.trimLeft().startsWith('|') && !inTable(n - 2)) return cut(1);
+  // The rule line under a header that does not start with `|`: until it has the header's cells it
+  // is no table, and must not show as text or as a rule across meanwhile.
+  if (n >= 2 &&
+      pipes(lines[n - 2]) &&
+      lastLine.contains('-') &&
+      _ruleSoFar.hasMatch(lastLine) &&
+      !inTable(n - 3)) {
+    return cut(1);
+  }
   if (lastLine.isNotEmpty && _markersOnly.hasMatch(lastLine)) return cut(1);
   return text;
 }
@@ -686,16 +779,17 @@ List<Json> parseMarkdownStreamingText(String text) {
 /// A tree's plain text (for a screen reader's label, a copy).
 String markdownPlainText(List<Json> blocks) {
   final out = StringBuffer();
-  void inline(List<Object?> runs) {
+  void inline(List<Object?> runs, [StringBuffer? into]) {
+    final to = into ?? out;
     for (final r in runs) {
       if (r is! Map) continue;
       switch (r['t']) {
         case 'text' || 'code':
-          out.write(r['v']);
+          to.write(r['v']);
         case 'br':
-          out.write('\n');
+          to.write('\n');
         default:
-          inline(r['c'] as List? ?? const []);
+          inline(r['c'] as List? ?? const [], to);
       }
     }
   }
@@ -718,21 +812,10 @@ String markdownPlainText(List<Json> blocks) {
         }
       case 'table':
         for (final row in [b['head'], ...(b['rows'] as List)]) {
-          out.write(
-            (row as List)
-                .map((c) {
-                  final s = StringBuffer();
-                  final keep = out.toString();
-                  out.clear();
-                  inline(c as List);
-                  s.write(out);
-                  out
-                    ..clear()
-                    ..write(keep);
-                  return s;
-                })
-                .join(' | '),
-          );
+          for (final (k, c) in (row as List).indexed) {
+            if (k > 0) out.write(' | ');
+            inline(c as List);
+          }
           out.write('\n');
         }
     }

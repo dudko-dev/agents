@@ -10,6 +10,7 @@ export 'package:dudko_agent/dudko_agent.dart'
         VirtualFile,
         VirtualFileInfo,
         VfsStore,
+        VfsHeaderStore,
         MemoryVfsStore;
 
 export 'src/canvas/geometry.dart';
@@ -32,7 +33,7 @@ export 'src/mcp/elicitation_form.dart';
 export 'src/mcp/enterprise_key.dart';
 export 'src/mcp/mcp_app.dart';
 export 'src/mcp/mcp_app_host.dart';
-export 'src/mcp/mcp_app_surface.dart';
+export 'src/mcp/mcp_app_surface.dart' hide McpAppRelay;
 export 'src/mcp/mcp_app_window.dart';
 export 'src/mcp/loopback_redirect.dart' show mcpLoopbackCallbackPath, mcpLoopbackRedirectUrl;
 export 'src/mcp/mcp_servers.dart';

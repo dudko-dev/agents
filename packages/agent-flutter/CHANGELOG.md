@@ -1,5 +1,36 @@
 # Changelog
 
+## Unreleased
+
+- **Hostile text no longer freezes the chat.** The Markdown parser is linear: a long run of blanks
+  or marks in a heading, a list, a quote or a bare address, and a very wide table, could stop the
+  app for seconds or far longer. A table's rule line now needs as many cells as its header (GFM); a
+  table has at most 64 columns, its short rows are padded only as far as the text pays for, and
+  emphasis nests at most 32 deep - past each, the marks are text. A nested list line shorter than
+  the first one's indent no longer throws, and a rule line still being written is not drawn as
+  text.
+- **Reading an answer aloud** (`speakableText`, `splitForSpeech`) is linear on any text as well.
+- **A workspace listing reads no file's content** (`PortVfsStore` is a `VfsHeaderStore`), and
+  `WorkspaceFiles` lists once at a time, once more for what changed meanwhile.
+- **A session the server no longer knows ends the run** (`RemoteAgentController`): the status is
+  ready again with an error, waiting messages are offered as not delivered, and the next message
+  starts a new session. New chat while a message is on its way no longer takes up its session, and
+  New chat made right after a message sends nothing.
+- **A refused stream is not asked for again and again** (`RemoteAgentController`, 400 / 401 / 403):
+  the error is said once, and the stream is opened again when the headers are others, a request is
+  accepted, the session changes, or at `reload()`. A long turn is folded in time that grows with its
+  events, not their square.
+- **A run left behind changes nothing in the chat shown after it**
+  (`LocalAgentController.loadChat` and `reset`; `reset` now stops a run under way). What it was
+  told and never took is offered when its own chat is shown again, as in the web UI, and
+  `sendUndelivered` keeps the words while a run is still winding down. `AgentChat` does not open a
+  saved chat whose read ends after a message was sent.
+- **A tool call's row reads only as much of a value as it shows**, and an open row writes its
+  details once, not on every rebuild.
+- **An MCP App's WebView (Android, iOS, macOS) is heard only through its page's own relay.**
+- **Two connects of one MCP server at once keep one connection**, and changing a tool's permission
+  keeps the server's skill count.
+
 ## 0.6.1
 
 _2026-12-24_

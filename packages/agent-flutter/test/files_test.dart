@@ -4,6 +4,7 @@
 // open, delete), attachments saved there before a message goes - at 320 and 390 px with the
 // accessibility guidelines.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -81,8 +82,106 @@ Future<VirtualFileSystem> workspace() async {
   return vfs;
 }
 
+/// Listings answered when the test says, each with what the store held when it was asked.
+class _SlowListing extends MemoryVfsStore implements VfsHeaderStore {
+  final asked = <Completer<void>>[];
+
+  @override
+  Future<List<VirtualFileInfo>> infos(String prefix) async {
+    final held = [for (final f in await all(prefix)) f.info];
+    final answer = Completer<void>();
+    asked.add(answer);
+    await answer.future;
+    return held;
+  }
+}
+
+/// A store with no room, that says so when [asked] completes.
+class _FullStore extends MemoryVfsStore {
+  _FullStore(this.asked);
+  final Future<void> asked;
+
+  @override
+  Future<void> put(String key, VirtualFile file) async {
+    await asked;
+    throw StateError('no room');
+  }
+}
+
 void main() {
   setUp(FakeSurface.loads.clear);
+
+  test(
+    'the workspace is listed once at a time, and once more for what changed meanwhile',
+    () async {
+      final store = _SlowListing();
+      final vfs = VirtualFileSystem(store: store);
+      final files = WorkspaceFiles(vfs);
+      addTearDown(files.dispose);
+      Future<void> settled() => Future<void>.delayed(Duration.zero);
+      await settled();
+      for (var i = 0; i < 5; i++) {
+        await vfs.write('/$i.txt', 'x');
+      }
+      var done = false;
+      unawaited(files.refresh().then((_) => done = true));
+      await settled();
+      expect(store.asked, hasLength(1), reason: 'none beside the one under way');
+      store.asked[0].complete();
+      await settled();
+      expect(store.asked, hasLength(2), reason: 'one more, however many changes there were');
+      expect(done, isFalse, reason: 'what was asked for is a listing made after the asking');
+      store.asked[1].complete();
+      await settled();
+      expect(done, isTrue);
+      expect(files.files, hasLength(5));
+      expect(store.asked, hasLength(2));
+      // Idle again: the next change is listed.
+      await vfs.delete('/0.txt');
+      await settled();
+      expect(store.asked, hasLength(3));
+      store.asked[2].complete();
+      await settled();
+      expect(files.files, hasLength(4));
+    },
+  );
+
+  testWidgets('the chat gone while an attachment is saved: its failure is told to no one', (
+    tester,
+  ) async {
+    final asked = Completer<void>();
+    final c = FakeController();
+    await pumpChat(
+      tester,
+      AgentChat(
+        controller: c,
+        files: VirtualFileSystem(store: _FullStore(asked.future)),
+        attachmentOptions: ComposerAttachmentOptions(
+          pick: () async => [
+            PickedFile(name: 'a.txt', mediaType: 'text/plain', bytes: Uint8List.fromList([97])),
+          ],
+        ),
+      ),
+    );
+    await tester.runAsync(() async {
+      await tester.tap(find.byTooltip('Attach files'));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.pump();
+    await tester.enterText(find.byKey(const ValueKey('composer-input')), 'Read it');
+    await tester.runAsync(() async {
+      await tester.tap(find.byTooltip('Send'));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(() async {
+      asked.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(c.calls.where((x) => x.startsWith('run:')), isEmpty);
+  });
 
   testWidgets('a written page: a chip, its preview in the sandboxed frame, its source', (
     tester,

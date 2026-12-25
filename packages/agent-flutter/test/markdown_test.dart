@@ -95,4 +95,172 @@ void main() {
     parseMarkdown([for (var i = 0; i < 400; i++) '${'  ' * i}- x'].join('\n'));
     expect(sw.elapsed, lessThan(const Duration(seconds: 5)));
   });
+
+  hostileShapes();
+}
+
+// A few KB of each of these froze the app: a pattern that tried a run of blanks or marks from every
+// one of its starts, a table's header times its rows, a string copied whole inside a loop. 100 KB
+// of each, parsed whole, while written and read back as plain text, in a bound that the linear
+// parser is far under and a quadratic one far over. The small size first: what is cubic fails there
+// instead of running for hours. The same guards as agent-web-ui's `tests/markdown.test.ts`.
+String _fill(String unit, int length) =>
+    (unit * (length / unit.length).ceil()).substring(0, length);
+
+final _shapes = <String, String Function(int)>{
+  'a heading with a run of blanks': (n) => '# a${_fill(' ', n)}b',
+  'a heading with a run of "#"': (n) => '# ${_fill('#', n)}b',
+  'a heading with U+2028 after blanks': (n) => '# ${_fill(' ', n)}x\u2028y',
+  'a bullet with U+2028 after blanks': (n) => '- ${_fill(' ', n)}x\u2028y',
+  'a numbered item with U+2028 after blanks': (n) => '1. ${_fill(' ', n)}x\u2028y',
+  'blanks under a line with a "|"': (n) => 'a|b\n${_fill(' ', n)}x',
+  'blanks after a "-" under a line with a "|"': (n) => 'a|b\n-${_fill(' ', n)}x',
+  'blanks under an item’s line with a "|"': (n) => '- a\n  b|\n${_fill(' ', n)}x',
+  'a table with a header as long as the rest': (n) =>
+      '${_fill('|', n ~/ 4)}\n${_fill('|-', n ~/ 4)}|\n${_fill('|\n', n ~/ 2)}',
+  'a table of the most columns over one-character rows': (n) =>
+      '${_fill('|a', 128)}|\n${_fill('|-', 128)}|\n${_fill('|\n', n)}',
+  'an address before a run of dots': (n) => 'https://x${_fill('.', n)}a',
+  'an address before a run of "!"': (n) => 'https://${_fill('!', n)}a',
+  'many addresses': (n) => _fill('http://', n),
+  'link openers that never close': (n) => '${_fill('[a](', n)}x)',
+  'link openers with addresses and one end': (n) => '${_fill('[a](http://', n)} )',
+  'open brackets': (n) => _fill('[', n),
+  'a run of "*"': (n) => _fill('*', n),
+  'emphasis openers and closers': (n) => _fill('*_~~**__ a', n),
+  'short lines of one paragraph': (n) => _fill('a\n', n),
+  'many table rows': (n) => '|a|\n|-|\n${_fill('|x|\n', n)}',
+};
+
+void hostileShapes() {
+  group('hostile shapes', () {
+    for (final shape in _shapes.entries) {
+      test('${shape.key}: parsed in time', () {
+        for (final (size, bound) in [(4 * 1024, 1500), (100 * 1024, 4000)]) {
+          final text = shape.value(size);
+          final sw = Stopwatch()..start();
+          markdownPlainText(parseMarkdown(text));
+          parseMarkdownStreamingText(text);
+          expect(sw.elapsedMilliseconds, lessThan(bound), reason: '$size characters');
+        }
+      });
+    }
+
+    List<Object?> list(Object? x) => x! as List<Object?>;
+    String words(Object? runs) => [
+      for (final r in list(runs).cast<Map<Object?, Object?>>())
+        r.containsKey('v') ? r['v']! as String : words(r['c'] ?? const <Object?>[]),
+    ].join();
+    List<String> kinds(List<Map<String, Object?>> blocks) => [
+      for (final b in blocks) b['t']! as String,
+    ];
+
+    test('a heading’s closing "#"s and blanks are taken off, those of its words are not', () {
+      String heading(String text) {
+        final b = parseMarkdown(text).single;
+        expect(b['t'], 'h', reason: text);
+        return words(b['c']);
+      }
+
+      expect(heading('## Title ##  '), 'Title');
+      expect(heading('# a # b'), 'a # b');
+      expect(heading('# C# #'), 'C#');
+      expect(heading('###   ###'), '');
+      expect(heading('#\tTabbed\t'), 'Tabbed');
+      expect(kinds(parseMarkdown('####### seven')), ['p']);
+      expect(kinds(parseMarkdown('#no')), ['p']);
+    });
+
+    test('a bare address keeps what is inside it and drops the punctuation after it', () {
+      String href(String text) =>
+          parseMarkdownInline(text).singleWhere((r) => r['t'] == 'link')['href']! as String;
+      expect(href('https://a.example/x.y!z?q=(1).'), 'https://a.example/x.y!z?q=');
+      expect(href('see https://a.example/p."\'), then'), 'https://a.example/p');
+    });
+
+    test('a table needs a rule of as many cells as its header (GFM)', () {
+      for (final text in ['a | b | c\n---|---\n1 | 2 | 3', 'a|b\n-|-|-\n1|2', '| a |\n|---|---|']) {
+        expect(kinds(parseMarkdown(text)), isNot(contains('table')), reason: text);
+      }
+      // A paragraph is not cut in two before a line that starts no table.
+      expect(kinds(parseMarkdown('one\na | b\n---|---|---')), ['p']);
+      expect(kinds(parseMarkdown('a | b\n:--|--:\n1 | 2')), ['table']);
+    });
+
+    test('a table has at most 64 columns; a wider one is text, nothing dropped', () {
+      String table(int columns) => '|${'h|' * columns}\n|${'-|' * columns}\n|${'c|' * columns}';
+      final wide = parseMarkdown(table(64)).single;
+      expect(list(list(wide['rows']).single), hasLength(64));
+      final text = parseMarkdown(table(65));
+      expect(kinds(text), ['p']);
+      expect(list(text.single['c']).where((r) => (r! as Map)['t'] == 'br'), hasLength(2));
+    });
+
+    test('short rows are padded only as far as the text pays for: the rest is text', () {
+      const rows = 5000;
+      final doc = '|${'h|' * 64}\n|${'-|' * 64}\n${'|x\n' * rows}';
+      final blocks = parseMarkdown(doc);
+      expect(kinds(blocks), ['table', 'p']);
+      final table = list(blocks[0]['rows']);
+      expect(table.every((r) => list(r).length == 64), isTrue);
+      expect(64 * table.length, lessThan(4 * doc.length));
+      // Every row is still there: in the table, or a line of the paragraph after it.
+      final lines = list(blocks[1]['c']).where((r) => (r! as Map)['t'] == 'br').length + 1;
+      expect(table.length + lines, rows);
+      // An ordinary sparse table is padded as ever.
+      final sparse = parseMarkdown('|${'h|' * 8}\n|${'-|' * 8}\n${'| x |\n' * 500}').single;
+      expect(list(sparse['rows']), hasLength(500));
+    });
+
+    test('emphasis nests no deeper than a renderer can walk; past it the marks are text', () {
+      // Without recursion: the point is what a recursive walk would meet.
+      (int depth, int length) measure(List<Map<String, Object?>> runs) {
+        var deepest = 0;
+        var length = 0;
+        final open = [for (final r in runs) (r, 0)];
+        while (open.isNotEmpty) {
+          final (r, depth) = open.removeLast();
+          final inside = r['c'] as List<Object?>?;
+          if (inside == null) {
+            length += (r['v']! as String).length;
+            continue;
+          }
+          length += 2;
+          if (depth + 1 > deepest) deepest = depth + 1;
+          open.addAll([for (final c in inside) ((c! as Map).cast<String, Object?>(), depth + 1)]);
+        }
+        return (deepest, length);
+      }
+
+      const n = 5000;
+      final text = '${'*a ' * n}x${' a*' * n}';
+      expect(markdownPlainText(parseMarkdown(text)), isNotEmpty);
+      final (depth, length) = measure(parseMarkdownInline(text));
+      expect(depth, 32);
+      // Every mark is still accounted for: the words plus two marks per node are the text.
+      expect(length, text.length);
+      expect(measure(parseMarkdownInline('***a*** and **b _c_**')).$1, 2);
+    });
+
+    test('a line of very many runs is appended to an item', () {
+      final b = parseMarkdown('- a\n  ${'*b* ' * 150000}').single;
+      final item = list(b['items']).single! as Map<Object?, Object?>;
+      expect(list(item['c']).length, greaterThan(250000));
+    });
+
+    test('a nested item’s line shorter than the first one’s indent is nothing', () {
+      final b = parseMarkdown('- a\n      - b\n  - ').single;
+      expect(b['t'], 'list');
+    });
+
+    test('a rule line still being written under a header without a "|" is not drawn', () {
+      // Longer than what is held as marks alone: on its own it would show as a rule across.
+      const bare = 'Table | Rows of it\n------------------------ | ---';
+      for (var n = bare.indexOf('\n') + 2; n < bare.indexOf('| ---') + 3; n++) {
+        final text = 'Text.\n\n${bare.substring(0, n)}';
+        expect(kinds(parseMarkdownStreamingText(text)), ['p', 'p'], reason: text);
+      }
+      expect(kinds(parseMarkdownStreamingText('Text.\n\n$bare\n')), ['p', 'table']);
+    });
+  });
 }

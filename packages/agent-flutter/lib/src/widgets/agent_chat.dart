@@ -721,7 +721,8 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
 
   /// Show a chat from a listing that did not read its messages (`ChatRecord.loaded`): read them
   /// first. A chat that is gone by then, or - with [whenEmpty] false - has none, is not shown;
-  /// neither is one when the person began another conversation while it was read.
+  /// neither is one when a message was sent while it was read (opening it would stop that run),
+  /// nor, with [whenEmpty] false, when the person began another conversation meanwhile.
   Future<void> _openRead(ChatRecord header, {bool whenEmpty = true}) async {
     final store = widget.history;
     if (store == null) return;
@@ -733,6 +734,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
       return;
     }
     if (full == null || !mounted || widget.history != store) return;
+    if (widget.controller.value.isRunning) return;
     // The first listing opens the latest chat unless it has no messages, or a message was sent
     // while it was read: that conversation is the open one.
     if (!whenEmpty && (full.messages.isEmpty || _begun)) return;
@@ -1325,6 +1327,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
         if (vfs != null && widget.keepAttachments && attachments.isNotEmpty && !textOnly) {
           final saved = await saveAttachments(vfs, attachments);
           if (saved.failed.isNotEmpty) {
+            if (!mounted) return '';
             return AgentLabels.of(
               this.context,
             ).t('attachmentSaveFailed', {'names': saved.failed.join(', ')});

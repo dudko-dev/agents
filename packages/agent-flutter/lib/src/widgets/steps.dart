@@ -173,6 +173,18 @@ class ToolCallRow extends StatefulWidget {
 class _ToolCallRowState extends State<ToolCallRow> {
   bool _open = false;
 
+  // The details' text, made once per value: the row is rebuilt with every piece of the answer, and
+  // a value (never changed in place: the state copies what changes) may be a whole file.
+  final _details = <String, ({Object? value, String text})>{};
+
+  String _detailsOf(String slot, Object? value) {
+    final had = _details[slot];
+    if (had != null && identical(had.value, value)) return had.text;
+    final text = prettyValue(value);
+    _details[slot] = (value: value, text: text);
+    return text;
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = AgentChatTheme.of(context);
@@ -261,8 +273,11 @@ class _ToolCallRowState extends State<ToolCallRow> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _value(t, prettyValue(c.input)),
-                  if (c.hasOutput) ...[const SizedBox(height: 4), _value(t, prettyValue(c.output))],
+                  _value(t, _detailsOf('input', c.input)),
+                  if (c.hasOutput) ...[
+                    const SizedBox(height: 4),
+                    _value(t, _detailsOf('output', c.output)),
+                  ],
                 ],
               ),
             ),
