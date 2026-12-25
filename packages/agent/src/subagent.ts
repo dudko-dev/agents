@@ -154,6 +154,8 @@ export type ParentToWorkerMessage =
       proxied: IProxiedToolDescriptor[]
       // The calling run has config.sharedLimits: the child's model calls ask it over here.
       sharedLimits?: boolean
+      // The calling run: the child works in its sandbox directory, which only that run removes.
+      caller?: { runId: string; rootRunId: string; sandboxDir: string }
     }
   | { type: 'abort' }
   | { type: 'tool-result'; callId: string; ok: boolean; output: unknown }
@@ -593,6 +595,9 @@ const runInWorker = (
       config: toCloneable(config),
       proxied: describeTools(hostTools),
       ...(limits ? { sharedLimits: true } : {}),
+      ...(store?.sandboxDir && rootRunId
+        ? { caller: { runId: store.runId, rootRunId, sandboxDir: store.sandboxDir } }
+        : {}),
     } satisfies ParentToWorkerMessage)
   })
 

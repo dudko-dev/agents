@@ -13,6 +13,8 @@ import type {
 } from '../types.ts'
 import { answerQuestionAtPrompt, questionClosedLine } from './ask.ts'
 import { answerElicitationAtPrompt } from './elicit.ts'
+import { shortId } from './live.ts'
+import { allArguments, argumentsPreview, plainText } from './terminal.ts'
 
 // The questions the REPL puts to the person while a run goes - tool approvals, MCP elicitations
 // and the agent's own questions (ask_user) - one at a time, at the one prompt. Pure but for the `question` and `print` it is
@@ -45,6 +47,18 @@ export interface IPromptQuestionsDeps {
   runSignal?: () => AbortSignal | undefined
   /** The text of an approval question. */
   approvalPrompt: (req: IToolApprovalRequest) => string
+}
+
+/**
+ * The question before a tool call. Long arguments are cut, and it says by how much: the person
+ * approves what runs, not what fits on a line. `v` then shows all of them.
+ */
+export const toolApprovalPrompt = (req: IToolApprovalRequest): string => {
+  const { shown, hidden } = argumentsPreview(req.input)
+  const who = req.subagent ? `helper ${shortId(req.subagent.id)} wants: ` : ''
+  const more = hidden ? `... (${hidden} more characters not shown)` : ''
+  const view = hidden ? ' / [v]iew all' : ''
+  return `[approve] ${who}${req.toolName} ${shown}${more}${req.readOnly ? ' (read-only)' : ''}\n          allow? [y]es / [n]o / [a]lways${view}: `
 }
 
 export interface IPromptQuestions {
@@ -86,8 +100,7 @@ export const SKILL_PREVIEW_LINE_CHARS = 160
 
 // The terminal is a boundary of its own: the core already removes control characters from a
 // server's text, and this removes them again - an escape sequence must never reach the screen.
-const plain = (raw: unknown): string =>
-  (typeof raw === 'string' ? raw : '').replace(/[\u0000-\u0008\u000B-\u001F\u007F-\u009F]/g, '')
+const plain = (raw: unknown): string => plainText(typeof raw === 'string' ? raw : '')
 
 const oneLine = (raw: unknown): string => plain(raw).replace(/\s+/g, ' ').trim()
 
@@ -201,7 +214,16 @@ export const createPromptQuestions = (deps: IPromptQuestionsDeps): IPromptQuesti
           ctx?.signal,
           (why) =>
             skill ? skillClosedLine(skill.name, why) : approvalClosedLine(req.toolName, why),
-          (ask) => ask(skill ? skillApprovalPrompt(skill) : deps.approvalPrompt(req)),
+          async (ask) => {
+            const prompt = skill ? skillApprovalPrompt(skill) : deps.approvalPrompt(req)
+            let said = await ask(prompt)
+            // "v": all of the arguments, then the same question again.
+            while (!skill && ['v', 'view'].includes(said.trim().toLowerCase())) {
+              deps.print(allArguments(req.input))
+              said = await ask(prompt)
+            }
+            return said
+          },
         )
         const a = answer.trim().toLowerCase()
         if (a === 'a' || a === 'always') {

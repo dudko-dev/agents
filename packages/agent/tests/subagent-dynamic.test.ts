@@ -21,6 +21,9 @@ import {
   type IToolApprovalRequest,
 } from '../src/index.ts'
 import { parseSubagents } from '../src/cli/config.ts'
+import { runContext } from '../src/context.ts'
+import type { IRunState } from '../src/internal.ts'
+import { createDynamicSubagentTool } from '../src/subagent-dynamic.ts'
 import {
   assertSpawnAllowed,
   cleanSpawnInput,
@@ -703,6 +706,31 @@ test("children: a run starts at most maxChildren helpers, its helpers' helpers i
     },
   )
   assert.equal(SUBAGENT_DEFAULTS.maxChildren, 8)
+})
+
+test('children: a helper aborted while it waits for a slot is not counted as started', async () => {
+  const acquire = createSpawnGate(1)
+  const state = {} as IRunState
+  state.spawn = { depth: 0, root: state, running: [], acquire }
+  const release = await acquire()
+  const spawnTool = createDynamicSubagentTool({
+    settings: resolveDynamicSubagents({ dynamic: { maxConcurrent: 1 } }) as never,
+    ctx: () => ({ tools: {}, toolCatalog: [], config: {} }) as never,
+    wrapBuiltin: (tools) => tools,
+  })
+  const ac = new AbortController()
+  const waiting = runContext.run({ runId: 'r', startedAt: 0, sandboxDir: '/tmp/x', state }, () =>
+    (spawnTool.execute as (input: unknown, options: unknown) => Promise<unknown>)(
+      { task: 'look it up' },
+      { abortSignal: ac.signal, toolCallId: 'c', messages: [] },
+    ),
+  )
+  const refused = assert.rejects(waiting, { name: 'AbortError' })
+  assert.equal(state.subagentsSpawned, 1, 'it holds a place while it waits')
+  ac.abort()
+  await refused
+  assert.equal(state.subagentsSpawned, 0)
+  release()
 })
 
 test('concurrency: at most maxConcurrent helpers of one parent run at once; the rest wait', async () => {

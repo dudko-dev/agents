@@ -12,6 +12,10 @@ export interface IRunContext {
   // first tool that needs to spill binary content; consumers can probe it
   // via getCurrentRunSandbox() and write into it directly.
   sandboxDir: string
+  // The run that owns `sandboxDir` and whether it has ended (and removed it). A run inside another
+  // one (a helper, a graph node, a subagent) works in the same directory, so that what it wrote is
+  // still there for its caller; only the owner removes it.
+  sandboxOwner?: { ended: boolean }
   // The run's event sink (tags runId, accumulates usage). Set by the runner
   // once the run starts; tool wrappers (approval gate, find_tools, skills,
   // subagents) emit through it so their events land in the right run.

@@ -21,6 +21,7 @@ import {
   SKILL_PREVIEW_LINES,
   skillApprovalPrompt,
   skillClosedLine,
+  toolApprovalPrompt,
   type IPromptQuestions,
 } from '../src/cli/questions.ts'
 import type { McpSkillConsentView } from '../src/mcp-skills.ts'
@@ -581,4 +582,34 @@ test('REPL: Ctrl-C closes the open approval question with one line; the next run
     await llm.close()
     await mcp.close()
   }
+})
+
+test('approval: long arguments say how much is hidden, and `v` shows all of them, then asks again', async (t) => {
+  const request = {
+    id: 'a1',
+    toolName: 'mail__send',
+    input: { body: `${'x'.repeat(400)}\u001b[2J\u009bEND` },
+    readOnly: false,
+  }
+  const prompt = toolApprovalPrompt(request)
+  const hidden = JSON.stringify(request.input).length - 240
+  assert.ok(prompt.includes(`... (${hidden} more characters not shown)`), prompt)
+  assert.ok(prompt.endsWith('allow? [y]es / [n]o / [a]lways / [v]iew all: '))
+  assert.ok(
+    toolApprovalPrompt({ ...request, input: { to: 'a' } }).endsWith('[y]es / [n]o / [a]lways: '),
+    'nothing hidden, nothing to view',
+  )
+
+  const { questions, printed, shown, type } = terminal(t)
+  const decision = questions.approval(request)
+  await flush()
+  type('v')
+  await flush()
+  assert.equal(printed.length, 1)
+  assert.ok(printed[0].includes('x'.repeat(400)), 'all of it')
+  assert.ok(printed[0].includes('END'))
+  assert.ok(!/[\u001b\u009b]/.test(printed[0]), 'no control characters on the screen')
+  assert.equal(shown().split('[approve] mail__send?').length, 3, 'asked again')
+  type('y')
+  assert.equal(await decision, true)
 })

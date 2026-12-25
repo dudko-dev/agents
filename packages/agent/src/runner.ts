@@ -494,7 +494,11 @@ export const runAgentLoop = async (
       await recordResume(ctx, resumed, attempt, held, warnOutside)
     }
     const startedAt = resumed?.startedAt ?? Date.now()
-    const sandboxDir = resolveSandboxDir(ctx, runId)
+    // A run inside another one writes into that one's directory: the caller reads what it made
+    // after it ended. Only the owner removes it (IRunContext.sandboxOwner).
+    const owning = outer?.sandboxOwner && !outer.sandboxOwner.ended ? outer : undefined
+    const sandboxDir = owning?.sandboxDir ?? resolveSandboxDir(ctx, runId)
+    const sandboxOwner = owning?.sandboxOwner ?? { ended: false }
     const rootRunId = outer?.rootRunId ?? outer?.runId ?? runId
     const sharedLimits = ctx.config.sharedLimits ?? outer?.sharedLimits
     // A lost lease stops the run at once, its tools included; so does a park or a failed journal
@@ -511,6 +515,7 @@ export const runAgentLoop = async (
         runId,
         startedAt,
         sandboxDir,
+        sandboxOwner,
         rootRunId,
         ...(sharedLimits ? { sharedLimits } : {}),
         ...(port ? { control: port } : {}),
@@ -560,8 +565,12 @@ export const runAgentLoop = async (
               // force:true is a no-op; if it did, we drop the whole subtree. The
               // catch is intentional - we'd rather leak a temp dir than throw on
               // teardown and mask the real run result.
-              if (!ctx.config.keepSandbox) {
-                await rm(sandboxDir, { recursive: true, force: true }).catch(() => {})
+              // Only the owner removes it - or a run that outlived the owner: nobody else would.
+              if (!owning || sandboxOwner.ended) {
+                sandboxOwner.ended = true
+                if (!ctx.config.keepSandbox) {
+                  await rm(sandboxDir, { recursive: true, force: true }).catch(() => {})
+                }
               }
             }
           },
@@ -1390,7 +1399,11 @@ const runAgentLoopInner = async (
       if (stopped) {
         return stopped
       }
-      throw new DOMException('Aborted', 'AbortError')
+      // As every other stop: announced, and on record as cancelled.
+      const err = new DOMException('Aborted', 'AbortError')
+      proxiedCtx.emit({ type: 'error', error: err, phase: 'execute' })
+      await callPersistence('onRunComplete', stoppedSnapshot('cancelled', err.message))
+      throw err
     }
     if (stepIndex >= currentPlan.steps.length) {
       break

@@ -148,8 +148,11 @@ export interface IAgent {
   // of runs already in flight.
   setToolApprovalMode: (mode: ToolApprovalMode) => void
   getToolApprovalMode: () => ToolApprovalMode
-  // Drops the current MCP connections and reconnects with fresh headers
-  // (via getHeaders if configured). Throws if any runs are in progress.
+  // Connects the MCP servers again with fresh headers (via getHeaders if configured) and drops
+  // the old connections. Throws if any runs are in progress. When servers are configured and
+  // none of them connects, it throws and the old connections and tools stay. When only some
+  // fail, it succeeds: the agent goes on with the tools of those that connected, and the failed
+  // ones have no tools until a later reconnect.
   reconnect: () => Promise<void>
   close: (options?: ICloseOptions) => Promise<void>
   activeRuns: () => number
@@ -967,13 +970,31 @@ export const createAgent = async (
         throw new Error(`Cannot reconnect with ${activeRuns} active run(s)`)
       }
       reconnecting = true
+      // Drop any deferred per-server refreshes - the new connection comes
+      // up with a fresh tool listing and its own subscriptions, so the
+      // pending entries are stale and would only re-trigger work. They come
+      // back if the old connection stays.
+      const deferred = [...pendingRefreshes]
+      pendingRefreshes.clear()
+      let swapped = false
       try {
         const oldConnection = connected.connection
-        // Drop any deferred per-server refreshes - the new connection comes
-        // up with a fresh tool listing and its own subscriptions, so the
-        // pending entries are stale and would only re-trigger work.
-        pendingRefreshes.clear()
         const fresh = await connect()
+        const refuse = async (message: string): Promise<never> => {
+          await fresh.connection.close().catch(() => {})
+          throw new Error(message)
+        }
+        // close() may have run during the connect: it closed the old connection only.
+        if (closed) {
+          await refuse('Agent is closed')
+        }
+        const { results } = fresh.connection
+        if (results.length > 0 && !results.some((r) => r.connected)) {
+          const reasons = results.map((r) => `${r.name}: ${r.error ?? 'unknown'}`).join('; ')
+          await refuse(
+            `Reconnect failed, the old connections are kept: none of the ${results.length} configured MCP server(s) connected [${reasons}]`,
+          )
+        }
         // Mutate ctx.tools in place so existing closures pick up new tools.
         // The reconnecting flag held above blocks new run() calls during the
         // await + mutation window, so no concurrent reader sees inconsistent
@@ -989,11 +1010,18 @@ export const createAgent = async (
         syncSandbox()
         syncSubagents()
         connected = fresh
+        swapped = true
         // Close old connections only after the new ones are wired up so a
         // failed reconnect doesn't leave the agent without tools.
         await oldConnection.close().catch(() => {})
       } finally {
         reconnecting = false
+        if (!swapped) {
+          for (const server of deferred) {
+            pendingRefreshes.add(server)
+          }
+          void drainPendingRefreshes()
+        }
       }
     },
     close: async (options?: ICloseOptions) => {
