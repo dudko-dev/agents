@@ -9,18 +9,23 @@
 //! never starts a new authorization for nothing), and a crash in the middle of a write loses
 //! no token.
 //!
-//! Writes are serialized inside this process only. Two PROCESSES sharing one file can still
-//! lose an update (both read, both write, the later wins): give each its own path when they
-//! authorize different servers at the same time.
+//! Writes through every store of one file take turns in this process, and each reads the file
+//! again inside its turn. Two PROCESSES sharing one file can still lose an update (both read,
+//! both write, the later wins): give each its own path when they authorize different servers at
+//! the same time.
+//!
+//! A file that cannot be read, or whose text is not JSON, may hold tokens: the call fails and the
+//! file is left as it is.
 
 use crate::mcp::oauth::McpOAuthStorage;
 use crate::mcp::transport::McpError;
 use async_trait::async_trait;
 use serde_json::{Map, Value};
-use std::io::Write;
-use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::collections::BTreeMap;
+use std::io::{ErrorKind, Write};
+use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, PoisonError, Weak};
 
 /// The mode of the store's file (Unix): its owner only.
 pub const MCP_OAUTH_FILE_MODE: u32 = 0o600;
@@ -30,11 +35,41 @@ pub const MCP_OAUTH_DIR_MODE: u32 = 0o700;
 /// OAuth records in a JSON file. See the module's notes.
 pub struct FileOAuthStorage {
     path: Arc<PathBuf>,
-    /// One read-modify-write at a time.
-    turn: tokio::sync::Mutex<()>,
 }
 
 static TEMP_SEQ: AtomicU64 = AtomicU64::new(0);
+
+/// One read-modify-write at a time per file, over every store of it: each provider may make its
+/// own, and two writes at once would drop one of them.
+static TURNS: Mutex<BTreeMap<PathBuf, Weak<Mutex<()>>>> = Mutex::new(BTreeMap::new());
+
+fn turn_of(file: PathBuf) -> Arc<Mutex<()>> {
+    let mut turns = TURNS.lock().unwrap_or_else(PoisonError::into_inner);
+    turns.retain(|_, turn| turn.strong_count() > 0);
+    if let Some(turn) = turns.get(&file).and_then(Weak::upgrade) {
+        return turn;
+    }
+    let turn = Arc::default();
+    turns.insert(file, Arc::downgrade(&turn));
+    turn
+}
+
+/// The name two spellings of one file share: absolute, `.` and `..` taken out by the letters, as
+/// Node's `path.resolve` does (links are not followed).
+fn resolved(path: &Path) -> PathBuf {
+    let absolute = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
+    let mut out = PathBuf::new();
+    for part in absolute.components() {
+        match part {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                out.pop();
+            }
+            other => out.push(other),
+        }
+    }
+    out
+}
 
 fn failed(what: &str, e: std::io::Error) -> McpError {
     // The kind only: a path may name a user, and nothing of the store's content is ever said.
@@ -44,15 +79,26 @@ fn failed(what: &str, e: std::io::Error) -> McpError {
     ))
 }
 
-/// Everything stored. A file that is missing, unreadable as JSON or not an object reads as
-/// empty - as in the Node core, where a file holding `null` must not fail every call forever.
-fn read_all(path: &Path) -> Map<String, Value> {
-    let Ok(text) = std::fs::read_to_string(path) else {
-        return Map::new();
+/// Everything stored. A file that is not there is an empty store. One that cannot be read, or
+/// whose text is not JSON, is an error, so that no write replaces the tokens it may hold. One
+/// that holds nothing to lose (blank, or JSON that is not an object) reads as empty - as in the
+/// Node core, where a file holding `null` must not fail every call forever.
+fn read_all(path: &Path) -> Result<Map<String, Value>, McpError> {
+    let text = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Map::new()),
+        Err(e) => return Err(failed("read the file", e)),
     };
+    if text.trim().is_empty() {
+        return Ok(Map::new());
+    }
     match serde_json::from_str::<Value>(&text) {
-        Ok(Value::Object(all)) => all,
-        _ => Map::new(),
+        Ok(Value::Object(all)) => Ok(all),
+        Ok(_) => Ok(Map::new()),
+        // The parser's message is not passed on: it may quote the text.
+        Err(_) => Err(McpError::Auth(
+            "MCP OAuth storage: the file is not JSON; it is left as it is".into(),
+        )),
     }
 }
 
@@ -112,7 +158,6 @@ impl FileOAuthStorage {
     pub fn new(path: impl Into<PathBuf>) -> Self {
         FileOAuthStorage {
             path: Arc::new(path.into()),
-            turn: tokio::sync::Mutex::new(()),
         }
     }
 
@@ -131,11 +176,16 @@ impl FileOAuthStorage {
         &self,
         work: impl FnOnce(&Path) -> Result<T, McpError> + Send + 'static,
     ) -> Result<T, McpError> {
-        let _turn = self.turn.lock().await;
+        let turn = turn_of(resolved(&self.path));
         let path = self.path.clone();
-        tokio::task::spawn_blocking(move || work(&path))
-            .await
-            .map_err(|_| McpError::Auth("MCP OAuth storage: the file task failed".into()))?
+        // Taken on the blocking thread: a caller that is dropped does not give it up while the
+        // write goes on.
+        tokio::task::spawn_blocking(move || {
+            let _turn = turn.lock().unwrap_or_else(PoisonError::into_inner);
+            work(&path)
+        })
+        .await
+        .map_err(|_| McpError::Auth("MCP OAuth storage: the file task failed".into()))?
     }
 }
 
@@ -151,15 +201,13 @@ impl std::fmt::Debug for FileOAuthStorage {
 #[async_trait]
 impl McpOAuthStorage for FileOAuthStorage {
     fn location(&self) -> Option<String> {
-        let path = self.path.as_path();
-        let path = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
-        Some(format!("file:{}", path.display()))
+        Some(format!("file:{}", resolved(&self.path).display()))
     }
 
     async fn get(&self, key: &str) -> Result<Option<String>, McpError> {
         let key = key.to_string();
         self.turn(move |path| {
-            Ok(read_all(path)
+            Ok(read_all(path)?
                 .get(&key)
                 .and_then(Value::as_str)
                 .map(str::to_string))
@@ -170,7 +218,7 @@ impl McpOAuthStorage for FileOAuthStorage {
     async fn set(&self, key: &str, value: &str) -> Result<(), McpError> {
         let (key, value) = (key.to_string(), value.to_string());
         self.turn(move |path| {
-            let mut all = read_all(path);
+            let mut all = read_all(path)?;
             all.insert(key, Value::String(value));
             write_all(path, &all)
         })
@@ -180,7 +228,7 @@ impl McpOAuthStorage for FileOAuthStorage {
     async fn delete(&self, key: &str) -> Result<(), McpError> {
         let key = key.to_string();
         self.turn(move |path| {
-            let mut all = read_all(path);
+            let mut all = read_all(path)?;
             if all.remove(&key).is_none() {
                 return Ok(());
             }

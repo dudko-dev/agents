@@ -17,6 +17,11 @@
   answer is stored); none is held while a person signs in; `reset` waits for the turn.
 - MCP, enterprise-managed authorization: parallel refusals of one token ask for one grant, and the
   redaction of the grant in flight is kept per call.
+- MCP OAuth, `FileOAuthStorage`: writes through two stores of one file could drop one of them,
+  and a file that could not be read, or was not JSON, was taken as empty, so the next write
+  replaced it and its tokens. Stores of one file now take turns in the process, as in the Node
+  core; such a file fails the call and is left as it is (a missing or blank file, and JSON that
+  is not an object, still read as empty).
 - `McpTransportAuth` gains `unauthorized_after(sent, challenge)` and `McpOAuthStorage` gains
   `location()`, both with defaults. `FileOAuthStorage` answers `location()` with its path, so two
   of them on one file take turns.
