@@ -392,6 +392,8 @@ export const useWaiting = (client: ExecutorClient | undefined, everyMs = 5000) =
   useEffect(() => {
     if (!client) return
     let alive = true
+    // Nothing of the client before is shown meanwhile.
+    setRuns([])
     const tick = () =>
       client.waiting().then(
         (r) => alive && setRuns(r),
