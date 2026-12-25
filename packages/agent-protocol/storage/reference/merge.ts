@@ -44,6 +44,9 @@ export const MERGE_FAULTS = [
   'mergeSavedByTime',
   'mergeContentAtMovesBack',
   'mergeKeepsRemote',
+  'mergeTokenUsageOnly',
+  'mergeKeepsZeroCounters',
+  'titleKeepsControls',
   'titleAsciiSpace',
   'titleCodePointLength',
   'ordRewriteAll',
@@ -113,12 +116,19 @@ const WS = '\\t\\n\\v\\f\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\
 const WS_RUN = new RegExp(`[${WS}]+`, 'g')
 const ASCII_WS_RUN = /[ \t\n\r]+/g
 
-// A text on one line: runs of white space become one space, none at either end.
-export const oneLine = (text: unknown, faults: Faults = NONE): string =>
-  str(text)
+// The C0 controls that are not white space, and DEL: the escape codes of pasted terminal output,
+// what a PDF's text carries.
+const CONTROL = /[\u0000-\u0008\u000e-\u001f\u007f]/g
+
+// A text on one line: the control characters dropped, then runs of white space become one space,
+// none at either end.
+export const oneLine = (text: unknown, faults: Faults = NONE): string => {
+  const raw = str(text)
+  return (faults.has('titleKeepsControls') ? raw : raw.replace(CONTROL, ''))
     .replace(faults.has('titleAsciiSpace') ? ASCII_WS_RUN : WS_RUN, ' ')
     .replace(/^ /, '')
     .replace(/ $/, '')
+}
 
 const TITLE_MAX = 60
 
@@ -179,15 +189,27 @@ const USAGE_KEYS = [
   'cacheWriteTokens',
 ] as const
 
-// The stored total plus the usage of the given messages, per key; every key present (0 when it
-// was nowhere), keys the stored total has besides these kept as they are.
-export const sumUsage = (base: Json, more: Json[]): Obj => {
+// The stored total plus the usage of the given messages, counter by counter: every number a usage
+// holds, so the media and decision calls of a turn merged in are counted too. The six token counts
+// are all present (0 when nowhere); another counter a message has is left out when it comes to
+// nothing; what only the stored total holds is kept as it is.
+export const sumUsage = (base: Json, more: Json[], faults: Faults = NONE): Obj => {
   const out: Obj = isObj(base) ? { ...base } : {}
-  for (const key of USAGE_KEYS) {
-    let sum = num(out[key])
-    for (const u of more) sum += num(field(u, key))
-    out[key] = sum
+  const tokens: readonly string[] = USAGE_KEYS
+  const summed = new Set<string>()
+  for (const u of more) {
+    for (const [key, n] of Object.entries(isObj(u) ? u : {})) {
+      if (typeof n !== 'number' || !Number.isFinite(n)) continue
+      if (faults.has('mergeTokenUsageOnly') && !tokens.includes(key)) continue
+      out[key] = num(out[key]) + n
+      summed.add(key)
+    }
   }
+  for (const key of summed) {
+    if (faults.has('mergeKeepsZeroCounters') || tokens.includes(key)) continue
+    if (!(num(out[key]) > 0)) delete out[key]
+  }
+  for (const key of USAGE_KEYS) out[key] = num(out[key])
   return out
 }
 
@@ -331,6 +353,7 @@ export const mergeChat = (input: IMergeInput, faults: Faults = NONE): IMergeOutp
               const m = view.messages[i]
               return field(m, 'role') === 'assistant' ? (field(m, 'usage') ?? null) : null
             }),
+            faults,
           ),
     },
     placed,

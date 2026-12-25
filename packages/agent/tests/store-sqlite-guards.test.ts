@@ -24,6 +24,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { mock, test } from 'node:test'
 import { StoreCore } from '../src/store-sqlite/core.ts'
 import { ownerDirName } from '../src/store-sqlite/blob-files.ts'
+import { refId } from '../src/store-sqlite/ports.ts'
 import {
   openSqliteStore,
   StorageError,
@@ -832,5 +833,117 @@ test('a number past 2^53 - 1 is not one of the contract’s integers', async () 
   await rejects(store.call('chats.put', chat('a', { createdAt: 2 ** 53 })), 'invalid_argument')
   await store.call('blobs.begin', { sha256, size: Number.MAX_SAFE_INTEGER })
   assert.equal(await store.call('blobs.has', { sha256 }).then(() => true), true)
+  await store.close()
+})
+
+// ---- the references of a chat's messages
+
+// `blob_refs` has no index by holder: each read by holder goes through all of the owner's.
+test('a chat’s references are read once a call, and chats whose ids start alike keep their own', async () => {
+  const store = await open(newPath())
+  const blob = async (text: string): Promise<string> => {
+    const data = Buffer.from(text)
+    const sha256 = sha(data)
+    await store.call('blobs.begin', { sha256, size: data.length })
+    await store.call('blobs.putPart', { sha256, index: 0, data: data.toString('base64') })
+    await store.call('blobs.commit', { sha256 })
+    return sha256
+  }
+  // What each message holds now, by holder, as the calls below should leave it.
+  const want = new Map<string, string[]>()
+  const held = (): Map<string, string[]> => {
+    const out = new Map<string, string[]>()
+    for (const r of store.core.db.all(
+      "SELECT ref_id, sha256 FROM blob_refs WHERE ref_kind = 'message' ORDER BY ref_id, sha256",
+    )) {
+      const holder = r.ref_id as string
+      out.set(holder, [...(out.get(holder) ?? []), r.sha256 as string])
+    }
+    return out
+  }
+  const expect = (chatId: string, msgId: string, refs: string[]): void => {
+    if (refs.length === 0) want.delete(refId(chatId, msgId))
+    else want.set(refId(chatId, msgId), [...refs].sort())
+  }
+  const msg = (id: string, content = id) => ({ id, role: 'user', content })
+  const header = { title: 't', createdAt: 1, contentAt: 2 }
+  const changeSeq = async (id: string): Promise<number> =>
+    (await store.call<{ changeSeq: number } | null>('chats.get', { id }))?.changeSeq ?? 0
+  const save = async (id: string, messages: { json: object; blobRefs?: string[] }[]) =>
+    store.call('messages.saveChat', {
+      id,
+      ...header,
+      messages,
+      base: { changeSeq: await changeSeq(id), contentAt: 2, known: [] },
+    })
+  /** The call's result, after checking that it read the references once. */
+  const once = async (call: () => Promise<unknown>): Promise<void> => {
+    const all = mock.method(store.core.db, 'all')
+    await call()
+    const reads = all.mock.calls.filter((c) => String(c.arguments[0]).includes('FROM blob_refs'))
+    all.mock.restore()
+    assert.equal(reads.length, 1)
+    assert.deepEqual(held(), new Map([...want].sort(([a], [b]) => (a < b ? -1 : 1))))
+  }
+
+  const shared = await blob('shared')
+  const other = await blob('another')
+  const ids = ['a', 'a0', 'a-', 'a.', 'a/', 'a%2F', 'a ']
+  const own = new Map<string, string>()
+  for (const id of ids) {
+    own.set(id, await blob(`of ${id}`))
+    await save(id, [
+      { json: msg('m0'), blobRefs: [own.get(id)!, shared] },
+      { json: msg('m1'), blobRefs: [shared] },
+      { json: msg('m2'), blobRefs: [own.get(id)!] },
+    ])
+    expect(id, 'm0', [own.get(id)!, shared])
+    expect(id, 'm1', [shared])
+    expect(id, 'm2', [own.get(id)!])
+  }
+  assert.equal(held().size, ids.length * 3)
+
+  // Saved again as it is: nothing is written.
+  const unchanged = await changeSeq('a')
+  await once(() =>
+    save('a', [
+      { json: msg('m0'), blobRefs: [shared, own.get('a')!] },
+      { json: msg('m1'), blobRefs: [shared] },
+      { json: msg('m2'), blobRefs: [own.get('a')!] },
+    ]),
+  )
+  assert.equal(await changeSeq('a'), unchanged)
+  // A message's references replaced, one dropped, one new.
+  expect('a', 'm0', [other])
+  expect('a', 'm1', [])
+  expect('a', 'm3', [shared, other])
+  await once(() =>
+    save('a', [
+      { json: msg('m0'), blobRefs: [other] },
+      { json: msg('m2'), blobRefs: [own.get('a')!] },
+      { json: msg('m3'), blobRefs: [shared, other] },
+    ]),
+  )
+  // By patch: removed, rewritten with other references, rewritten with the same, new.
+  expect('a0', 'm0', [])
+  expect('a0', 'm1', [other])
+  expect('a0', 'm3', [shared])
+  const since = await changeSeq('a0')
+  await once(() =>
+    store.call('messages.patchChat', {
+      id: 'a0',
+      since,
+      ...header,
+      put: [
+        { json: msg('m1', 'new'), blobRefs: [other], after: null },
+        { json: msg('m2', 'new'), blobRefs: [own.get('a0')!], after: 'm1' },
+        { json: msg('m3'), blobRefs: [shared], after: 'm2' },
+      ],
+      remove: ['m0'],
+    }),
+  )
+  // The whole chat.
+  for (const m of ['m0', 'm1', 'm2']) expect('a-', m, [])
+  await once(() => store.call('chats.delete', { id: 'a-' }))
   await store.close()
 })

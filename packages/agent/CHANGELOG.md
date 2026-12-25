@@ -1,6 +1,9 @@
 # Unreleased
 
 ### :bug: Fixes
+- SQLite store: a merged chat's total (`messages.saveChat` of a chat another window saved meanwhile) lacked the media and decision calls of the turns merged in (`mediaCalls`, `imagesGenerated`, `speechCharacters`, `transcriptionSeconds`, `decisionCalls`): only the token counts were added up
+- SQLite store: a chat title made from a message has no control characters (escape codes of pasted terminal output, stray bytes of a PDF's text)
+- SQLite store: `messages.saveChat`, `messages.patchChat` and `chats.delete` read a chat's blob references once a call, not once a message (each read went through all of the owner's references). A chat of 2000 messages with a blob each, in a store with 20000 more references: an unchanged save 5.1 s before, 0.14 s now
 - **Two token refreshes at once no longer sign you out of an MCP server.** With an authorization server that rotates refresh tokens, two tool calls or two connections that met an expired token each sent the same refresh token: the second was refused, and the tokens the first had saved were deleted. Refreshes of one server's tokens now take turns in the process, the one that waited uses the new tokens, and a refused refresh deletes tokens only while they are still the ones refused. An authorization that waits for the person holds no turn; a refresh that does not answer gives its turn up after 30 s. Several processes on one token file take no turns with each other: each reads the file again before a refresh and before tokens are deleted
 - `web_fetch` / `htmlToText`: a page with "İ" (U+0130) is no longer garbled from that letter on, and `&constructor;` stays text
 - A file made by a helper, a subagent or a graph node was removed when that nested run ended, before its caller could use it. A nested run now works in the outer run's directory (a worker-thread subagent too), and only the outer run removes it; `generate_image` and `transcribe_audio` of the caller take the path

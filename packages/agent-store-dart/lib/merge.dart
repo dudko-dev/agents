@@ -24,9 +24,14 @@ final RegExp _wsRun = RegExp(
   '[\\t\\n\\u000b\\u000c\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+',
 );
 
-/// A text on one line: runs of white space become one space, none at either end.
+// The C0 controls that are not white space, and DEL: the escape codes of pasted terminal output,
+// what a PDF's text carries.
+final RegExp _controls = RegExp(r'[\u0000-\u0008\u000e-\u001f\u007f]');
+
+/// A text on one line: the control characters dropped, then runs of white space become one space,
+/// none at either end.
 String oneLine(Object? text) {
-  final t = _str(text).replaceAll(_wsRun, ' ');
+  final t = _str(text).replaceAll(_controls, '').replaceAll(_wsRun, ' ');
   final from = t.startsWith(' ') ? 1 : 0;
   final to = t.length > from && t.endsWith(' ') ? t.length - 1 : t.length;
   return t.substring(from, to);
@@ -95,16 +100,26 @@ const List<String> usageKeys = [
   'cacheWriteTokens',
 ];
 
-/// The stored total plus the usage of the given messages, per key; every key present (0 when it
-/// was nowhere), keys the stored total has besides these kept as they are.
+/// The stored total plus the usage of the given messages, counter by counter: every number a usage
+/// holds, so the media and decision calls of a turn merged in are counted too. The token counts
+/// ([usageKeys]) are all present (0 when nowhere); another counter a message has is left out when
+/// it comes to nothing; what only the stored total holds is kept as it is.
 Obj sumUsage(Object? base, List<Object?> more) {
   final out = Obj.of(base is Map<String, Object?> ? base : const <String, Object?>{});
-  for (final key in usageKeys) {
-    num sum = _num(out[key]);
-    for (final u in more) {
-      sum += _num(_field(u, key));
+  final summed = <String>{};
+  for (final u in more) {
+    if (u is! Map<String, Object?>) continue;
+    for (final MapEntry(:key, value: n) in u.entries) {
+      if (n is! num || !n.isFinite) continue;
+      out[key] = _num(out[key]) + n;
+      summed.add(key);
     }
-    out[key] = sum;
+  }
+  for (final key in summed) {
+    if (!usageKeys.contains(key) && !(_num(out[key]) > 0)) out.remove(key);
+  }
+  for (final key in usageKeys) {
+    out[key] = _num(out[key]);
   }
   return out;
 }

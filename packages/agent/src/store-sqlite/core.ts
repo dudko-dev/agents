@@ -24,6 +24,7 @@ import {
   SCHEMA_VERSION,
   StorageError,
   legacyId,
+  refId,
   type StorageNotice,
 } from './ports.ts'
 import { migrate, refuseNewer, tooNew, userVersion } from './schema.ts'
@@ -543,10 +544,44 @@ export class StoreCore {
       .map((r) => String(r.sha256))
   }
 
-  /** Makes `holder`'s references exactly `want` (sha256 names); each must be a complete blob. */
-  setRefs(tx: Tx, owner: string, kind: 'file' | 'message', holder: string, want: string[]): void {
+  /**
+   * `refsOf` of every message of the chat that holds anything, by holder, in one read:
+   * `blob_refs` has no index by holder (the schema is shared with the other stores), so each read
+   * by holder goes through all of the owner's references.
+   */
+  messageRefs(owner: string, chatId: string): Map<string, string[]> {
+    // A holder is `<chat>/<message>`, the parts encoded: '0' is what follows '/'.
+    const chat = refId(chatId)
+    const out = new Map<string, string[]>()
+    for (const r of this.db.all(
+      `SELECT ${text('ref_id')}, ${text('sha256')} FROM blob_refs WHERE owner_id = ? ` +
+        "AND ref_kind = 'message' AND ref_id >= ? AND ref_id < ? ORDER BY blob_refs.sha256",
+      owner,
+      `${chat}/`,
+      `${chat}0`,
+    )) {
+      const holder = String(r.ref_id)
+      const held = out.get(holder)
+      if (held === undefined) out.set(holder, [String(r.sha256)])
+      else held.push(String(r.sha256))
+    }
+    return out
+  }
+
+  /**
+   * Makes `holder`'s references exactly `want` (sha256 names); each must be a complete blob.
+   * `have` is what it holds now, when the caller has read it.
+   */
+  setRefs(
+    tx: Tx,
+    owner: string,
+    kind: 'file' | 'message',
+    holder: string,
+    want: string[],
+    have?: string[],
+  ): void {
     for (const sha of want) this.requireBlob(owner, sha)
-    const have = this.refsOf(owner, kind, holder)
+    have ??= this.refsOf(owner, kind, holder)
     for (const sha of have) {
       if (want.includes(sha)) continue
       this.#dropRef(tx, owner, kind, holder, sha)
@@ -564,9 +599,9 @@ export class StoreCore {
     }
   }
 
-  /** Releases every reference `holder` held. */
-  dropRefs(tx: Tx, owner: string, kind: 'file' | 'message', holder: string): void {
-    for (const sha of this.refsOf(owner, kind, holder)) {
+  /** Releases every reference `holder` held (`have`, when the caller has read them). */
+  dropRefs(tx: Tx, owner: string, kind: 'file' | 'message', holder: string, have?: string[]): void {
+    for (const sha of have ?? this.refsOf(owner, kind, holder)) {
       this.#dropRef(tx, owner, kind, holder, sha)
     }
   }

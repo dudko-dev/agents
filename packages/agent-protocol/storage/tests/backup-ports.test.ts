@@ -670,6 +670,49 @@ test('a resumed upload that fails for another reason than a mismatch is not sent
   )
 })
 
+test('bytes another uploader completes after `blobs.begin` are stored all the same', async () => {
+  const hash = sha(BIG)
+  // Before the first part of this upload, and between two of them.
+  for (const at of [0, 1]) {
+    const store = createMemoryBackend()
+    let beaten = false
+    const { backend, calls } = spy({
+      name: store.name,
+      call: async (op, a) => {
+        if (!beaten && op === 'blobs.putPart' && a.index === at) {
+          beaten = true
+          for (let i = 0; i * PART < BIG.length; i += 1)
+            await store.call('blobs.putPart', {
+              sha256: hash,
+              index: i,
+              data: Buffer.from(BIG.subarray(i * PART, (i + 1) * PART)).toString('base64'),
+            })
+          await store.call('blobs.commit', { sha256: hash })
+        }
+        return store.call(op, a)
+      },
+    })
+    const report = await importBackup(backend, readOf({ files: [bigFile('/media/raced.bin')] }))
+    assert.deepEqual(report.skipped, [])
+    assert.deepEqual(report.files, { added: 1, renamed: 0, same: 0 })
+    assert.equal(of(calls, 'blobs.has').length, 1, 'the store was asked whether it has them')
+    assert.deepEqual(await fileBytes(store, '/media/raced.bin'), BIG)
+  }
+})
+
+test('a part refused while the bytes are not complete is still a failure', async () => {
+  const { backend } = spy(createMemoryBackend(), (op, a) =>
+    op === 'blobs.putPart' && a.index === 1
+      ? new StorageError('invalid_argument', 'no such part')
+      : undefined,
+  )
+  const report = await importBackup(backend, readOf({ files: [bigFile('/media/refused.bin')] }))
+  assert.deepEqual(report.files, { added: 0, renamed: 0, same: 0 })
+  assert.deepEqual(report.skipped, [
+    { part: 'files', key: '/media/refused.bin', why: 'invalid_argument: no such part' },
+  ])
+})
+
 // ---- a restore never stops halfway
 
 test('what the store refuses is said, and the rest of the part and the other parts go on', async () => {

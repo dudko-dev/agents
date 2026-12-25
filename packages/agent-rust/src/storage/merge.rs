@@ -60,8 +60,17 @@ fn is_space(c: char) -> bool {
     )
 }
 
+/// The C0 controls that are not white space, and DEL: the escape codes of pasted terminal output,
+/// what a PDF's text carries.
+fn is_control(c: char) -> bool {
+    matches!(c, '\0'..='\u{8}' | '\u{e}'..='\u{1f}' | '\u{7f}')
+}
+
+/// A text on one line: the control characters dropped, then runs of white space become one space,
+/// none at either end.
 fn one_line(text: &str) -> String {
-    text.split(is_space)
+    text.replace(is_control, "")
+        .split(is_space)
         .filter(|w| !w.is_empty())
         .collect::<Vec<_>>()
         .join(" ")
@@ -134,14 +143,29 @@ fn number(x: f64) -> Value {
     }
 }
 
-/// The stored total plus the usage of the given messages, per key; other keys of the total stay.
+/// The stored total plus the usage of the given messages, counter by counter: every number a usage
+/// holds, so the media and decision calls of a turn merged in are counted too. The six token counts
+/// are all present (0 when nowhere); another counter a message has is left out when it comes to
+/// nothing; what only the stored total holds is kept as it is.
 fn sum_usage(base: &Value, more: &[&Value]) -> Value {
     let mut out: Map<String, Value> = base.as_object().cloned().unwrap_or_default();
-    for key in USAGE_KEYS {
-        let mut sum = out.get(key).and_then(Value::as_f64).unwrap_or(0.0);
-        for usage in more {
-            sum += usage.get(key).and_then(Value::as_f64).unwrap_or(0.0);
+    let mut summed: BTreeSet<&str> = BTreeSet::new();
+    for usage in more.iter().filter_map(|usage| usage.as_object()) {
+        for (key, n) in usage {
+            let Some(n) = n.as_f64() else { continue };
+            let sum = out.get(key).and_then(Value::as_f64).unwrap_or(0.0) + n;
+            out.insert(key.clone(), number(sum));
+            summed.insert(key);
         }
+    }
+    for key in summed {
+        let sum = out.get(key).and_then(Value::as_f64);
+        if !USAGE_KEYS.contains(&key) && !sum.is_some_and(|sum| sum > 0.0) {
+            out.remove(key);
+        }
+    }
+    for key in USAGE_KEYS {
+        let sum = out.get(key).and_then(Value::as_f64).unwrap_or(0.0);
         out.insert(key.into(), number(sum));
     }
     Value::Object(out)
