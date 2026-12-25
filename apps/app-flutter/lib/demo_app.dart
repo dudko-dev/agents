@@ -996,6 +996,10 @@ class DemoAppState extends State<DemoApp> {
     _savedKeys ?? const {},
     modelWindow: _model.runtime == ModelRuntime.device ? _loader?.contextWindow : null,
     deviceDecisions: _deps.decisionModel?.status.ready ?? false,
+    stageProviders: switch (_roles) {
+      final roles? => {for (final t in tiers) roles[t].provider},
+      null => null,
+    },
   );
 
   /// The model as the core takes it - or null while there is nothing to talk to (no key yet, no

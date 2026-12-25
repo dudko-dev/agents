@@ -62,17 +62,21 @@ ProviderModelSpec? modelSpecOf(ModelOption option, ModelChoice choice) {
 }
 
 /// What the settings put in effect for [model], given the refs of the keys in the vault.
+/// [stageProviders]: the providers whose models the run's roles are on - the chat's provider
+/// ([model]) need not be one of them, and the credentials of a run answer only for its stages.
 SettingsEffect effectOf(
   DemoSettings s,
   ModelOption model,
   Set<String> savedKeys, {
   int? modelWindow,
   bool deviceDecisions = false,
+  Set<String>? stageProviders,
 }) {
-  final googleStage =
-      model.isCloud &&
-      model.credentialRef == decisionCredentialRef &&
-      model.providerType == 'google';
+  final googleStage = stageProviders != null
+      ? stageProviders.contains('google')
+      : model.isCloud &&
+            model.credentialRef == decisionCredentialRef &&
+            model.providerType == 'google';
   final byDevice = s.decisionBy == 'device';
   final wantsDecision = s.decision && !byDevice && !s.fastAnswers && model.isCloud;
   final hasGoogleKey = savedKeys.contains(decisionCredentialRef);

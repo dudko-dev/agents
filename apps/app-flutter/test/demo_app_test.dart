@@ -1701,6 +1701,33 @@ void main() {
     expect(chatOf(tester).model!.value, Quick.auto);
   });
 
+  testWidgets('one model of another provider answers with a Google key saved', (tester) async {
+    final h = await harness(tester);
+    await h.keys.saveKey(ref: 'anthropic', providerType: 'anthropic', apiKey: 'test-anthropic');
+    await pumpApp(tester, h);
+    AgentConfig config() => (chatOf(tester).controller as LocalAgentController).config;
+    // On Google: its decision model is there. All on Anthropic: not, or the agent could not start
+    // (the run's credentials answer only for the providers of its stages).
+    expect(config().decisionModel, isNotNull);
+    final menu = chatOf(tester).model!;
+    menu.onSelect!(
+      menu.options.firstWhere((o) => parseQuickId(o.id)?.choice?.provider == 'anthropic').id,
+    );
+    await settle(tester);
+    expect(chatOf(tester).model!.label, startsWith('Anthropic · '));
+    expect(config().decisionModel, isNull);
+    await tester.runAsync(
+      () => createAgent(
+        config().copyWith(
+          credentials: (config().credentials! as ProviderCredentialStore).scopedTo(config()),
+        ),
+      ),
+    );
+    chatOf(tester).model!.onSelect!(Quick.auto);
+    await settle(tester);
+    expect(config().decisionModel, isNotNull);
+  });
+
   testWidgets('a listing a day old is read again when the app opens or comes back', (tester) async {
     final h = await harness(tester);
     final app = await pumpApp(tester, h);
