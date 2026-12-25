@@ -570,12 +570,27 @@ const startsBlock = (line: string, next: string | undefined): boolean =>
  * what ends at its end is drawn as it will be when it is finished (an inline construct still
  * open - `parseMarkdownInline`'s `tail`); `stream.ts` decides what of the last line is drawn at all.
  */
-export const parseMarkdown = (text: string, depth = 0, streaming = false): MarkdownBlock[] => {
+export const parseMarkdown = (text: string, depth = 0, streaming = false): MarkdownBlock[] =>
+  parseBlocks(text, depth, streaming, false)
+
+/**
+ * `nested`: the text is the block under a list's item - item lines and wrapped lines only, so no
+ * line of it is read as a rule or a table's, which `sub` has no place for.
+ */
+const parseBlocks = (
+  text: string,
+  depth: number,
+  streaming: boolean,
+  nested: boolean,
+): MarkdownBlock[] => {
   const lines = text.replace(/\r\n?/g, '\n').split('\n')
   const out: MarkdownBlock[] = []
   let i = 0
   /** Whether line `k` is the last of a text still being written. */
   const last = (k: number) => streaming && k >= lines.length - 1
+  /** Whether line `k` is a list item's wrapped line: indented, and no block of its own. */
+  const wraps = (k: number) =>
+    /^\s/.test(lines[k]) && !!lines[k].trim() && !startsBlock(lines[k].trim(), lines[k + 1])
   while (i < lines.length) {
     const line = lines[i]
     if (!line.trim()) {
@@ -605,7 +620,7 @@ export const parseMarkdown = (text: string, depth = 0, streaming = false): Markd
       i++
       continue
     }
-    if (HR.test(line)) {
+    if (!nested && HR.test(line)) {
       out.push({ t: 'hr' })
       i++
       continue
@@ -619,7 +634,7 @@ export const parseMarkdown = (text: string, depth = 0, streaming = false): Markd
       })
       continue
     }
-    const table = tableStart(line, lines[i + 1])
+    const table = nested ? undefined : tableStart(line, lines[i + 1])
     if (table) {
       const { head, align } = table
       i += 2
@@ -657,38 +672,40 @@ export const parseMarkdown = (text: string, depth = 0, streaming = false): Markd
           i++
           continue
         }
-        const nested = BULLET.exec(l) ?? ORDERED.exec(l)
-        if (nested && nested[1].length > indent + 1 && list.items.length) {
+        const deeper = BULLET.exec(l) ?? ORDERED.exec(l)
+        if (deeper && deeper[1].length > indent + 1 && list.items.length) {
           if (depth >= LIST_NESTING_MAX) {
             // As deep as lists go: a deeper item is one more item of this list (never dropped).
-            list.items.push({ c: parseMarkdownInline(nested[3], 0, last(i)) })
+            list.items.push({ c: parseMarkdownInline(deeper[3], 0, last(i)) })
             i++
             continue
           }
-          // The deeper items go under the item before them, a level at a time. Each level reads
-          // the lines under it again, so the levels are bounded (`LIST_NESTING_MAX`): linear on
-          // any staircase of indents.
+          // The deeper items go under the item before them, a level at a time, with the lines
+          // they wrap onto. Each level reads the lines under it again, so the levels are bounded
+          // (`LIST_NESTING_MAX`): linear on any staircase of indents.
           const subLines: string[] = []
           while (i < lines.length) {
             const s = BULLET.exec(lines[i]) ?? ORDERED.exec(lines[i])
-            if (!s || s[1].length <= indent + 1) break
-            subLines.push(lines[i++].slice(nested[1].length))
+            if (s ? s[1].length <= indent + 1 : !wraps(i)) break
+            // Each line loses the first deeper item's indent, never more than its own: an item
+            // less indented than that one is its sibling, and a wrapped line stays indented.
+            const own = s ? s[1].length : lines[i].length - lines[i].trimStart().length - 1
+            subLines.push(lines[i++].slice(Math.min(own, deeper[1].length)))
           }
-          const sub = parseMarkdown(
+          // Bulleted and numbered items mixed under one item parse as several lists: `sub` is
+          // one, so the later ones' items follow the first's.
+          const [sub, ...more] = parseBlocks(
             subLines.join('\n'),
             depth + 1,
             streaming && i >= lines.length,
-          ).find((b): b is MarkdownListBlock => b.t === 'list')
-          if (sub) list.items[list.items.length - 1].sub = sub
+            true,
+          ).filter((b): b is MarkdownListBlock => b.t === 'list')
+          for (const other of more) append(sub.items, other.items)
+          list.items[list.items.length - 1].sub = sub
           continue
         }
-        // A continuation line of the item (indented, not blank, not a new block).
-        if (
-          l.trim() &&
-          /^\s+/.test(l) &&
-          !startsBlock(l.trim(), lines[i + 1]) &&
-          list.items.length
-        ) {
+        // A wrapped line of the item.
+        if (list.items.length && wraps(i)) {
           const item = list.items[list.items.length - 1]
           item.c.push({ t: 'br' })
           append(item.c, parseMarkdownInline(l.trim(), 0, last(i)))
