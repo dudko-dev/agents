@@ -128,13 +128,15 @@ final class ChatOps extends OpGroup {
       ))
         m['msg_id'] as String,
     ];
+    final refs = c.messageRefs(owner, id);
     for (final msgId in msgs) {
       c.tombstone(tx, 'messages', 'owner_id = ? AND chat_id = ? AND msg_id = ?', [
         owner,
         id,
         msgId,
       ], owner);
-      c.dropRefs(tx, owner, 'message', refId([id, msgId]));
+      final holder = refId([id, msgId]);
+      c.dropRefs(tx, owner, 'message', holder, have: refs[holder] ?? const []);
     }
     c.tombstone(tx, 'chats', 'owner_id = ? AND id = ?', [owner, id], owner);
     // The session of the same id goes with the chat: derived rows, which keep no tombstone.
@@ -326,29 +328,22 @@ final class ChatOps extends OpGroup {
       for (final r in storedRows)
         if (!keep.contains(r['msg_id'])) r['msg_id']! as String,
     ]..sort(compareCodePoints);
+    final refs = c.messageRefs(owner, id);
     for (final msgId in dropped) {
       c.tombstone(tx, 'messages', 'owner_id = ? AND chat_id = ? AND msg_id = ?', [
         owner,
         id,
         msgId,
       ], owner);
-      c.dropRefs(tx, owner, 'message', refId([id, msgId]));
+      final holder = refId([id, msgId]);
+      c.dropRefs(tx, owner, 'message', holder, have: refs[holder] ?? const []);
       wrote = true;
     }
     for (var i = 0; i < fin.length; i++) {
       final f = fin[i];
       final prev = liveIds[f.msgId];
-      final have = [
-        for (final r in c.q(
-          'SELECT sha256 FROM blob_refs WHERE owner_id = ? AND ref_kind = ? AND ref_id = ?',
-          [
-            owner,
-            'message',
-            refId([id, f.msgId]),
-          ],
-        ))
-          r['sha256'] as String,
-      ];
+      final holder = refId([id, f.msgId]);
+      final have = refs[holder] ?? const <String>[];
       final sameRefs =
           f.refs == null || (f.refs!.length == have.length && f.refs!.every(have.contains));
       if (prev != null &&
@@ -366,7 +361,8 @@ final class ChatOps extends OpGroup {
         [owner, id, f.msgId, ords[i], c.enc(f.json), old?['legacy_key'], s.seq, s.at],
       );
       if (f.refs != null) {
-        c.setRefs(tx, owner, 'message', refId([id, f.msgId]), f.refs!);
+        c.setRefs(tx, owner, 'message', holder, f.refs!, have: have);
+        refs[holder] = f.refs!;
       }
       wrote = true;
     }

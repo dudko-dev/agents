@@ -74,6 +74,55 @@ void main() {
   setUp(() => dir = Directory.systemTemp.createTempSync('llamadart-download-'));
   tearDown(() => dir.deleteSync(recursive: true));
 
+  group('one download at a time', () {
+    test('guard: two downloads of one address never write the part together', () async {
+      final first = StreamController<List<int>>();
+      var asked = 0;
+      final s = Scripted((_) {
+        asked += 1;
+        return asked == 1
+            ? http.StreamedResponse(first.stream, 200, contentLength: body.length)
+            : answer(body);
+      });
+      final one = downloadModel(url, policy(), client: s.client, sha256Hex: hexOf(body));
+      final two = downloadModel(url, policy(), client: s.client, sha256Hex: hexOf(body));
+      first.add(body.sublist(0, 100));
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(s.requests, hasLength(1), reason: 'the second one waits');
+      first.add(body.sublist(100));
+      unawaited(first.close());
+      final path = await one;
+      expect(await two, path);
+      expect(s.requests, hasLength(1), reason: 'and then finds the file');
+      expect(File(path).readAsBytesSync(), body);
+    });
+
+    test(
+      'a stop ends the wait, not the download under way; a failed one lets the next go',
+      () async {
+        final first = StreamController<List<int>>();
+        var asked = 0;
+        final s = Scripted((_) {
+          asked += 1;
+          return asked == 1
+              ? http.StreamedResponse(first.stream, 200, contentLength: body.length)
+              : answer(body);
+        });
+        final one = downloadModel(url, policy(), client: s.client);
+        final stop = AbortController();
+        final stopped = downloadModel(url, policy(), client: s.client, abortSignal: stop.signal);
+        final next = downloadModel(url, policy(), client: s.client);
+        stop.abort();
+        await expectLater(stopped, throwsA(isA<AbortError>()));
+        final failed = expectLater(one, throwsA(anything));
+        first.addError(const SocketException('gone'));
+        await failed;
+        expect(File(await next).readAsBytesSync(), body);
+        expect(s.requests, hasLength(2));
+      },
+    );
+  });
+
   group('a download', () {
     test('writes the file under the directory, tells its progress, leaves no part', () async {
       final s = Scripted((_) => answer(body));

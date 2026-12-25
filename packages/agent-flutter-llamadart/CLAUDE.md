@@ -73,7 +73,8 @@ subdomains only) · every redirect judged, followed by hand, counted · the anno
 the cap before writing · the streamed size against the cap (a resumed part counts) · an existing
 file over the cap refused · the file name sanitised and held inside the directory · the checksum's
 format · the checksum of the whole file before the rename · an existing file against the checksum ·
-a resumed download only on a strong validator, started again when the server sends the whole file.
+a resumed download only on a strong validator, started again when the server sends the whole file ·
+one download at a time per file.
 
 The runtime's own: no policy → no download · an unsupported platform never reaches the engine ·
 one generation at a time, the next after the engine let go · abort and cancel stop the engine ·

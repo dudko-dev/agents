@@ -3,7 +3,9 @@
 // 8414, OpenID discovery as the fallback), the client registered by a client ID metadata
 // document (CIMD) or dynamically (DCR, RFC 7591) - `registration: auto | cimd | dcr` -, the
 // authorization-code flow with PKCE (S256), the `state` check, the `iss` check on the way back
-// (RFC 9207), the resource indicator (RFC 8707), and refresh-token rotation.
+// (RFC 9207), the resource indicator (RFC 8707), and refresh-token rotation. A server's silent
+// renewals take turns, and its tokens and registered client are bound to the authorization server
+// that issued them (the SDK's SEP-2352 `issuer` stamp).
 //
 // Where things are kept is the host's: an [McpOAuthStorage] (the Flutter package's is its vault).
 // Every key is bound to the server's origin, path and query (`namespaceFor`), so a token of one
@@ -295,6 +297,33 @@ class McpOAuthProvider implements McpAuthProvider {
     await storage.delete(_key('tokens'));
   }
 
+  /// Forget a client the authorization server does not know, unless the stored one is by now
+  /// another (registered by another tab on this store).
+  Future<void> _forgetIfStored(Object? clientId) async {
+    if ((await _readClient())?.info['client_id'] == clientId) await invalidateCredentials('client');
+  }
+
+  /// A record saved before the `issuer` stamp (or by a host's own `save...` call) is bound to
+  /// [issuer], the authorization server on record when it is first used. Written as it is stored,
+  /// so that a token's expiry stays what it was.
+  Future<void> _bindUnstamped(String issuer) async {
+    final client = await _readJson('client');
+    if (client != null && client['issuer'] is! String) {
+      await storage.set(_key('client'), jsonEncode({...client, 'issuer': issuer}));
+    }
+    final record = await _readJson('tokens');
+    final tokens = record?['tokens'];
+    if (tokens is Map && tokens['issuer'] is! String) {
+      await storage.set(
+        _key('tokens'),
+        jsonEncode({
+          ...record!,
+          'tokens': {...tokens, 'issuer': issuer},
+        }),
+      );
+    }
+  }
+
   /// Under `cimd` / `dcr`: a stored client of the other kind is forgotten with its tokens, once.
   Future<void> _settle() {
     if (registration == 'auto') return Future.value();
@@ -561,9 +590,7 @@ Future<Map<String, Object?>?> _discoverAuthorizationServer(
 String? _resourceOf(String serverUrl, Map<String, Object?>? resourceMetadata) {
   final declared = resourceMetadata?['resource'];
   if (declared is! String) return null;
-  final server = Uri.parse(serverUrl);
-  final r = Uri.tryParse(declared);
-  if (r == null || r.origin != server.origin || !server.path.startsWith(r.path)) {
+  if (!_resourceCovers(declared, serverUrl)) {
     throw StateError(
       'Protected resource $declared does not match the MCP server $serverUrl; refusing to authorize',
     );
@@ -571,23 +598,79 @@ String? _resourceOf(String serverUrl, Map<String, Object?>? resourceMetadata) {
   return declared;
 }
 
-/// The SDK's `auth()`: discovery, the client, then the code exchange, a refresh, or a new
-/// authorization. Answers `AUTHORIZED` or `REDIRECT` (the person must visit
-/// [McpOAuthProvider.authorizationUrl]). With [refreshOnly] it never starts an authorization:
-/// a refresh that cannot be made answers `REDIRECT` without a URL.
-Future<String> mcpAuth(
-  McpOAuthProvider provider, {
-  required http.Client client,
-  String? authorizationCode,
+/// The longest one silent renewal holds its turn.
+const _renewTimeout = Duration(seconds: 30);
+
+/// The last silent renewal of each server, by storage namespace.
+final _turns = <String, Future<void>>{};
+
+/// [work] once the renewals of this server asked for before it are done. An authorization server
+/// that rotates refresh tokens takes each one once: two refreshes of one token set are one new
+/// pair and one `invalid_grant`.
+Future<T> _inTurn<T>(String key, Future<T> Function() work) {
+  final mine = (_turns[key] ?? Future<void>.value()).then((_) => work().timeout(_renewTimeout));
+  final done = mine.then<void>((_) {}, onError: (Object _) {});
+  _turns[key] = done;
+  unawaited(
+    done.whenComplete(() {
+      if (identical(_turns[key], done)) _turns.remove(key);
+    }),
+  );
+  return mine;
+}
+
+/// The authorization server a flow talks to.
+class _Server {
+  _Server(this.url, this.metadata, this.resourceMetadata, this.resource);
+  final String url;
+  final Map<String, Object?>? metadata;
+  final Map<String, Object?>? resourceMetadata;
+
+  /// The resource a token is asked for (RFC 8707).
+  final String? resource;
+
+  /// What the tokens and the client it issued are stamped with.
+  String get issuer => _issuerOf(url, metadata);
+
+  String endpoint(String key, String fallback) =>
+      metadata?[key] is String ? metadata![key] as String : '${Uri.parse(url).origin}$fallback';
+}
+
+String _issuerOf(String url, Object? metadata) {
+  final issuer = metadata is Map ? metadata['issuer'] : null;
+  return issuer is String ? issuer : url;
+}
+
+/// [stored] when [issuer] issued it, null when another authorization server did (SEP-2352, the
+/// SDK's `discardIfIssuerMismatch`): read as if nothing were stored.
+Map<String, Object?>? _issuedBy(Map<String, Object?>? stored, String issuer) {
+  final stamp = stored?['issuer'];
+  return stamp is String && !_sameIssuer(stamp, issuer) ? null : stored;
+}
+
+/// The authorization server of [provider]'s MCP server: the one on record, or - with none, or a
+/// [resourceMetadataUrl] from a 401 - discovered now and recorded. With [completing] (a code to
+/// exchange) only the record will do.
+Future<_Server> _serverOf(
+  McpOAuthProvider provider,
+  http.Client client, {
   String? resourceMetadataUrl,
-  String? scope,
-  bool refreshOnly = false,
+  bool completing = false,
 }) async {
   final serverUrl = provider.serverUrl;
-  // Discovery: what was found before is reused (and must be, for a code).
   var discovery = await provider.discoveryState();
-  if (discovery == null || resourceMetadataUrl != null && authorizationCode == null) {
-    if (authorizationCode != null) {
+  final recorded = discovery;
+  // Before the record may be replaced: it names who issued what has no stamp yet.
+  if (recorded != null) {
+    await provider._bindUnstamped(
+      _issuerOf(
+        recorded['authorizationServerUrl'] as String,
+        recorded['authorizationServerMetadata'],
+      ),
+    );
+  }
+  if (discovery == null || resourceMetadataUrl != null && !completing) {
+    if (completing) {
       throw StateError(
         'Authorization cannot be completed: the record of which authorization server it was started with is not in the store; start the authorization again',
       );
@@ -598,7 +681,18 @@ Future<String> mcpAuth(
         ? servers.first as String
         : Uri.parse(serverUrl).origin;
     assertSecureOAuthUrl(asUrl, 'MCP OAuth');
-    final asMeta = await _discoverAuthorizationServer(client, asUrl);
+    Object? asMeta = await _discoverAuthorizationServer(client, asUrl);
+    final named = asMeta is Map ? asMeta['issuer'] : null;
+    if (named is String && !_sameIssuer(named, asUrl)) {
+      // RFC 8414 section 3.3. Such metadata is never taken; what is already on record for this
+      // same server stays in use (the SDK does not look again either).
+      if (recorded?['authorizationServerUrl'] != asUrl) {
+        throw StateError(
+          'MCP OAuth: the metadata fetched for "$asUrl" names another issuer ("$named"); refusing to use it',
+        );
+      }
+      asMeta = recorded!['authorizationServerMetadata'];
+    }
     discovery = {
       'authorizationServerUrl': asUrl,
       'resourceMetadata': ?prm,
@@ -606,135 +700,221 @@ Future<String> mcpAuth(
     };
     await provider.saveDiscoveryState(discovery);
   }
-  final asUrl = discovery['authorizationServerUrl'] as String;
-  final asMeta = discovery['authorizationServerMetadata'] is Map
-      ? (discovery['authorizationServerMetadata'] as Map).cast<String, Object?>()
-      : null;
-  final prm = discovery['resourceMetadata'] is Map
-      ? (discovery['resourceMetadata'] as Map).cast<String, Object?>()
-      : null;
-  final resource = _resourceOf(serverUrl, prm);
-  String endpoint(String key, String fallback) =>
-      asMeta?[key] is String ? asMeta![key] as String : '${Uri.parse(asUrl).origin}$fallback';
-  final tokenEndpoint = Uri.parse(endpoint('token_endpoint', '/token'));
+  Map<String, Object?>? object(Object? v) => v is Map ? v.cast<String, Object?>() : null;
+  final prm = object(discovery['resourceMetadata']);
+  final server = _Server(
+    discovery['authorizationServerUrl'] as String,
+    object(discovery['authorizationServerMetadata']),
+    prm,
+    _resourceOf(serverUrl, prm),
+  );
+  await provider._bindUnstamped(server.issuer);
+  return server;
+}
 
-  // The client.
-  var info = await provider.clientInformation();
-  if (info == null) {
-    if (authorizationCode != null) {
+/// The client [server] knows this host as: the stored one it issued, else one registered now, or
+/// null when [register] is false.
+Future<Map<String, Object?>?> _clientFor(
+  McpOAuthProvider provider,
+  http.Client client,
+  _Server server, {
+  required bool register,
+}) async {
+  var info = _issuedBy(await provider.clientInformation(), server.issuer);
+  if (info != null || !register) return info;
+  if (provider.registration == 'cimd') await provider._assertCimdSupported();
+  final cimd = provider.clientMetadataUrl;
+  if (cimd != null && server.metadata?['client_id_metadata_document_supported'] == true) {
+    info = {'client_id': cimd, 'issuer': server.issuer};
+  } else {
+    final reg = server.metadata?['registration_endpoint'];
+    if (reg is! String) {
+      throw StateError(
+        'The authorization server of ${provider.serverUrl} does not support dynamic client registration',
+      );
+    }
+    final r = await _fetchJson(
+      client,
+      Uri.parse(reg),
+      method: 'POST',
+      headers: {'content-type': 'application/json'},
+      body: jsonEncode(provider.clientMetadata),
+    );
+    if (r.status < 200 || r.status >= 300 || r.json?['client_id'] is! String) {
+      throw McpOAuthError(
+        '${r.json?['error'] ?? 'registration_failed'}',
+        r.json?['error_description'] as String?,
+        r.status,
+      );
+    }
+    info = {...r.json!, 'issuer': server.issuer};
+  }
+  await provider.saveClientInformation(info);
+  return info;
+}
+
+/// One token request of [server]; the answer is saved, stamped with its issuer.
+Future<void> _requestTokens(
+  McpOAuthProvider provider,
+  http.Client client,
+  _Server server,
+  String clientId,
+  Map<String, String> form,
+) async {
+  final r = await _fetchJson(
+    client,
+    Uri.parse(server.endpoint('token_endpoint', '/token')),
+    method: 'POST',
+    headers: {'content-type': 'application/x-www-form-urlencoded'},
+    body: {...form, 'client_id': clientId, 'resource': ?server.resource},
+  );
+  if (r.status != 200 || r.json?['access_token'] is! String) {
+    throw McpOAuthError(
+      '${r.json?['error'] ?? 'invalid_response'}',
+      r.json?['error_description'] is String ? r.json!['error_description'] as String : null,
+      r.status,
+    );
+  }
+  // A server that does not rotate keeps the refresh token it gave.
+  final kept =
+      form['refresh_token'] ?? _issuedBy(await provider.tokens(), server.issuer)?['refresh_token'];
+  await provider.saveTokens({
+    ...r.json!,
+    if (r.json!['refresh_token'] == null && kept is String) 'refresh_token': kept,
+    'issuer': server.issuer,
+  });
+}
+
+bool _forgottenClient(McpOAuthError e) =>
+    e.error == 'invalid_client' || e.error == 'unauthorized_client';
+
+/// The part of [mcpAuth] in which no person is asked anything, run in turn. Null when a usable
+/// token is in hand; otherwise what a new authorization starts from (no `clientId`: none is
+/// stored and [refreshOnly] registers none).
+Future<({_Server? server, String? clientId})?> _renew(
+  McpOAuthProvider provider,
+  http.Client client, {
+  required String stale,
+  required bool refreshOnly,
+  String? resourceMetadataUrl,
+  bool restarted = false,
+}) async {
+  // Renewed while this call waited, here or by another tab on this store: theirs is used.
+  final current = (await provider.tokens())?['access_token'];
+  if (current is String && current != stale) return null;
+  final server = await _serverOf(provider, client, resourceMetadataUrl: resourceMetadataUrl);
+  final info = await _clientFor(provider, client, server, register: !refreshOnly);
+  if (info == null) return (server: null, clientId: null);
+  final clientId = '${info['client_id']}';
+  final needsPerson = (server: server, clientId: clientId);
+  final refresh = _issuedBy(await provider.tokens(), server.issuer)?['refresh_token'];
+  if (refresh is! String || refresh.isEmpty) return needsPerson;
+  try {
+    await _requestTokens(provider, client, server, clientId, {
+      'grant_type': 'refresh_token',
+      'refresh_token': refresh,
+    });
+    return null;
+  } on McpOAuthError catch (e) {
+    if (!_forgottenClient(e) && e.error != 'invalid_grant') return needsPerson;
+    // Another tab may have renewed them since they were read: what it saved stays.
+    final now = await provider.tokens();
+    if (now != null && now['refresh_token'] != refresh) return null;
+    if (_forgottenClient(e)) await provider._forgetIfStored(info['client_id']);
+    await provider.invalidateCredentials('tokens');
+    // The client is gone: once more from the top, so that one is registered again.
+    if (_forgottenClient(e) && !refreshOnly && !restarted) {
+      return _renew(provider, client, stale: stale, refreshOnly: false, restarted: true);
+    }
+    return needsPerson;
+  } catch (_) {
+    // A token endpoint that did not answer: the stored tokens stay.
+    return needsPerson;
+  }
+}
+
+/// The SDK's `auth()`: discovery, the client, then the code exchange, a refresh, or a new
+/// authorization. Answers `AUTHORIZED` or `REDIRECT` (the person must visit
+/// [McpOAuthProvider.authorizationUrl]). With [refreshOnly] it never starts an authorization:
+/// a refresh that cannot be made answers `REDIRECT` without a URL.
+///
+/// A server's refreshes run one at a time. [staleToken] is the access token the caller found
+/// expired or saw refused (`''`: its request carried none; null: the one stored now): when the
+/// stored one is another by the time it is this call's turn, the answer is `AUTHORIZED` and
+/// nothing is renewed.
+Future<String> mcpAuth(
+  McpOAuthProvider provider, {
+  required http.Client client,
+  String? authorizationCode,
+  String? resourceMetadataUrl,
+  String? scope,
+  bool refreshOnly = false,
+  String? staleToken,
+}) async {
+  if (authorizationCode != null) {
+    final server = await _serverOf(provider, client, completing: true);
+    final info = await _clientFor(provider, client, server, register: false);
+    if (info == null) {
       throw StateError(
         'Existing OAuth client information is required when exchanging an authorization code',
       );
     }
-    if (refreshOnly) return 'REDIRECT';
-    final cimd = provider.clientMetadataUrl;
-    if (cimd != null && asMeta?['client_id_metadata_document_supported'] == true) {
-      info = {'client_id': cimd};
-      await provider.saveClientInformation(info);
-    } else {
-      final reg = asMeta?['registration_endpoint'];
-      if (reg is! String) {
-        throw StateError(
-          'The authorization server of $serverUrl does not support dynamic client registration',
-        );
+    try {
+      await _requestTokens(provider, client, server, '${info['client_id']}', {
+        'grant_type': 'authorization_code',
+        'code': authorizationCode,
+        'code_verifier': await provider.codeVerifier(),
+        'redirect_uri': provider.redirectUri,
+      });
+    } on McpOAuthError catch (e) {
+      // Forgotten since the redirect: the next sign-in registers again.
+      if (_forgottenClient(e)) {
+        await provider._forgetIfStored(info['client_id']);
+        await provider.invalidateCredentials('tokens');
       }
-      final r = await _fetchJson(
-        client,
-        Uri.parse(reg),
-        method: 'POST',
-        headers: {'content-type': 'application/json'},
-        body: jsonEncode(provider.clientMetadata),
-      );
-      if (r.status < 200 || r.status >= 300 || r.json?['client_id'] is! String) {
-        throw McpOAuthError(
-          '${r.json?['error'] ?? 'registration_failed'}',
-          r.json?['error_description'] as String?,
-          r.status,
-        );
-      }
-      info = r.json!;
-      await provider.saveClientInformation(info);
+      rethrow;
     }
-  }
-  final clientId = '${info['client_id']}';
-
-  Future<void> token(Map<String, String> form) async {
-    final r = await _fetchJson(
-      client,
-      tokenEndpoint,
-      method: 'POST',
-      headers: {'content-type': 'application/x-www-form-urlencoded'},
-      body: {...form, 'client_id': clientId, 'resource': ?resource},
-    );
-    if (r.status != 200 || r.json?['access_token'] is! String) {
-      throw McpOAuthError(
-        '${r.json?['error'] ?? 'invalid_response'}',
-        r.json?['error_description'] is String ? r.json!['error_description'] as String : null,
-        r.status,
-      );
-    }
-    final previous = await provider.tokens();
-    await provider.saveTokens({
-      ...r.json!,
-      // A server that does not rotate keeps the refresh token it gave.
-      if (r.json!['refresh_token'] == null && previous?['refresh_token'] is String)
-        'refresh_token': previous!['refresh_token'],
-    });
-  }
-
-  if (authorizationCode != null) {
-    await token({
-      'grant_type': 'authorization_code',
-      'code': authorizationCode,
-      'code_verifier': await provider.codeVerifier(),
-      'redirect_uri': provider.redirectUri,
-    });
     return 'AUTHORIZED';
   }
 
-  final held = await provider.tokens();
-  final refresh = held?['refresh_token'];
-  if (refresh is String && refresh.isNotEmpty) {
-    try {
-      await token({'grant_type': 'refresh_token', 'refresh_token': refresh});
-      return 'AUTHORIZED';
-    } on McpOAuthError catch (e) {
-      if (e.error == 'invalid_client' || e.error == 'unauthorized_client') {
-        await provider.invalidateCredentials('client');
-        await provider.invalidateCredentials('tokens');
-      } else if (e.error == 'invalid_grant') {
-        await provider.invalidateCredentials('tokens');
-      }
-      if (refreshOnly) return 'REDIRECT';
-    } catch (_) {
-      if (refreshOnly) return 'REDIRECT';
-    }
-  }
+  final stale = staleToken ?? '${(await provider.tokens())?['access_token'] ?? ''}';
+  final pending = await _inTurn(
+    provider._ns,
+    () => _renew(
+      provider,
+      client,
+      stale: stale,
+      refreshOnly: refreshOnly,
+      resourceMetadataUrl: resourceMetadataUrl,
+    ),
+  );
+  if (pending == null) return 'AUTHORIZED';
   if (refreshOnly) return 'REDIRECT';
+  final server = pending.server!;
 
-  // A new authorization: PKCE, state, and the URL the person visits.
+  // A new authorization: PKCE, state, and the URL the person visits. No turn is held here.
   final verifier = _base64Url(List.generate(32, (_) => math.Random.secure().nextInt(256)));
   final challenge = _base64Url(crypto.sha256.convert(ascii.encode(verifier)).bytes);
   await provider.saveCodeVerifier(verifier);
   final state = await provider.state();
-  final scopes = prm?['scopes_supported'];
+  final scopes = server.resourceMetadata?['scopes_supported'];
   final wanted =
       scope ??
       (scopes is List && scopes.isNotEmpty ? scopes.join(' ') : null) ??
       provider.clientMetadata['scope'] as String?;
-  final authorize = Uri.parse(endpoint('authorization_endpoint', '/authorize'));
+  final authorize = Uri.parse(server.endpoint('authorization_endpoint', '/authorize'));
   assertSecureOAuthUrl('$authorize', 'MCP OAuth');
   final url = authorize.replace(
     queryParameters: {
       ...authorize.queryParameters,
       'response_type': 'code',
-      'client_id': clientId,
+      'client_id': pending.clientId!,
       'code_challenge': challenge,
       'code_challenge_method': 'S256',
       'redirect_uri': provider.redirectUri,
       'state': state,
       'scope': ?wanted,
-      'resource': ?resource,
+      'resource': ?server.resource,
     },
   );
   await provider.redirectToAuthorization(url);
@@ -806,12 +986,13 @@ class McpOAuthTransportAuth implements McpTransportAuth {
   Future<String?> accessToken() async => (await provider.tokens())?['access_token'] as String?;
 
   @override
-  Future<bool> unauthorized(McpAuthChallenge? challenge) async {
+  Future<bool> unauthorized(McpAuthChallenge? challenge, {String? refused}) async {
     final result = await mcpAuth(
       provider,
       client: client,
       resourceMetadataUrl: challenge?.resourceMetadata,
       scope: challenge?.scope,
+      staleToken: refused,
     );
     return result == 'AUTHORIZED';
   }

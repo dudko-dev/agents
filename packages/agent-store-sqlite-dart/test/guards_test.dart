@@ -323,4 +323,44 @@ void main() {
       expect(core.call('kv.put', {'ns': 'n', 'key': 'k', 'json': 2}), containsPair('changeSeq', 1));
     });
   });
+
+  test('a chat\'s references are read in one query, however many messages it has', () {
+    final core = StoreCore.open(path, StoreOptions(clock: () => 1000));
+    addTearDown(core.close);
+    core.call('blobs.put', {'data': _b64('hello')});
+    final sha = _sha('hello');
+    // A chat's id that another one starts with, and ids a reference key has to encode.
+    Map<String, Object?> save(String chat, Iterable<String> ids) => {
+      'id': chat,
+      'title': 't',
+      'createdAt': 1,
+      'contentAt': 1,
+      'base': {'contentAt': 1, 'changeSeq': 1000000, 'known': <int>[]},
+      'messages': [
+        for (final id in ids)
+          {
+            'json': {'id': id, 'role': 'user', 'content': 'x'},
+            'blobRefs': [sha],
+          },
+      ],
+    };
+    int reads(String op, Map<String, Object?> args) {
+      var n = 0;
+      core.onQuery = (sql) => n += sql.contains('FROM blob_refs') ? 1 : 0;
+      core.call(op, args);
+      core.onQuery = null;
+      return n;
+    }
+
+    int held() => core.q('SELECT ref_id FROM blob_refs').length;
+
+    final ids = [for (var i = 0; i < 20; i++) 'm $i/\u00e9~'];
+    core.call('messages.saveChat', save('c/\u00e9 0', ['other']));
+    expect(reads('messages.saveChat', save('c/\u00e9', ids)), 1);
+    expect(held(), 21);
+    expect(reads('messages.saveChat', save('c/\u00e9', ids.take(5))), 1);
+    expect(held(), 6);
+    expect(reads('chats.delete', {'id': 'c/\u00e9'}), 1);
+    expect(held(), 1);
+  });
 }

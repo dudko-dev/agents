@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:io';
 
 import 'package:dudko_agent_store_sqlite/dudko_agent_store_sqlite.dart';
@@ -6,6 +7,27 @@ import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
 import 'support/contract.dart';
+
+/// Arguments the worker cannot even report a failure about: reading them throws a thing whose
+/// `toString` throws, so the worker's isolate dies of an uncaught error.
+class _Fatal extends MapBase<String, Object?> {
+  Never _die() => throw _Mute();
+  @override
+  Object? operator [](Object? key) => _die();
+  @override
+  void operator []=(String key, Object? value) => _die();
+  @override
+  void clear() => _die();
+  @override
+  Iterable<String> get keys => _die();
+  @override
+  Object? remove(Object? key) => _die();
+}
+
+class _Mute {
+  @override
+  String toString() => throw StateError('mute');
+}
 
 void main() {
   late Directory dir;
@@ -82,6 +104,16 @@ void main() {
       throwsA(isA<StorageError>().having((e) => e.code, 'code', 'schema_too_new')),
     );
   });
+
+  test('a worker that dies fails the calls waiting for it, and the later ones', () async {
+    final stopped = throwsA(
+      isA<StorageError>().having((e) => e.message, 'message', contains('worker stopped')),
+    );
+    final dying = storage.call('kv.put', _Fatal());
+    final behind = storage.call('kv.get', {'ns': 'n', 'key': 'k'});
+    await Future.wait([expectLater(dying, stopped), expectLater(behind, stopped)]);
+    await expectLater(storage.call('kv.get', {'ns': 'n', 'key': 'k'}), stopped);
+  }, timeout: const Timeout(Duration(seconds: 20)));
 
   test('after close every call fails at once', () async {
     await storage.close();

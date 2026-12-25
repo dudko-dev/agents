@@ -360,8 +360,14 @@ final class StoreCore {
 
   PreparedStatement _stmt(String sql) => _stmts.putIfAbsent(sql, () => db.prepare(sql));
 
+  /// A test's look at every query before it runs.
+  void Function(String sql)? onQuery;
+
   /// Runs a query and answers every row.
-  ResultSet q(String sql, [List<Object?> params = const []]) => _stmt(sql).select(params);
+  ResultSet q(String sql, [List<Object?> params = const []]) {
+    onQuery?.call(sql);
+    return _stmt(sql).select(params);
+  }
 
   /// The first row of a query, or null.
   Row? one(String sql, [List<Object?> params = const []]) {
@@ -583,7 +589,35 @@ final class StoreCore {
     ]);
   }
 
+  /// What [holder] holds a reference to, sorted.
+  List<String> refsOf(String owner, String kind, String holder) => [
+    for (final r in q(
+      'SELECT sha256 FROM blob_refs WHERE owner_id = ? AND ref_kind = ? AND ref_id = ? '
+      'ORDER BY sha256',
+      [owner, kind, holder],
+    ))
+      r['sha256'] as String,
+  ];
+
+  /// [refsOf] of every message of the chat [chatId] that holds anything, by holder, in one read:
+  /// `blob_refs` has no index by holder (the schema is shared with the other stores), so each read
+  /// by holder goes through all of the owner's references.
+  Map<String, List<String>> messageRefs(String owner, String chatId) {
+    // A holder is `<chat>/<message>`, the parts encoded: '0' is what follows '/'.
+    final chat = refId([chatId]);
+    final out = <String, List<String>>{};
+    for (final r in q(
+      "SELECT ref_id, sha256 FROM blob_refs WHERE owner_id = ? AND ref_kind = 'message' "
+      'AND ref_id >= ? AND ref_id < ? ORDER BY sha256',
+      [owner, '$chat/', '${chat}0'],
+    )) {
+      (out[r['ref_id'] as String] ??= []).add(r['sha256'] as String);
+    }
+    return out;
+  }
+
   /// Makes [holder]'s references exactly [want] (sha256 names); each must be a complete blob.
+  /// [have] is what it holds now, when the caller has read it.
   void setRefs(
     Tx tx,
     String owner,
@@ -591,20 +625,14 @@ final class StoreCore {
     String holder,
     List<String> want, {
     bool check = true,
+    List<String>? have,
   }) {
     if (check) {
       for (final sha in want) {
         requireBlob(owner, sha);
       }
     }
-    final have = [
-      for (final r in q(
-        'SELECT sha256 FROM blob_refs WHERE owner_id = ? AND ref_kind = ? AND ref_id = ? '
-        'ORDER BY sha256',
-        [owner, kind, holder],
-      ))
-        r['sha256'] as String,
-    ];
+    have ??= refsOf(owner, kind, holder);
     for (final sha in have) {
       if (!want.contains(sha)) {
         tx.tick();
@@ -629,16 +657,9 @@ final class StoreCore {
     }
   }
 
-  /// Releases every reference [holder] held.
-  void dropRefs(Tx tx, String owner, String kind, String holder) {
-    for (final sha in [
-      for (final r in q(
-        'SELECT sha256 FROM blob_refs WHERE owner_id = ? AND ref_kind = ? AND ref_id = ? '
-        'ORDER BY sha256',
-        [owner, kind, holder],
-      ))
-        r['sha256'] as String,
-    ]) {
+  /// Releases every reference [holder] held ([have], when the caller has read them).
+  void dropRefs(Tx tx, String owner, String kind, String holder, {List<String>? have}) {
+    for (final sha in have ?? refsOf(owner, kind, holder)) {
       tx.tick();
       x('DELETE FROM blob_refs WHERE owner_id = ? AND sha256 = ? AND ref_kind = ? AND ref_id = ?', [
         owner,

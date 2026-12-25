@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Two downloads of one address at once no longer write the same part file: downloads into one file
+  take turns, and the next one finds the finished file (or takes up the part where the one before
+  stopped).
 - README: written for its users only (no CI files named), and third-party licences are named in
   "Licences" alone. No code change.
 
