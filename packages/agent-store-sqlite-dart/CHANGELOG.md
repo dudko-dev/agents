@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- README: third-party licences are named in a "Licences" section of their own. No code change.
+
 ## 0.1.1
 
 _2026-12-24_

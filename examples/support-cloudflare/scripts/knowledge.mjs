@@ -105,6 +105,36 @@ export const SOURCES = [
     'dudko_agent_flutter (pub.dev): the chat for Flutter, an agent on the device or a server',
   ],
   [
+    'packages/agent-store-dart/README.md',
+    'agent-store-dart',
+    'dudko_agent_store (pub.dev): the storage contract of the Dart agent',
+  ],
+  [
+    'packages/agent-store-sqlite-dart/README.md',
+    'agent-store-sqlite-dart',
+    'dudko_agent_store_sqlite (pub.dev): Dart storage in a SQLite file on a device',
+  ],
+  [
+    'packages/agent-store-indexeddb-dart/README.md',
+    'agent-store-indexeddb-dart',
+    'dudko_agent_store_indexeddb (pub.dev): Dart storage in IndexedDB on the web',
+  ],
+  [
+    'packages/agent-dart-sqlite/README.md',
+    'agent-dart-sqlite',
+    'dudko_agent_sqlite (pub.dev): SQL tools for the Dart agent',
+  ],
+  [
+    'packages/agent-dart-quickjs/README.md',
+    'agent-dart-quickjs',
+    'dudko_agent_quickjs (pub.dev): the run_js JavaScript sandbox on the Dart VM',
+  ],
+  [
+    'packages/agent-flutter-llamadart/README.md',
+    'agent-flutter-llamadart',
+    'dudko_agent_flutter_llamadart (pub.dev): a model on the device through llama.cpp',
+  ],
+  [
     'packages/agent-rust/README.md',
     'agent-rust',
     'dudko-agent (crates.io): the agent in Rust, with an HTTP + SSE gateway',
