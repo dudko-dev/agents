@@ -527,6 +527,26 @@ export const createAgentController = (
   // The in-flight run's control: how `send` and `stopSubagent` reach it.
   let control: RunControl | undefined
   let generation = 0
+  // The chat in view, counted up by `loadChat` / `reset`: a run of an earlier one says nothing
+  // into this one's state.
+  let views = 0
+  // The run under way: the session it writes, and whether `reset` dropped that conversation.
+  let live: { session: string; dropped: boolean } | undefined
+  // What the person told a run that was stopped by `loadChat` and never took, by session: offered
+  // in `undelivered` whenever that chat is in view, until they send or discard it.
+  const owed = new Map<string, string[]>()
+  const offerOwed = (): void => {
+    const have = [...state.undelivered]
+    // (What the chat's saved record offered already is not offered twice.)
+    const more = (owed.get(sessionId) ?? []).filter((text) => {
+      const at = have.indexOf(text)
+      if (at < 0) return true
+      have.splice(at, 1)
+      return false
+    })
+    if (more.length === 0) return
+    dispatch({ type: 'undelivered', texts: [...state.undelivered, ...more], keepQueued: true })
+  }
 
   // Consent requests waiting for approve()/deny(), by request id. One the core stops waiting
   // for (its timeoutMs ran out, the run stopped) leaves its queue by its signal. An MCP App's are
@@ -731,12 +751,18 @@ export const createAgentController = (
     const shownGoal = runOptions?.label ?? goal
     // Named before it begins, so that a chat saved while it waits already says whose turn it is.
     const runId = globalThis.crypto ? newChatId() : undefined
+    const view = views
+    const mine = { session: sessionId, dropped: false }
+    live = mine
+    const say = (action: AgentAction): void => {
+      if (view === views) dispatch(action)
+    }
     dispatch({ type: 'status', status: 'running' })
     // Shown at once: the run's own turn (`run.start`) comes once it has the session.
     // A message of attachments only has no text to show (`label: ''`): its attachments are it.
     const shownAtAll = Boolean(shownGoal.trim() || runOptions?.attachments?.length)
     if (shownAtAll) {
-      dispatch({
+      say({
         type: 'submitted',
         goal: shownGoal,
         ...(runId ? { runId } : {}),
@@ -767,13 +793,14 @@ export const createAgentController = (
         onEvent: (event) => {
           const start = event.type === 'run.start'
           // From here the session is this run's: whatever the run before it still sends is late.
-          if (start) {
+          // (Of a chat that has left the view, a start heard only now is nothing that chat saw.)
+          if (start && view === views) {
             started = true
             began = true
           }
           const shown =
             start && runOptions?.label !== undefined ? { ...event, goal: runOptions.label } : event
-          dispatch({
+          say({
             type: 'event',
             event: shown,
             maxEvents: options.maxEvents,
@@ -802,7 +829,7 @@ export const createAgentController = (
       return result
     } catch (err) {
       left = runControl.pending()
-      dispatch({
+      say({
         type: 'event',
         event: { type: 'error', phase: 'run', error: errMessage(err) },
         maxEvents: options.maxEvents,
@@ -819,9 +846,18 @@ export const createAgentController = (
       questionQueue.cancel()
       // Whatever the agent did meanwhile: rebuilt, still building, or gone.
       dispatch({ type: 'status', ...buildStatus })
+      if (live === mine) live = undefined
+      const gone = view !== views
       // Stopped while it waited for the session: what the user sent goes back to them.
-      if (stopped && !began && shownGoal.trim()) left = [shownGoal, ...left]
-      if (left.length > 0) {
+      if ((stopped || gone) && !began && shownGoal.trim()) left = [shownGoal, ...left]
+      if (gone) {
+        // Its chat left the view: what that chat was told and the run never took stays that
+        // chat's. (`reset` drops the conversation, these words with it.)
+        if (left.length > 0 && !mine.dropped) {
+          owed.set(session, [...(owed.get(session) ?? []), ...left])
+          if (session === sessionId) offerOwed()
+        }
+      } else if (left.length > 0) {
         if (!controller.signal.aborted && !stopped && options.followUp !== false) {
           // Said too late for this run: just send it next.
           dispatch({ type: 'undelivered', texts: [], settle: true })
@@ -872,11 +908,16 @@ export const createAgentController = (
   const stopSubagent = (id: string): boolean => control?.stopSubagent(id) ?? false
   const sendUndelivered = (): void => {
     const texts = state.undelivered
-    if (disposed || texts.length === 0) return
+    // (A run that is under way or still winding down takes no other: the words stay offered.)
+    if (disposed || abort || texts.length === 0) return
+    owed.delete(sessionId)
     dispatch({ type: 'undelivered', texts: [], settle: true })
     void run(texts.join('\n\n'))
   }
-  const discardUndelivered = (): void => dispatch({ type: 'undelivered', texts: [], settle: true })
+  const discardUndelivered = (): void => {
+    owed.delete(sessionId)
+    dispatch({ type: 'undelivered', texts: [], settle: true })
+  }
 
   const stop = (): void => {
     // The run's signal first: the core ends a question's wait as stopped, then nobody is asked.
@@ -888,8 +929,20 @@ export const createAgentController = (
   const answerQuestion = (id: string, answer: AskUserAnswer): boolean =>
     questionQueue.answer(id, answer)
 
+  // The view is taken from the run under way: it is stopped, since nobody could answer or stop
+  // it from here on, and nothing more is said to it.
+  const leaveView = (): void => {
+    abort?.abort()
+    views += 1
+    control = undefined
+    started = false
+  }
+
   const reset = (): void => {
     if (disposed) return
+    if (live?.session === sessionId) live.dropped = true
+    owed.delete(sessionId)
+    leaveView()
     dispatch({ type: 'reset' })
     // "New conversation" means the agent forgets it too, not just the view.
     void config.memory?.clear(sessionId).catch(() => {})
@@ -938,7 +991,7 @@ export const createAgentController = (
     totalUsage?: IUsage
   }): void => {
     if (disposed) return
-    abort?.abort()
+    leaveView()
     const switched = chat.sessionId !== sessionId
     sessionId = chat.sessionId
     if (switched) snapshot = undefined
@@ -946,6 +999,7 @@ export const createAgentController = (
     dispatch({ type: 'load', messages: chat.messages ?? [], totalUsage: chat.totalUsage })
     // The session is part of the snapshot: a switch is a change even when the view is not.
     if (switched && state === before) changed()
+    offerOwed()
     syncWatch()
   }
 

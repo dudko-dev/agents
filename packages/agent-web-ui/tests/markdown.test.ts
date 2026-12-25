@@ -731,3 +731,143 @@ describe('time, more shapes', () => {
     assert.deepEqual(words.join(','), Array.from({ length: 12 }, (_, i) => i).join(','))
   })
 })
+
+describe('hostile shapes', () => {
+  // A few KB of each of these froze the tab: a regex that tried a run of blanks or marks from
+  // every one of its starts, or a table's header times its rows. 100 KB of each, parsed whole and
+  // while written, in a bound that the linear parser is far under (~200 ms here) and a quadratic
+  // one far over. The small size first: what is cubic fails there instead of running for hours.
+  const fill = (unit: string, length: number) =>
+    unit.repeat(Math.ceil(length / unit.length)).slice(0, length)
+  const shapes: [string, (length: number) => string][] = [
+    ['a heading with a run of blanks', (n) => '# a' + fill(' ', n) + 'b'],
+    ['a heading with a run of "#"', (n) => '# ' + fill('#', n) + 'b'],
+    ['a heading with U+2028 after blanks', (n) => '# ' + fill(' ', n) + 'x\u2028y'],
+    ['a bullet with U+2028 after blanks', (n) => '- ' + fill(' ', n) + 'x\u2028y'],
+    ['a numbered item with U+2028 after blanks', (n) => '1. ' + fill(' ', n) + 'x\u2028y'],
+    ['blanks under a line with a "|"', (n) => 'a|b\n' + fill(' ', n) + 'x'],
+    ['blanks after a "-" under a line with a "|"', (n) => 'a|b\n-' + fill(' ', n) + 'x'],
+    ['blanks under an item’s line with a "|"', (n) => '- a\n  b|\n' + fill(' ', n) + 'x'],
+    [
+      'a table with a header as long as the rest',
+      (n) => fill('|', n / 4) + '\n' + fill('|-', n / 4) + '|\n' + fill('|\n', n / 2),
+    ],
+    [
+      'a table of the most columns over one-character rows',
+      (n) => fill('|a', 128) + '|\n' + fill('|-', 128) + '|\n' + fill('|\n', n),
+    ],
+    ['an address before a run of dots', (n) => 'https://x' + fill('.', n) + 'a'],
+    ['an address before a run of "!"', (n) => 'https://' + fill('!', n) + 'a'],
+  ]
+  for (const [name, make] of shapes) {
+    test(`${name}: parsed in time`, () => {
+      for (const size of [4 * 1024, 100 * 1024]) {
+        const text = make(size)
+        const started = performance.now()
+        parseMarkdown(text)
+        parseMarkdownStreaming(emptyMarkdownStream(), text)
+        const ms = performance.now() - started
+        const bound = size > 4096 ? 2000 : 500
+        assert.ok(ms < bound, `${ms.toFixed(0)} ms for ${size} characters`)
+      }
+    })
+  }
+
+  test('a heading’s closing "#"s and blanks are taken off, those of its words are not', () => {
+    const words = (text: string) => {
+      const [b] = parseMarkdown(text)
+      assert.equal(b.t, 'h', JSON.stringify(text))
+      return b.t === 'h' ? b.c.map((r) => ('v' in r ? r.v : '')).join('') : ''
+    }
+    assert.equal(words('## Title ##  '), 'Title')
+    assert.equal(words('# a # b'), 'a # b')
+    assert.equal(words('# C# #'), 'C#')
+    assert.equal(words('###   ###'), '')
+    assert.equal(words('#\tTabbed\t'), 'Tabbed')
+    assert.equal(parseMarkdown('####### seven')[0].t, 'p')
+    assert.equal(parseMarkdown('#no')[0].t, 'p')
+  })
+
+  test('a bare address keeps what is inside it and drops the punctuation after it', () => {
+    const [link] = parseMarkdownInline('https://a.example/x.y!z?q=(1).').filter(
+      (r) => r.t === 'link',
+    )
+    assert.equal(link.t === 'link' && link.href, 'https://a.example/x.y!z?q=')
+    assert.equal(
+      parseMarkdownInline('(https://a.example/p."\')').find((r) => r.t === 'link')?.t,
+      'link',
+    )
+  })
+
+  test('a table needs a rule of as many cells as its header (GFM)', () => {
+    for (const text of ['a | b | c\n---|---\n1 | 2 | 3', 'a|b\n-|-|-\n1|2', '| a |\n|---|---|']) {
+      assert.ok(
+        parseMarkdown(text).every((b) => b.t !== 'table'),
+        JSON.stringify(text),
+      )
+    }
+    // A paragraph is not cut in two before a line that starts no table.
+    assert.deepEqual(
+      parseMarkdown('one\na | b\n---|---|---').map((b) => b.t),
+      ['p'],
+    )
+    assert.equal(parseMarkdown('a | b\n:--|--:\n1 | 2')[0].t, 'table')
+  })
+
+  test('a table has at most 64 columns; a wider one is text, nothing dropped', () => {
+    const table = (columns: number) =>
+      `|${'h|'.repeat(columns)}\n|${'-|'.repeat(columns)}\n|${'c|'.repeat(columns)}`
+    const [wide] = parseMarkdown(table(64))
+    assert.equal(wide.t === 'table' && wide.rows[0].length, 64)
+    const text = parseMarkdown(table(65))
+    assert.deepEqual(
+      text.map((b) => b.t),
+      ['p'],
+    )
+    assert.equal(text[0].t === 'p' && text[0].c.filter((r) => r.t === 'br').length, 2)
+  })
+
+  test('short rows are padded only as far as the text pays for: the rest is text', () => {
+    const rows = 20_000
+    const doc = `|${'h|'.repeat(64)}\n|${'-|'.repeat(64)}\n${'|x\n'.repeat(rows)}`
+    const blocks = parseMarkdown(doc)
+    const [table, rest] = blocks
+    assert.equal(table.t, 'table')
+    assert.equal(rest?.t, 'p')
+    if (table.t !== 'table' || rest?.t !== 'p') return
+    assert.ok(table.rows.every((r) => r.length === 64))
+    const cells = 64 * table.rows.length
+    assert.ok(cells < 4 * doc.length, `${cells} cells for ${doc.length} characters`)
+    // Every row is still there: in the table, or a line of the paragraph after it.
+    const lines = rest.c.filter((r) => r.t === 'br').length + 1
+    assert.equal(table.rows.length + lines, rows)
+    // An ordinary sparse table is padded as ever.
+    const sparse = parseMarkdown(`|${'h|'.repeat(8)}\n|${'-|'.repeat(8)}\n${'| x |\n'.repeat(500)}`)
+    assert.deepEqual(
+      sparse.map((b) => b.t === 'table' && b.rows.length),
+      [500],
+    )
+  })
+
+  test('emphasis nests no deeper than a renderer can walk; past it the marks are text', () => {
+    const depth = (runs: MarkdownInline[]): number =>
+      runs.reduce((d, r) => Math.max(d, 'c' in r ? 1 + depth(r.c) : 0), 0)
+    const n = 30_000
+    const runs = parseMarkdownInline('*a '.repeat(n) + 'x' + ' a*'.repeat(n))
+    let at = runs
+    let deepest = 0
+    for (let next; (next = at.find((r) => 'c' in r)) && 'c' in next; at = next.c) deepest++
+    assert.equal(deepest, 32)
+    assert.equal(depth(runs), 32)
+    // Every mark is still accounted for: the runs' words plus two marks per level are the text.
+    const words = (list: MarkdownInline[]): number =>
+      list.reduce((s, r) => s + ('c' in r ? 2 + words(r.c) : 'v' in r ? r.v.length : 0), 0)
+    assert.equal(words(runs), ('*a '.repeat(n) + 'x' + ' a*'.repeat(n)).length)
+    assert.equal(depth(parseMarkdownInline('***a*** and **b _c_**')), 2)
+  })
+
+  test('a line of very many runs is appended to an item, not spread into a call', () => {
+    const [list] = parseMarkdown('- a\n  ' + '*b* '.repeat(150_000))
+    assert.equal(list.t === 'list' && list.items[0].c.length > 250_000, true)
+  })
+})

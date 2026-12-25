@@ -121,7 +121,13 @@ const isWord = (c: string | undefined) => {
   return /[\p{L}\p{N}]/u.test(c)
 }
 const URL_START = /^https?:\/\//i
-const URL_TAIL = /[.,;:!?'")\]]+$/
+/** What a bare URL does not end with. Trimmed by hand: `[…]+$` tries every start of a long run. */
+const URL_TAIL = '.,;:!?\'")]'
+/**
+ * The deepest emphasis nests: far past any answer's, and what keeps the tree shallow enough for a
+ * renderer that walks it by recursion. Past it the markers are text.
+ */
+const EMPHASIS_NESTING_MAX = 32
 
 /**
  * For each position, where the next `ch` is at or after it (`text.length` when none): built in
@@ -132,6 +138,11 @@ const nextOf = (text: string, test: (code: number) => boolean): Int32Array => {
   next[text.length] = text.length
   for (let i = text.length - 1; i >= 0; i--) next[i] = test(text.charCodeAt(i)) ? i : next[i + 1]
   return next
+}
+
+/** `push(...more)` with any number of them: a spread is one argument each, and too many throw. */
+const append = <T>(out: T[], more: T[]) => {
+  for (const x of more) out.push(x)
 }
 
 const pushText = (out: MarkdownInline[], v: string) => {
@@ -325,7 +336,7 @@ export const parseMarkdownInline = (
           // A link whose address (or title) is still being written: its words, as they will
           // read - never its `](`, address or title.
           flush(plain, i)
-          tokens.push(...parseMarkdownInline(text.slice(i + 1, close), depth + 1, false, true))
+          append(tokens, parseMarkdownInline(text.slice(i + 1, close), depth + 1, false, true))
           i = plain = n
           continue
         }
@@ -338,7 +349,7 @@ export const parseMarkdownInline = (
           i = plain = i + 1
           continue
         }
-        tokens.push(...parseMarkdownInline(text.slice(i + 1, close), depth + 1))
+        append(tokens, parseMarkdownInline(text.slice(i + 1, close), depth + 1))
         i = plain = n
         continue
       }
@@ -358,7 +369,8 @@ export const parseMarkdownInline = (
           break
         }
       }
-      const url = text.slice(i, end).replace(URL_TAIL, '')
+      while (end > i && URL_TAIL.includes(text[end - 1])) end--
+      const url = text.slice(i, end)
       if (url.length > 8) {
         flush(plain, i)
         tokens.push({ t: 'link', href: url, c: [{ t: 'text', v: url }] })
@@ -443,7 +455,8 @@ export const parseMarkdownInline = (
       else frame.out.push(tok)
       return
     }
-    if (tok.match !== undefined && tok.match > idx) {
+    // (An opener past the bound is text, and so is its closer: no frame waits for it.)
+    if (tok.match !== undefined && tok.match > idx && frames.length <= EMPHASIS_NESTING_MAX) {
       const node = {
         t: tok.ch === '~' ? 'del' : tok.n === 2 ? 'strong' : 'em',
         c: [],
@@ -466,12 +479,35 @@ export const parseMarkdownInline = (
 // Any indentation: a model puts a code block under a list item with the item's indent (Gemini:
 // 8 spaces), and this scanner has no indented code blocks for it to be instead.
 const FENCE = /^([ \t]*)(`{3,}|~{3,})\s*([\w+#.-]*)/
-const HEADING = /^ {0,3}(#{1,6})\s+(.*?)\s*#*\s*$/
+// Each of these runs on every line of an answer: none may try a run of blanks or marks more than
+// once (`tests/markdown.test.ts`, "hostile shapes"). `s`: a line may hold U+2028, which `.` does
+// not take without it - the `\s+` before would then be tried at every length.
+/** A heading's start only: its end is trimmed by hand (`headingWords`). */
+const HEADING = /^ {0,3}(#{1,6})\s+/
 const HR = /^ {0,3}([-*_])(?:\s*\1){2,}\s*$/
-const BULLET = /^( *)([-*+])\s+(.*)$/
-const ORDERED = /^( *)(\d{1,9})[.)]\s+(.*)$/
-const QUOTE = /^ {0,3}>\s?(.*)$/
-const TABLE_RULE = /^\s*\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)*\|?\s*$/
+const BULLET = /^( *)([-*+])\s+(.*)$/s
+const ORDERED = /^( *)(\d{1,9})[.)]\s+(.*)$/s
+const QUOTE = /^ {0,3}>\s?(.*)$/s
+/** One cell of the rule line under a table's header. */
+const RULE_CELL = /^:?-+:?$/
+
+/** The most columns a table has: a wider header is text. */
+const TABLE_COLUMNS_MAX = 64
+/**
+ * The empty cells a table's short rows are padded with: this many, and four more for each
+ * character of its rows - far past any answer's, and what keeps the tree (and what a renderer
+ * makes of it) in proportion to the text.
+ */
+const TABLE_PADDING_FREE = 1024
+const TABLE_PADDING_PER_CHAR = 4
+
+/** A heading's words: without the blanks and the closing `#`s at its end. */
+const headingWords = (rest: string): string => {
+  const s = rest.trimEnd()
+  let end = s.length
+  while (end > 0 && s[end - 1] === '#') end--
+  return s.slice(0, end).trimEnd()
+}
 
 /**
  * The deepest a list nests (counting the quotes and lists around it): far past any answer's, and
@@ -505,6 +541,21 @@ const alignOf = (cell: string): MarkdownAlign => {
   return left && right ? 'center' : right ? 'right' : left ? 'left' : undefined
 }
 
+/**
+ * The header and alignment of the table that starts at `line`, if one does: the rule line under it
+ * has as many cells as the header (GFM).
+ */
+const tableStart = (
+  line: string,
+  next: string | undefined,
+): { head: string[]; align: MarkdownAlign[] } | undefined => {
+  if (next === undefined || !line.includes('|') || !next.includes('-')) return undefined
+  const rule = cells(next)
+  if (rule.length > TABLE_COLUMNS_MAX || !rule.every((c) => RULE_CELL.test(c))) return undefined
+  const head = cells(line)
+  return head.length === rule.length ? { head, align: rule.map(alignOf) } : undefined
+}
+
 const startsBlock = (line: string, next: string | undefined): boolean =>
   FENCE.test(line) ||
   HEADING.test(line) ||
@@ -512,7 +563,7 @@ const startsBlock = (line: string, next: string | undefined): boolean =>
   BULLET.test(line) ||
   ORDERED.test(line) ||
   QUOTE.test(line) ||
-  (line.includes('|') && next !== undefined && TABLE_RULE.test(next) && next.includes('-'))
+  tableStart(line, next) !== undefined
 
 /**
  * The blocks of a Markdown text. `streaming`: the text is an answer still being written, so
@@ -549,7 +600,7 @@ export const parseMarkdown = (text: string, depth = 0, streaming = false): Markd
       out.push({
         t: 'h',
         level: heading[1].length as 1 | 2 | 3 | 4 | 5 | 6,
-        c: parseMarkdownInline(heading[2], 0, last(i)),
+        c: parseMarkdownInline(headingWords(line.slice(heading[0].length)), 0, last(i)),
       })
       i++
       continue
@@ -568,19 +619,22 @@ export const parseMarkdown = (text: string, depth = 0, streaming = false): Markd
       })
       continue
     }
-    const next = lines[i + 1]
-    if (line.includes('|') && next !== undefined && TABLE_RULE.test(next) && next.includes('-')) {
-      const head = cells(line)
-      const align = cells(next).map(alignOf)
+    const table = tableStart(line, lines[i + 1])
+    if (table) {
+      const { head, align } = table
       i += 2
       const rows: MarkdownInline[][][] = []
+      let padding = TABLE_PADDING_FREE
       while (i < lines.length && lines[i].trim() && lines[i].includes('|')) {
         const row = cells(lines[i])
+        // Short by more cells than the table has left to pad: it ends here, the rest is text.
+        padding += TABLE_PADDING_PER_CHAR * lines[i].length - Math.max(0, head.length - row.length)
+        if (padding < 0) break
         // The cell being written is the last one that has anything in it.
         let open = -1
         if (last(i)) for (let k = 0; k < row.length; k++) if (row[k] !== '') open = k
         i++
-        rows.push(head.map((_, k) => parseMarkdownInline(row[k] ?? '', 0, k === open)))
+        rows.push(head.map((_, k) => (row[k] ? parseMarkdownInline(row[k], 0, k === open) : [])))
       }
       out.push({ t: 'table', align, head: head.map((h) => parseMarkdownInline(h)), rows })
       continue
@@ -636,7 +690,8 @@ export const parseMarkdown = (text: string, depth = 0, streaming = false): Markd
           list.items.length
         ) {
           const item = list.items[list.items.length - 1]
-          item.c.push({ t: 'br' }, ...parseMarkdownInline(l.trim(), 0, last(i)))
+          item.c.push({ t: 'br' })
+          append(item.c, parseMarkdownInline(l.trim(), 0, last(i)))
           i++
           continue
         }
