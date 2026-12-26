@@ -291,7 +291,7 @@ export const cutWhileReasoning = (
   stage: ThinkingStage,
   finishReason: string | undefined,
   usage: IUsage | undefined,
-  saidNothing = false,
+  reasoned = false,
 ): boolean =>
   observeReasoning(
     ctx.raw,
@@ -299,7 +299,7 @@ export const cutWhileReasoning = (
     capWindow(ctx, stage),
     finishReason,
     usage?.reasoningTokens,
-    saidNothing,
+    reasoned,
   )
 
 /**
@@ -331,12 +331,18 @@ export const withReasoningRoom = async <T extends { finishReason?: string; usage
     // The notice is read BEFORE the stage is marked: afterwards there is no cap to name.
     withCapHint(ctx, stage, err)
     const spent = usageOfError(err)
-    if (!cutWhileReasoning(ctx, stage, err.finishReason, spent)) throw err
+    // A cut call that produced no text reasoned, whatever its usage says (`observeReasoning`).
+    const reasoned = (err as { reasoned?: boolean }).reasoned === true || !err.text?.trim()
+    if (!cutWhileReasoning(ctx, stage, err.finishReason, spent, reasoned)) throw err
     return again(err.message, spent)
   }
   const spent = normalizeUsage(first.usage as Parameters<typeof normalizeUsage>[0])
   const notice = capNotice(ctx, stage, first.finishReason)
-  if (!cutWhileReasoning(ctx, stage, first.finishReason, spent)) return first
+  const { text, reasoningText } = first as { text?: unknown; reasoningText?: unknown }
+  const reasoned =
+    (typeof reasoningText === 'string' && reasoningText.length > 0) ||
+    (typeof text === 'string' && text.trim() === '')
+  if (!cutWhileReasoning(ctx, stage, first.finishReason, spent, reasoned)) return first
   return again(notice ?? `[${stage}] the model's output was cut off`, spent)
 }
 

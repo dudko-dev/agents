@@ -287,7 +287,16 @@ export const executeStep = async (
     // one the DEFAULT cap cut off before it wrote a word or called a tool did nothing, so it is
     // made once more, without the cap (`stageCall` leaves it out now).
     const silent = loop.text.trim() === '' && loop.toolCalls.length === 0
-    if (cutWhileReasoning(ctx, 'executor', loop.finishReason, loop.usage, silent) && silent) {
+    if (
+      cutWhileReasoning(
+        ctx,
+        'executor',
+        loop.finishReason,
+        loop.usage,
+        silent || loop.reasoned === true,
+      ) &&
+      silent
+    ) {
       const message = `${cut ?? "[executor] the model's output was cut off"} before it wrote anything: repeating the step without the default cap (this stage is not capped for this agent from now on)`
       ctx.log.warn(message)
       ctx.emit({ type: 'retry', phase: 'execute', attempt: 1, error: message })

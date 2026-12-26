@@ -417,7 +417,11 @@ export const tuneConfig = (
   const has = (o: object) => Object.keys(o).length > 0
   const compactionChanged =
     p.compaction === false || p.threshold !== undefined || input.summariser !== undefined
-  const limitsChanged = has(perCall) || p.maxTotalTokens !== undefined
+  // A person's own server may answer a call that asks for no limit with a small one of its own
+  // (256 tokens on some): a stage that thinks there gets the stage's largest default cap instead.
+  const ownServer =
+    picks !== undefined && STAGES.some((s) => isServerProvider(picks[STAGE_ROLE[s]].provider))
+  const limitsChanged = has(perCall) || p.maxTotalTokens !== undefined || ownServer
   const loop = {
     ...(p.maxPlanSteps !== undefined ? { maxPlanSteps: p.maxPlanSteps } : {}),
     ...(p.maxToolCalls !== undefined ? { maxToolCalls: p.maxToolCalls } : {}),
@@ -443,6 +447,7 @@ export const tuneConfig = (
         ? {
             limits: {
               ...config.limits,
+              ...(ownServer ? { whenThinking: 'ceiling' as const } : {}),
               ...(p.maxTotalTokens !== undefined ? { maxTotalTokens: p.maxTotalTokens } : {}),
               ...(has(perCall) ? { perCall: { ...config.limits?.perCall, ...perCall } } : {}),
             },

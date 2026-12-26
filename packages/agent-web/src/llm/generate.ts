@@ -76,6 +76,8 @@ export interface StructuredResult<OBJECT> {
   object: OBJECT
   /** The raw text the object was parsed from. */
   text: string
+  /** The reasoning the answer carried, when the provider returns it. */
+  reasoningText?: string
   usage: TextResult['usage']
   finishReason: TextResult['finishReason']
   warnings: TextResult['warnings']
@@ -113,18 +115,23 @@ export const generateStructured = async <OBJECT>(
   } catch (err) {
     // The model stopped without any text (cut off inside its reasoning, a content filter): the
     // SDK has nothing to parse and throws an error that knows neither the usage nor the reason.
-    throw new NoObjectGeneratedError({
-      message: 'No object generated: the model did not return a response.',
-      cause: err instanceof Error ? err : undefined,
-      text: result.text,
-      response: result.response,
-      usage: result.usage,
-      finishReason: result.finishReason,
-    })
+    throw Object.assign(
+      new NoObjectGeneratedError({
+        message: 'No object generated: the model did not return a response.',
+        cause: err instanceof Error ? err : undefined,
+        text: result.text,
+        response: result.response,
+        usage: result.usage,
+        finishReason: result.finishReason,
+      }),
+      // Read by `withReasoningRoom`: the answer carried reasoning the usage may not count.
+      { reasoned: Boolean(result.reasoningText) },
+    )
   }
   return {
     object,
     text: result.text,
+    reasoningText: result.reasoningText,
     usage: result.usage,
     finishReason: result.finishReason,
     warnings: result.warnings,

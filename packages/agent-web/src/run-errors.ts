@@ -26,6 +26,8 @@ const CONTEXT_RE =
 // `outputCapNotice` (config.ts): the default cap (a share of the window), or the host's.
 const CAP_DEFAULT_RE =
   /^\[(planner|synthesizer|executor)\] the model's output was cut off at (\d+) tokens, the default cap for this stage \(a share of the (\d+)-token window\)/
+const CAP_THINK_RE =
+  /^\[(planner|synthesizer|executor)\] the model's output was cut off at (\d+) tokens, the cap for a stage that thinks/
 const CAP_SET_RE =
   /^\[(planner|synthesizer|executor)\] the model's output was cut off at limits\.perCall\.\w+ \((\d+) tokens\)/
 // planner.ts / synthesizer.ts / runner.ts: cut off with no cap of the core's, or no text at all.
@@ -65,6 +67,9 @@ export const runErrorOf = (err: unknown): RunErrorInfo | undefined => {
       capTokens: Number(byDefault[2]),
       windowTokens: Number(byDefault[3]),
     }
+  const byThinking = CAP_THINK_RE.exec(text)
+  if (byThinking)
+    return { kind: kindOf(byThinking[1]), cut: true, capTokens: Number(byThinking[2]) }
   const bySetting = CAP_SET_RE.exec(text)
   if (bySetting) return { kind: kindOf(bySetting[1]), cut: true, capTokens: Number(bySetting[2]) }
   const cut = CUT_RE.exec(text)
