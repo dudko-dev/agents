@@ -690,6 +690,10 @@ test('guard: a second change to a file under review is refused; the first is wri
   })
   const run = chat.run('Change it twice')
   await until(() => pending(chat).length === 1 && ed.reviews.length === 1, 'the first asked')
+  // The second call runs beside the first and may come later. Answered before it came, the first is
+  // no longer under review, and the second is asked in its turn: wait for its refusal.
+  const calling = () => chat.getSnapshot().steps.flatMap((s) => s.toolCalls)
+  await until(() => calling().some((c) => c.status === 'done'), 'the second refused')
   ed.reviews[0]!.text = 'export const a = 2 // kept by the person\n'
   chat.approve(pending(chat)[0]!.id)
   await run
