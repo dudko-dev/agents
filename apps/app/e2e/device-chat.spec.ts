@@ -721,20 +721,28 @@ const scriptedWorkerEverywhere = (context: BrowserContext) =>
 
 /** The page's own files that start the chat: lazy, and kept with its worker (`plan.deviceChat`). */
 const PAGE_FILES = /\/assets\/(device-chat|gpu|client)-[\w-]+\.js$/
-/** The chat's page files in the app's shell, by name without the hash (read again over a reload). */
-const pageFilesKept = (page: Page) =>
+/**
+ * The chat's page files in the app's caches, by name without the hash (read again over a reload).
+ * A file of the shell itself (`precache`) is none of them, whatever the bundler named it: a chunk
+ * shared by the app's screens may be called `client` too.
+ */
+const pageFilesKept = (page: Page, precache: readonly string[]) =>
   page
-    .evaluate(async (files) => {
-      const out = new Set<string>()
-      for (const name of await caches.keys()) {
-        if (!name.startsWith('agent-app-shell-')) continue
-        for (const r of await (await caches.open(name)).keys()) {
-          const file = new RegExp(files).exec(r.url)
-          if (file) out.add(file[1]!)
+    .evaluate(
+      async ([files, shell]) => {
+        const out = new Set<string>()
+        for (const name of await caches.keys()) {
+          if (!name.startsWith('agent-app-shell-')) continue
+          for (const r of await (await caches.open(name)).keys()) {
+            if (shell.includes(new URL(r.url).pathname)) continue
+            const file = new RegExp(files).exec(r.url)
+            if (file) out.add(file[1]!)
+          }
         }
-      }
-      return [...out].sort()
-    }, PAGE_FILES.source)
+        return [...out].sort()
+      },
+      [PAGE_FILES.source, precache] as const,
+    )
     .catch(() => ['(reloading)'])
 
 test.describe('offline, after the app is updated', () => {
@@ -802,7 +810,7 @@ test.describe('offline, after the app is updated', () => {
       await expect(page.locator('.awr-status--ready')).toBeVisible()
       // The new version kept the chat's worker at its install, because a model is on the device.
       expect(await workerKeptIn()).toEqual([`agent-app-shell-${NEXT}`])
-      expect(await pageFilesKept(page)).toEqual(['client', 'device-chat', 'gpu'])
+      expect(await pageFilesKept(page, update.precache)).toEqual(['client', 'device-chat', 'gpu'])
 
       // Offline: the app starts again from its cache, the chat's worker too, and the model answers.
       const worker: { url: string; sw: boolean }[] = []
@@ -832,7 +840,7 @@ test.describe('offline, after the app is updated', () => {
       await toDelete.getByRole('button', { name: 'Delete the model' }).click()
       await toDelete.getByTestId('device-delete-confirm').click()
       await expect.poll(workerKeptIn).toEqual([])
-      await expect.poll(() => pageFilesKept(page)).toEqual([])
+      await expect.poll(() => pageFilesKept(page, update.precache)).toEqual([])
       // And nothing of the shell with them, the `run_js` sandbox every agent starts with included.
       expect(update.precache.some((u) => /\/assets\/sandbox-[\w-]+\.js$/.test(u))).toBe(true)
       expect(
