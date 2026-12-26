@@ -5,9 +5,9 @@ name: CI
 #  - full: a pull request of a `batch/**` branch or with the label `full-ci`, the merge queue, a
 #    push to main and a run by hand.
 # Two stages in a pull request and the merge queue: the gate (the jobs "Gate (...)"), and every
-# other job only after it is green. The first job that fails there cancels the run (pull requests
-# of this repository and the merge queue). A push to main and a run by hand have no gate and
-# cancel nothing.
+# other job only after it is green. At the light level the first job that fails there cancels the
+# run (pull requests of this repository). A full run goes to its end, so that it shows every
+# failure at once; a push to main and a run by hand have no gate either.
 # "CI result" is the one check to require: it fails unless every job that had to run succeeded.
 on:
   pull_request:
@@ -181,7 +181,7 @@ jobs:
     # minutes more than the JavaScript alone.
     timeout-minutes: 25
     strategy:
-      fail-fast: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
+      fail-fast: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'batch/') && !contains(github.event.pull_request.labels.*.name, 'full-ci') }}
       matrix:
         node-version: ${{ fromJSON(needs.changes.outputs.node || '["24"]') }}
     steps:
@@ -209,8 +209,8 @@ jobs:
       - if: matrix.node-version == '22'
         working-directory: packages/agent
         run: node --experimental-strip-types --test tests/store-sqlite-*.test.ts
-      # A failed job stops the run: nothing more is spent on what is known to be red.
-      - if: failure() && (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+      # At the light level a failed job stops the run; a full run shows every failure.
+      - if: failure() && (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'batch/') && !contains(github.event.pull_request.labels.*.name, 'full-ci') && github.event.pull_request.head.repo.full_name == github.repository)
         uses: ./.github/actions/stop-run
 
   # The site, on Node 24, after a gate that leaves it out: its build compiles the Flutter app.
@@ -237,8 +237,8 @@ jobs:
       - uses: ./.github/actions/flutter-sdk
       - run: pnpm install --frozen-lockfile
       - run: pnpm nx run-many -t typecheck format:check build test -p site
-      # A failed job stops the run: nothing more is spent on what is known to be red.
-      - if: failure() && (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+      # At the light level a failed job stops the run; a full run shows every failure.
+      - if: failure() && (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'batch/') && !contains(github.event.pull_request.labels.*.name, 'full-ci') && github.event.pull_request.head.repo.full_name == github.repository)
         uses: ./.github/actions/stop-run
 
   # The browser suites run as jobs side by side: in one job they took ~20 minutes and the job's
@@ -259,7 +259,7 @@ jobs:
       actions: write # the last step only
     timeout-minutes: 20
     strategy:
-      fail-fast: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
+      fail-fast: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'batch/') && !contains(github.event.pull_request.labels.*.name, 'full-ci') }}
       matrix:
         shard: [1, 2, 3]
     steps:
@@ -286,8 +286,8 @@ jobs:
           name: playwright-traces-demo-${{ matrix.shard }}
           path: packages/agent-web-react/test-results/
           retention-days: 7
-      # A failed job stops the run: nothing more is spent on what is known to be red.
-      - if: failure() && (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+      # At the light level a failed job stops the run; a full run shows every failure.
+      - if: failure() && (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'batch/') && !contains(github.event.pull_request.labels.*.name, 'full-ci') && github.event.pull_request.head.repo.full_name == github.repository)
         uses: ./.github/actions/stop-run
 
   e2e-element:
@@ -327,8 +327,8 @@ jobs:
             packages/agent-web-element/test-results/
             packages/agent-web-vue/test-results/
           retention-days: 7
-      # A failed job stops the run: nothing more is spent on what is known to be red.
-      - if: failure() && (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+      # At the light level a failed job stops the run; a full run shows every failure.
+      - if: failure() && (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'batch/') && !contains(github.event.pull_request.labels.*.name, 'full-ci') && github.event.pull_request.head.repo.full_name == github.repository)
         uses: ./.github/actions/stop-run
 
   e2e-chrome:
@@ -377,8 +377,8 @@ jobs:
           name: playwright-traces-chrome
           path: apps/chrome/test-results/
           retention-days: 7
-      # A failed job stops the run: nothing more is spent on what is known to be red.
-      - if: failure() && (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+      # At the light level a failed job stops the run; a full run shows every failure.
+      - if: failure() && (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'batch/') && !contains(github.event.pull_request.labels.*.name, 'full-ci') && github.event.pull_request.head.repo.full_name == github.repository)
         uses: ./.github/actions/stop-run
   e2e-vscode:
     name: VS Code extension
@@ -423,8 +423,8 @@ jobs:
           name: playwright-traces-vscode
           path: apps/vscode/test-results/
           retention-days: 7
-      # A failed job stops the run: nothing more is spent on what is known to be red.
-      - if: failure() && (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+      # At the light level a failed job stops the run; a full run shows every failure.
+      - if: failure() && (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'batch/') && !contains(github.event.pull_request.labels.*.name, 'full-ci') && github.event.pull_request.head.repo.full_name == github.repository)
         uses: ./.github/actions/stop-run
 
   e2e-site-widget:
@@ -464,8 +464,8 @@ jobs:
           name: playwright-traces-site-widget
           path: apps/site/test-results/
           retention-days: 7
-      # A failed job stops the run: nothing more is spent on what is known to be red.
-      - if: failure() && (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+      # At the light level a failed job stops the run; a full run shows every failure.
+      - if: failure() && (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'batch/') && !contains(github.event.pull_request.labels.*.name, 'full-ci') && github.event.pull_request.head.repo.full_name == github.repository)
         uses: ./.github/actions/stop-run
 
   e2e-studio:
@@ -503,8 +503,8 @@ jobs:
           name: playwright-traces-studio
           path: apps/studio/test-results/
           retention-days: 7
-      # A failed job stops the run: nothing more is spent on what is known to be red.
-      - if: failure() && (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+      # At the light level a failed job stops the run; a full run shows every failure.
+      - if: failure() && (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'batch/') && !contains(github.event.pull_request.labels.*.name, 'full-ci') && github.event.pull_request.head.repo.full_name == github.repository)
         uses: ./.github/actions/stop-run
 
   e2e-angular:
@@ -539,8 +539,8 @@ jobs:
           name: playwright-traces-angular
           path: packages/agent-web-angular/test-results/
           retention-days: 7
-      # A failed job stops the run: nothing more is spent on what is known to be red.
-      - if: failure() && (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+      # At the light level a failed job stops the run; a full run shows every failure.
+      - if: failure() && (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'batch/') && !contains(github.event.pull_request.labels.*.name, 'full-ci') && github.event.pull_request.head.repo.full_name == github.repository)
         uses: ./.github/actions/stop-run
 
   e2e-svelte:
@@ -575,8 +575,8 @@ jobs:
           name: playwright-traces-svelte
           path: packages/agent-web-svelte/test-results/
           retention-days: 7
-      # A failed job stops the run: nothing more is spent on what is known to be red.
-      - if: failure() && (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+      # At the light level a failed job stops the run; a full run shows every failure.
+      - if: failure() && (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'batch/') && !contains(github.event.pull_request.labels.*.name, 'full-ci') && github.event.pull_request.head.repo.full_name == github.repository)
         uses: ./.github/actions/stop-run
 
   e2e-app:
@@ -591,7 +591,7 @@ jobs:
       actions: write # the last step only
     timeout-minutes: 20
     strategy:
-      fail-fast: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
+      fail-fast: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'batch/') && !contains(github.event.pull_request.labels.*.name, 'full-ci') }}
       matrix:
         shard: [1, 2, 3, 4, 5]
     steps:
@@ -618,8 +618,8 @@ jobs:
           name: playwright-traces-app-${{ matrix.shard }}
           path: apps/app/test-results/
           retention-days: 7
-      # A failed job stops the run: nothing more is spent on what is known to be red.
-      - if: failure() && (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+      # At the light level a failed job stops the run; a full run shows every failure.
+      - if: failure() && (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'batch/') && !contains(github.event.pull_request.labels.*.name, 'full-ci') && github.event.pull_request.head.repo.full_name == github.repository)
         uses: ./.github/actions/stop-run
 
   # The app built WITH the storage switch, as it is released: the move from what a release before
@@ -687,8 +687,8 @@ jobs:
           name: playwright-traces-app-switch
           path: apps/app/test-results/
           retention-days: 7
-      # A failed job stops the run: nothing more is spent on what is known to be red.
-      - if: failure() && (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+      # At the light level a failed job stops the run; a full run shows every failure.
+      - if: failure() && (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'batch/') && !contains(github.event.pull_request.labels.*.name, 'full-ci') && github.event.pull_request.head.repo.full_name == github.repository)
         uses: ./.github/actions/stop-run
 
   # The move in the other two engines, at the full level and when what it depends on changed: the
@@ -706,7 +706,7 @@ jobs:
       actions: write # the last step only
     timeout-minutes: 30
     strategy:
-      fail-fast: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
+      fail-fast: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'batch/') && !contains(github.event.pull_request.labels.*.name, 'full-ci') }}
       matrix:
         browser: [firefox, webkit]
     steps:
@@ -750,8 +750,8 @@ jobs:
           name: playwright-traces-move-${{ matrix.browser }}
           path: apps/app/test-results/
           retention-days: 7
-      # A failed job stops the run: nothing more is spent on what is known to be red.
-      - if: failure() && (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+      # At the light level a failed job stops the run; a full run shows every failure.
+      - if: failure() && (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'batch/') && !contains(github.event.pull_request.labels.*.name, 'full-ci') && github.event.pull_request.head.repo.full_name == github.repository)
         uses: ./.github/actions/stop-run
 
   e2e-site:
@@ -766,7 +766,7 @@ jobs:
       actions: write # the last step only
     timeout-minutes: 25
     strategy:
-      fail-fast: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
+      fail-fast: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'batch/') && !contains(github.event.pull_request.labels.*.name, 'full-ci') }}
       matrix:
         shard: [1, 2, 3, 4, 5]
     steps:
@@ -794,8 +794,8 @@ jobs:
           name: playwright-traces-site-${{ matrix.shard }}
           path: apps/app/test-results/
           retention-days: 7
-      # A failed job stops the run: nothing more is spent on what is known to be red.
-      - if: failure() && (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+      # At the light level a failed job stops the run; a full run shows every failure.
+      - if: failure() && (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'batch/') && !contains(github.event.pull_request.labels.*.name, 'full-ci') && github.event.pull_request.head.repo.full_name == github.repository)
         uses: ./.github/actions/stop-run
 
   # The Dart port of the core (packages/agent-dart: pure Dart, no Flutter): analyze, format, its
@@ -828,8 +828,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm nx run-many -t dart:analyze dart:format-check dart:gen-check dart:test -p agent-dart --parallel=1
       - run: pnpm nx run agent-dart:dart:conformance
-      # A failed job stops the run: nothing more is spent on what is known to be red.
-      - if: failure() && (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+      # At the light level a failed job stops the run; a full run shows every failure.
+      - if: failure() && (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'batch/') && !contains(github.event.pull_request.labels.*.name, 'full-ci') && github.event.pull_request.head.repo.full_name == github.repository)
         uses: ./.github/actions/stop-run
 
   # The storage contract in Dart, in two packages. packages/agent-store-dart (`dudko_agent_store`) is
@@ -871,8 +871,8 @@ jobs:
       - run: node --experimental-strip-types --disable-warning=ExperimentalWarning --test --test-timeout=300000 packages/agent/tests/store-sqlite-dart.test.ts
         env:
           AGENT_STORE_DART: dart
-      # A failed job stops the run: nothing more is spent on what is known to be red.
-      - if: failure() && (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+      # At the light level a failed job stops the run; a full run shows every failure.
+      - if: failure() && (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'batch/') && !contains(github.event.pull_request.labels.*.name, 'full-ci') && github.event.pull_request.head.repo.full_name == github.repository)
         uses: ./.github/actions/stop-run
 
   # The IndexedDB store (packages/agent-store-indexeddb-dart: the storage contract in the browser).
@@ -908,8 +908,8 @@ jobs:
       - name: Install Chromium
         run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && pnpm --filter @dudko.dev/agent-web-react exec playwright install --with-deps chromium
       - run: pnpm nx run-many -t dart:analyze dart:format-check dart:test dart:test-wasm -p agent-store-indexeddb-dart --parallel=1
-      # A failed job stops the run: nothing more is spent on what is known to be red.
-      - if: failure() && (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+      # At the light level a failed job stops the run; a full run shows every failure.
+      - if: failure() && (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'batch/') && !contains(github.event.pull_request.labels.*.name, 'full-ci') && github.event.pull_request.head.repo.full_name == github.repository)
         uses: ./.github/actions/stop-run
 
   # The IndexedDB store in TypeScript (packages/agent-store-indexeddb: the storage contract in the
@@ -944,8 +944,8 @@ jobs:
         run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && pnpm --filter @dudko.dev/agent-store-indexeddb exec playwright install --with-deps chromium
       - run: pnpm --filter @dudko.dev/agent-store-indexeddb run schema:check
       - run: pnpm nx run @dudko.dev/agent-store-indexeddb:test:e2e
-      # A failed job stops the run: nothing more is spent on what is known to be red.
-      - if: failure() && (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+      # At the light level a failed job stops the run; a full run shows every failure.
+      - if: failure() && (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'batch/') && !contains(github.event.pull_request.labels.*.name, 'full-ci') && github.event.pull_request.head.repo.full_name == github.repository)
         uses: ./.github/actions/stop-run
 
   # The Rust port of the core (packages/agent-rust: the crate `dudko-agent`): clippy with warnings
@@ -1029,8 +1029,8 @@ jobs:
             ~/.cargo/git/db
             packages/agent-rust/target
           key: ${{ steps.cargo-cache.outputs.cache-primary-key }}
-      # A failed job stops the run: nothing more is spent on what is known to be red.
-      - if: failure() && (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+      # At the light level a failed job stops the run; a full run shows every failure.
+      - if: failure() && (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'batch/') && !contains(github.event.pull_request.labels.*.name, 'full-ci') && github.event.pull_request.head.repo.full_name == github.repository)
         uses: ./.github/actions/stop-run
 
   # The Flutter package (packages/agent-flutter: `dudko_agent_flutter`, on the Dart core): analyze,
@@ -1054,7 +1054,7 @@ jobs:
       actions: write # the last step only
     timeout-minutes: 35
     strategy:
-      fail-fast: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
+      fail-fast: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'batch/') && !contains(github.event.pull_request.labels.*.name, 'full-ci') }}
       matrix:
         # `all` (the full level) is every step below. The light level splits it by what changed,
         # `package` and / or `app`, and leaves the app's web run and both builds to the full one.
@@ -1102,8 +1102,8 @@ jobs:
         run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && sudo apt-get update -q && sudo apt-get install -y -q clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev libwebkit2gtk-4.1-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
       - if: matrix.part == 'all'
         run: pnpm nx run app-flutter:flutter:build-linux
-      # A failed job stops the run: nothing more is spent on what is known to be red.
-      - if: failure() && (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+      # At the light level a failed job stops the run; a full run shows every failure.
+      - if: failure() && (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'batch/') && !contains(github.event.pull_request.labels.*.name, 'full-ci') && github.event.pull_request.head.repo.full_name == github.repository)
         uses: ./.github/actions/stop-run
 
   # The workflows of other files (ci-scope.mjs `CALLED` says when): the examples, the Dart engines,
@@ -1213,7 +1213,7 @@ jobs:
     needs: [swarm, swarm-aws, swarm-gcp, swarm-cloudflare, pipelines, support-cloudflare]
     if: >-
       !cancelled() && contains(needs.*.result, 'failure') &&
-      (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+      (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'batch/') && !contains(github.event.pull_request.labels.*.name, 'full-ci') && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -1230,7 +1230,7 @@ jobs:
     needs: [dart-quickjs, dart-sqlite, flutter-on-device, live-model]
     if: >-
       !cancelled() && contains(needs.*.result, 'failure') &&
-      (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+      (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'batch/') && !contains(github.event.pull_request.labels.*.name, 'full-ci') && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -1247,7 +1247,7 @@ jobs:
     needs: [flutter-platforms, dart-store-platforms]
     if: >-
       !cancelled() && contains(needs.*.result, 'failure') &&
-      (github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)
+      (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'batch/') && !contains(github.event.pull_request.labels.*.name, 'full-ci') && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

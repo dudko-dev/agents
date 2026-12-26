@@ -12,8 +12,8 @@ several tasks:  feature branches 1..N ──> batch/<name> ──> main ──> 
 
 - A feature pull request gets the **light** CI run: a quick answer to "is it broken".
 - Every pull request run goes in two stages: the gate (typecheck, format, build, unit tests of what
-  changed), and the rest only when the gate is green. The first job that fails after it cancels the
-  run.
+  changed), and the rest only when the gate is green. At the light level the first job that fails after it cancels
+  the run; a full run goes to its end and shows every failure.
 - What goes into `main` has had one **full** run: with the label `full-ci` (one task) or on the
   batch (several).
 - The site is deployed from `main` on every merge. There is no release branch: what is merged is
@@ -80,9 +80,10 @@ Start it in the background right after the push (after adding `full-ci`, the lab
 run of the same commit). **It never waits longer than it has to:**
 
 - It looks every 30 seconds and ends at the **first** real failure, naming the job that failed and
-  not the ones cancelled with it. A stopped run reads "cancelled" all over on GitHub, the failed job
-  too: do not judge it by the list of checks. Waiting for a run that has already failed wastes an
-  hour.
+  not the ones cancelled with it. A stopped light run reads "cancelled" all over on GitHub, the
+  failed job too: do not judge it by the list of checks, find the job with a failed step and read
+  its log before any re-run. A full run goes on after a failure: start on the first one at once,
+  and before you push read every failed job of the run, so that one push answers them all.
 - It ends green only when `CI result` succeeded and nothing else of the commit is unfinished. While
   the gate runs, the later jobs are not there at all: no check list is complete before that.
 - A job that no runner took is run again as soon as its workflow has ended, up to 10 times (CI
@@ -95,8 +96,7 @@ One watcher per head commit. After a new push the old one is stopped and a new o
 
 - **A failure:** read that job's log at once. Find the cause; a re-run is an answer only for a job
   that died before its tests began (no runner, a failed download).
-- **In a batch:** a red run has cancelled itself, so look for the same fault elsewhere before you
-  push: fix it in one commit on the batch and run the failed job's tests locally first, since every
+- **In a batch:** read every failed job of the run before you push, not only the first: fix it in one commit on the batch and run the failed job's tests locally first, since every
   push is a new full run. If the fault belongs to one pull request and is not quick to fix, build
   the batch again without it.
 - **A flaky test** that passed on a retry does not hold the merge up, but look at why: a test that
