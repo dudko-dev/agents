@@ -2083,6 +2083,36 @@ void main() {
     expect(h.config.toolMode, isNull);
   });
 
+  testWidgets('your own server: a thinking stage gets a cap there, on no other provider', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    await tester.runAsync(
+      () => SettingsStore(SembastRecords.main(h.db)).saveModel(
+        const ModelChoice(
+          servers: [
+            OwnServer(id: 'main', name: 'Home', url: 'http://127.0.0.1:9/v1', model: 'qwen3:8b'),
+          ],
+        ),
+      ),
+    );
+    await pumpApp(tester, h);
+    expect(h.config.limits?.whenThinking, isNull);
+    final own = chatOf(
+      tester,
+    ).model!.options.firstWhere((o) => parseQuickId(o.id)?.choice?.provider == 'local:main');
+    chatOf(tester).model!.onSelect!(own.id);
+    await settle(tester);
+    expect((h.config.model as ProviderModelSpec).baseURL, 'http://127.0.0.1:9/v1');
+    expect(h.config.limits?.whenThinking, 'ceiling');
+    final one = chatOf(
+      tester,
+    ).model!.options.firstWhere((o) => parseQuickId(o.id)?.choice?.provider == 'google');
+    chatOf(tester).model!.onSelect!(one.id);
+    await settle(tester);
+    expect(h.config.limits?.whenThinking, isNull);
+  });
+
   testWidgets('a region: Qwen\'s key and calls go to the region chosen', (tester) async {
     // Qwen alone (with a second provider, Auto across may pick the other's models).
     final h = await harness(tester, googleKey: false);
