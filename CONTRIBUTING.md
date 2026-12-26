@@ -58,17 +58,17 @@ agents), with a watcher for a run.
 1. **The gate**: typecheck, format check, build and unit tests of what the change affects, on Node
    24, without the site; for Dart and Flutter also format and analyze and the quick tests, and for
    Rust format, clippy and the unit tests, each only where touched.
-2. **Everything else**, only when the gate is green. The first job that fails here cancels the run:
-   nothing more is spent on what is known to be red. (A failed job of another workflow file does it
-   once its group of workflows has ended.) Pull requests from forks cancel nothing: their token may
-   not.
+2. **Everything else**, only when the gate is green. At the light level the first job that fails
+   here cancels the run: nothing more is spent on what is known to be red. (A failed job of another
+   workflow file does it once its group of workflows has ended.) Pull requests from forks cancel
+   nothing: their token may not.
 
-A push to `main` and a run by hand have no gate and cancel nothing: there the whole picture is
-wanted.
+A full run goes to its end whatever fails: it is the run before a merge, and one run has to show
+every failure, not one for each push. A push to `main` and a run by hand have no gate either.
 
 - `CI result` is the one check that stands for a run: it fails unless every job that had to run
   succeeded. Its summary names the level.
-- A run stopped by a failed job reads "cancelled", not "failed", all over, `CI result` too (which
+- A light run stopped by a failed job reads "cancelled", not "failed", all over, `CI result` too (which
   no rule counts as passed). The annotation "The run is stopped" names the job; its failed step is
   red. A failed gate reads "failed" as usual.
 - **A green light run is not the whole suite.** It has no macOS or Windows build, no Firefox or

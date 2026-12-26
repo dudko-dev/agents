@@ -383,8 +383,9 @@ const jobsOf = (text) => {
     }),
   )
 }
-const SAME_REPO =
-  "(github.event_name == 'merge_group' || github.event.pull_request.head.repo.full_name == github.repository)"
+const LIGHT_RUN =
+  "github.event_name == 'pull_request' && !startsWith(github.head_ref, 'batch/') && !contains(github.event.pull_request.labels.*.name, 'full-ci')"
+const SAME_REPO = `(${LIGHT_RUN} && github.event.pull_request.head.repo.full_name == github.repository)`
 const planned = [
   ...GATES,
   'checks',
@@ -421,7 +422,7 @@ test('guard: two stages - nothing but the gate starts before the gate is green',
     assert.ok(jobs[id].includes(`${stage2}      ${inPlan(id)}`), id)
 })
 
-test('guard: the first failed job stops the run, on a pull request of this repository only', () => {
+test('guard: at the light level the first failed job stops the run, on a pull request of this repository only; a full run goes to its end', () => {
   const jobs = jobsOf(workflow('ci.yml'))
   const own = planned.filter((id) => !GATES.includes(id) && !CALLED[id])
   for (const id of own) {
@@ -430,13 +431,9 @@ test('guard: the first failed job stops the run, on a pull request of this repos
     assert.ok(block.includes('          persist-credentials: false\n'), id)
     const last = `      - if: failure() && ${SAME_REPO}\n        uses: ./.github/actions/stop-run`
     assert.equal(block.trimEnd().endsWith(last), true, id)
-    // In a matrix the others stop with the first too; a push to main keeps them all.
+    // In a matrix the others stop with the first too; a full run keeps them all.
     if (block.includes('      matrix:\n'))
-      assert.match(
-        block,
-        /^ {6}fail-fast: \$\{\{ github\.event_name == 'pull_request' \|\| github\.event_name == 'merge_group' \}\}$/m,
-        id,
-      )
+      assert.ok(block.includes(`      fail-fast: \${{ ${LIGHT_RUN} }}\n`), id)
   }
   // A called workflow has no right to cancel: a job beside them does, one for each group.
   const stops = Object.keys(jobs).filter((id) => id.startsWith('stop-'))
