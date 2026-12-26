@@ -2,6 +2,7 @@ import type { ReplanTrigger } from '../config.js'
 import { contextOverflowOf } from '../context-window.js'
 import { runToolLoop } from '../llm/tool-loop.js'
 import { timeoutSignal } from '../llm/util.js'
+import { addUsage } from './loop-types.js'
 import { renderActiveSkills, renderSkillIndex } from '../skills.js'
 import { WEB_FETCH_TOOL } from '../tools/egress.js'
 import { renderCatalog } from '../tools/prompted.js'
@@ -206,86 +207,109 @@ export const executeStep = async (
         pictures.readsImages(ctx.executorModel),
       )
   }
-  const loop = await runToolLoop(ctx.executorModel, {
-    ...(pictures?.desk.open ? { pictures: pictures.desk } : {}),
-    mode: ctx.executorMode,
-    ...stageCall(ctx, 'executor', parts.system),
-    ...promptFor(ctx, prompt),
-    tools: ctx.tools,
-    // In search mode the active set grows while the step runs.
-    activeTools: searchMode
-      ? () => [...new Set([...(initial ?? []), ...(ctx.discovered?.() ?? [])])]
-      : initial,
-    describeTools: (names) => catalogFor(ctx, names),
-    maxSteps: ctx.config.maxStepsPerTask,
-    shouldStop: ctx.overBudget,
-    ...(ctx.takeRoundUpdates ? { takeUpdates: ctx.takeRoundUpdates } : {}),
-    temperature: ctx.config.temperature,
-    abortSignal: deadline.signal,
-    caching: ctx.caching,
-    ...(ctx.config.compaction.clearToolResultsAfterTokens > 0
-      ? {
-          clearToolResults: {
-            triggerTokens: ctx.config.compaction.clearToolResultsAfterTokens,
-            keep: ctx.config.compaction.keepToolResults,
-          },
-        }
-      : {}),
-    callbacks: {
-      onToolResultsCleared: (info) => {
-        ctx.log.info(`cleared ${info.cleared} stale tool result(s) from the step's context`)
-        ctx.emit({
-          type: 'context.compacted',
-          scope: 'tool-results',
-          beforeTokens: info.beforeTokens,
-          afterTokens: info.afterTokens,
-        })
+  const once = () =>
+    runToolLoop(ctx.executorModel, {
+      ...(pictures?.desk.open ? { pictures: pictures.desk } : {}),
+      mode: ctx.executorMode,
+      ...stageCall(ctx, 'executor', parts.system),
+      ...promptFor(ctx, prompt),
+      tools: ctx.tools,
+      // In search mode the active set grows while the step runs.
+      activeTools: searchMode
+        ? () => [...new Set([...(initial ?? []), ...(ctx.discovered?.() ?? [])])]
+        : initial,
+      describeTools: (names) => catalogFor(ctx, names),
+      maxSteps: ctx.config.maxStepsPerTask,
+      shouldStop: ctx.overBudget,
+      ...(ctx.takeRoundUpdates ? { takeUpdates: ctx.takeRoundUpdates } : {}),
+      temperature: ctx.config.temperature,
+      abortSignal: deadline.signal,
+      caching: ctx.caching,
+      ...(ctx.config.compaction.clearToolResultsAfterTokens > 0
+        ? {
+            clearToolResults: {
+              triggerTokens: ctx.config.compaction.clearToolResultsAfterTokens,
+              keep: ctx.config.compaction.keepToolResults,
+            },
+          }
+        : {}),
+      callbacks: {
+        onToolResultsCleared: (info) => {
+          ctx.log.info(`cleared ${info.cleared} stale tool result(s) from the step's context`)
+          ctx.emit({
+            type: 'context.compacted',
+            scope: 'tool-results',
+            beforeTokens: info.beforeTokens,
+            afterTokens: info.afterTokens,
+          })
+        },
+        onThinkingDropped: (info) =>
+          ctx.log.info(
+            `dropped the signed thinking of ${info.messages} earlier message(s): the step's history was edited before them`,
+          ),
+        onTextDelta: (delta) => ctx.emit({ type: 'step.text-delta', step, delta }),
+        onReasoningDelta: (delta) => ctx.emit({ type: 'step.reasoning-delta', step, delta }),
+        onToolCall: (name, input) => {
+          ctx.log.info(`tool call: ${name}`, input)
+          ctx.emit({ type: 'step.tool-call', step, name, input })
+          if (attempt.calls) inFlight.push({ name, input })
+        },
+        onToolResult: (name, output, ok) => {
+          ctx.log.debug(
+            `tool result: ${name} ${ok ? 'ok' : 'FAILED'}`,
+            toolResultForLog(name, output),
+          )
+          ctx.emit({ type: 'step.tool-result', step, name, output, ok })
+          if (attempt.calls) {
+            const at = inFlight.findIndex((c) => c.name === name)
+            const [call] = at >= 0 ? inFlight.splice(at, 1) : [{ name, input: undefined }]
+            attempt.calls.push({ name, input: call.input, output, ok })
+          }
+        },
       },
-      onThinkingDropped: (info) =>
-        ctx.log.info(
-          `dropped the signed thinking of ${info.messages} earlier message(s): the step's history was edited before them`,
-        ),
-      onTextDelta: (delta) => ctx.emit({ type: 'step.text-delta', step, delta }),
-      onReasoningDelta: (delta) => ctx.emit({ type: 'step.reasoning-delta', step, delta }),
-      onToolCall: (name, input) => {
-        ctx.log.info(`tool call: ${name}`, input)
-        ctx.emit({ type: 'step.tool-call', step, name, input })
-        if (attempt.calls) inFlight.push({ name, input })
-      },
-      onToolResult: (name, output, ok) => {
-        ctx.log.debug(
-          `tool result: ${name} ${ok ? 'ok' : 'FAILED'}`,
-          toolResultForLog(name, output),
-        )
-        ctx.emit({ type: 'step.tool-result', step, name, output, ok })
-        if (attempt.calls) {
-          const at = inFlight.findIndex((c) => c.name === name)
-          const [call] = at >= 0 ? inFlight.splice(at, 1) : [{ name, input: undefined }]
-          attempt.calls.push({ name, input: call.input, output, ok })
-        }
-      },
-    },
-  })
-    .catch((err: unknown) => {
+    }).catch((err: unknown) => {
       throw (
         imageRefusal(ctx, err, ctx.executorModel) ??
         contextOverflowOf(err, ctx.executorModel) ??
         err
       )
     })
-    .finally(() => {
-      deadline.done()
-      // Nothing this step made waits for another step: its prompt is built anew.
-      if (pictures) closeGeneratedPictures(pictures.desk)
-    })
-  ctx.log.debug('executor text:', loop.text)
-  // A step the output cap cut off is silent otherwise: the text just stops, or a tool call's
-  // arguments (a file body) end mid-JSON and the call never happens.
-  const cut = capNotice(ctx, 'executor', loop.finishReason)
-  if (cut) ctx.log.warn(cut)
-  // A model seen to reason here (one that thinks by default) has no default cap from the next
-  // step on: the rule of a stage that thinks. A step is not repeated - its tools may have run.
-  cutWhileReasoning(ctx, 'executor', loop.finishReason, loop.usage)
+  let loop: Awaited<ReturnType<typeof once>>
+  try {
+    loop = await once()
+    ctx.log.debug('executor text:', loop.text)
+    // A step the output cap cut off is silent otherwise: the text just stops, or a tool call's
+    // arguments (a file body) end mid-JSON and the call never happens.
+    const cut = capNotice(ctx, 'executor', loop.finishReason)
+    if (cut) ctx.log.warn(cut)
+    // A model seen to reason here (one that thinks by default) has no default cap from the next
+    // step on: the rule of a stage that thinks. A step whose tools may have run is not repeated;
+    // one the DEFAULT cap cut off before it wrote a word or called a tool did nothing, so it is
+    // made once more, without the cap (`stageCall` leaves it out now).
+    const silent = loop.text.trim() === '' && loop.toolCalls.length === 0
+    if (
+      cutWhileReasoning(
+        ctx,
+        'executor',
+        loop.finishReason,
+        loop.usage,
+        silent || loop.reasoned === true,
+      ) &&
+      silent
+    ) {
+      const message = `${cut ?? "[executor] the model's output was cut off"} before it wrote anything: repeating the step without the default cap (this stage is not capped for this agent from now on)`
+      ctx.log.warn(message)
+      ctx.emit({ type: 'retry', phase: 'execute', attempt: 1, error: message })
+      const spent = loop.usage
+      const again = await once()
+      loop = { ...again, usage: addUsage(spent, again.usage) }
+      ctx.log.debug('executor text:', loop.text)
+    }
+  } finally {
+    deadline.done()
+    // Nothing this step made waits for another step: its prompt is built anew.
+    if (pictures) closeGeneratedPictures(pictures.desk)
+  }
 
   const { summary, blocked } = splitBlocker(loop.text)
   // A step the cap cut off did not finish, whatever its text says: it counts as blocked (the

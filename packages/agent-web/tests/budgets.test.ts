@@ -216,8 +216,10 @@ test('a prompted executor step cut off by its cap says so too', async () => {
         : promptedRoute(info),
     { toolMode: 'prompted' },
   )
-  assert.equal(cut.length, 1)
+  // Said once, then the step - which did nothing - is made again without the default cap.
+  assert.equal(cut.length, 2)
   assert.match(cut[0], /\[executor\] .*cut off at 1200 tokens/)
+  assert.match(cut[1], /before it wrote anything: repeating the step without the default cap/)
 })
 
 // A step the cap cut off did not finish: blocked, with the reason in its summary, so the replanner
@@ -286,4 +288,40 @@ test('a plan cut off by its cap is reported with a message that names the cap', 
   })
   assert.equal(retries.length, 1)
   assert.match(retries[0], /\[planner\] .*cut off at 800 tokens/)
+})
+
+// --- limits.whenThinking: a server whose own default limit is small --------------------------
+
+const capOf = (c: CallInfo): unknown => c.options.maxOutputTokens
+
+test("limits.whenThinking 'ceiling': a stage that thinks gets the stage's largest default cap", () => {
+  const base: BrowserAgentConfig = { model: scriptedModel(route).model, thinking: 'high' }
+  // The default: nothing is sent, the provider's own limit applies.
+  assert.equal(stageOutputCap(base, 'planner', 4096).tokens, undefined)
+  const own: BrowserAgentConfig = { ...base, limits: { whenThinking: 'ceiling' } }
+  assert.equal(stageOutputCap(own, 'planner', 4096).tokens, 2000)
+  assert.equal(stageOutputCap(own, 'executor', 4096).tokens, 8192)
+  assert.match(
+    outputCapNotice(own, 'planner', 4096, 'length') ?? '',
+    /cut off at 2000 tokens, the cap for a stage that thinks/,
+  )
+  // What the host set still wins.
+  const set: BrowserAgentConfig = { ...own, limits: { ...own.limits, perCall: { planner: 700 } } }
+  assert.equal(stageOutputCap(set, 'planner', 4096).tokens, 700)
+})
+
+test('a plan cut off on a server that reports no reasoning tokens is made again with the ceiling', async () => {
+  const m = scriptedModel((info) =>
+    stageOf(info) === 'planner' && capOf(info) === 256 ? { text: '', cutOff: true } : route(info),
+  )
+  const agent = await createAgent({
+    model: m.model,
+    logLevel: 'silent',
+    compaction: { contextWindowTokens: 4096 },
+    limits: { whenThinking: 'ceiling' },
+  })
+  const result = await agent.run('hello')
+  assert.equal(result.final, 'Done.')
+  const planner = m.calls.filter((c) => stageOf(c) === 'planner').map(capOf)
+  assert.deepEqual(planner, [256, 2000])
 })

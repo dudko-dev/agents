@@ -110,6 +110,8 @@ export interface ToolLoopResult {
   stoppedByBudget?: boolean
   /** How the LAST model call ended ('stop', 'length' when `maxOutputTokens` cut it off, …). */
   finishReason?: string
+  /** True when an answer carried reasoning (text), whether or not the usage counts its tokens. */
+  reasoned?: boolean
 }
 
 /**
@@ -141,6 +143,7 @@ const runNative = async (model: LanguageModel, opts: ToolLoopOptions): Promise<T
   const toolCalls: IToolCall[] = []
   const pending = new Map<string, { name: string; input: unknown }>()
   let stoppedByBudget = false
+  let reasoned = false
 
   const stopWhen: StopCondition<ToolSet>[] = [stepCountIs(opts.maxSteps ?? 4)]
   if (opts.shouldStop) {
@@ -222,7 +225,10 @@ const runNative = async (model: LanguageModel, opts: ToolLoopOptions): Promise<T
         if (part.text) opts.callbacks?.onTextDelta?.(part.text)
         break
       case 'reasoning-delta':
-        if (part.text) opts.callbacks?.onReasoningDelta?.(part.text)
+        if (part.text) {
+          reasoned = true
+          opts.callbacks?.onReasoningDelta?.(part.text)
+        }
         break
       case 'tool-call':
         pending.set(part.toolCallId, { name: part.toolName, input: part.input })
@@ -268,6 +274,7 @@ const runNative = async (model: LanguageModel, opts: ToolLoopOptions): Promise<T
     usage: normalizeUsage(usage),
     stoppedByBudget,
     finishReason,
+    ...(reasoned ? { reasoned } : {}),
   }
 }
 
@@ -335,6 +342,7 @@ const runPrompted = async (
   let text = ''
   let stoppedByBudget = false
   let finishReason: string | undefined
+  let reasoned = false
 
   for (let round = 1; round <= maxRounds; round += 1) {
     if (signal?.aborted) break
@@ -351,6 +359,7 @@ const runPrompted = async (
     })
     usage = addUsage(usage, normalizeUsage(result.usage))
     finishReason = result.finishReason
+    if (result.reasoningText) reasoned = true
 
     const parsed = parseExecutorResponse(result.text)
     // The LAST round's reply wins — an empty final reply is left empty (the
@@ -400,5 +409,12 @@ const runPrompted = async (
   // otherwise concatenate every round's full reply.
   if (text) opts.callbacks?.onTextDelta?.(text)
 
-  return { text, toolCalls, usage, stoppedByBudget, finishReason }
+  return {
+    text,
+    toolCalls,
+    usage,
+    stoppedByBudget,
+    finishReason,
+    ...(reasoned ? { reasoned } : {}),
+  }
 }

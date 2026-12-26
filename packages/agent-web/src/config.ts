@@ -430,6 +430,8 @@ export interface OutputCap {
   tokens?: number
   /** true when it came from the window, false when the host set it (or turned it off with 0). */
   derived: boolean
+  /** true when it is the cap of a stage that thinks (`limits.whenThinking: 'ceiling'`). */
+  thinking?: true
 }
 
 // The stages of an agent (keyed by its config object) that think with no `thinking` in the
@@ -504,8 +506,12 @@ export const observeReasoning = (
   contextWindowTokens: number,
   finishReason: string | undefined,
   reasoningTokens: number | undefined,
+  reasoned = false,
 ): boolean => {
-  if (!(typeof reasoningTokens === 'number' && reasoningTokens > 0)) return false
+  // `reasoned`: the answer carried reasoning text, or the call was cut off before it wrote a
+  // word. Servers that return the reasoning as text (`reasoning_content`) often report no
+  // reasoning tokens, and the cap is spent on it all the same.
+  if (!(typeof reasoningTokens === 'number' && reasoningTokens > 0) && !reasoned) return false
   const cap = stageOutputCap(c, stage, contextWindowTokens)
   const seen = reasoningStages.get(stagesKey(c)) ?? new Set<ThinkingStage>()
   seen.add(stage)
@@ -533,8 +539,11 @@ export const stageOutputCap = (
     return { ...(set > 0 ? { tokens: Math.floor(set) } : {}), derived: false }
   }
   const thinking = resolveThinking(thinkingFor(stage, c.thinking, c.stageThinking))
-  if (thinking.reasoning && thinking.reasoning !== 'none') return { derived: false }
-  if (stageReasons(c, stage)) return { derived: false }
+  if ((thinking.reasoning && thinking.reasoning !== 'none') || stageReasons(c, stage)) {
+    return c.limits?.whenThinking === 'ceiling'
+      ? { tokens: BUDGET_SHARES[stage].max, derived: false, thinking: true }
+      : { derived: false }
+  }
   return { tokens: share(contextWindowTokens, BUDGET_SHARES[stage]), derived: true }
 }
 
@@ -553,6 +562,8 @@ export const outputCapNotice = (
   if (finishReason !== 'length') return undefined
   const cap = stageOutputCap(c, stage, contextWindowTokens)
   if (!cap.tokens) return undefined
+  if (cap.thinking)
+    return `[${stage}] the model's output was cut off at ${cap.tokens} tokens, the cap for a stage that thinks (limits.whenThinking); set limits.perCall.${stage} to raise it`
   return cap.derived
     ? `[${stage}] the model's output was cut off at ${cap.tokens} tokens, the default cap for this stage (a share of the ${contextWindowTokens}-token window); raise limits.perCall.${stage}, or set it to 0 for no cap`
     : `[${stage}] the model's output was cut off at limits.perCall.${stage} (${cap.tokens} tokens); raise it`

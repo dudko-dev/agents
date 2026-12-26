@@ -25,12 +25,14 @@ const CONTEXT_RE =
   /The conversation no longer fits the context window of "([^"]*)"(?: \((\d+) tokens; the window is (\d+)\))?\./
 // `outputCapNotice` (config.ts): the default cap (a share of the window), or the host's.
 const CAP_DEFAULT_RE =
-  /^\[(planner|synthesizer)\] the model's output was cut off at (\d+) tokens, the default cap for this stage \(a share of the (\d+)-token window\)/
+  /^\[(planner|synthesizer|executor)\] the model's output was cut off at (\d+) tokens, the default cap for this stage \(a share of the (\d+)-token window\)/
+const CAP_THINK_RE =
+  /^\[(planner|synthesizer|executor)\] the model's output was cut off at (\d+) tokens, the cap for a stage that thinks/
 const CAP_SET_RE =
-  /^\[(planner|synthesizer)\] the model's output was cut off at limits\.perCall\.\w+ \((\d+) tokens\)/
+  /^\[(planner|synthesizer|executor)\] the model's output was cut off at limits\.perCall\.\w+ \((\d+) tokens\)/
 // planner.ts / synthesizer.ts / runner.ts: cut off with no cap of the core's, or no text at all.
-const CUT_RE = /^\[(planner|synthesizer)\] the model's output was cut off/
-const EMPTY_RE = /^\[(planner|synthesizer)\] the model returned no (?:text|answer)/
+const CUT_RE = /^\[(planner|synthesizer|executor)\] the model's output was cut off/
+const EMPTY_RE = /^\[(planner|synthesizer|executor)\] the model returned no (?:text|answer)/
 
 const kindOf = (stage: string): 'no-plan' | 'no-answer' =>
   stage === 'planner' ? 'no-plan' : 'no-answer'
@@ -65,6 +67,9 @@ export const runErrorOf = (err: unknown): RunErrorInfo | undefined => {
       capTokens: Number(byDefault[2]),
       windowTokens: Number(byDefault[3]),
     }
+  const byThinking = CAP_THINK_RE.exec(text)
+  if (byThinking)
+    return { kind: kindOf(byThinking[1]), cut: true, capTokens: Number(byThinking[2]) }
   const bySetting = CAP_SET_RE.exec(text)
   if (bySetting) return { kind: kindOf(bySetting[1]), cut: true, capTokens: Number(bySetting[2]) }
   const cut = CUT_RE.exec(text)

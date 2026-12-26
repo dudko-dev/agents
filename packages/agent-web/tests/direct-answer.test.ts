@@ -11,6 +11,7 @@ import {
   defineTool,
   MemoryStore,
   pickPipelineRoute,
+  runErrorOf,
   type AgentEvent,
   type BrowserAgentConfig,
 } from '../dist/index.js'
@@ -495,4 +496,59 @@ test('an answer whose thoughts were cut off by the output cap (no </think>): no 
   })
   assert.ok(!result.final.includes('Thinking Process'), result.final)
   assert.ok(!shown.join('').includes('Thinking Process'), shown.join(''))
+})
+
+// --- a step the default cap cut off before it wrote a word ----------------------------------
+
+test('a step cut off before it wrote anything is made again without the default cap', async () => {
+  // A server that returns its reasoning as text reports no reasoning tokens.
+  const { agent, calls } = await agentOf(
+    (info) => (capOf(info) ? { text: '', cutOff: true } : { text: 'I can search and write.' }),
+    { planning: false, synthesize: 'auto' },
+  )
+  const { events, onEvent } = collect()
+  const result = await agent.run('What can you do?', { onEvent })
+  assert.equal(result.final, 'I can search and write.')
+  assert.deepEqual(stages(calls), ['executor', 'executor'])
+  assert.ok(capOf(calls[0]!), 'the first call had the default cap')
+  assert.equal(capOf(calls[1]!), undefined, 'the repeat has none')
+  assert.equal(events.filter((e) => e.type === 'retry').length, 1)
+  // The stage stays uncapped for this agent: the next run is one call.
+  assert.equal((await agent.run('And?')).final, 'I can search and write.')
+  assert.equal(calls.length, 3)
+})
+
+test('a step that is cut off again is the run’s error, never the core’s note as an answer', async () => {
+  for (const extra of [{}, { limits: { perCall: { executor: 64 } } }]) {
+    const { agent, calls } = await agentOf(() => ({ text: '', cutOff: true }), {
+      planning: false,
+      synthesize: 'auto',
+      ...extra,
+    })
+    const { events, onEvent } = collect()
+    const result = await agent.run('What can you do?', { onEvent })
+    assert.match(result.final, /^\[executor\] the model's output was cut off/)
+    assert.doesNotMatch(result.final, /Step produced no output|check what is really there/)
+    assert.ok(!events.some((e) => e.type === 'final'))
+    assert.equal(events.filter((e) => e.type === 'error' && e.phase === 'run').length, 1)
+    // A cap the host set is the host's: the call is not repeated.
+    assert.equal(stages(calls).filter((s) => s === 'executor').length, 'limits' in extra ? 1 : 2)
+    assert.equal(runErrorOf(result.final)?.kind, 'no-answer')
+  }
+})
+
+test('a step cut off after a tool call still answers, with what happened', async () => {
+  const { agent } = await agentOf(
+    (info) =>
+      stageOf(info) !== 'executor'
+        ? { text: 'The lookup ran; the rest was cut off.' }
+        : info.toolResults === 0
+          ? { toolCalls: [{ name: 'lookup', args: {} }] }
+          : { text: '', cutOff: true },
+    { planning: false, synthesize: 'auto' },
+  )
+  const { events, onEvent } = collect()
+  const result = await agent.run('Look it up', { onEvent })
+  assert.ok(events.some((e) => e.type === 'final'))
+  assert.doesNotMatch(result.final, /check what is really there/)
 })

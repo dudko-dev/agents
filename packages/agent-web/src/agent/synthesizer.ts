@@ -70,7 +70,16 @@ export const synthesizeAnswer = async (
   let last = first
   let usage = first.usage
   // Nothing of the answer was shown yet, so the call can be repeated cleanly.
-  if (cutWhileReasoning(ctx, 'synthesizer', first.finishReason, first.usage) && !first.shown) {
+  if (
+    cutWhileReasoning(
+      ctx,
+      'synthesizer',
+      first.finishReason,
+      first.usage,
+      first.reasoned || !first.shown,
+    ) &&
+    !first.shown
+  ) {
     const message = `${first.cut ?? "[synthesizer] the model's output was cut off"} - the model spent ${first.usage.reasoningTokens ?? 0} of them reasoning: repeating the call without the default cap`
     ctx.log.warn(message)
     ctx.emit({ type: 'retry', phase: 'synthesize', attempt: 1, error: message })
@@ -105,6 +114,7 @@ const streamAnswer = async (
   cut: string | undefined
   /** Whether any `final.text-delta` went out. */
   shown: boolean
+  reasoned: boolean
 }> => {
   const result = stream(ctx.synthesizerModel, {
     ...stageCall(ctx, 'synthesizer', parts.system),
@@ -116,6 +126,7 @@ const streamAnswer = async (
 
   let text = ''
   let shown = false
+  let reasoned = false
   const show = (delta: string): void => {
     shown = true
     ctx.emit({ type: 'final.text-delta', delta })
@@ -123,7 +134,10 @@ const streamAnswer = async (
   let verdict: 'unknown' | 'emit' | 'suppress' = 'unknown'
   for await (const part of result.fullStream) {
     if (part.type === 'reasoning-delta') {
-      if (part.text) ctx.emit({ type: 'final.reasoning-delta', delta: part.text })
+      if (part.text) {
+        reasoned = true
+        ctx.emit({ type: 'final.reasoning-delta', delta: part.text })
+      }
       continue
     }
     if (part.type === 'error') {
@@ -161,5 +175,6 @@ const streamAnswer = async (
     finishReason,
     cut: capNotice(ctx, 'synthesizer', finishReason),
     shown,
+    reasoned,
   }
 }
