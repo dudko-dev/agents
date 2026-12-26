@@ -291,8 +291,16 @@ export const cutWhileReasoning = (
   stage: ThinkingStage,
   finishReason: string | undefined,
   usage: IUsage | undefined,
+  saidNothing = false,
 ): boolean =>
-  observeReasoning(ctx.raw, stage, capWindow(ctx, stage), finishReason, usage?.reasoningTokens)
+  observeReasoning(
+    ctx.raw,
+    stage,
+    capWindow(ctx, stage),
+    finishReason,
+    usage?.reasoningTokens,
+    saidNothing,
+  )
 
 /**
  * One model call of a stage, with room to reason: when the stage's default output cap cut it off

@@ -504,8 +504,12 @@ export const observeReasoning = (
   contextWindowTokens: number,
   finishReason: string | undefined,
   reasoningTokens: number | undefined,
+  saidNothing = false,
 ): boolean => {
-  if (!(typeof reasoningTokens === 'number' && reasoningTokens > 0)) return false
+  // A cut call that wrote nothing at all reasoned too, whatever its usage says: servers that
+  // return the reasoning as text (`reasoning_content`) often report no reasoning tokens.
+  const silentCut = saidNothing && finishReason === 'length'
+  if (!(typeof reasoningTokens === 'number' && reasoningTokens > 0) && !silentCut) return false
   const cap = stageOutputCap(c, stage, contextWindowTokens)
   const seen = reasoningStages.get(stagesKey(c)) ?? new Set<ThinkingStage>()
   seen.add(stage)

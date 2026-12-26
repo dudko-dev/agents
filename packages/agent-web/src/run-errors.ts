@@ -25,12 +25,12 @@ const CONTEXT_RE =
   /The conversation no longer fits the context window of "([^"]*)"(?: \((\d+) tokens; the window is (\d+)\))?\./
 // `outputCapNotice` (config.ts): the default cap (a share of the window), or the host's.
 const CAP_DEFAULT_RE =
-  /^\[(planner|synthesizer)\] the model's output was cut off at (\d+) tokens, the default cap for this stage \(a share of the (\d+)-token window\)/
+  /^\[(planner|synthesizer|executor)\] the model's output was cut off at (\d+) tokens, the default cap for this stage \(a share of the (\d+)-token window\)/
 const CAP_SET_RE =
-  /^\[(planner|synthesizer)\] the model's output was cut off at limits\.perCall\.\w+ \((\d+) tokens\)/
+  /^\[(planner|synthesizer|executor)\] the model's output was cut off at limits\.perCall\.\w+ \((\d+) tokens\)/
 // planner.ts / synthesizer.ts / runner.ts: cut off with no cap of the core's, or no text at all.
-const CUT_RE = /^\[(planner|synthesizer)\] the model's output was cut off/
-const EMPTY_RE = /^\[(planner|synthesizer)\] the model returned no (?:text|answer)/
+const CUT_RE = /^\[(planner|synthesizer|executor)\] the model's output was cut off/
+const EMPTY_RE = /^\[(planner|synthesizer|executor)\] the model returned no (?:text|answer)/
 
 const kindOf = (stage: string): 'no-plan' | 'no-answer' =>
   stage === 'planner' ? 'no-plan' : 'no-answer'

@@ -216,8 +216,10 @@ test('a prompted executor step cut off by its cap says so too', async () => {
         : promptedRoute(info),
     { toolMode: 'prompted' },
   )
-  assert.equal(cut.length, 1)
+  // Said once, then the step - which did nothing - is made again without the default cap.
+  assert.equal(cut.length, 2)
   assert.match(cut[0], /\[executor\] .*cut off at 1200 tokens/)
+  assert.match(cut[1], /before it wrote anything: repeating the step without the default cap/)
 })
 
 // A step the cap cut off did not finish: blocked, with the reason in its summary, so the replanner

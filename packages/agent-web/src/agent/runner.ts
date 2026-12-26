@@ -105,7 +105,14 @@ import {
 import { ASK_USER_TOOL, resolveAskUser } from '../tools/ask-user-shared.js'
 
 import { portOf, type RunControl, type RunControlPort } from './control.js'
-import { executeStep, isStepTimeout, replanWanted, TIMED_OUT_STEP_NOTE } from './executor.js'
+import {
+  CUT_STEP_NOTE,
+  executeStep,
+  isStepTimeout,
+  replanWanted,
+  TIMED_OUT_STEP_NOTE,
+} from './executor.js'
+import { capNotice } from './internal.js'
 import type {
   AgentContext,
   EffectiveToolStrategy,
@@ -2409,9 +2416,26 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       // 3) SYNTHESIZE
       // Without a synthesizer (or when it fails) the answer is what the steps
       // themselves said — the model's own words — not a stock sentence.
+      // A note the core adds for the model (a step cut off, or out of time) is not a word of it.
+      const saidOf = (summary: string): string =>
+        summary.replace(CUT_STEP_NOTE, '').replace(TIMED_OUT_STEP_NOTE, '').trim()
       const stepWords = result.trace
-        .map((r) => r.summary.trim())
+        .map((r) => saidOf(r.summary))
         .filter((t) => t && !/^(Executed \d+ tool call\(s\)\.|Step produced no output\.)$/.test(t))
+      // Every step was cut off before it wrote a word or called a tool: the run has no answer,
+      // and says why - never the note as if the assistant had said it.
+      const allCut =
+        !graphRun &&
+        result.trace.length > 0 &&
+        result.trace.every(
+          (r) =>
+            r.toolCalls.length === 0 && r.summary === `Step produced no output.\n${CUT_STEP_NOTE}`,
+        )
+      if (allCut) {
+        throw new Error(
+          capNotice(ctx, 'executor', 'length') ?? "[executor] the model's output was cut off",
+        )
+      }
       let summary = graphRun?.result?.text
         ? graphRun.result.text
         : stepWords.length
