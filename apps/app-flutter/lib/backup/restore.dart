@@ -21,6 +21,7 @@ import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 
 import '../memory/facts.dart';
 import '../servers/own_server.dart';
+import '../servers/plain_http.dart';
 import '../servers/server_secrets.dart' show serverRefPattern;
 import '../settings/demo_settings.dart';
 import '../skills/import.dart';
@@ -393,7 +394,10 @@ Future<RestoreResult> restoreBackup(
           final was = m[1]!;
           final id = incoming.any((s) => s.id == was) ? merged.ids[was] : was;
           final server = merged.servers.where((s) => s.id == id).firstOrNull;
-          if (server == null || credentialOriginOf(key.provider, server.url) != key.origin) {
+          // (In a browser a plain-http server of another computer keeps no key.)
+          if (server == null ||
+              credentialOriginOf(key.provider, server.url, plainHttp: plainHttpServers) !=
+                  key.origin) {
             continue;
           }
           key = BackupKey('server-$id${m[2] ?? ''}', key.provider, key.origin, key.key);

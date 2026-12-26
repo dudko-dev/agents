@@ -237,7 +237,8 @@ them (the person's settings, not state folded from the frames) - the snapshot ha
 
 `ProviderCredentialStore(vault)` keeps the person's API keys, each **bound to its provider and
 its endpoint**: `saveKey(ref:, providerType:, baseURL:, apiKey:)` (https only, or http to this
-device - `localhost` / `127.0.0.1`), and a key is handed only to a model of that provider type at
+device - `localhost` / `127.0.0.1`; a native app may pass `plainHttpServers: true` for a key of an
+`openai-compatible` server on another computer, which then crosses that network unencrypted), and a key is handed only to a model of that provider type at
 that origin - never to another provider, another server, or a stage that does not name it
 (`scopedTo(config)`, which `LocalAgentController` applies by itself). `bindings()` lists what is
 saved, never a key. It protects keys at rest; code running inside the app can still ask for them:

@@ -22,8 +22,8 @@ browser a non-extractable WebCrypto key in IndexedDB), bound to that provider an
 Qwen and Kimi: the region's) - several providers' keys side by side.
 
 - **Your servers (OpenAI-compatible)** - several, as in the app: Ollama, LM Studio, vLLM, a
-  gateway. Each has a name, an address (https; plain http only for this computer; an address
-  without a path gets `/v1`), an optional key and extra headers, whether its models call tools
+  gateway. Each has a name, an address (https, or plain http; an address without a path gets
+  `/v1`), an optional key and extra headers, whether its models call tools
   natively (through instructions is the default) and read pictures, and its image and speech
   models. The key and the header values are in the device's vault only, bound to the address: they
   go in requests to that address and nowhere else, a redirect is not followed, and they are cut out
@@ -32,7 +32,10 @@ Qwen and Kimi: the region's) - several providers' keys side by side.
   Settings → Providers: Use for the chat, Models, Edit, Check and Delete on each, and "Add a
   server" (at most 12). A refused call is said in the server's own words. In the browser a server
   has to allow this page (CORS), and the form says how, as the app does. The one "Your server" of
-  an earlier version becomes the first of them, with its key and model.
+  an earlier version becomes the first of them, with its key and model. Plain http: the apps on a
+  device call a server on another computer of your network too (Ollama or LM Studio there), and
+  the form says that the key and the chat then travel unencrypted; the web build, as the app, only
+  one on this computer, because the browser blocks the rest (mixed content).
 - **Chat on this device** - no key, nothing you write leaves the device (below).
 - **A server (agent backend)** - the address of an agent that speaks agent-protocol (the swarm
   gateway on any platform, the reference backend, your own). No key in the app. The address is

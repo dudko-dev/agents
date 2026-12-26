@@ -22,6 +22,7 @@ import '../app/words.dart' show providerErrorText;
 import '../settings/controls.dart';
 import '../settings/look.dart';
 import 'own_server.dart';
+import 'plain_http.dart';
 import 'probe.dart' show pageOrigin;
 import 'server_edit.dart';
 import 'server_secrets.dart';
@@ -315,7 +316,7 @@ class _ServerFormState extends State<ServerForm> {
           if (_nameTaken) problem(tr('srv.nameTaken'), const ValueKey('server-name-taken')),
           AppField(
             label: tr('key.baseUrl'),
-            hint: tr('key.baseUrlHint'),
+            hint: tr(plainHttpServers ? 'key.baseUrlHintApp' : 'key.baseUrlHint'),
             child: field(
               'server-url',
               tr('key.baseUrl'),
@@ -329,6 +330,13 @@ class _ServerFormState extends State<ServerForm> {
             ),
           ),
           if (_missing) problem(tr('key.required'), const ValueKey('server-url-missing')),
+          // Said, not asked about: a server on the home network is the usual reason.
+          if (plainHttpServers && travelsUnencrypted(_url))
+            Text(
+              tr('key.plainHttp'),
+              key: const ValueKey('server-plain-http'),
+              style: look.text(size: 14),
+            ),
           AppField(
             label: tr('key.apiKeyOptional'),
             hint: tr('key.apiKeyOptionalHint'),

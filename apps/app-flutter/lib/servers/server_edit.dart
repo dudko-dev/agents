@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 
 import '../settings/demo_settings.dart' show storableAddress, storableText;
 import 'own_server.dart';
+import 'plain_http.dart';
 import 'probe.dart';
 import 'server_secrets.dart';
 
@@ -54,10 +55,10 @@ ServerEdit serverOfDraft(
   String storedKey = '',
   Map<String, String> storedHeaders = const {},
 }) {
-  final url = serverBaseUrl(draft.url.trim());
+  final url = serverBaseUrl(draft.url.trim(), plainHttp: plainHttpServers);
   // One the settings would not keep (too long, or with a credential in it) is refused here.
   if (storableAddress(url) == null) throw ProviderError('local-url-invalid');
-  final before = stored == null ? null : checkLocalUrl(stored.url);
+  final before = stored == null ? null : checkLocalUrl(stored.url, plainHttp: plainHttpServers);
   final same = before != null && before.ok && before.url == url;
   final typedKey = draft.apiKey.trim();
   final headers = <String, String>{};

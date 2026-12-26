@@ -53,6 +53,8 @@ const ca: Catalog = {
   'key.baseUrl': 'Adreça del servidor',
   'key.baseUrlHint':
     'La seva adreça compatible amb OpenAI. http sense xifrar només a localhost o 127.0.0.1.',
+  'key.baseUrlHintApp': 'La seva adreça compatible amb OpenAI.',
+  'key.plainHttp': 'http sense xifrar: la clau i el xat viatgen per aquesta xarxa sense xifratge.',
   'key.apiKeyOptional': 'Clau d’API (opcional)',
   'key.apiKeyOptionalHint': 'Només si el servidor en demana una. S’envia només a aquesta adreça.',
   'key.window': 'Finestra de context (tokens)',

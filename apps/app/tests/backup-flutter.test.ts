@@ -309,7 +309,7 @@ describe('a backup of the Flutter app', () => {
   test('its own servers come back as servers here: their forms, keys and extra headers', async () => {
     const opened = await open(fixture('v1_servers.zip'))
     assert.ok(opened.keys?.ok && opened.flutter && opened.settings?.ok)
-    // The one at a plain-http address of another computer is left out, said.
+    // The one at a plain-http address of another computer is left out with its key, said.
     assert.equal(opened.flutter.leftOut.server, 2)
     assert.equal(opened.flutter.leftOut.serverInsecure, 1)
     const plain = await decryptKeys(
@@ -319,7 +319,7 @@ describe('a backup of the Flutter app', () => {
       FLUTTER_BACKUP_FORMAT,
     )
     const { keys, leftOut } = checkFlutterKeys(plain, servers(opened), opened.flutter)
-    assert.equal(leftOut, 0)
+    assert.equal(leftOut, 1)
     assert.deepEqual(keys.providers, {
       'local:main': {
         baseUrl: 'http://localhost:11434/v1',

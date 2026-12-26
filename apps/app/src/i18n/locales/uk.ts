@@ -53,6 +53,8 @@ const uk: Catalog = {
   'key.baseUrl': 'Адреса сервера',
   'key.baseUrlHint':
     'Його адреса, сумісна з OpenAI. Звичайний http — лише на localhost або 127.0.0.1.',
+  'key.baseUrlHintApp': 'Його адреса, сумісна з OpenAI.',
+  'key.plainHttp': 'Звичайний http: ключ і чат передаються цією мережею без шифрування.',
   'key.apiKeyOptional': 'Ключ API (необов’язково)',
   'key.apiKeyOptionalHint': 'Лише якщо сервер його вимагає. Він надсилається тільки на цю адресу.',
   'key.window': 'Контекстне вікно (токени)',

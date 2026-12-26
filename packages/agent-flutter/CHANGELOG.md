@@ -5,6 +5,9 @@
 - **A blocked step can be said in the host's words**: `AgentChat(blockedText: ...)` (and
   `MessageList`, `StepList`) takes the step's summary, which may be the raw error of the model's
   call, and returns what is drawn.
+- **A key for a server on another computer over plain http, where the host turns it on**:
+  `ProviderCredentialStore(plainHttpServers: true)` (`openai-compatible` only, bound to its
+  origin; the key then crosses that network unencrypted). Off by default.
 
 ## 0.7.2
 

@@ -53,6 +53,8 @@ const ru: Catalog = {
   'key.baseUrl': 'Адрес сервера',
   'key.baseUrlHint':
     'Его адрес, совместимый с OpenAI. Обычный http — только на localhost или 127.0.0.1.',
+  'key.baseUrlHintApp': 'Его адрес, совместимый с OpenAI.',
+  'key.plainHttp': 'Обычный http: ключ и чат передаются по этой сети без шифрования.',
   'key.apiKeyOptional': 'Ключ API (необязательно)',
   'key.apiKeyOptionalHint': 'Только если сервер его требует. Он отправляется только на этот адрес.',
   'key.window': 'Контекстное окно (токены)',

@@ -9,6 +9,7 @@ import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import '../mcp_address.dart';
 import '../memory/facts.dart';
 import '../memory/store.dart';
+import '../servers/plain_http.dart';
 import '../settings/demo_settings.dart';
 import '../skills/import.dart';
 import '../skills/store.dart';
@@ -44,7 +45,7 @@ class DemoBackupIo implements BackupIo {
   final VirtualFileSystem workspace;
 
   late final _settings = SettingsStore(storage.settings);
-  late final _keys = ProviderCredentialStore(vault);
+  late final _keys = ProviderCredentialStore(vault, plainHttpServers: plainHttpServers);
 
   // ── the source ──
 

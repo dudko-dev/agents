@@ -53,6 +53,8 @@ const sq: Catalog = {
   'key.baseUrl': 'Adresa e serverit',
   'key.baseUrlHint':
     'Adresa e tij e përputhshme me OpenAI. http i thjeshtë vetëm në localhost ose 127.0.0.1.',
+  'key.baseUrlHintApp': 'Adresa e tij e përputhshme me OpenAI.',
+  'key.plainHttp': 'http i thjeshtë: çelësi dhe biseda udhëtojnë në këtë rrjet të pashifruara.',
   'key.apiKeyOptional': 'Çelësi API (opsional)',
   'key.apiKeyOptionalHint': 'Vetëm nëse serveri e kërkon. Dërgohet vetëm në këtë adresë.',
   'key.window': 'Dritarja e kontekstit (tokenë)',

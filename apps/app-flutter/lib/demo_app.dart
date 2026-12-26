@@ -103,6 +103,7 @@ import 'app/model_lists.dart';
 import 'app/model_picker.dart';
 import 'servers/migrate.dart';
 import 'servers/own_server.dart';
+import 'servers/plain_http.dart';
 import 'servers/server_calls.dart';
 import 'servers/server_edit.dart';
 import 'servers/server_form.dart';
@@ -310,7 +311,7 @@ class _DemoRootState extends State<DemoRoot> {
 
 class DemoAppState extends State<DemoApp> {
   DemoDeps get _deps => widget.deps;
-  late final _keys = ProviderCredentialStore(_deps.vault);
+  late final _keys = ProviderCredentialStore(_deps.vault, plainHttpServers: plainHttpServers);
   late final _store = SettingsStore(_deps.storage.settings);
   // The saved chats: ONE store for the app's life. A new one in each build would be a new history
   // to the chat each frame (its list read and its chat bound again on every change while a run

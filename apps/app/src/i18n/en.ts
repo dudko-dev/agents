@@ -65,6 +65,8 @@ export const en = {
   'key.regionHint': 'A key works only in the region where it was made.',
   'key.baseUrl': 'Server address',
   'key.baseUrlHint': 'Its OpenAI-compatible address. Plain http only at localhost or 127.0.0.1.',
+  'key.baseUrlHintApp': 'Its OpenAI-compatible address.',
+  'key.plainHttp': 'Plain http: the key and the chat travel unencrypted over this network.',
   'key.apiKeyOptional': 'API key (optional)',
   'key.apiKeyOptionalHint': 'Only if the server asks for one. It is sent to this address only.',
   'key.window': 'Context window (tokens)',

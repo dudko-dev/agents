@@ -53,6 +53,8 @@ const be: Catalog = {
   'key.baseUrl': 'Адрас сервера',
   'key.baseUrlHint':
     'Яго адрас, сумяшчальны з OpenAI. Звычайны http — толькі на localhost або 127.0.0.1.',
+  'key.baseUrlHintApp': 'Яго адрас, сумяшчальны з OpenAI.',
+  'key.plainHttp': 'Звычайны http: ключ і чат перадаюцца па гэтай сетцы без шыфравання.',
   'key.apiKeyOptional': 'Ключ API (неабавязкова)',
   'key.apiKeyOptionalHint':
     'Толькі калі сервер яго патрабуе. Ён адпраўляецца толькі на гэты адрас.',

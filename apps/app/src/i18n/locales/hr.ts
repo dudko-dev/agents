@@ -53,6 +53,8 @@ const hr: Catalog = {
   'key.baseUrl': 'Adresa poslužitelja',
   'key.baseUrlHint':
     'Njegova adresa kompatibilna s OpenAI. Obični http samo na localhost ili 127.0.0.1.',
+  'key.baseUrlHintApp': 'Njegova adresa kompatibilna s OpenAI.',
+  'key.plainHttp': 'Obični http: ključ i razgovor putuju ovom mrežom nešifrirani.',
   'key.apiKeyOptional': 'API ključ (neobavezno)',
   'key.apiKeyOptionalHint': 'Samo ako ga poslužitelj traži. Šalje se samo na ovu adresu.',
   'key.window': 'Kontekstni prozor (tokeni)',

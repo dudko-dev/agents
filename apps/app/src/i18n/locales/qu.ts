@@ -55,6 +55,8 @@ const qu: Catalog = {
   'key.regionHint': 'Huk llave ruwasqa suyullanpi llamk’an.',
   'key.baseUrl': 'Servidorpa tiyanan',
   'key.baseUrlHint': 'OpenAI-wan tupaq tiyanan. Ch’uya http localhost utaq 127.0.0.1-pi kaqlla.',
+  'key.baseUrlHintApp': 'OpenAI-wan tupaq tiyanan.',
+  'key.plainHttp': 'Ch’uya http: llavewan rimanakuywan kay red ninta mana pakasqa rinku.',
   'key.apiKeyOptional': 'API llave (munaspaqa)',
   'key.apiKeyOptionalHint': 'Servidor mañakuptinlla. Kay tiyananmanlla kachakun.',
   'key.window': 'Contexto ventana (token)',

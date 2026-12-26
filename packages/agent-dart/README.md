@@ -112,7 +112,8 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   extra headers (in the spec, or as a JSON object in the store: `headersRef`), the tool mode
   (`ServerToolMode.prompted`, the default, or `native`), whether its models read images, its
   window, its image and speech models. The rules are the app's (`checkLocalUrl`): http(s) only,
-  plain http only to `localhost` / `127.0.0.1`, no user name, password, query or fragment, no path
+  plain http only to `localhost` / `127.0.0.1` unless the spec says `plainHttp` (a native app's
+  server on another computer), no user name, password, query or fragment, no path
   → `/v1`, a pasted endpoint cut back to its base; a header name that is forbidden, hop-by-hop,
   `Proxy-*` / `Sec-*`, `Authorization` / `Content-Type` or not a token is refused, a value must be
   one line without control characters, at most 8 headers. `spec.modelSpec(id)` is the model as a

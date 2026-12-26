@@ -53,6 +53,8 @@ const da: Catalog = {
   'key.baseUrl': 'Serveradresse',
   'key.baseUrlHint':
     'Dens OpenAI-kompatible adresse. Almindelig http kun på localhost eller 127.0.0.1.',
+  'key.baseUrlHintApp': 'Dens OpenAI-kompatible adresse.',
+  'key.plainHttp': 'Almindelig http: nøglen og chatten sendes ukrypteret over dette netværk.',
   'key.apiKeyOptional': 'API-nøgle (valgfri)',
   'key.apiKeyOptionalHint': 'Kun hvis serveren beder om en. Den sendes kun til denne adresse.',
   'key.window': 'Kontekstvindue (tokens)',

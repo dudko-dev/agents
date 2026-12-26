@@ -1712,6 +1712,93 @@ void main() {
     expect(h.logs.join(), isNot(contains(secret)));
   });
 
+  testWidgets('a server on another computer over plain http: the one of before, and a new one', (
+    tester,
+  ) async {
+    // Ollama or LM Studio on another machine of the home network.
+    const lan = 'http://192.168.1.5:11434/v1';
+    const unencrypted = 'Plain http: the key and the chat travel unencrypted over this network.';
+    final asked = <({String url, String? model})>[];
+    final server = MockClient((request) async {
+      final sent = request.body.isEmpty ? null : jsonDecode(request.body) as Map<String, Object?>;
+      asked.add((url: '${request.url}', model: sent?['model'] as String?));
+      const json = {'content-type': 'application/json'};
+      // Its list does not have the model typed for it before.
+      if (sent == null) {
+        return http.Response('{"data":[{"id":"llama3.2:latest"}]}', 200, headers: json);
+      }
+      final system = ((sent['messages'] as List).first as Map)['content'];
+      final answer = '$system'.contains('You are the PLANNER')
+          ? jsonEncode({
+              'thought': 'One step.',
+              'steps': [
+                {'description': 'Answer', 'complexity': 'medium'},
+              ],
+            })
+          : 'Paris.';
+      final choice = {
+        'index': 0,
+        'finish_reason': 'stop',
+        sent['stream'] == true ? 'delta' : 'message': {'role': 'assistant', 'content': answer},
+      };
+      final body = jsonEncode({
+        'choices': [choice],
+      });
+      return sent['stream'] == true
+          ? http.Response(
+              'data: $body\n\ndata: [DONE]\n\n',
+              200,
+              headers: {'content-type': 'text/event-stream'},
+            )
+          : http.Response(body, 200, headers: json);
+    });
+    final h = await harness(tester, googleKey: false);
+    await tester.runAsync(
+      () => SettingsStore(SembastRecords.main(h.db)).saveModel(
+        const ModelChoice(
+          id: 'own-server',
+          ownServerUrl: lan,
+          customModelIds: {'own-server': 'qwen3:8b'},
+        ),
+      ),
+    );
+    final app = await pumpApp(tester, h, listingClient: server, modelClient: server);
+    final kept = app.choice.servers.single;
+    expect((app.choice.id, kept.url, kept.model), ('local:main', lan, 'qwen3:8b'));
+    expect(chatOf(tester).model!.label, '192.168.1.5:11434 · qwen3:8b');
+    final answer = await runTo(tester, chatOf(tester).controller, 'The capital of France?');
+    expect(answer.error, isFalse);
+    expect(answer.content, contains('Paris.'));
+    final calls = asked.where((a) => a.url == '$lan/chat/completions').toList();
+    expect(calls, isNotEmpty);
+    expect({for (final c in calls) c.model}, {'qwen3:8b'});
+
+    // Its form says what plain http means there - and only there.
+    await openConnect(tester, 'local:main');
+    expect(find.text(unencrypted), findsOneWidget);
+    expect(find.textContaining('Plain http only at localhost'), findsNothing);
+    for (final url in ['http://127.0.0.1:11434/v1', 'https://gateway.test/v1']) {
+      await type(tester, 'server-url', url);
+      expect(find.text(unencrypted), findsNothing, reason: url);
+    }
+
+    // A new one, with a key: connected with no dialog, its key in the vault for its address.
+    await tap(tester, find.byKey(const ValueKey('screen-back')));
+    // What was typed and not saved is left behind.
+    await tap(tester, find.byKey(const ValueKey('confirm-yes')));
+    await tap(tester, find.byKey(const ValueKey('connect-add-server')));
+    await type(tester, 'server-url', 'http://10.0.0.7:1234/v1');
+    expect(find.text(unencrypted), findsOneWidget);
+    final key = 'key-${'A1b2' * 5}';
+    await type(tester, 'server-key', key);
+    await tap(tester, find.byKey(const ValueKey('server-connect')));
+    final added = app.choice.servers.last;
+    expect((app.choice.servers.length, added.url), (2, 'http://10.0.0.7:1234/v1'));
+    expect((await h.keys.bindings()).map((b) => b.origin), contains('http://10.0.0.7:1234'));
+    expect(await tester.runAsync(h.dump), isNot(contains(key)));
+    expect(h.logs.join(), isNot(contains(key)));
+  });
+
   testWidgets('the chat\'s menu: Auto and Auto across providers give the roles back', (
     tester,
   ) async {

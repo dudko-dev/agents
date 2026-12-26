@@ -81,15 +81,19 @@ bool _loopback(String host) =>
 
 /// The origin a key may be sent to for `providerType` at `baseURL` (`scheme://host[:port]`):
 /// `https`, or `http` on a loopback host only. Null when there is none (an unknown provider
-/// without a `baseURL`, another scheme, an address that is not one).
-String? credentialOriginOf(String providerType, String? baseURL) {
+/// without a `baseURL`, another scheme, an address that is not one). [plainHttp]: `http` on any
+/// host too, for an `openai-compatible` server only (the person's own, on their network).
+String? credentialOriginOf(String providerType, String? baseURL, {bool plainHttp = false}) {
   final raw = (baseURL ?? '').trim();
   if (raw.isEmpty) return providerOrigins[providerType];
   final uri = Uri.tryParse(raw);
   if (uri == null || !uri.hasAuthority || uri.host.isEmpty) return null;
   if (uri.userInfo.isNotEmpty) return null;
   final scheme = uri.scheme.toLowerCase();
-  if (scheme != 'https' && !(scheme == 'http' && _loopback(uri.host.toLowerCase()))) return null;
+  final plain = plainHttp && providerType == 'openai-compatible';
+  if (scheme != 'https' && !(scheme == 'http' && (plain || _loopback(uri.host.toLowerCase())))) {
+    return null;
+  }
   final defaultPort = scheme == 'https' ? 443 : 80;
   final port = uri.hasPort && uri.port != defaultPort ? ':${uri.port}' : '';
   return '$scheme://${uri.host.toLowerCase()}$port';
@@ -107,8 +111,17 @@ const _prefix = 'credential:';
 
 /// The person's API keys in a [SecretVault], each bound to its provider and endpoint.
 class ProviderCredentialStore implements CredentialStore {
-  ProviderCredentialStore(this.vault, {this.sync});
+  ProviderCredentialStore(this.vault, {this.sync, this.plainHttpServers = false});
   final SecretVault vault;
+
+  /// An `openai-compatible` server at a plain-`http` address may have a key, not only one on a
+  /// loopback host: the key then crosses that network unencrypted. Off by default; for a native
+  /// app that lets the person use a server on another computer of their network (a page cannot:
+  /// the browser blocks the call). The binding to the server's origin stays.
+  final bool plainHttpServers;
+
+  String? _origin(String providerType, String? baseURL) =>
+      credentialOriginOf(providerType, baseURL, plainHttp: plainHttpServers);
 
   /// Where the app's other instances hear that a key was saved or removed (a `credentials`
   /// notice: no ref, never a key).
@@ -116,7 +129,7 @@ class ProviderCredentialStore implements CredentialStore {
 
   /// Save [apiKey] under [ref] for [providerType] (at [baseURL], for `openai-compatible` and a
   /// provider's own endpoint). Refused: an empty key, a ref that is not `[A-Za-z0-9._-]{1,64}`,
-  /// an endpoint that is not `https` (or loopback `http`).
+  /// an endpoint that is not `https` (or loopback `http`; see [plainHttpServers]).
   Future<void> saveKey({
     required String ref,
     required String providerType,
@@ -131,7 +144,7 @@ class ProviderCredentialStore implements CredentialStore {
     if (providerType == 'openai-compatible' && (baseURL ?? '').trim().isEmpty) {
       throw const CredentialRefused('an OpenAI-compatible server needs its address');
     }
-    final origin = credentialOriginOf(providerType, baseURL);
+    final origin = _origin(providerType, baseURL);
     if (origin == null) {
       throw const CredentialRefused('a key is sent over https only (or http to this device)');
     }
@@ -195,7 +208,7 @@ class ProviderCredentialStore implements CredentialStore {
     final rec = await _record(ref);
     if (rec == null) return null;
     if (rec.provider != providerType) return null;
-    final origin = credentialOriginOf(providerType, baseURL);
+    final origin = _origin(providerType, baseURL);
     if (origin == null || origin != rec.origin) return null;
     return rec.key;
   }
@@ -240,10 +253,10 @@ class _ScopedCredentials implements CredentialStore {
     ];
     if (users.isEmpty) return null;
     final first = users.first;
-    final origin = credentialOriginOf(first.providerType, first.baseURL);
+    final origin = store._origin(first.providerType, first.baseURL);
     for (final s in users) {
       if (s.providerType != first.providerType ||
-          credentialOriginOf(s.providerType, s.baseURL) != origin) {
+          store._origin(s.providerType, s.baseURL) != origin) {
         return null;
       }
     }

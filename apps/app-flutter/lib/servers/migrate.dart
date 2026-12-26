@@ -9,6 +9,7 @@ import 'package:dudko_agent_flutter/dudko_agent_flutter.dart' show ProviderCrede
 
 import '../settings/demo_settings.dart';
 import 'own_server.dart';
+import 'plain_http.dart';
 import 'server_secrets.dart';
 
 /// The id the earlier version's one server had as a model, and the ref of its key.
@@ -27,9 +28,10 @@ Future<({ModelChoice choice, RoleModel? chosen})?> migrateOwnServer(
 }) async {
   final address = choice.ownServerUrl.trim();
   if (address.isEmpty) return null;
-  final checked = checkLocalUrl(address);
-  // An address today's rules refuse (plain http to another computer) is kept as it was: the
-  // app says why it cannot be called, and the person changes it.
+  // Plain http to another computer is called as before by a native app (`plain_http.dart`).
+  final checked = checkLocalUrl(address, plainHttp: plainHttpServers);
+  // An address this platform's rules refuse (plain http to another computer, in a browser) is
+  // kept as it was: the app says why it cannot be called, and the person changes it.
   final url = checked.ok ? checked.url! : address;
   if (storableAddress(url) == null) return null;
   final onIt = choice.id == legacyServerOption;

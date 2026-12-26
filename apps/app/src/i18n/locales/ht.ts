@@ -52,6 +52,8 @@ const ht: Catalog = {
   'key.regionHint': 'Yon kle mache sèlman nan rejyon kote li te kreye a.',
   'key.baseUrl': 'Adrès sèvè a',
   'key.baseUrlHint': 'Adrès li konpatib ak OpenAI. http senp sèlman sou localhost oswa 127.0.0.1.',
+  'key.baseUrlHintApp': 'Adrès li konpatib ak OpenAI.',
+  'key.plainHttp': 'http senp: kle a ak chat la vwayaje sou rezo sa a san chifreman.',
   'key.apiKeyOptional': 'Kle API (si w vle)',
   'key.apiKeyOptionalHint': 'Sèlman si sèvè a mande youn. Li voye sèlman nan adrès sa a.',
   'key.window': 'Fenèt kontèks (token)',

@@ -9,6 +9,7 @@ import 'dart:math';
 import 'package:dudko_agent/dudko_agent.dart';
 
 import '../settings/demo_settings.dart' show storableAddress, storableText;
+import 'plain_http.dart';
 
 /// The most servers (the web's `MAX_SERVERS`).
 const maxServers = 12;
@@ -88,6 +89,7 @@ class OwnServer {
     imageModel: imageModel.isEmpty ? null : imageModel,
     imageEdits: imageEdits,
     speechModel: speechModel.isEmpty ? null : speechModel,
+    plainHttp: plainHttpServers,
   );
 
   OwnServer copyWith({String? id, String? name, String? url, String? model}) => OwnServer(
@@ -170,7 +172,7 @@ String newServerId(Iterable<String> taken, [Random? random]) {
 
 /// A server's address as a name (the web's `addressName`): its host and port.
 String addressName(String address) {
-  final checked = checkLocalUrl(address);
+  final checked = checkLocalUrl(address, plainHttp: plainHttpServers);
   final text = checked.ok ? Uri.parse(checked.url!).authority : address.trim();
   final name = cleanServerName(text);
   return name.isEmpty ? 'Server' : name;

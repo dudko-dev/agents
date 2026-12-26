@@ -53,6 +53,8 @@ const fi: Catalog = {
   'key.baseUrl': 'Palvelimen osoite',
   'key.baseUrlHint':
     'Sen OpenAI-yhteensopiva osoite. Pelkkä http vain osoitteissa localhost tai 127.0.0.1.',
+  'key.baseUrlHintApp': 'Sen OpenAI-yhteensopiva osoite.',
+  'key.plainHttp': 'Pelkkä http: avain ja keskustelu kulkevat tässä verkossa salaamattomina.',
   'key.apiKeyOptional': 'API-avain (valinnainen)',
   'key.apiKeyOptionalHint': 'Vain jos palvelin vaatii sen. Se lähetetään vain tähän osoitteeseen.',
   'key.window': 'Konteksti-ikkuna (tokeneina)',

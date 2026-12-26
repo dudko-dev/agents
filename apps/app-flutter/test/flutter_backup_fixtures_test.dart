@@ -297,6 +297,12 @@ class ServersSource extends FakeSource {
         'origin': 'https://gateway.example.test',
         'key': '{"X-Access-Id":"FAKE-id-not-real","X-Access-Secret":"FAKE-secret-not-real"}',
       },
+      // An app on a device keeps one; the web app leaves it out with its server.
+      'server-lan': {
+        'provider': 'openai-compatible',
+        'origin': 'http://192.168.1.5:11434',
+        'key': 'FAKE-study-key-not-real-0001',
+      },
     },
     mcpHeaders: {
       'maps': {'X-Api-Key': 'FAKE-maps-header-not-real-0001'},

@@ -13,6 +13,7 @@ import 'package:dudko_agent_app/app/unavailable.dart';
 import 'package:dudko_agent_app/app/words.dart';
 import 'package:dudko_agent_app/servers/migrate.dart';
 import 'package:dudko_agent_app/servers/own_server.dart';
+import 'package:dudko_agent_app/servers/plain_http.dart';
 import 'package:dudko_agent_app/servers/server_calls.dart';
 import 'package:dudko_agent_app/servers/server_edit.dart';
 import 'package:dudko_agent_app/servers/server_secrets.dart';
@@ -22,6 +23,7 @@ import 'package:dudko_agent_app/settings/models.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 /// Shaped like a secret, made here.
 final _secret = 'sec-${'k9Qz' * 6}';
@@ -145,14 +147,17 @@ class _Gateway {
 
 /// A server saved as the form saves it, and what the app's calls go through.
 class _Connected {
-  _Connected(this.server, this.keys);
+  _Connected(this.server, this.keys, {this.inner});
   final OwnServer server;
+
+  /// What sends the calls (none: a real socket).
+  final http.Client? inner;
   final ProviderCredentialStore keys;
   final unavailable = <({String provider, String id})>[];
 
   late final http.Client client = UnavailableWatch(
     ServerCalls(
-      http.Client(),
+      inner ?? http.Client(),
       serverOf: (id) => id == server.id ? server : null,
       secretsOf: (s) async =>
           (key: await serverKey(keys, s) ?? '', headers: await serverHeaders(keys, s)),
@@ -341,6 +346,100 @@ void main() {
     expect(moved.headers, isEmpty);
     // And the vault answers none for an address they were not saved for.
     expect(await serverHeaders(keys, moved.server), isEmpty);
+  });
+
+  // These tests run as the app on a device does (`test/web/own_servers_web_test.dart`: the web
+  // build). No socket here is another computer's, so what would be sent is taken from the client.
+  group('plain http to another computer, in an app on a device', () {
+    const lan = 'http://192.168.1.5:11434/v1';
+    final key = 'key-${'Q8r7' * 5}';
+    final sent = <http.Request>[];
+    final answering = MockClient((request) async {
+      sent.add(request);
+      final stream = (jsonDecode(request.body) as Map)['stream'] == true;
+      final body = jsonEncode({
+        'choices': [
+          {
+            'index': 0,
+            'finish_reason': 'stop',
+            stream ? 'delta' : 'message': {'role': 'assistant', 'content': 'Paris.'},
+          },
+        ],
+      });
+      return stream
+          ? http.Response(
+              'data: $body\n\ndata: [DONE]\n\n',
+              200,
+              headers: {'content-type': 'text/event-stream'},
+            )
+          : http.Response(body, 200, headers: {'content-type': 'application/json'});
+    });
+    setUp(sent.clear);
+
+    test('a new one is called, with its key and its header', () async {
+      final keys = ProviderCredentialStore(
+        MemoryVaultForTests(),
+        plainHttpServers: plainHttpServers,
+      );
+      final edit = serverOfDraft(
+        ServerDraft(url: lan, apiKey: key, headers: [(_header, _secret)]),
+        id: 'gw1',
+        servers: const [],
+      );
+      expect((edit.server.url, edit.server.name), (lan, '192.168.1.5:11434'));
+      await saveServerSecrets(keys, edit.server, key: edit.key, headers: edit.headers);
+      final turn = await _Connected(edit.server, keys, inner: answering).ask(_listed);
+      expect(turn.errors, isEmpty);
+      expect(turn.result.finalText, 'Paris.');
+      final call = sent.single;
+      expect('${call.url}', '$lan/chat/completions');
+      expect(call.headers['authorization'], 'Bearer $key');
+      expect(call.headers[_header], _secret);
+    });
+
+    test('the one of before keeps its address and its typed model, and is called', () async {
+      final keys = ProviderCredentialStore(
+        MemoryVaultForTests(),
+        plainHttpServers: plainHttpServers,
+      );
+      ModelChoice? saved;
+      // The chat on something else: the typed id stays with the server all the same.
+      final moved = await migrateOwnServer(
+        const ModelChoice(
+          id: 'google',
+          ownServerUrl: lan,
+          customModelIds: {legacyServerOption: 'qwen3:8b'},
+        ),
+        keys: keys,
+        save: (c) async => saved = c,
+      );
+      expect(moved!.chosen, isNull);
+      final server = saved!.servers.single;
+      expect((saved!.id, server.url, server.model), ('google', lan, 'qwen3:8b'));
+      expect(saved!.customModelIds, isEmpty);
+      // And as it is read back at the next start.
+      final read = ModelChoice.fromStored(saved!.toStored()).servers.single;
+      expect((read.url, read.model), (lan, 'qwen3:8b'));
+      final turn = await _Connected(read, keys, inner: answering).ask(read.model);
+      expect(turn.result.finalText, 'Paris.');
+      expect('${sent.single.url}', '$lan/chat/completions');
+      expect((jsonDecode(sent.single.body) as Map)['model'], 'qwen3:8b');
+    });
+
+    test('said to travel unencrypted: plain http, and not to this device', () {
+      expect(travelsUnencrypted(lan), isTrue);
+      expect(travelsUnencrypted('http://nas.local:11434'), isTrue);
+      for (final url in [
+        'http://localhost:11434/v1',
+        'http://127.0.0.1:11434/v1',
+        'https://192.168.1.5:11434/v1',
+        'https://gateway.example.test/compat',
+        '',
+        'not an address',
+      ]) {
+        expect(travelsUnencrypted(url), isFalse, reason: url);
+      }
+    });
   });
 
   group('what is kept of the servers', () {
