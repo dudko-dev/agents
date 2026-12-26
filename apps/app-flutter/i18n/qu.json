@@ -120,7 +120,7 @@
   "fl.st.keyStored": "llave waqaychasqa ✓",
   "fl.st.addKey": "llaveta yapay",
   "fl.modelId": "Modelopa ID",
-  "fl.getA": "{what} hap'iy →",
+  "fl.modelIdHint": "Servidor mana munasqayki modelota rikuchiptinlla: id qillqasqaykiman hinam apachikun.",
   "fl.dev.loaded": "Modeloqa cargasqa — rimay, mana internetwan.",
   "fl.dev.loadedWindow": "Modeloqa cargasqa — rimay, mana internetwan ({window} ventana).",
   "fl.dev.unload": "Yuyaymanta hurquy",
@@ -142,10 +142,6 @@
   "fl.wc.shortList": "Listata pisillata rikuchiy",
   "fl.srv.note": "https, utaq kay computadorapi http. Rimanakuy, llamk'anankuna, modelonkunapas chaypi purinku; kay panqaqa rikuchillanmi.",
   "fl.srv.token": "Yaykunapaq token (servidor mañakuptin)",
-  "fl.own.label": "Mayqan modelopas — IDninta direccionnintawan qillqay",
-  "fl.own.keyLabel": "API llave (servidorniyki mañakuptin)",
-  "fl.own.keyPlaceholder": "servidorniykipa llaven",
-  "fl.own.note": "Ollama, LM Studio, llama.cpp, vLLM: OpenAIpa chat APInta rimaq mayqan servidorpas — kay aparatopi http, hukkunapi https.",
   "fl.dm.webGroup": "Kaypi · kay navegadorpi (kay dispositivopi, mana llaveyuq)",
   "fl.dm.webLabel": "Huk modelo kay dispositivopi — navegadorpa kikin modelon utaq qam uraykachisqayki",
   "fl.dm.webNote": "Huk modelo kay navegadorpi, kay dispositivopi llamk’aq: navegadorpa kikin modelon (Chromepa Edgepa Prompt API) utaq WebLLMpa catálogonmanta kichasqa modelo chip gráficopi (WebGPU), huk kutilla uraykachisqa mañakuptiyki. Mana llaveyuq, qillqasqaykimanta imapas mana dispositivomanta lluqsinchu.",
@@ -172,10 +168,9 @@
     "other": "{count} yachaykuna kay aplicacionpa ukhunpi yachaypa sutinwan."
   },
   "fl.bk.web.deviceChat": "Web aplicacionpa “Kay aparatopi rimanakuy”: modelonkunaqa chay navegadorpim qhepakunku. Kay aplicacionqa kikin aparatopi modeloyuqmi.",
-  "fl.bk.web.servers": "Servidorniykikuna: {count}. Kay aplicacionqa hukllatam waqaychan, “Servidorniyki” (rimanakuypa kaq, mana kaptinqa ñawpaq kaq).",
   "fl.bk.web.roles": {
-    "one": "{count} modelo akllay servidorniykikunapi utaq aparatopi: chay rolkunaqa kaypi automáticom.",
-    "other": "{count} modelo akllaykuna servidorniykikunapi utaq aparatopi: chay rolkunaqa kaypi automáticom."
+    "one": "{count} modelo akllay aparatopi: chay rolkunaqa kaypi automáticom.",
+    "other": "{count} modelo akllaykuna aparatopi: chay rolkunaqa kaypi automáticom."
   },
   "fl.bk.web.voices": "Kikin kunkaykikuna, clonasqa kunkaykikunapas.",
   "fl.bk.web.semantic": "Yuyaywan maskay: quqninqa manam kay aplicacionpa vectorkunapaq servichisqanchu, chaymi wañusqa qhepakun.",

@@ -79,7 +79,7 @@ List<String> webLeftOutLines(WebNotes notes) {
         'chatApps' => trn('fl.bk.web.chatApps', e.value),
         'skillBuiltin' => trn('fl.bk.web.skillBuiltin', e.value),
         'deviceChat' => tr('fl.bk.web.deviceChat'),
-        'servers' => tr('fl.bk.web.servers', {'count': e.value}),
+        'servers' => tr('bk.fl.server'),
         'roles' => trn('fl.bk.web.roles', e.value),
         'voices' => tr('fl.bk.web.voices'),
         'semantic' => tr('fl.bk.web.semantic'),

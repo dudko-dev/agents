@@ -20,6 +20,8 @@ import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 
 import '../memory/facts.dart';
+import '../servers/own_server.dart';
+import '../servers/server_secrets.dart' show serverRefPattern;
 import '../settings/demo_settings.dart';
 import '../skills/import.dart';
 import 'format.dart';
@@ -108,8 +110,8 @@ class RestoreChoice {
   final ({List<BackupKey> keys, Map<String, Map<String, String>> headers})? keys;
 
   /// A web backup's keys carry what this app keeps in the model choice (`checkWebKeys`): the
-  /// regions of Qwen and Kimi (`regions`) and your server's address (`ownServerUrl`). Each is
-  /// written only with its key (a key kept here keeps its own region and address).
+  /// regions of Qwen and Kimi (`regions`, each written only with its key: a key kept here keeps
+  /// its own region) and the person's servers (`servers`, added beside the ones here).
   final Map<String, Object?> modelPatch;
 }
 
@@ -187,6 +189,26 @@ Future<RestoreResult> restoreBackup(
   RestoreTarget target,
 ) async {
   final result = RestoreResult();
+  // The backup's servers beside the ones here: a web backup's come with its keys (the web keeps
+  // their addresses there), this app's with the model choice.
+  final models = backup.models;
+  final web = backup.web;
+  final incoming = web != null
+      ? OwnServer.listFromStored(choice.modelPatch['servers'])
+      : choice.models && models != null && models.ok && models.value!.isNotEmpty
+      ? ModelChoice.fromStored(models.value!.single).servers
+      : const <OwnServer>[];
+  final merged = mergeServers(
+    ModelChoice.fromStored(await target.currentModel()).servers,
+    incoming,
+  );
+  // A server of the backup under the id it has here.
+  String providerHere(String provider) {
+    if (!isServerProvider(provider)) return provider;
+    final id = merged.ids[serverIdOf(provider)];
+    return id == null ? provider : serverProvider(id);
+  }
+
   final chats = backup.chats;
   if (choice.chats && chats != null && chats.ok) {
     result.parts['chats'] = await _allOrNothing((undo) async {
@@ -359,49 +381,29 @@ Future<RestoreResult> restoreBackup(
       return c;
     });
   }
-  final models = backup.models;
-  final web = backup.web;
-  if (choice.models && web != null && models != null && models.ok) {
-    // A web backup: the chat's provider into the model choice kept here (its typed ids, server
-    // and regions stay), and the role choices of the providers this app lists.
-    result.parts['models'] = await _allOrNothing((undo) async {
-      final before = await target.currentModel();
-      final roles = await target.roleChoices();
-      undo(() async {
-        await target.writeModel(before ?? const ModelChoice().toStored());
-        await target.writeRoleChoices(roles);
-      });
-      if (models.value!.isNotEmpty) {
-        final id = ModelChoice.fromStored(models.value!.single).id;
-        await target.writeModel(ModelChoice.fromStored(before).copyWith(id: id).toStored());
-      }
-      if (web.roles != null) await target.writeRoleChoices(web.roles);
-      return {'restored': 1};
-    });
-  } else if (choice.models && models != null && models.ok && models.value!.isNotEmpty) {
-    result.parts['models'] = await _allOrNothing((undo) async {
-      await target.writeModel(models.value!.single);
-      return {'restored': 1};
-    });
-  }
-  final settings = backup.settings;
-  if (choice.settings && settings != null && settings.ok) {
-    result.parts['settings'] = await _allOrNothing((undo) async {
-      await target.writeSettings(settings.value!);
-      return {'restored': 1};
-    });
-  }
   final keys = choice.keys;
   if (keys != null) {
     result.parts['keys'] = await _allOrNothing((undo) async {
       final c = {'added': 0, 'kept': 0};
       final here = (await target.keyRefs()).toSet();
-      for (final key in keys.keys) {
+      for (var key in keys.keys) {
+        if (serverRefPattern.firstMatch(key.ref) case final m?) {
+          // A server's key goes with its server, under the id it has here: with no such server,
+          // or one at another address, it is not kept.
+          final was = m[1]!;
+          final id = incoming.any((s) => s.id == was) ? merged.ids[was] : was;
+          final server = merged.servers.where((s) => s.id == id).firstOrNull;
+          if (server == null || credentialOriginOf(key.provider, server.url) != key.origin) {
+            continue;
+          }
+          key = BackupKey('server-$id${m[2] ?? ''}', key.provider, key.origin, key.key);
+        }
         if (here.contains(key.ref)) {
           c['kept'] = c['kept']! + 1;
           continue;
         }
-        undo(() => target.deleteKey(key.ref));
+        final ref = key.ref;
+        undo(() => target.deleteKey(ref));
         await target.saveKey(key);
         c['added'] = c['added']! + 1;
       }
@@ -419,19 +421,75 @@ Future<RestoreResult> restoreBackup(
             for (final e in r.entries)
               if (added.contains(e.key)) e.key: e.value,
         };
-        final url = patch['ownServerUrl'];
-        final ownKey = keys.keys.any((k) => k.ref == 'openai-compatible');
-        final ownServerUrl =
-            url is String &&
-                (added.contains('openai-compatible') || (!ownKey && model.ownServerUrl.isEmpty))
-            ? url
-            : model.ownServerUrl;
         undo(() => target.writeModel(before ?? const ModelChoice().toStored()));
         await target.writeModel(
-          model.copyWith(regions: regions, ownServerUrl: ownServerUrl).toStored(),
+          model.copyWith(regions: regions, servers: merged.servers).toStored(),
         );
       }
       return c;
+    });
+  }
+  if (choice.models && web != null && models != null && models.ok) {
+    // A web backup: the chat's provider into the model choice kept here (its typed ids, servers
+    // and regions stay), and the role choices of the providers this app has.
+    result.parts['models'] = await _allOrNothing((undo) async {
+      final before = await target.currentModel();
+      final roles = await target.roleChoices();
+      undo(() async {
+        await target.writeModel(before ?? const ModelChoice().toStored());
+        await target.writeRoleChoices(roles);
+      });
+      final now = ModelChoice.fromStored(await target.currentModel());
+      // A server that did not come with the backup (no passphrase) and is not here: not picked.
+      bool here(String provider) =>
+          !isServerProvider(provider) || now.servers.any((s) => s.provider == provider);
+      if (models.value!.isNotEmpty) {
+        final id = providerHere(ModelChoice.fromStored(models.value!.single).id);
+        if (here(id)) await target.writeModel(now.copyWith(id: id).toStored());
+      }
+      if (web.roles case final roles?) {
+        Map<String, Object?>? moved(Object? choice) {
+          if (choice is! Map) return null;
+          final provider = choice['provider'];
+          final id = choice['id'];
+          if (provider is! String) return null;
+          final to = providerHere(provider);
+          return here(to) ? {'provider': to, 'id': id} : null;
+        }
+
+        final tiers = roles['roles'];
+        await target.writeRoleChoices({
+          'roles': {
+            if (tiers is Map)
+              for (final e in tiers.entries) '${e.key}': ?moved(e.value),
+          },
+          'across': ?roles['across'],
+          'chat': ?moved(roles['chat']),
+        });
+      }
+      return {'restored': 1};
+    });
+  } else if (choice.models && models != null && models.ok && models.value!.isNotEmpty) {
+    // This app's: its model choice, the servers here kept beside its own.
+    result.parts['models'] = await _allOrNothing((undo) async {
+      final next = ModelChoice.fromStored(models.value!.single);
+      await target.writeModel(
+        next.copyWith(id: providerHere(next.id), servers: merged.servers).toStored(),
+      );
+      return {'restored': 1};
+    });
+  }
+  final settings = backup.settings;
+  if (choice.settings && settings != null && settings.ok) {
+    result.parts['settings'] = await _allOrNothing((undo) async {
+      await target.writeSettings({
+        for (final e in settings.value!.entries)
+          e.key: switch (e.value) {
+            final String v => providerHere(v),
+            final v => v,
+          },
+      });
+      return {'restored': 1};
     });
   }
   return result;

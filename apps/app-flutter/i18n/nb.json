@@ -120,7 +120,7 @@
   "fl.st.keyStored": "nøkkel lagret ✓",
   "fl.st.addKey": "legg til en nøkkel",
   "fl.modelId": "Modell-ID",
-  "fl.getA": "Skaff {what} →",
+  "fl.modelIdHint": "Bare når serveren ikke viser modellen du vil ha: id-en sendes slik den er skrevet.",
   "fl.dev.loaded": "Modellen er lastet inn — chat helt uten nett.",
   "fl.dev.loadedWindow": "Modellen er lastet inn — chat helt uten nett (vindu {window}).",
   "fl.dev.unload": "Fjern fra minnet",
@@ -142,10 +142,6 @@
   "fl.wc.shortList": "Vis den korte listen",
   "fl.srv.note": "https, eller http på denne datamaskinen. Chatten, verktøyene og modellene dens kjører der; denne siden viser dem bare.",
   "fl.srv.token": "Tilgangstoken (når serveren ber om et)",
-  "fl.own.label": "Hvilken som helst modell — skriv inn ID-en og adressen",
-  "fl.own.keyLabel": "API-nøkkel (hvis serveren din ber om en)",
-  "fl.own.keyPlaceholder": "nøkkelen til serveren din",
-  "fl.own.note": "Ollama, LM Studio, llama.cpp, vLLM: hvilken som helst server som snakker OpenAIs chat-API — http på denne enheten, ellers https.",
   "fl.dm.webGroup": "Lokalt · i denne nettleseren (på denne enheten, uten nøkkel)",
   "fl.dm.webLabel": "En modell på denne enheten — nettleserens egen eller en du laster ned",
   "fl.dm.webNote": "En modell som kjører i denne nettleseren på denne enheten: nettleserens egen (Prompt API i Chrome og Edge) eller en åpen modell fra WebLLMs katalog på grafikkbrikken (WebGPU), lastet ned én gang når du ber om det. Ingen nøkkel, og ingenting du skriver, forlater enheten.",
@@ -172,10 +168,9 @@
     "other": "{count} ferdigheter med samme navn som en innebygd ferdighet i denne appen."
   },
   "fl.bk.web.deviceChat": "Nettappens «Chat på denne enheten»: modellene dens blir i den nettleseren. Denne appen har egne modeller på enheten.",
-  "fl.bk.web.servers": "Serverne dine: {count}. Denne appen beholder én, «Din server» (chattens, ellers den første).",
   "fl.bk.web.roles": {
-    "one": "{count} modellvalg på en av serverne dine eller enheten: de rollene er automatiske her.",
-    "other": "{count} modellvalg på en av serverne dine eller enheten: de rollene er automatiske her."
+    "one": "{count} modellvalg på enheten: de rollene er automatiske her.",
+    "other": "{count} modellvalg på enheten: de rollene er automatiske her."
   },
   "fl.bk.web.voices": "Dine egne og klonede stemmer.",
   "fl.bk.web.semantic": "Søk etter betydning: leverandøren dens er ikke en av dem denne appen lager vektorer med, så den forblir av.",

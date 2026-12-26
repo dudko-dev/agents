@@ -312,7 +312,7 @@ class VoiceSection extends StatelessWidget {
     final usesProvider = readEngine == 'provider' && tts != null;
     final readValue = usesProvider ? tts : (voices == null ? '' : 'device');
     final ttsName = tts == null ? '' : nameOf(tts);
-    final ttsDef = tts == null ? null : providerSpeech[tts];
+    final ttsDef = tts == null ? null : speechDefOf(tts);
 
     List<Widget> deviceParts(List<SpeechVoice> voices) {
       final ofLanguage = voicesOf(voices, locale);
@@ -477,7 +477,12 @@ class VoiceSection extends StatelessWidget {
                                 onChanged: onTtsVoice,
                               ),
                             ),
-                            AppNote(readSends(ttsName), key: const ValueKey('tts-sends')),
+                            AppNote(
+                              isServerProvider(tts)
+                                  ? tr('voice.readSendsServer', {'provider': ttsName})
+                                  : readSends(ttsName),
+                              key: const ValueKey('tts-sends'),
+                            ),
                             if (ttsDef != null) Text(ttsDef.cost, style: small),
                           ],
                         ],

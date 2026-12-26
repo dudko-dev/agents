@@ -301,6 +301,7 @@ class AgentChat extends StatefulWidget {
     this.contentBuilder,
     this.readAloud,
     this.toolCallBuilder,
+    this.blockedText,
     this.approvalBuilder,
     this.questionBuilder,
     this.composerBuilder,
@@ -443,6 +444,10 @@ class AgentChat extends StatefulWidget {
   /// engine it names (the React package's `readAloud`). Null: no button.
   final ReadAloudOptions? readAloud;
   final Widget Function(BuildContext, ToolCallView, Widget)? toolCallBuilder;
+
+  /// What a blocked step says of itself, in the host's words (its summary may be the raw error of
+  /// the model's call). Null: the summary as it is.
+  final String Function(String summary)? blockedText;
   final Widget Function(BuildContext context, List<ApprovalView> approvals, Widget fallback)?
   approvalBuilder;
   final Widget Function(BuildContext context, List<PendingQuestion> questions, Widget fallback)?
@@ -1434,6 +1439,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
             contentBuilder: widget.contentBuilder,
             readAloud: widget.readAloud,
             toolCallBuilder: widget.toolCallBuilder,
+            blockedText: widget.blockedText,
             emptyState: widget.emptyState,
             onOpenLink: widget.onOpenLink,
             onOpenFile:

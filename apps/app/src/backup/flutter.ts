@@ -4,7 +4,8 @@ import { QWEN_REGIONS } from '../providers/qwen.ts'
 import type { Region } from '../providers/def.ts'
 import { MCP_LIMITS, serverNameOf, type McpServerRecord } from '../mcp/servers.ts'
 import { APPEARANCES, type Appearance } from '../state/settings.ts'
-import { MAX_SERVER_NAME } from '../providers/servers.ts'
+import { cleanServerName, MAX_SERVER_NAME, MAX_SERVERS } from '../providers/servers.ts'
+import { SERVER_ID } from '../providers/types.ts'
 import { BACKUP_FORMAT, BACKUP_LIMITS, type Manifest } from './format.ts'
 import { checkKeys, type CheckedKeys } from './read.ts'
 import { KeysError, type KeysPlain } from './keys.ts'
@@ -30,7 +31,7 @@ export const FLUTTER_BACKUP_VERSION = 1
 /** The Flutter app's settings record versions (`settingsVersion` there). */
 const FLUTTER_SETTINGS_VERSIONS = [1, 2]
 
-/** The id the Flutter app's one "Your server" gets here (`local:flutter`). */
+/** The id the one "Your server" of an earlier Flutter version gets here (`local:flutter`). */
 export const FLUTTER_SERVER_ID = 'flutter'
 
 /** What of a Flutter backup does not come back here, by kind (each said in the preview). */
@@ -48,8 +49,16 @@ export type FlutterLeftOut =
 
 export interface FlutterNotes {
   leftOut: Partial<Record<FlutterLeftOut, number>>
-  /** The Flutter app's "Your server" address (its model choice): with its key it is a server here. */
+  /**
+   * The one "Your server" address of an earlier Flutter version (its model choice): with its key it
+   * is a server here.
+   */
   ownServerUrl?: string
+  /**
+   * The Flutter app's own servers this app may call, by their ids: the form of each as this app's
+   * credential keeps it, without the secrets (those are in the keys).
+   */
+  servers?: Map<string, Record<string, string>>
   /** The Flutter app's server names, as this app's record ids. */
   serverIds: Record<string, string>
   /** Its servers left out here (over SSE): their header values are left out with them. */
@@ -259,11 +268,61 @@ const ofKind = (kind: (typeof KINDS)[string], v: unknown): boolean => {
   }
 }
 
+/** One server of the Flutter model choice (`OwnServer.toStored()`). */
+interface FlutterServer {
+  id: string
+  name: string
+  /** As this app's credential keeps it: the address and the form, no secret. */
+  form: Record<string, string>
+}
+
 /** The Flutter model choice (`ModelChoice.toStored()`), read for what this mapping needs. */
 interface FlutterModel {
   id: string
   ownServerUrl: string
   backend: string
+  servers: FlutterServer[]
+}
+
+const SERVER_FIELDS = ['id', 'name', 'baseUrl']
+const SERVER_OPTIONAL = [
+  'tools',
+  'images',
+  'window',
+  'imageModel',
+  'imageEdits',
+  'speechModel',
+  'model',
+]
+
+/** The Flutter app's servers, each exactly of its record's shape; null: one is not (the part fails). */
+const flutterServers = (value: unknown): FlutterServer[] | null => {
+  if (value === undefined) return []
+  if (!Array.isArray(value) || value.length > MAX_SERVERS) return null
+  const out: FlutterServer[] = []
+  for (const v of value) {
+    if (!isRecord(v) || !exactly(v, SERVER_FIELDS, SERVER_OPTIONAL)) return null
+    if (!Object.values(v).every((x) => typeof x === 'string' && x.length <= 2048)) return null
+    const r = v as Record<string, string>
+    const id = r.id!
+    if (!SERVER_ID.test(id) || out.some((s) => s.id === id)) return null
+    if (r.tools !== undefined && r.tools !== 'native') return null
+    if (r.images !== undefined && r.images !== 'yes') return null
+    if (r.imageEdits !== undefined && r.imageEdits !== 'yes') return null
+    if (r.window !== undefined && !/^\d{1,8}$/.test(r.window)) return null
+    const form: Record<string, string> = {
+      baseUrl: r.baseUrl!,
+      tools: r.tools ?? 'prompted',
+      images: r.images ?? 'no',
+      imageEdits: r.imageEdits ?? 'no',
+    }
+    for (const k of ['window', 'imageModel', 'speechModel']) {
+      const text = r[k]?.trim()
+      if (text) form[k] = text
+    }
+    out.push({ id, name: cleanServerName(r.name!) || id, form })
+  }
+  return out
 }
 
 /** The one model choice, or null when there is one that is not of its shape (the part fails). */
@@ -274,10 +333,13 @@ const flutterModel = (models: readonly unknown[]): FlutterModel | undefined | nu
   for (const k of ['ownServerUrl', 'backend'])
     if (m[k] !== undefined && (typeof m[k] !== 'string' || (m[k] as string).length > 2048))
       return null
+  const servers = flutterServers(m.servers)
+  if (!servers) return null
   return {
     id: m.id,
     ownServerUrl: typeof m.ownServerUrl === 'string' ? m.ownServerUrl : '',
     backend: typeof m.backend === 'string' ? m.backend : '',
+    servers,
   }
 }
 
@@ -319,24 +381,35 @@ export const flutterSettings = (
   if (model === null) return undefined
   const servers: { id: string; name: string }[] = []
   if (model) {
-    // "Your server": only an address this app may call (`checkLocalUrl`, exactly as written) is a
-    // server here - its key comes back with it (`checkFlutterKeys`); another is left out, said.
+    // A server: only an address this app may call (`checkLocalUrl`, exactly as written) is a
+    // server here - its secrets come back with it (`checkFlutterKeys`); another is left out, said.
+    const callable = (url: string): boolean => {
+      const checked = checkLocalUrl(url)
+      if (checked.ok && checked.url === url) return true
+      note(
+        notes,
+        !checked.ok && checked.problem === 'insecure-host' ? 'serverInsecure' : 'serverInvalid',
+      )
+      return false
+    }
+    notes.servers = new Map()
+    for (const s of model.servers) {
+      if (!callable(s.form.baseUrl!)) continue
+      notes.servers.set(s.id, s.form)
+      servers.push({ id: s.id, name: s.name })
+      note(notes, 'server')
+    }
+    // The one "Your server" of an earlier version.
     let server = false
-    if (model.ownServerUrl) {
-      const checked = checkLocalUrl(model.ownServerUrl)
-      if (checked.ok && checked.url === model.ownServerUrl) {
-        server = true
-        notes.ownServerUrl = model.ownServerUrl
-        servers.push({ id: FLUTTER_SERVER_ID, name: hostOf(model.ownServerUrl) })
-        note(notes, 'server')
-      } else
-        note(
-          notes,
-          !checked.ok && checked.problem === 'insecure-host' ? 'serverInsecure' : 'serverInvalid',
-        )
+    if (model.ownServerUrl && servers.length < MAX_SERVERS && callable(model.ownServerUrl)) {
+      server = true
+      notes.ownServerUrl = model.ownServerUrl
+      servers.push({ id: FLUTTER_SERVER_ID, name: hostOf(model.ownServerUrl) })
+      note(notes, 'server')
     }
     if (CLOUD.includes(model.id)) roles.chat = model.id
     else if (model.id === 'own-server' && server) roles.chat = `local:${FLUTTER_SERVER_ID}`
+    else if (servers.some((s) => `local:${s.id}` === model.id)) roles.chat = model.id
     else if (model.id === 'device') note(notes, 'deviceChat')
     else if (model.id === 'backend') note(notes, 'backend')
     if (model.backend && model.id !== 'backend') note(notes, 'backend')
@@ -533,15 +606,18 @@ const originOf = (url: string): string | undefined => {
 }
 /** A vault ref of the Flutter app's (`checkKeys` there). */
 const REF = /^[A-Za-z0-9._-]{1,64}$/
+/** The refs of a server's key and of its extra headers there (`server_secrets.dart`). */
+const SERVER_REF = /^server-([a-z0-9]{1,24})(-headers)?$/
 
 /**
  * What the passphrase opened in a Flutter backup, mapped to this app's keys and checked by
  * `checkKeys` (exactly a provider's fields, a region one of the provider's, header values only for
  * a server of the backup that sends headers, under exactly its names). Each key must be bound to
  * where this app sends it: a cloud key to its provider's address, Qwen's and Kimi's to one of
- * their regions' (that region here), "Your server"'s to the address of the backup's model choice.
- * A key this app has no provider for (the agent server's) is left out and counted. Anything that
- * does not fit: `KeysError('damaged')`, and nothing of the keys is restored.
+ * their regions' (that region here), a server's key and extra headers to that server's address in
+ * the backup's model choice. A key this app has no provider for (the agent server's, a server's
+ * left out here) is left out and counted. Anything that does not fit: `KeysError('damaged')`, and
+ * nothing of the keys is restored.
  */
 export const checkFlutterKeys = (
   plain: KeysPlain,
@@ -555,7 +631,17 @@ export const checkFlutterKeys = (
     const names = Object.keys(fields)
     const { provider, origin, key } = fields
     if (!REF.test(ref) || names.length !== 3 || !provider || !origin || !key) throw damaged()
-    if (ORIGINS[provider] !== undefined) {
+    const own = provider === 'openai-compatible' ? SERVER_REF.exec(ref) : null
+    if (own) {
+      const url = notes.servers?.get(own[1]!)?.baseUrl
+      if (!url) {
+        leftOut += 1
+        continue
+      }
+      if (originOf(url) !== origin) throw damaged()
+      const id = `local:${own[1]}`
+      providers[id] = { ...providers[id], [own[2] ? 'headers' : 'apiKey']: key }
+    } else if (ORIGINS[provider] !== undefined) {
       if (ref !== provider || origin !== ORIGINS[provider]) throw damaged()
       providers[provider] = { apiKey: key }
     } else if (REGIONS[provider]) {
@@ -578,8 +664,11 @@ export const checkFlutterKeys = (
       leftOut += 1
     }
   }
-  // "Your server" comes back with the keys even without a key of its own (a server on this
-  // computer often has none): its address, and this app's defaults for the rest of its form.
+  // A server comes back with the keys even without a secret of its own (a server on this
+  // computer often has none): its address and its form.
+  for (const [id, form] of notes.servers ?? [])
+    providers[`local:${id}`] = { ...form, ...providers[`local:${id}`] }
+  // The one "Your server" of an earlier version: this app's defaults for the rest of its form.
   const url = notes.ownServerUrl
   if (url) {
     // Set only for an address `checkLocalUrl` gives back as it is (`flutterSettings`); held again.

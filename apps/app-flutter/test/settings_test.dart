@@ -3,6 +3,8 @@
 // what changes rebuilds the agent only when it must (`rebuildKeyOf`).
 
 import 'package:dudko_agent/dudko_agent.dart';
+import 'package:dudko_agent_app/servers/own_server.dart';
+import 'package:dudko_agent_app/servers/server_calls.dart' show serverMarkOf;
 import 'package:dudko_agent_app/settings/agent_config.dart';
 import 'package:dudko_agent_app/settings/demo_settings.dart';
 import 'package:dudko_agent_app/settings/models.dart';
@@ -102,16 +104,7 @@ void main() {
   test('the cloud entries are the app\'s providers, in its order, models from their listings', () {
     expect(
       [for (final m in cloudModels) m.id],
-      [
-        'google',
-        'anthropic',
-        'openai',
-        'openrouter',
-        'deepseek',
-        'qwen',
-        'kimi',
-        ownServerModelOptionId,
-      ],
+      ['google', 'anthropic', 'openai', 'openrouter', 'deepseek', 'qwen', 'kimi'],
     );
     for (final m in cloudModels.where((m) => m.listed)) {
       expect(m.model, isEmpty, reason: '${m.id}: no model of its own');
@@ -130,7 +123,9 @@ void main() {
     expect(currentModelId('openrouter-custom'), 'openrouter');
     expect(currentModelId('kimi-k2_6'), 'kimi');
     expect(currentModelId('anthropic'), 'anthropic');
-    expect(currentModelId(ownServerModelOptionId), ownServerModelOptionId);
+    // An earlier version's one server stays as it was until it is moved (`servers/migrate.dart`).
+    expect(currentModelId('own-server'), 'own-server');
+    expect(currentModelId('local:main'), 'local:main');
     expect(currentModelId(deviceModelOptionId), deviceModelOptionId);
     expect(currentModelId(serverModelOptionId), serverModelOptionId);
     expect(ModelChoice.fromStored({'id': 'qwen-plus'}).id, 'qwen');
@@ -179,14 +174,14 @@ void main() {
     expect(c.decisionModel, isNull);
   });
 
-  test('a typed model id and your own server\'s address reach the model\'s spec', () {
-    const choice = ModelChoice(
-      customModelIds: {ownServerModelOptionId: 'vendor/some-model'},
-      ownServerUrl: 'http://localhost:11434/v1',
-    );
-    expect(modelSpecOf(_model('own-server'), choice)?.model, 'vendor/some-model');
-    expect(modelSpecOf(_model('own-server'), choice)?.baseURL, 'http://localhost:11434/v1');
-    expect(modelSpecOf(_model('own-server'), const ModelChoice()), isNull, reason: 'no address');
+  test('one of your servers reaches the model\'s spec by its address and mark, never a key', () {
+    const server = OwnServer(id: 'main', name: 'Home', url: 'http://localhost:11434/v1');
+    final option = serverOptionOf(server);
+    expect((option.id, option.label, option.listed), ('local:main', 'Home', true));
+    final spec = modelSpecOf(option, const ModelChoice(servers: [server]))!;
+    expect((spec.providerType, spec.baseURL), ('openai-compatible', 'http://localhost:11434/v1'));
+    expect(spec.credentialRef, isNull);
+    expect(spec.headers, serverMarkOf(server));
   });
 
   test('the agent is rebuilt for what is baked in, not for consent or thinking', () {

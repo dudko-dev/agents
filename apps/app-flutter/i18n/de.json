@@ -120,7 +120,7 @@
   "fl.st.keyStored": "Schlüssel gespeichert ✓",
   "fl.st.addKey": "Schlüssel hinzufügen",
   "fl.modelId": "Modell-ID",
-  "fl.getA": "{what} holen →",
+  "fl.modelIdHint": "Nur wenn der Server das gewünschte Modell nicht auflistet: Die ID wird so gesendet, wie Sie sie eingeben.",
   "fl.dev.loaded": "Modell geladen — chatten Sie, vollständig offline.",
   "fl.dev.loadedWindow": "Modell geladen — chatten Sie, vollständig offline (Fenster {window}).",
   "fl.dev.unload": "Entladen",
@@ -142,10 +142,6 @@
   "fl.wc.shortList": "Kurze Liste anzeigen",
   "fl.srv.note": "https, oder http auf diesem Computer. Der Chat, seine Werkzeuge und Modelle laufen dort; diese Seite zeigt sie nur an.",
   "fl.srv.token": "Zugriffstoken (wenn der Server eines verlangt)",
-  "fl.own.label": "Jedes Modell — geben Sie seine ID und Adresse ein",
-  "fl.own.keyLabel": "API-Schlüssel (falls Ihr Server einen verlangt)",
-  "fl.own.keyPlaceholder": "der Schlüssel Ihres Servers",
-  "fl.own.note": "Ollama, LM Studio, llama.cpp, vLLM: jeder Server, der die Chat-API von OpenAI spricht — http auf diesem Gerät, sonst https.",
   "fl.dm.webGroup": "Lokal · in diesem Browser (auf diesem Gerät, ohne Schlüssel)",
   "fl.dm.webLabel": "Ein Modell auf diesem Gerät — das eigene des Browsers oder eines, das Sie laden",
   "fl.dm.webNote": "Ein Modell, das in diesem Browser auf diesem Gerät läuft: das eigene des Browsers (die Prompt API von Chrome und Edge) oder ein offenes Modell aus dem Katalog von WebLLM auf dem Grafikchip (WebGPU), einmal heruntergeladen, wenn Sie es möchten. Kein Schlüssel, und nichts, was Sie schreiben, verlässt das Gerät.",
@@ -172,10 +168,9 @@
     "other": "{count} Skills mit dem Namen eines eingebauten Skills dieser App."
   },
   "fl.bk.web.deviceChat": "„Chat auf diesem Gerät“ der Web-App: Seine Modelle bleiben in jenem Browser. Diese App hat eigene Modelle auf dem Gerät.",
-  "fl.bk.web.servers": "Ihre Server: {count}. Diese App behält einen „Ihr Server“ (den des Chats, sonst den ersten).",
   "fl.bk.web.roles": {
-    "one": "{count} Modellwahl auf einem Ihrer Server oder dem Gerät: Diese Rollen sind hier automatisch.",
-    "other": "{count} Modellwahlen auf einem Ihrer Server oder dem Gerät: Diese Rollen sind hier automatisch."
+    "one": "{count} Modellwahl auf dem Gerät: Diese Rollen sind hier automatisch.",
+    "other": "{count} Modellwahlen auf dem Gerät: Diese Rollen sind hier automatisch."
   },
   "fl.bk.web.voices": "Ihre eigenen und geklonten Stimmen.",
   "fl.bk.web.semantic": "Suche nach Bedeutung: Ihr Anbieter ist keiner, mit dem diese App Vektoren erstellt, daher bleibt sie aus.",

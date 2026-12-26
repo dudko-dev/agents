@@ -99,7 +99,14 @@ import 'speech/stt_ui.dart';
 import 'tts/tts_model.dart';
 import 'tts/tts_ui.dart';
 import 'app/i18n.dart';
+import 'app/model_lists.dart';
 import 'app/model_picker.dart';
+import 'servers/migrate.dart';
+import 'servers/own_server.dart';
+import 'servers/server_calls.dart';
+import 'servers/server_edit.dart';
+import 'servers/server_form.dart';
+import 'servers/server_secrets.dart';
 
 /// What the app is given by its platform (and a test by its fakes).
 class DemoDeps {
@@ -337,14 +344,27 @@ class DemoAppState extends State<DemoApp> {
   /// database per run, ended when the run ends (the app's `SqlSessions.closeAll`).
   late final SqlToolSet _sql = createSqlTools(worker: sqlWorker(), files: _files);
   bool _wasRunning = false;
-  late final List<ModelOption> _options = modelOptions(
-    device: _deps.models != null
-        ? false
-        : _deps.device != null
-        ? true
-        : null,
-    server: _deps.distribution.serverMode,
-  );
+
+  /// The models a person can pick (the providers', their servers', the device's), made again
+  /// when their servers change.
+  List<ModelOption> get _options {
+    if (_optionsMade case (final servers, final made) when identical(servers, _choice.servers)) {
+      return made;
+    }
+    final made = modelOptions(
+      device: _deps.models != null
+          ? false
+          : _deps.device != null
+          ? true
+          : null,
+      server: _deps.distribution.serverMode,
+      servers: _choice.servers,
+    );
+    _optionsMade = (_choice.servers, made);
+    return made;
+  }
+
+  (List<OwnServer>, List<ModelOption>)? _optionsMade;
 
   /// A link's `backend`, in use for this visit: its address, and the choice saved before it,
   /// which the link never replaces (`_kept`).
@@ -375,7 +395,7 @@ class DemoAppState extends State<DemoApp> {
   /// The model calls' client, watched (the app's `watchModel`): a model the key cannot use is
   /// reported and never asked again.
   late final _modelClient = UnavailableWatch(
-    _deps.modelClient ?? http.Client(),
+    _serverCalls(_deps.modelClient ?? http.Client()),
     providerOf: _providerOfUrl,
     onUnavailable: (provider, id) => _runUnavailable.add((provider: provider, id: id)),
   );
@@ -440,6 +460,21 @@ class DemoAppState extends State<DemoApp> {
   final Map<String, String> _undoProblems = {};
   bool _pending = false;
 
+  /// Requests to the person's servers: their keys and headers added at the call.
+  ServerCalls _serverCalls(http.Client inner) =>
+      ServerCalls(inner, serverOf: _serverOf, secretsOf: _secretsOf);
+
+  OwnServer? _serverOf(String id) => _choice.servers.where((s) => s.id == id).firstOrNull;
+
+  /// The server of a provider id (`local:<id>`); null for every other provider.
+  OwnServer? _serverOn(String provider) =>
+      isServerProvider(provider) ? _serverOf(serverIdOf(provider)) : null;
+
+  String? _serverName(String id) => _serverOf(id)?.name;
+
+  Future<ServerSecrets> _secretsOf(OwnServer server) async =>
+      (key: await serverKey(_keys, server) ?? '', headers: await serverHeaders(_keys, server));
+
   /// The model the agent in [_controller] runs on (the chosen one may still wait for its key).
   String? _activeId;
 
@@ -498,8 +533,14 @@ class DemoAppState extends State<DemoApp> {
     final o = _deps.options;
     var settings = await _store.load();
     var choice = await _store.loadModel();
+    // The one server of an earlier version becomes the first of the person's servers.
+    final moved = await migrateOwnServer(choice, keys: _keys, save: _store.saveModel);
+    choice = moved?.choice ?? choice;
     final saved = await _readKeys();
     await _listings.load();
+    _listings.useServers(choice.servers);
+    // The chat was on it: still on the model that was typed for it.
+    if (moved?.chosen case final chosen?) await _listings.setChatModel(chosen);
     await _facts.load();
     await _consent.load();
     settings = await _moveOldSkills(settings);
@@ -600,16 +641,27 @@ class DemoAppState extends State<DemoApp> {
     _apply();
   }
 
-  /// The cloud providers with a key in the vault, in the start screen's order.
+  /// The providers whose models can be listed now: the app's with a key in the vault, in the
+  /// start screen's order, then the person's servers.
   List<String> get _cloudConnected => [
     for (final id in listedProviders)
       if (_savedKeys?.contains(_optionOf(id)?.credentialRef) ?? false) id,
+    for (final s in _choice.servers) s.provider,
   ];
+
+  /// [_cloudConnected] for a kind of media: a server only when it lists a model of it.
+  List<String> _connectedFor(bool Function(ModelInfo m) kind) => [
+    for (final p in _cloudConnected)
+      if (!isServerProvider(p) || (_listings.of(p)?.models.any(kind) ?? false)) p,
+  ];
+
+  List<String> get _imageConnected => _connectedFor((m) => m.image);
+  List<String> get _speechConnected => _connectedFor((m) => m.speech);
 
   /// The provider's own model option: its type, endpoint and key's name.
   ModelOption? _optionOf(String provider) {
     final p = _providers.where((p) => p.id == provider).firstOrNull;
-    return p == null ? null : modelOf(p.modelId);
+    return p == null ? null : _options.where((m) => m.id == p.modelId).firstOrNull;
   }
 
   String _nameOf(String provider) =>
@@ -626,11 +678,17 @@ class DemoAppState extends State<DemoApp> {
       model: model,
       baseURL: spec.baseURL,
       credentialRef: spec.credentialRef,
+      headers: spec.headers,
     );
   }
 
   /// Read [provider]'s listing again with its key in the vault.
   Future<void> _refresh(String provider) async {
+    if (_serverOn(provider) case final server?) {
+      final secrets = await _secretsOf(server);
+      await _listings.readServer(server, key: secrets.key, headers: secrets.headers);
+      return;
+    }
     final option = _optionOf(provider);
     final spec = option == null ? null : modelSpecOf(option, _choice);
     if (option == null || spec == null) return;
@@ -642,16 +700,34 @@ class DemoAppState extends State<DemoApp> {
   }
 
   /// What the roles screens read: null while the chat is on no cloud provider's listing.
+  ///
+  /// Made again only when what it is made of changed: a server may list thousands of models.
   RolesInput? get _rolesInput {
     final connected = [
       for (final p in _cloudConnected)
         if (_listings.of(p) != null) p,
     ];
     if (connected.isEmpty) return null;
+    final m = _model;
+    final made = (
+      _listings.revision,
+      connected.join(' '),
+      m.listed ? _inUseId(m) : null,
+      identityHashCode(_choice.servers),
+      appLanguage,
+    );
+    if (_rolesMade == made) return _rolesCache;
+    _rolesMade = made;
+    return _rolesCache = _makeRolesInput(connected, m);
+  }
+
+  Object? _rolesMade;
+  RolesInput? _rolesCache;
+
+  RolesInput? _makeRolesInput(List<String> connected, ModelOption m) {
     // The models as the person tuned them (a window, the way they call tools): the roles, the
     // run's window and the helpers see them so (`tunedListings`).
     final listings = tunedListings(_listings.listingsOf(connected), _listings.tunings);
-    final m = _model;
     final operator = m.listed && connected.contains(_inUseId(m)) ? _inUseId(m)! : connected.first;
     final across = acrossOn(_listings.across, connected.length);
     final r = _resolve(operator, connected, listings, across: across);
@@ -687,7 +763,7 @@ class DemoAppState extends State<DemoApp> {
 
   String? _inUseId(ModelOption m) {
     for (final p in _providers) {
-      if (p.kind == ProviderKind.cloud && p.modelsIn(_options).any((o) => o.id == m.id)) {
+      if (p.listed && p.modelsIn(_options).any((o) => o.id == m.id)) {
         return p.id;
       }
     }
@@ -721,10 +797,7 @@ class DemoAppState extends State<DemoApp> {
     // whatever the chat runs on, a model on this device too.
     final stt = _settings.voiceMessages ? _sttChoice : null;
     if (_stage is OnDeviceLanguageModel) {
-      return [
-        if (stt != null) Recipient.provider(stt.provider, _nameOf(stt.provider)),
-        if (_settings.mcp) ..._mcpRecipients(),
-      ];
+      return [if (stt != null) ?_recipientOf(stt.provider), if (_settings.mcp) ..._mcpRecipients()];
     }
     final m = _model;
     final providers = <String>{};
@@ -743,12 +816,15 @@ class DemoAppState extends State<DemoApp> {
     if (stt != null) providers.add(stt.provider);
     // Search by meaning: a search's query goes to the provider that makes the vectors.
     if (_semantic case SemanticOn(:final provider)) providers.add(provider);
-    return [
-      for (final p in providers) Recipient.provider(p, _nameOf(p)),
-      if (m.customEndpoint) ?Recipient.server(_choice.ownServerUrl),
-      if (_settings.mcp) ..._mcpRecipients(),
-    ];
+    return [for (final p in providers) ?_recipientOf(p), if (_settings.mcp) ..._mcpRecipients()];
   }
+
+  /// Who [provider] is to the consent gate: a provider of the app by its id, the person's server
+  /// by its address.
+  Recipient? _recipientOf(String provider) => switch (_serverOn(provider)) {
+    final server? => Recipient.server(server.url, server.name),
+    null => Recipient.provider(provider, _nameOf(provider)),
+  };
 
   List<Recipient> _mcpRecipients() => [
     for (final v in _deps.mcp.servers)
@@ -962,7 +1038,7 @@ class DemoAppState extends State<DemoApp> {
     _apply();
     // A provider with a key and no listing yet (a key saved in its form): its listing is read.
     for (final p in _cloudConnected) {
-      if (_listings.of(p) == null && !_listings.isReading(p)) {
+      if (!_listings.wasRead(p) && !_listings.isReading(p)) {
         unawaited(_refresh(p).catchError((Object _) {}));
       }
     }
@@ -1043,21 +1119,10 @@ class DemoAppState extends State<DemoApp> {
       case ModelRuntime.device:
         return _loader?.model;
       case ModelRuntime.cloud:
-        if (_roles case final roles?) return _specOn(roles.medium.provider, roles.medium.model.id);
-        // A provider of the app runs on its listing's models: none until it is read.
-        if (m.listed) return null;
-        final spec = modelSpecOf(m, _choice);
-        if (spec == null) return null;
-        final hasKey = _savedKeys?.contains(m.credentialRef) ?? false;
-        // Your own server may ask for no key at all.
-        if (m.customEndpoint && !hasKey) {
-          return ProviderModelSpec(
-            providerType: spec.providerType,
-            model: spec.model,
-            baseURL: spec.baseURL,
-          );
-        }
-        return hasKey ? spec : null;
+        // A provider - the app's or one of the person's servers - runs on its listing's models:
+        // none until it is read.
+        final roles = _roles;
+        return roles == null ? null : _specOn(roles.medium.provider, roles.medium.model.id);
     }
   }
 
@@ -1123,7 +1188,11 @@ class DemoAppState extends State<DemoApp> {
       ),
     );
     final roles = _roles;
-    final withRoles = roles == null || onDevice ? memory : _withHelpers(_withRoles(memory, roles));
+    // A model of the person's server answering alone calls tools as its form says.
+    final single = !onDevice && _model.server?.nativeTools == false
+        ? memory.copyWith(toolMode: 'prompted')
+        : memory;
+    final withRoles = roles == null || onDevice ? single : _withHelpers(_withRoles(memory, roles));
     final withMcp = _settings.mcp ? _deps.mcp.applyTo(withRoles) : withRoles;
     return onDevice ? withMcp : _withSearch(withMcp);
   }
@@ -1185,6 +1254,8 @@ class DemoAppState extends State<DemoApp> {
   /// The connected provider a model call goes to, by the origin of its endpoint (its region's).
   String? _providerOfUrl(Uri url) {
     for (final p in _cloudConnected) {
+      // A server is told by its model's mark (`servers/server_calls.dart`), not by its address.
+      if (isServerProvider(p)) continue;
       final option = _optionOf(p);
       final spec = option == null ? null : modelSpecOf(option, _choice);
       if (spec == null) continue;
@@ -1253,7 +1324,7 @@ class DemoAppState extends State<DemoApp> {
       enabled: _settings.imageGeneration,
       chosen: _settings.imageProvider.isEmpty ? null : _settings.imageProvider,
       operator: _ownProvider,
-      connected: _cloudConnected,
+      connected: _imageConnected,
     );
     if (provider == null) return null;
     final model = _settings.imageModel.isEmpty ? null : _settings.imageModel;
@@ -1279,7 +1350,7 @@ class DemoAppState extends State<DemoApp> {
 
   /// The image models' client: not the chat's watched one - a refused picture (a content policy's
   /// 400) is not a model the key cannot use.
-  late final http.Client _imageClient = _deps.modelClient ?? http.Client();
+  late final http.Client _imageClient = _serverCalls(_deps.modelClient ?? http.Client());
 
   /// Pictures: the lines about generate_image and drawing an SVG always (the app's files
   /// section), and with an image model the core's `generate_image` (`config.media`) - that
@@ -1292,7 +1363,7 @@ class DemoAppState extends State<DemoApp> {
     Object? model;
     if (onDevice) {
       model = _devicePictures!.imageModel();
-    } else if (spec != null && spec.credentialRef != null) {
+    } else if (spec != null) {
       try {
         model = buildMediaModelFromSpec(
           spec,
@@ -1375,7 +1446,7 @@ class DemoAppState extends State<DemoApp> {
       kind: 'speech',
       chosen: _settings.ttsProvider.isEmpty ? null : _settings.ttsProvider,
       operator: _ownProvider,
-      connected: _cloudConnected,
+      connected: _speechConnected,
     );
     if (provider == null) return null;
     final model = _settings.ttsModel.isEmpty ? null : _settings.ttsModel;
@@ -1424,10 +1495,10 @@ class DemoAppState extends State<DemoApp> {
       engine!,
       voice: _settings.deviceVoice.isEmpty ? null : _settings.deviceVoice,
     );
-    if (tts != null && spec != null && spec.credentialRef != null) {
-      key = 'provider:${tts.provider}/${tts.modelId}/${tts.voice}';
+    final to = tts == null ? null : _recipientOf(tts.provider);
+    if (tts != null && spec != null && to != null) {
+      key = 'provider:${tts.provider}/${tts.modelId}/${tts.voice}/${spec.baseURL}';
       final synthesize = synthesizeWith(tts, spec, _keys, client: _imageClient);
-      final to = Recipient.provider(tts.provider, _nameOf(tts.provider));
       make = () => createAudioSpeaker(
         // The answer's text goes to the provider only once the person allowed it (the consent
         // gate's question, kept as every other one); a "no" sends nothing.
@@ -1741,6 +1812,7 @@ class DemoAppState extends State<DemoApp> {
         : '${rebuildKeyOf(_settings, _effect, model, _choice, userSkills: _skills.skills)}'
               '|skills${_skills.rev}|mcp${_settings.mcp ? _deps.mcp.version : 'off'}'
               '|roles${[for (final t in tiers) ?_roles?[t].key].join(',')}'
+              '|servers${identityHashCode(_choice.servers)}'
               '|mem${_settings.learning ? _facts.rev : 'off'}'
               '|tune${_tuneKey()}'
               '|help${[for (final p in _helperProfiles) '${p.name}:${p.provider}|${p.model.id}'].join(',')}'
@@ -1900,8 +1972,9 @@ class DemoAppState extends State<DemoApp> {
   }
 
   void _setChoice(ModelChoice next) {
+    _listings.useServers(next.servers);
     final endpointChanged =
-        next.ownServerUrl != _choice.ownServerUrl ||
+        !identical(next.servers, _choice.servers) ||
         !_sameMap(next.regions, _choice.regions) ||
         serverOriginOf(next.backend) != serverOriginOf(_choice.backend);
     setState(() {
@@ -1978,15 +2051,24 @@ class DemoAppState extends State<DemoApp> {
   /// The model chip (the app's `ChatScreen` model chip and `modelOptions`): Auto, Auto across
   /// providers (with more than one), each connected provider's models in a section (the roles
   /// each has, as in the app), All models…; then your own server and the model on the device.
+  ///
+  /// Made again only when what it shows changed: a server may list thousands of models.
   ComposerModelChip _modelChip(ModelOption model) {
     final input = _rolesInput;
+    final made = (input, model.id, _listings.revision, _options, appLanguage);
+    if (_chipMade == made) return _chip!;
+    _chipMade = made;
+    return _chip = _makeModelChip(model, input);
+  }
+
+  Object? _chipMade;
+  ComposerModelChip? _chip;
+
+  ComposerModelChip _makeModelChip(ModelOption model, RolesInput? input) {
     final answering = _answeringOn(model);
     final options = <ComposerModelOption>[];
     String? value;
-    // Your own server: the model typed for it, not the row's name in the list ("Any model").
-    String label = model.customEndpoint
-        ? (modelSpecOf(model, _choice)?.model ?? model.short)
-        : model.short;
+    String label = model.short;
     String shortLabel = label;
     if (input != null) {
       final several = input.several;
@@ -2006,7 +2088,7 @@ class DemoAppState extends State<DemoApp> {
               (
                 provider: p,
                 eligible: [
-                  for (final l in chatList(
+                  for (final l in chatListOf(
                     p,
                     listing.models,
                     keep: [if (chosen?.provider == p) chosen!.id],
@@ -2260,10 +2342,20 @@ class DemoAppState extends State<DemoApp> {
   // ── the screens ───────────────────────────────────────────────────────────
 
   /// The providers the start screen and Settings → Providers list.
-  late final List<DemoProvider> _providers = demoProviders(
-    device: _options.any((m) => m.runtime == ModelRuntime.device),
-    server: _deps.distribution.serverMode,
-  );
+  List<DemoProvider> get _providers {
+    if (_providersMade case (final servers, final made) when identical(servers, _choice.servers)) {
+      return made;
+    }
+    final made = demoProviders(
+      device: _options.any((m) => m.runtime == ModelRuntime.device),
+      server: _deps.distribution.serverMode,
+      servers: _choice.servers,
+    );
+    _providersMade = (_choice.servers, made);
+    return made;
+  }
+
+  (List<OwnServer>, List<DemoProvider>)? _providersMade;
 
   /// Which providers are connected: a key in the vault, an address, a model loaded, a server.
   Set<String> get _connected => {
@@ -2273,7 +2365,7 @@ class DemoAppState extends State<DemoApp> {
 
   bool _isConnected(DemoProvider p) => switch (p.kind) {
     ProviderKind.cloud => _savedKeys?.contains(p.credentialRef) ?? false,
-    ProviderKind.ownServer => _choice.ownServerUrl.trim().isNotEmpty,
+    ProviderKind.ownServer => p.server != null,
     ProviderKind.device => _loader?.model != null,
     ProviderKind.backend => _source != null,
   };
@@ -2309,7 +2401,106 @@ class DemoAppState extends State<DemoApp> {
     _open2(const (name: 'settings', provider: null));
   }
 
-  void _openConnect(DemoProvider p) => _open2((name: 'connect', provider: p.id));
+  void _openConnect(DemoProvider p) {
+    // A new server gets its id as its form opens.
+    if (p.addsServer) _newServerId = null;
+    _open2((name: 'connect', provider: p.id));
+  }
+
+  String? _newServerId;
+
+  /// A server's Connect, already checked: its key and headers in the vault (bound to its
+  /// address), then the server among the person's, its listing kept, and the roles screen. The
+  /// chat goes to a new one only when nothing answers yet, as in the web app.
+  Future<String?> _saveServer(ServerEdit edit, Listing? listing) async {
+    final server = edit.server;
+    final before = _serverOf(server.id);
+    final ready = _ready;
+    try {
+      await saveServerSecrets(_keys, server, key: edit.key, headers: edit.headers);
+    } on CredentialRefused catch (e) {
+      return e.message;
+    } catch (e) {
+      developer.log('A server\'s secrets could not be saved: ${e.runtimeType}', name: 'vault');
+      return tr('fl.key.saveFailed');
+    }
+    if (listing != null) {
+      await _listings.put(listing);
+    } else {
+      await _listings.forget(server.provider);
+    }
+    if (!mounted) return null;
+    _setChoice(
+      _choice.copyWith(
+        servers: before == null
+            ? [..._choice.servers, server]
+            : [for (final s in _choice.servers) s.id == server.id ? server : s],
+      ),
+    );
+    await _keysChanged();
+    if (!mounted) return null;
+    // The chat's one model was the id typed before: it is the one typed now.
+    final chosen = _listings.chatModel;
+    if (before != null &&
+        chosen?.provider == server.provider &&
+        chosen?.id == before.model &&
+        server.model.isNotEmpty &&
+        server.model != before.model) {
+      await _listings.setChatModel((provider: server.provider, id: server.model));
+    }
+    if (!mounted) return null;
+    if (before == null && !ready) {
+      _useForChat(_providers.firstWhere((p) => p.id == server.provider));
+    }
+    setState(() {
+      final below = _stack.isEmpty ? <AppScreenEntry>[] : _stack.sublist(0, _stack.length - 1);
+      _stack = [...below, const (name: 'tiers', provider: null)];
+    });
+    return null;
+  }
+
+  /// Settings → Providers' "Check the key" of a server: its models asked for again.
+  Future<void> _checkServer(OwnServer server) async {
+    String said;
+    try {
+      await _refresh(server.provider);
+      said = tr('set.keyOk');
+    } on ProviderError catch (e) {
+      said = providerErrorText(e);
+    }
+    _messenger.currentState?.showSnackBar(SnackBar(content: Text(said)));
+  }
+
+  /// A server removed: its address, its key and headers, its models and their roles. The chat on
+  /// it goes to the next connected provider.
+  Future<void> _deleteServer(OwnServer server, BuildContext context) async {
+    final go = await confirmDialog(
+      context,
+      title: tr('common.delete'),
+      text: tr('srv.removeConfirm', {'server': server.name}),
+      confirm: tr('common.delete'),
+      danger: true,
+    );
+    if (!go || !mounted) return;
+    try {
+      await deleteServerSecrets(_keys, server);
+    } catch (e) {
+      developer.log('A server\'s secrets could not be removed: ${e.runtimeType}', name: 'vault');
+    }
+    await _listings.drop(server.provider);
+    if (!mounted) return;
+    final left = [
+      for (final s in _choice.servers)
+        if (s.id != server.id) s,
+    ];
+    var id = _choice.id;
+    if (id == server.provider) {
+      // The chat was on it: the next connected provider, else the app's own first.
+      final next = _providers.where((p) => p.id != server.provider && _isConnected(p)).firstOrNull;
+      id = next?.modelId ?? const ModelChoice().id;
+    }
+    _setChoice(_choice.copyWith(id: id, servers: left));
+  }
 
   /// Leave [levels] screens (all of them: Close); typed text not saved asks first.
   Future<void> _leave({bool all = false}) async {
@@ -2358,7 +2549,11 @@ class DemoAppState extends State<DemoApp> {
   /// "Use for the chat": [p] answers from now on, alone - no one model of another provider, no
   /// role on another provider, not Auto across providers.
   void _useForChat(DemoProvider p) {
-    if (p.kind == ProviderKind.cloud) unawaited(_listings.useOnly(p.id));
+    if (p.listed) unawaited(_listings.useOnly(p.id));
+    // A server's typed model is why it was typed: the chat is on it.
+    if (p.server case final server? when server.model.isNotEmpty) {
+      unawaited(_listings.setChatModel((provider: p.id, id: server.model)));
+    }
     _useProvider(p);
   }
 
@@ -2536,7 +2731,9 @@ class DemoAppState extends State<DemoApp> {
     await _skills.reload();
     await _consent.load();
     if (!mounted) return;
-    _listings.clear();
+    _listings
+      ..clear()
+      ..useServers(const []);
     // Nothing of the old files and chats stays in memory either.
     unawaited(_searchIndex.clear());
     setState(() {
@@ -2697,6 +2894,31 @@ class DemoAppState extends State<DemoApp> {
 
   Widget _connectScreen(BuildContext context, String id) {
     final p = _providers.firstWhere((p) => p.id == id);
+    // Close only once a provider is connected (the app's ScreenHead): before, Back is the way.
+    final VoidCallback? close = _connected.isEmpty ? null : () => unawaited(_leave(all: true));
+    if (p.kind == ProviderKind.ownServer) {
+      final server = p.server;
+      final sid =
+          server?.id ?? (_newServerId ??= newServerId([for (final s in _choice.servers) s.id]));
+      return AppScreen(
+        key: ValueKey('connect-$id'),
+        title: p.connectTitle,
+        onBack: () => unawaited(_leave()),
+        onClose: close,
+        children: [
+          ServerForm(
+            key: ValueKey('server-form-$sid'),
+            servers: _choice.servers,
+            id: sid,
+            stored: server,
+            keys: _keys,
+            client: _deps.listingClient,
+            onOpenLink: _openLink,
+            onConnect: _saveServer,
+          ),
+        ],
+      );
+    }
     final models = p.modelsIn(_options);
     // The provider's form: the model the chat is on when it is this provider's, else its own.
     final selected = models.firstWhere(
@@ -2704,8 +2926,6 @@ class DemoAppState extends State<DemoApp> {
       orElse: () => models.firstWhere((m) => m.id == p.modelId, orElse: () => models.first),
     );
     final connected = _isConnected(p);
-    // Close only once a provider is connected (the app's ScreenHead): before, Back is the way.
-    final VoidCallback? close = _connected.isEmpty ? null : () => unawaited(_leave(all: true));
     if (p.kind == ProviderKind.cloud) {
       return AppScreen(
         key: ValueKey('connect-$id'),
@@ -2836,15 +3056,17 @@ class DemoAppState extends State<DemoApp> {
     for (final p in input.connected)
       if (only == null || p == only)
         if (_listings.of(p) case final listing?)
-          ListingLine(
-            provider: p,
-            listing: listing,
-            named: only == null && input.several,
-            name: _nameOf(p),
-            refreshing: _listings.isReading(p),
-            onRefresh: () => unawaited(_refresh(p).catchError((Object _) {})),
-            error: _listings.errorOf(p) == null ? null : providerErrorText(_listings.errorOf(p)!),
-          ),
+          // A server with a typed model alone, never read: only why, if a read failed.
+          if (listing.fetchedAt > 0 || _listings.errorOf(p) != null)
+            ListingLine(
+              provider: p,
+              listing: listing,
+              named: only == null && input.several,
+              name: _nameOf(p),
+              refreshing: _listings.isReading(p),
+              onRefresh: () => unawaited(_refresh(p).catchError((Object _) {})),
+              error: _listings.errorOf(p) == null ? null : providerErrorText(_listings.errorOf(p)!),
+            ),
   ];
 
   /// "All models…": every model of every connected provider; a press is the chat's one model.
@@ -2864,7 +3086,7 @@ class DemoAppState extends State<DemoApp> {
                   (
                     provider: p,
                     name: _nameOf(p),
-                    models: chatList(
+                    models: chatListOf(
                       p,
                       _listings.of(p)!.models,
                       showAll: _showAll,
@@ -2874,7 +3096,7 @@ class DemoAppState extends State<DemoApp> {
               ],
               value: chosen,
               hidden: [
-                for (final p in input.connected) hiddenModels(p, _listings.of(p)!.models).length,
+                for (final p in input.connected) hiddenCountOf(p, _listings.of(p)!.models),
               ].fold<int>(0, (a, b) => a + b),
               showAll: _showAll,
               onShowAll: (v) => setState(() => _showAll = v),
@@ -3068,7 +3290,7 @@ class DemoAppState extends State<DemoApp> {
   Widget _providerCard(BuildContext context, String provider, RolesInput input) {
     final look = DemoLook.read(context);
     final listing = input.listings.firstWhere((l) => l.provider == provider);
-    final own = pickTiers(provider, listing.models);
+    final own = tierPicksOf(provider, listing.models);
     return AppCard(
       key: ValueKey('provider-models-$provider'),
       child: Gapped(
@@ -3180,7 +3402,7 @@ class DemoAppState extends State<DemoApp> {
       kind: 'speech',
       chosen: s.ttsProvider.isEmpty ? null : s.ttsProvider,
       operator: _ownProvider,
-      connected: _cloudConnected,
+      connected: _speechConnected,
     );
     final engine = _deps.speechEngine;
     // Who recognises dictation here: the browser's own service on the web, the device's where the
@@ -3191,7 +3413,7 @@ class DemoAppState extends State<DemoApp> {
     return FutureBuilder<List<SpeechVoice>>(
       future: engine == null ? null : _deviceVoices ??= engine.voices(),
       builder: (context, voices) => VoiceSection(
-        connected: _cloudConnected,
+        connected: _speechConnected,
         nameOf: _nameOf,
         sttProvider: stt,
         // A provider chosen keeps the model chosen: another provider's listing does not have it,
@@ -3373,12 +3595,46 @@ class DemoAppState extends State<DemoApp> {
                         primary: true,
                         onPressed: () => _useForChat(p),
                       ),
-                    AppButton(
-                      key: ValueKey('connect-${p.id}'),
-                      label: connected.contains(p.id) ? tr('fl.change') : tr('key.connect'),
-                      small: true,
-                      onPressed: () => _openConnect(p),
-                    ),
+                    // A server's rows: its models, its form, a check, and its removal.
+                    if (p.server case final server?) ...[
+                      AppButton(
+                        key: ValueKey('server-models-${p.id}'),
+                        label: tr('set.models'),
+                        small: true,
+                        onPressed: () => _open2((name: 'models', provider: p.id)),
+                      ),
+                      AppButton(
+                        key: ValueKey('connect-${p.id}'),
+                        label: tr('srv.edit'),
+                        small: true,
+                        onPressed: () => _openConnect(p),
+                      ),
+                      AppButton(
+                        key: ValueKey('check-${p.id}'),
+                        label: tr('set.recheck'),
+                        small: true,
+                        onPressed: () => unawaited(_checkServer(server)),
+                      ),
+                      Builder(
+                        builder: (context) => AppButton(
+                          key: ValueKey('remove-key-${p.id}'),
+                          label: tr('common.delete'),
+                          small: true,
+                          danger: true,
+                          onPressed: () => unawaited(_deleteServer(server, context)),
+                        ),
+                      ),
+                    ] else
+                      AppButton(
+                        key: ValueKey('connect-${p.id}'),
+                        label: p.addsServer
+                            ? tr('srv.add')
+                            : connected.contains(p.id)
+                            ? tr('fl.change')
+                            : tr('key.connect'),
+                        small: true,
+                        onPressed: () => _openConnect(p),
+                      ),
                     if (connected.contains(p.id) &&
                         (p.kind == ProviderKind.cloud || p.kind == ProviderKind.backend))
                       Builder(
@@ -3512,11 +3768,11 @@ class DemoAppState extends State<DemoApp> {
                 enabled: _settings.imageGeneration,
                 chosen: _settings.imageProvider.isEmpty ? null : _settings.imageProvider,
                 operator: _ownProvider,
-                connected: _cloudConnected,
+                connected: _imageConnected,
               );
         return [
           ImagesSection(
-            connected: _cloudConnected,
+            connected: _imageConnected,
             provider: provider,
             device: pictures == null || pictures.controllers.isEmpty
                 ? null
@@ -3665,6 +3921,7 @@ class DemoAppState extends State<DemoApp> {
       model: smart?.model.label,
       window: window != null && window > 0 ? window : null,
       firstTurn: firstTurn,
+      serverName: _serverName,
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -3776,7 +4033,17 @@ class DemoAppState extends State<DemoApp> {
                   nameOf: _nameOf,
                   onModels: () => _open2(const (name: 'tiers', provider: null)),
                 );
-          final content = m.error ? (unavailable ?? _runError(context, c, m)) : fallback;
+          // A model of the person's server that it does not serve: what it said, too.
+          final saidToo = unavailable != null && serverSaidWords(m.content, _serverName) != null;
+          final content = !m.error
+              ? fallback
+              : saidToo
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [unavailable, const SizedBox(height: 8), _runError(context, c, m)],
+                )
+              : (unavailable ?? _runError(context, c, m));
           final above = m.error ? null : unavailable;
           final failed = _searchFailures[m.id];
           if ((failed == null || failed.isEmpty) && above == null) return content;
@@ -3797,6 +4064,8 @@ class DemoAppState extends State<DemoApp> {
             ],
           );
         },
+        // A step the person's server failed: what it said, in the chat's words.
+        blockedText: (summary) => blockedStepWords(summary, _serverName),
         // A web search's results under its row: the query, each result's title as a link
         // (opened in the platform's browser), its site and date, its snippet.
         toolCallBuilder: (context, call, fallback) {

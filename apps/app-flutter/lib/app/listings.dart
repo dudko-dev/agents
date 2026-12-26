@@ -13,10 +13,12 @@ import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import '../servers/own_server.dart';
+import '../servers/server_edit.dart';
 import '../storage/records.dart' show Records;
 import 'tuning.dart';
 
-/// The demo's providers whose roles come from a listing (the app's cloud providers).
+/// The app's cloud providers (each with a listing; the person's servers have one too).
 const listedProviders = ['google', 'anthropic', 'openai', 'openrouter', 'deepseek', 'qwen', 'kimi'];
 
 /// The store's key that holds the choices (a provider's id never has an underscore first).
@@ -49,9 +51,45 @@ class ModelListings extends ChangeNotifier {
   Map<String, ModelTuning> _tunings = const {};
   final Set<String> _reading = {};
   final Map<String, ProviderError> _errors = {};
+  Map<String, OwnServer> _servers = const {};
+  final Map<String, (Listing?, Listing)> _withTyped = {};
 
-  /// A provider's listing, when one was read.
-  Listing? of(String provider) => _listings[provider];
+  /// What changed since: a cache of what is made from the listings and the choices holds while
+  /// this is the same.
+  int revision = 0;
+
+  @override
+  void notifyListeners() {
+    revision++;
+    super.notifyListeners();
+  }
+
+  /// The person's servers as they are now: the model typed for one is part of its listing.
+  void useServers(List<OwnServer> servers) {
+    final next = {for (final s in servers) s.provider: s};
+    if (next.length == _servers.length && next.entries.every((e) => _servers[e.key] == e.value)) {
+      return;
+    }
+    _servers = next;
+    _withTyped.clear();
+    revision++;
+  }
+
+  /// A provider's listing, when one was read - or, for a server with a typed model, the list
+  /// that model is on.
+  Listing? of(String provider) {
+    final read = _listings[provider];
+    final server = _servers[provider];
+    if (server == null || server.model.isEmpty) return read;
+    final made = _withTyped[provider];
+    if (made != null && identical(made.$1, read)) return made.$2;
+    final listing = withTypedModel(server, read);
+    _withTyped[provider] = (read, listing);
+    return listing;
+  }
+
+  /// Whether [provider]'s own list was read and kept.
+  bool wasRead(String provider) => _listings.containsKey(provider);
 
   /// The person's model per role (`smart`, `medium`, `cheap`).
   Map<String, RoleModel> get choices => _choices;
@@ -92,7 +130,7 @@ class ModelListings extends ChangeNotifier {
   /// The listings of [connected], as the core's role helpers take them.
   List<ProviderListing> listingsOf(Iterable<String> connected) => [
     for (final p in connected)
-      if (_listings[p] case final l?) (provider: p, models: l.models),
+      if (of(p) case final l?) (provider: p, models: l.models),
   ];
 
   Future<void> load() async {
@@ -108,7 +146,7 @@ class ModelListings extends ChangeNotifier {
         continue;
       }
       final v = r.value;
-      if (v is! Map || !listedProviders.contains(r.key)) continue;
+      if (v is! Map || !(listedProviders.contains(r.key) || isServerProvider(r.key))) continue;
       final models = [for (final m in (v['models'] as List?) ?? const []) ?ModelInfo.fromJson(m)];
       final at = v['fetchedAt'];
       _listings[r.key] = Listing(
@@ -234,6 +272,39 @@ class ModelListings extends ChangeNotifier {
     }
   }
 
+  /// [read] for one of the person's servers, with the [key] and [headers] given (the vault's, or
+  /// the ones typed on its form), sent to its address only.
+  Future<Listing> readServer(
+    OwnServer server, {
+    required String key,
+    required Map<String, String> headers,
+    bool keep = true,
+  }) async {
+    final provider = server.provider;
+    _reading.add(provider);
+    _errors.remove(provider);
+    notifyListeners();
+    try {
+      final listing = await listServer((
+        server: server,
+        key: key,
+        headers: headers,
+      ), client: client);
+      if (keep) await put(listing);
+      return listing;
+    } on ProviderError catch (e) {
+      if (keep) _errors[provider] = e;
+      rethrow;
+    } catch (_) {
+      final e = ProviderError('network');
+      if (keep) _errors[provider] = e;
+      throw e;
+    } finally {
+      _reading.remove(provider);
+      notifyListeners();
+    }
+  }
+
   /// Keep a listing read elsewhere (the key form's check).
   Future<void> put(Listing listing) async {
     _listings[listing.provider] = listing;
@@ -250,6 +321,22 @@ class ModelListings extends ChangeNotifier {
     await records.delete(provider);
   }
 
+  /// A server was deleted: its listing, its roles, its model in the chat's menu and its models'
+  /// fine settings go with it.
+  Future<void> drop(String provider) async {
+    _choices = {
+      for (final e in _choices.entries)
+        if (e.value.provider != provider) e.key: e.value,
+    };
+    if (_chatModel?.provider == provider) _chatModel = null;
+    final tunings = {..._tunings}..removeWhere((key, _) => key.startsWith('$provider|'));
+    final tuned = tunings.length != _tunings.length;
+    _tunings = tunings;
+    await forget(provider);
+    await _saveChoices();
+    if (tuned) await _saveTunings();
+  }
+
   /// "Delete everything": the store was dropped; nothing stays in memory either.
   void clear() {
     _listings.clear();
@@ -260,6 +347,23 @@ class ModelListings extends ChangeNotifier {
     _tunings = const {};
     notifyListeners();
   }
+}
+
+/// [server]'s listing with the model the person typed on it (listed or not, it can be picked).
+Listing withTypedModel(OwnServer server, Listing? read) {
+  if (read != null && read.models.any((m) => m.id == server.model)) return read;
+  return Listing(
+    provider: server.provider,
+    models: [
+      ...parseLocalModels({
+        'data': [
+          {'id': server.model},
+        ],
+      }, server.spec),
+      ...?read?.models,
+    ],
+    fetchedAt: read?.fetchedAt ?? 0,
+  );
 }
 
 /// The key of [ref] the vault holds for that provider's own endpoint - the only way a listing

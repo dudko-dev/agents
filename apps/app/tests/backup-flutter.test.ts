@@ -306,6 +306,53 @@ describe('a backup of the Flutter app', () => {
     assert.deepEqual([...world.files.keys()].sort(), ['/media/dot.png', '/notes/lisbon.md'])
   })
 
+  test('its own servers come back as servers here: their forms, keys and extra headers', async () => {
+    const opened = await open(fixture('v1_servers.zip'))
+    assert.ok(opened.keys?.ok && opened.flutter && opened.settings?.ok)
+    // The one at a plain-http address of another computer is left out, said.
+    assert.equal(opened.flutter.leftOut.server, 2)
+    assert.equal(opened.flutter.leftOut.serverInsecure, 1)
+    const plain = await decryptKeys(
+      opened.keys.value,
+      PASS,
+      opened.manifest.id,
+      FLUTTER_BACKUP_FORMAT,
+    )
+    const { keys, leftOut } = checkFlutterKeys(plain, servers(opened), opened.flutter)
+    assert.equal(leftOut, 0)
+    assert.deepEqual(keys.providers, {
+      'local:main': {
+        baseUrl: 'http://localhost:11434/v1',
+        tools: 'prompted',
+        images: 'no',
+        imageEdits: 'no',
+      },
+      'local:gw1': {
+        baseUrl: 'https://gateway.example.test/compat',
+        tools: 'native',
+        images: 'yes',
+        imageEdits: 'yes',
+        window: '32000',
+        imageModel: 'image-fake-1',
+        speechModel: 'speech-fake-1',
+        apiKey: 'FAKE-gateway-key-not-real-0001',
+        headers: '{"X-Access-Id":"FAKE-id-not-real","X-Access-Secret":"FAKE-secret-not-real"}',
+      },
+    })
+    const world = new World()
+    const result = await restoreBackup(opened, { ...ALL, keys }, world.target())
+    assert.equal(result.keys?.ok, true)
+    assert.deepEqual(world.settings.servers, [
+      { id: 'main', name: 'Home' },
+      { id: 'gw1', name: 'Gateway' },
+    ])
+    assert.equal(world.settings.roles.chat, 'local:gw1')
+    assert.equal(
+      world.credentials.get('local:gw1' as 'qwen')?.baseUrl,
+      'https://gateway.example.test/compat',
+    )
+  })
+
   test('a damaged Flutter backup and a newer one are said as such', async () => {
     await refused(fixture('damaged.zip'), 'damaged')
     await refused(fixture('newer.zip'), 'newer')
@@ -410,6 +457,58 @@ describe('guard: a Flutter backup is somebody else’s bytes', () => {
     assert.equal(
       flutterSettings({ v: 2, set: {} }, [{ id: 'x', ownServerUrl: 5 }], [], flutterNotes()),
       undefined,
+    )
+  })
+
+  test('guard: a server record not of its shape fails the settings whole', () => {
+    const server = { id: 'a1', name: 'Home', baseUrl: 'http://localhost:11434/v1' }
+    const settings = (servers: unknown) =>
+      flutterSettings({ v: 2, set: {} }, [{ id: 'local:a1', servers }], [], flutterNotes())
+    assert.ok(settings([server]))
+    for (const servers of [
+      'x',
+      [{ ...server, apiKey: 'x' }],
+      [{ ...server, id: 'A 1' }],
+      [server, server],
+      [{ ...server, tools: 'all' }],
+      [{ ...server, images: true }],
+      [{ ...server, window: '-1' }],
+      Array.from({ length: 13 }, (_, i) => ({ ...server, id: `s${i}` })),
+    ])
+      assert.equal(settings(servers), undefined, JSON.stringify(servers))
+  })
+
+  test('guard: a server’s key and headers only at that server’s own address', () => {
+    const notes = (): FlutterNotes => ({
+      ...flutterNotes(),
+      servers: new Map([['a1', { baseUrl: 'https://llm.example.test/v1' }]]),
+    })
+    // A key of a server that is not here (left out, or not in the model choice) is counted.
+    const other = provider('server-zz', 'openai-compatible', 'https://llm.example.test')
+    const out = checkFlutterKeys(keysOf(other), [], { ...notes(), servers: new Map() })
+    assert.deepEqual([out.keys.providers, out.leftOut], [{}, 1])
+    for (const ref of ['server-a1', 'server-a1-headers'])
+      damaged(() =>
+        checkFlutterKeys(
+          keysOf(provider(ref, 'openai-compatible', 'https://other.example.test')),
+          [],
+          notes(),
+        ),
+      )
+    // Headers that break a rule of every request are refused with the rest.
+    damaged(() =>
+      checkFlutterKeys(
+        keysOf(
+          provider(
+            'server-a1-headers',
+            'openai-compatible',
+            'https://llm.example.test',
+            '{"Authorization":"x"}',
+          ),
+        ),
+        [],
+        notes(),
+      ),
     )
   })
 

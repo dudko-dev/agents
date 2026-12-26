@@ -3,9 +3,12 @@
 // the providers' listings: `demo_app.dart`). Pure: the settings, the chosen model
 // and which keys are in the vault go in, an `AgentConfig` comes out.
 
+import 'dart:convert';
+
 import 'package:dudko_agent/dudko_agent.dart';
 
 import '../decisions/nli.dart' show deviceDecisionThreshold;
+import '../servers/server_calls.dart' show serverMarkOf;
 import 'demo_settings.dart';
 import 'models.dart';
 
@@ -37,25 +40,29 @@ class SettingsEffect {
   final int window;
 }
 
-/// The model's spec for the core: the provider, the id (the typed one for "any model"), the
-/// endpoint and where its key is. Null when a typed part is missing.
+/// The model's spec for the core: the provider, the endpoint and where its key is. One of the
+/// person's servers carries no key ref: its key and headers are added to each call, for its
+/// address only (`servers/server_calls.dart`).
 ProviderModelSpec? modelSpecOf(ModelOption option, ModelChoice choice) {
   if (!option.isCloud) return null;
-  final typed = choice.customModelIds[option.id]?.trim() ?? '';
-  final model = option.customModel && typed.isNotEmpty ? typed : option.model;
+  if (option.server case final server?) {
+    return ProviderModelSpec(
+      providerType: option.providerType!,
+      model: option.model,
+      baseURL: server.url,
+      headers: serverMarkOf(server),
+    );
+  }
   final type = option.providerType!;
-  final baseURL = option.customEndpoint
-      ? choice.ownServerUrl.trim()
-      : regionProviders.contains(type)
+  final baseURL = regionProviders.contains(type)
       // The host of the key's region; a region the core does not know is no address at all.
       ? (regionValid(type, choice.regions[type] ?? '')
             ? regionBaseUrl(type, choice.regions[type])
             : regionBaseUrl(type, null))
       : option.baseURL;
-  if (option.customEndpoint && (baseURL ?? '').isEmpty) return null;
   return ProviderModelSpec(
     providerType: option.providerType!,
-    model: model,
+    model: option.model,
     baseURL: baseURL,
     credentialRef: option.credentialRef,
   );
@@ -173,8 +180,8 @@ String rebuildKeyOf(
   List<Skill> userSkills = const [],
 }) => [
   model.id,
-  choice.customModelIds[model.id] ?? '',
-  model.customEndpoint ? choice.ownServerUrl : '',
+  // One of the person's servers: its address, its name, the way it calls tools.
+  if (model.server case final server?) jsonEncode(server.toStored()),
   s.maxTotalTokens,
   s.maxToolCalls,
   s.maxIterations,

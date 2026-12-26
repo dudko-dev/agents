@@ -124,7 +124,7 @@
   "fl.st.keyStored": "klucz zapisany ✓",
   "fl.st.addKey": "dodaj klucz",
   "fl.modelId": "Id modelu",
-  "fl.getA": "Uzyskaj: {what} →",
+  "fl.modelIdHint": "Tylko gdy serwer nie pokazuje potrzebnego modelu: identyfikator jest wysyłany tak, jak go wpisano.",
   "fl.dev.loaded": "Model załadowany — rozmawiaj, w pełni offline.",
   "fl.dev.loadedWindow": "Model załadowany — rozmawiaj, w pełni offline (okno {window}).",
   "fl.dev.unload": "Wyładuj",
@@ -146,10 +146,6 @@
   "fl.wc.shortList": "Pokaż krótką listę",
   "fl.srv.note": "https albo http na tym komputerze. Czat, jego narzędzia i modele działają tam; ta strona tylko je pokazuje.",
   "fl.srv.token": "Token dostępu (gdy serwer o niego prosi)",
-  "fl.own.label": "Dowolny model — wpisz jego id i adres",
-  "fl.own.keyLabel": "Klucz API (jeśli Twój serwer go wymaga)",
-  "fl.own.keyPlaceholder": "klucz Twojego serwera",
-  "fl.own.note": "Ollama, LM Studio, llama.cpp, vLLM: dowolny serwer mówiący API czatu OpenAI — http na tym urządzeniu, https gdzie indziej.",
   "fl.dm.webGroup": "Lokalnie · w tej przeglądarce (na tym urządzeniu, bez klucza)",
   "fl.dm.webLabel": "Model na tym urządzeniu — własny model przeglądarki lub pobrany przez Ciebie",
   "fl.dm.webNote": "Model działający w tej przeglądarce na tym urządzeniu: własny model przeglądarki (Prompt API w Chrome i Edge) albo otwarty model z katalogu WebLLM na układzie graficznym (WebGPU), pobrany raz, gdy o to poprosisz. Bez klucza, a nic z tego, co piszesz, nie opuszcza urządzenia.",
@@ -180,12 +176,11 @@
     "other": "{count} umiejętności o nazwie wbudowanej umiejętności tej aplikacji."
   },
   "fl.bk.web.deviceChat": "„Czat na tym urządzeniu” aplikacji webowej: jego modele zostają w tamtej przeglądarce. Ta aplikacja ma własne modele na urządzeniu.",
-  "fl.bk.web.servers": "Twoich serwerów: {count}. Ta aplikacja zachowuje jeden „Twój serwer” (ten z czatu, inaczej pierwszy).",
   "fl.bk.web.roles": {
-    "one": "{count} wybór modelu na jednym z Twoich serwerów lub na urządzeniu: te role są tu automatyczne.",
-    "few": "{count} wybory modeli na jednym z Twoich serwerów lub na urządzeniu: te role są tu automatyczne.",
-    "many": "{count} wyborów modeli na jednym z Twoich serwerów lub na urządzeniu: te role są tu automatyczne.",
-    "other": "{count} wyboru modeli na jednym z Twoich serwerów lub na urządzeniu: te role są tu automatyczne."
+    "one": "{count} wybór modelu na urządzeniu: te role są tu automatyczne.",
+    "few": "{count} wybory modeli na urządzeniu: te role są tu automatyczne.",
+    "many": "{count} wyborów modeli na urządzeniu: te role są tu automatyczne.",
+    "other": "{count} wyboru modeli na urządzeniu: te role są tu automatyczne."
   },
   "fl.bk.web.voices": "Twoje własne i sklonowane głosy.",
   "fl.bk.web.semantic": "Wyszukiwanie według znaczenia: jego dostawca nie jest jednym z tych, z którymi ta aplikacja tworzy wektory, więc pozostaje wyłączone.",

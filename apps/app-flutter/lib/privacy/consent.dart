@@ -35,8 +35,9 @@ class Recipient {
   /// An MCP server, by the origin of its address (null: not an address a message may go to).
   static Recipient? mcp(String name, String url) => _at(RecipientKind.mcp, name, url);
 
-  /// Your own OpenAI-compatible server, by the origin of its address.
-  static Recipient? server(String url) => _at(RecipientKind.server, '', url);
+  /// One of your own OpenAI-compatible servers, by the origin of its address ([name]: the one
+  /// you gave it).
+  static Recipient? server(String url, [String name = '']) => _at(RecipientKind.server, name, url);
 
   static Recipient? _at(RecipientKind kind, String name, String url) {
     final uri = Uri.tryParse(url.trim());

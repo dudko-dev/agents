@@ -337,6 +337,142 @@ TextSpan linkSpan(BuildContext context, String text, VoidCallback onTap) {
 }
 
 /// One choice of a [SelectBox]; [group] is its `<optgroup>`.
+/// The options of a long [SelectBox], searched: every word typed is in the label or the group,
+/// separators and case ignored.
+class _SearchList<T> extends StatefulWidget {
+  const _SearchList({required this.options, required this.value, required this.title});
+  final List<SelectOption<T>> options;
+  final T value;
+  final String title;
+
+  @override
+  State<_SearchList<T>> createState() => _SearchListState<T>();
+}
+
+final _separators = RegExp(r'[\s\-_.:/@]');
+
+class _SearchListState<T> extends State<_SearchList<T>> {
+  String _query = '';
+
+  static String _folded(String text) => text.replaceAll(_separators, '').toLowerCase();
+
+  late final List<String> _texts = [
+    for (final o in widget.options) _folded('${o.label} ${o.group ?? ''}'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final look = DemoLook.read(context);
+    final words = _query.trim().split(RegExp(r'\s+')).map(_folded).where((w) => w.isNotEmpty);
+    // A group's heading (its option null), or an option.
+    final rows = <(String?, SelectOption<T>?)>[];
+    String? group;
+    for (var i = 0; i < widget.options.length; i++) {
+      final o = widget.options[i];
+      if (!words.every(_texts[i].contains)) continue;
+      if (o.group != null && o.group != group) rows.add((o.group, null));
+      group = o.group;
+      rows.add((null, o));
+    }
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(12, 12, 12, 12 + MediaQuery.viewInsetsOf(context).bottom),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520, maxHeight: 640),
+            child: Material(
+              key: const ValueKey('select-search-panel'),
+              color: look.panel2,
+              borderRadius: BorderRadius.circular(look.radius),
+              clipBehavior: Clip.antiAlias,
+              child: Semantics(
+                scopesRoute: true,
+                namesRoute: true,
+                explicitChildNodes: true,
+                label: widget.title,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: TextBox(
+                        key: const ValueKey('select-search'),
+                        app: true,
+                        value: _query,
+                        placeholder: tr('picker.search'),
+                        semanticLabel: tr('picker.search'),
+                        onChanged: (v) => setState(() => _query = v),
+                      ),
+                    ),
+                    Expanded(
+                      child: rows.isEmpty
+                          ? Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Text(
+                                tr('picker.none', {'query': _query}),
+                                style: look.text(color: look.muted),
+                              ),
+                            )
+                          : ListView.builder(
+                              key: const ValueKey('select-search-list'),
+                              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                              itemCount: rows.length,
+                              itemBuilder: (context, i) => _row(context, look, rows[i]),
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _row(BuildContext context, DemoLook look, (String?, SelectOption<T>?) row) {
+    final option = row.$2;
+    if (option == null) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+        child: Semantics(
+          header: true,
+          child: Text(
+            row.$1!,
+            style: look.text(size: 13, weight: FontWeight.w700, color: look.muted),
+          ),
+        ),
+      );
+    }
+    final on = option.value == widget.value;
+    return Semantics(
+      button: true,
+      selected: on,
+      child: InkWell(
+        key: ValueKey('option-${option.value}'),
+        onTap: () => Navigator.of(context).pop((option.value,)),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    option.label,
+                    style: look.text(weight: on ? FontWeight.w700 : FontWeight.w400),
+                  ),
+                ),
+                if (on) Icon(Icons.check, size: 20, color: look.accentStrong),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class SelectOption<T> {
   const SelectOption(this.value, this.label, {this.group});
   final T value;
@@ -374,7 +510,28 @@ class SelectBox<T> extends StatelessWidget {
   /// What the box says while [value] is none of [options] (the app's disabled first option).
   final String? placeholder;
 
+  /// Over this many options the choice opens with a search box instead of as a menu.
+  static const searchFrom = 60;
+
+  /// More options than a menu can hold (a gateway lists thousands of models): the same choice in
+  /// a panel with a search box, its rows made as they are scrolled to.
+  Future<void> _search(BuildContext context) async {
+    final look = DemoLook.read(context);
+    final picked = await showGeneralDialog<(T,)>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: tr('common.close'),
+      barrierColor: const Color(0xb8020409),
+      pageBuilder: (dialogContext, _, _) => DemoLookScope(
+        look: look,
+        child: _SearchList<T>(options: options, value: value, title: semanticLabel ?? ''),
+      ),
+    );
+    if (picked != null && picked.$1 != value) onChanged?.call(picked.$1);
+  }
+
   Future<void> _open(BuildContext context) async {
+    if (options.length > searchFrom) return _search(context);
     final look = DemoLook.read(context);
     final box = context.findRenderObject()! as RenderBox;
     final overlay = Overlay.of(context).context.findRenderObject()! as RenderBox;

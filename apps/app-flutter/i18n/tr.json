@@ -120,7 +120,7 @@
   "fl.st.keyStored": "anahtar saklandı ✓",
   "fl.st.addKey": "bir anahtar ekleyin",
   "fl.modelId": "Model kimliği",
-  "fl.getA": "{what} alın →",
+  "fl.modelIdHint": "Yalnızca sunucu istediğiniz modeli listelemiyorsa: kimlik yazdığınız gibi gönderilir.",
   "fl.dev.loaded": "Model yüklendi — tamamen çevrimdışı sohbet edin.",
   "fl.dev.loadedWindow": "Model yüklendi — tamamen çevrimdışı sohbet edin (pencere {window}).",
   "fl.dev.unload": "Bellekten kaldır",
@@ -142,10 +142,6 @@
   "fl.wc.shortList": "Kısa listeyi göster",
   "fl.srv.note": "https veya bu bilgisayarda http. Sohbet, araçları ve modelleri orada çalışır; bu sayfa yalnızca onları gösterir.",
   "fl.srv.token": "Erişim tokenı (sunucu istediğinde)",
-  "fl.own.label": "Herhangi bir model — kimliğini ve adresini yazın",
-  "fl.own.keyLabel": "API anahtarı (sunucunuz istiyorsa)",
-  "fl.own.keyPlaceholder": "sunucunuzun anahtarı",
-  "fl.own.note": "Ollama, LM Studio, llama.cpp, vLLM: OpenAI'ın sohbet API'sini konuşan herhangi bir sunucu — bu cihazda http, başka yerde https.",
   "fl.dm.webGroup": "Yerel · bu tarayıcıda (bu cihazda, anahtarsız)",
   "fl.dm.webLabel": "Bu cihazda bir model — tarayıcının kendi modeli ya da indirdiğiniz bir model",
   "fl.dm.webNote": "Bu tarayıcıda, bu cihazda çalışan bir model: tarayıcının kendi modeli (Chrome ve Edge’in Prompt API’si) ya da WebLLM kataloğundan grafik çipinde (WebGPU) çalışan açık bir model; istediğinizde bir kez indirilir. Anahtar yok ve yazdığınız hiçbir şey cihazdan çıkmaz.",
@@ -172,10 +168,9 @@
     "other": "Bu uygulamanın yerleşik bir becerisiyle aynı adı taşıyan {count} beceri."
   },
   "fl.bk.web.deviceChat": "Web uygulamasının “Bu cihazda sohbet” özelliği: modelleri o tarayıcıda kalır. Bu uygulamanın cihazda kendi modelleri var.",
-  "fl.bk.web.servers": "Sunucularınız: {count}. Bu uygulama bir tane, “Sunucunuz”u tutar (sohbetinkini, yoksa ilkini).",
   "fl.bk.web.roles": {
-    "one": "Sunucularınızdan birinde veya cihazda {count} model seçimi: bu roller burada otomatiktir.",
-    "other": "Sunucularınızdan birinde veya cihazda {count} model seçimi: bu roller burada otomatiktir."
+    "one": "Cihazda {count} model seçimi: bu roller burada otomatiktir.",
+    "other": "Cihazda {count} model seçimi: bu roller burada otomatiktir."
   },
   "fl.bk.web.voices": "Kendi ve klonlanmış sesleriniz.",
   "fl.bk.web.semantic": "Anlama göre arama: sağlayıcısı bu uygulamanın vektör oluşturduğu sağlayıcılardan biri değil, bu yüzden kapalı kalır.",

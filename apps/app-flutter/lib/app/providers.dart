@@ -1,9 +1,11 @@
 // The providers as the app offers them (`apps/app/src/ui/Onboarding.tsx`, `providers/*`): the
 // cloud ones with the person's own key - their names, lines, key pages and regions GENERATED from
 // the app's definitions (`providers.g.dart`, `tool/gen_providers.mjs`) -, their own
-// OpenAI-compatible server, a chat model on this device - and, the demo's own, an agent on a server
-// (agent-protocol). A cloud provider's models are its own listing, ranked by the app's tables.
+// OpenAI-compatible servers (each one a row, then the row that adds another), a chat model on
+// this device - and, the demo's own, an agent on a server (agent-protocol). A provider's models
+// are its own listing, ranked by the app's tables.
 
+import '../servers/own_server.dart';
 import '../settings/demo_settings.dart';
 import '../settings/models.dart';
 import 'providers.g.dart';
@@ -21,6 +23,7 @@ class DemoProvider {
     required this.kind,
     required this.modelId,
     this.regions = const [],
+    this.server,
   }) : _name = name;
 
   final String id;
@@ -45,9 +48,20 @@ class DemoProvider {
   /// Its regions - Qwen's and Kimi's, the app's.
   final List<AppRegion> regions;
 
+  /// One of the person's servers (null: not one - the row that adds one too).
+  final OwnServer? server;
+
+  /// The row that adds one more of the person's servers.
+  bool get addsServer => kind == ProviderKind.ownServer && server == null;
+
+  /// Whether it has a listing of models and takes part in the roles: a cloud provider or one of
+  /// the person's servers.
+  bool get listed => kind == ProviderKind.cloud || server != null;
+
   /// The vault's name for its key (null: none - the device; the server's token is its own).
   String? get credentialRef => switch (kind) {
-    ProviderKind.cloud || ProviderKind.ownServer => modelOf(modelId)?.credentialRef,
+    ProviderKind.cloud => modelOf(modelId)?.credentialRef,
+    ProviderKind.ownServer => server?.keyRef,
     ProviderKind.backend => serverCredentialRef,
     ProviderKind.device => null,
   };
@@ -56,11 +70,11 @@ class DemoProvider {
   List<ModelOption> modelsIn(List<ModelOption> options) => switch (kind) {
     ProviderKind.cloud => [
       for (final m in options)
-        if (m.isCloud && !m.customEndpoint && m.credentialRef == credentialRef) m,
+        if (m.isCloud && m.server == null && m.credentialRef == credentialRef) m,
     ],
     ProviderKind.ownServer => [
       for (final m in options)
-        if (m.customEndpoint) m,
+        if (m.server != null && m.id == modelId) m,
     ],
     ProviderKind.device => [
       for (final m in options)
@@ -72,10 +86,14 @@ class DemoProvider {
     ],
   };
 
-  /// The connect screen's title (`key.title`: "Connect {provider}"); what is no provider is
-  /// called by its name alone ("Chat on this device").
-  String get connectTitle =>
-      kind == ProviderKind.cloud ? tr('key.title', {'provider': name}) : name;
+  /// The connect screen's title (`key.title`: "Connect {provider}"; a server's own form:
+  /// `srv.editTitle`); what is no provider is called by its name alone ("Chat on this device").
+  String get connectTitle => switch (kind) {
+    ProviderKind.cloud => tr('key.title', {'provider': name}),
+    ProviderKind.ownServer =>
+      server == null ? tr('key.title', {'provider': name}) : tr('srv.editTitle', {'server': name}),
+    _ => name,
+  };
 }
 
 ModelOption? modelOf(String id) {
@@ -89,10 +107,18 @@ ModelOption? modelOf(String id) {
 List<AppRegion> regionChoicesOf(String provider) =>
     appProviders.where((p) => p.id == provider).firstOrNull?.regions ?? const [];
 
-/// The app's order on the start screen (`PROVIDER_ORDER`), then the demo's agent on a server.
-/// [device]: this build has a model on the device; [server]: it can connect an agent on a server
-/// (not a store build, `distribution.dart`).
-List<DemoProvider> demoProviders({required bool device, bool server = true}) => [
+/// The id of the row that adds a server.
+const addServerProviderId = 'add-server';
+
+/// The app's order on the start screen (`PROVIDER_ORDER`): the cloud providers, the person's
+/// [servers] in their order, the row that adds one, a model on the device, then the demo's agent
+/// on a server. [device]: this build has a model on the device; [server]: it can connect an agent
+/// on a server (not a store build, `distribution.dart`).
+List<DemoProvider> demoProviders({
+  required bool device,
+  bool server = true,
+  List<OwnServer> servers = const [],
+}) => [
   for (final p in appProviders)
     DemoProvider(
       id: p.id,
@@ -102,13 +128,23 @@ List<DemoProvider> demoProviders({required bool device, bool server = true}) => 
       modelId: p.id,
       regions: p.regions,
     ),
-  DemoProvider(
-    id: 'own-server',
-    nameKey: 'prov.localName',
-    blurbKey: 'srv.rowBlurb',
-    kind: ProviderKind.ownServer,
-    modelId: ownServerModelOptionId,
-  ),
+  for (final s in servers)
+    DemoProvider(
+      id: s.provider,
+      name: s.name,
+      blurbKey: 'srv.rowBlurb',
+      kind: ProviderKind.ownServer,
+      modelId: s.provider,
+      server: s,
+    ),
+  if (servers.length < maxServers)
+    DemoProvider(
+      id: addServerProviderId,
+      nameKey: 'prov.localName',
+      blurbKey: 'prov.local',
+      kind: ProviderKind.ownServer,
+      modelId: '',
+    ),
   if (device)
     DemoProvider(
       id: 'device',

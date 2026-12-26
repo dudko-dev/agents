@@ -120,7 +120,7 @@
   "fl.st.keyStored": "key stored ✓",
   "fl.st.addKey": "add a key",
   "fl.modelId": "Model id",
-  "fl.getA": "Get a {what} →",
+  "fl.modelIdHint": "Only when the server does not list the model you want: the id is sent as typed.",
   "fl.dev.loaded": "Model loaded — chat away, fully offline.",
   "fl.dev.loadedWindow": "Model loaded — chat away, fully offline ({window} window).",
   "fl.dev.unload": "Unload",
@@ -142,10 +142,6 @@
   "fl.wc.shortList": "Show the short list",
   "fl.srv.note": "https, or http on this computer. The chat, its tools and its models run there; this page only shows them.",
   "fl.srv.token": "Access token (when the server asks for one)",
-  "fl.own.label": "Any model — type its id and address",
-  "fl.own.keyLabel": "API key (if your server asks for one)",
-  "fl.own.keyPlaceholder": "your server’s key",
-  "fl.own.note": "Ollama, LM Studio, llama.cpp, vLLM: any server that speaks the OpenAI chat API - http on this device, https elsewhere.",
   "fl.dm.webGroup": "Local · in this browser (on this device, no key)",
   "fl.dm.webLabel": "A model on this device — the browser’s own, or one you download",
   "fl.dm.webNote": "A model that runs in this browser, on this device: the browser’s own (Chrome’s and Edge’s Prompt API) or an open model from WebLLM’s catalogue on the graphics chip (WebGPU), downloaded once when you ask. No key, and nothing you write leaves the device.",
@@ -172,10 +168,9 @@
     "other": "{count} skills with the name of a built-in skill of this app."
   },
   "fl.bk.web.deviceChat": "The web app's \"Chat on this device\": its models stay in that browser. This app has its own models on the device.",
-  "fl.bk.web.servers": "{count} of your servers: this app keeps one \"Your server\" (the chat's, else the first).",
   "fl.bk.web.roles": {
-    "one": "{count} model choice on one of your servers or on the device: those roles are Automatic here.",
-    "other": "{count} model choices on one of your servers or on the device: those roles are Automatic here."
+    "one": "{count} model choice on the device: those roles are Automatic here.",
+    "other": "{count} model choices on the device: those roles are Automatic here."
   },
   "fl.bk.web.voices": "Your own and cloned voices.",
   "fl.bk.web.semantic": "Search by meaning: its provider is not one this app embeds with, so it stays off.",

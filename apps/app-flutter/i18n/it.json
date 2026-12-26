@@ -122,7 +122,7 @@
   "fl.st.keyStored": "chiave conservata ✓",
   "fl.st.addKey": "aggiungi una chiave",
   "fl.modelId": "ID del modello",
-  "fl.getA": "Ottieni {what} →",
+  "fl.modelIdHint": "Solo se il server non elenca il modello che vuoi: l’id viene inviato così come lo scrivi.",
   "fl.dev.loaded": "Modello caricato — chatta, completamente offline.",
   "fl.dev.loadedWindow": "Modello caricato — chatta, completamente offline (finestra {window}).",
   "fl.dev.unload": "Scarica dalla memoria",
@@ -144,10 +144,6 @@
   "fl.wc.shortList": "Mostra l’elenco breve",
   "fl.srv.note": "https, o http su questo computer. La chat, i suoi strumenti e modelli girano lì; questa pagina si limita a mostrarli.",
   "fl.srv.token": "Token di accesso (quando il server ne chiede uno)",
-  "fl.own.label": "Qualsiasi modello — inserisci il suo ID e indirizzo",
-  "fl.own.keyLabel": "Chiave API (se il tuo server ne chiede una)",
-  "fl.own.keyPlaceholder": "la chiave del tuo server",
-  "fl.own.note": "Ollama, LM Studio, llama.cpp, vLLM: qualsiasi server che parli l’API di chat di OpenAI — http su questo dispositivo, https altrove.",
   "fl.dm.webGroup": "Locale · in questo browser (su questo dispositivo, senza chiave)",
   "fl.dm.webLabel": "Un modello su questo dispositivo — quello del browser o uno che scarichi",
   "fl.dm.webNote": "Un modello che gira in questo browser, su questo dispositivo: quello del browser stesso (la Prompt API di Chrome ed Edge) o un modello aperto del catalogo di WebLLM sul chip grafico (WebGPU), scaricato una volta quando lo chiedi. Nessuna chiave, e niente di ciò che scrivi lascia il dispositivo.",
@@ -176,11 +172,10 @@
     "other": "{count} skill con il nome di una skill integrata di questa app."
   },
   "fl.bk.web.deviceChat": "La «Chat su questo dispositivo» dell’app web: i suoi modelli restano in quel browser. Questa app ha i propri modelli sul dispositivo.",
-  "fl.bk.web.servers": "I tuoi server: {count}. Questa app ne tiene uno, «Il tuo server» (quello della chat, altrimenti il primo).",
   "fl.bk.web.roles": {
-    "one": "{count} scelta di modello su uno dei tuoi server o sul dispositivo: questi ruoli qui sono automatici.",
-    "many": "{count} di scelte di modello su uno dei tuoi server o sul dispositivo: questi ruoli qui sono automatici.",
-    "other": "{count} scelte di modello su uno dei tuoi server o sul dispositivo: questi ruoli qui sono automatici."
+    "one": "{count} scelta di modello sul dispositivo: questi ruoli qui sono automatici.",
+    "many": "{count} di scelte di modello sul dispositivo: questi ruoli qui sono automatici.",
+    "other": "{count} scelte di modello sul dispositivo: questi ruoli qui sono automatici."
   },
   "fl.bk.web.voices": "Le tue voci personali e clonate.",
   "fl.bk.web.semantic": "Ricerca per significato: il suo fornitore non è tra quelli con cui questa app crea vettori, quindi resta disattivata.",

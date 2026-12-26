@@ -120,7 +120,7 @@
   "fl.st.keyStored": "mba'e'okenda oñeñongatu ✓",
   "fl.st.addKey": "embojoapy mba'e'okenda",
   "fl.modelId": "Modelo ID",
-  "fl.getA": "Ehupyty {what} →",
+  "fl.modelIdHint": "Oiméramo pe servidor nohechaukái pe modelo reipotáva: id oñemondo rehai haguéicha.",
   "fl.dev.loaded": "Modelo henyhẽ — eñe'ẽ, internet'ỹre jepe.",
   "fl.dev.loadedWindow": "Modelo henyhẽ — eñe'ẽ, internet'ỹre jepe (ventana {window}).",
   "fl.dev.unload": "Mbogue mandu'águi",
@@ -142,10 +142,6 @@
   "fl.wc.shortList": "Ehechauka lista mbykýva",
   "fl.srv.note": "https, térã http ko computadora-pe. Ñomongeta, itembiporu ha imodelo oiko upépe; ko kuatiarogue ohechaukánte.",
   "fl.srv.token": "Token jeike rehegua (servidor ojerure vove)",
-  "fl.own.label": "Oimeháicha modelo — ehai iID ha ikundaharape",
-  "fl.own.keyLabel": "API mba'e'okenda (ne servidor ojerurérõ)",
-  "fl.own.keyPlaceholder": "ne servidor mba'e'okenda",
-  "fl.own.note": "Ollama, LM Studio, llama.cpp, vLLM: oimeháicha servidor oñe'ẽva OpenAI chat API — http ko aparato-pe, https ambue hendápe.",
   "fl.dm.webGroup": "Local · ko navegador-pe (ko dispositivo-pe, clave’ỹre)",
   "fl.dm.webLabel": "Peteĩ modelo ko dispositivo-pe — navegador mba’e térã peteĩ remboguejýva",
   "fl.dm.webNote": "Peteĩ modelo omba’apóva ko navegador-pe, ko dispositivo-pe: navegador mba’e (Chrome ha Edge Prompt API) térã peteĩ modelo ijurujáva WebLLM catálogo-gui chip gráfico-pe (WebGPU), oguejýva peteĩ jey rejeruréramo. Clave’ỹre, ha mba’eve rehaíva nosẽi dispositivo-gui.",
@@ -172,10 +168,9 @@
     "other": "{count} katupyry ko aplicación katupyry ipypegua réra ndive."
   },
   "fl.bk.web.deviceChat": "Aplicación web “Ñomongeta ko aparato-pe”: imodelo opyta upe navegador-pe. Ko aplicación oguereko imodelo aparato-pe.",
-  "fl.bk.web.servers": "Ne servidor: {count}. Ko aplicación oñongatu peteĩnte, “Ne servidor” (ñomongeta mba'e, ndaipóriramo pe tenondegua).",
   "fl.bk.web.roles": {
-    "one": "{count} modelo jeporavo ne servidor-pe térã aparato-pe: umi rol ijeheguiete ko'ápe.",
-    "other": "{count} modelo jeporavo ne servidor-pe térã aparato-pe: umi rol ijeheguiete ko'ápe."
+    "one": "{count} modelo jeporavo aparato-pe: umi rol ijeheguiete ko'ápe.",
+    "other": "{count} modelo jeporavo aparato-pe: umi rol ijeheguiete ko'ápe."
   },
   "fl.bk.web.voices": "Ne ñe'ẽ ijehegua ha ne ñe'ẽ clonado.",
   "fl.bk.web.semantic": "Jeheka he'iséva rupi: iproveedor ndaha'éi ko aplicación oipurúva vector-pe g̃uarã, upévare opyta mbogue.",

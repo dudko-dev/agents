@@ -30,6 +30,7 @@ import 'package:dudko_agent_app/backup/keys.dart';
 import 'package:dudko_agent_app/backup/read.dart';
 import 'package:dudko_agent_app/backup/restore.dart';
 import 'package:dudko_agent_app/backup/web.dart';
+import 'package:dudko_agent_app/servers/own_server.dart';
 import 'package:dudko_agent_app/settings/demo_settings.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -149,11 +150,12 @@ void _tests() {
         'roles': {
           'smart': {'provider': 'anthropic', 'id': 'claude-opus-fake-1'},
           'medium': {'provider': 'google', 'id': 'gemini-flash-fake-1'},
+          'cheap': {'provider': 'local:srv00001', 'id': 'llama-fake-8b'},
         },
         'across': true,
         'chat': {'provider': 'anthropic', 'id': 'claude-sonnet-fake-1'},
       });
-      expect(notes.ownServer, 'local:srv00001');
+      expect(notes.serverTitles, {'srv00001': 'Home', 'srv00002': 'Office'});
 
       // Skills: the description one line; the one named as a built-in here left out.
       expect([for (final s in b.skills!.value!) s.name], ['trip-planner', 'notes-helper']);
@@ -179,13 +181,7 @@ void _tests() {
       expect(b.lessons!.value!.single.name, 'csv-dates');
       expect([for (final f in b.files!.value!) f.path], ['/media/dot.png', '/notes/lisbon.md']);
 
-      expect(notes.leftOut, {
-        'chatApps': 1,
-        'skillBuiltin': 1,
-        'servers': 1,
-        'roles': 1,
-        'settings': 1,
-      });
+      expect(notes.leftOut, {'chatApps': 1, 'skillBuiltin': 1, 'servers': 2, 'settings': 1});
     });
 
     test('restored into this app: every part, the model choice and the role choices', () async {
@@ -206,7 +202,12 @@ void _tests() {
       }
       expect((await w.chats.get('chat-web-0001'))!.title, 'Trip to Lisbon');
       expect((await w.io.currentModel())!['id'], 'anthropic');
-      expect(await rolesOf(w), b.web!.roles);
+      // Without the passphrase the servers did not come: a role on one of them is not kept.
+      expect(await rolesOf(w), {
+        ...b.web!.roles!,
+        'roles': {...(b.web!.roles!['roles']! as Map)}..remove('cheap'),
+      });
+      expect(ModelChoice.fromStored(await w.io.currentModel()).servers, isEmpty);
       expect(w.mcp.servers.map((s) => s.spec.name), ['maps', 'docs']);
       expect(r['mcp']!['noHeaders'], 1);
       expect((await w.files.read('/notes/lisbon.md'))!.content, '# Lisbon\n\nTrams.');
@@ -225,12 +226,16 @@ void _tests() {
         backupFormat: keysFormatFor(true),
       );
       final checked = checkWebKeys(plain, b.mcp!.value!, b.web!);
-      // The other server and the device's chat are not keys here.
-      expect(checked.leftOut, 1);
-      expect(checked.model, {
-        'regions': {'qwen': 'cn'},
-        'ownServerUrl': 'https://llm.example.test/v1',
-      });
+      // Every server came; the device's chat is no key here.
+      expect(checked.leftOut, 0);
+      expect(checked.model['regions'], {'qwen': 'cn'});
+      expect(
+        [for (final s in OwnServer.listFromStored(checked.model['servers'])) (s.id, s.name, s.url)],
+        [
+          ('srv00001', 'Home', 'https://llm.example.test/v1'),
+          ('srv00002', 'Office', 'http://localhost:11434/v1'),
+        ],
+      );
       final r = await restoreBackup(
         b,
         RestoreChoice(
@@ -263,7 +268,7 @@ void _tests() {
       );
       expect(
         await w.keys.keyFor(
-          'openai-compatible',
+          'server-srv00001',
           providerType: 'openai-compatible',
           baseURL: 'https://llm.example.test/v1',
         ),
@@ -272,7 +277,10 @@ void _tests() {
       final model = ModelChoice.fromStored(await w.io.currentModel());
       expect(model.id, 'anthropic');
       expect(model.regions, {'qwen': 'cn'});
-      expect(model.ownServerUrl, 'https://llm.example.test/v1');
+      expect([for (final s in model.servers) s.name], ['Home', 'Office']);
+      expect([for (final s in model.servers) s.nativeTools], [true, false]);
+      // The role on a server is on it now.
+      expect((await rolesOf(w))!['roles'], b.web!.roles!['roles']);
       // The MCP header value, in the MCP vault bound to the server's address.
       expect(
         jsonDecode((await w.vault.getSecret(mcpHeadersKey('https://maps.example.test/mcp')))!),
@@ -289,12 +297,12 @@ void _tests() {
       expect(b.lessons, isNull);
       expect(b.facts!.ok, isTrue);
       expect(b.settings!.ok, isTrue);
-      expect(b.models!.value!.single['id'], 'own-server');
-      expect(b.web!.ownServer, 'local:main');
+      expect(b.models!.value!.single['id'], 'local:main');
       expect(b.web!.roles!['roles'], {
         'smart': {'provider': 'openai', 'id': 'gpt-fake-1'},
+        'cheap': {'provider': 'local:main', 'id': 'llama-fake-8b'},
       });
-      expect(b.web!.leftOut['roles'], 1);
+      expect(b.web!.leftOut['roles'], isNull);
     });
 
     test('version 1: no notes; settings of version 3, the roles in models.json', () {
@@ -544,7 +552,20 @@ void _tests() {
           servers,
           b.web!,
         );
-        expect(ok.model['ownServerUrl'], 'https://llm.example.test/v1');
+        final server = OwnServer.listFromStored(ok.model['servers']).single;
+        expect(server.url, 'https://llm.example.test/v1');
+        final kept = ok.keys.single;
+        expect((kept.ref, kept.origin), ('server-srv00001-headers', 'https://llm.example.test'));
+        expect(jsonDecode(kept.key), jsonDecode(headers));
+        // A header the app would not send: damaged, nothing of the keys.
+        damaged(
+          plain({
+            'local:srv00001': {
+              'baseUrl': 'https://llm.example.test/v1',
+              'headers': jsonEncode({'Host': 'elsewhere.test'}),
+            },
+          }),
+        );
         damaged(
           plain({
             'anthropic': {'apiKey': 'F' * 5000},
@@ -587,7 +608,10 @@ void _tests() {
           b.web!,
         );
         expect(ok.keys, isEmpty);
-        expect(ok.model['ownServerUrl'], 'http://127.0.0.1:8080/v1');
+        expect(
+          OwnServer.listFromStored(ok.model['servers']).single.url,
+          'http://127.0.0.1:8080/v1',
+        );
       });
 
       test('guard: header values only for a server of the backup, under exactly its names', () {

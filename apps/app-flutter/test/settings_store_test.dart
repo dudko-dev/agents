@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_app/app/look.dart';
 import 'package:dudko_agent_app/app/providers.dart';
+import 'package:dudko_agent_app/servers/own_server.dart';
 import 'package:dudko_agent_app/settings/demo_settings.dart';
 import 'package:dudko_agent_app/storage/records.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -47,6 +48,42 @@ void main() {
     expect(model.customModelIds, {'own-server': 'llama3'});
     expect(model.ownServerUrl, 'http://localhost:11434/v1');
     expect(model.backend, 'https://agents.example/api');
+  });
+
+  test('your servers come back as they were saved, in their order', () async {
+    final store = SettingsStore(SembastRecords.main(db));
+    const servers = [
+      OwnServer(id: 'main', name: 'Home', url: 'http://localhost:11434/v1'),
+      OwnServer(
+        id: 'ab12cd',
+        name: 'Gateway',
+        url: 'https://gateway.example.test/compat',
+        nativeTools: true,
+        vision: true,
+        window: 32000,
+        imageModel: 'vendor/draw',
+        imageEdits: true,
+        speechModel: 'vendor/say',
+        model: 'vendor/family/model',
+      ),
+    ];
+    await store.saveModel(const ModelChoice(id: 'local:ab12cd', servers: servers));
+    final back = await store.loadModel();
+    expect(back.id, 'local:ab12cd');
+    expect([for (final s in back.servers) s.toStored()], [for (final s in servers) s.toStored()]);
+  });
+
+  test('a record from before several servers reads as it did, with none', () async {
+    await StoreRef<String, Object?>.main().record('model').put(db, {
+      'id': 'own-server',
+      'customModelIds': {'own-server': 'llama3'},
+      'ownServerUrl': 'http://localhost:11434/v1',
+      'backend': '',
+    });
+    final model = await SettingsStore(SembastRecords.main(db)).loadModel();
+    expect(model.servers, isEmpty);
+    expect((model.id, model.ownServerUrl), ('own-server', 'http://localhost:11434/v1'));
+    expect(model.customModelIds, {'own-server': 'llama3'});
   });
 
   test('only the changed, known settings are written', () async {
@@ -180,6 +217,29 @@ void main() {
     expect(back.customModelIds, isEmpty);
     expect(back.ownServerUrl, '');
     expect(back.backend, '');
+  });
+
+  test('a key pasted into a server\'s fields is not written', () async {
+    await SettingsStore(SembastRecords.main(db)).saveModel(
+      ModelChoice(
+        servers: [
+          OwnServer(id: 'a', name: 'A', url: 'https://user:$fakeKey@models.example/v1'),
+          OwnServer(
+            id: 'b',
+            name: 'B',
+            url: 'https://models.example/v1',
+            model: fakeKey,
+            imageModel: fakeGoogleKey,
+            speechModel: fakeKey,
+          ),
+        ],
+      ),
+    );
+    final text = await dump(db);
+    expect(text, isNot(contains(fakeKey)));
+    expect(text, isNot(contains(fakeGoogleKey)));
+    final back = await SettingsStore(SembastRecords.main(db)).loadModel();
+    expect([for (final s in back.servers) s.id], ['b']);
   });
 
   test('an address is http(s) without a user part', () {

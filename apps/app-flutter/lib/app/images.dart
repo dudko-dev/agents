@@ -5,9 +5,9 @@
 // assistant does when asked for a picture (ask, generate, draw) are the person's.
 //
 // The demo has Google AI's and OpenAI's image models - the ones the Dart core builds
-// (`media_models.dart`) - and pictures ON THIS DEVICE (`../pictures/`: the app's model of pictures
-// that runs on the processor, `device`). The app's OpenRouter images and its own-server images are
-// not here.
+// (`media_models.dart`) -, those of the person's own servers (the models a server's listing says
+// make pictures), and pictures ON THIS DEVICE (`../pictures/`: the app's model of pictures that
+// runs on the processor, `device`). The app's OpenRouter images are not here.
 //
 // The key: the image model reads the provider's key from the vault at each call, bound to that
 // provider and its endpoint ([ImageKeyStore]) - the chat's scoped credentials do not answer it.
@@ -70,15 +70,28 @@ final Map<String, ProviderImages> providerImages = {
   ),
 };
 
-/// The providers that can make pictures here (the settings' allowed values).
+/// The providers that can make pictures here (the settings' allowed values, with the person's
+/// servers).
 final imageProviderIds = providerImages.keys.toList();
 
+/// A server's: the models its listing says make pictures (found by their id, or named on its
+/// form), reference pictures only on the person's word. An address it answers with is not read:
+/// only a picture in the answer itself.
+final _serverImages = ProviderImages(
+  isImage: (m) => m.image,
+  rank: (m) => _versionOfId(m.id),
+  references: (m) => m.imageEdits,
+);
+
+ProviderImages? _imagesOf(String provider) =>
+    isServerProvider(provider) ? _serverImages : providerImages[provider];
+
 /// Whether a provider can make pictures here at all (`canMakeImages`).
-bool canMakeImages(String provider) => providerImages.containsKey(provider);
+bool canMakeImages(String provider) => _imagesOf(provider) != null;
 
 /// The models of a listing that make pictures (`imageModels`).
 List<ModelInfo> imageModels(String provider, List<ModelInfo> models) {
-  final images = providerImages[provider];
+  final images = _imagesOf(provider);
   return images == null
       ? const []
       : [
@@ -103,7 +116,7 @@ int _compare(List<num> a, List<num> b) {
   List<ModelInfo> models, [
   String? override,
 ]) {
-  final images = providerImages[provider];
+  final images = _imagesOf(provider);
   if (images == null) return null;
   final candidates = imageModels(provider, models);
   final chosen = override == null ? null : candidates.where((m) => m.id == override).firstOrNull;
@@ -118,7 +131,7 @@ int _compare(List<num> a, List<num> b) {
 
 /// Whether the image model takes reference pictures with the prompt (`imagesTakeReferences`).
 bool imagesTakeReferences(String? provider, ModelInfo? model) {
-  final images = provider == null ? null : providerImages[provider];
+  final images = provider == null ? null : _imagesOf(provider);
   return images != null && model != null && images.isImage(model) && images.references(model);
 }
 

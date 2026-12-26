@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import '../settings/controls.dart';
 import '../settings/look.dart';
 import 'controls.dart';
+import 'model_lists.dart';
 import 'words.dart';
 import 'i18n.dart';
 
@@ -156,7 +157,7 @@ class ListingLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final look = DemoLook.read(context);
-    final count = agentModels(provider, listing.models).length;
+    final count = agentCountOf(provider, listing.models);
     final style = look.text(size: 14, color: look.muted);
     return Gapped(
       gap: 6,
@@ -166,8 +167,8 @@ class ListingLine extends StatelessWidget {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             Text(
-              '${named ? '$name: ' : ''}${trn('tiers.count', count)} · '
-              '${tr('tiers.updated', {'date': listingDate(listing.fetchedAt)})} ',
+              '${named ? '$name: ' : ''}${trn('tiers.count', count)}'
+              '${listing.fetchedAt > 0 ? ' · ${tr('tiers.updated', {'date': listingDate(listing.fetchedAt)})}' : ''} ',
               style: style,
             ),
             // `.listing .linkbtn`: a control of its own size (min-height 40).
@@ -237,7 +238,7 @@ List<Widget> rolesScreen(
   final keep = {for (final c in input.choices.values) c.id};
   var hidden = 0;
   for (final l in input.listings) {
-    hidden += hiddenModels(l.provider, l.models).length;
+    hidden += hiddenCountOf(l.provider, l.models);
   }
   return [
     Text(
@@ -291,7 +292,7 @@ List<Widget> rolesScreen(
                   options: [
                     SelectOption('', tr('tiers.auto')),
                     for (final l in input.listings)
-                      for (final row in chatList(
+                      for (final row in chatListOf(
                         l.provider,
                         l.models,
                         showAll: showAll,
@@ -357,7 +358,7 @@ List<Widget> providerModelsScreen(
   final look = DemoLook.read(context);
   final name = input.nameOf(provider);
   final listing = input.listings.where((l) => l.provider == provider).firstOrNull;
-  final own = listing == null ? null : pickTiers(provider, listing.models);
+  final own = listing == null ? null : tierPicksOf(provider, listing.models);
   final roles = providerRoles(
     provider: provider,
     picks: input.picks,
@@ -415,7 +416,7 @@ List<Widget> providerModelsScreen(
               options: [
                 SelectOption('', tr('tiers.auto')),
                 if (listing != null)
-                  for (final row in chatList(
+                  for (final row in chatListOf(
                     provider,
                     listing.models,
                     showAll: showAll,

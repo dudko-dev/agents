@@ -146,11 +146,11 @@ Map<String, ModelTuning> withTuning(
 }
 
 /// The model as the roles and the run see it with its overrides (`tuneModel`): the window the
-/// person typed - never over the one the provider lists (a larger one would be refused) - and
-/// the way it calls tools.
-ModelInfo tuneModel(ModelInfo model, ModelTuning? t) {
+/// person typed - never over the one a provider lists (a larger one would be refused; a
+/// [server] of the person's is as they started it) - and the way it calls tools.
+ModelInfo tuneModel(ModelInfo model, ModelTuning? t, {bool server = false}) {
   if (t == null || (t.window == null && t.tools == null)) return model;
-  final listed = model.windowAssumed ? null : model.contextWindow;
+  final listed = server || model.windowAssumed ? null : model.contextWindow;
   final window = t.window == null
       ? model.contextWindow
       : (listed != null && listed < t.window! ? listed : t.window);
@@ -175,9 +175,9 @@ ModelInfo tuneModel(ModelInfo model, ModelTuning? t) {
 }
 
 /// Where the window comes from (`windowSourceOf`): `provider`, `assumed`, `yours`, `clamped`.
-String windowSourceOf(ModelInfo model, ModelTuning? t) {
+String windowSourceOf(ModelInfo model, ModelTuning? t, {bool server = false}) {
   if (t?.window != null) {
-    final w = tuneModel(model, t).contextWindow;
+    final w = tuneModel(model, t, server: server).contextWindow;
     return w != null && w < t!.window! ? 'clamped' : 'yours';
   }
   return model.windowAssumed || model.contextWindow == null ? 'assumed' : 'provider';
@@ -193,7 +193,14 @@ List<ProviderListing> tunedListings(
     for (final l in listings)
       (
         provider: l.provider,
-        models: [for (final m in l.models) tuneModel(m, tunings[tuningKey(l.provider, m.id)])],
+        models: [
+          for (final m in l.models)
+            tuneModel(
+              m,
+              tunings[tuningKey(l.provider, m.id)],
+              server: isServerProvider(l.provider),
+            ),
+        ],
       ),
   ];
 }

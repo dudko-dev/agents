@@ -53,8 +53,9 @@ class TuneFields extends StatelessWidget {
   Widget build(BuildContext context) {
     final look = DemoLook.read(context);
     final t = tuning;
-    final tuned = tuneModel(model, t);
-    final source = windowSourceOf(model, t);
+    final server = isServerProvider(provider);
+    final tuned = tuneModel(model, t, server: server);
+    final source = windowSourceOf(model, t, server: server);
     final autoWindow = model.contextWindow ?? demoWindow;
     final window = tuned.contextWindow ?? demoWindow;
     final windowAuto = model.windowAssumed || model.contextWindow == null

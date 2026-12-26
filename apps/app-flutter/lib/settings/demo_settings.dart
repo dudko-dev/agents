@@ -16,6 +16,7 @@ import '../app/i18n.dart' show deviceLanguage;
 import '../app/images.dart' show imageProviderIds, pictureChoices;
 import '../app/voice.dart' show sttProviderIds, ttsProviderIds;
 import '../distribution.dart';
+import '../servers/own_server.dart';
 import '../pictures/picture_catalog.dart' show deviceImageModels;
 import '../speech/stt_catalog.dart' show deviceSpeechModels;
 import '../storage/records.dart' show Records;
@@ -434,7 +435,8 @@ bool _valid(String key, Object? value) => switch (key) {
   // A model id: short, and never a credential pasted into the wrong box.
   'searchModel' => value is String && value.length <= 200 && findSecret(value) == null,
   // A provider of pictures, or 'device': the model of pictures on this device.
-  'imageProvider' => value == '' || value == 'device' || _oneOf(value, imageProviderIds),
+  'imageProvider' =>
+    value == '' || value == 'device' || isServerProvider(value) || _oneOf(value, imageProviderIds),
   'decisionBy' => _oneOf(value, const ['google', 'device']),
   'semanticProvider' =>
     value == '' || _oneOf(value, const ['google', 'openai', 'openrouter', 'qwen', 'device']),
@@ -443,7 +445,7 @@ bool _valid(String key, Object? value) => switch (key) {
   'imageModel' => value is String && value.length <= 200 && findSecret(value) == null,
   'pictures' => _oneOf(value, pictureChoices),
   'sttProvider' => value == '' || _oneOf(value, sttProviderIds),
-  'ttsProvider' => value == '' || _oneOf(value, ttsProviderIds),
+  'ttsProvider' => value == '' || isServerProvider(value) || _oneOf(value, ttsProviderIds),
   'readAloudEngine' => _oneOf(value, const ['device', 'provider', 'model']),
   'readModel' => _oneOf(value, [for (final m in deviceTtsModels) m.id]),
   // One of a model's voices, by name.
@@ -496,16 +498,22 @@ class ModelChoice {
     this.backend = '',
     this.sessions = const {},
     this.regions = const {},
+    this.servers = const [],
   });
 
   /// A [ModelOption.id].
   final String id;
 
-  /// The ids typed for the "any model" entries, by option id.
+  /// The model ids typed by an earlier version, by option id (only `own-server`, moved into its
+  /// server at the next start).
   final Map<String, String> customModelIds;
 
-  /// Your own OpenAI-compatible server's address.
+  /// The address of the one server of an earlier version, or of a backup of it: moved into
+  /// [servers] at the next start (`servers/migrate.dart`), then empty.
   final String ownServerUrl;
+
+  /// The person's OpenAI-compatible servers, in their order: at most [maxServers], nothing secret.
+  final List<OwnServer> servers;
 
   /// An agent-protocol server's address.
   final String backend;
@@ -525,6 +533,7 @@ class ModelChoice {
     String? backend,
     Map<String, String>? sessions,
     Map<String, String>? regions,
+    List<OwnServer>? servers,
   }) => ModelChoice(
     id: id ?? this.id,
     customModelIds: customModelIds ?? this.customModelIds,
@@ -532,6 +541,7 @@ class ModelChoice {
     backend: backend ?? this.backend,
     sessions: sessions ?? this.sessions,
     regions: regions ?? this.regions,
+    servers: servers ?? this.servers,
   );
 
   Map<String, Object?> toStored() => {
@@ -547,6 +557,8 @@ class ModelChoice {
       for (final e in regions.entries)
         if (regionProviders.contains(e.key) && regionValid(e.key, e.value)) e.key: e.value,
     },
+    // Only when there are any: a record without them reads, and is written, as it always was.
+    if (servers.isNotEmpty) 'servers': [for (final s in servers) s.toStored()],
   };
 
   static ModelChoice fromStored(Object? raw) {
@@ -573,6 +585,7 @@ class ModelChoice {
             if (e.key case final String k when regionProviders.contains(k))
               if (e.value case final String v when regionValid(k, v)) k: v,
       },
+      servers: OwnServer.listFromStored(raw['servers']),
     );
   }
 }

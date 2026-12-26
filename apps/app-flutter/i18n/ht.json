@@ -120,7 +120,7 @@
   "fl.st.keyStored": "kle sere ✓",
   "fl.st.addKey": "ajoute yon kle",
   "fl.modelId": "ID modèl",
-  "fl.getA": "Jwenn {what} →",
+  "fl.modelIdHint": "Sèlman lè sèvè a pa montre modèl ou vle a: id a voye jan ou tape l.",
   "fl.dev.loaded": "Modèl la chaje — pale, nèt san entènèt.",
   "fl.dev.loadedWindow": "Modèl la chaje — pale, nèt san entènèt (fenèt {window}).",
   "fl.dev.unload": "Retire nan memwa",
@@ -142,10 +142,6 @@
   "fl.wc.shortList": "Montre lis kout la",
   "fl.srv.note": "https, oswa http sou òdinatè sa a. Konvèsasyon an, zouti li yo ak modèl li yo mache la; paj sa a sèlman montre yo.",
   "fl.srv.token": "Token aksè (lè sèvè a mande youn)",
-  "fl.own.label": "Nenpòt modèl — tape ID li ak adrès li",
-  "fl.own.keyLabel": "Kle API (si sèvè ou mande youn)",
-  "fl.own.keyPlaceholder": "kle sèvè ou",
-  "fl.own.note": "Ollama, LM Studio, llama.cpp, vLLM: nenpòt sèvè ki pale API chat OpenAI a — http sou aparèy sa a, https lòt kote.",
   "fl.dm.webGroup": "Lokal · nan navigatè sa a (sou aparèy sa a, san kle)",
   "fl.dm.webLabel": "Yon modèl sou aparèy sa a — pa navigatè a oswa youn ou telechaje",
   "fl.dm.webNote": "Yon modèl ki mache nan navigatè sa a, sou aparèy sa a: pa navigatè a menm (Prompt API Chrome ak Edge) oswa yon modèl ouvè nan katalòg WebLLM sou chip grafik la (WebGPU), telechaje yon sèl fwa lè ou mande l. Pa gen kle, e anyen ou ekri pa kite aparèy la.",
@@ -172,10 +168,9 @@
     "other": "{count} konpetans ki gen non yon konpetans entegre aplikasyon sa a."
   },
   "fl.bk.web.deviceChat": "“Konvèsasyon sou aparèy sa a” aplikasyon entènèt la: modèl li yo rete nan navigatè sa a. Aplikasyon sa a gen pwòp modèl li sou aparèy la.",
-  "fl.bk.web.servers": "Sèvè ou yo: {count}. Aplikasyon sa a kenbe youn, “Sèvè ou” (sa konvèsasyon an, sinon premye a).",
   "fl.bk.web.roles": {
-    "one": "{count} chwa modèl sou youn nan sèvè ou yo oswa sou aparèy la: wòl sa yo otomatik isit la.",
-    "other": "{count} chwa modèl sou youn nan sèvè ou yo oswa sou aparèy la: wòl sa yo otomatik isit la."
+    "one": "{count} chwa modèl sou aparèy la: wòl sa yo otomatik isit la.",
+    "other": "{count} chwa modèl sou aparèy la: wòl sa yo otomatik isit la."
   },
   "fl.bk.web.voices": "Pwòp vwa ou ak vwa ou klone.",
   "fl.bk.web.semantic": "Rechèch pa sans: founisè li a pa youn nan sa aplikasyon sa a itilize pou fè vektè, kidonk li rete etenn.",

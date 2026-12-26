@@ -1,7 +1,7 @@
 // The "Model" card - a port of the web demo's `components/Settings.tsx`: the model picker, the
-// chosen model's note, its key (kept in the vault) or a model on the device, and "Get a key".
-// Open while there is nothing to talk to; once a key is saved (or a model loaded) it folds into
-// one line, so the chat gets the height.
+// chosen model's note, and a model on the device or an agent on a server. Open while there is
+// nothing to talk to; once a model is loaded or a server connected it folds into one line, so the
+// chat gets the height.
 
 import 'dart:async';
 
@@ -14,15 +14,12 @@ import '../device_chat/built_in_panel.dart';
 import '../device_chat/web_chat.dart';
 import '../device_chat/web_chat_panel.dart';
 import '../device_models.dart';
-import '../app/providers.dart';
 import '../device_models_panel.dart';
-import 'agent_config.dart';
 import 'controls.dart';
 import 'demo_settings.dart';
 import 'look.dart';
 import 'models.dart';
 import '../app/i18n.dart';
-import '../app/providers.g.dart' show AppRegionWords;
 
 class ModelPanel extends StatefulWidget {
   const ModelPanel({
@@ -148,7 +145,8 @@ class _ModelPanelState extends State<ModelPanel> {
     final open = _userOpen ?? !widget.ready;
     final forms = [
       ...switch (selected.runtime) {
-        ModelRuntime.cloud => _cloud(context),
+        // A provider's key and a server's form have screens of their own.
+        ModelRuntime.cloud => const <Widget>[],
         ModelRuntime.device => _device(context),
         ModelRuntime.server => _server(context),
       },
@@ -201,84 +199,6 @@ class _ModelPanelState extends State<ModelPanel> {
         ...forms,
       ],
     );
-  }
-
-  List<Widget> _cloud(BuildContext context) {
-    final selected = widget.selected;
-    final choice = widget.choice;
-    final spec = modelSpecOf(selected, choice);
-    final keyUrl = selected.keyUrl;
-    return [
-      if (selected.customModel)
-        Field(
-          label: tr('fl.modelId'),
-          child: TextBox(
-            key: const ValueKey('model-id'),
-            semanticLabel: tr('fl.modelId'),
-            value: choice.customModelIds[selected.id] ?? '',
-            placeholder: selected.model,
-            onChanged: (v) => widget.onChoice(
-              choice.copyWith(customModelIds: {...choice.customModelIds, selected.id: v}),
-            ),
-          ),
-        ),
-      if (selected.customEndpoint)
-        Field(
-          label: tr('key.baseUrl'),
-          child: TextBox(
-            key: const ValueKey('own-server'),
-            semanticLabel: tr('key.baseUrl'),
-            value: choice.ownServerUrl,
-            placeholder: 'http://127.0.0.1:11434/v1',
-            keyboardType: TextInputType.url,
-            onChanged: (v) => widget.onChoice(choice.copyWith(ownServerUrl: v)),
-          ),
-        ),
-      if (regionProviders.contains(selected.providerType))
-        Field(
-          label: tr('key.region'),
-          below: Note(tr('key.regionHint')),
-          child: SelectBox<String>(
-            key: ValueKey('region-${selected.providerType}'),
-            semanticLabel: tr('key.region'),
-            value: choice.regions[selected.providerType] ?? 'intl',
-            options: [
-              for (final r in regionChoicesOf(selected.providerType!))
-                SelectOption(r.value, r.label),
-            ],
-            onChanged: (v) => widget.onChoice(
-              choice.copyWith(regions: {...choice.regions, selected.providerType!: v}),
-            ),
-          ),
-        ),
-      ApiKeyForm(
-        // A key is bound to its provider and endpoint: another endpoint is another form.
-        key: ValueKey('key-${selected.credentialRef}-${spec?.baseURL}'),
-        credentials: widget.credentials,
-        credentialRef: selected.credentialRef!,
-        providerType: selected.providerType!,
-        baseURL: spec?.baseURL ?? (selected.customEndpoint ? choice.ownServerUrl : null),
-        label: selected.keyLabel ?? tr('key.apiKey'),
-        placeholder: selected.keyPlaceholder ?? 'sk-…',
-        present: widget.savedKeys?.contains(selected.credentialRef) ?? false,
-        onChange: (_) => widget.onKeyChange(),
-      ),
-      if (keyUrl != null)
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 24),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              heightFactor: 1,
-              child: LinkLine(
-                tr('fl.getA', {'what': selected.keyLabel}),
-                onTap: () => widget.onOpenLink?.call(keyUrl),
-              ),
-            ),
-          ),
-        ),
-    ];
   }
 
   List<Widget> _device(BuildContext context) {

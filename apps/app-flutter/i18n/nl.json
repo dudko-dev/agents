@@ -120,7 +120,7 @@
   "fl.st.keyStored": "sleutel bewaard ✓",
   "fl.st.addKey": "voeg een sleutel toe",
   "fl.modelId": "Model-ID",
-  "fl.getA": "{what} halen →",
+  "fl.modelIdHint": "Alleen als de server het gewenste model niet vermeldt: de id wordt verstuurd zoals getypt.",
   "fl.dev.loaded": "Model geladen — chat volledig offline.",
   "fl.dev.loadedWindow": "Model geladen — chat volledig offline (venster {window}).",
   "fl.dev.unload": "Ontladen",
@@ -142,10 +142,6 @@
   "fl.wc.shortList": "Korte lijst tonen",
   "fl.srv.note": "https, of http op deze computer. De chat, zijn tools en modellen draaien daar; deze pagina toont ze alleen.",
   "fl.srv.token": "Toegangstoken (als de server er een vraagt)",
-  "fl.own.label": "Elk model — vul zijn ID en adres in",
-  "fl.own.keyLabel": "API-sleutel (als je server er een vraagt)",
-  "fl.own.keyPlaceholder": "de sleutel van je server",
-  "fl.own.note": "Ollama, LM Studio, llama.cpp, vLLM: elke server die de chat-API van OpenAI spreekt — http op dit apparaat, elders https.",
   "fl.dm.webGroup": "Lokaal · in deze browser (op dit apparaat, zonder sleutel)",
   "fl.dm.webLabel": "Een model op dit apparaat — dat van de browser of een dat u downloadt",
   "fl.dm.webNote": "Een model dat in deze browser op dit apparaat draait: dat van de browser zelf (de Prompt API van Chrome en Edge) of een open model uit de catalogus van WebLLM op de grafische chip (WebGPU), één keer gedownload wanneer u erom vraagt. Geen sleutel, en niets wat u schrijft verlaat het apparaat.",
@@ -172,10 +168,9 @@
     "other": "{count} vaardigheden met de naam van een ingebouwde vaardigheid van deze app."
   },
   "fl.bk.web.deviceChat": "‘Chat op dit apparaat’ van de webapp: zijn modellen blijven in die browser. Deze app heeft eigen modellen op het apparaat.",
-  "fl.bk.web.servers": "Je servers: {count}. Deze app houdt er één, ‘Je server’ (die van de chat, anders de eerste).",
   "fl.bk.web.roles": {
-    "one": "{count} modelkeuze op een van je servers of op het apparaat: die rollen zijn hier automatisch.",
-    "other": "{count} modelkeuzes op een van je servers of op het apparaat: die rollen zijn hier automatisch."
+    "one": "{count} modelkeuze op het apparaat: die rollen zijn hier automatisch.",
+    "other": "{count} modelkeuzes op het apparaat: die rollen zijn hier automatisch."
   },
   "fl.bk.web.voices": "Je eigen en gekloonde stemmen.",
   "fl.bk.web.semantic": "Zoeken op betekenis: de aanbieder ervan is niet een van de aanbieders waarmee deze app vectoren maakt, dus het blijft uit.",

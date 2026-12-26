@@ -122,7 +122,7 @@
   "fl.st.keyStored": "clau desada ✓",
   "fl.st.addKey": "afegeix una clau",
   "fl.modelId": "ID del model",
-  "fl.getA": "Obtén {what} →",
+  "fl.modelIdHint": "Només si el servidor no llista el model que vols: l’identificador s’envia tal com l’escrius.",
   "fl.dev.loaded": "Model carregat — xateja, completament sense connexió.",
   "fl.dev.loadedWindow": "Model carregat — xateja, completament sense connexió (finestra {window}).",
   "fl.dev.unload": "Descarrega de la memòria",
@@ -144,10 +144,6 @@
   "fl.wc.shortList": "Mostra la llista curta",
   "fl.srv.note": "https, o http en aquest ordinador. El xat, les seves eines i models funcionen allà; aquesta pàgina només els mostra.",
   "fl.srv.token": "Testimoni d’accés (quan el servidor en demana un)",
-  "fl.own.label": "Qualsevol model — escriu-ne l’ID i l’adreça",
-  "fl.own.keyLabel": "Clau d’API (si el teu servidor en demana una)",
-  "fl.own.keyPlaceholder": "la clau del teu servidor",
-  "fl.own.note": "Ollama, LM Studio, llama.cpp, vLLM: qualsevol servidor que parli l’API de xat d’OpenAI — http en aquest dispositiu, https en altres.",
   "fl.dm.webGroup": "Local · en aquest navegador (en aquest dispositiu, sense clau)",
   "fl.dm.webLabel": "Un model en aquest dispositiu — el del navegador o un que baixeu",
   "fl.dm.webNote": "Un model que funciona en aquest navegador, en aquest dispositiu: el del mateix navegador (la Prompt API de Chrome i Edge) o un model obert del catàleg de WebLLM al xip gràfic (WebGPU), baixat una vegada quan ho demaneu. Sense clau, i res del que escriviu no surt del dispositiu.",
@@ -176,11 +172,10 @@
     "other": "{count} habilitats amb el nom d’una habilitat integrada d’aquesta aplicació."
   },
   "fl.bk.web.deviceChat": "El «Xat en aquest dispositiu» de l’aplicació web: els seus models es queden en aquell navegador. Aquesta aplicació té els seus propis models al dispositiu.",
-  "fl.bk.web.servers": "Els teus servidors: {count}. Aquesta aplicació en conserva un, «El teu servidor» (el del xat, si no el primer).",
   "fl.bk.web.roles": {
-    "one": "{count} elecció de model en un dels teus servidors o al dispositiu: aquí aquests rols són automàtics.",
-    "many": "{count} d’eleccions de model en un dels teus servidors o al dispositiu: aquí aquests rols són automàtics.",
-    "other": "{count} eleccions de model en un dels teus servidors o al dispositiu: aquí aquests rols són automàtics."
+    "one": "{count} elecció de model al dispositiu: aquí aquests rols són automàtics.",
+    "many": "{count} d’eleccions de model al dispositiu: aquí aquests rols són automàtics.",
+    "other": "{count} eleccions de model al dispositiu: aquí aquests rols són automàtics."
   },
   "fl.bk.web.voices": "Les teves veus pròpies i clonades.",
   "fl.bk.web.semantic": "Cerca per significat: el seu proveïdor no és un dels que aquesta aplicació fa servir per crear vectors, així que continua desactivada.",
