@@ -22,9 +22,9 @@
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.128",
-    "@ai-sdk/google": "^4.0.146",
-    "@ai-sdk/openai": "^4.0.141",
-    "@ai-sdk/openai-compatible": "^3.0.109",
+    "@ai-sdk/google": "^4.0.149",
+    "@ai-sdk/openai": "^4.0.144",
+    "@ai-sdk/openai-compatible": "^3.0.112",
     "@dudko.dev/agent": "workspace:*",
     "@google-cloud/firestore": "^9.4.1",
     "google-auth-library": "^11.4.1",
@@ -33,7 +33,7 @@
   "devDependencies": {
     "@dudko.dev/test-servers": "workspace:*",
     "@types/node": "^22.9.0",
-    "ai": "^7.1.8",
+    "ai": "^7.1.20",
     "esbuild": "^0.28.2",
     "firebase-admin": "^14.7.0",
     "firebase-functions": "^7.4.1",

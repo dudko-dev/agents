@@ -23,11 +23,11 @@
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.128",
-    "@ai-sdk/deepseek": "^3.0.102",
-    "@ai-sdk/google": "^4.0.146",
-    "@ai-sdk/moonshotai": "^3.0.108",
-    "@ai-sdk/openai": "^4.0.141",
-    "@ai-sdk/openai-compatible": "^3.0.109",
+    "@ai-sdk/deepseek": "^3.0.105",
+    "@ai-sdk/google": "^4.0.149",
+    "@ai-sdk/moonshotai": "^3.0.111",
+    "@ai-sdk/openai": "^4.0.144",
+    "@ai-sdk/openai-compatible": "^3.0.112",
     "@browser-ai/web-llm": "^3.0.4",
     "@dudko.dev/agent-store-indexeddb": "workspace:*",
     "@dudko.dev/agent-web": "workspace:*",
@@ -38,7 +38,7 @@
     "@modelcontextprotocol/client": "^2.6.0",
     "@openrouter/ai-sdk-provider": "^3.1.0",
     "@sqlite.org/sqlite-wasm": "3.55.0-build1",
-    "ai": "^7.1.8",
+    "ai": "^7.1.20",
     "misaki-js": "0.2.0",
     "onnxruntime-web": "1.31.0-dev.20260914-8d85527a0",
     "quickjs-emscripten": "^0.32.0",
@@ -54,11 +54,11 @@
     "@types/node": "^22.9.0",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.1",
+    "@vitejs/plugin-react": "^6.4.0",
     "fake-indexeddb": "^6.2.9",
     "prettier": "^3.10.3",
     "typescript": "^6.0.3",
-    "vite": "^8.4.4"
+    "vite": "^8.4.6"
   },
   "nx": {
     "namedInputs": {
