@@ -10,7 +10,7 @@ import {
   type MediaImageModel,
   type MediaTranscriptionModel,
 } from '@dudko.dev/agent-web'
-import { isServerProvider, type ProviderId } from '../providers/types.ts'
+import { isOwnEndpoint, type ProviderId } from '../providers/types.ts'
 import { describeFailure, isModelUnavailable } from '../providers/unavailable.ts'
 import {
   isOutOfBalance,
@@ -170,14 +170,15 @@ export const watchModel = (
 
 /**
  * Models whose reasoning comes inline in their text: a model on this device (Qwen3, Qwen3.5,
- * DeepSeek-R1 distills write `<think>…</think>`) and the person's own servers (llama.cpp, LM
- * Studio, vLLM pass the tags through unless told to split them). Their thoughts become reasoning
+ * DeepSeek-R1 distills write `<think>…</think>`), the person's own servers (llama.cpp, LM
+ * Studio, vLLM pass the tags through unless told to split them) and their gateway (open models on
+ * Workers AI). Their thoughts become reasoning
  * - the thoughts the chat shows where they are shown, never the answer - and a block cut off before
  * its end (the output cap) stays reasoning to the end (the AI SDK's middleware; the core strips
  * what is left of one from a non-streamed answer too). A cloud provider sends reasoning apart.
  */
 export const inlineReasoning = (provider: ProviderId): boolean =>
-  provider === 'webllm' || isServerProvider(provider)
+  provider === 'webllm' || isOwnEndpoint(provider)
 
 /** `<think>` blocks as reasoning (the AI SDK's `extractReasoningMiddleware`). */
 export const thinkTags = (): LanguageModelMiddleware =>

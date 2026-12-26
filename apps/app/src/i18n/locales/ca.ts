@@ -14,6 +14,8 @@ const ca: Catalog = {
   'prov.deepseek': 'Models DeepSeek.',
   'prov.qwen': "Models Qwen d'Alibaba Cloud.",
   'prov.kimi': 'Models Kimi de Moonshot AI.',
+  'prov.cloudflareGateway':
+    'El vostre Cloudflare AI Gateway: els models de molts proveïdors en una sola adreça, amb imatges i veu de Workers AI.',
   'prov.local':
     'Els teus propis servidors compatibles amb OpenAI - Ollama, LM Studio, llama.cpp, vLLM, LocalAI, una passarel·la: un o diversos, per a xat, imatges o veu. Normalment sense clau; en aquest ordinador, res no en surt.',
   'prov.localName': 'El teu servidor (compatible amb OpenAI)',
@@ -73,6 +75,24 @@ const ca: Catalog = {
   'key.headers': 'Capçaleres addicionals (opcional)',
   'key.headersHint':
     'S’envien només a l’adreça d’aquest servidor - per exemple CF-Access-Client-Id i CF-Access-Client-Secret per a una passarel·la darrere de Cloudflare Access. Aquesta passarel·la també ha de permetre l’origen d’aquest lloc a la configuració CORS.',
+  'cfg.address': 'Adreça de la passarel·la',
+  'cfg.addressHint':
+    'L’adreça de la vostra passarel·la al vostre domini, per exemple https://ai.example.com - amb /compat o sense.',
+  'cfg.token': 'Testimoni de la passarel·la (opcional)',
+  'cfg.tokenHint':
+    'Només per a una passarel·la amb autenticació: AI Gateway → la vostra passarel·la → Settings → Authenticated Gateway → Create token. S’envia com a cf-aig-authorization.',
+  'cfg.accessId': 'Cloudflare Access: Client ID (opcional)',
+  'cfg.accessIdHint':
+    'Només per a una passarel·la darrere de Cloudflare Access: Zero Trust → Access controls → Service credentials → Service Tokens.',
+  'cfg.accessSecret': 'Cloudflare Access: Client Secret (opcional)',
+  'cfg.accessSecretHint':
+    'Es mostra un sol cop, quan es crea el testimoni de servei. Ompliu els dos camps d’Access o cap.',
+  'cfg.imageModel': 'Model d’imatges (opcional)',
+  'cfg.imageModelHint':
+    'L’identificador d’un model de Workers AI, per exemple @cf/black-forest-labs/flux-1-schnell. La llista de la passarel·la no en té cap, per això se n’ofereixen alguns de coneguts igualment.',
+  'cfg.help':
+    'Feu servir una passarel·la al vostre domini (AI Gateway → la vostra passarel·la → Domains) que permeti {origin}. Un navegador no pot cridar gateway.ai.cloudflare.com: no deixa que un altre lloc en llegeixi les respostes.',
+  'cfg.docs': 'Documentació de Cloudflare AI Gateway',
   'region.international': 'Internacional',
   'region.singapore': 'Internacional (Singapur)',
   'region.china': 'Xina',
@@ -151,6 +171,20 @@ const ca: Catalog = {
   'err.localWindow': 'La finestra de context és un nombre de tokens, a partir de 2.048.',
   'err.localNoModels':
     'El servidor respon, però no llista cap model utilitzable: ni de xat, ni d’imatges, ni de veu. Carrega’n un primer (per exemple ollama pull llama3.2).',
+  'err.cfAccessPair':
+    'Cloudflare Access necessita el Client ID i el Client Secret. Ompliu-los tots dos o deixeu-los tots dos buits.',
+  'err.cfHost':
+    'Un navegador no pot cridar gateway.ai.cloudflare.com: no deixa que {origin} en llegeixi les respostes (CORS). Feu servir una passarel·la al vostre domini (AI Gateway → la vostra passarel·la → Domains).',
+  'err.cfCors':
+    'La passarel·la de {url} ha respost però ha rebutjat aquesta pàgina (CORS). Ha de permetre {origin}. Si és darrere de Cloudflare Access, comproveu també el Client ID i el Client Secret.',
+  'err.cfUnreachable':
+    'No ha respost res a {url}. Comproveu l’adreça de la passarel·la i la connexió.',
+  'err.cfRefused':
+    'La passarel·la ha denegat l’accés ({status}). Comproveu el testimoni de la passarel·la i el Client ID i el Client Secret de Cloudflare Access.',
+  'err.cfUrlInvalid':
+    'Això no és l’adreça d’una passarel·la. Escriviu-ne una com https://ai.example.com.',
+  'err.cfModel':
+    'El model d’imatges és un identificador de Workers AI, com ara @cf/black-forest-labs/flux-1-schnell.',
   'err.localHeader':
     'Aquesta capçalera no es pot enviar: {name}. Fes servir un nom senzill (lletres, xifres, guions) que el navegador permeti, amb un valor en una sola línia.',
   'err.serverSaid': '{server} ha respost amb un error ({status}): «{message}»',
@@ -235,6 +269,7 @@ const ca: Catalog = {
   'use.other': 'Sense grup',
   'use.count': '{used} de {total}',
   'use.named': 'Definit a la configuració del servidor',
+  'use.pinned': 'Sempre en ús: per a imatges i veu',
   'unavail.message': '{model} ({tier}) no està disponible amb aquesta clau.',
   'unavail.noBalance': '{model} ({tier}): el saldo del compte de {provider} s’ha esgotat.',
   'unavail.refused': '{model} ({tier}): {provider} no ha acceptat la clau.',
@@ -341,13 +376,15 @@ const ca: Catalog = {
     'L’assistent pot crear imatges amb un model d’imatges d’un proveïdor connectat (cada imatge es paga amb la teva clau), del teu propi servidor o en aquest dispositiu.',
   'img.leadServer':
     'L’assistent crea imatges amb un model d’imatges del teu servidor, {server}. S’executa allà: cap proveïdor no factura res a cap clau teva.',
+  'img.leadGateway':
+    'L’assistent crea imatges amb un model d’imatges de Workers AI a través del vostre Cloudflare AI Gateway. Cloudflare les factura al vostre compte.',
   'img.leadDevice':
     'L’assistent crea imatges amb {model} en aquest dispositiu. S’executa aquí: gratis i sense connexió un cop baixat el model.',
   'img.off': 'Desactivat',
   'img.model': 'Model d’imatges',
   'img.auto': 'Automàtic: {model}',
   'img.none':
-    'Cap dels proveïdors connectats pot crear imatges aquí. Google AI, OpenAI i OpenRouter sí que poden.',
+    'Cap dels proveïdors connectats pot crear imatges aquí. Google AI, OpenAI, OpenRouter i Cloudflare AI Gateway sí que poden.',
   'img.noModel': 'Aquesta clau de {provider} no té cap model d’imatges.',
   'img.pictures': 'Quan demano una imatge',
   'img.picturesAsk': 'Pregunta-m’ho',
@@ -357,6 +394,8 @@ const ca: Catalog = {
     '«Pregunta-m’ho»: una vegada per xat, l’assistent pregunta si cal generar una imatge (fa servir la quota d’imatges d’aquesta clau) o dibuixar-la en SVG.',
   'img.picturesNoteServer':
     '«Pregunta-m’ho»: una vegada per xat, l’assistent pregunta si cal generar una imatge (la fa el teu servidor) o dibuixar-la en SVG.',
+  'img.picturesNoteGateway':
+    'Pregunta’m: un cop per conversa, l’assistent pregunta si ha de generar una imatge (la fa la vostra passarel·la, la factura Cloudflare) o dibuixar-la com a SVG.',
   'img.picturesNoteDevice':
     '«Pregunta-m’ho»: una vegada per xat, l’assistent pregunta si cal generar una imatge (es fa en aquest dispositiu, gratis) o dibuixar-la en SVG.',
   'img.deviceNote':
@@ -414,7 +453,7 @@ const ca: Catalog = {
   'voice.lead': 'Parleu en lloc d’escriure i escolteu les respostes.',
   'voice.stt': 'De veu a text',
   'voice.sttNone':
-    'Cap dels vostres proveïdors no converteix aquí la veu en text (Google, OpenAI i OpenRouter sí).',
+    'Cap dels vostres proveïdors no converteix aquí la veu en text (Google, OpenAI, OpenRouter i Cloudflare AI Gateway sí).',
   'voice.sttModel': 'Model de veu a text',
   'voice.sttSends':
     'Una gravació va a {provider} amb la vostra clau, només quan feu servir el micròfon. No es desa en aquest dispositiu tret que l’envieu com a missatge de veu.',
@@ -454,6 +493,14 @@ const ca: Catalog = {
     'El text de la resposta va a {provider} amb la vostra clau cada vegada que premeu Escolta.',
   'voice.readSendsServer':
     'El text de la resposta va al vostre servidor, {provider}, cada vegada que premeu Escolta.',
+  'voice.readSendsGateway':
+    'El text de la resposta passa pel vostre Cloudflare AI Gateway cada vegada que premeu Escolta.',
+  'voice.sttSendsGateway':
+    'L’enregistrament passa pel vostre Cloudflare AI Gateway, només quan feu servir el micròfon. No es desa en aquest dispositiu tret que l’envieu com a missatge de veu.',
+  'voice.sttCostCloudflare':
+    'Workers AI factura per minut d’àudio: uns $0.0005 (whisper-large-v3-turbo).',
+  'voice.ttsCostCloudflare':
+    'Workers AI factura pel text llegit: $0.015 (aura-1) o $0.030 (aura-2) per cada mil caràcters.',
   'voice.ttsModel': 'Model de text a veu',
   'voice.ttsCostOpenai':
     'OpenAI cobra pel text llegit: uns $0.015 per minut (gpt-4o-mini-tts), $15 per milió de caràcters (tts-1).',

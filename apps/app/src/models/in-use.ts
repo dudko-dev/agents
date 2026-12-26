@@ -1,5 +1,6 @@
 /**
- * Which of a server's listed models the app may use (`ServerEntry.models`), pure. A server may
+ * Which of an endpoint's listed models the app may use - one of the person's servers
+ * (`ServerEntry.models`) or their Cloudflare AI Gateway (`settings.modelUse`) -, pure. It may
  * list thousands (a gateway: every provider it knows of), most of which it cannot serve, so the
  * person says what is used and everything that offers or picks a model takes only that
  * (`models/store.ts` applies it where the listings come from). Nothing is guessed from a name and
@@ -7,8 +8,10 @@
  */
 import type { ModelUse } from '../providers/servers.ts'
 import {
-  serverIdOf,
+  isGatewayProvider,
+  isOwnEndpoint,
   isServerProvider,
+  serverIdOf,
   type ModelInfo,
   type ProviderId,
 } from '../providers/types.ts'
@@ -62,6 +65,7 @@ export const usedModels = (
 export type InUseSettings = Pick<
   AppSettings,
   | 'servers'
+  | 'modelUse'
   | 'roleModels'
   | 'chatModel'
   | 'searchModel'
@@ -107,21 +111,23 @@ export const handPicked = (
   ])
 }
 
-/** The choice kept in a server's entry. */
+/** The choice kept in a server's entry, or for the gateway in the settings (`modelUse`). */
 export const modelUseOf = (
-  settings: Pick<InUseSettings, 'servers'>,
+  settings: Pick<InUseSettings, 'servers' | 'modelUse'>,
   provider: ProviderId,
 ): ModelUse | undefined =>
   isServerProvider(provider)
     ? settings.servers.find((s) => s.id === serverIdOf(provider))?.models
-    : undefined
+    : isGatewayProvider(provider)
+      ? settings.modelUse?.[provider]
+      : undefined
 
 /**
- * The models of a provider the app may use: every one of a cloud provider's, and of a server's
- * those the person's choice allows (the listing itself when that is all of them).
+ * The models of a provider the app may use: every one of a cloud provider's, and of a server's or
+ * the gateway's those the person's choice allows (the listing itself when that is all of them).
  */
 export const modelsInUse = (settings: InUseSettings, record: InUseRecord): ModelInfo[] =>
-  isServerProvider(record.provider)
+  isOwnEndpoint(record.provider)
     ? usedModels(
         record.listing.models,
         modelUseOf(settings, record.provider),
@@ -273,7 +279,7 @@ export const choiceRows = (input: {
 }
 
 /**
- * Why a server's models have to be chosen: `unchosen` - nothing was chosen of a long listing;
+ * Why a server's (or the gateway's) models have to be chosen: `unchosen` - nothing was chosen of a long listing;
  * `no-chat` - what is switched on cannot chat, though the server lists models that can.
  */
 export type ChoiceProblem = 'unchosen' | 'no-chat'
@@ -284,7 +290,7 @@ export const choiceProblem = (
   used: ModelInfo[],
   use: ModelUse | undefined,
 ): ChoiceProblem | undefined => {
-  if (!isServerProvider(provider)) return undefined
+  if (!isOwnEndpoint(provider)) return undefined
   if (needsChoice(listed, use)) return 'unchosen'
   return used !== listed && !pickTiers(provider, used) && pickTiers(provider, listed)
     ? 'no-chat'

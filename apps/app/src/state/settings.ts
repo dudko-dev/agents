@@ -11,6 +11,7 @@ import { isLocale, type Locale } from '../i18n/detect.ts'
 import { TIERS } from '../models/families.ts'
 import type { RoleModel, RoleModels } from '../models/roles.ts'
 import {
+  GATEWAY_PROVIDERS,
   REMOVED_PROVIDERS,
   isProviderId,
   serverProvider,
@@ -18,8 +19,10 @@ import {
 } from '../providers/types.ts'
 import {
   MIGRATED_SERVER_ID,
+  parseModelUse,
   parseServers,
   setServers,
+  type ModelUse,
   type ServerEntry,
 } from '../providers/servers.ts'
 import {
@@ -163,6 +166,11 @@ export interface AppSettings {
    * keys are each one's credential in the vault. Since version 5 (one server, `local`, before).
    */
   servers: ServerEntry[]
+  /**
+   * Which of the Cloudflare AI Gateway's models are in use (`models/in-use.ts`), as a server's
+   * entry keeps its own (`servers[].models`). Absent: nothing chosen.
+   */
+  modelUse?: Partial<Record<ProviderId, ModelUse>>
   /** The skills switched off (built-in or the person's own), by name. */
   skillsOff: string[]
   /**
@@ -521,6 +529,17 @@ const withoutRemoved = (
       )
     : {}
 
+/** The stored choices of models in use, checked: a gateway's only. */
+const parseGatewayUse = (value: unknown): AppSettings['modelUse'] => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const out: NonNullable<AppSettings['modelUse']> = {}
+  for (const id of GATEWAY_PROVIDERS) {
+    const use = parseModelUse((value as Record<string, unknown>)[id])
+    if (use) out[id] = use
+  }
+  return Object.keys(out).length ? out : undefined
+}
+
 /** Stored settings, migrated, each field checked: anything unknown falls back to the default. */
 export const parseSettings = (raw: string | null): AppSettings => {
   let value: Record<string, unknown> = {}
@@ -563,6 +582,7 @@ export const parseSettings = (raw: string | null): AppSettings => {
       const choice = parseRoleModel(storedRoles4[tier])
       if (choice) roleModels[tier] = choice
     }
+  const modelUse = parseGatewayUse(value.modelUse)
   return {
     v: SETTINGS_VERSION,
     language:
@@ -644,6 +664,7 @@ export const parseSettings = (raw: string | null): AppSettings => {
       ? (value.voiceApi as VoiceApi)
       : 'vllm',
     servers: parseServers(value.servers),
+    ...(modelUse ? { modelUse } : {}),
     appearance: appearanceOf(value.appearance),
     ...(parseDecisionRole(value.decisionRole)
       ? { decisionRole: parseDecisionRole(value.decisionRole) as DecisionRole }

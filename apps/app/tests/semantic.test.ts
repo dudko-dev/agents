@@ -1286,8 +1286,14 @@ describe('the vectors and the other tabs', () => {
 })
 
 describe('the providers that embed, and the call', () => {
-  test('Google, OpenAI, OpenRouter and Qwen embed; Anthropic, DeepSeek and Kimi do not', () => {
-    assert.deepEqual(PROVIDER_IDS.filter(canEmbed), ['google', 'openai', 'openrouter', 'qwen'])
+  test('Google, OpenAI, OpenRouter, Qwen and the gateway embed; Anthropic, DeepSeek and Kimi do not', () => {
+    assert.deepEqual(PROVIDER_IDS.filter(canEmbed), [
+      'google',
+      'openai',
+      'openrouter',
+      'qwen',
+      'cloudflare-gateway',
+    ])
   })
   test('the picks from the recorded listings, the person’s choice on top', () => {
     const google = parseGoogleModels(fixture('google-models.json'))

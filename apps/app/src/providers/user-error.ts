@@ -2,16 +2,17 @@ import type { MessageKey } from '../i18n/en.ts'
 import { PROVIDERS } from './registry.ts'
 import { ProviderError, errorMessageKey, errorOfStatus, type ProviderErrorCode } from './errors.ts'
 import { describeFailure, failedCallOf, failureWord, serverWords } from './unavailable.ts'
-import { isProviderId, isServerProvider, type ProviderId } from './types.ts'
+import { isOwnEndpoint, isProviderId, isServerProvider, type ProviderId } from './types.ts'
 import { VoiceInputError } from './voice-error.ts'
 
 /**
  * What a failed provider call may leave in the app: `[provider <id> <status> <code word>]` or
  * `[provider <id> no-answer]` - never the provider's own text, which can quote the key (Google's
  * can; OpenAI's 401 quotes a masked one) and would be shown, and SAVED with the chat. The one
- * exception is the person's OWN server: a bare status says nothing there (any program may be
- * behind the address), so its message follows the marker, ` [said "…"]`, with the key and the
- * extra headers taken out where the answer is read (`local.ts`' `withoutSecrets`).
+ * exception is an endpoint of the person's OWN (their server, their gateway): a bare status says
+ * nothing there (any program may be behind the address), so its message follows the marker,
+ * ` [said "…"]`, with the key, the extra headers, the gateway's token and service token taken out
+ * where the answer is read (`local.ts`' `withoutSecrets`).
  * `models/watch.ts` puts it in place of every provider error a model call throws.
  */
 export const providerMarker = (provider: ProviderId, err: unknown): string => {
@@ -23,7 +24,7 @@ export const providerMarker = (provider: ProviderId, err: unknown): string => {
   const call = failedCallOf(err)
   if (!call) return `[provider ${provider} no-answer]`
   const marker = `[provider ${provider} ${describeFailure(err)}]`
-  const said = isServerProvider(provider) ? serverWords(call) : undefined
+  const said = isOwnEndpoint(provider) ? serverWords(call) : undefined
   return said ? `${marker} [said "${said}"]` : marker
 }
 
@@ -40,7 +41,7 @@ export const noImageMarker = (provider: ProviderId, reason: string | undefined):
 const POLICY_REASON = /SAFETY|PROHIBITED|BLOCK|RECITATION|SPII|content.?filter|moderation/i
 
 export const MARKER =
-  /\[provider ([a-z]+(?::[a-z0-9]{1,24})?) (?:(\d{3})(?: ([\w.-]+))?|no-answer|(elsewhere)|(no-image)(?: ([\w.-]+))?|voice (no-transcript|unreadable|too-long))\]/
+  /\[provider ([a-z]+(?:-[a-z]+)*(?::[a-z0-9]{1,24})?) (?:(\d{3})(?: ([\w.-]+))?|no-answer|(elsewhere)|(no-image)(?: ([\w.-]+))?|voice (no-transcript|unreadable|too-long))\]/
 
 /** What the person's server said, after its marker (`providerMarker`). */
 const SAID = /\] \[said "(.*)"\]/
@@ -174,7 +175,7 @@ export const toUserError = (err: unknown, run?: RunErrorContext): UserError => {
     if (m[2]) {
       const code = codeOfAnswer(m[1], Number(m[2]), m[3])
       // The person's own server: what it said, when it said it.
-      const said = isServerProvider(m[1]) ? SAID.exec(text)?.[1] : undefined
+      const said = isOwnEndpoint(m[1]) ? SAID.exec(text)?.[1] : undefined
       if (said)
         return {
           key: 'err.serverSaid',

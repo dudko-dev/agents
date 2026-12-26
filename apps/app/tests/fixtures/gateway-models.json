@@ -1,0 +1,150 @@
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "anthropic/claude-opus-5.5",
+      "object": "model",
+      "owned_by": "anthropic"
+    },
+    {
+      "id": "anthropic/claude-sonnet-5.5",
+      "object": "model",
+      "owned_by": "anthropic"
+    },
+    {
+      "id": "anthropic/claude-haiku-4.5",
+      "object": "model",
+      "owned_by": "anthropic"
+    },
+    {
+      "id": "google-ai-studio/gemini-3.1-pro-preview",
+      "object": "model",
+      "owned_by": "google-ai-studio"
+    },
+    {
+      "id": "google-ai-studio/gemini-3.8-flash",
+      "object": "model",
+      "owned_by": "google-ai-studio"
+    },
+    {
+      "id": "google-ai-studio/gemini-3.5-flash-lite",
+      "object": "model",
+      "owned_by": "google-ai-studio"
+    },
+    {
+      "id": "openai/gpt-6-astra",
+      "object": "model",
+      "owned_by": "openai"
+    },
+    {
+      "id": "openai/gpt-6.1-sol",
+      "object": "model",
+      "owned_by": "openai"
+    },
+    {
+      "id": "openai/gpt-6-luna",
+      "object": "model",
+      "owned_by": "openai"
+    },
+    {
+      "id": "openai/dall-e-3",
+      "object": "model",
+      "owned_by": "openai"
+    },
+    {
+      "id": "openai/tts-1",
+      "object": "model",
+      "owned_by": "openai"
+    },
+    {
+      "id": "openai/text-embedding-3-small",
+      "object": "model",
+      "owned_by": "openai"
+    },
+    {
+      "id": "openai/text-embedding-ada-002",
+      "object": "model",
+      "owned_by": "openai"
+    },
+    {
+      "id": "grok/grok-5",
+      "object": "model",
+      "owned_by": "grok"
+    },
+    {
+      "id": "grok/grok-4.1-fast",
+      "object": "model",
+      "owned_by": "grok"
+    },
+    {
+      "id": "mistral/mistral-medium-3.5",
+      "object": "model",
+      "owned_by": "mistral"
+    },
+    {
+      "id": "deepseek/deepseek-v4-pro",
+      "object": "model",
+      "owned_by": "deepseek"
+    },
+    {
+      "id": "workers-ai/@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      "object": "model",
+      "owned_by": "workers-ai"
+    },
+    {
+      "id": "workers-ai/@cf/meta/llama-3.1-8b-instruct-fp8",
+      "object": "model",
+      "owned_by": "workers-ai"
+    },
+    {
+      "id": "workers-ai/@cf/openai/gpt-oss-120b",
+      "object": "model",
+      "owned_by": "workers-ai"
+    },
+    {
+      "id": "workers-ai/@cf/openai/whisper",
+      "object": "model",
+      "owned_by": "workers-ai"
+    },
+    {
+      "id": "workers-ai/@cf/openai/whisper-large-v3-turbo",
+      "object": "model",
+      "owned_by": "workers-ai"
+    },
+    {
+      "id": "workers-ai/@cf/deepgram/aura-1",
+      "object": "model",
+      "owned_by": "workers-ai"
+    },
+    {
+      "id": "workers-ai/@cf/deepgram/aura-2-en",
+      "object": "model",
+      "owned_by": "workers-ai"
+    },
+    {
+      "id": "workers-ai/@cf/deepgram/aura-2-es",
+      "object": "model",
+      "owned_by": "workers-ai"
+    },
+    {
+      "id": "workers-ai/@cf/deepgram/nova-3",
+      "object": "model",
+      "owned_by": "workers-ai"
+    },
+    {
+      "id": "workers-ai/@cf/myshell-ai/melotts",
+      "object": "model",
+      "owned_by": "workers-ai"
+    },
+    {
+      "id": "workers-ai/@cf/baai/bge-m3",
+      "object": "model",
+      "owned_by": "workers-ai"
+    },
+    {
+      "id": "workers-ai/@cf/baai/bge-reranker-base",
+      "object": "model",
+      "owned_by": "workers-ai"
+    }
+  ]
+}

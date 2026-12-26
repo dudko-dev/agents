@@ -200,6 +200,7 @@ interface InUse {
 const inUseOf = (settings: AppSettings): InUse => ({
   key: JSON.stringify([
     settings.servers.map((s) => [s.id, s.models ?? null]),
+    settings.modelUse ?? null,
     settings.roleModels ?? null,
     settings.chatModel,
     settings.searchModel,

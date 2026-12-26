@@ -14,6 +14,8 @@ const ht: Catalog = {
   'prov.deepseek': 'Modèl DeepSeek yo.',
   'prov.qwen': 'Modèl Qwen ki soti nan Alibaba Cloud.',
   'prov.kimi': 'Modèl Kimi ki soti nan Moonshot AI.',
+  'prov.cloudflareGateway':
+    'Cloudflare AI Gateway ou: modèl anpil founisè sou yon sèl adrès, ak imaj epi vwa ki soti nan Workers AI.',
   'prov.local':
     'Pwòp sèvè ou yo ki konpatib ak OpenAI - Ollama, LM Studio, llama.cpp, vLLM, LocalAI, yon pòtay: youn oswa plizyè, pou chat, imaj oswa vwa. Anjeneral san kle; sou òdinatè sa a, anyen pa kite òdinatè a.',
   'prov.localName': 'Sèvè ou (konpatib ak OpenAI)',
@@ -72,6 +74,24 @@ const ht: Catalog = {
   'key.headers': 'Antèt anplis (opsyonèl)',
   'key.headersHint':
     'Yo voye yo sèlman bay adrès sèvè sa a - pa egzanp CF-Access-Client-Id ak CF-Access-Client-Secret pou yon pòtay dèyè Cloudflare Access. Yon pòtay konsa dwe pèmèt orijin sit sa a tou nan paramèt CORS li.',
+  'cfg.address': 'Adrès pasrèl la',
+  'cfg.addressHint':
+    'Adrès pasrèl ou sou pwòp domèn ou, pa egzanp https://ai.example.com - avèk oswa san /compat.',
+  'cfg.token': 'Jeton pasrèl la (si ou vle)',
+  'cfg.tokenHint':
+    'Sèlman pou yon pasrèl ki mande otantifikasyon: AI Gateway → pasrèl ou → Settings → Authenticated Gateway → Create token. Yo voye l kòm cf-aig-authorization.',
+  'cfg.accessId': 'Cloudflare Access: Client ID (si ou vle)',
+  'cfg.accessIdHint':
+    'Sèlman pou yon pasrèl ki dèyè Cloudflare Access: Zero Trust → Access controls → Service credentials → Service Tokens.',
+  'cfg.accessSecret': 'Cloudflare Access: Client Secret (si ou vle)',
+  'cfg.accessSecretHint':
+    'Yo montre l yon sèl fwa, lè jeton sèvis la kreye. Ranpli toulede chan Access yo, oswa okenn.',
+  'cfg.imageModel': 'Modèl imaj (si ou vle)',
+  'cfg.imageModelHint':
+    'ID yon modèl Workers AI, pa egzanp @cf/black-forest-labs/flux-1-schnell. Lis pasrèl la pa gen okenn modèl imaj, kidonk yo ofri kèk modèl ki konnen kanmenm.',
+  'cfg.help':
+    'Sèvi ak yon pasrèl sou pwòp domèn ou (AI Gateway → pasrèl ou → Domains) ki pèmèt {origin}. Yon navigatè pa ka rele gateway.ai.cloudflare.com: li pa kite yon lòt sit li repons li yo.',
+  'cfg.docs': 'Dokimantasyon Cloudflare AI Gateway',
   'region.international': 'Entènasyonal',
   'region.singapore': 'Entènasyonal (Sengapou)',
   'region.china': 'Lachin',
@@ -146,6 +166,17 @@ const ht: Catalog = {
   'err.localWindow': 'Fenèt kontèks la se yon kantite token, apati 2 048.',
   'err.localNoModels':
     'Sèvè a reponn, men li pa bay okenn modèl ki ka sèvi - ni pou chat, ni pou imaj, ni pou vwa. Chaje youn anvan (pa egzanp ollama pull llama3.2).',
+  'err.cfAccessPair':
+    'Cloudflare Access bezwen ni Client ID ni Client Secret. Ranpli toulede, oswa kite toulede vid.',
+  'err.cfHost':
+    'Yon navigatè pa ka rele gateway.ai.cloudflare.com: li pa kite {origin} li repons li yo (CORS). Sèvi ak yon pasrèl sou pwòp domèn ou (AI Gateway → pasrèl ou → Domains).',
+  'err.cfCors':
+    'Pasrèl la nan {url} reponn men li refize paj sa a (CORS). Li dwe pèmèt {origin}. Si li dèyè Cloudflare Access, tcheke Client ID ak Client Secret tou.',
+  'err.cfUnreachable': 'Anyen pa reponn nan {url}. Tcheke adrès pasrèl la ak koneksyon ou.',
+  'err.cfRefused':
+    'Pasrèl la refize aksè ({status}). Tcheke jeton pasrèl la, ak Client ID ak Client Secret Cloudflare Access la.',
+  'err.cfUrlInvalid': 'Sa a pa adrès yon pasrèl. Antre youn tankou https://ai.example.com.',
+  'err.cfModel': 'Modèl imaj la se yon ID Workers AI, tankou @cf/black-forest-labs/flux-1-schnell.',
   'err.localHeader':
     'Antèt sa a pa ka voye: {name}. Sèvi ak yon non senp (lèt, chif, tirè) navigatè a pèmèt, ak yon valè sou yon sèl liy.',
   'err.serverSaid': '{server} reponn ak yon erè ({status}): «{message}»',
@@ -223,6 +254,7 @@ const ht: Catalog = {
   'use.other': 'San gwoup',
   'use.count': '{used} sou {total}',
   'use.named': 'Mete nan paramèt sèvè a',
+  'use.pinned': 'Toujou itilize: pou imaj ak vwa',
   'unavail.message': '{model} ({tier}) pa disponib ak kle sa a.',
   'unavail.noBalance': '{model} ({tier}): balans kont {provider} lan fini.',
   'unavail.refused': '{model} ({tier}): {provider} pa aksepte kle a.',
@@ -324,13 +356,15 @@ const ht: Catalog = {
     'Asistan an ka fè imaj ak yon modèl imaj yon founisè ki konekte (chak imaj peye ak kle ou), pwòp sèvè ou, oswa sou aparèy sa a.',
   'img.leadServer':
     'Asistan an fè imaj ak yon modèl imaj sèvè ou, {server}. Li mache la: okenn founisè pa fè kle ou peye pou sa.',
+  'img.leadGateway':
+    'Asistan an fè imaj ak yon modèl imaj Workers AI atravè Cloudflare AI Gateway ou. Cloudflare fè kont ou peye pou sa.',
   'img.leadDevice':
     'Asistan an fè imaj ak {model} sou aparèy sa a. Li mache isit la: gratis, epi san entènèt yon fwa modèl la telechaje.',
   'img.off': 'Etenn',
   'img.model': 'Modèl imaj',
   'img.auto': 'Otomatik: {model}',
   'img.none':
-    'Okenn nan founisè ki konekte yo pa ka fè imaj isit la. Google AI, OpenAI ak OpenRouter kapab.',
+    'Okenn nan founisè ki konekte yo pa ka fè imaj isit la. Google AI, OpenAI, OpenRouter ak Cloudflare AI Gateway kapab.',
   'img.noModel': 'Kle {provider} sa a pa gen okenn modèl imaj.',
   'img.pictures': 'Lè m mande yon imaj',
   'img.picturesAsk': 'Mande m',
@@ -340,6 +374,8 @@ const ht: Catalog = {
     '«Mande m»: yon fwa pa chat, asistan an mande si pou l jenere yon imaj (sa sèvi ak kota imaj kle sa a) oswa desinen l an SVG.',
   'img.picturesNoteServer':
     '«Mande m»: yon fwa pa chat, asistan an mande si pou l jenere yon imaj (se sèvè ou ki fè l) oswa desinen l an SVG.',
+  'img.picturesNoteGateway':
+    'Mande m: yon fwa pou chak chat, asistan an mande si pou l jenere yon imaj (pasrèl ou fè l, Cloudflare fè w peye) oswa desine l kòm SVG.',
   'img.picturesNoteDevice':
     '«Mande m»: yon fwa pa chat, asistan an mande si pou l jenere yon imaj (fèt sou aparèy sa a, gratis) oswa desinen l an SVG.',
   'img.deviceNote':
@@ -397,7 +433,7 @@ const ht: Catalog = {
   'voice.lead': 'Pale olye de tape, epi koute repons yo.',
   'voice.stt': 'Vwa an tèks',
   'voice.sttNone':
-    'Okenn nan founisè ou yo pa fè vwa vin tèks isit la (Google, OpenAI ak OpenRouter fè l).',
+    'Okenn nan founisè ou yo pa fè vwa vin tèks isit la (Google, OpenAI, OpenRouter ak Cloudflare AI Gateway fè l).',
   'voice.sttModel': 'Modèl vwa an tèks',
   'voice.sttSends':
     'Yon anrejistreman ale kay {provider} ak kle ou, sèlman lè ou sèvi ak mikwofòn nan. Li pa rete sou aparèy sa a sof si ou voye l kòm mesaj vokal.',
@@ -434,6 +470,14 @@ const ht: Catalog = {
   'voice.modelOther': '{model} pa pale lang sa a: se vwa aparèy la ki li l.',
   'voice.readSends': 'Tèks repons lan ale kay {provider} ak kle ou chak fwa ou peze Koute.',
   'voice.readSendsServer': 'Tèks repons lan ale sou sèvè ou, {provider}, chak fwa ou peze Koute.',
+  'voice.readSendsGateway':
+    'Tèks repons lan pase nan Cloudflare AI Gateway ou chak fwa ou peze Koute.',
+  'voice.sttSendsGateway':
+    'Yon anrejistreman pase nan Cloudflare AI Gateway ou, sèlman lè ou sèvi ak mikwofòn nan. Yo pa kenbe l sou aparèy sa a sof si ou voye l kòm mesaj vokal.',
+  'voice.sttCostCloudflare':
+    'Workers AI fè w peye pa minit odyo: anviwon $0.0005 (whisper-large-v3-turbo).',
+  'voice.ttsCostCloudflare':
+    'Workers AI fè w peye dapre tèks li li: $0.015 (aura-1) oswa $0.030 (aura-2) pou chak mil karaktè.',
   'voice.ttsModel': 'Modèl tèks an vwa',
   'voice.ttsCostOpenai':
     'OpenAI fè peye pou tèks ki li a: anviwon $0.015 pa minit (gpt-4o-mini-tts), $15 pou chak milyon karaktè (tts-1).',

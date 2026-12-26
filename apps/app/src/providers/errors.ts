@@ -36,6 +36,21 @@ export type ProviderErrorCode =
   /** The window typed is not a number of tokens in range. */
   | 'local-window'
   | 'local-header'
+  // "Cloudflare AI Gateway" (`cloudflare-gateway.ts`):
+  /** What was typed is not a gateway's address. */
+  | 'cf-url-invalid'
+  /** One half of the Access service token without the other: nothing is sent. */
+  | 'cf-access-pair'
+  /** The picture model typed is no Workers AI id. */
+  | 'cf-model'
+  /** Cloudflare's own host, which no browser can call (its preflight has no CORS headers). */
+  | 'cf-host'
+  /** The gateway answered, but refused this page (CORS, or Cloudflare Access). */
+  | 'cf-cors'
+  /** Nothing answered at the gateway's address. */
+  | 'cf-unreachable'
+  /** 401 / 403: the gateway token or the Access service token is wrong or missing. */
+  | 'cf-refused'
 
 export class ProviderError extends Error {
   readonly code: ProviderErrorCode
@@ -103,6 +118,13 @@ export const errorMessageKey = (code: ProviderErrorCode): MessageKey =>
       'local-window': 'err.localWindow',
       'local-header': 'err.localHeader',
       'local-no-models': 'err.localNoModels',
+      'cf-url-invalid': 'err.cfUrlInvalid',
+      'cf-access-pair': 'err.cfAccessPair',
+      'cf-model': 'err.cfModel',
+      'cf-host': 'err.cfHost',
+      'cf-cors': 'err.cfCors',
+      'cf-unreachable': 'err.cfUnreachable',
+      'cf-refused': 'err.cfRefused',
     }) as const
   )[code]
 

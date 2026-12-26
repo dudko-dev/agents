@@ -14,6 +14,8 @@ const pl: Catalog = {
   'prov.deepseek': 'Modele DeepSeek.',
   'prov.qwen': 'Modele Qwen od Alibaba Cloud.',
   'prov.kimi': 'Modele Kimi od Moonshot AI.',
+  'prov.cloudflareGateway':
+    'Twój Cloudflare AI Gateway: modele wielu dostawców pod jednym adresem oraz obrazy i mowa z Workers AI.',
   'prov.local':
     'Twoje własne serwery zgodne z OpenAI - Ollama, LM Studio, llama.cpp, vLLM, LocalAI, brama: jeden lub kilka, do czatu, obrazów lub mowy. Zwykle bez klucza; na tym komputerze nic go nie opuszcza.',
   'prov.localName': 'Twój serwer (zgodny z OpenAI)',
@@ -72,6 +74,24 @@ const pl: Catalog = {
   'key.headers': 'Dodatkowe nagłówki (opcjonalnie)',
   'key.headersHint':
     'Wysyłane tylko na adres tego serwera - na przykład CF-Access-Client-Id i CF-Access-Client-Secret dla bramy za Cloudflare Access. Taka brama musi też zezwalać na pochodzenie tej witryny w ustawieniach CORS.',
+  'cfg.address': 'Adres bramy',
+  'cfg.addressHint':
+    'Adres Twojej bramy w Twojej domenie, na przykład https://ai.example.com - z /compat lub bez.',
+  'cfg.token': 'Token bramy (opcjonalnie)',
+  'cfg.tokenHint':
+    'Tylko dla bramy z uwierzytelnianiem: AI Gateway → Twoja brama → Settings → Authenticated Gateway → Create token. Wysyłany jako cf-aig-authorization.',
+  'cfg.accessId': 'Cloudflare Access: Client ID (opcjonalnie)',
+  'cfg.accessIdHint':
+    'Tylko dla bramy za Cloudflare Access: Zero Trust → Access controls → Service credentials → Service Tokens.',
+  'cfg.accessSecret': 'Cloudflare Access: Client Secret (opcjonalnie)',
+  'cfg.accessSecretHint':
+    'Wyświetlany raz, przy tworzeniu tokena usługi. Wypełnij oba pola Access albo żadne.',
+  'cfg.imageModel': 'Model obrazów (opcjonalnie)',
+  'cfg.imageModelHint':
+    'Identyfikator modelu Workers AI, na przykład @cf/black-forest-labs/flux-1-schnell. Lista bramy nie zawiera modeli obrazów, dlatego kilka znanych jest i tak dostępnych.',
+  'cfg.help':
+    'Użyj bramy we własnej domenie (AI Gateway → Twoja brama → Domains), która dopuszcza {origin}. Przeglądarka nie może wywoływać gateway.ai.cloudflare.com: nie pozwala on innej stronie czytać swoich odpowiedzi.',
+  'cfg.docs': 'Dokumentacja Cloudflare AI Gateway',
   'region.international': 'Międzynarodowy',
   'region.singapore': 'Międzynarodowy (Singapur)',
   'region.china': 'Chiny',
@@ -147,6 +167,18 @@ const pl: Catalog = {
   'err.localWindow': 'Okno kontekstu to liczba tokenów, od 2048 w górę.',
   'err.localNoModels':
     'Serwer odpowiada, ale nie podaje żadnego przydatnego modelu - ani do czatu, ani do obrazów, ani do mowy. Najpierw wczytaj jakiś (na przykład ollama pull llama3.2).',
+  'err.cfAccessPair':
+    'Cloudflare Access wymaga zarówno Client ID, jak i Client Secret. Wypełnij oba pola albo oba zostaw puste.',
+  'err.cfHost':
+    'Przeglądarka nie może wywoływać gateway.ai.cloudflare.com: nie pozwala on, by {origin} czytał jego odpowiedzi (CORS). Użyj bramy we własnej domenie (AI Gateway → Twoja brama → Domains).',
+  'err.cfCors':
+    'Brama pod adresem {url} odpowiedziała, ale odrzuciła tę stronę (CORS). Musi dopuszczać {origin}. Jeśli stoi za Cloudflare Access, sprawdź też Client ID i Client Secret.',
+  'err.cfUnreachable': 'Nic nie odpowiedziało pod adresem {url}. Sprawdź adres bramy i połączenie.',
+  'err.cfRefused':
+    'Brama odmówiła dostępu ({status}). Sprawdź token bramy oraz Client ID i Client Secret z Cloudflare Access.',
+  'err.cfUrlInvalid': 'To nie jest adres bramy. Wpisz na przykład https://ai.example.com.',
+  'err.cfModel':
+    'Model obrazów to identyfikator Workers AI, na przykład @cf/black-forest-labs/flux-1-schnell.',
   'err.localHeader':
     'Tego nagłówka nie można wysłać: {name}. Użyj prostej nazwy (litery, cyfry, łączniki), na którą pozwala przeglądarka, z wartością w jednym wierszu.',
   'err.serverSaid': '{server}: serwer odpowiedział błędem ({status}): „{message}”',
@@ -234,6 +266,7 @@ const pl: Catalog = {
   'use.other': 'Bez grupy',
   'use.count': '{used} z {total}',
   'use.named': 'Ustawiony w ustawieniach serwera',
+  'use.pinned': 'Zawsze w użyciu: do obrazów i mowy',
   'unavail.message': 'Model {model} ({tier}) nie jest dostępny z tym kluczem.',
   'unavail.noBalance': '{model} ({tier}): saldo konta {provider} zostało wyczerpane.',
   'unavail.refused': '{model} ({tier}): {provider} nie przyjął klucza.',
@@ -339,13 +372,15 @@ const pl: Catalog = {
     'Asystent może tworzyć obrazy za pomocą modelu obrazów połączonego dostawcy (za każdy obraz płacisz swoim kluczem), Twojego własnego serwera lub na tym urządzeniu.',
   'img.leadServer':
     'Asystent tworzy obrazy za pomocą modelu obrazów Twojego serwera {server}. Działa tam: żaden dostawca nie obciąża za to Twojego klucza.',
+  'img.leadGateway':
+    'Asystent tworzy obrazy modelem obrazów z Workers AI przez Twój Cloudflare AI Gateway. Cloudflare nalicza za nie opłaty na Twoim koncie.',
   'img.leadDevice':
     'Asystent tworzy obrazy za pomocą {model} na tym urządzeniu. Działa tutaj: za darmo i offline po pobraniu modelu.',
   'img.off': 'Wyłączone',
   'img.model': 'Model obrazów',
   'img.auto': 'Automatycznie: {model}',
   'img.none':
-    'Żaden z połączonych dostawców nie potrafi tu tworzyć obrazów. Potrafią to Google AI, OpenAI i OpenRouter.',
+    'Żaden z połączonych dostawców nie potrafi tu tworzyć obrazów. Potrafią to Google AI, OpenAI, OpenRouter i Cloudflare AI Gateway.',
   'img.noModel': 'Ten klucz {provider} nie ma żadnego modelu obrazów.',
   'img.pictures': 'Gdy proszę o obraz',
   'img.picturesAsk': 'Zapytaj mnie',
@@ -355,6 +390,8 @@ const pl: Catalog = {
     '„Zapytaj mnie”: raz na czat asystent pyta, czy wygenerować obraz (zużywa to limit obrazów tego klucza), czy narysować go jako SVG.',
   'img.picturesNoteServer':
     '„Zapytaj mnie”: raz na czat asystent pyta, czy wygenerować obraz (robi go Twój serwer), czy narysować go jako SVG.',
+  'img.picturesNoteGateway':
+    'Pytaj mnie: raz na czat asystent pyta, czy wygenerować obraz (tworzy go Twoja brama, opłatę nalicza Cloudflare), czy narysować go jako SVG.',
   'img.picturesNoteDevice':
     '„Zapytaj mnie”: raz na czat asystent pyta, czy wygenerować obraz (powstaje na tym urządzeniu, za darmo), czy narysować go jako SVG.',
   'img.deviceNote':
@@ -413,7 +450,7 @@ const pl: Catalog = {
   'voice.lead': 'Mów zamiast pisać i słuchaj odpowiedzi.',
   'voice.stt': 'Mowa na tekst',
   'voice.sttNone':
-    'Żaden z Twoich dostawców nie zamienia tu mowy na tekst (Google, OpenAI i OpenRouter tak).',
+    'Żaden z Twoich dostawców nie zamienia tu mowy na tekst (Google, OpenAI, OpenRouter i Cloudflare AI Gateway tak).',
   'voice.sttModel': 'Model mowy na tekst',
   'voice.sttSends':
     'Nagranie trafia do {provider} z Twoim kluczem, tylko gdy używasz mikrofonu. Nie zostaje na tym urządzeniu, chyba że wyślesz je jako wiadomość głosową.',
@@ -453,6 +490,14 @@ const pl: Catalog = {
     'Tekst odpowiedzi trafia do {provider} z Twoim kluczem za każdym razem, gdy naciśniesz Posłuchaj.',
   'voice.readSendsServer':
     'Tekst odpowiedzi trafia do Twojego serwera {provider} za każdym razem, gdy naciśniesz Posłuchaj.',
+  'voice.readSendsGateway':
+    'Tekst odpowiedzi przechodzi przez Twój Cloudflare AI Gateway za każdym razem, gdy naciśniesz Posłuchaj.',
+  'voice.sttSendsGateway':
+    'Nagranie przechodzi przez Twój Cloudflare AI Gateway tylko wtedy, gdy używasz mikrofonu. Nie jest przechowywane na tym urządzeniu, chyba że wyślesz je jako wiadomość głosową.',
+  'voice.sttCostCloudflare':
+    'Workers AI rozlicza za minutę dźwięku: około $0.0005 (whisper-large-v3-turbo).',
+  'voice.ttsCostCloudflare':
+    'Workers AI rozlicza za przeczytany tekst: $0.015 (aura-1) lub $0.030 (aura-2) za tysiąc znaków.',
   'voice.ttsModel': 'Model tekstu na mowę',
   'voice.ttsCostOpenai':
     'OpenAI pobiera opłatę za czytany tekst: ok. $0.015 za minutę (gpt-4o-mini-tts), $15 za milion znaków (tts-1).',

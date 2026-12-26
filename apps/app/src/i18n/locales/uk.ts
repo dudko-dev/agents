@@ -14,6 +14,8 @@ const uk: Catalog = {
   'prov.deepseek': 'Моделі DeepSeek.',
   'prov.qwen': 'Моделі Qwen від Alibaba Cloud.',
   'prov.kimi': 'Моделі Kimi від Moonshot AI.',
+  'prov.cloudflareGateway':
+    'Ваш Cloudflare AI Gateway: моделі багатьох постачальників за однією адресою, а також зображення та мовлення з Workers AI.',
   'prov.local':
     'Ваші власні сервери, сумісні з OpenAI, - Ollama, LM Studio, llama.cpp, vLLM, LocalAI, шлюз: один або кілька, для чату, зображень чи мовлення. Зазвичай без ключа; на цьому комп’ютері ніщо не залишає комп’ютер.',
   'prov.localName': 'Ваш сервер (сумісний з OpenAI)',
@@ -73,6 +75,24 @@ const uk: Catalog = {
   'key.headers': 'Додаткові заголовки (необов’язково)',
   'key.headersHint':
     'Надсилаються лише на адресу цього сервера - наприклад, CF-Access-Client-Id і CF-Access-Client-Secret для шлюзу за Cloudflare Access. Такий шлюз має також дозволити походження цього сайту в налаштуваннях CORS.',
+  'cfg.address': 'Адреса шлюзу',
+  'cfg.addressHint':
+    'Адреса вашого шлюзу на вашому домені, наприклад https://ai.example.com — з /compat або без.',
+  'cfg.token': 'Токен шлюзу (необов’язково)',
+  'cfg.tokenHint':
+    'Лише для шлюзу з автентифікацією: AI Gateway → ваш шлюз → Settings → Authenticated Gateway → Create token. Надсилається як cf-aig-authorization.',
+  'cfg.accessId': 'Cloudflare Access: Client ID (необов’язково)',
+  'cfg.accessIdHint':
+    'Лише для шлюзу за Cloudflare Access: Zero Trust → Access controls → Service credentials → Service Tokens.',
+  'cfg.accessSecret': 'Cloudflare Access: Client Secret (необов’язково)',
+  'cfg.accessSecretHint':
+    'Показується один раз, під час створення сервісного токена. Заповніть обидва поля Access або жодного.',
+  'cfg.imageModel': 'Модель зображень (необов’язково)',
+  'cfg.imageModelHint':
+    'ID моделі Workers AI, наприклад @cf/black-forest-labs/flux-1-schnell. У списку шлюзу моделей зображень немає, тому кілька відомих пропонуються й так.',
+  'cfg.help':
+    'Використовуйте шлюз на власному домені (AI Gateway → ваш шлюз → Domains), який дозволяє {origin}. Браузер не може звертатися до gateway.ai.cloudflare.com: той не дає іншому сайту читати свої відповіді.',
+  'cfg.docs': 'Документація Cloudflare AI Gateway',
   'region.international': 'Міжнародний',
   'region.singapore': 'Міжнародний (Сінгапур)',
   'region.china': 'Китай',
@@ -148,6 +168,18 @@ const uk: Catalog = {
   'err.localWindow': 'Контекстне вікно — це кількість токенів, від 2048.',
   'err.localNoModels':
     'Сервер відповідає, але не має жодної придатної моделі - ні для чату, ні для зображень, ні для мовлення. Спершу завантажте якусь (наприклад, ollama pull llama3.2).',
+  'err.cfAccessPair':
+    'Cloudflare Access потребує і Client ID, і Client Secret. Заповніть обидва поля або залиште обидва порожніми.',
+  'err.cfHost':
+    'Браузер не може звертатися до gateway.ai.cloudflare.com: той не дозволяє {origin} читати свої відповіді (CORS). Використовуйте шлюз на власному домені (AI Gateway → ваш шлюз → Domains).',
+  'err.cfCors':
+    'Шлюз за адресою {url} відповів, але відхилив цю сторінку (CORS). Він має дозволяти {origin}. Якщо він за Cloudflare Access, перевірте також Client ID і Client Secret.',
+  'err.cfUnreachable': 'За адресою {url} ніхто не відповів. Перевірте адресу шлюзу та з’єднання.',
+  'err.cfRefused':
+    'Шлюз відмовив у доступі ({status}). Перевірте токен шлюзу, а також Client ID і Client Secret від Cloudflare Access.',
+  'err.cfUrlInvalid': 'Це не адреса шлюзу. Введіть, наприклад, https://ai.example.com.',
+  'err.cfModel':
+    'Модель зображень — це ID моделі Workers AI, наприклад @cf/black-forest-labs/flux-1-schnell.',
   'err.localHeader':
     'Цей заголовок не можна надіслати: {name}. Використайте просту назву (літери, цифри, дефіси), яку дозволяє браузер, і значення в один рядок.',
   'err.serverSaid': '{server}: сервер відповів помилкою ({status}): «{message}»',
@@ -235,6 +267,7 @@ const uk: Catalog = {
   'use.other': 'Без групи',
   'use.count': '{used} з {total}',
   'use.named': 'Задана в налаштуваннях сервера',
+  'use.pinned': 'Завжди використовується: для зображень і мовлення',
   'unavail.message': 'Модель {model} ({tier}) недоступна з цим ключем.',
   'unavail.noBalance': '{model} ({tier}): баланс облікового запису {provider} вичерпано.',
   'unavail.refused': '{model} ({tier}): {provider} не прийняв ключ.',
@@ -339,13 +372,15 @@ const uk: Catalog = {
     'Асистент може створювати картинки за допомогою моделі зображень підключеного провайдера (кожна картинка оплачується вашим ключем), вашого власного сервера або на цьому пристрої.',
   'img.leadServer':
     'Асистент створює картинки за допомогою моделі зображень вашого сервера {server}. Вона працює там: жоден провайдер не виставляє за це рахунок за вашим ключем.',
+  'img.leadGateway':
+    'Асистент створює картинки моделлю зображень Workers AI через ваш Cloudflare AI Gateway. Cloudflare виставляє за це рахунок вашому акаунту.',
   'img.leadDevice':
     'Асистент створює картинки за допомогою {model} на цьому пристрої. Вона працює тут: безкоштовно й без інтернету, коли модель завантажено.',
   'img.off': 'Вимкнено',
   'img.model': 'Модель зображень',
   'img.auto': 'Автоматично: {model}',
   'img.none':
-    'Жоден із підключених провайдерів не вміє створювати зображення тут. Це вміють Google AI, OpenAI та OpenRouter.',
+    'Жоден із підключених провайдерів не вміє створювати зображення тут. Це вміють Google AI, OpenAI, OpenRouter та Cloudflare AI Gateway.',
   'img.noModel': 'У цього ключа {provider} немає жодної моделі зображень.',
   'img.pictures': 'Коли я прошу картинку',
   'img.picturesAsk': 'Питати мене',
@@ -355,6 +390,8 @@ const uk: Catalog = {
     '«Питати мене»: один раз за чат асистент питає, згенерувати картинку (на це йде квота зображень цього ключа) чи намалювати її в SVG.',
   'img.picturesNoteServer':
     '«Питати мене»: один раз за чат асистент питає, згенерувати картинку (її робить ваш сервер) чи намалювати її в SVG.',
+  'img.picturesNoteGateway':
+    'Запитувати: один раз за чат асистент запитує, згенерувати зображення (його зробить ваш шлюз, плату візьме Cloudflare) чи намалювати як SVG.',
   'img.picturesNoteDevice':
     '«Питати мене»: один раз за чат асистент питає, згенерувати картинку (робиться на цьому пристрої, безкоштовно) чи намалювати її в SVG.',
   'img.deviceNote':
@@ -412,7 +449,7 @@ const uk: Catalog = {
   'voice.lead': 'Говоріть замість того, щоб друкувати, і слухайте відповіді.',
   'voice.stt': 'Мовлення в текст',
   'voice.sttNone':
-    'Жоден із ваших провайдерів тут не перетворює мовлення на текст (Google, OpenAI і OpenRouter — так).',
+    'Жоден із ваших провайдерів тут не перетворює мовлення на текст (Google, OpenAI, OpenRouter і Cloudflare AI Gateway — так).',
   'voice.sttModel': 'Модель мовлення в текст',
   'voice.sttSends':
     'Запис іде до {provider} з вашим ключем, лише коли ви користуєтеся мікрофоном. На пристрої він не зберігається, якщо ви не надішлете його як голосове повідомлення.',
@@ -452,6 +489,14 @@ const uk: Catalog = {
     'Текст відповіді йде до {provider} з вашим ключем щоразу, коли ви натискаєте «Слухати».',
   'voice.readSendsServer':
     'Текст відповіді йде на ваш сервер {provider} щоразу, коли ви натискаєте «Слухати».',
+  'voice.readSendsGateway':
+    'Текст відповіді йде через ваш Cloudflare AI Gateway щоразу, коли ви натискаєте «Слухати».',
+  'voice.sttSendsGateway':
+    'Запис іде через ваш Cloudflare AI Gateway, лише коли ви користуєтеся мікрофоном. Він не зберігається на цьому пристрої, якщо ви не надсилаєте його голосовим повідомленням.',
+  'voice.sttCostCloudflare':
+    'Workers AI бере плату за хвилину аудіо: близько $0.0005 (whisper-large-v3-turbo).',
+  'voice.ttsCostCloudflare':
+    'Workers AI бере плату за прочитаний текст: $0.015 (aura-1) або $0.030 (aura-2) за тисячу символів.',
   'voice.ttsModel': 'Модель тексту в мовлення',
   'voice.ttsCostOpenai':
     'OpenAI бере плату за прочитаний текст: близько $0.015 за хвилину (gpt-4o-mini-tts), $15 за мільйон символів (tts-1).',

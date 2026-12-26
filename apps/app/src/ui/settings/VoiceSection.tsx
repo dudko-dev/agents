@@ -28,7 +28,7 @@ import { OwnVoices } from './OwnVoices.tsx'
 import { voicesOn } from '../../voice-clone/own.ts'
 import { useListings } from '../../models/store.ts'
 import { Switch } from './Switch.tsx'
-import { readSendsKey } from './media-wording.ts'
+import { readSendsKey, sttSendsKey } from './media-wording.ts'
 
 /** Whether this browser has a speech recognizer of its own (the Web Speech API). */
 const browserRecognizes = (): boolean =>
@@ -229,7 +229,7 @@ export default function VoiceSection({
                     onModel={voice.onSttModel}
                   />
                   <p className="note" data-testid="stt-sends">
-                    {t('voice.sttSends', { provider: providerName })}
+                    {t(sttSendsKey(shown as ProviderId), { provider: providerName })}
                   </p>
                   {sttCost && <p className="muted small">{t(sttCost)}</p>}
                 </>
@@ -383,30 +383,33 @@ export default function VoiceSection({
                     testId="tts-model"
                     onModel={voice.onTtsModel}
                   />
-                  <label className="field">
-                    <span className="field__label">{t('voice.voice')}</span>
-                    <select
-                      className="select"
-                      data-testid="tts-voice"
-                      value={tts.voice}
-                      onChange={(e) => voice.onTtsVoice(e.target.value || undefined)}
-                    >
-                      {ownVoices.map((v) => (
-                        <option key={`own:${v.name}`} value={v.name}>
-                          {v.cloned
-                            ? t('own.cloned', { name: v.name })
-                            : t('own.onServer', { name: v.name })}
-                        </option>
-                      ))}
-                      {ttsVoices
-                        .filter((v) => !ownVoices.some((o) => o.name === v))
-                        .map((v) => (
-                          <option key={v} value={v}>
-                            {v}
+                  {/* A provider that names no voice (the gateway's) has none to choose. */}
+                  {(ownVoices.length > 0 || ttsVoices.length > 0) && (
+                    <label className="field">
+                      <span className="field__label">{t('voice.voice')}</span>
+                      <select
+                        className="select"
+                        data-testid="tts-voice"
+                        value={tts.voice}
+                        onChange={(e) => voice.onTtsVoice(e.target.value || undefined)}
+                      >
+                        {ownVoices.map((v) => (
+                          <option key={`own:${v.name}`} value={v.name}>
+                            {v.cloned
+                              ? t('own.cloned', { name: v.name })
+                              : t('own.onServer', { name: v.name })}
                           </option>
                         ))}
-                    </select>
-                  </label>
+                        {ttsVoices
+                          .filter((v) => !ownVoices.some((o) => o.name === v))
+                          .map((v) => (
+                            <option key={v} value={v}>
+                              {v}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                  )}
                   <p className="note" data-testid="tts-sends">
                     {t(readSendsKey(tts.provider), { provider: ttsName })}
                   </p>

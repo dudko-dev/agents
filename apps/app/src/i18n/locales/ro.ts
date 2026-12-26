@@ -14,6 +14,8 @@ const ro: Catalog = {
   'prov.deepseek': 'Modele DeepSeek.',
   'prov.qwen': 'Modele Qwen de la Alibaba Cloud.',
   'prov.kimi': 'Modele Kimi de la Moonshot AI.',
+  'prov.cloudflareGateway':
+    'Cloudflare AI Gateway al dvs.: modelele multor furnizori la o singură adresă, plus imagini și voce din Workers AI.',
   'prov.local':
     'Propriile tale servere compatibile OpenAI - Ollama, LM Studio, llama.cpp, vLLM, LocalAI, un gateway: unul sau mai multe, pentru chat, imagini sau voce. De obicei fără cheie; pe acest computer nimic nu iese din computer.',
   'prov.localName': 'Serverul tău (compatibil OpenAI)',
@@ -73,6 +75,24 @@ const ro: Catalog = {
   'key.headers': 'Antete suplimentare (opțional)',
   'key.headersHint':
     'Trimise doar la adresa acestui server - de exemplu CF-Access-Client-Id și CF-Access-Client-Secret pentru un gateway în spatele Cloudflare Access. Un astfel de gateway trebuie să permită și originea acestui site în setările CORS.',
+  'cfg.address': 'Adresa gateway-ului',
+  'cfg.addressHint':
+    'Adresa gateway-ului pe domeniul dvs., de exemplu https://ai.example.com - cu sau fără /compat.',
+  'cfg.token': 'Token de gateway (opțional)',
+  'cfg.tokenHint':
+    'Doar pentru un gateway cu autentificare: AI Gateway → gateway-ul dvs. → Settings → Authenticated Gateway → Create token. Se trimite ca cf-aig-authorization.',
+  'cfg.accessId': 'Cloudflare Access: Client ID (opțional)',
+  'cfg.accessIdHint':
+    'Doar pentru un gateway aflat în spatele Cloudflare Access: Zero Trust → Access controls → Service credentials → Service Tokens.',
+  'cfg.accessSecret': 'Cloudflare Access: Client Secret (opțional)',
+  'cfg.accessSecretHint':
+    'Se arată o singură dată, la crearea tokenului de serviciu. Completați ambele câmpuri Access sau niciunul.',
+  'cfg.imageModel': 'Model de imagini (opțional)',
+  'cfg.imageModelHint':
+    'ID-ul unui model Workers AI, de exemplu @cf/black-forest-labs/flux-1-schnell. Lista gateway-ului nu numește modele de imagini, așa că sunt oferite oricum câteva cunoscute.',
+  'cfg.help':
+    'Folosiți un gateway pe domeniul dvs. (AI Gateway → gateway-ul dvs. → Domains) care permite {origin}. Un browser nu poate apela gateway.ai.cloudflare.com: acesta nu lasă alt site să-i citească răspunsurile.',
+  'cfg.docs': 'Documentația Cloudflare AI Gateway',
   'region.international': 'Internațional',
   'region.singapore': 'Internațional (Singapore)',
   'region.china': 'China',
@@ -149,6 +169,19 @@ const ro: Catalog = {
   'err.localWindow': 'Fereastra de context este un număr de tokeni, de la 2.048 în sus.',
   'err.localNoModels':
     'Serverul răspunde, dar nu listează niciun model utilizabil - nici de chat, nici de imagini, nici de voce. Încarcă mai întâi unul (de exemplu ollama pull llama3.2).',
+  'err.cfAccessPair':
+    'Cloudflare Access are nevoie și de Client ID, și de Client Secret. Completați-le pe amândouă sau lăsați-le pe amândouă goale.',
+  'err.cfHost':
+    'Un browser nu poate apela gateway.ai.cloudflare.com: acesta nu lasă {origin} să-i citească răspunsurile (CORS). Folosiți un gateway pe domeniul dvs. (AI Gateway → gateway-ul dvs. → Domains).',
+  'err.cfCors':
+    'Gateway-ul de la {url} a răspuns, dar a refuzat această pagină (CORS). Trebuie să permită {origin}. În spatele Cloudflare Access, verificați și Client ID și Client Secret.',
+  'err.cfUnreachable': 'Nimic nu a răspuns la {url}. Verificați adresa gateway-ului și conexiunea.',
+  'err.cfRefused':
+    'Gateway-ul a refuzat accesul ({status}). Verificați tokenul de gateway, precum și Client ID și Client Secret de la Cloudflare Access.',
+  'err.cfUrlInvalid':
+    'Aceasta nu este adresa unui gateway. Introduceți una ca https://ai.example.com.',
+  'err.cfModel':
+    'Modelul de imagini este un ID Workers AI, de exemplu @cf/black-forest-labs/flux-1-schnell.',
   'err.localHeader':
     'Acest antet nu poate fi trimis: {name}. Folosește un nume simplu (litere, cifre, cratime) permis de browser, cu o valoare pe un singur rând.',
   'err.serverSaid': '{server} a răspuns cu o eroare ({status}): „{message}”',
@@ -233,6 +266,7 @@ const ro: Catalog = {
   'use.other': 'Fără grup',
   'use.count': '{used} din {total}',
   'use.named': 'Stabilit în setările serverului',
+  'use.pinned': 'Mereu în uz: pentru imagini și voce',
   'unavail.message': 'Modelul {model} ({tier}) nu este disponibil cu această cheie.',
   'unavail.noBalance': '{model} ({tier}): soldul contului {provider} s-a epuizat.',
   'unavail.refused': '{model} ({tier}): {provider} nu a acceptat cheia.',
@@ -339,13 +373,15 @@ const ro: Catalog = {
     'Asistentul poate crea imagini cu un model de imagini al unui furnizor conectat (fiecare imagine se plătește cu cheia dumneavoastră), al propriului server sau pe acest dispozitiv.',
   'img.leadServer':
     'Asistentul creează imagini cu un model de imagini al serverului dumneavoastră, {server}. Rulează acolo: niciun furnizor nu facturează nimic pe o cheie a dumneavoastră.',
+  'img.leadGateway':
+    'Asistentul creează imagini cu un model de imagini Workers AI prin Cloudflare AI Gateway al dvs. Cloudflare le facturează în contul dvs.',
   'img.leadDevice':
     'Asistentul creează imagini cu {model} pe acest dispozitiv. Rulează aici: gratuit și offline după ce modelul este descărcat.',
   'img.off': 'Dezactivat',
   'img.model': 'Model de imagini',
   'img.auto': 'Automat: {model}',
   'img.none':
-    'Niciunul dintre furnizorii conectați nu poate crea imagini aici. Google AI, OpenAI și OpenRouter pot.',
+    'Niciunul dintre furnizorii conectați nu poate crea imagini aici. Google AI, OpenAI, OpenRouter și Cloudflare AI Gateway pot.',
   'img.noModel': 'Această cheie {provider} nu are niciun model de imagini.',
   'img.pictures': 'Când cer o imagine',
   'img.picturesAsk': 'Să mă întrebe',
@@ -355,6 +391,8 @@ const ro: Catalog = {
     '„Să mă întrebe”: o dată pe conversație, asistentul întreabă dacă să genereze o imagine (folosește cota de imagini a acestei chei) sau să o deseneze ca SVG.',
   'img.picturesNoteServer':
     '„Să mă întrebe”: o dată pe conversație, asistentul întreabă dacă să genereze o imagine (o face serverul dumneavoastră) sau să o deseneze ca SVG.',
+  'img.picturesNoteGateway':
+    'Întreabă-mă: o dată pe conversație, asistentul întreabă dacă să genereze o imagine (o face gateway-ul dvs., o facturează Cloudflare) sau să o deseneze ca SVG.',
   'img.picturesNoteDevice':
     '„Să mă întrebe”: o dată pe conversație, asistentul întreabă dacă să genereze o imagine (făcută pe acest dispozitiv, gratuit) sau să o deseneze ca SVG.',
   'img.deviceNote':
@@ -412,7 +450,7 @@ const ro: Catalog = {
   'voice.lead': 'Vorbiți în loc să tastați și ascultați răspunsurile.',
   'voice.stt': 'Vorbire în text',
   'voice.sttNone':
-    'Niciunul dintre furnizorii dvs. nu transformă aici vorbirea în text (Google, OpenAI și OpenRouter o fac).',
+    'Niciunul dintre furnizorii dvs. nu transformă aici vorbirea în text (Google, OpenAI, OpenRouter și Cloudflare AI Gateway o fac).',
   'voice.sttModel': 'Model vorbire în text',
   'voice.sttSends':
     'O înregistrare merge la {provider} cu cheia dvs., doar când folosiți microfonul. Nu rămâne pe acest dispozitiv decât dacă o trimiteți ca mesaj vocal.',
@@ -452,6 +490,14 @@ const ro: Catalog = {
     'Textul răspunsului merge la {provider} cu cheia dvs. de fiecare dată când apăsați Ascultă.',
   'voice.readSendsServer':
     'Textul răspunsului merge la serverul dvs., {provider}, de fiecare dată când apăsați Ascultă.',
+  'voice.readSendsGateway':
+    'Textul răspunsului trece prin Cloudflare AI Gateway al dvs. de fiecare dată când apăsați Ascultă.',
+  'voice.sttSendsGateway':
+    'O înregistrare trece prin Cloudflare AI Gateway al dvs., doar când folosiți microfonul. Nu este păstrată pe acest dispozitiv decât dacă o trimiteți ca mesaj vocal.',
+  'voice.sttCostCloudflare':
+    'Workers AI taxează la minutul de audio: circa $0.0005 (whisper-large-v3-turbo).',
+  'voice.ttsCostCloudflare':
+    'Workers AI taxează după textul citit: $0.015 (aura-1) sau $0.030 (aura-2) la o mie de caractere.',
   'voice.ttsModel': 'Model text în vorbire',
   'voice.ttsCostOpenai':
     'OpenAI taxează textul citit: circa $0.015 pe minut (gpt-4o-mini-tts), $15 pe milion de caractere (tts-1).',

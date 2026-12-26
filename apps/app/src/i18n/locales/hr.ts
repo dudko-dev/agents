@@ -14,6 +14,8 @@ const hr: Catalog = {
   'prov.deepseek': 'Modeli DeepSeek.',
   'prov.qwen': 'Modeli Qwen tvrtke Alibaba Cloud.',
   'prov.kimi': 'Modeli Kimi tvrtke Moonshot AI.',
+  'prov.cloudflareGateway':
+    'Vaš Cloudflare AI Gateway: modeli mnogih pružatelja preko jedne adrese, uz slike i govor iz Workers AI-ja.',
   'prov.local':
     'Vaši vlastiti poslužitelji kompatibilni s OpenAI - Ollama, LM Studio, llama.cpp, vLLM, LocalAI, pristupnik: jedan ili više, za razgovor, slike ili govor. Obično bez ključa; na ovom računalu ništa ne napušta računalo.',
   'prov.localName': 'Vaš poslužitelj (kompatibilan s OpenAI)',
@@ -73,6 +75,24 @@ const hr: Catalog = {
   'key.headers': 'Dodatna zaglavlja (neobavezno)',
   'key.headersHint':
     'Šalju se samo na adresu ovog poslužitelja - na primjer CF-Access-Client-Id i CF-Access-Client-Secret za pristupnik iza Cloudflare Accessa. Takav pristupnik mora u postavkama CORS-a dopustiti i podrijetlo ove stranice.',
+  'cfg.address': 'Adresa pristupnika',
+  'cfg.addressHint':
+    'Adresa vašeg pristupnika na vašoj domeni, na primjer https://ai.example.com - s /compat ili bez njega.',
+  'cfg.token': 'Token pristupnika (neobavezno)',
+  'cfg.tokenHint':
+    'Samo za pristupnik s provjerom autentičnosti: AI Gateway → vaš pristupnik → Settings → Authenticated Gateway → Create token. Šalje se kao cf-aig-authorization.',
+  'cfg.accessId': 'Cloudflare Access: Client ID (neobavezno)',
+  'cfg.accessIdHint':
+    'Samo za pristupnik iza usluge Cloudflare Access: Zero Trust → Access controls → Service credentials → Service Tokens.',
+  'cfg.accessSecret': 'Cloudflare Access: Client Secret (neobavezno)',
+  'cfg.accessSecretHint':
+    'Prikazuje se samo jednom, pri izradi servisnog tokena. Ispunite oba polja za Access ili nijedno.',
+  'cfg.imageModel': 'Model za slike (neobavezno)',
+  'cfg.imageModelHint':
+    'ID modela iz Workers AI-ja, na primjer @cf/black-forest-labs/flux-1-schnell. Popis pristupnika ne navodi modele za slike, pa se nekoliko poznatih ipak nudi.',
+  'cfg.help':
+    'Koristite pristupnik na vlastitoj domeni (AI Gateway → vaš pristupnik → Domains) koji dopušta {origin}. Preglednik ne može pozivati gateway.ai.cloudflare.com: on ne dopušta drugoj web-lokaciji da čita njegove odgovore.',
+  'cfg.docs': 'Dokumentacija za Cloudflare AI Gateway',
   'region.international': 'Međunarodna',
   'region.singapore': 'Međunarodna (Singapur)',
   'region.china': 'Kina',
@@ -147,6 +167,19 @@ const hr: Catalog = {
   'err.localWindow': 'Kontekstni prozor je broj tokena, od 2.048 naviše.',
   'err.localNoModels':
     'Poslužitelj odgovara, ali ne navodi nijedan upotrebljiv model - ni za razgovor, ni za slike, ni za govor. Najprije učitajte neki (na primjer ollama pull llama3.2).',
+  'err.cfAccessPair':
+    'Cloudflare Access treba i Client ID i Client Secret. Ispunite oboje ili oboje ostavite prazno.',
+  'err.cfHost':
+    'Preglednik ne može pozivati gateway.ai.cloudflare.com: on ne dopušta da {origin} čita njegove odgovore (CORS). Koristite pristupnik na vlastitoj domeni (AI Gateway → vaš pristupnik → Domains).',
+  'err.cfCors':
+    'Pristupnik na {url} odgovorio je, ali je odbio ovu stranicu (CORS). Mora dopuštati {origin}. Ako je iza usluge Cloudflare Access, provjerite i Client ID i Client Secret.',
+  'err.cfUnreachable':
+    'Ništa nije odgovorilo na {url}. Provjerite adresu pristupnika i svoju vezu.',
+  'err.cfRefused':
+    'Pristupnik je odbio pristup ({status}). Provjerite token pristupnika te Client ID i Client Secret usluge Cloudflare Access.',
+  'err.cfUrlInvalid': 'Ovo nije adresa pristupnika. Unesite, na primjer, https://ai.example.com.',
+  'err.cfModel':
+    'Model za slike je ID iz Workers AI-ja, na primjer @cf/black-forest-labs/flux-1-schnell.',
   'err.localHeader':
     'Ovo se zaglavlje ne može poslati: {name}. Koristite jednostavan naziv (slova, znamenke, crtice) koji preglednik dopušta, s vrijednošću u jednom retku.',
   'err.serverSaid': '{server}: poslužitelj je odgovorio pogreškom ({status}): „{message}”',
@@ -230,6 +263,7 @@ const hr: Catalog = {
   'use.other': 'Bez skupine',
   'use.count': '{used} od {total}',
   'use.named': 'Postavljeno u postavkama poslužitelja',
+  'use.pinned': 'Uvijek u upotrebi: za slike i govor',
   'unavail.message': 'Model {model} ({tier}) nije dostupan s ovim ključem.',
   'unavail.noBalance': '{model} ({tier}): stanje računa kod pružatelja {provider} je potrošeno.',
   'unavail.refused': '{model} ({tier}): {provider} nije prihvatio ključ.',
@@ -336,13 +370,15 @@ const hr: Catalog = {
     'Asistent može izrađivati slike pomoću modela za slike povezanog pružatelja (svaku sliku plaćate svojim ključem), vašeg vlastitog poslužitelja ili na ovom uređaju.',
   'img.leadServer':
     'Asistent izrađuje slike pomoću modela za slike vašeg poslužitelja {server}. Radi ondje: nijedan pružatelj to ne naplaćuje vašim ključem.',
+  'img.leadGateway':
+    'Asistent izrađuje slike modelom za slike iz Workers AI-ja preko vašeg Cloudflare AI Gatewaya. Cloudflare ih naplaćuje na vašem računu.',
   'img.leadDevice':
     'Asistent izrađuje slike pomoću {model} na ovom uređaju. Radi ovdje: besplatno i bez mreže nakon što se model preuzme.',
   'img.off': 'Isključeno',
   'img.model': 'Model za slike',
   'img.auto': 'Automatski: {model}',
   'img.none':
-    'Nijedan od povezanih pružatelja ovdje ne može izrađivati slike. Mogu Google AI, OpenAI i OpenRouter.',
+    'Nijedan od povezanih pružatelja ovdje ne može izrađivati slike. Mogu Google AI, OpenAI, OpenRouter i Cloudflare AI Gateway.',
   'img.noModel': 'Ovaj ključ za {provider} nema nijedan model za slike.',
   'img.pictures': 'Kad zatražim sliku',
   'img.picturesAsk': 'Pitaj me',
@@ -352,6 +388,8 @@ const hr: Catalog = {
     '„Pitaj me”: jednom po razgovoru asistent pita treba li generirati sliku (troši kvotu slika ovog ključa) ili je nacrtati kao SVG.',
   'img.picturesNoteServer':
     '„Pitaj me”: jednom po razgovoru asistent pita treba li generirati sliku (izrađuje je vaš poslužitelj) ili je nacrtati kao SVG.',
+  'img.picturesNoteGateway':
+    'Pitaj me: jednom po razgovoru asistent pita treba li generirati sliku (izrađuje je vaš pristupnik, naplaćuje Cloudflare) ili je nacrtati kao SVG.',
   'img.picturesNoteDevice':
     '„Pitaj me”: jednom po razgovoru asistent pita treba li generirati sliku (izrađuje se na ovom uređaju, besplatno) ili je nacrtati kao SVG.',
   'img.deviceNote':
@@ -410,7 +448,7 @@ const hr: Catalog = {
   'voice.lead': 'Govorite umjesto tipkanja i slušajte odgovore.',
   'voice.stt': 'Govor u tekst',
   'voice.sttNone':
-    'Nijedan vaš pružatelj ovdje ne pretvara govor u tekst (Google, OpenAI i OpenRouter to rade).',
+    'Nijedan vaš pružatelj ovdje ne pretvara govor u tekst (Google, OpenAI, OpenRouter i Cloudflare AI Gateway to rade).',
   'voice.sttModel': 'Model govora u tekst',
   'voice.sttSends':
     'Snimka ide na {provider} s vašim ključem, samo kad koristite mikrofon. Ne čuva se na ovom uređaju osim ako je ne pošaljete kao glasovnu poruku.',
@@ -450,6 +488,14 @@ const hr: Catalog = {
     'Tekst odgovora ide na {provider} s vašim ključem svaki put kad pritisnete Poslušaj.',
   'voice.readSendsServer':
     'Tekst odgovora ide na vaš poslužitelj {provider} svaki put kad pritisnete Poslušaj.',
+  'voice.readSendsGateway':
+    'Tekst odgovora prolazi kroz vaš Cloudflare AI Gateway svaki put kad pritisnete Poslušaj.',
+  'voice.sttSendsGateway':
+    'Snimka prolazi kroz vaš Cloudflare AI Gateway, samo kada koristite mikrofon. Ne čuva se na ovom uređaju, osim ako je pošaljete kao glasovnu poruku.',
+  'voice.sttCostCloudflare':
+    'Workers AI naplaćuje po minuti zvuka: oko $0.0005 (whisper-large-v3-turbo).',
+  'voice.ttsCostCloudflare':
+    'Workers AI naplaćuje po pročitanom tekstu: $0.015 (aura-1) ili $0.030 (aura-2) za tisuću znakova.',
   'voice.ttsModel': 'Model teksta u govor',
   'voice.ttsCostOpenai':
     'OpenAI naplaćuje pročitani tekst: oko $0.015 po minuti (gpt-4o-mini-tts), $15 za milijun znakova (tts-1).',

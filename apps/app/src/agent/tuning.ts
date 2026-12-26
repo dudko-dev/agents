@@ -2,7 +2,7 @@ import type { BrowserAgentConfig, ThinkingSetting, ThinkingStage } from '@dudko.
 import type { ThinkingChoice as ChatThinkingLevel } from '@dudko.dev/agent-web-ui'
 import type { LanguageModel } from 'ai'
 import type { ModelInfo, ProviderId } from '../providers/types.ts'
-import { isProviderId, isServerProvider, kindOf } from '../providers/types.ts'
+import { isOwnEndpoint, isProviderId, isServerProvider, kindOf } from '../providers/types.ts'
 import type { ProviderListing, RolePicks } from '../models/rank.ts'
 import type { RoleModel } from '../models/roles.ts'
 
@@ -417,11 +417,12 @@ export const tuneConfig = (
   const has = (o: object) => Object.keys(o).length > 0
   const compactionChanged =
     p.compaction === false || p.threshold !== undefined || input.summariser !== undefined
-  // A person's own server may answer a call that asks for no limit with a small one of its own
-  // (256 tokens on some): a stage that thinks there gets the stage's largest default cap instead.
-  const ownServer =
-    picks !== undefined && STAGES.some((s) => isServerProvider(picks[STAGE_ROLE[s]].provider))
-  const limitsChanged = has(perCall) || p.maxTotalTokens !== undefined || ownServer
+  // A person's own server or gateway may answer a call that asks for no limit with a small one of
+  // its own (256 tokens on some, Workers AI's included): a stage that thinks there gets the
+  // stage's largest default cap instead.
+  const ownEndpoint =
+    picks !== undefined && STAGES.some((s) => isOwnEndpoint(picks[STAGE_ROLE[s]].provider))
+  const limitsChanged = has(perCall) || p.maxTotalTokens !== undefined || ownEndpoint
   const loop = {
     ...(p.maxPlanSteps !== undefined ? { maxPlanSteps: p.maxPlanSteps } : {}),
     ...(p.maxToolCalls !== undefined ? { maxToolCalls: p.maxToolCalls } : {}),
@@ -447,7 +448,7 @@ export const tuneConfig = (
         ? {
             limits: {
               ...config.limits,
-              ...(ownServer ? { whenThinking: 'ceiling' as const } : {}),
+              ...(ownEndpoint ? { whenThinking: 'ceiling' as const } : {}),
               ...(p.maxTotalTokens !== undefined ? { maxTotalTokens: p.maxTotalTokens } : {}),
               ...(has(perCall) ? { perCall: { ...config.limits?.perCall, ...perCall } } : {}),
             },

@@ -82,7 +82,7 @@ export const RANK_DATA = {
    * Providers that resell other vendors' models: the same family from the vendor's own API (the
    * key the person connected for it, no reseller's margin) goes first.
    */
-  resellers: ['openrouter'] as readonly ProviderId[],
+  resellers: ['openrouter', 'cloudflare-gateway'] as readonly ProviderId[],
   /**
    * The person's own servers ("Your server", each `local:<id>`): free (cost 0, below every cloud class) and of a
    * quality nobody can know from a name - ranked 2, a vendor's light class. Smart never goes to one

@@ -14,6 +14,8 @@ const fi: Catalog = {
   'prov.deepseek': 'DeepSeek-mallit.',
   'prov.qwen': 'Alibaba Cloudin Qwen-mallit.',
   'prov.kimi': 'Moonshot AI:n Kimi-mallit.',
+  'prov.cloudflareGateway':
+    'Oma Cloudflare AI Gateway: monen toimittajan mallit yhden osoitteen takana sekä kuvat ja puhe Workers AI:sta.',
   'prov.local':
     'Omat OpenAI-yhteensopivat palvelimesi - Ollama, LM Studio, llama.cpp, vLLM, LocalAI, yhdyskäytävä: yksi tai useampi, keskusteluun, kuviin tai puheeseen. Yleensä ilman avainta; tällä tietokoneella mikään ei poistu koneelta.',
   'prov.localName': 'Oma palvelimesi (OpenAI-yhteensopiva)',
@@ -73,6 +75,24 @@ const fi: Catalog = {
   'key.headers': 'Lisäotsakkeet (valinnainen)',
   'key.headersHint':
     'Lähetetään vain tämän palvelimen osoitteeseen - esimerkiksi CF-Access-Client-Id ja CF-Access-Client-Secret Cloudflare Accessin takana olevalle yhdyskäytävälle. Sellaisen yhdyskäytävän on myös sallittava tämän sivuston alkuperä CORS-asetuksissaan.',
+  'cfg.address': 'Yhdyskäytävän osoite',
+  'cfg.addressHint':
+    'Yhdyskäytäväsi osoite omassa verkkotunnuksessasi, esimerkiksi https://ai.example.com - /compat-päätteellä tai ilman.',
+  'cfg.token': 'Yhdyskäytävän tunnus (valinnainen)',
+  'cfg.tokenHint':
+    'Vain todennusta vaativalle yhdyskäytävälle: AI Gateway → yhdyskäytäväsi → Settings → Authenticated Gateway → Create token. Lähetetään otsakkeessa cf-aig-authorization.',
+  'cfg.accessId': 'Cloudflare Access: Client ID (valinnainen)',
+  'cfg.accessIdHint':
+    'Vain Cloudflare Accessin takana olevalle yhdyskäytävälle: Zero Trust → Access controls → Service credentials → Service Tokens.',
+  'cfg.accessSecret': 'Cloudflare Access: Client Secret (valinnainen)',
+  'cfg.accessSecretHint':
+    'Näytetään vain kerran, kun palvelutunnus luodaan. Täytä molemmat Access-kentät tai ei kumpaakaan.',
+  'cfg.imageModel': 'Kuvamalli (valinnainen)',
+  'cfg.imageModelHint':
+    'Workers AI -mallin tunniste, esimerkiksi @cf/black-forest-labs/flux-1-schnell. Yhdyskäytävän luettelo ei sisällä kuvamalleja, joten muutama tunnettu tarjotaan silti.',
+  'cfg.help':
+    'Käytä omassa verkkotunnuksessasi olevaa yhdyskäytävää (AI Gateway → yhdyskäytäväsi → Domains), joka sallii osoitteen {origin}. Selain ei voi kutsua osoitetta gateway.ai.cloudflare.com: se ei anna toisen sivuston lukea vastauksiaan.',
+  'cfg.docs': 'Cloudflare AI Gatewayn ohjeet',
   'region.international': 'Kansainvälinen',
   'region.singapore': 'Kansainvälinen (Singapore)',
   'region.china': 'Kiina',
@@ -150,6 +170,17 @@ const fi: Catalog = {
   'err.localWindow': 'Konteksti-ikkuna on tokenien määrä, vähintään 2 048.',
   'err.localNoModels':
     'Palvelin vastaa, mutta ei luettele yhtään käyttökelpoista mallia - ei keskustelu-, kuva- eikä puhemallia. Lataa ensin jokin (esimerkiksi ollama pull llama3.2).',
+  'err.cfAccessPair':
+    'Cloudflare Access tarvitsee sekä Client ID:n että Client Secretin. Täytä molemmat tai jätä molemmat tyhjiksi.',
+  'err.cfHost':
+    'Selain ei voi kutsua osoitetta gateway.ai.cloudflare.com: se ei anna osoitteen {origin} lukea vastauksiaan (CORS). Käytä omassa verkkotunnuksessasi olevaa yhdyskäytävää (AI Gateway → yhdyskäytäväsi → Domains).',
+  'err.cfCors':
+    'Yhdyskäytävä osoitteessa {url} vastasi, mutta hylkäsi tämän sivun (CORS). Sen täytyy sallia {origin}. Jos se on Cloudflare Accessin takana, tarkista myös Client ID ja Client Secret.',
+  'err.cfUnreachable': 'Osoitteesta {url} ei vastattu. Tarkista yhdyskäytävän osoite ja yhteytesi.',
+  'err.cfRefused':
+    'Yhdyskäytävä epäsi pääsyn ({status}). Tarkista yhdyskäytävän tunnus sekä Cloudflare Accessin Client ID ja Client Secret.',
+  'err.cfUrlInvalid': 'Tämä ei ole yhdyskäytävän osoite. Anna esimerkiksi https://ai.example.com.',
+  'err.cfModel': 'Kuvamalli on Workers AI -tunniste, kuten @cf/black-forest-labs/flux-1-schnell.',
   'err.localHeader':
     'Tätä otsaketta ei voi lähettää: {name}. Käytä yksinkertaista nimeä (kirjaimia, numeroita, väliviivoja), jonka selain sallii, ja yksirivistä arvoa.',
   'err.serverSaid': '{server} vastasi virheellä ({status}): ”{message}”',
@@ -228,6 +259,7 @@ const fi: Catalog = {
   'use.other': 'Ei ryhmää',
   'use.count': '{used}/{total}',
   'use.named': 'Määritetty palvelimen asetuksissa',
+  'use.pinned': 'Aina käytössä: kuviin ja puheeseen',
   'unavail.message': '{model} ({tier}) ei ole käytettävissä tällä avaimella.',
   'unavail.noBalance': '{model} ({tier}): {provider}-tilin saldo on käytetty loppuun.',
   'unavail.refused': '{model} ({tier}): {provider} ei hyväksynyt avainta.',
@@ -333,13 +365,15 @@ const fi: Catalog = {
     'Avustaja voi luoda kuvia yhdistetyn palveluntarjoajan kuvamallilla (jokainen kuva maksetaan avaimellasi), omalla palvelimellasi tai tällä laitteella.',
   'img.leadServer':
     'Avustaja luo kuvia palvelimesi {server} kuvamallilla. Se toimii siellä: mikään palveluntarjoaja ei laskuta siitä avaintasi.',
+  'img.leadGateway':
+    'Avustaja luo kuvia Workers AI -kuvamallilla Cloudflare AI Gatewaysi kautta. Cloudflare laskuttaa ne tililtäsi.',
   'img.leadDevice':
     'Avustaja luo kuvia mallilla {model} tällä laitteella. Se toimii täällä: ilmaiseksi ja ilman verkkoa, kun malli on ladattu.',
   'img.off': 'Pois',
   'img.model': 'Kuvamalli',
   'img.auto': 'Automaattinen: {model}',
   'img.none':
-    'Mikään yhdistetyistä palveluntarjoajista ei voi luoda kuvia täällä. Google AI, OpenAI ja OpenRouter voivat.',
+    'Mikään yhdistetyistä palveluntarjoajista ei voi luoda kuvia täällä. Google AI, OpenAI, OpenRouter ja Cloudflare AI Gateway voivat.',
   'img.noModel': 'Tällä palvelun {provider} avaimella ei ole yhtään kuvamallia.',
   'img.pictures': 'Kun pyydän kuvaa',
   'img.picturesAsk': 'Kysy minulta',
@@ -349,6 +383,8 @@ const fi: Catalog = {
     '”Kysy minulta”: kerran keskustelua kohden avustaja kysyy, luodaanko kuva (se kuluttaa tämän avaimen kuvakiintiötä) vai piirretäänkö se SVG:nä.',
   'img.picturesNoteServer':
     '”Kysy minulta”: kerran keskustelua kohden avustaja kysyy, luodaanko kuva (palvelimesi tekee sen) vai piirretäänkö se SVG:nä.',
+  'img.picturesNoteGateway':
+    'Kysy minulta: kerran keskustelua kohti avustaja kysyy, luodaanko kuva (yhdyskäytäväsi tekee sen, Cloudflare laskuttaa) vai piirretäänkö se SVG:nä.',
   'img.picturesNoteDevice':
     '”Kysy minulta”: kerran keskustelua kohden avustaja kysyy, luodaanko kuva (tehdään tällä laitteella, ilmaiseksi) vai piirretäänkö se SVG:nä.',
   'img.deviceNote':
@@ -405,7 +441,7 @@ const fi: Catalog = {
   'voice.lead': 'Puhu kirjoittamisen sijaan ja kuuntele vastaukset.',
   'voice.stt': 'Puhe tekstiksi',
   'voice.sttNone':
-    'Mikään palveluntarjoajistasi ei muuta täällä puhetta tekstiksi (Google, OpenAI ja OpenRouter muuttavat).',
+    'Mikään palveluntarjoajistasi ei muuta täällä puhetta tekstiksi (Google, OpenAI, OpenRouter ja Cloudflare AI Gateway muuttavat).',
   'voice.sttModel': 'Puhe tekstiksi -malli',
   'voice.sttSends':
     'Äänitys menee palveluun {provider} avaimellasi vain, kun käytät mikrofonia. Sitä ei säilytetä laitteella, ellet lähetä sitä ääniviestinä.',
@@ -444,6 +480,14 @@ const fi: Catalog = {
     'Vastauksen teksti menee palveluun {provider} avaimellasi aina, kun painat Kuuntele.',
   'voice.readSendsServer':
     'Vastauksen teksti menee palvelimellesi {provider} aina, kun painat Kuuntele.',
+  'voice.readSendsGateway':
+    'Vastauksen teksti kulkee Cloudflare AI Gatewaysi kautta aina, kun painat Kuuntele.',
+  'voice.sttSendsGateway':
+    'Äänite kulkee Cloudflare AI Gatewaysi kautta vain, kun käytät mikrofonia. Sitä ei säilytetä tällä laitteella, ellet lähetä sitä ääniviestinä.',
+  'voice.sttCostCloudflare':
+    'Workers AI laskuttaa äänen keston mukaan: noin $0.0005 minuutilta (whisper-large-v3-turbo).',
+  'voice.ttsCostCloudflare':
+    'Workers AI laskuttaa luetun tekstin mukaan: $0.015 (aura-1) tai $0.030 (aura-2) tuhatta merkkiä kohti.',
   'voice.ttsModel': 'Teksti puheeksi -malli',
   'voice.ttsCostOpenai':
     'OpenAI laskuttaa luetusta tekstistä: noin $0.015 minuutilta (gpt-4o-mini-tts), $15 miljoonalta merkiltä (tts-1).',

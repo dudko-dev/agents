@@ -113,6 +113,7 @@ export const STRICTER: { [K in keyof AppSettings]-?: Tighten<AppSettings[K]> | n
   recentModels: null,
   roleModels: null,
   servers: null,
+  modelUse: null,
   searchModel: null,
   dictation: null,
   voiceMessages: null,

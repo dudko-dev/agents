@@ -28,13 +28,8 @@ import {
 } from '../device-models/models.ts'
 import { isDeviceStt, type SttChoice } from '../state/use-voice.ts'
 import { PROVIDERS, buildModel } from '../providers/registry.ts'
-import {
-  isServerProvider,
-  serverIdOf,
-  type ProviderId,
-  type ServerProviderId,
-} from '../providers/types.ts'
-import type { MediaMaker } from '../models/maker.ts'
+import { serverIdOf, type ProviderId, type ServerProviderId } from '../providers/types.ts'
+import { mediaMakerOf, type MediaMaker } from '../models/maker.ts'
 import { onFreeze } from '../state/other-tabs.ts'
 import { getCredential } from '../state/vault.ts'
 import { getSessions } from '../state/stores.ts'
@@ -558,13 +553,11 @@ export const useAppAgent = (options: {
       ? DEVICE_MODELS[image.device].label
       : (image?.label ?? image?.modelId)
     : undefined
-  // Who makes the pictures: what the rule says they cost (a key's quota, the person's own
-  // server, or nothing on this device).
+  // Who makes the pictures: what the rule says they cost (a key's quota, the gateway's account,
+  // the person's own server, or nothing on this device).
   const imageMaker: MediaMaker = isDeviceImage(image)
     ? 'device'
-    : image && isServerProvider(image.provider)
-      ? 'server'
-      : 'provider'
+    : ((image && mediaMakerOf(image.provider)) ?? 'provider')
   // The window every step fits (the smallest of the three) and whether a picture can be read
   // (the AND of the three).
   const facts = picks ? runFacts(picks) : undefined

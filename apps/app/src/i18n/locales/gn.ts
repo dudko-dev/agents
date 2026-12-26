@@ -17,6 +17,8 @@ const gn: Catalog = {
   'prov.deepseek': 'DeepSeek modelokuéra.',
   'prov.qwen': 'Qwen modelokuéra, Alibaba Cloud mba’éva.',
   'prov.kimi': 'Kimi modelokuéra, Moonshot AI mba’éva.',
+  'prov.cloudflareGateway':
+    'Nde Cloudflare AI Gateway: heta me’ẽhára modelo peteĩ dirección rupive, ha ta’ãnga ha ñe’ẽ Workers AI-gui.',
   'prov.local':
     'Nde servidor tee OpenAI ndive oñondivepáva - Ollama, LM Studio, llama.cpp, vLLM, LocalAI, peteĩ okẽ: peteĩ térã hetave, ñomongeta, ta’ãnga térã ñe’ẽ rehe. Py’ỹinte ndaijaveguái; ko computadora-pe, mba’eve nosẽi.',
   'prov.localName': 'Nde servidor (OpenAI ndive oñondivepáva)',
@@ -76,6 +78,24 @@ const gn: Catalog = {
   'key.headers': 'Encabezado ambue (ndaha’éi tekotevẽ)',
   'key.headersHint':
     'Oñemondo ko servidor hendaitépe añoite - techapyrã CF-Access-Client-Id ha CF-Access-Client-Secret peteĩ okẽ Cloudflare Access rapykuépe g̃uarã. Upéicha okẽ omoneĩ avei ko tenda ypy CORS ñemboheko-pe.',
+  'cfg.address': 'Gateway dirección',
+  'cfg.addressHint':
+    'Nde gateway dirección nde dominio tee-pe, techapyrã https://ai.example.com - /compat reheve térã ỹre.',
+  'cfg.token': 'Gateway token (natekotevẽi)',
+  'cfg.tokenHint':
+    'Gateway oporandúva autenticación-pe g̃uarãnte: AI Gateway → nde gateway → Settings → Authenticated Gateway → Create token. Oñemondo cf-aig-authorization ramo.',
+  'cfg.accessId': 'Cloudflare Access: Client ID (natekotevẽi)',
+  'cfg.accessIdHint':
+    'Gateway Cloudflare Access kupépe oĩvape g̃uarãnte: Zero Trust → Access controls → Service credentials → Service Tokens.',
+  'cfg.accessSecret': 'Cloudflare Access: Client Secret (natekotevẽi)',
+  'cfg.accessSecretHint':
+    'Ojehechauka peteĩ jeýnte, ojejapo jave token. Emyenyhẽ mokõive Access kora térã ani peteĩve.',
+  'cfg.imageModel': 'Ta’ãnga modelo (natekotevẽi)',
+  'cfg.imageModelHint':
+    'Peteĩ Workers AI modelo ID, techapyrã @cf/black-forest-labs/flux-1-schnell. Gateway lista nomombe’úi ta’ãnga modelo, upévare oñekuave’ẽ avei mbovymi ojekuaáva.',
+  'cfg.help':
+    'Eipuru peteĩ gateway nde dominio tee-pe (AI Gateway → nde gateway → Domains) oheja’ã {origin}-pe. Navegador ndaikatúi oñe’ẽ gateway.ai.cloudflare.com ndive: ndohejái ambue tenda omoñe’ẽ umi mbohovái.',
+  'cfg.docs': 'Cloudflare AI Gateway kuatiaite',
   'region.international': 'Tetãnguéra pa’ũ',
   'region.singapore': 'Tetãnguéra pa’ũ (Singapur)',
   'region.china': 'China',
@@ -149,6 +169,19 @@ const gn: Catalog = {
   'err.localWindow': 'Contexto ovetã ha’e token papapy, 2048 guive.',
   'err.localNoModels':
     'Servidor ombohovái, ha katu ndohechaukái mba’eveichagua modelo ojeporukuaáva - ni ñomongetarã, ni ta’ãngarã, ni ñe’ẽrã. Emoinge peteĩ raẽ (techapyrã ollama pull llama3.2).',
+  'err.cfAccessPair':
+    'Cloudflare Access oikotevẽ Client ID ha Client Secret. Emyenyhẽ mokõivéva térã eheja nandi mokõivéva.',
+  'err.cfHost':
+    'Navegador ndaikatúi oñe’ẽ gateway.ai.cloudflare.com ndive: ndohejái {origin} omoñe’ẽ umi mbohovái (CORS). Eipuru peteĩ gateway nde dominio tee-pe (AI Gateway → nde gateway → Domains).',
+  'err.cfCors':
+    'Gateway {url}-pe ombohovái, síntiko ndoipotái ko kuatiarogue (CORS). Oheja’arã {origin}-pe. Oĩramo Cloudflare Access kupépe, ehechajey avei Client ID ha Client Secret.',
+  'err.cfUnreachable': 'Mba’eve nombohovái {url}-pe. Ehechajey gateway dirección ha nde conexión.',
+  'err.cfRefused':
+    'Gateway nomoneĩi jeike ({status}). Ehechajey gateway token, ha Cloudflare Access Client ID ha Client Secret.',
+  'err.cfUrlInvalid':
+    'Kóva ndaha’éi peteĩ gateway dirección. Emoinge peteĩ https://ai.example.com-icha.',
+  'err.cfModel':
+    'Ta’ãnga modelo ha’e peteĩ Workers AI ID, @cf/black-forest-labs/flux-1-schnell-icha.',
   'err.localHeader':
     'Ko encabezado ndaikatúi oñemondo: {name}. Eipuru téra mbykymi (taipykuéra, papapy, guion) navegador omoneĩva, peteĩ línea-pe valor ndive.',
   'err.serverSaid': '{server} ombohovái peteĩ jejavýpe ({status}): «{message}»',
@@ -226,6 +259,7 @@ const gn: Catalog = {
   'use.other': 'Aty’ỹre',
   'use.count': '{used} / {total}',
   'use.named': 'Oñemohenda servidor ñembohekópe',
+  'use.pinned': 'Ojeipuru meme: ta’ãnga ha ñe’ẽme g̃uarã',
   'unavail.message': '{model} ({tier}) ndaipóri ko clave ndive.',
   'unavail.noBalance': '{model} ({tier}): {provider} cuenta saldo opáma.',
   'unavail.refused': '{model} ({tier}): {provider} nomoneĩri clave.',
@@ -329,13 +363,15 @@ const gn: Catalog = {
     'Pytyvõhára ikatu ojapo ta’ãnga peteĩ me’ẽhára oñembojoajúva ta’ãnga modelo rupive (peteĩteĩva ta’ãnga ojehepyme’ẽ nde clave rupive), nde servidor voi rupive térã ko mba’e’okápe.',
   'img.leadServer':
     'Pytyvõhára ojapo ta’ãnga nde servidor {server} ta’ãnga modelo rupive. Omba’apo upépe: ni peteĩ me’ẽhára ndohepyme’ẽukái nde clave rehe.',
+  'img.leadGateway':
+    'Pytyvõhára ojapo ta’ãnga peteĩ Workers AI ta’ãnga modelo rupive nde Cloudflare AI Gateway-rupi. Cloudflare ombohepyme’ẽ nde cuenta-pe.',
   'img.leadDevice':
     'Pytyvõhára ojapo ta’ãnga {model} rupive ko mba’e’okápe. Omba’apo ko’ápe: hepyme’ẽ’ỹ, ha internet’ỹre modelo oñemboguejy rire.',
   'img.off': 'Ogue',
   'img.model': 'Ta’ãnga modelo',
   'img.auto': 'Ijeheguiete: {model}',
   'img.none':
-    'Me’ẽhára oñembojoajúva apytépe avave ndaikatúi ojapo ta’ãnga ko’ápe. Google AI, OpenAI ha OpenRouter ikatu.',
+    'Me’ẽhára oñembojoajúva apytépe avave ndaikatúi ojapo ta’ãnga ko’ápe. Google AI, OpenAI, OpenRouter ha Cloudflare AI Gateway ikatu.',
   'img.noModel': 'Ko {provider} clave ndoguerekói ni peteĩ ta’ãnga modelo.',
   'img.pictures': 'Ajerurõ peteĩ ta’ãnga',
   'img.picturesAsk': 'Eporandu chéve',
@@ -345,6 +381,8 @@ const gn: Catalog = {
     '«Eporandu chéve»: peteĩ jey peteĩteĩ chat-pe, pytyvõhára oporandu ojapótapa ta’ãnga (oipuru ko clave ta’ãnga cuota) térã ohaíta SVG ramo.',
   'img.picturesNoteServer':
     '«Eporandu chéve»: peteĩ jey peteĩteĩ chat-pe, pytyvõhára oporandu ojapótapa ta’ãnga (nde servidor ojapo) térã ohaíta SVG ramo.',
+  'img.picturesNoteGateway':
+    'Eporandu chéve: peteĩ jey peteĩ ñemongetápe, pytyvõhára oporandu ojapótapa ta’ãnga (nde gateway ojapo, Cloudflare ombohepyme’ẽ) térã ohaíta SVG ramo.',
   'img.picturesNoteDevice':
     '«Eporandu chéve»: peteĩ jey peteĩteĩ chat-pe, pytyvõhára oporandu ojapótapa ta’ãnga (ojejapo ko mba’e’okápe, hepyme’ẽ’ỹ) térã ohaíta SVG ramo.',
   'img.deviceNote':
@@ -401,7 +439,7 @@ const gn: Catalog = {
   'voice.lead': "Eñe'ẽ ehai rangue, ha ehendu umi mbohovái.",
   'voice.stt': "Ñe'ẽ jehai",
   'voice.sttNone':
-    "Ni peteĩ ne proveedor ndojapói ko'ápe ñe'ẽ jehai (Google, OpenAI ha OpenRouter ojapo).",
+    "Ni peteĩ ne proveedor ndojapói ko'ápe ñe'ẽ jehai (Google, OpenAI, OpenRouter ha Cloudflare AI Gateway ojapo).",
   'voice.sttModel': "Ñe'ẽ jehai modelo",
   'voice.sttSends':
     "Ñe'ẽ ñongatupy oho {provider}-pe ne clave reheve, emoporu jave micrófono añoite. Ndopytái ko dispositivo-pe nde remondóiramo ñe'ẽ marandúramo.",
@@ -439,6 +477,14 @@ const gn: Catalog = {
   'voice.readSends': 'Mbohovái jehai oho {provider}-pe ne clave reheve opa jey rejopy jave Ehendu.',
   'voice.readSendsServer':
     'Mbohovái jehai oho nde servidor {provider}-pe opa jey rejopy jave Ehendu.',
+  'voice.readSendsGateway':
+    'Mbohovái jehai ohasa nde Cloudflare AI Gateway rupi opa jey rejopy jave Ehendu.',
+  'voice.sttSendsGateway':
+    'Grabación ohasa nde Cloudflare AI Gateway rupi, reipuru jave añoite micrófono. Noñeñongatúi ko mba’e’okápe, nderemondóiramo ñe’ẽ marandu ramo.',
+  'voice.sttCostCloudflare':
+    'Workers AI ombohepyme’ẽ audio aravo’i rehe: amo $0.0005 (whisper-large-v3-turbo).',
+  'voice.ttsCostCloudflare':
+    'Workers AI ombohepyme’ẽ moñe’ẽrã oñemoñe’ẽva rehe: $0.015 (aura-1) térã $0.030 (aura-2) su’ái mil rehe.',
   'voice.ttsModel': "Jehai ñe'ẽme modelo",
   'voice.ttsCostOpenai':
     "OpenAI ohepyme'ẽka jehai oñemoñe'ẽva rehe: $0.015 rupi minuto-pe (gpt-4o-mini-tts), $15 peteĩ millón letra rehe (tts-1).",

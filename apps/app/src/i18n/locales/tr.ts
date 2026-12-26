@@ -14,6 +14,8 @@ const tr: Catalog = {
   'prov.deepseek': 'DeepSeek modelleri.',
   'prov.qwen': 'Alibaba Cloud’un Qwen modelleri.',
   'prov.kimi': 'Moonshot AI’ın Kimi modelleri.',
+  'prov.cloudflareGateway':
+    'Sizin Cloudflare AI Gateway’iniz: birçok sağlayıcının modelleri tek bir adreste, Workers AI’dan görsel ve konuşma da dahil.',
   'prov.local':
     'Kendi OpenAI uyumlu sunucularınız - Ollama, LM Studio, llama.cpp, vLLM, LocalAI, bir ağ geçidi: bir veya birkaç tane, sohbet, görsel ya da konuşma için. Genellikle anahtarsız; bu bilgisayarda hiçbir şey bilgisayardan çıkmaz.',
   'prov.localName': 'Sunucunuz (OpenAI uyumlu)',
@@ -72,6 +74,24 @@ const tr: Catalog = {
   'key.headers': 'Ek başlıklar (isteğe bağlı)',
   'key.headersHint':
     'Yalnızca bu sunucunun adresine gönderilir - örneğin Cloudflare Access arkasındaki bir ağ geçidi için CF-Access-Client-Id ve CF-Access-Client-Secret. Böyle bir ağ geçidi CORS ayarlarında bu sitenin kaynağına da izin vermelidir.',
+  'cfg.address': 'Ağ geçidinin adresi',
+  'cfg.addressHint':
+    'Kendi alan adınızdaki ağ geçidinizin adresi, örneğin https://ai.example.com - /compat ile ya da onsuz.',
+  'cfg.token': 'Ağ geçidi belirteci (isteğe bağlı)',
+  'cfg.tokenHint':
+    'Yalnızca kimlik doğrulamalı bir ağ geçidi için: AI Gateway → ağ geçidiniz → Settings → Authenticated Gateway → Create token. cf-aig-authorization olarak gönderilir.',
+  'cfg.accessId': 'Cloudflare Access: Client ID (isteğe bağlı)',
+  'cfg.accessIdHint':
+    'Yalnızca Cloudflare Access arkasındaki bir ağ geçidi için: Zero Trust → Access controls → Service credentials → Service Tokens.',
+  'cfg.accessSecret': 'Cloudflare Access: Client Secret (isteğe bağlı)',
+  'cfg.accessSecretHint':
+    'Yalnızca bir kez, hizmet belirteci oluşturulurken gösterilir. İki Access alanını da doldurun ya da hiçbirini doldurmayın.',
+  'cfg.imageModel': 'Görsel modeli (isteğe bağlı)',
+  'cfg.imageModelHint':
+    'Bir Workers AI modelinin kimliği, örneğin @cf/black-forest-labs/flux-1-schnell. Ağ geçidinin listesinde görsel modeli yoktur, bu yüzden bilinen birkaç model yine de sunulur.',
+  'cfg.help':
+    'Kendi alan adınızda, {origin} adresine izin veren bir ağ geçidi kullanın (AI Gateway → ağ geçidiniz → Domains). Tarayıcı gateway.ai.cloudflare.com adresini çağıramaz: başka bir sitenin yanıtlarını okumasına izin vermez.',
+  'cfg.docs': 'Cloudflare AI Gateway belgeleri',
   'region.international': 'Uluslararası',
   'region.singapore': 'Uluslararası (Singapur)',
   'region.china': 'Çin',
@@ -147,6 +167,19 @@ const tr: Catalog = {
   'err.localWindow': 'Bağlam penceresi bir token sayısıdır, 2.048 ve üzeri.',
   'err.localNoModels':
     'Sunucu yanıt veriyor ama kullanılabilir bir model listelemiyor - ne sohbet, ne görsel, ne konuşma modeli. Önce birini yükleyin (örneğin ollama pull llama3.2).',
+  'err.cfAccessPair':
+    'Cloudflare Access hem Client ID hem Client Secret ister. İkisini de doldurun ya da ikisini de boş bırakın.',
+  'err.cfHost':
+    'Tarayıcı gateway.ai.cloudflare.com adresini çağıramaz: {origin} adresinin yanıtlarını okumasına izin vermez (CORS). Kendi alan adınızda bir ağ geçidi kullanın (AI Gateway → ağ geçidiniz → Domains).',
+  'err.cfCors':
+    '{url} adresindeki ağ geçidi yanıt verdi ama bu sayfayı reddetti (CORS). {origin} adresine izin vermeli. Cloudflare Access arkasındaysa Client ID ve Client Secret’ı da kontrol edin.',
+  'err.cfUnreachable':
+    '{url} adresinde hiçbir şey yanıt vermedi. Ağ geçidi adresini ve bağlantınızı kontrol edin.',
+  'err.cfRefused':
+    'Ağ geçidi erişimi reddetti ({status}). Ağ geçidi belirtecini ve Cloudflare Access’in Client ID ile Client Secret değerlerini kontrol edin.',
+  'err.cfUrlInvalid': 'Bu bir ağ geçidi adresi değil. https://ai.example.com gibi bir adres girin.',
+  'err.cfModel':
+    'Görsel modeli bir Workers AI kimliğidir, örneğin @cf/black-forest-labs/flux-1-schnell.',
   'err.localHeader':
     'Bu başlık gönderilemez: {name}. Tarayıcının izin verdiği basit bir ad (harf, rakam, tire) ve tek satırlık bir değer kullanın.',
   'err.serverSaid': '{server} bir hatayla yanıt verdi ({status}): “{message}”',
@@ -225,6 +258,7 @@ const tr: Catalog = {
   'use.other': 'Grupsuz',
   'use.count': '{used}/{total}',
   'use.named': 'Sunucu ayarlarında belirlenmiş',
+  'use.pinned': 'Her zaman kullanımda: görsel ve konuşma için',
   'unavail.message': '{model} ({tier}) bu anahtarla kullanılamıyor.',
   'unavail.noBalance': '{model} ({tier}): {provider} hesabının bakiyesi tükendi.',
   'unavail.refused': '{model} ({tier}): {provider} anahtarı kabul etmedi.',
@@ -326,13 +360,15 @@ const tr: Catalog = {
     'Asistan, bağlı bir sağlayıcının görsel modeliyle (her resmin ücreti anahtarınızla ödenir), kendi sunucunuzla ya da bu cihazda resim oluşturabilir.',
   'img.leadServer':
     'Asistan, sunucunuzun ({server}) görsel modeliyle resim oluşturur. Orada çalışır: hiçbir sağlayıcı bunun için anahtarınızdan ücret almaz.',
+  'img.leadGateway':
+    'Asistan, Cloudflare AI Gateway’iniz üzerinden bir Workers AI görsel modeliyle resim oluşturur. Cloudflare ücretini hesabınıza yazar.',
   'img.leadDevice':
     'Asistan, bu cihazda {model} ile resim oluşturur. Burada çalışır: ücretsizdir ve model indirildikten sonra çevrimdışı da çalışır.',
   'img.off': 'Kapalı',
   'img.model': 'Görsel modeli',
   'img.auto': 'Otomatik: {model}',
   'img.none':
-    'Bağlı sağlayıcıların hiçbiri burada görsel oluşturamıyor. Google AI, OpenAI ve OpenRouter oluşturabilir.',
+    'Bağlı sağlayıcıların hiçbiri burada görsel oluşturamıyor. Google AI, OpenAI, OpenRouter ve Cloudflare AI Gateway oluşturabilir.',
   'img.noModel': 'Bu {provider} anahtarında hiç görsel modeli yok.',
   'img.pictures': 'Bir görsel istediğimde',
   'img.picturesAsk': 'Bana sor',
@@ -342,6 +378,8 @@ const tr: Catalog = {
     '“Bana sor”: asistan her sohbette bir kez, görsel mi oluşturacağını (bu anahtarın görsel kotasını kullanır) yoksa SVG olarak mı çizeceğini sorar.',
   'img.picturesNoteServer':
     '“Bana sor”: asistan her sohbette bir kez, görsel mi oluşturacağını (sunucunuz yapar) yoksa SVG olarak mı çizeceğini sorar.',
+  'img.picturesNoteGateway':
+    'Bana sor: asistan her sohbette bir kez, görsel mi üretsin (ağ geçidiniz yapar, ücretini Cloudflare alır) yoksa SVG olarak mı çizsin diye sorar.',
   'img.picturesNoteDevice':
     '“Bana sor”: asistan her sohbette bir kez, görsel mi oluşturacağını (bu cihazda, ücretsiz yapılır) yoksa SVG olarak mı çizeceğini sorar.',
   'img.deviceNote':
@@ -398,7 +436,7 @@ const tr: Catalog = {
   'voice.lead': 'Yazmak yerine konuşun ve yanıtları dinleyin.',
   'voice.stt': 'Konuşmadan metne',
   'voice.sttNone':
-    'Sağlayıcılarınızdan hiçbiri burada konuşmayı metne çevirmiyor (Google, OpenAI ve OpenRouter çeviriyor).',
+    'Sağlayıcılarınızdan hiçbiri burada konuşmayı metne çevirmiyor (Google, OpenAI, OpenRouter ve Cloudflare AI Gateway çeviriyor).',
   'voice.sttModel': 'Konuşmadan metne modeli',
   'voice.sttSends':
     'Kayıt, yalnızca mikrofonu kullandığınızda anahtarınızla {provider} sağlayıcısına gider. Sesli mesaj olarak göndermediğiniz sürece bu cihazda saklanmaz.',
@@ -436,6 +474,14 @@ const tr: Catalog = {
   'voice.readSends':
     'Dinle’ye her bastığınızda yanıtın metni anahtarınızla {provider} sağlayıcısına gider.',
   'voice.readSendsServer': 'Dinle’ye her bastığınızda yanıtın metni sunucunuza ({provider}) gider.',
+  'voice.readSendsGateway':
+    'Dinle’ye her bastığınızda yanıtın metni Cloudflare AI Gateway’inizden geçer.',
+  'voice.sttSendsGateway':
+    'Kayıt, yalnızca mikrofonu kullandığınızda Cloudflare AI Gateway’inizden geçer. Sesli mesaj olarak göndermediğiniz sürece bu cihazda saklanmaz.',
+  'voice.sttCostCloudflare':
+    'Workers AI ses dakikası başına ücretlendirir: yaklaşık $0.0005 (whisper-large-v3-turbo).',
+  'voice.ttsCostCloudflare':
+    'Workers AI okunan metne göre ücretlendirir: bin karakter başına $0.015 (aura-1) ya da $0.030 (aura-2).',
   'voice.ttsModel': 'Metinden konuşmaya modeli',
   'voice.ttsCostOpenai':
     'OpenAI okunan metin için ücret alır: dakikada yaklaşık $0.015 (gpt-4o-mini-tts), milyon karakter başına $15 (tts-1).',

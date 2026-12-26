@@ -25,6 +25,8 @@ export const en = {
   'prov.deepseek': 'DeepSeek models.',
   'prov.qwen': 'Qwen models from Alibaba Cloud.',
   'prov.kimi': 'Kimi models from Moonshot AI.',
+  'prov.cloudflareGateway':
+    'Your Cloudflare AI Gateway: the models of many vendors through one address, with pictures and speech from Workers AI.',
   'prov.local':
     'Your own OpenAI-compatible servers - Ollama, LM Studio, llama.cpp, vLLM, LocalAI, a gateway: one or several, for chat, pictures or speech. Usually no key; on this computer, nothing leaves it.',
   'prov.localName': 'Your server (OpenAI-compatible)',
@@ -85,6 +87,24 @@ export const en = {
   'key.headers': 'Extra headers (optional)',
   'key.headersHint':
     'Sent to this server’s address only - for example CF-Access-Client-Id and CF-Access-Client-Secret for a gateway behind Cloudflare Access. Such a gateway must also allow this site’s origin in its CORS settings.',
+  'cfg.address': 'Gateway address',
+  'cfg.addressHint':
+    'Your gateway’s address on your own domain, for example https://ai.example.com - with or without /compat.',
+  'cfg.token': 'Gateway token (optional)',
+  'cfg.tokenHint':
+    'Only for an authenticated gateway: AI Gateway → your gateway → Settings → Authenticated Gateway → Create token. Sent as cf-aig-authorization.',
+  'cfg.accessId': 'Cloudflare Access: Client ID (optional)',
+  'cfg.accessIdHint':
+    'Only for a gateway behind Cloudflare Access: Zero Trust → Access controls → Service credentials → Service Tokens.',
+  'cfg.accessSecret': 'Cloudflare Access: Client Secret (optional)',
+  'cfg.accessSecretHint':
+    'Shown once, when the service token is made. Fill in both Access fields, or neither.',
+  'cfg.imageModel': 'Picture model (optional)',
+  'cfg.imageModelHint':
+    'A Workers AI model id, for example @cf/black-forest-labs/flux-1-schnell. The gateway’s list names no picture model, so a few known ones are offered anyway.',
+  'cfg.help':
+    'Use a gateway on your own domain (AI Gateway → your gateway → Domains) that allows {origin}. A browser cannot call gateway.ai.cloudflare.com: it does not let another site read its answers.',
+  'cfg.docs': 'Cloudflare AI Gateway documentation',
   'region.international': 'International',
   'region.singapore': 'International (Singapore)',
   'region.china': 'China',
@@ -164,6 +184,18 @@ export const en = {
   'err.localWindow': 'The context window is a number of tokens, from 2,048 up.',
   'err.localNoModels':
     'The server answers, but lists no model to use - no chat, image or speech model. Pull or load one on it first (for example ollama pull llama3.2).',
+  'err.cfAccessPair':
+    'Cloudflare Access needs both the Client ID and the Client Secret. Fill in both, or leave both empty.',
+  'err.cfHost':
+    'A browser cannot call gateway.ai.cloudflare.com: it does not let {origin} read its answers (CORS). Use a gateway on your own domain (AI Gateway → your gateway → Domains).',
+  'err.cfCors':
+    'The gateway at {url} answered but refused this page (CORS). It must allow {origin}. Behind Cloudflare Access, check the Client ID and the Client Secret too.',
+  'err.cfUnreachable':
+    'Nothing answered at {url}. Check the gateway’s address and your connection.',
+  'err.cfRefused':
+    'The gateway refused access ({status}). Check the gateway token, and the Client ID and Client Secret of Cloudflare Access.',
+  'err.cfUrlInvalid': 'This is not a gateway address. Enter one like https://ai.example.com.',
+  'err.cfModel': 'The picture model is a Workers AI id, like @cf/black-forest-labs/flux-1-schnell.',
   'err.serverSaid': '{server} answered with an error ({status}): “{message}”',
   'err.localRun':
     'Your server did not answer. Check that it is still running and accepts this page (Settings → Providers).',
@@ -241,6 +273,7 @@ export const en = {
   'use.other': 'No group',
   'use.count': '{used} of {total}',
   'use.named': 'Set in the server’s settings',
+  'use.pinned': 'Always in use: for pictures and speech',
   'unavail.message': '{model} ({tier}) is not available with this key.',
   'unavail.noBalance': '{model} ({tier}): the balance of the {provider} account is used up.',
   'unavail.refused': '{model} ({tier}): {provider} did not accept the key.',
@@ -347,13 +380,15 @@ export const en = {
     'The assistant can make pictures with an image model of a connected provider (each picture paid for with your key), of your own server, or on this device.',
   'img.leadServer':
     'The assistant makes pictures with an image model of your server, {server}. It runs there: no provider bills a key of yours for it.',
+  'img.leadGateway':
+    'The assistant makes pictures with a Workers AI image model through your Cloudflare AI Gateway. Cloudflare bills it to your account.',
   'img.leadDevice':
     'The assistant makes pictures with {model} on this device. It runs here: free, and offline once the model is downloaded.',
   'img.off': 'Off',
   'img.model': 'Image model',
   'img.auto': 'Automatic: {model}',
   'img.none':
-    'None of the connected providers can make images here. Google AI, OpenAI and OpenRouter can.',
+    'None of the connected providers can make images here. Google AI, OpenAI, OpenRouter and Cloudflare AI Gateway can.',
   'img.noModel': 'This {provider} key lists no image model.',
   'img.pictures': 'When I ask for a picture',
   'img.picturesAsk': 'Ask me',
@@ -363,6 +398,8 @@ export const en = {
     'Ask me: once per chat, the assistant asks whether to generate an image (it uses this key’s image quota) or to draw it as SVG.',
   'img.picturesNoteServer':
     'Ask me: once per chat, the assistant asks whether to generate an image (your server makes it) or to draw it as SVG.',
+  'img.picturesNoteGateway':
+    'Ask me: once per chat, the assistant asks whether to generate an image (your gateway makes it, Cloudflare bills it) or to draw it as SVG.',
   'img.picturesNoteDevice':
     'Ask me: once per chat, the assistant asks whether to generate an image (made on this device, free) or to draw it as SVG.',
   'img.deviceNote':
@@ -422,7 +459,7 @@ export const en = {
   'voice.lead': 'Speak instead of typing, and listen to the answers.',
   'voice.stt': 'Speech to text',
   'voice.sttNone':
-    'None of your providers turns speech into text here (Google, OpenAI and OpenRouter do).',
+    'None of your providers turns speech into text here (Google, OpenAI, OpenRouter and Cloudflare AI Gateway do).',
   'voice.sttModel': 'Speech-to-text model',
   'voice.sttSends':
     'A recording goes to {provider} with your key, only when you use the microphone. It is not kept on this device unless you send it as a voice message.',
@@ -462,6 +499,14 @@ export const en = {
     "The answer's text goes to {provider} with your key each time you press Listen.",
   'voice.readSendsServer':
     "The answer's text goes to your server, {provider}, each time you press Listen.",
+  'voice.readSendsGateway':
+    'The answer’s text goes through your Cloudflare AI Gateway each time you press Listen.',
+  'voice.sttSendsGateway':
+    'A recording goes through your Cloudflare AI Gateway, only when you use the microphone. It is not kept on this device unless you send it as a voice message.',
+  'voice.sttCostCloudflare':
+    'Workers AI bills by the minute of audio: about $0.0005 (whisper-large-v3-turbo).',
+  'voice.ttsCostCloudflare':
+    'Workers AI bills by the text read: $0.015 (aura-1) or $0.030 (aura-2) per thousand characters.',
   'voice.ttsModel': 'Text-to-speech model',
   'voice.ttsCostOpenai':
     'OpenAI bills by the text read: about $0.015 a minute (gpt-4o-mini-tts), $15 per million characters (tts-1).',

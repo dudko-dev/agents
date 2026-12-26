@@ -39,6 +39,7 @@ export interface ProviderDef {
     | 'prov.qwen'
     | 'prov.kimi'
     | 'prov.local'
+    | 'prov.cloudflareGateway'
     | 'prov.webllm'
   /** Where a person gets a key. */
   keyUrl: string
@@ -53,9 +54,15 @@ export interface ProviderDef {
   /**
    * The key form's extras: `test` - a "Test connection" button that lists the models and stores
    * nothing; `help` - which help it shows in place of "Where to get a key" (the local server's:
-   * how to start each server and allow this page). Absent: the plain key form.
+   * how to start each server and allow this page; the gateway's: which address a browser can
+   * call); `shownAddress` - the address as the app will use it, which "Test connection" names.
+   * Absent: the plain key form.
    */
-  form?: { test: true; help: 'local' }
+  form?: {
+    test: true
+    help: 'local' | 'gateway'
+    shownAddress: (credential: Credential) => string
+  }
   capabilities: ProviderCapabilities
   /**
    * Read the models with the credential - which is how the key is checked. Its code (and zod) is
