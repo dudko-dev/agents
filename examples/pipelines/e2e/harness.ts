@@ -96,7 +96,7 @@ export const startExecutor = async (
   child.stdout!.on('data', onData)
   child.stderr!.on('data', onData)
   const kill = async (): Promise<void> => {
-    if (child.exitCode !== null) return
+    if (child.exitCode !== null || child.signalCode !== null) return
     const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()))
     try {
       process.kill(-child.pid!, 'SIGKILL')

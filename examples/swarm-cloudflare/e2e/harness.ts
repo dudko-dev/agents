@@ -133,12 +133,19 @@ export const startDev = async (vars: Record<string, string>, persist: string): P
     const res = await fetch(`${base}/healthz`).catch(() => undefined)
     return res?.status === 200 || undefined
   })
+  // A Worker that dies by itself says so at once: a test then only sees its requests fail.
+  let killed = false
+  child.once('exit', (code, signal) => {
+    if (!killed) process.stderr.write(`wrangler dev died (${signal ?? code}):\n${out}\n`)
+  })
   return {
     base,
     child,
     output: () => out,
     kill: async () => {
-      if (child.exitCode !== null) return
+      killed = true
+      // Ended by a signal it has a `signalCode` and no `exitCode`, and its `exit` is already past.
+      if (child.exitCode !== null || child.signalCode !== null) return
       const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()))
       try {
         process.kill(-child.pid!, 'SIGKILL')
