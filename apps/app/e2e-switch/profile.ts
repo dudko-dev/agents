@@ -185,6 +185,12 @@ const still = (text: string) =>
 
 const SCREENS = ['Providers', 'Models', 'Skills', 'MCP servers', 'Memory', 'Voice']
 
+/**
+ * Providers added since the releases before the switch: they have no row in those builds, so it is
+ * hidden where the screens of the two are compared.
+ */
+const ADDED_SINCE = ['cloudflare-gateway']
+
 /** The chat of the list with `title`, opened; the open chat's own row is disabled. */
 export const openChat = async (page: Page, title: string) => {
   const row = page.locator('.awr-history__title').filter({ hasText: title })
@@ -227,6 +233,11 @@ export const screens = async (page: Page) => {
   for (const tab of SCREENS) {
     await page.getByRole('tab', { name: tab }).click()
     await page.waitForTimeout(700)
+    if (tab === 'Providers')
+      for (const id of ADDED_SINCE)
+        await page
+          .locator(`[data-provider="${id}"]`)
+          .evaluateAll((rows) => rows.forEach((r) => ((r as HTMLElement).style.display = 'none')))
     out[`settings ${tab}`] = still(await page.getByRole('tabpanel').innerText())
   }
   await page.getByRole('tab', { name: 'App and data' }).click()
