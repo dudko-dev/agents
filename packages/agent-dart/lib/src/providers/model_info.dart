@@ -56,6 +56,7 @@ class ModelInfo {
     this.image = false,
     this.imageEdits = false,
     this.speech = false,
+    this.named = false,
     this.vision,
     this.audio = false,
     this.audioPrice,
@@ -97,6 +98,10 @@ class ModelInfo {
   /// An image model that also takes reference pictures (a server, on the person's word).
   final bool imageEdits;
 
+  /// The person named it in their server's form (its image or speech model): a pick of theirs,
+  /// in use whatever their choice of the server's models says.
+  final bool named;
+
   /// It reads text aloud (a server's).
   final bool speech;
 
@@ -123,6 +128,7 @@ class ModelInfo {
     image: image,
     imageEdits: imageEdits,
     speech: speech,
+    named: named,
     vision: vision ?? this.vision,
     audio: audio,
     audioPrice: audioPrice,
@@ -142,6 +148,7 @@ class ModelInfo {
     if (image) 'image': true,
     if (imageEdits) 'imageEdits': true,
     if (speech) 'speech': true,
+    if (named) 'named': true,
     if (vision != null) 'vision': vision,
     if (audio) 'audio': true,
     if (audioPrice != null) 'audioPrice': audioPrice,
@@ -171,6 +178,7 @@ class ModelInfo {
       image: json['image'] == true,
       imageEdits: json['imageEdits'] == true,
       speech: json['speech'] == true,
+      named: json['named'] == true,
       vision: json['vision'] is bool ? json['vision'] as bool : null,
       audio: json['audio'] == true,
       audioPrice: json['audioPrice'] is num ? json['audioPrice'] as num : null,
