@@ -154,6 +154,37 @@ void main() {
     expect(userOf(server.requests.single), contains('There is no separate plan'));
   });
 
+  test('a step whose call failed is the run’s error, never an answer that quotes it', () async {
+    server = await startLocalOpenAI(
+      (req) => stageOf(req) == 'planner'
+          ? ScriptedReply(text: plan(['Do it'], 'x'))
+          : const ScriptedReply(status: 400, text: 'refused'),
+    );
+    for (final (planning, synthesize) in [(false, false), (false, 'auto'), (true, true)]) {
+      final memory = MemoryStore();
+      final agent = await createAgent(
+        AgentConfig(
+          model: spec(server),
+          planning: planning,
+          synthesize: synthesize,
+          memory: memory,
+          logLevel: 'silent',
+        ),
+      );
+      final events = <AgentEvent>[];
+      final result = await agent.run('Hello', RunOptions(onEvent: events.add));
+      expect(result.finalText, contains('refused'), reason: '$synthesize');
+      expect(events.whereType<FinalEvent>(), isEmpty, reason: '$synthesize');
+      expect(
+        events.whereType<ErrorEvent>().where((e) => e.phase == 'run'),
+        hasLength(1),
+        reason: '$synthesize',
+      );
+      final kept = [for (final m in await memory.load('default')) '${m.toJson()}'].join();
+      expect(kept, isNot(contains('refused')), reason: 'not kept as something the agent said');
+    }
+  });
+
   test('a planner that writes nothing is a no-plan error, never an empty plan', () async {
     server = await startLocalOpenAI((req) => const ScriptedReply(text: ''));
     final agent = await createAgent(
