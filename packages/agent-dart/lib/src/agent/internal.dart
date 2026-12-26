@@ -281,8 +281,28 @@ String? capNotice(AgentContext ctx, ThinkingStage stage, String? finishReason) =
     outputCapNotice(ctx.raw, stage, _capWindow(ctx, stage), finishReason);
 
 /// True when a DEFAULT cap cut the call off while the model reasoned (`cutWhileReasoning`).
-bool cutWhileReasoning(AgentContext ctx, ThinkingStage stage, String? finishReason, Usage? usage) =>
-    observeReasoning(ctx.raw, stage, _capWindow(ctx, stage), finishReason, usage?.reasoningTokens);
+/// [reasoned] as in [observeReasoning].
+bool cutWhileReasoning(
+  AgentContext ctx,
+  ThinkingStage stage,
+  String? finishReason,
+  Usage? usage, [
+  bool reasoned = false,
+]) => observeReasoning(
+  ctx.raw,
+  stage,
+  _capWindow(ctx, stage),
+  finishReason,
+  usage?.reasoningTokens,
+  reasoned,
+);
+
+/// The answer carried reasoning text, or came back empty.
+bool _reasoned(Object? result) => switch (result) {
+  GenerateResult(:final text, :final reasoning) ||
+  StructuredResult(:final text, :final reasoning) => reasoning.isNotEmpty || text.trim().isEmpty,
+  _ => false,
+};
 
 /// A structured stage whose JSON was cut by the cap: the reason added to the error's message.
 Object withCapHint(AgentContext ctx, ThinkingStage stage, Object err) {
@@ -317,12 +337,14 @@ Future<T> withReasoningRoom<T>(
   } on NoObjectGeneratedError catch (err) {
     if (ctx.aborted) rethrow;
     withCapHint(ctx, stage, err);
-    if (!cutWhileReasoning(ctx, stage, err.finishReason, err.usage)) rethrow;
+    // A cut call that produced no text reasoned, whatever its usage says (`observeReasoning`).
+    final reasoned = err.reasoned || (err.text?.trim().isEmpty ?? true);
+    if (!cutWhileReasoning(ctx, stage, err.finishReason, err.usage, reasoned)) rethrow;
     return again(err.message, err.usage);
   }
   final m = meta(first);
   final notice = capNotice(ctx, stage, m.finishReason);
-  if (!cutWhileReasoning(ctx, stage, m.finishReason, m.usage)) return first;
+  if (!cutWhileReasoning(ctx, stage, m.finishReason, m.usage, _reasoned(first))) return first;
   return again(notice ?? "[$stage] the model's output was cut off", m.usage);
 }
 

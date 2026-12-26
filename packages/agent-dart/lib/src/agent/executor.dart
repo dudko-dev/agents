@@ -138,7 +138,6 @@ Future<StepOutcome> executeStep(
       : parts.prompt;
   final inFlight = <({String name, Object? input})>[];
   final deadline = deadlineSignal(ctx.clock, ctx.signal, ctx.config.chatTimeoutMs);
-  final call = stageCall(ctx, 'executor', parts.system);
   final compaction = ctx.config.compaction;
   // media.viewGenerated: the pictures generate_image makes in this step are shown to its model
   // once, when it reads pictures (and its adapter carries them in a tool result). Native tool
@@ -155,86 +154,123 @@ Future<StepOutcome> executeStep(
           pictures.readsImages(ctx.executorModel),
         );
   }
+  // One call of the step, with the stage's settings as they are when it is made.
+  Future<ToolLoopResult> once() async {
+    final call = stageCall(ctx, 'executor', parts.system);
+    try {
+      return await runToolLoop(
+        ctx.executorModel,
+        ToolLoopOptions(
+          mode: ctx.executorMode,
+          system: call.system,
+          cacheSystem: call.cacheSystem,
+          reasoning: call.reasoning,
+          providerOptions: call.providerOptions,
+          maxOutputTokens: call.maxOutputTokens,
+          prompt: promptFor(ctx, prompt).prompt,
+          messages: promptFor(ctx, prompt).messages,
+          tools: ctx.tools,
+          // In search mode the active set grows while the step runs.
+          activeTools: searchMode
+              ? () => {...?initial, ...?ctx.discovered?.call()}.toList()
+              : () => initial,
+          describeTools: (names) => _catalogFor(ctx, names),
+          maxSteps: ctx.config.maxStepsPerTask,
+          shouldStop: ctx.overBudget,
+          takeUpdates: ctx.takeRoundUpdates,
+          pictures: pictures != null && pictures.desk.open ? pictures.desk : null,
+          temperature: ctx.config.temperature,
+          abortSignal: deadline.signal,
+          clearToolResults: compaction.clearToolResultsAfterTokens > 0
+              ? ToolResultClearing(
+                  triggerTokens: compaction.clearToolResultsAfterTokens,
+                  keep: compaction.keepToolResults,
+                )
+              : null,
+          callbacks: ToolLoopCallbacks(
+            onThinkingDropped: (info) => ctx.log.info(
+              "dropped the signed thinking of ${info.messages} earlier message(s): the step's history was edited before them",
+            ),
+            onToolResultsCleared: (info) {
+              ctx.log.info("cleared ${info.cleared} stale tool result(s) from the step's context");
+              ctx.emit(
+                ContextCompactedEvent(
+                  scope: 'tool-results',
+                  beforeTokens: info.beforeTokens,
+                  afterTokens: info.afterTokens,
+                ),
+              );
+            },
+            onTextDelta: (d) => ctx.emit(StepTextDeltaEvent(step, d)),
+            onReasoningDelta: (d) => ctx.emit(StepReasoningDeltaEvent(step, d)),
+            onToolCall: (name, input) {
+              ctx.log.info('tool call: $name', input);
+              ctx.emit(StepToolCallEvent(step, name, input));
+              if (attempt!.calls != null) inFlight.add((name: name, input: input));
+            },
+            onToolResult: (name, output, ok) {
+              ctx.log.debug(
+                'tool result: $name ${ok ? 'ok' : 'FAILED'}',
+                toolResultForLog(name, output),
+              );
+              ctx.emit(StepToolResultEvent(step, name, output, ok));
+              final calls = attempt!.calls;
+              if (calls != null) {
+                final at = inFlight.indexWhere((c) => c.name == name);
+                final input = at >= 0 ? inFlight.removeAt(at).input : null;
+                calls.add(ToolCall(name: name, input: input, output: output, ok: ok));
+              }
+            },
+          ),
+        ),
+      );
+    } catch (err) {
+      throw imageRefusal(ctx, err, ctx.executorModel) ??
+          contextOverflowOf(err, ctx.executorModel) ??
+          err;
+    }
+  }
+
   ToolLoopResult loop;
   try {
-    loop = await runToolLoop(
-      ctx.executorModel,
-      ToolLoopOptions(
-        mode: ctx.executorMode,
-        system: call.system,
-        cacheSystem: call.cacheSystem,
-        reasoning: call.reasoning,
-        providerOptions: call.providerOptions,
-        maxOutputTokens: call.maxOutputTokens,
-        prompt: promptFor(ctx, prompt).prompt,
-        messages: promptFor(ctx, prompt).messages,
-        tools: ctx.tools,
-        // In search mode the active set grows while the step runs.
-        activeTools: searchMode
-            ? () => {...?initial, ...?ctx.discovered?.call()}.toList()
-            : () => initial,
-        describeTools: (names) => _catalogFor(ctx, names),
-        maxSteps: ctx.config.maxStepsPerTask,
-        shouldStop: ctx.overBudget,
-        takeUpdates: ctx.takeRoundUpdates,
-        pictures: pictures != null && pictures.desk.open ? pictures.desk : null,
-        temperature: ctx.config.temperature,
-        abortSignal: deadline.signal,
-        clearToolResults: compaction.clearToolResultsAfterTokens > 0
-            ? ToolResultClearing(
-                triggerTokens: compaction.clearToolResultsAfterTokens,
-                keep: compaction.keepToolResults,
-              )
-            : null,
-        callbacks: ToolLoopCallbacks(
-          onThinkingDropped: (info) => ctx.log.info(
-            "dropped the signed thinking of ${info.messages} earlier message(s): the step's history was edited before them",
-          ),
-          onToolResultsCleared: (info) {
-            ctx.log.info("cleared ${info.cleared} stale tool result(s) from the step's context");
-            ctx.emit(
-              ContextCompactedEvent(
-                scope: 'tool-results',
-                beforeTokens: info.beforeTokens,
-                afterTokens: info.afterTokens,
-              ),
-            );
-          },
-          onTextDelta: (d) => ctx.emit(StepTextDeltaEvent(step, d)),
-          onReasoningDelta: (d) => ctx.emit(StepReasoningDeltaEvent(step, d)),
-          onToolCall: (name, input) {
-            ctx.log.info('tool call: $name', input);
-            ctx.emit(StepToolCallEvent(step, name, input));
-            if (attempt!.calls != null) inFlight.add((name: name, input: input));
-          },
-          onToolResult: (name, output, ok) {
-            ctx.log.debug(
-              'tool result: $name ${ok ? 'ok' : 'FAILED'}',
-              toolResultForLog(name, output),
-            );
-            ctx.emit(StepToolResultEvent(step, name, output, ok));
-            final calls = attempt!.calls;
-            if (calls != null) {
-              final at = inFlight.indexWhere((c) => c.name == name);
-              final input = at >= 0 ? inFlight.removeAt(at).input : null;
-              calls.add(ToolCall(name: name, input: input, output: output, ok: ok));
-            }
-          },
-        ),
-      ),
-    );
-  } catch (err) {
-    throw imageRefusal(ctx, err, ctx.executorModel) ??
-        contextOverflowOf(err, ctx.executorModel) ??
-        err;
+    loop = await once();
+    // A step the output cap cut off is silent otherwise: the text just stops, or a tool call's
+    // arguments (a file body) end mid-JSON and the call never happens.
+    final cut = capNotice(ctx, 'executor', loop.finishReason);
+    if (cut != null) ctx.log.warn(cut);
+    // A model seen to reason here (one that thinks by default) has no default cap from the next
+    // step on: the rule of a stage that thinks. A step whose tools may have run is not repeated;
+    // one the DEFAULT cap cut off before it wrote a word or called a tool did nothing, so it is
+    // made once more, without the cap (`stageCall` leaves it out now).
+    final silent = loop.text.trim().isEmpty && loop.toolCalls.isEmpty;
+    if (cutWhileReasoning(
+          ctx,
+          'executor',
+          loop.finishReason,
+          loop.usage,
+          silent || loop.reasoned,
+        ) &&
+        silent) {
+      final message =
+          "${cut ?? "[executor] the model's output was cut off"} before it wrote anything: repeating the step without the default cap (this stage is not capped for this agent from now on)";
+      ctx.log.warn(message);
+      ctx.emit(RetryEvent(Phase.execute, 1, message));
+      final spent = loop.usage;
+      final again = await once();
+      loop = ToolLoopResult(
+        text: again.text,
+        toolCalls: again.toolCalls,
+        usage: spent + again.usage,
+        stoppedByBudget: again.stoppedByBudget,
+        finishReason: again.finishReason,
+        reasoned: again.reasoned,
+      );
+    }
   } finally {
     deadline.done();
     // Nothing this step made waits for another step: its prompt is built anew.
     if (pictures != null) closeGeneratedPictures(pictures.desk);
   }
-  final cut = capNotice(ctx, 'executor', loop.finishReason);
-  if (cut != null) ctx.log.warn(cut);
-  cutWhileReasoning(ctx, 'executor', loop.finishReason, loop.usage);
   final split = splitBlocker(loop.text);
   final isCut = loop.finishReason == 'length';
   final said = _summaryOf(split.summary, loop.toolCalls.length);

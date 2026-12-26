@@ -39,13 +39,18 @@ final _contextRe = RegExp(
   r'The conversation no longer fits the context window of "([^"]*)"(?: \((\d+) tokens; the window is (\d+)\))?\.',
 );
 final _capDefaultRe = RegExp(
-  r"^\[(planner|synthesizer)\] the model's output was cut off at (\d+) tokens, the default cap for this stage \(a share of the (\d+)-token window\)",
+  r"^\[(planner|synthesizer|executor)\] the model's output was cut off at (\d+) tokens, the default cap for this stage \(a share of the (\d+)-token window\)",
+);
+final _capThinkRe = RegExp(
+  r"^\[(planner|synthesizer|executor)\] the model's output was cut off at (\d+) tokens, the cap for a stage that thinks",
 );
 final _capSetRe = RegExp(
-  r"^\[(planner|synthesizer)\] the model's output was cut off at limits\.perCall\.\w+ \((\d+) tokens\)",
+  r"^\[(planner|synthesizer|executor)\] the model's output was cut off at limits\.perCall\.\w+ \((\d+) tokens\)",
 );
-final _cutRe = RegExp(r"^\[(planner|synthesizer)\] the model's output was cut off");
-final _emptyRe = RegExp(r'^\[(planner|synthesizer)\] the model returned no (?:text|answer)');
+final _cutRe = RegExp(r"^\[(planner|synthesizer|executor)\] the model's output was cut off");
+final _emptyRe = RegExp(
+  r'^\[(planner|synthesizer|executor)\] the model returned no (?:text|answer)',
+);
 
 String _kindOf(String stage) => stage == 'planner' ? 'no-plan' : 'no-answer';
 
@@ -80,6 +85,14 @@ RunErrorInfo? runErrorOf(Object? err) {
       cut: true,
       capTokens: int.parse(byDefault.group(2)!),
       windowTokens: int.parse(byDefault.group(3)!),
+    );
+  }
+  final byThinking = _capThinkRe.firstMatch(text);
+  if (byThinking != null) {
+    return RunErrorInfo(
+      kind: _kindOf(byThinking.group(1)!),
+      cut: true,
+      capTokens: int.parse(byThinking.group(2)!),
     );
   }
   final bySetting = _capSetRe.firstMatch(text);

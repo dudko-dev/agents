@@ -5,6 +5,17 @@
 - **A server on another computer over plain http, where the host may**: `ServerSpec(plainHttp:)`,
   `checkLocalUrl` and `serverBaseUrl` take it (off by default: plain http only at `localhost` /
   `127.0.0.1`). For a native app or a command line; a page's browser blocks such a call anyway.
+- **A thinking model on a server with a small limit of its own gets room to answer.** Some
+  OpenAI-compatible servers answer 256 tokens when asked for no limit and return the reasoning as
+  text, with no count of reasoning tokens.
+  - A call counts as reasoning when reasoning tokens were reported, reasoning text came back or
+    the answer came back empty, so a call the default cap cut off is made again on such servers
+    too.
+  - `limits.whenThinking: 'ceiling'` sends a stage that thinks that stage's largest default cap
+    instead of no limit (`'provider'`, the default); the cut-off notice names it.
+  - A step the default cap cut off before it wrote a word or called a tool is made once more. When
+    every step of a run was cut off with nothing said, the run fails with the cap notice instead of
+    answering "Step produced no output".
 
 ## 0.3.2
 

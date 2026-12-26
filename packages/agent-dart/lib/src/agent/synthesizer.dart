@@ -50,7 +50,14 @@ Future<SynthesizedAnswer> synthesizeAnswer(
   final first = await _streamAnswer(ctx, parts);
   var last = first;
   var usage = first.usage;
-  if (cutWhileReasoning(ctx, 'synthesizer', first.finishReason, first.usage) && !first.shown) {
+  if (cutWhileReasoning(
+        ctx,
+        'synthesizer',
+        first.finishReason,
+        first.usage,
+        first.reasoned || !first.shown,
+      ) &&
+      !first.shown) {
     final message =
         "${first.cut ?? "[synthesizer] the model's output was cut off"} - the model spent ${first.usage.reasoningTokens} of them reasoning: repeating the call without the default cap";
     ctx.log.warn(message);
@@ -74,13 +81,12 @@ Future<SynthesizedAnswer> synthesizeAnswer(
 final _thinkClose = RegExp(r'</think(?:ing)?>', caseSensitive: false);
 final _thinkOpenLead = RegExp(r'^<think(?:ing)?>', caseSensitive: false);
 
-Future<({String text, Usage usage, String? finishReason, String? cut, bool shown})> _streamAnswer(
-  AgentContext ctx,
-  PromptParts parts,
-) async {
+Future<({String text, Usage usage, String? finishReason, String? cut, bool shown, bool reasoned})>
+_streamAnswer(AgentContext ctx, PromptParts parts) async {
   final call = stageCall(ctx, 'synthesizer', parts.system);
   var text = '';
   var shown = false;
+  var reasoned = false;
   void show(String delta) {
     shown = true;
     ctx.emit(FinalTextDeltaEvent(delta));
@@ -102,7 +108,10 @@ Future<({String text, Usage usage, String? finishReason, String? cut, bool shown
     )) {
       switch (part) {
         case ReasoningDeltaPart(text: final t):
-          if (t.isNotEmpty) ctx.emit(FinalReasoningDeltaEvent(t));
+          if (t.isNotEmpty) {
+            reasoned = true;
+            ctx.emit(FinalReasoningDeltaEvent(t));
+          }
         case FinishPart():
           finishReason = part.finishReason;
           usage = part.usage;
@@ -135,5 +144,6 @@ Future<({String text, Usage usage, String? finishReason, String? cut, bool shown
     finishReason: finishReason,
     cut: capNotice(ctx, 'synthesizer', finishReason),
     shown: shown,
+    reasoned: reasoned,
   );
 }

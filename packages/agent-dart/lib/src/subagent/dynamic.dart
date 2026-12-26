@@ -246,6 +246,7 @@ TokenLimits _mergeLimits(TokenLimits? base, TokenLimits over) => TokenLimits(
   maxReasoningTokens: over.maxReasoningTokens ?? base?.maxReasoningTokens,
   maxTotalTokens: over.maxTotalTokens ?? base?.maxTotalTokens,
   perCall: base?.perCall,
+  whenThinking: base?.whenThinking,
 );
 
 /// The `spawn_subagent` tool (`createDynamicSubagentTool`).

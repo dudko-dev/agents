@@ -2324,11 +2324,25 @@ class Agent implements HelperAgent {
       }
       if (isAborted()) return await stop();
 
+      // A note the core adds for the model (a step cut off, or out of time) is not a word of it.
+      String saidOf(String summary) =>
+          summary.replaceFirst(cutStepNote, '').replaceFirst(timedOutStepNote, '').trim();
       final stepWords = [
         for (final r in result.trace)
-          if (r.summary.trim().isNotEmpty && !_stockStep.hasMatch(r.summary.trim()))
-            r.summary.trim(),
+          if (saidOf(r.summary) case final said when said.isNotEmpty && !_stockStep.hasMatch(said))
+            said,
       ];
+      // Every step was cut off before it wrote a word or called a tool: the run has no answer,
+      // and says why - never the note as if the assistant had said it.
+      if (graphRun == null &&
+          result.trace.isNotEmpty &&
+          result.trace.every(
+            (r) => r.toolCalls.isEmpty && r.summary == 'Step produced no output.\n$cutStepNote',
+          )) {
+        throw Exception(
+          capNotice(ctx, 'executor', 'length') ?? "[executor] the model's output was cut off",
+        );
+      }
       final graphText = graphRun?.result?.text;
       var summary = graphText != null && graphText.isNotEmpty
           ? graphText

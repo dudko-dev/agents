@@ -106,11 +106,15 @@ class ToolLoopResult {
     required this.usage,
     this.stoppedByBudget = false,
     this.finishReason,
+    this.reasoned = false,
   });
   final String text;
   final List<ToolCall> toolCalls;
   final Usage usage;
   final bool stoppedByBudget;
+
+  /// True when an answer carried reasoning (text), whether or not the usage counts its tokens.
+  final bool reasoned;
 
   /// How the LAST model call ended.
   final String? finishReason;
@@ -167,6 +171,7 @@ Future<ToolLoopResult> _runNative(
   var usage = Usage.empty;
   var stoppedByBudget = false;
   String? finishReason;
+  var reasoned = false;
   final text = StringBuffer();
   // The active tools of the last round: what an append-only loop keeps offering.
   List<String>? frozenActive;
@@ -255,6 +260,7 @@ Future<ToolLoopResult> _runNative(
           }
         case ReasoningDeltaPart(:final text):
           if (text.isNotEmpty) {
+            reasoned = true;
             reasoning.write(text);
             opts.callbacks.onReasoningDelta?.call(text);
           }
@@ -371,6 +377,7 @@ Future<ToolLoopResult> _runNative(
     usage: usage,
     stoppedByBudget: stoppedByBudget,
     finishReason: finishReason,
+    reasoned: reasoned,
   );
 }
 
@@ -412,6 +419,7 @@ Future<ToolLoopResult> _runPrompted(
   var text = '';
   var stoppedByBudget = false;
   String? finishReason;
+  var reasoned = false;
 
   for (var round = 1; round <= maxRounds; round += 1) {
     if (signal?.aborted == true) break;
@@ -435,6 +443,7 @@ Future<ToolLoopResult> _runPrompted(
     );
     usage = usage + result.usage;
     finishReason = result.finishReason;
+    if (result.reasoning.isNotEmpty) reasoned = true;
     final parsed = parseExecutorResponse(result.text);
     text = parsed.reply;
     if (parsed.reply.contains(blockerToken)) break;
@@ -473,5 +482,6 @@ Future<ToolLoopResult> _runPrompted(
     usage: usage,
     stoppedByBudget: stoppedByBudget,
     finishReason: finishReason,
+    reasoned: reasoned,
   );
 }

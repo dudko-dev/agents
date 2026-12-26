@@ -111,11 +111,15 @@ class NoObjectGeneratedError implements Exception {
     this.text,
     required this.usage,
     required this.finishReason,
+    this.reasoned = false,
   });
   String message;
   final String? text;
   final Usage usage;
   final String finishReason;
+
+  /// The answer carried reasoning text, which the usage may not count.
+  final bool reasoned;
   String get name => 'AI_NoObjectGeneratedError';
   @override
   String toString() => message;
@@ -128,11 +132,13 @@ class StructuredResult {
     required this.text,
     required this.usage,
     required this.finishReason,
+    this.reasoning = '',
   });
   final Map<String, Object?> object;
   final String text;
   final Usage usage;
   final String finishReason;
+  final String reasoning;
 }
 
 /// Structured output constrained to [schema] (a JSON Schema of an object).
@@ -142,12 +148,15 @@ Future<StructuredResult> generateStructured(
   GenerateOptions opts,
 ) async {
   final r = await _bounded(model, opts, JsonResponseFormat(schema: schema));
+  // Read by `withReasoningRoom`: the answer carried reasoning the usage may not count.
+  final reasoned = r.reasoning.isNotEmpty;
   if (r.text.trim().isEmpty) {
     throw NoObjectGeneratedError(
       message: 'No object generated: the model did not return a response.',
       text: r.text,
       usage: r.usage,
       finishReason: r.finishReason,
+      reasoned: reasoned,
     );
   }
   final object = parseJsonObject(r.text.trim());
@@ -157,6 +166,7 @@ Future<StructuredResult> generateStructured(
       text: r.text,
       usage: r.usage,
       finishReason: r.finishReason,
+      reasoned: reasoned,
     );
   }
   final problem = validateJsonSchema(schema, object);
@@ -166,6 +176,7 @@ Future<StructuredResult> generateStructured(
       text: r.text,
       usage: r.usage,
       finishReason: r.finishReason,
+      reasoned: reasoned,
     );
   }
   return StructuredResult(
@@ -173,6 +184,7 @@ Future<StructuredResult> generateStructured(
     text: r.text,
     usage: r.usage,
     finishReason: r.finishReason,
+    reasoning: r.reasoning,
   );
 }
 
