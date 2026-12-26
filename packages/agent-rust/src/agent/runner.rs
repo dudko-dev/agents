@@ -2529,6 +2529,10 @@ impl Run<'_> {
             p.revisions = r.revisions;
         }
         let mut revised = false;
+        // The steps whose model call itself failed (their "words" are the error), and the last
+        // error.
+        let mut erred = 0usize;
+        let mut step_error: Option<Error> = None;
         // The plan is in hand: the run has a record from here on. A resumed run already
         // announced its start (its attempt is on record).
         p.started = true;
@@ -2900,6 +2904,8 @@ impl Run<'_> {
                     if matches!(err, Error::Timeout(_)) {
                         summary = format!("{summary}\n{EXECUTOR__TIMED_OUT_STEP_NOTE}");
                     }
+                    erred += 1;
+                    step_error = Some(err);
                     StepResult {
                         step: step.clone(),
                         summary,
@@ -3158,6 +3164,17 @@ impl Run<'_> {
             }
             (Synthesize::Auto, ..) => direct_only && !step_words.is_empty(),
         };
+        // Every step ended in its model's error and called nothing: the run has no answer. Its
+        // error is the run's, never a `Final` that quotes it as if the assistant had said it.
+        let run_error = step_error.filter(|_| {
+            graph_run.is_none()
+                && erred == result.trace.len()
+                && result.trace.iter().all(|t| t.tool_calls.is_empty())
+        });
+        let run_error = match run_error {
+            Some(err) if own_words_only => return Err(err),
+            other => other,
+        };
         if let Some(journal) = &self.journal {
             journal.start_segment("f");
         }
@@ -3175,12 +3192,17 @@ impl Run<'_> {
                     self.bump(&answer.usage, "synthesize");
                     if !answer.text.is_empty() {
                         summary = answer.text;
+                    } else if let Some(err) = run_error {
+                        return Err(err);
                     } else if let Some(why) = answer.empty {
                         self.ctx.warn(&why);
                     }
                 }
                 Err(err) => {
                     if self.ctx.aborted() {
+                        return Err(err);
+                    }
+                    if let Some(err) = run_error {
                         return Err(err);
                     }
                     self.ctx.warn(&format!(

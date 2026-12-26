@@ -1712,6 +1712,9 @@ class Agent implements HelperAgent {
       var iter = resumed?.iterations ?? 0;
       var revisions = resumed?.revisions ?? 0;
       var revised = false;
+      // The steps whose model call itself failed (their "words" are the error), and the last error.
+      var erred = 0;
+      Object? stepError;
       // The step being executed, until its result is in the trace. A run stopped (or failed)
       // there is recorded as it stood at the step's start - the step still to run, not counted.
       PlanStep? inFlight;
@@ -2106,6 +2109,8 @@ class Agent implements HelperAgent {
           // A model that refuses the attachments can't do any step: end the run.
           if (err is AttachmentsNotSupportedError) rethrow;
           emit(ErrorEvent(phase: 'execute', error: errorMessage(err)));
+          erred += 1;
+          stepError = err;
           final toolCalls = made();
           // The replanner and the answer are told what the step had already changed.
           lost = failedStepNote([
@@ -2341,6 +2346,16 @@ class Agent implements HelperAgent {
                     singleTerminal(graphRun, (graph['definition']! as Map).cast<String, Object?>()))
           : cfg.synthesize == false ||
                 (cfg.synthesize == 'auto' && directOnly && stepWords.isNotEmpty);
+      // Every step ended in its model's error and called nothing: the run has no answer. Its error
+      // is the run's, never a `final` that quotes it as if the assistant had said it.
+      final runError =
+          graphRun == null &&
+              erred > 0 &&
+              erred == result.trace.length &&
+              result.trace.every((r) => r.toolCalls.isEmpty)
+          ? stepError
+          : null;
+      if (runError != null && ownWordsOnly) throw runError;
       if (!ownWordsOnly) {
         deliver('final');
         try {
@@ -2360,10 +2375,15 @@ class Agent implements HelperAgent {
                   ),
           );
           bumpUsage(synth.usage, 'synthesize');
-          if (synth.text.isNotEmpty) summary = synth.text;
+          if (synth.text.isNotEmpty) {
+            summary = synth.text;
+          } else if (runError != null) {
+            throw runError;
+          }
         } catch (err) {
           if (isAborted()) return await stop();
           if (err is AttachmentsNotSupportedError) rethrow;
+          if (runError != null) throw runError;
           // Keep the default.
         }
       }

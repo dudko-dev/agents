@@ -7,8 +7,9 @@ mod common;
 use common::{Reply, Seen, openai_json, openai_text, openai_tool_call, serve_with, system_of};
 use dudko_agent::tools::approval::{ToolApprovalConfig, ToolApprovalMode, ToolRules};
 use dudko_agent::{
-    AgentConfig, EventEnvelope, LearningConfig, MemorySkillStore, ProviderModelSpec, RunOptions,
-    RunResult, Skill, SkillStore, TokenLimits, ToolMode, create_agent, define_tool,
+    AgentConfig, EventEnvelope, LearningConfig, MemorySkillStore, Planning, ProviderModelSpec,
+    RunOptions, RunResult, Skill, SkillStore, Synthesize, TokenLimits, ToolMode, create_agent,
+    define_tool,
 };
 use serde_json::{Value, json};
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -816,4 +817,48 @@ async fn a_broken_stream_is_asked_again_in_a_step_and_in_the_answer_and_said_so(
         .map(|e| e["phase"].as_str().unwrap())
         .collect();
     assert_eq!(retries, ["execute", "synthesize"]);
+}
+
+/// A step whose model call failed is the run's error, never an answer that quotes it.
+#[tokio::test]
+async fn a_refused_step_is_the_runs_error_not_its_answer() {
+    let server = serve_with(|_, _| {
+        Reply::json(
+            400,
+            json!({"error": {"message": "refused", "type": "invalid"}}),
+        )
+    })
+    .await;
+    for synthesize in [Synthesize::Off, Synthesize::Auto, Synthesize::On] {
+        let mut config = AgentConfig::new(
+            ProviderModelSpec::new("openai-compatible", "test-model")
+                .base_url(format!("{}/v1", server.url))
+                .api_key("test"),
+        );
+        config.planning = Planning::Off;
+        config.synthesize = synthesize;
+        let agent = create_agent(config).await.unwrap();
+        let events: Arc<Mutex<Vec<Value>>> = Default::default();
+        let seen = events.clone();
+        let result = agent
+            .run(
+                "Hello",
+                RunOptions {
+                    on_event: Some(Arc::new(move |e: &EventEnvelope| {
+                        seen.lock().unwrap().push(serde_json::to_value(e).unwrap());
+                    })),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        assert!(
+            result.final_text.contains("refused"),
+            "{}",
+            result.final_text
+        );
+        let all = serde_json::to_string(&*events.lock().unwrap()).unwrap();
+        assert!(!all.contains("\"type\":\"final\""), "{all}");
+        assert!(all.contains("\"phase\":\"run\""), "{all}");
+    }
 }
