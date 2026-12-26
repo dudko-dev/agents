@@ -111,7 +111,7 @@
     "vue": ">=3.4"
   },
   "devDependencies": {
-    "@ai-sdk/google": "^4.0.146",
+    "@ai-sdk/google": "^4.0.149",
     "@dudko.dev/agent-web": "workspace:*",
     "@dudko.dev/agent-web-element": "workspace:*",
     "@playwright/test": "^1.66.1",

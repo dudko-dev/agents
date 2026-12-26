@@ -110,7 +110,7 @@
     "@dudko.dev/agent-web": ">=1.2.0"
   },
   "devDependencies": {
-    "@ai-sdk/google": "^4.0.146",
+    "@ai-sdk/google": "^4.0.149",
     "@angular/common": "^22.3.4",
     "@angular/compiler": "^22.3.4",
     "@angular/core": "^22.3.4",
