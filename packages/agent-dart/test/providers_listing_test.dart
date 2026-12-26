@@ -203,6 +203,27 @@ void main() {
       );
       expect(s.requests, isEmpty);
     });
+    test('guard: plain http to another computer only where the host says it may', () async {
+      const lan = 'http://192.168.1.5:11434';
+      expect(checkLocalUrl(lan).problem, 'insecure-host');
+      expect(checkLocalUrl(lan, plainHttp: true).url, '$lan/v1');
+      // The other rules stay.
+      for (final (bad, problem) in [
+        ('ftp://192.168.1.5', 'scheme'),
+        ('http://user:pw@192.168.1.5', 'userinfo'),
+        ('http://192.168.1.5/v1?key=x', 'query'),
+      ]) {
+        expect(checkLocalUrl(bad, plainHttp: true).problem, problem, reason: bad);
+      }
+      final s = Script((r) => json(ollama));
+      final server = ServerSpec(id: 'lan', baseUrl: lan, keyRef: 'lan', plainHttp: true);
+      await listModels(
+        'local:lan',
+        config(s, servers: [server], store: MapCredentialStore({'lan': key})),
+      );
+      expect(s.requests.single.url.toString(), '$lan/v1/models');
+      expect(s.requests.single.headers['authorization'], 'Bearer $key');
+    });
     test('a server that answers with no chat, image or speech model: local-no-models', () async {
       final s = Script(
         (r) => json({

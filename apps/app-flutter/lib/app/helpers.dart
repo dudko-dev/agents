@@ -42,6 +42,12 @@ const providerHandle = {
   'kimi': 'kimi',
 };
 
+/// A provider's handle: the kind's, and for each of the person's servers `local-<its id>` - two
+/// servers never share one (the profile's description names the server by the person's name).
+String handleOf(String provider) => isServerProvider(provider)
+    ? 'local-${serverIdOf(provider)}'
+    : providerHandle[provider] ?? provider;
+
 /// The vendor's own name for its models (`VENDOR`).
 const _vendor = {
   'google': 'Gemini',
@@ -83,7 +89,9 @@ List<HelperProfile> helperProfiles(
   if (own.length < 2) return const [];
   final across = acrossPicks(listings);
   if (across == null) return const [];
-  String vendorOf(String provider) => _vendor[provider] ?? label(provider);
+  String vendorOf(String provider) => isServerProvider(provider)
+      ? 'the person\'s own server "${label(provider)}"'
+      : _vendor[provider] ?? label(provider);
   String on(String provider, ModelInfo model) => '${model.label} (${label(provider)})';
   return [
     HelperProfile(
@@ -102,7 +110,7 @@ List<HelperProfile> helperProfiles(
     ),
     for (final o in own)
       HelperProfile(
-        name: providerHandle[o.provider] ?? o.provider,
+        name: handleOf(o.provider),
         provider: o.provider,
         model: o.picks.smart.model,
         description:

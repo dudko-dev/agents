@@ -400,6 +400,7 @@ class StepList extends StatelessWidget {
     this.subagents = const [],
     this.onStopSubagent,
     this.toolCallBuilder,
+    this.blockedText,
   });
   final List<StepView> steps;
   final bool showToolCalls;
@@ -430,6 +431,10 @@ class StepList extends StatelessWidget {
 
   /// Draw a tool call yourself (`renderToolCall`): the default row is [fallback].
   final Widget Function(BuildContext context, ToolCallView call, Widget fallback)? toolCallBuilder;
+
+  /// What a blocked step says of itself, in the host's words (its summary may be the raw error of
+  /// the model's call). Null: the summary as it is.
+  final String Function(String summary)? blockedText;
 
   @override
   Widget build(BuildContext context) {
@@ -632,7 +637,7 @@ class StepList extends StatelessWidget {
           ),
         ),
       if (s.blocked && (s.summary ?? '').isNotEmpty)
-        inset(Text(s.summary!, style: t.text(color: t.danger))),
+        inset(Text(blockedText?.call(s.summary!) ?? s.summary!, style: t.text(color: t.danger))),
       if (showReplanFailed && s.replanFailed != null)
         inset(
           Tooltip(

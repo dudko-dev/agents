@@ -32,7 +32,11 @@ const _maxUrl = 500;
 /// The base URL of a server, checked (`checkLocalUrl`): http(s) only; plain http only to
 /// `localhost` / `127.0.0.1`; no user name or password, query or fragment; no path → `/v1`; a
 /// pasted endpoint (`…/v1/models`, `…/chat/completions`) cut back to its base.
-LocalUrlCheck checkLocalUrl(String raw) {
+///
+/// [plainHttp]: plain http to any host, the key and the chat unencrypted on the way. For a host
+/// whose platform may make such a call to a server on the person's own network (an app on a
+/// device, a command line); never for a page, where the browser blocks it (mixed content).
+LocalUrlCheck checkLocalUrl(String raw, {bool plainHttp = false}) {
   LocalUrlCheck no(String problem) => (ok: false, url: null, problem: problem);
   final text = raw.trim();
   if (text.isEmpty || text.length > _maxUrl) return no('invalid');
@@ -52,7 +56,9 @@ LocalUrlCheck checkLocalUrl(String raw) {
   if (url.hasQuery || url.hasFragment || text.contains('?') || text.contains('#')) {
     return no('query');
   }
-  if (url.scheme == 'http' && !data.loopbackHosts.contains(url.host)) return no('insecure-host');
+  if (!plainHttp && url.scheme == 'http' && !data.loopbackHosts.contains(url.host)) {
+    return no('insecure-host');
+  }
   final given = url.path.replaceAll(_trailingSlashes, '');
   final path = given.isNotEmpty
       ? given.replaceAll(_endpoint, '').replaceAll(_trailingSlashes, '')
@@ -69,8 +75,8 @@ const _urlCodes = {
 };
 
 /// The checked base URL, or a [ProviderError] with its reason (`localBaseUrlOf`).
-String serverBaseUrl(String raw) {
-  final c = checkLocalUrl(raw);
+String serverBaseUrl(String raw, {bool plainHttp = false}) {
+  final c = checkLocalUrl(raw, plainHttp: plainHttp);
   if (!c.ok) throw ProviderError(_urlCodes[c.problem]!);
   return c.url!;
 }
@@ -176,6 +182,7 @@ class ServerSpec {
     this.imageModel,
     this.imageEdits = false,
     this.speechModel,
+    this.plainHttp = false,
   }) : name = cleanServerName(name ?? '').isEmpty ? id : cleanServerName(name!) {
     if (!data.serverIdPattern.hasMatch(id)) {
       throw ArgumentError.value(id, 'id', 'a server id is 1-24 lowercase letters and digits');
@@ -217,11 +224,14 @@ class ServerSpec {
   /// The model that reads aloud (else found by its id).
   final String? speechModel;
 
+  /// The host may call it over plain http at any address ([checkLocalUrl]).
+  final bool plainHttp;
+
   /// `local:<id>`.
   String get provider => serverProvider(id);
 
   /// The base URL, checked: a [ProviderError] (`local-url-*`) when it breaks a rule.
-  String get checkedBaseUrl => serverBaseUrl(baseUrl);
+  String get checkedBaseUrl => serverBaseUrl(baseUrl, plainHttp: plainHttp);
 
   /// The app's credential fields (`baseUrl`, `tools`: `native`, `images`: `yes`, `window`,
   /// `imageModel`, `imageEdits`: `yes`, `speechModel`) as a spec - anything but `native` / `yes`

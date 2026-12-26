@@ -52,6 +52,8 @@ const pl: Catalog = {
   'key.regionHint': 'Klucz działa tylko w regionie, w którym został utworzony.',
   'key.baseUrl': 'Adres serwera',
   'key.baseUrlHint': 'Jego adres zgodny z OpenAI. Zwykłe http tylko na localhost lub 127.0.0.1.',
+  'key.baseUrlHintApp': 'Jego adres zgodny z OpenAI.',
+  'key.plainHttp': 'Zwykłe http: klucz i czat są przesyłane przez tę sieć bez szyfrowania.',
   'key.apiKeyOptional': 'Klucz API (opcjonalnie)',
   'key.apiKeyOptionalHint': 'Tylko jeśli serwer go wymaga. Jest wysyłany wyłącznie na ten adres.',
   'key.window': 'Okno kontekstu (tokeny)',

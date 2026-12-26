@@ -137,12 +137,13 @@ test('guard: what is deployed has a budget - no debug symbols, every file far un
   // its page module, loaded when that connect screen first opens) - about 69.7 MB locally, 73.2 MB
   // in CI's build. The budget
   // leaves room for the next on-device stage, not for drift.
-  // Cloudflare's limit is 25 MiB a file; the app's own code is ~5 MB of wasm.
+  // Cloudflare's limit is 25 MiB a file. The app's own code is main.dart.wasm: 7.99 MiB before
+  // several servers of the person's own, 8.05 MiB with them.
   assert.ok(total < 76 * 2 ** 20, `/app-flutter/ is ${(total / 2 ** 20).toFixed(1)} MB`)
   for (const [name, size] of sizes)
     assert.ok(size < 12 * 2 ** 20, `${name} is ${(size / 2 ** 20).toFixed(1)} MB`)
   const wasm = statSync(join(here, 'main.dart.wasm')).size
-  assert.ok(wasm < 8 * 2 ** 20, `main.dart.wasm is ${(wasm / 2 ** 20).toFixed(1)} MB`)
+  assert.ok(wasm < 9 * 2 ** 20, `main.dart.wasm is ${(wasm / 2 ** 20).toFixed(1)} MB`)
 })
 
 const headers = read('apps/site/public/_headers')

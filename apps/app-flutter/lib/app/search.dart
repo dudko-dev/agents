@@ -525,6 +525,7 @@ bool isModelUnavailable(String provider, FailedCall call) {
   final e = _errorOf(call.body);
   final s = call.status;
   String str(Object? v) => v is String ? v : '';
+  if (isServerProvider(provider)) return _serverModelUnavailable(e, call);
   switch (provider) {
     case 'google':
       final details = e?['details'] is List ? (e!['details']! as List).map(_record).toList() : [];
@@ -575,6 +576,25 @@ bool isModelUnavailable(String provider, FailedCall call) {
       return [e?['code'], e?['type']].any((w) => w is String && codes.contains(w));
   }
   return false;
+}
+
+/// A server's (`local.ts`' `isUnavailable`): Cloudflare AI Gateway's refusals of a model it
+/// lists and does not serve - no such provider (2008), not a chat model (2020), no key of that
+/// vendor (2049), and Workers AI's own behind it: no such model (5007), a model taken out of
+/// service (5028) -, else a 400 or 404 that says the model is not there.
+bool _serverModelUnavailable(Map<String, Object?>? error, FailedCall call) {
+  final raw = call.body;
+  final top = _record(raw is List && raw.isNotEmpty ? raw.first : raw);
+  final code = int.tryParse('${top['internalCode']}');
+  if (top['name'] == 'AiGatewayError' && const {2008, 2020, 2049}.contains(code)) return true;
+  if (top['name'] == 'AiError' && const {5007, 5028}.contains(code)) return true;
+  if (call.status != 404 && call.status != 400) return false;
+  final words = [error?['code'], error?['type'], error?['message'], top['error'], top['message']];
+  final missing = RegExp(
+    'model_not_found|model .*not found|does not exist|no model',
+    caseSensitive: false,
+  );
+  return words.any((w) => w is String && missing.hasMatch(w));
 }
 
 bool _noBalance(String provider, FailedCall call) {

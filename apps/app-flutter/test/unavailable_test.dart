@@ -6,6 +6,7 @@ import 'dart:convert';
 
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_app/app/helpers.dart';
+import 'package:dudko_agent_app/app/search.dart' show isModelUnavailable;
 import 'package:dudko_agent_app/app/unavailable.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -48,6 +49,53 @@ void main() {
     final broken = http.Request('POST', Uri.parse('https://api.openai.com/v1/chat/completions'))
       ..body = 'not json';
     expect(modelOfRequest(broken), isNull);
+  });
+
+  test("a person's server: a gateway's refusals of a model it lists, and no others", () {
+    bool gone(int status, Object? body) =>
+        isModelUnavailable('local:gw1', (status: status, body: body));
+    Map<String, Object?> gateway(int code, {int status = 400}) => {
+      'success': false,
+      'error': [
+        {'code': code, 'message': 'x'},
+      ],
+      'name': 'AiGatewayError',
+      'httpCode': status,
+      'internalCode': code,
+      'message': 'x',
+    };
+    Map<String, Object?> workers(int code, int status) => {
+      'name': 'AiError',
+      'internalCode': code,
+      'httpCode': status,
+      'message': 'x',
+    };
+    expect(gone(400, gateway(2008)), isTrue);
+    expect(gone(501, gateway(2020, status: 501)), isTrue);
+    expect(gone(403, gateway(2049, status: 403)), isTrue);
+    expect(gone(410, workers(5028, 410)), isTrue);
+    expect(gone(400, workers(5007, 400)), isTrue);
+    expect(
+      gone(404, {
+        'error': {'message': 'model "a/b/c" not found, try pulling it first'},
+      }),
+      isTrue,
+    );
+    // Anything else is a failed run, not a model to set aside.
+    expect(gone(400, gateway(2001)), isFalse);
+    expect(gone(500, workers(3001, 500)), isFalse);
+    expect(
+      gone(403, {
+        'error': {'message': 'Forbidden'},
+      }),
+      isFalse,
+    );
+    expect(
+      gone(400, {
+        'error': {'message': 'max_tokens is too large'},
+      }),
+      isFalse,
+    );
   });
 
   group('the watched client', () {

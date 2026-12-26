@@ -52,6 +52,8 @@ const hu: Catalog = {
   'key.regionHint': 'A kulcs csak abban a régióban működik, ahol létrehozták.',
   'key.baseUrl': 'Szerver címe',
   'key.baseUrlHint': 'OpenAI-kompatibilis címe. Sima http csak localhost vagy 127.0.0.1 esetén.',
+  'key.baseUrlHintApp': 'OpenAI-kompatibilis címe.',
+  'key.plainHttp': 'Sima http: a kulcs és a csevegés titkosítatlanul halad ezen a hálózaton.',
   'key.apiKeyOptional': 'API-kulcs (nem kötelező)',
   'key.apiKeyOptionalHint': 'Csak ha a szerver kér egyet. Csak erre a címre kerül elküldésre.',
   'key.window': 'Kontextusablak (token)',

@@ -120,7 +120,7 @@
   "fl.st.keyStored": "avain tallennettu ✓",
   "fl.st.addKey": "lisää avain",
   "fl.modelId": "Mallin tunnus",
-  "fl.getA": "Hanki {what} →",
+  "fl.modelIdHint": "Vain jos palvelin ei listaa haluamaasi mallia: tunnus lähetetään sellaisena kuin kirjoitit sen.",
   "fl.dev.loaded": "Malli ladattu — keskustele täysin ilman verkkoa.",
   "fl.dev.loadedWindow": "Malli ladattu — keskustele täysin ilman verkkoa (ikkuna {window}).",
   "fl.dev.unload": "Poista muistista",
@@ -142,10 +142,6 @@
   "fl.wc.shortList": "Näytä lyhyt lista",
   "fl.srv.note": "https, tai http tällä tietokoneella. Keskustelu, sen työkalut ja mallit toimivat siellä; tämä sivu vain näyttää ne.",
   "fl.srv.token": "Käyttötunnus (kun palvelin pyytää sellaista)",
-  "fl.own.label": "Mikä tahansa malli — kirjoita sen tunnus ja osoite",
-  "fl.own.keyLabel": "API-avain (jos palvelimesi pyytää sellaista)",
-  "fl.own.keyPlaceholder": "palvelimesi avain",
-  "fl.own.note": "Ollama, LM Studio, llama.cpp, vLLM: mikä tahansa palvelin, joka puhuu OpenAI:n chat-API:a — http tällä laitteella, muualla https.",
   "fl.dm.webGroup": "Paikallinen · tässä selaimessa (tällä laitteella, ei avainta)",
   "fl.dm.webLabel": "Malli tällä laitteella — selaimen oma tai lataamasi",
   "fl.dm.webNote": "Malli, joka toimii tässä selaimessa tällä laitteella: selaimen oma (Chromen ja Edgen Prompt API) tai WebLLM:n luettelon avoin malli grafiikkapiirillä (WebGPU), ladattuna kerran pyynnöstäsi. Ei avainta, eikä mitään kirjoittamaasi lähde laitteelta.",
@@ -172,10 +168,9 @@
     "other": "{count} taitoa, joilla on tämän sovelluksen sisäänrakennetun taidon nimi."
   },
   "fl.bk.web.deviceChat": "Verkkosovelluksen ”Keskustelu tällä laitteella”: sen mallit jäävät siihen selaimeen. Tällä sovelluksella on omat mallinsa laitteella.",
-  "fl.bk.web.servers": "Palvelimesi: {count}. Tämä sovellus säilyttää yhden, ”Oma palvelimesi” (keskustelun palvelimen, muuten ensimmäisen).",
   "fl.bk.web.roles": {
-    "one": "{count} mallivalinta jollakin palvelimistasi tai laitteella: nämä roolit ovat täällä automaattisia.",
-    "other": "{count} mallivalintaa jollakin palvelimistasi tai laitteella: nämä roolit ovat täällä automaattisia."
+    "one": "{count} mallivalinta laitteella: nämä roolit ovat täällä automaattisia.",
+    "other": "{count} mallivalintaa laitteella: nämä roolit ovat täällä automaattisia."
   },
   "fl.bk.web.voices": "Omat ja kloonatut äänesi.",
   "fl.bk.web.semantic": "Merkityshaku: sen tarjoaja ei ole yksi niistä, joilla tämä sovellus luo vektoreita, joten se pysyy pois päältä.",

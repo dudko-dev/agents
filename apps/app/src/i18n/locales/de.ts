@@ -53,6 +53,8 @@ const de: Catalog = {
   'key.baseUrl': 'Serveradresse',
   'key.baseUrlHint':
     'Seine OpenAI-kompatible Adresse. Einfaches http nur auf localhost oder 127.0.0.1.',
+  'key.baseUrlHintApp': 'Seine OpenAI-kompatible Adresse.',
+  'key.plainHttp': 'Einfaches http: Schlüssel und Chat gehen unverschlüsselt über dieses Netzwerk.',
   'key.apiKeyOptional': 'API-Schlüssel (optional)',
   'key.apiKeyOptionalHint':
     'Nur wenn der Server einen verlangt. Er wird nur an diese Adresse gesendet.',

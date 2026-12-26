@@ -128,6 +128,41 @@ void main() {
     expect(credentialOriginOf('someone-else', null), isNull, reason: 'an unknown provider');
   });
 
+  test(
+    'guard: plain http to another computer only for a server, and only where turned on',
+    () async {
+      const lan = 'http://192.168.1.5:11434/v1';
+      Future<void> save(ProviderCredentialStore s, String type) =>
+          s.saveKey(ref: 'k', providerType: type, baseURL: lan, apiKey: 'sk-lan');
+      await expectLater(save(store, 'openai-compatible'), throwsA(isA<CredentialRefused>()));
+      final open = ProviderCredentialStore(vault, plainHttpServers: true);
+      for (final type in ['openai', 'anthropic', 'agent-server']) {
+        await expectLater(save(open, type), throwsA(isA<CredentialRefused>()), reason: type);
+      }
+      await save(open, 'openai-compatible');
+      Future<String?> at(ProviderCredentialStore s, String baseURL) =>
+          s.keyFor('k', providerType: 'openai-compatible', baseURL: baseURL);
+      expect(await at(open, lan), 'sk-lan');
+      // Bound to that origin as any key is.
+      expect(await at(open, 'http://192.168.1.6:11434/v1'), isNull);
+      expect(await at(open, 'https://192.168.1.5:11434/v1'), isNull);
+      expect(await at(open, 'http://192.168.1.5:8080/v1'), isNull);
+      // A store without it hands out nothing for such an address.
+      expect(await at(store, lan), isNull);
+      final scoped = open.scopedTo(
+        _cfg(
+          const ProviderModelSpec(
+            providerType: 'openai-compatible',
+            model: 'm',
+            credentialRef: 'k',
+            baseURL: lan,
+          ),
+        ),
+      );
+      expect(await scoped.getApiKey('k'), 'sk-lan');
+    },
+  );
+
   test('guard: an OpenAI-compatible key needs its server', () async {
     await expectLater(
       store.saveKey(ref: 'x', providerType: 'openai-compatible', apiKey: 'k'),

@@ -52,6 +52,8 @@ const ptBR: Catalog = {
   'key.regionHint': 'Uma chave só funciona na região em que foi criada.',
   'key.baseUrl': 'Endereço do servidor',
   'key.baseUrlHint': 'O endereço compatível com OpenAI. http simples só em localhost ou 127.0.0.1.',
+  'key.baseUrlHintApp': 'O endereço compatível com OpenAI.',
+  'key.plainHttp': 'http simples: a chave e o chat trafegam por esta rede sem criptografia.',
   'key.apiKeyOptional': 'Chave de API (opcional)',
   'key.apiKeyOptionalHint': 'Só se o servidor pedir uma. Ela é enviada apenas para este endereço.',
   'key.window': 'Janela de contexto (tokens)',

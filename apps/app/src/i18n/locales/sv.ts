@@ -53,6 +53,8 @@ const sv: Catalog = {
   'key.baseUrl': 'Serveradress',
   'key.baseUrlHint':
     'Dess OpenAI-kompatibla adress. Vanlig http bara på localhost eller 127.0.0.1.',
+  'key.baseUrlHintApp': 'Dess OpenAI-kompatibla adress.',
+  'key.plainHttp': 'Vanlig http: nyckeln och chatten skickas okrypterade över det här nätverket.',
   'key.apiKeyOptional': 'API-nyckel (valfri)',
   'key.apiKeyOptionalHint': 'Bara om servern kräver en. Den skickas bara till den här adressen.',
   'key.window': 'Kontextfönster (token)',

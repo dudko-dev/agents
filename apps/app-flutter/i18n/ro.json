@@ -122,7 +122,7 @@
   "fl.st.keyStored": "cheie păstrată ✓",
   "fl.st.addKey": "adăugați o cheie",
   "fl.modelId": "ID model",
-  "fl.getA": "Obțineți {what} →",
+  "fl.modelIdHint": "Doar dacă serverul nu afișează modelul dorit: id-ul este trimis exact cum l-ați scris.",
   "fl.dev.loaded": "Model încărcat — conversați, complet offline.",
   "fl.dev.loadedWindow": "Model încărcat — conversați, complet offline (fereastră {window}).",
   "fl.dev.unload": "Descărcați din memorie",
@@ -144,10 +144,6 @@
   "fl.wc.shortList": "Arată lista scurtă",
   "fl.srv.note": "https sau http pe acest computer. Conversația, instrumentele și modelele sale rulează acolo; această pagină doar le afișează.",
   "fl.srv.token": "Token de acces (când serverul cere unul)",
-  "fl.own.label": "Orice model — introduceți ID-ul și adresa lui",
-  "fl.own.keyLabel": "Cheie API (dacă serverul dumneavoastră cere una)",
-  "fl.own.keyPlaceholder": "cheia serverului dumneavoastră",
-  "fl.own.note": "Ollama, LM Studio, llama.cpp, vLLM: orice server care vorbește API-ul de chat al OpenAI — http pe acest dispozitiv, https în altă parte.",
   "fl.dm.webGroup": "Local · în acest browser (pe acest dispozitiv, fără cheie)",
   "fl.dm.webLabel": "Un model pe acest dispozitiv — al browserului sau unul pe care îl descărcați",
   "fl.dm.webNote": "Un model care rulează în acest browser, pe acest dispozitiv: al browserului însuși (Prompt API din Chrome și Edge) sau un model deschis din catalogul WebLLM pe cipul grafic (WebGPU), descărcat o dată, când cereți. Fără cheie, și nimic din ce scrieți nu părăsește dispozitivul.",
@@ -176,11 +172,10 @@
     "other": "{count} de abilități cu numele unei abilități integrate a acestei aplicații."
   },
   "fl.bk.web.deviceChat": "„Conversația pe acest dispozitiv” a aplicației web: modelele ei rămân în acel browser. Această aplicație are propriile modele pe dispozitiv.",
-  "fl.bk.web.servers": "Serverele dumneavoastră: {count}. Această aplicație păstrează un singur „Serverul dumneavoastră” (cel al conversației, altfel primul).",
   "fl.bk.web.roles": {
-    "one": "{count} alegere de model pe unul dintre serverele dumneavoastră sau pe dispozitiv: aceste roluri sunt automate aici.",
-    "few": "{count} alegeri de model pe unul dintre serverele dumneavoastră sau pe dispozitiv: aceste roluri sunt automate aici.",
-    "other": "{count} de alegeri de model pe unul dintre serverele dumneavoastră sau pe dispozitiv: aceste roluri sunt automate aici."
+    "one": "{count} alegere de model pe dispozitiv: aceste roluri sunt automate aici.",
+    "few": "{count} alegeri de model pe dispozitiv: aceste roluri sunt automate aici.",
+    "other": "{count} de alegeri de model pe dispozitiv: aceste roluri sunt automate aici."
   },
   "fl.bk.web.voices": "Vocile dumneavoastră proprii și clonate.",
   "fl.bk.web.semantic": "Căutarea după sens: furnizorul ei nu este unul dintre cei cu care această aplicație creează vectori, deci rămâne dezactivată.",

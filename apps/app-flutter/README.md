@@ -13,8 +13,7 @@ palette.
 **The start screen** (while nothing is connected): what this is, and a card per provider -
 the app's: Google AI, Anthropic, OpenAI, OpenRouter, DeepSeek, Qwen (Alibaba Cloud) and Kimi
 (Moonshot AI), the last two with a region, their names, lines, key pages and regions generated
-from the app's own definitions (`tool/gen_providers.mjs` -> `lib/app/providers.g.dart`); "Your server (OpenAI-compatible)" (its address and a
-model id); "Chat on this device" (below); and "A server (agent backend)". A card opens that
+from the app's own definitions (`tool/gen_providers.mjs` -> `lib/app/providers.g.dart`); "Your server (OpenAI-compatible)" (below); "Chat on this device" (below); and "A server (agent backend)". A card opens that
 provider's **Connect** screen; a key is checked by reading the provider's model listing, and,
 saved, opens the chat on it. The models are that listing, ranked by the app's tables (the Dart
 core's port of them), as the app does - no list of models of its own. Every call goes straight
@@ -22,6 +21,21 @@ to the provider. Each key is kept in the device's vault (the platform's secure s
 browser a non-extractable WebCrypto key in IndexedDB), bound to that provider and endpoint (for
 Qwen and Kimi: the region's) - several providers' keys side by side.
 
+- **Your servers (OpenAI-compatible)** - several, as in the app: Ollama, LM Studio, vLLM, a
+  gateway. Each has a name, an address (https, or plain http; an address without a path gets
+  `/v1`), an optional key and extra headers, whether its models call tools
+  natively (through instructions is the default) and read pictures, and its image and speech
+  models. The key and the header values are in the device's vault only, bound to the address: they
+  go in requests to that address and nowhere else, a redirect is not followed, and they are cut out
+  of an error before anything reads it. The models are the server's own `GET /models` listing, each
+  id sent as listed; a model id can also be typed, and is the only one when the server lists none.
+  Settings → Providers: Use for the chat, Models, Edit, Check and Delete on each, and "Add a
+  server" (at most 12). A refused call is said in the server's own words. In the browser a server
+  has to allow this page (CORS), and the form says how, as the app does. The one "Your server" of
+  an earlier version becomes the first of them, with its key and model. Plain http: the apps on a
+  device call a server on another computer of your network too (Ollama or LM Studio there), and
+  the form says that the key and the chat then travel unencrypted; the web build, as the app, only
+  one on this computer, because the browser blocks the rest (mixed content).
 - **Chat on this device** - no key, nothing you write leaves the device (below).
 - **A server (agent backend)** - the address of an agent that speaks agent-protocol (the swarm
   gateway on any platform, the reference backend, your own). No key in the app. The address is
@@ -35,7 +49,7 @@ Qwen and Kimi: the region's) - several providers' keys side by side.
 gear at the end), the model menu in the composer, as the app's: Auto (the chat provider's
 three roles), Auto across providers (with more than one connected), one model of any connected
 provider for everything (planner, every step, the answer - until an Auto is chosen again; kept
-across a restart), All models… (every model of every connected provider, searchable: one pressed answers), then your own server and the model on the device.
+across a restart), All models… (every model of every connected provider, your servers among them, searchable: one pressed answers), then the model on the device.
 Switching keeps the conversation; the next run is on the choice.
 
 **Settings** - a screen above the chat with Back, Close and the app's pill tabs; Back (and the
@@ -44,7 +58,7 @@ and not saved (a key, a token, a skill under review) is asked about first. The t
 has (the app's Voice is not here yet):
 
 - **Providers**: each provider with "Connected" / "Answers in the chat", Use for the chat,
-  Connect / Change and Remove the key (or Disconnect a server).
+  Connect / Change and Remove the key (or Disconnect a server); your servers, each its own row.
 - **Models**: In use - Smart (plans and answers), Balanced (the steps) and Fast (the light
   steps), picked from the connected providers' listings as the app picks them, each any model of
   any connected provider by hand ("Auto across providers" with several; a failed step is retried
@@ -200,10 +214,11 @@ has (the app's Voice is not here yet):
   and role choices, skills, MCP servers (a tool's rule under this app's `<server>__<tool>`), notes,
   lessons, files and - with its passphrase - its keys (the web's scheme, bound to the web format
   and the backup's id; each key bound to its provider's address here, Qwen and Kimi to their
-  region's; one "Your server"; MCP header values bound to the server's address). Each part is
-  mapped, then checked whole by this app's own rules; a part that fails is left out whole. What
-  this app does not have - MCP App views in chats, a skill named as a built-in one, more than one
-  of your servers, role choices on a server or the device, the web's "Chat on this device",
+  region's; your servers with their keys and extra headers, beside the ones already here (their
+  addresses are with the keys, so they come only with the passphrase); MCP header values bound to
+  the server's address). Each part is mapped, then checked whole by this app's own rules; a part
+  that fails is left out whole. What this app does not have - MCP App views in chats, a skill
+  named as a built-in one, role choices on the device, the web's "Chat on this device",
   cloned voices, a search-by-meaning provider it does not embed with, the web's fine settings -
   is left out and said in the restore's preview. A web backup from a newer version is refused in
   words. The passphrase is NFC-normalised in both apps (one typed with accents composed
@@ -781,7 +796,8 @@ Android, iOS, macOS and Windows (the same hook and sources; `flutter-platforms.y
 (`config.media`) with the image model of a connected provider that makes pictures - the one you
 chose, else the chat's provider, else the first that can - picked from its listing as the app
 picks it (`lib/app/images.dart`: Google AI's Gemini image models, a released Flash first;
-OpenAI's GPT Image before DALL·E), at most four pictures a run, written to the workspace's
+OpenAI's GPT Image before DALL·E; one of your servers' image models, where its listing has one
+or its form names it), at most four pictures a run, written to the workspace's
 `/media`. Each picture is paid for with your key: the image model reads that provider's key from
 the vault at each call, bound to that provider and its endpoint (`ImageKeyStore`, a test per
 guard in `test/images_test.dart`). A model that takes reference pictures (Gemini's, GPT Image)
@@ -791,7 +807,7 @@ none or it failed for good - and, with an image model, the rule of your choice (
 chat, always generate, always draw) and the one about your own pictures. Off: no
 `generate_image`, and the assistant draws.
 
-Not here, unlike the app: OpenRouter's image models, a server's own, and the router behind the
+Not here, unlike the app: OpenRouter's image models and the router behind the
 app's `generate_image` (its list of every image model available now, and a model named in the
 chat). The app's pictures made on the device are here, each where it can run (below).
 
@@ -1165,9 +1181,9 @@ Settings → Voice, as the app has it (`lib/app/voice.dart`, `lib/app/voice_ui.d
   service, a provider's speech to text, or a model on this device (below).
 - **Listen** (on by default): a button under each finished answer reads it aloud - by the
   device's voices (free; the default), by a provider's voice you choose (Google's Gemini TTS
-  models, OpenAI's GPT TTS and `tts-1`; the answer's text goes to that provider with your key at
-  each press, and nothing is retried), or by a voice model on this device (below). Code blocks are
-  not read. Pause, Resume and Stop.
+  models, OpenAI's GPT TTS and `tts-1`; one of your servers' speech model; the answer's text goes
+  to that provider with your key at each press, and nothing is retried), or by a voice model on
+  this device (below). Code blocks are not read. Pause, Resume and Stop.
 
 Consent (Settings → App and data → Privacy): the speech-to-text provider is one of the recipients
 the consent gate asks about before a run while voice messages are on - a model on this device

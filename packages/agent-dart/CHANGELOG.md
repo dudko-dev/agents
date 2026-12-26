@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **A server on another computer over plain http, where the host may**: `ServerSpec(plainHttp:)`,
+  `checkLocalUrl` and `serverBaseUrl` take it (off by default: plain http only at `localhost` /
+  `127.0.0.1`). For a native app or a command line; a page's browser blocks such a call anyway.
+
 ## 0.3.2
 
 _2026-12-25_

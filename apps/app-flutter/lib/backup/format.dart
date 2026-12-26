@@ -33,6 +33,7 @@ import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import '../app/providers.g.dart';
 import '../memory/facts.dart';
 import '../memory/store.dart';
+import '../servers/server_secrets.dart' show serverRefPattern, serverSecretType;
 import '../settings/demo_settings.dart';
 import '../skills/import.dart';
 import '../skills/store.dart';
@@ -582,8 +583,13 @@ class BackupKey {
     final key = f['key'];
     if (!RegExp(r'^[A-Za-z0-9._-]{1,64}$').hasMatch(e.key)) throw damaged;
     if (f.length != 3 || provider == null || origin == null || key == null) throw damaged;
-    if (!_knownBinding(provider, origin)) throw damaged;
-    if (key.trim().isEmpty || key.trim() != key || !headerValueOk(key)) throw damaged;
+    final ofServer = serverRefPattern.hasMatch(e.key) && provider == serverSecretType;
+    if (!_knownBinding(provider, origin, plainHttp: ofServer)) throw damaged;
+    // A server's extra headers are one JSON text, longer than one value may be: its names and
+    // values are held to the rules a request is.
+    final headerSet = serverRefPattern.firstMatch(e.key)?[2] != null;
+    if (key.trim().isEmpty || key.trim() != key) throw damaged;
+    if (headerSet ? !_headerSetOk(key) : !headerValueOk(key)) throw damaged;
     keys.add(BackupKey(e.key, provider, origin, key));
   }
   final headers = <String, Map<String, String>>{};
@@ -600,11 +606,20 @@ class BackupKey {
   return (keys: keys, headers: headers);
 }
 
+bool _headerSetOk(String text) {
+  try {
+    return parseServerHeaders(text).isNotEmpty;
+  } on ProviderError {
+    return false;
+  }
+}
+
 /// A key's binding this app makes: your server's or the agent server's (any address the vault
 /// takes), a provider's own address, or for a provider with regions (Qwen, Kimi) one of its
-/// regions' addresses.
-bool _knownBinding(String provider, String origin) {
-  if (credentialOriginOf(provider, origin) != origin) return false;
+/// regions' addresses. [plainHttp]: one of your servers', which a native app may keep for a
+/// plain-http address of another computer (a browser restores the rest and leaves that key out).
+bool _knownBinding(String provider, String origin, {required bool plainHttp}) {
+  if (credentialOriginOf(provider, origin, plainHttp: plainHttp) != origin) return false;
   if (provider == 'openai-compatible' || provider == serverCredentialType) return true;
   if (providerOrigins.containsKey(provider)) return true;
   if (!regionProviders.contains(provider)) return false;

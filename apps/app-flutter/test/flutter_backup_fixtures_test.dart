@@ -21,6 +21,7 @@ import 'package:dudko_agent_app/backup/read.dart';
 import 'package:dudko_agent_app/backup/write.dart';
 import 'package:dudko_agent_app/backup/zip_write.dart';
 import 'package:dudko_agent_app/memory/facts.dart';
+import 'package:dudko_agent_app/servers/own_server.dart';
 import 'package:dudko_agent_app/settings/demo_settings.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -260,6 +261,55 @@ class FakeSource implements BackupSource {
   );
 }
 
+/// The same world with the person's own servers: their records, keys and extra headers. One at an
+/// address the web app may not call (it has no secret: this app's writer takes none for one).
+class ServersSource extends FakeSource {
+  @override
+  Future<Map<String, Object?>?> models() async => const ModelChoice(
+    id: 'local:gw1',
+    servers: [
+      OwnServer(id: 'main', name: 'Home', url: 'http://localhost:11434/v1', model: 'qwen3:8b'),
+      OwnServer(
+        id: 'gw1',
+        name: 'Gateway',
+        url: 'https://gateway.example.test/compat',
+        nativeTools: true,
+        vision: true,
+        window: 32000,
+        imageModel: 'image-fake-1',
+        imageEdits: true,
+        speechModel: 'speech-fake-1',
+      ),
+      OwnServer(id: 'lan', name: 'Study', url: 'http://192.168.1.5:11434/v1'),
+    ],
+  ).toStored();
+
+  @override
+  Future<KeysPlain> keys() async => const KeysPlain(
+    providers: {
+      'server-gw1': {
+        'provider': 'openai-compatible',
+        'origin': 'https://gateway.example.test',
+        'key': 'FAKE-gateway-key-not-real-0001',
+      },
+      'server-gw1-headers': {
+        'provider': 'openai-compatible',
+        'origin': 'https://gateway.example.test',
+        'key': '{"X-Access-Id":"FAKE-id-not-real","X-Access-Secret":"FAKE-secret-not-real"}',
+      },
+      // An app on a device keeps one; the web app leaves it out with its server.
+      'server-lan': {
+        'provider': 'openai-compatible',
+        'origin': 'http://192.168.1.5:11434',
+        'key': 'FAKE-study-key-not-real-0001',
+      },
+    },
+    mcpHeaders: {
+      'maps': {'X-Api-Key': 'FAKE-maps-header-not-real-0001'},
+    },
+  );
+}
+
 /// The archive again with [edit] applied to its entries (the same writer).
 Uint8List rezip(Uint8List bytes, void Function(Map<String, Uint8List> entries) edit) {
   final archive = ZipDecoder().decodeBytes(bytes);
@@ -279,17 +329,19 @@ Uint8List manifestEdited(Uint8List bytes, void Function(Map<String, Object?> m) 
     });
 
 Future<Map<String, Uint8List>> fixtures() async {
-  Future<Uint8List> make(int seed, {String? passphrase}) async => (await makeBackup(
-    FakeSource(),
-    includeFiles: true,
-    passphrase: passphrase,
-    now: now,
-    random: Random(seed),
-  )).bytes;
+  Future<Uint8List> make(int seed, {String? passphrase, BackupSource? source}) async =>
+      (await makeBackup(
+        source ?? FakeSource(),
+        includeFiles: true,
+        passphrase: passphrase,
+        now: now,
+        random: Random(seed),
+      )).bytes;
   final v1 = await make(1);
   return {
     'v1.zip': v1,
     'v1_keys.zip': await make(2, passphrase: passphrase),
+    'v1_servers.zip': await make(3, passphrase: passphrase, source: ServersSource()),
     // The manifest says three chats; the archive has two.
     'damaged.zip': manifestEdited(v1, (m) => (m['contents']! as Map)['chats'] = 3),
     'newer.zip': manifestEdited(v1, (m) => m['version'] = 2),
@@ -301,7 +353,7 @@ void main() {
     final made = await fixtures();
     final builtin = [for (final s in builtinSkills) s.name];
     // Read back by this app first: every part passes its own checks.
-    for (final name in const ['v1.zip', 'v1_keys.zip']) {
+    for (final name in const ['v1.zip', 'v1_keys.zip', 'v1_servers.zip']) {
       final b = openBackup(made[name]!, builtinSkills: builtin);
       for (final part in [b.chats, b.settings, b.models, b.skills, b.mcp, b.facts, b.lessons]) {
         expect(part!.ok, isTrue, reason: name);

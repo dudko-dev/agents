@@ -42,6 +42,7 @@ import 'package:dudko_agent_app/demo_app.dart';
 import 'package:dudko_agent_app/device_models.dart';
 import 'package:dudko_agent_app/distribution.dart';
 import 'package:dudko_agent_app/search/tools.dart';
+import 'package:dudko_agent_app/servers/own_server.dart';
 import 'package:dudko_agent_app/settings/agent_config.dart';
 import 'package:dudko_agent_app/settings/controls.dart';
 import 'package:dudko_agent_app/settings/models.dart';
@@ -189,6 +190,7 @@ Future<DemoAppState> pumpApp(
   PickBackupFile? pickBackup,
   http.Client? remoteClient,
   McpServers? servers,
+  http.Client? listingClient,
   bool listOnOpen = true,
   Distribution? distribution,
   AgentConfig Function(AgentConfig config)? alter,
@@ -242,7 +244,7 @@ Future<DemoAppState> pumpApp(
     remoteClient: remoteClient,
     openLink: openLink ?? (_) async {},
     distribution: distribution,
-    listingClient: h.listings.client,
+    listingClient: listingClient ?? h.listings.client,
     modelClient: modelClient,
     speechEngine: speechEngine,
     audioPlayer: audioPlayer,
@@ -383,7 +385,7 @@ void main() {
       'deepseek',
       'qwen',
       'kimi',
-      'own-server',
+      'add-server',
       'backend',
     ]) {
       expect(find.byKey(ValueKey('provider-$id')), findsOneWidget, reason: id);
@@ -1022,7 +1024,7 @@ void main() {
     // What this app does not have is said, in words, before anything is written.
     expect(find.byKey(const ValueKey('restore-web-left-out')), findsOneWidget);
     expect(find.textContaining('A backup of the web app'), findsOneWidget);
-    expect(find.textContaining('this app keeps one "Your server"'), findsOneWidget);
+    expect(find.textContaining('address comes back only with the keys'), findsOneWidget);
     expect(find.textContaining('the chats come back without them'), findsOneWidget);
     // A wrong passphrase: refused, and nothing written.
     await tester.enterText(_secret('restore-passphrase'), 'not the passphrase');
@@ -1037,15 +1039,18 @@ void main() {
     await settle(tester);
     expect(find.text('Restored. Restart the app to see everything.'), findsOneWidget);
     expect(find.text('Keys: 4 restored, 0 kept (this device has its own).'), findsOneWidget);
-    expect(
-      find.text('Keys of 1 provider or server this app does not have were left out.'),
-      findsOneWidget,
-    );
+    // Every key has its place here, the servers' among them.
+    expect(find.textContaining('does not have were left out'), findsNothing);
     await tap(tester, find.byKey(const ValueKey('restore-restart')));
     await settle(tester);
     // A key is here: the chat, not the start screen; the web's settings, mapped.
     expect(find.byKey(const ValueKey('start-screen')), findsNothing);
     expect(app.settings.approvalMode, 'ask-all');
+    // Both of the web's servers came over.
+    expect(
+      [for (final s in app.choice.servers) (s.name, s.url)],
+      [('Home', 'https://llm.example.test/v1'), ('Office', 'http://localhost:11434/v1')],
+    );
     expect(
       await tester.runAsync(() => h.keys.keyFor('anthropic', providerType: 'anthropic')),
       'FAKE-anthropic-key-not-real-0001',
@@ -1617,6 +1622,183 @@ void main() {
     expect(h.listings.requests.length, requests);
   });
 
+  testWidgets('a server behind a header: connected on its form, its listed id chatted with', (
+    tester,
+  ) async {
+    // What a gateway behind an access check does: nothing without the header, ids of several parts.
+    final secret = 'sec-${'k9Qz' * 6}';
+    const listed = 'alibaba/alibaba/x';
+    final asked = <({String path, String? model, String? secret})>[];
+    final server = MockClient((request) async {
+      final sent = request.body.isEmpty ? null : jsonDecode(request.body) as Map<String, Object?>;
+      asked.add((
+        path: request.url.path,
+        model: sent?['model'] as String?,
+        secret: request.headers['x-access-secret'],
+      ));
+      if (request.headers['x-access-secret'] != secret) {
+        return http.Response('{"error":{"message":"Forbidden"}}', 403);
+      }
+      const json = {'content-type': 'application/json'};
+      if (request.url.path == '/compat/models') {
+        return http.Response(
+          jsonEncode({
+            'data': [
+              {'id': listed},
+            ],
+          }),
+          200,
+          headers: json,
+        );
+      }
+      final system = ((sent!['messages'] as List).first as Map)['content'];
+      final answer = '$system'.contains('You are the PLANNER')
+          ? jsonEncode({
+              'thought': 'One step.',
+              'steps': [
+                {'description': 'Answer', 'complexity': 'medium'},
+              ],
+            })
+          : 'Paris.';
+      if (sent['stream'] != true) {
+        return http.Response(
+          jsonEncode({
+            'choices': [
+              {
+                'message': {'role': 'assistant', 'content': answer},
+                'finish_reason': 'stop',
+              },
+            ],
+          }),
+          200,
+          headers: json,
+        );
+      }
+      return http.Response(
+        'data: ${jsonEncode({
+          'choices': [
+            {
+              'index': 0,
+              'delta': {'role': 'assistant', 'content': answer},
+              'finish_reason': 'stop',
+            },
+          ],
+        })}\n\ndata: [DONE]\n\n',
+        200,
+        headers: {'content-type': 'text/event-stream'},
+      );
+    });
+    final h = await harness(tester, googleKey: false);
+    final app = await pumpApp(tester, h, listingClient: server, modelClient: server);
+    await tap(tester, find.byKey(const ValueKey('provider-add-server')));
+    await type(tester, 'server-url', 'https://gateway.test/compat');
+    await tap(tester, find.byKey(const ValueKey('server-header-add')));
+    await type(tester, 'server-header-name-0', 'X-Access-Secret');
+    await type(tester, 'server-header-value-0', secret);
+    await tap(tester, find.byKey(const ValueKey('server-connect')));
+    final connected = app.choice.servers.single;
+    expect(connected.url, 'https://gateway.test/compat');
+    expect(app.choice.id, connected.provider, reason: 'nothing else answered');
+    expect(await tester.runAsync(h.dump), isNot(contains(secret)));
+    if (app.screens.isNotEmpty) await tap(tester, find.byKey(const ValueKey('screen-close')));
+    expect(app.screens, isEmpty);
+    final answer = await runTo(tester, chatOf(tester).controller, 'The capital of France?');
+    expect(answer.error, isFalse);
+    expect(answer.content, contains('Paris.'));
+    final calls = asked.where((a) => a.path == '/compat/chat/completions').toList();
+    expect(calls, isNotEmpty);
+    expect({for (final c in calls) c.model}, {listed});
+    expect({for (final c in asked) c.secret}, {secret});
+    expect(h.logs.join(), isNot(contains(secret)));
+  });
+
+  testWidgets('a server on another computer over plain http: the one of before, and a new one', (
+    tester,
+  ) async {
+    // Ollama or LM Studio on another machine of the home network.
+    const lan = 'http://192.168.1.5:11434/v1';
+    const unencrypted = 'Plain http: the key and the chat travel unencrypted over this network.';
+    final asked = <({String url, String? model})>[];
+    final server = MockClient((request) async {
+      final sent = request.body.isEmpty ? null : jsonDecode(request.body) as Map<String, Object?>;
+      asked.add((url: '${request.url}', model: sent?['model'] as String?));
+      const json = {'content-type': 'application/json'};
+      // Its list does not have the model typed for it before.
+      if (sent == null) {
+        return http.Response('{"data":[{"id":"llama3.2:latest"}]}', 200, headers: json);
+      }
+      final system = ((sent['messages'] as List).first as Map)['content'];
+      final answer = '$system'.contains('You are the PLANNER')
+          ? jsonEncode({
+              'thought': 'One step.',
+              'steps': [
+                {'description': 'Answer', 'complexity': 'medium'},
+              ],
+            })
+          : 'Paris.';
+      final choice = {
+        'index': 0,
+        'finish_reason': 'stop',
+        sent['stream'] == true ? 'delta' : 'message': {'role': 'assistant', 'content': answer},
+      };
+      final body = jsonEncode({
+        'choices': [choice],
+      });
+      return sent['stream'] == true
+          ? http.Response(
+              'data: $body\n\ndata: [DONE]\n\n',
+              200,
+              headers: {'content-type': 'text/event-stream'},
+            )
+          : http.Response(body, 200, headers: json);
+    });
+    final h = await harness(tester, googleKey: false);
+    await tester.runAsync(
+      () => SettingsStore(SembastRecords.main(h.db)).saveModel(
+        const ModelChoice(
+          id: 'own-server',
+          ownServerUrl: lan,
+          customModelIds: {'own-server': 'qwen3:8b'},
+        ),
+      ),
+    );
+    final app = await pumpApp(tester, h, listingClient: server, modelClient: server);
+    final kept = app.choice.servers.single;
+    expect((app.choice.id, kept.url, kept.model), ('local:main', lan, 'qwen3:8b'));
+    expect(chatOf(tester).model!.label, '192.168.1.5:11434 · qwen3:8b');
+    final answer = await runTo(tester, chatOf(tester).controller, 'The capital of France?');
+    expect(answer.error, isFalse);
+    expect(answer.content, contains('Paris.'));
+    final calls = asked.where((a) => a.url == '$lan/chat/completions').toList();
+    expect(calls, isNotEmpty);
+    expect({for (final c in calls) c.model}, {'qwen3:8b'});
+
+    // Its form says what plain http means there - and only there.
+    await openConnect(tester, 'local:main');
+    expect(find.text(unencrypted), findsOneWidget);
+    expect(find.textContaining('Plain http only at localhost'), findsNothing);
+    for (final url in ['http://127.0.0.1:11434/v1', 'https://gateway.test/v1']) {
+      await type(tester, 'server-url', url);
+      expect(find.text(unencrypted), findsNothing, reason: url);
+    }
+
+    // A new one, with a key: connected with no dialog, its key in the vault for its address.
+    await tap(tester, find.byKey(const ValueKey('screen-back')));
+    // What was typed and not saved is left behind.
+    await tap(tester, find.byKey(const ValueKey('confirm-yes')));
+    await tap(tester, find.byKey(const ValueKey('connect-add-server')));
+    await type(tester, 'server-url', 'http://10.0.0.7:1234/v1');
+    expect(find.text(unencrypted), findsOneWidget);
+    final key = 'key-${'A1b2' * 5}';
+    await type(tester, 'server-key', key);
+    await tap(tester, find.byKey(const ValueKey('server-connect')));
+    final added = app.choice.servers.last;
+    expect((app.choice.servers.length, added.url), (2, 'http://10.0.0.7:1234/v1'));
+    expect((await h.keys.bindings()).map((b) => b.origin), contains('http://10.0.0.7:1234'));
+    expect(await tester.runAsync(h.dump), isNot(contains(key)));
+    expect(h.logs.join(), isNot(contains(key)));
+  });
+
   testWidgets('the chat\'s menu: Auto and Auto across providers give the roles back', (
     tester,
   ) async {
@@ -1627,19 +1809,35 @@ void main() {
     // With an address and a model typed, the chip names that model, not the list's "Any model".
     app.openSettings('providers');
     await settle(tester);
-    await tap(tester, find.byKey(const ValueKey('connect-own-server')).first);
-    expect(find.text('Your server (OpenAI-compatible)'), findsOneWidget);
-    await type(tester, 'own-server', 'http://127.0.0.1:9/v1');
-    await type(tester, 'model-id', 'qwen3:8b');
-    await tap(tester, find.byKey(const ValueKey('connect-use')));
-    expect(app.choice.id, ownServerModelOptionId);
-    expect(chatOf(tester).model!.label, 'qwen3:8b');
+    await tap(tester, find.byKey(const ValueKey('connect-add-server')));
+    expect(find.text('Connect Your server (OpenAI-compatible)'), findsOneWidget);
+    await type(tester, 'server-url', 'http://127.0.0.1:9/v1');
+    await type(tester, 'server-model', 'qwen3:8b');
+    await tap(tester, find.byKey(const ValueKey('server-connect')));
+    // Something answered already: the chat stays where it was until the server is picked.
+    expect(app.choice.id, 'google');
+    final server = app.choice.servers.single;
+    await openSettings(tester, 'providers');
+    await tap(tester, find.byKey(ValueKey('use-${server.provider}')));
+    expect(app.choice.id, server.provider);
+    if (app.screens.isNotEmpty) await tap(tester, find.byKey(const ValueKey('screen-close')));
+    expect(chatOf(tester).model!.label, '127.0.0.1:9 · qwen3:8b');
     final one = chatOf(
       tester,
     ).model!.options.firstWhere((o) => parseQuickId(o.id)?.kind == 'model');
     chatOf(tester).model!.onSelect!(one.id);
     await settle(tester);
     expect(h.config.executorTiers, isNull);
+    // Auto is the chat provider's: the server's own now, every role at its address.
+    chatOf(tester).model!.onSelect!(Quick.auto);
+    await settle(tester);
+    expect(chatOf(tester).model!.label, '127.0.0.1:9 · Auto');
+    for (final s in [h.config.model, h.config.planner, h.config.synthesizer]) {
+      expect((s! as ProviderModelSpec).baseURL, 'http://127.0.0.1:9/v1');
+    }
+    await openSettings(tester, 'providers');
+    await tap(tester, find.byKey(const ValueKey('use-google')));
+    if (app.screens.isNotEmpty) await tap(tester, find.byKey(const ValueKey('screen-close')));
     // Auto: the chat provider's own three - Google's, every one with Google's key.
     chatOf(tester).model!.onSelect!(Quick.auto);
     await settle(tester);
@@ -1847,24 +2045,42 @@ void main() {
     expect(h.listings.requests.length, greaterThan(n));
   });
 
-  testWidgets('the chat\'s menu: your own server, and back to a provider\'s model', (tester) async {
+  testWidgets('the chat\'s menu: your own server\'s model, and back to a provider\'s', (
+    tester,
+  ) async {
     final h = await harness(tester);
+    await tester.runAsync(
+      () => SettingsStore(SembastRecords.main(h.db)).saveModel(
+        const ModelChoice(
+          servers: [
+            OwnServer(id: 'main', name: 'Home', url: 'http://127.0.0.1:9/v1', model: 'qwen3:8b'),
+          ],
+        ),
+      ),
+    );
     final app = await pumpApp(tester, h);
     final chip = chatOf(tester).model!;
-    expect(chip.options.map((o) => o.id), contains(ownServerModelOptionId));
+    final own = chip.options.firstWhere(
+      (o) => parseQuickId(o.id)?.choice?.provider == 'local:main',
+    );
     expect(chip.options.map((o) => o.id), isNot(contains('anthropic')), reason: 'not connected');
-    chip.onSelect!(ownServerModelOptionId);
+    chip.onSelect!(own.id);
     await settle(tester);
-    expect(app.choice.id, ownServerModelOptionId);
-    // No address yet: the chat stays on Google's Auto, and the chip says so.
-    expect(chatOf(tester).model!.value, Quick.auto);
+    // One model for everything, as with any provider: the server's, its calls marked as its own.
+    expect(chatOf(tester).model!.label, 'Home · qwen3:8b');
+    final spec = h.config.model as ProviderModelSpec;
+    expect((spec.model, spec.baseURL), ('qwen3:8b', 'http://127.0.0.1:9/v1'));
+    expect(spec.headers, isNotEmpty);
+    expect(spec.credentialRef, isNull);
+    expect(h.config.toolMode, 'prompted');
     final one = chatOf(
       tester,
-    ).model!.options.firstWhere((o) => parseQuickId(o.id)?.kind == 'model');
+    ).model!.options.firstWhere((o) => parseQuickId(o.id)?.choice?.provider == 'google');
     chatOf(tester).model!.onSelect!(one.id);
     await settle(tester);
     expect(app.choice.id, 'google', reason: 'the chat goes back to the provider');
     expect((h.config.model as ProviderModelSpec).model, parseQuickId(one.id)!.choice!.id);
+    expect(h.config.toolMode, isNull);
   });
 
   testWidgets('a region: Qwen\'s key and calls go to the region chosen', (tester) async {

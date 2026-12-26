@@ -1,11 +1,12 @@
 // What the demo can drive, as the app (`apps/app`) offers it: the app's cloud providers, called
 // straight from the device with the person's own key (`providers.g.dart`, generated from the
 // app's definitions) - each provider's models are its own listing, ranked by the app's tables -,
-// your own OpenAI-compatible server, a model ON the device where this build has an engine, and an
-// agent on a server.
+// the person's own OpenAI-compatible servers (each a provider with its own listing), a model ON
+// the device where this build has an engine, and an agent on a server.
 
 import '../app/providers.g.dart';
 import '../app/i18n.dart';
+import '../servers/own_server.dart';
 
 /// Where a model runs.
 enum ModelRuntime {
@@ -28,8 +29,7 @@ class ModelOption {
     this.providerType,
     this.baseURL,
     required this.model,
-    this.customModel = false,
-    this.customEndpoint = false,
+    this.server,
     this.credentialRef,
     this.keyLabel,
     this.keyPlaceholder,
@@ -54,11 +54,8 @@ class ModelOption {
   /// The model id as the API expects it.
   final String model;
 
-  /// The id is typed by the person ([model] is the placeholder).
-  final bool customModel;
-
-  /// The endpoint is typed by the person too (your own OpenAI-compatible server).
-  final bool customEndpoint;
+  /// One of the person's own servers (null: not one).
+  final OwnServer? server;
 
   /// Where the key is kept in the vault.
   final String? credentialRef;
@@ -72,30 +69,26 @@ class ModelOption {
 
   bool get isCloud => runtime == ModelRuntime.cloud;
 
-  /// A provider of the app: its models come from its listing.
-  bool get listed => isCloud && !customEndpoint;
+  /// A provider of the app or one of the person's servers: its models come from its listing.
+  bool get listed => isCloud;
 
   /// The label without its "— fast" tail (the chip, the tier states).
   String get short => label.split(' — ').first;
 }
 
-/// Your own OpenAI-compatible server: the one entry whose id and address the person types.
-ModelOption get ownServerModelOption => ModelOption(
-  id: ownServerModelOptionId,
-  group: tr('prov.localName'),
-  label: tr('fl.own.label'),
+/// One of the person's servers as an entry: no model of its own - the models come from its
+/// listing. Its key and headers are not here: each call adds them from the vault.
+ModelOption serverOptionOf(OwnServer server) => ModelOption(
+  id: server.provider,
+  group: server.name,
+  label: server.name,
   providerType: 'openai-compatible',
-  model: 'llama3.2',
-  customModel: true,
-  customEndpoint: true,
-  credentialRef: 'openai-compatible',
-  keyLabel: tr('fl.own.keyLabel'),
-  keyPlaceholder: tr('fl.own.keyPlaceholder'),
-  note: tr('fl.own.note'),
+  baseURL: server.url,
+  model: '',
+  server: server,
+  credentialRef: server.keyRef,
+  note: '',
 );
-
-/// The id of your own server's entry.
-const ownServerModelOptionId = 'own-server';
 
 /// Where the Dart core's wire format for a provider of the app is not its own id: OpenRouter's key
 /// is kept, as it always was, for its OpenAI-compatible endpoint (the vault binds a key to its type
@@ -156,17 +149,20 @@ ModelOption get serverModelOption => ModelOption(
 );
 
 /// The cloud entries: one per provider of the app (`providers.g.dart`, generated from
-/// `apps/app/src/providers`), then your own server.
-List<ModelOption> get cloudModels => [
-  for (final p in appProviders) _providerOption(p),
-  ownServerModelOption,
-];
+/// `apps/app/src/providers`).
+List<ModelOption> get cloudModels => [for (final p in appProviders) _providerOption(p)];
 
-/// The picker's list for this build: the cloud entries, a model on the device where there is an
-/// engine ([device]: `true` = the browser's built-in one, `false` = llama.cpp, null = none), and
-/// an agent on a server ([server]: not in a store build, `distribution.dart`).
-List<ModelOption> modelOptions({bool? device, bool server = true}) => [
+/// The picker's list for this build: the cloud entries, the person's [servers], a model on the
+/// device where there is an engine ([device]: `true` = the browser's built-in one, `false` =
+/// llama.cpp, null = none), and an agent on a server ([server]: not in a store build,
+/// `distribution.dart`).
+List<ModelOption> modelOptions({
+  bool? device,
+  bool server = true,
+  List<OwnServer> servers = const [],
+}) => [
   ...cloudModels,
+  for (final s in servers) serverOptionOf(s),
   if (device != null) deviceModelOption(builtIn: device),
   if (server) serverModelOption,
 ];

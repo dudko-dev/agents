@@ -29,6 +29,7 @@ import 'package:dudko_agent_app/backup/write.dart';
 import 'package:dudko_agent_app/backup/zip_write.dart';
 import 'package:dudko_agent_app/memory/facts.dart';
 import 'package:dudko_agent_app/memory/store.dart';
+import 'package:dudko_agent_app/servers/own_server.dart';
 import 'package:dudko_agent_app/settings/demo_settings.dart';
 import 'package:dudko_agent_app/skills/import.dart';
 import 'package:dudko_agent_app/skills/store.dart';
@@ -606,6 +607,48 @@ void main() {
         final long = besideName('/${'x' * 90}.txt', 12);
         expect(long.length - 1, maxFileNameChars);
         expect(long, endsWith('x-12.txt'));
+      });
+
+      test('a server on another computer over plain http: its key comes back in an app', () async {
+        const lan = 'http://192.168.1.5:11434/v1';
+        const key = 'key-made-up-for-the-study';
+        ProviderCredentialStore native(World w) =>
+            ProviderCredentialStore(w.vault, plainHttpServers: true);
+        final from = await world();
+        await from.io.writeModel(
+          const ModelChoice(
+            servers: [OwnServer(id: 'lan', name: 'Study', url: lan)],
+          ).toStored(),
+        );
+        await native(
+          from,
+        ).saveKey(ref: 'server-lan', providerType: 'openai-compatible', baseURL: lan, apiKey: key);
+        final made = await makeBackup(
+          from.io,
+          includeFiles: false,
+          passphrase: passphrase,
+          derive: fastDerive,
+        );
+        expect(made.leftOut, isEmpty);
+        expect(everything(made.bytes), isNot(contains(key)));
+        final opened = openBackup(made.bytes, builtinSkills: builtin);
+        final plain = await decryptKeys(
+          opened.keys!.value,
+          passphrase,
+          opened.manifest.id,
+          backupFormat: backupFormat,
+          derive: fastDerive,
+        );
+        final keys = checkKeys(plain.providers, plain.mcpHeaders, const []);
+        final to = await world();
+        final r = await restoreBackup(opened, RestoreChoice(keys: keys), to.io);
+        expect(r['keys']!['added'], 1);
+        final server = ModelChoice.fromStored(await to.io.currentModel()).servers.single;
+        expect(server.url, lan);
+        expect(
+          await native(to).keyFor('server-lan', providerType: 'openai-compatible', baseURL: lan),
+          key,
+        );
       });
 
       group('the merge rules (the app\'s)', () {

@@ -1,8 +1,12 @@
 // The app's sentences for a provider's failure and for the roles (`apps/app`'s `i18n/en.ts`:
 // `err.*`, `tiers.*`, `reason.*`), as the app says them - never the provider's own text, which can
-// quote the key.
+// quote the key. The person's OWN server is the exception: a bare status says nothing there (any
+// program may be behind the address), so what it said is shown, with its key and extra headers
+// already taken out (`servers/server_calls.dart`).
 
 import 'package:dudko_agent/dudko_agent.dart';
+
+import '../servers/server_calls.dart' show serverAnswerIn;
 import 'i18n.dart';
 
 /// A failed key check or listing, in words (`toUserError` of a [ProviderError]).
@@ -20,10 +24,49 @@ String providerErrorText(Object error) {
     'server' => tr('err.server', {'status': '${status ?? 500}'}),
     'bad-response' => tr('err.badResponse'),
     'invalid-credential' => tr('err.invalidCredential'),
-    'no-models' || 'local-no-models' => tr('err.noModels'),
+    'no-models' => tr('err.noModels'),
+    'local-no-models' => tr('err.localNoModels'),
+    'local-url-invalid' => tr('err.localUrlInvalid'),
+    'local-url-scheme' => tr('err.localUrlScheme'),
+    'local-url-insecure' => tr('err.localUrlInsecure'),
+    'local-url-userinfo' => tr('err.localUrlUserinfo'),
+    'local-url-query' => tr('err.localUrlQuery'),
+    'local-url-outside' => tr('err.localUrlOutside', {'base': error.detail?['base'] ?? '—'}),
+    'local-header' => tr('err.localHeader', {'name': error.detail?['name'] ?? '?'}),
+    'local-window' => tr('err.localWindow'),
+    'local-unreachable' => tr('err.localUnreachable', {'url': error.detail?['url'] ?? '—'}),
+    'local-cors' => tr('err.localCors', {
+      'url': error.detail?['url'] ?? '—',
+      'origin': error.detail?['origin'] ?? '—',
+      'fix': error.detail?['fix'] ?? '—',
+    }),
+    'local-blocked' => tr('err.localBlocked', {'url': error.detail?['url'] ?? '—'}),
+    'offline' => tr('err.offline'),
     _ => tr('err.network'),
   };
 }
+
+/// What one of the person's servers answered a run's call with, in the chat's words; null when
+/// [content] carries no such answer, or of a server that is not theirs ([serverName]).
+String? serverSaidWords(String content, String? Function(String id) serverName) {
+  final answer = serverAnswerIn(content);
+  if (answer == null) return null;
+  final name = serverName(answer.id);
+  if (name == null) return null;
+  // Status 0: the app's own refusal to send (the address or a header breaks a rule).
+  if (answer.status == 0) return providerErrorText(ProviderError(answer.words));
+  if (answer.words.isEmpty) return providerErrorText(errorOfStatus(answer.status));
+  return tr('err.serverSaid', {
+    'server': name,
+    'status': '${answer.status}',
+    'message': answer.words,
+  });
+}
+
+/// A blocked step's summary with each line of a server's answer in the chat's words (the web
+/// app's `blockedText`); every other line as it is.
+String blockedStepWords(String summary, String? Function(String id) serverName) =>
+    [for (final line in summary.split('\n')) serverSaidWords(line, serverName) ?? line].join('\n');
 
 /// A role's name (`tiers.smart` / `medium` / `cheap`).
 String tierName(String tier) => switch (tier) {
@@ -85,9 +128,15 @@ String listingDate(int ms) => trDate(DateTime.fromMillisecondsSinceEpoch(ms));
   int? window,
   bool windowAssumed = false,
   bool firstTurn = false,
+  String? Function(String id)? serverName,
 }) {
   final raw = content.startsWith('Error: ') ? content.substring(7) : content;
   final info = runErrorOf(raw);
+  // One of the person's servers answered: its own words - but a window that is too small, or an
+  // answer cut off, is said by the app, with the way to the model's fine settings.
+  if (serverName != null && info?.kind != 'context-window' && info?.cut != true) {
+    if (serverSaidWords(raw, serverName) case final said?) return (text: said, tune: false);
+  }
   final name = model ?? info?.model ?? '—';
   final general = tr('err.run');
   if (info == null) return (text: general, tune: false);

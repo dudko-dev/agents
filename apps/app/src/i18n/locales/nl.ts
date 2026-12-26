@@ -52,6 +52,8 @@ const nl: Catalog = {
   'key.regionHint': 'Een sleutel werkt alleen in de regio waar hij is aangemaakt.',
   'key.baseUrl': 'Serveradres',
   'key.baseUrlHint': 'Het OpenAI-compatibele adres. Gewone http alleen op localhost of 127.0.0.1.',
+  'key.baseUrlHintApp': 'Het OpenAI-compatibele adres.',
+  'key.plainHttp': 'Gewone http: de sleutel en de chat gaan onversleuteld over dit netwerk.',
   'key.apiKeyOptional': 'API-sleutel (optioneel)',
   'key.apiKeyOptionalHint': 'Alleen als de server erom vraagt. Hij gaat alleen naar dit adres.',
   'key.window': 'Contextvenster (tokens)',

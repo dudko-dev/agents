@@ -5,8 +5,8 @@
 // same listing gives the same pick, like the image models' (`images.dart`).
 //
 // The demo has Google AI's and OpenAI's speech models - the ones the Dart core builds
-// (`media_models.dart`). The app's OpenRouter transcription, its own-server voices and its speech
-// models on this device are not here.
+// (`media_models.dart`) - and, for reading aloud, those of the person's own servers. The app's
+// OpenRouter transcription and its speech models on this device are not here.
 //
 // The key: a speech model reads the provider's key from the vault at each call, bound to that
 // provider and its endpoint ([ImageKeyStore], the same one-ref store) - nothing else answers it.
@@ -146,18 +146,34 @@ final Map<String, ProviderVoiceDef> providerSpeech = {
   ),
 };
 
-/// The providers of each kind here (the settings' allowed values).
+/// The providers of each kind here (the settings' allowed values, with the person's servers for
+/// speech).
 final sttProviderIds = providerTranscription.keys.toList();
 final ttsProviderIds = providerSpeech.keys.toList();
 
+/// A server's voices: OpenAI's six names, which OpenAI-compatible speech servers take (`local.ts`'
+/// `speech`). Free: the person runs it.
+ProviderVoiceDef get _serverSpeech => ProviderVoiceDef(
+  isModel: (m) => m.speech,
+  rank: (m) => [m.id.contains('-hd') ? 0 : 1, ..._versionOfId(m.id)],
+  cost: tr('voice.ttsCostLocal'),
+  voices: const ['alloy', 'echo', 'fable', 'onyx', 'nova', 'shimmer'],
+  defaultVoice: 'alloy',
+  format: 'mp3',
+);
+
+/// How a provider reads aloud (null: it cannot here).
+ProviderVoiceDef? speechDefOf(String provider) =>
+    isServerProvider(provider) ? _serverSpeech : providerSpeech[provider];
+
 ProviderVoiceDef? _defOf(VoiceKind kind, String provider) =>
-    kind == 'transcription' ? providerTranscription[provider] : providerSpeech[provider];
+    kind == 'transcription' ? providerTranscription[provider] : speechDefOf(provider);
 
 /// Whether a provider can turn speech into text here at all.
 bool canTranscribe(String provider) => providerTranscription.containsKey(provider);
 
 /// Whether a provider can read text aloud here at all.
-bool canSpeak(String provider) => providerSpeech.containsKey(provider);
+bool canSpeak(String provider) => speechDefOf(provider) != null;
 
 /// The models of a listing of that kind (none for a provider without it).
 List<ModelInfo> voiceModels(VoiceKind kind, String provider, List<ModelInfo> models) {
@@ -219,7 +235,7 @@ String? resolveVoiceProvider({
 
 /// The voice a provider reads with: the person's while the provider has it, else its default.
 String providerVoice(String provider, String? chosen) {
-  final def = providerSpeech[provider];
+  final def = speechDefOf(provider);
   if (def == null) return '';
   return chosen != null && def.voices.contains(chosen) ? chosen : def.defaultVoice;
 }
@@ -291,7 +307,7 @@ SynthesizeSpeech synthesizeWith(
   ProviderCredentialStore keys, {
   http.Client? client,
 }) {
-  final def = providerSpeech[choice.provider];
+  final def = speechDefOf(choice.provider);
   final model =
       buildMediaModelFromSpec(spec, 'speech', ImageKeyStore(keys, spec), httpClient: client)
           as SpeechModel;

@@ -120,7 +120,7 @@
   "fl.st.keyStored": "çelësi u ruajt ✓",
   "fl.st.addKey": "shtoni një çelës",
   "fl.modelId": "ID e modelit",
-  "fl.getA": "Merrni {what} →",
+  "fl.modelIdHint": "Vetëm kur serveri nuk e liston modelin që doni: id-ja dërgohet siç e keni shkruar.",
   "fl.dev.loaded": "Modeli u ngarkua — bisedoni, plotësisht pa internet.",
   "fl.dev.loadedWindow": "Modeli u ngarkua — bisedoni, plotësisht pa internet (dritarja {window}).",
   "fl.dev.unload": "Shkarko nga kujtesa",
@@ -142,10 +142,6 @@
   "fl.wc.shortList": "Shfaq listën e shkurtër",
   "fl.srv.note": "https, ose http në këtë kompjuter. Biseda, mjetet dhe modelet e saj punojnë atje; kjo faqe vetëm i shfaq.",
   "fl.srv.token": "Token qasjeje (kur serveri kërkon një të tillë)",
-  "fl.own.label": "Çdo model — shkruani ID-në dhe adresën e tij",
-  "fl.own.keyLabel": "Çelës API (nëse serveri juaj kërkon një)",
-  "fl.own.keyPlaceholder": "çelësi i serverit tuaj",
-  "fl.own.note": "Ollama, LM Studio, llama.cpp, vLLM: çdo server që flet API-në e bisedës së OpenAI — http në këtë pajisje, https gjetiu.",
   "fl.dm.webGroup": "Lokal · në këtë shfletues (në këtë pajisje, pa çelës)",
   "fl.dm.webLabel": "Një model në këtë pajisje — i shfletuesit vetë ose një që shkarkoni",
   "fl.dm.webNote": "Një model që punon në këtë shfletues, në këtë pajisje: i vetë shfletuesit (Prompt API i Chrome dhe Edge) ose një model i hapur nga katalogu i WebLLM në çipin grafik (WebGPU), i shkarkuar një herë kur e kërkoni. Pa çelës, dhe asgjë nga ato që shkruani nuk largohet nga pajisja.",
@@ -172,10 +168,9 @@
     "other": "{count} aftësi me emrin e një aftësie të integruar të këtij aplikacioni."
   },
   "fl.bk.web.deviceChat": "„Biseda në këtë pajisje” e aplikacionit ueb: modelet e saj mbeten në atë shfletues. Ky aplikacion ka modelet e veta në pajisje.",
-  "fl.bk.web.servers": "Serverat tuaj: {count}. Ky aplikacion mban një, „Serveri juaj” (atë të bisedës, përndryshe të parin).",
   "fl.bk.web.roles": {
-    "one": "{count} zgjedhje modeli në një nga serverat tuaj ose në pajisje: këtu këto role janë automatike.",
-    "other": "{count} zgjedhje modelesh në një nga serverat tuaj ose në pajisje: këtu këto role janë automatike."
+    "one": "{count} zgjedhje modeli në pajisje: këtu këto role janë automatike.",
+    "other": "{count} zgjedhje modelesh në pajisje: këtu këto role janë automatike."
   },
   "fl.bk.web.voices": "Zërat tuaj të vetë dhe të klonuar.",
   "fl.bk.web.semantic": "Kërkimi sipas kuptimit: ofruesi i tij nuk është nga ata me të cilët ky aplikacion krijon vektorë, prandaj mbetet joaktiv.",

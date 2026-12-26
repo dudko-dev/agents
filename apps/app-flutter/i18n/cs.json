@@ -124,7 +124,7 @@
   "fl.st.keyStored": "klíč uložen ✓",
   "fl.st.addKey": "přidejte klíč",
   "fl.modelId": "Id modelu",
-  "fl.getA": "Získat: {what} →",
+  "fl.modelIdHint": "Jen když server požadovaný model neuvádí: ID se odešle tak, jak je napsané.",
   "fl.dev.loaded": "Model načten — chatujte, zcela offline.",
   "fl.dev.loadedWindow": "Model načten — chatujte, zcela offline (okno {window}).",
   "fl.dev.unload": "Uvolnit",
@@ -146,10 +146,6 @@
   "fl.wc.shortList": "Zobrazit krátký seznam",
   "fl.srv.note": "https, nebo http na tomto počítači. Chat, jeho nástroje a modely běží tam; tato stránka je jen zobrazuje.",
   "fl.srv.token": "Přístupový token (když si ho server žádá)",
-  "fl.own.label": "Jakýkoli model — zadejte jeho id a adresu",
-  "fl.own.keyLabel": "Klíč API (pokud ho váš server žádá)",
-  "fl.own.keyPlaceholder": "klíč vašeho serveru",
-  "fl.own.note": "Ollama, LM Studio, llama.cpp, vLLM: jakýkoli server, který mluví chatovým API OpenAI — http na tomto zařízení, jinde https.",
   "fl.dm.webGroup": "Místně · v tomto prohlížeči (na tomto zařízení, bez klíče)",
   "fl.dm.webLabel": "Model na tomto zařízení — vlastní model prohlížeče, nebo ten, který stáhnete",
   "fl.dm.webNote": "Model, který běží v tomto prohlížeči na tomto zařízení: vlastní model prohlížeče (Prompt API v Chrome a Edge), nebo otevřený model z katalogu WebLLM na grafickém čipu (WebGPU), stažený jednou, když o to požádáte. Bez klíče a nic z toho, co napíšete, zařízení neopustí.",
@@ -180,12 +176,11 @@
     "other": "{count} dovedností se jménem vestavěné dovednosti této aplikace."
   },
   "fl.bk.web.deviceChat": "„Chat na tomto zařízení“ webové aplikace: jeho modely zůstávají v tamtom prohlížeči. Tato aplikace má na zařízení vlastní modely.",
-  "fl.bk.web.servers": "Vašich serverů: {count}. Tato aplikace si ponechá jeden „Váš server“ (ten z chatu, jinak první).",
   "fl.bk.web.roles": {
-    "one": "{count} volba modelu na jednom z vašich serverů nebo na zařízení: tyto role jsou tu automatické.",
-    "few": "{count} volby modelů na jednom z vašich serverů nebo na zařízení: tyto role jsou tu automatické.",
-    "many": "{count} volby modelů na jednom z vašich serverů nebo na zařízení: tyto role jsou tu automatické.",
-    "other": "{count} voleb modelů na jednom z vašich serverů nebo na zařízení: tyto role jsou tu automatické."
+    "one": "{count} volba modelu na zařízení: tyto role jsou tu automatické.",
+    "few": "{count} volby modelů na zařízení: tyto role jsou tu automatické.",
+    "many": "{count} volby modelů na zařízení: tyto role jsou tu automatické.",
+    "other": "{count} voleb modelů na zařízení: tyto role jsou tu automatické."
   },
   "fl.bk.web.voices": "Vaše vlastní a klonované hlasy.",
   "fl.bk.web.semantic": "Hledání podle významu: jeho poskytovatel není žádný, se kterým tato aplikace vytváří vektory, takže zůstává vypnuté.",

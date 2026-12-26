@@ -122,7 +122,7 @@
   "fl.st.keyStored": "clé conservée ✓",
   "fl.st.addKey": "ajouter une clé",
   "fl.modelId": "ID du modèle",
-  "fl.getA": "Obtenir {what} →",
+  "fl.modelIdHint": "Uniquement si le serveur ne liste pas le modèle voulu : l’identifiant est envoyé tel que saisi.",
   "fl.dev.loaded": "Modèle chargé — discutez, entièrement hors ligne.",
   "fl.dev.loadedWindow": "Modèle chargé — discutez, entièrement hors ligne (fenêtre {window}).",
   "fl.dev.unload": "Décharger",
@@ -144,10 +144,6 @@
   "fl.wc.shortList": "Afficher la liste courte",
   "fl.srv.note": "https, ou http sur cet ordinateur. La discussion, ses outils et ses modèles s’exécutent là-bas ; cette page ne fait que les afficher.",
   "fl.srv.token": "Jeton d’accès (quand le serveur en demande un)",
-  "fl.own.label": "N’importe quel modèle — saisissez son ID et son adresse",
-  "fl.own.keyLabel": "Clé API (si votre serveur en demande une)",
-  "fl.own.keyPlaceholder": "la clé de votre serveur",
-  "fl.own.note": "Ollama, LM Studio, llama.cpp, vLLM : tout serveur qui parle l’API de chat d’OpenAI — http sur cet appareil, https ailleurs.",
   "fl.dm.webGroup": "Local · dans ce navigateur (sur cet appareil, sans clé)",
   "fl.dm.webLabel": "Un modèle sur cet appareil — celui du navigateur ou un que vous téléchargez",
   "fl.dm.webNote": "Un modèle qui tourne dans ce navigateur, sur cet appareil : celui du navigateur (la Prompt API de Chrome et d’Edge) ou un modèle ouvert du catalogue de WebLLM sur la puce graphique (WebGPU), téléchargé une fois quand vous le demandez. Aucune clé, et rien de ce que vous écrivez ne quitte l’appareil.",
@@ -176,11 +172,10 @@
     "other": "{count} compétences portant le nom d’une compétence intégrée de cette application."
   },
   "fl.bk.web.deviceChat": "« Discussion sur cet appareil » de l’application web : ses modèles restent dans ce navigateur. Cette application a ses propres modèles sur l’appareil.",
-  "fl.bk.web.servers": "Vos serveurs : {count}. Cette application en garde un seul, « Votre serveur » (celui de la discussion, sinon le premier).",
   "fl.bk.web.roles": {
-    "one": "{count} choix de modèle sur l’un de vos serveurs ou sur l’appareil : ces rôles sont automatiques ici.",
-    "many": "{count} de choix de modèles sur l’un de vos serveurs ou sur l’appareil : ces rôles sont automatiques ici.",
-    "other": "{count} choix de modèles sur l’un de vos serveurs ou sur l’appareil : ces rôles sont automatiques ici."
+    "one": "{count} choix de modèle sur l’appareil : ces rôles sont automatiques ici.",
+    "many": "{count} de choix de modèles sur l’appareil : ces rôles sont automatiques ici.",
+    "other": "{count} choix de modèles sur l’appareil : ces rôles sont automatiques ici."
   },
   "fl.bk.web.voices": "Vos voix personnelles et clonées.",
   "fl.bk.web.semantic": "Recherche par le sens : son fournisseur n’est pas l’un de ceux avec lesquels cette application crée des vecteurs, elle reste donc désactivée.",

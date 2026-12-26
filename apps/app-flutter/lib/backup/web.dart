@@ -17,6 +17,8 @@ import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 
 import '../app/listings.dart' show listedProviders;
 import '../app/look.dart';
+import '../servers/own_server.dart';
+import '../servers/server_secrets.dart' show serverSecretType;
 import '../settings/demo_settings.dart';
 import '../skills/import.dart';
 import 'format.dart';
@@ -39,7 +41,7 @@ const webMaxServers = 12;
 const webMaxToolPermissions = 1024;
 
 /// What of a web backup does not come back here, counted by kind, and what the mapping needs
-/// later (the role choices, which server is the one "Your server", the servers by their id).
+/// later (the role choices, the servers' names, the MCP servers by their id).
 class WebNotes {
   WebNotes(this.version);
 
@@ -48,8 +50,9 @@ class WebNotes {
 
   /// Left out, by kind: `chatApps` (chats whose MCP App views are dropped), `skillBuiltin`
   /// (skills named as a built-in skill here), `deviceChat` (the chat ran on the web's "Chat on
-  /// this device"), `servers` (your servers beyond the first), `roles` (role choices on a server
-  /// or the device), `voices` (own / cloned voices), `semantic` (search by meaning on a provider
+  /// this device"), `servers` (your servers, which come back only with the keys: their addresses
+  /// are kept with them), `roles` (role choices on the device or an unknown provider), `voices`
+  /// (own / cloned voices), `semantic` (search by meaning on a provider
   /// this app cannot use), `settings` (settings this app does not have: always 1 when there are
   /// settings), `keys` (keys of providers this app does not have: known once opened).
   final Map<String, int> leftOut = {};
@@ -61,9 +64,8 @@ class WebNotes {
   /// The role choices (`model_listings`'s `_roles` record), or null: none in the backup.
   Map<String, Object?>? roles;
 
-  /// The web provider id (`local:<id>`, or `local` in an old backup) of the one server that is
-  /// "Your server" here: the chat's, else the first of the settings' list.
-  String? ownServer;
+  /// The person's names of their servers, by id (the settings' list).
+  final Map<String, String> serverTitles = {};
 
   /// The MCP servers' names here by the web record's id (the header values are filed by it).
   final Map<String, String> serverNames = {};
@@ -80,9 +82,21 @@ bool _exactly(Map<Object?, Object?> m, Set<String> required, [Set<String> option
     required.every(m.containsKey) &&
     m.keys.every((k) => k is String && (required.contains(k) || optional.contains(k)));
 
-/// A provider of the web app: one this app has (the same id), one of the person's servers, or
-/// something this app has no equivalent of.
+/// A provider of the web app that is one of the person's servers (`local:<id>`, or the one
+/// `local` of an old backup).
 bool _isServer(Object? p) => p == 'local' || (p is String && p.startsWith('local:'));
+
+final _webServerId = RegExp(r'^[a-z0-9]{1,24}$');
+
+/// A web provider id as this app has it: the same provider, one of the person's servers under its
+/// id (the one `local` of an old backup is the first), or null: this app has no such provider.
+String? _providerHere(Object? p) {
+  if (p is! String) return null;
+  if (listedProviders.contains(p)) return p;
+  if (p == 'local') return serverProvider(migratedServerId);
+  if (p.startsWith('local:') && _webServerId.hasMatch(p.substring(6))) return p;
+  return null;
+}
 
 /// `{ provider, id }` of the web app (`RoleModel`), or null.
 ({String provider, String id})? _roleModel(Object? v) {
@@ -304,19 +318,10 @@ Map<String, Object?> _migrated(Map<Object?, Object?> raw) {
   return s;
 }
 
-/// A web provider id as this app's model choice (`ModelChoice.id`): the same provider, "Your
-/// server" for one of the person's servers, or null (the web's "Chat on this device").
-String? _optionOf(Object? provider) {
-  if (provider is! String) return null;
-  if (listedProviders.contains(provider)) return provider;
-  if (_isServer(provider)) return 'own-server';
-  return null;
-}
-
 /// The web's settings (any version), the web's model records (`models.json`, read loosely: the
 /// image model per provider, the roles of a backup before version 4) and the names of the skills
 /// that come back - mapped to this app's settings record (`{v, set}`), then [checkSettings].
-/// Sets [WebNotes.roles] and [WebNotes.ownServer] too.
+/// Sets [WebNotes.roles] and [WebNotes.serverTitles] too.
 Part<Map<String, Object?>> webSettings(
   Object? raw,
   Object? models,
@@ -334,16 +339,16 @@ Part<Map<String, Object?>> webSettings(
   String? text(String k) => s[k] is String ? s[k] as String : null;
   final out = <String, Object?>{};
 
-  // The servers: the chat's is "Your server" here; the others are left out.
-  final servers = [
-    if (s['servers'] case final List<Object?> list)
-      for (final e in list)
-        if (e is Map && e['id'] is String) 'local:${e['id']}',
-  ];
+  // The servers: their names are in the settings, their addresses with their keys.
+  if (s['servers'] case final List<Object?> list) {
+    for (final e in list) {
+      if (e is Map && e['id'] is String && e['name'] is String) {
+        notes.serverTitles[e['id'] as String] = cleanServerName(e['name'] as String);
+      }
+    }
+    notes.note('servers', notes.serverTitles.length);
+  }
   final chat = role('chat');
-  notes.ownServer = _isServer(chat) ? chat : (servers.isNotEmpty ? servers.first : null);
-  final serverCount = {...servers, ?notes.ownServer}.length;
-  if (serverCount > 1) notes.note('servers', serverCount - 1);
   if (chat == 'webllm') notes.note('deviceChat');
 
   if (text('approvalMode') case final v?) out['approvalMode'] = v;
@@ -454,13 +459,13 @@ Part<Map<String, Object?>> webSettings(
     for (final tier in const ['smart', 'medium', 'cheap']) {
       final m = _roleModel(rawRoles[tier]);
       if (m == null) continue;
-      if (listedProviders.contains(m.provider)) {
-        roleModels[tier] = {'provider': m.provider, 'id': m.id};
+      if (_providerHere(m.provider) case final provider?) {
+        roleModels[tier] = {'provider': provider, 'id': m.id};
       } else {
         elsewhere++;
       }
     }
-  } else if (chat != null && listedProviders.contains(chat) && models is List) {
+  } else if (chat != null && _providerHere(chat) != null && models is List) {
     // Before version 4: the chat provider's own choices, in its record of `models.json`.
     for (final m in models) {
       if (m is Map && m['provider'] == chat && m['overrides'] is Map) {
@@ -468,31 +473,31 @@ Part<Map<String, Object?>> webSettings(
         for (final tier in const ['smart', 'medium', 'cheap']) {
           final id = o[tier];
           if (id is String && id.isNotEmpty && id.length <= 200) {
-            roleModels[tier] = {'provider': chat, 'id': id};
+            roleModels[tier] = {'provider': _providerHere(chat)!, 'id': id};
           }
         }
       }
     }
   }
-  if (chatModel != null && !listedProviders.contains(chatModel.provider)) elsewhere++;
+  final chatProvider = chatModel == null ? null : _providerHere(chatModel.provider);
+  if (chatModel != null && chatProvider == null) elsewhere++;
   notes.note('roles', elsewhere);
   notes.roles = {
     'roles': roleModels,
     'across': ?flag('autoAcross'),
-    if (chatModel != null && listedProviders.contains(chatModel.provider))
-      'chat': {'provider': chatModel.provider, 'id': chatModel.id},
+    if (chatProvider != null) 'chat': {'provider': chatProvider, 'id': chatModel!.id},
   };
 
   return checkSettings({'v': settingsVersion, 'set': out});
 }
 
-/// The model choice of a web backup (`ModelChoice`, as stored): the chat's provider. Its
-/// server's address and a region are in the keys (the web keeps them with the key).
+/// The model choice of a web backup (`ModelChoice`, as stored): the chat's provider. The
+/// servers and a region are in the keys (the web keeps them with the key).
 Part<List<Map<String, Object?>>> webModelChoice(Object? settings) {
   if (settings is! Map) return const Part.ok([]);
   final s = _migrated(settings);
   final roles = s['roles'];
-  final option = _optionOf(roles is Map ? roles['chat'] : null);
+  final option = _providerHere(roles is Map ? roles['chat'] : null);
   if (option == null) return const Part.ok([]);
   return checkModels([ModelChoice(id: option).toStored()]);
 }
@@ -616,10 +621,10 @@ const _serverFields = {
 /// What the passphrase opened in a web backup, checked by the web's rules (exactly a provider's
 /// fields, each a trimmed one-line value, a region one of the provider's) and mapped to this
 /// app's vault: each cloud key bound to its provider's address here (Qwen and Kimi to their
-/// region's), the one "Your server" as this app's own server (its address into the model
-/// choice), header values by server name. A provider this app does not have, the other servers
-/// and a server's extra headers are left out and counted (`keys` in [WebNotes]). Anything that
-/// does not fit: `damaged`, and nothing of the keys is restored.
+/// region's), each of the person's servers into the model choice with its key and extra headers
+/// bound to its address, MCP header values by server name. A provider this app does not have is
+/// left out and counted (`leftOut`). Anything that does not fit: `damaged`, and nothing of the
+/// keys is restored.
 ({
   List<BackupKey> keys,
   Map<String, Map<String, String>> headers,
@@ -630,11 +635,15 @@ checkWebKeys(KeysPlain plain, List<BackupServer> servers, WebNotes notes) {
   final damaged = BackupError('damaged', 'the keys do not fit this backup');
   final keys = <BackupKey>[];
   final regions = <String, String>{};
-  var ownServerUrl = '';
+  final ownServers = <OwnServer>[];
   var leftOut = 0;
   // `headers` is a server's whole set as one JSON text: longer than one value may be.
   bool value(String field, String v) =>
-      v.isNotEmpty && v.trim() == v && (field == 'headers' || v.length <= 4096) && headerValueOk(v);
+      v.isNotEmpty &&
+      v.trim() == v &&
+      (field == 'headers'
+          ? v.length <= 70000 && !RegExp(r'[\r\n\u0000]').hasMatch(v)
+          : v.length <= 4096 && headerValueOk(v));
   for (final e in plain.providers.entries) {
     final id = e.key;
     final f = e.value;
@@ -645,15 +654,36 @@ checkWebKeys(KeysPlain plain, List<BackupServer> servers, WebNotes notes) {
     }
     if (_isServer(id)) {
       if (!f.keys.every(_serverFields.contains) || f['baseUrl'] == null) throw damaged;
-      final origin = credentialOriginOf('openai-compatible', f['baseUrl']);
-      if (origin == null) throw damaged;
-      if (id != notes.ownServer) {
+      final sid = id == 'local' ? migratedServerId : id.substring(6);
+      final url = f['baseUrl']!;
+      final origin = credentialOriginOf(serverSecretType, url);
+      if (origin == null || !_webServerId.hasMatch(sid)) throw damaged;
+      final Map<String, String> extra;
+      try {
+        extra = parseServerHeaders(f['headers']);
+      } on ProviderError {
+        throw damaged;
+      }
+      final title = notes.serverTitles[sid] ?? '';
+      final server = OwnServer.fromStored({
+        'id': sid,
+        'name': title.isEmpty ? addressName(url) : title,
+        'baseUrl': url,
+        for (final k in const [
+          'tools', 'images', 'window', 'imageModel', 'imageEdits', 'speechModel', //
+        ])
+          k: ?f[k],
+      });
+      if (server == null || ownServers.any((s) => s.id == sid)) {
         leftOut++;
         continue;
       }
-      ownServerUrl = f['baseUrl']!;
+      ownServers.add(server);
       if (f['apiKey'] case final key?) {
-        keys.add(BackupKey('openai-compatible', 'openai-compatible', origin, key));
+        keys.add(BackupKey(server.keyRef, serverSecretType, origin, key));
+      }
+      if (extra.isNotEmpty) {
+        keys.add(BackupKey(server.headersRef, serverSecretType, origin, jsonEncode(extra)));
       }
       continue;
     }
@@ -701,7 +731,7 @@ checkWebKeys(KeysPlain plain, List<BackupServer> servers, WebNotes notes) {
     headers: checked.headers,
     model: {
       if (regions.isNotEmpty) 'regions': regions,
-      if (ownServerUrl.isNotEmpty) 'ownServerUrl': ownServerUrl,
+      if (ownServers.isNotEmpty) 'servers': [for (final s in ownServers) s.toStored()],
     },
     leftOut: leftOut,
   );

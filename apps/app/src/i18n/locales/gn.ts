@@ -56,6 +56,8 @@ const gn: Catalog = {
   'key.regionHint': 'Peteĩ clave omba’apo pe tenda ojejapo haguépe añoite.',
   'key.baseUrl': 'Servidor rape',
   'key.baseUrlHint': 'Hape OpenAI ndive oñe’ẽva. http año localhost térã 127.0.0.1-pe añoite.',
+  'key.baseUrlHintApp': 'Hape OpenAI ndive oñe’ẽva.',
+  'key.plainHttp': 'http año: clave ha ñemongeta oho ko red rupive oñeñomi’ỹre.',
   'key.apiKeyOptional': 'API clave (ndaha’éi tekotevẽ)',
   'key.apiKeyOptionalHint': 'Servidor ojerurúramente añoite. Oñemondo ko hápe añoite.',
   'key.window': 'Contexto ovetã (token)',

@@ -120,7 +120,7 @@
   "fl.st.keyStored": "kulcs tárolva ✓",
   "fl.st.addKey": "adjon meg egy kulcsot",
   "fl.modelId": "Modellazonosító",
-  "fl.getA": "Beszerzés: {what} →",
+  "fl.modelIdHint": "Csak ha a szerver nem sorolja fel a kívánt modellt: az azonosító úgy megy el, ahogy beírta.",
   "fl.dev.loaded": "Modell betöltve — csevegjen, teljesen offline.",
   "fl.dev.loadedWindow": "Modell betöltve — csevegjen, teljesen offline (ablak: {window}).",
   "fl.dev.unload": "Kiürítés",
@@ -142,10 +142,6 @@
   "fl.wc.shortList": "Rövid lista megjelenítése",
   "fl.srv.note": "https, vagy http ezen a számítógépen. A csevegés, eszközei és modelljei ott futnak; ez az oldal csak megjeleníti őket.",
   "fl.srv.token": "Hozzáférési token (ha a szerver kér egyet)",
-  "fl.own.label": "Bármely modell — adja meg az azonosítóját és a címét",
-  "fl.own.keyLabel": "API-kulcs (ha a szervere kér egyet)",
-  "fl.own.keyPlaceholder": "a szervere kulcsa",
-  "fl.own.note": "Ollama, LM Studio, llama.cpp, vLLM: bármely szerver, amely az OpenAI chat API-ját beszéli — ezen az eszközön http, máshol https.",
   "fl.dm.webGroup": "Helyi · ebben a böngészőben (ezen az eszközön, kulcs nélkül)",
   "fl.dm.webLabel": "Modell ezen az eszközön — a böngésző saját modellje vagy egy letöltött",
   "fl.dm.webNote": "Egy modell, amely ebben a böngészőben, ezen az eszközön fut: a böngésző saját modellje (a Chrome és az Edge Prompt API-ja) vagy egy nyílt modell a WebLLM katalógusából a grafikus chipen (WebGPU), egyszer letöltve, amikor kéri. Kulcs nélkül, és semmi, amit ír, nem hagyja el az eszközt.",
@@ -172,10 +168,9 @@
     "other": "{count} készség, amelyek neve az alkalmazás egy beépített készségéé."
   },
   "fl.bk.web.deviceChat": "A webalkalmazás „Csevegés ezen az eszközön” funkciója: a modelljei abban a böngészőben maradnak. Ennek az alkalmazásnak saját modelljei vannak az eszközön.",
-  "fl.bk.web.servers": "Az Ön szerverei: {count}. Ez az alkalmazás egy „Saját szervert” tart meg (a csevegésé, különben az elsőt).",
   "fl.bk.web.roles": {
-    "one": "{count} modellválasztás az egyik szerverén vagy az eszközön: ezek a szerepek itt automatikusak.",
-    "other": "{count} modellválasztás az egyik szerverén vagy az eszközön: ezek a szerepek itt automatikusak."
+    "one": "{count} modellválasztás az eszközön: ezek a szerepek itt automatikusak.",
+    "other": "{count} modellválasztás az eszközön: ezek a szerepek itt automatikusak."
   },
   "fl.bk.web.voices": "Saját és klónozott hangjai.",
   "fl.bk.web.semantic": "Jelentés szerinti keresés: a szolgáltatója nem tartozik azok közé, amelyekkel ez az alkalmazás vektorokat készít, ezért kikapcsolva marad.",

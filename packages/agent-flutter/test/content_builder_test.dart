@@ -45,6 +45,28 @@ void main() {
     expect(seen, ['All **done**.', 'Error: raw provider text']);
   });
 
+  testWidgets('a blocked step is said in the host\'s words, or as it is', (tester) async {
+    const step = StepView({
+      'id': 's1',
+      'step': {'description': 'Look'},
+      'blocked': true,
+      'summary': 'raw words of the call',
+      'toolCalls': <Object?>[],
+    });
+    Future<void> show(String Function(String)? blockedText) => tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StepList(steps: const [step], blockedText: blockedText),
+        ),
+      ),
+    );
+    await show((summary) => 'In the host\'s words: ${summary.length}');
+    expect(find.text('In the host\'s words: 21'), findsOneWidget);
+    expect(find.text('raw words of the call'), findsNothing);
+    await show(null);
+    expect(find.text('raw words of the call'), findsOneWidget);
+  });
+
   testWidgets('no messages: the empty state stays above a prompt waiting below it', (tester) async {
     await tester.pumpWidget(
       MaterialApp(

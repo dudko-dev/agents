@@ -52,6 +52,9 @@ const el: Catalog = {
   'key.regionHint': 'Ένα κλειδί λειτουργεί μόνο στην περιοχή όπου δημιουργήθηκε.',
   'key.baseUrl': 'Διεύθυνση διακομιστή',
   'key.baseUrlHint': 'Η διεύθυνσή του συμβατή με OpenAI. Απλό http μόνο σε localhost ή 127.0.0.1.',
+  'key.baseUrlHintApp': 'Η διεύθυνσή του συμβατή με OpenAI.',
+  'key.plainHttp':
+    'Απλό http: το κλειδί και η συνομιλία μεταδίδονται χωρίς κρυπτογράφηση σε αυτό το δίκτυο.',
   'key.apiKeyOptional': 'Κλειδί API (προαιρετικό)',
   'key.apiKeyOptionalHint': 'Μόνο αν ο διακομιστής ζητά. Στέλνεται μόνο σε αυτή τη διεύθυνση.',
   'key.window': 'Παράθυρο συμφραζομένων (tokens)',

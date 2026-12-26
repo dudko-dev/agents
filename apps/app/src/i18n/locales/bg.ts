@@ -53,6 +53,8 @@ const bg: Catalog = {
   'key.baseUrl': 'Адрес на сървъра',
   'key.baseUrlHint':
     'Адресът му, съвместим с OpenAI. Обикновен http само на localhost или 127.0.0.1.',
+  'key.baseUrlHintApp': 'Адресът му, съвместим с OpenAI.',
+  'key.plainHttp': 'Обикновен http: ключът и чатът се предават по тази мрежа без шифроване.',
   'key.apiKeyOptional': 'API ключ (по избор)',
   'key.apiKeyOptionalHint': 'Само ако сървърът изисква такъв. Изпраща се само на този адрес.',
   'key.window': 'Контекстен прозорец (токени)',

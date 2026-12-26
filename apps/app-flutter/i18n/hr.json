@@ -122,7 +122,7 @@
   "fl.st.keyStored": "ključ spremljen ✓",
   "fl.st.addKey": "dodajte ključ",
   "fl.modelId": "Id modela",
-  "fl.getA": "Nabavite: {what} →",
+  "fl.modelIdHint": "Samo ako poslužitelj ne navodi model koji želite: ID se šalje onako kako je upisan.",
   "fl.dev.loaded": "Model učitan — razgovarajte, potpuno izvanmrežno.",
   "fl.dev.loadedWindow": "Model učitan — razgovarajte, potpuno izvanmrežno (prozor {window}).",
   "fl.dev.unload": "Isprazni",
@@ -144,10 +144,6 @@
   "fl.wc.shortList": "Prikaži kratki popis",
   "fl.srv.note": "https ili http na ovom računalu. Razgovor, njegovi alati i modeli rade ondje; ova ih stranica samo prikazuje.",
   "fl.srv.token": "Pristupni token (kad ga poslužitelj traži)",
-  "fl.own.label": "Bilo koji model — upišite njegov id i adresu",
-  "fl.own.keyLabel": "API ključ (ako ga vaš poslužitelj traži)",
-  "fl.own.keyPlaceholder": "ključ vašeg poslužitelja",
-  "fl.own.note": "Ollama, LM Studio, llama.cpp, vLLM: bilo koji poslužitelj koji govori OpenAI-jev chat API — http na ovom uređaju, https drugdje.",
   "fl.dm.webGroup": "Lokalno · u ovom pregledniku (na ovom uređaju, bez ključa)",
   "fl.dm.webLabel": "Model na ovom uređaju — vlastiti model preglednika ili onaj koji preuzmete",
   "fl.dm.webNote": "Model koji radi u ovom pregledniku na ovom uređaju: vlastiti model preglednika (Prompt API u Chromeu i Edgeu) ili otvoreni model iz WebLLM-ova kataloga na grafičkom čipu (WebGPU), preuzet jednom kad zatražite. Bez ključa, i ništa što napišete ne napušta uređaj.",
@@ -176,11 +172,10 @@
     "other": "{count} vještina s imenom ugrađene vještine ove aplikacije."
   },
   "fl.bk.web.deviceChat": "„Razgovor na ovom uređaju” web-aplikacije: njegovi modeli ostaju u tom pregledniku. Ova aplikacija ima vlastite modele na uređaju.",
-  "fl.bk.web.servers": "Vaših poslužitelja: {count}. Ova aplikacija zadržava jedan „Vaš poslužitelj” (onaj iz razgovora, inače prvi).",
   "fl.bk.web.roles": {
-    "one": "{count} odabir modela na jednom od vaših poslužitelja ili na uređaju: te su uloge ovdje automatske.",
-    "few": "{count} odabira modela na jednom od vaših poslužitelja ili na uređaju: te su uloge ovdje automatske.",
-    "other": "{count} odabira modela na jednom od vaših poslužitelja ili na uređaju: te su uloge ovdje automatske."
+    "one": "{count} odabir modela na uređaju: te su uloge ovdje automatske.",
+    "few": "{count} odabira modela na uređaju: te su uloge ovdje automatske.",
+    "other": "{count} odabira modela na uređaju: te su uloge ovdje automatske."
   },
   "fl.bk.web.voices": "Vaši vlastiti i klonirani glasovi.",
   "fl.bk.web.semantic": "Pretraživanje po značenju: njegov pružatelj nije jedan od onih s kojima ova aplikacija izrađuje vektore, pa ostaje isključeno.",

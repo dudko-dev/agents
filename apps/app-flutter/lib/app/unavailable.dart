@@ -20,6 +20,7 @@ import 'package:dudko_agent/dudko_agent.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
+import '../servers/server_calls.dart' show serverAnswer, serverAnswerIn, serverProviderOfRequest;
 import '../settings/controls.dart';
 import '../settings/look.dart';
 import 'controls.dart';
@@ -66,7 +67,8 @@ class UnavailableWatch extends http.BaseClient {
   UnavailableWatch(this._inner, {required this.providerOf, required this.onUnavailable});
   final http.Client _inner;
 
-  /// The connected provider a request goes to (by its origin), or null.
+  /// The connected provider a request goes to (by its origin), or null. One of the person's
+  /// servers is told by its model's mark, not by its address: two may share one.
   final String? Function(Uri url) providerOf;
 
   /// A model the key cannot use: its provider and id.
@@ -74,7 +76,8 @@ class UnavailableWatch extends http.BaseClient {
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
-    final provider = providerOf(request.url);
+    // Read before the request goes on: the server's mark is taken off there.
+    final provider = serverProviderOfRequest(request) ?? providerOf(request.url);
     final model = provider == null ? null : modelOfRequest(request);
     final res = await _inner.send(request);
     if (provider == null || model == null || res.statusCode < 400) return res;
@@ -89,11 +92,18 @@ class UnavailableWatch extends http.BaseClient {
     final call = (status: res.statusCode, body: body);
     if (!isModelUnavailable(provider, call)) return _again(res, bytes, res.statusCode);
     onUnavailable(provider, model);
+    // What one of the person's servers said of it stays with the app's sentence.
+    final error = body is Map ? body['error'] : null;
+    final message = error is Map ? error['message'] : null;
+    final answer = isServerProvider(provider) && message is String ? serverAnswerIn(message) : null;
     final said = utf8.encode(
       jsonEncode({
         'error': {
           'code': res.statusCode,
-          'message': unavailableMessage(provider, model, call),
+          'message': [
+            unavailableMessage(provider, model, call),
+            if (answer != null) serverAnswer(answer.id, answer.status, answer.words),
+          ].join('\n'),
           'status': ?failureWord(call),
         },
       }),

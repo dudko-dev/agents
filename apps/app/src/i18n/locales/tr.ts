@@ -52,6 +52,8 @@ const tr: Catalog = {
   'key.regionHint': 'Bir anahtar yalnızca oluşturulduğu bölgede çalışır.',
   'key.baseUrl': 'Sunucu adresi',
   'key.baseUrlHint': 'OpenAI uyumlu adresi. Düz http yalnızca localhost veya 127.0.0.1 üzerinde.',
+  'key.baseUrlHintApp': 'OpenAI uyumlu adresi.',
+  'key.plainHttp': 'Düz http: anahtar ve sohbet bu ağ üzerinden şifrelenmeden gider.',
   'key.apiKeyOptional': 'API anahtarı (isteğe bağlı)',
   'key.apiKeyOptionalHint': 'Yalnızca sunucu isterse. Yalnızca bu adrese gönderilir.',
   'key.window': 'Bağlam penceresi (token)',

@@ -53,6 +53,8 @@ const cs: Catalog = {
   'key.baseUrl': 'Adresa serveru',
   'key.baseUrlHint':
     'Jeho adresa kompatibilní s OpenAI. Obyčejné http jen na localhost nebo 127.0.0.1.',
+  'key.baseUrlHintApp': 'Jeho adresa kompatibilní s OpenAI.',
+  'key.plainHttp': 'Obyčejné http: klíč a chat putují touto sítí nešifrovaně.',
   'key.apiKeyOptional': 'Klíč API (volitelný)',
   'key.apiKeyOptionalHint': 'Jen pokud jej server vyžaduje. Posílá se pouze na tuto adresu.',
   'key.window': 'Kontextové okno (tokeny)',

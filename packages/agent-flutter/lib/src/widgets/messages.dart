@@ -135,6 +135,7 @@ class MessageList extends StatefulWidget {
     this.options = const TranscriptOptions(),
     this.messageBuilder,
     this.toolCallBuilder,
+    this.blockedText,
     this.emptyState,
     this.onOpenLink,
     this.onOpenFile,
@@ -175,6 +176,9 @@ class MessageList extends StatefulWidget {
   final TranscriptOptions options;
   final MessageBuilder? messageBuilder;
   final Widget Function(BuildContext, ToolCallView, Widget)? toolCallBuilder;
+
+  /// [StepList.blockedText].
+  final String Function(String summary)? blockedText;
   final Widget? emptyState;
   final void Function(String href)? onOpenLink;
   final void Function(String path)? onOpenFile;
@@ -328,6 +332,7 @@ class _MessageListState extends State<MessageList> {
                   replan: isRun ? widget.state.replan : null,
                   options: widget.options,
                   toolCallBuilder: widget.toolCallBuilder,
+                  blockedText: widget.blockedText,
                   toolCardBuilder: widget.toolCardBuilder,
                   appBuilder: widget.appBuilder,
                   filesBuilder: widget.filesBuilder,
@@ -696,6 +701,7 @@ class _AssistantMessage extends StatefulWidget {
     this.planThought,
     this.replan,
     this.toolCallBuilder,
+    this.blockedText,
     this.toolCardBuilder,
     this.appBuilder,
     this.filesBuilder,
@@ -725,6 +731,7 @@ class _AssistantMessage extends StatefulWidget {
   final String? planThought;
   final ReplanStateView? replan;
   final Widget Function(BuildContext, ToolCallView, Widget)? toolCallBuilder;
+  final String Function(String summary)? blockedText;
   final void Function(String href)? onOpenLink;
   final void Function(String path)? onOpenFile;
   final void Function(GraphFocus? focus)? onOpenGraph;
@@ -873,6 +880,7 @@ class _AssistantMessageState extends State<_AssistantMessage> {
           subagents: graph != null ? const [] : m.subagents,
           onStopSubagent: widget.onStopSubagent,
           toolCallBuilder: widget.toolCallBuilder,
+          blockedText: widget.blockedText,
         ),
       if (o.showDecisions)
         for (final d in decisions)

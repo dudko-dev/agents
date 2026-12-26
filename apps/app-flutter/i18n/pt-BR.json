@@ -122,7 +122,7 @@
   "fl.st.keyStored": "chave salva ✓",
   "fl.st.addKey": "adicione uma chave",
   "fl.modelId": "ID do modelo",
-  "fl.getA": "Obter {what} →",
+  "fl.modelIdHint": "Somente se o servidor não listar o modelo desejado: o id é enviado como foi digitado.",
   "fl.dev.loaded": "Modelo carregado — converse, totalmente offline.",
   "fl.dev.loadedWindow": "Modelo carregado — converse, totalmente offline (janela {window}).",
   "fl.dev.unload": "Liberar da memória",
@@ -144,10 +144,6 @@
   "fl.wc.shortList": "Mostrar a lista curta",
   "fl.srv.note": "https, ou http neste computador. O chat, as ferramentas e os modelos dele rodam lá; esta página só os exibe.",
   "fl.srv.token": "Token de acesso (quando o servidor pede um)",
-  "fl.own.label": "Qualquer modelo — digite o ID e o endereço dele",
-  "fl.own.keyLabel": "Chave de API (se o seu servidor pedir uma)",
-  "fl.own.keyPlaceholder": "a chave do seu servidor",
-  "fl.own.note": "Ollama, LM Studio, llama.cpp, vLLM: qualquer servidor que fale a API de chat da OpenAI — http neste dispositivo, https em outros.",
   "fl.dm.webGroup": "Local · neste navegador (neste dispositivo, sem chave)",
   "fl.dm.webLabel": "Um modelo neste dispositivo — o do navegador ou um que você baixar",
   "fl.dm.webNote": "Um modelo que roda neste navegador, neste dispositivo: o do próprio navegador (a Prompt API do Chrome e do Edge) ou um modelo aberto do catálogo do WebLLM no chip gráfico (WebGPU), baixado uma vez quando você pedir. Sem chave, e nada do que você escreve sai do dispositivo.",
@@ -176,11 +172,10 @@
     "other": "{count} habilidades com o nome de uma habilidade integrada deste aplicativo."
   },
   "fl.bk.web.deviceChat": "O “Chat neste dispositivo” do aplicativo web: os modelos dele ficam naquele navegador. Este aplicativo tem os próprios modelos no dispositivo.",
-  "fl.bk.web.servers": "Seus servidores: {count}. Este aplicativo mantém um, “Seu servidor” (o do chat, senão o primeiro).",
   "fl.bk.web.roles": {
-    "one": "{count} escolha de modelo em um dos seus servidores ou no dispositivo: aqui essas funções são automáticas.",
-    "many": "{count} de escolhas de modelo em um dos seus servidores ou no dispositivo: aqui essas funções são automáticas.",
-    "other": "{count} escolhas de modelo em um dos seus servidores ou no dispositivo: aqui essas funções são automáticas."
+    "one": "{count} escolha de modelo no dispositivo: aqui essas funções são automáticas.",
+    "many": "{count} de escolhas de modelo no dispositivo: aqui essas funções são automáticas.",
+    "other": "{count} escolhas de modelo no dispositivo: aqui essas funções são automáticas."
   },
   "fl.bk.web.voices": "Suas vozes próprias e clonadas.",
   "fl.bk.web.semantic": "Busca por significado: o provedor dela não é um dos que este aplicativo usa para criar vetores, então ela continua desligada.",

@@ -397,7 +397,8 @@ void main() {
       'lib/storage/error_screen.dart': ['AI Agent by dudko.dev'],
       // Placeholders that are addresses, keys or code, the same in every language.
       'lib/settings/agent_settings_panel.dart': ['en.wikipedia.org', 'AIza'],
-      'lib/settings/model_panel.dart': ['http://127.0.0.1', 'https://agent.example.com', 'token'],
+      'lib/settings/model_panel.dart': ['https://agent.example.com', 'token'],
+      'lib/servers/server_form.dart': ['http://localhost:11434', 'x/z-image-turbo', 'tts-1-hd'],
       // Models' own names.
       'lib/search/device/catalog.dart': ['multilingual-e5-small'],
       'lib/decisions/decision_catalog.dart': ['mDeBERTa-v3 XNLI'],

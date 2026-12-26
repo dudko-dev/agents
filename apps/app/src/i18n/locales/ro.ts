@@ -53,6 +53,8 @@ const ro: Catalog = {
   'key.baseUrl': 'Adresa serverului',
   'key.baseUrlHint':
     'Adresa sa compatibilă cu OpenAI. http simplu doar pe localhost sau 127.0.0.1.',
+  'key.baseUrlHintApp': 'Adresa sa compatibilă cu OpenAI.',
+  'key.plainHttp': 'http simplu: cheia și chatul circulă necriptate prin această rețea.',
   'key.apiKeyOptional': 'Cheie API (opțională)',
   'key.apiKeyOptionalHint': 'Doar dacă serverul cere una. Este trimisă numai la această adresă.',
   'key.window': 'Fereastră de context (tokeni)',

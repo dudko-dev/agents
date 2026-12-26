@@ -53,6 +53,8 @@ const sr: Catalog = {
   'key.baseUrl': 'Адреса сервера',
   'key.baseUrlHint':
     'Његова адреса компатибилна са OpenAI. Обичан http само на localhost или 127.0.0.1.',
+  'key.baseUrlHintApp': 'Његова адреса компатибилна са OpenAI.',
+  'key.plainHttp': 'Обичан http: кључ и ћаскање путују овом мрежом без шифровања.',
   'key.apiKeyOptional': 'API кључ (необавезно)',
   'key.apiKeyOptionalHint': 'Само ако га сервер тражи. Шаље се само на ову адресу.',
   'key.window': 'Контекстни прозор (токени)',
