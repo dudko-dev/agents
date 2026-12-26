@@ -205,6 +205,29 @@ const de: Catalog = {
   'tiers.updated': 'Liste vom {date}',
   'tiers.refresh': 'Liste aktualisieren',
   'tiers.continue': 'Unterhaltung beginnen',
+  'use.title': 'Verwendete Modelle',
+  'use.lead':
+    'Nur die hier eingeschalteten Modelle werden verwendet: „Automatisch“ wählt unter ihnen, und nur sie erscheinen in der App. Eine eingeschaltete Gruppe übernimmt auch die Modelle, die der Server ihr später hinzufügt.',
+  'use.choose': 'Modelle auswählen',
+  'use.needed': {
+    one: '{server} führt {count} Modell. Wählen Sie, welche die App verwenden darf. Bis dahin werden nur die Modelle verwendet, die Sie selbst gewählt haben.',
+    other:
+      '{server} führt {count} Modelle. Wählen Sie, welche die App verwenden darf. Bis dahin werden nur die Modelle verwendet, die Sie selbst gewählt haben.',
+  },
+  'use.noChat':
+    'Keines der auf {server} verwendeten Modelle kann chatten. Wählen Sie, welche Modelle die App verwenden darf.',
+  'use.allUsed': {
+    one: '{count} Modell wird verwendet',
+    other: 'Alle {count} Modelle werden verwendet',
+  },
+  'use.some': 'Verwendet: {used} von {total}',
+  'use.all': 'Alle',
+  'use.none': 'Keine',
+  'use.group': 'Alle Modelle von {group} verwenden',
+  'use.model': '{model} verwenden',
+  'use.other': 'Ohne Gruppe',
+  'use.count': '{used} von {total}',
+  'use.named': 'In den Einstellungen des Servers festgelegt',
   'unavail.message': '{model} ({tier}) ist mit diesem Schlüssel nicht verfügbar.',
   'unavail.noBalance': '{model} ({tier}): Das Guthaben des {provider}-Kontos ist aufgebraucht.',
   'unavail.refused': '{model} ({tier}): {provider} hat den Schlüssel nicht akzeptiert.',

@@ -28,6 +28,7 @@ import type { VoiceSettings } from '../state/use-voice.ts'
 import { Dialog } from './Dialog.tsx'
 import { InstallSection } from './Install.tsx'
 import { ErrorText } from './KeyForm.tsx'
+import { ChooseModelsNote, useChoice } from './ModelsInUseNote.tsx'
 import { LanguageSelect } from './LanguageSelect.tsx'
 import { LegalLinks } from './Onboarding.tsx'
 import { host } from '#app-host'
@@ -123,7 +124,15 @@ const RolesRow = ({
 }
 
 /** A connected provider's own three models (what Auto picks from it), and the way to its models. */
-const ModelsRow = ({ id, onModels }: { id: ProviderId; onModels: () => void }) => {
+const ModelsRow = ({
+  id,
+  onModels,
+  onChoose,
+}: {
+  id: ProviderId
+  onModels: () => void
+  onChoose: (id: ProviderId) => void
+}) => {
   const { t } = useI18n()
   const { picks } = useModels(id)
   return (
@@ -141,6 +150,7 @@ const ModelsRow = ({ id, onModels }: { id: ProviderId; onModels: () => void }) =
           ))}
         </dl>
       )}
+      <ChooseModelsNote provider={id} onChoose={onChoose} />
       <div className="prow__actions">
         <button type="button" className="btn btn--small" onClick={onModels}>
           {t('set.models')}
@@ -159,6 +169,7 @@ const ProviderRow = ({
   onUse,
   onConnect,
   onModels,
+  onChoose,
   onRecheck,
   onRemove,
 }: {
@@ -170,6 +181,8 @@ const ProviderRow = ({
   onUse: () => void
   onConnect: () => void
   onModels: () => void
+  /** A server's models, chosen (the button of its note). */
+  onChoose: (id: ProviderId) => void
   /** Read the provider's models again with its stored key: the picks everywhere follow. */
   onRecheck: () => Promise<void>
   onRemove: () => Promise<void>
@@ -179,6 +192,8 @@ const ProviderRow = ({
   const [error, setError] = useState<ProviderError | undefined>()
   const onDevice = PROVIDERS[id].onDevice === true
   const server = isServerProvider(id)
+  // A server that cannot answer until its models are chosen is not offered for the chat.
+  const waiting = useChoice(connected && server ? id : undefined)?.problem
   const recheck = async () => {
     setState('checking')
     setError(undefined)
@@ -201,9 +216,10 @@ const ProviderRow = ({
         ) : null}
       </div>
       <p className="muted small">{t(server ? 'srv.rowBlurb' : PROVIDERS[id].blurb)}</p>
+      {connected && <ChooseModelsNote provider={id} onChoose={onChoose} />}
       {connected ? (
         <div className="prow__actions">
-          {!alone && (
+          {!alone && !waiting && (
             <button type="button" className="btn btn--small" onClick={onUse}>
               {t('set.useForChat')}
             </button>
@@ -765,6 +781,7 @@ export const SettingsScreen = ({
   onConnect,
   onRoles,
   onModels,
+  onChooseModels,
   onRecheck,
   onRemove,
   onDeleteEverything,
@@ -830,6 +847,8 @@ export const SettingsScreen = ({
   onRoles: () => void
   /** One provider's own models (its card's Models). */
   onModels: (id: ProviderId) => void
+  /** One server's choice of models in use. */
+  onChooseModels: (id: ProviderId) => void
   onRecheck: (id: ProviderId) => Promise<void>
   onRemove: (id: ProviderId) => Promise<void>
   onDeleteEverything: () => Promise<void>
@@ -886,6 +905,7 @@ export const SettingsScreen = ({
                     onUse={() => onUse(id)}
                     onConnect={() => onConnect(id)}
                     onModels={() => onModels(id)}
+                    onChoose={onChooseModels}
                     onRecheck={() => onRecheck(id)}
                     onRemove={() => onRemove(id)}
                   />
@@ -913,7 +933,12 @@ export const SettingsScreen = ({
                   onModels={onRoles}
                 />
                 {connected.map((id) => (
-                  <ModelsRow key={id} id={id} onModels={() => onModels(id)} />
+                  <ModelsRow
+                    key={id}
+                    id={id}
+                    onModels={() => onModels(id)}
+                    onChoose={onChooseModels}
+                  />
                 ))}
               </ul>
             )}

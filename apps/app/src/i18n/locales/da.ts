@@ -199,6 +199,29 @@ const da: Catalog = {
   'tiers.updated': 'Liste fra {date}',
   'tiers.refresh': 'Opdater listen',
   'tiers.continue': 'Begynd at chatte',
+  'use.title': 'Modeller i brug',
+  'use.lead':
+    'Kun de modeller, der er slået til her, bruges: “Automatisk” vælger blandt dem, og kun de vises i appen. En gruppe, der er slået til, får også de modeller med, som serveren føjer til den.',
+  'use.choose': 'Vælg modeller',
+  'use.needed': {
+    one: '{server} tilbyder {count} model. Vælg, hvilke appen må bruge. Indtil da bruges kun de modeller, du selv har valgt.',
+    other:
+      '{server} tilbyder {count} modeller. Vælg, hvilke appen må bruge. Indtil da bruges kun de modeller, du selv har valgt.',
+  },
+  'use.noChat':
+    'Ingen af de modeller, der er i brug på {server}, kan chatte. Vælg, hvilke modeller appen må bruge.',
+  'use.allUsed': {
+    one: '{count} model er i brug',
+    other: 'Alle {count} modeller er i brug',
+  },
+  'use.some': 'I brug: {used} af {total}',
+  'use.all': 'Alle',
+  'use.none': 'Ingen',
+  'use.group': 'Brug alle modeller i {group}',
+  'use.model': 'Brug {model}',
+  'use.other': 'Uden gruppe',
+  'use.count': '{used} af {total}',
+  'use.named': 'Angivet i serverens indstillinger',
   'unavail.message': '{model} ({tier}) er ikke tilgængelig med denne nøgle.',
   'unavail.noBalance': '{model} ({tier}): saldoen på {provider}-kontoen er brugt op.',
   'unavail.refused': '{model} ({tier}): {provider} accepterede ikke nøglen.',

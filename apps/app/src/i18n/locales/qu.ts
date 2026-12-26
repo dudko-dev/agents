@@ -204,6 +204,29 @@ const qu: Catalog = {
   'tiers.updated': '{date} p’unchawpa listan',
   'tiers.refresh': 'Listata musuqyachiy',
   'tiers.continue': 'Rimayta qallariy',
+  'use.title': 'Llamk’achkaq modelokuna',
+  'use.lead':
+    'Kaypi k’ancharichisqa modelokunallam llamk’an: “Kikinmanta” paykunamanta akllan, paykunallataq aplicacionpi rikhurin. K’ancharichisqa qutuqa servidorpa yapasqan modelokunatapas chaskin.',
+  'use.choose': 'Modelokunata akllay',
+  'use.needed': {
+    one: '{server} {count} modeloyuq. Mayqinta aplicacion llamk’achinanta akllay. Chaykamaqa qampa akllasqayki modelokunallam llamk’an.',
+    other:
+      '{server} {count} modeloyuq. Mayqinta aplicacion llamk’achinanta akllay. Chaykamaqa qampa akllasqayki modelokunallam llamk’an.',
+  },
+  'use.noChat':
+    '{server} nisqapi llamk’achkaq modelokunamanta mana mayqinpas rimayta atinchu. Mayqin modelokunata aplicacion llamk’achinanta akllay.',
+  'use.allUsed': {
+    one: '{count} modelo llamk’achkan',
+    other: 'Llapan {count} modelo llamk’achkan',
+  },
+  'use.some': 'Llamk’achkan: {total} nisqamanta {used}',
+  'use.all': 'Llapan',
+  'use.none': 'Mana mayqinpas',
+  'use.group': '{group} qutupa llapan modelonta llamk’achiy',
+  'use.model': '{model} modelota llamk’achiy',
+  'use.other': 'Mana qutuyuq',
+  'use.count': '{total} nisqamanta {used}',
+  'use.named': 'Servidorpa churanankunapi churasqa',
   'unavail.message': '{model} ({tier}) mana kay llavewan llamk’anchu.',
   'unavail.noBalance': '{model} ({tier}): {provider} cuentapa saldon tukukun.',
   'unavail.refused': '{model} ({tier}): {provider} mana llaveta chaskirqanchu.',

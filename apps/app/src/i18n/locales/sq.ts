@@ -199,6 +199,29 @@ const sq: Catalog = {
   'tiers.updated': 'Lista e {date}',
   'tiers.refresh': 'Rifresko listën',
   'tiers.continue': 'Filloni bisedën',
+  'use.title': 'Modelet në përdorim',
+  'use.lead':
+    'Përdoren vetëm modelet e aktivizuara këtu: “Automatik” zgjedh mes tyre dhe vetëm ato shfaqen në aplikacion. Një grup i aktivizuar merr edhe modelet që serveri ia shton.',
+  'use.choose': 'Zgjidhni modelet',
+  'use.needed': {
+    one: '{server} ofron {count} model. Zgjidhni cilat mund t’i përdorë aplikacioni. Deri atëherë përdoren vetëm modelet që keni zgjedhur vetë.',
+    other:
+      '{server} ofron {count} modele. Zgjidhni cilat mund t’i përdorë aplikacioni. Deri atëherë përdoren vetëm modelet që keni zgjedhur vetë.',
+  },
+  'use.noChat':
+    'Asnjë nga modelet në përdorim te {server} nuk mund të bisedojë. Zgjidhni cilat modele mund të përdorë aplikacioni.',
+  'use.allUsed': {
+    one: '{count} model është në përdorim',
+    other: 'Të {count} modelet janë në përdorim',
+  },
+  'use.some': 'Në përdorim: {used} nga {total}',
+  'use.all': 'Të gjitha',
+  'use.none': 'Asnjë',
+  'use.group': 'Përdor të gjitha modelet e {group}',
+  'use.model': 'Përdor {model}',
+  'use.other': 'Pa grup',
+  'use.count': '{used} nga {total}',
+  'use.named': 'Caktuar te cilësimet e serverit',
   'unavail.message': 'Modeli {model} ({tier}) nuk është i disponueshëm me këtë çelës.',
   'unavail.noBalance': '{model} ({tier}): balanca e llogarisë {provider} ka mbaruar.',
   'unavail.refused': '{model} ({tier}): {provider} nuk e pranoi çelësin.',

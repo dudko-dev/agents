@@ -200,6 +200,29 @@ const nl: Catalog = {
   'tiers.updated': 'Lijst van {date}',
   'tiers.refresh': 'Lijst vernieuwen',
   'tiers.continue': 'Begin met chatten',
+  'use.title': 'Modellen in gebruik',
+  'use.lead':
+    'Alleen de modellen die hier aanstaan worden gebruikt: ‘Automatisch’ kiest daaruit en alleen die staan in de app. Een groep die aanstaat, neemt ook de modellen mee die de server eraan toevoegt.',
+  'use.choose': 'Modellen kiezen',
+  'use.needed': {
+    one: '{server} biedt {count} model aan. Kies welke de app mag gebruiken. Tot dan worden alleen de modellen gebruikt die je zelf hebt gekozen.',
+    other:
+      '{server} biedt {count} modellen aan. Kies welke de app mag gebruiken. Tot dan worden alleen de modellen gebruikt die je zelf hebt gekozen.',
+  },
+  'use.noChat':
+    'Geen van de modellen die op {server} in gebruik zijn, kan chatten. Kies welke modellen de app mag gebruiken.',
+  'use.allUsed': {
+    one: '{count} model is in gebruik',
+    other: 'Alle {count} modellen zijn in gebruik',
+  },
+  'use.some': 'In gebruik: {used} van {total}',
+  'use.all': 'Alles',
+  'use.none': 'Geen',
+  'use.group': 'Alle modellen van {group} gebruiken',
+  'use.model': '{model} gebruiken',
+  'use.other': 'Zonder groep',
+  'use.count': '{used} van {total}',
+  'use.named': 'Ingesteld in de instellingen van de server',
   'unavail.message': '{model} ({tier}) is niet beschikbaar met deze sleutel.',
   'unavail.noBalance': '{model} ({tier}): het saldo van het {provider}-account is op.',
   'unavail.refused': '{model} ({tier}): {provider} accepteerde de sleutel niet.',

@@ -118,6 +118,11 @@ export interface ModelInfo {
   imageEdits?: true
   /** It reads text aloud: on the person's own server only, by its id or named in the form. */
   speech?: true
+  /**
+   * The person named it in their server's form (its image or speech model): a pick of theirs,
+   * in use whatever their choice of the server's models says (`models/in-use.ts`).
+   */
+  named?: true
   /** Whether it reads images, where the listing says (OpenRouter's input modalities). */
   vision?: boolean
   /**

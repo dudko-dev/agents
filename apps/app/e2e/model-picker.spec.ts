@@ -46,6 +46,10 @@ const open = async (page: Page, baseURL: string, width: number) => {
   await page.getByRole('button', { name: /^Your server/ }).click()
   await page.getByLabel('Server address').fill(server.url)
   await page.getByRole('button', { name: 'Connect', exact: true }).click()
+  // A list this long is not used until the person chooses of it (`models-in-use.spec.ts`).
+  await page.getByRole('button', { name: 'Choose models' }).click()
+  await page.getByRole('button', { name: 'All', exact: true }).click()
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
   await page.getByRole('button', { name: 'Start chatting' }).click()
   await chip(page).click()
   await page.getByRole('menuitemradio', { name: 'Search all models…' }).click()

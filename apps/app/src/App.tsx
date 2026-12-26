@@ -54,7 +54,7 @@ import { host } from '#app-host'
 import { HOME, entryOf, hasUnsavedInput, type Entry, type Screen, type TuneFocus } from './nav.ts'
 import { keepChat } from './routes.ts'
 import { PROVIDERS } from './providers/registry.ts'
-import { serverKindName } from './providers/servers.ts'
+import { serverKindName, serverName, type ModelUse } from './providers/servers.ts'
 import {
   isServerProvider,
   serverIdOf,
@@ -104,6 +104,7 @@ import { ScreenHead } from './ui/ScreenHead.tsx'
 import { SettingsScreen, type SettingsTab } from './ui/Settings.tsx'
 import type { SemanticSettings } from './ui/settings/MemorySection.tsx'
 import { ProviderModelsScreen, TiersScreen } from './ui/TiersScreen.tsx'
+import { ChooseModelsNote, ModelsInUseCard } from './ui/ModelsInUseNote.tsx'
 import { useOnline } from './ui/use-online.ts'
 import type { ToolFeatures } from './agent/features.ts'
 
@@ -111,6 +112,7 @@ import type { ToolFeatures } from './agent/features.ts'
 const ChatRoute = lazy(() => import('./ui/ChatRoute.tsx'))
 /** One model's fine settings: reads the core's caps - a chunk of its own. */
 const ModelTuneScreen = lazy(() => import('./ui/ModelTuneScreen.tsx'))
+const ModelsInUseScreen = lazy(() => import('./ui/ModelsInUseScreen.tsx'))
 /** "Chat on this device": the catalogue, the consent, the download - a chunk of its own. */
 // Through the host (`AppHost.deviceChat`): a host without it has no such screen in its build.
 const OnDeviceSetup = lazy(() =>
@@ -293,18 +295,22 @@ export const App = ({
     [all.listings, settings.modelTuning],
   )
   // The providers that can chat: every one but a server of pictures or speech only (its listing,
-  // once read, has no chat model) - such a server never answers in the chat.
-  const chatting = useMemo(
-    () =>
-      connected.filter((p) => {
-        if (!isServerProvider(p)) return true
-        const listing = listings.find((l) => l.provider === p)
-        return !listing || Boolean(pickTiers(p, listing.models))
-      }),
-    [connected, listings],
-  )
-  // The provider that answers in the chat: the user's choice while it is connected, else the first.
+  // once read, has no chat model) - such a server never answers in the chat. A server that could,
+  // but not with the models in use (they are still to be chosen, `models/in-use.ts`), stays the
+  // chat's while it is the person's choice - the chat says why nothing can be sent, and never
+  // moves to another provider by itself - or while nothing else can chat.
   const chosen = settings.roles.chat
+  const chatting = useMemo(() => {
+    const can = (p: ProviderId, among: typeof listings) => {
+      const listing = among.find((l) => l.provider === p)
+      return !listing || Boolean(pickTiers(p, listing.models))
+    }
+    const now = connected.filter(
+      (p) => !isServerProvider(p) || can(p, listings) || (p === chosen && can(p, all.full)),
+    )
+    return now.length ? now : connected.filter((p) => can(p, all.full))
+  }, [connected, listings, all.full, chosen])
+  // The provider that answers in the chat: the user's choice while it is connected, else the first.
   const operator = chosen && chatting.includes(chosen) ? chosen : chatting[0]
 
   // Where to start, once the vault is read: the chat if a provider is connected.
@@ -371,10 +377,16 @@ export const App = ({
     },
     [setChatProvider, choices, update],
   )
-  // Whose models answer: the roles' providers, or the one of the model chosen.
+  // Whose models answer: the roles' providers, or the one of the model chosen. A server with no
+  // model in use that can chat (`models/in-use.ts`) answers nothing, though the chat is on it.
   const answeringProviders = useMemo<readonly ProviderId[]>(
-    () => (answering.picks ? providersOf(answering.picks) : operator ? [operator] : []),
-    [answering.picks, operator],
+    () =>
+      answering.picks
+        ? providersOf(answering.picks)
+        : operator && !(all.loaded && isServerProvider(operator))
+          ? [operator]
+          : [],
+    [answering.picks, operator, all.loaded],
   )
   useEffect(() => {
     const seen = () => {
@@ -825,10 +837,38 @@ export const App = ({
       open({ name: 'tune', provider, model, ...(focus ? { focus } : {}) }),
     [open],
   )
-  const tuningProps = useMemo(
-    () => ({ models: settings.modelTuning, prefs: settings.agentPrefs }),
-    [settings.modelTuning, settings.agentPrefs],
+  // Which of a server's models the app may use: the screen of the choice, and the choice kept in
+  // the server's entry (made over what is stored: another tab may have changed it).
+  const openChoice = useCallback(
+    (provider: ProviderId) => open({ name: 'inuse', provider }),
+    [open],
   )
+  const setModelUse = useCallback(
+    (provider: ProviderId, change: (stored: ModelUse | undefined) => ModelUse) => {
+      if (!isServerProvider(provider)) return
+      const id = serverIdOf(provider)
+      update((stored) => ({
+        servers: stored.servers.some((s) => s.id === id)
+          ? stored.servers.map((s) => (s.id === id ? { ...s, models: change(s.models) } : s))
+          : [...stored.servers, { id, name: serverName(provider), models: change(undefined) }],
+      }))
+    },
+    [update],
+  )
+  const tuningProps = useMemo(() => {
+    // A summary model that is no longer in use writes nothing: Auto does (the choice is kept).
+    const summary = settings.agentPrefs?.summariser
+    const off =
+      summary &&
+      isServerProvider(summary.provider) &&
+      listings
+        .find((l) => l.provider === summary.provider)
+        ?.models.every((m) => m.id !== summary.id)
+    return {
+      models: settings.modelTuning,
+      prefs: off ? { ...settings.agentPrefs, summariser: undefined } : settings.agentPrefs,
+    }
+  }, [settings.modelTuning, settings.agentPrefs, listings])
   // Who may write the summaries: every connected chat model (the agent's Advanced).
   const summarisers = useMemo(
     () =>
@@ -1009,6 +1049,7 @@ export const App = ({
           open({ name: 'settings' })
         }}
         onModels={() => open({ name: 'tiers', provider: operator })}
+        onChooseModels={openChoice}
         onRunning={setRunning}
         covered={!inChat}
         install={install}
@@ -1016,6 +1057,22 @@ export const App = ({
       />
     </Suspense>
   )
+
+  // A models screen with no model for the roles: a server whose models are still to be chosen
+  // says so here (else they are still being read).
+  const noRoles = (provider: ProviderId | undefined): React.ReactNode =>
+    all.loaded && provider && isServerProvider(provider) && !roles.inUse.picks ? (
+      <section className="tiers" aria-label={t('tiers.title')}>
+        <ModelsInUseCard provider={provider} onChoose={openChoice} />
+        {connected.map((id) =>
+          id === provider ? null : (
+            <ChooseModelsNote key={id} provider={id} onChoose={openChoice} />
+          ),
+        )}
+      </section>
+    ) : (
+      <Splash />
+    )
 
   const over = (): React.ReactNode => {
     if (screen.name === 'connect' && PROVIDERS[screen.provider].onDevice) {
@@ -1091,9 +1148,10 @@ export const App = ({
               onRoles={() => open({ name: 'tiers', provider })}
               onContinue={leave}
               onTune={openTune}
+              onChooseModels={openChoice}
             />
           ) : (
-            <Splash />
+            noRoles(provider)
           )}
         </Page>
       )
@@ -1118,7 +1176,28 @@ export const App = ({
               onAcross={setAcross}
               onContinue={leave}
               onTune={openTune}
+              onChooseModels={openChoice}
             />
+          ) : (
+            noRoles(viewed)
+          )}
+        </Page>
+      )
+    }
+
+    if (screen.name === 'inuse') {
+      const { provider } = screen
+      return (
+        <Page install={install} wide head={head(t('use.title'))}>
+          {banner}
+          {connected.includes(provider) ? (
+            <Suspense fallback={<Splash />}>
+              <ModelsInUseScreen
+                key={provider}
+                provider={provider}
+                onChange={(change) => setModelUse(provider, change)}
+              />
+            </Suspense>
           ) : (
             <Splash />
           )}
@@ -1188,6 +1267,7 @@ export const App = ({
             onConnect={(id) => open({ name: 'connect', provider: id })}
             onRoles={() => operator && open({ name: 'tiers', provider: operator })}
             onModels={(id) => open({ name: 'models', provider: id })}
+            onChooseModels={openChoice}
             onRecheck={connections.recheck}
             onRemove={connections.remove}
             onDeleteEverything={deleteEverything}

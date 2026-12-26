@@ -208,6 +208,31 @@ const fr: Catalog = {
   'tiers.updated': 'Liste du {date}',
   'tiers.refresh': 'Actualiser la liste',
   'tiers.continue': 'Commencer la discussion',
+  'use.title': 'Modèles utilisés',
+  'use.lead':
+    'Seuls les modèles activés ici sont utilisés : « Automatique » choisit parmi eux et eux seuls figurent dans l’application. Un groupe activé reprend aussi les modèles que le serveur y ajoute.',
+  'use.choose': 'Choisir les modèles',
+  'use.needed': {
+    one: '{server} propose {count} modèle. Choisissez ceux que l’application peut utiliser. D’ici là, seuls les modèles que vous avez choisis vous-même sont utilisés.',
+    many: '{server} propose {count} de modèles. Choisissez ceux que l’application peut utiliser. D’ici là, seuls les modèles que vous avez choisis vous-même sont utilisés.',
+    other:
+      '{server} propose {count} modèles. Choisissez ceux que l’application peut utiliser. D’ici là, seuls les modèles que vous avez choisis vous-même sont utilisés.',
+  },
+  'use.noChat':
+    'Aucun des modèles utilisés sur {server} ne peut discuter. Choisissez les modèles que l’application peut utiliser.',
+  'use.allUsed': {
+    one: '{count} modèle est utilisé',
+    many: 'Les {count} de modèles sont utilisés',
+    other: 'Les {count} modèles sont utilisés',
+  },
+  'use.some': 'Utilisés : {used} sur {total}',
+  'use.all': 'Tous',
+  'use.none': 'Aucun',
+  'use.group': 'Utiliser tous les modèles de {group}',
+  'use.model': 'Utiliser {model}',
+  'use.other': 'Sans groupe',
+  'use.count': '{used} sur {total}',
+  'use.named': 'Défini dans les réglages du serveur',
   'unavail.message': '{model} ({tier}) n’est pas disponible avec cette clé.',
   'unavail.noBalance': '{model} ({tier}) : le solde du compte {provider} est épuisé.',
   'unavail.refused': '{model} ({tier}) : {provider} n’a pas accepté la clé.',

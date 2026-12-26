@@ -201,6 +201,29 @@ const gn: Catalog = {
   'tiers.updated': 'Lista {date} guive',
   'tiers.refresh': 'Embopyahu lista',
   'tiers.continue': 'Eñepyrũ eñomongeta',
+  'use.title': 'Modelo ojeporúva',
+  'use.lead':
+    'Ojeporu umi modelo emyandýva ko’ápe añoite: “Ijehegui” oiporavo umíva apytégui, ha umíva añoite ojehechauka aplicación-pe. Aty emyandýva oguerahávei umi modelo servidor ombojoapýva ipype.',
+  'use.choose': 'Eiporavo modelo',
+  'use.needed': {
+    one: '{server} oikuave’ẽ {count} modelo. Eiporavo mávapa aplicación oipuru kuaa. Upe peve ojeporu nde voi reiporavóva añoite.',
+    other:
+      '{server} oikuave’ẽ {count} modelo. Eiporavo mávapa aplicación oipuru kuaa. Upe peve ojeporu nde voi reiporavóva añoite.',
+  },
+  'use.noChat':
+    '{server}-pe ojeporúva apytépe ndaipóri peteĩva oñemongetakuaáva. Eiporavo mba’e modelo-pa aplicación oipuru kuaa.',
+  'use.allUsed': {
+    one: 'Ojeporu {count} modelo',
+    other: 'Ojeporu opavave {count} modelo',
+  },
+  'use.some': 'Ojeporu: {used} / {total}',
+  'use.all': 'Opavave',
+  'use.none': 'Ni peteĩ',
+  'use.group': 'Eipuru opavave modelo {group} pegua',
+  'use.model': 'Eipuru {model}',
+  'use.other': 'Aty’ỹre',
+  'use.count': '{used} / {total}',
+  'use.named': 'Oñemohenda servidor ñembohekópe',
   'unavail.message': '{model} ({tier}) ndaipóri ko clave ndive.',
   'unavail.noBalance': '{model} ({tier}): {provider} cuenta saldo opáma.',
   'unavail.refused': '{model} ({tier}): {provider} nomoneĩri clave.',

@@ -205,6 +205,33 @@ const pl: Catalog = {
   'tiers.updated': 'Lista z {date}',
   'tiers.refresh': 'Odśwież listę',
   'tiers.continue': 'Zacznij rozmowę',
+  'use.title': 'Używane modele',
+  'use.lead':
+    'Używane są tylko modele włączone tutaj: „Automatycznie” wybiera spośród nich i tylko one są widoczne w aplikacji. Włączona grupa obejmuje też modele, które serwer do niej doda.',
+  'use.choose': 'Wybierz modele',
+  'use.needed': {
+    one: '{server} udostępnia {count} model. Wybierz, których aplikacja może używać. Do tego czasu używane są tylko modele wybrane przez Ciebie.',
+    few: '{server} udostępnia {count} modele. Wybierz, których aplikacja może używać. Do tego czasu używane są tylko modele wybrane przez Ciebie.',
+    many: '{server} udostępnia {count} modeli. Wybierz, których aplikacja może używać. Do tego czasu używane są tylko modele wybrane przez Ciebie.',
+    other:
+      '{server} udostępnia {count} modelu. Wybierz, których aplikacja może używać. Do tego czasu używane są tylko modele wybrane przez Ciebie.',
+  },
+  'use.noChat':
+    'Żaden z modeli używanych na {server} nie potrafi rozmawiać. Wybierz, których modeli aplikacja może używać.',
+  'use.allUsed': {
+    one: 'Używany jest {count} model',
+    few: 'Używane są wszystkie {count} modele',
+    many: 'Używanych jest wszystkie {count} modeli',
+    other: 'Używane jest wszystkie {count} modelu',
+  },
+  'use.some': 'Używane: {used} z {total}',
+  'use.all': 'Wszystkie',
+  'use.none': 'Żaden',
+  'use.group': 'Używaj wszystkich modeli z {group}',
+  'use.model': 'Używaj {model}',
+  'use.other': 'Bez grupy',
+  'use.count': '{used} z {total}',
+  'use.named': 'Ustawiony w ustawieniach serwera',
   'unavail.message': 'Model {model} ({tier}) nie jest dostępny z tym kluczem.',
   'unavail.noBalance': '{model} ({tier}): saldo konta {provider} zostało wyczerpane.',
   'unavail.refused': '{model} ({tier}): {provider} nie przyjął klucza.',

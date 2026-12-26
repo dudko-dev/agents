@@ -208,6 +208,31 @@ const es: Catalog = {
   'tiers.updated': 'Lista del {date}',
   'tiers.refresh': 'Actualizar la lista',
   'tiers.continue': 'Empezar a chatear',
+  'use.title': 'Modelos en uso',
+  'use.lead':
+    'Solo se usan los modelos activados aquí: «Automático» elige entre ellos y solo ellos aparecen en la app. Un grupo activado incorpora también los modelos que el servidor le añada.',
+  'use.choose': 'Elegir modelos',
+  'use.needed': {
+    one: '{server} ofrece {count} modelo. Elige cuáles puede usar la app. Hasta entonces solo se usan los modelos que elegiste tú.',
+    many: '{server} ofrece {count} de modelos. Elige cuáles puede usar la app. Hasta entonces solo se usan los modelos que elegiste tú.',
+    other:
+      '{server} ofrece {count} modelos. Elige cuáles puede usar la app. Hasta entonces solo se usan los modelos que elegiste tú.',
+  },
+  'use.noChat':
+    'Ninguno de los modelos en uso de {server} puede conversar. Elige qué modelos puede usar la app.',
+  'use.allUsed': {
+    one: 'Se usa {count} modelo',
+    many: 'Se usan los {count} de modelos',
+    other: 'Se usan los {count} modelos',
+  },
+  'use.some': 'En uso: {used} de {total}',
+  'use.all': 'Todos',
+  'use.none': 'Ninguno',
+  'use.group': 'Usar todos los modelos de {group}',
+  'use.model': 'Usar {model}',
+  'use.other': 'Sin grupo',
+  'use.count': '{used} de {total}',
+  'use.named': 'Indicado en los ajustes del servidor',
   'unavail.message': '{model} ({tier}) no está disponible con esta clave.',
   'unavail.noBalance': '{model} ({tier}): el saldo de la cuenta de {provider} se ha agotado.',
   'unavail.refused': '{model} ({tier}): {provider} no aceptó la clave.',

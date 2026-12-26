@@ -202,6 +202,29 @@ const sv: Catalog = {
   'tiers.updated': 'Lista från {date}',
   'tiers.refresh': 'Uppdatera listan',
   'tiers.continue': 'Börja chatta',
+  'use.title': 'Modeller som används',
+  'use.lead':
+    'Bara modellerna som är påslagna här används: ”Automatiskt” väljer bland dem, och bara de visas i appen. En påslagen grupp får också med modellerna som servern lägger till i den.',
+  'use.choose': 'Välj modeller',
+  'use.needed': {
+    one: '{server} erbjuder {count} modell. Välj vilka appen får använda. Tills dess används bara modellerna du själv har valt.',
+    other:
+      '{server} erbjuder {count} modeller. Välj vilka appen får använda. Tills dess används bara modellerna du själv har valt.',
+  },
+  'use.noChat':
+    'Ingen av modellerna som används på {server} kan chatta. Välj vilka modeller appen får använda.',
+  'use.allUsed': {
+    one: '{count} modell används',
+    other: 'Alla {count} modeller används',
+  },
+  'use.some': 'Används: {used} av {total}',
+  'use.all': 'Alla',
+  'use.none': 'Inga',
+  'use.group': 'Använd alla modeller i {group}',
+  'use.model': 'Använd {model}',
+  'use.other': 'Ingen grupp',
+  'use.count': '{used} av {total}',
+  'use.named': 'Angiven i serverns inställningar',
   'unavail.message': '{model} ({tier}) är inte tillgänglig med den här nyckeln.',
   'unavail.noBalance': '{model} ({tier}): saldot på {provider}-kontot är slut.',
   'unavail.refused': '{model} ({tier}): {provider} godtog inte nyckeln.',

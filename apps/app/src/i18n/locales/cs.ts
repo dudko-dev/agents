@@ -206,6 +206,33 @@ const cs: Catalog = {
   'tiers.updated': 'Seznam z {date}',
   'tiers.refresh': 'Obnovit seznam',
   'tiers.continue': 'Začít konverzaci',
+  'use.title': 'Používané modely',
+  'use.lead':
+    'Používají se jen modely zapnuté zde: z nich vybírá „Automaticky“ a jen ty aplikace nabízí. Zapnutá skupina přijímá i modely, které do ní server přidá.',
+  'use.choose': 'Vybrat modely',
+  'use.needed': {
+    one: '{server} nabízí {count} model. Vyberte, které smí aplikace používat. Do té doby se používají jen modely, které jste si sami vybrali.',
+    few: '{server} nabízí {count} modely. Vyberte, které smí aplikace používat. Do té doby se používají jen modely, které jste si sami vybrali.',
+    many: '{server} nabízí {count} modelu. Vyberte, které smí aplikace používat. Do té doby se používají jen modely, které jste si sami vybrali.',
+    other:
+      '{server} nabízí {count} modelů. Vyberte, které smí aplikace používat. Do té doby se používají jen modely, které jste si sami vybrali.',
+  },
+  'use.noChat':
+    'Žádný ze zapnutých modelů serveru {server} neumí vést chat. Vyberte, které modely smí aplikace používat.',
+  'use.allUsed': {
+    one: 'Používá se {count} model',
+    few: 'Používají se všechny {count} modely',
+    many: 'Používá se všech {count} modelu',
+    other: 'Používá se všech {count} modelů',
+  },
+  'use.some': 'Používané: {used} z {total}',
+  'use.all': 'Všechny',
+  'use.none': 'Žádný',
+  'use.group': 'Používat všechny modely skupiny {group}',
+  'use.model': 'Používat {model}',
+  'use.other': 'Bez skupiny',
+  'use.count': '{used} z {total}',
+  'use.named': 'Nastaveno v nastavení serveru',
   'unavail.message': 'Model {model} ({tier}) není s tímto klíčem dostupný.',
   'unavail.noBalance': '{model} ({tier}): zůstatek účtu {provider} je vyčerpán.',
   'unavail.refused': '{model} ({tier}): {provider} klíč nepřijal.',

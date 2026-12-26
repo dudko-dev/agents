@@ -205,9 +205,10 @@ export const isStale = (fetchedAt: number, now: number): boolean =>
  * server's image models are marked (`image: true`, `imageEdits`; never a chat model). 7: and its
  * speech models (`speech: true`). 8: a server model's window the app assumed is marked
  * (`windowAssumed`). 9: and what a server's listing says a model cannot do (`listedNoTools`,
- * `listedNonChat`). A stored listing of an earlier schema is read again like a stale one.
+ * `listedNonChat`). 10: a model the person named in a server's form is marked (`named`). A stored
+ * listing of an earlier schema is read again like a stale one.
  */
-export const LISTING_SCHEMA = 9
+export const LISTING_SCHEMA = 10
 
 export const isOutdated = (listing: { schema?: number }): boolean =>
   (listing.schema ?? 1) < LISTING_SCHEMA

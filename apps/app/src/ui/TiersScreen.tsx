@@ -11,6 +11,7 @@ import {
   type RoleModels,
 } from '../models/roles.ts'
 import { useModels } from '../models/store.ts'
+import { ChooseModelsNote, ModelsInUseCard } from './ModelsInUseNote.tsx'
 import { type PickReason } from '../models/tiers.ts'
 import { UNFIT_TEXT, chatList, hiddenModels, type ListedModel } from '../models/fitness.ts'
 import { ModelPicker, PICKER_FROM, pickerModelsOf, usePickerLists } from './ModelPicker.tsx'
@@ -142,6 +143,7 @@ export const TiersScreen = ({
   onContinue,
   onTune,
   single,
+  onChooseModels,
 }: {
   /** The provider the screen was opened for (after its key was connected, or from its row). */
   provider: ProviderId
@@ -159,6 +161,8 @@ export const TiersScreen = ({
   onTune?: (provider: ProviderId, model: string) => void
   /** The one model the chat is set to: the roles wait for Auto, and the screen says so. */
   single?: RoleModel
+  /** One of the person's servers' choice of models in use. */
+  onChooseModels: (provider: ProviderId) => void
 }) => {
   const { t, locale } = useI18n()
   const base = useId()
@@ -196,6 +200,12 @@ export const TiersScreen = ({
         <p className="note" role="status" data-testid="tiers-single">
           {t('tiers.single', { model: singleLabel(single, listings) })}
         </p>
+      )}
+      <ModelsInUseCard provider={provider} onChoose={onChooseModels} />
+      {connected.map((id) =>
+        id === provider ? null : (
+          <ChooseModelsNote key={id} provider={id} onChoose={onChooseModels} />
+        ),
       )}
       {several && (
         <div className="card across" data-testid="across">
@@ -328,6 +338,7 @@ export const ProviderModelsScreen = ({
   onContinue,
   onTune,
   single,
+  onChooseModels,
 }: {
   provider: ProviderId
   /** The roles in use (Auto - or Auto across providers - with the choices on top). */
@@ -343,6 +354,8 @@ export const ProviderModelsScreen = ({
   onTune?: (provider: ProviderId, model: string) => void
   /** The one model the chat is set to: the roles wait for Auto, and the screen says so. */
   single?: RoleModel
+  /** One of the person's servers' choice of models in use. */
+  onChooseModels: (provider: ProviderId) => void
 }) => {
   const { t, locale } = useI18n()
   const base = useId()
@@ -367,6 +380,7 @@ export const ProviderModelsScreen = ({
           {t('tiers.single', { model: singleLabel(single, listings) })}
         </p>
       )}
+      <ModelsInUseCard provider={provider} onChoose={onChooseModels} />
       <div className="tiers__roles">
         <button type="button" className="btn" onClick={onRoles}>
           {t('tiers.allRoles')}
