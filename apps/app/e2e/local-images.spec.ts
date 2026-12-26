@@ -151,7 +151,7 @@ test('the server fails the picture: said in words under the answer; nothing is w
   await send(page, 'Make me a picture of a fox')
   await expect(answer(page)).toBeVisible()
   await expect(page.locator('.notices .notice')).toContainText(
-    'The picture was not made. The provider answered with an error (500).',
+    'answered with an error (500): “the image backend failed”',
   )
   expect(await workspacePaths(page)).toEqual([])
 })
