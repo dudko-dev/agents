@@ -529,11 +529,16 @@ export const local: ProviderDef = {
   // core's prompted mode.
   isChat: (m) => !m.image && !m.speech && !FAMILY_DATA.local.nonChat.test(m.id),
   // Ollama: 404 `{ error: { message: 'model "x" not found, try pulling it first' } }`; vLLM and
-  // LM Studio: 404 with `model_not_found` / "does not exist".
+  // LM Studio: 404 with `model_not_found` / "does not exist". Cloudflare's AI Gateway lists models
+  // it does not serve and says so with a list of errors (`error: [{ code, message }]`, seen
+  // 2026-12-26): 2008 "Invalid provider" / "Model not found", 2020 "This provider does not support
+  // Chat completion", 2049 no key of that provider and no unified billing for the model.
   isUnavailable: ({ statusCode, body }) => {
+    const top = body && typeof body === 'object' ? (body as Record<string, unknown>) : {}
+    if (top.name === 'AiGatewayError' && [2008, 2020, 2049].includes(Number(top.internalCode)))
+      return true
     if (statusCode !== 404 && statusCode !== 400) return false
     const error = errorObjectOf(body)
-    const top = body && typeof body === 'object' ? (body as Record<string, unknown>) : {}
     const words = [error?.code, error?.type, error?.message, top.error, top.message]
     return words.some(
       (w) =>

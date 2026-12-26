@@ -19,6 +19,7 @@ import {
   pickSummariser,
   type Summariser,
 } from '../src/agent/fit-history.ts'
+import { isModelUnavailable } from '../src/providers/unavailable.ts'
 import { withoutSecrets } from '../src/providers/local.ts'
 import { parseLocalModels } from '../src/providers/list/local.ts'
 import {
@@ -399,6 +400,30 @@ describe('what the person’s own server said of a failed call', () => {
       'Invalid\n  model name',
     ])
       assert.deepEqual(said(body), sentence('Invalid model name'), JSON.stringify(body))
+  })
+
+  test('Cloudflare’s AI Gateway: a model it lists and does not serve is unavailable, and said', () => {
+    const gateway = (internalCode: number, message: string, httpCode = 400) => ({
+      success: false,
+      result: [],
+      messages: [],
+      error: [{ code: internalCode, message }],
+      name: 'AiGatewayError',
+      httpCode,
+      internalCode,
+      message,
+      description: message,
+    })
+    const invalid = gateway(2008, 'Invalid provider')
+    assert.deepEqual(said(invalid), sentence('Invalid provider'))
+    const unavailable = (body: unknown, status = 400) =>
+      isModelUnavailable('local:fxqp7a', refused(JSON.stringify(body), status))
+    assert.ok(unavailable(invalid))
+    assert.ok(
+      unavailable(gateway(2020, 'This provider does not support Chat completion', 501), 501),
+    )
+    assert.ok(unavailable(gateway(2049, 'No provider credentials were supplied')))
+    assert.ok(!unavailable(gateway(2019, 'Chat completion bad format')))
   })
 
   test('quotes and brackets in it do not break it; a long one is cut', () => {
