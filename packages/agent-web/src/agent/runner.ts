@@ -1841,6 +1841,9 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       let revisions = resumed?.revisions ?? 0
       // The plan was rewritten in this run (by a failure or by a message): for `synthesize: 'auto'`.
       let revised = false
+      // The steps whose model call itself failed (their "words" are the error), and the last error.
+      let erred = 0
+      let stepError: unknown
       // The step being executed, until its result is in the trace. A run that is stopped (or
       // fails) there is recorded as it stood at the step's start - the step still to run, and
       // not counted - so that a resume runs it, instead of skipping a step that never finished.
@@ -2171,6 +2174,8 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
           // A model that refuses the attachments can't do any step: end the run.
           if (err instanceof AttachmentsNotSupportedError) throw err
           emit({ type: 'error', phase: 'execute', error: errMessage(err) })
+          erred += 1
+          stepError = err
           const toolCalls = made()
           // The replanner and the answer are told what the step had already changed.
           lost = failedStepNote(
@@ -2425,6 +2430,14 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
             (cfg.synthesize === 'auto' && singleTerminal(graphRun, orchestrator.definition))
           : cfg.synthesize === false ||
             (cfg.synthesize === 'auto' && directOnly && stepWords.length > 0)
+      // Every step ended in its model's error and called nothing: the run has no answer. Its error
+      // is the run's, never a `final` that quotes it as if the assistant had said it.
+      const allErred =
+        !graphRun &&
+        erred > 0 &&
+        erred === result.trace.length &&
+        result.trace.every((r) => r.toolCalls.length === 0)
+      if (allErred && ownWordsOnly) throw stepError
       if (!ownWordsOnly) {
         // Last chance to be heard before the answer is written.
         deliver('final')
@@ -2443,9 +2456,11 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
           })
           bumpUsage(synth.usage, 'synthesize')
           if (synth.text) summary = synth.text
+          else if (allErred) throw stepError
         } catch (err) {
           if (isAborted()) return stop()
           if (err instanceof AttachmentsNotSupportedError) throw err
+          if (allErred) throw stepError
           /* keep the default */
         }
       }

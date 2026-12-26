@@ -150,6 +150,7 @@ const fi: Catalog = {
     'Palvelin vastaa, mutta ei luettele yhtään käyttökelpoista mallia - ei keskustelu-, kuva- eikä puhemallia. Lataa ensin jokin (esimerkiksi ollama pull llama3.2).',
   'err.localHeader':
     'Tätä otsaketta ei voi lähettää: {name}. Käytä yksinkertaista nimeä (kirjaimia, numeroita, väliviivoja), jonka selain sallii, ja yksirivistä arvoa.',
+  'err.serverSaid': '{server} vastasi virheellä ({status}): ”{message}”',
   'err.localRun':
     'Palvelimesi ei vastannut. Tarkista, että se on yhä käynnissä ja hyväksyy tämän sivun (Asetukset → Palveluntarjoajat).',
   'err.run':

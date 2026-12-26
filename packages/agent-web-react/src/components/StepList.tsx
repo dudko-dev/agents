@@ -382,7 +382,9 @@ const StepItem = ({
         ))}
       </ul>
     )}
-    {step.blocked && step.summary && <p className="awr-step__blocked">{step.summary}</p>}
+    {step.blocked && step.summary && (
+      <p className="awr-step__blocked">{L.blockedText?.(step.summary) ?? step.summary}</p>
+    )}
     {showReplanFailed && step.replanFailed && (
       <p className="awr-step__warn" title={step.replanFailed}>
         <AlertIcon size={12} /> {L.replanFailed}

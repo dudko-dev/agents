@@ -151,6 +151,7 @@ const ca: Catalog = {
     'El servidor respon, però no llista cap model utilitzable: ni de xat, ni d’imatges, ni de veu. Carrega’n un primer (per exemple ollama pull llama3.2).',
   'err.localHeader':
     'Aquesta capçalera no es pot enviar: {name}. Fes servir un nom senzill (lletres, xifres, guions) que el navegador permeti, amb un valor en una sola línia.',
+  'err.serverSaid': '{server} ha respost amb un error ({status}): «{message}»',
   'err.localRun':
     'El teu servidor no ha respost. Comprova que encara funciona i accepta aquesta pàgina (Configuració → Proveïdors).',
   'err.run':

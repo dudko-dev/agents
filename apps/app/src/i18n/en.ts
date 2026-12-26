@@ -162,6 +162,7 @@ export const en = {
   'err.localWindow': 'The context window is a number of tokens, from 2,048 up.',
   'err.localNoModels':
     'The server answers, but lists no model to use - no chat, image or speech model. Pull or load one on it first (for example ollama pull llama3.2).',
+  'err.serverSaid': '{server} answered with an error ({status}): “{message}”',
   'err.localRun':
     'Your server did not answer. Check that it is still running and accepts this page (Settings → Providers).',
   'err.run':

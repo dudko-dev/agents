@@ -84,7 +84,13 @@ import type { UnavailableModel } from '../agent/use-unavailable.ts'
 import type { SearchFailure } from '../agent/search.ts'
 import type { MessageKey } from '../i18n/en.ts'
 import { PROVIDERS } from '../providers/registry.ts'
-import { toUserError, windowWords, type RunErrorContext } from '../providers/user-error.ts'
+import {
+  isMarkerOnly,
+  MARKER,
+  toUserError,
+  windowWords,
+  type RunErrorContext,
+} from '../providers/user-error.ts'
 import { toRunError } from '../providers/run-error.ts'
 import { historyFits, knownRunWindow, knownWindow } from '../agent/fit-history.ts'
 import type { TuneFocus } from '../nav.ts'
@@ -1091,6 +1097,20 @@ export const ChatScreen = ({
   const several = connected.length > 1
   // What a failed run's sentence names (the model that plans and answers, its window and server).
   const runContext = runContextOf(picks, overhead)
+  // A step that ended in a failed call says it in the catalog's words too, never as the marker;
+  // what else its summary says (the files it had already changed) stays.
+  const chatLabels = {
+    ...labels,
+    blockedText: (summary: string) =>
+      summary
+        .split('\n')
+        .map((line) => {
+          if (!MARKER.test(line)) return line
+          const { key, params } = toRunError(line, runContext)
+          return t(key, params)
+        })
+        .join('\n'),
+  }
   // Under a run's answer, beside its tokens: the window it fitted and whether it compacted (the
   // core's `context.compacted` during that run). Kept for this page only.
   const runWin = picks ? runWindow(picks) : undefined
@@ -1168,7 +1188,7 @@ export const ChatScreen = ({
       // The app's look (Settings → Appearance): its scheme, and the glass skin for Glass.
       theme={appearanceTheme(appearance)}
       skin={appearanceSkin(appearance)}
-      labels={labels}
+      labels={chatLabels}
       history={chats}
       // A host that draws its own title (Chrome's side panel names the extension) shows the mark
       // alone: one "Agent" on the screen, not two.
@@ -1193,7 +1213,7 @@ export const ChatScreen = ({
           m.content
         ) : m.error && failed(m.id).some((f) => f.kind === 'unavailable') ? (
           <Unavailable models={failed(m.id)} onModels={onModels} named={several} />
-        ) : m.error ? (
+        ) : m.error || isMarkerOnly(m.content) ? (
           <RunError
             onTune={onTune}
             model={

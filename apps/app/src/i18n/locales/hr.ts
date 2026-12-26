@@ -147,6 +147,7 @@ const hr: Catalog = {
     'Poslužitelj odgovara, ali ne navodi nijedan upotrebljiv model - ni za razgovor, ni za slike, ni za govor. Najprije učitajte neki (na primjer ollama pull llama3.2).',
   'err.localHeader':
     'Ovo se zaglavlje ne može poslati: {name}. Koristite jednostavan naziv (slova, znamenke, crtice) koji preglednik dopušta, s vrijednošću u jednom retku.',
+  'err.serverSaid': '{server}: poslužitelj je odgovorio pogreškom ({status}): „{message}”',
   'err.localRun':
     'Vaš poslužitelj nije odgovorio. Provjerite radi li još i prihvaća li ovu stranicu (Postavke → Pružatelji).',
   'err.run':

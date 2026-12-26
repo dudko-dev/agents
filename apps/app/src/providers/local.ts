@@ -318,6 +318,28 @@ export const withoutAuthorization =
     return fetchImpl(input, { ...init, headers })
   }
 
+/**
+ * A fetch whose refusals carry no secret of this server: the key and the extra headers' values
+ * are taken out of an error's body, whose message the chat shows (`providerMarker`).
+ */
+export const withoutSecrets =
+  (fetchImpl: AnyFetch, secrets: string[]) =>
+  async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const res = await fetchImpl(input, init)
+    if (res.ok || !res.body) return res
+    const hidden = secrets.filter((s) => s.length >= 4).sort((a, b) => b.length - a.length)
+    const text = hidden.reduce(
+      // As it is, and as JSON writes it.
+      (t, s) => t.split(s).join('***').split(JSON.stringify(s).slice(1, -1)).join('***'),
+      await res.text(),
+    )
+    const headers = new Headers(res.headers)
+    // Of the body as it was sent, not of this one.
+    headers.delete('content-length')
+    headers.delete('content-encoding')
+    return new Response(text, { status: res.status, statusText: res.statusText, headers })
+  }
+
 /** A `fetch` that takes what the page's `fetch` takes (a `Request` too). */
 export type AnyFetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
 
@@ -487,13 +509,17 @@ export const local: ProviderDef = {
     (await import('./list/local.ts')).listLocal('local:', credential, fetchImpl, now),
   chat: async (modelId, credential) => {
     const base = localBaseUrlOf(credential)
+    const extra = localHeadersOf(credential)
     const { createOpenAICompatible } = await import('@ai-sdk/openai-compatible')
     return createOpenAICompatible({
       name: 'local',
       baseURL: base,
       // No key: no Authorization header at all (the SDK sends one only with a key).
       ...(credential.apiKey ? { apiKey: credential.apiKey } : {}),
-      fetch: guardedFetch(base, providerFetch, localHeadersOf(credential)),
+      fetch: withoutSecrets(guardedFetch(base, providerFetch, extra), [
+        ...(credential.apiKey ? [credential.apiKey] : []),
+        ...Object.values(extra),
+      ]),
       includeUsage: true,
     }).chatModel(modelId)
   },
@@ -503,11 +529,16 @@ export const local: ProviderDef = {
   // core's prompted mode.
   isChat: (m) => !m.image && !m.speech && !FAMILY_DATA.local.nonChat.test(m.id),
   // Ollama: 404 `{ error: { message: 'model "x" not found, try pulling it first' } }`; vLLM and
-  // LM Studio: 404 with `model_not_found` / "does not exist".
+  // LM Studio: 404 with `model_not_found` / "does not exist". Cloudflare's AI Gateway lists models
+  // it does not serve and says so with a list of errors (`error: [{ code, message }]`, seen
+  // 2026-12-26): 2008 "Invalid provider" / "Model not found", 2020 "This provider does not support
+  // Chat completion", 2049 no key of that provider and no unified billing for the model.
   isUnavailable: ({ statusCode, body }) => {
+    const top = body && typeof body === 'object' ? (body as Record<string, unknown>) : {}
+    if (top.name === 'AiGatewayError' && [2008, 2020, 2049].includes(Number(top.internalCode)))
+      return true
     if (statusCode !== 404 && statusCode !== 400) return false
     const error = errorObjectOf(body)
-    const top = body && typeof body === 'object' ? (body as Record<string, unknown>) : {}
     const words = [error?.code, error?.type, error?.message, top.error, top.message]
     return words.some(
       (w) =>

@@ -151,6 +151,7 @@ const fr: Catalog = {
     'Le serveur répond, mais ne liste aucun modèle utilisable - ni chat, ni images, ni voix. Chargez-en un d’abord (par exemple ollama pull llama3.2).',
   'err.localHeader':
     'Cet en-tête ne peut pas être envoyé : {name}. Utilisez un nom simple (lettres, chiffres, tirets) que le navigateur autorise, avec une valeur sur une ligne.',
+  'err.serverSaid': '{server} a répondu par une erreur ({status}) : « {message} »',
   'err.localRun':
     'Votre serveur n’a pas répondu. Vérifiez qu’il tourne toujours et accepte cette page (Réglages → Fournisseurs).',
   'err.run':

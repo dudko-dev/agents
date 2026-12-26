@@ -147,6 +147,7 @@ const pl: Catalog = {
     'Serwer odpowiada, ale nie podaje żadnego przydatnego modelu - ani do czatu, ani do obrazów, ani do mowy. Najpierw wczytaj jakiś (na przykład ollama pull llama3.2).',
   'err.localHeader':
     'Tego nagłówka nie można wysłać: {name}. Użyj prostej nazwy (litery, cyfry, łączniki), na którą pozwala przeglądarka, z wartością w jednym wierszu.',
+  'err.serverSaid': '{server}: serwer odpowiedział błędem ({status}): „{message}”',
   'err.localRun':
     'Twój serwer nie odpowiedział. Sprawdź, czy nadal działa i akceptuje tę stronę (Ustawienia → Dostawcy).',
   'err.run':

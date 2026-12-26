@@ -148,6 +148,7 @@ const hu: Catalog = {
     'A szerver válaszol, de nem sorol fel használható modellt - sem csevegéshez, sem képekhez, sem beszédhez. Előbb tölts be egyet (például ollama pull llama3.2).',
   'err.localHeader':
     'Ez a fejléc nem küldhető el: {name}. Használj egyszerű nevet (betűk, számjegyek, kötőjelek), amit a böngésző enged, egysoros értékkel.',
+  'err.serverSaid': '{server} hibával válaszolt ({status}): „{message}”',
   'err.localRun':
     'A szervered nem válaszolt. Ellenőrizd, hogy még fut-e, és elfogadja-e ezt az oldalt (Beállítások → Szolgáltatók).',
   'err.run':

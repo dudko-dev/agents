@@ -151,6 +151,7 @@ const qu: Catalog = {
     'Servidorqa kutichin, ichaqa mana ima llamk’achinapaq modelotapas rikuchinchu - nitaq rimanakuypaq, nitaq siq’ikunapaq, nitaq rimaypaq. Ñawpaqta hukta churay (ahinata ollama pull llama3.2).',
   'err.localHeader':
     'Kay umaqa mana apachiy atikunchu: {name}. Navegador saqisqan ch’uya sutita (qillqakuna, yupaykuna, siq’ikuna) huk siq’illapi chaninwan churay.',
+  'err.serverSaid': '{server} pantaywan kutichirqan ({status}): «{message}»',
   'err.localRun':
     'Servidorniyki mana kutichirqanchu. Qhaway llamk’achkanraqchu, kay p’anqatapas chaskichkanchu (Churanakuykuna → Quqkuna).',
   'err.run':

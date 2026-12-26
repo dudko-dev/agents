@@ -146,6 +146,7 @@ const sq: Catalog = {
     'Serveri përgjigjet, por nuk liston asnjë model të përdorshëm - as për bisedë, as për figura, as për të folur. Ngarkoni një më parë (për shembull ollama pull llama3.2).',
   'err.localHeader':
     'Kjo kokë nuk mund të dërgohet: {name}. Përdorni një emër të thjeshtë (shkronja, shifra, viza) që e lejon shfletuesi, me një vlerë në një rresht.',
+  'err.serverSaid': '{server} u përgjigj me një gabim ({status}): «{message}»',
   'err.localRun':
     'Serveri juaj nuk u përgjigj. Kontrolloni që punon ende dhe e pranon këtë faqe (Cilësimet → Ofruesit).',
   'err.run':

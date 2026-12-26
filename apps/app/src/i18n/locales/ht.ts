@@ -146,6 +146,7 @@ const ht: Catalog = {
     'Sèvè a reponn, men li pa bay okenn modèl ki ka sèvi - ni pou chat, ni pou imaj, ni pou vwa. Chaje youn anvan (pa egzanp ollama pull llama3.2).',
   'err.localHeader':
     'Antèt sa a pa ka voye: {name}. Sèvi ak yon non senp (lèt, chif, tirè) navigatè a pèmèt, ak yon valè sou yon sèl liy.',
+  'err.serverSaid': '{server} reponn ak yon erè ({status}): «{message}»',
   'err.localRun':
     'Sèvè ou pa reponn. Verifye li toujou ap mache epi li aksepte paj sa a (Paramèt → Founisè).',
   'err.run':

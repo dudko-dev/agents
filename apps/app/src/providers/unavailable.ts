@@ -59,6 +59,34 @@ export const failureWord = (call: FailedCall): string | undefined => {
   )
 }
 
+/** How much of a server's own words is kept. */
+const WORDS_LIMIT = 300
+
+/**
+ * What the person's OWN server said of a failed call, in one line: the message of its error body,
+ * in the shapes OpenAI-compatible servers and gateways use (`error.message`, `error`, `message`,
+ * `detail`, `errors[0].message`, a list of errors), or a short plain-text body. Undefined when it
+ * said nothing readable (an HTML page, an empty body). The key and the server's extra headers are
+ * already out of the body (`local.ts`' `withoutSecrets`).
+ */
+export const serverWords = (call: FailedCall): string | undefined => {
+  const first = (v: unknown): unknown => (Array.isArray(v) ? v[0] : v)
+  const body = first(call.body)
+  const o = asObject(body)
+  const said = o
+    ? [o.error, o.errors, o.message, o.detail, o.msg].map((v) => {
+        const one = first(v)
+        const e = asObject(one)
+        return e ? (e.message ?? e.msg ?? e.detail) : one
+      })
+    : [body]
+  const text = said.find((w): w is string => typeof w === 'string' && w.trim() !== '')
+  if (!text || /^\s*</.test(text)) return undefined
+  // eslint-disable-next-line no-control-regex
+  const line = text.replace(/[\u0000-\u001f\u007f\s]+/g, ' ').trim()
+  return line.length > WORDS_LIMIT ? `${line.slice(0, WORDS_LIMIT - 1).trimEnd()}…` : line
+}
+
 /** A short, key-free description of the provider's answer (never its message: Google's can quote the key). */
 export const describeFailure = (err: unknown): string => {
   const call = failedCallOf(err)
