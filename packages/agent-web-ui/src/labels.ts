@@ -398,6 +398,11 @@ export interface AgentLabels {
   replayedTitle: string
   /** The replanner call failed; the run went on with the plan it had. */
   replanFailed: string
+  /**
+   * What a blocked step says of itself, in the host's words (its summary may be the raw error of
+   * the model's call). Left out: the summary as it is.
+   */
+  blockedText?: (summary: string) => string
 
   // ── the subagent tree ──────────────────────────────────────────────────────
   /** The tag on a helper the model started itself (`spawn_subagent`). */

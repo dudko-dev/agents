@@ -147,6 +147,7 @@ const nl: Catalog = {
     'De server antwoordt, maar noemt geen bruikbaar model - geen chat-, beeld- of spraakmodel. Laad er eerst een (bijvoorbeeld ollama pull llama3.2).',
   'err.localHeader':
     'Deze header kan niet worden verstuurd: {name}. Gebruik een eenvoudige naam (letters, cijfers, streepjes) die de browser toestaat, met een waarde op één regel.',
+  'err.serverSaid': '{server} antwoordde met een fout ({status}): “{message}”',
   'err.localRun':
     'Je server antwoordde niet. Controleer of hij nog draait en deze pagina accepteert (Instellingen → Aanbieders).',
   'err.run':

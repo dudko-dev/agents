@@ -149,6 +149,7 @@ const ro: Catalog = {
     'Serverul răspunde, dar nu listează niciun model utilizabil - nici de chat, nici de imagini, nici de voce. Încarcă mai întâi unul (de exemplu ollama pull llama3.2).',
   'err.localHeader':
     'Acest antet nu poate fi trimis: {name}. Folosește un nume simplu (litere, cifre, cratime) permis de browser, cu o valoare pe un singur rând.',
+  'err.serverSaid': '{server} a răspuns cu o eroare ({status}): „{message}”',
   'err.localRun':
     'Serverul tău nu a răspuns. Verifică dacă încă rulează și acceptă această pagină (Setări → Furnizori).',
   'err.run':

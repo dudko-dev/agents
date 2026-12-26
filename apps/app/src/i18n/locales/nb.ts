@@ -149,6 +149,7 @@ const nb: Catalog = {
     'Serveren svarer, men viser ingen brukbar modell - verken for chat, bilder eller tale. Last inn en først (for eksempel ollama pull llama3.2).',
   'err.localHeader':
     'Dette hodet kan ikke sendes: {name}. Bruk et enkelt navn (bokstaver, sifre, bindestreker) som nettleseren tillater, med en verdi på én linje.',
+  'err.serverSaid': '{server} svarte med en feil ({status}): «{message}»',
   'err.localRun':
     'Serveren din svarte ikke. Sjekk at den fortsatt kjører og godtar denne siden (Innstillinger → Leverandører).',
   'err.run':

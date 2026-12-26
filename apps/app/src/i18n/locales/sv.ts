@@ -150,6 +150,7 @@ const sv: Catalog = {
     'Servern svarar men listar ingen användbar modell - varken för chatt, bilder eller tal. Läs in en först (till exempel ollama pull llama3.2).',
   'err.localHeader':
     'Den här rubriken kan inte skickas: {name}. Använd ett enkelt namn (bokstäver, siffror, bindestreck) som webbläsaren tillåter, med ett värde på en rad.',
+  'err.serverSaid': '{server} svarade med ett fel ({status}): ”{message}”',
   'err.localRun':
     'Din server svarade inte. Kontrollera att den fortfarande körs och accepterar den här sidan (Inställningar → Leverantörer).',
   'err.run':

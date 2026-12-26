@@ -147,6 +147,7 @@ const da: Catalog = {
     'Serveren svarer, men viser ingen brugbar model - hverken til chat, billeder eller tale. Indlæs en først (for eksempel ollama pull llama3.2).',
   'err.localHeader':
     'Denne header kan ikke sendes: {name}. Brug et enkelt navn (bogstaver, tal, bindestreger), som browseren tillader, med en værdi på én linje.',
+  'err.serverSaid': '{server} svarede med en fejl ({status}): “{message}”',
   'err.localRun':
     'Din server svarede ikke. Tjek, at den stadig kører og accepterer denne side (Indstillinger → Udbydere).',
   'err.run':

@@ -149,6 +149,7 @@ const sk: Catalog = {
     'Server odpovedá, ale neuvádza žiadny použiteľný model - ani na chat, ani na obrázky, ani na reč. Najprv nejaký načítajte (napríklad ollama pull llama3.2).',
   'err.localHeader':
     'Túto hlavičku nemožno poslať: {name}. Použite jednoduchý názov (písmená, číslice, pomlčky), ktorý prehliadač povoľuje, s hodnotou na jednom riadku.',
+  'err.serverSaid': '{server}: server odpovedal chybou ({status}): „{message}“',
   'err.localRun':
     'Váš server neodpovedal. Skontrolujte, či stále beží a prijíma túto stránku (Nastavenia → Poskytovatelia).',
   'err.run':

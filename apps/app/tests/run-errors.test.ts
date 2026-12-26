@@ -19,10 +19,12 @@ import {
   pickSummariser,
   type Summariser,
 } from '../src/agent/fit-history.ts'
+import { withoutSecrets } from '../src/providers/local.ts'
 import { parseLocalModels } from '../src/providers/list/local.ts'
 import {
   CONTEXT_REFUSED,
   TOOLS_REFUSED,
+  isMarkerOnly,
   providerMarker,
   type RunErrorContext,
 } from '../src/providers/user-error.ts'
@@ -153,8 +155,8 @@ describe('watchModel: what the marker keeps of a refusal (the provider text neve
       refusedForLength(apiError(500, { error: { message: 'prompt is too long' } })),
       false,
     )
-    // The marker carries no provider text.
-    assert.doesNotMatch(providerMarker('local:cf', long), /maximum/)
+    // A cloud provider's marker carries no text of its own.
+    assert.doesNotMatch(providerMarker('openai', long), /maximum/)
   })
 
   test('a refusal of the tools only when the call carried them', () => {
@@ -363,5 +365,76 @@ describe('fitting a conversation to a smaller window', () => {
       { kind: 'none' },
     )
     assert.equal(writer.calls, 0)
+  })
+})
+
+describe('what the person’s own server said of a failed call', () => {
+  const refused = (responseBody: string, statusCode = 400) =>
+    new APICallError({
+      message: 'x',
+      url: 'https://gateway.example/v1/chat/completions',
+      requestBodyValues: {},
+      statusCode,
+      responseBody,
+    })
+  const said = (body: unknown) =>
+    toUserError(
+      `Error: ${providerMarker('local:fxqp7a', refused(typeof body === 'string' ? body : JSON.stringify(body)))}`,
+      GEMMA,
+    )
+  const sentence = (message: string) => ({
+    key: 'err.serverSaid',
+    params: { server: 'CloudFlare Gateway', status: 400, message },
+  })
+
+  test('its message is shown, in the shapes servers and gateways use', () => {
+    for (const body of [
+      { error: { message: 'Invalid model name' } },
+      { error: 'Invalid model name' },
+      { message: 'Invalid model name' },
+      { detail: [{ msg: 'Invalid model name' }] },
+      { success: false, errors: [{ code: 7003, message: 'Invalid model name' }] },
+      { success: false, error: [{ code: 2005, message: 'Invalid model name' }] },
+      [{ error: { message: 'Invalid model name' } }],
+      'Invalid\n  model name',
+    ])
+      assert.deepEqual(said(body), sentence('Invalid model name'), JSON.stringify(body))
+  })
+
+  test('quotes and brackets in it do not break it; a long one is cut', () => {
+    assert.deepEqual(said({ error: 'no "x" [y]' }), sentence('no "x" [y]'))
+    const long = said({ error: 'a'.repeat(5000) })
+    assert.equal(String(long.params?.message).length, 300)
+  })
+
+  test('nothing readable: the status alone, as before', () => {
+    for (const body of ['', '<html>Bad gateway</html>', {}, { error: {} }])
+      assert.equal(said(body).key, 'err.server', JSON.stringify(body))
+  })
+
+  test('a cloud provider’s own text is still never shown', () => {
+    const marker = providerMarker('openai', refused('{"error":{"message":"key sk-1"}}'))
+    assert.equal(marker, '[provider openai 400]')
+  })
+
+  test('the key and the extra headers are taken out of the answer', async () => {
+    const fetchImpl = withoutSecrets(
+      async () => new Response('{"error":"bad token tok-12345 for te\\"am"}', { status: 401 }),
+      ['tok-12345', 'te"am'],
+    )
+    const res = await fetchImpl('https://gateway.example/v1')
+    assert.equal(res.status, 401)
+    assert.deepEqual(await res.json(), { error: 'bad token *** for ***' })
+    const ok = new Response('tok-12345')
+    assert.equal(await withoutSecrets(async () => ok, ['tok-12345'])('x'), ok)
+  })
+
+  test('an answer that is only a marker is a failed run, a sentence that quotes one is not', () => {
+    assert.ok(isMarkerOnly('[provider local:fxqp7a 400]'))
+    assert.ok(
+      isMarkerOnly('[provider local:fxqp7a 400] [said "no"]\n\n[provider openai no-answer]'),
+    )
+    assert.ok(!isMarkerOnly('It said [provider local:fxqp7a 400].'))
+    assert.ok(!isMarkerOnly(''))
   })
 })

@@ -149,6 +149,7 @@ const gn: Catalog = {
     'Servidor ombohovái, ha katu ndohechaukái mba’eveichagua modelo ojeporukuaáva - ni ñomongetarã, ni ta’ãngarã, ni ñe’ẽrã. Emoinge peteĩ raẽ (techapyrã ollama pull llama3.2).',
   'err.localHeader':
     'Ko encabezado ndaikatúi oñemondo: {name}. Eipuru téra mbykymi (taipykuéra, papapy, guion) navegador omoneĩva, peteĩ línea-pe valor ndive.',
+  'err.serverSaid': '{server} ombohovái peteĩ jejavýpe ({status}): «{message}»',
   'err.localRun':
     'Nde servidor ndombohováiri. Ehecha omba’apopa gueteri ha omoneĩpa ko kuatiarogue (Ñemboheko → Me’ẽhára).',
   'err.run':

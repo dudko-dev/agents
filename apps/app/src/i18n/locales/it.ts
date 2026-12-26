@@ -149,6 +149,7 @@ const it: Catalog = {
     'Il server risponde, ma non elenca alcun modello utilizzabile: né chat, né immagini, né voce. Caricane prima uno (per esempio ollama pull llama3.2).',
   'err.localHeader':
     'Questa intestazione non può essere inviata: {name}. Usa un nome semplice (lettere, cifre, trattini) che il browser consente, con un valore su una sola riga.',
+  'err.serverSaid': '{server} ha risposto con un errore ({status}): «{message}»',
   'err.localRun':
     'Il tuo server non ha risposto. Controlla che sia ancora in esecuzione e accetti questa pagina (Impostazioni → Fornitori).',
   'err.run':

@@ -147,6 +147,7 @@ const tr: Catalog = {
     'Sunucu yanıt veriyor ama kullanılabilir bir model listelemiyor - ne sohbet, ne görsel, ne konuşma modeli. Önce birini yükleyin (örneğin ollama pull llama3.2).',
   'err.localHeader':
     'Bu başlık gönderilemez: {name}. Tarayıcının izin verdiği basit bir ad (harf, rakam, tire) ve tek satırlık bir değer kullanın.',
+  'err.serverSaid': '{server} bir hatayla yanıt verdi ({status}): “{message}”',
   'err.localRun':
     'Sunucunuz yanıt vermedi. Hâlâ çalıştığını ve bu sayfayı kabul ettiğini kontrol edin (Ayarlar → Sağlayıcılar).',
   'err.run':

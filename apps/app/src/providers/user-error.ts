@@ -1,14 +1,17 @@
 import type { MessageKey } from '../i18n/en.ts'
 import { PROVIDERS } from './registry.ts'
 import { ProviderError, errorMessageKey, errorOfStatus, type ProviderErrorCode } from './errors.ts'
-import { describeFailure, failedCallOf, failureWord } from './unavailable.ts'
+import { describeFailure, failedCallOf, failureWord, serverWords } from './unavailable.ts'
 import { isProviderId, isServerProvider, type ProviderId } from './types.ts'
 import { VoiceInputError } from './voice-error.ts'
 
 /**
  * What a failed provider call may leave in the app: `[provider <id> <status> <code word>]` or
  * `[provider <id> no-answer]` - never the provider's own text, which can quote the key (Google's
- * can; OpenAI's 401 quotes a masked one) and would be shown, and SAVED with the chat.
+ * can; OpenAI's 401 quotes a masked one) and would be shown, and SAVED with the chat. The one
+ * exception is the person's OWN server: a bare status says nothing there (any program may be
+ * behind the address), so its message follows the marker, ` [said "…"]`, with the key and the
+ * extra headers taken out where the answer is read (`local.ts`' `withoutSecrets`).
  * `models/watch.ts` puts it in place of every provider error a model call throws.
  */
 export const providerMarker = (provider: ProviderId, err: unknown): string => {
@@ -18,9 +21,10 @@ export const providerMarker = (provider: ProviderId, err: unknown): string => {
   if (err instanceof ProviderError && err.code === 'local-image-elsewhere')
     return `[provider ${provider} elsewhere]`
   const call = failedCallOf(err)
-  return call
-    ? `[provider ${provider} ${describeFailure(err)}]`
-    : `[provider ${provider} no-answer]`
+  if (!call) return `[provider ${provider} no-answer]`
+  const marker = `[provider ${provider} ${describeFailure(err)}]`
+  const said = isServerProvider(provider) ? serverWords(call) : undefined
+  return said ? `${marker} [said "${said}"]` : marker
 }
 
 /**
@@ -37,6 +41,16 @@ const POLICY_REASON = /SAFETY|PROHIBITED|BLOCK|RECITATION|SPII|content.?filter|m
 
 export const MARKER =
   /\[provider ([a-z]+(?::[a-z0-9]{1,24})?) (?:(\d{3})(?: ([\w.-]+))?|no-answer|(elsewhere)|(no-image)(?: ([\w.-]+))?|voice (no-transcript|unreadable|too-long))\]/
+
+/** What the person's server said, after its marker (`providerMarker`). */
+const SAID = /\] \[said "(.*)"\]/
+
+/**
+ * Whether a text is a failed call's marker and nothing else: an answer the core once made of it,
+ * kept in a chat, is said as the error it is.
+ */
+export const isMarkerOnly = (text: string): boolean =>
+  new RegExp(`^(?:${MARKER.source}(?: \\[said ".*"\\])?\\s*)+$`).test(text.trim())
 
 /**
  * A transcription on THIS device that failed (`device-models/adapters.ts`' `deviceMarker`): the
@@ -159,6 +173,17 @@ export const toUserError = (err: unknown, run?: RunErrorContext): UserError => {
   if (m) {
     if (m[2]) {
       const code = codeOfAnswer(m[1], Number(m[2]), m[3])
+      // The person's own server: what it said, when it said it.
+      const said = isServerProvider(m[1]) ? SAID.exec(text)?.[1] : undefined
+      if (said)
+        return {
+          key: 'err.serverSaid',
+          params: {
+            server: run?.server ?? (isProviderId(m[1]) ? PROVIDERS[m[1]].label : '—'),
+            status: Number(m[2]),
+            message: said,
+          },
+        }
       return { key: errorMessageKey(code), params: { status: Number(m[2]) } }
     }
     if (m[7]) return { key: VOICE_KEYS[m[7] as keyof typeof VOICE_KEYS] }

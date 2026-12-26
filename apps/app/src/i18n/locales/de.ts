@@ -152,6 +152,7 @@ const de: Catalog = {
     'Der Server antwortet, nennt aber kein nutzbares Modell - kein Chat-, Bild- oder Sprachmodell. Laden Sie zuerst eines (zum Beispiel ollama pull llama3.2).',
   'err.localHeader':
     'Dieser Header kann nicht gesendet werden: {name}. Verwenden Sie einen einfachen Namen (Buchstaben, Ziffern, Bindestriche), den der Browser erlaubt, mit einem Wert in einer Zeile.',
+  'err.serverSaid': '{server} hat mit einem Fehler geantwortet ({status}): „{message}“',
   'err.localRun':
     'Ihr Server hat nicht geantwortet. Prüfen Sie, ob er noch läuft und diese Seite erlaubt (Einstellungen → Anbieter).',
   'err.run':

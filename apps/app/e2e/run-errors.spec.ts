@@ -139,6 +139,42 @@ test('the server refuses the prompt for its length in a new chat: the instructio
   await render(page, 'run-error-overhead')
 })
 
+test('the server refuses every call: what it said, without the key, on the answer and on the step', async ({
+  page,
+  baseURL,
+}) => {
+  await connect(page, baseURL!, {
+    models: [SMALL],
+    windows: { [SMALL]: 32_768 },
+    script: () =>
+      JSON.stringify({
+        reply: 'x',
+        plan: ['Say hello'],
+        skills: [],
+      }),
+    respond: (call) =>
+      call.stage === 'planner'
+        ? undefined
+        : {
+            status: 400,
+            body: { success: false, errors: [{ code: 2019, message: 'Invalid model name' }] },
+          },
+  })
+  await send(page, 'Пинг')
+  const said = lastAnswer(page)
+  await expect(said.locator('.run-error')).toContainText(
+    'answered with an error (400): “Invalid model name”',
+  )
+  await expect(page.locator('body')).not.toContainText('[provider')
+  await page
+    .getByText(/^1 step/)
+    .last()
+    .click()
+  await expect(page.locator('.awr-step__blocked')).toContainText('“Invalid model name”')
+  await expect(page.locator('body')).not.toContainText('[provider')
+  await render(page, 'run-error-server-said')
+})
+
 test('a long chat moved to a small model: marked in the menu, summarised by the model it ran on, the next run fits', async ({
   page,
   baseURL,

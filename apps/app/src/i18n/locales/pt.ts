@@ -150,6 +150,7 @@ const pt: Catalog = {
     'O servidor responde, mas não lista nenhum modelo utilizável - nem de chat, nem de imagens, nem de voz. Carregue um primeiro (por exemplo ollama pull llama3.2).',
   'err.localHeader':
     'Este cabeçalho não pode ser enviado: {name}. Use um nome simples (letras, algarismos, hífenes) que o navegador permita, com um valor numa só linha.',
+  'err.serverSaid': '{server} respondeu com um erro ({status}): «{message}»',
   'err.localRun':
     'O seu servidor não respondeu. Verifique se continua a correr e aceita esta página (Definições → Fornecedores).',
   'err.run':

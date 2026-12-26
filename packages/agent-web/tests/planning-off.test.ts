@@ -262,3 +262,37 @@ test('planning: false - a run stopped inside the step is resumed at that step, w
   assert.match(scripted.calls[from].user, /Your reply is the answer the user reads/)
   assert.equal(r2.final, 'The answer [1].')
 })
+
+test('a step whose call failed is the run’s error, never an answer that quotes it', async () => {
+  const boom = (stages: string[]) => (info: CallInfo) => {
+    if (stages.includes(stageOf(info))) throw new Error('[refused 400]')
+    return answering()(info)
+  }
+  for (const extra of [
+    // One direct step, its own words the answer.
+    { synthesize: 'auto' as const },
+    { synthesize: false as const },
+    // A plan whose steps all failed, and the answering call too.
+    { planning: true, synthesize: true as const },
+  ]) {
+    const memory = new MemoryStore()
+    const { agent } = await agentOf(boom(['executor', 'synthesizer']), {
+      ...extra,
+      memory,
+      maxRetries: 0,
+    } as Partial<BrowserAgentConfig>)
+    const { events, onEvent } = collect()
+    const result = await agent.run('Hello', { onEvent })
+    assert.match(result.final, /\[refused 400\]/)
+    assert.ok(!events.some((e) => e.type === 'final'), JSON.stringify(extra))
+    const run = events.filter((e) => e.type === 'error' && e.phase === 'run')
+    assert.equal(run.length, 1, JSON.stringify(extra))
+    const kept = JSON.stringify(await memory.load('default'))
+    assert.ok(!kept.includes('refused 400'), 'the error is not kept as something the agent said')
+  }
+  // The answering call works: it says what happened, as before.
+  const { agent } = await agentOf(boom(['executor']), { planning: true, synthesize: true })
+  const { events, onEvent } = collect()
+  assert.equal((await agent.run('Hello', { onEvent })).final, 'The synthesized answer.')
+  assert.ok(events.some((e) => e.type === 'final'))
+})
