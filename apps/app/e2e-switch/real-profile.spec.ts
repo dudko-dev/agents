@@ -10,6 +10,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { BrowserContext, Page, PlaywrightWorkerArgs } from '@playwright/test'
+import { isOutdated } from '../src/models/tiers.ts'
+import { comparable, listsRead, modelLists, type ModelList } from '../e2e/model-lists.ts'
 import { mockGemini } from '../e2e/providers.ts'
 import { startLocalMcpServer, type LocalMcpServer } from '../e2e/servers.ts'
 import { expect, test } from '../e2e/test.ts'
@@ -85,18 +87,23 @@ const moved = async (context: BrowserContext) => {
   await page.goto('./')
   await expect.poll(() => note(page), { timeout: 30_000 }).toBe('moved')
   await expect(box(page)).toBeVisible()
+  await listsRead(() => records(page, ['agent-app-store']))
   return page
 }
 
-/** The new store's rows, without what says when a row was written. */
-const rows = async (page: Page) => {
-  const all = await records(page, ['agent-app-store'])
-  return JSON.parse(
-    JSON.stringify(all, (name, value: unknown) =>
-      name === 'updated_at' || name === 'change_seq' || name === '_i_touched' ? undefined : value,
-    ),
-  ) as Record<string, unknown>
-}
+/** The new store's rows, to compare (`model-lists.ts`). */
+const rows = async (page: Page) => comparable(await records(page, ['agent-app-store']))
+
+/** The same rows but the model lists', which a test compares by themselves. */
+const withoutLists = (all: Record<string, unknown>) => ({
+  ...all,
+  'agent-app-store.kv': (all['agent-app-store.kv'] as [unknown, { ns: string }][]).filter(
+    ([, row]) => row.ns !== 'models',
+  ),
+})
+
+/** What the app asks Google for its model list. */
+const MODEL_LIST = 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000'
 
 test.beforeAll(async ({ playwright, baseURL }) => {
   test.setTimeout(180_000)
@@ -340,11 +347,20 @@ test('offline from the first byte of the move to its end: moved, nothing asked o
     await expect.poll(() => note(page), { timeout: 30_000 }).toBe('moved')
     await expect(box(page)).toBeVisible()
     expect(await page.evaluate(() => navigator.onLine)).toBe(false)
-    expect(asked.filter((url) => !url.startsWith(mcp.url))).toEqual([])
+    // The move asks for nothing. A list the release stored under an earlier schema is asked for
+    // again once the app is open: the one request that may be tried, and only then.
+    const released = (before['agent-app-models.models'] as [unknown, ModelList][]).map(
+      ([, record]) => record,
+    )
+    const again = released.some((r) => isOutdated(r.listing)) ? [MODEL_LIST] : []
+    expect(asked.filter((url) => !url.startsWith(mcp.url) && !again.includes(url))).toEqual([])
     await page.close()
     await context.setOffline(false)
     const rest = await atRest(context)
-    expect(await rows(rest)).toEqual(reference)
+    // Nothing could be read again: the new store has the release's list as it was, to its time.
+    const stored = await records(rest, ['agent-app-store'])
+    expect(modelLists(stored)).toEqual(released)
+    expect(withoutLists(comparable(stored))).toEqual(withoutLists(reference))
     oldAsLeft(await records(rest, OLD))
   })
 })

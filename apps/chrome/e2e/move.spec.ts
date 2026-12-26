@@ -30,7 +30,7 @@ import {
   type Install,
 } from './install.ts'
 import { openPanel, openSettings, panelPage, send, TEST_KEY } from './panel.ts'
-import { LISTING_SCHEMA } from '../../app/src/models/tiers.ts'
+import { comparable, listsRead } from '../../app/e2e/model-lists.ts'
 import { connectGoogle } from '../../app/e2e/providers.ts'
 import { startLocalMcpServer, type LocalMcpServer } from '../../app/e2e/servers.ts'
 
@@ -50,42 +50,8 @@ let reference: Record<string, unknown> = {}
 
 const MOVED = { 'agent-app': 4, 'agent-app-chats': 2, 'agent-app-store': 1 }
 
-/**
- * The new storage's rows, without what says when a row was written - or, of a provider's stored
- * model listing, when it was read from the provider.
- */
-const rows = async (page: Page) =>
-  JSON.parse(
-    JSON.stringify(
-      await records(page, ['agent-app-store']),
-      function (this: { ns?: string }, name, value: unknown) {
-        if (name === 'updated_at' || name === 'change_seq' || name === '_i_touched')
-          return undefined
-        if (name !== 'json' || this.ns !== 'models') return value
-        const record = JSON.parse(value as string) as { listing: { fetchedAt?: number } }
-        delete record.listing.fetchedAt
-        return record
-      },
-    ),
-  ) as Record<string, unknown>
-
-/**
- * A listing an earlier build stored under another `LISTING_SCHEMA` - the released extension's,
- * after the move - is read from the provider again once a panel opens. Waited for, so that the
- * rows are the same however soon the panel is closed.
- */
-const listingRead = (panel: Page) =>
-  expect
-    .poll(async () => {
-      const kv = (await records(panel, ['agent-app-store']))['agent-app-store.kv'] as [
-        unknown,
-        { ns: string; json: string },
-      ][]
-      return kv
-        .filter(([, row]) => row.ns === 'models')
-        .map(([, row]) => (JSON.parse(row.json) as { listing: { schema: number } }).listing.schema)
-    })
-    .toEqual([LISTING_SCHEMA])
+/** The new storage's rows, to compare (`model-lists.ts`). */
+const rows = async (page: Page) => comparable(await records(page, ['agent-app-store']))
 
 const note = (page: Page) => page.evaluate(() => localStorage.getItem('agent-app:storage'))
 
@@ -103,7 +69,7 @@ const movedPanel = async (ext: Extension) => {
   await expect(box(panel)).toBeVisible({ timeout: 45_000 })
   expect(await note(panel)).toBe('moved')
   await expect(panel.getByTestId('storage-note')).toHaveCount(0)
-  await listingRead(panel)
+  await listsRead(() => records(panel, ['agent-app-store']))
   return panel
 }
 
@@ -249,7 +215,7 @@ test('panels of two windows: one moves, the other waits for it, and the data is 
   await first.evaluate(() => ((window as { __release?: boolean }).__release = true))
   await expect(box(first)).toBeVisible({ timeout: 45_000 })
   await expect(box(second)).toBeVisible({ timeout: 45_000 })
-  await listingRead(second)
+  await listsRead(() => records(second, ['agent-app-store']))
   expect(await shown(second)).toEqual(before)
   await moved(ext)
 })
