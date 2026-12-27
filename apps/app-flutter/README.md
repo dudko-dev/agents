@@ -36,6 +36,14 @@ Qwen and Kimi: the region's) - several providers' keys side by side.
   device call a server on another computer of your network too (Ollama or LM Studio there), and
   the form says that the key and the chat then travel unencrypted; the web build, as the app, only
   one on this computer, because the browser blocks the rest (mixed content).
+- **Which of a server's models are used**, as in the web app: the server's **Models** screen →
+  **Choose models** - everything it lists (the default), or whole groups (a model id's text before
+  the first "/") and single models, with a search, **All** and **None**. Only what is in use is
+  picked by Automatic, offered or used. A server that lists **more than 200 models** is not picked
+  from until the person chooses: until then only the models they picked by hand and the ones named
+  on its form are used, and the chat says so with a button to the choice. The choice is kept with
+  the server, so both apps' backups carry it. A model id typed on the form of the server the chat
+  is on becomes the chat's model (this app's field; the web's form has none).
 - **Chat on this device** - no key, nothing you write leaves the device (below).
 - **A server (agent backend)** - the address of an agent that speaks agent-protocol (the swarm
   gateway on any platform, the reference backend, your own). No key in the app. The address is

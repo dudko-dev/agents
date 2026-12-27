@@ -99,9 +99,11 @@ import 'speech/stt_ui.dart';
 import 'tts/tts_model.dart';
 import 'tts/tts_ui.dart';
 import 'app/i18n.dart';
+import 'app/in_use_ui.dart';
 import 'app/model_lists.dart';
 import 'app/model_picker.dart';
 import 'servers/migrate.dart';
+import 'servers/in_use.dart';
 import 'servers/own_server.dart';
 import 'servers/plain_http.dart';
 import 'servers/server_calls.dart';
@@ -317,7 +319,24 @@ class DemoAppState extends State<DemoApp> {
   // to the chat each frame (its list read and its chat bound again on every change while a run
   // streams).
   ChatHistory get _chats => _deps.storage.chats;
-  late final _listings = ModelListings(_deps.storage.listings, client: _deps.listingClient);
+  late final _listings = ModelListings(
+    _deps.storage.listings,
+    client: _deps.listingClient,
+    picked: () => _settingsPicks,
+  );
+
+  /// The models picked by hand in Settings, each with its provider: web search, speech to text,
+  /// read aloud, pictures, search by meaning.
+  List<RoleModel> get _settingsPicks => [
+    for (final (p, id) in [
+      (_settings.searchProvider, _settings.searchModel),
+      (_settings.sttProvider, _settings.sttModel),
+      (_settings.ttsProvider, _settings.ttsModel),
+      (_settings.imageProvider, _settings.imageModel),
+      (_settings.semanticProvider, _settings.semanticModel),
+    ])
+      if (p.isNotEmpty && id.isNotEmpty) (provider: p, id: id),
+  ];
   // The page context of a chat embedded in a host page: off unless the start-up options turn it
   // on (the web build only; `page_context_option.dart`).
   late final _pageContext = appPageContextOptions(
@@ -700,36 +719,76 @@ class DemoAppState extends State<DemoApp> {
     );
   }
 
-  /// What the roles screens read: null while the chat is on no cloud provider's listing.
+  /// The providers the chat may be on, their models in use and the one it is on (the web app's
+  /// `chatting` and `operator`): every connected one whose listing is read - but a server with
+  /// nothing in use that can chat is left out, unless it is the chat's own and could with all its
+  /// models (it then waits for the choice: nothing else takes its place), or nothing else can
+  /// chat. Null: none.
   ///
   /// Made again only when what it is made of changed: a server may list thousands of models.
-  RolesInput? get _rolesInput {
-    final connected = [
+  ChatLists? get _chatLists {
+    final all = [
       for (final p in _cloudConnected)
-        if (_listings.of(p) != null) p,
+        if (_listings.listed(p) != null) p,
     ];
-    if (connected.isEmpty) return null;
     final m = _model;
     final made = (
       _listings.revision,
-      connected.join(' '),
+      all.join(' '),
+      [for (final p in all) identityHashCode(_listings.of(p))].join(' '),
       m.listed ? _inUseId(m) : null,
       identityHashCode(_choice.servers),
       appLanguage,
     );
-    if (_rolesMade == made) return _rolesCache;
-    _rolesMade = made;
-    return _rolesCache = _makeRolesInput(connected, m);
+    if (_chatMade == made) return _chatCache;
+    _chatMade = made;
+    return _chatCache = _makeChatLists(all, m.listed ? _inUseId(m) : null);
   }
 
-  Object? _rolesMade;
+  Object? _chatMade;
+  ChatLists? _chatCache;
+
+  ChatLists? _makeChatLists(List<String> all, String? chosen) {
+    bool can(String p, Listing? l) => l == null || tierPicksOf(p, l.models) != null;
+    var connected = [
+      for (final p in all)
+        if (!isServerProvider(p) ||
+            can(p, _listings.of(p)) ||
+            (p == chosen && can(p, _listings.listed(p))))
+          p,
+    ];
+    if (connected.isEmpty) {
+      connected = [
+        for (final p in all)
+          if (can(p, _listings.listed(p))) p,
+      ];
+    }
+    if (connected.isEmpty) return null;
+    return (
+      connected: connected,
+      // The models as the person tuned them (a window, the way they call tools): the roles, the
+      // run's window and the helpers see them so (`tunedListings`).
+      listings: tunedListings(_listings.listingsOf(connected), _listings.tunings),
+      operator: connected.contains(chosen) ? chosen! : connected.first,
+    );
+  }
+
+  /// What the roles screens read: null while there are no roles (no listing, or a server whose
+  /// models wait to be chosen).
+  RolesInput? get _rolesInput {
+    final lists = _chatLists;
+    if (!identical(_rolesFrom, lists)) {
+      _rolesFrom = lists;
+      _rolesCache = lists == null ? null : _makeRolesInput(lists);
+    }
+    return _rolesCache;
+  }
+
+  ChatLists? _rolesFrom;
   RolesInput? _rolesCache;
 
-  RolesInput? _makeRolesInput(List<String> connected, ModelOption m) {
-    // The models as the person tuned them (a window, the way they call tools): the roles, the
-    // run's window and the helpers see them so (`tunedListings`).
-    final listings = tunedListings(_listings.listingsOf(connected), _listings.tunings);
-    final operator = m.listed && connected.contains(_inUseId(m)) ? _inUseId(m)! : connected.first;
+  RolesInput? _makeRolesInput(ChatLists lists) {
+    final (:connected, :listings, :operator) = lists;
     final across = acrossOn(_listings.across, connected.length);
     final r = _resolve(operator, connected, listings, across: across);
     final picks = r.picks;
@@ -743,6 +802,108 @@ class DemoAppState extends State<DemoApp> {
       across: across,
       nameOf: _nameOf,
       single: singleRolePicks(listings, _listings.chatModel) == null ? null : _listings.chatModel,
+    );
+  }
+
+  // ── the models in use (a server's) ────────────────────────────────────────
+
+  /// Why [provider]'s models have to be chosen (`choiceProblem`); null: they need not be.
+  ChoiceProblem? _choiceProblemOf(String provider) {
+    final all = _listings.listed(provider);
+    if (all == null || !isServerProvider(provider)) return null;
+    return choiceProblem(
+      provider,
+      all.models,
+      _listings.of(provider)!.models,
+      _serverOn(provider)?.models,
+    );
+  }
+
+  /// The server the chat is on while its models have to be chosen and nothing answers.
+  String? get _chatWaitsOn {
+    final m = _model;
+    final p = m.listed ? _inUseId(m) : null;
+    return p != null && _answering?.picks == null && _choiceProblemOf(p) != null ? p : null;
+  }
+
+  void _openInUse(String provider) => _open2((name: 'inuse', provider: provider));
+
+  /// The note of a server that waits for the choice of its models; nothing for any other.
+  Widget? _chooseNote(String provider, {required String at, bool bar = false}) {
+    final problem = _choiceProblemOf(provider);
+    if (problem == null) return null;
+    return ChooseModelsNote(
+      key: ValueKey('choose-note-$at-$provider'),
+      buttonKey: ValueKey('choose-$at-$provider'),
+      bar: bar,
+      text: choiceProblemText(
+        problem,
+        _nameOf(provider),
+        _listings.listed(provider)!.models.length,
+      ),
+      onChoose: () => _openInUse(provider),
+    );
+  }
+
+  /// A server's "Models in use" card on a Models screen; nothing for any other provider.
+  Widget? _modelsInUseCard(String provider) {
+    final all = _listings.listed(provider);
+    if (all == null || !isServerProvider(provider)) return null;
+    final used = _listings.of(provider)!.models;
+    return ModelsInUseCard(
+      key: ValueKey('models-in-use-$provider'),
+      provider: provider,
+      server: _nameOf(provider),
+      total: all.models.length,
+      used: used.length,
+      all: identical(used, all.models),
+      problem: _choiceProblemOf(provider),
+      onChoose: () => _openInUse(provider),
+    );
+  }
+
+  /// A server's Models screens: its own card, then the note of each other server that waits.
+  List<Widget> _inUseOf(String? about) => [
+    if (about != null) ?_modelsInUseCard(about),
+    for (final s in _choice.servers)
+      if (s.provider != about) ?_chooseNote(s.provider, at: 'tiers'),
+  ];
+
+  /// The choice kept in a server's entry (the listing itself is not read again).
+  void _setModelUse(String provider, ModelUse Function(ModelUse? stored) change) {
+    final server = _serverOn(provider);
+    if (server == null) return;
+    final next = _choice.copyWith(
+      servers: [
+        for (final s in _choice.servers)
+          s.id == server.id ? s.copyWith(models: change(s.models)) : s,
+      ],
+    );
+    _listings.useServers(next.servers);
+    setState(() => _choice = next);
+    unawaited(_store.saveModel(_kept(next)));
+    _apply();
+  }
+
+  Widget _inUseScreen(BuildContext context, String provider) {
+    final server = _serverOn(provider);
+    final all = _listings.listed(provider);
+    return AppScreen(
+      key: ValueKey('inuse-screen-$provider'),
+      title: tr('use.title'),
+      onBack: () => unawaited(_leave()),
+      onClose: () => unawaited(_leave(all: true)),
+      fill: server == null || all == null
+          ? null
+          : ModelsInUseList(
+              server: server.name,
+              listed: all.models,
+              used: _listings.of(provider)!.models,
+              use: server.models,
+              hand: _listings.handOf(provider),
+              onChange: (change) => _setModelUse(provider, change),
+            ),
+      children: [if (server == null || all == null) Lead(tr('fl.rolesNoProvider'))],
     );
   }
 
@@ -1058,6 +1219,11 @@ class DemoAppState extends State<DemoApp> {
       _useProvider(next);
       return;
     }
+    _letAgentGo();
+  }
+
+  /// The agent that is built is not to be asked again: a new one, not started, takes its place.
+  void _letAgentGo() {
     final old = _controller;
     if (old is! LocalAgentController || _activeId == null) return;
     old.removeListener(_controllerChanged);
@@ -1810,6 +1976,15 @@ class DemoAppState extends State<DemoApp> {
       return;
     }
     final stage = _stage;
+    // None of the server's models in use can answer (not chosen yet, or switched off): the agent
+    // built on one of them before is not asked again.
+    if (stage == null && _activeId == model.id && _chatWaitsOn != null) {
+      if (_controller?.value.isRunning ?? false) {
+        _pending = true;
+        return;
+      }
+      _letAgentGo();
+    }
     final current = _controller;
     final key = stage == null
         ? ''
@@ -2058,33 +2233,31 @@ class DemoAppState extends State<DemoApp> {
   ///
   /// Made again only when what it shows changed: a server may list thousands of models.
   ComposerModelChip _modelChip(ModelOption model) {
+    final lists = _chatLists;
     final input = _rolesInput;
-    final made = (input, model.id, _listings.revision, _options, appLanguage);
+    final made = (lists, input, model.id, _listings.revision, _options, appLanguage);
     if (_chipMade == made) return _chip!;
     _chipMade = made;
-    return _chip = _makeModelChip(model, input);
+    return _chip = _makeModelChip(model, lists, input);
   }
 
   Object? _chipMade;
   ComposerModelChip? _chip;
 
-  ComposerModelChip _makeModelChip(ModelOption model, RolesInput? input) {
+  ComposerModelChip _makeModelChip(ModelOption model, ChatLists? lists, RolesInput? input) {
     final answering = _answeringOn(model);
     final options = <ComposerModelOption>[];
     String? value;
     String label = model.short;
     String shortLabel = label;
-    if (input != null) {
-      final several = input.several;
-      final operator = input.connected.contains(_inUseId(model))
-          ? _inUseId(model)!
-          : input.connected.first;
-      final order = [operator, ...input.connected.where((p) => p != operator)];
+    // The menu lists the models in use also while there are no roles (a server that waits).
+    if (lists != null) {
+      final (:connected, :listings, :operator) = lists;
+      final several = connected.length > 1;
+      final order = [operator, ...connected.where((p) => p != operator)];
       final chosen = _listings.chatModel;
-      final plain = _resolve(operator, input.connected, input.listings, across: false).picks;
-      final wide = several
-          ? _resolve(operator, input.connected, input.listings, across: true).picks
-          : null;
+      final plain = _resolve(operator, connected, listings, across: false).picks;
+      final wide = several ? _resolve(operator, connected, listings, across: true).picks : null;
       final rows = menuRows(
         providers: [
           for (final p in order)
@@ -2101,7 +2274,7 @@ class DemoAppState extends State<DemoApp> {
                 ],
               ),
         ],
-        picks: answering?.picks ?? input.picks,
+        picks: answering?.picks ?? input?.picks,
         chosen: chosen,
       );
       for (final row in rows) {
@@ -2143,7 +2316,7 @@ class DemoAppState extends State<DemoApp> {
         final one = single == null
             ? null
             : _listings.of(single.provider)?.models.where((m) => m.id == single.id).firstOrNull;
-        final acrossInUse = one == null && input.across && several;
+        final acrossInUse = one == null && acrossOn(_listings.across, connected.length) && several;
         value = one != null
             ? quickModelId(single)
             : acrossInUse
@@ -2183,8 +2356,8 @@ class DemoAppState extends State<DemoApp> {
   /// on your own server or the device. Your own server and the device are the model chosen.
   void _quickSelect(String id) {
     final q = parseQuickId(id);
-    final input = _rolesInput;
-    if (q == null || input == null) {
+    final lists = _chatLists;
+    if (q == null || lists == null) {
       _selectModel(id);
       return;
     }
@@ -2199,8 +2372,8 @@ class DemoAppState extends State<DemoApp> {
       default:
         return;
     }
-    if (!_model.listed || !input.connected.contains(_inUseId(_model))) {
-      _selectModel(q.choice?.provider ?? input.connected.first);
+    if (!_model.listed || !lists.connected.contains(_inUseId(_model))) {
+      _selectModel(q.choice?.provider ?? lists.connected.first);
     }
   }
 
@@ -2443,22 +2616,20 @@ class DemoAppState extends State<DemoApp> {
     );
     await _keysChanged();
     if (!mounted) return null;
-    // The chat's one model was the id typed before: it is the one typed now.
-    final chosen = _listings.chatModel;
-    if (before != null &&
-        chosen?.provider == server.provider &&
-        chosen?.id == before.model &&
-        server.model.isNotEmpty &&
-        server.model != before.model) {
-      await _listings.setChatModel((provider: server.provider, id: server.model));
-    }
-    if (!mounted) return null;
     if (before == null && !ready) {
       _useForChat(_providers.firstWhere((p) => p.id == server.provider));
+    } else if (server.model.isNotEmpty &&
+        server.model != before?.model &&
+        ((_model.listed && _inUseId(_model) == server.provider) ||
+            _listings.chatModel?.provider == server.provider)) {
+      // A model id typed (or typed anew) on the server the chat is on: it was typed to be used,
+      // so it is the chat's model. A chat on another provider is not moved.
+      await _listings.setChatModel((provider: server.provider, id: server.model));
+      if (!mounted) return null;
     }
     setState(() {
       final below = _stack.isEmpty ? <AppScreenEntry>[] : _stack.sublist(0, _stack.length - 1);
-      _stack = [...below, const (name: 'tiers', provider: null)];
+      _stack = [...below, (name: 'tiers', provider: server.provider)];
     });
     return null;
   }
@@ -2869,8 +3040,9 @@ class DemoAppState extends State<DemoApp> {
                 child: Builder(
                   builder: (context) => switch (e.name) {
                     'settings' => _settingsScreen(context),
-                    'tiers' => _rolesScreen(context),
+                    'tiers' => _rolesScreen(context, about: e.provider),
                     'models' => _rolesScreen(context, provider: e.provider),
+                    'inuse' => _inUseScreen(context, e.provider!),
                     'pick' => _pickScreen(context),
                     'tune' => _tuneScreen(context, e.provider!),
                     _ => _connectScreen(context, e.provider!),
@@ -3075,7 +3247,7 @@ class DemoAppState extends State<DemoApp> {
 
   /// "All models…": every model of every connected provider; a press is the chat's one model.
   Widget _pickScreen(BuildContext context) {
-    final input = _rolesInput;
+    final input = _chatLists;
     final chosen = _answering?.single;
     return AppScreen(
       key: const ValueKey('pick-screen'),
@@ -3113,25 +3285,32 @@ class DemoAppState extends State<DemoApp> {
     );
   }
 
-  Widget _rolesScreen(BuildContext context, {String? provider}) {
+  /// [provider]: one provider's models; else every role, [about] the server whose models in use
+  /// are shown there (the one just connected, else the chat's).
+  Widget _rolesScreen(BuildContext context, {String? provider, String? about}) {
     final input = _rolesInput;
     final title = provider == null || input == null || !input.several
         ? tr('set.models')
         : tr('tiers.providerTitle', {'provider': _nameOf(provider)});
     void done() => setState(() => _stack = []);
+    final server = provider ?? about ?? (_model.listed ? _inUseId(_model) : null);
+    // Nothing of the roles to show: none at all, or a server left out of the chat.
+    final none = input == null || (provider != null && !input.connected.contains(provider));
+    final inUse = none || provider == null ? _inUseOf(server) : [?_modelsInUseCard(provider)];
     return AppScreen(
       key: ValueKey('roles-${provider ?? 'all'}'),
       title: title,
       onBack: () => unawaited(_leave()),
       onClose: () => unawaited(_leave(all: true)),
       children: [
-        if (input == null)
-          Lead(tr('fl.rolesNoProvider'))
+        if (none)
+          ...inUse.isEmpty ? [Lead(tr('fl.rolesNoProvider'))] : inUse
         // With one provider connected, its models ARE the roles (the app: no extra step).
         else if (provider == null || !input.several)
           ...rolesScreen(
             context,
             input: input,
+            inUse: inUse,
             showAll: _showAll,
             onShowAll: (v) => setState(() => _showAll = v),
             onChoice: (tier, c) => unawaited(_listings.choose(tier, c)),
@@ -3145,6 +3324,7 @@ class DemoAppState extends State<DemoApp> {
             context,
             provider: provider,
             input: input,
+            inUse: inUse,
             showAll: _showAll,
             onChoice: (tier, c) => unawaited(_listings.choose(tier, c)),
             onRoles: () => _open2(const (name: 'tiers', provider: null)),
@@ -3589,9 +3769,14 @@ class DemoAppState extends State<DemoApp> {
                   provider: p,
                   connected: connected.contains(p.id),
                   inUse: answering.contains(p.id),
+                  note: p.server != null && connected.contains(p.id)
+                      ? _chooseNote(p.id, at: 'providers')
+                      : null,
                   actions: [
+                    // A server that waits for the choice of its models cannot answer yet.
                     if (connected.contains(p.id) &&
-                        !(answering.length == 1 && answering.contains(p.id)))
+                        !(answering.length == 1 && answering.contains(p.id)) &&
+                        (p.server == null || _choiceProblemOf(p.id) == null))
                       AppButton(
                         key: ValueKey('use-${p.id}'),
                         label: tr('set.useForChat'),
@@ -3667,6 +3852,7 @@ class DemoAppState extends State<DemoApp> {
               title: tr('tiers.inUse'),
               children: [
                 _inUseCard(context, roles),
+                for (final s in _choice.servers) ?_chooseNote(s.provider, at: 'models'),
                 if (roles.several)
                   for (final p in roles.connected) _providerCard(context, p, roles),
               ],
@@ -3691,6 +3877,8 @@ class DemoAppState extends State<DemoApp> {
           AppSection(
             title: tr('tiers.inUse'),
             children: [
+              if (!remote)
+                for (final s in _choice.servers) ?_chooseNote(s.provider, at: 'models'),
               if (remote)
                 Lead(tr('fl.setByServer'), key: const ValueKey('tiers-by-server'))
               else
@@ -3713,7 +3901,7 @@ class DemoAppState extends State<DemoApp> {
                           onChanged: _selectModel,
                         ),
                       ),
-                      if (!_ready && provider != null)
+                      if (!_ready && provider != null && _chatWaitsOn == null)
                         Note(
                           tr('fl.modelWaits', {'model': model.short, 'provider': provider.name}),
                           tone: NoteTone.warn,
@@ -4009,6 +4197,12 @@ class DemoAppState extends State<DemoApp> {
     final route = _dictationRoute;
     final recognizer = route == 'provider' ? _providerRecognizer : _deps.recognizer;
     final capture = _deps.capture;
+    final waits = c is RemoteAgentController
+        ? null
+        : switch (_chatWaitsOn) {
+            final server? => _chooseNote(server, at: 'chat', bar: true),
+            null => null,
+          };
     return Builder(
       builder: (context) => AgentChat(
         key: ValueKey(c),
@@ -4121,12 +4315,14 @@ class DemoAppState extends State<DemoApp> {
         // A picture being made on this device: how far it is, with Stop (the app's
         // `DeviceImageLine`). A piece the model on this device could not read (another
         // language): said above the composer until dismissed.
-        composerBuilder: _readOther == null && _devicePictures == null
+        composerBuilder: _readOther == null && _devicePictures == null && waits == null
             ? null
             : (context, _, fallback) => Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  // A server's models have to be chosen before it answers.
+                  ?waits,
                   if (_devicePictures case final pictures?) DeviceImageLine(device: pictures),
                   if (_readOther != null)
                     ReadOtherNotice(
@@ -4186,6 +4382,9 @@ class DemoAppState extends State<DemoApp> {
 
 /// A screen above the chat: its name and, for Connect, the provider.
 typedef AppScreenEntry = ({String name, String? provider});
+
+/// The providers the chat may be on, their models in use and the one it is on.
+typedef ChatLists = ({List<String> connected, List<ProviderListing> listings, String operator});
 
 /// A screen of the app: it replaces the one under it at once, as the web app's screens do (no
 /// slide, no fade).

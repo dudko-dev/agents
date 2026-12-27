@@ -283,11 +283,15 @@ class ProviderRow extends StatelessWidget {
     required this.connected,
     required this.inUse,
     required this.actions,
+    this.note,
   });
   final DemoProvider provider;
   final bool connected;
   final bool inUse;
   final List<Widget> actions;
+
+  /// What this provider waits for (a server whose models have to be chosen).
+  final Widget? note;
 
   @override
   Widget build(BuildContext context) {
@@ -308,6 +312,7 @@ class ProviderRow extends StatelessWidget {
             ],
           ),
           Lead(provider.blurb),
+          ?note,
           if (actions.isNotEmpty) Wrap(spacing: 8, runSpacing: 8, children: actions),
         ],
       ),

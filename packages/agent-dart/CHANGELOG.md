@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `localeCompare` is exported: the order of model ids the listings and picks already use, for a
+  host that lists them itself.
 - **A server on another computer over plain http, where the host may**: `ServerSpec(plainHttp:)`,
   `checkLocalUrl` and `serverBaseUrl` take it (off by default: plain http only at `localhost` /
   `127.0.0.1`). For a native app or a command line; a page's browser blocks such a call anyway.

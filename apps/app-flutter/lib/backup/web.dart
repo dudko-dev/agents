@@ -17,6 +17,7 @@ import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 
 import '../app/listings.dart' show listedProviders;
 import '../app/look.dart';
+import '../servers/in_use.dart' show ModelUse;
 import '../servers/own_server.dart';
 import '../servers/server_secrets.dart' show serverSecretType;
 import '../settings/demo_settings.dart';
@@ -66,6 +67,9 @@ class WebNotes {
 
   /// The person's names of their servers, by id (the settings' list).
   final Map<String, String> serverTitles = {};
+
+  /// Which of each server's models the app may use, by id (the settings' list), where chosen.
+  final Map<String, ModelUse> serverModels = {};
 
   /// The MCP servers' names here by the web record's id (the header values are filed by it).
   final Map<String, String> serverNames = {};
@@ -344,6 +348,9 @@ Part<Map<String, Object?>> webSettings(
     for (final e in list) {
       if (e is Map && e['id'] is String && e['name'] is String) {
         notes.serverTitles[e['id'] as String] = cleanServerName(e['name'] as String);
+        if (ModelUse.parse(e['models']) case final use?) {
+          notes.serverModels[e['id'] as String] = use;
+        }
       }
     }
     notes.note('servers', notes.serverTitles.length);
@@ -673,6 +680,7 @@ checkWebKeys(KeysPlain plain, List<BackupServer> servers, WebNotes notes) {
           'tools', 'images', 'window', 'imageModel', 'imageEdits', 'speechModel', //
         ])
           k: ?f[k],
+        'models': ?notes.serverModels[sid]?.toJson(),
       });
       if (server == null || ownServers.any((s) => s.id == sid)) {
         leftOut++;

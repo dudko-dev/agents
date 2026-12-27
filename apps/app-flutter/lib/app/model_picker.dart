@@ -5,22 +5,17 @@
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../servers/in_use.dart' show foldedName, queryWords;
 import '../settings/controls.dart';
 import '../settings/look.dart';
 import 'controls.dart';
 import 'i18n.dart';
 import 'roles_screen.dart' show whyText;
 
-final _separator = RegExp(r'[\s\-_.:/@]');
-
-/// The text without its separators, in lower case (`gpt 5`, `GPT-5` and `gpt5` are the same).
-String _folded(String text) => text.replaceAll(_separator, '').toLowerCase();
-
 /// Whether every word of [query] is in the model's name, its id or its provider's name.
 bool matchesModel(String query, ModelInfo model, String provider) {
-  final words = query.trim().split(RegExp(r'\s+')).map(_folded).where((w) => w.isNotEmpty);
-  final texts = [_folded(model.label), _folded(model.id), _folded(provider)];
-  return words.every((w) => texts.any((t) => t.contains(w)));
+  final texts = [foldedName(model.label), foldedName(model.id), foldedName(provider)];
+  return queryWords(query).every((w) => texts.any((t) => t.contains(w)));
 }
 
 /// One connected provider's models in the picker.

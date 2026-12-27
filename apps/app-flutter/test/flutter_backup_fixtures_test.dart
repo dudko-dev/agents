@@ -21,6 +21,7 @@ import 'package:dudko_agent_app/backup/read.dart';
 import 'package:dudko_agent_app/backup/write.dart';
 import 'package:dudko_agent_app/backup/zip_write.dart';
 import 'package:dudko_agent_app/memory/facts.dart';
+import 'package:dudko_agent_app/servers/in_use.dart';
 import 'package:dudko_agent_app/servers/own_server.dart';
 import 'package:dudko_agent_app/settings/demo_settings.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
@@ -279,6 +280,11 @@ class ServersSource extends FakeSource {
         imageModel: 'image-fake-1',
         imageEdits: true,
         speechModel: 'speech-fake-1',
+        models: ModelUse.selected(
+          groups: ['openai'],
+          models: ['together/model-7'],
+          except: ['openai/o1'],
+        ),
       ),
       OwnServer(id: 'lan', name: 'Study', url: 'http://192.168.1.5:11434/v1'),
     ],

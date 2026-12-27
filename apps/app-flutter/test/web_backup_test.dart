@@ -30,6 +30,7 @@ import 'package:dudko_agent_app/backup/keys.dart';
 import 'package:dudko_agent_app/backup/read.dart';
 import 'package:dudko_agent_app/backup/restore.dart';
 import 'package:dudko_agent_app/backup/web.dart';
+import 'package:dudko_agent_app/servers/in_use.dart';
 import 'package:dudko_agent_app/servers/own_server.dart';
 import 'package:dudko_agent_app/settings/demo_settings.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
@@ -81,6 +82,27 @@ void refused(Uint8List archive, String code) =>
 Future<Map<String, Object?>?> rolesOf(World w) async {
   final v = await w.storage.listings.get('_roles');
   return v is Map ? Map<String, Object?>.from(v) : null;
+}
+
+/// [name] restored into [w] with its keys, opened with the passphrase.
+Future<void> restoreWithKeys(World w, String name, {bool settings = true}) async {
+  final b = open(fixture(name));
+  final plain = await decryptKeys(
+    b.keys!.value,
+    webPassphrase,
+    b.manifest.id,
+    backupFormat: keysFormatFor(true),
+  );
+  final checked = checkWebKeys(plain, b.mcp!.value!, b.web!);
+  await restoreBackup(
+    b,
+    RestoreChoice(
+      settings: settings,
+      keys: (keys: checked.keys, headers: checked.headers),
+      modelPatch: checked.model,
+    ),
+    w.io,
+  );
 }
 
 /// The web servers' records of the v3 fixture, as the web app keeps them.
@@ -287,6 +309,70 @@ void _tests() {
         {'X-Api-Key': 'FAKE-header-value-not-real-0005'},
       );
       expect(r['mcp']!['noHeaders'], 0);
+    });
+  });
+
+  group('the choice of a server\'s models', () {
+    // The first server of `v3_choice.zip`, as the web app keeps it (`ServerEntry.models`).
+    const use = {
+      'use': 'selected',
+      'groups': ['openai'],
+      'models': ['together/model-7'],
+      'except': <String>[],
+    };
+
+    for (final settings in [true, false]) {
+      test('comes back with the server and its keys (the settings restored: $settings)', () async {
+        final w = await world();
+        await restoreWithKeys(w, 'v3_choice.zip', settings: settings);
+        final servers = ModelChoice.fromStored(await w.io.currentModel()).servers;
+        expect(servers.first.models?.toJson(), use);
+        expect(servers.last.models, isNull);
+      });
+    }
+
+    test('goes to a server here that has none; a choice made here stays', () async {
+      for (final mine in [null, const ModelUse.all()]) {
+        final w = await world();
+        await w.io.writeModel(
+          ModelChoice(
+            servers: [
+              OwnServer(
+                id: 'srv00001',
+                name: 'Here',
+                url: 'https://llm.example.test/v1',
+                models: mine,
+              ),
+            ],
+          ).toStored(),
+        );
+        // No passphrase: the settings alone.
+        final r = await restoreBackup(open(fixture('v3_choice.zip')), const RestoreChoice(), w.io);
+        expect(r['settings']!.ok, isTrue);
+        final server = ModelChoice.fromStored(await w.io.currentModel()).servers.single;
+        expect(server.name, 'Here');
+        expect(server.models?.toJson(), mine == null ? use : {'use': 'all'});
+      }
+    });
+
+    test('a backup made before the choice carries none: the one made here stays', () async {
+      final w = await world();
+      await w.io.writeModel(
+        ModelChoice(
+          servers: [
+            const OwnServer(
+              id: 'srv00001',
+              name: 'Here',
+              url: 'https://llm.example.test/v1',
+              models: ModelUse.all(),
+            ),
+          ],
+        ).toStored(),
+      );
+      await restoreWithKeys(w, 'v3_keys.zip');
+      final servers = ModelChoice.fromStored(await w.io.currentModel()).servers;
+      expect(servers.first.models?.toJson(), {'use': 'all'});
+      expect(servers.last.models, isNull);
     });
   });
 

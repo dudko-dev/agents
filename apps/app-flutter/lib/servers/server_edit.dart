@@ -83,6 +83,7 @@ ServerEdit serverOfDraft(
       nativeTools: draft.nativeTools,
       vision: draft.vision,
       window: stored?.window,
+      models: stored?.models,
       imageModel: text(draft.imageModel),
       imageEdits: draft.imageEdits,
       speechModel: text(draft.speechModel),

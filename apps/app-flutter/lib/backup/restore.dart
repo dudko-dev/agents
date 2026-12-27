@@ -20,6 +20,7 @@ import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 
 import '../memory/facts.dart';
+import '../servers/in_use.dart' show ModelUse;
 import '../servers/own_server.dart';
 import '../servers/plain_http.dart';
 import '../servers/server_secrets.dart' show serverRefPattern;
@@ -486,6 +487,27 @@ Future<RestoreResult> restoreBackup(
   final settings = backup.settings;
   if (choice.settings && settings != null && settings.ok) {
     result.parts['settings'] = await _allOrNothing((undo) async {
+      // The web keeps a server's choice of models in its settings: a server here that has none
+      // takes the backup's.
+      final chosen = {
+        for (final e in web?.serverModels.entries ?? const <MapEntry<String, ModelUse>>[])
+          merged.ids[e.key] ?? e.key: e.value,
+      };
+      final kept = chosen.isEmpty ? null : await target.currentModel();
+      final model = ModelChoice.fromStored(kept);
+      if (model.servers.any((s) => s.models == null && chosen.containsKey(s.id))) {
+        undo(() => target.writeModel(kept ?? const ModelChoice().toStored()));
+        await target.writeModel(
+          model
+              .copyWith(
+                servers: [
+                  for (final s in model.servers)
+                    s.models == null ? s.copyWith(models: chosen[s.id]) : s,
+                ],
+              )
+              .toStored(),
+        );
+      }
       await target.writeSettings({
         for (final e in settings.value!.entries)
           e.key: switch (e.value) {
