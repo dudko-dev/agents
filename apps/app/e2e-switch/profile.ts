@@ -60,6 +60,31 @@ export const profileScript = (c: GeminiCall) => {
   return { text: `Answer to: ${ask?.goal ?? 'something'}.` }
 }
 
+/** The chat left waiting to be allowed, and what was said to it meanwhile. */
+const WAITING = 'Add two and three'
+const SAID = 'Only the total'
+
+/**
+ * What the last answer of the saved chat `WAITING` holds of its run: the requests for consent, the
+ * rows of its calls and what was said to it, as the release before stores them.
+ */
+const leftWaiting = async (page: Page) => {
+  type Call = { name: string; status: string }
+  type Turn = { approvals?: Call[]; steps?: { toolCalls: Call[] }[]; queued?: { text: string }[] }
+  const stored = await records(page, ['agent-app-chats'])
+  const chats = (stored['agent-app-chats.chats'] ?? []) as [
+    string,
+    { title: string; messages: Turn[] },
+  ][]
+  const turn = chats.find(([, chat]) => chat.title === WAITING)?.[1].messages.at(-1)
+  const told = (c: Call) => `${c.name} ${c.status}`
+  return {
+    requests: turn?.approvals?.map(told),
+    calls: turn?.steps?.flatMap((s) => s.toolCalls.map(told)),
+    said: turn?.queued?.map((q) => q.text),
+  }
+}
+
 const openSettings = async (page: Page, tab: string) => {
   await page.getByRole('button', { name: 'Settings' }).click()
   await page.getByRole('tab', { name: tab }).click()
@@ -162,13 +187,22 @@ export const writeProfile = async (page: Page, mcpUrl: string) => {
   await page.locator('.awr-mode').click()
   await page.getByRole('menuitemradio').nth(2).click()
 
-  // A turn left unfinished: asked for consent, and the page is gone.
+  // A turn left unfinished: asked for consent, and the page is gone. What is at rest then is the
+  // request AND the row of the call it is for, every time. The release saves the turn as the
+  // request comes, but tells the two apart, so that save may lack the row; and the goal alone is
+  // in the save made as it was sent. So: the row on screen, then something said, which saves the
+  // turn once more, and the page goes only when that is stored.
   await newChat(page)
-  await box(page).fill('Add two and three')
+  await box(page).fill(WAITING)
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   await expect(page.locator('.awr-approval').first()).toContainText('run_js')
-  await saved(page, 'agent-app-chats', 'Add two and three')
-  await saved(page, 'agent-app', 'Add two and three')
+  await expect(answers(page).locator('.awr-tool__name')).toHaveText('run_js')
+  await box(page).fill(SAID)
+  await page.getByRole('button', { name: 'Send to the assistant' }).click()
+  await expect
+    .poll(() => leftWaiting(page))
+    .toEqual({ requests: ['run_js pending'], calls: ['run_js calling'], said: [SAID] })
+  await saved(page, 'agent-app', WAITING)
   await page.reload()
   await expect(box(page)).toBeVisible()
 }
@@ -190,6 +224,21 @@ const SCREENS = ['Providers', 'Models', 'Skills', 'MCP servers', 'Memory', 'Voic
  * hidden where the screens of the two are compared.
  */
 const ADDED_SINCE = ['cloudflare-gateway']
+
+/**
+ * `shown` by a release before the switch, as this build reads the same records. One reading has
+ * changed since, by no part of the move (this code without the switch reads it the same): the turn
+ * left waiting. Its saved answer holds the call's row, which those releases counted; since #698 a
+ * call still waiting to be allowed has no row. The record itself is kept: the backups are equal.
+ */
+export const asReadNow = (shown: Record<string, unknown>) => {
+  const key = `chat ${WAITING}`
+  const chat = shown[key] as { messages: string[] }
+  const messages = chat.messages.map((m) =>
+    m.replace('1 step · 1 tool call\n', '1 step · 0 tool calls\n'),
+  )
+  return { ...shown, [key]: { ...chat, messages } }
+}
 
 /** The chat of the list with `title`, opened; the open chat's own row is disabled. */
 export const openChat = async (page: Page, title: string) => {

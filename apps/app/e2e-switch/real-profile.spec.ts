@@ -20,6 +20,7 @@ import { oldBuild } from './builds.ts'
 import {
   MCP_HEADER,
   OLD,
+  asReadNow,
   backup,
   openChat,
   profileScript,
@@ -176,7 +177,7 @@ test('what the release before wrote reads the same after the move, on the screen
   await browse(playwright, copy('compared'), baseURL!, async (context) => {
     const page = await moved(context)
     await expect(page.getByTestId('storage-note')).toHaveCount(0)
-    expect(await screens(page)).toEqual(shown)
+    expect(await screens(page)).toEqual(asReadNow(shown))
     const after = await backup(page)
     expect(after.entries).toEqual(backedUp.entries)
     // The one difference (the package's README): the new store stamps a file's time itself, so a
