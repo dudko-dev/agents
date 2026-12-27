@@ -323,14 +323,14 @@ class _Check extends StatelessWidget {
   Widget build(BuildContext context) {
     final look = DemoLook.read(context);
     final on = onChanged;
-    return Semantics(
+    final press = on == null ? null : () => on(!checked);
+    return ControlSemantics(
       checked: checked,
-      enabled: on != null,
       label: label,
-      excludeSemantics: true,
+      onTap: press,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: on == null ? null : () => on(!checked),
+        onTap: press,
         child: MouseRegion(
           cursor: on == null ? SystemMouseCursors.basic : SystemMouseCursors.click,
           child: ConstrainedBox(

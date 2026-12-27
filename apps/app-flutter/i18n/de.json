@@ -30,7 +30,6 @@
   "fl.voice.sttNone": "Keiner Ihrer Anbieter wandelt hier Sprache in Text um (Google, OpenAI und Cloudflare AI Gateway tun es).",
   "fl.voice.noRecognition": "Hier gibt es keine eigene Spracherkennung, die die App nutzen kann: Das Diktat nimmt Ihre Stimme auf und sendet sie an den oben gewählten Sprache-zu-Text-Anbieter.",
   "fl.voice.noDictation": "Hier gibt es keine Spracherkennung, die die App nutzen kann: Verbinden Sie zum Diktieren einen Anbieter, der Sprache in Text umwandelt (Google, OpenAI oder Cloudflare AI Gateway).",
-  "fl.voice.engineGateway": "Ihr Cloudflare AI Gateway",
   "fl.voice.deviceEngine": "Der Sprachdienst dieses Geräts",
   "fl.voice.deviceEngineNote": "Mit dem Dienst des Geräts kann Ihre Stimme an den Hersteller seiner Spracherkennung gehen — Google auf Android, Apple auf iPhone, iPad oder Mac, Microsoft unter Windows — und nicht an den Anbieter, den Sie verbunden haben.",
   "fl.voice.deviceDefault": "Standard des Geräts",

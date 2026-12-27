@@ -1926,7 +1926,10 @@ class AgentComposerState extends State<AgentComposer> {
               child: _DropNote(text: l.t('dropHint')),
             );
           },
-          child: composer,
+          // A node between the two portals: each names one as the parent its overlay is read
+          // under, and a node keeps one name - merged, the command list would be in no tree a
+          // screen reader walks.
+          child: Semantics(container: true, explicitChildNodes: true, child: composer),
         );
       },
     );

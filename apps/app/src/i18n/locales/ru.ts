@@ -462,6 +462,7 @@ const ru: Catalog = {
   'voice.dictation': 'Диктовка: микрофон в поле сообщения',
   'voice.engine': 'Распознаёт',
   'voice.engineProvider': '{provider}, с вашим ключом',
+  'voice.engineGateway': 'Ваш Cloudflare AI Gateway',
   'voice.engineBrowser': 'Собственная служба речи браузера',
   'voice.engineBrowserNote':
     'Со службой браузера ваш голос уходит к производителю браузера — Google в Chrome, Apple в Safari, — а не к провайдеру, которого вы подключили.',

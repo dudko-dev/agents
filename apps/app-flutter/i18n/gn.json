@@ -30,7 +30,6 @@
   "fl.voice.sttNone": "Ni peteĩ ne proveedor ndomoambuéi ñe'ẽ jehaípe ko'ápe (Google, OpenAI ha Cloudflare AI Gateway ojapo).",
   "fl.voice.noRecognition": "Ndaipóri ko'ápe ñe'ẽ jekuaa aplicación ikatúva oipuru: dictado ohai ne ñe'ẽ ha omondo pe proveedor ñe'ẽ-jehaípe reiporavóvape yvate.",
   "fl.voice.noDictation": "Ndaipóri ko'ápe ñe'ẽ jekuaa aplicación ikatúva oipuru: redikta hag̃ua, embojoaju peteĩ proveedor omoambuéva ñe'ẽ jehaípe (Google, OpenAI térã Cloudflare AI Gateway).",
-  "fl.voice.engineGateway": "Nde Cloudflare AI Gateway",
   "fl.voice.deviceEngine": "Ko aparato servicio ñe'ẽ rehegua",
   "fl.voice.deviceEngineNote": "Aparato servicio ndive, ne ñe'ẽ ikatu oho ojapóvape ñe'ẽ jekuaa — Google Android-pe, Apple iPhone, iPad térã Mac-pe, Microsoft Windows-pe — ndaha'éi ne proveedor ojoajúvape.",
   "fl.voice.deviceDefault": "aparato ijehegui",

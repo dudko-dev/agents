@@ -450,6 +450,7 @@ const da: Catalog = {
   'voice.dictation': 'Diktering: mikrofonen i beskedfeltet',
   'voice.engine': 'Genkendes af',
   'voice.engineProvider': '{provider}, med din nøgle',
+  'voice.engineGateway': 'Din Cloudflare AI Gateway',
   'voice.engineBrowser': 'Browserens egen taletjeneste',
   'voice.engineBrowserNote':
     'Med browserens tjeneste går din stemme til browserens producent – Google i Chrome, Apple i Safari – ikke til en udbyder, du har tilsluttet.',

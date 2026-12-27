@@ -30,7 +30,6 @@
   "fl.voice.sttNone": "Sağlayıcılarınızın hiçbiri burada konuşmayı metne çevirmiyor (Google, OpenAI ve Cloudflare AI Gateway çeviriyor).",
   "fl.voice.noRecognition": "Burada uygulamanın kullanabileceği kendi konuşma tanıması yok: dikte sesinizi kaydeder ve yukarıda seçilen konuşmadan metne sağlayıcısına gönderir.",
   "fl.voice.noDictation": "Burada uygulamanın kullanabileceği konuşma tanıma yok: dikte için konuşmayı metne çeviren bir sağlayıcı bağlayın (Google, OpenAI veya Cloudflare AI Gateway).",
-  "fl.voice.engineGateway": "Cloudflare AI Gateway’iniz",
   "fl.voice.deviceEngine": "Bu cihazın konuşma hizmeti",
   "fl.voice.deviceEngineNote": "Cihaz hizmetiyle sesiniz, bağladığınız sağlayıcıya değil, cihazın konuşma tanımasının üreticisine gidebilir — Android'de Google'a, iPhone, iPad veya Mac'te Apple'a, Windows'ta Microsoft'a.",
   "fl.voice.deviceDefault": "cihazın varsayılanı",

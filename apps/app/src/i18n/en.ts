@@ -472,6 +472,7 @@ export const en = {
   'voice.dictation': 'Dictation: the microphone in the message box',
   'voice.engine': 'Recognised by',
   'voice.engineProvider': '{provider}, with your key',
+  'voice.engineGateway': 'Your Cloudflare AI Gateway',
   'voice.engineBrowser': "The browser's own speech service",
   'voice.engineBrowserNote':
     "With the browser's service your voice goes to the browser's maker - Google in Chrome, Apple in Safari - not to a provider you connected.",

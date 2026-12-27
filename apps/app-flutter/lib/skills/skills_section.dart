@@ -541,13 +541,14 @@ class _Check extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final look = DemoLook.read(context);
-    return Semantics(
+    void press() => onChanged(!checked);
+    return ControlSemantics(
       checked: checked,
       label: label,
-      excludeSemantics: true,
+      onTap: press,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => onChanged(!checked),
+        onTap: press,
         child: MouseRegion(
           cursor: SystemMouseCursors.click,
           child: Row(

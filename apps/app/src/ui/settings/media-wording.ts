@@ -32,6 +32,13 @@ export const readSendsKey = (provider: ProviderId): MessageKey =>
       ? 'voice.readSendsGateway'
       : 'voice.readSends'
 
+/**
+ * Dictation through a provider, as "Recognised by" names it: a cloud provider with the person's
+ * key; their gateway by itself - it has an address and tokens, no key of a provider.
+ */
+export const sttEngineKey = (provider: ProviderId): MessageKey =>
+  isGatewayProvider(provider) ? 'voice.engineGateway' : 'voice.engineProvider'
+
 /** Speech to text by a provider: where the recording goes. */
 export const sttSendsKey = (provider: ProviderId): MessageKey =>
   isGatewayProvider(provider) ? 'voice.sttSendsGateway' : 'voice.sttSends'

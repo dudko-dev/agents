@@ -30,7 +30,6 @@
   "fl.voice.sttNone": "Geen van je aanbieders zet hier spraak om in tekst (Google, OpenAI en Cloudflare AI Gateway doen dat wel).",
   "fl.voice.noRecognition": "Hier is geen eigen spraakherkenning die de app kan gebruiken: dicteren neemt je stem op en stuurt die naar de hierboven gekozen aanbieder voor spraak naar tekst.",
   "fl.voice.noDictation": "Hier is geen spraakherkenning die de app kan gebruiken: koppel om te dicteren een aanbieder die spraak omzet in tekst (Google, OpenAI of Cloudflare AI Gateway).",
-  "fl.voice.engineGateway": "Uw Cloudflare AI Gateway",
   "fl.voice.deviceEngine": "De spraakdienst van dit apparaat",
   "fl.voice.deviceEngineNote": "Met de dienst van het apparaat kan je stem naar de maker van zijn spraakherkenning gaan — Google op Android, Apple op iPhone, iPad of Mac, Microsoft op Windows — en niet naar de aanbieder die je hebt gekoppeld.",
   "fl.voice.deviceDefault": "standaard van het apparaat",

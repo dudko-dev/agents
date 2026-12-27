@@ -463,6 +463,7 @@ const pl: Catalog = {
   'voice.dictation': 'Dyktowanie: mikrofon w polu wiadomości',
   'voice.engine': 'Rozpoznaje',
   'voice.engineProvider': '{provider}, z Twoim kluczem',
+  'voice.engineGateway': 'Twój Cloudflare AI Gateway',
   'voice.engineBrowser': 'Własna usługa mowy przeglądarki',
   'voice.engineBrowserNote':
     'Z usługą przeglądarki Twój głos trafia do jej producenta – Google w Chrome, Apple w Safari – a nie do dostawcy, którego połączyłeś.',

@@ -102,8 +102,9 @@ test('Flutter starts: the start screen, a provider or a server, no error, nothin
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('response', (r) => r.status() >= 400 && failed.push(`${r.status()} ${r.url()}`))
-  // Tall enough for every card of the start screen: a scroll asked for while a screen is still
-  // sliding back is lost, and the click after it lands where the card was.
+  // Tall enough for every card of the start screen, so that no click needs a scroll: Flutter's web
+  // engine ignores a semantics scroll for 500 ms after a pointer event, and the click after an
+  // ignored one lands where the card was.
   await page.setViewportSize({ width: 1280, height: 1000 })
   await page.goto(BASE)
   await startFlutter(page)

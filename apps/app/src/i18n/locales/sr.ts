@@ -458,6 +458,7 @@ const sr: Catalog = {
   'voice.dictation': 'Диктирање: микрофон у пољу поруке',
   'voice.engine': 'Препознаје',
   'voice.engineProvider': '{provider}, са вашим кључем',
+  'voice.engineGateway': 'Ваш Cloudflare AI Gateway',
   'voice.engineBrowser': 'Сопствена говорна услуга прегледача',
   'voice.engineBrowserNote':
     'Са услугом прегледача ваш глас иде произвођачу прегледача – Google-у у Chrome-у, Apple-у у Safari-ју – а не добављачу ког сте повезали.',

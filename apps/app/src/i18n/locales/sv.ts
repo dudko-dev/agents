@@ -456,6 +456,7 @@ const sv: Catalog = {
   'voice.dictation': 'Diktering: mikrofonen i meddelandefältet',
   'voice.engine': 'Känns igen av',
   'voice.engineProvider': '{provider}, med din nyckel',
+  'voice.engineGateway': 'Din Cloudflare AI Gateway',
   'voice.engineBrowser': 'Webbläsarens egen taltjänst',
   'voice.engineBrowserNote':
     'Med webbläsarens tjänst går din röst till webbläsarens tillverkare – Google i Chrome, Apple i Safari – inte till en leverantör du har anslutit.',

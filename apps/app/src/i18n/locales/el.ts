@@ -463,6 +463,7 @@ const el: Catalog = {
   'voice.dictation': 'Υπαγόρευση: το μικρόφωνο στο πεδίο μηνύματος',
   'voice.engine': 'Αναγνώριση από',
   'voice.engineProvider': '{provider}, με το κλειδί σας',
+  'voice.engineGateway': 'Το Cloudflare AI Gateway σας',
   'voice.engineBrowser': 'Η υπηρεσία ομιλίας του ίδιου του προγράμματος περιήγησης',
   'voice.engineBrowserNote':
     'Με την υπηρεσία του προγράμματος περιήγησης η φωνή σας πηγαίνει στον κατασκευαστή του – Google στο Chrome, Apple στο Safari – όχι σε πάροχο που συνδέσατε.',

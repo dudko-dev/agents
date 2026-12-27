@@ -464,6 +464,7 @@ const qu: Catalog = {
   'voice.dictation': 'Rimaspa qillqay: willakuy ukupi micrófono',
   'voice.engine': 'Pi riqsin',
   'voice.engineProvider': '{provider}, llavekiwan',
+  'voice.engineGateway': 'Cloudflare AI Gatewayniyki',
   'voice.engineBrowser': 'Navegadorpa kikin rimay servicion',
   'voice.engineBrowserNote':
     'Navegadorpa servicionwanqa kunkaykiqa ruraqninmanmi rin — Chrome-pi Google, Safari-pi Apple —, mana tinkichisqayki proveedormanchu.',

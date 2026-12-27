@@ -30,7 +30,6 @@
   "fl.voice.sttNone": "Никой от вашите доставчици тук не превръща реч в текст (Google, OpenAI и Cloudflare AI Gateway го правят).",
   "fl.voice.noRecognition": "Тук няма собствено разпознаване на реч, което приложението може да използва: диктовката записва гласа ви и го изпраща на доставчика на реч в текст, избран по-горе.",
   "fl.voice.noDictation": "Тук няма разпознаване на реч, което приложението може да използва: за диктовка свържете доставчик, който превръща реч в текст (Google, OpenAI или Cloudflare AI Gateway).",
-  "fl.voice.engineGateway": "Вашият Cloudflare AI Gateway",
   "fl.voice.deviceEngine": "Гласовата услуга на това устройство",
   "fl.voice.deviceEngineNote": "С услугата на устройството гласът ви може да отиде при производителя на разпознаването на реч — Google на Android, Apple на iPhone, iPad или Mac, Microsoft на Windows — а не при доставчика, когото сте свързали.",
   "fl.voice.deviceDefault": "по подразбиране на устройството",

@@ -171,17 +171,13 @@ class AppSwitch extends StatelessWidget {
     final look = DemoLook.read(context);
     final enabled = onChanged != null;
     final rtl = Directionality.of(context) == TextDirection.rtl;
-    return Semantics(
-      // A node of its own, the switch's size: merged into the row around it, a click on the
-      // node's centre lands on what else the row holds.
-      container: true,
+    // A node of its own, the switch's size: merged into the row around it, a click on the node's
+    // centre would land on what else the row holds.
+    return ControlSemantics(
       toggled: value,
-      enabled: enabled,
       label: semanticLabel,
-      // The action a screen reader's activation (and the web's semantics click) takes: what is
-      // under is excluded, its own tap with it.
+      // The action a screen reader's activation (and the web's semantics click) takes.
       onTap: enabled ? () => onChanged!(!value) : null,
-      excludeSemantics: true,
       child: FocusableActionDetector(
         enabled: enabled,
         mouseCursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
@@ -330,6 +326,7 @@ class AppButton extends StatelessWidget {
   const AppButton({
     super.key,
     required this.label,
+    this.semanticLabel,
     required this.onPressed,
     this.primary = false,
     this.danger = false,
@@ -338,6 +335,9 @@ class AppButton extends StatelessWidget {
     this.muted = false,
   });
   final String label;
+
+  /// What a screen reader hears, where [label] alone does not say enough.
+  final String? semanticLabel;
   final VoidCallback? onPressed;
   final bool primary;
   final bool danger;
@@ -350,14 +350,10 @@ class AppButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final look = DemoLook.read(context);
     final enabled = onPressed != null;
-    return Semantics(
-      // As [AppSwitch]: a node of its own, with the tap - what is under is excluded.
-      container: true,
+    return ControlSemantics(
       button: true,
-      enabled: enabled,
-      label: label,
+      label: semanticLabel ?? label,
       onTap: onPressed,
-      excludeSemantics: true,
       child: ChatPressable(
         onPressed: onPressed,
         builder: (context, st) => _with(
@@ -502,14 +498,12 @@ class PillTabs extends StatelessWidget {
         runSpacing: 6,
         children: [
           for (final t in tabs)
-            Semantics(
+            ControlSemantics(
               key: ValueKey('tab-${t.id}'),
-              container: true,
               selected: t.id == selected,
               button: true,
               label: t.label,
               onTap: () => onSelect(t.id),
-              excludeSemantics: true,
               child: ChatPressable(
                 onPressed: () => onSelect(t.id),
                 builder: (context, st) {
@@ -568,12 +562,10 @@ class AppIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final look = DemoLook.read(context);
-    return Semantics(
-      container: true,
+    return ControlSemantics(
       button: true,
       label: label,
       onTap: onPressed,
-      excludeSemantics: true,
       child: Tooltip(
         message: label,
         waitDuration: const Duration(milliseconds: 600),
@@ -731,13 +723,11 @@ class LookCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final look = DemoLook.read(context);
-    return Semantics(
-      container: true,
-      inMutuallyExclusiveGroup: true,
+    return ControlSemantics(
+      radio: true,
       checked: selected,
       label: name,
       onTap: onSelect,
-      excludeSemantics: true,
       child: ChatPressable(
         onPressed: onSelect,
         builder: (context, st) => _with(

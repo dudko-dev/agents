@@ -123,6 +123,21 @@ void main() {
       expect(find.byKey(const ValueKey('command-palette')), findsNothing);
     });
 
+    testWidgets('a screen reader meets the command list and presses a command', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final c = FakeController();
+      await pumpChat(tester, AgentChat(controller: c));
+      await tester.tap(find.byTooltip('Commands ( / )'));
+      await tester.pumpAndSettle();
+      // The finder walks the tree in the order a screen reader does.
+      final stop = find.semantics.byPredicate((n) => n.label.startsWith('/stop'));
+      expect(stop, findsOne);
+      tester.semantics.tap(stop);
+      await tester.pump();
+      expect(c.calls, contains('stop'));
+      semantics.dispose();
+    });
+
     testWidgets('the "/" button opens every command, grouped; arrows move, Tab picks', (
       tester,
     ) async {

@@ -7,6 +7,7 @@ import {
   IMAGE_LEAD,
   mediaMakerOf,
   readSendsKey,
+  sttEngineKey,
 } from '../src/ui/settings/media-wording.ts'
 
 /**
@@ -91,5 +92,15 @@ describe('read aloud by a voice of a provider, or of your server', () => {
     assert.equal(readSendsKey('local:main'), 'voice.readSendsServer')
     assert.match(text(readSendsKey('local:main')), /your server, \{provider\}/)
     assert.doesNotMatch(text(readSendsKey('local:main')), KEY_CLAIM)
+  })
+})
+
+describe('dictation through a provider, as "Recognised by" names it', () => {
+  test('a cloud provider: with your key; your gateway: no key of a provider to name', () => {
+    assert.equal(sttEngineKey('openai'), 'voice.engineProvider')
+    assert.match(text(sttEngineKey('openai')), /with your key/)
+    assert.equal(sttEngineKey('cloudflare-gateway'), 'voice.engineGateway')
+    assert.match(text(sttEngineKey('cloudflare-gateway')), /Your Cloudflare AI Gateway/)
+    assert.doesNotMatch(text(sttEngineKey('cloudflare-gateway')), KEY_CLAIM)
   })
 })

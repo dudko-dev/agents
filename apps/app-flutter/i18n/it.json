@@ -30,7 +30,6 @@
   "fl.voice.sttNone": "Nessuno dei tuoi fornitori trascrive qui la voce in testo (Google, OpenAI e Cloudflare AI Gateway lo fanno).",
   "fl.voice.noRecognition": "Qui non c’è un riconoscimento vocale proprio che l’app possa usare: la dettatura registra la tua voce e la invia al fornitore di trascrizione scelto sopra.",
   "fl.voice.noDictation": "Qui non c’è un riconoscimento vocale che l’app possa usare: per dettare, collega un fornitore che trascrive la voce in testo (Google, OpenAI o Cloudflare AI Gateway).",
-  "fl.voice.engineGateway": "Il vostro Cloudflare AI Gateway",
   "fl.voice.deviceEngine": "Il servizio vocale di questo dispositivo",
   "fl.voice.deviceEngineNote": "Con il servizio del dispositivo, la tua voce può andare al produttore del suo riconoscimento vocale — Google su Android, Apple su iPhone, iPad o Mac, Microsoft su Windows — e non al fornitore che hai collegato.",
   "fl.voice.deviceDefault": "predefinita del dispositivo",

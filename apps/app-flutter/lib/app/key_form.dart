@@ -47,13 +47,13 @@ class RevealButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final look = DemoLook.read(context);
     final label = shown ? tr('key.hide') : tr('key.show');
-    return Tooltip(
-      message: label,
-      child: Semantics(
-        button: true,
-        toggled: shown,
-        label: label,
-        excludeSemantics: true,
+    return ControlSemantics(
+      button: true,
+      toggled: shown,
+      label: label,
+      onTap: onToggle,
+      child: Tooltip(
+        message: label,
         child: InkResponse(
           key: const ValueKey('key-reveal'),
           onTap: onToggle,

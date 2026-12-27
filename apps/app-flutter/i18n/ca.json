@@ -30,7 +30,6 @@
   "fl.voice.sttNone": "Cap dels teus proveïdors no converteix aquí la veu en text (Google, OpenAI i Cloudflare AI Gateway sí que ho fan).",
   "fl.voice.noRecognition": "Aquí no hi ha cap reconeixement de veu propi que l’aplicació pugui fer servir: el dictat enregistra la teva veu i l’envia al proveïdor de veu a text triat a dalt.",
   "fl.voice.noDictation": "Aquí no hi ha reconeixement de veu que l’aplicació pugui fer servir: per dictar, connecta un proveïdor que converteixi la veu en text (Google, OpenAI o Cloudflare AI Gateway).",
-  "fl.voice.engineGateway": "El vostre Cloudflare AI Gateway",
   "fl.voice.deviceEngine": "El servei de veu d’aquest dispositiu",
   "fl.voice.deviceEngineNote": "Amb el servei del dispositiu, la teva veu pot anar al fabricant del seu reconeixement de veu — Google a Android, Apple a l’iPhone, l’iPad o el Mac, Microsoft a Windows — i no al proveïdor que has connectat.",
   "fl.voice.deviceDefault": "predeterminada del dispositiu",

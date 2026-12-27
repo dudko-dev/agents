@@ -30,7 +30,6 @@
   "fl.voice.sttNone": "Okenn nan founisè ou yo pa chanje vwa an tèks isit la (Google, OpenAI ak Cloudflare AI Gateway fè l).",
   "fl.voice.noRecognition": "Pa gen rekonesans vwa pa l isit la aplikasyon an ka itilize: dikte anrejistre vwa ou epi voye l bay founisè vwa-an-tèks ou chwazi anwo a.",
   "fl.voice.noDictation": "Pa gen rekonesans vwa isit la aplikasyon an ka itilize: pou dikte, konekte yon founisè ki chanje vwa an tèks (Google, OpenAI oswa Cloudflare AI Gateway).",
-  "fl.voice.engineGateway": "Cloudflare AI Gateway ou",
   "fl.voice.deviceEngine": "Sèvis vwa aparèy sa a",
   "fl.voice.deviceEngineNote": "Ak sèvis aparèy la, vwa ou ka ale bay moun ki fè rekonesans vwa li a — Google sou Android, Apple sou iPhone, iPad oswa Mac, Microsoft sou Windows — pa bay founisè ou konekte a.",
   "fl.voice.deviceDefault": "default aparèy la",

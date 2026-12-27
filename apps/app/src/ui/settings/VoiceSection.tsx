@@ -28,7 +28,7 @@ import { OwnVoices } from './OwnVoices.tsx'
 import { voicesOn } from '../../voice-clone/own.ts'
 import { useListings } from '../../models/store.ts'
 import { Switch } from './Switch.tsx'
-import { readSendsKey, sttSendsKey } from './media-wording.ts'
+import { readSendsKey, sttEngineKey, sttSendsKey } from './media-wording.ts'
 
 /** Whether this browser has a speech recognizer of its own (the Web Speech API). */
 const browserRecognizes = (): boolean =>
@@ -279,7 +279,7 @@ export default function VoiceSection({
                   <span>
                     {onDevice
                       ? t('od.title')
-                      : t('voice.engineProvider', { provider: providerName })}
+                      : t(sttEngineKey(stt.provider as ProviderId), { provider: providerName })}
                   </span>
                 </label>
               )}

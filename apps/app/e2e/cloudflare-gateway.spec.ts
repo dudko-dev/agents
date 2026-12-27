@@ -277,6 +277,10 @@ test('read aloud through Aura and a voice message through Whisper; no token need
   await expect(page.getByTestId('tts-sends')).toContainText('through your Cloudflare AI Gateway')
   await expect(page.getByTestId('tts-voice')).toHaveCount(0)
   await expect(page.getByTestId('stt-sends')).toContainText('through your Cloudflare AI Gateway')
+  // Dictation's choice names the gateway as the person's: it has no key of a provider.
+  await expect(
+    page.getByTestId('dictation-engine').getByRole('radio', { name: 'Your Cloudflare AI Gateway' }),
+  ).toBeChecked()
   await toChat(page)
   await answer(page).getByRole('button', { name: 'Listen' }).click()
   await expect

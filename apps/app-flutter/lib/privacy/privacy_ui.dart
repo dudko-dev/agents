@@ -180,16 +180,12 @@ class PrivacyParts extends StatelessWidget {
                 children: [
                   Expanded(child: Text(g.name, style: bodyText(look, size: 14))),
                   const SizedBox(width: 8),
-                  Semantics(
-                    label: tr('fl.priv.withdrawFor', {'name': g.name}),
-                    excludeSemantics: true,
-                    button: true,
-                    child: AppButton(
-                      key: ValueKey('withdraw-${g.key}'),
-                      label: tr('fl.priv.withdraw'),
-                      small: true,
-                      onPressed: () => consent.withdraw(g.key),
-                    ),
+                  AppButton(
+                    key: ValueKey('withdraw-${g.key}'),
+                    label: tr('fl.priv.withdraw'),
+                    semanticLabel: tr('fl.priv.withdrawFor', {'name': g.name}),
+                    small: true,
+                    onPressed: () => consent.withdraw(g.key),
                   ),
                 ],
               ),

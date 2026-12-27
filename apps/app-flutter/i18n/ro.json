@@ -30,7 +30,6 @@
   "fl.voice.sttNone": "Niciunul dintre furnizorii dumneavoastră nu transformă aici vorbirea în text (Google, OpenAI și Cloudflare AI Gateway o fac).",
   "fl.voice.noRecognition": "Aici nu există o recunoaștere a vorbirii proprie pe care aplicația să o poată folosi: dictarea vă înregistrează vocea și o trimite furnizorului de transcriere ales mai sus.",
   "fl.voice.noDictation": "Aici nu există recunoaștere a vorbirii pe care aplicația să o poată folosi: pentru dictare, conectați un furnizor care transformă vorbirea în text (Google, OpenAI sau Cloudflare AI Gateway).",
-  "fl.voice.engineGateway": "Cloudflare AI Gateway al dvs.",
   "fl.voice.deviceEngine": "Serviciul vocal al acestui dispozitiv",
   "fl.voice.deviceEngineNote": "Cu serviciul dispozitivului, vocea dumneavoastră poate ajunge la producătorul recunoașterii sale de vorbire — Google pe Android, Apple pe iPhone, iPad sau Mac, Microsoft pe Windows — nu la furnizorul pe care l-ați conectat.",
   "fl.voice.deviceDefault": "implicită a dispozitivului",

@@ -462,6 +462,7 @@ const be: Catalog = {
   'voice.dictation': 'Дыктоўка: мікрафон у полі паведамлення',
   'voice.engine': 'Распазнае',
   'voice.engineProvider': '{provider}, з вашым ключом',
+  'voice.engineGateway': 'Ваш Cloudflare AI Gateway',
   'voice.engineBrowser': 'Уласная служба маўлення браўзера',
   'voice.engineBrowserNote':
     'Са службай браўзера ваш голас ідзе да вытворцы браўзера — Google у Chrome, Apple у Safari, — а не да правайдара, якога вы падключылі.',

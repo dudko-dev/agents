@@ -239,12 +239,12 @@ class _PictureOption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final look = DemoLook.read(context);
-    return Semantics(
-      inMutuallyExclusiveGroup: true,
+    return ControlSemantics(
+      radio: true,
       checked: selected,
       button: true,
       label: label,
-      excludeSemantics: true,
+      onTap: onSelect,
       child: GestureDetector(
         onTap: onSelect,
         behavior: HitTestBehavior.opaque,

@@ -30,7 +30,6 @@
   "fl.voice.sttNone": "Mikään tarjoajistasi ei muuta puhetta tekstiksi täällä (Google, OpenAI ja Cloudflare AI Gateway muuttavat).",
   "fl.voice.noRecognition": "Täällä ei ole omaa puheentunnistusta, jota sovellus voisi käyttää: sanelu tallentaa äänesi ja lähettää sen yllä valitulle puhe tekstiksi -tarjoajalle.",
   "fl.voice.noDictation": "Täällä ei ole puheentunnistusta, jota sovellus voisi käyttää: yhdistä saneluun tarjoaja, joka muuttaa puheen tekstiksi (Google, OpenAI tai Cloudflare AI Gateway).",
-  "fl.voice.engineGateway": "Cloudflare AI Gatewaysi",
   "fl.voice.deviceEngine": "Tämän laitteen puhepalvelu",
   "fl.voice.deviceEngineNote": "Laitteen palvelua käytettäessä äänesi voi mennä sen puheentunnistuksen valmistajalle — Googlelle Androidissa, Applelle iPhonessa, iPadissa tai Macissa, Microsoftille Windowsissa — eikä yhdistämällesi tarjoajalle.",
   "fl.voice.deviceDefault": "laitteen oletus",
