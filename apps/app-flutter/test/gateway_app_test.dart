@@ -105,6 +105,33 @@ void main() {
     expect(await tester.runAsync(h.keys.bindings), isEmpty);
   });
 
+  testWidgets('guard: the form says its fields in words, not by their keys', (tester) async {
+    final h = await harness(tester, googleKey: false);
+    await pumpApp(tester, h);
+    await tap(tester, find.byKey(const ValueKey('provider-cloudflare-gateway')));
+    final words = [
+      for (final t in tester.widgetList<Text>(
+        find.descendant(
+          of: find.byKey(const ValueKey('gateway-form')),
+          matching: find.byType(Text, skipOffstage: false),
+          skipOffstage: false,
+        ),
+      ))
+        t.data ?? '',
+    ];
+    expect(words.where(RegExp(r'^[a-z]+(\.[A-Za-z]+)+$').hasMatch), isEmpty);
+    expect(
+      words,
+      containsAll([
+        'Gateway address',
+        'Gateway token (optional)',
+        'Cloudflare Access: Client ID (optional)',
+        'Cloudflare Access: Client Secret (optional)',
+        'Picture model (optional)',
+      ]),
+    );
+  });
+
   testWidgets('guard: the token and the service token are hidden as typed', (tester) async {
     final h = await harness(tester, googleKey: false);
     await pumpApp(tester, h);

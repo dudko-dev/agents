@@ -4,6 +4,7 @@
 // matches it, the start-up option and the setting over it, the shell drawn at 320 px in every
 // language with nothing overflowing, the direction, and no English left in what a person reads.
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:dudko_agent_app/app/i18n.dart';
@@ -425,6 +426,33 @@ void main() {
       'lib/app/roles_screen.dart': [r'${named ? '],
       'lib/app/search_ui.dart': [r' ${r.host}'],
     };
+
+    // The generator takes the keys `tr` is called with by name: a key handed on in a variable is
+    // left out of the words, and the screen then shows the key itself.
+    test('every key the code names has its words', () {
+      final known = {
+        for (final m in RegExp(
+          r"^\s*'([a-z]\w*(?:\.[\w-]+)+)':",
+          multiLine: true,
+        ).allMatches(File('../app/src/i18n/en.ts').readAsStringSync()))
+          m.group(1)!,
+        ...(jsonDecode(File('i18n/en.json').readAsStringSync()) as Map<String, Object?>).keys,
+      };
+      expect(known, contains('cfg.address'));
+      final named = <String>{};
+      final files = Directory('lib')
+          .listSync(recursive: true)
+          .whereType<File>()
+          .where(
+            (f) => f.path.endsWith('.dart') && !f.path.replaceAll(r'\', '/').contains('/i18n/'),
+          );
+      for (final file in files) {
+        for (final m in RegExp(r"'([a-z]\w*(?:\.[\w-]+)+)'").allMatches(file.readAsStringSync())) {
+          if (known.contains(m.group(1))) named.add(m.group(1)!);
+        }
+      }
+      expect(named.difference(appWordKeys.toSet()), isEmpty);
+    });
 
     test('every literal a person reads goes through tr, or is named here', () {
       final found = <String>[];

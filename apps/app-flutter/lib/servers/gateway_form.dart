@@ -186,25 +186,27 @@ class _GatewayFormState extends State<GatewayForm> {
     final look = DemoLook.read(context);
     final busy = _busy || _testing;
     Widget hint(String text) => Text(text, style: look.text(size: 14, color: look.muted));
+    // The words are given, not their keys: `tool/gen_i18n.mjs` takes the keys that `tr` is
+    // called with by name.
     Widget field(
       String key,
-      String labelKey,
-      String hintKey,
+      String label,
+      String help,
       String value,
       ValueChanged<String> onChanged, {
       String? placeholder,
       TextInputType? keyboard,
       bool secret = false,
     }) => AppField(
-      label: tr(labelKey),
-      hint: tr(hintKey),
+      label: label,
+      hint: help,
       child: TextBox(
         key: ValueKey(key),
         app: true,
         value: value,
         obscure: secret && !_shown.contains(key),
         placeholder: placeholder,
-        semanticLabel: tr(labelKey),
+        semanticLabel: label,
         keyboardType: secret ? TextInputType.visiblePassword : keyboard,
         enabled: !_busy,
         trailing: secret
@@ -225,8 +227,8 @@ class _GatewayFormState extends State<GatewayForm> {
         children: [
           field(
             'gateway-url',
-            'cfg.address',
-            'cfg.addressHint',
+            tr('cfg.address'),
+            tr('cfg.addressHint'),
             _url,
             (v) {
               _url = v;
@@ -246,32 +248,32 @@ class _GatewayFormState extends State<GatewayForm> {
             ),
           field(
             'gateway-token',
-            'cfg.token',
-            'cfg.tokenHint',
+            tr('cfg.token'),
+            tr('cfg.tokenHint'),
             _token,
             (v) => _token = v,
             secret: true,
           ),
           field(
             'gateway-access-id',
-            'cfg.accessId',
-            'cfg.accessIdHint',
+            tr('cfg.accessId'),
+            tr('cfg.accessIdHint'),
             _accessId,
             (v) => _accessId = v,
             secret: true,
           ),
           field(
             'gateway-access-secret',
-            'cfg.accessSecret',
-            'cfg.accessSecretHint',
+            tr('cfg.accessSecret'),
+            tr('cfg.accessSecretHint'),
             _accessSecret,
             (v) => _accessSecret = v,
             secret: true,
           ),
           field(
             'gateway-image-model',
-            'cfg.imageModel',
-            'cfg.imageModelHint',
+            tr('cfg.imageModel'),
+            tr('cfg.imageModelHint'),
             _imageModel,
             (v) => _imageModel = v,
             placeholder: '@cf/black-forest-labs/flux-1-schnell',
