@@ -117,7 +117,12 @@ test('Flutter starts: the start screen, a provider or a server, no error, nothin
   await expect(page.getByRole('button', { name: 'Connect', exact: true })).toBeAttached()
   // ... and the agent on a server asks for an address, not a key.
   await page.getByRole('button', { name: 'Back', exact: true }).click()
-  await page.getByRole('button', { name: 'A server (agent backend)', exact: true }).click()
+  // The last card is below the fold at this size. The scroll is Flutter's own and takes a frame:
+  // a click sent with it lands where the card was.
+  const server = page.getByRole('button', { name: 'A server (agent backend)', exact: true })
+  await server.scrollIntoViewIfNeeded()
+  await expect(server).toBeInViewport({ ratio: 1 })
+  await server.click()
   await expect(page.getByRole('button', { name: 'Connect', exact: true })).toBeAttached()
 
   expect(errors, 'console errors').toEqual([])
