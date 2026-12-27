@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.1
+
+_2026-12-27_
+
+- A refused model call is the run's error, not its answer. When every step of a run ended in its
+  model's error and called no tool, the run ends with that error (an `error` event of phase `run`,
+  no `final` event) instead of answering with the error quoted as if the assistant had said it.
+  When the answering stage writes an answer of its own, that answer stands.
+
 ## 0.5.0
 
 _2026-12-25_

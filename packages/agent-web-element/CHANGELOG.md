@@ -1,3 +1,8 @@
+# 1.13.0 / 2026-12-27
+
+### :tada: Enhancements
+- **A blocked step can be said in your words**: set `blockedText(summary)` in the element's `labels`, and it is drawn in place of the step's summary, which may be the raw error of the model's call (`@dudko.dev/agent-web-react` 1.13.0, `@dudko.dev/agent-web-ui` 1.15.0)
+
 # 1.12.0 / 2026-12-25
 
 ### :bug: Fixes

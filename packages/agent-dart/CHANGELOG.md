@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.3.3
+
+_2026-12-27_
 
 - **A person's Cloudflare AI Gateway**, as the web app's: the provider `cloudflare-gateway`
   (`gatewayProvider`), `GatewaySpec`, `checkGatewayUrl`, the headers of its token and Access
@@ -26,6 +28,11 @@
   - A step the default cap cut off before it wrote a word or called a tool is made once more. When
     every step of a run was cut off with nothing said, the run fails with the cap notice instead of
     answering "Step produced no output".
+- **A refused model call is the run's error, not its answer.** When every step of a run ended in
+  its model's error and called no tool, the run ends with that error (an `ErrorEvent` of phase
+  `run`, no `FinalEvent`) instead of answering with the error quoted as if the assistant had said
+  it, and the error is not kept in memory as something the agent said. When the answering stage
+  writes an answer of its own, that answer stands.
 
 ## 0.3.2
 

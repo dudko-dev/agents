@@ -1,3 +1,8 @@
+# 1.15.0 / 2026-12-27
+
+### :tada: Enhancements
+- Label `blockedText(summary)`: what a blocked step says of itself, in the host's words (its summary may be the raw error of the model's call). Left out, the summary is shown as it is
+
 # 1.14.0 / 2026-12-25
 
 ### :tada: Enhancements

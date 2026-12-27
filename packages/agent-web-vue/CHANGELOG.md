@@ -1,3 +1,8 @@
+# 1.8.3 / 2026-12-27
+
+### :tada: Enhancements
+- On `@dudko.dev/agent-web-ui` 1.15.0: the label `blockedText`, for a page that draws the steps itself
+
 # 1.8.2 / 2026-12-25
 
 ### :bug: Fixes
