@@ -692,6 +692,10 @@ run: the core carries on with the plan it has. The step it ran after shows a war
 "Replanning failed, continuing with the plan" (the provider's error is its tooltip) - and nothing
 is put in `error`. `showReplanFailed={false}` (chat / message list / step list) hides it.
 
+A step that ended **blocked** shows its summary, which may be the raw error of the model's call.
+`labels.blockedText` (`(summary) => string`) puts it in your own words; left out, the summary is
+shown as it is.
+
 **A run that ended without an answer.** Two failures of the core come with a code next to the
 text, in `agent.errorCode`: `'no-plan'` (the planner returned nothing readable - cut off by an
 output cap, say) and `'no-answer'` (the model wrote no answer to a message that needed no tool).
