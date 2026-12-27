@@ -462,6 +462,7 @@ const cs: Catalog = {
   'voice.dictation': 'Diktování: mikrofon v poli zprávy',
   'voice.engine': 'Rozpoznává',
   'voice.engineProvider': '{provider}, s vaším klíčem',
+  'voice.engineGateway': 'Váš Cloudflare AI Gateway',
   'voice.engineBrowser': 'Vlastní řečová služba prohlížeče',
   'voice.engineBrowserNote':
     'Se službou prohlížeče jde váš hlas k jeho výrobci – Googlu v Chromu, Applu v Safari – ne k poskytovateli, kterého jste připojili.',

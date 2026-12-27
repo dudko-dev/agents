@@ -463,6 +463,7 @@ const ro: Catalog = {
   'voice.dictation': 'Dictare: microfonul din caseta de mesaj',
   'voice.engine': 'Recunoscut de',
   'voice.engineProvider': '{provider}, cu cheia dvs.',
+  'voice.engineGateway': 'Cloudflare AI Gateway al dvs.',
   'voice.engineBrowser': 'Serviciul de voce al browserului',
   'voice.engineBrowserNote':
     'Cu serviciul browserului, vocea dvs. merge la producătorul browserului – Google în Chrome, Apple în Safari –, nu la un furnizor pe care l-ați conectat.',

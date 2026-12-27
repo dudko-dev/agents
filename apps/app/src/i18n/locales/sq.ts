@@ -453,6 +453,7 @@ const sq: Catalog = {
   'voice.dictation': 'Diktim: mikrofoni në kutinë e mesazhit',
   'voice.engine': 'E njeh',
   'voice.engineProvider': '{provider}, me çelësin tuaj',
+  'voice.engineGateway': 'Cloudflare AI Gateway juaj',
   'voice.engineBrowser': 'Shërbimi i zërit i vetë shfletuesit',
   'voice.engineBrowserNote':
     'Me shërbimin e shfletuesit zëri juaj shkon te prodhuesi i shfletuesit – Google në Chrome, Apple në Safari – jo te një ofrues që keni lidhur.',

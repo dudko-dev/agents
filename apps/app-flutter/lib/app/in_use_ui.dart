@@ -325,13 +325,10 @@ class _ModelsInUseListState extends State<ModelsInUseList> {
       look,
       key: ValueKey('inuse-model-${model.id}'),
       // The whole row switches, and a screen reader meets one control: the switch, named.
-      child: Semantics(
-        container: true,
+      child: ControlSemantics(
         toggled: row.used,
-        enabled: set != null,
         label: label,
         onTap: toggle,
-        excludeSemantics: true,
         child: InkWell(
           onTap: toggle,
           // The keyboard's focus is the switch's.

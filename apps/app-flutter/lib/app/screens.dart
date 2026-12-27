@@ -155,10 +155,10 @@ class ProviderCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final look = DemoLook.read(context);
-    return Semantics(
+    return ControlSemantics(
       button: true,
       label: provider.name,
-      excludeSemantics: true,
+      onTap: onPick,
       child: ChatPressable(
         key: ValueKey('provider-${provider.id}'),
         onPressed: onPick,

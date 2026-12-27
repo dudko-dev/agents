@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **A screen reader reaches the "/" command list**: it was in no node the reader walks, so a
+  command could be neither heard nor pressed.
+
 ## 0.7.3
 
 _2026-12-27_

@@ -457,6 +457,7 @@ const nl: Catalog = {
   'voice.dictation': 'Dicteren: de microfoon in het berichtvak',
   'voice.engine': 'Herkend door',
   'voice.engineProvider': '{provider}, met uw sleutel',
+  'voice.engineGateway': 'Uw Cloudflare AI Gateway',
   'voice.engineBrowser': 'De eigen spraakdienst van de browser',
   'voice.engineBrowserNote':
     'Met de dienst van de browser gaat uw stem naar de maker van de browser – Google in Chrome, Apple in Safari – niet naar een aanbieder die u hebt gekoppeld.',

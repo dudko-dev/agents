@@ -15,6 +15,55 @@ import '../app/unsaved.dart';
 import 'look.dart';
 import '../app/i18n.dart';
 
+/// A control drawn by hand, as a screen reader meets it: ONE node with its own name, what it is
+/// and what a press does. What is drawn under it is excluded - the pointer's own tap action with
+/// it - so the press is said here: [onTap] is the pointer's own, and null is a disabled control.
+class ControlSemantics extends StatelessWidget {
+  const ControlSemantics({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.button = false,
+    this.checked,
+    this.toggled,
+    this.selected,
+    this.radio = false,
+    required this.child,
+  });
+  final String label;
+  final VoidCallback? onTap;
+  final bool button;
+
+  /// A checkbox's or a radio's state.
+  final bool? checked;
+
+  /// A switch's state.
+  final bool? toggled;
+
+  /// The chosen one of several tabs.
+  final bool? selected;
+
+  /// A radio: one of a group.
+  final bool radio;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    // A node of its own: without it the name and the press melt into the words around.
+    container: true,
+    button: button,
+    enabled: onTap != null,
+    checked: checked,
+    toggled: toggled,
+    selected: selected,
+    inMutuallyExclusiveGroup: radio ? true : null,
+    label: label,
+    onTap: onTap,
+    excludeSemantics: true,
+    child: child,
+  );
+}
+
 /// Children under each other with the stylesheet's `margin-top` / `gap` between them.
 class Gapped extends StatelessWidget {
   const Gapped({super.key, required this.gap, required this.children});
@@ -557,9 +606,13 @@ class SelectBox<T> extends StatelessWidget {
           value: o.value,
           height: 36,
           padding: EdgeInsets.only(left: o.group == null ? 12 : 24, right: 12),
-          child: Text(
-            o.label,
-            style: look.text(weight: o.value == value ? FontWeight.w700 : FontWeight.w400),
+          // The chosen one is bold to the eye; a screen reader is told.
+          child: Semantics(
+            selected: o.value == value,
+            child: Text(
+              o.label,
+              style: look.text(weight: o.value == value ? FontWeight.w700 : FontWeight.w400),
+            ),
           ),
         ),
       );
@@ -587,14 +640,15 @@ class SelectBox<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final look = DemoLook.read(context);
     final current = options.where((o) => o.value == value).firstOrNull;
-    return Semantics(
+    final open = onChanged == null ? null : () => unawaited(_open(context));
+    return ControlSemantics(
       button: true,
       // One name a reader hears and a test finds: "Model: Gemini ...".
       label: [?semanticLabel, ?(current?.label ?? placeholder)].join(': '),
-      excludeSemantics: true,
+      onTap: open,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: onChanged == null ? null : () => unawaited(_open(context)),
+        onTap: open,
         child: MouseRegion(
           cursor: SystemMouseCursors.click,
           child: app
@@ -1109,13 +1163,14 @@ class CheckLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     final look = DemoLook.read(context);
     final style = look.text(size: 13);
-    final line = Semantics(
+    void press() => onChanged(!checked);
+    final line = ControlSemantics(
       checked: checked,
       label: code == null ? label : '$code $label',
-      excludeSemantics: true,
+      onTap: press,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => onChanged(!checked),
+        onTap: press,
         child: MouseRegion(
           cursor: SystemMouseCursors.click,
           child: Text.rich(

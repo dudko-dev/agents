@@ -449,6 +449,7 @@ const tr: Catalog = {
   'voice.dictation': 'Dikte: mesaj kutusundaki mikrofon',
   'voice.engine': 'Tanıyan',
   'voice.engineProvider': '{provider}, anahtarınızla',
+  'voice.engineGateway': 'Cloudflare AI Gateway’iniz',
   'voice.engineBrowser': 'Tarayıcının kendi konuşma hizmeti',
   'voice.engineBrowserNote':
     'Tarayıcının hizmetiyle sesiniz tarayıcıyı yapana gider – Chrome’da Google, Safari’de Apple – bağladığınız bir sağlayıcıya değil.',

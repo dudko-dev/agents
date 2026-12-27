@@ -466,6 +466,7 @@ const ca: Catalog = {
   'voice.dictation': 'Dictat: el micròfon del quadre de missatge',
   'voice.engine': 'Ho reconeix',
   'voice.engineProvider': '{provider}, amb la vostra clau',
+  'voice.engineGateway': 'El vostre Cloudflare AI Gateway',
   'voice.engineBrowser': 'El servei de veu del mateix navegador',
   'voice.engineBrowserNote':
     'Amb el servei del navegador, la vostra veu va al fabricant del navegador —Google a Chrome, Apple a Safari—, no a un proveïdor que hàgiu connectat.',

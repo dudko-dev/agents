@@ -452,6 +452,7 @@ const gn: Catalog = {
   'voice.dictation': "Ñe'ẽ jehai: micrófono marandu ryru-pe",
   'voice.engine': 'Ohechakuaa',
   'voice.engineProvider': '{provider}, ne clave reheve',
+  'voice.engineGateway': 'Nde Cloudflare AI Gateway',
   'voice.engineBrowser': "Kundaharaha ñe'ẽ servicio",
   'voice.engineBrowserNote':
     "Kundaharaha servicio ndive ne ñe'ẽ oho kundaharaha apohára-pe — Google Chrome-pe, Apple Safari-pe — ndaha'éi proveedor nde rembojoajúva-pe.",

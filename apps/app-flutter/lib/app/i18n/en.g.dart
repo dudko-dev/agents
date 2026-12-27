@@ -593,6 +593,7 @@ const appWordsEn =
     'Recognised by\u0001'
     'The browser\'s own speech service\u0001'
     'With the browser\'s service your voice goes to the browser\'s maker - Google in Chrome, Apple in Safari - not to a provider you connected.\u0001'
+    'Your Cloudflare AI Gateway\u0001'
     '{provider}, with your key\u0001'
     'Speech to text did not work: {reason}\u0001'
     'Speak instead of typing, and listen to the answers.\u0001'

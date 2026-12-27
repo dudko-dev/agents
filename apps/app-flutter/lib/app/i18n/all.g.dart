@@ -675,6 +675,7 @@ const appWordKeys = <String>[
   'voice.engine',
   'voice.engineBrowser',
   'voice.engineBrowserNote',
+  'voice.engineGateway',
   'voice.engineProvider',
   'voice.failed',
   'voice.lead',

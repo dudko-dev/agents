@@ -457,6 +457,7 @@ const bg: Catalog = {
   'voice.dictation': 'Диктовка: микрофонът в полето за съобщение',
   'voice.engine': 'Разпознава',
   'voice.engineProvider': '{provider}, с вашия ключ',
+  'voice.engineGateway': 'Вашият Cloudflare AI Gateway',
   'voice.engineBrowser': 'Собствената услуга за реч на браузъра',
   'voice.engineBrowserNote':
     'С услугата на браузъра гласът ви отива при производителя му – Google в Chrome, Apple в Safari – а не при доставчик, който сте свързали.',

@@ -457,6 +457,7 @@ const hu: Catalog = {
   'voice.dictation': 'Diktálás: a mikrofon az üzenetmezőben',
   'voice.engine': 'Felismeri',
   'voice.engineProvider': '{provider}, az Ön kulcsával',
+  'voice.engineGateway': 'Az Ön Cloudflare AI Gatewaye',
   'voice.engineBrowser': 'A böngésző saját beszédszolgáltatása',
   'voice.engineBrowserNote':
     'A böngésző szolgáltatásával a hangja a böngésző gyártójához kerül – Chrome-ban a Google-hoz, Safariban az Apple-höz –, nem egy Ön által csatlakoztatott szolgáltatóhoz.',

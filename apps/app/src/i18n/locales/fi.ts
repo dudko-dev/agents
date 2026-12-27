@@ -454,6 +454,7 @@ const fi: Catalog = {
   'voice.dictation': 'Sanelu: mikrofoni viestikentässä',
   'voice.engine': 'Tunnistaja',
   'voice.engineProvider': '{provider}, omalla avaimellasi',
+  'voice.engineGateway': 'Cloudflare AI Gatewaysi',
   'voice.engineBrowser': 'Selaimen oma puhepalvelu',
   'voice.engineBrowserNote':
     'Selaimen palvelua käytettäessä äänesi menee selaimen valmistajalle – Googlelle Chromessa, Applelle Safarissa – eikä yhdistämällesi palveluntarjoajalle.',

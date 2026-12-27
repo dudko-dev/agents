@@ -446,6 +446,7 @@ const ht: Catalog = {
   'voice.dictation': 'Dikte: mikwofòn ki nan bwat mesaj la',
   'voice.engine': 'Ki rekonèt li',
   'voice.engineProvider': '{provider}, ak kle pa ou',
+  'voice.engineGateway': 'Cloudflare AI Gateway ou',
   'voice.engineBrowser': 'Sèvis vwa navigatè a menm',
   'voice.engineBrowserNote':
     'Avèk sèvis navigatè a, vwa ou ale kay moun ki fè navigatè a — Google nan Chrome, Apple nan Safari — pa kay yon founisè ou konekte.',

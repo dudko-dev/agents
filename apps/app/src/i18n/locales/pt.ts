@@ -465,6 +465,7 @@ const pt: Catalog = {
   'voice.dictation': 'Ditado: o microfone na caixa de mensagem',
   'voice.engine': 'Reconhecido por',
   'voice.engineProvider': '{provider}, com a sua chave',
+  'voice.engineGateway': 'O seu Cloudflare AI Gateway',
   'voice.engineBrowser': 'O serviço de voz do próprio navegador',
   'voice.engineBrowserNote':
     'Com o serviço do navegador a sua voz vai para o fabricante do navegador — Google no Chrome, Apple no Safari —, não para um fornecedor que tenha ligado.',

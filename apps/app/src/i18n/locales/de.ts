@@ -464,6 +464,7 @@ const de: Catalog = {
   'voice.dictation': 'Diktat: das Mikrofon im Nachrichtenfeld',
   'voice.engine': 'Erkannt von',
   'voice.engineProvider': '{provider}, mit Ihrem Schlüssel',
+  'voice.engineGateway': 'Ihr Cloudflare AI Gateway',
   'voice.engineBrowser': 'Der Sprachdienst des Browsers',
   'voice.engineBrowserNote':
     'Mit dem Dienst des Browsers geht Ihre Stimme an dessen Hersteller – Google in Chrome, Apple in Safari –, nicht an einen Anbieter, den Sie verbunden haben.',
