@@ -30,6 +30,7 @@
   "fl.voice.sttNone": "Nenhum dos seus provedores transforma fala em texto aqui (Google, OpenAI e Cloudflare AI Gateway fazem isso).",
   "fl.voice.noRecognition": "Não há aqui um reconhecimento de fala próprio que o aplicativo possa usar: o ditado grava sua voz e a envia ao provedor de fala para texto escolhido acima.",
   "fl.voice.noDictation": "Não há aqui reconhecimento de fala que o aplicativo possa usar: para ditar, conecte um provedor que transforme fala em texto (Google, OpenAI ou Cloudflare AI Gateway).",
+  "fl.voice.engineGateway": "Seu Cloudflare AI Gateway",
   "fl.voice.deviceEngine": "O serviço de voz deste dispositivo",
   "fl.voice.deviceEngineNote": "Com o serviço do dispositivo, sua voz pode ir para o fabricante do reconhecimento de fala dele — Google no Android, Apple no iPhone, iPad ou Mac, Microsoft no Windows — e não para o provedor que você conectou.",
   "fl.voice.deviceDefault": "padrão do dispositivo",

@@ -30,6 +30,7 @@
   "fl.voice.sttNone": "None of your providers turns speech into text here (Google, OpenAI and Cloudflare AI Gateway do).",
   "fl.voice.noRecognition": "There is no speech recognition of its own here that the app can use: dictation records your voice and sends it to the speech-to-text provider above.",
   "fl.voice.noDictation": "There is no speech recognition here that the app can use: connect a provider that turns speech into text (Google, OpenAI or Cloudflare AI Gateway) for dictation.",
+  "fl.voice.engineGateway": "Your Cloudflare AI Gateway",
   "fl.voice.deviceEngine": "This device's own speech service",
   "fl.voice.deviceEngineNote": "With the device's service your voice may go to the maker of its speech recognition - Google on Android, Apple on an iPhone, iPad or Mac, Microsoft on Windows - not to a provider you connected.",
   "fl.voice.deviceDefault": "the device's default",

@@ -30,6 +30,7 @@
   "fl.voice.sttNone": "Asnjë nga ofruesit tuaj nuk e kthen këtu të folurën në tekst (Google, OpenAI dhe Cloudflare AI Gateway e bëjnë).",
   "fl.voice.noRecognition": "Këtu nuk ka njohje të vetën të të folurit që aplikacioni të mund ta përdorë: diktimi regjistron zërin tuaj dhe e dërgon te ofruesi i të folurit në tekst i zgjedhur më sipër.",
   "fl.voice.noDictation": "Këtu nuk ka njohje të të folurit që aplikacioni të mund ta përdorë: për të diktuar, lidhni një ofrues që e kthen të folurën në tekst (Google, OpenAI ose Cloudflare AI Gateway).",
+  "fl.voice.engineGateway": "Cloudflare AI Gateway juaj",
   "fl.voice.deviceEngine": "Shërbimi i të folurit i kësaj pajisjeje",
   "fl.voice.deviceEngineNote": "Me shërbimin e pajisjes, zëri juaj mund të shkojë te prodhuesi i njohjes së saj të të folurit — Google në Android, Apple në iPhone, iPad ose Mac, Microsoft në Windows — dhe jo te ofruesi që keni lidhur.",
   "fl.voice.deviceDefault": "parazgjedhja e pajisjes",

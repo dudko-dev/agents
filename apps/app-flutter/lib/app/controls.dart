@@ -351,9 +351,12 @@ class AppButton extends StatelessWidget {
     final look = DemoLook.read(context);
     final enabled = onPressed != null;
     return Semantics(
+      // As [AppSwitch]: a node of its own, with the tap - what is under is excluded.
+      container: true,
       button: true,
       enabled: enabled,
       label: label,
+      onTap: onPressed,
       excludeSemantics: true,
       child: ChatPressable(
         onPressed: onPressed,
@@ -501,9 +504,11 @@ class PillTabs extends StatelessWidget {
           for (final t in tabs)
             Semantics(
               key: ValueKey('tab-${t.id}'),
+              container: true,
               selected: t.id == selected,
               button: true,
               label: t.label,
+              onTap: () => onSelect(t.id),
               excludeSemantics: true,
               child: ChatPressable(
                 onPressed: () => onSelect(t.id),
@@ -564,8 +569,10 @@ class AppIconButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final look = DemoLook.read(context);
     return Semantics(
+      container: true,
       button: true,
       label: label,
+      onTap: onPressed,
       excludeSemantics: true,
       child: Tooltip(
         message: label,
@@ -725,9 +732,11 @@ class LookCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final look = DemoLook.read(context);
     return Semantics(
+      container: true,
       inMutuallyExclusiveGroup: true,
       checked: selected,
       label: name,
+      onTap: onSelect,
       excludeSemantics: true,
       child: ChatPressable(
         onPressed: onSelect,

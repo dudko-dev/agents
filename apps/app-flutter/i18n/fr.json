@@ -30,6 +30,7 @@
   "fl.voice.sttNone": "Aucun de vos fournisseurs ne transcrit la parole ici (Google, OpenAI et Cloudflare AI Gateway le font).",
   "fl.voice.noRecognition": "Il n’y a ici aucune reconnaissance vocale propre que l’application puisse utiliser : la dictée enregistre votre voix et l’envoie au fournisseur de transcription choisi ci-dessus.",
   "fl.voice.noDictation": "Il n’y a ici aucune reconnaissance vocale que l’application puisse utiliser : pour dicter, connectez un fournisseur qui transcrit la parole (Google, OpenAI ou Cloudflare AI Gateway).",
+  "fl.voice.engineGateway": "Votre Cloudflare AI Gateway",
   "fl.voice.deviceEngine": "Le service vocal de cet appareil",
   "fl.voice.deviceEngineNote": "Avec le service de l’appareil, votre voix peut aller au fabricant de sa reconnaissance vocale — Google sur Android, Apple sur iPhone, iPad ou Mac, Microsoft sur Windows — et non au fournisseur que vous avez connecté.",
   "fl.voice.deviceDefault": "par défaut de l’appareil",

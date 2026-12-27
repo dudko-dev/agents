@@ -882,6 +882,7 @@ const appWordsEn =
     'This device has no voice for this language: answers are read with its default voice.\u0001'
     'Most of this device\'s voices work offline; an online one (marked) sends the text to the voice\'s maker.\u0001'
     'Dictation did not start: {provider} was not allowed to receive the recording.\u0001'
+    'Your Cloudflare AI Gateway\u0001'
     'This device has no voices the app can read with: install speech-dispatcher (spd-say) for them. Until then a provider\'s voice reads the answers.\u0001'
     'The device\'s voices are speech-dispatcher\'s (spd-say): they read on this device, and most work offline.\u0001'
     'There is no speech recognition here that the app can use: connect a provider that turns speech into text (Google, OpenAI or Cloudflare AI Gateway) for dictation.\u0001'

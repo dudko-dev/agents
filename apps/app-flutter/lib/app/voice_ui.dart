@@ -37,6 +37,9 @@ String get dictationLabel => tr('voice.dictation');
 String get engineLabel => tr('voice.engine');
 String engineProviderLabel(String provider) => tr('voice.engineProvider', {'provider': provider});
 
+/// The same for the person's gateway: it has an address and tokens, no key of a provider to name.
+String get engineGatewayLabel => tr('fl.voice.engineGateway');
+
 /// No speech recognition of the platform here (Linux, a browser without one): dictation is
 /// recorded and sent to the speech-to-text provider, or there is none.
 String get noRecognitionNote => tr('fl.voice.noRecognition');
@@ -396,7 +399,11 @@ class VoiceSection extends StatelessWidget {
                           if (byProvider)
                             _Choice(
                               key: const ValueKey('dictation-provider'),
-                              label: onDevice ? odTitle : engineProviderLabel(sttName),
+                              label: onDevice
+                                  ? odTitle
+                                  : stt != null && isGatewayProvider(stt)
+                                  ? engineGatewayLabel
+                                  : engineProviderLabel(sttName),
                               selected: engineInUse == 'provider',
                               onSelect: () => onDictationEngine('provider'),
                             ),

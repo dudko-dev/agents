@@ -30,6 +30,7 @@
   "fl.voice.sttNone": "Žádný z vašich poskytovatelů tu nepřevádí řeč na text (Google, OpenAI a Cloudflare AI Gateway ano).",
   "fl.voice.noRecognition": "Není tu vlastní rozpoznávání řeči, které by aplikace mohla použít: diktování nahraje váš hlas a pošle ho poskytovateli převodu řeči na text vybranému výše.",
   "fl.voice.noDictation": "Není tu rozpoznávání řeči, které by aplikace mohla použít: pro diktování připojte poskytovatele, který převádí řeč na text (Google, OpenAI nebo Cloudflare AI Gateway).",
+  "fl.voice.engineGateway": "Váš Cloudflare AI Gateway",
   "fl.voice.deviceEngine": "Řečová služba tohoto zařízení",
   "fl.voice.deviceEngineNote": "Se službou zařízení může váš hlas jít k výrobci jeho rozpoznávání řeči — Googlu na Androidu, Applu na iPhonu, iPadu či Macu, Microsoftu na Windows — ne k poskytovateli, kterého jste připojili.",
   "fl.voice.deviceDefault": "výchozí zařízení",

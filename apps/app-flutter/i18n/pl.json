@@ -30,6 +30,7 @@
   "fl.voice.sttNone": "Żaden z Twoich dostawców nie zamienia tu mowy na tekst (Google, OpenAI i Cloudflare AI Gateway to robią).",
   "fl.voice.noRecognition": "Nie ma tu własnego rozpoznawania mowy, z którego aplikacja mogłaby korzystać: dyktowanie nagrywa Twój głos i wysyła go do dostawcy zamiany mowy na tekst wybranego powyżej.",
   "fl.voice.noDictation": "Nie ma tu rozpoznawania mowy, z którego aplikacja mogłaby korzystać: do dyktowania połącz dostawcę, który zamienia mowę na tekst (Google, OpenAI lub Cloudflare AI Gateway).",
+  "fl.voice.engineGateway": "Twój Cloudflare AI Gateway",
   "fl.voice.deviceEngine": "Usługa mowy tego urządzenia",
   "fl.voice.deviceEngineNote": "Przy usłudze urządzenia Twój głos może trafić do twórcy jego rozpoznawania mowy — Google na Androidzie, Apple na iPhonie, iPadzie lub Macu, Microsoft na Windows — a nie do połączonego przez Ciebie dostawcy.",
   "fl.voice.deviceDefault": "domyślny urządzenia",

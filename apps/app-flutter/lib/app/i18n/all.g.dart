@@ -964,6 +964,7 @@ const appWordKeys = <String>[
   'fl.voice.deviceNoVoice',
   'fl.voice.deviceNote',
   'fl.voice.dictNotAllowed',
+  'fl.voice.engineGateway',
   'fl.voice.linuxCannotRead',
   'fl.voice.linuxNote',
   'fl.voice.noDictation',

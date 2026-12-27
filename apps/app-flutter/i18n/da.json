@@ -30,6 +30,7 @@
   "fl.voice.sttNone": "Ingen af dine udbydere omdanner tale til tekst her (Google, OpenAI og Cloudflare AI Gateway gør).",
   "fl.voice.noRecognition": "Her er ingen egen talegenkendelse, som appen kan bruge: diktering optager din stemme og sender den til den udbyder af tale til tekst, der er valgt ovenfor.",
   "fl.voice.noDictation": "Her er ingen talegenkendelse, som appen kan bruge: forbind en udbyder, der omdanner tale til tekst (Google, OpenAI eller Cloudflare AI Gateway), for at diktere.",
+  "fl.voice.engineGateway": "Din Cloudflare AI Gateway",
   "fl.voice.deviceEngine": "Denne enheds taletjeneste",
   "fl.voice.deviceEngineNote": "Med enhedens tjeneste kan din stemme gå til producenten af dens talegenkendelse — Google på Android, Apple på iPhone, iPad eller Mac, Microsoft på Windows — og ikke til den udbyder, du har forbundet.",
   "fl.voice.deviceDefault": "enhedens standard",
