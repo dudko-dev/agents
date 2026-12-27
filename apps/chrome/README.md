@@ -21,7 +21,7 @@ Privacy: https://agent.dudko.dev/privacy/#chrome.
 2. Click the extension's toolbar button (pin it from the puzzle-piece menu): the side panel opens
    on the app's first screen.
 3. Connect a provider with your API key (Google, Anthropic, OpenAI, OpenRouter, DeepSeek, Qwen,
-   Kimi, or your own OpenAI-compatible server) - more later in **Settings → Providers**.
+   Kimi, your Cloudflare AI Gateway, or your own OpenAI-compatible server) - more later in **Settings → Providers**.
 4. Open a page and press **Allow on …** (the button names the site) in the bar above the message
    box: Chrome asks you to let the extension read and change that site. Only then can the agent
    read or act there.

@@ -14,9 +14,10 @@ a model of your own - and ask.
   `dashscope-intl.aliyuncs.com`) or China (Beijing, `dashscope.aliyuncs.com`); Kimi -
   International (`api.moonshot.ai`) or China (`api.moonshot.cn`). Qwen's US (Virginia) region is
   not offered: its endpoint refuses a browser's preflight for chat calls, and the app has no
-  proxy. These three make no images here. Cloudflare Workers AI / AI Gateway is not offered
-  either: neither endpoint answers a browser's preflight (checked 2026-11-28), so it cannot be
-  called without a server in between (see "A provider that was removed").
+  proxy. These three make no images here. Cloudflare's own addresses for Workers AI and AI Gateway are
+  not offered either: neither answers a browser's preflight (checked 2026-11-28; see "A provider
+  that was removed"). A gateway on a domain of your own that does answer it is: see
+  [Cloudflare AI Gateway](#cloudflare-ai-gateway).
 - **Or models of your own** (see "Models of your own"): **Your server (OpenAI-compatible)** - one
   or several: Ollama, LM Studio, llama.cpp's `llama-server`, vLLM, LocalAI, vLLM-Omni, a gateway or
   any OpenAI-compatible server, on your computer (then nothing leaves it, and usually no key is

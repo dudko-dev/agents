@@ -2,6 +2,25 @@
 
 The extension's own versions (`manifest.json`), newest first. Not published on the site.
 
+## 1.7.0 / 2026-12-27
+
+- **Cloudflare AI Gateway** is a provider of its own: chat, search by meaning, pictures, read aloud
+  and speech to text through your gateway, with its token and your Cloudflare Access keys if it asks
+  for them. It takes a gateway on a domain of your own that lets the extension read its answers: a
+  browser cannot call `gateway.ai.cloudflare.com`. A model that Automatic picked and that turns out
+  to be retired, missing or waiting for its licence to be accepted is passed over for the next one.
+- **Choose which of your server's models are used**: its Models screen → "Choose models", for
+  everything, whole groups or single models. **A server that lists more than 200 models now asks
+  you to choose**, and the chat says so: until you do, only the models you picked yourself or named
+  in its settings are used.
+- **A refused request is shown as an error**, not as the assistant's answer. With your own server
+  or gateway the error quotes what it said, with your keys taken out.
+- **Thinking models on your own server get room to answer.** Before, many ended with "Step produced
+  no output" because the thinking used up the answer's length limit.
+- **A backup of the Flutter app** now brings each of your servers, your choice of their models and
+  your Cloudflare AI Gateway (keys with the passphrase). A server on plain http on another computer
+  is left out, as before, and the restore says so.
+
 ## 1.6.2 / 2026-12-25
 
 - **Settings no longer stop an answer** on its way, and a message or files not sent yet are still
