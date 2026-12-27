@@ -208,6 +208,31 @@ const it: Catalog = {
   'tiers.updated': 'Elenco del {date}',
   'tiers.refresh': 'Aggiorna l’elenco',
   'tiers.continue': 'Inizia a chattare',
+  'use.title': 'Modelli in uso',
+  'use.lead':
+    'Si usano solo i modelli attivati qui: «Automatico» sceglie tra questi e solo questi compaiono nell’app. Un gruppo attivato include anche i modelli che il server vi aggiunge.',
+  'use.choose': 'Scegli i modelli',
+  'use.needed': {
+    one: '{server} offre {count} modello. Scegli quali può usare l’app. Fino ad allora si usano solo i modelli che hai scelto tu.',
+    many: '{server} offre {count} di modelli. Scegli quali può usare l’app. Fino ad allora si usano solo i modelli che hai scelto tu.',
+    other:
+      '{server} offre {count} modelli. Scegli quali può usare l’app. Fino ad allora si usano solo i modelli che hai scelto tu.',
+  },
+  'use.noChat':
+    'Nessuno dei modelli in uso su {server} può chattare. Scegli quali modelli può usare l’app.',
+  'use.allUsed': {
+    one: '{count} modello è in uso',
+    many: 'Tutti i {count} di modelli sono in uso',
+    other: 'Tutti i {count} modelli sono in uso',
+  },
+  'use.some': 'In uso: {used} di {total}',
+  'use.all': 'Tutti',
+  'use.none': 'Nessuno',
+  'use.group': 'Usa tutti i modelli di {group}',
+  'use.model': 'Usa {model}',
+  'use.other': 'Senza gruppo',
+  'use.count': '{used} di {total}',
+  'use.named': 'Impostato nelle impostazioni del server',
   'unavail.message': '{model} ({tier}) non è disponibile con questa chiave.',
   'unavail.noBalance': '{model} ({tier}): il saldo dell’account {provider} è esaurito.',
   'unavail.refused': '{model} ({tier}): {provider} non ha accettato la chiave.',

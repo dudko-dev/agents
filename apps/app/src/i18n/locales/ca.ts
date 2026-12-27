@@ -210,6 +210,31 @@ const ca: Catalog = {
   'tiers.updated': 'Llista del {date}',
   'tiers.refresh': 'Actualitza la llista',
   'tiers.continue': 'Comença a xatejar',
+  'use.title': 'Models en ús',
+  'use.lead':
+    'Només s’utilitzen els models activats aquí: «Automàtic» tria entre ells i només ells apareixen a l’aplicació. Un grup activat també incorpora els models que el servidor hi afegeixi.',
+  'use.choose': 'Tria models',
+  'use.needed': {
+    one: '{server} ofereix {count} model. Tria quins pot utilitzar l’aplicació. Fins llavors només s’utilitzen els models que has triat tu.',
+    many: '{server} ofereix {count} de models. Tria quins pot utilitzar l’aplicació. Fins llavors només s’utilitzen els models que has triat tu.',
+    other:
+      '{server} ofereix {count} models. Tria quins pot utilitzar l’aplicació. Fins llavors només s’utilitzen els models que has triat tu.',
+  },
+  'use.noChat':
+    'Cap dels models activats de {server} no pot conversar. Tria quins models pot utilitzar l’aplicació.',
+  'use.allUsed': {
+    one: 'S’utilitza {count} model',
+    many: 'S’utilitzen tots els {count} de models',
+    other: 'S’utilitzen tots els {count} models',
+  },
+  'use.some': 'En ús: {used} de {total}',
+  'use.all': 'Tots',
+  'use.none': 'Cap',
+  'use.group': 'Utilitza tots els models de {group}',
+  'use.model': 'Utilitza {model}',
+  'use.other': 'Sense grup',
+  'use.count': '{used} de {total}',
+  'use.named': 'Definit a la configuració del servidor',
   'unavail.message': '{model} ({tier}) no està disponible amb aquesta clau.',
   'unavail.noBalance': '{model} ({tier}): el saldo del compte de {provider} s’ha esgotat.',
   'unavail.refused': '{model} ({tier}): {provider} no ha acceptat la clau.',

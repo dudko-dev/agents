@@ -396,11 +396,16 @@ export const restoreBackup = async (
     result.settings = await allOrNothing(async (undo) => {
       const before = target.settings.read()
       undo(async () => target.settings.write(before))
-      // The servers here stay named as they are (their keys are kept): the backup's are added.
+      // The servers here stay named as they are (their keys are kept): the backup's are added,
+      // and a choice of models in use that a server here has none of comes from the backup.
+      const restored = (s: (typeof settings.servers)[number]) => {
+        const models = s.models ?? settings.servers.find((b) => b.id === s.id)?.models
+        return models ? { ...s, models } : s
+      }
       target.settings.write({
         ...settings,
         servers: [
-          ...before.servers,
+          ...before.servers.map(restored),
           ...settings.servers.filter((s) => !before.servers.some((b) => b.id === s.id)),
         ].slice(0, MAX_SERVERS),
       })

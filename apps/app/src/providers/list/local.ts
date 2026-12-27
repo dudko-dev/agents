@@ -120,15 +120,30 @@ export const parseLocalModels = (body: unknown, credential: Credential = {}): Mo
       tools: facts.tools,
       vision: facts.vision,
       ...(isImage(modelId) ? imageFacts : isSpeech(modelId) ? ({ speech: true } as const) : {}),
+      ...(modelId === facts.imageModel || modelId === facts.speechModel
+        ? { named: true as const }
+        : {}),
     })
     if (out.length >= MAX_LOCAL_MODELS) break
   }
   if (facts.imageModel && !seen.has(facts.imageModel)) {
     seen.add(facts.imageModel)
-    out.push({ id: facts.imageModel, label: facts.imageModel, tools: false, ...imageFacts })
+    out.push({
+      id: facts.imageModel,
+      label: facts.imageModel,
+      tools: false,
+      named: true,
+      ...imageFacts,
+    })
   }
   if (facts.speechModel && !seen.has(facts.speechModel))
-    out.push({ id: facts.speechModel, label: facts.speechModel, tools: false, speech: true })
+    out.push({
+      id: facts.speechModel,
+      label: facts.speechModel,
+      tools: false,
+      speech: true,
+      named: true,
+    })
   return out
 }
 

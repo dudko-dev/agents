@@ -120,6 +120,8 @@ export default function ChatRoute(props: {
   /** Settings, on Web search (a search that failed offers it). */
   onSearchSettings: () => void
   onModels: () => void
+  /** One of the person's servers' choice of models in use. */
+  onChooseModels: (provider: ProviderId) => void
   /** A run is going (the update notice waits for it). */
   onRunning: (running: boolean) => void
   /**
@@ -533,6 +535,7 @@ export default function ChatRoute(props: {
         searchFailures={unavailable.searchFailures}
         onSearchSettings={props.onSearchSettings}
         onModels={props.onModels}
+        onChooseModels={props.onChooseModels}
         install={props.install}
         onSettings={props.onSettings}
         facts={factStore}

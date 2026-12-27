@@ -108,6 +108,7 @@ import { SvgPicture } from './SvgPicture.tsx'
 import { WorkspacePanel } from './WorkspacePanel.tsx'
 import { openInStudio } from './open-in-studio.ts'
 import { appearanceSkin, appearanceTheme, useAppearance } from './appearance.ts'
+import { ChooseModelsNote } from './ModelsInUseNote.tsx'
 
 // The graph sheet of an Orchestrator run: a chunk of its own, loaded when a graph is opened.
 const GraphView = lazy(() => import('./GraphView.tsx'))
@@ -758,6 +759,7 @@ export const ChatScreen = ({
   searchFailures,
   onSearchSettings,
   onModels,
+  onChooseModels,
   install,
   onSettings,
   facts,
@@ -828,6 +830,8 @@ export const ChatScreen = ({
   onSearchSettings: () => void
   /** Open Models for the operator. */
   onModels: () => void
+  /** One of the person's servers' choice of models in use. */
+  onChooseModels: (provider: ProviderId) => void
   install: ReturnType<typeof useInstall>
   onSettings: () => void
   /** The memory: what Undo on a fact's card changes. */
@@ -1439,6 +1443,8 @@ export const ChatScreen = ({
         footerStart: (
           <>
             {HostBar && <HostBar />}
+            {/* Why nothing can be sent: the chat's server waits for its models to be chosen. */}
+            {!picks && <ChooseModelsNote provider={operator} onChoose={onChooseModels} bar />}
             <ScanReadingLine readings={readings} />
             <FitLine fit={fit} />
             {picking && (

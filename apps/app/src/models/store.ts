@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { ProviderError, asProviderError } from '../providers/errors.ts'
 import { listModels } from '../providers/registry.ts'
-import type { Listing, ProviderId } from '../providers/types.ts'
+import type { Listing, ModelInfo, ProviderId } from '../providers/types.ts'
+import {
+  followSettings,
+  onSettingsWritten,
+  readSettings,
+  type AppSettings,
+} from '../state/settings.ts'
 import { deleteModels, getModels, putModels, type ModelsRecord } from '../state/models-db.ts'
 import { getCredential } from '../state/vault.ts'
 import { onOtherTabChange } from '../storage.ts'
@@ -10,6 +16,7 @@ import type { Tier } from './families.ts'
 import { LISTING_SCHEMA, isOutdated, isStale, pickTiers } from './tiers.ts'
 import { imageModels, pickImageModel } from './image.ts'
 import { keepEmbeddings } from './embeddings.ts'
+import { handPicked, modelUseOf, modelsInUse } from './in-use.ts'
 
 /**
  * The one owner of the providers' model listings: reading them (IndexedDB), refreshing them (on
@@ -179,6 +186,69 @@ export const modelsStore = {
 // Another tab changed a listing or a choice (`tellOtherTabs('models')` in models-db.ts).
 onOtherTabChange('models', () => void modelsStore.reread().catch(() => {}))
 
+/**
+ * What the settings say of the models in use (a server's choice and the person's picks), followed
+ * as they change. Every view of a listing (`useListings`, `useModels`) goes through it, so what
+ * offers or picks a model never sees one that is not in use (`models/in-use.ts`).
+ */
+interface InUse {
+  /** Changes when anything that says which models are in use does: what the views are memoized on. */
+  key: string
+  settings: AppSettings
+}
+
+const inUseOf = (settings: AppSettings): InUse => ({
+  key: JSON.stringify([
+    settings.servers.map((s) => [s.id, s.models ?? null]),
+    settings.roleModels ?? null,
+    settings.chatModel,
+    settings.searchModel,
+    settings.transcriptionModel,
+    settings.speechModel,
+    settings.embeddingModel,
+    settings.decisionRole,
+    settings.agentPrefs?.summariser,
+  ]),
+  settings,
+})
+
+let inUse: InUse | undefined
+const followers = new Set<() => void>()
+let following = false
+const takeSettings = (settings: AppSettings) => {
+  const next = inUseOf(settings)
+  if (next.key === inUse?.key) return
+  inUse = next
+  for (const f of followers) f()
+}
+const followInUse = (listener: () => void): (() => void) => {
+  followers.add(listener)
+  if (!following) {
+    following = true
+    onSettingsWritten(takeSettings)
+    followSettings(takeSettings)
+    // What changed before anything listened.
+    takeSettings(readSettings())
+  }
+  return () => followers.delete(listener)
+}
+const inUseNow = (): InUse => (inUse ??= inUseOf(readSettings()))
+const useInUse = (): InUse => useSyncExternalStore(followInUse, inUseNow, inUseNow)
+
+const views = new WeakMap<ModelsRecord, { key: string; view: ModelsRecord }>()
+/** A record with the models in use only (the very record when that is all of them). */
+const viewOf = (record: ModelsRecord, now: InUse): ModelsRecord => {
+  const cached = views.get(record)
+  if (cached?.key === now.key) return cached.view
+  const used = modelsInUse(now.settings, record)
+  const view =
+    used === record.listing.models
+      ? record
+      : { ...record, listing: { ...record.listing, models: used } }
+  views.set(record, { key: now.key, view })
+  return view
+}
+
 /** The same snapshot while nothing changed (`useSyncExternalStore` asks for it on every render). */
 const snapshots = new Map<string, { revision: number; value: ModelsEntry[] }>()
 const snapshotOf = (providers: readonly ProviderId[]): ModelsEntry[] => {
@@ -194,6 +264,7 @@ const NONE: ModelsEntry[] = []
 /**
  * The listings of several providers at once (the connected ones: the roles may be any of their
  * models), each read when first asked for. `loaded`: every one was read (it may have none).
+ * `listings` has the models in use; `full` everything each provider lists.
  */
 export const useListings = (providers: readonly ProviderId[]) => {
   const list = useSyncExternalStore(
@@ -205,7 +276,7 @@ export const useListings = (providers: readonly ProviderId[]) => {
     for (const p of providers) if (!modelsStore.get(p).loaded) void modelsStore.load(p)
   }, [providers, list])
   const loaded = list.length === providers.length && list.every((e) => e.loaded)
-  const listings = useMemo(
+  const full = useMemo(
     () =>
       list.flatMap((e, i) =>
         e.record && e.record.provider === providers[i]
@@ -214,10 +285,25 @@ export const useListings = (providers: readonly ProviderId[]) => {
       ),
     [list, providers],
   )
-  return { entries: list, listings, loaded }
+  const now = useInUse()
+  const listings = useMemo(
+    () =>
+      list.flatMap((e, i) =>
+        e.record && e.record.provider === providers[i]
+          ? [{ provider: providers[i], models: viewOf(e.record, now).listing.models }]
+          : [],
+      ),
+    [list, providers, now],
+  )
+  return { entries: list, listings, full, loaded }
 }
 
-/** A provider's models: the record, its own three picks, the eligible list. */
+const NO_MODELS: ModelInfo[] = []
+
+/**
+ * A provider's models: the record, its own three picks, the eligible list - all of the models in
+ * use; `listed` is everything the provider lists, `use` and `hand` what the choice of them is.
+ */
 export const useModels = (provider: ProviderId | undefined) => {
   const entry = useSyncExternalStore(
     modelsStore.subscribe,
@@ -225,7 +311,13 @@ export const useModels = (provider: ProviderId | undefined) => {
     () => EMPTY,
   )
   if (provider && !entry.loaded) void modelsStore.load(provider)
-  const { record } = entry
+  const now = useInUse()
+  const stored = entry.record
+  const record = stored && viewOf(stored, now)
+  const hand = useMemo(
+    () => (stored ? handPicked(now.settings, stored) : new Set<string>()),
+    [stored, now],
+  )
   // The provider's own three (what Auto picks from it); the person's choices are per role, across
   // providers, in the settings (`models/roles.ts`).
   const picks = useMemo(() => {
@@ -249,6 +341,10 @@ export const useModels = (provider: ProviderId | undefined) => {
   )
   return {
     ...entry,
+    record,
+    listed: stored?.listing.models ?? NO_MODELS,
+    use: provider ? modelUseOf(now.settings, provider) : undefined,
+    hand,
     picks,
     eligible,
     /** The provider's models that make images, and the one in use (the person's or the app's). */

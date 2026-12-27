@@ -218,6 +218,29 @@ export const en = {
   'tiers.updated': 'List from {date}',
   'tiers.refresh': 'Refresh the list',
   'tiers.continue': 'Start chatting',
+  'use.title': 'Models in use',
+  'use.lead':
+    'Only the models switched on here are used: Automatic picks from them, and only they are listed in the app. A group that is switched on also takes in the models the server adds to it.',
+  'use.choose': 'Choose models',
+  'use.needed': {
+    one: '{server} lists {count} model. Choose which of them the app may use. Until then only the models you picked yourself are used.',
+    other:
+      '{server} lists {count} models. Choose which of them the app may use. Until then only the models you picked yourself are used.',
+  },
+  'use.noChat':
+    'None of the models in use on {server} can chat. Choose which models the app may use.',
+  'use.allUsed': {
+    one: '{count} model is in use',
+    other: 'All {count} models are in use',
+  },
+  'use.some': 'In use: {used} of {total}',
+  'use.all': 'All',
+  'use.none': 'None',
+  'use.group': 'Use every model of {group}',
+  'use.model': 'Use {model}',
+  'use.other': 'No group',
+  'use.count': '{used} of {total}',
+  'use.named': 'Set in the server’s settings',
   'unavail.message': '{model} ({tier}) is not available with this key.',
   'unavail.noBalance': '{model} ({tier}): the balance of the {provider} account is used up.',
   'unavail.refused': '{model} ({tier}): {provider} did not accept the key.',

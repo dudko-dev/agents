@@ -30,6 +30,7 @@ import {
   type Install,
 } from './install.ts'
 import { openPanel, openSettings, panelPage, send, TEST_KEY } from './panel.ts'
+import { comparable, listsRead } from '../../app/e2e/model-lists.ts'
 import { connectGoogle } from '../../app/e2e/providers.ts'
 import { startLocalMcpServer, type LocalMcpServer } from '../../app/e2e/servers.ts'
 
@@ -49,13 +50,8 @@ let reference: Record<string, unknown> = {}
 
 const MOVED = { 'agent-app': 4, 'agent-app-chats': 2, 'agent-app-store': 1 }
 
-/** The new storage's rows, without what says when a row was written. */
-const rows = async (page: Page) =>
-  JSON.parse(
-    JSON.stringify(await records(page, ['agent-app-store']), (name, value: unknown) =>
-      name === 'updated_at' || name === 'change_seq' || name === '_i_touched' ? undefined : value,
-    ),
-  ) as Record<string, unknown>
+/** The new storage's rows, to compare (`model-lists.ts`). */
+const rows = async (page: Page) => comparable(await records(page, ['agent-app-store']))
 
 const note = (page: Page) => page.evaluate(() => localStorage.getItem('agent-app:storage'))
 
@@ -73,6 +69,7 @@ const movedPanel = async (ext: Extension) => {
   await expect(box(panel)).toBeVisible({ timeout: 45_000 })
   expect(await note(panel)).toBe('moved')
   await expect(panel.getByTestId('storage-note')).toHaveCount(0)
+  await listsRead(() => records(panel, ['agent-app-store']))
   return panel
 }
 
@@ -218,6 +215,7 @@ test('panels of two windows: one moves, the other waits for it, and the data is 
   await first.evaluate(() => ((window as { __release?: boolean }).__release = true))
   await expect(box(first)).toBeVisible({ timeout: 45_000 })
   await expect(box(second)).toBeVisible({ timeout: 45_000 })
+  await listsRead(() => records(second, ['agent-app-store']))
   expect(await shown(second)).toEqual(before)
   await moved(ext)
 })
@@ -248,7 +246,8 @@ const underOlder = async (build: string, look: (panel: Page) => Promise<void>) =
   let ext = await installed.start()
   await (await movedPanel(ext)).close()
   const rest = await atRest(ext)
-  const newSide = await rows(rest)
+  // Every byte of it: an older build writes nothing.
+  const newSide = await records(rest, ['agent-app-store'])
   const oldSide = await records(rest, oldNames)
   const beside = await local(rest)
   installed.put(build)
@@ -257,7 +256,7 @@ const underOlder = async (build: string, look: (panel: Page) => Promise<void>) =
   await look(panel)
   await panel.close()
   const after = await atRest(ext)
-  expect(await rows(after)).toEqual(newSide)
+  expect(await records(after, ['agent-app-store'])).toEqual(newSide)
   expect(await records(after, oldNames)).toEqual(oldSide)
   expect(await local(after)).toEqual(beside)
   installed.put(SWITCH)

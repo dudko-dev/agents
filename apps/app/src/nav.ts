@@ -18,6 +18,8 @@ export type Screen =
    * own models. With one provider connected it is the same screen as `tiers`.
    */
   | { name: 'models'; provider: ProviderId }
+  /** Which of one of the person's servers' models the app may use (`ui/ModelsInUseScreen.tsx`). */
+  | { name: 'inuse'; provider: ProviderId }
   | { name: 'settings' }
   /**
    * One model's fine settings (`ui/ModelTuneScreen.tsx`): its window, thinking, output cap and
@@ -64,7 +66,10 @@ export const entryOf = (state: unknown): Entry | undefined => {
       }
     return { screen: HOME, depth: at }
   }
-  if ((name === 'connect' || name === 'tiers' || name === 'models') && isProviderId(provider))
+  if (
+    (name === 'connect' || name === 'tiers' || name === 'models' || name === 'inuse') &&
+    isProviderId(provider)
+  )
     return { screen: { name, provider }, depth: at }
   return { screen: HOME, depth: at }
 }

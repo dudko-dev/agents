@@ -789,6 +789,181 @@ h1 {
   gap: 16px;
 }
 
+/* A server whose models are still to be chosen (`ui/ModelsInUseNote.tsx`): the words, then the
+   one button; in the chat a bar over the message field. */
+.choose {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.choose p {
+  margin: 0;
+}
+
+.app .notice--bar.choose {
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+
+.app .notice--bar.choose p {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+/* Which of a server's models are in use (`ui/ModelsInUseScreen.tsx`). */
+.inuse {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.inuse > p {
+  margin: 0;
+}
+
+.inuse__sum {
+  font-weight: 600;
+}
+
+/* The search and All / None stay under the screen's header as the list is scrolled. */
+.inuse__tools {
+  position: sticky;
+  top: calc(57px + env(safe-area-inset-top, 0px));
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 0;
+  background: var(--c-bg);
+}
+
+.inuse__tools .inuse__search {
+  flex: 1 1 12rem;
+  width: auto;
+}
+
+.inuse__tools .btn {
+  flex: 1 0 auto;
+}
+
+@media (min-width: 30rem) {
+  .inuse__tools .btn {
+    flex: none;
+  }
+}
+
+/* Rows of one height (`ROW` in the screen), drawn where they are in a list as tall as all of
+   them: only those on screen exist. */
+.inuse__list {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.inuse__row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--c-border);
+}
+
+.inuse__row--model {
+  padding-left: 26px;
+}
+
+/* A control under the header and the search is scrolled to where it can be seen. */
+.inuse__row :is(button, input) {
+  scroll-margin: 130px 0 16px;
+}
+
+.inuse__head {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+button.inuse__head {
+  cursor: pointer;
+}
+
+.inuse__caret {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border: solid var(--c-text-muted);
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+}
+
+[aria-expanded='true'] > .inuse__caret {
+  transform: rotate(45deg);
+}
+
+.inuse__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inuse__count {
+  flex: none;
+  color: var(--c-text-muted);
+  font-size: 0.875rem;
+}
+
+.inuse__count--used {
+  color: var(--c-accent);
+}
+
+.inuse__model {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* A long id in two lines; the whole of it is the row's title and the switch's name. */
+.inuse__id {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 0.9375rem;
+  line-height: 1.3;
+}
+
+.inuse__model:has(.inuse__hint) .inuse__id {
+  -webkit-line-clamp: 1;
+}
+
+.inuse__hint {
+  overflow: hidden;
+  color: var(--c-text-muted);
+  font-size: 0.8125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .tierlist {
   list-style: none;
   margin: 0;

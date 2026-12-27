@@ -208,6 +208,31 @@ const ro: Catalog = {
   'tiers.updated': 'Listă din {date}',
   'tiers.refresh': 'Reîmprospătați lista',
   'tiers.continue': 'Începeți conversația',
+  'use.title': 'Modele în uz',
+  'use.lead':
+    'Se folosesc doar modelele activate aici: „Automat” alege dintre ele și numai ele apar în aplicație. Un grup activat preia și modelele pe care serverul i le adaugă.',
+  'use.choose': 'Alegeți modelele',
+  'use.needed': {
+    one: '{server} oferă {count} model. Alegeți pe care le poate folosi aplicația. Până atunci se folosesc doar modelele alese de dumneavoastră.',
+    few: '{server} oferă {count} modele. Alegeți pe care le poate folosi aplicația. Până atunci se folosesc doar modelele alese de dumneavoastră.',
+    other:
+      '{server} oferă {count} de modele. Alegeți pe care le poate folosi aplicația. Până atunci se folosesc doar modelele alese de dumneavoastră.',
+  },
+  'use.noChat':
+    'Niciunul dintre modelele în uz de pe {server} nu poate conversa. Alegeți ce modele poate folosi aplicația.',
+  'use.allUsed': {
+    one: '{count} model este în uz',
+    few: 'Toate cele {count} modele sunt în uz',
+    other: 'Toate cele {count} de modele sunt în uz',
+  },
+  'use.some': 'În uz: {used} din {total}',
+  'use.all': 'Toate',
+  'use.none': 'Niciunul',
+  'use.group': 'Folosiți toate modelele din {group}',
+  'use.model': 'Folosiți {model}',
+  'use.other': 'Fără grup',
+  'use.count': '{used} din {total}',
+  'use.named': 'Stabilit în setările serverului',
   'unavail.message': 'Modelul {model} ({tier}) nu este disponibil cu această cheie.',
   'unavail.noBalance': '{model} ({tier}): soldul contului {provider} s-a epuizat.',
   'unavail.refused': '{model} ({tier}): {provider} nu a acceptat cheia.',

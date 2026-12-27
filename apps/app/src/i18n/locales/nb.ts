@@ -203,6 +203,29 @@ const nb: Catalog = {
   'tiers.updated': 'Liste fra {date}',
   'tiers.refresh': 'Oppdater listen',
   'tiers.continue': 'Begynn å chatte',
+  'use.title': 'Modeller i bruk',
+  'use.lead':
+    'Bare modellene som er slått på her, brukes: «Automatisk» velger blant dem, og bare de vises i appen. En gruppe som er slått på, tar også med modellene serveren legger til i den.',
+  'use.choose': 'Velg modeller',
+  'use.needed': {
+    one: '{server} tilbyr {count} modell. Velg hvilke appen kan bruke. Inntil da brukes bare modellene du selv har valgt.',
+    other:
+      '{server} tilbyr {count} modeller. Velg hvilke appen kan bruke. Inntil da brukes bare modellene du selv har valgt.',
+  },
+  'use.noChat':
+    'Ingen av modellene som er i bruk på {server}, kan chatte. Velg hvilke modeller appen kan bruke.',
+  'use.allUsed': {
+    one: '{count} modell er i bruk',
+    other: 'Alle {count} modeller er i bruk',
+  },
+  'use.some': 'I bruk: {used} av {total}',
+  'use.all': 'Alle',
+  'use.none': 'Ingen',
+  'use.group': 'Bruk alle modeller i {group}',
+  'use.model': 'Bruk {model}',
+  'use.other': 'Uten gruppe',
+  'use.count': '{used} av {total}',
+  'use.named': 'Angitt i serverens innstillinger',
   'unavail.message': '{model} ({tier}) er ikke tilgjengelig med denne nøkkelen.',
   'unavail.noBalance': '{model} ({tier}): saldoen på {provider}-kontoen er brukt opp.',
   'unavail.refused': '{model} ({tier}): {provider} godtok ikke nøkkelen.',

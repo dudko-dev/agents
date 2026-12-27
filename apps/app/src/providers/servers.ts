@@ -15,6 +15,45 @@ export interface ServerEntry {
   id: string
   /** The person's name for it ("Ollama on the desk", "Pictures"): plain text, shown as is. */
   name: string
+  /**
+   * Which of the models it lists the app may use (`models/in-use.ts`). Absent: the person has
+   * chosen nothing - every one is used while the list is short, only their own picks once it is
+   * long (a gateway lists thousands, most of which it cannot serve).
+   */
+  models?: ModelUse
+}
+
+/** The person's choice of a server's models. */
+export type ModelUse =
+  | { use: 'all' }
+  /**
+   * What is switched on: whole groups (an id's text before its first "/"; '' is the ids without
+   * one) with every model in them - those the server adds later too -, single models of other
+   * groups, less the single models switched off in a group that is on.
+   */
+  | { use: 'selected'; groups: string[]; models: string[]; except: string[] }
+
+/** The most entries a choice keeps of a kind (a listing keeps 5000 models at most). */
+const MAX_USE_ENTRIES = 5000
+
+/** A stored choice, checked; anything else reads as nothing chosen. */
+export const parseModelUse = (value: unknown): ModelUse | undefined => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const { use, groups, models, except } = value as Record<string, unknown>
+  if (use === 'all') return { use }
+  if (use !== 'selected') return undefined
+  const texts = (list: unknown): string[] =>
+    Array.isArray(list)
+      ? [
+          ...new Set(list.filter((x): x is string => typeof x === 'string' && x.length <= 200)),
+        ].slice(0, MAX_USE_ENTRIES)
+      : []
+  return {
+    use,
+    groups: texts(groups),
+    models: texts(models).filter(Boolean),
+    except: texts(except).filter(Boolean),
+  }
 }
 
 /** At most this many servers (each is a row, a section of every picker and an agent profile). */
@@ -38,10 +77,11 @@ export const parseServers = (value: unknown): ServerEntry[] => {
   const out: ServerEntry[] = []
   for (const raw of value) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue
-    const { id, name } = raw as Record<string, unknown>
+    const { id, name, models } = raw as Record<string, unknown>
     if (typeof id !== 'string' || !SERVER_ID.test(id) || out.some((s) => s.id === id)) continue
     const clean = typeof name === 'string' ? cleanServerName(name) : ''
-    out.push({ id, name: clean || id })
+    const use = parseModelUse(models)
+    out.push({ id, name: clean || id, ...(use ? { models: use } : {}) })
     if (out.length >= MAX_SERVERS) break
   }
   return out

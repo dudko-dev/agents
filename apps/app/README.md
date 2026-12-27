@@ -202,6 +202,18 @@ not).
   on a machine with less than 24 GiB of VRAM (32k up to 48 GiB, 256k above:
   docs.ollama.com/context-length, read 2026-11-30). Set the window the server was started with
   in the model's fine settings (Ollama: `OLLAMA_CONTEXT_LENGTH`, llama-server: `-c`, vLLM: `--max-model-len`).
+- **Which of its models are used.** Each server has that choice: its **Models** screen →
+  **Choose models** - everything it lists (the default), or groups (a model id's text before the
+  first "/", as the server writes it; ids without one are a group of their own) and single models,
+  with a search, **All** and **None**. Only what is in use is picked by Automatic and offered or
+  used anywhere - the model menus, pictures, speech, transcription, search by meaning, decisions,
+  helpers. A group that is on takes in the models the server adds to it. A server that lists
+  **more than 200 models** is not picked from until the person chooses: until then only the models
+  they picked by hand (a role, the chat's model, a picture, speech, transcription, search by
+  meaning, decision or summary model) and the ones named in its form are used, and the app says so
+  with a button to the choice - on the server's screens, in Settings and under the chat. Nothing is
+  guessed from a model's name, and nothing learnt from a refusal. The choice is kept with the
+  server's entry in the settings, so a backup carries it.
 - **Only models that can run the agent.** A server may list thousands of models (a gateway does).
   The chat's lists - the model menu, Settings → Models - offer the ones that can run the agent:
   not a model that is no chat model (embeddings, speech, pictures, rerankers, classifiers - by what

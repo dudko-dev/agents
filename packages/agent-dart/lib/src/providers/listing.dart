@@ -439,6 +439,7 @@ List<ModelInfo> parseLocalModels(Object? body, ServerSpec server) {
         image: image,
         imageEdits: image && server.imageEdits,
         speech: speech,
+        named: id == imageModel || id == speechModel,
       ),
     );
     if (out.length >= data.maxLocalModels) break;
@@ -451,11 +452,14 @@ List<ModelInfo> parseLocalModels(Object? body, ServerSpec server) {
         tools: false,
         image: true,
         imageEdits: server.imageEdits,
+        named: true,
       ),
     );
   }
   if (speechModel != null && !seen.contains(speechModel)) {
-    out.add(ModelInfo(id: speechModel, label: speechModel, tools: false, speech: true));
+    out.add(
+      ModelInfo(id: speechModel, label: speechModel, tools: false, speech: true, named: true),
+    );
   }
   return out;
 }

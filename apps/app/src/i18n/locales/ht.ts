@@ -200,6 +200,29 @@ const ht: Catalog = {
   'tiers.updated': 'Lis {date}',
   'tiers.refresh': 'Rafrechi lis la',
   'tiers.continue': 'Kòmanse pale',
+  'use.title': 'Modèl k ap itilize',
+  'use.lead':
+    'Se sèlman modèl ki limen isit yo ki itilize: “Otomatik” chwazi pami yo, epi se yo sèlman ki parèt nan aplikasyon an. Yon gwoup ki limen pran tou modèl sèvè a ajoute ladan l.',
+  'use.choose': 'Chwazi modèl',
+  'use.needed': {
+    one: '{server} ofri {count} modèl. Chwazi kilès aplikasyon an ka itilize. Jiskaske ou fè sa, se sèlman modèl ou te chwazi ou menm yo ki itilize.',
+    other:
+      '{server} ofri {count} modèl. Chwazi kilès aplikasyon an ka itilize. Jiskaske ou fè sa, se sèlman modèl ou te chwazi ou menm yo ki itilize.',
+  },
+  'use.noChat':
+    'Okenn nan modèl k ap itilize sou {server} pa ka fè konvèsasyon. Chwazi ki modèl aplikasyon an ka itilize.',
+  'use.allUsed': {
+    one: '{count} modèl ap itilize',
+    other: 'Tout {count} modèl yo ap itilize',
+  },
+  'use.some': 'Ap itilize: {used} sou {total}',
+  'use.all': 'Tout',
+  'use.none': 'Okenn',
+  'use.group': 'Itilize tout modèl {group}',
+  'use.model': 'Itilize {model}',
+  'use.other': 'San gwoup',
+  'use.count': '{used} sou {total}',
+  'use.named': 'Mete nan paramèt sèvè a',
   'unavail.message': '{model} ({tier}) pa disponib ak kle sa a.',
   'unavail.noBalance': '{model} ({tier}): balans kont {provider} lan fini.',
   'unavail.refused': '{model} ({tier}): {provider} pa aksepte kle a.',

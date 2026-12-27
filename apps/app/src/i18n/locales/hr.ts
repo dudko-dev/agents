@@ -205,6 +205,31 @@ const hr: Catalog = {
   'tiers.updated': 'Popis od {date}',
   'tiers.refresh': 'Osvježi popis',
   'tiers.continue': 'Započni razgovor',
+  'use.title': 'Modeli u upotrebi',
+  'use.lead':
+    'Koriste se samo modeli uključeni ovdje: „Automatski” bira među njima i samo se oni prikazuju u aplikaciji. Uključena skupina preuzima i modele koje joj poslužitelj doda.',
+  'use.choose': 'Odaberi modele',
+  'use.needed': {
+    one: '{server} nudi {count} model. Odaberite koje aplikacija smije koristiti. Dotad se koriste samo modeli koje ste sami odabrali.',
+    few: '{server} nudi {count} modela. Odaberite koje aplikacija smije koristiti. Dotad se koriste samo modeli koje ste sami odabrali.',
+    other:
+      '{server} nudi {count} modela. Odaberite koje aplikacija smije koristiti. Dotad se koriste samo modeli koje ste sami odabrali.',
+  },
+  'use.noChat':
+    'Nijedan od modela u upotrebi na {server} ne može razgovarati. Odaberite koje modele aplikacija smije koristiti.',
+  'use.allUsed': {
+    one: '{count} model je u upotrebi',
+    few: 'Sva {count} modela su u upotrebi',
+    other: 'Svih {count} modela je u upotrebi',
+  },
+  'use.some': 'U upotrebi: {used} od {total}',
+  'use.all': 'Svi',
+  'use.none': 'Nijedan',
+  'use.group': 'Koristi sve modele skupine {group}',
+  'use.model': 'Koristi {model}',
+  'use.other': 'Bez skupine',
+  'use.count': '{used} od {total}',
+  'use.named': 'Postavljeno u postavkama poslužitelja',
   'unavail.message': 'Model {model} ({tier}) nije dostupan s ovim ključem.',
   'unavail.noBalance': '{model} ({tier}): stanje računa kod pružatelja {provider} je potrošeno.',
   'unavail.refused': '{model} ({tier}): {provider} nije prihvatio ključ.',

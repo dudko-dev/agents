@@ -202,6 +202,29 @@ const hu: Catalog = {
   'tiers.updated': 'Lista: {date}',
   'tiers.refresh': 'Lista frissítése',
   'tiers.continue': 'Beszélgetés indítása',
+  'use.title': 'Használt modellek',
+  'use.lead':
+    'Csak az itt bekapcsolt modellek használatosak: az „Automatikus” ezek közül választ, és csak ezek jelennek meg az alkalmazásban. A bekapcsolt csoport a kiszolgáló által később hozzáadott modelleket is átveszi.',
+  'use.choose': 'Modellek kiválasztása',
+  'use.needed': {
+    one: 'A(z) {server} {count} modellt kínál. Válaszd ki, melyeket használhatja az alkalmazás. Addig csak az általad kiválasztott modellek használatosak.',
+    other:
+      'A(z) {server} {count} modellt kínál. Válaszd ki, melyeket használhatja az alkalmazás. Addig csak az általad kiválasztott modellek használatosak.',
+  },
+  'use.noChat':
+    'A(z) {server} használt modelljei közül egyik sem tud csevegni. Válaszd ki, mely modelleket használhatja az alkalmazás.',
+  'use.allUsed': {
+    one: '{count} modell van használatban',
+    other: 'Mind a(z) {count} modell használatban van',
+  },
+  'use.some': 'Használatban: {used} / {total}',
+  'use.all': 'Mind',
+  'use.none': 'Egyik sem',
+  'use.group': 'A(z) {group} összes modelljének használata',
+  'use.model': '{model} használata',
+  'use.other': 'Csoport nélkül',
+  'use.count': '{used} / {total}',
+  'use.named': 'A kiszolgáló beállításaiban megadva',
   'unavail.message': 'A(z) {model} ({tier}) modell ezzel a kulccsal nem érhető el.',
   'unavail.noBalance': '{model} ({tier}): a(z) {provider}-fiók egyenlege elfogyott.',
   'unavail.refused': '{model} ({tier}): a(z) {provider} nem fogadta el a kulcsot.',

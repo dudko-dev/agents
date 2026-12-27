@@ -205,6 +205,29 @@ const fi: Catalog = {
   'tiers.updated': 'Luettelo {date}',
   'tiers.refresh': 'Päivitä luettelo',
   'tiers.continue': 'Aloita keskustelu',
+  'use.title': 'Käytössä olevat mallit',
+  'use.lead':
+    'Vain täällä päälle kytkettyjä malleja käytetään: ”Automaattinen” valitsee niistä, ja vain ne näkyvät sovelluksessa. Päälle kytketty ryhmä saa mukaan myös mallit, jotka palvelin lisää siihen.',
+  'use.choose': 'Valitse mallit',
+  'use.needed': {
+    one: '{server} tarjoaa {count} mallin. Valitse, mitä niistä sovellus saa käyttää. Siihen asti käytetään vain itse valitsemiasi malleja.',
+    other:
+      '{server} tarjoaa {count} mallia. Valitse, mitä niistä sovellus saa käyttää. Siihen asti käytetään vain itse valitsemiasi malleja.',
+  },
+  'use.noChat':
+    'Yksikään palvelimen {server} käytössä olevista malleista ei osaa keskustella. Valitse, mitä malleja sovellus saa käyttää.',
+  'use.allUsed': {
+    one: '{count} malli on käytössä',
+    other: 'Kaikki {count} mallia ovat käytössä',
+  },
+  'use.some': 'Käytössä: {used}/{total}',
+  'use.all': 'Kaikki',
+  'use.none': 'Ei mitään',
+  'use.group': 'Käytä kaikkia ryhmän {group} malleja',
+  'use.model': 'Käytä mallia {model}',
+  'use.other': 'Ei ryhmää',
+  'use.count': '{used}/{total}',
+  'use.named': 'Määritetty palvelimen asetuksissa',
   'unavail.message': '{model} ({tier}) ei ole käytettävissä tällä avaimella.',
   'unavail.noBalance': '{model} ({tier}): {provider}-tilin saldo on käytetty loppuun.',
   'unavail.refused': '{model} ({tier}): {provider} ei hyväksynyt avainta.',

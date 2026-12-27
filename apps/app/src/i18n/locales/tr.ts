@@ -202,6 +202,29 @@ const tr: Catalog = {
   'tiers.updated': '{date} tarihli liste',
   'tiers.refresh': 'Listeyi yenile',
   'tiers.continue': 'Sohbete başla',
+  'use.title': 'Kullanılan modeller',
+  'use.lead':
+    'Yalnızca burada açık olan modeller kullanılır: “Otomatik” bunların arasından seçer ve uygulamada yalnızca bunlar listelenir. Açık bir grup, sunucunun ona eklediği modelleri de alır.',
+  'use.choose': 'Model seç',
+  'use.needed': {
+    one: '{server} {count} model sunuyor. Uygulamanın hangilerini kullanabileceğini seçin. O zamana kadar yalnızca kendi seçtiğiniz modeller kullanılır.',
+    other:
+      '{server} {count} model sunuyor. Uygulamanın hangilerini kullanabileceğini seçin. O zamana kadar yalnızca kendi seçtiğiniz modeller kullanılır.',
+  },
+  'use.noChat':
+    '{server} üzerinde kullanılan modellerin hiçbiri sohbet edemiyor. Uygulamanın hangi modelleri kullanabileceğini seçin.',
+  'use.allUsed': {
+    one: '{count} model kullanılıyor',
+    other: '{count} modelin tümü kullanılıyor',
+  },
+  'use.some': 'Kullanılan: {used}/{total}',
+  'use.all': 'Tümü',
+  'use.none': 'Hiçbiri',
+  'use.group': '{group} grubundaki tüm modelleri kullan',
+  'use.model': '{model} modelini kullan',
+  'use.other': 'Grupsuz',
+  'use.count': '{used}/{total}',
+  'use.named': 'Sunucu ayarlarında belirlenmiş',
   'unavail.message': '{model} ({tier}) bu anahtarla kullanılamıyor.',
   'unavail.noBalance': '{model} ({tier}): {provider} hesabının bakiyesi tükendi.',
   'unavail.refused': '{model} ({tier}): {provider} anahtarı kabul etmedi.',
