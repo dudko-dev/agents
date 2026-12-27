@@ -426,6 +426,10 @@ void main() {
 
       // Two nodes, each with its own name and its own action.
       expect(tester.getSemantics(switched).id, isNot(tester.getSemantics(arrow).id));
+      // The switch's node is the switch, not the whole row: a click on a node's centre, as a
+      // screen reader's pointer and a driver make it, would else land on the arrow.
+      expect(tester.getSemantics(switched).rect.size, const Size(52, 44));
+      expect(tester.getSemantics(arrow).rect.width, lessThanOrEqualTo(tester.getSize(arrow).width));
       expect(
         tester.getSemantics(switched),
         isSemantics(

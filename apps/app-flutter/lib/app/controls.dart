@@ -172,6 +172,9 @@ class AppSwitch extends StatelessWidget {
     final enabled = onChanged != null;
     final rtl = Directionality.of(context) == TextDirection.rtl;
     return Semantics(
+      // A node of its own, the switch's size: merged into the row around it, a click on the
+      // node's centre lands on what else the row holds.
+      container: true,
       toggled: value,
       enabled: enabled,
       label: semanticLabel,
