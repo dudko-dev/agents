@@ -269,6 +269,31 @@ void main() {
     expect(find.byKey(const ValueKey('model-unavailable')), findsOneWidget);
   });
 
+  testWidgets('guard: a licence wanted of a hand-picked model marks nothing: Auto keeps it', (
+    tester,
+  ) async {
+    final (gateway, h, app) = await connect(tester);
+    final auto = await pickOf(tester, 'smart');
+    Future<void> set(String label) async {
+      await openSettings(tester, 'models');
+      await tap(tester, find.byKey(const ValueKey('roles-open')));
+      for (final tier in ['smart', 'medium', 'cheap']) {
+        await choose(tester, 'tier-select-$tier', label);
+      }
+      await tap(tester, find.byKey(const ValueKey('screen-close')));
+    }
+
+    await set(auto);
+    gateway.refused[auto] = licence5016;
+    await runTo(tester, chatOf(tester).controller, 'Capital of France?');
+    await settle(tester);
+    expect(gateway.asked, everyElement(auto));
+    expect(find.byKey(const ValueKey('model-unavailable')), findsOneWidget);
+    // The person accepts the licence on the provider's page: it is Auto's pick still.
+    await set('Automatic');
+    expect(await pickOf(tester, 'smart'), auto);
+  });
+
   testWidgets('guard: a 403 that is no licence stays an error: nothing takes over', (tester) async {
     final (gateway, h, app) = await connect(tester);
     gateway.refuseNext = forbidden403;
