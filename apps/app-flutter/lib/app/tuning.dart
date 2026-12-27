@@ -288,6 +288,7 @@ AgentConfig tuneConfig(
             maxOutputTokens: limits?.maxOutputTokens,
             maxReasoningTokens: limits?.maxReasoningTokens,
             maxTotalTokens: limits?.maxTotalTokens,
+            whenThinking: limits?.whenThinking,
             perCall: PerCallLimits(
               planner: perCall['planner'] ?? limits?.perCall?.planner,
               executor: perCall['executor'] ?? limits?.perCall?.executor,
@@ -296,6 +297,29 @@ AgentConfig tuneConfig(
               compaction: limits?.perCall?.compaction,
             ),
           ),
+  );
+}
+
+/// [config] for a run on one of the person's own servers (`tuneConfig`'s `ownServer`): such a
+/// server may answer a call that asks for no limit with a small one of its own (256 tokens on
+/// some), so a stage that thinks there gets the stage's largest default cap instead. [picks]:
+/// the run's roles; [server]: without roles, the chosen model is on such a server. [config]
+/// itself when no stage is on one.
+AgentConfig ownServerConfig(AgentConfig config, {required RolePicks? picks, bool server = false}) {
+  final own = picks == null
+      ? server
+      : stageRole.values.any((role) => isServerProvider(picks[role].provider));
+  if (!own) return config;
+  final limits = config.limits;
+  return config.copyWith(
+    limits: TokenLimits(
+      maxInputTokens: limits?.maxInputTokens,
+      maxOutputTokens: limits?.maxOutputTokens,
+      maxReasoningTokens: limits?.maxReasoningTokens,
+      maxTotalTokens: limits?.maxTotalTokens,
+      perCall: limits?.perCall,
+      whenThinking: 'ceiling',
+    ),
   );
 }
 

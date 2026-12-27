@@ -135,6 +135,32 @@ void main() {
       expect(identical(tuneConfig(base, picks: picks, tunings: const {}, window: 1), base), isTrue);
     });
 
+    test('your own server: the ceiling for a thinking stage, the other limits kept', () {
+      final base = AgentConfig(
+        model: spec('m'),
+        limits: const TokenLimits(maxTotalTokens: 9000, perCall: PerCallLimits(executor: 512)),
+      );
+      RolePick on(String provider) => RolePick(m('x'), const PickReason('r'), provider);
+      final cloud = RolePicks(on('google'), on('google'), on('google'));
+      expect(identical(ownServerConfig(base, picks: cloud), base), isTrue);
+      expect(identical(ownServerConfig(base, picks: null), base), isTrue);
+      // The roles the stages run on (`stageRole`): Smart or Balanced, not Fast alone.
+      for (final picks in [
+        RolePicks(on('local:main'), on('google'), on('google')),
+        RolePicks(on('google'), on('local:main'), on('google')),
+      ]) {
+        final own = ownServerConfig(base, picks: picks).limits!;
+        expect(
+          (own.whenThinking, own.maxTotalTokens, own.perCall?.executor),
+          ('ceiling', 9000, 512),
+        );
+      }
+      final fast = RolePicks(on('google'), on('google'), on('local:main'));
+      expect(identical(ownServerConfig(base, picks: fast), base), isTrue);
+      // Without roles: the chosen model's own server.
+      expect(ownServerConfig(base, picks: null, server: true).limits?.whenThinking, 'ceiling');
+    });
+
     test('a budget that leaves no room for the answer is High', () {
       final base = AgentConfig(model: spec('b'));
       final picks = picksOf(m('a'), m('b'));

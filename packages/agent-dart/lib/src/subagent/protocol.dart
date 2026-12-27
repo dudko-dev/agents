@@ -190,6 +190,7 @@ class SubagentWorkerConfig {
         'maxOutputTokens': ?limits!.maxOutputTokens,
         'maxReasoningTokens': ?limits!.maxReasoningTokens,
         'maxTotalTokens': ?limits!.maxTotalTokens,
+        'whenThinking': ?limits!.whenThinking,
       },
     'temperature': ?temperature,
     'thinking': ?thinking,

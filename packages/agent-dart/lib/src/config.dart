@@ -608,13 +608,16 @@ int _share(int window, String stage) {
 
 /// The output cap of one call of a stage, and where it came from.
 class OutputCap {
-  const OutputCap({this.tokens, required this.derived});
+  const OutputCap({this.tokens, required this.derived, this.thinking = false});
 
   /// The cap in force; null = none.
   final int? tokens;
 
   /// true when it came from the window, false when the host set it.
   final bool derived;
+
+  /// true when it is the cap of a stage that thinks (`limits.whenThinking: 'ceiling'`).
+  final bool thinking;
 }
 
 // The stages of an agent (keyed by its config object) that think with no `thinking` in the config.
@@ -653,14 +656,19 @@ void noteStageModels(AgentConfig c, Map<ThinkingStage, List<Object?>> models) {
 
 /// Tell the caps what a call of [stage] showed (`observeReasoning`). True when a DEFAULT cap cut
 /// that very call off while it reasoned (the caller repeats it once, uncapped).
+///
+/// [reasoned]: the answer carried reasoning text, or the call was cut off before it wrote a word.
+/// Servers that return the reasoning as text (`reasoning_content`) often report no reasoning
+/// tokens, and the cap is spent on it all the same.
 bool observeReasoning(
   AgentConfig c,
   ThinkingStage stage,
   int contextWindowTokens,
   String? finishReason,
-  int? reasoningTokens,
-) {
-  if (reasoningTokens == null || reasoningTokens <= 0) return false;
+  int? reasoningTokens, [
+  bool reasoned = false,
+]) {
+  if (!(reasoningTokens != null && reasoningTokens > 0) && !reasoned) return false;
   final cap = stageOutputCap(c, stage, contextWindowTokens);
   (_reasoningStages[_stagesKey(c)] ??= {}).add(stage);
   return finishReason == 'length' && cap.derived && cap.tokens != null;
@@ -671,10 +679,11 @@ OutputCap stageOutputCap(AgentConfig c, ThinkingStage stage, int contextWindowTo
   final set = c.limits?.perCall?[stage] ?? c.budgets?[stage];
   if (set != null) return OutputCap(tokens: set > 0 ? set : null, derived: false);
   final thinking = resolveThinking(thinkingFor(stage, c.thinking, c.stageThinking));
-  if (thinking.reasoning != null && thinking.reasoning != 'none') {
-    return const OutputCap(derived: false);
+  if ((thinking.reasoning != null && thinking.reasoning != 'none') || stageReasons(c, stage)) {
+    return c.limits?.whenThinking == 'ceiling'
+        ? OutputCap(tokens: _budgetShares[stage]!.max, derived: false, thinking: true)
+        : const OutputCap(derived: false);
   }
-  if (stageReasons(c, stage)) return const OutputCap(derived: false);
   return OutputCap(tokens: _share(contextWindowTokens, stage), derived: true);
 }
 
@@ -688,6 +697,9 @@ String? outputCapNotice(
   if (finishReason != 'length') return null;
   final cap = stageOutputCap(c, stage, contextWindowTokens);
   if (cap.tokens == null || cap.tokens == 0) return null;
+  if (cap.thinking) {
+    return "[$stage] the model's output was cut off at ${cap.tokens} tokens, the cap for a stage that thinks (limits.whenThinking); set limits.perCall.$stage to raise it";
+  }
   return cap.derived
       ? "[$stage] the model's output was cut off at ${cap.tokens} tokens, the default cap for this stage (a share of the $contextWindowTokens-token window); raise limits.perCall.$stage, or set it to 0 for no cap"
       : "[$stage] the model's output was cut off at limits.perCall.$stage (${cap.tokens} tokens); raise it";

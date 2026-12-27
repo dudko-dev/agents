@@ -37,6 +37,7 @@ class TokenLimits {
     this.maxReasoningTokens,
     this.maxTotalTokens,
     this.perCall,
+    this.whenThinking,
   });
 
   /// Cumulative input (prompt) tokens per run.
@@ -51,6 +52,13 @@ class TokenLimits {
   /// Cumulative input + output tokens per run.
   final int? maxTotalTokens;
   final PerCallLimits? perCall;
+
+  /// The output cap of a stage that thinks when nothing sets one (`perCall`). `'provider'` (the
+  /// default, null): none is sent, the provider's own limit applies - right for the cloud
+  /// providers, whose limit is the model's. `'ceiling'`: the largest default cap of the stage is
+  /// sent - for servers whose own default is small (some answer 256 tokens when asked for no
+  /// limit), where "no cap" would cut a thinking model off sooner than the default cap did.
+  final String? whenThinking;
 }
 
 /// 'input' | 'output' | 'reasoning' | 'total' | 'tool-calls'

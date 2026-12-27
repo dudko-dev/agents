@@ -84,6 +84,11 @@ stage with its own `config.stageThinking` entry keeps it; the helpers the run st
 defined keeps its own config. The next run is the config again, and a resumed run takes the value
 of the call that resumes it (it is not part of the checkpoint).
 
+A stage that thinks is asked for no output limit of its own, so the server's default applies. Some
+servers answer a few hundred tokens then, which cuts a thinking model off mid-answer: for those,
+`limits: TokenLimits(whenThinking: 'ceiling')` sends the stage's largest default cap instead
+(`limits.perCall` still wins).
+
 `run` streams typed events - `run.start`, `plan.created`, `step.start`, `step.tool-call`,
 `step.tool-result`, `replan.decision`, `final.text-delta`, `final`, `usage`, `error`, ... - each a
 class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the browser core's.

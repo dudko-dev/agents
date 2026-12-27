@@ -78,6 +78,9 @@ AgentConfig workerAgentConfig(
             maxOutputTokens: _int(limits['maxOutputTokens']),
             maxReasoningTokens: _int(limits['maxReasoningTokens']),
             maxTotalTokens: _int(limits['maxTotalTokens']),
+            whenThinking: limits['whenThinking'] is String
+                ? limits['whenThinking'] as String
+                : null,
           )
         : null,
     temperature: (raw['temperature'] as num?)?.toDouble(),

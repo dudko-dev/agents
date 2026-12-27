@@ -1193,7 +1193,10 @@ class DemoAppState extends State<DemoApp> {
     final single = !onDevice && _model.server?.nativeTools == false
         ? memory.copyWith(toolMode: 'prompted')
         : memory;
-    final withRoles = roles == null || onDevice ? single : _withHelpers(_withRoles(memory, roles));
+    final picked = roles == null || onDevice ? single : _withHelpers(_withRoles(memory, roles));
+    final withRoles = onDevice
+        ? picked
+        : ownServerConfig(picked, picks: roles, server: _model.server != null);
     final withMcp = _settings.mcp ? _deps.mcp.applyTo(withRoles) : withRoles;
     return onDevice ? withMcp : _withSearch(withMcp);
   }

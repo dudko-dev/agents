@@ -153,7 +153,7 @@ String _jsonBody(ScriptedReply r) {
                     },
                 ],
               }
-            : {'role': 'assistant', 'content': r.text ?? ''},
+            : {'role': 'assistant', 'content': r.text ?? '', 'reasoning_content': ?r.reasoning},
         'finish_reason': calls != null && calls.isNotEmpty
             ? 'tool_calls'
             : (r.cutOff ? 'length' : 'stop'),
