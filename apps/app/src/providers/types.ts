@@ -14,6 +14,7 @@ export const PROVIDER_KINDS = [
   'deepseek',
   'qwen',
   'kimi',
+  'cloudflare-gateway',
   'local',
   'webllm',
 ] as const
@@ -51,6 +52,21 @@ export const kindOf = (provider: ProviderId): ProviderKind =>
 export const isProviderId = (value: unknown): value is ProviderId =>
   isServerProvider(value) ||
   (typeof value === 'string' && (PROVIDER_IDS as readonly string[]).includes(value))
+
+/**
+ * A gateway of the person's own in front of many vendors' models: "Cloudflare AI Gateway"
+ * (`providers/cloudflare-gateway.ts`). A provider like any built-in one (one connection), with
+ * three things in common with the person's own servers: its address is the person's, its listing
+ * is long and mostly not servable (the models in use are chosen, `models/in-use.ts`), and what it
+ * says of a refusal is shown.
+ */
+export const GATEWAY_PROVIDERS: readonly ProviderId[] = ['cloudflare-gateway']
+
+export const isGatewayProvider = (id: unknown): id is BuiltinProviderId =>
+  GATEWAY_PROVIDERS.includes(id as ProviderId)
+
+/** An endpoint the person chose: one of their servers, or their gateway. */
+export const isOwnEndpoint = (id: unknown): boolean => isServerProvider(id) || isGatewayProvider(id)
 
 /**
  * Providers whose models run IN THIS BROWSER, on the device's GPU (no key; the model makes no
@@ -120,9 +136,17 @@ export interface ModelInfo {
   speech?: true
   /**
    * The person named it in their server's form (its image or speech model): a pick of theirs,
-   * in use whatever their choice of the server's models says (`models/in-use.ts`).
+   * in use whatever their choice of the server's models says (`models/in-use.ts`). On a gateway
+   * also the models the app itself calls natively (pictures, speech, transcription).
    */
   named?: true
+  /** The app's pick before any other of its kind: the picture model typed in a gateway's form. */
+  preferred?: true
+  /**
+   * A run found it gone or gated though the listing names it (`ModelsRecord.gone`): Auto picks it
+   * only when there is no other; a choice of the person's may still name it.
+   */
+  gone?: true
   /** Whether it reads images, where the listing says (OpenRouter's input modalities). */
   vision?: boolean
   /**
@@ -172,6 +196,11 @@ export interface CredentialField {
     | 'key.imageEdits'
     | 'key.speechModel'
     | 'key.headers'
+    | 'cfg.address'
+    | 'cfg.token'
+    | 'cfg.accessId'
+    | 'cfg.accessSecret'
+    | 'cfg.imageModel'
   /** A password field, never shown unless the user asks. */
   secret: boolean
   required: boolean
@@ -187,6 +216,11 @@ export interface CredentialField {
     | 'key.imageModelHint'
     | 'key.speechModelHint'
     | 'key.headersHint'
+    | 'cfg.addressHint'
+    | 'cfg.tokenHint'
+    | 'cfg.accessIdHint'
+    | 'cfg.accessSecretHint'
+    | 'cfg.imageModelHint'
   /**
    * Name → value pairs (a server's extra headers): kept as a JSON object in the one field, drawn
    * as rows of a name and a masked value.

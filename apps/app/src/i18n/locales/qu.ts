@@ -17,6 +17,8 @@ const qu: Catalog = {
   'prov.deepseek': 'DeepSeek modelokuna.',
   'prov.qwen': 'Alibaba Cloudpa Qwen modelonkuna.',
   'prov.kimi': 'Moonshot AIpa Kimi modelonkuna.',
+  'prov.cloudflareGateway':
+    'Qampa Cloudflare AI Gateway: achka quqkunapa modelonkuna huk direccionllapi, rikch’aykunatawan rimaytawan Workers AI nisqamanta.',
   'prov.local':
     'Kikiykipa OpenAI-wan tupaq servidorkunayki - Ollama, LM Studio, llama.cpp, vLLM, LocalAI, huk punku: huk otaq achkakuna, rimanakuypaq, siq’ikunapaq otaq rimaypaq. Sapa kuti mana llaveyuq; kay computadorapi, mana imapas lluqsinchu.',
   'prov.localName': 'Servidorniyki (OpenAI-wan tupaq)',
@@ -75,6 +77,24 @@ const qu: Catalog = {
   'key.headers': 'Yapasqa umakuna (munaspa)',
   'key.headersHint':
     'Kay servidorpa direccionninmanlla apachisqa - ahinata CF-Access-Client-Id, CF-Access-Client-Secret ima Cloudflare Access qhipanpi kaq punkupaq. Chay hina punkuqa CORS churanakuyninpi kay sitiop qallariynintapas saqinan.',
+  'cfg.address': 'Gateway direccionnin',
+  'cfg.addressHint':
+    'Gatewayniykipa direccionnin kikin dominioykipi, kayhina https://ai.example.com - /compat nisqayuq utaq mana.',
+  'cfg.token': 'Gateway token (mana obligasqachu)',
+  'cfg.tokenHint':
+    'Autenticación mañakuq gatewaypaqlla: AI Gateway → gatewayniyki → Settings → Authenticated Gateway → Create token. cf-aig-authorization hina kachasqa.',
+  'cfg.accessId': 'Cloudflare Access: Client ID (mana obligasqachu)',
+  'cfg.accessIdHint':
+    'Cloudflare Access qhipapi kaq gatewaypaqlla: Zero Trust → Access controls → Service credentials → Service Tokens.',
+  'cfg.accessSecret': 'Cloudflare Access: Client Secret (mana obligasqachu)',
+  'cfg.accessSecretHint':
+    'Huk kutillan rikuchisqa, token ruwasqa kaptin. Access iskaynin k’itikunata hunt’ay, utaq manam mayqintapas.',
+  'cfg.imageModel': 'Rikch’ay modelo (mana obligasqachu)',
+  'cfg.imageModelHint':
+    'Workers AI modelopa IDnin, kayhina @cf/black-forest-labs/flux-1-schnell. Gateway listaqa manam rikch’ay modelota sutichanchu, chaymi wakin riqsisqakuna chaynapas qusqa.',
+  'cfg.help':
+    'Kikin dominioykipi gatewayta llamk’achiy (AI Gateway → gatewayniyki → Domains), {origin} nisqata saqiq. Navegadorqa manam gateway.ai.cloudflare.com nisqata waqyayta atinchu: manam huk sitiota kutichiyninkunata ñawinchachinchu.',
+  'cfg.docs': 'Cloudflare AI Gateway qillqakuna',
   'region.international': 'Hawa suyukuna',
   'region.singapore': 'Hawa suyukuna (Singapur)',
   'region.china': 'China',
@@ -151,6 +171,19 @@ const qu: Catalog = {
   'err.localWindow': 'Contexto ventanaqa tokenkunap yupaynin, 2048-manta hanaqman.',
   'err.localNoModels':
     'Servidorqa kutichin, ichaqa mana ima llamk’achinapaq modelotapas rikuchinchu - nitaq rimanakuypaq, nitaq siq’ikunapaq, nitaq rimaypaq. Ñawpaqta hukta churay (ahinata ollama pull llama3.2).',
+  'err.cfAccessPair':
+    'Cloudflare Access nisqaqa Client ID chaymanta Client Secret iskaynintam necesitan. Iskayninta hunt’ay utaq iskayninta ch’usaqta saqiy.',
+  'err.cfHost':
+    'Navegadorqa manam gateway.ai.cloudflare.com nisqata waqyayta atinchu: manam {origin} nisqata kutichiyninkunata ñawinchachinchu (CORS). Kikin dominioykipi gatewayta llamk’achiy (AI Gateway → gatewayniyki → Domains).',
+  'err.cfCors':
+    '{url} nisqapi gatewayqa kutichirqan, ichaqa kay p’anqata mana chaskirqanchu (CORS). {origin} nisqata saqinan tiyan. Cloudflare Access qhipapi kaptinqa, Client ID, Client Secret ima qhawariy.',
+  'err.cfUnreachable':
+    '{url} nisqapi manam imapas kutichirqanchu. Gateway direccionninta conexionniykitapas qhawariy.',
+  'err.cfRefused':
+    'Gatewayqa yaykuyta mana saqirqanchu ({status}). Gateway tokenta, Cloudflare Access Client ID, Client Secret ima qhawariy.',
+  'err.cfUrlInvalid':
+    'Kayqa manam gatewaypa direccionninchu. Kayhina hukta qillqay: https://ai.example.com.',
+  'err.cfModel': 'Rikch’ay modeloqa Workers AI IDmi, kayhina @cf/black-forest-labs/flux-1-schnell.',
   'err.localHeader':
     'Kay umaqa mana apachiy atikunchu: {name}. Navegador saqisqan ch’uya sutita (qillqakuna, yupaykuna, siq’ikuna) huk siq’illapi chaninwan churay.',
   'err.serverSaid': '{server} pantaywan kutichirqan ({status}): «{message}»',
@@ -229,6 +262,7 @@ const qu: Catalog = {
   'use.other': 'Mana qutuyuq',
   'use.count': '{total} nisqamanta {used}',
   'use.named': 'Servidorpa churanankunapi churasqa',
+  'use.pinned': 'Sapa kuti llamk’achisqa: rikch’aypaq rimaypaqpas',
   'unavail.message': '{model} ({tier}) mana kay llavewan llamk’anchu.',
   'unavail.noBalance': '{model} ({tier}): {provider} cuentapa saldon tukukun.',
   'unavail.refused': '{model} ({tier}): {provider} mana llaveta chaskirqanchu.',
@@ -339,13 +373,15 @@ const qu: Catalog = {
     'Yanapaqqa rikch’aykunata ruwayta atin tinkisqa quqpa rikch’ay modelonwan (sapa rikch’aymi llaveykiwan pagakun), servidorniykiwan utaq kay aparatopi.',
   'img.leadServer':
     'Yanapaqqa rikch’aykunata ruwan servidorniykipa {server} rikch’ay modelonwan. Chaypi llamk’an: mana mayqin quqpas llaveykiman cobranchu.',
+  'img.leadGateway':
+    'Yanapaqqa rikch’aykunata Workers AI rikch’ay modelonwan Cloudflare AI Gatewayniykinta ruwan. Cloudflareqa cuentaykimanmi cobran.',
   'img.leadDevice':
     'Yanapaqqa rikch’aykunata ruwan {model}-wan kay aparatopi. Kaypi llamk’an: mana qullqiyuq, modelo uraykachisqa kaptinqa mana internetwanpas.',
   'img.off': 'Wañuchisqa',
   'img.model': 'Rikch’ay modelo',
   'img.auto': 'Kikinmanta: {model}',
   'img.none':
-    'Tinkisqa quqkunamanta manam mayqinpas kaypi rikch’aykunata ruwayta atinchu. Google AI, OpenAI, OpenRouter atinku.',
+    'Tinkisqa quqkunamanta manam mayqinpas kaypi rikch’aykunata ruwayta atinchu. Google AI, OpenAI, OpenRouter, Cloudflare AI Gateway atinku.',
   'img.noModel': 'Kay {provider} llaveqa manam ima rikch’ay modeloyuqchu.',
   'img.pictures': 'Huk rikch’ayta mañakuptiy',
   'img.picturesAsk': 'Tapuway',
@@ -355,6 +391,8 @@ const qu: Catalog = {
     '«Tapuway»: sapa chatpi huk kutilla, yanapaqqa tapun rikch’ayta ruwananta (kay llavepa rikch’ay cuotantam utilizan) utaq SVG hina siqinanta.',
   'img.picturesNoteServer':
     '«Tapuway»: sapa chatpi huk kutilla, yanapaqqa tapun rikch’ayta ruwananta (servidorniykim ruwan) utaq SVG hina siqinanta.',
+  'img.picturesNoteGateway':
+    'Tapuway: sapa rimaypi huk kutita yanapaqqa tapun rikch’ayta ruwanmanchu (gatewayniyki ruwan, Cloudflare cobran) icha SVG hina siq’inmanchu.',
   'img.picturesNoteDevice':
     '«Tapuway»: sapa chatpi huk kutilla, yanapaqqa tapun rikch’ayta ruwananta (kay aparatopi ruwakun, mana qullqiyuq) utaq SVG hina siqinanta.',
   'img.deviceNote':
@@ -413,7 +451,7 @@ const qu: Catalog = {
   'voice.lead': 'Qillqanaykipa rantinpi rimay, kutichiykunatataq uyariy.',
   'voice.stt': 'Rimaymanta qillqaman',
   'voice.sttNone':
-    'Mana mayqin proveedorniykipas kaypi rimayta qillqaman tikranchu (Google, OpenAI, OpenRouter ima tikran).',
+    'Mana mayqin proveedorniykipas kaypi rimayta qillqaman tikranchu (Google, OpenAI, OpenRouter, Cloudflare AI Gateway ima tikran).',
   'voice.sttModel': 'Rimay qillqaman modelo',
   'voice.sttSends':
     'Huñusqa rimayqa {provider}-man llavekiwan rin, micrófonota llamk’achiptiyki chayllam. Kay dispositivopi mana waqaychakunchu, kunka willakuy hina mana kachaptiykiqa.',
@@ -453,6 +491,14 @@ const qu: Catalog = {
     'Kutichiypa qillqanqa {provider}-man llavekiwan rin, Uyariyta ñit’iptiyki sapa kuti.',
   'voice.readSendsServer':
     'Kutichiypa qillqanqa servidorniykiman {provider} rin, Uyariyta ñit’iptiyki sapa kuti.',
+  'voice.readSendsGateway':
+    'Kutichiypa qillqanqa Cloudflare AI Gatewayniykinta rin, Uyariyta ñit’iptiyki sapa kuti.',
+  'voice.sttSendsGateway':
+    'Grabasqaqa Cloudflare AI Gatewayniykinta rin, micrófonota llamk’achiptiykilla. Manam kay dispositivopi waqaychasqachu, mana kunkamanta willakuy hina kachaptiykiqa.',
+  'voice.sttCostCloudflare':
+    'Workers AI nisqaqa audiopa sapa minutonmanta cobran: yaqa $0.0005 (whisper-large-v3-turbo).',
+  'voice.ttsCostCloudflare':
+    'Workers AI nisqaqa ñawinchasqa qillqamanta cobran: $0.015 (aura-1) utaq $0.030 (aura-2) sapa waranqa sananchamanta.',
   'voice.ttsModel': 'Qillqa rimayman modelo',
   'voice.ttsCostOpenai':
     'OpenAI ñawinchasqa qillqamanta cobran: yaqa $0.015 sapa minuto (gpt-4o-mini-tts), $15 sapa hunu sanampa (tts-1).',

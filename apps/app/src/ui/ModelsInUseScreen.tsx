@@ -1,4 +1,4 @@
-// Which of one server's models the app may use (`models/in-use.ts`): its groups with their model
+// Which of one server's (or the gateway's) models the app may use (`models/in-use.ts`): its groups with their model
 // counts and a switch each, a search, single models under an open group, All / None. A gateway
 // lists thousands, so only the rows on screen (and a few around) are drawn.
 import { useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
@@ -17,7 +17,7 @@ import {
 import { useModels } from '../models/store.ts'
 import { PROVIDERS } from '../providers/registry.ts'
 import type { ModelUse } from '../providers/servers.ts'
-import type { ModelInfo, ProviderId } from '../providers/types.ts'
+import { isGatewayProvider, type ModelInfo, type ProviderId } from '../providers/types.ts'
 import { ErrorText } from './KeyForm.tsx'
 import { Switch } from './settings/Switch.tsx'
 
@@ -140,6 +140,9 @@ export default function ModelsInUseScreen({
     )
   }
 
+  // Why a model is in use whatever the choice says: the person named it in the server's form;
+  // on the gateway, the app calls it for pictures or speech.
+  const pinned = isGatewayProvider(provider) ? 'use.pinned' : 'use.named'
   const modelRow = (row: Extract<ChoiceRow, { kind: 'model' }>, at: number) => {
     const { model } = row
     const hintId = `${base}-${at}`
@@ -149,7 +152,7 @@ export default function ModelsInUseScreen({
           <span className="inuse__id">{shortName(model)}</span>
           {model.named && (
             <span className="inuse__hint" id={hintId}>
-              {t('use.named')}
+              {t(pinned)}
             </span>
           )}
         </span>

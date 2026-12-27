@@ -14,6 +14,8 @@ const hu: Catalog = {
   'prov.deepseek': 'DeepSeek-modellek.',
   'prov.qwen': 'Az Alibaba Cloud Qwen-modelljei.',
   'prov.kimi': 'A Moonshot AI Kimi-modelljei.',
+  'prov.cloudflareGateway':
+    'Az Ön Cloudflare AI Gatewaye: sok szolgáltató modelljei egyetlen címen, valamint képek és beszéd a Workers AI-ból.',
   'prov.local':
     'Saját OpenAI-kompatibilis szervereid - Ollama, LM Studio, llama.cpp, vLLM, LocalAI, egy átjáró: egy vagy több, csevegéshez, képekhez vagy beszédhez. Általában kulcs nélkül; ezen a számítógépen semmi sem hagyja el a gépet.',
   'prov.localName': 'Saját szerver (OpenAI-kompatibilis)',
@@ -72,6 +74,24 @@ const hu: Catalog = {
   'key.headers': 'További fejlécek (nem kötelező)',
   'key.headersHint':
     'Csak ennek a szervernek a címére mennek - például CF-Access-Client-Id és CF-Access-Client-Secret egy Cloudflare Access mögötti átjáróhoz. Az ilyen átjárónak a CORS-beállításaiban is engedélyeznie kell ennek az oldalnak az eredetét.',
+  'cfg.address': 'Az átjáró címe',
+  'cfg.addressHint':
+    'Az átjáró címe a saját tartományán, például https://ai.example.com - /compat végződéssel vagy anélkül.',
+  'cfg.token': 'Átjárótoken (nem kötelező)',
+  'cfg.tokenHint':
+    'Csak hitelesítést kérő átjáróhoz: AI Gateway → az átjárója → Settings → Authenticated Gateway → Create token. cf-aig-authorization fejlécben megy.',
+  'cfg.accessId': 'Cloudflare Access: Client ID (nem kötelező)',
+  'cfg.accessIdHint':
+    'Csak a Cloudflare Access mögötti átjáróhoz: Zero Trust → Access controls → Service credentials → Service Tokens.',
+  'cfg.accessSecret': 'Cloudflare Access: Client Secret (nem kötelező)',
+  'cfg.accessSecretHint':
+    'Csak egyszer látható, a szolgáltatástoken létrehozásakor. Töltse ki mindkét Access mezőt, vagy egyiket sem.',
+  'cfg.imageModel': 'Képmodell (nem kötelező)',
+  'cfg.imageModelHint':
+    'Egy Workers AI modell azonosítója, például @cf/black-forest-labs/flux-1-schnell. Az átjáró listája nem tartalmaz képmodellt, ezért néhány ismert modell így is választható.',
+  'cfg.help':
+    'Saját tartományon lévő átjárót használjon (AI Gateway → az átjárója → Domains), amely engedélyezi ezt: {origin}. Böngésző nem hívhatja a gateway.ai.cloudflare.com címet: nem engedi, hogy más webhely olvassa a válaszait.',
+  'cfg.docs': 'Cloudflare AI Gateway dokumentáció',
   'region.international': 'Nemzetközi',
   'region.singapore': 'Nemzetközi (Szingapúr)',
   'region.china': 'Kína',
@@ -148,6 +168,19 @@ const hu: Catalog = {
   'err.localWindow': 'A kontextusablak tokenek száma, legalább 2048.',
   'err.localNoModels':
     'A szerver válaszol, de nem sorol fel használható modellt - sem csevegéshez, sem képekhez, sem beszédhez. Előbb tölts be egyet (például ollama pull llama3.2).',
+  'err.cfAccessPair':
+    'A Cloudflare Accesshez a Client ID és a Client Secret is kell. Töltse ki mindkettőt, vagy hagyja üresen mindkettőt.',
+  'err.cfHost':
+    'Böngésző nem hívhatja a gateway.ai.cloudflare.com címet: nem engedi, hogy ez olvassa a válaszait: {origin} (CORS). Saját tartományon lévő átjárót használjon (AI Gateway → az átjárója → Domains).',
+  'err.cfCors':
+    'Az átjáró ({url}) válaszolt, de elutasította ezt az oldalt (CORS). Engedélyeznie kell ezt: {origin}. Ha Cloudflare Access mögött van, a Client ID-t és a Client Secretet is ellenőrizze.',
+  'err.cfUnreachable':
+    'Semmi nem válaszolt itt: {url}. Ellenőrizze az átjáró címét és a kapcsolatot.',
+  'err.cfRefused':
+    'Az átjáró megtagadta a hozzáférést ({status}). Ellenőrizze az átjárótokent, valamint a Cloudflare Access Client ID-ját és Client Secretjét.',
+  'err.cfUrlInvalid': 'Ez nem átjárócím. Írjon be például ilyet: https://ai.example.com.',
+  'err.cfModel':
+    'A képmodell egy Workers AI azonosító, például @cf/black-forest-labs/flux-1-schnell.',
   'err.localHeader':
     'Ez a fejléc nem küldhető el: {name}. Használj egyszerű nevet (betűk, számjegyek, kötőjelek), amit a böngésző enged, egysoros értékkel.',
   'err.serverSaid': '{server} hibával válaszolt ({status}): „{message}”',
@@ -225,6 +258,7 @@ const hu: Catalog = {
   'use.other': 'Csoport nélkül',
   'use.count': '{used} / {total}',
   'use.named': 'A kiszolgáló beállításaiban megadva',
+  'use.pinned': 'Mindig használatban: képekhez és beszédhez',
   'unavail.message': 'A(z) {model} ({tier}) modell ezzel a kulccsal nem érhető el.',
   'unavail.noBalance': '{model} ({tier}): a(z) {provider}-fiók egyenlege elfogyott.',
   'unavail.refused': '{model} ({tier}): a(z) {provider} nem fogadta el a kulcsot.',
@@ -332,13 +366,15 @@ const hu: Catalog = {
     'Az asszisztens képeket készíthet egy csatlakoztatott szolgáltató képmodelljével (minden képet az Ön kulcsával fizet ki), a saját szerverén vagy ezen az eszközön.',
   'img.leadServer':
     'Az asszisztens a szervere ({server}) képmodelljével készít képeket. Ott fut: egyetlen szolgáltató sem számláz érte az Ön kulcsára.',
+  'img.leadGateway':
+    'Az asszisztens egy Workers AI képmodellel készít képeket az Ön Cloudflare AI Gatewayén keresztül. A Cloudflare az Ön fiókjára számlázza.',
   'img.leadDevice':
     'Az asszisztens a(z) {model} modellel készít képeket ezen az eszközön. Itt fut: ingyen, és a modell letöltése után offline is.',
   'img.off': 'Kikapcsolva',
   'img.model': 'Képmodell',
   'img.auto': 'Automatikus: {model}',
   'img.none':
-    'A csatlakoztatott szolgáltatók egyike sem tud itt képeket készíteni. A Google AI, az OpenAI és az OpenRouter tud.',
+    'A csatlakoztatott szolgáltatók egyike sem tud itt képeket készíteni. A Google AI, az OpenAI, az OpenRouter és a Cloudflare AI Gateway tud.',
   'img.noModel': 'Ennek a(z) {provider}-kulcsnak nincs képmodellje.',
   'img.pictures': 'Ha képet kérek',
   'img.picturesAsk': 'Kérdezzen meg',
@@ -348,6 +384,8 @@ const hu: Catalog = {
     '„Kérdezzen meg”: csevegésenként egyszer az asszisztens megkérdezi, hogy generáljon-e képet (ez ennek a kulcsnak a képkvótáját használja), vagy rajzolja meg SVG-ként.',
   'img.picturesNoteServer':
     '„Kérdezzen meg”: csevegésenként egyszer az asszisztens megkérdezi, hogy generáljon-e képet (a szervere készíti el), vagy rajzolja meg SVG-ként.',
+  'img.picturesNoteGateway':
+    'Kérdezzen meg: beszélgetésenként egyszer az asszisztens megkérdezi, hogy generáljon-e képet (az átjárója készíti, a Cloudflare számlázza), vagy rajzolja meg SVG-ben.',
   'img.picturesNoteDevice':
     '„Kérdezzen meg”: csevegésenként egyszer az asszisztens megkérdezi, hogy generáljon-e képet (ezen az eszközön készül, ingyen), vagy rajzolja meg SVG-ként.',
   'img.deviceNote':
@@ -406,7 +444,7 @@ const hu: Catalog = {
   'voice.lead': 'Beszéljen gépelés helyett, és hallgassa meg a válaszokat.',
   'voice.stt': 'Beszédből szöveg',
   'voice.sttNone':
-    'Egyik szolgáltatója sem alakítja itt a beszédet szöveggé (a Google, az OpenAI és az OpenRouter igen).',
+    'Egyik szolgáltatója sem alakítja itt a beszédet szöveggé (a Google, az OpenAI, az OpenRouter és a Cloudflare AI Gateway igen).',
   'voice.sttModel': 'Beszédfelismerő modell',
   'voice.sttSends':
     'A felvétel az Ön kulcsával a(z) {provider} felé megy, csak amikor a mikrofont használja. Az eszközön nem marad meg, hacsak nem hangüzenetként küldi el.',
@@ -446,6 +484,14 @@ const hu: Catalog = {
     'A válasz szövege az Ön kulcsával a(z) {provider} felé megy minden alkalommal, amikor a Meghallgatásra nyom.',
   'voice.readSendsServer':
     'A válasz szövege a szerverére ({provider}) megy minden alkalommal, amikor a Meghallgatásra nyom.',
+  'voice.readSendsGateway':
+    'A válasz szövege az Ön Cloudflare AI Gatewayén megy át minden alkalommal, amikor a Meghallgatásra nyom.',
+  'voice.sttSendsGateway':
+    'A felvétel az Ön Cloudflare AI Gatewayén megy át, csak amikor a mikrofont használja. Nem marad meg ezen az eszközön, hacsak nem küldi el hangüzenetként.',
+  'voice.sttCostCloudflare':
+    'A Workers AI a hanganyag percei után számláz: körülbelül $0.0005 (whisper-large-v3-turbo).',
+  'voice.ttsCostCloudflare':
+    'A Workers AI a felolvasott szöveg után számláz: $0.015 (aura-1) vagy $0.030 (aura-2) ezer karakterenként.',
   'voice.ttsModel': 'Felolvasó modell',
   'voice.ttsCostOpenai':
     'Az OpenAI a felolvasott szöveg után számláz: kb. $0.015 percenként (gpt-4o-mini-tts), $15 millió karakterenként (tts-1).',

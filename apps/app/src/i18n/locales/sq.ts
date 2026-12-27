@@ -14,6 +14,8 @@ const sq: Catalog = {
   'prov.deepseek': 'Modelet DeepSeek.',
   'prov.qwen': 'Modelet Qwen nga Alibaba Cloud.',
   'prov.kimi': 'Modelet Kimi nga Moonshot AI.',
+  'prov.cloudflareGateway':
+    'Cloudflare AI Gateway juaj: modelet e shumë ofruesve në një adresë të vetme, me figura dhe zë nga Workers AI.',
   'prov.local':
     'Serverat tuaj të përputhshëm me OpenAI - Ollama, LM Studio, llama.cpp, vLLM, LocalAI, një portë: një ose disa, për bisedë, figura ose të folur. Zakonisht pa çelës; në këtë kompjuter asgjë nuk largohet nga kompjuteri.',
   'prov.localName': 'Serveri juaj (i përputhshëm me OpenAI)',
@@ -73,6 +75,24 @@ const sq: Catalog = {
   'key.headers': 'Koka shtesë (opsionale)',
   'key.headersHint':
     'Dërgohen vetëm te adresa e këtij serveri - për shembull CF-Access-Client-Id dhe CF-Access-Client-Secret për një portë pas Cloudflare Access. Një portë e tillë duhet të lejojë edhe origjinën e këtij sajti në parametrat CORS.',
+  'cfg.address': 'Adresa e portës',
+  'cfg.addressHint':
+    'Adresa e portës suaj në domenin tuaj, për shembull https://ai.example.com - me ose pa /compat.',
+  'cfg.token': 'Tokeni i portës (opsional)',
+  'cfg.tokenHint':
+    'Vetëm për një portë me vërtetim: AI Gateway → porta juaj → Settings → Authenticated Gateway → Create token. Dërgohet si cf-aig-authorization.',
+  'cfg.accessId': 'Cloudflare Access: Client ID (opsional)',
+  'cfg.accessIdHint':
+    'Vetëm për një portë pas Cloudflare Access: Zero Trust → Access controls → Service credentials → Service Tokens.',
+  'cfg.accessSecret': 'Cloudflare Access: Client Secret (opsional)',
+  'cfg.accessSecretHint':
+    'Shfaqet vetëm një herë, kur krijohet tokeni i shërbimit. Plotësoni të dyja fushat e Access, ose asnjërën.',
+  'cfg.imageModel': 'Modeli i figurave (opsional)',
+  'cfg.imageModelHint':
+    'ID-ja e një modeli të Workers AI, për shembull @cf/black-forest-labs/flux-1-schnell. Lista e portës nuk përmend modele figurash, prandaj ofrohen gjithsesi disa të njohura.',
+  'cfg.help':
+    'Përdorni një portë në domenin tuaj (AI Gateway → porta juaj → Domains) që lejon {origin}. Një shfletues nuk mund ta thërrasë gateway.ai.cloudflare.com: ai nuk lejon një sajt tjetër t’i lexojë përgjigjet.',
+  'cfg.docs': 'Dokumentacioni i Cloudflare AI Gateway',
   'region.international': 'Ndërkombëtar',
   'region.singapore': 'Ndërkombëtar (Singapor)',
   'region.china': 'Kinë',
@@ -146,6 +166,19 @@ const sq: Catalog = {
   'err.localWindow': 'Dritarja e kontekstit është një numër tokenësh, nga 2.048 e lart.',
   'err.localNoModels':
     'Serveri përgjigjet, por nuk liston asnjë model të përdorshëm - as për bisedë, as për figura, as për të folur. Ngarkoni një më parë (për shembull ollama pull llama3.2).',
+  'err.cfAccessPair':
+    'Cloudflare Access ka nevojë edhe për Client ID, edhe për Client Secret. Plotësoni të dyja ose lërini të dyja bosh.',
+  'err.cfHost':
+    'Një shfletues nuk mund ta thërrasë gateway.ai.cloudflare.com: ai nuk lejon që {origin} t’i lexojë përgjigjet (CORS). Përdorni një portë në domenin tuaj (AI Gateway → porta juaj → Domains).',
+  'err.cfCors':
+    'Porta te {url} u përgjigj, por e refuzoi këtë faqe (CORS). Ajo duhet të lejojë {origin}. Pas Cloudflare Access, kontrolloni edhe Client ID dhe Client Secret.',
+  'err.cfUnreachable':
+    'Asgjë nuk u përgjigj te {url}. Kontrolloni adresën e portës dhe lidhjen tuaj.',
+  'err.cfRefused':
+    'Porta refuzoi hyrjen ({status}). Kontrolloni tokenin e portës, si dhe Client ID dhe Client Secret të Cloudflare Access.',
+  'err.cfUrlInvalid': 'Kjo nuk është adresa e një porte. Shkruani një si https://ai.example.com.',
+  'err.cfModel':
+    'Modeli i figurave është një ID e Workers AI, si @cf/black-forest-labs/flux-1-schnell.',
   'err.localHeader':
     'Kjo kokë nuk mund të dërgohet: {name}. Përdorni një emër të thjeshtë (shkronja, shifra, viza) që e lejon shfletuesi, me një vlerë në një rresht.',
   'err.serverSaid': '{server} u përgjigj me një gabim ({status}): «{message}»',
@@ -224,6 +257,7 @@ const sq: Catalog = {
   'use.other': 'Pa grup',
   'use.count': '{used} nga {total}',
   'use.named': 'Caktuar te cilësimet e serverit',
+  'use.pinned': 'Gjithmonë në përdorim: për figura dhe zë',
   'unavail.message': 'Modeli {model} ({tier}) nuk është i disponueshëm me këtë çelës.',
   'unavail.noBalance': '{model} ({tier}): balanca e llogarisë {provider} ka mbaruar.',
   'unavail.refused': '{model} ({tier}): {provider} nuk e pranoi çelësin.',
@@ -329,13 +363,15 @@ const sq: Catalog = {
     'Asistenti mund të krijojë figura me një model figurash të një ofruesi të lidhur (çdo figurë paguhet me çelësin tuaj), të serverit tuaj ose në këtë pajisje.',
   'img.leadServer':
     'Asistenti krijon figura me një model figurash të serverit tuaj, {server}. Punon atje: asnjë ofrues nuk ju faturon për këtë në një çelës tuajin.',
+  'img.leadGateway':
+    'Asistenti krijon figura me një model figurash të Workers AI përmes Cloudflare AI Gateway tuaj. Cloudflare i faturon në llogarinë tuaj.',
   'img.leadDevice':
     'Asistenti krijon figura me {model} në këtë pajisje. Punon këtu: falas dhe pa internet, pasi të shkarkohet modeli.',
   'img.off': 'Fikur',
   'img.model': 'Modeli i figurave',
   'img.auto': 'Automatik: {model}',
   'img.none':
-    'Asnjë nga ofruesit e lidhur nuk mund të krijojë figura këtu. Google AI, OpenAI dhe OpenRouter munden.',
+    'Asnjë nga ofruesit e lidhur nuk mund të krijojë figura këtu. Google AI, OpenAI, OpenRouter dhe Cloudflare AI Gateway munden.',
   'img.noModel': 'Ky çelës i {provider} nuk ka asnjë model figurash.',
   'img.pictures': 'Kur kërkoj një figurë',
   'img.picturesAsk': 'Më pyet',
@@ -345,6 +381,8 @@ const sq: Catalog = {
     '«Më pyet»: një herë për bisedë, asistenti pyet nëse të gjenerojë një figurë (përdor kuotën e figurave të këtij çelësi) apo ta vizatojë si SVG.',
   'img.picturesNoteServer':
     '«Më pyet»: një herë për bisedë, asistenti pyet nëse të gjenerojë një figurë (e bën serveri juaj) apo ta vizatojë si SVG.',
+  'img.picturesNoteGateway':
+    'Më pyet: një herë për bisedë, asistenti pyet nëse të gjenerojë një figurë (e bën porta juaj, e faturon Cloudflare) apo ta vizatojë si SVG.',
   'img.picturesNoteDevice':
     '«Më pyet»: një herë për bisedë, asistenti pyet nëse të gjenerojë një figurë (bëhet në këtë pajisje, falas) apo ta vizatojë si SVG.',
   'img.deviceNote':
@@ -402,7 +440,7 @@ const sq: Catalog = {
   'voice.lead': 'Flisni në vend që të shkruani dhe dëgjoni përgjigjet.',
   'voice.stt': 'Nga zëri në tekst',
   'voice.sttNone':
-    'Asnjë nga ofruesit tuaj nuk e kthen këtu zërin në tekst (Google, OpenAI dhe OpenRouter po).',
+    'Asnjë nga ofruesit tuaj nuk e kthen këtu zërin në tekst (Google, OpenAI, OpenRouter dhe Cloudflare AI Gateway po).',
   'voice.sttModel': 'Modeli zë në tekst',
   'voice.sttSends':
     'Një regjistrim shkon te {provider} me çelësin tuaj, vetëm kur përdorni mikrofonin. Nuk ruhet në këtë pajisje, përveç nëse e dërgoni si mesazh zanor.',
@@ -442,6 +480,14 @@ const sq: Catalog = {
     'Teksti i përgjigjes shkon te {provider} me çelësin tuaj sa herë që shtypni Dëgjo.',
   'voice.readSendsServer':
     'Teksti i përgjigjes shkon te serveri juaj, {provider}, sa herë që shtypni Dëgjo.',
+  'voice.readSendsGateway':
+    'Teksti i përgjigjes kalon nga Cloudflare AI Gateway juaj sa herë që shtypni Dëgjo.',
+  'voice.sttSendsGateway':
+    'Një regjistrim kalon nga Cloudflare AI Gateway juaj, vetëm kur përdorni mikrofonin. Nuk ruhet në këtë pajisje, veç nëse e dërgoni si mesazh zanor.',
+  'voice.sttCostCloudflare':
+    'Workers AI faturon për minutë audio: rreth $0.0005 (whisper-large-v3-turbo).',
+  'voice.ttsCostCloudflare':
+    'Workers AI faturon sipas tekstit të lexuar: $0.015 (aura-1) ose $0.030 (aura-2) për një mijë shenja.',
   'voice.ttsModel': 'Modeli tekst në zë',
   'voice.ttsCostOpenai':
     'OpenAI faturon tekstin e lexuar: rreth $0.015 në minutë (gpt-4o-mini-tts), $15 për milion karaktere (tts-1).',

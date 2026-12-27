@@ -13,7 +13,7 @@ import type { RoleFallback, RoleModel } from '../models/roles.ts'
 import { useListings, useModels } from '../models/store.ts'
 import { asProviderError, type ProviderError } from '../providers/errors.ts'
 import { PROVIDERS, newServerProvider, providerRows } from '../providers/registry.ts'
-import { isServerProvider, type ProviderId } from '../providers/types.ts'
+import { isOwnEndpoint, isServerProvider, type ProviderId } from '../providers/types.ts'
 import { deviceModelsBuilt } from '../device-models/client.ts'
 import { DEVICE_MODELS, type DeviceModelId } from '../device-models/models.ts'
 import type { useInstall } from '../pwa/use-install.ts'
@@ -192,8 +192,9 @@ const ProviderRow = ({
   const [error, setError] = useState<ProviderError | undefined>()
   const onDevice = PROVIDERS[id].onDevice === true
   const server = isServerProvider(id)
-  // A server that cannot answer until its models are chosen is not offered for the chat.
-  const waiting = useChoice(connected && server ? id : undefined)?.problem
+  // A server (or the gateway) that cannot answer until its models are chosen is not offered for
+  // the chat.
+  const waiting = useChoice(connected && isOwnEndpoint(id) ? id : undefined)?.problem
   const recheck = async () => {
     setState('checking')
     setError(undefined)

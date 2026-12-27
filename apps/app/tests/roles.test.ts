@@ -25,6 +25,7 @@ import {
 import { eligibleModels, pickTiers } from '../src/models/tiers.ts'
 import { parseAnthropicModels } from '../src/providers/list/anthropic.ts'
 import { parseDeepSeekModels } from '../src/providers/list/deepseek.ts'
+import { parseGatewayModels } from '../src/providers/list/cloudflare-gateway.ts'
 import { parseGoogleModels } from '../src/providers/list/google.ts'
 import { parseKimiModels } from '../src/providers/list/kimi.ts'
 import { parseLocalModels } from '../src/providers/list/local.ts'
@@ -54,6 +55,7 @@ const LISTINGS: Record<ProviderId, ModelInfo[]> = {
   deepseek: parseDeepSeekModels(fixture('deepseek-models.json')),
   qwen: parseQwenModels(fixture('qwen-models.json')),
   kimi: parseKimiModels(fixture('kimi-models.json')),
+  'cloudflare-gateway': parseGatewayModels(fixture('gateway-models.json')),
   'local:main': parseLocalModels(fixture('local-models.json').ollama),
   webllm: deviceModels(DEVICE_DOWNLOADED, DEVICE_WINDOWS),
 }

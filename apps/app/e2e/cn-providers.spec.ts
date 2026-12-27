@@ -89,9 +89,7 @@ const everythingAtRest = (page: Page) =>
     return out
   })
 
-test('the start screen: nine providers in order, tidy at 1280, 390 and 320 px', async ({
-  page,
-}) => {
+test('the start screen: ten providers in order, tidy at 1280, 390 and 320 px', async ({ page }) => {
   await page.goto('./')
   await expect(page.locator('.provider__name')).toHaveText([
     'Google AI',
@@ -101,6 +99,7 @@ test('the start screen: nine providers in order, tidy at 1280, 390 and 320 px', 
     'DeepSeek',
     'Qwen',
     'Kimi',
+    'Cloudflare AI Gateway',
     'Your server (OpenAI-compatible)',
     'Chat on this device',
   ])
@@ -120,8 +119,8 @@ test('the start screen: nine providers in order, tidy at 1280, 390 and 320 px', 
     const lefts = new Set(boxes.map((b) => b.left))
     const rights = new Set(boxes.map((b) => b.right))
     expect(lefts.size, `${width}px`).toBe(columns)
-    // Nine cards in two columns: four full rows, and the ninth takes its whole row, edge to edge
-    // (`app.css`) - never a card beside an empty cell.
+    // In two columns a last card alone in its row takes the whole row, edge to edge (`app.css`)
+    // - never a card beside an empty cell.
     const last = boxes[boxes.length - 1]
     expect(last.right, `${width}px`).toBe(Math.max(...rights))
     if (boxes.length % 2 === 1 || columns === 1)

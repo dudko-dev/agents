@@ -38,6 +38,7 @@ import {
   singleRolePicks,
   type RoleModel,
 } from './models/roles.ts'
+import { roleKey } from './models/rank.ts'
 import { modelsStore, useListings, useModels } from './models/store.ts'
 import { eligibleModels, pickTiers } from './models/tiers.ts'
 import {
@@ -56,6 +57,8 @@ import { keepChat } from './routes.ts'
 import { PROVIDERS } from './providers/registry.ts'
 import { serverKindName, serverName, type ModelUse } from './providers/servers.ts'
 import {
+  isGatewayProvider,
+  isOwnEndpoint,
   isServerProvider,
   serverIdOf,
   type Credential,
@@ -306,7 +309,7 @@ export const App = ({
       return !listing || Boolean(pickTiers(p, listing.models))
     }
     const now = connected.filter(
-      (p) => !isServerProvider(p) || can(p, listings) || (p === chosen && can(p, all.full)),
+      (p) => !isOwnEndpoint(p) || can(p, listings) || (p === chosen && can(p, all.full)),
     )
     return now.length ? now : connected.filter((p) => can(p, all.full))
   }, [connected, listings, all.full, chosen])
@@ -340,6 +343,22 @@ export const App = ({
     const wide = connected.length > 1 ? at(true) : plain
     return { plain, wide, inUse: across ? wide : plain }
   }, [all.loaded, listings, operator, connected, choices, across])
+  // The roles as they would be with these models gone: a run asks when its provider says that a
+  // model Auto picked is retired or gated (`use-app-agent.ts`).
+  const repick = useCallback(
+    (gone: ReadonlySet<string>) => {
+      const left = listings.map((l) => ({
+        ...l,
+        models: l.models.map((model) =>
+          gone.has(roleKey({ provider: l.provider, model }))
+            ? { ...model, gone: true as const }
+            : model,
+        ),
+      }))
+      return resolveRoles({ operator, connected, listings: left, choices, across }).picks
+    },
+    [listings, operator, connected, choices, across],
+  )
   // What answers in the chat: the three roles (Auto), or the one model chosen in the composer.
   const answering = useMemo(
     () => effectivePicks(roles.inUse.picks, singleRolePicks(listings, settings.chatModel)),
@@ -383,7 +402,7 @@ export const App = ({
     () =>
       answering.picks
         ? providersOf(answering.picks)
-        : operator && !(all.loaded && isServerProvider(operator))
+        : operator && !(all.loaded && isOwnEndpoint(operator))
           ? [operator]
           : [],
     [answering.picks, operator, all.loaded],
@@ -837,14 +856,21 @@ export const App = ({
       open({ name: 'tune', provider, model, ...(focus ? { focus } : {}) }),
     [open],
   )
-  // Which of a server's models the app may use: the screen of the choice, and the choice kept in
-  // the server's entry (made over what is stored: another tab may have changed it).
+  // Which of a server's (or the gateway's) models the app may use: the screen of the choice, and
+  // the choice kept in the server's entry or the settings (made over what is stored: another tab
+  // may have changed it).
   const openChoice = useCallback(
     (provider: ProviderId) => open({ name: 'inuse', provider }),
     [open],
   )
   const setModelUse = useCallback(
     (provider: ProviderId, change: (stored: ModelUse | undefined) => ModelUse) => {
+      if (isGatewayProvider(provider)) {
+        update((stored) => ({
+          modelUse: { ...stored.modelUse, [provider]: change(stored.modelUse?.[provider]) },
+        }))
+        return
+      }
       if (!isServerProvider(provider)) return
       const id = serverIdOf(provider)
       update((stored) => ({
@@ -860,7 +886,7 @@ export const App = ({
     const summary = settings.agentPrefs?.summariser
     const off =
       summary &&
-      isServerProvider(summary.provider) &&
+      isOwnEndpoint(summary.provider) &&
       listings
         .find((l) => l.provider === summary.provider)
         ?.models.every((m) => m.id !== summary.id)
@@ -1011,6 +1037,7 @@ export const App = ({
         versions={connections.versions}
         listings={listings}
         picks={answering.picks}
+        repick={repick}
         listing={!all.loaded || all.entries.some((e) => e.refreshing && !e.record)}
         autoPicks={roles.plain.picks}
         acrossPicks={connected.length > 1 ? roles.wide.picks : undefined}
@@ -1061,7 +1088,7 @@ export const App = ({
   // A models screen with no model for the roles: a server whose models are still to be chosen
   // says so here (else they are still being read).
   const noRoles = (provider: ProviderId | undefined): React.ReactNode =>
-    all.loaded && provider && isServerProvider(provider) && !roles.inUse.picks ? (
+    all.loaded && provider && isOwnEndpoint(provider) && !roles.inUse.picks ? (
       <section className="tiers" aria-label={t('tiers.title')}>
         <ModelsInUseCard provider={provider} onChoose={openChoice} />
         {connected.map((id) =>

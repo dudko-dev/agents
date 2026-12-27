@@ -14,6 +14,8 @@ const cs: Catalog = {
   'prov.deepseek': 'Modely DeepSeek.',
   'prov.qwen': 'Modely Qwen od Alibaba Cloud.',
   'prov.kimi': 'Modely Kimi od Moonshot AI.',
+  'prov.cloudflareGateway':
+    'Váš Cloudflare AI Gateway: modely mnoha poskytovatelů přes jednu adresu a k tomu obrázky a řeč z Workers AI.',
   'prov.local':
     'Vaše vlastní servery kompatibilní s OpenAI - Ollama, LM Studio, llama.cpp, vLLM, LocalAI, brána: jeden nebo více, pro chat, obrázky nebo řeč. Obvykle bez klíče; na tomto počítači nic počítač neopustí.',
   'prov.localName': 'Váš server (kompatibilní s OpenAI)',
@@ -73,6 +75,24 @@ const cs: Catalog = {
   'key.headers': 'Další hlavičky (volitelné)',
   'key.headersHint':
     'Posílají se jen na adresu tohoto serveru - například CF-Access-Client-Id a CF-Access-Client-Secret pro bránu za Cloudflare Access. Taková brána musí v nastavení CORS povolit i původ tohoto webu.',
+  'cfg.address': 'Adresa brány',
+  'cfg.addressHint':
+    'Adresa vaší brány na vaší doméně, například https://ai.example.com - s /compat i bez.',
+  'cfg.token': 'Token brány (nepovinné)',
+  'cfg.tokenHint':
+    'Jen pro bránu s ověřováním: AI Gateway → vaše brána → Settings → Authenticated Gateway → Create token. Posílá se jako cf-aig-authorization.',
+  'cfg.accessId': 'Cloudflare Access: Client ID (nepovinné)',
+  'cfg.accessIdHint':
+    'Jen pro bránu za Cloudflare Access: Zero Trust → Access controls → Service credentials → Service Tokens.',
+  'cfg.accessSecret': 'Cloudflare Access: Client Secret (nepovinné)',
+  'cfg.accessSecretHint':
+    'Zobrazí se jen jednou, při vytvoření servisního tokenu. Vyplňte obě pole Access, nebo žádné.',
+  'cfg.imageModel': 'Model pro obrázky (nepovinné)',
+  'cfg.imageModelHint':
+    'ID modelu Workers AI, například @cf/black-forest-labs/flux-1-schnell. Seznam brány žádný obrazový model neuvádí, proto se několik známých nabízí i tak.',
+  'cfg.help':
+    'Použijte bránu na vlastní doméně (AI Gateway → vaše brána → Domains), která povoluje {origin}. Prohlížeč nemůže volat gateway.ai.cloudflare.com: nedovolí jinému webu číst své odpovědi.',
+  'cfg.docs': 'Dokumentace Cloudflare AI Gateway',
   'region.international': 'Mezinárodní',
   'region.singapore': 'Mezinárodní (Singapur)',
   'region.china': 'Čína',
@@ -148,6 +168,18 @@ const cs: Catalog = {
   'err.localWindow': 'Kontextové okno je počet tokenů, od 2 048 výše.',
   'err.localNoModels':
     'Server odpovídá, ale neuvádí žádný použitelný model - ani pro chat, ani pro obrázky, ani pro řeč. Nejprve nějaký načtěte (například ollama pull llama3.2).',
+  'err.cfAccessPair':
+    'Cloudflare Access potřebuje Client ID i Client Secret. Vyplňte obě pole, nebo obě nechte prázdná.',
+  'err.cfHost':
+    'Prohlížeč nemůže volat gateway.ai.cloudflare.com: nedovolí stránce {origin} číst své odpovědi (CORS). Použijte bránu na vlastní doméně (AI Gateway → vaše brána → Domains).',
+  'err.cfCors':
+    'Brána na {url} odpověděla, ale tuto stránku odmítla (CORS). Musí povolit {origin}. Pokud je za Cloudflare Access, zkontrolujte i Client ID a Client Secret.',
+  'err.cfUnreachable': 'Na {url} nic neodpovědělo. Zkontrolujte adresu brány a připojení.',
+  'err.cfRefused':
+    'Brána odmítla přístup ({status}). Zkontrolujte token brány a Client ID a Client Secret služby Cloudflare Access.',
+  'err.cfUrlInvalid': 'Tohle není adresa brány. Zadejte například https://ai.example.com.',
+  'err.cfModel':
+    'Model pro obrázky je ID ve Workers AI, například @cf/black-forest-labs/flux-1-schnell.',
   'err.localHeader':
     'Tuto hlavičku nelze odeslat: {name}. Použijte jednoduchý název (písmena, číslice, pomlčky), který prohlížeč povoluje, s hodnotou na jednom řádku.',
   'err.serverSaid': '{server}: server odpověděl chybou ({status}): „{message}“',
@@ -235,6 +267,7 @@ const cs: Catalog = {
   'use.other': 'Bez skupiny',
   'use.count': '{used} z {total}',
   'use.named': 'Nastaveno v nastavení serveru',
+  'use.pinned': 'Vždy se používá: pro obrázky a řeč',
   'unavail.message': 'Model {model} ({tier}) není s tímto klíčem dostupný.',
   'unavail.noBalance': '{model} ({tier}): zůstatek účtu {provider} je vyčerpán.',
   'unavail.refused': '{model} ({tier}): {provider} klíč nepřijal.',
@@ -339,13 +372,15 @@ const cs: Catalog = {
     'Asistent může vytvářet obrázky pomocí obrazového modelu připojeného poskytovatele (každý obrázek se platí vaším klíčem), vašeho vlastního serveru nebo na tomto zařízení.',
   'img.leadServer':
     'Asistent vytváří obrázky pomocí obrazového modelu vašeho serveru {server}. Běží tam: žádný poskytovatel za to neúčtuje váš klíč.',
+  'img.leadGateway':
+    'Asistent vytváří obrázky obrazovým modelem Workers AI přes váš Cloudflare AI Gateway. Cloudflare je účtuje na váš účet.',
   'img.leadDevice':
     'Asistent vytváří obrázky pomocí {model} na tomto zařízení. Běží tady: zdarma a po stažení modelu i offline.',
   'img.off': 'Vypnuto',
   'img.model': 'Obrazový model',
   'img.auto': 'Automaticky: {model}',
   'img.none':
-    'Žádný z připojených poskytovatelů zde neumí vytvářet obrázky. Umí to Google AI, OpenAI a OpenRouter.',
+    'Žádný z připojených poskytovatelů zde neumí vytvářet obrázky. Umí to Google AI, OpenAI, OpenRouter a Cloudflare AI Gateway.',
   'img.noModel': 'Tento klíč {provider} nemá žádný obrazový model.',
   'img.pictures': 'Když požádám o obrázek',
   'img.picturesAsk': 'Zeptat se mě',
@@ -355,6 +390,8 @@ const cs: Catalog = {
     '„Zeptat se mě“: jednou za chat se asistent zeptá, zda obrázek vygenerovat (čerpá kvótu obrázků tohoto klíče), nebo ho nakreslit jako SVG.',
   'img.picturesNoteServer':
     '„Zeptat se mě“: jednou za chat se asistent zeptá, zda obrázek vygenerovat (udělá ho váš server), nebo ho nakreslit jako SVG.',
+  'img.picturesNoteGateway':
+    'Zeptat se: jednou za chat se asistent zeptá, zda má obrázek vygenerovat (udělá ho vaše brána, účtuje Cloudflare), nebo nakreslit jako SVG.',
   'img.picturesNoteDevice':
     '„Zeptat se mě“: jednou za chat se asistent zeptá, zda obrázek vygenerovat (vznikne na tomto zařízení, zdarma), nebo ho nakreslit jako SVG.',
   'img.deviceNote':
@@ -412,7 +449,7 @@ const cs: Catalog = {
   'voice.lead': 'Mluvte místo psaní a poslouchejte odpovědi.',
   'voice.stt': 'Řeč na text',
   'voice.sttNone':
-    'Žádný z vašich poskytovatelů zde nepřevádí řeč na text (Google, OpenAI a OpenRouter ano).',
+    'Žádný z vašich poskytovatelů zde nepřevádí řeč na text (Google, OpenAI, OpenRouter a Cloudflare AI Gateway ano).',
   'voice.sttModel': 'Model řeči na text',
   'voice.sttSends':
     'Nahrávka jde do {provider} s vaším klíčem, jen když použijete mikrofon. V tomto zařízení se neuchová, pokud ji neodešlete jako hlasovou zprávu.',
@@ -451,6 +488,14 @@ const cs: Catalog = {
     'Text odpovědi jde do {provider} s vaším klíčem pokaždé, když stisknete Poslechnout.',
   'voice.readSendsServer':
     'Text odpovědi jde na váš server {provider} pokaždé, když stisknete Poslechnout.',
+  'voice.readSendsGateway':
+    'Text odpovědi jde přes váš Cloudflare AI Gateway pokaždé, když stisknete Poslechnout.',
+  'voice.sttSendsGateway':
+    'Nahrávka jde přes váš Cloudflare AI Gateway, jen když použijete mikrofon. Na tomto zařízení se neukládá, pokud ji nepošlete jako hlasovou zprávu.',
+  'voice.sttCostCloudflare':
+    'Workers AI účtuje za minutu zvuku: asi $0.0005 (whisper-large-v3-turbo).',
+  'voice.ttsCostCloudflare':
+    'Workers AI účtuje za přečtený text: $0.015 (aura-1) nebo $0.030 (aura-2) za tisíc znaků.',
   'voice.ttsModel': 'Model textu na řeč',
   'voice.ttsCostOpenai':
     'OpenAI účtuje přečtený text: asi $0.015 za minutu (gpt-4o-mini-tts), $15 za milion znaků (tts-1).',

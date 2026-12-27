@@ -190,7 +190,9 @@ export const pictureRule = (
       ? `made on this device by the image model ${model}; it takes a few minutes and costs nothing`
       : maker === 'server'
         ? `made by the image model ${model} on their own server; no provider's key pays for it`
-        : `made by the image model ${model} with their key; it uses that key's image quota`
+        : maker === 'gateway'
+          ? `made by the image model ${model} through their Cloudflare AI Gateway; Cloudflare bills it to their account`
+          : `made by the image model ${model} with their key; it uses that key's image quota`
   switch (choice) {
     case 'ask':
       return `- When the user asks for a picture and has not said how it should be made, ask them ONCE with ask_user before making anything: one short question in their language with two options - "Generate an image" (description: ${made}) and "Draw it as SVG" (description: a vector illustration you draw; no image quota) - both labels in their language. Then do what they chose. Remember the choice for the rest of the conversation and do not ask again: say in your answer which way you made it. That choice is between generating and drawing only - never a choice of an image model: when the user asks for a model or a kind of model, the image-model rule decides. If they skip the question or do not answer, draw it as SVG. When they chose drawing, draw it yourself as SVG the way the rule above says (an SVG file in /media), without the sentence about why a generated picture could not be made. If they already said how - a photo or a generated image, or a drawing, an SVG or a vector - do that without asking.`

@@ -28,7 +28,12 @@ const words = (key) => {
 
 // The cloud providers only: the app's own server (`local`, several servers, pictures and speech)
 // and its in-browser models are not the demo's - it has one OpenAI-compatible server of its own.
-const rows = PROVIDER_ORDER.filter((id) => !PROVIDERS[id].onDevice && id !== 'local').map((id) => {
+// The Flutter app has no Cloudflare AI Gateway provider yet: its row would be one it cannot build.
+const LEFT_OUT = ['local', 'cloudflare-gateway']
+
+const rows = PROVIDER_ORDER.filter(
+  (id) => !PROVIDERS[id].onDevice && !LEFT_OUT.includes(id),
+).map((id) => {
   const def = PROVIDERS[id]
   const key = def.fields.find((f) => f.name === 'apiKey')
   const region = def.fields.find((f) => f.name === 'region')

@@ -51,6 +51,18 @@ export const isModelUnavailable = (provider: ProviderId, err: unknown): boolean 
   return call !== undefined && PROVIDERS[provider].isUnavailable(call)
 }
 
+/** True when the provider said the model is retired or does not exist (`ProviderDef.isGone`). */
+export const isModelGone = (provider: ProviderId, err: unknown): boolean => {
+  const call = failedCallOf(err)
+  return call !== undefined && Boolean(PROVIDERS[provider].isGone?.(call))
+}
+
+/** True when the model waits for the person to do something first (`ProviderDef.isGated`). */
+export const isModelGated = (provider: ProviderId, err: unknown): boolean => {
+  const call = failedCallOf(err)
+  return call !== undefined && Boolean(PROVIDERS[provider].isGated?.(call))
+}
+
 /** The code word of a provider's error body (`error.status`, `.type` or `.code`): one word, never its message. */
 export const failureWord = (call: FailedCall): string | undefined => {
   const error = asObject(asObject(call.body)?.error)

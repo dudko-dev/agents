@@ -318,6 +318,17 @@ export const withoutAuthorization =
     return fetchImpl(input, { ...init, headers })
   }
 
+/** A text with the secrets taken out of it. */
+export const hideSecrets = (text: string, secrets: readonly string[]): string =>
+  secrets
+    .filter((s) => s.length >= 4)
+    .sort((a, b) => b.length - a.length)
+    .reduce(
+      // As it is, and as JSON writes it.
+      (t, s) => t.split(s).join('***').split(JSON.stringify(s).slice(1, -1)).join('***'),
+      text,
+    )
+
 /**
  * A fetch whose refusals carry no secret of this server: the key and the extra headers' values
  * are taken out of an error's body, whose message the chat shows (`providerMarker`).
@@ -327,12 +338,7 @@ export const withoutSecrets =
   async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const res = await fetchImpl(input, init)
     if (res.ok || !res.body) return res
-    const hidden = secrets.filter((s) => s.length >= 4).sort((a, b) => b.length - a.length)
-    const text = hidden.reduce(
-      // As it is, and as JSON writes it.
-      (t, s) => t.split(s).join('***').split(JSON.stringify(s).slice(1, -1)).join('***'),
-      await res.text(),
-    )
+    const text = hideSecrets(await res.text(), secrets)
     const headers = new Headers(res.headers)
     // Of the body as it was sent, not of this one.
     headers.delete('content-length')
@@ -503,7 +509,15 @@ export const local: ProviderDef = {
   blurb: 'prov.local',
   keyUrl: 'https://github.com/dudko-dev/agents/tree/main/apps/app#your-server-openai-compatible',
   fields: LOCAL_FIELDS,
-  form: { test: true, help: 'local' },
+  form: {
+    test: true,
+    help: 'local',
+    // The address as the app will use it (a pasted endpoint is cut to its base, no path → /v1).
+    shownAddress: (credential) => {
+      const checked = checkLocalUrl(credential.baseUrl ?? '')
+      return checked.ok ? checked.url : (credential.baseUrl ?? '')
+    },
+  },
   capabilities: LOCAL_CAPABILITIES,
   list: async (credential, fetchImpl, now) =>
     (await import('./list/local.ts')).listLocal('local:', credential, fetchImpl, now),

@@ -286,6 +286,94 @@
           "code": "model_not_found"
         }
       }
+    },
+    {
+      "provider": "cloudflare-gateway",
+      "case": "AiGatewayError 2008: a provider or model the gateway does not know",
+      "statusCode": 400,
+      "body": {
+        "success": false,
+        "result": [],
+        "messages": [],
+        "error": [
+          {
+            "code": 2008,
+            "message": "Invalid provider"
+          }
+        ],
+        "name": "AiGatewayError",
+        "internalCode": 2008
+      }
+    },
+    {
+      "provider": "cloudflare-gateway",
+      "case": "AiGatewayError 2049: no key of that provider and no unified billing",
+      "statusCode": 401,
+      "body": {
+        "success": false,
+        "result": [],
+        "messages": [],
+        "error": [
+          {
+            "code": 2049,
+            "message": "No key for this provider is stored at the gateway"
+          }
+        ],
+        "name": "AiGatewayError",
+        "internalCode": 2049
+      }
+    },
+    {
+      "provider": "cloudflare-gateway",
+      "case": "Workers AI 410: a deprecated model",
+      "statusCode": 410,
+      "body": {
+        "result": null,
+        "success": false,
+        "errors": [
+          {
+            "code": 5028,
+            "message": "AiError: Model has been deprecated: @cf/example/old-model"
+          }
+        ],
+        "messages": []
+      }
+    },
+    {
+      "provider": "cloudflare-gateway",
+      "case": "Workers AI 5007 on /compat: an id the route does not know",
+      "statusCode": 400,
+      "body": {
+        "name": "AiError",
+        "internalCode": 5007,
+        "message": "AiError: No such model: No such model example-without-at or task"
+      }
+    },
+    {
+      "provider": "cloudflare-gateway",
+      "case": "Workers AI 5028 on /compat: a deprecated model",
+      "statusCode": 410,
+      "body": {
+        "name": "AiError",
+        "internalCode": 5028,
+        "message": "AiError: Model has been deprecated: @cf/example/old-model was deprecated"
+      }
+    },
+    {
+      "provider": "cloudflare-gateway",
+      "case": "Workers AI 5007: no such model",
+      "statusCode": 400,
+      "body": {
+        "result": null,
+        "success": false,
+        "errors": [
+          {
+            "code": 5007,
+            "message": "AiError: No such model @cf/example/nothing or task"
+          }
+        ],
+        "messages": []
+      }
     }
   ],
   "other": [
@@ -710,6 +798,76 @@
           "message": "model runner has unexpectedly stopped",
           "type": "api_error"
         }
+      }
+    },
+    {
+      "provider": "cloudflare-gateway",
+      "case": "AiGatewayError 2019: a route the compatible endpoint does not have",
+      "statusCode": 400,
+      "body": {
+        "success": false,
+        "result": [],
+        "messages": [],
+        "error": [
+          {
+            "code": 2019,
+            "message": "Compatibility endpoint: images/generations is not supported."
+          }
+        ],
+        "name": "AiGatewayError",
+        "internalCode": 2019
+      }
+    },
+    {
+      "provider": "cloudflare-gateway",
+      "case": "401: a wrong gateway token",
+      "statusCode": 401,
+      "body": {
+        "success": false,
+        "result": [],
+        "messages": [],
+        "error": [
+          {
+            "code": 2009,
+            "message": "Unauthorized"
+          }
+        ],
+        "name": "AiGatewayError",
+        "internalCode": 2009
+      }
+    },
+    {
+      "provider": "cloudflare-gateway",
+      "case": "429: rate limited",
+      "statusCode": 429,
+      "body": {
+        "success": false,
+        "result": [],
+        "messages": [],
+        "error": [
+          {
+            "code": 2003,
+            "message": "Rate limited"
+          }
+        ],
+        "name": "AiGatewayError",
+        "internalCode": 2003
+      }
+    },
+    {
+      "provider": "cloudflare-gateway",
+      "case": "500: Workers AI failed",
+      "statusCode": 500,
+      "body": {
+        "result": null,
+        "success": false,
+        "errors": [
+          {
+            "code": 3043,
+            "message": "AiError: Internal server error"
+          }
+        ],
+        "messages": []
       }
     }
   ]

@@ -51,7 +51,14 @@ const ENDPOINT = /\/(?:models|chat\/completions|completions|embeddings)\/?$/
 const OTHER_SCHEMES =
   /^(?:javascript|vbscript|data|blob|file|filesystem|about|mailto|tel|sms|ftp|ftps|ws|wss|chrome|chrome-extension|moz-extension|view-source|intent|ssh|git|ldap):/i
 
-export const checkLocalUrl = (raw: string): LocalUrlCheck => {
+/**
+ * An address the person typed, by the rules above, as a URL - before anything is done with its
+ * path. A bare `host:port` takes the scheme `schemeOf` gives it.
+ */
+const parseAddress = (
+  raw: string,
+  schemeOf: (hostAndRest: string) => 'http' | 'https',
+): { ok: true; url: URL } | { ok: false; problem: LocalUrlProblem } => {
   const text = raw.trim()
   if (!text || text.length > MAX_URL) return { ok: false, problem: 'invalid' }
   // A bare host:port (`localhost:11434`) is read as http; a scheme without `//` (`data:…`,
@@ -62,7 +69,7 @@ export const checkLocalUrl = (raw: string): LocalUrlCheck => {
   if (!hasScheme && /^https?:/i.test(text)) return { ok: false, problem: 'invalid' }
   if (OTHER_SCHEMES.test(text)) return { ok: false, problem: 'scheme' }
   if (!hasScheme && /^[a-z][a-z0-9+.-]*:(?!\d)/i.test(text)) return { ok: false, problem: 'scheme' }
-  const withScheme = hasScheme ? text : `http://${text}`
+  const withScheme = hasScheme ? text : `${schemeOf(text)}://${text}`
   let url: URL
   try {
     url = new URL(withScheme)
@@ -78,10 +85,50 @@ export const checkLocalUrl = (raw: string): LocalUrlCheck => {
   if (url.search || url.hash || /[?#]/.test(text)) return { ok: false, problem: 'query' }
   if (url.protocol === 'http:' && !LOOPBACK_HOSTS.includes(url.hostname))
     return { ok: false, problem: 'insecure-host' }
+  return { ok: true, url }
+}
+
+/** A path without its trailing slashes (`/` → ''). */
+const trimSlashes = (path: string): string => {
+  let end = path.length
+  while (end > 0 && path[end - 1] === '/') end -= 1
+  return path.slice(0, end)
+}
+
+export const checkLocalUrl = (raw: string): LocalUrlCheck => {
+  const parsed = parseAddress(raw, () => 'http')
+  if (!parsed.ok) return parsed
   // No path at all: `/v1`. A pasted endpoint: what came before it - the root included.
-  const given = url.pathname.replace(/(?<!\/)\/+$/, '')
-  const path = given ? given.replace(ENDPOINT, '').replace(/(?<!\/)\/+$/, '') : '/v1'
-  return { ok: true, url: `${url.origin}${path}` }
+  const given = trimSlashes(parsed.url.pathname)
+  const path = given ? trimSlashes(given.replace(ENDPOINT, '')) : '/v1'
+  return { ok: true, url: `${parsed.url.origin}${path}` }
+}
+
+/** A gateway's chat endpoint (or one of its calls) and its Workers AI route, pasted for the base. */
+const GATEWAY_ENDPOINT =
+  /\/(?:compat(?:\/(?:chat\/completions|models|embeddings))?|workers-ai(?:\/@(?:cf|hf)\/.*)?)$/i
+
+/**
+ * A Cloudflare AI Gateway's address, checked by the same rules: the gateway's BASE (no `/v1` is
+ * added), with a pasted `…/compat`, one of its calls or a `…/workers-ai` model cut off. A bare
+ * domain is read as https (plain http for this computer only).
+ */
+export const checkGatewayUrl = (raw: string): LocalUrlCheck => {
+  const parsed = parseAddress(raw, (rest) =>
+    /^(?:localhost|127\.0\.0\.1)(?:[:/]|$)/i.test(rest) ? 'http' : 'https',
+  )
+  if (!parsed.ok) return parsed
+  const path = trimSlashes(trimSlashes(parsed.url.pathname).replace(GATEWAY_ENDPOINT, ''))
+  return { ok: true, url: `${parsed.url.origin}${path}` }
+}
+
+/** Cloudflare's own AI Gateway host: a browser's preflight is answered without CORS headers. */
+export const isCloudflareGatewayHost = (url: string): boolean => {
+  try {
+    return new URL(url).hostname === 'gateway.ai.cloudflare.com'
+  } catch {
+    return false
+  }
 }
 
 /** Where a host is: this device, the local network, or anywhere else. */

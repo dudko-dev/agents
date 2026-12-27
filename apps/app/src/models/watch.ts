@@ -10,8 +10,13 @@ import {
   type MediaImageModel,
   type MediaTranscriptionModel,
 } from '@dudko.dev/agent-web'
-import { isServerProvider, type ProviderId } from '../providers/types.ts'
-import { describeFailure, isModelUnavailable } from '../providers/unavailable.ts'
+import { isOwnEndpoint, type ProviderId } from '../providers/types.ts'
+import {
+  describeFailure,
+  isModelGated,
+  isModelGone,
+  isModelUnavailable,
+} from '../providers/unavailable.ts'
 import {
   isOutOfBalance,
   noImageMarker,
@@ -33,10 +38,26 @@ export class ModelUnavailableError extends Error {
   override readonly name = 'ModelUnavailableError'
   readonly provider: ProviderId
   readonly modelId: string
-  constructor(provider: ProviderId, modelId: string, failure: string) {
+  /**
+   * Auto leaves the model out from now on: the provider said it is retired or does not exist
+   * (`ProviderDef.isGone`), or, of a model Auto picked, that it waits for the person
+   * (`isGated`).
+   */
+  readonly gone: boolean
+  /** A gated model's refusal as it is shown when no successor takes the call. */
+  readonly otherwise: Error | undefined
+  constructor(
+    provider: ProviderId,
+    modelId: string,
+    failure: string,
+    gone = false,
+    otherwise?: Error,
+  ) {
     super(`The model ${modelId} is not available with this key [provider ${provider} ${failure}].`)
     this.provider = provider
     this.modelId = modelId
+    this.gone = gone
+    this.otherwise = otherwise
   }
 }
 
@@ -101,45 +122,56 @@ export const refusalOf = (provider: ProviderId, err: unknown): ModelRefusal | un
 
 /**
  * The model, watched: a call that fails because the key cannot use the model is reported
- * (`onUnavailable`) and rethrown as `ModelUnavailableError`; a refusal of the balance or the key
+ * (`onUnavailable`, with whether the model is gone for good) and rethrown as
+ * `ModelUnavailableError`; a refusal of the balance or the key
  * is reported (`onRefused`) and goes on as every other provider error; every other outcome
- * passes as it was.
+ * passes as it was. `auto`: a model Auto picked, with a successor to ask for (`withSuccessor`) -
+ * one that waits for the person (`ProviderDef.isGated`) is then left like a gone one.
  */
 export const watchModel = (
   model: LanguageModel,
   provider: ProviderId,
   modelId: string,
-  onUnavailable: (modelId: string) => void,
+  onUnavailable: (modelId: string, gone: boolean) => void,
   onRefused?: (refusal: ModelRefusal) => void,
+  auto = false,
 ): LanguageModel => {
+  // Any other provider error: the same error for the SDK (its status and whether it may be
+  // retried), with the provider's text replaced by the marker - the run's error, shown and saved
+  // with the chat, never quotes the provider (`providers/user-error.ts`).
+  const marked = (err: APICallError, carried: boolean): APICallError => {
+    const marker = providerMarker(provider, err)
+    return new APICallError({
+      message: refusedForLength(err)
+        ? `${marker} ${CONTEXT_REFUSED}`
+        : refusedInput(err)
+          ? `${marker} ${INPUT_REFUSED}`
+          : refusedTools(err, carried)
+            ? `${marker} ${TOOLS_REFUSED}`
+            : marker,
+      url: err.url,
+      requestBodyValues: {},
+      ...(err.statusCode !== undefined ? { statusCode: err.statusCode } : {}),
+      // An empty balance is not asked again (Kimi says it with a 429, which the SDK would retry).
+      isRetryable: err.isRetryable && !isOutOfBalance(provider, err),
+    })
+  }
   const seen = (err: unknown, carried: boolean): unknown => {
-    if (isModelUnavailable(provider, err)) {
-      onUnavailable(modelId)
-      return new ModelUnavailableError(provider, modelId, describeFailure(err))
+    const gated = auto && APICallError.isInstance(err) && isModelGated(provider, err)
+    if (gated || isModelUnavailable(provider, err)) {
+      const gone = gated || isModelGone(provider, err)
+      onUnavailable(modelId, gone)
+      return new ModelUnavailableError(
+        provider,
+        modelId,
+        describeFailure(err),
+        gone,
+        gated ? marked(err as APICallError, carried) : undefined,
+      )
     }
     const refusal = refusalOf(provider, err)
     if (refusal) onRefused?.(refusal)
-    // Any other provider error: the same error for the SDK (its status and whether it may be
-    // retried), with the provider's text replaced by the marker - the run's error, shown and saved
-    // with the chat, never quotes the provider (`providers/user-error.ts`).
-    if (APICallError.isInstance(err)) {
-      const marker = providerMarker(provider, err)
-      return new APICallError({
-        message: refusedForLength(err)
-          ? `${marker} ${CONTEXT_REFUSED}`
-          : refusedInput(err)
-            ? `${marker} ${INPUT_REFUSED}`
-            : refusedTools(err, carried)
-              ? `${marker} ${TOOLS_REFUSED}`
-              : marker,
-        url: err.url,
-        requestBodyValues: {},
-        ...(err.statusCode !== undefined ? { statusCode: err.statusCode } : {}),
-        // An empty balance is not asked again (Kimi says it with a 429, which the SDK would retry).
-        isRetryable: err.isRetryable && !isOutOfBalance(provider, err),
-      })
-    }
-    return err
+    return APICallError.isInstance(err) ? marked(err, carried) : err
   }
   const middleware: LanguageModelMiddleware = {
     specificationVersion: 'v4',
@@ -169,15 +201,63 @@ export const watchModel = (
 }
 
 /**
+ * A model Auto picked, with a successor: when its provider says it is gone or gated
+ * (`watchModel`'s `ModelUnavailableError.gone`), the call - and every later one of this model -
+ * goes to the model `next` gives, so the run goes on. With none (`next` gives undefined), the
+ * failure stands - a gated model's in the provider's words. Any other failure passes as it was.
+ */
+export const withSuccessor = (
+  model: LanguageModel,
+  next: (failed: ModelUnavailableError) => Promise<LanguageModel | undefined>,
+): LanguageModel => {
+  // What `wrapLanguageModel` gives: the model as the SDK calls it.
+  type Wrapped = ReturnType<typeof wrapLanguageModel>
+  let asked: Promise<Wrapped | undefined> | undefined
+  let successor: Wrapped | undefined
+  const after = async (err: unknown): Promise<Wrapped> => {
+    if (!(err instanceof ModelUnavailableError) || !err.gone) throw err
+    // Asked once: calls that failed together share the answer.
+    asked ??= next(err).then(
+      (m) => m as Wrapped | undefined,
+      () => undefined,
+    )
+    successor = await asked
+    if (!successor) throw err.otherwise ?? err
+    return successor
+  }
+  const middleware: LanguageModelMiddleware = {
+    specificationVersion: 'v4',
+    wrapGenerate: async ({ doGenerate, params }) => {
+      if (successor) return successor.doGenerate(params)
+      try {
+        return await doGenerate()
+      } catch (err) {
+        return (await after(err)).doGenerate(params)
+      }
+    },
+    wrapStream: async ({ doStream, params }) => {
+      if (successor) return successor.doStream(params)
+      try {
+        return await doStream()
+      } catch (err) {
+        return (await after(err)).doStream(params)
+      }
+    },
+  }
+  return wrapLanguageModel({ model: model as Model, middleware })
+}
+
+/**
  * Models whose reasoning comes inline in their text: a model on this device (Qwen3, Qwen3.5,
- * DeepSeek-R1 distills write `<think>…</think>`) and the person's own servers (llama.cpp, LM
- * Studio, vLLM pass the tags through unless told to split them). Their thoughts become reasoning
+ * DeepSeek-R1 distills write `<think>…</think>`), the person's own servers (llama.cpp, LM
+ * Studio, vLLM pass the tags through unless told to split them) and their gateway (open models on
+ * Workers AI). Their thoughts become reasoning
  * - the thoughts the chat shows where they are shown, never the answer - and a block cut off before
  * its end (the output cap) stays reasoning to the end (the AI SDK's middleware; the core strips
  * what is left of one from a non-streamed answer too). A cloud provider sends reasoning apart.
  */
 export const inlineReasoning = (provider: ProviderId): boolean =>
-  provider === 'webllm' || isServerProvider(provider)
+  provider === 'webllm' || isOwnEndpoint(provider)
 
 /** `<think>` blocks as reasoning (the AI SDK's `extractReasoningMiddleware`). */
 export const thinkTags = (): LanguageModelMiddleware =>

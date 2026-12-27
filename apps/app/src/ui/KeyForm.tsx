@@ -2,7 +2,6 @@ import { Fragment, useEffect, useId, useState, type FormEvent } from 'react'
 import { useI18n } from '../i18n/react.tsx'
 import { asProviderError, type ProviderError } from '../providers/errors.ts'
 import { toUserError } from '../providers/user-error.ts'
-import { checkLocalUrl } from '../providers/local-url.ts'
 import { PROVIDERS, listModels } from '../providers/registry.ts'
 import {
   serverIdOf,
@@ -148,10 +147,8 @@ export const KeyForm = ({
       const listing = server?.test
         ? await server.test(credential)
         : await listModels(provider, credential)
-      // The address as the app will use it (a pasted endpoint is cut to its base, no path → /v1).
-      const checked = checkLocalUrl(credential.baseUrl ?? '')
       setTested({
-        url: checked.ok ? checked.url : (credential.baseUrl ?? ''),
+        url: def.form?.shownAddress(credential) ?? '',
         names: listing.models.filter((m) => !m.image).map((m) => m.label),
         // The models that make pictures (the local server's: found by their id, or named).
         images: listing.models.filter((m) => m.image).map((m) => m.label),
@@ -263,6 +260,8 @@ export const KeyForm = ({
       })}
       {def.form?.help === 'local' ? (
         <LocalServerHelp more={def.keyUrl} />
+      ) : def.form?.help === 'gateway' ? (
+        <GatewayHelp docs={def.keyUrl} />
       ) : (
         <p className="hint">
           <a href={def.keyUrl} target="_blank" rel="noopener noreferrer">
@@ -270,7 +269,7 @@ export const KeyForm = ({
           </a>
         </p>
       )}
-      <p className="hint">{t(def.form?.help === 'local' ? 'local.note' : 'key.note')}</p>
+      <p className="hint">{t(def.form ? 'local.note' : 'key.note')}</p>
       {error && <ErrorText error={error} />}
       {tested && (
         <p className="note keyform__tested" role="status">
@@ -405,6 +404,25 @@ const HeadersField = ({
       <p className="hint">{t('key.headersHint')}</p>
       {editing && rows.length > 0 && <p className="hint">{t('srv.keepSecret')}</p>}
     </fieldset>
+  )
+}
+
+/**
+ * Which address of a Cloudflare AI Gateway a page can call: one on the person's own domain that
+ * allows this site - never Cloudflare's own host.
+ */
+const GatewayHelp = ({ docs }: { docs: string }) => {
+  const { t } = useI18n()
+  const origin = typeof location === 'undefined' ? 'https://agent.dudko.dev' : location.origin
+  return (
+    <div data-testid="gateway-help">
+      <p className="hint">{t('cfg.help', { origin })}</p>
+      <p className="hint">
+        <a href={docs} target="_blank" rel="noopener noreferrer">
+          {t('cfg.docs')} ↗
+        </a>
+      </p>
+    </div>
   )
 }
 

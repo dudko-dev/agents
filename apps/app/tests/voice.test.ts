@@ -113,13 +113,13 @@ const assertOwnKeyOnly = (sent: Sent[], provider: 'google' | 'openai', host: str
 }
 
 describe('who can: transcription and speech where the AI SDK has the model and a browser is answered', () => {
-  test('Google and OpenAI transcribe and speak, OpenRouter transcribes; the others do not (no audio API, or none a page may call)', () => {
+  test('Google and OpenAI transcribe and speak, OpenRouter and the gateway transcribe; the others do not (no audio API, or none a page may call)', () => {
     const able = PROVIDER_ORDER.filter(canTranscribe)
-    assert.deepEqual(able, ['google', 'openai', 'openrouter'])
+    assert.deepEqual(able, ['google', 'openai', 'openrouter', 'cloudflare-gateway'])
     assert.deepEqual(
       PROVIDER_ORDER.filter((p) => canSpeak(p)),
       ['google', 'openai'],
-      'the local server only with a listed speech model',
+      'the local server and the gateway only with a listed speech model',
     )
     for (const p of ['anthropic', 'deepseek', 'kimi', 'qwen'] as const) {
       assert.equal(PROVIDERS[p].capabilities.transcription, undefined, p)

@@ -7,7 +7,7 @@ app, below) and no account: open the page, connect a provider with your own key 
 a model of your own - and ask.
 
 - **Bring your own key**: Google AI, Anthropic, OpenAI, OpenRouter, DeepSeek, Qwen (Alibaba
-  Cloud Model Studio) or Kimi (Moonshot AI).
+  Cloud Model Studio), Kimi (Moonshot AI) or your [Cloudflare AI Gateway](#cloudflare-ai-gateway).
   Every call goes from the page straight to the provider; keys are kept encrypted in the
   browser (the core's vault) and are never sent anywhere else. Qwen and Kimi keys are made per
   region, so their key form asks for it: Qwen - International (Singapore,
@@ -115,7 +115,7 @@ a model of your own - and ask.
 1. Open https://agent.dudko.dev/app/. To keep it as an app, install it from the browser's menu
    (it opens offline; answers need the network).
 2. **Choose a provider**: Google (Gemini - there is a free tier), Anthropic, OpenAI, OpenRouter,
-   DeepSeek, Qwen or Kimi with your own API key, **Your server** - one or several of
+   DeepSeek, Qwen or Kimi with your own API key, your **Cloudflare AI Gateway**, **Your server** - one or several of
    your own (Ollama, LM Studio, llama.cpp, vLLM - usually no key), or **Chat on this device**. A key is encrypted, kept on this
    device and sent only to that provider. More providers later in Settings.
 3. Ask. The model chip under the message box switches the model; Settings has images, voice,
@@ -1158,7 +1158,9 @@ can be any model of any connected provider:
 - A role whose provider fails - "not available to this key", no balance, the key refused - is
   said under the answer, per role and provider, with the way to Models. Nothing is replaced or
   retried by the app (the core's escalation may still finish a light step on the Smart model, and
-  the notice says what failed).
+  the notice says what failed). One exception: a model Automatic picked on a
+  [Cloudflare AI Gateway](#cloudflare-ai-gateway) that is retired, does not exist or asks for
+  its licence to be accepted is left for the next pick.
 
 ## Decisions
 
@@ -1290,6 +1292,60 @@ agents** instead of a plan of steps. Type `/orchestrate` and the task after it:
   tools or runs again in a review loop -, and one to write the answer from what the nodes found. Bounded: at most 16 nodes, each run at most 3 times, 48 node runs in all; every node
   gets a share of what is left of the answer's budget, and its tokens count in the answer's usage.
   For one question or one piece of work, a usual message is cheaper and as good.
+
+## Cloudflare AI Gateway
+
+A provider of its own, beside "Your server (OpenAI-compatible)", which is for any other server and
+does not change. A gateway's OpenAI-compatible endpoint (`/compat`) answers chat and embeddings
+only; pictures, speech and speech to text go to its Workers AI route.
+
+| What | Where it is sent |
+| --- | --- |
+| Models, chat, embeddings | `<gateway>/compat/models`, `/compat/chat/completions`, `/compat/embeddings` |
+| Pictures | `<gateway>/workers-ai/<model>`, `{ "prompt" }` (FLUX.1 schnell: `"steps": 4` too) |
+| Read aloud | `<gateway>/workers-ai/@cf/deepgram/aura-*`, `{ "text" }` |
+| Voice messages and dictation | `<gateway>/workers-ai/@cf/openai/whisper-large-v3-turbo`, `{ "audio": base64 }` |
+
+The connect form has named fields; nobody types a header name:
+
+- **Gateway address** - your gateway's base, with or without `/compat`. A browser cannot call
+  `gateway.ai.cloudflare.com` itself (its preflight answers 401 with no CORS headers, seen on
+  2026-12-26): use a gateway on a domain of your own that allows the page's origin.
+- **Gateway token** (optional) - for an Authenticated Gateway, sent as
+  `cf-aig-authorization: Bearer <token>`.
+- **Cloudflare Access: Client ID and Client Secret** (optional, both or neither) - sent as
+  `CF-Access-Client-Id` and `CF-Access-Client-Secret`.
+- **Picture model** (optional) - a Workers AI id typed by hand: the gateway's list names no
+  picture model. A few known ones are offered anyway.
+
+All of them are kept encrypted like a key, sent to that address only and cut out of error texts.
+There is no field for a provider's own key: keys are stored on the gateway (or billed by it), and
+the app sends no `Authorization` header. A long list of models is chosen from first, as on your
+own server. An answer's length is capped by the app's output ceiling: Workers AI cuts an answer at
+256 tokens when no limit is sent. The window of a model is not in the list and is assumed. To
+change the address or a secret, remove the provider and connect it again. The Flutter app has no
+such provider yet.
+
+The list names models that cannot be called, and the app deals with them (seen on a gateway,
+2026-12):
+
+- `workers-ai/` ids without the `@` of a Workers AI model (`workers-ai/bge-m3`,
+  `workers-ai/llama-…`) answer 400, code 5007 "No such model": they are left out of the list and of
+  the number it says.
+- Retired models stay listed and answer 410, code 5028. Some ask for their licence to be accepted
+  first: 403, code 5016 "Model Agreement", with the prompt `agree` as the way to accept. **The app
+  never sends it** - accepting a licence is yours to do.
+- When a model that **Automatic** picked answers any of these (410, 5007, 5028, 5016), the same
+  call goes to the role's next pick, then the next, until one answers; the run goes on. The app
+  remembers the model on this device: Automatic leaves it out from then on, and Settings → Models
+  shows the new pick. Removing the provider forgets it - after you have accepted a licence, pick
+  that model yourself, or connect the gateway again. A model **you** picked is never replaced: its
+  refusal is said in the chat.
+
+A Workers AI model takes a message as a string only, so the app sends text that way. A picture
+attached to a model that reads none is refused by the gateway, and the answer says its sentence.
+
+This is not the "Cloudflare" provider below, which called Cloudflare's own endpoints.
 
 ## A provider that was removed (what happens to its data)
 

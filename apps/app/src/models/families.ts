@@ -490,6 +490,28 @@ export const openrouterClass = (id: string): Found | undefined => {
   return name ? OPENROUTER_VENDORS[vendor]?.(name) : undefined
 }
 
+/** A Cloudflare AI Gateway's names for vendors the family tables know under another. */
+const GATEWAY_VENDORS: Record<string, string> = {
+  'google-ai-studio': 'google',
+  grok: 'x-ai',
+  mistral: 'mistralai',
+}
+
+/**
+ * A Cloudflare AI Gateway's ids (`/compat/models`), `<provider>/<model>`: a known vendor's model
+ * goes onto its family table as OpenRouter's do; a Workers AI model, and any other, is placed by
+ * the size its id names, as on the person's own server.
+ */
+export const gatewayClass = (id: string): Found => {
+  const slash = id.indexOf('/')
+  const vendor = id.slice(0, slash)
+  const found =
+    slash > 0
+      ? openrouterClass(`${GATEWAY_VENDORS[vendor] ?? vendor}/${id.slice(slash + 1)}`)
+      : undefined
+  return found ?? localClass(id)
+}
+
 /** A model in no family the app knows: ranked by price (`tiers.ts`). */
 export const unclassified = (model: ModelInfo): Classified => ({
   model,

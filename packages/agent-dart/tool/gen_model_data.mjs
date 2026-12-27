@@ -61,6 +61,8 @@ const deviceHelper = await import(pathToFileURL(join(app, 'tests', 'helpers', 'd
 
 const { FAMILY_DATA, DEFAULT_WINDOW } = families
 const { RANK_DATA } = rank
+// The web app's providers the Dart port does not have yet: its data says nothing of them.
+const ported = (id) => id !== 'cloudflare-gateway'
 
 /** The one rename: the app's on-device provider is the Dart core's `device`. */
 const DEVICE = { webllm: 'device' }
@@ -178,7 +180,7 @@ out(
     .map(([k, [q, c]]) => `${dartStr(k)}: (${assertInt(q)}, ${assertInt(c)})`)
     .join(', ')}};`,
 )
-out(`const rankResellers = ${strList(RANK_DATA.resellers.map(toDart))};`)
+out(`const rankResellers = ${strList(RANK_DATA.resellers.filter(ported).map(toDart))};`)
 out(`const rankOwnKinds = ${strList(RANK_DATA.own.kinds.map(toDart))};`)
 out(`const rankOwnQuality = ${assertInt(RANK_DATA.own.quality)};`)
 out(`const rankOwnCost = ${assertInt(RANK_DATA.own.cost)};`)
@@ -189,7 +191,7 @@ out()
 
 // providers/types.ts
 out('// ── providers/types.ts ──')
-out(`const providerKinds = ${strList(types.PROVIDER_KINDS.map(toDart))};`)
+out(`const providerKinds = ${strList(types.PROVIDER_KINDS.filter(ported).map(toDart))};`)
 out(`const onDeviceProviders = ${strList(types.ON_DEVICE_PROVIDERS.map(toDart))};`)
 out(`final serverIdPattern = ${dartRe(types.SERVER_ID)};`)
 out()

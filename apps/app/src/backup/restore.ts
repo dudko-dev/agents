@@ -402,8 +402,11 @@ export const restoreBackup = async (
         const models = s.models ?? settings.servers.find((b) => b.id === s.id)?.models
         return models ? { ...s, models } : s
       }
+      // The gateway's choice of models likewise: the one made here stays.
+      const modelUse = { ...settings.modelUse, ...before.modelUse }
       target.settings.write({
         ...settings,
+        ...(Object.keys(modelUse).length ? { modelUse } : {}),
         servers: [
           ...before.servers.map(restored),
           ...settings.servers.filter((s) => !before.servers.some((b) => b.id === s.id)),

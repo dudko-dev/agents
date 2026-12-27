@@ -14,6 +14,8 @@ const nl: Catalog = {
   'prov.deepseek': 'DeepSeek-modellen.',
   'prov.qwen': 'Qwen-modellen van Alibaba Cloud.',
   'prov.kimi': 'Kimi-modellen van Moonshot AI.',
+  'prov.cloudflareGateway':
+    'Uw Cloudflare AI Gateway: de modellen van veel aanbieders achter één adres, plus afbeeldingen en spraak van Workers AI.',
   'prov.local':
     'Je eigen OpenAI-compatibele servers - Ollama, LM Studio, llama.cpp, vLLM, LocalAI, een gateway: één of meer, voor chat, afbeeldingen of spraak. Meestal zonder sleutel; op deze computer verlaat niets de computer.',
   'prov.localName': 'Je server (OpenAI-compatibel)',
@@ -72,6 +74,24 @@ const nl: Catalog = {
   'key.headers': 'Extra headers (optioneel)',
   'key.headersHint':
     'Alleen naar het adres van deze server gestuurd - bijvoorbeeld CF-Access-Client-Id en CF-Access-Client-Secret voor een gateway achter Cloudflare Access. Zo’n gateway moet in zijn CORS-instellingen ook de herkomst van deze site toestaan.',
+  'cfg.address': 'Adres van de gateway',
+  'cfg.addressHint':
+    'Het adres van uw gateway op uw eigen domein, bijvoorbeeld https://ai.example.com - met of zonder /compat.',
+  'cfg.token': 'Gatewaytoken (optioneel)',
+  'cfg.tokenHint':
+    'Alleen voor een gateway met authenticatie: AI Gateway → uw gateway → Settings → Authenticated Gateway → Create token. Wordt verstuurd als cf-aig-authorization.',
+  'cfg.accessId': 'Cloudflare Access: Client ID (optioneel)',
+  'cfg.accessIdHint':
+    'Alleen voor een gateway achter Cloudflare Access: Zero Trust → Access controls → Service credentials → Service Tokens.',
+  'cfg.accessSecret': 'Cloudflare Access: Client Secret (optioneel)',
+  'cfg.accessSecretHint':
+    'Wordt één keer getoond, bij het aanmaken van het servicetoken. Vul beide Access-velden in, of geen van beide.',
+  'cfg.imageModel': 'Afbeeldingsmodel (optioneel)',
+  'cfg.imageModelHint':
+    'De ID van een Workers AI-model, bijvoorbeeld @cf/black-forest-labs/flux-1-schnell. De lijst van de gateway noemt geen afbeeldingsmodellen, daarom worden enkele bekende toch aangeboden.',
+  'cfg.help':
+    'Gebruik een gateway op uw eigen domein (AI Gateway → uw gateway → Domains) die {origin} toelaat. Een browser kan gateway.ai.cloudflare.com niet aanroepen: die laat een andere site de antwoorden niet lezen.',
+  'cfg.docs': 'Documentatie van Cloudflare AI Gateway',
   'region.international': 'Internationaal',
   'region.singapore': 'Internationaal (Singapore)',
   'region.china': 'China',
@@ -147,6 +167,20 @@ const nl: Catalog = {
   'err.localWindow': 'Het contextvenster is een aantal tokens, vanaf 2.048.',
   'err.localNoModels':
     'De server antwoordt, maar noemt geen bruikbaar model - geen chat-, beeld- of spraakmodel. Laad er eerst een (bijvoorbeeld ollama pull llama3.2).',
+  'err.cfAccessPair':
+    'Cloudflare Access heeft zowel de Client ID als de Client Secret nodig. Vul beide in of laat beide leeg.',
+  'err.cfHost':
+    'Een browser kan gateway.ai.cloudflare.com niet aanroepen: die laat {origin} de antwoorden niet lezen (CORS). Gebruik een gateway op uw eigen domein (AI Gateway → uw gateway → Domains).',
+  'err.cfCors':
+    'De gateway op {url} antwoordde, maar weigerde deze pagina (CORS). Hij moet {origin} toelaten. Staat hij achter Cloudflare Access, controleer dan ook de Client ID en de Client Secret.',
+  'err.cfUnreachable':
+    'Niets antwoordde op {url}. Controleer het adres van de gateway en uw verbinding.',
+  'err.cfRefused':
+    'De gateway weigerde de toegang ({status}). Controleer het gatewaytoken en de Client ID en Client Secret van Cloudflare Access.',
+  'err.cfUrlInvalid':
+    'Dit is geen adres van een gateway. Voer er een in zoals https://ai.example.com.',
+  'err.cfModel':
+    'Het afbeeldingsmodel is een Workers AI-ID, zoals @cf/black-forest-labs/flux-1-schnell.',
   'err.localHeader':
     'Deze header kan niet worden verstuurd: {name}. Gebruik een eenvoudige naam (letters, cijfers, streepjes) die de browser toestaat, met een waarde op één regel.',
   'err.serverSaid': '{server} antwoordde met een fout ({status}): “{message}”',
@@ -225,6 +259,7 @@ const nl: Catalog = {
   'use.other': 'Zonder groep',
   'use.count': '{used} van {total}',
   'use.named': 'Ingesteld in de instellingen van de server',
+  'use.pinned': 'Altijd in gebruik: voor afbeeldingen en spraak',
   'unavail.message': '{model} ({tier}) is niet beschikbaar met deze sleutel.',
   'unavail.noBalance': '{model} ({tier}): het saldo van het {provider}-account is op.',
   'unavail.refused': '{model} ({tier}): {provider} accepteerde de sleutel niet.',
@@ -331,13 +366,15 @@ const nl: Catalog = {
     'De assistent kan afbeeldingen maken met een afbeeldingsmodel van een verbonden aanbieder (elke afbeelding wordt betaald met je sleutel), van je eigen server of op dit apparaat.',
   'img.leadServer':
     'De assistent maakt afbeeldingen met een afbeeldingsmodel van je server, {server}. Het draait daar: geen aanbieder rekent iets af op een sleutel van jou.',
+  'img.leadGateway':
+    'De assistent maakt afbeeldingen met een afbeeldingsmodel van Workers AI via uw Cloudflare AI Gateway. Cloudflare brengt ze op uw account in rekening.',
   'img.leadDevice':
     'De assistent maakt afbeeldingen met {model} op dit apparaat. Het draait hier: gratis, en offline zodra het model is gedownload.',
   'img.off': 'Uit',
   'img.model': 'Afbeeldingsmodel',
   'img.auto': 'Automatisch: {model}',
   'img.none':
-    'Geen van de verbonden aanbieders kan hier afbeeldingen maken. Google AI, OpenAI en OpenRouter kunnen dat wel.',
+    'Geen van de verbonden aanbieders kan hier afbeeldingen maken. Google AI, OpenAI, OpenRouter en Cloudflare AI Gateway kunnen dat wel.',
   'img.noModel': 'Deze sleutel van {provider} heeft geen afbeeldingsmodel.',
   'img.pictures': 'Als ik om een afbeelding vraag',
   'img.picturesAsk': 'Vraag het mij',
@@ -347,6 +384,8 @@ const nl: Catalog = {
     '‘Vraag het mij’: één keer per chat vraagt de assistent of hij een afbeelding moet genereren (dat gebruikt het afbeeldingsquotum van deze sleutel) of tekenen als SVG.',
   'img.picturesNoteServer':
     '‘Vraag het mij’: één keer per chat vraagt de assistent of hij een afbeelding moet genereren (je server maakt die) of tekenen als SVG.',
+  'img.picturesNoteGateway':
+    'Vraag het mij: één keer per chat vraagt de assistent of hij een afbeelding moet genereren (uw gateway maakt die, Cloudflare rekent af) of als SVG moet tekenen.',
   'img.picturesNoteDevice':
     '‘Vraag het mij’: één keer per chat vraagt de assistent of hij een afbeelding moet genereren (gemaakt op dit apparaat, gratis) of tekenen als SVG.',
   'img.deviceNote':
@@ -405,7 +444,7 @@ const nl: Catalog = {
   'voice.lead': 'Spreek in plaats van te typen, en luister naar de antwoorden.',
   'voice.stt': 'Spraak naar tekst',
   'voice.sttNone':
-    'Geen van uw aanbieders zet hier spraak om in tekst (Google, OpenAI en OpenRouter wel).',
+    'Geen van uw aanbieders zet hier spraak om in tekst (Google, OpenAI, OpenRouter en Cloudflare AI Gateway wel).',
   'voice.sttModel': 'Spraak-naar-tekstmodel',
   'voice.sttSends':
     'Een opname gaat met uw sleutel naar {provider}, alleen als u de microfoon gebruikt. Hij blijft niet op dit apparaat, tenzij u hem als spraakbericht verstuurt.',
@@ -445,6 +484,14 @@ const nl: Catalog = {
     'De tekst van het antwoord gaat met uw sleutel naar {provider}, elke keer dat u op Luisteren drukt.',
   'voice.readSendsServer':
     'De tekst van het antwoord gaat naar uw server, {provider}, elke keer dat u op Luisteren drukt.',
+  'voice.readSendsGateway':
+    'De tekst van het antwoord gaat via uw Cloudflare AI Gateway, elke keer dat u op Luisteren drukt.',
+  'voice.sttSendsGateway':
+    'Een opname gaat via uw Cloudflare AI Gateway, alleen wanneer u de microfoon gebruikt. Ze wordt niet op dit apparaat bewaard, tenzij u ze als spraakbericht verstuurt.',
+  'voice.sttCostCloudflare':
+    'Workers AI rekent per minuut audio: ongeveer $0.0005 (whisper-large-v3-turbo).',
+  'voice.ttsCostCloudflare':
+    'Workers AI rekent per gelezen tekst: $0.015 (aura-1) of $0.030 (aura-2) per duizend tekens.',
   'voice.ttsModel': 'Tekst-naar-spraakmodel',
   'voice.ttsCostOpenai':
     'OpenAI rekent de voorgelezen tekst af: ongeveer $0.015 per minuut (gpt-4o-mini-tts), $15 per miljoen tekens (tts-1).',

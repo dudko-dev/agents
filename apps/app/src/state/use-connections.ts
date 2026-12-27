@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { ProviderError } from '../providers/errors.ts'
 import { PROVIDERS, listModels } from '../providers/registry.ts'
 import {
+  isGatewayProvider,
   isServerProvider,
   serverIdOf,
   type Credential,
@@ -119,6 +120,12 @@ export const useConnections = () => {
     await modelsStore.forget(provider)
     // A local provider's models go with it (gigabytes on the device).
     await PROVIDERS[provider].forget?.()
+    // The gateway's choice of models goes with it, as a server's goes with its entry.
+    if (isGatewayProvider(provider))
+      updateSettings((stored) => {
+        const { [provider]: _removed, ...rest } = stored.modelUse ?? {}
+        return { modelUse: Object.keys(rest).length ? rest : undefined }
+      })
     if (isServerProvider(provider)) {
       const id = serverIdOf(provider)
       updateSettings((stored) => ({

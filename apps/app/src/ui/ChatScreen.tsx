@@ -96,7 +96,12 @@ import { historyFits, knownRunWindow, knownWindow } from '../agent/fit-history.t
 import type { TuneFocus } from '../nav.ts'
 import type { useFitHistory } from '../agent/use-fit-history.ts'
 import { unwrittenClaims, writtenPaths } from '../agent/unwritten-claim.ts'
-import { isServerProvider, type ModelInfo, type ProviderId } from '../providers/types.ts'
+import {
+  isOwnEndpoint,
+  isServerProvider,
+  type ModelInfo,
+  type ProviderId,
+} from '../providers/types.ts'
 import { formatTokens, type Translate } from '../i18n/format.ts'
 import { runWindow } from '../models/tiers.ts'
 import type { useInstall } from '../pwa/use-install.ts'
@@ -206,7 +211,7 @@ const runContextOf = (
     model: model.label,
     ...(window ? { window } : {}),
     ...(model.windowAssumed ? { windowAssumed: true } : {}),
-    ...(isServerProvider(provider) ? { server: PROVIDERS[provider].label } : {}),
+    ...(isOwnEndpoint(provider) ? { server: PROVIDERS[provider].label } : {}),
     overhead,
   }
 }

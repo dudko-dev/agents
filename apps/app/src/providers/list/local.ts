@@ -30,7 +30,7 @@ import { id, name, tokens } from './common.ts'
  * A model that does not fit is left out; a page with no list at all is `bad-response`.
  */
 const Window = tokens.optional()
-const Model = z.object({
+export const ListedModel = z.object({
   id: id.optional(),
   name: name.optional(),
   model: id.optional(),
@@ -47,12 +47,12 @@ const Model = z.object({
     .catch(undefined),
   type: z.string().max(32).optional().catch(undefined),
 })
-type RawModel = z.infer<typeof Model>
+export type RawModel = z.infer<typeof ListedModel>
 
 /** At most this many models are kept (a server that lists more is not a person's own). */
 export const MAX_LOCAL_MODELS = 5000
 
-const itemsOf = (body: unknown): unknown[] => {
+export const itemsOf = (body: unknown): unknown[] => {
   if (Array.isArray(body)) return body
   if (body && typeof body === 'object') {
     const o = body as Record<string, unknown>
@@ -63,19 +63,19 @@ const itemsOf = (body: unknown): unknown[] => {
 }
 
 /** A listing's own word that the model takes no tools (`supported_parameters` without `tools`). */
-const saysNoTools = (m: RawModel): boolean =>
+export const saysNoTools = (m: RawModel): boolean =>
   m.supported_parameters !== undefined &&
   m.supported_parameters.length > 0 &&
   !m.supported_parameters.includes('tools')
 
 /** A listing's own word that the model does not chat: a `type` of embeddings, or no text out. */
-const saysNonChat = (m: RawModel): boolean =>
+export const saysNonChat = (m: RawModel): boolean =>
   /^(embeddings?|rerank|tts|stt|asr|image|audio)$/i.test(m.type ?? '') ||
   (m.architecture?.output_modalities !== undefined &&
     m.architecture.output_modalities.length > 0 &&
     !m.architecture.output_modalities.includes('text'))
 
-const windowOf = (m: RawModel): number | undefined =>
+export const windowOf = (m: RawModel): number | undefined =>
   m.max_model_len ?? m.context_length ?? m.context_window ?? m.max_context_length ?? undefined
 
 /**
@@ -100,7 +100,7 @@ export const parseLocalModels = (body: unknown, credential: Credential = {}): Mo
     ? { image: true, imageEdits: true }
     : { image: true }
   for (const raw of itemsOf(body)) {
-    const one = Model.safeParse(raw)
+    const one = ListedModel.safeParse(raw)
     if (!one.success) continue
     const m = one.data
     const modelId = m.id ?? m.model ?? m.name

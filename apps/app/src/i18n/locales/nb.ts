@@ -14,6 +14,8 @@ const nb: Catalog = {
   'prov.deepseek': 'DeepSeek-modeller.',
   'prov.qwen': 'Qwen-modeller fra Alibaba Cloud.',
   'prov.kimi': 'Kimi-modeller fra Moonshot AI.',
+  'prov.cloudflareGateway':
+    'Din Cloudflare AI Gateway: modeller fra mange leverandører bak én adresse, pluss bilder og tale fra Workers AI.',
   'prov.local':
     'Dine egne OpenAI-kompatible servere - Ollama, LM Studio, llama.cpp, vLLM, LocalAI, en gateway: én eller flere, for chat, bilder eller tale. Vanligvis uten nøkkel; på denne datamaskinen forlater ingenting maskinen.',
   'prov.localName': 'Din server (OpenAI-kompatibel)',
@@ -73,6 +75,24 @@ const nb: Catalog = {
   'key.headers': 'Ekstra hoder (valgfritt)',
   'key.headersHint':
     'Sendes bare til adressen til denne serveren - for eksempel CF-Access-Client-Id og CF-Access-Client-Secret for en gateway bak Cloudflare Access. En slik gateway må også tillate dette nettstedets opprinnelse i CORS-innstillingene.',
+  'cfg.address': 'Adressen til gatewayen',
+  'cfg.addressHint':
+    'Adressen til gatewayen din på ditt eget domene, for eksempel https://ai.example.com - med eller uten /compat.',
+  'cfg.token': 'Gateway-token (valgfritt)',
+  'cfg.tokenHint':
+    'Bare for en gateway med autentisering: AI Gateway → gatewayen din → Settings → Authenticated Gateway → Create token. Sendes som cf-aig-authorization.',
+  'cfg.accessId': 'Cloudflare Access: Client ID (valgfritt)',
+  'cfg.accessIdHint':
+    'Bare for en gateway bak Cloudflare Access: Zero Trust → Access controls → Service credentials → Service Tokens.',
+  'cfg.accessSecret': 'Cloudflare Access: Client Secret (valgfritt)',
+  'cfg.accessSecretHint':
+    'Vises én gang, når tjenestetokenet opprettes. Fyll ut begge Access-feltene eller ingen av dem.',
+  'cfg.imageModel': 'Bildemodell (valgfritt)',
+  'cfg.imageModelHint':
+    'ID-en til en Workers AI-modell, for eksempel @cf/black-forest-labs/flux-1-schnell. Listen fra gatewayen nevner ingen bildemodeller, så noen få kjente tilbys likevel.',
+  'cfg.help':
+    'Bruk en gateway på ditt eget domene (AI Gateway → gatewayen din → Domains) som tillater {origin}. En nettleser kan ikke kalle gateway.ai.cloudflare.com: den lar ikke et annet nettsted lese svarene sine.',
+  'cfg.docs': 'Dokumentasjon for Cloudflare AI Gateway',
   'region.international': 'Internasjonal',
   'region.singapore': 'Internasjonal (Singapore)',
   'region.china': 'Kina',
@@ -149,6 +169,20 @@ const nb: Catalog = {
   'err.localWindow': 'Kontekstvinduet er et antall tokens, fra 2 048 og oppover.',
   'err.localNoModels':
     'Serveren svarer, men viser ingen brukbar modell - verken for chat, bilder eller tale. Last inn en først (for eksempel ollama pull llama3.2).',
+  'err.cfAccessPair':
+    'Cloudflare Access trenger både Client ID og Client Secret. Fyll ut begge, eller la begge stå tomme.',
+  'err.cfHost':
+    'En nettleser kan ikke kalle gateway.ai.cloudflare.com: den lar ikke {origin} lese svarene sine (CORS). Bruk en gateway på ditt eget domene (AI Gateway → gatewayen din → Domains).',
+  'err.cfCors':
+    'Gatewayen på {url} svarte, men avviste denne siden (CORS). Den må tillate {origin}. Ligger den bak Cloudflare Access, så sjekk også Client ID og Client Secret.',
+  'err.cfUnreachable':
+    'Ingenting svarte på {url}. Sjekk adressen til gatewayen og tilkoblingen din.',
+  'err.cfRefused':
+    'Gatewayen nektet tilgang ({status}). Sjekk gateway-tokenet samt Client ID og Client Secret for Cloudflare Access.',
+  'err.cfUrlInvalid':
+    'Dette er ikke adressen til en gateway. Skriv inn en som https://ai.example.com.',
+  'err.cfModel':
+    'Bildemodellen er en Workers AI-ID, for eksempel @cf/black-forest-labs/flux-1-schnell.',
   'err.localHeader':
     'Dette hodet kan ikke sendes: {name}. Bruk et enkelt navn (bokstaver, sifre, bindestreker) som nettleseren tillater, med en verdi på én linje.',
   'err.serverSaid': '{server} svarte med en feil ({status}): «{message}»',
@@ -226,6 +260,7 @@ const nb: Catalog = {
   'use.other': 'Uten gruppe',
   'use.count': '{used} av {total}',
   'use.named': 'Angitt i serverens innstillinger',
+  'use.pinned': 'Alltid i bruk: for bilder og tale',
   'unavail.message': '{model} ({tier}) er ikke tilgjengelig med denne nøkkelen.',
   'unavail.noBalance': '{model} ({tier}): saldoen på {provider}-kontoen er brukt opp.',
   'unavail.refused': '{model} ({tier}): {provider} godtok ikke nøkkelen.',
@@ -329,13 +364,15 @@ const nb: Catalog = {
     'Assistenten kan lage bilder med en bildemodell fra en tilkoblet leverandør (hvert bilde betales med nøkkelen din), fra din egen server eller på denne enheten.',
   'img.leadServer':
     'Assistenten lager bilder med en bildemodell på serveren din, {server}. Den kjører der: ingen leverandør fakturerer en nøkkel du har for det.',
+  'img.leadGateway':
+    'Assistenten lager bilder med en bildemodell fra Workers AI gjennom din Cloudflare AI Gateway. Cloudflare fakturerer kontoen din for det.',
   'img.leadDevice':
     'Assistenten lager bilder med {model} på denne enheten. Den kjører her: gratis, og uten nett når modellen er lastet ned.',
   'img.off': 'Av',
   'img.model': 'Bildemodell',
   'img.auto': 'Automatisk: {model}',
   'img.none':
-    'Ingen av de tilkoblede leverandørene kan lage bilder her. Google AI, OpenAI og OpenRouter kan.',
+    'Ingen av de tilkoblede leverandørene kan lage bilder her. Google AI, OpenAI, OpenRouter og Cloudflare AI Gateway kan.',
   'img.noModel': 'Denne {provider}-nøkkelen har ingen bildemodell.',
   'img.pictures': 'Når jeg ber om et bilde',
   'img.picturesAsk': 'Spør meg',
@@ -345,6 +382,8 @@ const nb: Catalog = {
     '«Spør meg»: én gang per chat spør assistenten om den skal generere et bilde (det bruker bildekvoten til denne nøkkelen) eller tegne det som SVG.',
   'img.picturesNoteServer':
     '«Spør meg»: én gang per chat spør assistenten om den skal generere et bilde (serveren din lager det) eller tegne det som SVG.',
+  'img.picturesNoteGateway':
+    'Spør meg: én gang per chat spør assistenten om den skal generere et bilde (gatewayen din lager det, Cloudflare fakturerer) eller tegne det som SVG.',
   'img.picturesNoteDevice':
     '«Spør meg»: én gang per chat spør assistenten om den skal generere et bilde (lages på denne enheten, gratis) eller tegne det som SVG.',
   'img.deviceNote':
@@ -400,7 +439,7 @@ const nb: Catalog = {
   'voice.lead': 'Snakk i stedet for å skrive, og lytt til svarene.',
   'voice.stt': 'Tale til tekst',
   'voice.sttNone':
-    'Ingen av leverandørene dine gjør tale om til tekst her (Google, OpenAI og OpenRouter gjør det).',
+    'Ingen av leverandørene dine gjør tale om til tekst her (Google, OpenAI, OpenRouter og Cloudflare AI Gateway gjør det).',
   'voice.sttModel': 'Tale-til-tekst-modell',
   'voice.sttSends':
     'Et opptak går til {provider} med nøkkelen din, bare når du bruker mikrofonen. Det lagres ikke på enheten med mindre du sender det som en talemelding.',
@@ -439,6 +478,14 @@ const nb: Catalog = {
   'voice.readSends': 'Svarteksten går til {provider} med nøkkelen din hver gang du trykker Lytt.',
   'voice.readSendsServer':
     'Svarteksten går til serveren din, {provider}, hver gang du trykker Lytt.',
+  'voice.readSendsGateway':
+    'Svarteksten går gjennom din Cloudflare AI Gateway hver gang du trykker Lytt.',
+  'voice.sttSendsGateway':
+    'Et opptak går gjennom din Cloudflare AI Gateway, bare når du bruker mikrofonen. Det lagres ikke på denne enheten med mindre du sender det som talemelding.',
+  'voice.sttCostCloudflare':
+    'Workers AI tar betalt per minutt lyd: omtrent $0.0005 (whisper-large-v3-turbo).',
+  'voice.ttsCostCloudflare':
+    'Workers AI tar betalt etter teksten som leses: $0.015 (aura-1) eller $0.030 (aura-2) per tusen tegn.',
   'voice.ttsModel': 'Tekst-til-tale-modell',
   'voice.ttsCostOpenai':
     'OpenAI tar betalt for teksten som leses: omtrent $0.015 per minutt (gpt-4o-mini-tts), $15 per million tegn (tts-1).',

@@ -14,6 +14,8 @@ const de: Catalog = {
   'prov.deepseek': 'DeepSeek-Modelle.',
   'prov.qwen': 'Qwen-Modelle von Alibaba Cloud.',
   'prov.kimi': 'Kimi-Modelle von Moonshot AI.',
+  'prov.cloudflareGateway':
+    'Ihr Cloudflare AI Gateway: die Modelle vieler Anbieter unter einer Adresse, dazu Bilder und Sprache aus Workers AI.',
   'prov.local':
     'Ihre eigenen OpenAI-kompatiblen Server - Ollama, LM Studio, llama.cpp, vLLM, LocalAI, ein Gateway: einer oder mehrere, für Chat, Bilder oder Sprache. Meist ohne Schlüssel; auf diesem Computer verlässt nichts den Computer.',
   'prov.localName': 'Ihr Server (OpenAI-kompatibel)',
@@ -74,6 +76,24 @@ const de: Catalog = {
   'key.headers': 'Zusätzliche Header (optional)',
   'key.headersHint':
     'Nur an die Adresse dieses Servers gesendet - zum Beispiel CF-Access-Client-Id und CF-Access-Client-Secret für ein Gateway hinter Cloudflare Access. Ein solches Gateway muss in seinen CORS-Einstellungen auch die Herkunft dieser Seite erlauben.',
+  'cfg.address': 'Adresse des Gateways',
+  'cfg.addressHint':
+    'Die Adresse Ihres Gateways auf Ihrer eigenen Domain, zum Beispiel https://ai.example.com - mit oder ohne /compat.',
+  'cfg.token': 'Gateway-Token (optional)',
+  'cfg.tokenHint':
+    'Nur für ein Gateway mit Authentifizierung: AI Gateway → Ihr Gateway → Settings → Authenticated Gateway → Create token. Wird als cf-aig-authorization gesendet.',
+  'cfg.accessId': 'Cloudflare Access: Client ID (optional)',
+  'cfg.accessIdHint':
+    'Nur für ein Gateway hinter Cloudflare Access: Zero Trust → Access controls → Service credentials → Service Tokens.',
+  'cfg.accessSecret': 'Cloudflare Access: Client Secret (optional)',
+  'cfg.accessSecretHint':
+    'Wird nur einmal angezeigt, beim Erstellen des Service-Tokens. Füllen Sie beide Access-Felder aus oder keines.',
+  'cfg.imageModel': 'Bildmodell (optional)',
+  'cfg.imageModelHint':
+    'Die ID eines Workers-AI-Modells, zum Beispiel @cf/black-forest-labs/flux-1-schnell. Die Liste des Gateways nennt keine Bildmodelle, darum werden einige bekannte trotzdem angeboten.',
+  'cfg.help':
+    'Nutzen Sie ein Gateway auf Ihrer eigenen Domain (AI Gateway → Ihr Gateway → Domains), das {origin} zulässt. Ein Browser kann gateway.ai.cloudflare.com nicht aufrufen: Dort darf eine andere Website die Antworten nicht lesen.',
+  'cfg.docs': 'Dokumentation zum Cloudflare AI Gateway',
   'region.international': 'International',
   'region.singapore': 'International (Singapur)',
   'region.china': 'China',
@@ -152,6 +172,20 @@ const de: Catalog = {
   'err.localWindow': 'Das Kontextfenster ist eine Anzahl Token, ab 2.048.',
   'err.localNoModels':
     'Der Server antwortet, nennt aber kein nutzbares Modell - kein Chat-, Bild- oder Sprachmodell. Laden Sie zuerst eines (zum Beispiel ollama pull llama3.2).',
+  'err.cfAccessPair':
+    'Cloudflare Access braucht Client ID und Client Secret. Füllen Sie beide aus oder lassen Sie beide leer.',
+  'err.cfHost':
+    'Ein Browser kann gateway.ai.cloudflare.com nicht aufrufen: {origin} darf die Antworten nicht lesen (CORS). Nutzen Sie ein Gateway auf Ihrer eigenen Domain (AI Gateway → Ihr Gateway → Domains).',
+  'err.cfCors':
+    'Das Gateway unter {url} hat geantwortet, aber diese Seite abgelehnt (CORS). Es muss {origin} zulassen. Hinter Cloudflare Access prüfen Sie auch Client ID und Client Secret.',
+  'err.cfUnreachable':
+    'Unter {url} hat nichts geantwortet. Prüfen Sie die Adresse des Gateways und Ihre Verbindung.',
+  'err.cfRefused':
+    'Das Gateway hat den Zugriff verweigert ({status}). Prüfen Sie das Gateway-Token sowie Client ID und Client Secret von Cloudflare Access.',
+  'err.cfUrlInvalid':
+    'Das ist keine Gateway-Adresse. Geben Sie eine wie https://ai.example.com ein.',
+  'err.cfModel':
+    'Das Bildmodell ist eine Workers-AI-ID, zum Beispiel @cf/black-forest-labs/flux-1-schnell.',
   'err.localHeader':
     'Dieser Header kann nicht gesendet werden: {name}. Verwenden Sie einen einfachen Namen (Buchstaben, Ziffern, Bindestriche), den der Browser erlaubt, mit einem Wert in einer Zeile.',
   'err.serverSaid': '{server} hat mit einem Fehler geantwortet ({status}): „{message}“',
@@ -230,6 +264,7 @@ const de: Catalog = {
   'use.other': 'Ohne Gruppe',
   'use.count': '{used} von {total}',
   'use.named': 'In den Einstellungen des Servers festgelegt',
+  'use.pinned': 'Immer in Gebrauch: für Bilder und Sprache',
   'unavail.message': '{model} ({tier}) ist mit diesem Schlüssel nicht verfügbar.',
   'unavail.noBalance': '{model} ({tier}): Das Guthaben des {provider}-Kontos ist aufgebraucht.',
   'unavail.refused': '{model} ({tier}): {provider} hat den Schlüssel nicht akzeptiert.',
@@ -339,13 +374,15 @@ const de: Catalog = {
     'Der Assistent kann Bilder mit einem Bildmodell eines verbundenen Anbieters (jedes Bild wird über Ihren Schlüssel bezahlt), Ihres eigenen Servers oder auf diesem Gerät erstellen.',
   'img.leadServer':
     'Der Assistent erstellt Bilder mit einem Bildmodell Ihres Servers {server}. Es läuft dort: Kein Anbieter rechnet dafür über einen Schlüssel von Ihnen ab.',
+  'img.leadGateway':
+    'Der Assistent erstellt Bilder mit einem Bildmodell von Workers AI über Ihr Cloudflare AI Gateway. Cloudflare rechnet sie über Ihr Konto ab.',
   'img.leadDevice':
     'Der Assistent erstellt Bilder mit {model} auf diesem Gerät. Es läuft hier: kostenlos und offline, sobald das Modell heruntergeladen ist.',
   'img.off': 'Aus',
   'img.model': 'Bildmodell',
   'img.auto': 'Automatisch: {model}',
   'img.none':
-    'Keiner der verbundenen Anbieter kann hier Bilder erstellen. Google AI, OpenAI und OpenRouter können es.',
+    'Keiner der verbundenen Anbieter kann hier Bilder erstellen. Google AI, OpenAI, OpenRouter und Cloudflare AI Gateway können es.',
   'img.noModel': 'Dieser {provider}-Schlüssel hat kein Bildmodell.',
   'img.pictures': 'Wenn ich um ein Bild bitte',
   'img.picturesAsk': 'Mich fragen',
@@ -355,6 +392,8 @@ const de: Catalog = {
     '„Mich fragen“: Einmal pro Chat fragt der Assistent, ob er ein Bild generieren (das verbraucht das Bildkontingent dieses Schlüssels) oder es als SVG zeichnen soll.',
   'img.picturesNoteServer':
     '„Mich fragen“: Einmal pro Chat fragt der Assistent, ob er ein Bild generieren (das macht Ihr Server) oder es als SVG zeichnen soll.',
+  'img.picturesNoteGateway':
+    'Nachfragen: Einmal je Chat fragt der Assistent, ob er ein Bild erzeugen (Ihr Gateway macht es, Cloudflare rechnet ab) oder es als SVG zeichnen soll.',
   'img.picturesNoteDevice':
     '„Mich fragen“: Einmal pro Chat fragt der Assistent, ob er ein Bild generieren (entsteht auf diesem Gerät, kostenlos) oder es als SVG zeichnen soll.',
   'img.deviceNote':
@@ -412,7 +451,7 @@ const de: Catalog = {
   'voice.lead': 'Sprechen statt tippen, und die Antworten anhören.',
   'voice.stt': 'Sprache zu Text',
   'voice.sttNone':
-    'Keiner Ihrer Anbieter macht hier aus Sprache Text (Google, OpenAI und OpenRouter können es).',
+    'Keiner Ihrer Anbieter macht hier aus Sprache Text (Google, OpenAI, OpenRouter und Cloudflare AI Gateway können es).',
   'voice.sttModel': 'Sprache-zu-Text-Modell',
   'voice.sttSends':
     'Eine Aufnahme geht mit Ihrem Schlüssel an {provider}, nur wenn Sie das Mikrofon benutzen. Auf diesem Gerät bleibt sie nur, wenn Sie sie als Sprachnachricht senden.',
@@ -453,6 +492,14 @@ const de: Catalog = {
     'Der Text der Antwort geht mit Ihrem Schlüssel an {provider}, jedes Mal, wenn Sie Anhören drücken.',
   'voice.readSendsServer':
     'Der Text der Antwort geht an Ihren Server {provider}, jedes Mal, wenn Sie Anhören drücken.',
+  'voice.readSendsGateway':
+    'Der Text der Antwort geht über Ihr Cloudflare AI Gateway, jedes Mal, wenn Sie Anhören drücken.',
+  'voice.sttSendsGateway':
+    'Eine Aufnahme geht über Ihr Cloudflare AI Gateway, nur wenn Sie das Mikrofon benutzen. Sie wird nicht auf diesem Gerät gespeichert, außer Sie senden sie als Sprachnachricht.',
+  'voice.sttCostCloudflare':
+    'Workers AI rechnet nach Audiominuten ab: etwa $0.0005 (whisper-large-v3-turbo).',
+  'voice.ttsCostCloudflare':
+    'Workers AI rechnet nach gelesenem Text ab: $0.015 (aura-1) oder $0.030 (aura-2) je tausend Zeichen.',
   'voice.ttsModel': 'Text-zu-Sprache-Modell',
   'voice.ttsCostOpenai':
     'OpenAI rechnet den gelesenen Text ab: etwa $0.015 pro Minute (gpt-4o-mini-tts), $15 pro Million Zeichen (tts-1).',

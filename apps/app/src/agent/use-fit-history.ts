@@ -48,6 +48,7 @@ const largestOf = (listings: readonly ProviderListing[]): Candidate[] =>
   listings.flatMap(({ provider, models }) => {
     let best: Candidate | undefined
     for (const m of eligibleModels(provider, models)) {
+      if (m.gone) continue
       const window = knownWindow(m)
       if (window && (!best || window > best.window))
         best = { provider, id: m.id, label: m.label, window }

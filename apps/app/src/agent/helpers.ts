@@ -60,6 +60,7 @@ export const PROVIDER_HANDLE: Record<ProviderKind, string> = {
   deepseek: 'deepseek',
   qwen: 'qwen',
   kimi: 'kimi',
+  'cloudflare-gateway': 'cloudflare',
   local: 'local',
   webllm: 'device',
 }
@@ -82,6 +83,7 @@ const VENDOR: Record<ProviderKind, string> = {
   deepseek: 'DeepSeek',
   qwen: 'Qwen',
   kimi: 'Kimi',
+  'cloudflare-gateway': 'Cloudflare',
   local: "the person's own server",
   webllm: 'a model on this device',
 }

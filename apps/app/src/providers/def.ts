@@ -39,6 +39,7 @@ export interface ProviderDef {
     | 'prov.qwen'
     | 'prov.kimi'
     | 'prov.local'
+    | 'prov.cloudflareGateway'
     | 'prov.webllm'
   /** Where a person gets a key. */
   keyUrl: string
@@ -53,9 +54,15 @@ export interface ProviderDef {
   /**
    * The key form's extras: `test` - a "Test connection" button that lists the models and stores
    * nothing; `help` - which help it shows in place of "Where to get a key" (the local server's:
-   * how to start each server and allow this page). Absent: the plain key form.
+   * how to start each server and allow this page; the gateway's: which address a browser can
+   * call); `shownAddress` - the address as the app will use it, which "Test connection" names.
+   * Absent: the plain key form.
    */
-  form?: { test: true; help: 'local' }
+  form?: {
+    test: true
+    help: 'local' | 'gateway'
+    shownAddress: (credential: Credential) => string
+  }
   capabilities: ProviderCapabilities
   /**
    * Read the models with the credential - which is how the key is checked. Its code (and zod) is
@@ -70,6 +77,20 @@ export interface ProviderDef {
   isChat: (model: ModelInfo) => boolean
   /** Whether a failed call means "this model is not available to this key" (`unavailable.ts`). */
   isUnavailable: (call: FailedCall) => boolean
+  /**
+   * Whether a failed call says the model is gone for good - retired, or no such model - though
+   * the provider's listing still names it. Such a model is not picked by Auto again, and a run
+   * on Auto's pick goes on with the next one (`models/watch.ts`, `agent/use-app-agent.ts`). A
+   * provider without it: nothing is replaced.
+   */
+  isGone?: (call: FailedCall) => boolean
+  /**
+   * A model refused until the person does something outside the app (Workers AI's 5016: a licence
+   * to accept, which the app never does for them). Read where `isGone` is: unlike a gone model,
+   * only one that Auto picked is left for the next; picked by hand, it is refused as any call is,
+   * in the provider's words.
+   */
+  isGated?: (call: FailedCall) => boolean
   /**
    * What a failed call means when its status alone does not say (`errors.ts` reads the status):
    * from the status and the code word of the provider's error body (`describeFailure`), as the

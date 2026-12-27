@@ -1,6 +1,7 @@
 import type { LanguageModel } from 'ai'
 import { host } from '#app-host'
 import { anthropic } from './anthropic.ts'
+import { cloudflareGateway } from './cloudflare-gateway.ts'
 import { deepseek } from './deepseek.ts'
 import type { ProviderDef } from './def.ts'
 import { google } from './google.ts'
@@ -34,6 +35,7 @@ const KINDS: Record<ProviderKind, ProviderDef> = {
   deepseek,
   qwen,
   kimi,
+  'cloudflare-gateway': cloudflareGateway,
   local,
   webllm,
 }
@@ -74,6 +76,7 @@ export const PROVIDER_ORDER: ProviderKind[] = (
     'deepseek',
     'qwen',
     'kimi',
+    'cloudflare-gateway',
     'local',
     'webllm',
   ] satisfies ProviderKind[]
