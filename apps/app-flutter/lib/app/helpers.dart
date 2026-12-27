@@ -40,6 +40,7 @@ const providerHandle = {
   'deepseek': 'deepseek',
   'qwen': 'qwen',
   'kimi': 'kimi',
+  'cloudflare-gateway': 'cloudflare',
 };
 
 /// A provider's handle: the kind's, and for each of the person's servers `local-<its id>` - two
@@ -57,6 +58,7 @@ const _vendor = {
   'deepseek': 'DeepSeek',
   'qwen': 'Qwen',
   'kimi': 'Kimi',
+  'cloudflare-gateway': 'Cloudflare',
 };
 
 /// One model the agent may hand a task to (`HelperProfile`).
@@ -191,7 +193,7 @@ AgentTool limitPerRun(AgentTool tool, int max) {
 /// [credentials]; [tools] are the run's own, passed as host tools (`use-app-agent.ts`).
 AgentTool? helperToolOf(
   List<HelperProfile> profiles, {
-  required ProviderModelSpec? Function(HelperProfile profile) specOf,
+  required StageInput? Function(HelperProfile profile) specOf,
   required CredentialStore? credentials,
   required ToolSet tools,
   int perRun = 4,

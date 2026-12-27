@@ -630,6 +630,7 @@ const pl: Catalog = {
   'bk.fl.backend': 'Serwer agenta: tutaj nie jest dostawcą.',
   'bk.fl.look': 'Wygląd: ta aplikacja zachowuje własny.',
   'bk.fl.server': 'Adres Twojego serwera wraca tylko razem z kluczami.',
+  'bk.fl.gateway': 'Adres bramy wraca tylko razem z kluczami.',
   'bk.fl.settings':
     'Własne przełączniki aplikacji we Flutterze, dozwolone hosty WWW i modele wpisane ręcznie.',
   'bk.fl.keysLeft': 'Klucze bez dostawcy tutaj, pominięte: {count}',

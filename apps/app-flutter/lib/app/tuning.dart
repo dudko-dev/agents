@@ -172,6 +172,8 @@ ModelInfo tuneModel(ModelInfo model, ModelTuning? t, {bool server = false}) {
     audio: model.audio,
     audioPrice: model.audioPrice,
     named: model.named,
+    preferred: model.preferred,
+    gone: model.gone,
   );
 }
 
@@ -309,7 +311,7 @@ AgentConfig tuneConfig(
 AgentConfig ownServerConfig(AgentConfig config, {required RolePicks? picks, bool server = false}) {
   final own = picks == null
       ? server
-      : stageRole.values.any((role) => isServerProvider(picks[role].provider));
+      : stageRole.values.any((role) => isOwnEndpoint(picks[role].provider));
   if (!own) return config;
   final limits = config.limits;
   return config.copyWith(

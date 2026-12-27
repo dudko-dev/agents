@@ -632,6 +632,7 @@ const it: Catalog = {
   'bk.fl.backend': "Il server dell'agente: qui non è un fornitore.",
   'bk.fl.look': 'Il suo aspetto: questa app mantiene il proprio.',
   'bk.fl.server': "L'indirizzo del tuo server torna solo con le chiavi.",
+  'bk.fl.gateway': "L'indirizzo del gateway torna solo con le chiavi.",
   'bk.fl.settings':
     "Gli interruttori propri dell'app Flutter, gli host web consentiti e i modelli digitati a mano.",
   'bk.fl.keysLeft': 'Chiavi senza fornitore qui, escluse: {count}',

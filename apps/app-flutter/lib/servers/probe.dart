@@ -10,6 +10,13 @@ import 'probe_stub.dart' if (dart.library.js_interop) 'probe_web.dart' as platfo
 
 Future<ProviderError> unreachableError(String base) => platform.unreachableError(base);
 
+/// Why the person's Cloudflare AI Gateway at [root] gave no answer (the web's `listGateway`):
+/// offline; Cloudflare's own host, which no page can call; the permission refused; something
+/// answers there but refuses this page (CORS); or nothing answers. On a device there is no CORS:
+/// nothing answered.
+Future<ProviderError> gatewayUnreachableError(String root) =>
+    platform.gatewayUnreachableError(root);
+
 /// The page's origin, which a server must let call it (null on a device).
 String? pageOrigin() => platform.pageOrigin();
 

@@ -275,7 +275,7 @@ ChoiceProblem? choiceProblem(
   List<ModelInfo> used,
   ModelUse? use,
 ) {
-  if (!isServerProvider(provider)) return null;
+  if (!isOwnEndpoint(provider)) return null;
   if (needsChoice(listed, use)) return ChoiceProblem.unchosen;
   return !identical(used, listed) &&
           tierPicksOf(provider, used) == null &&

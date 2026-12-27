@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **A person's Cloudflare AI Gateway**, as the web app's: the provider `cloudflare-gateway`
+  (`gatewayProvider`), `GatewaySpec`, `checkGatewayUrl`, the headers of its token and Access
+  service token (`gatewayHeaders`), its `/compat/models` listing (`ListingConfig.gateway`), the
+  Workers AI picture, speech and speech-to-text models (`GatewayImageModel`,
+  `GatewaySpeechModel`, `GatewayTranscriptionModel`), and `gatewayModelGone` /
+  `gatewayModelGated` for a listed model that is retired or waits for a licence.
+  `ModelInfo.preferred` and `ModelInfo.gone` (`pickTiers` picks a gone one only when there is
+  no other). `OpenAICompatibleModel(transformRequestBody:)`.
 - `localeCompare` is exported: the order of model ids the listings and picks already use, for a
   host that lists them itself.
 - **A server on another computer over plain http, where the host may**: `ServerSpec(plainHttp:)`,

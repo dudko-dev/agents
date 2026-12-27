@@ -17,6 +17,8 @@ import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 
 import '../app/listings.dart' show listedProviders;
 import '../app/look.dart';
+import '../search/embed.dart' show embeddingProviderIds;
+import '../servers/gateway.dart';
 import '../servers/in_use.dart' show ModelUse;
 import '../servers/own_server.dart';
 import '../servers/server_secrets.dart' show serverSecretType;
@@ -70,6 +72,9 @@ class WebNotes {
 
   /// Which of each server's models the app may use, by id (the settings' list), where chosen.
   final Map<String, ModelUse> serverModels = {};
+
+  /// Which of the gateway's models the app may use (`modelUse`), where chosen.
+  ModelUse? gatewayModels;
 
   /// The MCP servers' names here by the web record's id (the header values are filed by it).
   final Map<String, String> serverNames = {};
@@ -355,6 +360,10 @@ Part<Map<String, Object?>> webSettings(
     }
     notes.note('servers', notes.serverTitles.length);
   }
+  // The gateway's choice of its models (its address is with its keys).
+  if (s['modelUse'] case final Map<Object?, Object?> use) {
+    notes.gatewayModels = ModelUse.parse(use[gatewayProvider]);
+  }
   final chat = role('chat');
   if (chat == 'webllm') notes.note('deviceChat');
 
@@ -429,8 +438,7 @@ Part<Map<String, Object?>> webSettings(
     final provider = s['semanticEngine'] == 'device'
         ? 'device'
         : _roleModel(s['embeddingModel'])?.provider ?? role('embeddings');
-    const embeds = ['google', 'openai', 'openrouter', 'qwen', 'device'];
-    if (provider != null && embeds.contains(provider)) {
+    if (provider != null && (provider == 'device' || embeddingProviderIds.contains(provider))) {
       out['semanticSearch'] = true;
       out['semanticProvider'] = provider;
       final m = _roleModel(s['embeddingModel']);
@@ -619,6 +627,9 @@ Part<List<Skill>> webLessons(Object? value) {
 
 /// The fields of a web credential (`ProviderDef.fields`): a cloud provider's, and a server's.
 const _cloudFields = {'apiKey'};
+const _gatewayFields = {
+  'baseUrl', 'apiKey', 'accessClientId', 'accessClientSecret', 'imageModel', //
+};
 const _regionFields = {'apiKey', 'region'};
 const _serverFields = {
   'baseUrl', 'apiKey', 'tools', 'images', 'imageModel', 'imageEdits', 'headers', 'speechModel', //
@@ -643,6 +654,7 @@ checkWebKeys(KeysPlain plain, List<BackupServer> servers, WebNotes notes) {
   final keys = <BackupKey>[];
   final regions = <String, String>{};
   final ownServers = <OwnServer>[];
+  GatewayConnection? gateway;
   var leftOut = 0;
   // `headers` is a server's whole set as one JSON text: longer than one value may be.
   bool value(String field, String v) =>
@@ -695,6 +707,38 @@ checkWebKeys(KeysPlain plain, List<BackupServer> servers, WebNotes notes) {
       }
       continue;
     }
+    if (id == gatewayProvider) {
+      // The person's gateway: its address, and its secrets bound to it.
+      final address = f['baseUrl'];
+      if (!f.keys.every(_gatewayFields.contains) || address == null) throw damaged;
+      final connection = GatewayConnection.fromStored({
+        'baseUrl': address,
+        'imageModel': f['imageModel'],
+        'models': notes.gatewayModels?.toJson(),
+      });
+      final origin = connection == null
+          ? null
+          : credentialOriginOf(gatewaySecretType, connection.url);
+      if (connection == null || origin == null) throw damaged;
+      final accessId = f['accessClientId'];
+      final accessSecret = f['accessClientSecret'];
+      if ((accessId == null) != (accessSecret == null)) throw damaged;
+      gateway = connection;
+      if (cleanGatewayToken(f['apiKey']) case final token when token.isNotEmpty) {
+        keys.add(BackupKey(gatewayTokenRef, gatewaySecretType, origin, token));
+      }
+      if (accessId != null && accessSecret != null) {
+        keys.add(
+          BackupKey(
+            gatewayAccessRef,
+            gatewaySecretType,
+            origin,
+            accessTokenJson(accessId, accessSecret),
+          ),
+        );
+      }
+      continue;
+    }
     if (!listedProviders.contains(id)) {
       // A provider the web app has and this app has not (or no longer: cloudflare).
       if (!RegExp(r'^[a-z0-9-]{1,32}$').hasMatch(id)) throw damaged;
@@ -740,6 +784,7 @@ checkWebKeys(KeysPlain plain, List<BackupServer> servers, WebNotes notes) {
     model: {
       if (regions.isNotEmpty) 'regions': regions,
       if (ownServers.isNotEmpty) 'servers': [for (final s in ownServers) s.toStored()],
+      'gateway': ?gateway?.toStored(),
     },
     leftOut: leftOut,
   );

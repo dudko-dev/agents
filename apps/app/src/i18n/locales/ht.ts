@@ -609,6 +609,7 @@ const ht: Catalog = {
   'bk.fl.backend': 'Sèvè ajan an: li pa yon founisè isit la.',
   'bk.fl.look': 'Aparans li: aplikasyon sa a kenbe pa l.',
   'bk.fl.server': 'Adrès sèvè ou a tounen sèlman ak kle yo.',
+  'bk.fl.gateway': 'Adrès pasrèl la tounen sèlman ak kle yo.',
   'bk.fl.settings':
     'Pwòp bouton aplikasyon Flutter la, sit wèb ki otorize yo ak modèl ki tape alamen yo.',
   'bk.fl.keysLeft': 'Kle ki pa gen founisè isit la, kite deyò: {count}',

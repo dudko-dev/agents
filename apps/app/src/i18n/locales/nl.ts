@@ -626,6 +626,7 @@ const nl: Catalog = {
   'bk.fl.backend': 'De agentserver: die is hier geen aanbieder.',
   'bk.fl.look': 'De weergave: deze app houdt de eigen weergave.',
   'bk.fl.server': 'Het adres van je server komt alleen met de sleutels terug.',
+  'bk.fl.gateway': 'Het adres van de gateway komt alleen met de sleutels terug.',
   'bk.fl.settings':
     'De eigen schakelaars van de Flutter-app, toegestane webhosts en met de hand getypte modellen.',
   'bk.fl.keysLeft': 'Sleutels zonder aanbieder hier, weggelaten: {count}',

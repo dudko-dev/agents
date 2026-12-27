@@ -316,6 +316,7 @@ const FLUTTER_LEFT_OUT: Record<FlutterLeftOut, MessageKey> = {
   server: 'bk.fl.server',
   serverInsecure: 'err.localUrlInsecure',
   serverInvalid: 'err.localUrlInvalid',
+  gateway: 'bk.fl.gateway',
   settings: 'bk.fl.settings',
 }
 

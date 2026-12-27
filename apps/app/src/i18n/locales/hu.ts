@@ -626,6 +626,7 @@ const hu: Catalog = {
   'bk.fl.backend': 'Az ügynökszerver: itt nem szolgáltató.',
   'bk.fl.look': 'A megjelenés: ez az alkalmazás megtartja a sajátját.',
   'bk.fl.server': 'A szervere címe csak a kulcsokkal együtt tér vissza.',
+  'bk.fl.gateway': 'Az átjáró címe csak a kulcsokkal együtt tér vissza.',
   'bk.fl.settings':
     'A Flutter-alkalmazás saját kapcsolói, az engedélyezett webhelyek és a kézzel beírt modellek.',
   'bk.fl.keysLeft': 'Itt szolgáltató nélküli kulcsok, kihagyva: {count}',

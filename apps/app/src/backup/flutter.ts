@@ -1,4 +1,4 @@
-import { checkLocalUrl } from '../providers/local-url.ts'
+import { checkGatewayUrl, checkLocalUrl } from '../providers/local-url.ts'
 import { KIMI_REGIONS } from '../providers/kimi.ts'
 import { QWEN_REGIONS } from '../providers/qwen.ts'
 import type { Region } from '../providers/def.ts'
@@ -51,6 +51,7 @@ export type FlutterLeftOut =
   | 'server'
   | 'serverInsecure'
   | 'serverInvalid'
+  | 'gateway'
   | 'settings'
 
 export interface FlutterNotes {
@@ -65,6 +66,11 @@ export interface FlutterNotes {
    * credential keeps it, without the secrets (those are in the keys).
    */
   servers?: Map<string, Record<string, string>>
+  /**
+   * The Flutter app's Cloudflare AI Gateway, when this app may call its address: as this app's
+   * credential keeps it, without the secrets (those are in the keys).
+   */
+  gateway?: Record<string, string>
   /** The Flutter app's server names, as this app's record ids. */
   serverIds: Record<string, string>
   /** Its servers left out here (over SSE): their header values are left out with them. */
@@ -214,6 +220,10 @@ const FLUTTER_DEFAULTS: Record<string, unknown> = {
   theme: 'dark',
 }
 
+/** The gateway's provider id in both apps, and the names its two secrets are kept under there. */
+const GATEWAY = 'cloudflare-gateway'
+const GATEWAY_ACCESS = 'cloudflare-gateway-access'
+
 /** The cloud providers both apps have, by the same id. */
 const CLOUD = ['google', 'anthropic', 'openai', 'openrouter', 'deepseek', 'qwen', 'kimi']
 
@@ -290,6 +300,32 @@ interface FlutterModel {
   ownServerUrl: string
   backend: string
   servers: FlutterServer[]
+  gateway?: FlutterGateway
+}
+
+/** The gateway of the Flutter model choice (`GatewayConnection.toStored()`). */
+interface FlutterGateway {
+  /** As this app's credential keeps it: the address and the picture model, no secret. */
+  form: Record<string, string>
+  /** Which of its models the app may use: kept in this app's settings. */
+  models?: ModelUse
+}
+
+/** The gateway, exactly of its record's shape; undefined: none; null: not one (the part fails). */
+const flutterGateway = (value: unknown): FlutterGateway | undefined | null => {
+  if (value === undefined) return undefined
+  if (!isRecord(value)) return null
+  const { models, ...fields } = value
+  if (!exactly(fields, ['baseUrl'], ['imageModel'])) return null
+  if (!Object.values(fields).every((x) => typeof x === 'string' && x.length <= 2048)) return null
+  const use = parseModelUse(models)
+  if (models !== undefined && !use) return null
+  const r = fields as Record<string, string>
+  const imageModel = r.imageModel?.trim()
+  return {
+    form: { baseUrl: r.baseUrl!, ...(imageModel ? { imageModel } : {}) },
+    ...(use ? { models: use } : {}),
+  }
 }
 
 const SERVER_FIELDS = ['id', 'name', 'baseUrl']
@@ -348,11 +384,14 @@ const flutterModel = (models: readonly unknown[]): FlutterModel | undefined | nu
       return null
   const servers = flutterServers(m.servers)
   if (!servers) return null
+  const gateway = flutterGateway(m.gateway)
+  if (gateway === null) return null
   return {
     id: m.id,
     ownServerUrl: typeof m.ownServerUrl === 'string' ? m.ownServerUrl : '',
     backend: typeof m.backend === 'string' ? m.backend : '',
     servers,
+    ...(gateway ? { gateway } : {}),
   }
 }
 
@@ -420,7 +459,24 @@ export const flutterSettings = (
       servers.push({ id: FLUTTER_SERVER_ID, name: hostOf(model.ownServerUrl) })
       note(notes, 'server')
     }
+    // The gateway: only an address this app may call, exactly as written; with its keys it is
+    // connected here. Its choice of models is in this app's settings.
+    if (model.gateway) {
+      const url = model.gateway.form.baseUrl!
+      const checked = checkGatewayUrl(url)
+      if (checked.ok && checked.url === url) {
+        notes.gateway = model.gateway.form
+        if (model.gateway.models) out.modelUse = { [GATEWAY]: model.gateway.models }
+        note(notes, 'gateway')
+      } else {
+        note(
+          notes,
+          !checked.ok && checked.problem === 'insecure-host' ? 'serverInsecure' : 'serverInvalid',
+        )
+      }
+    }
     if (CLOUD.includes(model.id)) roles.chat = model.id
+    else if (model.id === GATEWAY && notes.gateway) roles.chat = GATEWAY
     else if (model.id === 'own-server' && server) roles.chat = `local:${FLUTTER_SERVER_ID}`
     else if (servers.some((s) => `local:${s.id}` === model.id)) roles.chat = model.id
     else if (model.id === 'device') note(notes, 'deviceChat')
@@ -622,6 +678,19 @@ const REF = /^[A-Za-z0-9._-]{1,64}$/
 /** The refs of a server's key and of its extra headers there (`server_secrets.dart`). */
 const SERVER_REF = /^server-([a-z0-9]{1,24})(-headers)?$/
 
+/** The Flutter app's Access service token, as its vault holds it (`accessTokenJson`). */
+const accessOf = (text: string): Record<string, string> | undefined => {
+  try {
+    const value: unknown = JSON.parse(text)
+    if (!isRecord(value) || !exactly(value, ['id', 'secret'])) return undefined
+    const { id, secret } = value
+    if (typeof id !== 'string' || !id || typeof secret !== 'string' || !secret) return undefined
+    return { accessClientId: id, accessClientSecret: secret }
+  } catch {
+    return undefined
+  }
+}
+
 /**
  * What the passphrase opened in a Flutter backup, mapped to this app's keys and checked by
  * `checkKeys` (exactly a provider's fields, a region one of the provider's, header values only for
@@ -664,6 +733,19 @@ export const checkFlutterKeys = (
     } else if (provider === 'openai-compatible' && ref === 'openrouter') {
       if (origin !== OPENROUTER_ORIGIN) throw damaged()
       providers.openrouter = { apiKey: key }
+    } else if (provider === GATEWAY) {
+      // The gateway's token, or its Access service token (one JSON text there), bound to its
+      // address.
+      if (ref !== GATEWAY && ref !== GATEWAY_ACCESS) throw damaged()
+      const url = notes.gateway?.baseUrl
+      if (!url) {
+        leftOut += 1
+        continue
+      }
+      if (originOf(url) !== origin) throw damaged()
+      const secrets = ref === GATEWAY ? { apiKey: key } : accessOf(key)
+      if (!secrets) throw damaged()
+      providers[GATEWAY] = { ...providers[GATEWAY], ...secrets }
     } else if (provider === 'openai-compatible' && ref === 'openai-compatible') {
       // "Your server": its address is the model choice's, and the key is bound to it.
       const url = notes.ownServerUrl
@@ -681,6 +763,8 @@ export const checkFlutterKeys = (
   // computer often has none): its address and its form.
   for (const [id, form] of notes.servers ?? [])
     providers[`local:${id}`] = { ...form, ...providers[`local:${id}`] }
+  // The gateway likewise comes back with the keys, even one that asks for none.
+  if (notes.gateway) providers[GATEWAY] = { ...notes.gateway, ...providers[GATEWAY] }
   // The one "Your server" of an earlier version: this app's defaults for the rest of its form.
   const url = notes.ownServerUrl
   if (url) {

@@ -5,9 +5,10 @@
 //
 // The Dart core has no embedding model, so the demo makes the request itself, as the app's
 // providers' AI SDK packages do: Google's `batchEmbedContents`, and the OpenAI-compatible
-// `/embeddings` of OpenAI, OpenRouter and Qwen. With THAT provider's key, read from the vault
-// bound to it at the call and not kept, to THAT provider's host, no redirect followed, one
-// request a call, no retry (a retry is a second charge). A failure is a kind ([EmbedError]) -
+// `/embeddings` of OpenAI, OpenRouter, Qwen and the person's Cloudflare AI Gateway. With THAT
+// provider's key, read from the vault bound to it at the call and not kept, to THAT provider's
+// host (the gateway's own headers are added by the client it goes through), no redirect
+// followed, one request a call, no retry (a retry is a second charge). A failure is a kind ([EmbedError]) -
 // never the provider's text, which can quote the key.
 //
 // A model ON THIS DEVICE (the app's multilingual-e5-small; its EmbeddingGemma 2 is not in the demo
@@ -16,7 +17,8 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:dudko_agent/dudko_agent.dart' show AbortSignal, ModelInfo, estimateTokens;
+import 'package:dudko_agent/dudko_agent.dart'
+    show AbortSignal, ModelInfo, estimateTokens, gatewayProvider;
 import 'package:http/http.dart' as http;
 
 import 'vectors.dart';
@@ -87,7 +89,8 @@ List<num> _version(String id) {
   return m == null ? [0, 0] : [int.parse(m[1]!), int.parse(m[2] ?? '0')];
 }
 
-/// The providers that embed here, as the app's (Google, OpenAI, OpenRouter, Qwen).
+/// The providers that embed here, as the app's (Google, OpenAI, OpenRouter, Qwen and the
+/// gateway).
 final Map<String, EmbeddingDef> embeddingDefs = {
   'google': EmbeddingDef(
     isModel: (m) => m.embedding && m.id.startsWith('gemini-embedding-'),
@@ -140,10 +143,27 @@ final Map<String, EmbeddingDef> embeddingDefs = {
     price: (_, _) => 0.072,
     base: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1',
   ),
+  // BGE-M3 (multilingual, on Workers AI) before OpenAI's small one; else the person chooses. The
+  // address is the person's own, so there is none here, nor a price to say.
+  gatewayProvider: EmbeddingDef(
+    isModel: (m) => m.embedding,
+    rank: (m) => [
+      m.id.endsWith('/bge-m3')
+          ? 2
+          : m.id.endsWith('/text-embedding-3-small')
+          ? 1
+          : 0,
+    ],
+    defaultable: (m) => m.id.endsWith('/bge-m3') || m.id.endsWith('/text-embedding-3-small'),
+    maxPerCall: 32,
+    dimensions: (_) => null,
+    price: (_, _) => null,
+    base: '',
+  ),
 };
 
 /// The provider ids that can embed here, in the start screen's order.
-const embeddingProviderIds = ['google', 'openai', 'openrouter', 'qwen'];
+const embeddingProviderIds = ['google', 'openai', 'openrouter', 'qwen', gatewayProvider];
 
 bool canEmbed(String provider) => embeddingDefs.containsKey(provider);
 
@@ -408,13 +428,15 @@ String embedFailureOf(int status, String body) {
 }
 
 /// The embedder of [provider]'s [modelId]: [keyOf] reads the key from the vault (bound to that
-/// provider and its endpoint) at each call, [allowed] says whether the person allowed that
-/// provider to receive their text - asked before every request, and a no sends nothing.
+/// provider and its endpoint) at each call - null where the request carries [headers] and no key
+/// (the gateway) -, [allowed] says whether the person allowed that provider to receive their
+/// text - asked before every request, and a no sends nothing.
 Embedder? httpEmbedder({
   required String provider,
   required String modelId,
-  required Future<String?> Function() keyOf,
+  required Future<String?> Function()? keyOf,
   required bool Function() allowed,
+  Map<String, String> headers = const {},
   String? baseURL,
   http.Client? client,
 }) {
@@ -428,6 +450,7 @@ Embedder? httpEmbedder({
     allowed,
     (baseURL ?? def.base).replaceFirst(RegExp(r'/+$'), ''),
     client,
+    headers,
   );
 }
 
@@ -440,15 +463,17 @@ class _HttpEmbedder implements Embedder {
     this.allowed,
     this.base,
     this.client,
+    this.headers,
   );
 
   final String provider;
   final String modelId;
   final EmbeddingDef def;
-  final Future<String?> Function() keyOf;
+  final Future<String?> Function()? keyOf;
   final bool Function() allowed;
   final String base;
   final http.Client? client;
+  final Map<String, String> headers;
 
   @override
   String get key => embeddingKey(provider, modelId);
@@ -465,8 +490,8 @@ class _HttpEmbedder implements Embedder {
   ) async {
     if (!allowed()) throw const EmbedError('consent');
     final values = texts.take(def.maxPerCall).toList();
-    var apiKey = await keyOf();
-    if (apiKey == null || apiKey.isEmpty) throw const EmbedError('refused');
+    var apiKey = await keyOf?.call();
+    if (keyOf != null && (apiKey == null || apiKey.isEmpty)) throw const EmbedError('refused');
     final dimensions = def.dimensions(modelId);
     final google = provider == 'google';
     final request = http.Request(
@@ -478,8 +503,9 @@ class _HttpEmbedder implements Embedder {
       ),
     )..followRedirects = false;
     request.headers['content-type'] = 'application/json';
+    request.headers.addAll(headers);
     if (google) {
-      request.headers['x-goog-api-key'] = apiKey;
+      request.headers['x-goog-api-key'] = apiKey!;
       request.body = jsonEncode({
         'requests': [
           for (final text in values)
@@ -499,7 +525,7 @@ class _HttpEmbedder implements Embedder {
         ],
       });
     } else {
-      request.headers['authorization'] = 'Bearer $apiKey';
+      if (apiKey != null) request.headers['authorization'] = 'Bearer $apiKey';
       request.body = jsonEncode({
         'model': modelId,
         'input': values,

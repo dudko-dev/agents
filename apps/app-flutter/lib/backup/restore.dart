@@ -20,6 +20,7 @@ import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 
 import '../memory/facts.dart';
+import '../servers/gateway.dart';
 import '../servers/in_use.dart' show ModelUse;
 import '../servers/own_server.dart';
 import '../servers/plain_http.dart';
@@ -200,10 +201,16 @@ Future<RestoreResult> restoreBackup(
       : choice.models && models != null && models.ok && models.value!.isNotEmpty
       ? ModelChoice.fromStored(models.value!.single).servers
       : const <OwnServer>[];
-  final merged = mergeServers(
-    ModelChoice.fromStored(await target.currentModel()).servers,
-    incoming,
-  );
+  final current = ModelChoice.fromStored(await target.currentModel());
+  final merged = mergeServers(current.servers, incoming);
+  // One gateway: the one here stays, else the backup's.
+  final gateway =
+      current.gateway ??
+      (web != null
+          ? GatewayConnection.fromStored(choice.modelPatch['gateway'])
+          : choice.models && models != null && models.ok && models.value!.isNotEmpty
+          ? ModelChoice.fromStored(models.value!.single).gateway
+          : null);
   // A server of the backup under the id it has here.
   String providerHere(String provider) {
     if (!isServerProvider(provider)) return provider;
@@ -403,6 +410,11 @@ Future<RestoreResult> restoreBackup(
           }
           key = BackupKey('server-$id${m[2] ?? ''}', key.provider, key.origin, key.key);
         }
+        // The gateway's secrets go with its address: with none, or another one here, not kept.
+        if ((key.ref == gatewayTokenRef || key.ref == gatewayAccessRef) &&
+            (gateway == null || credentialOriginOf(key.provider, gateway.url) != key.origin)) {
+          continue;
+        }
         if (here.contains(key.ref)) {
           c['kept'] = c['kept']! + 1;
           continue;
@@ -428,7 +440,9 @@ Future<RestoreResult> restoreBackup(
         };
         undo(() => target.writeModel(before ?? const ModelChoice().toStored()));
         await target.writeModel(
-          model.copyWith(regions: regions, servers: merged.servers).toStored(),
+          model
+              .copyWith(regions: regions, servers: merged.servers, gateway: () => gateway)
+              .toStored(),
         );
       }
       return c;
@@ -445,9 +459,11 @@ Future<RestoreResult> restoreBackup(
         await target.writeRoleChoices(roles);
       });
       final now = ModelChoice.fromStored(await target.currentModel());
-      // A server that did not come with the backup (no passphrase) and is not here: not picked.
-      bool here(String provider) =>
-          !isServerProvider(provider) || now.servers.any((s) => s.provider == provider);
+      // A server or gateway that did not come with the backup (no passphrase) and is not here:
+      // not picked.
+      bool here(String provider) => isGatewayProvider(provider)
+          ? now.gateway != null
+          : !isServerProvider(provider) || now.servers.any((s) => s.provider == provider);
       if (models.value!.isNotEmpty) {
         final id = providerHere(ModelChoice.fromStored(models.value!.single).id);
         if (here(id)) await target.writeModel(now.copyWith(id: id).toStored());
@@ -479,7 +495,9 @@ Future<RestoreResult> restoreBackup(
     result.parts['models'] = await _allOrNothing((undo) async {
       final next = ModelChoice.fromStored(models.value!.single);
       await target.writeModel(
-        next.copyWith(id: providerHere(next.id), servers: merged.servers).toStored(),
+        next
+            .copyWith(id: providerHere(next.id), servers: merged.servers, gateway: () => gateway)
+            .toStored(),
       );
       return {'restored': 1};
     });
@@ -487,15 +505,19 @@ Future<RestoreResult> restoreBackup(
   final settings = backup.settings;
   if (choice.settings && settings != null && settings.ok) {
     result.parts['settings'] = await _allOrNothing((undo) async {
-      // The web keeps a server's choice of models in its settings: a server here that has none
-      // takes the backup's.
+      // The web keeps a server's and the gateway's choice of models in its settings: one here
+      // that has none takes the backup's.
       final chosen = {
         for (final e in web?.serverModels.entries ?? const <MapEntry<String, ModelUse>>[])
           merged.ids[e.key] ?? e.key: e.value,
       };
-      final kept = chosen.isEmpty ? null : await target.currentModel();
+      final gatewayChosen = web?.gatewayModels;
+      final kept = chosen.isEmpty && gatewayChosen == null ? null : await target.currentModel();
       final model = ModelChoice.fromStored(kept);
-      if (model.servers.any((s) => s.models == null && chosen.containsKey(s.id))) {
+      final forServers = model.servers.any((s) => s.models == null && chosen.containsKey(s.id));
+      final forGateway =
+          gatewayChosen != null && model.gateway != null && model.gateway!.models == null;
+      if (forServers || forGateway) {
         undo(() => target.writeModel(kept ?? const ModelChoice().toStored()));
         await target.writeModel(
           model
@@ -504,6 +526,7 @@ Future<RestoreResult> restoreBackup(
                   for (final s in model.servers)
                     s.models == null ? s.copyWith(models: chosen[s.id]) : s,
                 ],
+                gateway: forGateway ? () => model.gateway!.copyWith(models: gatewayChosen) : null,
               )
               .toStored(),
         );

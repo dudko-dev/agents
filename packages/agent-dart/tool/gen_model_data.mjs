@@ -3,7 +3,8 @@
 // (`RANK_DATA`), `fitness.ts` (`NON_CHAT_ID`, `AGENT_FLOOR_B`), `tiers.ts` (the listing's age),
 // `quick.ts` (the menu's limits), the providers' endpoints and regions (`deepseek.ts`, `qwen.ts`,
 // `kimi.ts`, `list/openrouter.ts`), the person's server's rules (`local.ts`, `local-url.ts`,
-// `list/local.ts`, `servers.ts`) and the listings' bounds (`http.ts`, `list/common.ts`):
+// `list/local.ts`, `servers.ts`), the gateway's (`cloudflare-gateway.ts`, `list/cloudflare-gateway.ts`)
+// and the listings' bounds (`http.ts`, `list/common.ts`):
 //
 // - lib/src/models/data.g.dart: the data, as typed Dart constants;
 // - test/fixtures/models/*.json: the app's recorded listings, copied byte for byte;
@@ -49,6 +50,8 @@ const common = await imp('providers/list/common.ts')
 const listing = await imp('providers/listing.ts')
 const orList = await imp('providers/list/openrouter.ts')
 const localList = await imp('providers/list/local.ts')
+const gatewayProvider = await imp('providers/cloudflare-gateway.ts')
+const gatewayList = await imp('providers/list/cloudflare-gateway.ts')
 const local = await imp('providers/local.ts')
 const localUrl = await imp('providers/local-url.ts')
 const servers = await imp('providers/servers.ts')
@@ -61,8 +64,6 @@ const deviceHelper = await import(pathToFileURL(join(app, 'tests', 'helpers', 'd
 
 const { FAMILY_DATA, DEFAULT_WINDOW } = families
 const { RANK_DATA } = rank
-// The web app's providers the Dart port does not have yet: its data says nothing of them.
-const ported = (id) => id !== 'cloudflare-gateway'
 
 /** The one rename: the app's on-device provider is the Dart core's `device`. */
 const DEVICE = { webllm: 'device' }
@@ -180,7 +181,7 @@ out(
     .map(([k, [q, c]]) => `${dartStr(k)}: (${assertInt(q)}, ${assertInt(c)})`)
     .join(', ')}};`,
 )
-out(`const rankResellers = ${strList(RANK_DATA.resellers.filter(ported).map(toDart))};`)
+out(`const rankResellers = ${strList(RANK_DATA.resellers.map(toDart))};`)
 out(`const rankOwnKinds = ${strList(RANK_DATA.own.kinds.map(toDart))};`)
 out(`const rankOwnQuality = ${assertInt(RANK_DATA.own.quality)};`)
 out(`const rankOwnCost = ${assertInt(RANK_DATA.own.cost)};`)
@@ -191,7 +192,7 @@ out()
 
 // providers/types.ts
 out('// ── providers/types.ts ──')
-out(`const providerKinds = ${strList(types.PROVIDER_KINDS.filter(ported).map(toDart))};`)
+out(`const providerKinds = ${strList(types.PROVIDER_KINDS.map(toDart))};`)
 out(`const onDeviceProviders = ${strList(types.ON_DEVICE_PROVIDERS.map(toDart))};`)
 out(`final serverIdPattern = ${dartRe(types.SERVER_ID)};`)
 out()
@@ -233,6 +234,16 @@ out(`const loopbackHosts = ${strList(localUrl.LOOPBACK_HOSTS)};`)
 out(`const maxLocalModels = ${assertInt(localList.MAX_LOCAL_MODELS)};`)
 out(`const maxServers = ${assertInt(servers.MAX_SERVERS)};`)
 out(`const maxServerName = ${assertInt(servers.MAX_SERVER_NAME)};`)
+out()
+
+// the person's Cloudflare AI Gateway
+out("// ── the person's Cloudflare AI Gateway (cloudflare-gateway.ts, families.ts) ──")
+out(
+  `const gatewayVendors = <String, String>{${Object.entries(families.GATEWAY_VENDORS)
+    .map(([k, v]) => `${dartStr(k)}: ${dartStr(v)}`)
+    .join(', ')}};`,
+)
+out(`const gatewayPictureModels = ${strList(gatewayProvider.GATEWAY_PICTURE_MODELS)};`)
 
 const dataDart = lines.join('\n') + '\n'
 
@@ -241,9 +252,11 @@ const dataDart = lines.join('\n') + '\n'
 const FIXTURES = [
   'anthropic-models.json',
   'deepseek-models.json',
+  'gateway-models.json',
   'google-models.json',
   'kimi-models.json',
   'local-models.json',
+  'model-errors.json',
   'openai-models.json',
   'openrouter-embeddings.json',
   'openrouter-models.json',
@@ -284,6 +297,9 @@ const gateway = {
   data: GATEWAY_IDS.map((id) => ({ id, object: 'model', owned_by: id.split('/')[0] })),
 }
 
+/** A picture model typed in the gateway's form (the listing is parsed with it). */
+const GATEWAY_TYPED = { imageModel: '@cf/example/typed-picture' }
+
 const localFixture = fixture('local-models.json')
 const NATIVE = {
   tools: 'native',
@@ -302,6 +318,7 @@ const LISTINGS = {
   deepseek: listing.parseDeepSeekModels(fixture('deepseek-models.json')),
   qwen: listing.parseQwenModels(fixture('qwen-models.json')),
   kimi: listing.parseKimiModels(fixture('kimi-models.json')),
+  'cloudflare-gateway': gatewayList.parseGatewayModels(fixture('gateway-models.json'), GATEWAY_TYPED),
   'local:main': localList.parseLocalModels(localFixture.ollama, {}),
   'local:vllm': localList.parseLocalModels(localFixture.vllm, {}),
   'local:llamacpp': localList.parseLocalModels(localFixture.llamacpp, {}),
@@ -312,6 +329,7 @@ const LISTINGS = {
   device: catalogue.deviceModels(deviceHelper.DEVICE_DOWNLOADED, deviceHelper.DEVICE_WINDOWS),
 }
 const SOURCES = {
+  'cloudflare-gateway': { fixture: 'gateway-models.json', credential: GATEWAY_TYPED },
   'local:main': { fixture: 'ollama', credential: {} },
   'local:vllm': { fixture: 'vllm', credential: {} },
   'local:llamacpp': { fixture: 'llamacpp', credential: {} },
@@ -371,6 +389,7 @@ const ACROSS = [
   'kimi',
   'local:main',
   'local:native',
+  'cloudflare-gateway',
   'device',
 ]
 const sets = []
@@ -398,7 +417,14 @@ const across = sets.map((ids) => {
 
 // The menu: every cloud provider's section under Auto across them all.
 const cloud = ['google', 'anthropic', 'openai', 'openrouter', 'deepseek', 'qwen', 'kimi']
-const menuSets = [cloud, ['google', 'anthropic'], ['google'], ['local:main', 'device']]
+const menuSets = [
+  cloud,
+  ['google', 'anthropic'],
+  ['google'],
+  ['local:main', 'device'],
+  ['cloudflare-gateway'],
+  ['openai', 'cloudflare-gateway'],
+]
 const menus = menuSets.map((ids) => {
   const ls = listingsOf(ids)
   const picks = ids.length > 1 ? rank.acrossPicks(ls) : rank.providerPicks(ls[0].provider, ls[0].models)
@@ -479,7 +505,16 @@ const SAMPLE_IDS = [
   ]),
 ]
 const ids = {}
-const CLASSIFY_AS = ['google', 'anthropic', 'openai', 'openrouter', 'deepseek', 'qwen', 'kimi']
+const CLASSIFY_AS = [
+  'google',
+  'anthropic',
+  'openai',
+  'openrouter',
+  'deepseek',
+  'qwen',
+  'kimi',
+  'cloudflare-gateway',
+]
 for (const id of SAMPLE_IDS) {
   const one = {
     size: fitness.parameterSizeOf(id) ?? null,

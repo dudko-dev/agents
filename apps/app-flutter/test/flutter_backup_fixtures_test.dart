@@ -21,6 +21,7 @@ import 'package:dudko_agent_app/backup/read.dart';
 import 'package:dudko_agent_app/backup/write.dart';
 import 'package:dudko_agent_app/backup/zip_write.dart';
 import 'package:dudko_agent_app/memory/facts.dart';
+import 'package:dudko_agent_app/servers/gateway.dart';
 import 'package:dudko_agent_app/servers/in_use.dart';
 import 'package:dudko_agent_app/servers/own_server.dart';
 import 'package:dudko_agent_app/settings/demo_settings.dart';
@@ -316,6 +317,39 @@ class ServersSource extends FakeSource {
   );
 }
 
+/// The same world with the person's Cloudflare AI Gateway: its record, its token and its Access
+/// service token.
+class GatewaySource extends FakeSource {
+  @override
+  Future<Map<String, Object?>?> models() async => const ModelChoice(
+    id: 'cloudflare-gateway',
+    gateway: GatewayConnection(
+      url: 'https://ai.example.test',
+      imageModel: '@cf/black-forest-labs/flux-1-schnell',
+      models: ModelUse.selected(groups: ['openai'], models: [], except: ['openai/o1']),
+    ),
+  ).toStored();
+
+  @override
+  Future<KeysPlain> keys() async => const KeysPlain(
+    providers: {
+      'cloudflare-gateway': {
+        'provider': 'cloudflare-gateway',
+        'origin': 'https://ai.example.test',
+        'key': 'FAKE-gateway-token-not-real-0001',
+      },
+      'cloudflare-gateway-access': {
+        'provider': 'cloudflare-gateway',
+        'origin': 'https://ai.example.test',
+        'key': '{"id":"FAKE-id-not-real.access","secret":"FAKE-secret-not-real-0001"}',
+      },
+    },
+    mcpHeaders: {
+      'maps': {'X-Api-Key': 'FAKE-maps-header-not-real-0001'},
+    },
+  );
+}
+
 /// The archive again with [edit] applied to its entries (the same writer).
 Uint8List rezip(Uint8List bytes, void Function(Map<String, Uint8List> entries) edit) {
   final archive = ZipDecoder().decodeBytes(bytes);
@@ -348,6 +382,7 @@ Future<Map<String, Uint8List>> fixtures() async {
     'v1.zip': v1,
     'v1_keys.zip': await make(2, passphrase: passphrase),
     'v1_servers.zip': await make(3, passphrase: passphrase, source: ServersSource()),
+    'v1_gateway.zip': await make(4, passphrase: passphrase, source: GatewaySource()),
     // The manifest says three chats; the archive has two.
     'damaged.zip': manifestEdited(v1, (m) => (m['contents']! as Map)['chats'] = 3),
     'newer.zip': manifestEdited(v1, (m) => m['version'] = 2),
@@ -359,7 +394,7 @@ void main() {
     final made = await fixtures();
     final builtin = [for (final s in builtinSkills) s.name];
     // Read back by this app first: every part passes its own checks.
-    for (final name in const ['v1.zip', 'v1_keys.zip', 'v1_servers.zip']) {
+    for (final name in const ['v1.zip', 'v1_keys.zip', 'v1_servers.zip', 'v1_gateway.zip']) {
       final b = openBackup(made[name]!, builtinSkills: builtin);
       for (final part in [b.chats, b.settings, b.models, b.skills, b.mcp, b.facts, b.lessons]) {
         expect(part!.ok, isTrue, reason: name);

@@ -15,7 +15,9 @@ import 'package:dudko_agent_flutter/dudko_agent_flutter.dart'
 import '../app/i18n.dart' show deviceLanguage;
 import '../app/images.dart' show imageProviderIds, pictureChoices;
 import '../app/voice.dart' show sttProviderIds, ttsProviderIds;
+import '../search/embed.dart' show embeddingProviderIds;
 import '../distribution.dart';
+import '../servers/gateway.dart';
 import '../servers/own_server.dart';
 import '../pictures/picture_catalog.dart' show deviceImageModels;
 import '../speech/stt_catalog.dart' show deviceSpeechModels;
@@ -438,8 +440,7 @@ bool _valid(String key, Object? value) => switch (key) {
   'imageProvider' =>
     value == '' || value == 'device' || isServerProvider(value) || _oneOf(value, imageProviderIds),
   'decisionBy' => _oneOf(value, const ['google', 'device']),
-  'semanticProvider' =>
-    value == '' || _oneOf(value, const ['google', 'openai', 'openrouter', 'qwen', 'device']),
+  'semanticProvider' => value == '' || value == 'device' || _oneOf(value, embeddingProviderIds),
   'semanticModel' => value is String && value.length <= 200 && findSecret(value) == null,
   'semanticOff' => value is String && value.length <= 300 && findSecret(value) == null,
   'imageModel' => value is String && value.length <= 200 && findSecret(value) == null,
@@ -499,6 +500,7 @@ class ModelChoice {
     this.sessions = const {},
     this.regions = const {},
     this.servers = const [],
+    this.gateway,
   });
 
   /// A [ModelOption.id].
@@ -514,6 +516,9 @@ class ModelChoice {
 
   /// The person's OpenAI-compatible servers, in their order: at most [maxServers], nothing secret.
   final List<OwnServer> servers;
+
+  /// Their Cloudflare AI Gateway, when connected: nothing secret.
+  final GatewayConnection? gateway;
 
   /// An agent-protocol server's address.
   final String backend;
@@ -534,6 +539,7 @@ class ModelChoice {
     Map<String, String>? sessions,
     Map<String, String>? regions,
     List<OwnServer>? servers,
+    GatewayConnection? Function()? gateway,
   }) => ModelChoice(
     id: id ?? this.id,
     customModelIds: customModelIds ?? this.customModelIds,
@@ -542,6 +548,7 @@ class ModelChoice {
     sessions: sessions ?? this.sessions,
     regions: regions ?? this.regions,
     servers: servers ?? this.servers,
+    gateway: gateway == null ? this.gateway : gateway(),
   );
 
   Map<String, Object?> toStored() => {
@@ -559,6 +566,7 @@ class ModelChoice {
     },
     // Only when there are any: a record without them reads, and is written, as it always was.
     if (servers.isNotEmpty) 'servers': [for (final s in servers) s.toStored()],
+    'gateway': ?gateway?.toStored(),
   };
 
   static ModelChoice fromStored(Object? raw) {
@@ -586,6 +594,7 @@ class ModelChoice {
               if (e.value case final String v when regionValid(k, v)) k: v,
       },
       servers: OwnServer.listFromStored(raw['servers']),
+      gateway: GatewayConnection.fromStored(raw['gateway']),
     );
   }
 }

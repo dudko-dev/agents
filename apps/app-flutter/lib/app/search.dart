@@ -526,6 +526,11 @@ bool isModelUnavailable(String provider, FailedCall call) {
   final s = call.status;
   String str(Object? v) => v is String ? v : '';
   if (isServerProvider(provider)) return _serverModelUnavailable(e, call);
+  // The gateway's own: a retired model, and what an OpenAI-compatible server says of one it has
+  // not (the app's `cloudflare-gateway.ts` `isUnavailable`).
+  if (isGatewayProvider(provider)) {
+    return gatewayModelGone(call.status, call.body) || _serverModelUnavailable(e, call);
+  }
   switch (provider) {
     case 'google':
       final details = e?['details'] is List ? (e!['details']! as List).map(_record).toList() : [];

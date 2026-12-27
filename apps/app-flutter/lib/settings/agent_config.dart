@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'package:dudko_agent/dudko_agent.dart';
 
 import '../decisions/nli.dart' show deviceDecisionThreshold;
+import '../servers/gateway.dart' show gatewayMark;
 import '../servers/server_calls.dart' show serverMarkOf;
 import 'demo_settings.dart';
 import 'models.dart';
@@ -54,6 +55,20 @@ ProviderModelSpec? modelSpecOf(ModelOption option, ModelChoice choice) {
     );
   }
   final type = option.providerType!;
+  if (isGatewayProvider(type)) {
+    // The gateway's compatible endpoint; its headers are added at the call, from the vault
+    // (`servers/server_calls.dart`), never put in a spec. Null while none is connected.
+    final gateway = choice.gateway;
+    if (gateway == null) return null;
+    final checked = checkGatewayUrl(gateway.url);
+    if (!checked.ok) return null;
+    return ProviderModelSpec(
+      providerType: type,
+      model: option.model,
+      baseURL: '${checked.url}/compat',
+      headers: gatewayMark,
+    );
+  }
   final baseURL = regionProviders.contains(type)
       // The host of the key's region; a region the core does not know is no address at all.
       ? (regionValid(type, choice.regions[type] ?? '')

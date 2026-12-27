@@ -57,6 +57,8 @@ class ModelInfo {
     this.imageEdits = false,
     this.speech = false,
     this.named = false,
+    this.preferred = false,
+    this.gone = false,
     this.vision,
     this.audio = false,
     this.audioPrice,
@@ -99,8 +101,16 @@ class ModelInfo {
   final bool imageEdits;
 
   /// The person named it in their server's form (its image or speech model): a pick of theirs,
-  /// in use whatever their choice of the server's models says.
+  /// in use whatever their choice of the server's models says. On a gateway: also a model the app
+  /// calls natively (pictures, speech, speech to text).
   final bool named;
+
+  /// The app's pick before any other of its kind: the picture model typed in a gateway's form.
+  final bool preferred;
+
+  /// A run found it gone or gated though the listing names it: Auto picks it only when there is
+  /// no other; a choice of the person's may still name it.
+  final bool gone;
 
   /// It reads text aloud (a server's).
   final bool speech;
@@ -114,25 +124,28 @@ class ModelInfo {
   /// Its audio input's price per million, where the listing says.
   final num? audioPrice;
 
-  ModelInfo copyWith({String? id, int? contextWindow, bool? vision, int? created}) => ModelInfo(
-    id: id ?? this.id,
-    label: label,
-    tools: tools,
-    contextWindow: contextWindow ?? this.contextWindow,
-    windowAssumed: windowAssumed,
-    listedNoTools: listedNoTools,
-    listedNonChat: listedNonChat,
-    price: price,
-    created: created ?? this.created,
-    embedding: embedding,
-    image: image,
-    imageEdits: imageEdits,
-    speech: speech,
-    named: named,
-    vision: vision ?? this.vision,
-    audio: audio,
-    audioPrice: audioPrice,
-  );
+  ModelInfo copyWith({String? id, int? contextWindow, bool? vision, int? created, bool? gone}) =>
+      ModelInfo(
+        id: id ?? this.id,
+        label: label,
+        tools: tools,
+        contextWindow: contextWindow ?? this.contextWindow,
+        windowAssumed: windowAssumed,
+        listedNoTools: listedNoTools,
+        listedNonChat: listedNonChat,
+        price: price,
+        created: created ?? this.created,
+        embedding: embedding,
+        image: image,
+        imageEdits: imageEdits,
+        speech: speech,
+        named: named,
+        preferred: preferred,
+        gone: gone ?? this.gone,
+        vision: vision ?? this.vision,
+        audio: audio,
+        audioPrice: audioPrice,
+      );
 
   Map<String, Object?> toJson() => {
     'id': id,
@@ -149,6 +162,8 @@ class ModelInfo {
     if (imageEdits) 'imageEdits': true,
     if (speech) 'speech': true,
     if (named) 'named': true,
+    if (preferred) 'preferred': true,
+    if (gone) 'gone': true,
     if (vision != null) 'vision': vision,
     if (audio) 'audio': true,
     if (audioPrice != null) 'audioPrice': audioPrice,
@@ -179,6 +194,8 @@ class ModelInfo {
       imageEdits: json['imageEdits'] == true,
       speech: json['speech'] == true,
       named: json['named'] == true,
+      preferred: json['preferred'] == true,
+      gone: json['gone'] == true,
       vision: json['vision'] is bool ? json['vision'] as bool : null,
       audio: json['audio'] == true,
       audioPrice: json['audioPrice'] is num ? json['audioPrice'] as num : null,
@@ -216,9 +233,11 @@ class Listing {
 
 /// Why talking to a provider failed, as a person is told it (`ProviderErrorCode`): one of
 /// `unauthorized`, `forbidden`, `rate-limited`, `not-found`, `server`, `network`, `bad-response`,
-/// `invalid-credential`, `disabled` (the host did not enable the provider or the listing), and the
+/// `invalid-credential`, `disabled` (the host did not enable the provider or the listing), the
 /// person's server's `local-url-invalid` / `-scheme` / `-insecure` / `-userinfo` / `-query`,
-/// `local-url-outside`, `local-no-models`, `local-window`, `local-header`.
+/// `local-url-outside`, `local-no-models`, `local-window`, `local-header`, and their gateway's
+/// `cf-url-invalid`, `cf-access-pair`, `cf-model`, `cf-refused`, `cf-host`, `cf-cors`,
+/// `cf-unreachable`, `no-models`.
 ///
 /// Its message names the code and the status only: never a key, a header's value or a URL's
 /// query (a [detail] carries plain values the sentence names - an address, a header's NAME).

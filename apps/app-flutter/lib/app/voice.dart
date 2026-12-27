@@ -5,7 +5,8 @@
 // same listing gives the same pick, like the image models' (`images.dart`).
 //
 // The demo has Google AI's and OpenAI's speech models - the ones the Dart core builds
-// (`media_models.dart`) - and, for reading aloud, those of the person's own servers. The app's
+// (`media_models.dart`) -, the Workers AI ones of the person's Cloudflare AI Gateway
+// (`gateway_media.dart`) and, for reading aloud, those of their own servers. The app's
 // OpenRouter transcription and its speech models on this device are not here.
 //
 // The key: a speech model reads the provider's key from the vault at each call, bound to that
@@ -146,10 +147,33 @@ final Map<String, ProviderVoiceDef> providerSpeech = {
   ),
 };
 
+/// The gateway's Deepgram voices on Workers AI, where the listing has one. Each speaks with its
+/// own default speaker: the speakers differ from model to model, so there is no voice to pick.
+ProviderVoiceDef get _gatewaySpeech => ProviderVoiceDef(
+  isModel: (m) => m.speech,
+  rank: (m) => [
+    m.id.endsWith('aura-2-en')
+        ? 2
+        : m.id.endsWith('aura-1')
+        ? 1
+        : 0,
+  ],
+  cost: tr('voice.ttsCostCloudflare'),
+  format: 'mp3',
+);
+
+/// Whisper on the gateway's Workers AI (the one speech-to-text model that takes its recording as
+/// JSON).
+ProviderVoiceDef get _gatewayTranscription => ProviderVoiceDef(
+  isModel: (m) => m.audio,
+  rank: (m) => const [0],
+  cost: tr('voice.sttCostCloudflare'),
+);
+
 /// The providers of each kind here (the settings' allowed values, with the person's servers for
 /// speech).
-final sttProviderIds = providerTranscription.keys.toList();
-final ttsProviderIds = providerSpeech.keys.toList();
+final sttProviderIds = [...providerTranscription.keys, gatewayProvider];
+final ttsProviderIds = [...providerSpeech.keys, gatewayProvider];
 
 /// A server's voices: OpenAI's six names, which OpenAI-compatible speech servers take (`local.ts`'
 /// `speech`). Free: the person runs it.
@@ -163,14 +187,21 @@ ProviderVoiceDef get _serverSpeech => ProviderVoiceDef(
 );
 
 /// How a provider reads aloud (null: it cannot here).
-ProviderVoiceDef? speechDefOf(String provider) =>
-    isServerProvider(provider) ? _serverSpeech : providerSpeech[provider];
+ProviderVoiceDef? speechDefOf(String provider) => isServerProvider(provider)
+    ? _serverSpeech
+    : isGatewayProvider(provider)
+    ? _gatewaySpeech
+    : providerSpeech[provider];
+
+/// How a provider turns speech into text (null: it cannot here).
+ProviderVoiceDef? transcriptionDefOf(String provider) =>
+    isGatewayProvider(provider) ? _gatewayTranscription : providerTranscription[provider];
 
 ProviderVoiceDef? _defOf(VoiceKind kind, String provider) =>
-    kind == 'transcription' ? providerTranscription[provider] : speechDefOf(provider);
+    kind == 'transcription' ? transcriptionDefOf(provider) : speechDefOf(provider);
 
 /// Whether a provider can turn speech into text here at all.
-bool canTranscribe(String provider) => providerTranscription.containsKey(provider);
+bool canTranscribe(String provider) => transcriptionDefOf(provider) != null;
 
 /// Whether a provider can read text aloud here at all.
 bool canSpeak(String provider) => speechDefOf(provider) != null;
@@ -306,9 +337,11 @@ SynthesizeSpeech synthesizeWith(
   ProviderModelSpec spec,
   ProviderCredentialStore keys, {
   http.Client? client,
+  SpeechModel? ready,
 }) {
   final def = speechDefOf(choice.provider);
   final model =
+      ready ??
       buildMediaModelFromSpec(spec, 'speech', ImageKeyStore(keys, spec), httpClient: client)
           as SpeechModel;
   final instructions = def?.instructions?.call(choice.modelId);

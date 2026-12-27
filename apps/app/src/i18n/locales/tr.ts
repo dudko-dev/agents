@@ -614,6 +614,7 @@ const tr: Catalog = {
   'bk.fl.backend': 'Ajan sunucusu: burada bir sağlayıcı değil.',
   'bk.fl.look': 'Görünüm: bu uygulama kendi görünümünü korur.',
   'bk.fl.server': 'Sunucunuzun adresi yalnızca anahtarlarla birlikte geri gelir.',
+  'bk.fl.gateway': 'Ağ geçidinin adresi yalnızca anahtarlarla birlikte geri gelir.',
   'bk.fl.settings':
     'Flutter uygulamasının kendi anahtarları, izin verilen web sunucuları ve elle yazılan modeller.',
   'bk.fl.keysLeft': 'Burada sağlayıcısı olmayan anahtarlar, dışarıda bırakıldı: {count}',

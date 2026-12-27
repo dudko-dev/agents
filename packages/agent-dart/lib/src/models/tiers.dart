@@ -135,6 +135,16 @@ List<ModelInfo> eligibleModels(String provider, Iterable<ModelInfo> models) =>
 /// tables first, unknown families by price, then the nearest model left, and only then one that
 /// already has a role (`reused`). Null when nothing can drive the agent.
 TierPicks? pickTiers(String provider, List<ModelInfo> models) {
+  // A model a run found gone is not picked while another can drive the agent (with none, the
+  // listing is picked from as it stands).
+  final live = [
+    for (final m in models)
+      if (!m.gone) m,
+  ];
+  if (live.length < models.length) {
+    final picks = pickTiers(provider, live);
+    if (picks != null) return picks;
+  }
   final fit = eligibleModels(provider, models);
   final pool = [
     for (final m in fit.isNotEmpty ? fit : choosableModels(provider, models))

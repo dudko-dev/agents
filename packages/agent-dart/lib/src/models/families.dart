@@ -215,6 +215,18 @@ Found? openrouterClass(String id) {
   return name.isEmpty ? null : _openrouterVendors[parts[0]]?.call(name);
 }
 
+/// A Cloudflare AI Gateway's ids (`/compat/models`), `<provider>/<model>` (`gatewayClass`): a
+/// known vendor's model goes onto its family table as OpenRouter's do; a Workers AI model, and
+/// any other, is placed by the size its id names, as on the person's own server.
+Found gatewayClass(String id) {
+  final slash = id.indexOf('/');
+  final vendor = slash > 0 ? id.substring(0, slash) : '';
+  final found = slash > 0
+      ? openrouterClass('${data.gatewayVendors[vendor] ?? vendor}/${id.substring(slash + 1)}')
+      : null;
+  return found ?? localClass(id);
+}
+
 // ── DeepSeek, Qwen and Kimi, on their own APIs ────────────────────────────────
 
 /// deepseek-flash, deepseek-v4-pro, deepseek-v4.1-flash-1017.

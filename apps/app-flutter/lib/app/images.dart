@@ -6,7 +6,8 @@
 //
 // The demo has Google AI's and OpenAI's image models - the ones the Dart core builds
 // (`media_models.dart`) -, those of the person's own servers (the models a server's listing says
-// make pictures), and pictures ON THIS DEVICE (`../pictures/`: the app's model of pictures that
+// make pictures), the Workers AI ones of their Cloudflare AI Gateway (`gateway_media.dart`), and
+// pictures ON THIS DEVICE (`../pictures/`: the app's model of pictures that
 // runs on the processor, `device`). The app's OpenRouter images are not here.
 //
 // The key: the image model reads the provider's key from the vault at each call, bound to that
@@ -67,6 +68,13 @@ final Map<String, ProviderImages> providerImages = {
       ..._versionOfId(m.id),
     ],
     references: (m) => m.id.startsWith('gpt-image-'),
+  ),
+  // The gateway's: the model typed on its form, then the built-in ones in their order. No
+  // reference pictures.
+  gatewayProvider: ProviderImages(
+    isImage: (m) => m.image,
+    rank: (m) => [m.preferred ? 1 : 0, -gatewayPictureModels.indexOf(workersModelOf(m.id) ?? '')],
+    references: (_) => false,
   ),
 };
 

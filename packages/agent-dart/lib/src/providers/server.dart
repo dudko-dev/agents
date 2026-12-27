@@ -29,15 +29,14 @@ final _schemeNoPort = RegExp(r'^[a-z][a-z0-9+.-]*:(?!\d)', caseSensitive: false)
 final _trailingSlashes = RegExp(r'(?<!/)/+$');
 const _maxUrl = 500;
 
-/// The base URL of a server, checked (`checkLocalUrl`): http(s) only; plain http only to
-/// `localhost` / `127.0.0.1`; no user name or password, query or fragment; no path → `/v1`; a
-/// pasted endpoint (`…/v1/models`, `…/chat/completions`) cut back to its base.
-///
-/// [plainHttp]: plain http to any host, the key and the chat unencrypted on the way. For a host
-/// whose platform may make such a call to a server on the person's own network (an app on a
-/// device, a command line); never for a page, where the browser blocks it (mixed content).
-LocalUrlCheck checkLocalUrl(String raw, {bool plainHttp = false}) {
-  LocalUrlCheck no(String problem) => (ok: false, url: null, problem: problem);
+/// An address the person typed, by the rules every base URL follows (`parseAddress`), as a URI -
+/// before anything is done with its path. A bare `host:port` takes the scheme [schemeOf] gives it.
+({Uri? url, String? problem}) parseAddress(
+  String raw,
+  String Function(String hostAndRest) schemeOf, {
+  bool plainHttp = false,
+}) {
+  ({Uri? url, String? problem}) no(String problem) => (url: null, problem: problem);
   final text = raw.trim();
   if (text.isEmpty || text.length > _maxUrl) return no('invalid');
   final hasScheme = _hasScheme.hasMatch(text);
@@ -46,7 +45,7 @@ LocalUrlCheck checkLocalUrl(String raw, {bool plainHttp = false}) {
   if (!hasScheme && _schemeNoPort.hasMatch(text)) return no('scheme');
   Uri url;
   try {
-    url = Uri.parse(hasScheme ? text : 'http://$text');
+    url = Uri.parse(hasScheme ? text : '${schemeOf(text)}://$text');
   } on FormatException {
     return no('invalid');
   }
@@ -59,6 +58,20 @@ LocalUrlCheck checkLocalUrl(String raw, {bool plainHttp = false}) {
   if (!plainHttp && url.scheme == 'http' && !data.loopbackHosts.contains(url.host)) {
     return no('insecure-host');
   }
+  return (url: url, problem: null);
+}
+
+/// The base URL of a server, checked (`checkLocalUrl`): http(s) only; plain http only to
+/// `localhost` / `127.0.0.1`; no user name or password, query or fragment; no path → `/v1`; a
+/// pasted endpoint (`…/v1/models`, `…/chat/completions`) cut back to its base.
+///
+/// [plainHttp]: plain http to any host, the key and the chat unencrypted on the way. For a host
+/// whose platform may make such a call to a server on the person's own network (an app on a
+/// device, a command line); never for a page, where the browser blocks it (mixed content).
+LocalUrlCheck checkLocalUrl(String raw, {bool plainHttp = false}) {
+  final parsed = parseAddress(raw, (_) => 'http', plainHttp: plainHttp);
+  final url = parsed.url;
+  if (url == null) return (ok: false, url: null, problem: parsed.problem);
   final given = url.path.replaceAll(_trailingSlashes, '');
   final path = given.isNotEmpty
       ? given.replaceAll(_endpoint, '').replaceAll(_trailingSlashes, '')

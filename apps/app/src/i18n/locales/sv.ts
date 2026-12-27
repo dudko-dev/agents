@@ -623,6 +623,7 @@ const sv: Catalog = {
   'bk.fl.backend': 'Agentservern: den är inte en leverantör här.',
   'bk.fl.look': 'Utseendet: den här appen behåller sitt eget.',
   'bk.fl.server': 'Din servers adress kommer bara tillbaka med nycklarna.',
+  'bk.fl.gateway': 'Gatewayens adress kommer bara tillbaka med nycklarna.',
   'bk.fl.settings':
     'Flutter-appens egna reglage, tillåtna webbvärdar och modeller inskrivna för hand.',
   'bk.fl.keysLeft': 'Nycklar utan leverantör här, utelämnade: {count}',

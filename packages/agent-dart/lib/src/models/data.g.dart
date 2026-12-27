@@ -144,7 +144,7 @@ const rankFamilies = <String, (int, int)>{
   'kimi:pro': (4, 3),
   'kimi:': (3, 2),
 };
-const rankResellers = <String>['openrouter'];
+const rankResellers = <String>['openrouter', 'cloudflare-gateway'];
 const rankOwnKinds = <String>['local'];
 const rankOwnQuality = 2;
 const rankOwnCost = 0;
@@ -161,6 +161,7 @@ const providerKinds = <String>[
   'deepseek',
   'qwen',
   'kimi',
+  'cloudflare-gateway',
   'local',
   'device',
 ];
@@ -247,3 +248,15 @@ const loopbackHosts = <String>['localhost', '127.0.0.1'];
 const maxLocalModels = 5000;
 const maxServers = 12;
 const maxServerName = 40;
+
+// ── the person's Cloudflare AI Gateway (cloudflare-gateway.ts, families.ts) ──
+const gatewayVendors = <String, String>{
+  'google-ai-studio': 'google',
+  'grok': 'x-ai',
+  'mistral': 'mistralai',
+};
+const gatewayPictureModels = <String>[
+  '@cf/black-forest-labs/flux-1-schnell',
+  '@cf/leonardo/lucid-origin',
+  '@cf/leonardo/phoenix-1.0',
+];

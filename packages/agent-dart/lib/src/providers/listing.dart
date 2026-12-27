@@ -7,6 +7,7 @@
 // URL, an error or a log. Every rule has a `guard:` test in `test/providers_listing_test.dart`.
 
 import 'anthropic.dart';
+import 'gateway.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -359,20 +360,53 @@ final _saysNonChatType = RegExp(
   caseSensitive: false,
 );
 
+/// A list of models in the shapes OpenAI-compatible endpoints use (`itemsOf`): `{ data }`,
+/// Ollama's `{ models }` or a bare array.
+List<Object?> _itemsOf(Object? body) {
+  if (body is List) return body;
+  if (body is Map && body['data'] is List) return body['data'] as List;
+  if (body is Map && body['models'] is List) return body['models'] as List;
+  throw ProviderError('bad-response');
+}
+
+/// One entry of such a list (`ListedModel`): null when it does not fit.
+({String? id, String? name, String? model, int? created, int? window, bool noTools, bool nonChat})?
+_listedModel(Object? raw) {
+  try {
+    final o = _object(raw);
+    final windows = [
+      for (final k in ['max_model_len', 'context_length', 'context_window', 'max_context_length'])
+        _opt(o, k, _tokens),
+    ];
+    final params = _lenient(o, 'supported_parameters', _strings(maxLength: 64, maxItems: 200));
+    final output = _lenient<List<String>?>(
+      o,
+      'architecture',
+      (v) => _opt(_object(v), 'output_modalities', _strings(maxLength: 32, maxItems: 20)),
+    );
+    final type = _lenient(o, 'type', _string(max: 32));
+    return (
+      id: _opt(o, 'id', _id),
+      name: _opt(o, 'name', _id),
+      model: _opt(o, 'model', _id),
+      created: _opt(o, 'created', _nonNegative),
+      window: windows.firstWhere((w) => w != null, orElse: () => null),
+      // The listing's own word that the model takes no tools, or does not chat.
+      noTools: params != null && params.isNotEmpty && !params.contains('tools'),
+      nonChat:
+          _saysNonChatType.hasMatch(type ?? '') ||
+          (output != null && output.isNotEmpty && !output.contains('text')),
+    );
+  } on _Bad {
+    return null;
+  }
+}
+
 /// A server's `GET /models` (`parseLocalModels`): OpenAI's `{ data }`, Ollama's `{ models }` or
 /// a bare array; any of `id` / `model` / `name`; the window the person gave, else the listing's,
 /// else 4,096 (marked assumed); at most 5,000 models.
 List<ModelInfo> parseLocalModels(Object? body, ServerSpec server) {
-  final List<Object?> items;
-  if (body is List) {
-    items = body;
-  } else if (body is Map && body['data'] is List) {
-    items = body['data'] as List;
-  } else if (body is Map && body['models'] is List) {
-    items = body['models'] as List;
-  } else {
-    throw ProviderError('bad-response');
-  }
+  final items = _itemsOf(body);
   final window = server.checkedWindow;
   final imageModel = server.imageModel;
   final speechModel = server.speechModel;
@@ -383,56 +417,20 @@ List<ModelInfo> parseLocalModels(Object? body, ServerSpec server) {
   final seen = <String>{};
   final out = <ModelInfo>[];
   for (final raw in items) {
-    final ({
-      String? id,
-      String? name,
-      String? model,
-      int? created,
-      int? listed,
-      List<String>? params,
-      List<String>? output,
-      String? type,
-    })
-    m;
-    try {
-      final o = _object(raw);
-      final windows = [
-        for (final k in ['max_model_len', 'context_length', 'context_window', 'max_context_length'])
-          _opt(o, k, _tokens),
-      ];
-      m = (
-        id: _opt(o, 'id', _id),
-        name: _opt(o, 'name', _id),
-        model: _opt(o, 'model', _id),
-        created: _opt(o, 'created', _nonNegative),
-        listed: windows.firstWhere((w) => w != null, orElse: () => null),
-        params: _lenient(o, 'supported_parameters', _strings(maxLength: 64, maxItems: 200)),
-        output: _lenient<List<String>?>(
-          o,
-          'architecture',
-          (v) => _opt(_object(v), 'output_modalities', _strings(maxLength: 32, maxItems: 20)),
-        ),
-        type: _lenient(o, 'type', _string(max: 32)),
-      );
-    } on _Bad {
-      continue;
-    }
+    final m = _listedModel(raw);
+    if (m == null) continue;
     final id = m.id ?? m.model ?? m.name;
     if (id == null || !seen.add(id)) continue;
-    final params = m.params;
-    final output = m.output;
     final image = isImage(id);
     final speech = !image && isSpeech(id);
     out.add(
       ModelInfo(
         id: id,
         label: m.name != null && m.name != id && m.id == null ? m.name! : id,
-        contextWindow: window ?? m.listed ?? data.localDefaultWindow,
-        windowAssumed: window == null && m.listed == null,
-        listedNoTools: params != null && params.isNotEmpty && !params.contains('tools'),
-        listedNonChat:
-            _saysNonChatType.hasMatch(m.type ?? '') ||
-            (output != null && output.isNotEmpty && !output.contains('text')),
+        contextWindow: window ?? m.window ?? data.localDefaultWindow,
+        windowAssumed: window == null && m.window == null,
+        listedNoTools: m.noTools,
+        listedNonChat: m.nonChat,
         created: _ms(m.created),
         tools: tools,
         vision: server.vision,
@@ -462,6 +460,72 @@ List<ModelInfo> parseLocalModels(Object? body, ServerSpec server) {
     );
   }
   return out;
+}
+
+// The Deepgram voices the Workers AI route takes as JSON, the one speech-to-text model that takes
+// a recording inside JSON, and the ids that rerank or embed.
+final _gatewaySpeaks = RegExp(r'^workers-ai/@cf/deepgram/aura-');
+const _gatewayTranscribes = 'workers-ai/@cf/openai/whisper-large-v3-turbo';
+final _gatewayReranks = RegExp('rerank', caseSensitive: false);
+final _gatewayEmbeds = RegExp(r'embed|\bbge-', caseSensitive: false);
+
+/// A Workers AI model's id is `@cf/…` or `@hf/…`: a `workers-ai/` id without the `@` is none the
+/// route knows (`servedId`).
+final _gatewayNotServed = RegExp(r'^workers-ai/(?!@)');
+
+/// A gateway's `GET /compat/models` (`parseGatewayModels`): every model it knows of,
+/// `<provider>/<model>`. It names no Workers AI picture model: the built-in ones and the one typed
+/// in the form are added. It says nothing of windows or tools. What the app calls natively
+/// (speech, speech to text, pictures) is in use whatever the person's choice of the gateway's
+/// models is (`named`). A list with no model at all is empty (nothing is added to it).
+List<ModelInfo> parseGatewayModels(Object? body, [GatewaySpec? gateway]) {
+  final typed = gateway?.pictureModel;
+  final byId = <String, ModelInfo>{};
+  for (final raw in _itemsOf(body)) {
+    final m = _listedModel(raw);
+    if (m == null) continue;
+    final id = m.id ?? m.model ?? m.name;
+    if (id == null || byId.containsKey(id) || _gatewayNotServed.hasMatch(id)) continue;
+    final speech = _gatewaySpeaks.hasMatch(id);
+    final audio = !speech && id == _gatewayTranscribes;
+    final reranks = !speech && !audio && _gatewayReranks.hasMatch(id);
+    final embedding = !speech && !audio && !reranks && _gatewayEmbeds.hasMatch(id);
+    byId[id] = ModelInfo(
+      id: id,
+      label: id,
+      contextWindow: m.window,
+      listedNoTools: m.noTools,
+      listedNonChat: m.nonChat || reranks,
+      created: _ms(m.created),
+      tools: !(speech || audio || reranks || embedding),
+      speech: speech,
+      audio: audio,
+      embedding: embedding,
+      named: speech || audio,
+    );
+    if (byId.length >= data.maxLocalModels) break;
+  }
+  if (byId.isEmpty) return const [];
+  for (final model in {?typed, ...data.gatewayPictureModels}) {
+    final id = 'workers-ai/$model';
+    final listed = byId[id];
+    byId[id] = ModelInfo(
+      id: id,
+      label: listed?.label ?? id,
+      contextWindow: listed?.contextWindow,
+      listedNoTools: listed?.listedNoTools ?? false,
+      listedNonChat: listed?.listedNonChat ?? false,
+      created: listed?.created,
+      speech: listed?.speech ?? false,
+      audio: listed?.audio ?? false,
+      embedding: listed?.embedding ?? false,
+      tools: false,
+      image: true,
+      named: true,
+      preferred: model == typed,
+    );
+  }
+  return [...byId.values];
 }
 
 // ── the HTTP side ─────────────────────────────────────────────────────────────
@@ -538,6 +602,7 @@ class ListingConfig {
     this.keyRefs = const {},
     this.regions = const {},
     this.servers = const [],
+    this.gateway,
     this.client,
     this.timeout = const Duration(seconds: 60),
     this.embeddingsTimeout = const Duration(milliseconds: data.embeddingsListingTimeoutMs),
@@ -558,6 +623,9 @@ class ListingConfig {
 
   /// The person's servers.
   final List<ServerSpec> servers;
+
+  /// Their Cloudflare AI Gateway.
+  final GatewaySpec? gateway;
 
   final http.Client? client;
   final Duration timeout;
@@ -596,6 +664,7 @@ Future<Listing> listModels(String provider, ListingConfig config, {int? now}) as
   final client = config.client ?? http.Client();
   try {
     if (isServerProvider(provider)) return await _listServer(provider, config, client, at);
+    if (provider == gatewayProvider) return await _listGateway(config, client, at);
     // The region first: a bad one never reaches the store or the network.
     final base = switch (provider) {
       'qwen' || 'kimi' => regionBaseUrl(provider, config.regions[provider]),
@@ -711,6 +780,34 @@ Future<Listing> _listServer(
     throw ProviderError('local-no-models');
   }
   return Listing(provider: provider, models: models, fetchedAt: at);
+}
+
+/// The gateway's listing (`listGateway`): what was typed is checked before any request, the
+/// headers go to the gateway's address only, and a refusal of its token or of Access is said as
+/// such (`cf-refused`).
+Future<Listing> _listGateway(ListingConfig config, http.Client client, int at) async {
+  final gateway = config.gateway;
+  if (gateway == null) throw ProviderError('invalid-credential');
+  final root = gateway.root;
+  final headers = await gateway.requestHeaders(config.credentials);
+  gateway.pictureModel;
+  final Object? body;
+  try {
+    body = await requestListingJson(
+      ServerClient(root, inner: _Unclosable(client)),
+      Uri.parse('$root/compat/models'),
+      headers,
+      timeout: config.timeout,
+    );
+  } on ProviderError catch (e) {
+    if (e.code == 'unauthorized' || e.code == 'forbidden') {
+      throw ProviderError('cf-refused', status: e.status);
+    }
+    rethrow;
+  }
+  final models = parseGatewayModels(body, gateway);
+  if (models.isEmpty) throw ProviderError('no-models');
+  return Listing(provider: gatewayProvider, models: models, fetchedAt: at);
 }
 
 /// The caller's client, lent to a [ServerClient] that must not close it.

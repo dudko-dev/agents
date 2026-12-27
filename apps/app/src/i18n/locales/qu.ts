@@ -633,6 +633,7 @@ const qu: Catalog = {
   'bk.fl.backend': 'Agentepa servidornin: kaypiqa mana quqchu.',
   'bk.fl.look': 'Rikchaynin: kay aplicacionqa kikinpa rikchayninta waqaychan.',
   'bk.fl.server': 'Servidorniykipa direccionninqa llavekunallawan kutimun.',
+  'bk.fl.gateway': 'Gateway direccionninqa llavekunallawan kutimun.',
   'bk.fl.settings':
     'Flutter aplicacionpa kikin interruptorninkuna, saqisqa web hostkuna, makiwan qillqasqa modelokuna.',
   'bk.fl.keysLeft': 'Kaypi mana quqniyuq llavekuna, hawapi qhepan: {count}',

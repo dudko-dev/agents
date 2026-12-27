@@ -627,6 +627,7 @@ const cs: Catalog = {
   'bk.fl.backend': 'Server agenta: zde není poskytovatelem.',
   'bk.fl.look': 'Vzhled: tato aplikace si ponechá svůj.',
   'bk.fl.server': 'Adresa vašeho serveru se vrátí jen spolu s klíči.',
+  'bk.fl.gateway': 'Adresa brány se vrátí jen spolu s klíči.',
   'bk.fl.settings':
     'Vlastní přepínače aplikace ve Flutteru, povolené webové hostitele a ručně zadané modely.',
   'bk.fl.keysLeft': 'Klíče bez poskytovatele zde, vynechány: {count}',

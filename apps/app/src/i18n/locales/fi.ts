@@ -622,6 +622,7 @@ const fi: Catalog = {
   'bk.fl.backend': 'Agenttipalvelin: se ei ole palveluntarjoaja täällä.',
   'bk.fl.look': 'Ulkoasu: tämä sovellus pitää omansa.',
   'bk.fl.server': 'Palvelimesi osoite palaa vain avainten mukana.',
+  'bk.fl.gateway': 'Yhdyskäytävän osoite palaa vain avainten mukana.',
   'bk.fl.settings':
     'Flutter-sovelluksen omat kytkimet, sallitut verkkopalvelimet ja käsin kirjoitetut mallit.',
   'bk.fl.keysLeft': 'Avaimet, joille ei ole palveluntarjoajaa täällä, jätetty pois: {count}',

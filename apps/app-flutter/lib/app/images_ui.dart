@@ -22,6 +22,10 @@ String get imagesLead => tr('img.lead');
 String get imagesLeadOff => tr('fl.img.leadOff');
 String get imagesNone => tr('fl.img.none');
 String get imagesPicturesNote => tr('img.picturesNote');
+
+/// The app's `img.leadGateway` / `img.picturesNoteGateway`: who makes them and who bills.
+String get imagesLeadGateway => tr('img.leadGateway');
+String get imagesPicturesNoteGateway => tr('img.picturesNoteGateway');
 String get imagesNoReferences => tr('img.noReferences');
 String imagesReferences(String provider) => tr('img.references', {'provider': provider});
 String imagesNoModel(String provider) => tr('img.noModel', {'provider': provider});
@@ -108,6 +112,8 @@ class ImagesSection extends StatelessWidget {
                 ? imagesLeadDevice(device!.choice.model.label)
                 : p == null
                 ? imagesLeadOff
+                : isGatewayProvider(p)
+                ? imagesLeadGateway
                 : imagesLead,
             key: const ValueKey('image-lead'),
             size: 16,
@@ -199,7 +205,11 @@ class ImagesSection extends StatelessWidget {
                           ],
                         ),
                         Text(
-                          deviceReady ? imagesPicturesNoteDevice : imagesPicturesNote,
+                          deviceReady
+                              ? imagesPicturesNoteDevice
+                              : isGatewayProvider(p!)
+                              ? imagesPicturesNoteGateway
+                              : imagesPicturesNote,
                           key: const ValueKey('image-ask-note'),
                           style: small,
                         ),

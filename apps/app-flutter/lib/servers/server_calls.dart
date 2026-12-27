@@ -3,7 +3,9 @@
 // vault at the call, for that address only, never put in a spec, a setting or a run's saved state
 // - and a redirect is never followed. An error's body is cleared of their values before anything
 // reads it, and what the server said is written into the error for the chat to say (the web
-// app's `withoutSecrets` and `serverWords`, `providers/local.ts` and `unavailable.ts`).
+// app's `withoutSecrets` and `serverWords`, `providers/local.ts` and `unavailable.ts`). A call to
+// their Cloudflare AI Gateway goes the same way with the gateway's own headers, and keeps the
+// error codes that say what failed.
 
 import 'dart:async';
 import 'dart:convert';
@@ -12,6 +14,7 @@ import 'dart:typed_data';
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:http/http.dart' as http;
 
+import 'gateway.dart';
 import 'own_server.dart';
 
 /// The header a server model's spec carries: which server it is. Taken off before the request
@@ -38,8 +41,18 @@ const _longLine = 1024 * 1024;
 const _wordsLimit = 300;
 
 class ServerCalls extends http.BaseClient {
-  ServerCalls(this._inner, {required this.serverOf, required this.secretsOf});
+  ServerCalls(
+    this._inner, {
+    required this.serverOf,
+    required this.secretsOf,
+    this.gateway,
+    this.gatewaySecretsOf,
+  });
   final http.Client _inner;
+
+  /// The person's gateway now (null: none), and its secrets, from the vault, for its address.
+  final GatewayConnection? Function()? gateway;
+  final Future<GatewaySecrets> Function(GatewayConnection gateway)? gatewaySecretsOf;
 
   /// The person's server of an id (null: removed).
   final OwnServer? Function(String id) serverOf;
@@ -49,6 +62,7 @@ class ServerCalls extends http.BaseClient {
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    if (request.headers.remove(gatewayMarkHeader) != null) return _sendToGateway(request);
     final id = request.headers.remove(_serverMark);
     if (id == null) return _inner.send(request);
     final server = serverOf(id);
@@ -64,23 +78,58 @@ class ServerCalls extends http.BaseClient {
       secrets = await secretsOf(server);
       headers = checkServerHeaders(secrets.headers);
     } on ProviderError catch (e) {
-      final said = utf8.encode(
-        jsonEncode({
-          'error': {'message': serverAnswer(id, 0, e.code)},
-        }),
-      );
-      return http.StreamedResponse(
-        Stream.value(said),
-        400,
-        contentLength: said.length,
-        request: request,
-      );
+      return _notSent(request, id, e);
     }
     request.followRedirects = false;
     request.headers.addAll(headers);
     if (secrets.key.isNotEmpty) request.headers['authorization'] = 'Bearer ${secrets.key}';
     final response = await _inner.send(request);
-    final hidden = [secrets.key, ...headers.values];
+    return _cleaned(response, id, [secrets.key, ...headers.values]);
+  }
+
+  /// A request of a gateway model: under its address only, with its own headers and no
+  /// `Authorization` (the vendors' keys are the gateway's).
+  Future<http.StreamedResponse> _sendToGateway(http.BaseRequest request) async {
+    final connection = gateway?.call();
+    if (connection == null) throw ProviderError('disabled');
+    final Map<String, String> headers;
+    try {
+      final root = gatewayRootUrl(connection.url);
+      if (!isUnderBase('${request.url}', root)) {
+        throw ProviderError('local-url-outside', detail: {'base': root});
+      }
+      headers = gatewayHeadersOf(await gatewaySecretsOf!(connection));
+    } on ProviderError catch (e) {
+      return _notSent(request, gatewayProvider, e);
+    }
+    request.followRedirects = false;
+    request.headers.removeWhere((name, _) => name.toLowerCase() == 'authorization');
+    request.headers.addAll(headers);
+    final response = await _inner.send(request);
+    return _cleaned(response, gatewayProvider, gatewaySecrets(headers));
+  }
+
+  /// The app's own refusal before anything leaves, as an answer the core reads.
+  http.StreamedResponse _notSent(http.BaseRequest request, String id, ProviderError e) {
+    final said = utf8.encode(
+      jsonEncode({
+        'error': {'message': serverAnswer(id, 0, e.code)},
+      }),
+    );
+    return http.StreamedResponse(
+      Stream.value(said),
+      400,
+      contentLength: said.length,
+      request: request,
+    );
+  }
+
+  /// The answer with [hidden] taken out of it and its errors written for the chat.
+  Future<http.StreamedResponse> _cleaned(
+    http.StreamedResponse response,
+    String id,
+    List<String> hidden,
+  ) async {
     if (response.statusCode >= 200 && response.statusCode < 300) {
       final type = response.headers['content-type'] ?? '';
       return type.startsWith('text/event-stream')
@@ -159,7 +208,7 @@ String? serverWords(Object? body) {
 String serverAnswer(String id, int status, String? words) =>
     'server $id, status $status: ${words ?? ''}';
 
-final _answer = RegExp(r'server ([a-z0-9]{1,24}), status (\d{1,3}): ([^\n]*)');
+final _answer = RegExp(r'server (cloudflare-gateway|[a-z0-9]{1,24}), status (\d{1,3}): ([^\n]*)');
 
 /// The answer of one of the person's servers that [text] carries, if it does.
 ({String id, int status, String words})? serverAnswerIn(String text) {
@@ -183,11 +232,23 @@ String _errorBody(String id, int status, String text) {
     return v is String && v.length <= 200 ? v : null;
   }
 
+  // The gateway's and Workers AI's codes come in lists too (`errors`, `error`): which failure it
+  // is, is read from them (`gatewayErrors`).
+  final listed = id == gatewayProvider && top is Map
+      ? [
+          for (final v in [top['errors'], top['error']])
+            if (v is List)
+              for (final e in v)
+                if (e is Map) {'code': ?e['code'], 'message': ?e['message']},
+        ]
+      : const <Object>[];
+
   return jsonEncode({
     if (top is Map) ...{
       for (final key in const ['name', 'internalCode', 'message'])
         if (top[key] case final Object v) key: v,
     },
+    if (listed.isNotEmpty) 'errors': listed,
     'error': {
       'message': serverAnswer(id, status, serverWords(body)),
       'code': ?word('code'),

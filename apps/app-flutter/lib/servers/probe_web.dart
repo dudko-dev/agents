@@ -52,6 +52,17 @@ Future<bool> _reached(String url) async {
   }
 }
 
+Future<ProviderError> gatewayUnreachableError(String root) async {
+  if (!web.window.navigator.onLine) return ProviderError('offline');
+  final origin = web.window.location.origin;
+  if (isCloudflareGatewayHost(root)) return ProviderError('cf-host', detail: {'origin': origin});
+  if (await _denied(root)) return ProviderError('local-blocked', detail: {'url': root});
+  if (!await _reached('$root/compat/models')) {
+    return ProviderError('cf-unreachable', detail: {'url': root});
+  }
+  return ProviderError('cf-cors', detail: {'url': root, 'origin': origin});
+}
+
 Future<ProviderError> unreachableError(String base) async {
   if (!web.window.navigator.onLine) return ProviderError('offline');
   if (await _denied(base)) return ProviderError('local-blocked', detail: {'url': base});

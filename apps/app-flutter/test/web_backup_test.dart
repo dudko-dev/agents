@@ -464,6 +464,41 @@ void _tests() {
       },
     );
 
+    test('the gateway\'s choice of models and search by meaning on it come with the settings', () {
+      final b = open(
+        edited(fixture('v3.zip'), Entry.settings, (v) {
+          final settings = {...v! as Map};
+          return {
+            ...settings,
+            'modelUse': {
+              'cloudflare-gateway': {
+                'use': 'selected',
+                'groups': ['openai'],
+                'models': <String>[],
+                'except': <String>[],
+              },
+            },
+            'semanticSearch': true,
+            'semanticEngine': 'provider',
+            'roles': {...?settings['roles'] as Map?, 'embeddings': 'cloudflare-gateway'},
+            'embeddingModel': {
+              'provider': 'cloudflare-gateway',
+              'id': 'workers-ai/@cf/baai/bge-m3',
+            },
+          };
+        }),
+      );
+      expect(b.web!.gatewayModels?.toJson(), {
+        'use': 'selected',
+        'groups': ['openai'],
+        'models': <String>[],
+        'except': <String>[],
+      });
+      final set = b.settings!.value!;
+      expect(set['semanticProvider'], 'cloudflare-gateway');
+      expect(set['semanticModel'], 'workers-ai/@cf/baai/bge-m3');
+    });
+
     test('guard: a web chat goes through this app\'s chat check', () {
       final b = open(
         edited(fixture('v3.zip'), chatEntry(1), (v) => {...v! as Map, 'id': '../escape'}),
@@ -657,6 +692,65 @@ void _tests() {
             'anthropic': {'apiKey': 'F' * 5000},
           }),
         );
+      });
+
+      test('the web\'s gateway: its address into the model choice, its secrets bound to it', () {
+        const address = 'https://ai.example.test';
+        final ok = checkWebKeys(
+          plain({
+            'cloudflare-gateway': {
+              'baseUrl': '$address/compat',
+              'apiKey': 'Bearer FAKE-gw-token',
+              'accessClientId': 'FAKE-id',
+              'accessClientSecret': 'FAKE-secret',
+              'imageModel': '@cf/leonardo/lucid-origin',
+            },
+          }),
+          servers,
+          b.web!,
+        );
+        expect(ok.model['gateway'], {
+          'baseUrl': address,
+          'imageModel': '@cf/leonardo/lucid-origin',
+        });
+        expect(
+          [for (final k in ok.keys) (k.ref, k.provider, k.origin, k.key)],
+          [
+            ('cloudflare-gateway', 'cloudflare-gateway', address, 'FAKE-gw-token'),
+            (
+              'cloudflare-gateway-access',
+              'cloudflare-gateway',
+              address,
+              '{"id":"FAKE-id","secret":"FAKE-secret"}',
+            ),
+          ],
+        );
+        // A gateway that asks for nothing: its address alone.
+        final open = checkWebKeys(
+          plain({
+            'cloudflare-gateway': {'baseUrl': address},
+          }),
+          servers,
+          b.web!,
+        );
+        expect(open.keys, isEmpty);
+        expect(open.model['gateway'], {'baseUrl': address});
+      });
+
+      test('guard: the web\'s gateway: an address the app may not call, half a service token or '
+          'another field is damaged', () {
+        const address = 'https://ai.example.test';
+        for (final fields in [
+          <String, String>{},
+          {'baseUrl': 'http://ai.example.test'},
+          {'baseUrl': 'https://user:pw@ai.example.test'},
+          {'baseUrl': address, 'accessClientId': 'FAKE-id'},
+          {'baseUrl': address, 'accessClientSecret': 'FAKE-secret'},
+          {'baseUrl': address, 'headers': '{}'},
+          {'baseUrl': address, 'apiKey': 'two\nlines'},
+        ]) {
+          damaged(plain({'cloudflare-gateway': fields}));
+        }
       });
 
       test('guard: a region the provider does not have is damaged', () {

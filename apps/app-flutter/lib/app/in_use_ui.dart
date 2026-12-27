@@ -136,10 +136,14 @@ class ModelsInUseList extends StatefulWidget {
     required this.use,
     required this.hand,
     required this.onChange,
+    this.pinned = false,
   });
 
   /// The server's name.
   final String server;
+
+  /// The gateway's: the model named in its form is said to be pinned there.
+  final bool pinned;
 
   /// Everything the server lists, and the models in use of it (the very list: all of them).
   final List<ModelInfo> listed;
@@ -279,9 +283,11 @@ class _ModelsInUseListState extends State<ModelsInUseList> {
       child: Row(
         children: [
           Expanded(
+            // A control of its own beside the switch, for a screen reader too.
             child: row.heading
-                ? Semantics(header: true, child: content)
+                ? Semantics(container: true, header: true, child: content)
                 : Semantics(
+                    container: true,
                     button: true,
                     expanded: row.open,
                     child: InkWell(
@@ -303,40 +309,60 @@ class _ModelsInUseListState extends State<ModelsInUseList> {
     );
   }
 
+  /// Why a model named in the form is always in use.
+  String get _namedWords => tr(widget.pinned ? 'use.pinned' : 'use.named');
+
   Widget _model(DemoLook look, ModelRow row) {
     final model = row.model;
+    final label = model.named
+        ? '${tr('use.model', {'model': model.id})} ($_namedWords)'
+        : tr('use.model', {'model': model.id});
+    final void Function(bool)? set = model.named
+        ? null
+        : (v) => _change((s) => withModel(s, model.id, v, widget.listed));
+    final toggle = set == null ? null : () => set(!row.used);
     return _line(
       look,
       key: ValueKey('inuse-model-${model.id}'),
-      child: Padding(
-        padding: const EdgeInsetsDirectional.only(start: 32),
-        child: Row(
-          children: [
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(_shortName(model), style: look.text(size: 15)),
-                    if (model.named)
-                      Text(tr('use.named'), style: look.text(size: 13, color: look.muted)),
-                  ],
+      // The whole row switches, and a screen reader meets one control: the switch, named.
+      child: Semantics(
+        container: true,
+        toggled: row.used,
+        enabled: set != null,
+        label: label,
+        onTap: toggle,
+        excludeSemantics: true,
+        child: InkWell(
+          onTap: toggle,
+          // The keyboard's focus is the switch's.
+          canRequestFocus: false,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(start: 32),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(_shortName(model), style: look.text(size: 15)),
+                        if (model.named)
+                          Text(_namedWords, style: look.text(size: 13, color: look.muted)),
+                      ],
+                    ),
+                  ),
                 ),
-              ),
+                AppSwitch(
+                  key: ValueKey('use-model-${model.id}'),
+                  value: row.used,
+                  semanticLabel: label,
+                  onChanged: set,
+                ),
+              ],
             ),
-            AppSwitch(
-              key: ValueKey('use-model-${model.id}'),
-              value: row.used,
-              semanticLabel: model.named
-                  ? '${tr('use.model', {'model': model.id})} (${tr('use.named')})'
-                  : tr('use.model', {'model': model.id}),
-              onChanged: model.named
-                  ? null
-                  : (v) => _change((s) => withModel(s, model.id, v, widget.listed)),
-            ),
-          ],
+          ),
         ),
       ),
     );

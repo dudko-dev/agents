@@ -1323,8 +1323,8 @@ There is no field for a provider's own key: keys are stored on the gateway (or b
 the app sends no `Authorization` header. A long list of models is chosen from first, as on your
 own server. An answer's length is capped by the app's output ceiling: Workers AI cuts an answer at
 256 tokens when no limit is sent. The window of a model is not in the list and is assumed. To
-change the address or a secret, remove the provider and connect it again. The Flutter app has no
-such provider yet.
+change the address or a secret, remove the provider and connect it again (the Flutter app,
+which has the same provider, has a **Change** button).
 
 The list names models that cannot be called, and the app deals with them (seen on a gateway,
 2026-12):

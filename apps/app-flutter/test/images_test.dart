@@ -98,7 +98,7 @@ void main() {
         ),
         isNull,
       );
-      expect(imageProviderIds, ['google', 'openai']);
+      expect(imageProviderIds, ['google', 'openai', 'cloudflare-gateway']);
     });
   });
 

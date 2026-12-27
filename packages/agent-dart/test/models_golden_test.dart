@@ -55,6 +55,15 @@ void main() {
           return parseQwenModels(_read('qwen-models.json'));
         case 'kimi':
           return parseKimiModels(_read('kimi-models.json'));
+        case 'cloudflare-gateway':
+          final typed = (sources[provider] as Map)['credential'] as Map;
+          return parseGatewayModels(
+            _read('gateway-models.json'),
+            GatewaySpec(
+              baseUrl: 'https://gateway.example',
+              imageModel: typed['imageModel'] as String,
+            ),
+          );
       }
       final source = sources[provider] as Map;
       final server = ServerSpec.fromCredential(
@@ -189,7 +198,16 @@ void main() {
   });
 
   test('ids through the classifiers, the size readers and the classes', () {
-    const classifyAs = ['google', 'anthropic', 'openai', 'openrouter', 'deepseek', 'qwen', 'kimi'];
+    const classifyAs = [
+      'google',
+      'anthropic',
+      'openai',
+      'openrouter',
+      'deepseek',
+      'qwen',
+      'kimi',
+      'cloudflare-gateway',
+    ];
     for (final MapEntry(key: id as String, value: want as Map) in (golden['ids']! as Map).entries) {
       final q = qwenFacts(id);
       final got = {
